@@ -406,6 +406,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [bks, comps] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 300).catch(() => [])])
     const complainedNames = new Set(comps.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean))
     res = oq.referAskAnswer(bks.filter(b => mine(b.salesName, b)), { today, complainedNames })
+  } else if (spec.kind === 'journeyslow') {
+    // (v1.0.1584) ค่าปกติคิดจากใบจองทั้งร้าน แต่แสดงเฉพาะใบที่คนถามดูแล
+    const { journeyStuckText } = await import('./bookingJourney.js')
+    res = journeyStuckText(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), today, { keep: b => mine(b.salesName, b) })
   } else if (spec.kind === 'allocage') {
     const { allocatedAgingText } = await import('./deliveryPrep.js')
     res = allocatedAgingText((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })

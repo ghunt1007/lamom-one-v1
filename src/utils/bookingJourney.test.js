@@ -22,3 +22,27 @@ describe('bookingJourney (v1.0.1582)', () => {
     expect(bookingJourneyLine({ status: 'ถอนจอง', bookingDate: '2026-11-01' }, all)).toBe('')
   })
 })
+
+import { journeyStuck, journeyStuckText } from './bookingJourney.js'
+describe('journeyStuck (v1.0.1584)', () => {
+  const hist = [1, 2, 3, 4, 5].map(i => ({ status: 'ส่งมอบแล้ว', finStatus: 'ซื้อสด', bookingDate: '2026-10-01', cutDate: `2026-10-${String(10 + i).padStart(2, '0')}`, actualDeliveryDate: `2026-10-${String(13 + i).padStart(2, '0')}` }))
+  it('flags bookings slower than the shop usual between two steps', () => {
+    const slow = { status: 'ตัดตัวเลขรอส่งมอบ', finStatus: 'ซื้อสด', custName: 'ช้า', bookingDate: '2026-11-01', cutDate: '2026-11-10' }
+    const ok = { status: 'ตัดตัวเลขรอส่งมอบ', finStatus: 'ซื้อสด', custName: 'ปกติ', bookingDate: '2026-11-01', cutDate: '2026-11-17' }
+    const { rows, usual } = journeyStuck([...hist, slow, ok], '2026-11-19')
+    expect(usual.get('ตัดตัวเลข→ส่งมอบ')).toBe(3)
+    expect(rows.map(r => r.b.custName)).toEqual(['ช้า'])
+    const t = journeyStuckText([...hist, slow, ok], '2026-11-19').text
+    expect(t).toContain('• ช้า — ตัดตัวเลขแล้ว 9 วัน ยังไม่ส่งมอบ (ปกติ ~3 วัน)')
+  })
+  it('honest when not enough data', () => {
+    expect(journeyStuckText([{ status: 'จองแล้ว', bookingDate: '2026-11-01' }], '2026-11-19').text).toContain('ยังน้อยเกินไป')
+  })
+})
+
+import { parseOpsSpec } from './opsQuestions.js'
+it('LAMI routes journeyslow (v1.0.1584)', () => {
+  expect(parseOpsSpec('ใบจองไหนค้างขั้นนานผิดปกติ')).toEqual({ kind: 'journeyslow' })
+  expect(parseOpsSpec('คอขวดอยู่ตรงไหน')).toEqual({ kind: 'journeyslow' })
+  expect(parseOpsSpec('งานซ่อมช้ากว่าปกติ')?.kind).not.toBe('journeyslow')
+})
