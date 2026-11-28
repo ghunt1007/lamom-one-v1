@@ -622,8 +622,11 @@ export function finBankAnswer(bookings, { today, months = 6 }) {
   alive(bookings).forEach(b => {
     const co = String(b.financeCo || '').trim(), d = String(b.bookingDate || '').slice(0, 10)
     if (!co || b.finStatus === 'ซื้อสด' || d < from || d > today) return
-    const r = m.get(co) || { name: co, n: 0, pass: 0, fail: 0, wait: 0 }
+    const r = m.get(co) || { name: co, n: 0, pass: 0, fail: 0, wait: 0, gaps: [] }
     r.n++
+    // (v1.0.1564) ความเร็วอนุมัติ: วันที่ส่งเคส → วันที่ผ่าน (ทั้งสองช่องต้องมีใน Sheet)
+    const sd = String(b.submitDate || '').slice(0, 10), ad = String(b.approveDate || '').slice(0, 10)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ad) && ad >= sd) r.gaps.push(Math.round((Date.parse(ad) - Date.parse(sd)) / 86400000))
     if (b.finStatus === 'ไม่ผ่าน') r.fail++
     else if (b.finStatus === 'ผ่าน' || b.finStatus === 'รอเซ็นสัญญา' || b.finStatus === 'รอเซ็นต์' || (!FIN_WAIT.includes(b.status) && !CANCEL.test(b.status || '') && b.status !== 'รอรถ' && b.finStatus !== 'รอผล' && b.finStatus !== 'รอส่ง' && b.finStatus !== 'รอโยกหัว')) r.pass++
     else r.wait++
@@ -634,8 +637,11 @@ export function finBankAnswer(bookings, { today, months = 6 }) {
   if (!rows.length) return { n: 0, text: `🏦 ยังไม่มีใบจองที่ระบุบริษัทไฟแนนซ์ ${span}` }
   const pct = r => { const done = r.pass + r.fail; return done ? ` · ผ่าน ${Math.round(r.pass / done * 100)}%` : '' }
   const best = rows.filter(r => r.pass + r.fail >= 3).sort((a, b) => b.pass / (b.pass + b.fail) - a.pass / (a.pass + a.fail))[0]
+  const med = a => { const x = [...a].sort((p, q) => p - q); return x.length ? (x.length % 2 ? x[(x.length - 1) / 2] : Math.round((x[x.length / 2 - 1] + x[x.length / 2]) / 2)) : null }
+  const fast = rows.filter(r => r.gaps.length >= 3).sort((a, b) => med(a.gaps) - med(b.gaps))[0]
   return { n: rows.length, text: [`🏦 ไฟแนนซ์ ${span}`,
-    ...rows.slice(0, 8).map((r, i) => `${i + 1}. ${r.name} — ยื่น ${r.n} · ✅ ผ่าน ${r.pass} · ❌ ไม่ผ่าน ${r.fail} · ⏳ รอ ${r.wait}${pct(r)}`),
+    ...rows.slice(0, 8).map((r, i) => `${i + 1}. ${r.name} — ยื่น ${r.n} · ✅ ผ่าน ${r.pass} · ❌ ไม่ผ่าน ${r.fail} · ⏳ รอ ${r.wait}${pct(r)}${r.gaps.length ? ` · ⏱ อนุมัติ ~${med(r.gaps)} วัน` : ''}`),
+    ...(fast ? [`⚡ ${fast.name} อนุมัติเร็วสุด ~${med(fast.gaps)} วัน (จาก ${fast.gaps.length} เคสที่มีวันส่งเคส+วันผ่าน)`] : []),
     best ? `💡 ${best.name} ผ่านง่ายสุด (${Math.round(best.pass / (best.pass + best.fail) * 100)}%) — ลูกค้าเครดิตก้ำกึ่งลองยื่นที่นี่ก่อน` : '💡 ข้อมูลยังน้อย — ใส่ "สถานะไฟแนนซ์" ในใบจองให้ครบเพื่อเทียบได้แม่นขึ้น'].join('\n') }
 }
 
