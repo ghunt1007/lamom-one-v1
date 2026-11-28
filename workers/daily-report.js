@@ -981,7 +981,7 @@ export function parseLineCommand(text) {
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?)$/i.test(t)) return { type: 'help' }
   // เซลส์ดูยอดของตัวเองเดือนนี้ (ส่งมอบ/รายได้/จอง/เป้า)
-  if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|ยอดวันนี้|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
+  if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|ยอดวันนี้|ค่าคอม(?:ฉัน|ของฉัน|เดือนนี้)?|รายได้(?:ฉัน|ของฉัน|เดือนนี้)?|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
@@ -995,7 +995,7 @@ export function parseLineCommand(text) {
     if (/^(?:รถ)?รออะไหล่$/.test(u)) return { type: 'service', day: 'today', parts: true }
     const m = u.match(/^(?:รถ)?(?:นัด)?(?:เข้าศูนย์|ศูนย์|ซ่อม|เซอร์วิส|เช็คระยะ)(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/)
     if (m) return { type: 'service', day: { พรุ่งนี้: 'tomorrow', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
-  if (/^(?:ลีด|ลีดใหม่|ลีดค้าง|leads?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'leads' }
+  if (/^(?:ลีด|ลีดใหม่|ลีดค้าง|ลูกค้าใหม่|ลีดวันนี้|leads?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'leads' }
   if (/^(?:ครบระยะ|รถครบระยะ|due)$/i.test(t.replace(/\s+/g, ''))) return { type: 'due' }
   // (v1.0.1610) "ใครลา" / "ลาพรุ่งนี้" / "ใครลาสัปดาห์นี้" / "คนลาเดือนนี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:ใคร|คน|พนักงาน)?ลา(?:งาน)?(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?(?:บ้าง)?$/)
