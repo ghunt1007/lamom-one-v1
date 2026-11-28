@@ -393,3 +393,15 @@ describe('ถามรายคันหลังส่งมอบ (v1.0.1648)'
     expect(prepForQuestion(bk, 'สมชาย ได้ป้ายขาวยัง', { today, focus: 'ป้ายขาว' }).text).toContain('✅ ได้ป้ายขาวแล้ว: กข 1234')
   })
 })
+
+describe('เตรียมส่งมอบเฉพาะวัน (v1.0.1651)', () => {
+  it('parses day and filters to that day', () => {
+    expect(parseOpsSpec('รถที่ส่งมอบวันนี้ขาดอะไร')).toEqual({ kind: 'prep', day: 'today' })
+    expect(parseOpsSpec('ส่งมอบพรุ่งนี้ครบทุกขั้นยัง')).toEqual({ kind: 'prep', day: 'tomorrow' })
+    expect(parseOpsSpec('ใครค้างเตรียมส่งมอบเยอะสุด')).toEqual({ kind: 'prep', bySeller: true })
+    const t = deliveryPrepText(bookings, { today, day: 'tomorrow' }).text
+    expect(t).toContain('รถส่งมอบพรุ่งนี้ (29/11/2569) 1 คัน')
+    expect(t).not.toContain(' ข ·')
+    expect(deliveryPrepText(bookings, { today, day: 'today' }).text).toBe('🚗 ไม่มีนัดส่งมอบวันนี้ 28/11/2569')
+  })
+})
