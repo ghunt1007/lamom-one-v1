@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -743,6 +743,18 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(deliveryWeekAnswer(rows, todayBangkok(), { mine }))
         } catch { reply = '⚠️ ดึงนัดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'testdrive') {
+      // (v1.0.1608) นัดทดลองขับ — เซลส์เห็นของตัวเอง / เจ้าของเห็นทั้งหมด (คำตอบเดียวกับ LAMI)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'customerName', 'model', 'staff', 'deleted'])
+          const mine = isOwner ? rows : rows.filter(t => normSalesName(t.staff) === normSalesName(me.name))
+          reply = clipLine(testDriveAnswer(mine, { today: todayBangkok(), day: cmd.day }).text)
+        } catch { reply = '⚠️ ดึงนัดทดลองขับไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'dlvfc') {
       // (v1.0.1385) คาดการณ์ส่งมอบเดือนนี้ — เซลส์เห็นของตัวเอง / เจ้าของเห็นทั้งร้าน · คนอื่นพิมพ์ = ข้อความปกติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -957,6 +969,9 @@ export function parseLineCommand(text) {
   if (/^(?:งานซ่อม|งานศูนย์|ใบงาน|jobs)$/i.test(t.replace(/\s+/g, ''))) return { type: 'jobs' }
   if (/^(?:ลีด|ลีดใหม่|ลีดค้าง|leads?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'leads' }
   if (/^(?:ครบระยะ|รถครบระยะ|due)$/i.test(t.replace(/\s+/g, ''))) return { type: 'due' }
+  // (v1.0.1608) "ทดลองขับ" / "ทดลองขับพรุ่งนี้" / "เทสไดรฟ์สัปดาห์นี้"
+  { const m = t.replace(/\s+/g, '').match(/^(?:นัด)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ว)์?|testdrive)(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/i)
+    if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
   if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
   if (/^(?:ส่งมอบ|นัดส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
@@ -2276,6 +2291,7 @@ export const LINE_HELP_TEXT = [
   '📖 คำสั่งที่ใช้ได้ใน LINE นี้',
   '• งาน — ดูงานค้างของคุณตอนนี้',
   '• พรุ่งนี้ — ดูนัด/ส่งมอบ/ทดลองขับของพรุ่งนี้',
+  '• ทดลองขับ / ทดลองขับพรุ่งนี้ / ทดลองขับสัปดาห์นี้ — นัดทดลองขับ (เซลส์เห็นของตัวเอง)',
   '• ยอด — ดูยอดส่งมอบ/รายได้/จองของคุณเดือนนี้',
   '• รอรถ — ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่',
   '• หา 0812345678 / หา สมชาย — ค้นหาลูกค้า',
