@@ -76,3 +76,11 @@ it('more typo normalisation (v1.0.1599)', () => {
   expect(normalizeQuery('ลูกค้าฮอต')).toBe('ลูกค้าhot')
   expect(normalizeQuery('เซลล์คนไหนขายดีสุด')).toBe('เซลส์คนไหนขายดีสุด')
 })
+it('polite words stripped before instant parsers (v1.0.1600)', () => {
+  expect(normalizeQuery('บอกหน่อยใครรอไฟแนนซ์')).toBe('ใครรอไฟแนนซ์')
+  expect(normalizeQuery('ช่วยบอกหน่อยว่าใครรอไฟแนนซ์ครับ')).toBe('ใครรอไฟแนนซ์')
+  expect(normalizeQuery('สรุปให้หน่อย')).toBe('สรุปให้หน่อย')
+  expect(pos(normalizeQuery('ดูนัดวันนี้'))).toMatchObject({ kind: 'apptday', day: 'today' })
+  expect(pos('นัดพรุ่งนี้')).toMatchObject({ kind: 'apptday', day: 'tomorrow' })
+  expect(pos('นัดคุณสมชายพรุ่งนี้ 10 โมง')).toBeNull()
+})
