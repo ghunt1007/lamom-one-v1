@@ -259,3 +259,12 @@ describe('LINE ส่วนตัวเซลส์ (v1.0.1579)', () => {
     expect(sellerPrepLines(bookings, today, b => b.salesName === 'บี')).toEqual([])
   })
 })
+
+import { parseBookingListSpec } from './bookingQuestions.js'
+describe('LAMI ติดอะไร / ยังไม่เซ็นสัญญา (v1.0.1581)', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('คันไหนติดอะไรอยู่')).toEqual({ kind: 'prep' })
+    expect(parseOpsSpec('รถติดไฟแนนซ์กี่คัน')).not.toEqual({ kind: 'prep' })
+    expect(parseBookingListSpec('อนุมัติแล้วยังไม่เซ็นสัญญา').noSign).toBe(true)
+  })
+})
