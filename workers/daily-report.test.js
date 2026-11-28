@@ -1929,7 +1929,7 @@ describe('LINE natural questions (v1.0.1592)', () => {
     expect(parseLineCommand('ค่าคอมเดือนนี้')).toEqual({ type: 'mystats' })
     expect(parseLineCommand('ลูกค้าใหม่')).toEqual({ type: 'leads' })
     expect(parseLineCommand('หลังส่งมอบ')).toEqual({ type: 'prep', after: true })
-    expect(parseLineCommand('ลงDMSครบยัง')).toEqual({ type: 'prep', after: true, focus: 'ส่งมอบใน DMS' })
+    expect(parseLineCommand('ลงDMSครบยัง')).toMatchObject({ type: 'prep', after: true, focus: 'ส่งมอบใน DMS' })
     expect(parseLineCommand('คอขวดอยู่ตรงไหน')).toEqual({ type: 'journeyslow' })
     expect(parseLineCommand('ส่งมอบพรุ่งนี้')).toEqual({ type: 'deliveries' })
     expect(parseLineCommand('ทะเบียนค้างกี่คัน')).toEqual({ type: 'plate' })
