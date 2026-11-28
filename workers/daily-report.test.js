@@ -2082,3 +2082,12 @@ describe('LINE finance per customer (v1.0.1650)', () => {
     expect(parseLineCommand('ไฟแนนซ์ไม่ผ่าน')).toEqual({ type: 'finfail' })
   })
 })
+
+describe('LINE booking number + question (v1.0.1655)', () => {
+  it('finds the booking, but step questions stay on prep', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('BK-1028 ถึงไหนแล้ว')).toEqual({ type: 'find', q: 'BK-1028' })
+    expect(parseLineCommand('ใบจอง BK-1028')).toEqual({ type: 'find', q: 'BK-1028' })
+    expect(parseLineCommand('BK1028 แจ้งประกันยัง')).toMatchObject({ type: 'prep', focus: 'แจ้งประกัน' })
+  })
+})
