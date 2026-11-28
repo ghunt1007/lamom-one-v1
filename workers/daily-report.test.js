@@ -1891,3 +1891,13 @@ describe('v1.0.1454 stuck booking cancel-risk tag', () => {
     expect(text).not.toContain('19 วัน ⚠️')
   })
 })
+
+describe('journeyWeekLine (v1.0.1585)', () => {
+  it('counts stuck bookings and the most common slow step', async () => {
+    const { journeyWeekLine } = await import('./daily-report.js')
+    const hist = [1, 2, 3, 4, 5].map(i => ({ status: 'ส่งมอบแล้ว', finStatus: 'ซื้อสด', bookingDate: '2026-10-01', cutDate: `2026-10-1${i}`, actualDeliveryDate: `2026-10-1${i + 3}` }))
+    const slow = { status: 'ตัดตัวเลขรอส่งมอบ', finStatus: 'ซื้อสด', custName: 'ช้า', bookingDate: '2026-11-01', cutDate: '2026-11-10' }
+    expect(journeyWeekLine([...hist, slow], '2026-11-19')).toBe('🐢 ใบจองค้างขั้นนานกว่าปกติ 1 ใบ · ค้างบ่อยสุด ตัดตัวเลข→ส่งมอบ 1 ใบ (ปกติ ~3 วัน) — ถาม LAMI "คอขวดอยู่ตรงไหน"')
+    expect(journeyWeekLine(hist, '2026-11-19')).toBeNull()
+  })
+})
