@@ -99,3 +99,14 @@ describe('v1.0.1631 temp list when all booked', () => {
     expect(lt1631({ customers, today: '2026-11-29', spec: { temp: 'warm' } }).booked).toBeUndefined()
   })
 })
+
+describe('v1.0.1654 model list when all booked', () => {
+  it('explains interested customers already booked', () => {
+    const customers = [{ id: 'a', stage: 'booked', bookingId: 'b1', interestedModel: 'DEEPAL S07' }, { id: 'c', stage: 'lead', interestedModel: 'AION V' }]
+    const spec = { model: 's07' }
+    const r = listTargets({ customers, today: '2026-11-29', spec })
+    expect(r).toMatchObject({ total: 0, booked: 1 })
+    expect(listIntro(spec, r)).toContain('ลูกค้ากลุ่มนี้ 1 คนจอง/ส่งมอบแล้ว')
+    expect(listTargets({ customers, today: '2026-11-29', spec: { model: 's07', quietDays: 7 } }).booked).toBeUndefined()
+  })
+})

@@ -84,7 +84,13 @@ export function listTargets({ customers = [], followups = [], today, spec, catal
   const rank = { hot: 0, warm: 1, cold: 2 }
   hit.sort((a, b) => (rank[a.c.temperature] ?? 3) - (rank[b.c.temperature] ?? 3) || b.quiet - a.quiet)
   // (v1.0.1631) ไม่มีใครที่ยังคุยอยู่ แต่มีลูกค้าระดับนี้ที่จอง/ส่งมอบแล้ว → บอกให้ชัด (ไม่ใช่ "ไม่มีลูกค้า HOT เลย")
-  const booked = !hit.length && spec.temp ? customers.filter(c => c && !c.deleted && !c.isLost && (c.bookingId || c.stage === 'delivered' || c.stage === 'booked') && c.temperature === spec.temp && (!spec.sellerName || String(c.assignedTo || '').trim() === spec.sellerName)).length : 0
+  // (v1.0.1654) ใช้กับรุ่นที่สนใจ/แหล่งที่มาด้วย ("ลูกค้าที่สนใจ S07" แต่ทุกคนจองไปแล้ว)
+  const attrs = spec.temp || spec.model || spec.source
+  const booked = !hit.length && attrs && !spec.quietDays && !spec.never && !spec.noFu && !spec.newToday ? customers.filter(c => c && !c.deleted && !c.isLost && (c.bookingId || c.stage === 'delivered' || c.stage === 'booked' || c.stage === 'booking')
+    && (!spec.temp || c.temperature === spec.temp)
+    && (!spec.model || String(c.interestedModel || '').toLowerCase().replace(/[\s\-]+/g, '').includes(String(spec.model).replace(/[\s\-]+/g, '')))
+    && (!spec.source || [spec.source, SRC_LABEL[spec.source]].map(srcNorm).includes(srcNorm(c.source)))
+    && (!spec.sellerName || String(c.assignedTo || '').trim() === spec.sellerName)).length : 0
   return { list: hit.slice(0, LIST_MAX), total: hit.length, ...(booked ? { booked } : {}) }
 }
 
@@ -104,7 +110,7 @@ export function listIntro(spec, { list, total, booked = 0 }) {
   const who = listLabel(spec)
   // (v1.0.1495) ถามแค่ "ลูกค้าของ X" → บอกให้ชัดว่านับเฉพาะคนที่ยังคุยอยู่
   const onlySeller = spec.sellerName && !spec.temp && !spec.quietDays && !spec.newToday && !spec.noFu && !spec.model && !spec.fuel && !spec.source
-  if (!total && booked) return `ไม่มี "${who}" ที่ยังคุยอยู่ — ลูกค้าระดับนี้ ${booked} คนจอง/ส่งมอบแล้ว (ดูได้ที่หน้าใบจอง)`
+  if (!total && booked) return `ไม่มี "${who}" ที่ยังคุยอยู่ — ${spec.temp && !spec.model && !spec.source ? 'ลูกค้าระดับนี้' : 'ลูกค้ากลุ่มนี้'} ${booked} คนจอง/ส่งมอบแล้ว (ดูได้ที่หน้าใบจอง)`
   if (!total) return onlySeller ? `👥 ${spec.sellerName} ยังไม่มีลูกค้าที่กำลังคุยอยู่ (ไม่นับที่จอง/ส่งมอบแล้ว หรือเสียดีล)` : `ไม่มีใครตรงเงื่อนไข "${who}" ในรายชื่อที่คุณดูแลตอนนี้`
   if (onlySeller) return `👥 ลูกค้าที่ ${spec.sellerName} กำลังคุยอยู่ — ${total} คน (ไม่นับที่จอง/ส่งมอบแล้ว)${total > list.length ? ` · แสดง ${list.length} คนแรก` : ''}${spec.countOnly ? '' : ' · กดโทรหรือเปิดได้เลย'}`
   return `👥 ${who} — ${total} คน${total > list.length ? ` (แสดง ${list.length} คนแรก เรียงจากร้อนและเงียบนานสุด)` : ''}${spec.countOnly ? '' : ' · กดโทรหรือเปิดได้เลย'}`
