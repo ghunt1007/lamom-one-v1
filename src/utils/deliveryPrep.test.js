@@ -149,3 +149,10 @@ describe('allocate aging (v1.0.1563)', () => {
     expect(parseLineCommand('allocate')).toEqual({ type: 'prep', alloc: true })
   })
 })
+
+describe('morning allocate line (v1.0.1565)', () => {
+  it('lists cars allocated ≥14 days', () => {
+    const l = deliveryPrepMorningLines([{ id: 'a', custName: 'ก', status: 'ได้รถแล้วรอสั่งแต่ง', allocated: 'Y', allocateDate: '2026-11-01' }, { id: 'b', custName: 'ข', status: 'รอส่งมอบ', allocated: 'Y', allocateDate: '2026-11-25' }], '2026-11-28')
+    expect(l.some(x => x.startsWith('⏳ Allocate แล้วค้าง ≥14 วัน 1 คัน: ก 27 วัน'))).toBe(true)
+  })
+})
