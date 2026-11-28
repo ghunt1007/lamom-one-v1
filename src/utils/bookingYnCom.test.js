@@ -139,3 +139,11 @@ it('bare prep step word (v1.0.1605)', () => {
   expect(pos('ตัวถัง')).toMatchObject({ kind: 'prep', focus: 'เลขตัวถัง' })
   expect(pos('ยังไม่ได้แจ้งประกัน')).toMatchObject({ kind: 'prep', focus: 'แจ้งประกัน' })
 })
+it('after-delivery + prep completeness routing (v1.0.1612)', () => {
+  expect(pos('งานหลังส่งมอบค้างอะไรบ้าง')).toMatchObject({ kind: 'prep', after: true })
+  expect(pos('ลงDMSครบยัง')).toMatchObject({ kind: 'prep', after: true, focus: 'ส่งมอบใน DMS' })
+  expect(pos('ประกันแจ้งครบยัง')).toMatchObject({ kind: 'prep', focus: 'แจ้งประกัน' })
+  expect(pos('ประกันใกล้หมดมีใคร')).toMatchObject({ kind: 'insurance' })
+  expect(pos('รถที่จะส่งมอบอาทิตย์นี้ครบทุกขั้นหรือยัง')).toMatchObject({ kind: 'prep' })
+  expect(pos('ส่งมอบพรุ่งนี้มีใคร')).toMatchObject({ kind: 'delivery' })
+})

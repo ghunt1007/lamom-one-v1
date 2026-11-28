@@ -427,7 +427,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'prep') {
     const { deliveryPrepText, prepForQuestion } = await import('./deliveryPrep.js')
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : prepForQuestion(bks, q, { today }) || deliveryPrepText(bks, { today, focus: spec.focus || '' })
+    res = spec.after ? (await import('./deliveryPrep.js')).afterDeliveryText(bks, { today, focus: spec.focus || '' }) : spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : prepForQuestion(bks, q, { today }) || deliveryPrepText(bks, { today, focus: spec.focus || '' })
   } else if (spec.kind === 'aftersales') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
     const fus = await listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => [])
