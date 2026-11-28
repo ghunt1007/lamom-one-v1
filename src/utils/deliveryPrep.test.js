@@ -211,3 +211,15 @@ describe('My Day plate call (v1.0.1574)', () => {
     expect(topPriorities(d, 10).find(x => x.key === 'plate:p').phone).toBe('0812345678')
   })
 })
+
+import { deliveryPrepWeekLine } from './deliveryPrep.js'
+describe('สรุปจันทร์ งานเตรียมส่งมอบ (v1.0.1576)', () => {
+  it('counts late cars and top late steps', () => {
+    expect(deliveryPrepWeekLine(bookings, today)).toBe('🧾 งานเตรียมส่งมอบ: ก่อนส่งมอบเลยกำหนด 1 คัน (เลขรับแจ้ง 1) — พิมพ์ "เตรียมส่งมอบ" ดูรายคัน')
+    const post = [...bookings, { id: 'f', status: 'ส่งมอบแล้ว', custName: 'ฉ', actualDeliveryDate: '2026-11-20', dmsDelivered: '' }]
+    expect(deliveryPrepWeekLine(post, today)).toContain('หลังส่งมอบเกินกำหนด 1 คัน (ส่งมอบใน DMS 1)')
+  })
+  it('nothing late → null', () => {
+    expect(deliveryPrepWeekLine([{ status: 'รอส่งมอบ', deliveryDate: '2026-11-29' }], today)).toBeNull()
+  })
+})

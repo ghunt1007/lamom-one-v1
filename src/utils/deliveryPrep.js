@@ -238,3 +238,19 @@ export function deliveryPrepMorningLines(bookings = [], today, { max = 6 } = {})
   }
   return out
 }
+
+// (v1.0.1576) สรุปจันทร์: งานเตรียมส่งมอบ/หลังส่งมอบที่เลยกำหนด นับเป็นคัน + ขั้นที่ค้างบ่อย (ไม่มีชื่อลูกค้า) — ไม่มีอะไรเลยกำหนด/ไม่ใช้คอลัมน์ = null
+export function deliveryPrepWeekLine(bookings = [], today) {
+  const pre = deliveryPrepRows(bookings, { today }).late
+  const post = afterDeliveryRows(bookings, { today }).rows.filter(r => r.late.length)
+  if (!pre.length && !post.length) return null
+  const top = rows => {
+    const c = {}
+    for (const r of rows) for (const l of r.late) c[l] = (c[l] || 0) + 1
+    return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(' · ')
+  }
+  const parts = []
+  if (pre.length) parts.push(`ก่อนส่งมอบเลยกำหนด ${pre.length} คัน (${top(pre)})`)
+  if (post.length) parts.push(`หลังส่งมอบเกินกำหนด ${post.length} คัน (${top(post)})`)
+  return `🧾 งานเตรียมส่งมอบ: ${parts.join(' · ')} — พิมพ์ "เตรียมส่งมอบ" ดูรายคัน`
+}
