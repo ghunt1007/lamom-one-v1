@@ -63,7 +63,7 @@ import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
-import { bookingJourneyLine, JOURNEY_STEPS } from '../src/utils/bookingJourney.js'
+import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck } from '../src/utils/bookingJourney.js'
 import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -999,7 +999,7 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
@@ -2094,6 +2094,7 @@ export function buildWeeklyReport(data, { today }) {
     linkLine,
     dwLine,
     deliveryPrepWeekLine(bookings, today),
+    journeyWeekLine(bookings, today),
     ...weeklyPipelineLines(bookings, today, data.forecastLogs),
     ...lostLines,
     ...serviceWeekLines(data.jobCards, weeks[0], weeks[1]),
@@ -2105,6 +2106,17 @@ export function buildWeeklyReport(data, { today }) {
     '─────────────────────',
     '🤖 LAMOM ONE Weekly Report',
   ].filter(l => l !== null).join('\n')
+}
+
+// (v1.0.1585) สรุปจันทร์: ใบจองค้างขั้นนานกว่าปกติของร้าน (ไม่มีชื่อลูกค้า) — ช่วงที่ค้างบ่อยสุด · ไม่มี/ข้อมูลไม่พอ = null
+export function journeyWeekLine(bookings, today) {
+  let r
+  try { r = journeyStuck(bookings, today) } catch { return null }
+  if (!r.rows.length) return null
+  const c = {}
+  r.rows.forEach(x => { const k = `${x.from}→${x.next}`; c[k] = (c[k] || 0) + 1 })
+  const [k, v] = Object.entries(c).sort((a, b) => b[1] - a[1])[0]
+  return `🐢 ใบจองค้างขั้นนานกว่าปกติ ${r.rows.length} ใบ · ค้างบ่อยสุด ${k} ${v} ใบ (ปกติ ~${r.usual.get(k)} วัน) — ถาม LAMI "คอขวดอยู่ตรงไหน"`
 }
 
 // (v1.0.1438) สรุปจันทร์: ทดลองขับแล้วจองจริงกี่ % (ใบจองของลูกค้าคนเดียวกันภายใน 45 วัน) + ที่ยังไม่จองให้ตาม — ไม่มีข้อมูลพอ = null
