@@ -29,7 +29,7 @@ export function briefTarget(q, customers = []) {
   return mentionedCustomers(s, customers, 1)[0] || null
 }
 
-export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '' }) {
+export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '' }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
   const t = dayNum(today)
   const lines = [`👤 ${name} — ${[c.isLost ? '⬛ เสียดีล' : STAGE[c.stage] || c.stage || '', TEMP[c.temperature] || '', c.interestedModel ? '🚗 ' + c.interestedModel : ''].filter(Boolean).join(' · ')}`]
@@ -48,6 +48,7 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     const age = isDate(booking.bookingDate) ? t - dayNum(String(booking.bookingDate).slice(0, 10)) : 0
     const dd = isDate(booking.deliveryDate) ? String(booking.deliveryDate).slice(0, 10) : ''
     lines.push(`📝 ใบจอง${booking.bookingNo ? ' ' + booking.bookingNo : ''}: ${[booking.status, carOf(booking), age > 0 ? `จองมา ${age} วัน` : '', dd ? `ส่งมอบ ${dmy(dd)}${booking.deliveryTime ? ' ' + booking.deliveryTime : ''}` : ''].filter(Boolean).join(' · ')}`)
+    if (journeyLine) lines.push(journeyLine) // (v1.0.1582) ถึงขั้นไหนแล้ว
     if (prepLine) lines.push(prepLine) // (v1.0.1560) ขั้นเตรียมส่งมอบตามช่องใน Sheet
     if (['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(booking.status) && !dd) tip = 'รถพร้อมส่งแล้วแต่ยังไม่ได้นัดวันส่งมอบ — โทรนัดวันได้เลย'
     else if (booking.status === 'รอผลไฟแนนซ์' && age >= 7) tip = `รอผลไฟแนนซ์มา ${age} วันแล้ว — ตามผลกับไฟแนนซ์`
