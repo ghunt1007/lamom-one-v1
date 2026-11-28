@@ -188,6 +188,9 @@ export function deliveryPrepMorningLines(bookings = [], today, { max = 6 } = {})
     list.slice(0, max).forEach(r => out.push(`• ${r.late.length ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}\n   ${lackText(r)}`))
     if (list.length > max) out.push(`…และอีก ${list.length - max} คัน`)
   }
+  // (v1.0.1565) รถ Allocate แล้วค้างนาน (≥ 14 วันจากวันที่ Allocate) — ต้นทุนจม/ลูกค้ารอ
+  const stuck = allocatedAging(bookings, { today }).filter(r => r.days != null && r.days >= 14)
+  if (stuck.length) out.push(`⏳ Allocate แล้วค้าง ≥14 วัน ${stuck.length} คัน: ${stuck.slice(0, 3).map(r => `${name(r.b)} ${r.days} วัน`).join(' · ')}${stuck.length > 3 ? ' …' : ''} (พิมพ์ "allocate" ดูทั้งหมด)`)
   const after = afterDeliveryRows(bookings, { today })
   if (after.steps.length && after.rows.length) {
     const cnt = {}
