@@ -869,6 +869,8 @@ describe('ค้นหาลูกค้า / help ทาง LINE', () => {
     expect(findCustomersText(customers, [], 'ไม่มีคนนี้', '2026-10-25')).toContain('ไม่พบลูกค้า')
     expect(findCustomersText(customers, [], '+66 81 234 5678', '2026-10-25')).toContain('สมชาย ทดสอบ')
     expect(findCustomersText([{ id: 'z', firstName: 'มีบันทึก', phone: '0811111111', lastContactAt: '2026-10-24T03:00:00Z' }], [], 'มีบันทึก', '2026-10-25')).toContain('ติดต่อล่าสุด: 24/10/2569')
+    expect(findCustomersText(customers, [], 'bk-1028', '2026-10-25', [{ id: 'b9', bookingNo: 'BK-1028' }, { id: 'b8', bookingNo: 'BK-1029' }].map((b, i) => ({ ...b })).concat([]))).toContain('ไม่พบลูกค้า')
+    expect(findCustomersText([{ id: 'c9', firstName: 'เจ้าของใบ', bookingId: 'b9' }], [], 'bk-1028', '2026-10-25', [{ id: 'b9', bookingNo: 'BK-1028' }])).toContain('เจ้าของใบ')
     expect(findCustomersText([{ id: 'x', firstName: 'เก็บแบบ66', phone: '+66899990000' }], [], '0899990000', '2026-10-25')).toContain('เก็บแบบ66')
   })
   it('findCustomersText shows booking journey and prep (v1.0.1583)', async () => {
@@ -1922,6 +1924,8 @@ describe('LINE natural questions (v1.0.1592)', () => {
     expect(parseLineCommand('รออะไหล่')).toEqual({ type: 'service', day: 'today', parts: true })
     expect(parseLineCommand('ใครลาสัปดาห์นี้บ้าง')).toEqual({ type: 'leave', day: 'week' })
     expect(parseLineCommand('ลาป่วย')).toEqual({ type: 'none' })
+    expect(parseLineCommand('BK-1028')).toEqual({ type: 'find', q: 'BK-1028' })
+    expect(parseLineCommand('S07')).toEqual({ type: 'none' })
     expect(parseLineCommand('ค่าคอมเดือนนี้')).toEqual({ type: 'mystats' })
     expect(parseLineCommand('ลูกค้าใหม่')).toEqual({ type: 'leads' })
     expect(parseLineCommand('หลังส่งมอบ')).toEqual({ type: 'prep', after: true })

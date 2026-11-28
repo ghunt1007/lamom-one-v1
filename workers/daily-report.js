@@ -966,6 +966,8 @@ export function parseLineCommand(text) {
   // ค้นหาลูกค้าจากเบอร์/ชื่อ: "หา 0812345678" / "ค้นหา สมชาย"
   const f = t.match(/^(?:หา|ค้นหา|find)\s+(.+)$/i)
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
+  // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
+  if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
   // เซลส์นัดติดตามลูกค้าผ่าน LINE: "นัด 0812345678 พรุ่งนี้" / "นัด สมชาย 28/10" (คำสุดท้าย = วันนัด)
   const pl = t.match(/^นัด(?:ติดตาม)?\s+(.+?)\s+(\S+)$/)
   if (pl && pl[1].trim().length >= 2) return { type: 'plan', q: pl[1].trim().slice(0, 40), when: pl[2] }
@@ -2439,7 +2441,11 @@ export function buildPlannedFollowupFields(customer, { dueDate, salesperson, now
 }
 export function findCustomersText(customers, followups, q, today, bookings = []) {
   const bkById = new Map((bookings || []).filter(b => b && b.id && !b.deleted).map(b => [b.id, b]))
-  const list = matchCustomers(customers, q)
+  // (v1.0.1617) "หา BK-1028" → หาจากเลขใบจองก่อน (ตัดขีด/ช่องว่าง ไม่สนตัวพิมพ์)
+  const sqNo = v => String(v || '').toUpperCase().replace(/[\s\-_/]/g, '')
+  const byNo = sqNo(q).length >= 5 ? (bookings || []).filter(b => b && !b.deleted && sqNo(b.bookingNo) === sqNo(q)) : []
+  const noHit = byNo.length ? customers.filter(c => c && !c.deleted && byNo.some(b => b.id === c.bookingId)) : []
+  const list = noHit.length ? noHit : matchCustomers(customers, q)
   if (!list.length) return `🔍 ไม่พบลูกค้า "${q}"`
   const next = id => (followups || []).filter(f => f && !f.deleted && f.status === 'pending' && f.customerId === id && f.dueDate)
     .map(f => String(f.dueDate).slice(0, 10)).sort()[0]
