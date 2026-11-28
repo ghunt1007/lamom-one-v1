@@ -18,12 +18,12 @@ export const PREP_STEPS = [
   { f: 'salesKit', label: 'ชุดขาย', yn: true, due: 1 },
   { f: 'checklistDone', label: 'เช็ครายการ', yn: true, due: 0 },
 ]
-// ขั้นหลังส่งมอบ (งานทะเบียน/ระบบ)
+// ขั้นหลังส่งมอบ (งานทะเบียน/ระบบ) · dueAfter = ควรเสร็จภายในกี่วันหลังส่งมอบ (v1.0.1570; ป้ายขาว 45 วัน = PLATE_LATE_DAYS)
 export const AFTER_STEPS = [
-  { f: 'chargerGiven', label: 'ให้สายชาร์จ', yn: true },
-  { f: 'dmsDelivered', label: 'ส่งมอบใน DMS', yn: true },
-  { f: 'registration', label: 'จดทะเบียน' },
-  { f: 'whitePlate', label: 'ป้ายขาว' },
+  { f: 'chargerGiven', label: 'ให้สายชาร์จ', yn: true, dueAfter: 0 },
+  { f: 'dmsDelivered', label: 'ส่งมอบใน DMS', yn: true, dueAfter: 2 },
+  { f: 'registration', label: 'จดทะเบียน', dueAfter: 30 },
+  { f: 'whitePlate', label: 'ป้ายขาว', dueAfter: 45 },
   { f: 'customerNotified', label: 'แจ้งลูกค้ารับป้าย', yn: true },
   { f: 'whitePlateReceived', label: 'ลูกค้ารับป้ายขาว', yn: true },
 ]
@@ -81,7 +81,8 @@ export function afterDeliveryRows(bookings = [], { today, within = 60, seller = 
   const rows = live.filter(b => b.status === 'ส่งมอบแล้ว' && (!seller || String(b.salesName || '').trim() === seller) && (!keep || keep(b))).map(b => {
     const d = [b.actualDeliveryDate, b.cutDate, b.deliveryDate].find(isDate)
     if (!d || t - dayNum(String(d).slice(0, 10)) > within || dayNum(String(d).slice(0, 10)) > t) return null
-    return { b, dd: String(d).slice(0, 10), days: t - dayNum(String(d).slice(0, 10)), ...stepStatus(b, steps) }
+    const days = t - dayNum(String(d).slice(0, 10))
+    return { b, dd: String(d).slice(0, 10), days, ...stepStatus(b, steps), late: steps.filter(x => x.dueAfter != null && days > x.dueAfter && !stepDone(b, x)).map(x => x.label) }
   }).filter(r => r && r.missing.length)
   rows.sort((x, y) => y.days - x.days)
   return { steps, rows }
@@ -106,7 +107,9 @@ export function prepBriefLine(b, bookings = [], today = '') {
     const d = [b.actualDeliveryDate, b.cutDate, b.deliveryDate].find(isDate)
     if (!steps.length || !d || !isDate(today) || dayNum(today) - dayNum(String(d).slice(0, 10)) > 60) return ''
     const st = stepStatus(b, steps)
-    return st.missing.length ? `📄 หลังส่งมอบ ${st.done.length}/${steps.length} ขั้น · ยังค้าง: ${st.missing.join(', ')}` : '📄 งานหลังส่งมอบครบแล้ว ✅'
+    const since = dayNum(today) - dayNum(String(d).slice(0, 10))
+    const late = steps.filter(x => x.dueAfter != null && since > x.dueAfter && !stepDone(b, x)).map(x => x.label)
+    return st.missing.length ? `📄 หลังส่งมอบ ${st.done.length}/${steps.length} ขั้น · ${late.length ? `⛔ เกินกำหนด: ${late.join(', ')}${st.missing.length > late.length ? ' · ' : ''}` : ''}${st.missing.length > late.length ? 'ยังค้าง: ' + st.missing.filter(m => !late.includes(m)).join(', ') : ''}` : '📄 งานหลังส่งมอบครบแล้ว ✅'
   }
   const steps = usedSteps(live, PREP_STEPS)
   if (!steps.length) return ''
@@ -148,7 +151,9 @@ export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v 
   if (!steps.length) return ''
   const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
   const days = !after && dd && isDate(today) ? dayNum(dd) - dayNum(today) : null
-  const late = after ? [] : lateSteps(b, steps, days)
+  const ad = [b.actualDeliveryDate, b.cutDate, b.deliveryDate].find(isDate)
+  const since = after && ad && isDate(today) ? dayNum(today) - dayNum(String(ad).slice(0, 10)) : null
+  const late = after ? (since == null ? [] : steps.filter(x => x.dueAfter != null && since > x.dueAfter && !stepDone(b, x)).map(x => x.label)) : lateSteps(b, steps, days)
   const flags = stepFlags(b, steps)
   const done = flags.filter(x => x.done).length
   const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}</span>`
@@ -210,7 +215,8 @@ export function deliveryPrepMorningLines(bookings = [], today, { max = 6 } = {})
   if (after.steps.length && after.rows.length) {
     const cnt = {}
     after.rows.forEach(r => r.missing.forEach(m => { cnt[m] = (cnt[m] || 0) + 1 }))
-    out.push(`📄 ส่งมอบแล้วงานทะเบียนยังค้าง ${after.rows.length} คัน: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(' · ')}`)
+    const lateA = after.rows.filter(r => r.late.length)
+    out.push(`📄 ส่งมอบแล้วงานทะเบียนยังค้าง ${after.rows.length} คัน: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(' · ')}${lateA.length ? `\n   ⛔ เกินกำหนด ${lateA.length} คัน: ${lateA.slice(0, 3).map(r => `${name(r.b)} (${r.late.join(', ')})`).join(' · ')}${lateA.length > 3 ? ' …' : ''}` : ''}`)
   }
   return out
 }

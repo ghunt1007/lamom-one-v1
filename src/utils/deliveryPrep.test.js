@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deliveryPrepRows, deliveryPrepText, deliveryPrepMorningLines, usedSteps, PREP_STEPS } from './deliveryPrep.js'
+import { deliveryPrepRows, afterDeliveryRows, deliveryPrepText, deliveryPrepMorningLines, usedSteps, PREP_STEPS } from './deliveryPrep.js'
 import { parseOpsSpec } from './opsQuestions.js'
 import { buildMyDay, topPriorities } from './myDay.js'
 
@@ -166,5 +166,20 @@ describe('prepChipsHtml (v1.0.1569)', () => {
     expect(h).toContain('⛔ แจ้งประกัน')
     expect(h).toContain('✅ Allocate')
     expect(prepChipsHtml({ status: 'รอส่งมอบ' }, [{ status: 'รอส่งมอบ' }], '2026-11-28')).toBe('')
+  })
+})
+
+describe('after-delivery deadlines (v1.0.1570)', () => {
+  it('flags registration > 30 days and DMS > 2 days', () => {
+    const today = '2026-11-28'
+    const bk = [
+      { id: 'a', custName: 'ก', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-10-20', registration: '', whitePlate: '', dmsDelivered: 'Y' },
+      { id: 'b', custName: 'ข', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-24', dmsDelivered: '', registration: 'Y', whitePlate: 'กข1' },
+    ]
+    const rows = afterDeliveryRows(bk, { today }).rows
+    expect(rows.find(r => r.b.id === 'a').late).toEqual(['จดทะเบียน'])
+    expect(rows.find(r => r.b.id === 'b').late).toEqual(['ส่งมอบใน DMS'])
+    expect(prepBriefLine(bk[0], bk, today)).toBe('📄 หลังส่งมอบ 1/3 ขั้น · ⛔ เกินกำหนด: จดทะเบียน · ยังค้าง: ป้ายขาว')
+    expect(deliveryPrepMorningLines(bk, today).join('\n')).toContain('⛔ เกินกำหนด 2 คัน')
   })
 })
