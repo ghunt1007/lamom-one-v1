@@ -112,3 +112,15 @@ describe('prep per customer (v1.0.1560)', () => {
     expect(t).toContain('🧾 เตรียมส่งมอบ 1/3 ขั้น')
   })
 })
+
+describe('keep filter (v1.0.1561)', () => {
+  it('limits rows but keeps steps from whole shop', () => {
+    const bk = [
+      { id: 'a', status: 'รอส่งมอบ', salesName: 'เอ', deliveryDate: '2026-11-30', insuranceNotified: '' },
+      { id: 'b', status: 'รอส่งมอบ', salesName: 'บี', deliveryDate: '2026-11-30', insuranceNotified: 'Y' },
+    ]
+    const r = deliveryPrepRows(bk, { today: '2026-11-28', keep: b => b.salesName === 'เอ' })
+    expect(r.rows.map(x => x.b.id)).toEqual(['a'])
+    expect(r.rows[0].missing).toEqual(['แจ้งประกัน'])
+  })
+})

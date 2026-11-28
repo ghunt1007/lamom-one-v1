@@ -38,10 +38,18 @@ export default async function PreDeliveryPage(container) {
   // (v1.0.1558) แท็บแรก = ขั้นตอนเตรียมส่งมอบตามช่องใน Sheet (Allocate/แจ้งประกัน/เลขรับแจ้ง ฯลฯ)
   let filter = /[?&]tab=check\b/.test(location.hash + location.search) ? 'pending' : 'sheet'  // sheet | after | pending | ready | all
   let lackFilter = ''
+  // (v1.0.1561) เซลส์เห็นเฉพาะรถของตัวเอง/ทีม (ตามสิทธิ์มองเห็น) · ขั้นที่ใช้ยังคิดจากทั้งร้าน
+  let keep = null
 
   async function loadData() {
     try { bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
     allBookings = bookings.filter(b => b && !b.deleted)
+    try {
+      const { getVisibilityScope, scopeIncludesRecord } = await import('../../core/hierarchy.js')
+      const vis = await getVisibilityScope()
+      keep = vis ? (b => scopeIncludesRecord(vis, b.salesName, b)) : null
+    } catch { keep = null }
+    if (keep) bookings = bookings.filter(keep)
     bookings = bookings.filter(b => !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status))
     bookings.forEach(b => { if (!b.pdItems) b.pdItems = buildItems() })
     render()
@@ -70,8 +78,8 @@ export default async function PreDeliveryPage(container) {
     const pending = bookings.filter(isPending).length
     const ready = bookings.filter(b => b.pdReady).length
     const today = todayBangkok()
-    const prep = deliveryPrepRows(allBookings, { today, ahead: 14 })
-    const after = afterDeliveryRows(allBookings, { today })
+    const prep = deliveryPrepRows(allBookings, { today, ahead: 14, keep })
+    const after = afterDeliveryRows(allBookings, { today, keep })
 
     container.innerHTML =
       '<div class="page-content animate-slide">' +
@@ -137,7 +145,7 @@ export default async function PreDeliveryPage(container) {
   function renderSteps(wrap) {
     const today = todayBangkok()
     const isAfter = filter === 'after'
-    const { steps, rows } = isAfter ? afterDeliveryRows(allBookings, { today }) : deliveryPrepRows(allBookings, { today, ahead: 14 })
+    const { steps, rows } = isAfter ? afterDeliveryRows(allBookings, { today, keep }) : deliveryPrepRows(allBookings, { today, ahead: 14, keep })
     if (!steps.length) {
       wrap.innerHTML = '<div class="empty-state" style="padding:40px 16px"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีข้อมูลขั้นตอนใน Sheet</div>' +
         '<div class="empty-desc">ช่อง ' + (isAfter ? 'จดทะเบียน / ป้ายขาว / ส่งมอบ DMS' : 'Allocate / แจ้งประกัน / เลขรับแจ้ง / ป้ายแดง') + ' ยังว่างทุกใบ — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet ที่หน้าลูกค้า</div></div>'

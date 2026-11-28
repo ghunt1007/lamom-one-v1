@@ -26,6 +26,7 @@ import { SB_CSS, statusBoardHtml } from '../utils/statusBoardView.js'
 import { computeDeliveryForecast, loadDeliveryExtras } from '../utils/deliveryForecastData.js'
 import { DFC_CSS, heroHtml as deliveryHeroHtml } from '../utils/deliveryForecastView.js'
 import { bookingPace, paceNote } from '../utils/bookingPace.js'
+import { deliveryPrepRows } from '../utils/deliveryPrep.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
 function ymLabel(ym) {
@@ -1536,6 +1537,13 @@ export default async function DashboardPage(container) {
     // คาดการณ์ส่งมอบ: ใช้ใบจองสดของหน้านี้ + รถ/ใบสั่งรถ/เป้า (โหลดเพิ่มครั้งเดียว) — เดือนปัจจุบันเสมอ
     let dlvExtras = null
     loadDeliveryExtras({ vehicles }).then(x => { if (container.__routerGen === myGen) { dlvExtras = x; renderDeliveryForecast() } }).catch(() => {})
+    // (v1.0.1561) แถบเตรียมส่งมอบ: รถใน 14 วันที่ยังขาดขั้น / เลยกำหนด → แตะไปหน้าเตรียมส่งมอบ (ซ่อนถ้า Sheet ยังไม่มีข้อมูลขั้น)
+    function prepStrip() {
+      let p
+      try { p = deliveryPrepRows(bookings, { today: todayBangkok(), ahead: 14 }) } catch { return '' }
+      if (!p.steps.length || !p.rows.length) return ''
+      return `<a href="/crm/predelivery" data-link id="dash-prep" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${p.late.length ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🧾 เตรียมส่งมอบ ${p.rows.length} คัน (14 วัน) · ${p.incomplete.length ? `ยังขาดขั้น <b style="color:var(--warning)">${p.incomplete.length}</b>` : '✅ ครบทุกคัน'}${p.late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${p.late.length}</b>` : ''} →</a>`
+    }
     function renderDeliveryForecast() {
       const el = document.getElementById('dlvfc-body')
       if (!el || !dlvExtras) return
@@ -1544,6 +1552,7 @@ export default async function DashboardPage(container) {
       let ifc = null
       try { ifc = incomeForecast({ bookings, today: todayBangkok(), fc }) } catch { ifc = null }
       el.innerHTML = deliveryHeroHtml(fc, { link: true }) + (ifc && ifc.moreCars > 0 ? `<a href="/crm/sales-income" data-link id="dash-ifc" title="${escHtml(incomeForecastNote(ifc))}" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border-subtle);font-size:0.8rem;color:var(--text);text-decoration:none">💰 คาดรายได้สิ้นเดือน <b style="color:var(--accent)">≈ ${formatCurrency(ifc.expected)}</b> <span style="color:var(--text-muted)">(${formatCurrency(ifc.low)}–${formatCurrency(ifc.high)})</span></a>` : '')
+        + prepStrip()
         + `<a href="/analytics/forecast" data-link id="dash-fhub" style="display:inline-block;margin-top:8px;font-size:0.76rem;color:var(--primary);text-decoration:none;font-weight:600">🔮 ดูคาดการณ์ทุกเรื่อง (ยอดจอง · ลูกค้าใหม่ · เดือนหน้า) →</a>`
       // (v1.0.1411) ส่งต่อให้กระดานสถานะ: แต่ละสถานะคาดว่าส่งได้เดือนนี้กี่คัน
       const m = new Map(); (fc.items || []).forEach(i => m.set(i.status, (m.get(i.status) || 0) + i.p))
