@@ -57,3 +57,14 @@ describe('v1.0.1090 LAMI gaps', () => {
     expect(monthBriefText(st)).not.toContain('🚘')
   })
 })
+
+describe('tdNoBook uses customer links (v1.0.1653)', () => {
+  it('skips drivers whose customer record is already booked', () => {
+    const drives = [{ customerName: 'สมชาย', phone: '0811111111', date: '2026-11-20' }, { customerId: 'c2', customerName: 'มานี', date: '2026-11-21' }, { customerName: 'ปิติ', phone: '0899999999', date: '2026-11-22' }]
+    const customers = [{ id: 'c1', firstName: 'สมชาย', phone: '081-111-1111', bookingId: 'b1' }, { id: 'c2', firstName: 'มานี', stage: 'delivered' }, { id: 'c3', firstName: 'ปิติ', stage: 'lead' }]
+    const r = tdNoBookAnswer(drives, [], { today: '2026-11-28', range: 30, customers })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('ปิติ')
+    expect(tdNoBookAnswer(drives.slice(0, 2), [], { today: '2026-11-28', customers }).text).toContain('ทดลองขับใน 30 วันล่าสุด')
+  })
+})
