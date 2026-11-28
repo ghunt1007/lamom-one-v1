@@ -1382,6 +1382,10 @@ export function teamBoardText(bookings = [], today, teamTargets = []) {
   const top = board.slice(0, 15)
   return [text, '🏆 อันดับเซลส์เดือนนี้', ...top.map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`), ...(board.length > top.length ? [`…และอีก ${board.length - top.length} คน`] : [])].join('\n')
 }
+// (v1.0.1627) ทุกคันที่ส่งมอบยังไม่กรอกรายได้ → อย่าแสดง "0 บาท" (กฎ: ไม่มีข้อมูลบอกตรงๆ ไม่ใช่ ฿0)
+export function incomeOrMissing(amount, delivered, missing) {
+  return amount === 0 && delivered > 0 && missing >= delivered ? 'ยังไม่มีข้อมูล (ยังไม่กรอกรายได้ในใบจอง)' : fmtBaht(amount)
+}
 export const DLVFC_BOOKING_FIELDS = ['status', 'bookingDate', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'price', 'deleted']
 // คำตอบ LINE "คาดการณ์ส่งมอบ": seller ว่าง = ทั้งร้าน (มีเป้าทีม) · มี seller = เฉพาะใบของคนนั้น + ใบที่ควรเร่ง (ชื่อลูกค้า ส่งให้เซลส์เจ้าของเท่านั้น)
 // (v1.0.1413) คำสั่ง LINE "ลุ้น": ใบที่โอกาสส่งทันเดือนนี้ 15–74% + ขั้นต่อไปที่ต้องทำ (ชื่อต้นลูกค้า)
@@ -1623,10 +1627,10 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
         : '  ทำได้ครบเป้าแล้ว! 🎉')
   }
   lines.push('',
-    `💰 รายได้เดือนนี้: ${fmtBaht(revMonth)}`,
+    `💰 รายได้เดือนนี้: ${incomeOrMissing(revMonth, dlvMonth.length, noIncomeMonth)}`,
     noIncomeMonth ? `  ⚠️ ยังไม่กรอกรายได้ ${noIncomeMonth} จาก ${dlvMonth.length} คันที่ส่งมอบเดือนนี้` : null,
     incomeForecastReportLine(bookings, today),
-    `💰 รายได้ปีนี้: ${fmtBaht(revYear)}`)
+    `💰 รายได้ปีนี้: ${incomeOrMissing(revYear, dlvYear.length, dlvYear.filter(b => !income(b)).length)}`)
   if (sellerLines.length) lines.push('', '👤 ทีมขาย (เดือนนี้)', ...sellerLines)
   lines.push('', `❌ ถอนจองเดือนนี้: ${cancelMonth} คัน | ปีนี้: ${cancelYear} คัน`,
     ...(cancelTodayList.length ? [`  วันนี้ ${cancelTodayList.length} คัน:`, ...cancelTodayList.slice(0, 5).map(b => `  • ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''} · ${(b.salesName || '').trim() || '(ไม่ระบุ)'}${b.cancelReason ? ` — ${String(b.cancelReason).trim().slice(0, 60)}` : ''}`)] : []),
@@ -2155,7 +2159,7 @@ export function buildWeeklyReport(data, { today }) {
   const medals = ['🥇', '🥈', '🥉']
   const sellerLines = Object.entries(sellers)
     .sort(([, a], [, b]) => b.dlv - a.dlv || b.inc - a.inc || b.bk - a.bk)
-    .map(([n, v], i) => `  ${medals[i] || '•'} ${n}: ส่งมอบ ${v.dlv} · จอง ${v.bk} · รายได้ ${fmtBaht(v.inc)}`)
+    .map(([n, v], i) => `  ${medals[i] || '•'} ${n}: ส่งมอบ ${v.dlv} · จอง ${v.bk}${v.inc ? ` · รายได้ ${fmtBaht(v.inc)}` : v.dlv ? ' · รายได้ยังไม่กรอก' : ''}`)
 
   // ช่องทาง: Lead ใหม่สัปดาห์ที่แล้วมาจากไหน + 90 วันล่าสุดช่องทางไหนปิดเป็นใบจองได้ดีที่สุด (ต้องมีอย่างน้อย 3 ราย)
   const srcName = c => SOURCE_LABELS[c.source] || SOURCE_LABELS.other
@@ -2252,7 +2256,7 @@ export function buildWeeklyReport(data, { today }) {
     srcWeekLine ? `    มาจาก: ${srcWeekLine}` : null,
     `📋 จองใหม่: ${cur.booked} คัน (${diff(cur.booked, prev.booked)})`,
     `✅ ส่งมอบ: ${cur.delivered} คัน (${diff(cur.delivered, prev.delivered)})`,
-    `💰 รายได้: ${fmtBaht(cur.income)} (${diffBaht(cur.income, prev.income)})`,
+    cur.income === 0 && cur.delivered > 0 && cur.missing >= cur.delivered ? `💰 รายได้: ยังไม่มีข้อมูล (ยังไม่กรอกรายได้ในใบจอง)` : `💰 รายได้: ${fmtBaht(cur.income)} (${diffBaht(cur.income, prev.income)})`,
     cur.missing ? `  ⚠️ ยังไม่กรอกรายได้ ${cur.missing} คัน — ตัวเลขจริงสูงกว่านี้` : null,
     `❌ ถอนจอง: ${cur.cancelled} คัน (${diff(cur.cancelled, prev.cancelled)})`,
     cancelWhy ? `    เหตุผล: ${cancelWhy}` : null,
@@ -2663,7 +2667,7 @@ export function myStatsText(data, name, today, goal = null) {
     `📊 ยอดของคุณ${TH[m - 1]} ${y + 543}`,
     goal?.target ? `🎯 เป้าส่งมอบ: ${goal.done}/${goal.target} คัน (${Math.round(goal.done / goal.target * 100)}%)${goal.done >= goal.target ? ' ถึงเป้าแล้ว! 🎉' : ''}` : null,
     goal?.bonus?.length ? goal.bonus.join('\n') : null,
-    `✅ ส่งมอบ: ${dlv.length} คัน · 💰 รายได้ ${fmtBaht(income)}${missing ? ` (ยังไม่กรอกรายได้ ${missing} คัน)` : ''}`,
+    `✅ ส่งมอบ: ${dlv.length} คัน · 💰 รายได้ ${income === 0 && missing && missing >= dlv.length ? `ยังไม่กรอก (${missing} คัน)` : `${fmtBaht(income)}${missing ? ` (ยังไม่กรอกรายได้ ${missing} คัน)` : ''}`}`,
     `📋 จองใหม่: ${booked} คัน${cancelled ? ` · ❌ ถอนจอง ${cancelled} คัน` : ''}`,
     `🚗 ใบจองที่ยังไม่ส่งมอบ: ${pending} คัน`,
     myComForecastLine(mine, today),
