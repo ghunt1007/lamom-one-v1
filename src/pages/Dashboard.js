@@ -984,7 +984,10 @@ export default async function DashboardPage(container) {
         { icon: '📝', label: 'จองใหม่', val: `${cur.booked}<small>คัน</small>`, d: delta(cur.booked, prev.booked), sub: `${cmp}: ${prev.booked} คัน${paceSub}`, sp: spark(series('booked'), 'primary'), color: 'primary', drill: 'booked' },
         { icon: '✅', label: 'ส่งมอบ', val: `${cur.delivered}<small>คัน</small>`, d: delta(cur.delivered, prev.delivered), sub: `${cmp}: ${prev.delivered} คัน`, sp: spark(series('delivered'), 'success'), color: 'success', drill: 'delivered' },
         { icon: '💰', label: 'มูลค่าจอง', val: money(cur.value), d: delta(cur.value, prev.value), sub: `${cmp}: ${moneyTxt(prev.value)}`, sp: spark(series('value'), 'accent'), color: 'accent', drill: 'value' },
-        { icon: '📈', label: 'Margin', val: money(cur.margin), d: delta(cur.margin, prev.margin), sub: `${cmp}: ${moneyTxt(prev.margin)}`, sp: spark(series('margin'), 'warning'), color: 'warning', drill: 'margin' },
+        // (v1.0.1641) มีใบจองแต่ยังไม่มีใบไหนกรอก Margin → แสดง — แทน ฿0 (ไม่มีข้อมูล ≠ ศูนย์)
+        cur.margin === 0 && cur.booked > 0
+          ? { icon: '📈', label: 'Margin', val: '—', d: '', sub: 'ยังไม่กรอกในใบจอง', sp: '', color: 'warning', drill: 'margin' }
+          : { icon: '📈', label: 'Margin', val: money(cur.margin), d: delta(cur.margin, prev.margin), sub: `${cmp}: ${moneyTxt(prev.margin)}`, sp: spark(series('margin'), 'warning'), color: 'warning', drill: 'margin' },
         { icon: '⏳', label: 'ค้างส่งมอบ', val: `${open.length}<small>คัน</small>`, d: '', sub: 'รวมทุกเดือน · ' + moneyTxt(open.reduce((s, b) => s + (Number(b.price) || 0), 0)), sp: '', color: 'info', drill: 'open' },
         { icon: '🧲', label: 'Lead ใหม่', val: `${leadsCur}<small>ราย</small>`, d: delta(leadsCur, leadsPrev), sub: `${cmp}: ${leadsPrev} ราย${leadSub}`, sp: spark(back.map(ms => leadsInRange(ms).length), 'danger'), color: 'danger', nav: '/crm/leads' },
       ]
@@ -1284,7 +1287,7 @@ export default async function DashboardPage(container) {
               <div class="dash-board-main">
                 <div class="dash-board-top"><b>${escHtml(r.name)}</b><span style="white-space:nowrap">✅ ${r.delivered} · 📝 ${r.booked}</span></div>
                 <div class="dash-board-bar"><span style="width:${Math.max(4, Math.round((r.delivered * 1000 + r.booked) / top * 100))}%"></span></div>
-                <div class="dash-board-sub">รายได้ ${formatCurrency(r.income)} · มูลค่าจอง ${moneyTxt(r.value)}</div>
+                <div class="dash-board-sub">${r.delivered ? `รายได้ ${formatCurrency(r.income)}` : 'ยังไม่มีส่งมอบ'}${r.value ? ` · มูลค่าจอง ${moneyTxt(r.value)}` : ''}</div>
               </div>
             </div>`).join('')}</div>` : `<div style="font-size:0.78rem;color:var(--text-muted);padding:6px 0;text-align:center">ยังไม่มีข้อมูลเดือนนี้</div>`
         }
