@@ -84,3 +84,12 @@ it('polite words stripped before instant parsers (v1.0.1600)', () => {
   expect(pos('นัดพรุ่งนี้')).toMatchObject({ kind: 'apptday', day: 'tomorrow' })
   expect(pos('นัดคุณสมชายพรุ่งนี้ 10 โมง')).toBeNull()
 })
+it('film column missing list (v1.0.1601)', () => {
+  expect(bookingYnColumn('รถที่ยังไม่ได้ติดฟิล์ม')).toMatchObject({ f: 'film', missing: true })
+  expect(bookingYnColumn('ยังไม่ได้ติดตามลูกค้า')).toBeNull()
+  const spec = parseBookingListSpec('คันไหนยังไม่ติดฟิล์ม')
+  expect(spec?.ynCol?.f).toBe('film')
+  expect(bookingTargets({ customers: [{ id: 'c1', bookingId: 'b1' }], bookings: [{ id: 'b1', status: 'รอรถ' }], today: '2026-11-29', spec })).toMatchObject({ unused: true })
+  const r = bookingTargets({ customers: [{ id: 'c1', bookingId: 'b1' }, { id: 'c2', bookingId: 'b2' }], bookings: [{ id: 'b1', status: 'รอรถ' }, { id: 'b2', status: 'รอรถ', film: '3M 60%' }], today: '2026-11-29', spec })
+  expect(r.list.length).toBe(1)
+})
