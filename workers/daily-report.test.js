@@ -1907,8 +1907,8 @@ describe('journeyWeekLine (v1.0.1585)', () => {
 describe('LINE natural questions (v1.0.1592)', () => {
   it('falls back to the LAMI parser for prep/plate/journey/delivery', async () => {
     const { parseLineCommand } = await import('./daily-report.js')
-    expect(parseLineCommand('ใครยังไม่ได้เลขรับแจ้ง')).toEqual({ type: 'prep', focus: 'เลขรับแจ้ง' })
-    expect(parseLineCommand('คันไหนยังไม่ทำป้ายแดง')).toEqual({ type: 'prep', focus: 'ทำป้ายแดง' })
+    expect(parseLineCommand('ใครยังไม่ได้เลขรับแจ้ง')).toMatchObject({ type: 'prep', focus: 'เลขรับแจ้ง' })
+    expect(parseLineCommand('คันไหนยังไม่ทำป้ายแดง')).toMatchObject({ type: 'prep', focus: 'ทำป้ายแดง' })
     expect(parseLineCommand('ป้ายแดง')).toEqual({ type: 'prep', focus: 'ทำป้ายแดง' })
     expect(parseLineCommand('ตัวถัง')).toEqual({ type: 'prep', focus: 'เลขตัวถัง' })
     expect(parseLineCommand('สายชาร์จ')).toEqual({ type: 'prep', focus: 'เบิกสายชาร์จ' })
@@ -2017,5 +2017,12 @@ describe('v1.0.1627 no ฿0 when income not keyed', () => {
     expect(incomeOrMissing(0, 4, 4)).toContain('ยังไม่มีข้อมูล')
     expect(incomeOrMissing(0, 0, 0)).toBe('0 บาท')
     expect(incomeOrMissing(50000, 4, 2)).toBe('50,000 บาท')
+  })
+})
+
+describe('v1.0.1633 LINE prep for one customer', () => {
+  it('keeps the sentence for name lookup', () => {
+    expect(parseLineCommand('สมหญิง แจ้งประกันหรือยัง')).toEqual({ type: 'prep', focus: 'แจ้งประกัน', q: 'สมหญิง แจ้งประกันหรือยัง' })
+    expect(parseLineCommand('แจ้งประกัน')).toEqual({ type: 'prep', focus: 'แจ้งประกัน' })
   })
 })
