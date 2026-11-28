@@ -60,3 +60,11 @@ it('refund + new leads never called (v1.0.1591)', () => {
   expect(parseBookingListSpec('ใบจองไหนยังไม่วางมัดจำ').noDeposit).toBe(true)
   expect(parseListSpec('ลีดใหม่ที่ยังไม่ได้โทร')).toMatchObject({ never: true, newToday: false })
 })
+import { normalizeQuery } from './queryNormalize.js'
+it('Thai typo normalisation (v1.0.1598)', () => {
+  expect(normalizeQuery('เลขรับเเจ้งได้ยัง')).toBe('เลขรับแจ้งได้ยัง')
+  expect(normalizeQuery('ส่งมอบพรุ้งนี้')).toBe('ส่งมอบพรุ่งนี้')
+  expect(normalizeQuery('มีรถพร้อมขายไม')).toBe('มีรถพร้อมขายไหม')
+  expect(normalizeQuery('ไม่มีใคร')).toBe('ไม่มีใคร')
+  expect(pos(normalizeQuery('ส่งมอบพรุ้งนี้'))).toMatchObject({ kind: 'delivery', day: 'tomorrow' })
+})
