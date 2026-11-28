@@ -1791,7 +1791,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     .filter(b => b.status !== 'ส่งมอบแล้ว' && !CANCELLED_STATUSES.includes(b.status) && /^\d{4}-\d{2}-\d{2}/.test(b.deliveryDate || ''))
     .forEach(b => {
       const inDays = dayNum(b.deliveryDate.slice(0, 10)) - dayNum(today)
-      if (inDays === 0 || inDays === 1) person(b.salesName).deliver.push({ name: b.custName || 'ลูกค้า', model: b.model, time: b.deliveryTime, inDays })
+      // (v1.0.1640) แนบขั้นเตรียมส่งมอบที่ยังขาดของคันนั้น (แจ้งประกัน/เลขรับแจ้ง/ป้ายแดง …) ให้เห็นในบรรทัดเดียว
+      if (inDays === 0 || inDays === 1) person(b.salesName).deliver.push({ name: b.custName || 'ลูกค้า', model: b.model, time: b.deliveryTime, inDays, miss: prepMissingFor(b, data.bookings) })
     })
   // รถพร้อมส่ง (รอส่งมอบ/ตัดตัวเลขแล้ว) แต่ยังไม่ได้นัดวันส่งมอบ หรือวันนัดผ่านไปแล้ว (เกณฑ์เดียวกับ src/utils/myDay.js)
   alive(data.bookings)
@@ -1858,7 +1859,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.line.length) out.push(`  💬 ลูกค้าทัก LINE รอตอบ: ${p.line.length} ราย`, ...list(p.line.map(x => `${x.name}${x.text ? ` · "${x.text}"` : ''}`)))
       if (p.deliver.length) {
         p.deliver.sort((a, b) => a.inDays - b.inDays || String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}`)))
+        out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}${d.miss?.length ? ` · ⛔ ยังขาด ${d.miss.join(', ')}` : ''}`)))
       }
       if (p.unsched.length) {
         out.push(`  📆 รถพร้อมส่งแต่ยังไม่นัดวันส่งมอบ: ${p.unsched.length} คัน`, ...list(p.unsched.map(d => `${d.name}${d.model ? ` (${d.model})` : ''}${d.missed ? ' · เลยวันนัดแล้ว' : ''}`)))

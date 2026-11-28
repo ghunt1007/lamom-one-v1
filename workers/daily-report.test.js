@@ -2043,3 +2043,15 @@ describe('v1.0.1637 LINE short aliases', () => {
     expect(parseLineCommand('สรุปเดือนนี้').type).toBe('mystats')
   })
 })
+
+describe('v1.0.1640 morning delivery lines show missing prep', () => {
+  it('appends ⛔ ยังขาด for tomorrow deliveries', () => {
+    const bookings = [
+      { salesName: 'เอ', custName: 'ลูกค้า ก', model: 'S07', status: 'รอส่งมอบ', deliveryDate: '2026-11-30', insuranceNotified: 'Y', redPlateDone: '' },
+      { salesName: 'บี', custName: 'ลูกค้า ข', status: 'รอส่งมอบ', deliveryDate: '2026-12-20', insuranceNotified: 'N', redPlateDone: 'Y' },
+    ]
+    const secs = buildMorningSections({ bookings, customers: [], followups: [] }, { today: '2026-11-29' })
+    const t = secs.map(x => x.text).join('\n')
+    expect(t).toContain('พรุ่งนี้ · ลูกค้า ก (S07) · ⛔ ยังขาด')
+  })
+})
