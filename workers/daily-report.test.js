@@ -1918,6 +1918,8 @@ describe('LINE natural questions (v1.0.1592)', () => {
     expect(parseLineCommand('นัดพรุ่งนี้')).toEqual({ type: 'tomorrow' })
     expect(parseLineCommand('ทดลองขับพรุ่งนี้')).toEqual({ type: 'testdrive', day: 'tomorrow' })
     expect(parseLineCommand('ทดลองขับ')).toEqual({ type: 'testdrive', day: 'today' })
+    expect(parseLineCommand('เข้าศูนย์พรุ่งนี้')).toEqual({ type: 'service', day: 'tomorrow' })
+    expect(parseLineCommand('รออะไหล่')).toEqual({ type: 'service', day: 'today', parts: true })
     expect(parseLineCommand('คอขวดอยู่ตรงไหน')).toEqual({ type: 'journeyslow' })
     expect(parseLineCommand('ส่งมอบพรุ่งนี้')).toEqual({ type: 'deliveries' })
     expect(parseLineCommand('ทะเบียนค้างกี่คัน')).toEqual({ type: 'plate' })

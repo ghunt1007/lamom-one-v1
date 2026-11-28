@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -697,6 +697,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(serviceJobsAnswer(jobs, todayBangkok()))
         } catch { reply = '⚠️ ดึงงานซ่อมไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'service') {
+      // (v1.0.1609) นัดเข้าศูนย์วันนี้/พรุ่งนี้ + งานซ่อมที่ยังไม่คืน · "รออะไหล่" = เฉพาะงานรออะไหล่ (คำตอบเดียวกับ LAMI)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const [ap, jobs] = await Promise.all([
+            cmd.parts ? Promise.resolve([]) : runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'deleted']),
+            runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'custName', 'plate', 'model', 'createdAt', 'techName', 'deleted']),
+          ])
+          reply = clipLine(serviceAnswer(ap, jobs, { today: todayBangkok(), day: cmd.day, parts: !!cmd.parts }).text)
+        } catch { reply = '⚠️ ดึงนัดเข้าศูนย์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'leads') {
       // (v1.0.1290) ลีดที่ยังไม่มีใครติดต่อ — เซลส์เห็นของตัวเอง + ลีดที่ยังไม่มีผู้ดูแล / เจ้าของเห็นทั้งหมด · คนอื่นพิมพ์ = ข้อความปกติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -967,6 +980,11 @@ export function parseLineCommand(text) {
   if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
   // (v1.0.1279) ทีมงานดูงานศูนย์บริการ (กำลังซ่อม/รออะไหล่/เสร็จรอรับ)
   if (/^(?:งานซ่อม|งานศูนย์|ใบงาน|jobs)$/i.test(t.replace(/\s+/g, ''))) return { type: 'jobs' }
+  // (v1.0.1609) "เข้าศูนย์" / "เข้าศูนย์พรุ่งนี้" / "นัดศูนย์สัปดาห์นี้" / "รออะไหล่"
+  { const u = t.replace(/\s+/g, '')
+    if (/^(?:รถ)?รออะไหล่$/.test(u)) return { type: 'service', day: 'today', parts: true }
+    const m = u.match(/^(?:รถ)?(?:นัด)?(?:เข้าศูนย์|ศูนย์|ซ่อม|เซอร์วิส|เช็คระยะ)(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/)
+    if (m) return { type: 'service', day: { พรุ่งนี้: 'tomorrow', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
   if (/^(?:ลีด|ลีดใหม่|ลีดค้าง|leads?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'leads' }
   if (/^(?:ครบระยะ|รถครบระยะ|due)$/i.test(t.replace(/\s+/g, ''))) return { type: 'due' }
   // (v1.0.1608) "ทดลองขับ" / "ทดลองขับพรุ่งนี้" / "เทสไดรฟ์สัปดาห์นี้"
@@ -2292,6 +2310,7 @@ export const LINE_HELP_TEXT = [
   '• งาน — ดูงานค้างของคุณตอนนี้',
   '• พรุ่งนี้ — ดูนัด/ส่งมอบ/ทดลองขับของพรุ่งนี้',
   '• ทดลองขับ / ทดลองขับพรุ่งนี้ / ทดลองขับสัปดาห์นี้ — นัดทดลองขับ (เซลส์เห็นของตัวเอง)',
+  '• เข้าศูนย์ / เข้าศูนย์พรุ่งนี้ — นัดเข้าศูนย์ + งานซ่อมที่ยังไม่คืน · รออะไหล่ — งานที่รออะไหล่',
   '• ยอด — ดูยอดส่งมอบ/รายได้/จองของคุณเดือนนี้',
   '• รอรถ — ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่',
   '• หา 0812345678 / หา สมชาย — ค้นหาลูกค้า',
