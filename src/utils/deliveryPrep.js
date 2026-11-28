@@ -46,7 +46,9 @@ export function lateSteps(b, steps, days) {
 }
 export const dueText = s => s.due === 0 ? 'ก่อนส่งมอบ' : `ก่อนส่ง ${s.due} วัน`
 // ป้ายทีละขั้น (สำหรับแสดงเป็นชิปในหน้าเตรียมส่งมอบ)
-export function stepFlags(b, steps) { return (steps || []).map(s => ({ f: s.f, label: s.label, done: stepDone(b, s), at: isDate(b?.stepDates?.[s.f]) ? String(b.stepDates[s.f]).slice(0, 10) : '' })) }
+// (v1.0.1642) ขั้นที่เป็นข้อความ (เลขรับแจ้ง/เลขตัวถัง/ป้ายขาว) → val = ค่าที่กรอก (ตัวถังแสดง 6 ตัวท้าย) ให้เห็นเลขบนชิปเลย
+const stepVal = (b, s) => { if (s.yn) return ''; const v = String(b?.[s.f] ?? '').trim(); if (!v || v === '-' || /^(?:Y|YES|TRUE|✓)$/i.test(v)) return ''; return s.f === 'vin' ? '…' + v.slice(-6) : v.length > 14 ? v.slice(0, 13) + '…' : v }
+export function stepFlags(b, steps) { return (steps || []).map(s => ({ f: s.f, label: s.label, done: stepDone(b, s), at: isDate(b?.stepDates?.[s.f]) ? String(b.stepDates[s.f]).slice(0, 10) : '', val: stepDone(b, s) ? stepVal(b, s) : '' })) }
 // นับว่าแต่ละขั้นขาดกี่คัน → ใช้ทำปุ่มกรอง "ยังไม่แจ้งประกัน 3"
 export function missingCounts(rows = []) {
   const c = {}
@@ -156,7 +158,7 @@ export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v 
   const late = after ? (since == null ? [] : steps.filter(x => x.dueAfter != null && since > x.dueAfter && !stepDone(b, x)).map(x => x.label)) : lateSteps(b, steps, days)
   const flags = stepFlags(b, steps)
   const done = flags.filter(x => x.done).length
-  const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}${x.done && x.at ? ' ' + dmy(x.at).slice(0, 5) : ''}</span>`
+  const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}${x.val ? ' ' + esc(x.val) : ''}${x.done && x.at ? ' ' + dmy(x.at).slice(0, 5) : ''}</span>`
   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">${after ? '📄 งานหลังส่งมอบ' : '🧾 ขั้นเตรียมส่งมอบ'} ${done}/${flags.length}${late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${late.length}</b>` : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${flags.map(chip).join('')}</div></div>`
 }
 
