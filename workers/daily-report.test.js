@@ -2063,3 +2063,11 @@ describe('LINE fallbacks (v1.0.1644)', () => {
     expect(parseLineCommand('ยังไม่ได้ allocate')).toMatchObject({ type: 'prep', focus: 'Allocate' })
   })
 })
+
+describe('LINE board/mystats aliases (v1.0.1645)', () => {
+  it('maps seller-ranking and sales phrases', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    for (const q of ['ยอดจองเซลส์', 'ใครจองเยอะสุด', 'ยอดจองรายเซลส์', 'ใครส่งมอบมากสุด']) expect(parseLineCommand(q)).toEqual({ type: 'board' })
+    for (const q of ['ยอดขายเดือนนี้', 'ยอดขาย', 'ยอดจองเดือนนี้']) expect(parseLineCommand(q)).toEqual({ type: 'mystats' })
+  })
+})
