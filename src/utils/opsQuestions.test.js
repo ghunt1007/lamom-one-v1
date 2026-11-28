@@ -336,3 +336,7 @@ describe('v1.0.1636 delivered-this-month and LINE chats phrasing', () => {
     expect(parseOpsSpec('ใครทักไลน์มาบ้าง')?.kind).toBe('line')
   })
 })
+
+describe('v1.0.1638 red plate expiry', () => {
+  it('routes to plate list', () => { expect(parseOpsSpec('ป้ายแดงหมดอายุ')).toEqual({ kind: 'plate' }) })
+})
