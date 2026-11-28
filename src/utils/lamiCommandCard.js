@@ -525,7 +525,18 @@ export async function loadOpsAnswer(q, customersPromise) {
     const ids = new Set((customers || []).filter(c => c && !c.deleted && mine(c.assignedTo, c)).map(c => c.id))
     const date = oq.apptDate(today, spec)
     const fuDue = fus.filter(x => x && !x.deleted && x.status === 'pending' && ids.has(x.customerId) && String(x.dueDate || '').slice(0, 10) === date).length
-    res = oq.apptDayAnswer(appts.filter(a => mine(a.salesperson, a)), drives.filter(t => mine(t.staff, t)), { today, day: spec.day, wd: spec.wd, next: spec.next, fuDue })
+    let ap = appts.filter(a => mine(a.salesperson, a)), dr = drives.filter(t => mine(t.staff, t)), seller = ''
+    // (v1.0.1630) "วิภามีนัดอะไรพรุ่งนี้" → เฉพาะของคนนั้น (ภายในสิทธิ์ที่เห็น)
+    if (spec.who) {
+      const { findSeller } = await import('./monthBrief.js')
+      seller = findSeller(q, [...ap.map(a => a.salesperson), ...dr.map(t => t.staff), ...(customers || []).filter(c => c && mine(c.assignedTo, c)).map(c => c.assignedTo)])
+      if (!seller) res = { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${spec.who}" ในนัดหรือลูกค้าที่คุณดูได้ — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
+      else { const eq = n => String(n || '').trim() === seller; ap = ap.filter(a => eq(a.salesperson)); dr = dr.filter(t => eq(t.staff)) }
+    }
+    if (!res) {
+      const fuMine = seller ? fus.filter(x => x && !x.deleted && x.status === 'pending' && String(x.dueDate || '').slice(0, 10) === date && (customers || []).some(c => c && c.id === x.customerId && String(c.assignedTo || '').trim() === seller)).length : fuDue
+      res = oq.apptDayAnswer(ap, dr, { today, day: spec.day, wd: spec.wd, next: spec.next, fuDue: fuMine, seller })
+    }
   } else if (spec.kind === 'petty') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดเงินสดย่อยดูได้เฉพาะผู้บริหาร/บัญชี' }
     else res = oq.pettyAnswer(await listDocs('petty_cash', f, 'time', 'desc', 500).catch(() => []), { today })

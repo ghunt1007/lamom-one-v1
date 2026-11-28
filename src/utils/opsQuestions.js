@@ -176,6 +176,11 @@ export function parseOpsSpec(q) {
   // (v1.0.1619) "ฉันมีนัดอะไรบ้าง" / "รถที่ฉันต้องส่งมอบ" (ไม่ระบุวัน) → นัดวันนี้ / นัดส่งมอบ 7 วัน (ตามสิทธิ์ = ของตัวเอง)
   if (/^(?:ฉัน|ผม|หนู|เรา)\s*มี\s*นัด\s*(?:อะไร|ไหม|มั้ย|กี่)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: 'today' }
   if (/^(?:รถ|คัน)?\s*(?:ที่)?\s*(?:ฉัน|ผม|หนู|เรา)\s*(?:ต้อง|จะ)\s*ส่ง\s*มอบ\s*(?:มี)?\s*(?:อะไร|คันไหน|กี่คัน)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'delivery', day: 'week' }
+  // (v1.0.1630) "วิภามีนัดอะไรพรุ่งนี้" / "พรุ่งนี้วิภามีนัดอะไร" / "นัดของวิภาพรุ่งนี้" / "ฉันมีนัดอะไรพรุ่งนี้" → นัดวันนั้นของคนนั้น
+  { const m = s.match(/^(?:นัด\s*(?:ของ)?\s*(\S+?)\s*(วันนี้|พรุ่งนี้)|(วันนี้|พรุ่งนี้)?\s*(?:คุณ)?(\S+?)\s*มี\s*นัด\s*(?:ลูกค้า)?\s*(?:อะไร|กี่นัด|กี่|ไหม|มั้ย|ใคร)?\s*(?:บ้าง)?\s*(วันนี้|พรุ่งนี้)?)\s*(?:บ้าง)?$/)
+    const who = m && (m[1] || m[4]), day = m && (m[2] || m[3] || m[5])
+    if (who && day && !/^(?:ลูกค้า|ใคร|ทีม|ทุกคน|เซลส์|เซล|คน|โชว์รูม|ร้าน|วัน|ไหน)/.test(who) && !/ทดลองขับ|ลองขับ|ส่งมอบ|ศูนย์|ซ่อม/.test(s))
+      return /^(?:ฉัน|ผม|หนู|เรา|ตัวเอง)$/.test(who) ? { kind: 'apptday', day: day === 'พรุ่งนี้' ? 'tomorrow' : 'today' } : { kind: 'apptday', day: day === 'พรุ่งนี้' ? 'tomorrow' : 'today', who } }
   // (v1.0.1484) "ใครมีนัดวันเสาร์นี้" / "นัดลูกค้าวันจันทร์มีใครบ้าง" → วันนั้นที่จะถึง (รวมวันนี้)
   { const wd = weekdayOf(s)
     if (wd >= 0 && has(s, /นัด/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|^(?:เพิ่ม|บันทึก)/) && !(has(s, /^นัด/) && !has(s, /ใคร|กี่|บ้าง/)))
@@ -788,16 +793,17 @@ export function noModelAnswer(customers) {
 }
 
 // (v1.0.1126) นัดลูกค้าของวัน: นัดเข้าโชว์รูม + นัดทดลองขับ รวมกัน เรียงตามเวลา
-export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, fuDue = 0 }) {
+export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, fuDue = 0, seller = '' }) {
   const date = apptDate(today, { day, wd, next })
-  const dw = day === 'wd' ? dayWord(day, wd) + (date === today ? 'นี้ (วันนี้)' : '') : dayWord(day)
+  const dw = (day === 'wd' ? dayWord(day, wd) + (date === today ? 'นี้ (วันนี้)' : '') : dayWord(day))
+  const sw = seller ? ` · 👤 ${seller}` : ''
   const rows = [
     ...alive(appts).filter(a => ymd(a.date) === date && ['scheduled', 'confirmed', ''].includes(a.status || '')).map(a => ({ t: String(a.time || '').slice(0, 5), name: nm(a), what: '🏬 ' + (a.purpose || 'เข้าโชว์รูม'), staff: a.salesperson, phone: a.phone })),
     ...alive(drives).filter(t => ymd(t.date) === date && !['cancelled', 'canceled', 'no_show', 'noshow', 'completed', 'done'].includes(t.status)).map(t => ({ t: String(t.time || '').slice(0, 5), name: nm(t), what: '🚗 ทดลองขับ' + (t.model ? ' ' + t.model : ''), staff: t.staff, phone: t.phone })),
   ].sort((a, b) => (a.t || '99').localeCompare(b.t || '99'))
   const fu = fuDue ? `📞 นัดโทรติดตาม${date === today ? 'วันนี้' : dw}อีก ${fuDue} ราย — ถาม "${day === 'tomorrow' ? 'พรุ่งนี้ต้องตามใครบ้าง' : 'วันนี้ควรโทรหาใคร'}"` : ''
-  if (!rows.length) return { n: 0, text: [`📅 ${dw} (${dmy(date)}) ไม่มีนัดลูกค้าเข้าโชว์รูมหรือทดลองขับ`, fu].filter(Boolean).join('\n') }
-  return { n: rows.length, text: [`📅 นัดลูกค้า${dw} ${dmy(date)} — ${rows.length} นัด`,
+  if (!rows.length) return { n: 0, text: [`📅 ${dw} (${dmy(date)})${sw} ไม่มีนัดลูกค้าเข้าโชว์รูมหรือทดลองขับ`, fu].filter(Boolean).join('\n') }
+  return { n: rows.length, text: [`📅 นัดลูกค้า${dw} ${dmy(date)}${sw} — ${rows.length} นัด`,
     ...rows.slice(0, MAX).map(r => `• ${r.t ? r.t + ' ' : ''}${r.name} · ${r.what}${r.staff ? ' · 👤 ' + r.staff : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), ...more(rows.length), fu].filter(Boolean).join('\n') }
 }
 
