@@ -1,4 +1,5 @@
 import { CANCELLED_STATUSES } from './bookingStatus.js'
+import { prepMissingFor } from './deliveryPrep.js'
 // (v1.0.1302) คำสั่ง LINE "ส่งมอบ" — นัดส่งมอบรถ 7 วันข้างหน้า (วันนี้ถึงอีก 7 วัน) เรียงตามวัน/เวลา
 // + ใบจองที่เลยวันนัดส่งมอบแล้วแต่ยังไม่ส่งมอบ (ย้อนหลังไม่เกิน 14 วัน) ให้ตามต่อ
 // mine(b) = ใบจองของคนถาม (เซลส์: ของตัวเอง / เจ้าของ: ทั้งหมด) · ใบจองที่ไม่มีวันนัดส่งมอบ = ไม่นับ (ไม่เดา)
@@ -36,7 +37,9 @@ export function deliveryWeekAnswer(bookings = [], today, { mine = () => true, ma
         const label = d === today ? 'วันนี้' : d === iso(t0 + DAY) ? 'พรุ่งนี้' : WD[new Date(d + 'T00:00:00Z').getUTCDay()]
         lines.push(`📅 ${label} ${ddmm(d)}`)
       }
-      lines.push(`  - ${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${who(b)}${b.status ? ` (${b.status})` : ''}`)
+      // (v1.0.1568) + สถานที่ส่งมอบ และขั้นเตรียมส่งมอบที่ยังขาด (คันที่ส่งภายใน 3 วัน)
+      const miss = d <= iso(t0 + 3 * DAY) ? prepMissingFor(b, bookings) : []
+      lines.push(`  - ${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${who(b)}${b.status ? ` (${b.status})` : ''}${String(b.deliveryPlace || '').trim() ? ' 📍 ' + String(b.deliveryPlace).trim() : ''}${miss.length ? `\n    ⛔ ยังขาด: ${miss.join(', ')}` : ''}`)
       n++
     }
     if (upcoming.length > max) lines.push(`  …และอีก ${upcoming.length - max} คัน ดูทั้งหมดในหน้าใบจอง`)

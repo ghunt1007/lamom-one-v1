@@ -6,6 +6,7 @@ import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBooki
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate } from './format.js'
 import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
+import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
 import { statusBoard, STATUS_GROUPS } from './statusBoard.js'
 import { isDelivered } from './bookingStatus.js'
@@ -1683,7 +1684,10 @@ export function deliveryAnswer(bookings, { today, day = 'today', wd = -1, next =
     .sort((a, b) => ymd(a.deliveryDate).localeCompare(ymd(b.deliveryDate)) || String(a.deliveryTime || '').localeCompare(String(b.deliveryTime || '')))
   const when = day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : day === 'week' ? ` 7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'nextweek' ? `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})` : day === 'nextmonth' ? `เดือนหน้า (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
   if (!list.length) return { text: `🚗 ไม่มีนัดส่งมอบ${when}`, n: 0 }
-  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}`), ...more(list.length)].join('\n') }
+  // (v1.0.1568) + สถานที่ส่งมอบ (ช่องใน Sheet) และขั้นเตรียมส่งมอบที่ยังขาด สำหรับคันที่ส่งภายใน 3 วัน
+  const near = addDays(today, 3)
+  const prepLine = b => { if (ymd(b.deliveryDate) > near) return ''; const m = prepMissingFor(b, bookings); return m.length ? `\n   ⛔ ยังขาด: ${m.join(', ')}` : '' }
+  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${prepLine(b)}`), ...more(list.length)].join('\n') }
 }
 
 // ส่งมอบแล้วเดือนนี้แต่ยังไม่กรอกรายได้ (นิยามเดียวกับหน้างานวันนี้/รายงาน 18:00)
