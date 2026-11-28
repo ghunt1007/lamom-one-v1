@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -720,6 +720,27 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลการลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👥 ข้อมูลการลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ในหน้าการลาในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'late') {
+      // (v1.0.1624) ลงเวลาวันนี้/ทั้งเดือน — เจ้าของเท่านั้น (คำตอบเดียวกับ LAMI) · เซลส์ได้คำตอบว่าดูไม่ได้
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const today = todayBangkok()
+          const att = ['date', 'status', 'checkIn', 'staffId', 'staffName', 'name', 'deleted']
+          if (cmd.month) {
+            const rows = await runQuery(env, accessToken, 'attendance', null, null, 5000, att)
+            reply = clipLine(lateMonthAnswer(rows, { today }).text)
+          } else {
+            const [rows, staff, leaves] = await Promise.all([
+              runQuery(env, accessToken, 'attendance', null, null, 500, att, ['date', today]),
+              runQuery(env, accessToken, 'staff', null, null, 500, ['firstName', 'lastName', 'name', 'active', 'status', 'deleted']),
+              runQuery(env, accessToken, 'leave_requests', null, null, 3000, ['staff', 'from', 'to', 'status', 'deleted']),
+            ])
+            reply = clipLine(lateAnswer(rows, staff, leaves, { today }).text)
+          }
+        } catch { reply = '⚠️ ดึงข้อมูลลงเวลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ที่หน้า "ลงเวลา" ในแอป'
+      else otherMessage = true
     } else if (cmd.type === 'leads') {
       // (v1.0.1290) ลีดที่ยังไม่มีใครติดต่อ — เซลส์เห็นของตัวเอง + ลีดที่ยังไม่มีผู้ดูแล / เจ้าของเห็นทั้งหมด · คนอื่นพิมพ์ = ข้อความปกติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1013,6 +1034,10 @@ export function parseLineCommand(text) {
   // (v1.0.1610) "ใครลา" / "ลาพรุ่งนี้" / "ใครลาสัปดาห์นี้" / "คนลาเดือนนี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:ใคร|คน|พนักงาน)?ลา(?:งาน)?(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?(?:บ้าง)?$/)
     if (m) return { type: 'leave', day: { พรุ่งนี้: 'tomorrow', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
+  // (v1.0.1624) ลงเวลา: "ใครมาสาย" / "ลงเวลา" / "ใครยังไม่ลงเวลา" / "ขาดงาน" · "มาสายเดือนนี้" = รายคนทั้งเดือน
+  { const u = t.replace(/\s+/g, '')
+    if (/^(?:ใคร|คน)?(?:มาสาย|ขาดงาน|มาสายขาดงาน)(?:เดือนนี้|ทั้งเดือน)$/.test(u)) return { type: 'late', month: true }
+    if (/^(?:ใคร|คน)?(?:มาสาย|ขาดงาน|ยังไม่(?:ได้)?ลงเวลา|ยังไม่เข้างาน)(?:วันนี้)?(?:บ้าง)?$|^(?:ลงเวลา|ลงเวลาวันนี้|เข้างานวันนี้|ใครเข้างาน(?:วันนี้)?(?:บ้าง)?)$/.test(u)) return { type: 'late' } }
   // (v1.0.1608) "ทดลองขับ" / "ทดลองขับพรุ่งนี้" / "เทสไดรฟ์สัปดาห์นี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:นัด)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ว)์?|testdrive)(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/i)
     if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
@@ -2381,6 +2406,7 @@ export const LINE_HELP_TEXT = [
   '• ลีด — ลีด 3 วันล่าสุดที่ยังไม่มีใครติดต่อ',
   '• ครบระยะ — รถถึงกำหนดเช็คระยะที่ยังไม่ได้นัด',
   '• ไฟแนนซ์ — ใบจองที่ยังรอผลไฟแนนซ์/รอเซ็นสัญญา',
+  '• มาสาย — ใครมาสาย/ขาดงาน/ยังไม่ลงเวลาวันนี้ (เจ้าของ) · "มาสายเดือนนี้" รายคนทั้งเดือน',
   '• ไฟแนนซ์ไม่ผ่าน — ใบจองที่ไฟแนนซ์ปฏิเสธ ต้องยื่นเจ้าอื่น/ปรับดาวน์',
   '• ส่งมอบ — นัดส่งมอบรถ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน + ใบที่ลุ้นได้',

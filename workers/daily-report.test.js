@@ -1979,3 +1979,11 @@ describe('v1.0.1623 LINE finfail', () => {
     expect(parseLineCommand('ไฟแนนซ์').type).toBe('finwait')
   })
 })
+
+describe('v1.0.1624 LINE late', () => {
+  it('parses attendance commands', () => {
+    for (const q of ['ใครมาสาย', 'ลงเวลา', 'ใครยังไม่ลงเวลา', 'ขาดงานวันนี้']) expect(parseLineCommand(q), q).toEqual({ type: 'late' })
+    expect(parseLineCommand('มาสายเดือนนี้')).toEqual({ type: 'late', month: true })
+    expect(parseLineCommand('ลา').type).toBe('leave')
+  })
+})
