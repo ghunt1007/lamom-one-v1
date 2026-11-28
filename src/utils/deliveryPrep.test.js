@@ -379,3 +379,17 @@ describe('ถามขั้นรายคัน (v1.0.1647)', () => {
     expect(parseOpsSpec('ป้ายแดงคืนยัง')?.kind).toBe('plate')
   })
 })
+
+import { prepForQuestion } from './deliveryPrep.js'
+describe('ถามรายคันหลังส่งมอบ (v1.0.1648)', () => {
+  it('routes registration / white plate questions', () => {
+    expect(parseOpsSpec('คุณสมชาย จดทะเบียนยัง')).toEqual({ kind: 'prep', after: true, focus: 'จดทะเบียน' })
+    expect(parseOpsSpec('คุณสมชาย ได้ป้ายขาวยัง')).toEqual({ kind: 'prep', after: true, focus: 'ป้ายขาว' })
+    expect(parseOpsSpec('ใครยังไม่ได้ป้ายขาว')?.kind).toBe('plate')
+  })
+  it('answers the one car without printing Y', () => {
+    const bk = [{ id: 'z', status: 'ส่งมอบแล้ว', custName: 'สมชาย ใจดี', actualDeliveryDate: '2026-11-20', registration: 'Y', whitePlate: 'กข 1234' }]
+    expect(prepForQuestion(bk, 'สมชาย จดทะเบียนยัง', { today, focus: 'จดทะเบียน' }).text).toContain('✅ จดทะเบียนแล้ว\n')
+    expect(prepForQuestion(bk, 'สมชาย ได้ป้ายขาวยัง', { today, focus: 'ป้ายขาว' }).text).toContain('✅ ได้ป้ายขาวแล้ว: กข 1234')
+  })
+})
