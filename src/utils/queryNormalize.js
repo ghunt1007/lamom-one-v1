@@ -75,7 +75,8 @@ function fixTypos(s) {
 }
 
 export function normalizeQuery(q) {
-  const s = fixTypos(String(q ?? ''))
+  // (v1.0.1615) เลขไทย ๐–๙ → 0–9 ก่อนจับรูปประโยค ("ค้างเกิน ๓๐ วัน" · "S๐๗")
+  const s = fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))
   if (!ANY.test(s)) return s
   let out = s
   for (const [re, th] of MAP) out = out.replace(re, ` ${th} `)
