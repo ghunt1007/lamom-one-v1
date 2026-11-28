@@ -26,7 +26,7 @@ import { SB_CSS, statusBoardHtml } from '../utils/statusBoardView.js'
 import { computeDeliveryForecast, loadDeliveryExtras } from '../utils/deliveryForecastData.js'
 import { DFC_CSS, heroHtml as deliveryHeroHtml } from '../utils/deliveryForecastView.js'
 import { bookingPace, paceNote } from '../utils/bookingPace.js'
-import { deliveryPrepRows } from '../utils/deliveryPrep.js'
+import { deliveryPrepRows, afterDeliveryRows } from '../utils/deliveryPrep.js'
 import { journeyStuck } from '../utils/bookingJourney.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -1545,6 +1545,15 @@ export default async function DashboardPage(container) {
       // (v1.0.1593) + ใบจองค้างขั้นนานกว่าปกติของร้าน → แท็บ 🐢 ในหน้าเตรียมส่งมอบ
       let slowHtml = ''
       try { const js = journeyStuck(bookings, todayBangkok()); if (js.rows.length) slowHtml = `<a href="/crm/predelivery?tab=slow" data-link id="dash-slow" style="display:block;margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border-subtle);font-size:0.8rem;color:var(--text);text-decoration:none">🐢 ใบจองค้างขั้นนานกว่าปกติ <b style="color:var(--warning)">${js.rows.length}</b> ใบ →</a>` } catch { slowHtml = '' }
+      // (v1.0.1620) งานหลังส่งมอบที่เกินกำหนด (DMS / จดทะเบียน / ป้ายขาว …) → แท็บ 📄 งานทะเบียนค้าง · แสดงเฉพาะตอนมีคันเกินกำหนด
+      try {
+        const a = afterDeliveryRows(bookings, { today: todayBangkok() })
+        const late = a.rows.filter(r => r.late.length)
+        if (late.length) {
+          const by = {}; late.forEach(r => r.late.forEach(l => { by[l] = (by[l] || 0) + 1 }))
+          slowHtml += `<a href="/crm/predelivery?tab=after" data-link id="dash-after" style="display:block;margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--danger);font-size:0.8rem;color:var(--text);text-decoration:none">📄 งานหลังส่งมอบ <b style="color:var(--danger)">⛔ เกินกำหนด ${late.length} คัน</b> · ${Object.entries(by).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(' · ')} →</a>`
+        }
+      } catch { /* ไม่มีข้อมูลขั้นหลังส่งมอบ */ }
       if (!p.steps.length || !p.rows.length) return slowHtml
       return `<a href="/crm/predelivery" data-link id="dash-prep" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${p.late.length ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🧾 เตรียมส่งมอบ ${p.rows.length} คัน (14 วัน) · ${p.incomplete.length ? `ยังขาดขั้น <b style="color:var(--warning)">${p.incomplete.length}</b>` : '✅ ครบทุกคัน'}${p.late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${p.late.length}</b>` : ''} →</a>` + slowHtml
     }
