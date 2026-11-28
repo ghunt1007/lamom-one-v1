@@ -61,7 +61,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
 import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
-import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
+import { financeQueue, financeWaitAnswer, financeFailAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
@@ -754,6 +754,17 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(financeWaitAnswer(rows, todayBangkok(), { mine }))
         } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'finfail') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'financeCo', 'custName', 'model', 'salesName', 'deleted'])
+          const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
+          reply = clipLine(financeFailAnswer(rows, { mine, showSeller: isOwner }))
+        } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'deliveries') {
       // (v1.0.1302) นัดส่งมอบ — เซลส์เห็นของตัวเอง / เจ้าของเห็นทั้งหมด · คนอื่นพิมพ์ = ข้อความปกติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1005,6 +1016,8 @@ export function parseLineCommand(text) {
   // (v1.0.1608) "ทดลองขับ" / "ทดลองขับพรุ่งนี้" / "เทสไดรฟ์สัปดาห์นี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:นัด)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ว)์?|testdrive)(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/i)
     if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
+  // (v1.0.1623) "ไฟแนนซ์ไม่ผ่าน" / "ผ่อนไม่ผ่าน" / "กู้ไม่ผ่าน" → ใบจองที่ไฟแนนซ์ปฏิเสธ
+  if (/^(?:ใคร|ใบจอง|ลูกค้า)?(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน|ผ่อน|กู้|ยื่น(?:ไฟแนนซ์)?)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)(?:บ้าง)?$|^(?:ไม่ผ่านไฟแนนซ์|finfail)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finfail' }
   if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
   if (/^(?:ส่งมอบ|นัดส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
@@ -2368,6 +2381,7 @@ export const LINE_HELP_TEXT = [
   '• ลีด — ลีด 3 วันล่าสุดที่ยังไม่มีใครติดต่อ',
   '• ครบระยะ — รถถึงกำหนดเช็คระยะที่ยังไม่ได้นัด',
   '• ไฟแนนซ์ — ใบจองที่ยังรอผลไฟแนนซ์/รอเซ็นสัญญา',
+  '• ไฟแนนซ์ไม่ผ่าน — ใบจองที่ไฟแนนซ์ปฏิเสธ ต้องยื่นเจ้าอื่น/ปรับดาวน์',
   '• ส่งมอบ — นัดส่งมอบรถ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน + ใบที่ลุ้นได้',
   '• สถานะ — ใบจองที่ค้างแยกตามสถานะ (รอส่งมอบ/รอเบิก/รอรถ/ไฟแนนซ์)',

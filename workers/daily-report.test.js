@@ -1972,3 +1972,10 @@ describe('long messages (v1.0.1618)', () => {
     expect(text).toContain('🤖 LAMOM ONE Auto Reminder')
   })
 })
+
+describe('v1.0.1623 LINE finfail', () => {
+  it('parses rejected-finance commands', () => {
+    for (const q of ['ไฟแนนซ์ไม่ผ่าน', 'ผ่อนไม่ผ่าน', 'ใครกู้ไม่ผ่าน', 'ไม่ผ่านไฟแนนซ์']) expect(parseLineCommand(q).type, q).toBe('finfail')
+    expect(parseLineCommand('ไฟแนนซ์').type).toBe('finwait')
+  })
+})
