@@ -298,3 +298,11 @@ describe('dlvfc extra phrasings (v1.0.1412)', () => {
     expect(parseOpsSpec('เดือนหน้าลุ้นส่งทันกี่คัน')?.kind).not.toBe('dlvfc')
   })
 })
+
+describe('v1.0.1622 routes', () => {
+  it('team-seller no-booking and tomorrow attendance', () => {
+    expect(parseOpsSpec('ทีมขายใครยังไม่มีจองเดือนนี้')?.kind).toBe('nobookseller')
+    expect(parseOpsSpec('พรุ่งนี้ใครเข้างานบ้าง')).toEqual({ kind: 'leave', day: 'tomorrow' })
+    expect(parseOpsSpec('พรุ่งนี้ลูกค้าใครเข้ามาบ้าง')?.kind).not.toBe('leave')
+  })
+})

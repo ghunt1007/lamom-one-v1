@@ -123,3 +123,9 @@ describe('model filter (v1.0.1478)', () => {
     expect(parseBookingListSpec('ใครยังไม่ผูก LINE').modelQ).toBeUndefined()
   })
 })
+
+describe('v1.0.1622 finFail phrasing', () => {
+  it('ผ่อน/กู้ไม่ผ่าน = finance rejected', () => {
+    for (const q of ['ลูกค้าคนไหนผ่อนไม่ผ่าน', 'ใครกู้ไม่ผ่าน']) expect(parseBookingListSpec(q)?.finFail, q).toBe(true)
+  })
+})
