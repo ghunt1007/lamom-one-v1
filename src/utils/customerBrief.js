@@ -29,7 +29,7 @@ export function briefTarget(q, customers = []) {
   return mentionedCustomers(s, customers, 1)[0] || null
 }
 
-export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '' }) {
+export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '', quotes = null }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
   const t = dayNum(today)
   const lines = [`👤 ${name} — ${[c.isLost ? '⬛ เสียดีล' : STAGE[c.stage] || c.stage || '', TEMP[c.temperature] || '', c.interestedModel ? '🚗 ' + c.interestedModel : ''].filter(Boolean).join(' · ')}`]
@@ -65,6 +65,20 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     const d = mine[0]
     if (d) lines.push(`🚗 ${String(d.date || '').slice(0, 10) > today ? 'นัดทดลองขับ' : 'ทดลองขับแล้ว'} ${isDate(d.date) ? dmy(String(d.date).slice(0, 10)) : ''}${d.model ? ' · ' + d.model : ''}${mine.length > 1 ? ` (รวม ${mine.length} ครั้ง)` : ''}`.replace(/\s+·/g, ' ·'))
     else if (!c.isLost && ['lead', 'pp'].includes(c.stage)) lines.push('🚗 ยังไม่เคยทดลองขับ')
+  }
+  // (v1.0.1586) ใบเสนอราคาของลูกค้าคนนี้ (ลีด/Prospect) — ส่งไปแล้วหรือยัง ลูกค้าตอบหรือยัง
+  if (quotes && !c.isLost && ['lead', 'pp'].includes(c.stage)) {
+    const qs = quotes.filter(x => x && !x.deleted).sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
+    const q0 = qs[0]
+    if (q0) {
+      const sd = isDate(q0.sentDate) ? String(q0.sentDate).slice(0, 10) : ''
+      const st = q0.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองได้เลย' : q0.status === 'sent' ? `ส่งแล้ว${sd ? ' ' + dmy(sd) + (t - dayNum(sd) > 0 ? ` (${t - dayNum(sd)} วันก่อน)` : '') : ''} · รอลูกค้าตอบ` : q0.status === 'draft' ? 'ร่างไว้ ยังไม่ได้ส่ง' : (q0.status || '')
+      lines.push(`🧾 ใบเสนอราคา${q0.vehicleLabel ? ' ' + q0.vehicleLabel : ''}: ${st}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`)
+      if (!tip && q0.status === 'draft') tip = 'ใบเสนอราคายังเป็นร่าง — ส่งให้ลูกค้าทาง LINE ได้เลย'
+    } else {
+      lines.push('🧾 ยังไม่เคยทำใบเสนอราคา')
+      if (!tip && lines.some(l => l.startsWith('🚗 ทดลองขับแล้ว'))) tip = 'ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา — ทำใบเสนอราคาส่งเลย'
+    }
   }
   if (!tip && !c.isLost && ['lead', 'pp'].includes(c.stage)) {
     if (next?.late > 0) tip = `นัดเลยกำหนดมา ${next.late} วัน — โทรวันนี้เลย`
