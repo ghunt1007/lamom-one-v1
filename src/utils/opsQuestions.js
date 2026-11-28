@@ -115,6 +115,8 @@ export function parseOpsSpec(q) {
   if (has(s, /(?:ยังไม่(?:เคย)?|ไม่เคย|ไม่)\s*(?:ได้)?\s*(?:เข้า|มา|นำรถเข้า|เอารถเข้า)\s*(?:ศูนย์|เช็ก|เช็ค|เซอร์วิส)/) && has(s, /ลูกค้า|ใคร|รถ(?:คัน)?ไหน|คันไหน/)) return { kind: 'noservice' }
   const day = /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today'
   // (v1.0.1103) "ใครยังไม่ได้ป้ายขาว" / "ลูกค้าคนไหนยังไม่ได้จดทะเบียน" / "ใครยังใช้ป้ายแดง"
+  // (v1.0.1566) ป้ายขาวมาแล้ว แต่ยังไม่แจ้งลูกค้า / ลูกค้ายังไม่มารับ
+  if (has(s, /ป้าย(?:ขาว|ทะเบียน)?|ทะเบียน/) && has(s, /แจ้ง\s*ลูกค้า|ลูกค้า.{0,8}(?:มา)?\s*รับ|มา\s*รับ|รับ\s*ป้าย|ยังไม่\s*(?:ได้)?\s*(?:มา)?\s*รับ/) && !has(s, /ราคา|ค่าจด|กี่บาท|เท่าไหร่/)) return { kind: 'plate', notify: true }
   if (has(s, /ป้ายขาว|ป้ายแดง|ป้ายทะเบียน|จดทะเบียน|ทะเบียนรถ|เล่มทะเบียน|ได้ทะเบียน|เลขทะเบียน|ได้\s*(?:เลข)?\s*ทะเบียน/) && has(s, /ยังไม่|ยังใช้|ค้าง|รอ|ใคร|คันไหน|กี่คัน|กี่คน|กี่ป้าย|หาย|เหลือ|คนไหน|คืน|(?:หรือ|รึ)ยัง/) && !has(s, /ราคา|ค่าจด|กี่บาท|เท่าไหร่/)) return { kind: 'plate' }
   // (v1.0.1381) "เดือนนี้จะส่งมอบได้กี่คัน" / "คาดการณ์ส่งมอบ" / "ส่งมอบทันเป้าไหม" → คาดการณ์ส่งมอบเดือนนี้
   // (v1.0.1395) "ใบจองค้างกี่ใบ" / "รอเบิกรถกี่คัน" / "ได้รถแล้วรอสั่งแต่งกี่คัน" / "รอส่งมอบกี่คัน" → กระดานสถานะใบจอง
@@ -987,6 +989,23 @@ export function arrivedAnswer(vehicles, { today, days = 7 }) {
 }
 
 // (v1.0.1103) ลูกค้ารับรถแล้วแต่ยังไม่ได้ป้ายขาว (จากใบจอง: ส่งมอบแล้ว ไม่มี whitePlate) · รับรถเกิน 45 วันขึ้นก่อน
+// (v1.0.1566) ป้ายขาวมาแล้ว: ยังไม่แจ้งลูกค้า (แจ้งลูกค้า ≠ Y) → ลูกค้ายังไม่มารับ (รับป้ายขาว ≠ Y) · ใช้เฉพาะช่องที่ร้านกรอกจริง
+const ynY = v => /^(?:Y|YES|TRUE|✓)$/i.test(String(v ?? '').trim())
+export function plateNotifyAnswer(bookings, { today, days = 180 }) {
+  const rows = plateRows(bookings, { today, days }).filter(r => r.white)
+  const live = alive(bookings)
+  const useN = live.some(b => ynY(b.customerNotified)), useR = live.some(b => ynY(b.whitePlateReceived))
+  if (!useN && !useR) return { n: 0, text: '🟦 ยังไม่มีใบไหนกรอกช่อง "แจ้งลูกค้า" / "รับป้ายขาว" ใน Sheet เป็น Y — กรอกแล้วกด 🔄 ซิงก์ Sheet จะตามได้ว่าใครยังไม่มารับป้าย' }
+  const notTold = useN ? rows.filter(r => !ynY(r.b.customerNotified) && !ynY(r.b.whitePlateReceived)) : []
+  const notPicked = useR ? rows.filter(r => !ynY(r.b.whitePlateReceived) && (!useN || ynY(r.b.customerNotified))) : []
+  if (!notTold.length && !notPicked.length) return { n: 0, text: `✅ ป้ายขาวที่มาแล้ว (รับรถใน ${days} วัน) แจ้งลูกค้า/ลูกค้ารับครบแล้ว` }
+  const line = r => `• ${nm(r.b)} · ป้าย ${r.white}${r.b.phone ? ' · ☎️ ' + r.b.phone : ''}${r.b.salesName ? ' · 👤 ' + r.b.salesName : ''}`
+  return { n: notTold.length + notPicked.length, text: [
+    ...(notTold.length ? [`📣 ป้ายขาวมาแล้ว ยังไม่แจ้งลูกค้า ${notTold.length} คัน`, ...notTold.slice(0, MAX).map(line), ...more(notTold.length)] : []),
+    ...(notPicked.length ? [`${notTold.length ? '\n' : ''}🪪 แจ้งแล้ว ลูกค้ายังไม่มารับป้าย ${notPicked.length} คัน`, ...notPicked.slice(0, MAX).map(line), ...more(notPicked.length)] : []),
+    '💡 โทรแจ้ง/นัดรับ แล้วติ๊ก Y ในช่อง แจ้งลูกค้า / รับป้ายขาว ใน Sheet'].join('\n') }
+}
+
 export function plateAnswer(bookings, { today, days = 180 }) {
   const list = plateRows(bookings, { today, days }).filter(r => !r.white)
   if (!list.length) return { n: 0, text: `✅ ลูกค้าที่รับรถใน ${days} วันนี้ได้ป้ายขาวครบแล้ว (หรือยังไม่มีใครรับรถ)` }

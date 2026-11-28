@@ -629,7 +629,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (spec.kind === 'topscore') { const { heuristicScore } = await import('./leadScore.js'); res = oq.topScoreAnswer(customers, { scoreOf: c => heuristicScore(c) }) }
     else res = spec.kind === 'mycust' ? oq.myCustomersAnswer(customers, { today }) : oq.noPhoneAnswer(customers)
   } else if (spec.kind === 'plate') {
-    res = oq.plateAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
+    const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
+    res = spec.notify ? oq.plateNotifyAnswer(bks, { today }) : oq.plateAnswer(bks, { today })
   } else if (spec.kind === 'repeat') {
     res = oq.repeatAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
   } else if (spec.kind === 'delivered') {
