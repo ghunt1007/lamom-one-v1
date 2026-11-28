@@ -283,3 +283,21 @@ describe('stepDates (v1.0.1595)', () => {
     expect(pch(b, [b], '2026-11-29')).toContain('แจ้งประกัน 25/11')
   })
 })
+
+describe('afterDeliveryText (v1.0.1612)', () => {
+  it('lists delivered cars with after-delivery steps missing, and focus', async () => {
+    const { afterDeliveryText } = await import('./deliveryPrep.js')
+    const bks = [
+      { id: 'a', custName: 'ก', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-20', dmsDelivered: 'Y', chargerGiven: 'Y' },
+      { id: 'b', custName: 'ข', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-25', chargerGiven: 'Y' },
+      { id: 'c', custName: 'ค', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-06-01' },
+    ]
+    const all = afterDeliveryText(bks, { today: '2026-11-29' })
+    expect(all.text).toContain('งานหลังส่งมอบที่ยังค้าง')
+    expect(all.text).not.toContain('ค ·')
+    const dms = afterDeliveryText(bks, { today: '2026-11-29', focus: 'ส่งมอบใน DMS' })
+    expect(dms.n).toBe(1)
+    expect(dms.text).toContain('⛔ ข')
+    expect(afterDeliveryText([], { today: '2026-11-29' }).text).toContain('ยังไม่มีข้อมูล')
+  })
+})

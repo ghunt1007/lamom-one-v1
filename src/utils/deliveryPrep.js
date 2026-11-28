@@ -215,6 +215,28 @@ export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '',
     `ℹ️ ขั้นที่ตรวจ: ${steps.map(s => s.label + (s.due != null ? ` (${dueText(s)})` : '')).join(' → ')}`].join('\n') }
 }
 
+// (v1.0.1612) งานหลังส่งมอบที่ยังค้าง (ให้สายชาร์จ / ส่งมอบใน DMS / จดทะเบียน / ป้ายขาว …) — ส่งมอบแล้วไม่เกิน 60 วัน
+// focus = เจาะขั้นเดียว เช่น "ส่งมอบใน DMS" (ถามว่า "ลง DMS ครบยัง")
+export function afterDeliveryText(bookings = [], { today, seller = '', max = 10, focus = '' } = {}) {
+  const { steps, rows } = afterDeliveryRows(bookings, { today, seller })
+  if (!steps.length) return { n: 0, text: '📄 ยังไม่มีข้อมูลงานหลังส่งมอบในใบจอง (คอลัมน์ ให้สายชาร์จ / ส่งมอบDMS / การจดทะเบียน / ป้ายขาว ใน Sheet ยังว่างทุกใบ) — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet' }
+  const when = r => `ส่งมอบ ${dmy(r.dd)} (${r.days} วัน)`
+  if (focus) {
+    if (!steps.some(x => x.label === focus)) return { n: 0, text: `📄 ยังไม่มีใบไหนกรอกช่อง ${focus} ใน Sheet เลย จึงตรวจไม่ได้` }
+    const lack = rows.filter(r => r.missing.includes(focus))
+    if (!lack.length) return { n: 0, text: `✅ รถที่ส่งมอบใน 60 วันนี้ ${focus}ครบทุกคันแล้ว` }
+    return { n: lack.length, text: [`📄 ยังไม่ได้${focus} ${lack.length} คัน (ส่งมอบใน 60 วันนี้)`,
+      ...lack.slice(0, max).map(r => `• ${r.late.includes(focus) ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${when(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),
+      ...(lack.length > max ? [`…และอีก ${lack.length - max} คัน`] : [])].join('\n') }
+  }
+  if (!rows.length) return { n: 0, text: '✅ งานหลังส่งมอบ (60 วันนี้) ครบทุกคันแล้ว' }
+  const late = rows.filter(r => r.late.length).length
+  return { n: rows.length, text: [`📄 งานหลังส่งมอบที่ยังค้าง ${rows.length} คัน${late ? ` · ⛔ เกินกำหนด ${late}` : ''}`,
+    ...rows.slice(0, max).map(r => `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${when(r)}\n   ${r.late.length ? '⛔ ' : ''}${lackText(r)}`),
+    ...(rows.length > max ? [`…และอีก ${rows.length - max} คัน`] : []),
+    `ℹ️ ขั้นที่ตรวจ: ${steps.map(x => x.label + (x.dueAfter != null ? ` (ภายใน ${x.dueAfter} วัน)` : '')).join(' → ')}`].join('\n') }
+}
+
 // บรรทัดสำหรับ LINE 09:00 — เฉพาะคันที่ยังขาดขั้น (ส่งภายใน 3 วัน/เลยวันส่ง ขึ้นก่อน) + งานหลังส่งมอบที่ค้าง
 export function deliveryPrepMorningLines(bookings = [], today, { max = 6 } = {}) {
   const { steps, incomplete, late } = deliveryPrepRows(bookings, { today, ahead: 7 })

@@ -65,7 +65,7 @@ import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -823,7 +823,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, PREP_BOOKING_FIELDS)
-          reply = clipLine(cmd.bySeller && isOwner ? deliveryPrepBySellerText(rows, { today: todayBangkok() }).text : cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
+          reply = clipLine(cmd.after ? afterDeliveryText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text : cmd.bySeller && isOwner ? deliveryPrepBySellerText(rows, { today: todayBangkok() }).text : cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -1015,6 +1015,10 @@ export function parseLineCommand(text) {
     if (/^(?:แจ้งประกัน|ยังไม่แจ้งประกัน)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'แจ้งประกัน' }
     if (/^(?:เลขรับแจ้ง|ยังไม่ได้เลขรับแจ้ง)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'เลขรับแจ้ง' }
     if (/^(?:allocate|อัลโลเคท|แอลโลเคท)(?:ค้าง|แล้ว)?$/i.test(u)) return { type: 'prep', alloc: true }
+    // (v1.0.1612) งานหลังส่งมอบ: "หลังส่งมอบ" · "dms" · "ให้สายชาร์จ"
+    if (/^(?:งาน)?หลังส่งมอบ(?:ค้าง)?$/.test(u)) return { type: 'prep', after: true }
+    if (/^(?:ลง|ส่งมอบ(?:ใน)?)?dms$/i.test(u)) return { type: 'prep', after: true, focus: 'ส่งมอบใน DMS' }
+    if (/^(?:ยังไม่)?ให้สายชาร์จ$/.test(u)) return { type: 'prep', after: true, focus: 'ให้สายชาร์จ' }
     // (v1.0.1605) พิมพ์ชื่อขั้นสั้นๆ: "ป้ายแดง" · "ตัวถัง" · "สายชาร์จ" · "ชุดขาย" · "เช็ครายการ" → คันที่ยังขาดขั้นนั้น
     { const w = u.replace(/^ยังไม่(?:ได้)?/, '').replace(/(?:หรือยัง|รึยัง|ยัง)$/, '')
       const st = PREP_STEPS.find(x => x.f !== 'allocated' && (x.label === w || x.label.replace(/^(?:ทำ|เบิก|เลข)/, '') === w))
@@ -1044,7 +1048,7 @@ export function parseLineCommand(text) {
   if (t.length <= 60) {
     let o = null
     try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null }
-    if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}) }
+    if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}) }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
