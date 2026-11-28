@@ -18,6 +18,8 @@ const MISSING_ASK = [
   { re: /^(?:ใส่|กรอก|มี)\s*ราคา/, f: 'price', h: 'ราคา', label: 'ใส่ราคา' },
   { re: /^(?:ใส่|กรอก|ระบุ|มี)\s*(?:ชื่อ)?\s*(?:ไฟแนนซ์|ไฟแนนท์|บริษัทไฟแนนซ์)/, f: 'financeCo', h: 'ไฟแนนซ์', label: 'ใส่ไฟแนนซ์' },
   { re: /^(?:ใส่|กรอก|ระบุ|มี)\s*(?:ชื่อ)?\s*(?:เซลส์|เซล|ผู้ขาย|คนขาย)/, f: 'salesName', h: 'เซลส์', label: 'ใส่ชื่อเซลส์' },
+  // (v1.0.1601) ช่องฟิล์ม (ข้อความ) — ถามได้แม้ไม่มีคำว่าจอง: "รถที่ยังไม่ได้ติดฟิล์ม"
+  { re: /^(?:ติด|ใส่|ทำ|กรอก)?\s*ฟิล์ม/, f: 'film', h: 'ฟิล์ม', label: 'ติดฟิล์ม', any: true },
   { re: /^(?:ใส่|กรอก|ระบุ|มี)\s*วัน\s*(?:ที่)?\s*จอง/, f: 'bookingDate', h: 'วันที่จอง', label: 'ใส่วันที่จอง' },
 ]
 export function bookingYnColumn(s) {
@@ -29,7 +31,7 @@ export function bookingYnColumn(s) {
     return miss2 ? { f: miss2.f, h: miss2.h, label: miss2.label, missing: true } : null
   }
   const raw = String(s).match(/ยัง\s*ไม่(?:ได้)?\s*(.{0,30})/)
-  const miss = raw && /จอง/.test(s) && MISSING_ASK.find(x => x.re.test(raw[1]))
+  const miss = raw && MISSING_ASK.find(x => x.re.test(raw[1]) && (x.any || /จอง/.test(s)))
   if (miss) return { f: miss.f, h: miss.h, label: miss.label, missing: true }
   // (v1.0.1587) "ค่าคอมใครยังไม่จ่าย" — คำว่าค่าคอมอยู่ก่อน "ยังไม่"
   if (/ค่า\s*คอม(?!พิว|เพล)/.test(s) && /ยัง\s*ไม่(?:ได้)?\s*(?:จ่าย|เบิก|โอน|ได้|รับ)/.test(s)) { const c = YN_ASK.find(x => x.f === 'comPaid'); return { f: c.f, h: c.h, label: c.label, delivered: true } }

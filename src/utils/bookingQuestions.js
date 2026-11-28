@@ -121,6 +121,8 @@ export function bookingTargets({ customers = [], bookings = [], today, spec, tom
   if (!spec) return { list: [], total: 0 }
   // (v1.0.1562) คอลัมน์ Y/N ที่ยังไม่มีใบไหนกรอก Y เลย = ร้านยังไม่ได้ใช้ช่องนี้ → บอกตรงๆ แทนการลิสต์ทุกใบว่า "ยังไม่ได้"
   if (spec.ynCol && !spec.ynCol.missing && !bookings.some(b => b && !b.deleted && String(b[spec.ynCol.f] || '').trim().toUpperCase() === 'Y')) return { list: [], total: 0, unused: true }
+  // (v1.0.1601) ช่องข้อความที่ยังไม่มีใบไหนกรอกเลย (เช่น ฟิล์ม) = ร้านยังไม่ได้ใช้ช่องนี้
+  if (spec.ynCol?.missing && spec.ynCol.f === 'film' && !bookings.some(b => b && !b.deleted && String(b.film || '').trim() && String(b.film).trim() !== '-')) return { list: [], total: 0, unused: true }
   const byBooking = new Map(), byId = new Map()
   customers.forEach(c => { if (!c || c.deleted) return; byId.set(c.id, c); if (c.bookingId) byBooking.set(c.bookingId, c) })
   const t = dayNum(today)
@@ -173,7 +175,7 @@ export function bookingListCommands(list) {
 }
 
 export function bookingListIntro(spec, { list, total, unused }) {
-  if (unused) return `📋 ยังไม่มีใบจองไหนกรอกช่อง "${spec.ynCol.h}" ใน Sheet เป็น Y เลย จึงยังตรวจไม่ได้ว่าใบไหนยังไม่ได้${spec.ynCol.label.trim()} — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet`
+  if (unused) return `📋 ยังไม่มีใบจองไหนกรอกช่อง "${spec.ynCol.h}" ใน Sheet${spec.ynCol.missing ? '' : ' เป็น Y'} เลย จึงยังตรวจไม่ได้ว่าใบไหนยังไม่ได้${spec.ynCol.label.trim()} — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet`
   const who = bookingListLabel(spec)
   if (!total) return `ไม่มี${who} ในใบจองที่คุณดูแลตอนนี้`
   return `📝 ${who} — ${total} ใบ${total > list.length ? ` (แสดง ${list.length} ใบแรก)` : ''}${spec.countOnly ? '' : ' · กดเปิดใบจองได้เลย'}`
