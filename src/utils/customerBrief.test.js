@@ -101,3 +101,11 @@ describe('v1.0.1634 finance line in brief', () => {
     expect(customerBrief({ customer: c, booking: { status: 'รอรถ' }, today: '2026-11-29' })).not.toContain('🏦')
   })
 })
+
+describe('finance-status questions (v1.0.1649)', () => {
+  it('routes sign/approve/submit questions to the brief', () => {
+    expect(briefTarget('มานีเซ็นสัญญายัง', cs)?.id).toBe('b')
+    expect(briefTarget('มานี อนุมัติยัง', cs)?.id).toBe('b')
+    expect(briefTarget('มานียื่นไฟแนนซ์แล้วหรือยัง', cs)?.id).toBe('b')
+  })
+})
