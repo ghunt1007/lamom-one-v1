@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -63,7 +63,7 @@ import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
-import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck } from '../src/utils/bookingJourney.js'
+import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -791,6 +791,17 @@ async function handleLineWebhook(request, env, cors) {
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'journeyslow') {
+      // (v1.0.1592) ใบจองค้างขั้นนานกว่าปกติของร้าน — ค่าปกติคิดทั้งร้าน เซลส์เห็นเฉพาะใบของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo'])])
+          reply = clipLine(journeyStuckText(rows, todayBangkok(), { keep: isOwner ? null : b => normSalesName(b.salesName) === normSalesName(me.name) }).text)
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'plate') {
       // (v1.0.1567) ป้ายขาว — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง (มีชื่อ/เบอร์ลูกค้า ส่งให้คนในทีมเท่านั้น)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -978,6 +989,16 @@ export function parseLineCommand(text) {
   if (/^(?:คาดการณ์เดือนนี้|ภาพรวมคาดการณ์|คาดการณ์ทั้งหมด|คาดการณ์ภาพรวม|สิ้นเดือน|สิ้นเดือนจะได้เท่าไหร่)$/i.test(t.replace(/\s+/g, ''))) return { type: 'fcall' }
   // (v1.0.1256) เจ้าของดูคาดการณ์สั่งรถ 45 วัน (สูตรเดียวกับหน้าตารางสีรถ)
   if (/^(?:สั่งรถ|ควรสั่งรถ|คาดการณ์สั่งรถ|คาดการณ์|forecast)$/i.test(t.replace(/\s+/g, ''))) return { type: 'forecast' }
+  // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
+  if (t.length <= 60) {
+    let o = null
+    try { o = parseOpsSpec(t) } catch { o = null }
+    if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}) }
+    if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
+    if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
+    if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
+    if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
+  }
   return { type: 'none' }
 }
 
@@ -2266,6 +2287,7 @@ export const LINE_HELP_TEXT = [
   '• บูธ / บูธพรุ่งนี้ — งานออกบูธ 7 วันข้างหน้า + ใครเข้าเวร',
   '• คืนเงิน — ใบถอนจองที่ยังรอคืนเงินจอง + ยังไม่ส่งเอกสาร',
   '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · เตรียมส่งมอบรายเซลส์ (เจ้าของ) · allocate — รถ Allocate แล้วค้างกี่วัน · ป้ายขาว / รับป้าย — ใครยังไม่ได้ป้าย / ป้ายมาแล้วยังไม่แจ้ง-ไม่มารับ',
+  '• ถามเป็นประโยคได้: "คันไหนยังไม่ทำป้ายแดง" · "ใครยังไม่ได้เลขรับแจ้ง" · "คอขวดอยู่ตรงไหน" (ใบจองค้างขั้นนานกว่าปกติ)',
   '• เสี่ยงถอน — ใบจองที่ค้างนานถึงช่วงที่ร้านเคยถอนสูง ควรโทรเช็ก',
   '• สต็อก — รถพร้อมขาย/กำลังมา/จองแล้ว แยกรุ่นและสี (สต็อก S07 = เฉพาะรุ่น)',
   '• โปร — โปรที่ใช้ได้วันนี้ (โปร S07 = เฉพาะรุ่น + ข้อความส่งลูกค้า · โปรใกล้หมด)',
