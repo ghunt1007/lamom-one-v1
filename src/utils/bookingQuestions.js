@@ -81,12 +81,14 @@ export function parseBookingListSpec(q) {
   const noLine = /(?:ยังไม่|ไม่)(?:ได้)?\s*(?:มี|ผูก|เชื่อม|ลิงก์|ลิ้งค์|แอด|add)\s*(?:กับ)?\s*(?:ไลน์|line)/i.test(s)
   // (v1.0.1505) "ใบจองที่ยังไม่ได้ส่งเคสไฟแนนซ์" → ใบผ่อนที่ยังเปิด ยังไม่มีวันที่ส่งเคส และยังไม่ผ่านไฟแนนซ์
   const noSubmit = /ยัง\s*ไม่(?:ได้)?\s*(?:ส่ง|ยื่น)\s*(?:เคส|เอกสาร)?\s*(?:ไฟแนนซ์|แบงค์|แบงก์|ธนาคาร)|ยัง\s*ไม่(?:ได้)?\s*ส่ง\s*เคส/.test(s)
-  const none = !noIns && !noSign && !statuses && !when && !stuck && !noVin && !noDeposit && !noDown && !noColor && !noDocs && !finFail && !allOpen && !late && !noLine && !noSubmit
+  // (v1.0.1628) "มีกี่คันที่รอโยกหัว" → ใบจองที่สถานะไฟแนนซ์ = รอโยกหัว (ยังเปิดอยู่)
+  const finSt = /โยก\s*หัว/.test(s) && !/ไม่(?:ได้)?\s*โยก/.test(s) ? ['รอโยกหัว'] : null
+  const none = !finSt && !noIns && !noSign && !statuses && !when && !stuck && !noVin && !noDeposit && !noDown && !noColor && !noDocs && !finFail && !allOpen && !late && !noLine && !noSubmit
   if (none && !(seller && /ใบจอง/.test(s)) && !ownAsk && !modelAsk) return null
   // (v1.0.1478) "ลูกค้าที่จอง S07 ยังไม่ได้รถ" → กรองตามรุ่นที่พิมพ์ (คำภาษาอังกฤษที่มีตัวเลข เช่น S07 / L07 / ATTO 3 / AION V)
   const mt = s.replace(/line|vin|hot|warm|cold|lead|sms|dms/ig, ' ').match(/[A-Za-z]+(?:\s?[A-Za-z]*\d+[A-Za-z]?|\s[A-Za-z]{1,2}(?![A-Za-z]))|[A-Za-z]\d{1,3}/)
   const modelQ = mt ? mt[0].trim() : ''
-  return { ...(modelQ ? { modelQ } : {}), ...(ynCol ? { ynCol } : {}), ...(noSign ? { noSign } : {}), late, allOpen: (allOpen || none) && !noSubmit && !noSign && !noIns, ...(seller ? { seller: true } : {}), noVin, noDeposit, noDown, ...(noColor ? { noColor } : {}), ...(noLine ? { noLine } : {}), ...(noDocs && !noSubmit ? { noDocs } : {}), ...(noSubmit ? { noSubmit } : {}), ...(finFail ? { finFail } : {}), ...(arrive && !noDate && !finFail ? { arrive: true } : {}), statuses, noDate, when, stuck, stuckDays: stuck ? (sd ? +sd[1] : 14) : null, countOnly: /กี่คน|กี่ราย|กี่ใบ|กี่คัน/.test(s) }
+  return { ...(modelQ ? { modelQ } : {}), ...(ynCol ? { ynCol } : {}), ...(noSign ? { noSign } : {}), late, allOpen: (allOpen || none) && !finSt && !noSubmit && !noSign && !noIns, ...(seller ? { seller: true } : {}), noVin, noDeposit, noDown, ...(noColor ? { noColor } : {}), ...(noLine ? { noLine } : {}), ...(noDocs && !noSubmit ? { noDocs } : {}), ...(noSubmit ? { noSubmit } : {}), ...(finFail ? { finFail } : {}), ...(finSt ? { finSt } : {}), ...(arrive && !noDate && !finFail ? { arrive: true } : {}), statuses, noDate, when, stuck, stuckDays: stuck ? (sd ? +sd[1] : 14) : null, countOnly: /กี่คน|กี่ราย|กี่ใบ|กี่คัน/.test(s) }
 }
 
 export function bookingListLabel(spec) {
@@ -107,6 +109,7 @@ function bookingListLabel0(spec) {
   if (spec.noSubmit) return 'ใบจองผ่อนที่ยังไม่ได้ส่งเคสไฟแนนซ์'
   if (spec.noDocs) return 'ใบจองที่ยังไม่ได้แนบเอกสาร'
   if (spec.finFail) return 'ใบจองที่ไฟแนนซ์ไม่ผ่าน'
+  if (spec.finSt) return `ใบจองที่ไฟแนนซ์${spec.finSt.join('/')}`
   if (spec.arrive && !spec.stuck) return 'ใบจองที่รถยังไม่มาถึง (รอรถ)'
   if (spec.noVin) return 'ใบจองที่ยังไม่มีเลขตัวถัง (ไม่นับใบที่รอรถ)'
   if (spec.noDeposit) return 'ใบจองที่ยังไม่มียอดเงินจอง/มัดจำ'
@@ -151,6 +154,7 @@ export function bookingTargets({ customers = [], bookings = [], today, spec, tom
     else if (spec.ynCol && (String(b[spec.ynCol.f] || '').toUpperCase() === 'Y' || (!spec.ynCol.delivered && !isOpenBooking(b)))) return
     if (spec.noDocs && (b.files || []).length) return
     if (spec.finFail && b.finStatus !== 'ไม่ผ่าน') return
+    if (spec.finSt && (!spec.finSt.includes(b.finStatus) || !isOpenBooking(b))) return
     if (spec.noSign && !(b.finStatus === 'รอเซ็นสัญญา' || b.finStatus === 'รอเซ็นต์' || (b.finStatus === 'ผ่าน' && !isDate(b.signDate)))) return
     if (spec.noSubmit && (/สด/.test(String(b.financeCo || '') + String(b.finStatus || '')) || isDate(b.submitDate) || /ผ่าน|อนุมัติ/.test(String(b.finStatus || '')) && !/ไม่ผ่าน/.test(String(b.finStatus || '')) || /ผ่านไฟแนนซ์|รอส่งมอบ|รอเบิก|ได้รถแล้ว/.test(b.status || ''))) return
     if (spec.when) {

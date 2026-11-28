@@ -129,3 +129,12 @@ describe('v1.0.1622 finFail phrasing', () => {
     for (const q of ['ลูกค้าคนไหนผ่อนไม่ผ่าน', 'ใครกู้ไม่ผ่าน']) expect(parseBookingListSpec(q)?.finFail, q).toBe(true)
   })
 })
+
+describe('v1.0.1628 finSt รอโยกหัว', () => {
+  it('routes to finance-status list', () => {
+    const sp = parseBookingListSpec('มีกี่คันที่รอโยกหัว')
+    expect(sp?.finSt).toEqual(['รอโยกหัว'])
+    expect(sp?.allOpen).toBe(false)
+    expect(bookingListLabel(sp)).toBe('ใบจองที่ไฟแนนซ์รอโยกหัว')
+  })
+})
