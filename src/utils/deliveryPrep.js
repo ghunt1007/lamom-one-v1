@@ -59,11 +59,11 @@ const name = b => String(b.custName || b.customerName || 'ลูกค้า').t
 const car = b => [b.brand, b.model].filter(Boolean).join(' ').trim() || String(b.carModel || '').trim()
 
 // รถที่กำลังเตรียมส่งมอบ: สถานะพร้อม/รอส่งมอบ หรือมีวันส่งมอบภายใน `ahead` วัน (รวมที่เลยวันแล้ว)
-export function deliveryPrepRows(bookings = [], { today, ahead = 7, seller = '' } = {}) {
+export function deliveryPrepRows(bookings = [], { today, ahead = 7, seller = '', keep = null } = {}) {
   const live = (bookings || []).filter(b => b && !b.deleted)
   const steps = usedSteps(live, PREP_STEPS)
   const t = dayNum(today)
-  const rows = live.filter(b => !isCancelled(b) && b.status !== 'ส่งมอบแล้ว' && (!seller || String(b.salesName || '').trim() === seller)).map(b => {
+  const rows = live.filter(b => !isCancelled(b) && b.status !== 'ส่งมอบแล้ว' && (!seller || String(b.salesName || '').trim() === seller) && (!keep || keep(b))).map(b => {
     const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
     const days = dd ? dayNum(dd) - t : null
     if (!(PREP_STATUSES.includes(b.status) || (days != null && days <= ahead))) return null
@@ -74,11 +74,11 @@ export function deliveryPrepRows(bookings = [], { today, ahead = 7, seller = '' 
 }
 
 // ส่งมอบแล้วแต่งานทะเบียน/ระบบยังไม่ครบ (ย้อนหลัง `within` วัน)
-export function afterDeliveryRows(bookings = [], { today, within = 60, seller = '' } = {}) {
+export function afterDeliveryRows(bookings = [], { today, within = 60, seller = '', keep = null } = {}) {
   const live = (bookings || []).filter(b => b && !b.deleted)
   const steps = usedSteps(live, AFTER_STEPS)
   const t = dayNum(today)
-  const rows = live.filter(b => b.status === 'ส่งมอบแล้ว' && (!seller || String(b.salesName || '').trim() === seller)).map(b => {
+  const rows = live.filter(b => b.status === 'ส่งมอบแล้ว' && (!seller || String(b.salesName || '').trim() === seller) && (!keep || keep(b))).map(b => {
     const d = [b.actualDeliveryDate, b.cutDate, b.deliveryDate].find(isDate)
     if (!d || t - dayNum(String(d).slice(0, 10)) > within || dayNum(String(d).slice(0, 10)) > t) return null
     return { b, dd: String(d).slice(0, 10), days: t - dayNum(String(d).slice(0, 10)), ...stepStatus(b, steps) }
