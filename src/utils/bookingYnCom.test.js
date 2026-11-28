@@ -18,3 +18,20 @@ describe('ค่าคอม Y/N + คอลัมน์ที่ยังไม
     expect(res2.list.map(x => x.b.id)).toEqual(['b1'])
   })
 })
+
+import { bookingYnColumn as ync } from './bookingYn.js'
+describe('ค่าคอมก่อน "ยังไม่" (v1.0.1587)', () => {
+  it('routes', () => {
+    expect(ync('ค่าคอมใครยังไม่จ่าย')?.f).toBe('comPaid')
+    expect(ync('ค่าคอมคันไหนยังไม่ได้')?.f).toBe('comPaid')
+    expect(ync('คอมพิวเตอร์ยังไม่ได้')).toBeNull()
+  })
+})
+import { parseOpsSpec as pos } from './opsQuestions.js'
+describe('routes (v1.0.1587)', () => {
+  it('withdrawn + ลูกค้าไหน', () => {
+    expect(pos('ใบจองเดือนนี้ถอนกี่ใบ')).toMatchObject({ kind: 'withdrawn', prev: false })
+    expect(pos('ใบจองเดือนที่แล้วยกเลิกไปกี่ใบ')).toMatchObject({ kind: 'withdrawn', prev: true })
+    expect(parseBookingListSpec('ลูกค้าไหนยังไม่มีไลน์')).not.toBeNull()
+  })
+})
