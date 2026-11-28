@@ -62,7 +62,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
-import { deliveryPrepMorningLines, deliveryPrepWeekLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -458,7 +458,8 @@ async function runMorningReminder(env, accessToken) {
       const text = team
         ? teamTasksText(mine, today, env.ALLOWED_ORIGIN).replace('📋 งานค้างของทีมตอนนี้', '☀️ งานค้างของทีมเช้านี้')
         : buildPersonalReminder(mine[0], today, env.ALLOWED_ORIGIN, withSellerForecast(sellerGoal(data, goals, t.name, today), data.bookings, t.name, today))
-      const mineCars = team ? [] : [...readyPairLines(data, t.name), ...noSupplyLines(data, today, t.name)]
+      // (v1.0.1579) + รถของเซลส์คนนี้ที่ขั้นเตรียมส่งมอบยังไม่ครบ/งานหลังส่งมอบเกินกำหนด
+      const mineCars = team ? [] : [...readyPairLines(data, t.name), ...noSupplyLines(data, today, t.name), ...sellerPrepLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name))]
       const r = await pushLine(env, t.userId, mineCars.length && !team ? clipLine(text + '\n\n' + mineCars.join('\n')) : text)
       personal.push({ name: t.name, team, ...r })
     }
@@ -994,7 +995,7 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
