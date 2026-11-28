@@ -62,7 +62,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
-import { deliveryPrepMorningLines, deliveryPrepText, prepMissingFor, allocatedAgingText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { deliveryPrepMorningLines, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -782,7 +782,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, PREP_BOOKING_FIELDS)
-          reply = clipLine(cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
+          reply = clipLine(cmd.bySeller && isOwner ? deliveryPrepBySellerText(rows, { today: todayBangkok() }).text : cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -952,6 +952,7 @@ export function parseLineCommand(text) {
     if (/^(?:แจ้งประกัน|ยังไม่แจ้งประกัน)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'แจ้งประกัน' }
     if (/^(?:เลขรับแจ้ง|ยังไม่ได้เลขรับแจ้ง)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'เลขรับแจ้ง' }
     if (/^(?:allocate|อัลโลเคท|แอลโลเคท)(?:ค้าง|แล้ว)?$/i.test(u)) return { type: 'prep', alloc: true }
+    if (/^(?:เตรียมส่งมอบ|ส่งมอบ)(?:ราย(?:เซลส์|เซล|คน)|ทีม)$/.test(u)) return { type: 'prep', bySeller: true }
     // (v1.0.1567) ป้ายขาว: ใครยังไม่ได้ป้าย · "รับป้าย" = ป้ายมาแล้วยังไม่แจ้ง/ยังไม่มารับ
     if (/^(?:ป้ายขาว|ป้ายทะเบียน|ทะเบียนค้าง|ยังไม่ได้ป้าย(?:ขาว)?)$/.test(u)) return { type: 'plate' }
     if (/^(?:รับป้าย|แจ้งรับป้าย|ป้ายมาแล้ว|ยังไม่มารับป้าย)$/.test(u)) return { type: 'plate', notify: true } }
@@ -2244,7 +2245,7 @@ export const LINE_HELP_TEXT = [
   '• ลุ้น — ใบจองที่ลุ้นส่งทันเดือนนี้ เร่งแล้วเพิ่มยอดได้',
   '• บูธ / บูธพรุ่งนี้ — งานออกบูธ 7 วันข้างหน้า + ใครเข้าเวร',
   '• คืนเงิน — ใบถอนจองที่ยังรอคืนเงินจอง + ยังไม่ส่งเอกสาร',
-  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · allocate — รถ Allocate แล้วค้างกี่วัน · ป้ายขาว / รับป้าย — ใครยังไม่ได้ป้าย / ป้ายมาแล้วยังไม่แจ้ง-ไม่มารับ',
+  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · เตรียมส่งมอบรายเซลส์ (เจ้าของ) · allocate — รถ Allocate แล้วค้างกี่วัน · ป้ายขาว / รับป้าย — ใครยังไม่ได้ป้าย / ป้ายมาแล้วยังไม่แจ้ง-ไม่มารับ',
   '• เสี่ยงถอน — ใบจองที่ค้างนานถึงช่วงที่ร้านเคยถอนสูง ควรโทรเช็ก',
   '• สต็อก — รถพร้อมขาย/กำลังมา/จองแล้ว แยกรุ่นและสี (สต็อก S07 = เฉพาะรุ่น)',
   '• โปร — โปรที่ใช้ได้วันนี้ (โปร S07 = เฉพาะรุ่น + ข้อความส่งลูกค้า · โปรใกล้หมด)',

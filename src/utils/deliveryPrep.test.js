@@ -183,3 +183,19 @@ describe('after-delivery deadlines (v1.0.1570)', () => {
     expect(deliveryPrepMorningLines(bk, today).join('\n')).toContain('⛔ เกินกำหนด 2 คัน')
   })
 })
+
+import { deliveryPrepBySellerText } from './deliveryPrep.js'
+describe('prep by seller (v1.0.1573)', () => {
+  it('ranks sellers by late then incomplete', () => {
+    const bk = [
+      { id: 'a', salesName: 'เอ', status: 'รอส่งมอบ', deliveryDate: '2026-11-29', insuranceNotified: '' },
+      { id: 'b', salesName: 'บี', status: 'รอส่งมอบ', deliveryDate: '2026-12-04', insuranceNotified: '' },
+      { id: 'c', salesName: 'บี', status: 'รอส่งมอบ', deliveryDate: '2026-12-04', insuranceNotified: 'Y' },
+    ]
+    const t = deliveryPrepBySellerText(bk, { today: '2026-11-28' }).text
+    const lines = t.split('\n')
+    expect(lines[1]).toBe('• เอ — 1 คัน · ยังขาด 1 · ⛔ เลยกำหนด 1 (แจ้งประกัน 1)')
+    expect(lines[2]).toBe('• บี — 2 คัน · ยังขาด 1')
+    expect(parseLineCommand('เตรียมส่งมอบรายเซลส์')).toEqual({ type: 'prep', bySeller: true })
+  })
+})
