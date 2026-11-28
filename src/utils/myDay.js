@@ -4,7 +4,7 @@ import { carOf } from './carLabel.js'
 // ใบจองค้างเกิน 14 วัน) + นัดส่งมอบ 7 วันข้างหน้า และ Lead ใหม่วันนี้ — ฟังก์ชันล้วน ไม่แตะฐานข้อมูล เทสได้
 import { toDate } from './format.js'
 import { DELIVERED_STATUSES, needsIncome } from './deliveryIncome.js'
-import { usedSteps, stepStatus, lateSteps, PREP_STEPS } from './deliveryPrep.js'
+import { usedSteps, stepStatus, lateSteps, PREP_STEPS, afterDeliveryRows } from './deliveryPrep.js'
 import { classifyLostReason } from './lostReason.js'
 import { isFinancePassed } from './finance.js'
 import { finApproveDays, finSlowNote } from './finSpeed.js'
@@ -177,6 +177,8 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     out.plateCall = live.some(b => yY(b.customerNotified)) ? live.filter(b => mine(b.salesName, b) && b.status === 'ส่งมอบแล้ว' && String(b.whitePlate || '').trim() && !yY(b.customerNotified) && !yY(b.whitePlateReceived))
       .filter(b => { const d = String(b.actualDeliveryDate || b.cutDate || b.deliveryDate || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && daysBetween(d, today) <= 180 }) : []
   }
+  // (v1.0.1621) งานหลังส่งมอบของฉันที่เกินกำหนด (ส่งมอบใน DMS / จดทะเบียน / ป้ายขาว …) — ป้ายขาวมาแล้วแจ้งลูกค้าอยู่ใน plateCall แยกแล้ว
+  try { out.afterLate = afterDeliveryRows(bookings, { today, keep: b => mine(b.salesName, b) }).rows.filter(r => r.late.length) } catch { out.afterLate = [] }
   // ลูกค้าของฉันที่ติดต่อแล้ววันนี้ (ทุกสถานะ) — ให้กำลังใจ/วัดกิจกรรมของวัน
   out.contactedToday = alive(customers).filter(c => bangkokDate(c.lastContactAt) === today && mine(c.assignedTo, c)).length
   out.total = out.followups.length + out.stale.length + out.income.length + out.stuck.length + out.finance.length + out.unscheduled.length
@@ -200,6 +202,7 @@ export function topPriorities(d, limit = 3, { short = false } = {}) {
   ;(d.lineWaiting || []).forEach(w => add({ key: 'line:' + w.id, icon: '💬', title: `ตอบ LINE ${nm(w)}`, why: `ทักมายังไม่มีใครตอบ${w.text ? `: "${String(w.text).slice(0, 40)}"` : ''}`, score: 88, customerId: w.customerId, lineThread: w.id }))
   ;(d.deliveries || []).filter(b => b.inDays > 0 && b.inDays <= 3 && (b.prepMissing || []).length).forEach(b => add({ key: 'prep:' + b.id, icon: '🧾', title: `เตรียมส่งมอบ ${nm(b)} (${b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`})`, why: (b.prepLate || []).length ? `⛔ เลยกำหนด: ${b.prepLate.join(', ')}` + (b.prepMissing.length > b.prepLate.length ? ` · ยังขาด: ${b.prepMissing.filter(m => !b.prepLate.includes(m)).join(', ')}` : '') : `ยังขาด: ${b.prepMissing.join(', ')}`, score: ((b.prepLate || []).length ? 94 : 92) - b.inDays, bookingId: b.id }))
   ;(d.deliveries || []).filter(b => b.inDays === 0).forEach(b => add({ key: 'dlv:' + b.id, icon: '🚗', title: `ส่งมอบรถ ${nm(b)} วันนี้`, why: `${car(b) || 'รถ'}${b.deliveryTime ? ` เวลา ${b.deliveryTime}` : ''} · ${(b.prepMissing || []).length ? `⚠️ ยังขาด: ${b.prepMissing.join(', ')}` : 'เช็กรถและเอกสารให้พร้อม'}`, score: 95, bookingId: b.id, phone: b.phone || b.custPhone }))
+  ;(d.afterLate || []).forEach(r => add({ key: 'after:' + r.b.id, icon: '📄', title: `งานหลังส่งมอบ ${nm(r.b)}`, why: `⛔ เกินกำหนด: ${r.late.join(', ')} · ส่งมอบมา ${r.days} วัน`, score: 50, bookingId: r.b.id }))
   ;(d.plateCall || []).forEach(b => add({ key: 'plate:' + b.id, icon: '🪪', title: `แจ้ง ${nm(b)} มารับป้ายขาว`, why: `ป้าย ${String(b.whitePlate).trim()} มาแล้ว ยังไม่ได้แจ้งลูกค้า`, score: 55, bookingId: b.id, phone: b.phone || b.custPhone }))
   ;(d.hotNoPlan || []).forEach(c => add({ key: 'hot:' + c.id, icon: '🔴', title: `นัดลูกค้า Hot ${nm(c)}`, why: 'สนใจมากแต่ยังไม่มีนัดครั้งถัดไป', score: 90, customerId: c.id, phone: c.phone }))
   ;(d.followups || []).forEach(f => add({ key: 'fu:' + f.id, icon: '📞', title: `ติดต่อ ${nm(f)}`, why: `${f.purpose || 'นัดติดตาม'}${f.late > 0 ? ` · เลยกำหนด ${f.late} วัน` : ' · ครบกำหนดวันนี้'}`, score: 78 + Math.min(10, f.late || 0), customerId: f.customerId, phone: f.phone }))

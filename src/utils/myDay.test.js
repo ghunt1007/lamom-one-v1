@@ -261,3 +261,17 @@ describe('buildMyDay returning customers (v1.0.1208)', () => {
     expect(top[0].why).toContain('Seal')
   })
 })
+
+describe('after-delivery overdue in My Day (v1.0.1621)', () => {
+  it('adds a 📄 item for my delivered car past an after-delivery due day', () => {
+    const today = '2026-11-29'
+    const bookings = [
+      { id: 'a', custName: 'คุณเอ', salesName: 'A', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-20', dmsDelivered: '', chargerGiven: 'Y' },
+      { id: 'b', custName: 'คุณบี', salesName: 'B', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-20', dmsDelivered: 'Y', chargerGiven: 'Y' },
+    ]
+    const d = buildMyDay({ bookings }, { today, mine: n => n === 'A' })
+    expect(d.afterLate.map(r => r.b.id)).toEqual(['a'])
+    const items = topPriorities(d, 20)
+    expect(items.some(i => i.key === 'after:a' && /ส่งมอบใน DMS/.test(i.why))).toBe(true)
+  })
+})
