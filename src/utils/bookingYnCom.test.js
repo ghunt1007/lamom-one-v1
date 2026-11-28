@@ -49,3 +49,7 @@ it('more routes (v1.0.1589)', () => {
   expect(bookingYnColumn('ใบจองไหนไม่มีเซลส์')).toMatchObject({ f: 'salesName', missing: true })
   expect(bookingYnColumn('ลูกค้าไม่มีเซลส์')).toBeNull()
 })
+it('profit per car (v1.0.1590)', () => {
+  expect(pos('กำไรต่อคันเฉลี่ย')).toMatchObject({ kind: 'profit', perUnit: true })
+  expect(pos('กำไรเดือนนี้เท่าไหร่')?.perUnit).toBeFalsy()
+})
