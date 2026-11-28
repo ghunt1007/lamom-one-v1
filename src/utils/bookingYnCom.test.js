@@ -68,3 +68,11 @@ it('Thai typo normalisation (v1.0.1598)', () => {
   expect(normalizeQuery('ไม่มีใคร')).toBe('ไม่มีใคร')
   expect(pos(normalizeQuery('ส่งมอบพรุ้งนี้'))).toMatchObject({ kind: 'delivery', day: 'tomorrow' })
 })
+it('more typo normalisation (v1.0.1599)', () => {
+  expect(normalizeQuery('ใครรอไฟแนน')).toBe('ใครรอไฟแนนซ์')
+  expect(normalizeQuery('ใครรอผลไฟแนนท์')).toBe('ใครรอผลไฟแนนซ์')
+  expect(normalizeQuery('ไฟแนนซ์ไหนอนุมัติเยอะสุด')).toBe('ไฟแนนซ์ไหนอนุมัติเยอะสุด')
+  expect(normalizeQuery('รถเช็กระยะเดือนนี่')).toBe('รถเช็คระยะเดือนนี้')
+  expect(normalizeQuery('ลูกค้าฮอต')).toBe('ลูกค้าhot')
+  expect(normalizeQuery('เซลล์คนไหนขายดีสุด')).toBe('เซลส์คนไหนขายดีสุด')
+})
