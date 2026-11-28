@@ -87,3 +87,15 @@ describe('"สรุป/ลิสต์ลูกค้า …" (v1.0.1474)', () 
     expect(parseListSpec('สรุปลูกค้าสมชาย')).toBeNull()
   })
 })
+
+import { listTargets as lt1631, listIntro as li1631 } from './listQuestions.js'
+describe('v1.0.1631 temp list when all booked', () => {
+  it('says the level exists but already booked', () => {
+    const customers = [{ id: 'a', stage: 'booked', bookingId: 'b1', temperature: 'hot' }, { id: 'c', stage: 'lead', temperature: 'cold' }]
+    const spec = { temp: 'hot' }
+    const r = lt1631({ customers, today: '2026-11-29', spec })
+    expect(r).toMatchObject({ total: 0, booked: 1 })
+    expect(li1631(spec, r)).toContain('1 คนจอง/ส่งมอบแล้ว')
+    expect(lt1631({ customers, today: '2026-11-29', spec: { temp: 'warm' } }).booked).toBeUndefined()
+  })
+})
