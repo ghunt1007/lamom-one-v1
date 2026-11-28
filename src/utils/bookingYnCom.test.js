@@ -53,3 +53,10 @@ it('profit per car (v1.0.1590)', () => {
   expect(pos('กำไรต่อคันเฉลี่ย')).toMatchObject({ kind: 'profit', perUnit: true })
   expect(pos('กำไรเดือนนี้เท่าไหร่')?.perUnit).toBeFalsy()
 })
+import { parseListSpec } from './listQuestions.js'
+it('refund + new leads never called (v1.0.1591)', () => {
+  expect(pos('ใครยังไม่ได้รับเงินจองคืน')).toMatchObject({ kind: 'refund' })
+  expect(parseBookingListSpec('ใครยังไม่ได้รับเงินจองคืน')?.noDeposit).toBeFalsy()
+  expect(parseBookingListSpec('ใบจองไหนยังไม่วางมัดจำ').noDeposit).toBe(true)
+  expect(parseListSpec('ลีดใหม่ที่ยังไม่ได้โทร')).toMatchObject({ never: true, newToday: false })
+})
