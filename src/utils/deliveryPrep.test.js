@@ -368,3 +368,14 @@ describe('แจ้งประกันวันไหน (v1.0.1646)', () => {
     expect(parseOpsSpec('ต่อประกันเมื่อไหร่')?.focus).toBeUndefined()
   })
 })
+
+describe('ถามขั้นรายคัน (v1.0.1647)', () => {
+  it('routes per-car step questions', () => {
+    expect(parseOpsSpec('คุณสมชาย ป้ายแดงได้ยัง')).toEqual({ kind: 'prep', focus: 'ทำป้ายแดง' })
+    expect(parseOpsSpec('คุณสมชาย เลขตัวถังอะไร')).toEqual({ kind: 'prep', focus: 'เลขตัวถัง' })
+    expect(parseOpsSpec('คุณสมชาย สายชาร์จเบิกยัง')).toEqual({ kind: 'prep', focus: 'เบิกสายชาร์จ' })
+    expect(parseOpsSpec('รถคุณสมชาย allocate ยัง')).toEqual({ kind: 'prep', focus: 'Allocate' })
+    expect(parseOpsSpec('ชุดขายมีอะไรบ้าง')).toBeNull()
+    expect(parseOpsSpec('ป้ายแดงคืนยัง')?.kind).toBe('plate')
+  })
+})
