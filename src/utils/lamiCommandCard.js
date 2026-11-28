@@ -712,7 +712,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.jobReadyAnswer(await listDocs('job_cards', f, 'createdAt', 'desc', 2000).catch(() => []), { today })
   } else if (spec.kind === 'service') {
     const [ap, jobs] = await Promise.all([listDocs('service_appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('job_cards', f, 'createdAt', 'desc', 500).catch(() => [])])
-    res = oq.serviceAnswer(ap.filter(a => mine(a.tech, a)), jobs.filter(j => mine(j.techName, j)), { today, day: spec.day })
+    res = oq.serviceAnswer(ap.filter(a => mine(a.tech, a)), jobs.filter(j => mine(j.techName, j)), { today, day: spec.day, parts: !!spec.parts })
   } else if (spec.kind === 'unassigned') {
     // ลูกค้าในขอบเขตที่มองเห็นอยู่แล้ว (ไม่กรองตามผู้ดูแล เพราะคำถามคือคนที่ยังไม่มีผู้ดูแล)
     res = oq.unassignedAnswer(await (customersPromise || visibleCustomersForCommands()) || [])
