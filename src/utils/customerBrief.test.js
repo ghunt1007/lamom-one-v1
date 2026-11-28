@@ -73,3 +73,10 @@ describe('brief field questions (v1.0.1491)', () => {
     expect(briefTarget('ใครจองหรือยัง', cs)).toBeNull()
   })
 })
+describe('named car-arrival questions (v1.0.1604)', () => {
+  it('routes to the one customer', () => {
+    expect(briefTarget('รถของคุณสมชายมาหรือยัง', cs)?.id).toBe('a')
+    expect(briefTarget('มานีได้รถเมื่อไหร่', cs)?.id).toBe('b')
+    expect(briefTarget('รถของเรามาหรือยัง', cs)).toBeNull()
+  })
+})
