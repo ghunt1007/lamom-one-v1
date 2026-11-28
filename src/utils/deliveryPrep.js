@@ -226,7 +226,7 @@ export function deliveryPrepBySellerText(bookings = [], { today, ahead = 7 } = {
 }
 
 // ข้อความตอบ LAMI / LINE: ถึงขั้นไหนแล้ว ขาดอะไร
-export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '' } = {}) {
+export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '', done = false } = {}) {
   const { steps, rows, incomplete } = deliveryPrepRows(bookings, { today, ahead, seller })
   if (!steps.length) return { n: 0, text: '🚗 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบในใบจอง (คอลัมน์ Allocate / แจ้งประกัน / เลขรับแจ้ง ฯลฯ ใน Sheet ยังว่างทุกใบ) — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet' }
   if (!rows.length) return { n: 0, text: `🚗 ไม่มีรถที่กำลังเตรียมส่งมอบใน ${ahead} วันนี้` }
@@ -234,6 +234,14 @@ export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '',
   if (focus) {
     const lack = rows.filter(r => r.missing.includes(focus))
     if (!steps.some(s => s.label === focus)) return { n: 0, text: `🚗 ยังไม่มีใบไหนกรอกช่อง ${focus} ใน Sheet เลย จึงตรวจไม่ได้` }
+    if (done) {
+      const st = steps.find(x => x.label === focus)
+      const got = rows.filter(r => !r.missing.includes(focus))
+      if (!got.length) return { n: 0, text: `🚗 รถที่เตรียมส่งมอบ ${rows.length} คัน ยังไม่มีคันไหน${/^เลข/.test(focus) ? 'ได้' : ''}${focus}` }
+      return { n: got.length, text: [`✅ ${/^เลข/.test(focus) ? 'ได้' : ''}${focus}แล้ว ${got.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
+        ...got.slice(0, max).map(r => { const fl = stepFlags(r.b, [st])[0]; return `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''}${fl.val ? ' · ' + fl.val : ''}${fl.at ? ' · ' + dmy(fl.at) : ''}${r.b.salesName ? ' · ' + r.b.salesName : ''}` }),
+        ...(got.length > max ? [`…และอีก ${got.length - max} คัน`] : [])].join('\n') }
+    }
     if (!lack.length) return { n: 0, text: `✅ รถที่เตรียมส่งมอบ ${rows.length} คัน ${focus}ครบทุกคันแล้ว` }
     return { n: lack.length, text: [`🚗 ยังไม่ได้${focus} ${lack.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
       ...lack.slice(0, max).map(r => `• ${r.late.includes(focus) ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),

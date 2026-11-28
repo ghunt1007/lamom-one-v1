@@ -337,3 +337,18 @@ describe('v1.0.1642 chip shows keyed value', () => {
     expect(f.find(x => x.f === 'insuranceNotified').val).toBe('')
   })
 })
+
+describe('ขั้นที่ทำแล้ว (v1.0.1643)', () => {
+  it('parses "done" questions', () => {
+    expect(parseOpsSpec('คันไหนได้เลขรับแจ้งแล้ว')).toEqual({ kind: 'prep', focus: 'เลขรับแจ้ง', done: true })
+    expect(parseOpsSpec('แจ้งประกันไปแล้วกี่คัน')).toEqual({ kind: 'prep', focus: 'แจ้งประกัน', done: true })
+    expect(parseOpsSpec('ได้เลขรับแจ้งหรือยัง')).toEqual({ kind: 'prep', focus: 'เลขรับแจ้ง' })
+  })
+  it('lists cars with the step done', () => {
+    const t = deliveryPrepText(bookings, { today, focus: 'เลขรับแจ้ง', done: true }).text
+    expect(t).toContain('ได้เลขรับแจ้งแล้ว 1 จาก 2')
+    expect(t).toContain('N123')
+    const t2 = deliveryPrepText(bookings, { today, focus: 'แจ้งประกัน', done: true }).text
+    expect(t2).toContain('แจ้งประกันแล้ว 2 จาก 2')
+  })
+})

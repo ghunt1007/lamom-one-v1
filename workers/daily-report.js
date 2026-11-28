@@ -890,7 +890,7 @@ async function handleLineWebhook(request, env, cors) {
             if (!one) { const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'bookingId', 'deleted']).catch(() => []); one = prepForQuestion(mineRows, cmd.q, { today: todayBangkok(), customers: cs, focus: cmd.focus || '' }) }
           }
           reply = clipLine(one ? one.text : cmd.after ? afterDeliveryText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text : cmd.bySeller && isOwner ? deliveryPrepBySellerText(rows, { today: todayBangkok() }).text : cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
-            : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
+            : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '', done: !!cmd.done }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'journeyslow') {
@@ -1126,7 +1126,7 @@ export function parseLineCommand(text) {
   if (t.length <= 60) {
     let o = null
     try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null }
-    if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(!o.bySeller && !o.after ? { q: t } : {}) }
+    if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(!o.bySeller && !o.after && !o.done ? { q: t } : {}) }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
