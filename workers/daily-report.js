@@ -665,6 +665,9 @@ async function handleLineWebhook(request, env, cors) {
           const goals = await readSalesGoals(env, accessToken, today.slice(0, 7))
           reply = myStatsText(data, me.name, today, sellerGoal(data, goals, me.name, today))
         } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) === userId) {
+        // (v1.0.1637) เจ้าของ (ไม่ได้ลงทะเบียนเป็นเซลส์) พิมพ์ "ยอด" → ยอดทั้งโชว์รูม + อันดับเซลส์ (เหมือน "ยอดทีม")
+        try { reply = await teamBoardReply(env, accessToken) } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'tomorrow') {
       const me = await readSalesTarget(env, accessToken, userId)
@@ -740,12 +743,7 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
         try {
-          const today = todayBangkok()
-          const [rows, targets] = await Promise.all([
-            runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'totalIncome', 'color']),
-            runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']).catch(() => []),
-          ])
-          reply = clipLine(teamBoardText(rows, today, targets))
+          reply = await teamBoardReply(env, accessToken)
         } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '📊 ยอดทั้งทีมดูได้เฉพาะเจ้าของ — พิมพ์ "ยอด" เพื่อดูยอดของคุณเดือนนี้'
       else otherMessage = true
@@ -1051,11 +1049,11 @@ export function parseLineCommand(text) {
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?)$/i.test(t)) return { type: 'help' }
   // เซลส์ดูยอดของตัวเองเดือนนี้ (ส่งมอบ/รายได้/จอง/เป้า)
-  if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|ยอดวันนี้|ค่าคอม(?:ฉัน|ของฉัน|เดือนนี้)?|รายได้(?:ฉัน|ของฉัน|เดือนนี้)?|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
+  if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|สรุปยอด|สรุปเดือนนี้|ยอดวันนี้|ค่าคอม(?:ฉัน|ของฉัน|เดือนนี้)?|รายได้(?:ฉัน|ของฉัน|เดือนนี้)?|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
-  if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
+  if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|วันนี้|นัดวันนี้|งานวันนี้มีอะไร(?:บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   // (v1.0.1245) ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่ (เซลส์เห็นของตัวเอง เจ้าของเห็นทั้งหมด)
   if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
   // (v1.0.1279) ทีมงานดูงานศูนย์บริการ (กำลังซ่อม/รออะไหล่/เสร็จรอรับ)
@@ -1083,9 +1081,9 @@ export function parseLineCommand(text) {
     if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
   // (v1.0.1623) "ไฟแนนซ์ไม่ผ่าน" / "ผ่อนไม่ผ่าน" / "กู้ไม่ผ่าน" → ใบจองที่ไฟแนนซ์ปฏิเสธ
   if (/^(?:ใคร|ใบจอง|ลูกค้า)?(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน|ผ่อน|กู้|ยื่น(?:ไฟแนนซ์)?)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)(?:บ้าง)?$|^(?:ไม่ผ่านไฟแนนซ์|finfail)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finfail' }
-  if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
+  if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ใครรอไฟแนนซ์|ลูกค้ารอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
-  if (/^(?:ส่งมอบ|นัดส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
+  if (/^(?:ส่งมอบ|นัดส่งมอบ|ค้างส่งมอบ|รอส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
   // (v1.0.1394) สถานะใบจองที่ค้าง: "สถานะ" / "สถานะใบจอง" / "ใบจองค้าง" / "ค้างกี่ใบ"
   if (/^(?:สถานะ|สถานะใบจอง|ใบจองค้าง|ค้างกี่ใบ|ยอดจองค้าง(?:กี่ใบ)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'sboard' }
   // (v1.0.1520) ใบถอนจองที่รอคืนเงิน: "คืนเงิน" / "รอคืนเงิน" / "คืนจอง"
@@ -1378,6 +1376,13 @@ export const BOOTH_EVENT_FIELDS = ['title', 'venue', 'startDate', 'endDate', 'st
 export const PLATE_BOOKING_FIELDS = ['status', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'phone', 'redPlate', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'deleted']
 export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
 export const REFUND_BOOKING_FIELDS = ['status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
+async function teamBoardReply(env, accessToken) {
+  const [rows, targets] = await Promise.all([
+    runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'totalIncome', 'color']),
+    runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']).catch(() => []),
+  ])
+  return clipLine(teamBoardText(rows, todayBangkok(), targets))
+}
 // (v1.0.1625) LINE "ยอดทีม"/"อันดับ": ยอดเดือนนี้แบบเดียวกับ LAMI แต่อันดับแสดงทุกคน (ไม่ใช่แค่ 3 อันดับแรก)
 export function teamBoardText(bookings = [], today, teamTargets = []) {
   const ym = today.slice(0, 7)

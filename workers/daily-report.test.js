@@ -2034,3 +2034,12 @@ describe('v1.0.1635 LINE find shows finance', () => {
     expect(t).toContain('🏦 ไฟแนนซ์ KBANK · รอผล · ยื่น 20/11/2569')
   })
 })
+
+describe('v1.0.1637 LINE short aliases', () => {
+  it('maps short words', () => {
+    expect(parseLineCommand('วันนี้').type).toBe('tasks')
+    expect(parseLineCommand('ใครรอไฟแนนซ์').type).toBe('finwait')
+    expect(parseLineCommand('ค้างส่งมอบ').type).toBe('deliveries')
+    expect(parseLineCommand('สรุปเดือนนี้').type).toBe('mystats')
+  })
+})
