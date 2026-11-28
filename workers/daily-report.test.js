@@ -2055,3 +2055,11 @@ describe('v1.0.1640 morning delivery lines show missing prep', () => {
     expect(t).toContain('พรุ่งนี้ · ลูกค้า ก (S07) · ⛔ ยังขาด')
   })
 })
+
+describe('LINE fallbacks (v1.0.1644)', () => {
+  it('new customers today and unallocated', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ลูกค้าใหม่วันนี้')).toEqual({ type: 'leads' })
+    expect(parseLineCommand('ยังไม่ได้ allocate')).toMatchObject({ type: 'prep', focus: 'Allocate' })
+  })
+})

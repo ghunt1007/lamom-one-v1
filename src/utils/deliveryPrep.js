@@ -186,7 +186,7 @@ export function prepForQuestion(bookings = [], q = '', { today, customers = [], 
     const st = focus ? [...PREP_STEPS, ...AFTER_STEPS].find(x => x.label === focus) : null
     const at = st && isDate(b?.stepDates?.[st.f]) ? ' (' + dmy(String(b.stepDates[st.f]).slice(0, 10)) + ')' : ''
     const val = st && !st.yn && String(b[st.f] || '').trim() && String(b[st.f]).trim() !== '-' ? ': ' + String(b[st.f]).trim() : ''
-    const one = st ? (stepDone(b, st) ? `✅ ${/^เลข/.test(st.label) ? 'ได้' : ''}${st.label}แล้ว${val}${at}` : `⏳ ยังไม่ได้${st.label}`) + '\n' : ''
+    const one = st ? (stepDone(b, st) ? `✅ ${/^เลข/.test(st.label) ? 'ได้' : ''}${st.label}${/[A-Za-z]$/.test(st.label) ? " " : ""}แล้ว${val}${at}` : `⏳ ยังไม่ได้${/^[A-Za-z]/.test(st.label) ? " " : ""}${st.label}`) + '\n' : ''
     return `👤 ${name(b)}${car(b) ? ' · ' + car(b) : ''} · ${b.status || ''}${dd ? ' · ส่งมอบ ' + dmy(dd) : ''}\n${one}${line || (usedSteps(bookings, PREP_STEPS).length ? '🧾 ยังไม่เริ่มขั้นเตรียมส่งมอบ' : '🧾 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบใน Sheet')}`
   })
   return { n: hit.length, text: lines.join('\n\n') }
@@ -238,12 +238,12 @@ export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '',
       const st = steps.find(x => x.label === focus)
       const got = rows.filter(r => !r.missing.includes(focus))
       if (!got.length) return { n: 0, text: `🚗 รถที่เตรียมส่งมอบ ${rows.length} คัน ยังไม่มีคันไหน${/^เลข/.test(focus) ? 'ได้' : ''}${focus}` }
-      return { n: got.length, text: [`✅ ${/^เลข/.test(focus) ? 'ได้' : ''}${focus}แล้ว ${got.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
+      return { n: got.length, text: [`✅ ${/^เลข/.test(focus) ? 'ได้' : ''}${focus}${/[A-Za-z]$/.test(focus) ? " " : ""}แล้ว ${got.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
         ...got.slice(0, max).map(r => { const fl = stepFlags(r.b, [st])[0]; return `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''}${fl.val ? ' · ' + fl.val : ''}${fl.at ? ' · ' + dmy(fl.at) : ''}${r.b.salesName ? ' · ' + r.b.salesName : ''}` }),
         ...(got.length > max ? [`…และอีก ${got.length - max} คัน`] : [])].join('\n') }
     }
     if (!lack.length) return { n: 0, text: `✅ รถที่เตรียมส่งมอบ ${rows.length} คัน ${focus}ครบทุกคันแล้ว` }
-    return { n: lack.length, text: [`🚗 ยังไม่ได้${focus} ${lack.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
+    return { n: lack.length, text: [`🚗 ยังไม่ได้${/^[A-Za-z]/.test(focus) ? " " : ""}${focus} ${lack.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
       ...lack.slice(0, max).map(r => `• ${r.late.includes(focus) ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),
       ...(lack.length > max ? [`…และอีก ${lack.length - max} คัน`] : [])].join('\n') }
   }

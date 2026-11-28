@@ -1131,6 +1131,9 @@ export function parseLineCommand(text) {
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
+    // (v1.0.1644) "ลูกค้าใหม่วันนี้" → ลีดใหม่ · "ยังไม่ได้ allocate" → คันที่เตรียมส่งมอบแต่ยังไม่ Allocate
+    if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
+    if (/ยัง\s*ไม่\s*(?:ได้)?\s*(?:allocate|อัลโลเคท|แอลโลเคท)/i.test(t)) return { type: 'prep', focus: 'Allocate', q: t }
   }
   return { type: 'none' }
 }
