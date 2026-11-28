@@ -306,3 +306,11 @@ describe('v1.0.1622 routes', () => {
     expect(parseOpsSpec('พรุ่งนี้ลูกค้าใครเข้ามาบ้าง')?.kind).not.toBe('leave')
   })
 })
+
+describe('v1.0.1628 newcust source period', () => {
+  it('keeps today/yesterday when asking where leads came from', () => {
+    expect(parseOpsSpec('ลูกค้าใหม่วันนี้มาจากไหน')?.period).toBe('today')
+    expect(parseOpsSpec('ลีดเมื่อวานมาจากช่องทางไหน')?.period).toBe('yesterday')
+    expect(parseOpsSpec('ลีดเดือนนี้มาจากไหน')?.period).toBe('month')
+  })
+})
