@@ -754,6 +754,13 @@ describe('finance waiting in the 09:00 reminder', () => {
     expect(sec.text).toContain('ก (KL) · รอ 5 วัน')
     expect(sec.text).not.toContain('ค ·')
   })
+  it('adds the company usual approval days when slower (v1.0.1580)', () => {
+    const past = [1, 2, 3].map(i => ({ status: 'ส่งมอบแล้ว', financeCo: 'KL', submitDate: `2026-09-0${i}`, approveDate: `2026-09-0${i + 2}`, bookingDate: '2026-09-01', salesName: 'วิชัย' }))
+    const [sec] = buildMorningSections({ customers: [], followups: [], bookings: [...past,
+      { status: 'รอผลไฟแนนซ์', submitDate: '2026-10-20', bookingDate: '2026-10-19', salesName: 'วิชัย', custName: 'ก', financeCo: 'KL' },
+    ] }, { today: '2026-10-25' })
+    expect(sec.text).toContain('ก (KL) · รอ 5 วัน (ปกติ ~2 วัน)')
+  })
 })
 
 describe('speed to lead in the 18:00 report', () => {
