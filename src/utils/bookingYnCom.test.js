@@ -134,3 +134,8 @@ it('stale leads + named waiteta (v1.0.1604)', () => {
   expect(pos('สมชายได้รถเมื่อไหร่')).toBeNull()
   expect(pos('ใครจะได้รถเมื่อไหร่')).toMatchObject({ kind: 'waiteta' })
 })
+it('bare prep step word (v1.0.1605)', () => {
+  expect(pos('ป้ายแดง')).toMatchObject({ kind: 'prep', focus: 'ทำป้ายแดง' })
+  expect(pos('ตัวถัง')).toMatchObject({ kind: 'prep', focus: 'เลขตัวถัง' })
+  expect(pos('ยังไม่ได้แจ้งประกัน')).toMatchObject({ kind: 'prep', focus: 'แจ้งประกัน' })
+})
