@@ -140,6 +140,21 @@ export function allocatedAgingText(bookings = [], { today, seller = '', max = 10
     ...(dated.length < rows.length ? [`ℹ️ ${rows.length - dated.length} คันไม่มี "วันที่ Allocate" ใน Sheet`] : [])].join('\n') }
 }
 
+// (v1.0.1569) ชิปขั้นเตรียมส่งมอบของใบเดียว (HTML) สำหรับแผงใบจองในหน้าลูกค้า — esc ส่งเข้ามา (ไฟล์นี้ใช้ใน worker ด้วย)
+export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v ?? '')) {
+  if (!b || b.deleted || isCancelled(b)) return ''
+  const after = b.status === 'ส่งมอบแล้ว'
+  const steps = usedSteps(bookings, after ? AFTER_STEPS : PREP_STEPS)
+  if (!steps.length) return ''
+  const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
+  const days = !after && dd && isDate(today) ? dayNum(dd) - dayNum(today) : null
+  const late = after ? [] : lateSteps(b, steps, days)
+  const flags = stepFlags(b, steps)
+  const done = flags.filter(x => x.done).length
+  const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}</span>`
+  return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">${after ? '📄 งานหลังส่งมอบ' : '🧾 ขั้นเตรียมส่งมอบ'} ${done}/${flags.length}${late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${late.length}</b>` : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${flags.map(chip).join('')}</div></div>`
+}
+
 // (v1.0.1560) ถามเจาะรายคน "รถคุณสมชายแจ้งประกันหรือยัง" → หาใบจองที่ชื่อลูกค้าอยู่ในคำถาม (ชื่อต้น ≥ 2 ตัวอักษร)
 const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|K\.)\s*/i, '').trim().split(/\s+/)[0] || ''
 export function prepForQuestion(bookings = [], q = '', { today } = {}) {

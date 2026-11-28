@@ -53,6 +53,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { pushLineToCustomer, lineSendBtnHtml } from '../../utils/customerLinePush.js'
 import { escHtml } from '../../utils/escape.js'
+import { prepChipsHtml } from '../../utils/deliveryPrep.js'
 import { quickChips } from '../../utils/lamiCommands.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 
@@ -118,6 +119,7 @@ function bindCalc(root, c) {
 }
 
 // 🎁 แคมเปญที่ลูกค้าได้วันนี้สำหรับรุ่นที่สนใจ (โหลดครั้งเดียวต่อ 10 นาที) — เซลส์ตอบลูกค้าได้ทันทีไม่ต้องเปิดหน้าแคมเปญ
+let __prepBk = null // (v1.0.1569) ใบจองล่าสุดไว้ดูว่าร้านใช้ช่องขั้นเตรียมส่งมอบช่องไหน
 let __progCache = null
 let __progAt = 0
 function loadPrograms() {
@@ -1057,6 +1059,13 @@ export default async function CustomersPage(container) {
       return
     }
     const diag = getBookingDiagnosis(booking)
+    // (v1.0.1569) ขั้นเตรียมส่งมอบ/งานหลังส่งมอบตามช่องใน Sheet (ต้องรู้ว่าร้านใช้ช่องไหน → ใบจองล่าสุด 500 ใบ แคช 5 นาที)
+    let prepHtml = ''
+    try {
+      if (!__prepBk || Date.now() - __prepBk.at > 300000) __prepBk = { at: Date.now(), rows: await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500) }
+      prepHtml = prepChipsHtml(booking, __prepBk.rows, todayBangkok(), escHtml)
+    } catch { prepHtml = '' }
+    if (!document.getElementById('wk-booking-panel')) return
     const blockerBadge = diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
     el.innerHTML = `
       <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🚗 ใบจองที่เชื่อมโยง</div>
@@ -1069,6 +1078,7 @@ export default async function CustomersPage(container) {
         ${detail('สถานะ', escHtml(booking.status || '-'))}
         ${detail('ไฟแนนซ์', escHtml(booking.finStatus || '-'))}
         ${detail('นัดส่งมอบ', formatDate(booking.deliveryDate))}
+        ${prepHtml}
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
             <span class="badge badge-${blockerBadge}" style="font-size:0.66rem">${escHtml(diag.message)}</span>

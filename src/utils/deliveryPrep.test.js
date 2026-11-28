@@ -156,3 +156,15 @@ describe('morning allocate line (v1.0.1565)', () => {
     expect(l.some(x => x.startsWith('⏳ Allocate แล้วค้าง ≥14 วัน 1 คัน: ก 27 วัน'))).toBe(true)
   })
 })
+
+import { prepChipsHtml } from './deliveryPrep.js'
+describe('prepChipsHtml (v1.0.1569)', () => {
+  it('renders chips with late marker, empty when unused', () => {
+    const bk = [{ id: 'a', status: 'รอส่งมอบ', deliveryDate: '2026-11-29', insuranceNotified: '', allocated: 'Y' }, { id: 'z', status: 'ส่งมอบแล้ว', insuranceNotified: 'Y' }]
+    const h = prepChipsHtml(bk[0], bk, '2026-11-28')
+    expect(h).toContain('ขั้นเตรียมส่งมอบ 1/2')
+    expect(h).toContain('⛔ แจ้งประกัน')
+    expect(h).toContain('✅ Allocate')
+    expect(prepChipsHtml({ status: 'รอส่งมอบ' }, [{ status: 'รอส่งมอบ' }], '2026-11-28')).toBe('')
+  })
+})
