@@ -138,7 +138,7 @@ export default async function DeliveryNotePage(container) {
         ${todayList.length ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning)">
           <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">📅 ส่งมอบวันนี้ (${todayList.length} คัน)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${todayList.map(n => `<span class="badge badge-warning" style="font-size:0.75rem">${escHtml(n.deliveryTime)} · ${escHtml(n.customerName)} · ${escHtml(carOf(n))}</span>`).join('')}
+            ${todayList.map(n => `<span class="badge badge-warning" style="font-size:0.75rem;white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left">${escHtml(n.deliveryTime)} · ${escHtml(n.customerName)} · ${escHtml(carOf(n))}</span>`).join('')}
           </div>
         </div>` : ''}
 
