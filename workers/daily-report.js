@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -722,6 +722,19 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลการลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👥 ข้อมูลการลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ในหน้าการลาในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'nobook') {
+      // (v1.0.1626) เซลส์ที่เดือนนี้ยังไม่มีใบจอง + ลูกค้าที่ดูแลอยู่ (คำตอบเดียวกับ LAMI) — เจ้าของเท่านั้น
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const [bookings, customers] = await Promise.all([
+            runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'salesName', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'isLost', 'bookingId', 'stage', 'temperature', 'deleted']),
+          ])
+          reply = clipLine(noBookSellerAnswer({ bookings, customers, today: todayBangkok() }).text)
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '📊 ยอดทั้งทีมดูได้เฉพาะเจ้าของ — พิมพ์ "ยอด" เพื่อดูยอดของคุณเดือนนี้'
+      else otherMessage = true
     } else if (cmd.type === 'board') {
       // (v1.0.1625) ยอดเดือนนี้ทั้งโชว์รูม + อันดับเซลส์ทุกคน — เจ้าของเท่านั้น · เซลส์แนะนำคำสั่ง "ยอด" ของตัวเอง
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1052,6 +1065,8 @@ export function parseLineCommand(text) {
     if (m) return { type: 'leave', day: { พรุ่งนี้: 'tomorrow', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
   // (v1.0.1625) ภาพรวมยอดทั้งโชว์รูมเดือนนี้ + อันดับเซลส์ทุกคน (เจ้าของ): "ยอดทีม" / "อันดับ" / "ยอดโชว์รูม"
   if (/^(?:ยอดทีม|ยอดรวม|ยอดโชว์รูม|ยอดทั้งร้าน|ยอดทั้งโชว์รูม|อันดับ|อันดับเซลส์|อันดับเซล|อันดับทีม|ภาพรวมเดือนนี้|ใครขายดีสุด|ใครขายเยอะสุด|board|ranking)$/i.test(t.replace(/\s+/g, ''))) return { type: 'board' }
+  // (v1.0.1626) เซลส์ที่เดือนนี้ยังไม่มีใบจอง (เจ้าของ): "ใครยังไม่มีจอง" / "ยังไม่มียอด"
+  if (/^(?:ใคร|เซลส์|เซล|ทีม(?:ขาย)?|เซลส์คนไหน)?(?:ยังไม่มี(?:ใบ)?จอง|ยังไม่มียอด|ยังไม่ปิด(?:การขาย|ได้)?)(?:เดือนนี้)?(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return { type: 'nobook' }
   // (v1.0.1624) ลงเวลา: "ใครมาสาย" / "ลงเวลา" / "ใครยังไม่ลงเวลา" / "ขาดงาน" · "มาสายเดือนนี้" = รายคนทั้งเดือน
   { const u = t.replace(/\s+/g, '')
     if (/^(?:ใคร|คน)?(?:มาสาย|ขาดงาน|มาสายขาดงาน)(?:เดือนนี้|ทั้งเดือน)$/.test(u)) return { type: 'late', month: true }
@@ -2436,6 +2451,7 @@ export const LINE_HELP_TEXT = [
   '• ครบระยะ — รถถึงกำหนดเช็คระยะที่ยังไม่ได้นัด',
   '• ไฟแนนซ์ — ใบจองที่ยังรอผลไฟแนนซ์/รอเซ็นสัญญา',
   '• ยอดทีม / อันดับ — ยอดเดือนนี้ทั้งโชว์รูม + อันดับเซลส์ทุกคน (เจ้าของ)',
+  '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง + ลูกค้าที่ดูแล (เจ้าของ)',
   '• มาสาย — ใครมาสาย/ขาดงาน/ยังไม่ลงเวลาวันนี้ (เจ้าของ) · "มาสายเดือนนี้" รายคนทั้งเดือน',
   '• ไฟแนนซ์ไม่ผ่าน — ใบจองที่ไฟแนนซ์ปฏิเสธ ต้องยื่นเจ้าอื่น/ปรับดาวน์',
   '• ส่งมอบ — นัดส่งมอบรถ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง',

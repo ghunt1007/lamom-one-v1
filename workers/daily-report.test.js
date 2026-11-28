@@ -2004,3 +2004,9 @@ describe('v1.0.1625 LINE board', () => {
     expect(teamBoardText([], '2026-11-20')).toContain('ยังไม่มีเซลส์คนไหนมียอด')
   })
 })
+
+describe('v1.0.1626 LINE nobook', () => {
+  it('parses', () => {
+    for (const q of ['ใครยังไม่มีจอง', 'เซลส์คนไหนยังไม่มีจองเดือนนี้', 'ยังไม่มียอด']) expect(parseLineCommand(q).type, q).toBe('nobook')
+  })
+})
