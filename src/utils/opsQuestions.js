@@ -561,16 +561,18 @@ export function complaintAnswer(rows, { today }) {
 const TD_RES = { interested: '🔥 สนใจมาก', maybe: '🤔 อาจจะ', notinterested: '😐 ไม่สนใจ' }
 const phoneK = v => { const d = String(v || '').replace(/\D/g, ''); return d.startsWith('66') && d.length === 11 ? '0' + d.slice(2) : d }
 const nameK = v => String(v || '').replace(/\s+/g, '').toLowerCase()
-export function tdNoBookAnswer(drives, bookings, { today, range = 30 }) {
+export function tdNoBookAnswer(drives, bookings, { today, range = 30, customers = [] }) {
   const from = addDays(today, -range)
-  const bkPhone = new Set(), bkName = new Set()
-  alive(bookings).forEach(b => { if (/ถอน|ยกเลิก/.test(b.status || '')) return; const p = phoneK(b.phone); if (p.length >= 9) bkPhone.add(p); const n = nameK(b.custName || b.customerName); if (n) bkName.add(n) })
+  const bkPhone = new Set(), bkName = new Set(), bkCust = new Set()
+  alive(bookings).forEach(b => { if (/ถอน|ยกเลิก/.test(b.status || '')) return; const p = phoneK(b.phone); if (p.length >= 9) bkPhone.add(p); const n = nameK(b.custName || b.customerName); if (n) bkName.add(n); if (b.customerId) bkCust.add(b.customerId) })
+  // (v1.0.1653) ลูกค้าในหน้าลูกค้าที่ผูกใบจองแล้ว/สถานะจอง-ส่งมอบ = จองแล้ว (ชื่อในใบจอง Sheet มักไม่ตรงกับชื่อที่นัดทดลองขับ)
+  alive(customers).forEach(c => { if (!(c.bookingId || ['booked', 'booking', 'delivered'].includes(c.stage) || bkCust.has(c.id))) return; bkCust.add(c.id); const p = phoneK(c.phone); if (p.length >= 9) bkPhone.add(p); const n = nameK(c.firstName || c.name); if (n) bkName.add(n) })
   const seen = new Map()
   alive(drives).forEach(t => {
     const d = String(t.date || '').slice(0, 10)
     if (!d || d < from || d > today || ['cancelled', 'no_show', 'noshow'].includes(t.status) || t.result === 'booked') return
     const p = phoneK(t.phone), n = nameK(t.customerName)
-    if ((p.length >= 9 && bkPhone.has(p)) || (n && bkName.has(n))) return
+    if ((p.length >= 9 && bkPhone.has(p)) || (n && bkName.has(n)) || (t.customerId && bkCust.has(t.customerId))) return
     const key = p.length >= 9 ? p : n
     if (!key || (seen.has(key) && seen.get(key).date >= d)) return
     seen.set(key, { ...t, date: d })
@@ -578,7 +580,7 @@ export function tdNoBookAnswer(drives, bookings, { today, range = 30 }) {
   const rank = t => t.result === 'interested' ? 0 : t.result === 'maybe' ? 1 : t.result === 'notinterested' ? 3 : 2
   const list = [...seen.values()].sort((a, b) => rank(a) - rank(b) || b.date.localeCompare(a.date))
   const span = `${range} วันล่าสุด (${dmy(from)}–${dmy(today)})`
-  if (!list.length) return { n: 0, text: `🚗 ลูกค้าที่ทดลองขับ${span} จองแล้วทุกคน หรือยังไม่มีนัดทดลองขับ` }
+  if (!list.length) return { n: 0, text: `🚗 ลูกค้าที่ทดลองขับใน ${span} จองแล้วทุกคน หรือยังไม่มีนัดทดลองขับ` }
   return { n: list.length, text: [`🚗 ทดลองขับแล้วยังไม่จอง — ${list.length} ราย · ${span}`,
     ...list.slice(0, MAX).map(t => `• ${t.customerName || 'ลูกค้า'}${t.model ? ' · ' + t.model : ''} · ขับ ${dmy(t.date)}${TD_RES[t.result] ? ' · ' + TD_RES[t.result] : ''}${t.staff ? ' · 👤 ' + t.staff : ''}${t.phone ? ' · 📞 ' + t.phone : ''}`),
     ...more(list.length), '💡 โทรตามคนที่ "สนใจมาก" ก่อน — ยิ่งตามเร็วยิ่งปิดง่าย'].join('\n') }
