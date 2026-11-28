@@ -6,6 +6,7 @@
 .wc .k-followup  { --k: var(--warning); }
 .wc .k-delivery  { --k: var(--success); }
 .wc .k-pdi       { --k: var(--info); }
+.wc .k-prep      { --k: var(--danger); }
 .wc .k-finance   { --k: var(--wc-purple); }
 .wc .k-service   { --k: var(--wc-pink); }
 .wc .k-task      { --k: var(--text-2); }
@@ -128,7 +129,7 @@
 }
 
 /* (v1.0.966) ส่งมอบ/ตรวจรถ: ขึ้นบรรทัดใหม่ได้ ให้เห็นรุ่น สี เลขตัวถังครบแม้จอแคบ */
-.wc-item.k-delivery .wc-t, .wc-item.k-pdi .wc-t, .wc-item.k-delivery .wc-s, .wc-item.k-pdi .wc-s { white-space: normal; }
+.wc-item.k-delivery .wc-t, .wc-item.k-pdi .wc-t, .wc-item.k-prep .wc-t, .wc-item.k-delivery .wc-s, .wc-item.k-pdi .wc-s, .wc-item.k-prep .wc-s { white-space: normal; }
 
 /* (v1.0.969) ปุ่ม ✓ ทำแล้ว */
 .wc-check { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--border-light); background: none;

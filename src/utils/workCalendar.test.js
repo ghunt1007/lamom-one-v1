@@ -171,3 +171,17 @@ describe('workCalendar refs', () => {
     expect(items.find(i => i.key === 'ev:e')).toMatchObject({ nav: '/crm/bookings?id=b', phone: '0812345678' })
   })
 })
+
+import { buildWorkItems as __bwi } from './workCalendar.js'
+describe('prep deadline items (v1.0.1571)', () => {
+  it('adds one item per car on the earliest missing deadline', () => {
+    const items = __bwi({ bookings: [
+      { id: 'a', custName: 'ก', status: 'รอส่งมอบ', deliveryDate: '2026-12-10', allocated: 'Y', insuranceNotified: '', noticeNo: '' },
+      { id: 'b', custName: 'ข', status: 'รอส่งมอบ', deliveryDate: '2026-12-10', allocated: 'Y', insuranceNotified: 'Y', noticeNo: 'R1' },
+    ] }, '2026-11-28')
+    const p = items.filter(i => i.kind === 'prep')
+    expect(p.length).toBe(1)
+    expect(p[0].date).toBe('2026-12-07')
+    expect(p[0].title).toBe('เตรียมส่งมอบ ก: แจ้งประกัน, เลขรับแจ้ง')
+  })
+})

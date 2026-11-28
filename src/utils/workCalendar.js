@@ -6,6 +6,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { isFinancePassed, isCashBooking } from './finance.js'
 import { FINANCE_WAIT_DAYS } from './myDay.js'
 import { eventCalendarItems } from './marketingEvents.js'
+import { usedSteps, PREP_STEPS } from './deliveryPrep.js'
 
 export const KINDS = {
   appt:      { icon: '🤝', label: 'นัดลูกค้า' },
@@ -13,6 +14,7 @@ export const KINDS = {
   followup:  { icon: '📞', label: 'ตามลูกค้า' },
   delivery:  { icon: '🚗', label: 'ส่งมอบรถ' },
   pdi:       { icon: '🔍', label: 'ตรวจรถก่อนส่งมอบ' },
+  prep:      { icon: '🧾', label: 'เตรียมส่งมอบ' },
   finance:   { icon: '🏦', label: 'ไฟแนนซ์' },
   service:   { icon: '🔧', label: 'นัดเข้าศูนย์' },
   task:      { icon: '✅', label: 'งาน' },
@@ -21,7 +23,7 @@ export const KINDS = {
 }
 // ประเภทที่กด ✓ "ทำแล้ว" จากปฏิทินได้เลย (ส่งมอบ/ตรวจรถ/ไฟแนนซ์ ต้องทำในหน้าของมัน เพราะมีขั้นตอน/เอกสาร)
 export const CHECKABLE = ['appt', 'testdrive', 'followup', 'service', 'task', 'event']
-export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'finance', 'service', 'task', 'event', 'booth']
+export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'prep', 'finance', 'service', 'task', 'event', 'booth']
 
 // งานที่ค้างนานกว่านี้ไม่นับเป็น "เลยกำหนด" (ข้อมูลเก่าจาก Excel ที่ไม่มีใครอัปเดต จะท่วมรายการค้างจนดูไม่ออก)
 export const OVERDUE_LOOKBACK_DAYS = 60
@@ -79,6 +81,9 @@ export function buildWorkItems(src = {}, today) {
       nav: f.customerId ? `/crm/customers?id=${f.customerId}` : '/crm/followup', rec: f })
   })
 
+  // (v1.0.1571) ขั้นเตรียมส่งมอบตามช่องใน Sheet ที่มีกำหนด (เช่น แจ้งประกันก่อนส่ง 3 วัน) → งานในวันที่ควรทำ
+  const prepSteps = usedSteps(live(src.bookings), PREP_STEPS).filter(x => x.due != null)
+  const ynDone = (b, x) => x.yn ? /^(?:Y|YES|TRUE|✓)$/i.test(String(b[x.f] ?? '').trim()) : (v => !!v && v !== '-' && v !== '—' && v.toUpperCase() !== 'N')(String(b[x.f] ?? '').trim())
   live(src.bookings).forEach(b => {
     if (isCancelled(b)) return
     const nav = `/crm/bookings?id=${b.id}`
@@ -95,6 +100,14 @@ export function buildWorkItems(src = {}, today) {
       add({ key: 'dlv:' + b.id, kind: 'delivery', date: dd, time: hhmm(b.deliveryTime), title: `ส่งมอบ ${who}`, tag: cutTag(b),
         sub: [carDetail(b), b.deliveryPlace, b.pdReady ? '✅ ตรวจรถแล้ว' : ''].filter(Boolean).join(' · '),
         owner, phone, done: false, canOverdue: true, nav, rec: b })
+      // (v1.0.1571) งานเตรียมส่งมอบที่ยังไม่ทำ: รวมเป็นรายการเดียวต่อคัน ลงวันที่ของขั้นที่กำหนดเร็วสุด
+      const miss = prepSteps.filter(x => !ynDone(b, x))
+      if (miss.length) {
+        const due = Math.max(...miss.map(x => x.due))
+        add({ key: 'prep:' + b.id, kind: 'prep', date: addDays(dd, -due), time: '', title: `เตรียมส่งมอบ ${who}: ${miss.map(x => x.label).join(', ')}`, tag: cutTag(b),
+          sub: [carDetail(b), 'ส่งมอบ ' + dd.slice(8) + '/' + dd.slice(5, 7)].filter(Boolean).join(' · '),
+          owner, phone, done: false, canOverdue: true, nav: '/crm/predelivery', rec: b })
+      }
       // ตรวจรถก่อนส่งมอบ 1 วัน (ถ้ายังไม่ได้ตรวจ) — นัดวันนี้ก็ต้องตรวจวันนี้
       if (!b.pdReady) {
         const pd = today && dd <= addDays(today, 1) && dd >= today ? today : addDays(dd, -1)
