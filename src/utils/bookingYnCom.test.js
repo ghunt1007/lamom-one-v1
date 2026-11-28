@@ -159,3 +159,8 @@ it('after-sales calls + waiting pickup (v1.0.1614)', () => {
   expect(pos('งานหลังส่งมอบค้างอะไรบ้าง')).toMatchObject({ kind: 'prep', after: true })
   expect(parseBookingListSpec('ใครรอรับรถ')?.statuses).toEqual(['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'])
 })
+it('Thai digits (v1.0.1615)', () => {
+  expect(normalizeQuery('ลีดที่ค้างเกิน ๓๐ วัน')).toBe('ลีดที่ค้างเกิน 30 วัน')
+  expect(pos(normalizeQuery('ลีดที่ค้างเกิน ๓๐ วัน'))).toMatchObject({ kind: 'stale', min: 30 })
+  expect(pos(normalizeQuery('ส่งมอบ ๗ วันข้างหน้า'))).toMatchObject({ kind: 'delivery', day: 'week' })
+})
