@@ -299,3 +299,18 @@ export function newStepDates(existing = {}, patch = {}, today = '') {
   }
   return out
 }
+
+// (v1.0.1596) รายงาน 18:00: วันนี้งานเตรียมส่งมอบ/หลังส่งมอบคืบหน้ากี่ขั้น (จาก stepDates ที่จดตอนซิงก์ Sheet) — ไม่มี = null
+export function prepProgressLine(bookings = [], day) {
+  const c = {}
+  let n = 0
+  const cars = new Set()
+  for (const b of bookings || []) {
+    if (!b || b.deleted || !b.stepDates) continue
+    for (const s of [...PREP_STEPS, ...AFTER_STEPS]) {
+      if (String(b.stepDates[s.f] || '').slice(0, 10) === day) { c[s.label] = (c[s.label] || 0) + 1; n++; cars.add(b) }
+    }
+  }
+  if (!n) return null
+  return `✅ วันนี้งานเตรียมส่งมอบ/ทะเบียนคืบหน้า ${n} ขั้น (${cars.size} คัน): ${Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`
+}

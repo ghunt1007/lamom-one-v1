@@ -1913,3 +1913,16 @@ describe('LINE natural questions (v1.0.1592)', () => {
     expect(parseLineCommand('สวัสดีครับ')).toEqual({ type: 'none' })
   })
 })
+
+describe('prep progress in 18:00 (v1.0.1596)', () => {
+  it('counts steps done today from stepDates', async () => {
+    const { buildReport } = await import('./daily-report.js')
+    const bookings = [
+      { status: 'รอส่งมอบ', insuranceNotified: 'Y', noticeNo: 'RN1', stepDates: { insuranceNotified: '2026-11-29', noticeNo: '2026-11-29' } },
+      { status: 'รอส่งมอบ', insuranceNotified: 'Y', stepDates: { insuranceNotified: '2026-11-28' } },
+    ]
+    const text = buildReport({ bookings, customers: [], followups: [] }, { today: '2026-11-29', time: '18:00' })
+    expect(text).toContain('✅ วันนี้งานเตรียมส่งมอบ/ทะเบียนคืบหน้า 2 ขั้น (1 คัน): แจ้งประกัน 1 · เลขรับแจ้ง 1')
+    expect(buildReport({ bookings: [], customers: [], followups: [] }, { today: '2026-11-29', time: '18:00' })).not.toContain('คืบหน้า')
+  })
+})
