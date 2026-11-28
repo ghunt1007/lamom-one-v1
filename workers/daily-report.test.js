@@ -1901,3 +1901,15 @@ describe('journeyWeekLine (v1.0.1585)', () => {
     expect(journeyWeekLine(hist, '2026-11-19')).toBeNull()
   })
 })
+
+describe('LINE natural questions (v1.0.1592)', () => {
+  it('falls back to the LAMI parser for prep/plate/journey/delivery', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ใครยังไม่ได้เลขรับแจ้ง')).toEqual({ type: 'prep', focus: 'เลขรับแจ้ง' })
+    expect(parseLineCommand('คันไหนยังไม่ทำป้ายแดง')).toEqual({ type: 'prep', focus: 'ทำป้ายแดง' })
+    expect(parseLineCommand('คอขวดอยู่ตรงไหน')).toEqual({ type: 'journeyslow' })
+    expect(parseLineCommand('ส่งมอบพรุ่งนี้')).toEqual({ type: 'deliveries' })
+    expect(parseLineCommand('ทะเบียนค้างกี่คัน')).toEqual({ type: 'plate' })
+    expect(parseLineCommand('สวัสดีครับ')).toEqual({ type: 'none' })
+  })
+})
