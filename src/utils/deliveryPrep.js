@@ -270,3 +270,19 @@ export function prepCopyText(rows = [], { today = '', isAfter = false, title = '
   })
   return [head, ...lines].join('\n')
 }
+
+// (v1.0.1579) LINE ส่วนตัวเซลส์ 09:00: รถของฉันที่จะส่งมอบใน 7 วันแต่ขั้นยังไม่ครบ (เลยกำหนดขึ้นก่อน) + งานหลังส่งมอบของฉันที่เกินกำหนด
+// isMine(b) = ใบของเซลส์คนนี้ (worker ใช้ normSalesName) · ไม่มีอะไรค้าง/ร้านไม่ใช้คอลัมน์ = []
+export function sellerPrepLines(bookings = [], today, isMine = () => true, { max = 4 } = {}) {
+  const { steps, incomplete, late } = deliveryPrepRows(bookings, { today, ahead: 7, keep: isMine })
+  const out = []
+  if (steps.length && incomplete.length) {
+    const list = [...late, ...incomplete.filter(r => !r.late.length)]
+    out.push(`🚗 รถของคุณที่เตรียมส่งมอบยังไม่ครบ ${incomplete.length} คัน${late.length ? ` · ⛔ เลยกำหนด ${late.length}` : ''}`)
+    list.slice(0, max).forEach(r => out.push(`  • ${r.late.length ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' ' + car(r.b) : ''} · ${whenText(r)}\n     ${lackText(r)}`))
+    if (list.length > max) out.push(`  …และอีก ${list.length - max} คัน (พิมพ์ "เตรียมส่งมอบ")`)
+  }
+  const lateA = afterDeliveryRows(bookings, { today, keep: isMine }).rows.filter(r => r.late.length)
+  if (lateA.length) out.push(`📄 งานหลังส่งมอบของคุณเกินกำหนด ${lateA.length} คัน: ${lateA.slice(0, 3).map(r => `${name(r.b)} (${r.late.join(', ')})`).join(' · ')}${lateA.length > 3 ? ' …' : ''}`)
+  return out
+}

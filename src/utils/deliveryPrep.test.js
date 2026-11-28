@@ -249,3 +249,13 @@ describe('LAMI เจาะขั้นเลขตัวถัง/ป้าย�
     expect(deliveryPrepText(bk, { today, focus: 'เลขตัวถัง' }).text).toContain('ยังไม่ได้เลขตัวถัง 1 จาก 3 คัน')
   })
 })
+
+import { sellerPrepLines } from './deliveryPrep.js'
+describe('LINE ส่วนตัวเซลส์ (v1.0.1579)', () => {
+  it('only my cars', () => {
+    const l = sellerPrepLines(bookings, today, b => b.salesName === 'เอ')
+    expect(l[0]).toBe('🚗 รถของคุณที่เตรียมส่งมอบยังไม่ครบ 1 คัน · ⛔ เลยกำหนด 1')
+    expect(l[1]).toContain('⛔ ก DEEPAL S07 · ส่งพรุ่งนี้')
+    expect(sellerPrepLines(bookings, today, b => b.salesName === 'บี')).toEqual([])
+  })
+})
