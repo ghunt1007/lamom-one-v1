@@ -52,8 +52,18 @@ const MAP = [
 ]
 const ANY = /\b(?:waiting|top|follow|overdue|pending|booths?|who|call|test|walk|hot|new|leads?|customers?|bookings?|deliver\w*|sales|target|commissions?|stock|finance|refunds?|this|last|next|today|tomorrow|yesterday|leave|off|late|appointments?|quotations?|quotes?|payroll|salar\w*|expenses?|profit|open|today's)\b/i
 
+// (v1.0.1598) คำไทยพิมพ์ผิดที่เจอบ่อย: "เเ" (สระเอ 2 ตัว) = "แ" · พรุ้งนี้/พุ่งนี้ = พรุ่งนี้ · เมื้อวาน = เมื่อวาน · ไม = ไหม (ท้ายประโยค)
+const TYPO = [
+  [/เเ/g, 'แ'],
+  [/พรุ้งนี้|พรุ่งนี่|พุ่งนี้|พรุงนี้|พรุ่งนิ้/g, 'พรุ่งนี้'],
+  [/เมื้อวาน|เมือวาน/g, 'เมื่อวาน'],
+  [/วันนี่/g, 'วันนี้'],
+  [/(\S)ไม(?:ครับ|คะ|ค่ะ)?$/, '$1ไหม'],
+]
+function fixTypos(s) { let out = s; for (const [re, to] of TYPO) out = out.replace(re, to); return out }
+
 export function normalizeQuery(q) {
-  const s = String(q ?? '')
+  const s = fixTypos(String(q ?? ''))
   if (!ANY.test(s)) return s
   let out = s
   for (const [re, th] of MAP) out = out.replace(re, ` ${th} `)
