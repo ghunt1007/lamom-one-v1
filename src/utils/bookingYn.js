@@ -26,6 +26,8 @@ export function bookingYnColumn(s) {
   const raw = String(s).match(/ยัง\s*ไม่(?:ได้)?\s*(.{0,30})/)
   const miss = raw && /จอง/.test(s) && MISSING_ASK.find(x => x.re.test(raw[1]))
   if (miss) return { f: miss.f, h: miss.h, label: miss.label, missing: true }
+  // (v1.0.1587) "ค่าคอมใครยังไม่จ่าย" — คำว่าค่าคอมอยู่ก่อน "ยังไม่"
+  if (/ค่า\s*คอม(?!พิว|เพล)/.test(s) && /ยัง\s*ไม่(?:ได้)?\s*(?:จ่าย|เบิก|โอน|ได้|รับ)/.test(s)) { const c = YN_ASK.find(x => x.f === 'comPaid'); return { f: c.f, h: c.h, label: c.label, delivered: true } }
   const y = YN_ASK.find(x => x.re.test(m[1]) && !(x.not && x.not.test(s)))
   return y ? { f: y.f, h: y.h, label: y.label, ...(y.delivered ? { delivered: true } : {}) } : null
 }
