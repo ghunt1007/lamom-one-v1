@@ -64,6 +64,8 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
+import { monthStats, monthBriefText } from '../src/utils/monthBrief.js'
+import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
@@ -720,6 +722,20 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลการลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👥 ข้อมูลการลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ในหน้าการลาในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'board') {
+      // (v1.0.1625) ยอดเดือนนี้ทั้งโชว์รูม + อันดับเซลส์ทุกคน — เจ้าของเท่านั้น · เซลส์แนะนำคำสั่ง "ยอด" ของตัวเอง
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const today = todayBangkok()
+          const [rows, targets] = await Promise.all([
+            runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'totalIncome', 'color']),
+            runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']).catch(() => []),
+          ])
+          reply = clipLine(teamBoardText(rows, today, targets))
+        } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '📊 ยอดทั้งทีมดูได้เฉพาะเจ้าของ — พิมพ์ "ยอด" เพื่อดูยอดของคุณเดือนนี้'
+      else otherMessage = true
     } else if (cmd.type === 'late') {
       // (v1.0.1624) ลงเวลาวันนี้/ทั้งเดือน — เจ้าของเท่านั้น (คำตอบเดียวกับ LAMI) · เซลส์ได้คำตอบว่าดูไม่ได้
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1034,6 +1050,8 @@ export function parseLineCommand(text) {
   // (v1.0.1610) "ใครลา" / "ลาพรุ่งนี้" / "ใครลาสัปดาห์นี้" / "คนลาเดือนนี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:ใคร|คน|พนักงาน)?ลา(?:งาน)?(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?(?:บ้าง)?$/)
     if (m) return { type: 'leave', day: { พรุ่งนี้: 'tomorrow', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
+  // (v1.0.1625) ภาพรวมยอดทั้งโชว์รูมเดือนนี้ + อันดับเซลส์ทุกคน (เจ้าของ): "ยอดทีม" / "อันดับ" / "ยอดโชว์รูม"
+  if (/^(?:ยอดทีม|ยอดรวม|ยอดโชว์รูม|ยอดทั้งร้าน|ยอดทั้งโชว์รูม|อันดับ|อันดับเซลส์|อันดับเซล|อันดับทีม|ภาพรวมเดือนนี้|ใครขายดีสุด|ใครขายเยอะสุด|board|ranking)$/i.test(t.replace(/\s+/g, ''))) return { type: 'board' }
   // (v1.0.1624) ลงเวลา: "ใครมาสาย" / "ลงเวลา" / "ใครยังไม่ลงเวลา" / "ขาดงาน" · "มาสายเดือนนี้" = รายคนทั้งเดือน
   { const u = t.replace(/\s+/g, '')
     if (/^(?:ใคร|คน)?(?:มาสาย|ขาดงาน|มาสายขาดงาน)(?:เดือนนี้|ทั้งเดือน)$/.test(u)) return { type: 'late', month: true }
@@ -1338,6 +1356,17 @@ export const BOOTH_EVENT_FIELDS = ['title', 'venue', 'startDate', 'endDate', 'st
 export const PLATE_BOOKING_FIELDS = ['status', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'phone', 'redPlate', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'deleted']
 export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
 export const REFUND_BOOKING_FIELDS = ['status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
+// (v1.0.1625) LINE "ยอดทีม"/"อันดับ": ยอดเดือนนี้แบบเดียวกับ LAMI แต่อันดับแสดงทุกคน (ไม่ใช่แค่ 3 อันดับแรก)
+export function teamBoardText(bookings = [], today, teamTargets = []) {
+  const ym = today.slice(0, 7)
+  const target = (teamTargets || []).filter(t => t && !t.deleted && t.period === ym && t.metric === 'units').reduce((a, t) => a + (Number(t.target) || 0), 0)
+  const s = monthStats({ bookings, today, target })
+  const board = salesBoard(bookings.filter(b => b && !b.deleted), [ym]).filter(r => r.delivered || r.booked)
+  const text = monthBriefText({ ...s, board: [] }, { scope: 'ทั้งโชว์รูม' })
+  if (!board.length) return text + '\n🏆 เดือนนี้ยังไม่มีเซลส์คนไหนมียอดจองหรือส่งมอบ'
+  const top = board.slice(0, 15)
+  return [text, '🏆 อันดับเซลส์เดือนนี้', ...top.map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`), ...(board.length > top.length ? [`…และอีก ${board.length - top.length} คน`] : [])].join('\n')
+}
 export const DLVFC_BOOKING_FIELDS = ['status', 'bookingDate', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'price', 'deleted']
 // คำตอบ LINE "คาดการณ์ส่งมอบ": seller ว่าง = ทั้งร้าน (มีเป้าทีม) · มี seller = เฉพาะใบของคนนั้น + ใบที่ควรเร่ง (ชื่อลูกค้า ส่งให้เซลส์เจ้าของเท่านั้น)
 // (v1.0.1413) คำสั่ง LINE "ลุ้น": ใบที่โอกาสส่งทันเดือนนี้ 15–74% + ขั้นต่อไปที่ต้องทำ (ชื่อต้นลูกค้า)
@@ -2406,6 +2435,7 @@ export const LINE_HELP_TEXT = [
   '• ลีด — ลีด 3 วันล่าสุดที่ยังไม่มีใครติดต่อ',
   '• ครบระยะ — รถถึงกำหนดเช็คระยะที่ยังไม่ได้นัด',
   '• ไฟแนนซ์ — ใบจองที่ยังรอผลไฟแนนซ์/รอเซ็นสัญญา',
+  '• ยอดทีม / อันดับ — ยอดเดือนนี้ทั้งโชว์รูม + อันดับเซลส์ทุกคน (เจ้าของ)',
   '• มาสาย — ใครมาสาย/ขาดงาน/ยังไม่ลงเวลาวันนี้ (เจ้าของ) · "มาสายเดือนนี้" รายคนทั้งเดือน',
   '• ไฟแนนซ์ไม่ผ่าน — ใบจองที่ไฟแนนซ์ปฏิเสธ ต้องยื่นเจ้าอื่น/ปรับดาวน์',
   '• ส่งมอบ — นัดส่งมอบรถ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง',

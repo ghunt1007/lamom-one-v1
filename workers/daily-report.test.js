@@ -1987,3 +1987,20 @@ describe('v1.0.1624 LINE late', () => {
     expect(parseLineCommand('ลา').type).toBe('leave')
   })
 })
+
+import { teamBoardText } from './daily-report.js'
+describe('v1.0.1625 LINE board', () => {
+  it('parses and ranks every seller', () => {
+    expect(parseLineCommand('อันดับ').type).toBe('board')
+    expect(parseLineCommand('ยอดทีม').type).toBe('board')
+    const bk = ['ก', 'ข', 'ค', 'ง'].map((n, i) => ({ salesName: n, bookingDate: '2026-11-0' + (i + 1), status: 'รอรถ' }))
+    bk.push({ salesName: 'ง', bookingDate: '2026-10-01', actualDeliveryDate: '2026-11-05', status: 'ส่งมอบแล้ว' })
+    const t = teamBoardText(bk, '2026-11-20', [{ period: '2026-11', metric: 'units', target: 5 }])
+    expect(t).toContain('🎯 เป้าส่งมอบ 5 คัน')
+    expect(t).toContain('1. ง — ส่งมอบ 1 · จอง 1')
+    expect(t).toContain('4. ')
+  })
+  it('honest empty', () => {
+    expect(teamBoardText([], '2026-11-20')).toContain('ยังไม่มีเซลส์คนไหนมียอด')
+  })
+})
