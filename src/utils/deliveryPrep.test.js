@@ -235,3 +235,17 @@ describe('คัดลอกส่งกลุ่ม (v1.0.1577)', () => {
     expect(prepCopyText([], { today, title: 'เลยกำหนด' })).toContain('(เลยกำหนด) 0 คัน · ข้อมูล 28/11/2569\n✅ ครบทุกคันแล้ว')
   })
 })
+
+describe('LAMI เจาะขั้นเลขตัวถัง/ป้ายแดง (v1.0.1578)', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('ใบไหนยังไม่ได้เลขตัวถัง')).toEqual({ kind: 'prep', focus: 'เลขตัวถัง' })
+    expect(parseOpsSpec('คันไหนยังไม่ทำป้ายแดง')).toEqual({ kind: 'prep', focus: 'ทำป้ายแดง' })
+    expect(parseOpsSpec('ทำป้ายแดงครบหรือยัง')).toEqual({ kind: 'prep', focus: 'ทำป้ายแดง' })
+    expect(parseOpsSpec('ป้ายแดงยังไม่คืนกี่ป้าย')).toEqual({ kind: 'plate' })
+    expect(parseOpsSpec('ป้ายแดงเหลือกี่ป้าย')).toEqual({ kind: 'plate' })
+  })
+  it('vin focus answer', () => {
+    const bk = [...bookings, { id: 'x', status: 'รอส่งมอบ', custName: 'ซ', deliveryDate: '2026-11-30', allocated: 'Y', vin: '' }]
+    expect(deliveryPrepText(bk, { today, focus: 'เลขตัวถัง' }).text).toContain('ยังไม่ได้เลขตัวถัง 1 จาก 3 คัน')
+  })
+})
