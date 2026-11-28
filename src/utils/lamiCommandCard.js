@@ -157,13 +157,15 @@ export async function loadCustomerBrief(q, customersPromise) {
   const [{ listDocs, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js'), import('./lamiCommands.js')])
   const today = todayBangkok()
-  const [followups, booking, drives, logs, { customerCallHint }] = await Promise.all([
+  const [followups, booking, drives, logs, { customerCallHint }, quotes] = await Promise.all([
     listDocs('followups', [...companyScopeFilters(), ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []),
     c.bookingId ? readDoc('bookings', c.bookingId).catch(() => null)
       : listDocs('bookings', [...companyScopeFilters(), ['customerId', '==', c.id]], 'createdAt', 'desc', 3).then(r => r.find(b => !b.deleted) || null).catch(() => null), // (v1.0.1101) ใบจองที่ผูกด้วย customerId
     listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1000).catch(() => null),
     listDocs('comm_logs', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 50).catch(() => []),
     import('./callTimes.js'),
+    // (v1.0.1586) ใบเสนอราคาของลูกค้าคนนี้
+    listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => null),
   ])
   const callHint = logs.length ? customerCallHint(logs) : ''
   const bk = booking && !booking.deleted ? booking : null
@@ -185,7 +187,7 @@ export async function loadCustomerBrief(q, customersPromise) {
       if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
     } catch { prepLine = ''; journeyLine = '' }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }

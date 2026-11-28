@@ -41,6 +41,14 @@ describe('customerBrief', () => {
     expect(txt).toContain('ยังไม่ได้นัดวันส่งมอบ')
     expect(txt).not.toContain('ยังไม่มีนัดติดตาม')
   })
+  it('lead quotation status (v1.0.1586)', () => {
+    const sent = customerBrief({ customer: a, today, quotes: [{ status: 'sent', sentDate: '2026-11-08', vehicleLabel: 'DEEPAL S05', createdDate: '2026-11-08' }] })
+    expect(sent).toContain('🧾 ใบเสนอราคา DEEPAL S05: ส่งแล้ว 08/11/2569 (3 วันก่อน) · รอลูกค้าตอบ')
+    const none = customerBrief({ customer: a, today, quotes: [], drives: [{ phone: '0811111111', date: '2026-11-05', status: 'done' }] })
+    expect(none).toContain('🧾 ยังไม่เคยทำใบเสนอราคา')
+    expect(none).toContain('ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา')
+    expect(customerBrief({ customer: a, today })).not.toContain('🧾')
+  })
   it('shows booking journey line under the booking (v1.0.1582)', () => {
     const txt = customerBrief({ customer: b, booking: { id: 'b1', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }, today, journeyLine: '🧭 จอง 01/11 → ถัดไป: อนุมัติ' })
     expect(txt).toMatch(/📝 ใบจอง.*\n🧭 จอง 01\/11 → ถัดไป: อนุมัติ/)
