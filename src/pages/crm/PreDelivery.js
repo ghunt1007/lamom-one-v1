@@ -169,7 +169,7 @@ export default async function PreDeliveryPage(container) {
       (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
         : late ? 'background:var(--danger);color:#fff;font-weight:700'
         : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600') + '">' +
-      (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : '') + '</span>'
+      (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : !s.done && late && s.dueAfter != null ? ' · เกิน ' + s.dueAfter + ' วัน' : '') + '</span>'
     wrap.innerHTML =
       '<div style="font-size:0.78rem;color:var(--text-muted)">' + (isAfter ? 'ส่งมอบแล้วใน 60 วันแต่งานทะเบียน/ระบบยังไม่ครบ' : 'รถที่รอส่งมอบหรือนัดส่งภายใน 14 วัน') + ' · ตรวจเฉพาะช่องที่มีกรอกใน Sheet · ⛔ = เลยกำหนดที่ควรเสร็จ (เช่น แจ้งประกันก่อนส่ง 3 วัน) · แก้ข้อมูลใน Sheet แล้วซิงก์</div>' +
       '<div style="display:flex;gap:4px;flex-wrap:wrap">' + lackBtn('', 'ทั้งหมด ' + rows.length) +
@@ -177,7 +177,7 @@ export default async function PreDeliveryPage(container) {
         steps.filter(s => cnt[s.label]).map(s => lackBtn(s.label, (s.yn ? 'ยังไม่' : 'ยังไม่มี') + s.label + ' ' + cnt[s.label])).join('') + '</div>' +
       (shown.length ? shown.map(r => {
         const b = r.b
-        const flags = stepFlags(b, steps).map((x, i) => ({ ...x, due: steps[i].due }))
+        const flags = stepFlags(b, steps).map((x, i) => ({ ...x, due: steps[i].due, dueAfter: steps[i].dueAfter }))
         const done = flags.filter(x => x.done).length
         return '<div class="card" style="padding:12px 14px;border-left:3px solid ' + ((r.late || []).length ? 'var(--danger)' : r.missing.length ? 'var(--warning)' : 'var(--success)') + '">' +
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
