@@ -62,7 +62,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
-import { deliveryPrepMorningLines, deliveryPrepText, prepMissingFor, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { deliveryPrepMorningLines, deliveryPrepText, prepMissingFor, allocatedAgingText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -782,7 +782,8 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, PREP_BOOKING_FIELDS)
-          reply = clipLine(deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
+          reply = clipLine(cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
+            : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'booth') {
@@ -938,7 +939,8 @@ export function parseLineCommand(text) {
   // (v1.0.1557) "เตรียมส่งมอบ" / "แจ้งประกัน" / "เลขรับแจ้ง" → ขั้นเตรียมส่งมอบที่ยังขาด
   { const u = t.replace(/\s+/g, ''); if (/^(?:เตรียมส่งมอบ|เช็คส่งมอบ|ส่งมอบถึงไหน|งานส่งมอบ)$/.test(u)) return { type: 'prep' }
     if (/^(?:แจ้งประกัน|ยังไม่แจ้งประกัน)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'แจ้งประกัน' }
-    if (/^(?:เลขรับแจ้ง|ยังไม่ได้เลขรับแจ้ง)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'เลขรับแจ้ง' } }
+    if (/^(?:เลขรับแจ้ง|ยังไม่ได้เลขรับแจ้ง)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'เลขรับแจ้ง' }
+    if (/^(?:allocate|อัลโลเคท|แอลโลเคท)(?:ค้าง|แล้ว)?$/i.test(u)) return { type: 'prep', alloc: true } }
   if (/^(?:คืนเงิน|คืนเงินจอง|รอคืนเงิน|รอคืนเงินจอง|คืนจอง|คืนมัดจำ|refunds?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'refund' }
   // (v1.0.1456) ใบจองเสี่ยงถอน
   if (/^(?:เสี่ยงถอน|ใบเสี่ยงถอน|ใบจองเสี่ยงถอน|เสี่ยงหลุด|ใครเสี่ยงถอน)$/i.test(t.replace(/\s+/g, ''))) return { type: 'cxrisk' }
@@ -1197,7 +1199,7 @@ export function statusBoardLineAnswer(rows, today, { seller = '', logs = [], max
 }
 
 export const BOOTH_EVENT_FIELDS = ['title', 'venue', 'startDate', 'endDate', 'startTime', 'status', 'shifts', 'staff', 'deleted']
-export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
+export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
 export const REFUND_BOOKING_FIELDS = ['status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
 export const DLVFC_BOOKING_FIELDS = ['status', 'bookingDate', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'price', 'deleted']
 // คำตอบ LINE "คาดการณ์ส่งมอบ": seller ว่าง = ทั้งร้าน (มีเป้าทีม) · มี seller = เฉพาะใบของคนนั้น + ใบที่ควรเร่ง (ชื่อลูกค้า ส่งให้เซลส์เจ้าของเท่านั้น)
@@ -2227,7 +2229,7 @@ export const LINE_HELP_TEXT = [
   '• ลุ้น — ใบจองที่ลุ้นส่งทันเดือนนี้ เร่งแล้วเพิ่มยอดได้',
   '• บูธ / บูธพรุ่งนี้ — งานออกบูธ 7 วันข้างหน้า + ใครเข้าเวร',
   '• คืนเงิน — ใบถอนจองที่ยังรอคืนเงินจอง + ยังไม่ส่งเอกสาร',
-  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้',
+  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · allocate — รถ Allocate แล้วค้างกี่วัน',
   '• เสี่ยงถอน — ใบจองที่ค้างนานถึงช่วงที่ร้านเคยถอนสูง ควรโทรเช็ก',
   '• สต็อก — รถพร้อมขาย/กำลังมา/จองแล้ว แยกรุ่นและสี (สต็อก S07 = เฉพาะรุ่น)',
   '• โปร — โปรที่ใช้ได้วันนี้ (โปร S07 = เฉพาะรุ่น + ข้อความส่งลูกค้า · โปรใกล้หมด)',

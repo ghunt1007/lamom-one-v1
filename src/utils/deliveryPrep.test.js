@@ -124,3 +124,28 @@ describe('keep filter (v1.0.1561)', () => {
     expect(r.rows[0].missing).toEqual(['แจ้งประกัน'])
   })
 })
+
+import { allocatedAging, allocatedAgingText } from './deliveryPrep.js'
+import { parseLineCommand } from '../../workers/daily-report.js'
+describe('allocate aging (v1.0.1563)', () => {
+  const today = '2026-11-28'
+  const bk = [
+    { id: 'a', custName: 'ก', status: 'รอส่งมอบ', allocated: 'Y', allocateDate: '2026-11-01' },
+    { id: 'b', custName: 'ข', status: 'รอส่งมอบ', allocated: 'Y', allocateDate: '2026-11-25', deliveryDate: '2026-12-01' },
+    { id: 'c', custName: 'ค', status: 'ส่งมอบแล้ว', allocated: 'Y', allocateDate: '2026-10-01' },
+    { id: 'd', custName: 'ง', status: 'รอส่งมอบ', allocated: 'Y' },
+  ]
+  it('sorts longest first and skips delivered', () => {
+    expect(allocatedAging(bk, { today }).map(r => [r.b.id, r.days])).toEqual([['a', 27], ['b', 3], ['d', null]])
+    const t = allocatedAgingText(bk, { today }).text
+    expect(t).toContain('Allocate แล้วยังไม่ส่งมอบ 3 คัน · เฉลี่ยค้าง 15 วัน')
+    expect(t).toContain('⚠️ ก')
+    expect(t).toContain('1 คันไม่มี "วันที่ Allocate"')
+    expect(allocatedAgingText([{ status: 'รอส่งมอบ' }], { today }).text).toContain('ยังไม่มีใบจองไหนกรอกช่อง Allocate')
+  })
+  it('routes LAMI + LINE', () => {
+    expect(parseOpsSpec('รถที่ Allocate แล้วค้างนานสุด')).toEqual({ kind: 'allocage' })
+    expect(parseOpsSpec('ใบไหนยังไม่ได้ allocate')?.kind).not.toBe('allocage')
+    expect(parseLineCommand('allocate')).toEqual({ type: 'prep', alloc: true })
+  })
+})

@@ -119,6 +119,27 @@ export function prepBriefLine(b, bookings = [], today = '') {
 }
 const whenText = r => r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? `⚠️ เลยวันส่ง ${-r.days} วัน (${dmy(r.dd)})` : r.days === 0 ? 'ส่งวันนี้' : r.days === 1 ? 'ส่งพรุ่งนี้' : `ส่ง ${dmy(r.dd)}`
 
+// (v1.0.1563) รถที่ Allocate แล้วแต่ยังไม่ส่งมอบ เรียงตามจำนวนวันตั้งแต่วันที่ Allocate (รถจองตัวแล้วค้าง = ต้นทุนดอกเบี้ย/ลูกค้ารอ)
+export function allocatedAging(bookings = [], { today, seller = '' } = {}) {
+  const t = dayNum(today)
+  const rows = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b) && b.status !== 'ส่งมอบแล้ว' && yes(b.allocated) && (!seller || String(b.salesName || '').trim() === seller))
+    .map(b => ({ b, ad: isDate(b.allocateDate) ? String(b.allocateDate).slice(0, 10) : '' }))
+    .map(r => ({ ...r, days: r.ad ? t - dayNum(r.ad) : null }))
+  rows.sort((x, y) => (y.days ?? -1) - (x.days ?? -1))
+  return rows
+}
+export function allocatedAgingText(bookings = [], { today, seller = '', max = 10 } = {}) {
+  const rows = allocatedAging(bookings, { today, seller })
+  if (!(bookings || []).some(b => b && !b.deleted && yes(b.allocated))) return { n: 0, text: '🚗 ยังไม่มีใบจองไหนกรอกช่อง Allocate ใน Sheet เป็น Y — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet' }
+  if (!rows.length) return { n: 0, text: '✅ ไม่มีรถที่ Allocate แล้วค้างรอส่งมอบ' }
+  const dated = rows.filter(r => r.days != null)
+  const avg = dated.length ? Math.round(dated.reduce((a, r) => a + r.days, 0) / dated.length) : null
+  return { n: rows.length, text: [`🚗 Allocate แล้วยังไม่ส่งมอบ ${rows.length} คัน${avg != null ? ` · เฉลี่ยค้าง ${avg} วัน` : ''}`,
+    ...rows.slice(0, max).map(r => `• ${r.days != null && r.days >= 14 ? '⚠️ ' : ''}${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${r.days != null ? `Allocate ${dmy(r.ad)} (${r.days} วัน)` : 'ไม่มีวันที่ Allocate'}${isDate(r.b.deliveryDate) ? ' · นัดส่ง ' + dmy(String(r.b.deliveryDate).slice(0, 10)) : ' · ยังไม่นัดวันส่ง'}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),
+    ...(rows.length > max ? [`…และอีก ${rows.length - max} คัน`] : []),
+    ...(dated.length < rows.length ? [`ℹ️ ${rows.length - dated.length} คันไม่มี "วันที่ Allocate" ใน Sheet`] : [])].join('\n') }
+}
+
 // (v1.0.1560) ถามเจาะรายคน "รถคุณสมชายแจ้งประกันหรือยัง" → หาใบจองที่ชื่อลูกค้าอยู่ในคำถาม (ชื่อต้น ≥ 2 ตัวอักษร)
 const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|K\.)\s*/i, '').trim().split(/\s+/)[0] || ''
 export function prepForQuestion(bookings = [], q = '', { today } = {}) {
