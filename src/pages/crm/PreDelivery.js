@@ -191,7 +191,9 @@ export default async function PreDeliveryPage(container) {
       const d = Math.round((Date.parse(today) - Date.parse(String(b.allocateDate).slice(0, 10))) / 86400000)
       return d >= 0 ? ' · <span style="' + (d >= 14 ? 'color:var(--warning);font-weight:600' : '') + '">Allocate มา ' + d + ' วัน</span>' : ''
     }
-    const chip = (s, late) => '<span title="' + (s.due != null ? esc(dueText(s)) : '') + '" style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
+    // (v1.0.1594) แตะชิปบนมือถือ (ไม่มี hover) → บอกกำหนดของขั้นนั้น
+    const tipOf = (s, late) => s.label + ': ' + (s.done ? 'ทำแล้ว' : late ? 'เลยกำหนดแล้ว' : 'ยังไม่ทำ') + (s.due != null ? ' · ควรเสร็จ' + dueText(s) : s.dueAfter != null ? ' · ควรเสร็จภายใน ' + s.dueAfter + ' วันหลังส่งมอบ' : '')
+    const chip = (s, late) => '<span class="pd-chip" role="button" tabindex="0" data-tip="' + esc(tipOf(s, late)) + '" title="' + esc(tipOf(s, late)) + '" style="cursor:pointer;display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
         : late ? 'background:var(--danger);color:#fff;font-weight:700'
         : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600') + '">' +
@@ -220,6 +222,7 @@ export default async function PreDeliveryPage(container) {
         '</div>'
       }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">' + (lackFilter === '__late' ? 'ไม่มีขั้นที่เลยกำหนด' : lackFilter ? lackFilter + 'ครบทุกคันแล้ว' : 'ไม่มีรถในช่วงนี้') + '</div></div>')
     wrap.querySelectorAll('.pd-lack').forEach(btn => btn.addEventListener('click', () => { lackFilter = btn.dataset.k; renderSteps(wrap) }))
+    wrap.querySelectorAll('.pd-chip').forEach(c => c.addEventListener('click', () => showToast(c.dataset.tip, 'info')))
     // (v1.0.1577) คัดลอกรายการที่กรองอยู่ → วางในกลุ่ม LINE ทีม
     wrap.querySelector('.pd-copy')?.addEventListener('click', () => copyText(prepCopyText(shown, { today, isAfter, title: lackFilter === '__late' ? 'เลยกำหนด' : lackFilter ? 'ยังไม่' + lackFilter : '' }), '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ได้เลย'))
   }
