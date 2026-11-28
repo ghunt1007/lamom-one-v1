@@ -159,6 +159,12 @@ export default async function PreDeliveryPage(container) {
       : r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? '<span style="color:var(--danger);font-weight:600">⚠️ เลยวันส่ง ' + (-r.days) + ' วัน</span>'
       : r.days === 0 ? '<span style="color:var(--warning);font-weight:600">ส่งวันนี้</span>' : r.days === 1 ? 'ส่งพรุ่งนี้' : 'ส่ง ' + formatDate(r.dd)
     // ชิปขั้น: ✅ ทำแล้ว · ⬜ ยังไม่ทำ (ยังไม่ถึงกำหนด) · ⛔ ยังไม่ทำและเลยกำหนดแล้ว
+    // (v1.0.1563) Allocate มาแล้วกี่วัน (มีวันที่ Allocate ใน Sheet) — ค้าง ≥ 14 วันเป็นสีส้ม
+    const allocTxt = b => {
+      if (isAfter || !/^\d{4}-\d{2}-\d{2}/.test(String(b.allocateDate || '')) || !/^(?:Y|YES|TRUE|✓)$/i.test(String(b.allocated || '').trim())) return ''
+      const d = Math.round((Date.parse(today) - Date.parse(String(b.allocateDate).slice(0, 10))) / 86400000)
+      return d >= 0 ? ' · <span style="' + (d >= 14 ? 'color:var(--warning);font-weight:600' : '') + '">Allocate มา ' + d + ' วัน</span>' : ''
+    }
     const chip = (s, late) => '<span title="' + (s.due != null ? esc(dueText(s)) : '') + '" style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
         : late ? 'background:var(--danger);color:#fff;font-weight:700'
@@ -179,7 +185,7 @@ export default async function PreDeliveryPage(container) {
             (b.bookingNo ? '<span style="font-size:0.75rem;color:var(--text-muted)">' + esc(b.bookingNo) + '</span>' : '') +
             '<span class="badge ' + (r.missing.length ? 'badge-warning' : 'badge-success') + '">' + done + '/' + flags.length + ' ขั้น</span>' +
           '</div>' +
-          '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + ' · ' + whenTxt(r) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + '</div>' +
+          '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + ' · ' + whenTxt(r) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + allocTxt(b) + '</div>' +
           '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">' + flags.map(x => chip(x, (r.late || []).includes(x.label))).join('') + '</div>' +
           (r.missing.length ? '<div style="font-size:0.78rem;margin-top:6px;color:' + ((r.late || []).length ? 'var(--danger)' : 'var(--warning)') + ';font-weight:600">' + ((r.late || []).length ? '⛔ เลยกำหนด: ' + esc(r.late.join(', ')) + ' · ' : '') + 'ขั้นต่อไป: ' + esc(r.missing[0]) + '</div>' : '') +
         '</div>'
