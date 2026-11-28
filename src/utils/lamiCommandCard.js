@@ -161,7 +161,16 @@ async function recentBookings500(listDocs, companyScopeFilters) {
 export async function loadCustomerBrief(q, customersPromise) {
   const cb = await import('./customerBrief.js')
   const customers = await (customersPromise || visibleCustomersForCommands())
-  const c = cb.briefTarget(q, customers)
+  let c = cb.briefTarget(q, customers)
+  // (v1.0.1616) ถามด้วยเลขใบจอง "BK-1028 ถึงไหนแล้ว" → หาใบจองจากเลข แล้วสรุปลูกค้าเจ้าของใบ (เฉพาะลูกค้าที่ผู้ถามมองเห็น)
+  if (!c && String(q || '').length <= 50) {
+    const no = cb.bookingNoIn(q)
+    if (no) {
+      const [{ listDocs: ld }, { companyScopeFilters: csf }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
+      const b = (await recentBookings500(ld, csf).catch(() => [])).find(x => x && !x.deleted && cb.squashNo(x.bookingNo) === no)
+      if (b) c = customers.find(x => x && (x.bookingId === b.id || (b.customerId && x.id === b.customerId))) || null
+    }
+  }
   if (!c) return null
   const [{ listDocs, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js'), import('./lamiCommands.js')])

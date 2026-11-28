@@ -80,3 +80,12 @@ describe('named car-arrival questions (v1.0.1604)', () => {
     expect(briefTarget('รถของเรามาหรือยัง', cs)).toBeNull()
   })
 })
+describe('bookingNoIn (v1.0.1616)', () => {
+  it('pulls a booking number out of the question', async () => {
+    const { bookingNoIn } = await import('./customerBrief.js')
+    expect(bookingNoIn('BK-1028 ถึงไหนแล้ว')).toBe('BK1028')
+    expect(bookingNoIn('ใบจอง skt2605123 สถานะอะไร')).toBe('SKT2605123')
+    expect(bookingNoIn('S07 เหลือกี่คัน')).toBe('')
+    expect(bookingNoIn('สมชายถึงไหนแล้ว')).toBe('')
+  })
+})

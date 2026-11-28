@@ -19,6 +19,13 @@ const FIELD = /สนใจ(?:รุ่น|รถ)?\s*(?:อะไร|ไหน|
 const QMARK = /อะไร|ไหน|ไหม|มั้ย|ยัง|เท่าไหร่|เมื่อไหร่|ใคร|หรือเปล่า|รึเปล่า|^เบอร์|^ใบจอง|ของ|คือ/
 const ASK = /ถึงไหน|เป็นยังไง|เป็นอย่างไร|เป็นไง|สรุป|ข้อมูล|สถานะ|ล่าสุด|ประวัติ|คืบหน้า|ว่าไง|ยังไงบ้าง|อยู่\s*ขั้น|ขั้น\s*(?:ไหน|อะไร)|สเตจ/
 
+// (v1.0.1616) เลขใบจองในคำถาม: "BK-1028 ถึงไหนแล้ว" · "SKT2605123" → คืนเลขแบบตัดขีด/ช่องว่าง ตัวพิมพ์ใหญ่ ('' = ไม่มี)
+export const squashNo = v => String(v || '').toUpperCase().replace(/[\s\-_/]/g, '')
+export function bookingNoIn(q) {
+  const m = String(q || '').match(/(?:^|[^A-Za-z0-9])([A-Za-z]{2,6}\s*-?\s*\d{3,})(?![A-Za-z0-9])/)
+  return m ? squashNo(m[1]) : ''
+}
+
 // คืนลูกค้าที่ถูกถามถึง (null = ไม่ใช่คำถามแบบนี้)
 export function briefTarget(q, customers = []) {
   const s = thaiNumerals(String(q || '').trim()).replace(/[?？]+$/, '').trim()

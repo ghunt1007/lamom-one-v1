@@ -301,3 +301,13 @@ describe('afterDeliveryText (v1.0.1612)', () => {
     expect(afterDeliveryText([], { today: '2026-11-29' }).text).toContain('ยังไม่มีข้อมูล')
   })
 })
+
+describe('prepForQuestion by booking number (v1.0.1616)', () => {
+  it('finds the booking by its number', async () => {
+    const { prepForQuestion } = await import('./deliveryPrep.js')
+    const bks = [{ id: 'a', bookingNo: 'BK-1055', custName: 'คุณทดสอบ', status: 'รอส่งมอบ', insuranceNotified: 'Y' }, { id: 'b', bookingNo: 'BK-1056', custName: 'คุณอื่น', status: 'รอส่งมอบ' }]
+    const r = prepForQuestion(bks, 'ใบจอง BK-1055 แจ้งประกันหรือยัง', { today: '2026-11-29' })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('คุณทดสอบ')
+  })
+})

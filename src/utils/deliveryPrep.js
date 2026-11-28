@@ -165,7 +165,10 @@ const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นาง�
 export function prepForQuestion(bookings = [], q = '', { today } = {}) {
   const s = String(q || '').replace(/\s+/g, '')
   const live = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b))
-  const hit = live.filter(b => { const k = nameKey(b.custName || b.customerName); return k.length >= 2 && s.includes(k) })
+  // (v1.0.1616) เลขใบจองในคำถามก็นับ ("ใบจอง BK-1055 แจ้งประกันหรือยัง")
+  const sq = s.toUpperCase().replace(/[-_/]/g, '')
+  const byNo = live.filter(b => { const n = String(b.bookingNo || '').toUpperCase().replace(/[\s\-_/]/g, ''); return n.length >= 5 && sq.includes(n) })
+  const hit = byNo.length ? byNo : live.filter(b => { const k = nameKey(b.custName || b.customerName); return k.length >= 2 && s.includes(k) })
   if (!hit.length || hit.length > 3) return null
   const lines = hit.map(b => {
     const line = prepBriefLine(b, bookings, today)
