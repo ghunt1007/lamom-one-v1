@@ -871,6 +871,17 @@ describe('ค้นหาลูกค้า / help ทาง LINE', () => {
     expect(findCustomersText([{ id: 'z', firstName: 'มีบันทึก', phone: '0811111111', lastContactAt: '2026-10-24T03:00:00Z' }], [], 'มีบันทึก', '2026-10-25')).toContain('ติดต่อล่าสุด: 24/10/2569')
     expect(findCustomersText([{ id: 'x', firstName: 'เก็บแบบ66', phone: '+66899990000' }], [], '0899990000', '2026-10-25')).toContain('เก็บแบบ66')
   })
+  it('findCustomersText shows booking journey and prep (v1.0.1583)', async () => {
+    const { findCustomersText } = await import('./daily-report.js')
+    const bks = [
+      { id: 'b1', bookingNo: 'BK1', status: 'รอส่งมอบ', bookingDate: '2026-11-01', cutDate: '2026-11-20', deliveryDate: '2026-11-29', insuranceNotified: '' },
+      { id: 'b2', status: 'รอส่งมอบ', insuranceNotified: 'Y' },
+    ]
+    const t = findCustomersText([{ id: 'c1', firstName: 'มานะ', phone: '0811111111', bookingId: 'b1' }], [], 'มานะ', '2026-11-28', bks)
+    expect(t).toContain('📝 ใบจอง BK1: รอส่งมอบ')
+    expect(t).toContain('🧭 จอง 01/11 → ตัดตัวเลข 20/11 → ถัดไป: ส่งมอบ')
+    expect(t).toContain('แจ้งประกัน')
+  })
 })
 
 describe('LINE webhook — เซลส์ค้นหาลูกค้า', () => {

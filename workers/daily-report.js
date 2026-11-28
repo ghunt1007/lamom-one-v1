@@ -63,7 +63,8 @@ import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
-import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { bookingJourneyLine, JOURNEY_STEPS } from '../src/utils/bookingJourney.js'
+import { deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -552,14 +553,16 @@ async function handleLineWebhook(request, env, cors) {
         if (cmd.type === 'help') reply = LINE_HELP_TEXT
         else {
           try {
-            const [customers, followups] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'deleted']),
+            const [customers, followups, bookings] = await Promise.all([
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
+              // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
+              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo'])]).catch(() => []),
             ])
             // นโยบายการมองเห็นเดียวกับในแอป: เซลส์เห็นเฉพาะลูกค้าที่ตัวเองดูแล — เจ้าของเห็นทั้งหมด
             const isOwner = owner && owner === userId
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
-            reply = findCustomersText(mine, followups, cmd.q, todayBangkok())
+            reply = findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
           } catch { reply = '⚠️ ค้นหาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
@@ -2340,7 +2343,8 @@ export function buildPlannedFollowupFields(customer, { dueDate, salesperson, now
     createdAt: { timestampValue: now }, updatedAt: { timestampValue: now },
   }
 }
-export function findCustomersText(customers, followups, q, today) {
+export function findCustomersText(customers, followups, q, today, bookings = []) {
+  const bkById = new Map((bookings || []).filter(b => b && b.id && !b.deleted).map(b => [b.id, b]))
   const list = matchCustomers(customers, q)
   if (!list.length) return `🔍 ไม่พบลูกค้า "${q}"`
   const next = id => (followups || []).filter(f => f && !f.deleted && f.status === 'pending' && f.customerId === id && f.dueDate)
@@ -2351,9 +2355,19 @@ export function findCustomersText(customers, followups, q, today) {
     return [`👤 ${[c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'}${c.isLost ? ` (เสียดีล${c.lostReason ? `: ${lostReasonHead(c.lostReason)}` : ''})` : temp} · ${CUST_STAGE[c.stage] || c.stage || '-'}`,
       `   📱 ${c.phone || '-'}${c.interestedModel ? ` · 🚗 ${c.interestedModel}` : ''}`,
       `   ผู้ดูแล: ${String(c.assignedTo || '').trim() || '⚠️ ยังไม่มี'}${n ? ` · นัดถัดไป ${n < today ? `⚠️ เลยกำหนด (${formatThaiDate(n)})` : formatThaiDate(n)}` : ''}`,
-      /^\d{4}-\d{2}-\d{2}$/.test(toBangkokDate(c.lastContactAt)) ? `   ติดต่อล่าสุด: ${formatThaiDate(toBangkokDate(c.lastContactAt))}` : null].filter(Boolean).join('\n')
+      /^\d{4}-\d{2}-\d{2}$/.test(toBangkokDate(c.lastContactAt)) ? `   ติดต่อล่าสุด: ${formatThaiDate(toBangkokDate(c.lastContactAt))}` : null,
+      ...bookingLinesFor(bkById.get(c.bookingId), bookings, today)].filter(Boolean).join('\n')
   })
   return [`🔍 พบ ${list.length} ราย${list.length > 5 ? ' (แสดง 5 รายแรก)' : ''}`, ...lines].join('\n')
+}
+// (v1.0.1583) "หา ชื่อ" ใน LINE: ใบจองของลูกค้าคนนั้นถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ/งานหลังส่งมอบที่ยังขาด
+function bookingLinesFor(b, bookings, today) {
+  if (!b) return []
+  const out = [`   📝 ใบจอง${b.bookingNo ? ' ' + b.bookingNo : ''}: ${b.status || '-'}`]
+  if (b.status !== 'ส่งมอบแล้ว') { const j = bookingJourneyLine(b, bookings); if (j) out.push('   ' + j) }
+  const p = prepBriefLine(b, bookings, today)
+  if (p) out.push('   ' + p)
+  return out
 }
 async function readSalesTarget(env, accessToken, userId) {
   try {
