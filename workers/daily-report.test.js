@@ -2026,3 +2026,11 @@ describe('v1.0.1633 LINE prep for one customer', () => {
     expect(parseLineCommand('แจ้งประกัน')).toEqual({ type: 'prep', focus: 'แจ้งประกัน' })
   })
 })
+
+describe('v1.0.1635 LINE find shows finance', () => {
+  it('adds finance line under booking', async () => {
+    const { findCustomersText } = await import('./daily-report.js')
+    const t = findCustomersText([{ id: 'c', firstName: 'มานี', bookingId: 'b', stage: 'booked' }], [], 'มานี', '2026-11-29', [{ id: 'b', status: 'รอผลไฟแนนซ์', financeCo: 'KBANK', finStatus: 'รอผล', submitDate: '2026-11-20' }])
+    expect(t).toContain('🏦 ไฟแนนซ์ KBANK · รอผล · ยื่น 20/11/2569')
+  })
+})
