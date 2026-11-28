@@ -2071,3 +2071,14 @@ describe('LINE board/mystats aliases (v1.0.1645)', () => {
     for (const q of ['ยอดขายเดือนนี้', 'ยอดขาย', 'ยอดจองเดือนนี้']) expect(parseLineCommand(q)).toEqual({ type: 'mystats' })
   })
 })
+
+describe('LINE finance per customer (v1.0.1650)', () => {
+  it('name + finance word → find', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('สมหญิง เซ็นสัญญายัง')).toEqual({ type: 'find', q: 'สมหญิง' })
+    expect(parseLineCommand('คุณสมหญิงอนุมัติยัง')).toEqual({ type: 'find', q: 'สมหญิง' })
+    expect(parseLineCommand('ยังไม่เซ็นสัญญา')).toEqual({ type: 'finwait' })
+    expect(parseLineCommand('สถานะไฟแนนซ์').type).not.toBe('find')
+    expect(parseLineCommand('ไฟแนนซ์ไม่ผ่าน')).toEqual({ type: 'finfail' })
+  })
+})
