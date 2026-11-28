@@ -22,7 +22,12 @@ const MISSING_ASK = [
 ]
 export function bookingYnColumn(s) {
   const m = String(s || '').match(/ยัง\s*ไม่(?:ได้)?\s*(?:มี|ให้|รับ|ได้|ทำ)?\s*(.{0,30})/)
-  if (!m) return null
+  if (!m) {
+    // (v1.0.1589) "ใบจองไหนไม่มีเซลส์" (ไม่มีคำว่า "ยัง") — เฉพาะช่องข้อมูลที่ขาดในใบจอง
+    const r2 = /จอง/.test(String(s || '')) && String(s).match(/ไม่(?:ได้)?\s*(.{0,30})/)
+    const miss2 = r2 && MISSING_ASK.find(x => x.re.test(r2[1]))
+    return miss2 ? { f: miss2.f, h: miss2.h, label: miss2.label, missing: true } : null
+  }
   const raw = String(s).match(/ยัง\s*ไม่(?:ได้)?\s*(.{0,30})/)
   const miss = raw && /จอง/.test(s) && MISSING_ASK.find(x => x.re.test(raw[1]))
   if (miss) return { f: miss.f, h: miss.h, label: miss.label, missing: true }

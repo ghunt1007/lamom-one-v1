@@ -40,3 +40,12 @@ it('ready but not picked up → booking list, not no-show (v1.0.1588)', () => {
   expect(parseBookingListSpec('รถพร้อมส่งแต่ลูกค้ายังไม่มารับ').statuses).toEqual(['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'])
   expect(pos('ลูกค้าไม่มาตามนัด')).toMatchObject({ kind: 'noshow' })
 })
+it('more routes (v1.0.1589)', () => {
+  expect(pos('พรุ่งนี้ใครต้องส่งรถ')).toMatchObject({ kind: 'delivery', day: 'tomorrow' })
+  expect(pos('พรุ่งนี้ต้องส่งรถเข้าศูนย์ไหม')?.kind).not.toBe('delivery')
+  expect(pos('มีรถคันไหนต้องตามประกัน')).toEqual({ kind: 'prep', focus: 'แจ้งประกัน' })
+  expect(pos('งานทะเบียนค้างกี่คัน')).toEqual({ kind: 'plate' })
+  expect(parseBookingListSpec('ลูกค้ารายไหนยังไม่ได้รับรถ').allOpen).toBe(true)
+  expect(bookingYnColumn('ใบจองไหนไม่มีเซลส์')).toMatchObject({ f: 'salesName', missing: true })
+  expect(bookingYnColumn('ลูกค้าไม่มีเซลส์')).toBeNull()
+})
