@@ -240,6 +240,8 @@ export function parseOpsSpec(q) {
   // (v1.0.1094) "ลูกค้าที่ควรขอให้แนะนำเพื่อน"
   if (has(s, /แนะนำ(?:เพื่อน|ต่อ|คนอื่น)|บอกต่อ|referral/i) && has(s, /ควร|ขอ|ใคร|ลูกค้า/) && !has(s, /มาจาก|จากการ|ใหม่/)) return { kind: 'referask' }
   // (v1.0.1094) "ออกบูธครั้งไหนได้ลีดเยอะสุด" / "อีเวนต์ไหนคุ้มสุด"
+  // (v1.0.1603) "งานบูธครั้งหน้าวันไหน" / "ออกบูธครั้งถัดไปเมื่อไหร่" → งานที่ใกล้ที่สุดที่ยังไม่จบ
+  if (has(s, /บูธ|อีเวนต์|ออกงาน/) && has(s, /ครั้ง\s*(?:หน้า|ถัดไป|ต่อไป)|งาน\s*(?:หน้า|ถัดไป)|ถัดไป|จะ\s*(?:ออก|มี).{0,10}(?:เมื่อไหร่|วันไหน)|(?:ออก)?บูธ\s*(?:เมื่อไหร่|วันไหน)/) && !has(s, /ลีด|ผล|คุ้ม|ค่า|งบ|ที่แล้ว|ล่าสุด/)) return { kind: 'boothshift', day: 'next' }
   // (v1.0.1522) "บูธสัปดาห์นี้ใครเข้ากะ" / "พรุ่งนี้ใครเข้าบูธ" / "วันเสาร์มีออกบูธไหม" → เวรบูธตามวันจากหน้าออกบูธ
   if (has(s, /บูธ|อีเวนต์|ออกงาน/) && (/^(?:เวร)?(?:ออก)?บูธ\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้|สัปดาห์หน้า|อาทิตย์หน้า)$/.test(s) || has(s, /กะ|เวร|ใคร\s*(?:เข้า|ไป|อยู่|ประจำ)|ประจำบูธ/) || (has(s, /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์|เสาร์|อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์/) && has(s, /มี\S{0,6}(?:บูธ|งาน)|ออกบูธ|ไหม|มั้ย|ที่ไหน|อะไร/)))
     && !has(s, /ไหน(?:ได้|คุ้ม|ดี)|อันดับ|ผล|คุ้ม|ลีด|ลูกค้าจาก|ค่า|งบ|เยอะ|มากสุด/)) {
@@ -313,7 +315,7 @@ export function parseOpsSpec(q) {
   if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
   // (v1.0.1097) "รถที่กำลังจะมาถึงมีกี่คัน" / "รถสั่งไว้มาเมื่อไหร่"
   // (v1.0.1107) "รถเข้าใหม่สัปดาห์นี้" / "เดือนนี้รับรถเข้าสต็อกกี่คัน"
-  if (has(s, /รถ(?:เข้า|มา)\s*(?:มา)?\s*(?:ใหม่|แล้ว)|รถ(?:ที่)?เพิ่ง(?:เข้า|มา)|รับรถเข้า(?:สต็อก|สต๊อก)?|เข้าสต็อก|เข้าสต๊อก|รถล็อตใหม่|รถ\s*(?:ที่)?\s*(?:มา)?ถึง\s*(?:แล้ว)?\s*(?:วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน)?\s*(?:กี่|มี|คันไหน|อะไร|บ้าง)/) && !has(s, /ลูกค้า|ศูนย์|ซ่อม|เมื่อไหร่|กำลัง|จะ/)) return { kind: 'arrived', days: /เดือน/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 1 : 7 }
+  if (has(s, /รถ(?:เข้า|มา)\s*(?:มา)?\s*(?:ใหม่|แล้ว)|รถ(?:ที่)?เพิ่ง(?:เข้า|มา)|รับรถเข้า(?:สต็อก|สต๊อก)?|เข้าสต็อก|เข้าสต๊อก|รถล็อตใหม่|รถ\s*(?:ที่)?\s*(?:มา)?ถึง\s*(?:แล้ว)?\s*(?:วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน)?\s*(?:กี่|มี|คันไหน|อะไร|บ้าง)|^รถ\s*(?:เข้า)?\s*มา\s*ถึง\s*(?:วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)$/) && !has(s, /ลูกค้า|ศูนย์|ซ่อม|เมื่อไหร่|กำลัง|จะ/)) return { kind: 'arrived', days: /เดือน/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 1 : 7 }
   // (v1.0.1241) "ลูกค้าที่รอรถจะได้รถเมื่อไหร่" / "ใครรอรถบ้าง" → รายชื่อลูกค้าที่จองรอ + รถจะมาเมื่อไหร่
   // (v1.0.1514) "ลูกค้าที่ต้องโทรแจ้งรถมาถึง" / "รถมาถึงแล้วของใครบ้าง" → รถว่างที่ตรงกับลูกค้าที่รอรถ
   if (has(s, /แจ้ง\s*(?:ลูกค้า)?\s*(?:ว่า)?\s*รถ\s*(?:มา)?\s*ถึง|รถ\s*(?:มา)?\s*ถึงแล้ว\s*(?:ของ)?\s*(?:ใคร|ลูกค้า)|ลูกค้า\s*(?:ที่)?\s*รถ\s*(?:มา)?\s*ถึงแล้ว/) && !has(s, /อะไหล่|ซ่อม|ศูนย์/)) return { kind: 'waiteta' }
@@ -357,7 +359,7 @@ export function parseOpsSpec(q) {
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && has(s, /ยังไม่(?:ได้)?(?:จอง|ซื้อ|ปิด)|ไม่จอง|ไม่ซื้อ|แล้วไม่/)) return { kind: 'tdnobook', range: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : /3 เดือน|90 วัน/.test(s) ? 90 : 30 }
   // (v1.0.1117) "เดือนนี้มีเทสไดรฟ์กี่ครั้ง" → สรุปทั้งเดือน · "สัปดาห์นี้" → นัด 7 วันข้างหน้า
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && !(has(s, /แล้ว(?:หรือ)?ยัง|รึยัง|หรือยัง|เคย/) && !has(s, /ใคร|กี่|บ้าง|มีใคร/)))
-    return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'testdrive', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'testdrive', day: /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
+    return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'testdrive', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'testdrive', day: /เดือนนี้/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
   // (v1.0.1091) "ลูกค้ามาโชว์รูมเดือนนี้กี่คน" → นับ walk-in ตามช่วง (นัดโชว์รูมดูได้ทีละวัน)
   if (has(s, /โชว์รูม|showroom/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|7 วัน/) && !has(s, /นัด/)) return { kind: 'walkin', day: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'month' }
   if ((has(s, /โชว์รูม|showroom/i) && has(s, /นัด|เข้า|มา/)) || has(s, /นัด\s*(?:มา)?\s*ดูรถ|มาดูรถ/)) return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'showroom', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'showroom', day: /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
@@ -437,6 +439,14 @@ export function apptDate(today, { day = 'today', wd = -1, next = false } = {}) {
 }
 
 export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = false }) {
+  // (v1.0.1603) "ลูกค้าทดลองขับเมื่อวาน" → ทุกนัดของเมื่อวาน พร้อมผล (ขับแล้ว/ไม่มา)
+  if (day === 'yesterday') {
+    const y = addDays(today, -1)
+    const yl = alive(rows).filter(t => ymd(t.date) === y && !['cancelled', 'canceled'].includes(t.status)).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+    if (!yl.length) return { n: 0, text: `🚗 เมื่อวาน (${dmy(y)}) ไม่มีการทดลองขับ` }
+    const st = t => ['completed', 'done'].includes(t.status) ? '✅ ขับแล้ว' : ['no_show', 'noshow'].includes(t.status) ? '❌ ไม่มา' : '⏳ ยังไม่ปิดนัด'
+    return { n: yl.length, text: [`🚗 ทดลองขับเมื่อวาน ${dmy(y)} — ${yl.length} ราย`, ...yl.slice(0, MAX).map(t => `• ${t.time ? String(t.time).slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''} — ${st(t)}`)].join('\n') }
+  }
   if (day === 'month') {
     const from = today.slice(0, 8) + '01'
     const ml = alive(rows).filter(t => ymd(t.date) >= from && ymd(t.date) <= today && !['cancelled', 'canceled'].includes(t.status))
@@ -2147,6 +2157,19 @@ export function opsFollowUps(spec) {
 
 // (v1.0.1522) เวรบูธตามวัน: งานออกบูธ/อีเวนต์ที่ตรงกับวันที่ถาม + ชื่อคนเข้าเวร (shifts{YYYY-MM-DD:[ชื่อ]})
 export function boothShiftAnswer(events = [], { today, day = 'week', wd = -1, next = false } = {}) {
+  if (day === 'next') {
+    const up = (events || []).filter(e => e && !e.deleted && e.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}/.test(e.startDate || '') && String(e.endDate || e.startDate).slice(0, 10) >= today)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))
+    if (!up.length) return { n: 0, text: '🎪 ยังไม่มีงานออกบูธ/อีเวนต์ที่จะถึง — เพิ่มได้ที่หน้าออกบูธ' }
+    const e = up[0], st = e.startDate.slice(0, 10), en = String(e.endDate || e.startDate).slice(0, 10)
+    const inDays = Math.round((Date.parse(st) - Date.parse(today)) / 86400000)
+    const when = st <= today ? 'กำลังจัดอยู่' : inDays === 1 ? 'พรุ่งนี้' : `อีก ${inDays} วัน`
+    const staff = [...new Set([...(Array.isArray(e.staff) ? e.staff : []), ...Object.values(e.shifts || {}).flat()].filter(Boolean))]
+    return { n: 1, text: [`🎪 งานออกบูธครั้งถัดไป: ${e.title || 'งานออกบูธ'}${e.venue ? ` @${e.venue}` : ''}`,
+      `📅 ${dmy(st)}${en !== st ? `–${dmy(en)}` : ''} (วัน${WEEKDAYS[new Date(st + 'T00:00:00Z').getUTCDay()]}) · ${when}${e.startTime ? ` · เริ่ม ${e.startTime}` : ''}`,
+      staff.length ? `👥 ${staff.slice(0, 8).join(', ')}` : '💡 ยังไม่ได้จัดเวร — กด “🔀 จัดเวร” ในหน้าออกบูธ',
+      up.length > 1 ? `ถัดจากนั้นอีก ${up.length - 1} งาน` : ''].filter(Boolean).join('\n') }
+  }
   const days = day === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(today, i)) : [apptDate(today, { day, wd, next })]
   const label = day === 'week' ? ` 7 วันนี้ (${dmy(days[0])}–${dmy(days[6])})` : ` ${dayWord(day, wd)} (${dmy(days[0])})`
   const live = (events || []).filter(e => e && !e.deleted && e.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}/.test(e.startDate || ''))
