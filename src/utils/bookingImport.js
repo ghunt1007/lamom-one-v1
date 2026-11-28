@@ -1,4 +1,5 @@
 import { todayBangkok } from './format.js'
+import { newStepDates } from './deliveryPrep.js'
 import { mapExtraColumns, EXTRA_COLUMNS } from './sheetColumns.js'
 // (v1.0.540) นำเข้า/อัปเดตใบจองจากไฟล์ Excel "DATA Booking" ของโชว์รูม (แท็บ Booking, หัวตารางอยู่แถว 3)
 // เดิมการนำเข้าทำผ่านสคริปต์ภายนอกครั้งเดียว (ส.ค. 2569) — ไฟล์นี้ทำให้เจ้าของ/ผู้จัดการอัปเดตเองได้ในโปรแกรม
@@ -179,7 +180,7 @@ function same(a, b) {
 // (v1.0.543) companyFor(brand) = บริษัทที่ควรเป็นเจ้าของใบจองแบรนด์นี้ — ถ้าส่งมา จะซ่อม companyId ของใบจองเดิมที่
 // ไม่มีบริษัท หรือเป็นใบจองที่นำเข้าจาก Excel แต่ได้บริษัทไม่ตรงแบรนด์ (นำเข้ารอบแรกเลือกบริษัทจากชื่อบริษัท ถ้าชื่อ
 // ไม่มีคำว่า DEEPAL/AION ฯลฯ จะตกไปบริษัทหลักของคนกด — ใบจองพวกนั้นหายไปจากหน้าจอของคนในบริษัทที่ถูกต้อง)
-export function planBookingImport(sheetRows, existingBookings, { companyFor } = {}) {
+export function planBookingImport(sheetRows, existingBookings, { companyFor, today = todayBangkok() } = {}) {
   const byNo = new Map()
   existingBookings.filter(b => !b.deleted && b.bookingNo).forEach(b => {
     const k = String(b.bookingNo).trim()
@@ -220,6 +221,8 @@ export function planBookingImport(sheetRows, existingBookings, { companyFor } = 
       const want = companyFor(patch.brand || ex.brand || m.brand)
       if (want && want !== ex.companyId && (!ex.companyId || ex.importedFromExcel)) { patch.companyId = want; changes.push('companyId') }
     }
+    // (v1.0.1595) ขั้นเตรียมส่งมอบ/หลังส่งมอบที่เพิ่งทำเสร็จในรอบซิงก์นี้ → จดวันที่ (ใช้บอก "แจ้งประกันเมื่อ 25/11")
+    if (changes.length) { const sd = newStepDates(ex, patch, today); if (sd) patch.stepDates = sd }
     const nidChanged = !!m.nid
     if (changes.length) updates.push({ id: ex.id, bookingNo: m.bookingNo, patch, changes, statusFrom: ex.status, nid: m.nid, existing: ex })
     else unchanged.push({ id: ex.id, bookingNo: m.bookingNo, nid: nidChanged ? m.nid : '' })
