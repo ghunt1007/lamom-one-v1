@@ -268,3 +268,18 @@ describe('LAMI ติดอะไร / ยังไม่เซ็นสัญ�
     expect(parseBookingListSpec('อนุมัติแล้วยังไม่เซ็นสัญญา').noSign).toBe(true)
   })
 })
+
+import { newStepDates, stepFlags as sf, prepChipsHtml as pch } from './deliveryPrep.js'
+import { planBookingImport } from './bookingImport.js'
+describe('stepDates (v1.0.1595)', () => {
+  it('records the day a step flips to done', () => {
+    expect(newStepDates({ insuranceNotified: 'N' }, { insuranceNotified: 'Y' }, '2026-11-29')).toEqual({ insuranceNotified: '2026-11-29' })
+    expect(newStepDates({ insuranceNotified: 'Y' }, { insuranceNotified: 'Y' }, '2026-11-29')).toBeNull()
+    expect(newStepDates({ stepDates: { vin: '2026-11-01' } }, { noticeNo: 'RN1' }, '2026-11-29')).toEqual({ vin: '2026-11-01', noticeNo: '2026-11-29' })
+  })
+  it('flags carry the date and chips show it', () => {
+    const b = { status: 'รอส่งมอบ', insuranceNotified: 'Y', stepDates: { insuranceNotified: '2026-11-25' } }
+    expect(sf(b, [PREP_STEPS[2]])[0].at).toBe('2026-11-25')
+    expect(pch(b, [b], '2026-11-29')).toContain('แจ้งประกัน 25/11')
+  })
+})

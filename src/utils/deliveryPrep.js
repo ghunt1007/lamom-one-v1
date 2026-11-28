@@ -29,7 +29,7 @@ export const AFTER_STEPS = [
 ]
 const PREP_STATUSES = ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
 
-const stepDone = (b, s) => s.yn ? yes(b?.[s.f]) : filled(b?.[s.f])
+export const stepDone = (b, s) => s.yn ? yes(b?.[s.f]) : filled(b?.[s.f])
 // คอลัมน์ที่ร้านใช้จริง = มีอย่างน้อย 1 ใบที่กรอกแล้ว
 export function usedSteps(bookings = [], steps = PREP_STEPS) {
   return steps.filter(s => (bookings || []).some(b => b && !b.deleted && stepDone(b, s)))
@@ -46,7 +46,7 @@ export function lateSteps(b, steps, days) {
 }
 export const dueText = s => s.due === 0 ? 'ก่อนส่งมอบ' : `ก่อนส่ง ${s.due} วัน`
 // ป้ายทีละขั้น (สำหรับแสดงเป็นชิปในหน้าเตรียมส่งมอบ)
-export function stepFlags(b, steps) { return (steps || []).map(s => ({ f: s.f, label: s.label, done: stepDone(b, s) })) }
+export function stepFlags(b, steps) { return (steps || []).map(s => ({ f: s.f, label: s.label, done: stepDone(b, s), at: isDate(b?.stepDates?.[s.f]) ? String(b.stepDates[s.f]).slice(0, 10) : '' })) }
 // นับว่าแต่ละขั้นขาดกี่คัน → ใช้ทำปุ่มกรอง "ยังไม่แจ้งประกัน 3"
 export function missingCounts(rows = []) {
   const c = {}
@@ -156,7 +156,7 @@ export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v 
   const late = after ? (since == null ? [] : steps.filter(x => x.dueAfter != null && since > x.dueAfter && !stepDone(b, x)).map(x => x.label)) : lateSteps(b, steps, days)
   const flags = stepFlags(b, steps)
   const done = flags.filter(x => x.done).length
-  const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}</span>`
+  const chip = x => `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.7rem;white-space:nowrap;${x.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : late.includes(x.label) ? 'background:var(--danger);color:#fff;font-weight:700' : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600'}">${x.done ? '✅' : late.includes(x.label) ? '⛔' : '⬜'} ${esc(x.label)}${x.done && x.at ? ' ' + dmy(x.at).slice(0, 5) : ''}</span>`
   return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">${after ? '📄 งานหลังส่งมอบ' : '🧾 ขั้นเตรียมส่งมอบ'} ${done}/${flags.length}${late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${late.length}</b>` : ''}</div><div style="display:flex;gap:4px;flex-wrap:wrap">${flags.map(chip).join('')}</div></div>`
 }
 
@@ -284,5 +284,18 @@ export function sellerPrepLines(bookings = [], today, isMine = () => true, { max
   }
   const lateA = afterDeliveryRows(bookings, { today, keep: isMine }).rows.filter(r => r.late.length)
   if (lateA.length) out.push(`📄 งานหลังส่งมอบของคุณเกินกำหนด ${lateA.length} คัน: ${lateA.slice(0, 3).map(r => `${name(r.b)} (${r.late.join(', ')})`).join(' · ')}${lateA.length > 3 ? ' …' : ''}`)
+  return out
+}
+
+// (v1.0.1595) ซิงก์ Sheet: ขั้นที่เพิ่งเปลี่ยนจาก "ยังไม่ทำ" เป็น "ทำแล้ว" → จดวันที่ทำไว้ใน stepDates (Sheet ไม่มีช่องวันที่ของขั้นเหล่านี้)
+// คืน stepDates ใหม่ (รวมของเดิม) หรือ null ถ้าไม่มีขั้นไหนเพิ่งเสร็จ
+export function newStepDates(existing = {}, patch = {}, today = '') {
+  if (!today) return null
+  const after = { ...existing, ...patch }
+  let out = null
+  for (const s of [...PREP_STEPS, ...AFTER_STEPS]) {
+    if (!(s.f in patch)) continue
+    if (!stepDone(existing, s) && stepDone(after, s)) { out = out || { ...(existing.stepDates || {}) }; if (!out[s.f]) out[s.f] = today }
+  }
   return out
 }
