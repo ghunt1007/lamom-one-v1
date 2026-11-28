@@ -7,16 +7,16 @@ import { dmy } from './format.js'
 const yes = v => { const s = String(v ?? '').trim().toUpperCase(); return s === 'Y' || s === 'YES' || s === '✓' || s === 'TRUE' }
 const filled = v => { const s = String(v ?? '').trim(); return !!s && s !== '-' && s !== '—' && s.toUpperCase() !== 'N' }
 
-// ขั้นก่อนส่งมอบ เรียงตามลำดับงานจริง
+// ขั้นก่อนส่งมอบ เรียงตามลำดับงานจริง · due = ควรเสร็จก่อนวันส่งมอบกี่วัน (v1.0.1559)
 export const PREP_STEPS = [
-  { f: 'allocated', label: 'Allocate', yn: true },
-  { f: 'vin', label: 'เลขตัวถัง' },
-  { f: 'insuranceNotified', label: 'แจ้งประกัน', yn: true },
-  { f: 'noticeNo', label: 'เลขรับแจ้ง' },
-  { f: 'redPlateDone', label: 'ทำป้ายแดง', yn: true },
-  { f: 'chargerRequested', label: 'เบิกสายชาร์จ', yn: true },
-  { f: 'salesKit', label: 'ชุดขาย', yn: true },
-  { f: 'checklistDone', label: 'เช็ครายการ', yn: true },
+  { f: 'allocated', label: 'Allocate', yn: true, due: 7 },
+  { f: 'vin', label: 'เลขตัวถัง', due: 5 },
+  { f: 'insuranceNotified', label: 'แจ้งประกัน', yn: true, due: 3 },
+  { f: 'noticeNo', label: 'เลขรับแจ้ง', due: 2 },
+  { f: 'redPlateDone', label: 'ทำป้ายแดง', yn: true, due: 1 },
+  { f: 'chargerRequested', label: 'เบิกสายชาร์จ', yn: true, due: 2 },
+  { f: 'salesKit', label: 'ชุดขาย', yn: true, due: 1 },
+  { f: 'checklistDone', label: 'เช็ครายการ', yn: true, due: 0 },
 ]
 // ขั้นหลังส่งมอบ (งานทะเบียน/ระบบ)
 export const AFTER_STEPS = [
@@ -39,6 +39,12 @@ export function stepStatus(b, steps) {
   steps.forEach(s => (stepDone(b, s) ? done : missing).push(s.label))
   return { done, missing, next: missing[0] || '', pct: steps.length ? Math.round(done.length / steps.length * 100) : 100 }
 }
+// ขั้นที่ยังไม่ทำและถึง/เลยกำหนดแล้ว (days = อีกกี่วันถึงวันส่งมอบ; null = ยังไม่นัด → ไม่นับเลยกำหนด)
+export function lateSteps(b, steps, days) {
+  if (days == null) return []
+  return (steps || []).filter(s => s.due != null && days <= s.due && !stepDone(b, s)).map(s => s.label)
+}
+export const dueText = s => s.due === 0 ? 'ก่อนส่งมอบ' : `ก่อนส่ง ${s.due} วัน`
 // ป้ายทีละขั้น (สำหรับแสดงเป็นชิปในหน้าเตรียมส่งมอบ)
 export function stepFlags(b, steps) { return (steps || []).map(s => ({ f: s.f, label: s.label, done: stepDone(b, s) })) }
 // นับว่าแต่ละขั้นขาดกี่คัน → ใช้ทำปุ่มกรอง "ยังไม่แจ้งประกัน 3"
@@ -61,10 +67,10 @@ export function deliveryPrepRows(bookings = [], { today, ahead = 7, seller = '' 
     const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
     const days = dd ? dayNum(dd) - t : null
     if (!(PREP_STATUSES.includes(b.status) || (days != null && days <= ahead))) return null
-    return { b, dd, days, ...stepStatus(b, steps) }
+    return { b, dd, days, ...stepStatus(b, steps), late: lateSteps(b, steps, days) }
   }).filter(Boolean)
   rows.sort((x, y) => (x.days ?? 999) - (y.days ?? 999) || y.missing.length - x.missing.length)
-  return { steps, rows, incomplete: rows.filter(r => r.missing.length) }
+  return { steps, rows, incomplete: rows.filter(r => r.missing.length), late: rows.filter(r => r.late.length) }
 }
 
 // ส่งมอบแล้วแต่งานทะเบียน/ระบบยังไม่ครบ (ย้อนหลัง `within` วัน)
@@ -81,6 +87,15 @@ export function afterDeliveryRows(bookings = [], { today, within = 60, seller = 
   return { steps, rows }
 }
 
+// "เลยกำหนด: แจ้งประกัน · ขาดด้วย: ชุดขาย"
+const lackText = r => r.late && r.late.length
+  ? `เลยกำหนด: ${r.late.join(', ')}${r.missing.length > r.late.length ? ' · ยังขาด: ' + r.missing.filter(m => !r.late.includes(m)).join(', ') : ''}`
+  : `ขาด: ${r.missing.join(', ')}`
+// บรรทัดสั้นสำหรับรายงาน 18:00 (นัดส่งมอบพรุ่งนี้): ขั้นที่ยังขาดของใบนี้ เทียบกับคอลัมน์ที่ร้านใช้
+export function prepMissingFor(b, bookings = []) {
+  const steps = usedSteps((bookings || []).filter(x => x && !x.deleted), PREP_STEPS)
+  return steps.length ? stepStatus(b, steps).missing : []
+}
 const whenText = r => r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? `⚠️ เลยวันส่ง ${-r.days} วัน (${dmy(r.dd)})` : r.days === 0 ? 'ส่งวันนี้' : r.days === 1 ? 'ส่งพรุ่งนี้' : `ส่ง ${dmy(r.dd)}`
 
 // ข้อความตอบ LAMI / LINE: ถึงขั้นไหนแล้ว ขาดอะไร
@@ -94,24 +109,27 @@ export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '',
     if (!steps.some(s => s.label === focus)) return { n: 0, text: `🚗 ยังไม่มีใบไหนกรอกช่อง ${focus} ใน Sheet เลย จึงตรวจไม่ได้` }
     if (!lack.length) return { n: 0, text: `✅ รถที่เตรียมส่งมอบ ${rows.length} คัน ${focus}ครบทุกคันแล้ว` }
     return { n: lack.length, text: [`🚗 ยังไม่ได้${focus} ${lack.length} จาก ${rows.length} คันที่เตรียมส่งมอบ`,
-      ...lack.slice(0, max).map(r => `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),
+      ...lack.slice(0, max).map(r => `• ${r.late.includes(focus) ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}`),
       ...(lack.length > max ? [`…และอีก ${lack.length - max} คัน`] : [])].join('\n') }
   }
   const ok = rows.length - incomplete.length
-  return { n: rows.length, text: [`🚗 รถเตรียมส่งมอบ ${rows.length} คัน — ครบทุกขั้น ${ok} · ยังขาด ${incomplete.length}`,
-    ...rows.slice(0, max).map(r => `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}\n   ${r.missing.length ? `ถึงขั้น ${r.done.length}/${r.done.length + r.missing.length} · ขาด: ${r.missing.join(', ')}` : '✅ ครบทุกขั้น'}`),
+  const { late } = deliveryPrepRows(bookings, { today, ahead, seller })
+  return { n: rows.length, text: [`🚗 รถเตรียมส่งมอบ ${rows.length} คัน — ครบทุกขั้น ${ok} · ยังขาด ${incomplete.length}${late.length ? ` · ⛔ เลยกำหนด ${late.length}` : ''}`,
+    ...rows.slice(0, max).map(r => `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}\n   ${r.missing.length ? `ถึงขั้น ${r.done.length}/${r.done.length + r.missing.length} · ${r.late.length ? '⛔ ' : ''}${lackText(r)}` : '✅ ครบทุกขั้น'}`),
     ...(rows.length > max ? [`…และอีก ${rows.length - max} คัน`] : []),
-    `ℹ️ ขั้นที่ตรวจ: ${steps.map(s => s.label).join(' → ')} (ตามช่องใน Sheet)`].join('\n') }
+    `ℹ️ ขั้นที่ตรวจ: ${steps.map(s => s.label + (s.due != null ? ` (${dueText(s)})` : '')).join(' → ')}`].join('\n') }
 }
 
 // บรรทัดสำหรับ LINE 09:00 — เฉพาะคันที่ยังขาดขั้น (ส่งภายใน 3 วัน/เลยวันส่ง ขึ้นก่อน) + งานหลังส่งมอบที่ค้าง
 export function deliveryPrepMorningLines(bookings = [], today, { max = 6 } = {}) {
-  const { steps, incomplete } = deliveryPrepRows(bookings, { today, ahead: 7 })
+  const { steps, incomplete, late } = deliveryPrepRows(bookings, { today, ahead: 7 })
   const out = []
   if (steps.length && incomplete.length) {
-    out.push(`🚗 เตรียมส่งมอบยังไม่ครบ ${incomplete.length} คัน`)
-    incomplete.slice(0, max).forEach(r => out.push(`• ${name(r.b)}${car(r.b) ? ' ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}\n   ขาด: ${r.missing.join(', ')}`))
-    if (incomplete.length > max) out.push(`…และอีก ${incomplete.length - max} คัน`)
+    // คันที่มีขั้นเลยกำหนดขึ้นก่อน
+    const list = [...late, ...incomplete.filter(r => !r.late.length)]
+    out.push(`🚗 เตรียมส่งมอบยังไม่ครบ ${incomplete.length} คัน${late.length ? ` · ⛔ เลยกำหนด ${late.length} คัน` : ''}`)
+    list.slice(0, max).forEach(r => out.push(`• ${r.late.length ? '⛔ ' : ''}${name(r.b)}${car(r.b) ? ' ' + car(r.b) : ''} · ${whenText(r)}${r.b.salesName ? ' · ' + r.b.salesName : ''}\n   ${lackText(r)}`))
+    if (list.length > max) out.push(`…และอีก ${list.length - max} คัน`)
   }
   const after = afterDeliveryRows(bookings, { today })
   if (after.steps.length && after.rows.length) {

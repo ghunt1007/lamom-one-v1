@@ -23,7 +23,7 @@ describe('ติดตามงานเตรียมส่งมอบ (v1.0.
     expect(rows[0].missing).toEqual(['เลขรับแจ้ง', 'เช็ครายการ'])
     const t = deliveryPrepText(bookings, { today }).text
     expect(t).toContain('ครบทุกขั้น 1 · ยังขาด 1')
-    expect(t).toContain('ขาด: เลขรับแจ้ง, เช็ครายการ')
+    expect(t).toContain('⛔ เลยกำหนด: เลขรับแจ้ง · ยังขาด: เช็ครายการ')
     expect(t).toContain('ส่งพรุ่งนี้')
   })
   it('focus on one step', () => {
@@ -33,8 +33,8 @@ describe('ติดตามงานเตรียมส่งมอบ (v1.0.
   })
   it('morning LINE lines', () => {
     const l = deliveryPrepMorningLines(bookings, today)
-    expect(l[0]).toBe('🚗 เตรียมส่งมอบยังไม่ครบ 1 คัน')
-    expect(l[1]).toContain('ขาด: เลขรับแจ้ง, เช็ครายการ')
+    expect(l[0]).toBe('🚗 เตรียมส่งมอบยังไม่ครบ 1 คัน · ⛔ เลยกำหนด 1 คัน')
+    expect(l[1]).toContain('เลยกำหนด: เลขรับแจ้ง · ยังขาด: เช็ครายการ')
   })
   it('LAMI routes', () => {
     expect(parseOpsSpec('รถเตรียมส่งมอบถึงขั้นตอนไหนแล้ว')).toEqual({ kind: 'prep' })
@@ -56,5 +56,35 @@ describe('prep board helpers', () => {
     const steps = [{ f: 'allocated', label: 'Allocate', yn: true }, { f: 'noticeNo', label: 'เลขรับแจ้ง' }]
     expect(stepFlags({ allocated: 'Y', noticeNo: '' }, steps).map(s => s.done)).toEqual([true, false])
     expect(missingCounts([{ missing: ['เลขรับแจ้ง'] }, { missing: ['เลขรับแจ้ง', 'Allocate'] }])).toEqual({ 'เลขรับแจ้ง': 2, Allocate: 1 })
+  })
+})
+
+import { lateSteps, prepMissingFor } from './deliveryPrep.js'
+import { buildReport } from '../../workers/daily-report.js'
+describe('prep deadlines (v1.0.1559)', () => {
+  const today = '2026-11-28'
+  const mk = (id, dd, extra = {}) => ({ id, status: 'รอส่งมอบ', deliveryDate: dd, custName: 'ลูกค้า' + id, model: 'S07', salesName: 'เอ', ...extra })
+  it('lateSteps flags only missing steps within their deadline', () => {
+    const steps = PREP_STEPS.filter(s => ['insuranceNotified', 'noticeNo', 'redPlateDone'].includes(s.f))
+    expect(lateSteps({}, steps, 5)).toEqual([])
+    expect(lateSteps({}, steps, 3)).toEqual(['แจ้งประกัน'])
+    expect(lateSteps({ insuranceNotified: 'Y' }, steps, 1)).toEqual(['เลขรับแจ้ง', 'ทำป้ายแดง'])
+    expect(lateSteps({}, steps, null)).toEqual([])
+  })
+  it('rows carry late, morning lines put late cars first with ⛔', () => {
+    const bk = [mk('a', '2026-12-04', { insuranceNotified: '' }), mk('b', '2026-11-30', { insuranceNotified: '' }), mk('c', '2026-12-01', { insuranceNotified: 'Y' })]
+    const { late } = deliveryPrepRows(bk, { today })
+    expect(late.map(r => r.b.id)).toEqual(['b'])
+    const lines = deliveryPrepMorningLines(bk, today)
+    expect(lines[0]).toContain('⛔ เลยกำหนด 1 คัน')
+    expect(lines[1]).toContain('⛔ ลูกค้าb')
+    expect(lines[1]).toContain('เลยกำหนด: แจ้งประกัน')
+    expect(deliveryPrepText(bk, { today }).text).toContain('แจ้งประกัน (ก่อนส่ง 3 วัน)')
+  })
+  it('evening report shows missing steps under tomorrow deliveries', () => {
+    const bk = [mk('t', '2026-11-29', { insuranceNotified: '', noticeNo: '' }), mk('u', '2026-12-10', { insuranceNotified: 'Y', noticeNo: 'R1' })]
+    expect(prepMissingFor(bk[0], bk)).toEqual(['แจ้งประกัน', 'เลขรับแจ้ง'])
+    const txt = buildReport({ bookings: bk, customers: [], followups: [], testDrives: [], teamTargets: [] }, { today, time: '18:00' })
+    expect(txt).toContain('⛔ ยังขาด: แจ้งประกัน, เลขรับแจ้ง')
   })
 })
