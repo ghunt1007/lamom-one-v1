@@ -479,7 +479,7 @@ describe('weekly summary (Monday mornings)', () => {
     expect(text).toContain('ยังไม่กรอกรายได้ 1 คัน')
     expect(text).toContain('ถอนจอง: 1 คัน (🔺 +1)')
     expect(text).toContain('🥇 วิชัย: ส่งมอบ 1 · จอง 0 · รายได้ 40,000 บาท')
-    expect(text).toContain('🥈 นภา: ส่งมอบ 1 · จอง 2 · รายได้ 0 บาท')
+    expect(text).toContain('🥈 นภา: ส่งมอบ 1 · จอง 2 · รายได้ยังไม่กรอก')
   })
 })
 
@@ -2008,5 +2008,14 @@ describe('v1.0.1625 LINE board', () => {
 describe('v1.0.1626 LINE nobook', () => {
   it('parses', () => {
     for (const q of ['ใครยังไม่มีจอง', 'เซลส์คนไหนยังไม่มีจองเดือนนี้', 'ยังไม่มียอด']) expect(parseLineCommand(q).type, q).toBe('nobook')
+  })
+})
+
+import { incomeOrMissing } from './daily-report.js'
+describe('v1.0.1627 no ฿0 when income not keyed', () => {
+  it('says missing instead of 0 บาท', () => {
+    expect(incomeOrMissing(0, 4, 4)).toContain('ยังไม่มีข้อมูล')
+    expect(incomeOrMissing(0, 0, 0)).toBe('0 บาท')
+    expect(incomeOrMissing(50000, 4, 2)).toBe('50,000 บาท')
   })
 })
