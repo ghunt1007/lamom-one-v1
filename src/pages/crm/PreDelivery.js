@@ -38,7 +38,7 @@ export default async function PreDeliveryPage(container) {
   let bookings = []
   let allBookings = []     // รวมใบที่ส่งมอบแล้ว (ใช้ตรวจงานทะเบียนค้าง)
   // (v1.0.1558) แท็บแรก = ขั้นตอนเตรียมส่งมอบตามช่องใน Sheet (Allocate/แจ้งประกัน/เลขรับแจ้ง ฯลฯ)
-  let filter = /[?&]tab=check\b/.test(location.hash + location.search) ? 'pending' : /[?&]tab=slow\b/.test(location.hash + location.search) ? 'slow' : 'sheet'  // sheet | after | slow | pending | ready | all
+  let filter = /[?&]tab=check\b/.test(location.hash + location.search) ? 'pending' : /[?&]tab=slow\b/.test(location.hash + location.search) ? 'slow' : /[?&]tab=after\b/.test(location.hash + location.search) ? 'after' : 'sheet'  // sheet | after | slow | pending | ready | all
   let lackFilter = ''
   // (v1.0.1561) เซลส์เห็นเฉพาะรถของตัวเอง/ทีม (ตามสิทธิ์มองเห็น) · ขั้นที่ใช้ยังคิดจากทั้งร้าน
   let keep = null
