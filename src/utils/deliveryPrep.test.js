@@ -199,3 +199,15 @@ describe('prep by seller (v1.0.1573)', () => {
     expect(parseLineCommand('เตรียมส่งมอบรายเซลส์')).toEqual({ type: 'prep', bySeller: true })
   })
 })
+
+describe('My Day plate call (v1.0.1574)', () => {
+  it('adds a call item for own delivered car with white plate not notified', () => {
+    const bookings = [
+      { id: 'p', custName: 'ปิติ', salesName: 'เอ', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-01', whitePlate: '1กข 99', customerNotified: '', phone: '0812345678' },
+      { id: 'q', custName: 'มานะ', salesName: 'เอ', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-01', whitePlate: '2กข 1', customerNotified: 'Y' },
+    ]
+    const d = buildMyDay({ bookings }, { today: '2026-11-28' })
+    expect(d.plateCall.map(b => b.id)).toEqual(['p'])
+    expect(topPriorities(d, 10).find(x => x.key === 'plate:p').phone).toBe('0812345678')
+  })
+})
