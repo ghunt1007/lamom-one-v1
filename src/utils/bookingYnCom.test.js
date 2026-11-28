@@ -147,3 +147,9 @@ it('after-delivery + prep completeness routing (v1.0.1612)', () => {
   expect(pos('รถที่จะส่งมอบอาทิตย์นี้ครบทุกขั้นหรือยัง')).toMatchObject({ kind: 'prep' })
   expect(pos('ส่งมอบพรุ่งนี้มีใคร')).toMatchObject({ kind: 'delivery' })
 })
+it('revenue / missing cost → P&L (v1.0.1613)', () => {
+  expect(pos('ยอดขายเป็นเงินเดือนนี้')).toMatchObject({ kind: 'profit', prev: false })
+  expect(pos('รายได้จากการขายรถเดือนก่อน')).toMatchObject({ kind: 'profit', prev: true })
+  expect(pos('ต้นทุนรถคันไหนยังไม่กรอก')).toMatchObject({ kind: 'profit' })
+  expect(pos('รายได้ของฉันเดือนนี้')).toBeNull()
+})
