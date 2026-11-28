@@ -162,20 +162,47 @@ export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v 
 
 // (v1.0.1560) ถามเจาะรายคน "รถคุณสมชายแจ้งประกันหรือยัง" → หาใบจองที่ชื่อลูกค้าอยู่ในคำถาม (ชื่อต้น ≥ 2 ตัวอักษร)
 const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|K\.)\s*/i, '').trim().split(/\s+/)[0] || ''
-export function prepForQuestion(bookings = [], q = '', { today } = {}) {
+export function prepForQuestion(bookings = [], q = '', { today, customers = [], focus = '' } = {}) {
   const s = String(q || '').replace(/\s+/g, '')
   const live = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b))
   // (v1.0.1616) เลขใบจองในคำถามก็นับ ("ใบจอง BK-1055 แจ้งประกันหรือยัง")
   const sq = s.toUpperCase().replace(/[-_/]/g, '')
   const byNo = live.filter(b => { const n = String(b.bookingNo || '').toUpperCase().replace(/[\s\-_/]/g, ''); return n.length >= 5 && sq.includes(n) })
   const hit = byNo.length ? byNo : live.filter(b => { const k = nameKey(b.custName || b.customerName); return k.length >= 2 && s.includes(k) })
+  // (v1.0.1632) ชื่อในหน้าลูกค้า ≠ ชื่อในใบจอง (Sheet) → หาลูกค้าจากชื่อก่อน แล้วตามไปใบจองที่ผูกไว้ (เลือกชื่อที่ยาวสุดที่ตรง)
+  if (!hit.length && customers.length) {
+    const cs = customers.filter(c => c && !c.deleted).map(c => ({ c, k: nameKey(c.firstName || c.name || c.fullName) })).filter(x => x.k.length >= 3 && s.includes(x.k))
+    const top = cs.length ? Math.max(...cs.map(x => x.k.length)) : 0
+    const ids = new Set(cs.filter(x => x.k.length === top).flatMap(x => [x.c.bookingId, x.c.id]).filter(Boolean))
+    hit.push(...live.filter(b => ids.has(b.id) || ids.has(b.customerId)))
+  }
   if (!hit.length || hit.length > 3) return null
   const lines = hit.map(b => {
     const line = prepBriefLine(b, bookings, today)
     const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
-    return `👤 ${name(b)}${car(b) ? ' · ' + car(b) : ''} · ${b.status || ''}${dd ? ' · ส่งมอบ ' + dmy(dd) : ''}\n${line || (usedSteps(bookings, PREP_STEPS).length ? '🧾 ยังไม่เริ่มขั้นเตรียมส่งมอบ' : '🧾 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบใน Sheet')}`
+    // (v1.0.1632) ถามขั้นเดียว ("แจ้งประกันหรือยัง" / "ได้เลขรับแจ้งยัง") → ตอบขั้นนั้นตรงๆ ก่อน
+    const st = focus ? [...PREP_STEPS, ...AFTER_STEPS].find(x => x.label === focus) : null
+    const at = st && isDate(b?.stepDates?.[st.f]) ? ' (' + dmy(String(b.stepDates[st.f]).slice(0, 10)) + ')' : ''
+    const val = st && !st.yn && String(b[st.f] || '').trim() && String(b[st.f]).trim() !== '-' ? ': ' + String(b[st.f]).trim() : ''
+    const one = st ? (stepDone(b, st) ? `✅ ${/^เลข/.test(st.label) ? 'ได้' : ''}${st.label}แล้ว${val}${at}` : `⏳ ยังไม่ได้${st.label}`) + '\n' : ''
+    return `👤 ${name(b)}${car(b) ? ' · ' + car(b) : ''} · ${b.status || ''}${dd ? ' · ส่งมอบ ' + dmy(dd) : ''}\n${one}${line || (usedSteps(bookings, PREP_STEPS).length ? '🧾 ยังไม่เริ่มขั้นเตรียมส่งมอบ' : '🧾 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบใน Sheet')}`
   })
   return { n: hit.length, text: lines.join('\n\n') }
+}
+
+// (v1.0.1632) ถามขั้นเตรียมส่งมอบของลูกค้าที่ยังไม่มีใบจอง ("ลูกค้าทดสอบ5 แจ้งประกันหรือยัง") → บอกตรงๆ ว่ายังไม่มีใบจอง
+// แทนการตอบรายการรถทั้งร้าน · ชื่อที่ตรงกับเซลส์ไม่นับ (อาจหมายถึงเซลส์)
+export function prepNoBookingText(customers = [], q = '', { sellers = [] } = {}) {
+  const s = String(q || '').replace(/\s+/g, '')
+  const sell = new Set(sellers.map(n => nameKey(n)).filter(Boolean))
+  const hit = (customers || []).filter(c => {
+    if (!c || c.deleted) return false
+    const k = nameKey(c.firstName || c.name || c.fullName)
+    return k.length >= 3 && !sell.has(k) && s.includes(k)
+  })
+  if (!hit.length || hit.length > 3) return null
+  const STAGE = { lead: 'Lead', pp: 'Prospect', booked: 'จองแล้ว', delivered: 'ส่งมอบแล้ว' }
+  return { n: 0, text: hit.map(c => `👤 ${[c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'}${c.stage ? ' · ' + (STAGE[c.stage] || c.stage) : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}\n🧾 ${c.isLost ? 'เสียดีลแล้ว — ' : ''}ยังไม่มีใบจองในระบบ จึงยังไม่มีขั้นเตรียมส่งมอบ (แจ้งประกัน/เลขรับแจ้ง/ป้ายแดง)`).join('\n\n') }
 }
 
 // (v1.0.1573) สรุปรายเซลส์: แต่ละคนมีรถเตรียมส่งมอบกี่คัน ยังขาดกี่คัน เลยกำหนดกี่คัน (หัวหน้าดูว่าใครต้องเร่ง)
