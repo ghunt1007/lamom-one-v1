@@ -47,4 +47,9 @@ describe('deliveryWeek', () => {
     const many = Array.from({ length: 15 }, (_, i) => bk({ custName: 'c' + i, deliveryDate: '2026-11-24' }))
     expect(deliveryWeekAnswer(many, T, { max: 12 })).toContain('…และอีก 3 คัน')
   })
+  it('overdue shows missing prep steps (v1.0.1575)', () => {
+    const rows = [bk({ id: 1, custName: 'ก', deliveryDate: '2026-11-20', insuranceNotified: '' }), bk({ id: 2, custName: 'ข', deliveryDate: '2026-11-30', insuranceNotified: 'Y' })]
+    const txt = deliveryWeekAnswer(rows, T)
+    expect(txt).toContain('ก · S07 · นัด 20/11/2569 (เลยมา 3 วัน)\n    ⛔ ยังขาด: แจ้งประกัน')
+  })
 })

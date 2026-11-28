@@ -47,7 +47,8 @@ export function deliveryWeekAnswer(bookings = [], today, { mine = () => true, ma
   if (overdue.length) {
     if (lines.length) lines.push('')
     lines.push(`⏰ เลยวันนัดส่งมอบ ยังไม่ส่ง ${overdue.length} คัน`)
-    for (const { b, d } of overdue.slice(0, 5)) lines.push(`  - ${who(b)} · นัด ${ddmm(d)} (เลยมา ${Math.round((t0 - Date.parse(d + 'T00:00:00Z')) / DAY)} วัน)`)
+    // (v1.0.1575) + ขั้นเตรียมส่งมอบที่ยังขาด — บอกว่าทำไมยังส่งไม่ได้
+    for (const { b, d } of overdue.slice(0, 5)) { const miss = prepMissingFor(b, bookings); lines.push(`  - ${who(b)} · นัด ${ddmm(d)} (เลยมา ${Math.round((t0 - Date.parse(d + 'T00:00:00Z')) / DAY)} วัน)${miss.length ? `\n    ⛔ ยังขาด: ${miss.join(', ')}` : ''}`) }
     if (overdue.length > 5) lines.push(`  …และอีก ${overdue.length - 5} คัน`)
   }
   return lines.join('\n')
