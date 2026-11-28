@@ -7,7 +7,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { deliveryPrepRows, afterDeliveryRows, stepFlags, missingCounts } from '../../utils/deliveryPrep.js'
+import { deliveryPrepRows, afterDeliveryRows, stepFlags, missingCounts, dueText } from '../../utils/deliveryPrep.js'
 
 // เช็คลิสต์ฝั่งเซลส์ (กลุ่ม) — แต่ละข้อ pass/fail/na
 const CHECKLIST = {
@@ -144,33 +144,38 @@ export default async function PreDeliveryPage(container) {
       return
     }
     const cnt = missingCounts(rows)
-    const shown = lackFilter ? rows.filter(r => r.missing.includes(lackFilter)) : rows
+    const lateRows = rows.filter(r => r.late && r.late.length)
+    const shown = lackFilter === '__late' ? lateRows : lackFilter ? rows.filter(r => r.missing.includes(lackFilter)) : rows
     const lackBtn = (k, label) => '<button class="btn btn-xs pd-lack ' + (lackFilter === k ? 'btn-primary' : 'btn-secondary') + '" data-k="' + esc(k) + '">' + label + '</button>'
     const whenTxt = r => isAfter ? 'ส่งมอบ ' + formatDate(r.dd) + ' (' + r.days + ' วันก่อน)'
       : r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? '<span style="color:var(--danger);font-weight:600">⚠️ เลยวันส่ง ' + (-r.days) + ' วัน</span>'
       : r.days === 0 ? '<span style="color:var(--warning);font-weight:600">ส่งวันนี้</span>' : r.days === 1 ? 'ส่งพรุ่งนี้' : 'ส่ง ' + formatDate(r.dd)
-    const chip = s => '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
-      (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)' : 'background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);font-weight:600') + '">' +
-      (s.done ? '✅ ' : '⬜ ') + esc(s.label) + '</span>'
+    // ชิปขั้น: ✅ ทำแล้ว · ⬜ ยังไม่ทำ (ยังไม่ถึงกำหนด) · ⛔ ยังไม่ทำและเลยกำหนดแล้ว
+    const chip = (s, late) => '<span title="' + (s.due != null ? esc(dueText(s)) : '') + '" style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
+      (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
+        : late ? 'background:var(--danger);color:#fff;font-weight:700'
+        : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600') + '">' +
+      (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : '') + '</span>'
     wrap.innerHTML =
-      '<div style="font-size:0.78rem;color:var(--text-muted)">' + (isAfter ? 'ส่งมอบแล้วใน 60 วันแต่งานทะเบียน/ระบบยังไม่ครบ' : 'รถที่รอส่งมอบหรือนัดส่งภายใน 14 วัน') + ' · ตรวจเฉพาะช่องที่มีกรอกใน Sheet · แก้ข้อมูลใน Sheet แล้วซิงก์</div>' +
+      '<div style="font-size:0.78rem;color:var(--text-muted)">' + (isAfter ? 'ส่งมอบแล้วใน 60 วันแต่งานทะเบียน/ระบบยังไม่ครบ' : 'รถที่รอส่งมอบหรือนัดส่งภายใน 14 วัน') + ' · ตรวจเฉพาะช่องที่มีกรอกใน Sheet · ⛔ = เลยกำหนดที่ควรเสร็จ (เช่น แจ้งประกันก่อนส่ง 3 วัน) · แก้ข้อมูลใน Sheet แล้วซิงก์</div>' +
       '<div style="display:flex;gap:4px;flex-wrap:wrap">' + lackBtn('', 'ทั้งหมด ' + rows.length) +
+        (lateRows.length ? lackBtn('__late', '⛔ เลยกำหนด ' + lateRows.length) : '') +
         steps.filter(s => cnt[s.label]).map(s => lackBtn(s.label, (s.yn ? 'ยังไม่' : 'ยังไม่มี') + s.label + ' ' + cnt[s.label])).join('') + '</div>' +
       (shown.length ? shown.map(r => {
         const b = r.b
-        const flags = stepFlags(b, steps)
+        const flags = stepFlags(b, steps).map((x, i) => ({ ...x, due: steps[i].due }))
         const done = flags.filter(x => x.done).length
-        return '<div class="card" style="padding:12px 14px;border-left:3px solid ' + (r.missing.length ? 'var(--warning)' : 'var(--success)') + '">' +
+        return '<div class="card" style="padding:12px 14px;border-left:3px solid ' + ((r.late || []).length ? 'var(--danger)' : r.missing.length ? 'var(--warning)' : 'var(--success)') + '">' +
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<span style="font-weight:700">' + esc(b.custName || b.customerName || 'ลูกค้า') + '</span>' +
             (b.bookingNo ? '<span style="font-size:0.75rem;color:var(--text-muted)">' + esc(b.bookingNo) + '</span>' : '') +
             '<span class="badge ' + (r.missing.length ? 'badge-warning' : 'badge-success') + '">' + done + '/' + flags.length + ' ขั้น</span>' +
           '</div>' +
           '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + ' · ' + whenTxt(r) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + '</div>' +
-          '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">' + flags.map(chip).join('') + '</div>' +
-          (r.missing.length ? '<div style="font-size:0.78rem;margin-top:6px;color:var(--warning);font-weight:600">ขั้นต่อไป: ' + esc(r.missing[0]) + '</div>' : '') +
+          '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">' + flags.map(x => chip(x, (r.late || []).includes(x.label))).join('') + '</div>' +
+          (r.missing.length ? '<div style="font-size:0.78rem;margin-top:6px;color:' + ((r.late || []).length ? 'var(--danger)' : 'var(--warning)') + ';font-weight:600">' + ((r.late || []).length ? '⛔ เลยกำหนด: ' + esc(r.late.join(', ')) + ' · ' : '') + 'ขั้นต่อไป: ' + esc(r.missing[0]) + '</div>' : '') +
         '</div>'
-      }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">' + (lackFilter ? lackFilter + 'ครบทุกคันแล้ว' : 'ไม่มีรถในช่วงนี้') + '</div></div>')
+      }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">' + (lackFilter === '__late' ? 'ไม่มีขั้นที่เลยกำหนด' : lackFilter ? lackFilter + 'ครบทุกคันแล้ว' : 'ไม่มีรถในช่วงนี้') + '</div></div>')
     wrap.querySelectorAll('.pd-lack').forEach(btn => btn.addEventListener('click', () => { lackFilter = btn.dataset.k; renderSteps(wrap) }))
   }
 
