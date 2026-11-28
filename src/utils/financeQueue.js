@@ -64,3 +64,14 @@ export function financeFailAnswer(bookings = [], { mine = () => true, max = 10, 
   lines.push('💡 ลองยื่นไฟแนนซ์เจ้าอื่น เพิ่มคนค้ำ หรือปรับเงินดาวน์ แล้วอัปเดตสถานะในใบจอง')
   return lines.join('\n')
 }
+
+// (v1.0.1634/1635) บรรทัดไฟแนนซ์ของใบจอง 1 ใบ — ใช้ร่วมใน LAMI สรุปลูกค้า และ LINE "หา" · ไม่มีข้อมูล = ''
+const isD = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''))
+const dmyD = d => { const [y, m, x] = String(d).slice(0, 10).split('-'); return `${x}/${m}/${+y + 543}` }
+export function bookingFinanceLine(b) {
+  if (!b) return ''
+  const co = String(b.financeCo || '').trim(), fs = String(b.finStatus || '').trim()
+  if (/สด/.test(co + fs)) return '💵 ซื้อสด'
+  if (!co && !fs) return ''
+  return `🏦 ไฟแนนซ์${co && co !== '-' ? ' ' + co : ''}${fs ? ' · ' + (fs === 'ผ่าน' ? '✅ ผ่านแล้ว' : fs === 'ไม่ผ่าน' ? '⛔ ไม่ผ่าน' : fs) : ''}${isD(b.submitDate) ? ' · ยื่น ' + dmyD(b.submitDate) : ''}${isD(b.approveDate) ? ' · อนุมัติ ' + dmyD(b.approveDate) : ''}`
+}
