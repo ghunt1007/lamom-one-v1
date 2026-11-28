@@ -327,3 +327,13 @@ describe('v1.0.1632 per-customer prep via customer name', () => {
     expect(prepNoBookingText([customers[1]], 'มานพ แจ้งประกันหรือยัง', { sellers: ['มานพ'] })).toBe(null)
   })
 })
+
+import { stepFlags as sf1642, PREP_STEPS as PS1642 } from './deliveryPrep.js'
+describe('v1.0.1642 chip shows keyed value', () => {
+  it('noticeNo and vin values', () => {
+    const f = sf1642({ noticeNo: 'RN55', vin: 'LGXCE4CB0P1234567', insuranceNotified: 'Y' }, PS1642)
+    expect(f.find(x => x.f === 'noticeNo').val).toBe('RN55')
+    expect(f.find(x => x.f === 'vin').val).toBe('…234567')
+    expect(f.find(x => x.f === 'insuranceNotified').val).toBe('')
+  })
+})
