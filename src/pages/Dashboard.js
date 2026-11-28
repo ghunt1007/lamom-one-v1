@@ -27,6 +27,7 @@ import { computeDeliveryForecast, loadDeliveryExtras } from '../utils/deliveryFo
 import { DFC_CSS, heroHtml as deliveryHeroHtml } from '../utils/deliveryForecastView.js'
 import { bookingPace, paceNote } from '../utils/bookingPace.js'
 import { deliveryPrepRows } from '../utils/deliveryPrep.js'
+import { journeyStuck } from '../utils/bookingJourney.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
 function ymLabel(ym) {
@@ -1541,8 +1542,11 @@ export default async function DashboardPage(container) {
     function prepStrip() {
       let p
       try { p = deliveryPrepRows(bookings, { today: todayBangkok(), ahead: 14 }) } catch { return '' }
-      if (!p.steps.length || !p.rows.length) return ''
-      return `<a href="/crm/predelivery" data-link id="dash-prep" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${p.late.length ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🧾 เตรียมส่งมอบ ${p.rows.length} คัน (14 วัน) · ${p.incomplete.length ? `ยังขาดขั้น <b style="color:var(--warning)">${p.incomplete.length}</b>` : '✅ ครบทุกคัน'}${p.late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${p.late.length}</b>` : ''} →</a>`
+      // (v1.0.1593) + ใบจองค้างขั้นนานกว่าปกติของร้าน → แท็บ 🐢 ในหน้าเตรียมส่งมอบ
+      let slowHtml = ''
+      try { const js = journeyStuck(bookings, todayBangkok()); if (js.rows.length) slowHtml = `<a href="/crm/predelivery?tab=slow" data-link id="dash-slow" style="display:block;margin-top:8px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border-subtle);font-size:0.8rem;color:var(--text);text-decoration:none">🐢 ใบจองค้างขั้นนานกว่าปกติ <b style="color:var(--warning)">${js.rows.length}</b> ใบ →</a>` } catch { slowHtml = '' }
+      if (!p.steps.length || !p.rows.length) return slowHtml
+      return `<a href="/crm/predelivery" data-link id="dash-prep" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${p.late.length ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🧾 เตรียมส่งมอบ ${p.rows.length} คัน (14 วัน) · ${p.incomplete.length ? `ยังขาดขั้น <b style="color:var(--warning)">${p.incomplete.length}</b>` : '✅ ครบทุกคัน'}${p.late.length ? ` · <b style="color:var(--danger)">⛔ เลยกำหนด ${p.late.length}</b>` : ''} →</a>` + slowHtml
     }
     function renderDeliveryForecast() {
       const el = document.getElementById('dlvfc-body')

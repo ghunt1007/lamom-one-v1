@@ -9,6 +9,7 @@ import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { deliveryPrepRows, afterDeliveryRows, stepFlags, missingCounts, dueText, prepCopyText } from '../../utils/deliveryPrep.js'
 import { copyText } from '../../utils/copyText.js'
+import { journeyStuck, bookingJourneyLine } from '../../utils/bookingJourney.js'
 
 // เช็คลิสต์ฝั่งเซลส์ (กลุ่ม) — แต่ละข้อ pass/fail/na
 const CHECKLIST = {
@@ -37,7 +38,7 @@ export default async function PreDeliveryPage(container) {
   let bookings = []
   let allBookings = []     // รวมใบที่ส่งมอบแล้ว (ใช้ตรวจงานทะเบียนค้าง)
   // (v1.0.1558) แท็บแรก = ขั้นตอนเตรียมส่งมอบตามช่องใน Sheet (Allocate/แจ้งประกัน/เลขรับแจ้ง ฯลฯ)
-  let filter = /[?&]tab=check\b/.test(location.hash + location.search) ? 'pending' : 'sheet'  // sheet | after | pending | ready | all
+  let filter = /[?&]tab=check\b/.test(location.hash + location.search) ? 'pending' : /[?&]tab=slow\b/.test(location.hash + location.search) ? 'slow' : 'sheet'  // sheet | after | slow | pending | ready | all
   let lackFilter = ''
   // (v1.0.1561) เซลส์เห็นเฉพาะรถของตัวเอง/ทีม (ตามสิทธิ์มองเห็น) · ขั้นที่ใช้ยังคิดจากทั้งร้าน
   let keep = null
@@ -81,6 +82,9 @@ export default async function PreDeliveryPage(container) {
     const today = todayBangkok()
     const prep = deliveryPrepRows(allBookings, { today, ahead: 14, keep })
     const after = afterDeliveryRows(allBookings, { today, keep })
+    // (v1.0.1593) ใบจองค้างขั้นนานกว่าปกติของร้าน (ค่าปกติคิดทั้งร้าน แสดงเฉพาะใบที่เห็นได้)
+    let slow = null
+    try { slow = journeyStuck(allBookings, today, { keep }) } catch { slow = null }
 
     container.innerHTML =
       '<div class="page-content animate-slide">' +
@@ -91,6 +95,7 @@ export default async function PreDeliveryPage(container) {
         '<div class="chip-scroll mb-4" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           tab('sheet', '🚗 ขั้นตอนเตรียมส่งมอบ ' + prep.incomplete.length + '/' + prep.rows.length) +
           tab('after', '📄 งานทะเบียนค้าง ' + after.rows.length) +
+          (slow && slow.usual.size ? tab('slow', '🐢 ค้างขั้นนาน ' + slow.rows.length) : '') +
           tab('pending', '⏳ รอตรวจ ' + pending) + tab('ready', '✅ พร้อมส่งมอบ ' + ready) + tab('all', 'ทั้งหมด ' + bookings.length) +
         '</div>' +
         '<div id="pd-list" style="display:flex;flex-direction:column;gap:8px"></div>' +
@@ -110,6 +115,7 @@ export default async function PreDeliveryPage(container) {
     const wrap = container.querySelector('#pd-list')
     if (!wrap) return
     if (filter === 'sheet' || filter === 'after') { renderSteps(wrap); return }
+    if (filter === 'slow') { renderSlow(wrap); return }
     const list = getList()
     if (!list.length) { wrap.innerHTML = '<div class="empty-state" style="padding:48px"><div class="empty-icon">✅</div><div class="empty-title">ไม่มีรายการ</div></div>'; return }
     wrap.innerHTML = list.map(b => {
@@ -143,6 +149,25 @@ export default async function PreDeliveryPage(container) {
   }
 
   // ขั้นตอนตาม Sheet: แต่ละคันเห็นชิป ✅ ทำแล้ว / ⬜ ยังไม่ทำ ทุกขั้น + ปุ่มกรอง "ยังไม่…"
+  // (v1.0.1593) แท็บ 🐢 ค้างขั้นนาน: ใบจองที่อยู่ขั้นเดิมนานกว่าปกติของร้าน + ถึงขั้นไหนแล้ว
+  function renderSlow(wrap) {
+    const today = todayBangkok()
+    let r = null
+    try { r = journeyStuck(allBookings, today, { keep }) } catch { r = null }
+    if (!r || !r.usual.size) { wrap.innerHTML = '<div class="empty-state" style="padding:40px 16px"><div class="empty-icon">🧭</div><div class="empty-title">ข้อมูลวันที่แต่ละขั้นยังน้อยเกินไป</div><div class="empty-desc">ต้องมีอย่างน้อย 5 ใบที่กรอกวันที่ทั้งสองขั้นใน Sheet จึงบอกค่าปกติได้</div></div>'; return }
+    const norm = [...r.usual].map(([k, v]) => k + ' ~' + v + ' วัน').join(' · ')
+    wrap.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">ปกติของร้าน: ' + esc(norm) + ' · ค้าง = นานกว่าปกติ 1.5 เท่าและเกิน 3 วันขึ้นไป</div>' +
+      (r.rows.length ? r.rows.map(x => {
+        const b = x.b
+        return '<div class="card" style="padding:12px 14px;border-left:3px solid var(--warning)">' +
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:700">' + esc(b.custName || 'ลูกค้า') + '</span>' + (b.bookingNo ? '<span style="font-size:0.75rem;color:var(--text-muted)">' + esc(b.bookingNo) + '</span>' : '') + '<span class="badge badge-warning">' + esc(x.from) + 'แล้ว ' + x.days + ' วัน</span></div>' +
+          '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + '</div>' +
+          '<div style="font-size:0.8rem;margin-top:6px;color:var(--warning);font-weight:600">ยังไม่' + esc(x.next) + ' — ปกติ ~' + x.usual + ' วัน</div>' +
+          '<div style="font-size:0.76rem;margin-top:4px;color:var(--text-2);overflow-wrap:anywhere">' + esc(bookingJourneyLine(b, allBookings)) + '</div>' +
+        '</div>'
+      }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">ไม่มีใบจองที่ค้างขั้นนานผิดปกติ</div></div>')
+  }
+
   function renderSteps(wrap) {
     const today = todayBangkok()
     const isAfter = filter === 'after'
