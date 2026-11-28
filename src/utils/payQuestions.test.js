@@ -99,3 +99,24 @@ describe('model names ending in digits (v1.0.1477)', () => {
     expect(parsePaySpec('S07 ผ่อน 72 เดือน', vs)).toMatchObject({ months: 72 })
   })
 })
+
+import { isRateQuestion } from './payQuestions.js'
+import { parseRankPick } from './carPick.js'
+import { parsePromoSpec, promoAnswer } from './promoQuestions.js'
+describe('v1.0.1629 interest questions', () => {
+  it('special-rate asks go to promos, rate-table asks stay', () => {
+    expect(isRateQuestion('S07 ดอกเบี้ยพิเศษมีไหม')).toBe(false)
+    expect(isRateQuestion('ดอกเบี้ย 0% มีรุ่นไหน')).toBe(false)
+    expect(isRateQuestion('ดอกเบี้ยไฟแนนซ์เท่าไหร่')).toBe(true)
+    expect(parseRankPick('ดอกเบี้ยถูกสุดของรุ่นไหน')).toBe(null)
+    expect(parseRankPick('รุ่นไหนถูกสุด')?.by).toBe('cheap')
+  })
+  it('lowest sorts finance promos by rate', () => {
+    const sp = parsePromoSpec('โปรดอกเบี้ยต่ำสุด', [])
+    expect(sp?.lowest).toBe(true)
+    const P = (t, r) => ({ type: 'finance', title: t, dateFrom: '2026-11-01', dateTo: '2026-11-30', status: 'active', rates: [{ rate: r, down: 25, months: 48 }] })
+    const t = promoAnswer({ programs: [P('A', 3.5), P('B', 1.5)], spec: sp, today: '2026-11-20' }).text
+    expect(t).toContain('เรียงดอกเบี้ยต่ำสุดก่อน')
+    expect(t.indexOf('🏦 B')).toBeLessThan(t.indexOf('🏦 A'))
+  })
+})

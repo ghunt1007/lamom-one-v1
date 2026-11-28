@@ -4,7 +4,7 @@ import { CUSTOMER_TYPES, PROGRAM_TYPES, isActiveOn, matchesCar, sortPrograms, da
 import { promoLines } from './campaignLeads.js'
 import { findModels } from './modelQuestions.js'
 
-const INTENT = /โปร|แคมเปญ|ส่วนลด|ของแถม|ดอกเบี้ยพิเศษ|ดอกเบี้ย\s*0|campaign|promotion/i
+const INTENT = /โปร|แคมเปญ|ส่วนลด|ของแถม|ดอกเบี้ยพิเศษ|ดอกเบี้ย\s*0|ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)|campaign|promotion/i
 const ENDING = /ใกล้หมด|จะหมด|หมดเขต|หมดเมื่อ|วันสุดท้าย|ถึงเมื่อ|ถึงวันไหน/
 // คำที่บอกว่าเป็นเรื่องอื่น: สั่งบันทึก / ถามหาลูกค้า / รายได้ของเซลส์
 const OTHER = /โทร|นัด|บันทึก|จด |แล้ว|ลูกค้า|ลีด|lead|ใคร|ค่าคอม|รายได้|ยอดขาย|เป้า|รางวัล|มาร์จิ้น|สร้าง|เพิ่มโปร|ตั้งโปร|โปรแกรม|โปรไฟล์|โปรเจ/i
@@ -21,7 +21,7 @@ export function parsePromoSpec(q, vehicles = []) {
   const s = String(q).trim().replace(/[?？]+$/, '')
   const model = findModels(s, vehicles)[0] || ''
   const brand = model ? String(vehicles.find(v => v && String(v.model).trim() === model)?.brand || '') : ''
-  return { model, brand, ending: ENDING.test(s), finance: /ดอกเบี้ย|ไฟแนนซ์/.test(s) }
+  return { model, brand, ending: ENDING.test(s), finance: /ดอกเบี้ย|ไฟแนนซ์/.test(s), ...(/ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)/.test(s) ? { lowest: true } : {}) }
 }
 
 const baht = n => Math.round(n).toLocaleString('en-US')
@@ -45,12 +45,14 @@ export function promoAnswer({ programs = [], spec, today }) {
   let list = sortPrograms(programs.filter(p => p && CUSTOMER_TYPES.includes(p.type) && isActiveOn(p, today)))
   if (spec.model) list = list.filter(p => matchesCar(p, spec.brand, short))
   if (spec.finance) list = list.filter(p => p.type === 'finance')
+  // (v1.0.1629) "ดอกเบี้ยถูกสุดรุ่นไหน" → เรียงอัตราต่ำสุดก่อน
+  if (spec.lowest) { const mr = p => Math.min(...(p.rates || []).map(r => Number(r.rate)).filter(Number.isFinite), 99); list = list.slice().sort((a, b) => mr(a) - mr(b)) }
   if (spec.ending) list = list.filter(p => { const n = daysLeft(p, today); return n != null && n <= 7 }).sort((a, b) => daysLeft(a, today) - daysLeft(b, today))
   const what = `${spec.finance ? 'ดอกเบี้ยพิเศษ' : 'โปร'}${short ? ' ' + short + ' ' : ''}${spec.ending ? 'ที่จะหมดใน 7 วัน' : 'ที่ใช้ได้วันนี้'}`
   if (!list.length) {
     return { text: `🎁 ไม่พบ${what}\nℹ️ ดูหรือเพิ่มแคมเปญได้ที่หน้า "แคมเปญ & อัตรา"`, copy: '', next: [...(spec.ending || spec.finance || short ? ['โปรเดือนนี้มีอะไรบ้าง'] : []), ...(short ? [`ราคา ${short} เท่าไหร่`] : [])] }
   }
-  const lines = [`🎁 ${what} ${list.length} รายการ`]
+  const lines = [`🎁 ${what} ${list.length} รายการ${spec.lowest ? ' · เรียงดอกเบี้ยต่ำสุดก่อน' : ''}`]
   list.slice(0, 8).forEach(p => lines.push('• ' + line(p, today)))
   if (list.length > 8) lines.push(`… และอีก ${list.length - 8} รายการ`)
   let copy = ''

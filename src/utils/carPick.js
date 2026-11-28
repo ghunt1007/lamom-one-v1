@@ -137,7 +137,7 @@ const RANKS = [
 ]
 export function parseRankPick(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
-  if (s.length < 6 || s.length > 70 || /ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ขายดี|ยอด|สต็อก|สต๊อก|โปร|ผ่อน|ดาวน์|กำไร/.test(s)) return null
+  if (s.length < 6 || s.length > 70 || /ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ขายดี|ยอด|สต็อก|สต๊อก|โปร|ผ่อน|ดาวน์|กำไร|ดอกเบี้ย|ดอก\s*(?:ถูก|ต่ำ)|ไฟแนนซ์/.test(s)) return null
   if (!/(?:รุ่น|คัน|ตัว|รถ|ยี่ห้อ)\s*(?:ไหน|อะไร)|อันดับ/.test(s) || !/สุด|ที่สุด|มากสุด|อันดับ/.test(s)) return null
   const r = RANKS.find(([, re]) => re.test(s))
   if (!r) return null
