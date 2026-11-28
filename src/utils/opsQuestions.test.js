@@ -314,3 +314,17 @@ describe('v1.0.1628 newcust source period', () => {
     expect(parseOpsSpec('ลีดเดือนนี้มาจากไหน')?.period).toBe('month')
   })
 })
+
+import { apptDayAnswer } from './opsQuestions.js'
+describe('v1.0.1630 seller appointments by name', () => {
+  it('parses named and own asks', () => {
+    expect(parseOpsSpec('วิภามีนัดอะไรพรุ่งนี้')).toEqual({ kind: 'apptday', day: 'tomorrow', who: 'วิภา' })
+    expect(parseOpsSpec('พรุ่งนี้วิภามีนัดอะไร')?.who).toBe('วิภา')
+    expect(parseOpsSpec('ฉันมีนัดอะไรพรุ่งนี้')).toEqual({ kind: 'apptday', day: 'tomorrow' })
+    expect(parseOpsSpec('ใครมีนัดพรุ่งนี้')?.who).toBeUndefined()
+  })
+  it('header names the seller', () => {
+    const t = apptDayAnswer([], [{ date: '2026-11-29', time: '10:00', customerName: 'ก', staff: 'วิภา' }], { today: '2026-11-29', seller: 'วิภา' }).text
+    expect(t).toContain('· 👤 วิภา — 1 นัด')
+  })
+})
