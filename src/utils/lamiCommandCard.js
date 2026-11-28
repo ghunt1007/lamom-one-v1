@@ -175,7 +175,15 @@ export async function loadCustomerBrief(q, customersPromise) {
       riskAge = cancelRisk(await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc'), today)?.threshold?.age || null
     } catch { riskAge = null }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  // (v1.0.1560) ใบจองที่กำลังเตรียม/เพิ่งส่งมอบ → บอกขั้นเตรียมส่งมอบ (ต้องรู้ว่าร้านใช้ช่องไหนใน Sheet จึงโหลดใบจองล่าสุดมาเทียบ)
+  let prepLine = ''
+  if (bk && (bk.status === 'ส่งมอบแล้ว' || /^\d{4}-\d{2}-\d{2}/.test(String(bk.deliveryDate || '')) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status))) {
+    try {
+      const [{ prepBriefLine }, all] = await Promise.all([import('./deliveryPrep.js'), listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)])
+      prepLine = prepBriefLine(bk, all, today)
+    } catch { prepLine = '' }
+  }
+  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
@@ -397,8 +405,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const complainedNames = new Set(comps.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean))
     res = oq.referAskAnswer(bks.filter(b => mine(b.salesName, b)), { today, complainedNames })
   } else if (spec.kind === 'prep') {
-    const { deliveryPrepText } = await import('./deliveryPrep.js')
-    res = deliveryPrepText((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, focus: spec.focus || '' })
+    const { deliveryPrepText, prepForQuestion } = await import('./deliveryPrep.js')
+    const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
+    res = prepForQuestion(bks, q, { today }) || deliveryPrepText(bks, { today, focus: spec.focus || '' })
   } else if (spec.kind === 'aftersales') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
     const fus = await listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => [])

@@ -96,7 +96,43 @@ export function prepMissingFor(b, bookings = []) {
   const steps = usedSteps((bookings || []).filter(x => x && !x.deleted), PREP_STEPS)
   return steps.length ? stepStatus(b, steps).missing : []
 }
+// (v1.0.1560) บรรทัดเดียวสำหรับสรุปลูกค้า/ใบจอง: "🧾 เตรียมส่งมอบ 3/5 ขั้น · ⛔ เลยกำหนด: แจ้งประกัน · ยังขาด: ชุดขาย"
+// ใบที่ส่งมอบแล้ว (≤ 60 วัน) → งานทะเบียน/ระบบที่ยังค้าง · '' = ไม่เกี่ยว/ยังไม่มีข้อมูลในชีต
+export function prepBriefLine(b, bookings = [], today = '') {
+  if (!b || b.deleted || isCancelled(b)) return ''
+  const live = (bookings || []).filter(x => x && !x.deleted)
+  if (b.status === 'ส่งมอบแล้ว') {
+    const steps = usedSteps(live, AFTER_STEPS)
+    const d = [b.actualDeliveryDate, b.cutDate, b.deliveryDate].find(isDate)
+    if (!steps.length || !d || !isDate(today) || dayNum(today) - dayNum(String(d).slice(0, 10)) > 60) return ''
+    const st = stepStatus(b, steps)
+    return st.missing.length ? `📄 หลังส่งมอบ ${st.done.length}/${steps.length} ขั้น · ยังค้าง: ${st.missing.join(', ')}` : '📄 งานหลังส่งมอบครบแล้ว ✅'
+  }
+  const steps = usedSteps(live, PREP_STEPS)
+  if (!steps.length) return ''
+  const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
+  const days = dd && isDate(today) ? dayNum(dd) - dayNum(today) : null
+  const st = stepStatus(b, steps)
+  if (!st.done.length && !PREP_STATUSES.includes(b.status) && (days == null || days > 14)) return '' // ยังไม่เริ่มเตรียม ไม่ต้องรก
+  const r = { ...st, late: lateSteps(b, steps, days) }
+  return st.missing.length ? `🧾 เตรียมส่งมอบ ${st.done.length}/${steps.length} ขั้น · ${r.late.length ? '⛔ ' : ''}${lackText(r)}` : `🧾 เตรียมส่งมอบครบทุกขั้นแล้ว ✅`
+}
 const whenText = r => r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? `⚠️ เลยวันส่ง ${-r.days} วัน (${dmy(r.dd)})` : r.days === 0 ? 'ส่งวันนี้' : r.days === 1 ? 'ส่งพรุ่งนี้' : `ส่ง ${dmy(r.dd)}`
+
+// (v1.0.1560) ถามเจาะรายคน "รถคุณสมชายแจ้งประกันหรือยัง" → หาใบจองที่ชื่อลูกค้าอยู่ในคำถาม (ชื่อต้น ≥ 2 ตัวอักษร)
+const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|K\.)\s*/i, '').trim().split(/\s+/)[0] || ''
+export function prepForQuestion(bookings = [], q = '', { today } = {}) {
+  const s = String(q || '').replace(/\s+/g, '')
+  const live = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b))
+  const hit = live.filter(b => { const k = nameKey(b.custName || b.customerName); return k.length >= 2 && s.includes(k) })
+  if (!hit.length || hit.length > 3) return null
+  const lines = hit.map(b => {
+    const line = prepBriefLine(b, bookings, today)
+    const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
+    return `👤 ${name(b)}${car(b) ? ' · ' + car(b) : ''} · ${b.status || ''}${dd ? ' · ส่งมอบ ' + dmy(dd) : ''}\n${line || (usedSteps(bookings, PREP_STEPS).length ? '🧾 ยังไม่เริ่มขั้นเตรียมส่งมอบ' : '🧾 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบใน Sheet')}`
+  })
+  return { n: hit.length, text: lines.join('\n\n') }
+}
 
 // ข้อความตอบ LAMI / LINE: ถึงขั้นไหนแล้ว ขาดอะไร
 export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '' } = {}) {

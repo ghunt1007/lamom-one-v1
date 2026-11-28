@@ -88,3 +88,27 @@ describe('prep deadlines (v1.0.1559)', () => {
     expect(txt).toContain('⛔ ยังขาด: แจ้งประกัน, เลขรับแจ้ง')
   })
 })
+
+import { prepBriefLine, prepForQuestion } from './deliveryPrep.js'
+import { customerBrief } from './customerBrief.js'
+describe('prep per customer (v1.0.1560)', () => {
+  const today = '2026-11-28'
+  const bk = [
+    { id: 'p', custName: 'คุณปิติ ใจดี', model: 'S07', status: 'รอส่งมอบ', deliveryDate: '2026-11-30', allocated: 'Y', insuranceNotified: '', noticeNo: '' },
+    { id: 'm', custName: 'มานะ รักเรียน', model: 'L07', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-20', registration: '', whitePlate: '' },
+    { id: 'x', custName: 'ชูใจ', status: 'รอส่งมอบ', insuranceNotified: 'Y', noticeNo: 'R9', registration: 'Y', whitePlate: 'กข1' },
+  ]
+  it('prepBriefLine shows done/total with late steps, and after-delivery work', () => {
+    expect(prepBriefLine(bk[0], bk, today)).toBe('🧾 เตรียมส่งมอบ 1/3 ขั้น · ⛔ เลยกำหนด: แจ้งประกัน, เลขรับแจ้ง')
+    expect(prepBriefLine(bk[1], bk, today)).toBe('📄 หลังส่งมอบ 0/2 ขั้น · ยังค้าง: จดทะเบียน, ป้ายขาว')
+    expect(prepBriefLine({ status: 'รอรถ' }, bk, today)).toBe('')
+  })
+  it('prepForQuestion answers for a named customer only', () => {
+    expect(prepForQuestion(bk, 'รถคุณปิติแจ้งประกันหรือยัง', { today }).text).toContain('⛔ เลยกำหนด: แจ้งประกัน')
+    expect(prepForQuestion(bk, 'ใครยังไม่ได้แจ้งประกัน', { today })).toBeNull()
+  })
+  it('customer brief includes the prep line', () => {
+    const t = customerBrief({ customer: { id: 'c', firstName: 'ปิติ', stage: 'booking' }, booking: bk[0], today, prepLine: '🧾 เตรียมส่งมอบ 1/3 ขั้น' })
+    expect(t).toContain('🧾 เตรียมส่งมอบ 1/3 ขั้น')
+  })
+})
