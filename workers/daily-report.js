@@ -55,7 +55,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, boothShiftAnswer } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer } from '../src/utils/opsQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -786,6 +786,17 @@ async function handleLineWebhook(request, env, cors) {
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'plate') {
+      // (v1.0.1567) ป้ายขาว — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง (มีชื่อ/เบอร์ลูกค้า ส่งให้คนในทีมเท่านั้น)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, PLATE_BOOKING_FIELDS)).filter(b => isOwner || String(b.salesName || '').trim() === me.name)
+          reply = clipLine((cmd.notify ? plateNotifyAnswer : plateAnswer)(rows, { today: todayBangkok() }).text.replace(/\n💡 [^\n]*$/, ''))
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'booth') {
       // (v1.0.1523) เวรบูธ 7 วันข้างหน้า (หรือวันนี้/พรุ่งนี้) — ตารางเวรเป็นข้อมูลทีม ไม่มีข้อมูลลูกค้า แต่ให้เฉพาะคนในทีม (ลงทะเบียนแล้ว) หรือเจ้าของ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -940,7 +951,10 @@ export function parseLineCommand(text) {
   { const u = t.replace(/\s+/g, ''); if (/^(?:เตรียมส่งมอบ|เช็คส่งมอบ|ส่งมอบถึงไหน|งานส่งมอบ)$/.test(u)) return { type: 'prep' }
     if (/^(?:แจ้งประกัน|ยังไม่แจ้งประกัน)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'แจ้งประกัน' }
     if (/^(?:เลขรับแจ้ง|ยังไม่ได้เลขรับแจ้ง)(?:หรือยัง)?$/.test(u)) return { type: 'prep', focus: 'เลขรับแจ้ง' }
-    if (/^(?:allocate|อัลโลเคท|แอลโลเคท)(?:ค้าง|แล้ว)?$/i.test(u)) return { type: 'prep', alloc: true } }
+    if (/^(?:allocate|อัลโลเคท|แอลโลเคท)(?:ค้าง|แล้ว)?$/i.test(u)) return { type: 'prep', alloc: true }
+    // (v1.0.1567) ป้ายขาว: ใครยังไม่ได้ป้าย · "รับป้าย" = ป้ายมาแล้วยังไม่แจ้ง/ยังไม่มารับ
+    if (/^(?:ป้ายขาว|ป้ายทะเบียน|ทะเบียนค้าง|ยังไม่ได้ป้าย(?:ขาว)?)$/.test(u)) return { type: 'plate' }
+    if (/^(?:รับป้าย|แจ้งรับป้าย|ป้ายมาแล้ว|ยังไม่มารับป้าย)$/.test(u)) return { type: 'plate', notify: true } }
   if (/^(?:คืนเงิน|คืนเงินจอง|รอคืนเงิน|รอคืนเงินจอง|คืนจอง|คืนมัดจำ|refunds?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'refund' }
   // (v1.0.1456) ใบจองเสี่ยงถอน
   if (/^(?:เสี่ยงถอน|ใบเสี่ยงถอน|ใบจองเสี่ยงถอน|เสี่ยงหลุด|ใครเสี่ยงถอน)$/i.test(t.replace(/\s+/g, ''))) return { type: 'cxrisk' }
@@ -1199,6 +1213,7 @@ export function statusBoardLineAnswer(rows, today, { seller = '', logs = [], max
 }
 
 export const BOOTH_EVENT_FIELDS = ['title', 'venue', 'startDate', 'endDate', 'startTime', 'status', 'shifts', 'staff', 'deleted']
+export const PLATE_BOOKING_FIELDS = ['status', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'phone', 'redPlate', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'deleted']
 export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
 export const REFUND_BOOKING_FIELDS = ['status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
 export const DLVFC_BOOKING_FIELDS = ['status', 'bookingDate', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'price', 'deleted']
@@ -2229,7 +2244,7 @@ export const LINE_HELP_TEXT = [
   '• ลุ้น — ใบจองที่ลุ้นส่งทันเดือนนี้ เร่งแล้วเพิ่มยอดได้',
   '• บูธ / บูธพรุ่งนี้ — งานออกบูธ 7 วันข้างหน้า + ใครเข้าเวร',
   '• คืนเงิน — ใบถอนจองที่ยังรอคืนเงินจอง + ยังไม่ส่งเอกสาร',
-  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · allocate — รถ Allocate แล้วค้างกี่วัน',
+  '• เตรียมส่งมอบ — รถที่จะส่งมอบถึงขั้นไหน ขาดอะไร · แจ้งประกัน / เลขรับแจ้ง — คันที่ยังไม่ได้ · allocate — รถ Allocate แล้วค้างกี่วัน · ป้ายขาว / รับป้าย — ใครยังไม่ได้ป้าย / ป้ายมาแล้วยังไม่แจ้ง-ไม่มารับ',
   '• เสี่ยงถอน — ใบจองที่ค้างนานถึงช่วงที่ร้านเคยถอนสูง ควรโทรเช็ก',
   '• สต็อก — รถพร้อมขาย/กำลังมา/จองแล้ว แยกรุ่นและสี (สต็อก S07 = เฉพาะรุ่น)',
   '• โปร — โปรที่ใช้ได้วันนี้ (โปร S07 = เฉพาะรุ่น + ข้อความส่งลูกค้า · โปรใกล้หมด)',
