@@ -126,3 +126,11 @@ it('booth next / testdrive yesterday / no car yet / arrived today (v1.0.1603)', 
   expect(pos('รถมาถึงวันนี้')).toMatchObject({ kind: 'arrived', days: 1 })
   expect(parseBookingListSpec('ลูกค้าคนไหนจองแล้วยังไม่มีรถ')).toBeTruthy()
 })
+it('stale leads + named waiteta (v1.0.1604)', () => {
+  expect(pos('ลีดค้างนานสุด')).toMatchObject({ kind: 'stale' })
+  expect(pos('ลีดที่ค้างเกิน 30 วัน')).toMatchObject({ kind: 'stale', min: 30 })
+  expect(pos('ลูกค้าที่ยังไม่ปิดการขาย')).toMatchObject({ kind: 'stale' })
+  expect(pos('ลีดที่ยังไม่มีคนดูแล')).toMatchObject({ kind: 'unassigned' })
+  expect(pos('สมชายได้รถเมื่อไหร่')).toBeNull()
+  expect(pos('ใครจะได้รถเมื่อไหร่')).toMatchObject({ kind: 'waiteta' })
+})
