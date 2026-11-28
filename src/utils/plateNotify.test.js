@@ -21,3 +21,11 @@ describe('white plate notify / pickup (v1.0.1566)', () => {
     expect(parseOpsSpec('ใครยังไม่ได้ป้ายขาว')).toEqual({ kind: 'plate' })
   })
 })
+
+import { parseLineCommand } from '../../workers/daily-report.js'
+describe('LINE plate commands (v1.0.1567)', () => {
+  it('parses', () => {
+    expect(parseLineCommand('ป้ายขาว')).toEqual({ type: 'plate' })
+    expect(parseLineCommand('รับป้าย')).toEqual({ type: 'plate', notify: true })
+  })
+})
