@@ -51,3 +51,16 @@ export function financeWaitAnswer(bookings = [], today, { mine = () => true, max
   if (list.length > max) lines.push(`…และอีก ${list.length - max} ใบ ดูทั้งหมดในหน้าใบจอง`)
   return lines.join('\n')
 }
+
+// (v1.0.1623) คำสั่ง LINE "ไฟแนนซ์ไม่ผ่าน" — ใบจองที่ยังเปิดอยู่และไฟแนนซ์ปฏิเสธ (ต้องยื่นเจ้าอื่น/ปรับดาวน์/คุยลูกค้า)
+export function financeFailAnswer(bookings = [], { mine = () => true, max = 10, showSeller = false } = {}) {
+  const list = (bookings || []).filter(b => b && !b.deleted && !CLOSED.includes(b.status) && b.finStatus === 'ไม่ผ่าน' && mine(b))
+  if (!list.length) return '✅ ไม่มีใบจองที่ไฟแนนซ์ไม่ผ่าน'
+  const lines = [`⛔ ไฟแนนซ์ไม่ผ่าน ${list.length} ใบ (ใบจองยังเปิดอยู่)`]
+  for (const b of list.slice(0, max)) {
+    lines.push([`• ${String(b.custName || '').trim() || 'ไม่ระบุชื่อ'}`, String(b.model || '').trim(), String(b.financeCo || '').trim(), showSeller ? (String(b.salesName || '').trim() ? `👤 ${String(b.salesName).trim()}` : '') : ''].filter(Boolean).join(' · '))
+  }
+  if (list.length > max) lines.push(`…และอีก ${list.length - max} ใบ ดูทั้งหมดในหน้าใบจอง`)
+  lines.push('💡 ลองยื่นไฟแนนซ์เจ้าอื่น เพิ่มคนค้ำ หรือปรับเงินดาวน์ แล้วอัปเดตสถานะในใบจอง')
+  return lines.join('\n')
+}
