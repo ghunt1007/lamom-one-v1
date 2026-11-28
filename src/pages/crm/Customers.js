@@ -54,6 +54,7 @@ import { copyText } from '../../utils/copyText.js'
 import { pushLineToCustomer, lineSendBtnHtml } from '../../utils/customerLinePush.js'
 import { escHtml } from '../../utils/escape.js'
 import { prepChipsHtml } from '../../utils/deliveryPrep.js'
+import { bookingJourneyLine } from '../../utils/bookingJourney.js'
 import { quickChips } from '../../utils/lamiCommands.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 
@@ -1064,6 +1065,9 @@ export default async function CustomersPage(container) {
     try {
       if (!__prepBk || Date.now() - __prepBk.at > 300000) __prepBk = { at: Date.now(), rows: await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500) }
       prepHtml = prepChipsHtml(booking, __prepBk.rows, todayBangkok(), escHtml)
+      // (v1.0.1582) ใบจองถึงขั้นไหนแล้ว (จอง → ไฟแนนซ์ → เซ็นสัญญา → ตัดตัวเลข → ส่งมอบ)
+      const jl = booking.status !== 'ส่งมอบแล้ว' ? bookingJourneyLine(booking, __prepBk.rows) : ''
+      if (jl) prepHtml = `<div style="font-size:0.78rem;margin-top:6px;overflow-wrap:anywhere;color:var(--text-2)">${escHtml(jl)}</div>` + prepHtml
     } catch { prepHtml = '' }
     if (!document.getElementById('wk-booking-panel')) return
     const blockerBadge = diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
@@ -1072,7 +1076,7 @@ export default async function CustomersPage(container) {
       <div class="card" style="padding:12px 14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <span style="font-weight:700;font-size:0.85rem;color:var(--primary)">${escHtml(booking.bookingNo || '')}</span>
-          <span style="font-size:0.78rem;font-weight:700;color:var(--accent)">${formatCurrency(booking.price || 0)}</span>
+          ${Number(booking.price) > 0 ? `<span style="font-size:0.78rem;font-weight:700;color:var(--accent)">${formatCurrency(booking.price)}</span>` : ''}
         </div>
         ${detail('รุ่นรถ', escHtml(carOf(booking, true) || '-'))}
         ${detail('สถานะ', escHtml(booking.status || '-'))}

@@ -41,6 +41,10 @@ describe('customerBrief', () => {
     expect(txt).toContain('ยังไม่ได้นัดวันส่งมอบ')
     expect(txt).not.toContain('ยังไม่มีนัดติดตาม')
   })
+  it('shows booking journey line under the booking (v1.0.1582)', () => {
+    const txt = customerBrief({ customer: b, booking: { id: 'b1', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }, today, journeyLine: '🧭 จอง 01/11 → ถัดไป: อนุมัติ' })
+    expect(txt).toMatch(/📝 ใบจอง.*\n🧭 จอง 01\/11 → ถัดไป: อนุมัติ/)
+  })
   it('flags an open booking past the risky age (v1.0.1460)', () => {
     const bk = { id: 'b1', status: 'รอรถ', bookingDate: '2026-09-01', model: 'S07' }
     expect(customerBrief({ customer: b, booking: bk, today, riskAge: 60 })).toContain('⚠️ เสี่ยงถอน: ใบจองค้างเกิน 60 วัน')

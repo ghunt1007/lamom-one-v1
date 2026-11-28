@@ -176,14 +176,16 @@ export async function loadCustomerBrief(q, customersPromise) {
     } catch { riskAge = null }
   }
   // (v1.0.1560) ใบจองที่กำลังเตรียม/เพิ่งส่งมอบ → บอกขั้นเตรียมส่งมอบ (ต้องรู้ว่าร้านใช้ช่องไหนใน Sheet จึงโหลดใบจองล่าสุดมาเทียบ)
-  let prepLine = ''
-  if (bk && (bk.status === 'ส่งมอบแล้ว' || /^\d{4}-\d{2}-\d{2}/.test(String(bk.deliveryDate || '')) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status))) {
+  let prepLine = '', journeyLine = ''
+  if (bk) {
     try {
-      const [{ prepBriefLine }, all] = await Promise.all([import('./deliveryPrep.js'), listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)])
-      prepLine = prepBriefLine(bk, all, today)
-    } catch { prepLine = '' }
+      const [{ prepBriefLine }, { bookingJourneyLine }, all] = await Promise.all([import('./deliveryPrep.js'), import('./bookingJourney.js'), listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)])
+      if (bk.status === 'ส่งมอบแล้ว' || /^\d{4}-\d{2}-\d{2}/.test(String(bk.deliveryDate || '')) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status)) prepLine = prepBriefLine(bk, all, today)
+      // (v1.0.1582) ใบจองถึงขั้นไหนแล้ว (จอง → ไฟแนนซ์ → เซ็นสัญญา → ตัดตัวเลข → ส่งมอบ) — ใบที่ยังไม่ส่งมอบ
+      if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
+    } catch { prepLine = ''; journeyLine = '' }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
