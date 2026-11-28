@@ -226,8 +226,14 @@ export function deliveryPrepBySellerText(bookings = [], { today, ahead = 7 } = {
 }
 
 // ข้อความตอบ LAMI / LINE: ถึงขั้นไหนแล้ว ขาดอะไร
-export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '', done = false } = {}) {
-  const { steps, rows, incomplete } = deliveryPrepRows(bookings, { today, ahead, seller })
+export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '', done = false, day = '' } = {}) {
+  // (v1.0.1651) day = 'today' | 'tomorrow' → เฉพาะคันที่นัดส่งมอบวันนั้น
+  const want = day === 'today' ? 0 : day === 'tomorrow' ? 1 : null
+  const target = want == null ? '' : new Date(dayNum(today) * 86400e3 + want * 86400e3).toISOString().slice(0, 10)
+  const keep = want == null ? null : b => isDate(b.deliveryDate) && String(b.deliveryDate).slice(0, 10) === target
+  const { steps, rows, incomplete, late } = deliveryPrepRows(bookings, { today, ahead, seller, keep })
+  const scope = want == null ? 'รถเตรียมส่งมอบ' : `รถส่งมอบ${day === 'today' ? 'วันนี้' : 'พรุ่งนี้'} (${dmy(target)})`
+  if (want != null && steps.length && !rows.length) return { n: 0, text: `🚗 ไม่มีนัดส่งมอบ${day === 'today' ? 'วันนี้' : 'พรุ่งนี้'} ${dmy(target)}` }
   if (!steps.length) return { n: 0, text: '🚗 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบในใบจอง (คอลัมน์ Allocate / แจ้งประกัน / เลขรับแจ้ง ฯลฯ ใน Sheet ยังว่างทุกใบ) — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet' }
   if (!rows.length) return { n: 0, text: `🚗 ไม่มีรถที่กำลังเตรียมส่งมอบใน ${ahead} วันนี้` }
   // focus = เจาะขั้นเดียว เช่น "แจ้งประกันหรือยัง" / "ได้เลขรับแจ้งหรือยัง"
@@ -248,8 +254,7 @@ export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '',
       ...(lack.length > max ? [`…และอีก ${lack.length - max} คัน`] : [])].join('\n') }
   }
   const ok = rows.length - incomplete.length
-  const { late } = deliveryPrepRows(bookings, { today, ahead, seller })
-  return { n: rows.length, text: [`🚗 รถเตรียมส่งมอบ ${rows.length} คัน — ครบทุกขั้น ${ok} · ยังขาด ${incomplete.length}${late.length ? ` · ⛔ เลยกำหนด ${late.length}` : ''}`,
+  return { n: rows.length, text: [`🚗 ${scope} ${rows.length} คัน — ครบทุกขั้น ${ok} · ยังขาด ${incomplete.length}${late.length ? ` · ⛔ เลยกำหนด ${late.length}` : ''}`,
     ...rows.slice(0, max).map(r => `• ${name(r.b)}${car(r.b) ? ' · ' + car(r.b) : ''} · ${whenText(r)}\n   ${r.missing.length ? `ถึงขั้น ${r.done.length}/${r.done.length + r.missing.length} · ${r.late.length ? '⛔ ' : ''}${lackText(r)}` : '✅ ครบทุกขั้น'}`),
     ...(rows.length > max ? [`…และอีก ${rows.length - max} คัน`] : []),
     `ℹ️ ขั้นที่ตรวจ: ${steps.map(s => s.label + (s.due != null ? ` (${dueText(s)})` : '')).join(' → ')}`].join('\n') }
