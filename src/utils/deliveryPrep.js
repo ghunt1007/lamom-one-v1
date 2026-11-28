@@ -175,6 +175,24 @@ export function prepForQuestion(bookings = [], q = '', { today } = {}) {
   return { n: hit.length, text: lines.join('\n\n') }
 }
 
+// (v1.0.1573) สรุปรายเซลส์: แต่ละคนมีรถเตรียมส่งมอบกี่คัน ยังขาดกี่คัน เลยกำหนดกี่คัน (หัวหน้าดูว่าใครต้องเร่ง)
+export function deliveryPrepBySellerText(bookings = [], { today, ahead = 7 } = {}) {
+  const { steps, rows } = deliveryPrepRows(bookings, { today, ahead })
+  if (!steps.length) return { n: 0, text: '🚗 ยังไม่มีข้อมูลขั้นเตรียมส่งมอบในใบจอง — กรอกใน Sheet แล้วกด 🔄 ซิงก์ Sheet' }
+  if (!rows.length) return { n: 0, text: `🚗 ไม่มีรถที่กำลังเตรียมส่งมอบใน ${ahead} วันนี้` }
+  const m = new Map()
+  rows.forEach(r => {
+    const k = String(r.b.salesName || '').trim() || '(ไม่ระบุเซลส์)'
+    const x = m.get(k) || { k, n: 0, inc: 0, late: 0, lateSteps: {} }
+    x.n++; if (r.missing.length) x.inc++
+    if (r.late.length) { x.late++; r.late.forEach(l => { x.lateSteps[l] = (x.lateSteps[l] || 0) + 1 }) }
+    m.set(k, x)
+  })
+  const list = [...m.values()].sort((a, b) => b.late - a.late || b.inc - a.inc || b.n - a.n)
+  return { n: rows.length, text: [`👥 เตรียมส่งมอบรายเซลส์ (${rows.length} คัน ใน ${ahead} วัน)`,
+    ...list.map(x => `• ${x.k} — ${x.n} คัน · ${x.inc ? `ยังขาด ${x.inc}` : '✅ ครบ'}${x.late ? ` · ⛔ เลยกำหนด ${x.late} (${Object.entries(x.lateSteps).map(([a, b]) => `${a} ${b}`).join(', ')})` : ''}`)].join('\n') }
+}
+
 // ข้อความตอบ LAMI / LINE: ถึงขั้นไหนแล้ว ขาดอะไร
 export function deliveryPrepText(bookings = [], { today, ahead = 7, seller = '', max = 10, focus = '' } = {}) {
   const { steps, rows, incomplete } = deliveryPrepRows(bookings, { today, ahead, seller })
