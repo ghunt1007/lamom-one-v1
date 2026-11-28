@@ -35,3 +35,8 @@ describe('routes (v1.0.1587)', () => {
     expect(parseBookingListSpec('ลูกค้าไหนยังไม่มีไลน์')).not.toBeNull()
   })
 })
+it('ready but not picked up → booking list, not no-show (v1.0.1588)', () => {
+  expect(pos('รถพร้อมส่งแต่ลูกค้ายังไม่มารับ')).toBeNull()
+  expect(parseBookingListSpec('รถพร้อมส่งแต่ลูกค้ายังไม่มารับ').statuses).toEqual(['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'])
+  expect(pos('ลูกค้าไม่มาตามนัด')).toMatchObject({ kind: 'noshow' })
+})
