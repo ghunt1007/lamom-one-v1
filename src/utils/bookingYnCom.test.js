@@ -153,3 +153,9 @@ it('revenue / missing cost → P&L (v1.0.1613)', () => {
   expect(pos('ต้นทุนรถคันไหนยังไม่กรอก')).toMatchObject({ kind: 'profit' })
   expect(pos('รายได้ของฉันเดือนนี้')).toBeNull()
 })
+it('after-sales calls + waiting pickup (v1.0.1614)', () => {
+  expect(pos('ใครยังไม่ได้ทำแบบประเมิน')).toMatchObject({ kind: 'aftersales' })
+  expect(pos('ใครยังไม่ได้ดูแลหลังส่งมอบ')).toMatchObject({ kind: 'aftersales' })
+  expect(pos('งานหลังส่งมอบค้างอะไรบ้าง')).toMatchObject({ kind: 'prep', after: true })
+  expect(parseBookingListSpec('ใครรอรับรถ')?.statuses).toEqual(['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'])
+})
