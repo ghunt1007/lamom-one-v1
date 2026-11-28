@@ -254,3 +254,19 @@ export function deliveryPrepWeekLine(bookings = [], today) {
   if (post.length) parts.push(`หลังส่งมอบเกินกำหนด ${post.length} คัน (${top(post)})`)
   return `🧾 งานเตรียมส่งมอบ: ${parts.join(' · ')} — พิมพ์ "เตรียมส่งมอบ" ดูรายคัน`
 }
+
+// (v1.0.1577) หน้าเตรียมส่งมอบ ปุ่ม "📋 คัดลอกส่งกลุ่ม" — รายการที่กรองอยู่ เป็นข้อความวางใน LINE กลุ่มทีมได้ทันที (เฉพาะคันที่ยังขาด)
+export function prepCopyText(rows = [], { today = '', isAfter = false, title = '' } = {}) {
+  const list = (rows || []).filter(r => r && r.missing && r.missing.length)
+  const head = `${isAfter ? '📄 งานหลังส่งมอบที่ยังค้าง' : '🧾 รถเตรียมส่งมอบที่ยังไม่ครบ'}${title ? ` (${title})` : ''} ${list.length} คัน${today ? ` · ข้อมูล ${dmy(today)}` : ''}`
+  if (!list.length) return `${head}\n✅ ครบทุกคันแล้ว`
+  const when = r => isAfter ? `ส่งมอบ ${dmy(r.dd)} (${r.days} วันก่อน)`
+    : r.days == null ? 'ยังไม่นัดวันส่ง' : r.days < 0 ? `เลยวันส่ง ${-r.days} วัน` : r.days === 0 ? 'ส่งวันนี้' : r.days === 1 ? 'ส่งพรุ่งนี้' : `ส่ง ${dmy(r.dd)}`
+  const lines = list.map((r, i) => {
+    const b = r.b || {}
+    const car = [b.brand, b.model].map(x => String(x || '').trim()).filter(Boolean).join(' ')
+    const who = [String(b.custName || b.customerName || '').trim() || 'ลูกค้า', car, when(r), String(b.salesName || '').trim()].filter(Boolean).join(' · ')
+    return `${i + 1}. ${who}\n   ${r.late && r.late.length ? '⛔ ' : ''}${lackText(r)}`
+  })
+  return [head, ...lines].join('\n')
+}

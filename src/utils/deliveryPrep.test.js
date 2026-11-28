@@ -223,3 +223,15 @@ describe('สรุปจันทร์ งานเตรียมส่งม
     expect(deliveryPrepWeekLine([{ status: 'รอส่งมอบ', deliveryDate: '2026-11-29' }], today)).toBeNull()
   })
 })
+
+import { prepCopyText } from './deliveryPrep.js'
+describe('คัดลอกส่งกลุ่ม (v1.0.1577)', () => {
+  it('formats only incomplete cars', () => {
+    const { rows } = deliveryPrepRows(bookings, { today })
+    const t = prepCopyText(rows, { today })
+    expect(t).toContain('🧾 รถเตรียมส่งมอบที่ยังไม่ครบ 1 คัน · ข้อมูล 28/11/2569')
+    expect(t).toContain('1. ก · DEEPAL S07 · ส่งพรุ่งนี้ · เอ\n   ⛔ เลยกำหนด: เลขรับแจ้ง · ยังขาด: เช็ครายการ')
+    expect(t).not.toContain('ข ·')
+    expect(prepCopyText([], { today, title: 'เลยกำหนด' })).toContain('(เลยกำหนด) 0 คัน · ข้อมูล 28/11/2569\n✅ ครบทุกคันแล้ว')
+  })
+})

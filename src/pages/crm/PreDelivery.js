@@ -7,7 +7,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { deliveryPrepRows, afterDeliveryRows, stepFlags, missingCounts, dueText } from '../../utils/deliveryPrep.js'
+import { deliveryPrepRows, afterDeliveryRows, stepFlags, missingCounts, dueText, prepCopyText } from '../../utils/deliveryPrep.js'
+import { copyText } from '../../utils/copyText.js'
 
 // เช็คลิสต์ฝั่งเซลส์ (กลุ่ม) — แต่ละข้อ pass/fail/na
 const CHECKLIST = {
@@ -172,9 +173,12 @@ export default async function PreDeliveryPage(container) {
       (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : !s.done && late && s.dueAfter != null ? ' · เกิน ' + s.dueAfter + ' วัน' : '') + '</span>'
     wrap.innerHTML =
       '<div style="font-size:0.78rem;color:var(--text-muted)">' + (isAfter ? 'ส่งมอบแล้วใน 60 วันแต่งานทะเบียน/ระบบยังไม่ครบ' : 'รถที่รอส่งมอบหรือนัดส่งภายใน 14 วัน') + ' · ตรวจเฉพาะช่องที่มีกรอกใน Sheet · ⛔ = เลยกำหนดที่ควรเสร็จ (เช่น แจ้งประกันก่อนส่ง 3 วัน) · แก้ข้อมูลใน Sheet แล้วซิงก์</div>' +
-      '<div style="display:flex;gap:4px;flex-wrap:wrap">' + lackBtn('', 'ทั้งหมด ' + rows.length) +
+      '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
+        (shown.some(r => r.missing.length) ? '<button class="btn btn-xs btn-secondary pd-copy" title="คัดลอกรายการที่แสดงอยู่ ไปวางในกลุ่ม LINE ทีม">📋 คัดลอกส่งกลุ่ม</button>' : '') +
+        lackBtn('', 'ทั้งหมด ' + rows.length) +
         (lateRows.length ? lackBtn('__late', '⛔ เลยกำหนด ' + lateRows.length) : '') +
-        steps.filter(s => cnt[s.label]).map(s => lackBtn(s.label, (s.yn ? 'ยังไม่' : 'ยังไม่มี') + s.label + ' ' + cnt[s.label])).join('') + '</div>' +
+        steps.filter(s => cnt[s.label]).map(s => lackBtn(s.label, (s.yn ? 'ยังไม่' : 'ยังไม่มี') + s.label + ' ' + cnt[s.label])).join('') +
+        '</div>' +
       (shown.length ? shown.map(r => {
         const b = r.b
         const flags = stepFlags(b, steps).map((x, i) => ({ ...x, due: steps[i].due, dueAfter: steps[i].dueAfter }))
@@ -191,6 +195,8 @@ export default async function PreDeliveryPage(container) {
         '</div>'
       }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">' + (lackFilter === '__late' ? 'ไม่มีขั้นที่เลยกำหนด' : lackFilter ? lackFilter + 'ครบทุกคันแล้ว' : 'ไม่มีรถในช่วงนี้') + '</div></div>')
     wrap.querySelectorAll('.pd-lack').forEach(btn => btn.addEventListener('click', () => { lackFilter = btn.dataset.k; renderSteps(wrap) }))
+    // (v1.0.1577) คัดลอกรายการที่กรองอยู่ → วางในกลุ่ม LINE ทีม
+    wrap.querySelector('.pd-copy')?.addEventListener('click', () => copyText(prepCopyText(shown, { today, isAfter, title: lackFilter === '__late' ? 'เลยกำหนด' : lackFilter ? 'ยังไม่' + lackFilter : '' }), '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ได้เลย'))
   }
 
   function openChecklist(b) {
