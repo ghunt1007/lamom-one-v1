@@ -7,6 +7,7 @@ import { DELIVERED_STATUSES, needsIncome } from './deliveryIncome.js'
 import { usedSteps, stepStatus, lateSteps, PREP_STEPS } from './deliveryPrep.js'
 import { classifyLostReason } from './lostReason.js'
 import { isFinancePassed } from './finance.js'
+import { finApproveDays, finSlowNote } from './finSpeed.js'
 
 export const STALE_LEAD_DAYS = 3
 export const RETURNING_DAYS = 3 // ลูกค้าเดิมทักกลับมา: แสดงในหน้างานวันนี้กี่วัน
@@ -76,6 +77,8 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
   }
 
   const thisMonth = today.slice(0, 7)
+  // (v1.0.1580) ค่าปกติของแต่ละบริษัทไฟแนนซ์ (ทั้งร้าน) — รอนานกว่าปกติบอกใน why
+  const finSpeed = finApproveDays(alive(bookings), today)
   alive(bookings).filter(b => mine(b.salesName, b)).forEach(b => {
     const dd0 = (b.deliveryDate || '').slice(0, 10)
     // รถพร้อมส่ง (รอส่งมอบ/ตัดตัวเลขแล้ว) แต่ยังไม่ได้นัดวันส่งมอบ หรือวันนัดผ่านไปแล้ว → ต้องโทรนัดลูกค้า
@@ -99,7 +102,7 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     if (!isFinancePassed(b)) {
       if (b.finStatus === 'ไม่ผ่าน') out.finance.push({ ...b, rejected: true, days: sent ? daysBetween(sent, today) : 0 })
       else if ((b.finStatus === 'รอผล' || b.status === 'รอผลไฟแนนซ์') && /^\d{4}-\d{2}-\d{2}$/.test(sent) && daysBetween(sent, today) >= FINANCE_WAIT_DAYS) {
-        out.finance.push({ ...b, rejected: false, days: daysBetween(sent, today) })
+        out.finance.push({ ...b, rejected: false, days: daysBetween(sent, today), usual: finSlowNote(finSpeed, b.financeCo, daysBetween(sent, today)) })
       }
     }
     // ใบจองที่ขึ้นในหัวข้อไฟแนนซ์แล้ว ไม่ต้องขึ้นซ้ำใน "ใบจองค้าง" (เดิมคนเดียวนับ 2 ครั้ง)
@@ -200,7 +203,7 @@ export function topPriorities(d, limit = 3, { short = false } = {}) {
   ;(d.plateCall || []).forEach(b => add({ key: 'plate:' + b.id, icon: '🪪', title: `แจ้ง ${nm(b)} มารับป้ายขาว`, why: `ป้าย ${String(b.whitePlate).trim()} มาแล้ว ยังไม่ได้แจ้งลูกค้า`, score: 55, bookingId: b.id, phone: b.phone || b.custPhone }))
   ;(d.hotNoPlan || []).forEach(c => add({ key: 'hot:' + c.id, icon: '🔴', title: `นัดลูกค้า Hot ${nm(c)}`, why: 'สนใจมากแต่ยังไม่มีนัดครั้งถัดไป', score: 90, customerId: c.id, phone: c.phone }))
   ;(d.followups || []).forEach(f => add({ key: 'fu:' + f.id, icon: '📞', title: `ติดต่อ ${nm(f)}`, why: `${f.purpose || 'นัดติดตาม'}${f.late > 0 ? ` · เลยกำหนด ${f.late} วัน` : ' · ครบกำหนดวันนี้'}`, score: 78 + Math.min(10, f.late || 0), customerId: f.customerId, phone: f.phone }))
-  ;(d.finance || []).forEach(b => add({ key: 'fin:' + b.id, icon: '🏦', title: b.rejected ? `หาไฟแนนซ์ใหม่ให้ ${nm(b)}` : `ตามผลไฟแนนซ์ ${nm(b)}`, why: b.rejected ? 'ไฟแนนซ์ไม่ผ่าน ลูกค้ายังรอรถอยู่' : `รอผลมา ${b.days} วันแล้ว`, score: b.rejected ? 76 : 60 + Math.min(10, b.days || 0), bookingId: b.id, phone: b.phone || b.custPhone }))
+  ;(d.finance || []).forEach(b => add({ key: 'fin:' + b.id, icon: '🏦', title: b.rejected ? `หาไฟแนนซ์ใหม่ให้ ${nm(b)}` : `ตามผลไฟแนนซ์ ${nm(b)}`, why: b.rejected ? 'ไฟแนนซ์ไม่ผ่าน ลูกค้ายังรอรถอยู่' : `รอผลมา ${b.days} วันแล้ว${b.usual ? ` (${b.financeCo} ${b.usual})` : ''}`, score: b.rejected ? 76 : 60 + Math.min(10, b.days || 0), bookingId: b.id, phone: b.phone || b.custPhone }))
   ;(d.unscheduled || []).forEach(b => add({ key: 'uns:' + b.id, icon: '📆', title: `โทรนัดวันส่งมอบ ${nm(b)}`, why: b.missed ? 'เลยวันนัดเดิมแล้ว' : 'รถพร้อมแต่ยังไม่มีวันนัด', score: b.missed ? 74 : 68, bookingId: b.id, phone: b.phone || b.custPhone }))
   ;(d.stale || []).forEach(c => add({ key: 'stl:' + c.id, icon: '⏰', title: c.temperature === 'hot' ? `ทักลูกค้า Hot ${nm(c)}` : `ทักลูกค้าที่เงียบไป ${nm(c)}`, why: `ไม่ได้คุยมา ${c.days} วัน${c.interestedModel ? ` · สนใจ ${c.interestedModel}` : ''}`, score: (c.temperature === 'hot' ? 85 : 40) + Math.min(10, c.days || 0), customerId: c.id, phone: c.phone }))
   ;(d.income || []).forEach(b => add({ key: 'inc:' + b.id, icon: '💰', title: `กรอกรายได้ ${nm(b)}`, why: 'ส่งมอบแล้วแต่รายงานรายได้ยังไม่ครบ', score: 45, bookingId: b.id }))
