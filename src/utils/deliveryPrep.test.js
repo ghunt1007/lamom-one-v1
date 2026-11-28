@@ -311,3 +311,19 @@ describe('prepForQuestion by booking number (v1.0.1616)', () => {
     expect(r.text).toContain('คุณทดสอบ')
   })
 })
+
+import { prepForQuestion as pfq1632, prepNoBookingText } from './deliveryPrep.js'
+describe('v1.0.1632 per-customer prep via customer name', () => {
+  const bookings = [{ id: 'b5', custName: 'คุณสมหญิง ดีมาก', status: 'รอส่งมอบ', deliveryDate: '2026-11-30', insuranceNotified: 'Y', noticeNo: 'RN5', allocated: 'Y' }]
+  const customers = [{ id: 'c5', firstName: 'หญิงลี', bookingId: 'b5' }, { id: 'c6', firstName: 'มานพ', stage: 'pp', assignedTo: 'วิภา' }]
+  it('follows customer → booking and answers the asked step', () => {
+    const r = pfq1632(bookings, 'หญิงลี ได้เลขรับแจ้งยัง', { today: '2026-11-29', customers, focus: 'เลขรับแจ้ง' })
+    expect(r.text).toContain('✅ ได้เลขรับแจ้งแล้ว: RN5')
+    expect(pfq1632(bookings, 'หญิงลี แจ้งประกันหรือยัง', { today: '2026-11-29', customers, focus: 'แจ้งประกัน' }).text).toContain('✅ แจ้งประกันแล้ว')
+  })
+  it('customer without booking says so', () => {
+    const t = prepNoBookingText([customers[1]], 'มานพ แจ้งประกันหรือยัง').text
+    expect(t).toContain('ยังไม่มีใบจองในระบบ')
+    expect(prepNoBookingText([customers[1]], 'มานพ แจ้งประกันหรือยัง', { sellers: ['มานพ'] })).toBe(null)
+  })
+})
