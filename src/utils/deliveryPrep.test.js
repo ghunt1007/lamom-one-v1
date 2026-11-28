@@ -352,3 +352,11 @@ describe('ขั้นที่ทำแล้ว (v1.0.1643)', () => {
     expect(t2).toContain('แจ้งประกันแล้ว 2 จาก 2')
   })
 })
+
+describe('Allocate wording (v1.0.1644)', () => {
+  const bk = [{ id: 'a', status: 'รอส่งมอบ', custName: 'ก', deliveryDate: '2026-11-30', allocated: '' }, { id: 'b', status: 'รอส่งมอบ', custName: 'ข', deliveryDate: '2026-11-30', allocated: 'Y' }]
+  it('spaces Latin step names', () => {
+    expect(deliveryPrepText(bk, { today, focus: 'Allocate' }).text).toContain('ยังไม่ได้ Allocate 1 จาก 2')
+    expect(deliveryPrepText(bk, { today, focus: 'Allocate', done: true }).text).toContain('✅ Allocate แล้ว 1 จาก 2')
+  })
+})
