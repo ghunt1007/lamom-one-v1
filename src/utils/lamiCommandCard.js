@@ -148,6 +148,15 @@ export async function loadBookingListCommands(q, customersPromise) {
   return { cmds: bq.bookingListCommands(res.list), intro: bq.bookingListIntro(spec, res) }
 }
 
+// (v1.0.1597) ใบจองล่าสุด 500 ใบ (ใช้ดูว่าร้านใช้ช่องไหนใน Sheet) — แคช 5 นาที ไม่ให้ถามลูกค้าทีละคนแล้วอ่าน 500 ใบทุกครั้ง
+let __bk500 = null
+async function recentBookings500(listDocs, companyScopeFilters) {
+  if (__bk500 && Date.now() - __bk500.at < 300000) return __bk500.rows
+  const rows = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
+  __bk500 = { at: Date.now(), rows }
+  return rows
+}
+
 // (v1.0.1048) ถามถึงลูกค้าคนเดียว "สมชายถึงไหนแล้ว / สรุปมานี" → null ถ้าไม่ใช่ · คืน { text, cmds, customer, chips }
 export async function loadCustomerBrief(q, customersPromise) {
   const cb = await import('./customerBrief.js')
@@ -181,7 +190,7 @@ export async function loadCustomerBrief(q, customersPromise) {
   let prepLine = '', journeyLine = ''
   if (bk) {
     try {
-      const [{ prepBriefLine }, { bookingJourneyLine }, all] = await Promise.all([import('./deliveryPrep.js'), import('./bookingJourney.js'), listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)])
+      const [{ prepBriefLine }, { bookingJourneyLine }, all] = await Promise.all([import('./deliveryPrep.js'), import('./bookingJourney.js'), recentBookings500(listDocs, companyScopeFilters)])
       if (bk.status === 'ส่งมอบแล้ว' || /^\d{4}-\d{2}-\d{2}/.test(String(bk.deliveryDate || '')) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status)) prepLine = prepBriefLine(bk, all, today)
       // (v1.0.1582) ใบจองถึงขั้นไหนแล้ว (จอง → ไฟแนนซ์ → เซ็นสัญญา → ตัดตัวเลข → ส่งมอบ) — ใบที่ยังไม่ส่งมอบ
       if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
