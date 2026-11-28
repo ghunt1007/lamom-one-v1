@@ -64,7 +64,15 @@ const TYPO = [
   [/เซลล์/g, 'เซลส์'],
   [/(\S)ไม(?:ครับ|คะ|ค่ะ)?$/, '$1ไหม'],
 ]
-function fixTypos(s) { let out = s; for (const [re, to] of TYPO) out = out.replace(re, to); return out }
+// (v1.0.1600) คำนำ/คำลงท้ายสุภาพไม่มีผลกับความหมาย แต่ทำให้รูปแบบที่ขึ้นต้นด้วย "ใคร…" ไม่ตรง → ตัดออก
+const POLITE_HEAD = /^(?:(?:ช่วย|รบกวน)\s*(?:บอก|ดู|เช็ค|หา|สรุป)?\s*(?:ให้)?\s*(?:หน่อย|ที)?\s*(?:ว่า)?|บอก\s*(?:ให้)?\s*หน่อย\s*(?:ว่า)?|อยาก\s*รู้\s*(?:ว่า)?|ขอ\s*ถาม\s*(?:หน่อย)?\s*(?:ว่า)?|ดู(?=\s*นัด))\s*/
+const POLITE_TAIL = /\s*(?:(?:ให้)?\s*หน่อย)?\s*(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ|นะ)+$|\s*(?:ให้)?\s*หน่อย$/
+function fixTypos(s) {
+  let out = s
+  for (const [re, to] of TYPO) out = out.replace(re, to)
+  const t = out.replace(POLITE_HEAD, '').replace(POLITE_TAIL, '').trim()
+  return t.length >= 6 ? t : out
+}
 
 export function normalizeQuery(q) {
   const s = fixTypos(String(q ?? ''))
