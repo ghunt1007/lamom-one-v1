@@ -55,6 +55,10 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     const age = isDate(booking.bookingDate) ? t - dayNum(String(booking.bookingDate).slice(0, 10)) : 0
     const dd = isDate(booking.deliveryDate) ? String(booking.deliveryDate).slice(0, 10) : ''
     lines.push(`📝 ใบจอง${booking.bookingNo ? ' ' + booking.bookingNo : ''}: ${[booking.status, carOf(booking), age > 0 ? `จองมา ${age} วัน` : '', dd ? `ส่งมอบ ${dmy(dd)}${booking.deliveryTime ? ' ' + booking.deliveryTime : ''}` : ''].filter(Boolean).join(' · ')}`)
+    // (v1.0.1634) ไฟแนนซ์ของใบนี้ ("ไฟแนนซ์ผ่านยัง") — ซื้อสด / บริษัท · สถานะ · วันยื่น/อนุมัติ (ไม่มีข้อมูล = ไม่แสดง)
+    { const co = String(booking.financeCo || '').trim(), fs = String(booking.finStatus || '').trim()
+      if (/สด/.test(co + fs)) lines.push('💵 ซื้อสด')
+      else if (co || fs) lines.push(`🏦 ไฟแนนซ์${co && co !== '-' ? ' ' + co : ''}${fs ? ' · ' + (fs === 'ผ่าน' ? '✅ ผ่านแล้ว' : fs === 'ไม่ผ่าน' ? '⛔ ไม่ผ่าน' : fs) : ''}${isDate(booking.submitDate) ? ' · ยื่น ' + dmy(String(booking.submitDate).slice(0, 10)) : ''}${isDate(booking.approveDate) ? ' · อนุมัติ ' + dmy(String(booking.approveDate).slice(0, 10)) : ''}`) }
     if (journeyLine) lines.push(journeyLine) // (v1.0.1582) ถึงขั้นไหนแล้ว
     if (prepLine) lines.push(prepLine) // (v1.0.1560) ขั้นเตรียมส่งมอบตามช่องใน Sheet
     if (['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(booking.status) && !dd) tip = 'รถพร้อมส่งแล้วแต่ยังไม่ได้นัดวันส่งมอบ — โทรนัดวันได้เลย'

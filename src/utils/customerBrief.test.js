@@ -89,3 +89,15 @@ describe('bookingNoIn (v1.0.1616)', () => {
     expect(bookingNoIn('สมชายถึงไหนแล้ว')).toBe('')
   })
 })
+
+describe('v1.0.1634 finance line in brief', () => {
+  const c = { id: 'c1', firstName: 'ก', stage: 'booked' }
+  it('shows finance company, status and dates', () => {
+    const t = customerBrief({ customer: c, booking: { status: 'รอผลไฟแนนซ์', financeCo: 'KBANK', finStatus: 'ผ่าน', submitDate: '2026-11-01', approveDate: '2026-11-05' }, today: '2026-11-29' })
+    expect(t).toContain('🏦 ไฟแนนซ์ KBANK · ✅ ผ่านแล้ว · ยื่น 01/11/2569 · อนุมัติ 05/11/2569')
+  })
+  it('cash and missing', () => {
+    expect(customerBrief({ customer: c, booking: { status: 'ซื้อสดรอเบิกรถ', financeCo: 'ซื้อสด' }, today: '2026-11-29' })).toContain('💵 ซื้อสด')
+    expect(customerBrief({ customer: c, booking: { status: 'รอรถ' }, today: '2026-11-29' })).not.toContain('🏦')
+  })
+})
