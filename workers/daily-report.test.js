@@ -1949,3 +1949,26 @@ describe('prep progress in 18:00 (v1.0.1596)', () => {
     expect(buildReport({ bookings: [], customers: [], followups: [] }, { today: '2026-11-29', time: '18:00' })).not.toContain('คืบหน้า')
   })
 })
+
+describe('long messages (v1.0.1618)', () => {
+  it('splitByLines keeps chunks under the limit and on line breaks', async () => {
+    const { splitByLines } = await import('./daily-report.js')
+    const text = Array.from({ length: 300 }, (_, i) => `บรรทัดที่ ${i} ` + 'x'.repeat(20)).join('\n')
+    const parts = splitByLines(text, 1000)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.every(p => p.length <= 1000)).toBe(true)
+    expect(parts.join('\n')).toBe(text)
+    expect(splitByLines('สั้น', 4000)).toEqual(['สั้น'])
+    expect(splitByLines('y'.repeat(2500), 1000).map(p => p.length)).toEqual([1000, 1000, 500])
+  })
+  it('morning summary compacts per-seller lists so shop-wide sections fit', async () => {
+    const { buildMorningReminder } = await import('./daily-report.js')
+    const today = '2026-11-30'
+    const sellers = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ']
+    const customers = Array.from({ length: 120 }, (_, i) => ({ id: 'c' + i, firstName: 'ลูกค้าชื่อยาวพอสมควร' + i, lastName: 'นามสกุลยาวมาก', stage: 'lead', temperature: 'hot', assignedTo: sellers[i % 6], createdAt: '2026-10-01T03:00:00Z', lastContactAt: '2026-10-05T03:00:00Z' }))
+    const bookings = [{ id: 'b1', custName: 'คุณทดสอบ', status: 'รอส่งมอบ', deliveryDate: '2026-12-01', salesName: 'ก', insuranceNotified: '', allocated: 'Y' }, { id: 'b2', custName: 'คุณสอง', status: 'รอส่งมอบ', deliveryDate: '2026-12-01', salesName: 'ข', insuranceNotified: 'Y', allocated: 'Y' }]
+    const text = buildMorningReminder({ customers, bookings, followups: [] }, { today })
+    expect(text.length).toBeLessThanOrEqual(4900)
+    expect(text).toContain('🤖 LAMOM ONE Auto Reminder')
+  })
+})

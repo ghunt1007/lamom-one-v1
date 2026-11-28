@@ -1853,12 +1853,15 @@ export function buildMorningReminder(data, opts) {
   const swing = swingMorningLines(data.bookings, today)
   const prep = deliveryPrepMorningLines(data.bookings, today)
 
-  const text = [
+  // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
+  // (เตรียมส่งมอบ / ไฟแนนซ์ / ศูนย์บริการ) ถูกตัดทิ้งท้าย → ถ้ายาวเกิน ย่อส่วนรายคนเหลือแค่หัวข้อ+จำนวน
+  // (รายชื่อเต็มเซลส์ได้รับในข้อความส่วนตัวอยู่แล้ว)
+  const build = secs => [
     '☀️ LAMOM ONE เตือนงานเช้านี้',
     `🗓 ${formatThaiDate(today)}`,
     '─────────────────────',
     '',
-    ...(sections.length ? sections.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
+    ...(secs.length ? secs.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
     ...(finLine ? ['', finLine] : []),
     ...(pairs.length ? ['', ...pairs] : []),
     ...(noCar.length ? ['', ...noCar] : []),
@@ -1873,6 +1876,11 @@ export function buildMorningReminder(data, opts) {
     '─────────────────────',
     '🤖 LAMOM ONE Auto Reminder',
   ].join('\n')
+  let text = build(sections)
+  if (text.length > 4900 && sections.length) {
+    const compact = sections.map(t => t.split('\n').filter(l => !/^\s{4,}\S/.test(l)).join('\n'))
+    text = build([...compact, 'ℹ️ ย่อรายชื่อรายคนไว้ (ข้อความยาวเกิน LINE) — เซลส์แต่ละคนได้รายชื่อเต็มทาง LINE ส่วนตัว'])
+  }
   return clipLine(text)
 }
 
@@ -2267,14 +2275,32 @@ async function sendTelegram(env, text) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
     return { configured: false, error: 'Telegram ยังไม่ได้ตั้งค่า (ต้องตั้ง secret TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)' }
   }
-  const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text }),
-  })
-  if (res.ok) return { configured: true, sent: true }
-  const data = await res.json().catch(() => ({}))
-  return { configured: true, sent: false, error: data.description || `Telegram ${res.status}` }
+  // (v1.0.1618) Telegram รับได้ข้อความละไม่เกิน 4096 ตัวอักษร — ยาวกว่านั้นแบ่งส่งทีละท่อนตามบรรทัด (เดิมส่งไม่ออกทั้งข้อความ)
+  for (const part of splitByLines(text, 4000)) {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: part }),
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      return { configured: true, sent: false, error: data.description || `Telegram ${res.status}` }
+    }
+  }
+  return { configured: true, sent: true }
+}
+
+// แบ่งข้อความยาวเป็นท่อน ≤ max ตัวอักษร ตัดที่ขึ้นบรรทัดใหม่ (บรรทัดเดียวที่ยาวเกินจะถูกหั่นตรงๆ)
+export function splitByLines(text, max = 4000) {
+  const out = []
+  let cur = ''
+  for (const line of String(text ?? '').split('\n')) {
+    let l = line
+    while (l.length > max) { if (cur) { out.push(cur); cur = '' } out.push(l.slice(0, max)); l = l.slice(max) }
+    if (cur && cur.length + 1 + l.length > max) { out.push(cur); cur = l } else cur = cur ? cur + '\n' + l : l
+  }
+  if (cur || !out.length) out.push(cur)
+  return out
 }
 
 // ── ส่ง LINE — push เจาะจงคนเดียว (ไม่ broadcast หาลูกค้า ตามที่เลือกไว้) ──────────
