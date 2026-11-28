@@ -298,12 +298,17 @@ export function companyForBrand(brand, companies, fallback = null, learned = nul
 
 // (v1.0.958) แถว/คอลัมน์ใน Sheet ที่เข้าโปรแกรมไม่ได้ — บอกเจ้าของในหน้าซิงก์ แทนที่จะข้ามเงียบๆ
 // expectedHeaders = หัวคอลัมน์ที่โปรแกรมรู้จัก (SHEET_COLUMNS) → คืนรายชื่อที่ไม่เจอในไฟล์ (เช่น มีคนแก้ชื่อหัวตาราง)
+// (v1.0.1572) หัวคอลัมน์ชื่อเก่า/ชื่อสำรองที่ mapBookingRow อ่านได้ (ไม่ใช่คอลัมน์ใหม่)
+const HEADER_ALIASES = ['คอมไฟแนนซ์', 'วันถอนจอง', 'วันที่ถอน', 'วันที่ถอนจอง', 'วันที่คืนจอง', 'วันที่คืนเงิน', 'วันที่คืนเงินจอง']
 export function sheetImportWarnings(sheet, imp, expectedHeaders = []) {
   const have = new Set((sheet?.headers || []).map(normHeader))
+  const known = new Set([...expectedHeaders, ...HEADER_ALIASES].map(normHeader))
   return {
     noNumber: imp?.skippedNoNumber || [],
     dupes: [...new Set(imp?.duplicates || [])],
     missingHeaders: expectedHeaders.map(normHeader).filter(h => h && !have.has(h)),
+    // คอลัมน์ที่มีใน Sheet แต่โปรแกรมยังไม่รู้จัก (เจ้าของเพิ่มคอลัมน์ใหม่) — ข้อมูลช่องนี้ยังไม่เข้าโปรแกรม
+    newHeaders: [...have].filter(h => h && !known.has(h) && !/^(?:column\s*\d+|คอลัมน์\s*\d+|_+|\d+|no\.?|ลำดับ(?:ที่)?)$/i.test(h)),
   }
 }
 

@@ -173,12 +173,13 @@ async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null, onDon
     const { creates, unchanged } = imp
     const depositFix = planDepositFix(allBookings)
     const warn = sheetImportWarnings(sheet, imp, SHEET_FILE_COLUMNS.map(c => c.h))
-    const warnHtml = (warn.noNumber.length || warn.dupes.length || warn.missingHeaders.length) ? `
+    const warnHtml = (warn.noNumber.length || warn.dupes.length || warn.missingHeaders.length || (warn.newHeaders || []).length) ? `
       <div style="margin-top:10px;padding:8px 10px;border:1px solid var(--warning);border-radius:8px;font-size:0.8rem;line-height:1.6">
         <b>⚠️ ข้อมูลใน Sheet ที่ยังเข้าโปรแกรมไม่ได้</b> — แก้ใน Sheet แล้วกดซิงก์อีกครั้ง
         ${warn.noNumber.length ? `<div>• ยังไม่มีเลขใบจอง ${warn.noNumber.length} แถว: ${warn.noNumber.slice(0, 20).map(x => `แถว ${x.row} ${esc(x.custName)}`).join(', ')}${warn.noNumber.length > 20 ? ' …' : ''}</div>` : ''}
         ${warn.dupes.length ? `<div>• เลขใบจองซ้ำกันใน Sheet (ใช้แถวแรก แถวต่อไปถูกข้าม): ${warn.dupes.slice(0, 20).map(esc).join(', ')}${warn.dupes.length > 20 ? ' …' : ''}</div>` : ''}
         ${warn.missingHeaders.length ? `<div>• ไม่เจอคอลัมน์ (ชื่อหัวตารางอาจถูกแก้): ${warn.missingHeaders.map(esc).join(', ')}</div>` : ''}
+        ${(warn.newHeaders || []).length ? `<div>• 🆕 คอลัมน์ใหม่ใน Sheet ที่โปรแกรมยังไม่เก็บ: <b>${warn.newHeaders.map(esc).join(', ')}</b> — บอก Claude ให้เพิ่มช่องนี้ในโปรแกรมได้เลย</div>` : ''}
       </div>` : ''
     // ข้อมูลไม่ตรงกัน: ฝั่งที่แก้ล่าสุดชนะ (แก้ในแอปหลังจาก Sheet → ใช้ค่าในแอป ไม่ทับ)
     const { sheetWins: updates, appNewer } = splitUpdatesByRecency(imp.updates, sheetModifiedAt)

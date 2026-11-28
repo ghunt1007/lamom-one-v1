@@ -174,3 +174,10 @@ describe('planDepositFix', () => {
     expect(r[0].patch).toEqual({ bookingDeposit: 4000, down: 0, financeAmount: 900000 })
   })
 })
+
+describe('new Sheet columns (v1.0.1572)', () => {
+  it('lists headers the program does not know yet, ignoring aliases and blank-ish', () => {
+    const w = sheetImportWarnings({ headers: ['เลขใบจอง', 'สถานะ', 'คอมไฟแนนซ์', 'ประกันชั้น', 'Column3', '12'] }, {}, ['เลขใบจอง', 'สถานะ'])
+    expect(w.newHeaders).toEqual(['ประกันชั้น'])
+  })
+})
