@@ -1133,6 +1133,8 @@ export function parseLineCommand(text) {
   if (t.length <= 60) {
     let o = null
     try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null }
+    // (v1.0.1656) ภาษาอังกฤษ "finance rejected" → ไฟแนนซ์ไม่ผ่าน
+    if (/^ไฟแนนซ์ไม่ผ่าน$/.test(normalizeQuery(t).replace(/\s+/g, ''))) return { type: 'finfail' }
     if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(o.day ? { day: o.day } : {}), ...(!o.bySeller && !o.done && (!o.after || o.focus) ? { q: t } : {}) }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }

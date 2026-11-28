@@ -2091,3 +2091,10 @@ describe('LINE booking number + question (v1.0.1655)', () => {
     expect(parseLineCommand('BK1028 แจ้งประกันยัง')).toMatchObject({ type: 'prep', focus: 'แจ้งประกัน' })
   })
 })
+
+describe('LINE English finance rejected (v1.0.1656)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('finance rejected')).toEqual({ type: 'finfail' })
+  })
+})

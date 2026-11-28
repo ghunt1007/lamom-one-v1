@@ -110,3 +110,13 @@ describe('v1.0.1654 model list when all booked', () => {
     expect(listTargets({ customers, today: '2026-11-29', spec: { model: 's07', quietDays: 7 } }).booked).toBeUndefined()
   })
 })
+
+import { normalizeQuery as nq1656 } from './queryNormalize.js'
+describe('English prep/finance words (v1.0.1656)', () => {
+  it('maps to Thai', () => {
+    expect(nq1656('insurance notified?')).toContain('แจ้งประกันหรือยัง')
+    expect(nq1656('red plate pending')).toBe('คันไหนยังไม่ทำป้ายแดง')
+    expect(nq1656('finance rejected')).toBe('ไฟแนนซ์ไม่ผ่าน')
+    expect(nq1656('notice number')).toBe('เลขรับแจ้ง')
+  })
+})

@@ -3,6 +3,17 @@
 // ฟังก์ชันล้วน · ไม่แตะชื่อรุ่นรถ (S07 / AION V / ATTO 3) เพราะแปลงเฉพาะคำที่อยู่ในรายการเท่านั้น
 const MAP = [
   [/\bwho\s+(?:should\s+i|to)\s+call(?:\s+today)?\b/gi, 'วันนี้ควรโทรหาใคร'],
+  // (v1.0.1656) ขั้นเตรียมส่งมอบ/ไฟแนนซ์เป็นภาษาอังกฤษ
+  [/\binsurance\s+(?:notified|notice|notification)\b/gi, 'แจ้งประกันหรือยัง'],
+  [/\bnotice\s*(?:no\.?|numbers?)\b/gi, 'เลขรับแจ้ง'],
+  [/\bred\s*plates?\s+(?:pending|not\s+(?:yet|done))\b/gi, 'คันไหนยังไม่ทำป้ายแดง'],
+  [/\bred\s*plates?\b/gi, 'ป้ายแดง'],
+  [/\bwhite\s*plates?\b/gi, 'ป้ายขาว'],
+  [/\b(?:finance|loans?)\s+(?:rejected|declined|failed|not\s+approved)\b/gi, 'ไฟแนนซ์ไม่ผ่าน'],
+  [/\bwho\s+(?:has\s+not|hasn'?t|did\s+not|didn'?t)\s+book(?:ed)?(?:\s+(?:any(?:thing)?|yet))?\b/gi, 'เซลส์คนไหนยังไม่มียอดจอง'],
+  [/\b(?:delivery\s+prep(?:aration)?|pre-?delivery)\b/gi, 'เตรียมส่งมอบ'],
+  [/\bregistration\b/gi, 'จดทะเบียน'],
+  [/\binsurance\b/gi, 'ประกัน'],
   [/\bcall\s*list\b/gi, 'วันนี้ควรโทรหาใคร'],
   [/\btest\s*-?\s*drives?\b/gi, 'ทดลองขับ'],
   // (v1.0.1532) เพิ่มคำที่ทีมพิมพ์บ่อย
@@ -50,7 +61,7 @@ const MAP = [
   [/\byesterday\b/gi, 'เมื่อวาน'],
   [/\bthis\s+year\b/gi, 'ปีนี้'],
 ]
-const ANY = /\b(?:waiting|top|follow|overdue|pending|booths?|who|call|test|walk|hot|new|leads?|customers?|bookings?|deliver\w*|sales|target|commissions?|stock|finance|refunds?|this|last|next|today|tomorrow|yesterday|leave|off|late|appointments?|quotations?|quotes?|payroll|salar\w*|expenses?|profit|open|today's)\b/i
+const ANY = /\b(?:insurance|notice|red|white|loans?|delivery|pre-?delivery|registration|waiting|top|follow|overdue|pending|booths?|who|call|test|walk|hot|new|leads?|customers?|bookings?|deliver\w*|sales|target|commissions?|stock|finance|refunds?|this|last|next|today|tomorrow|yesterday|leave|off|late|appointments?|quotations?|quotes?|payroll|salar\w*|expenses?|profit|open|today's)\b/i
 
 // (v1.0.1598) คำไทยพิมพ์ผิดที่เจอบ่อย: "เเ" (สระเอ 2 ตัว) = "แ" · พรุ้งนี้/พุ่งนี้ = พรุ่งนี้ · เมื้อวาน = เมื่อวาน · ไม = ไหม (ท้ายประโยค)
 const TYPO = [
