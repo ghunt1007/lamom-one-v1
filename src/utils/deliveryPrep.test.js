@@ -360,3 +360,11 @@ describe('Allocate wording (v1.0.1644)', () => {
     expect(deliveryPrepText(bk, { today, focus: 'Allocate', done: true }).text).toContain('✅ Allocate แล้ว 1 จาก 2')
   })
 })
+
+describe('แจ้งประกันวันไหน (v1.0.1646)', () => {
+  it('routes when-questions to prep', () => {
+    expect(parseOpsSpec('คุณสมชายแจ้งประกันวันไหน')).toEqual({ kind: 'prep', focus: 'แจ้งประกัน' })
+    expect(parseOpsSpec('แจ้งประกันเมื่อไหร่')).toEqual({ kind: 'prep', focus: 'แจ้งประกัน' })
+    expect(parseOpsSpec('ต่อประกันเมื่อไหร่')?.focus).toBeUndefined()
+  })
+})
