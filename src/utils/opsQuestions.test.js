@@ -328,3 +328,11 @@ describe('v1.0.1630 seller appointments by name', () => {
     expect(t).toContain('· 👤 วิภา — 1 นัด')
   })
 })
+
+describe('v1.0.1636 delivered-this-month and LINE chats phrasing', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('ใครส่งมอบรถเดือนนี้บ้าง')).toEqual({ kind: 'delivered', period: 'month' })
+    expect(parseOpsSpec('คนที่ทักไลน์มาวันนี้')?.kind).toBe('line')
+    expect(parseOpsSpec('ใครทักไลน์มาบ้าง')?.kind).toBe('line')
+  })
+})

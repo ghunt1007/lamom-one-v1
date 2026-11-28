@@ -151,3 +151,10 @@ describe('findModel (v1.0.1479)', async () => {
     expect(sameModel({ brand: 'DEEPAL', model: 'L07' }, 'S07')).toBe(false)
   })
 })
+
+describe('v1.0.1636 who delivered/booked most', () => {
+  it('is a month question', () => {
+    for (const q of ['ใครส่งมอบมากสุดเดือนนี้', 'ใครจองเยอะสุด', 'เซลส์คนไหนปิดได้มากที่สุด']) expect(isMonthQuestion(q), q).toBe(true)
+    expect(isMonthQuestion('ใครส่งมอบรถเดือนนี้บ้าง')).toBe(false)
+  })
+})
