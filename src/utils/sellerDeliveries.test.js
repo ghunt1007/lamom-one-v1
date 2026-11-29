@@ -56,3 +56,15 @@ describe('sellerDlvSpec', () => {
     expect(periodSpec('ยอดส่งมอบปี 2568')).toMatchObject({ period: 'year' })
   })
 })
+
+import { parseLineCommand } from '../../workers/daily-report.js'
+describe('LINE sellerdlv', () => {
+  it('answers per-seller delivery questions in LINE', () => {
+    for (const q of ['ฉันจะดูแยกรายการว่าเซลล์คนนี้ส่งมอบปีไหน เดือนไหน กี่คัน', 'ส่งมอบรายเซลส์', 'ยอดส่งมอบสมชาย', 'สมชายส่งมอบกี่คัน', 'ยอดส่งมอบแต่ละเซลส์'])
+      expect(parseLineCommand(q)).toMatchObject({ type: 'sellerdlv' })
+    expect(parseLineCommand('สมชายส่งมอบปี 2568 กี่คัน')).toMatchObject({ type: 'sellerdlv', year: 2025 })
+    expect(parseLineCommand('เตรียมส่งมอบรายเซลส์')).toEqual({ type: 'prep', bySeller: true })
+    expect(parseLineCommand('วันนี้ส่งมอบกี่คัน').type).not.toBe('sellerdlv')
+    expect(parseLineCommand('ส่งมอบเดือนนี้กี่คัน').type).not.toBe('sellerdlv')
+  })
+})

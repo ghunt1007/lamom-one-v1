@@ -40,7 +40,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
-import { sellerDeliveriesText } from '../src/utils/sellerDeliveries.js'
+import { sellerDeliveriesText, sellerDlvSpec } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
@@ -1115,7 +1115,7 @@ export function parseLineCommand(text) {
     { const w = u.replace(/^ยังไม่(?:ได้)?/, '').replace(/(?:หรือยัง|รึยัง|ยัง)$/, '')
       const st = PREP_STEPS.find(x => x.f !== 'allocated' && (x.label === w || x.label.replace(/^(?:ทำ|เบิก|เลข)/, '') === w))
       if (st) return { type: 'prep', focus: st.label } }
-    if (/^(?:เตรียมส่งมอบ|ส่งมอบ)(?:ราย(?:เซลส์|เซล|คน)|ทีม)$/.test(u)) return { type: 'prep', bySeller: true }
+    if (/^(?:เตรียมส่งมอบ(?:ราย(?:เซลส์|เซล|คน)|ทีม)|ส่งมอบทีม)$/.test(u)) return { type: 'prep', bySeller: true }
     // (v1.0.1567) ป้ายขาว: ใครยังไม่ได้ป้าย · "รับป้าย" = ป้ายมาแล้วยังไม่แจ้ง/ยังไม่มารับ
     if (/^(?:ป้ายขาว|ป้ายทะเบียน|ทะเบียนค้าง|ยังไม่ได้ป้าย(?:ขาว)?)$/.test(u)) return { type: 'plate' }
     if (/^(?:รับป้าย|แจ้งรับป้าย|ป้ายมาแล้ว|ยังไม่มารับป้าย)$/.test(u)) return { type: 'plate', notify: true } }
@@ -1144,6 +1144,15 @@ export function parseLineCommand(text) {
   { const m = t.match(/^(?:คุณ|ลูกค้า)?\s*(\S{2,30}?)\s*(?:เซ็น(?:ต์)?\s*สัญญา|อนุมัติ|ยื่น\s*(?:เคส|ไฟแนนซ์)|ไฟแนนซ์|ไฟแนนท์)\s*(?:แล้ว)?\s*(?:หรือ|รึ)?\s*(?:ยัง|ผ่าน\s*ยัง|ไปถึงไหน|ถึงไหน)?\s*(?:แล้ว)?\s*(?:ครับ|คะ|ค่ะ)?$/)
     if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด)/.test(m[1])) return { type: 'find', q: m[1] } }
   // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
+  // (v1.0.1658) ส่งมอบรายเซลส์ แยกปี/เดือน — เช็คจากข้อความดิบก่อน (ไม่ให้ "ส่งมอบรายเซลส์" กลายเป็นรายการเตรียมส่งมอบ)
+  // + "ยอดส่งมอบสมชาย" / "สมชายส่งมอบกี่คัน" (ชื่อเซลส์ หาจากใบจองจริงตอนตอบ)
+  if (t.length <= 80) {
+    const sd = sellerDlvSpec(t)
+    if (sd) return { type: 'sellerdlv', q: t, year: sd.year }
+    const nm = t.replace(/\s+/g, ' ').match(/^ยอด\s*ส่ง\s*มอบ\s*(?:ของ|เซลส์|เซลล์)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(?:ทั้งหมด)?$|^(?:เซลส์|เซลล์|คุณ)?\s*([^\s\d]{2,20}?)\s*ส่ง\s*มอบ\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*(?:ทั้งหมด)?\s*กี่\s*คัน(?:แล้ว)?$/)
+    const who = nm && (nm[1] || nm[2])
+    if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
+  }
   if (t.length <= 60) {
     let o = null
     try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null }
@@ -2511,6 +2520,7 @@ export const LINE_HELP_TEXT = [
   '👑 เจ้าของ',
   '• สรุป — รายงานวันนี้ · ยอดทีม / อันดับ — ยอดทั้งโชว์รูม + อันดับเซลส์',
   '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง · เตรียมส่งมอบรายเซลส์',
+  '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
   '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง',
   '',
