@@ -40,6 +40,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
+import { sellerDeliveriesText, sellerDlvSpec } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
@@ -64,7 +65,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
-import { monthStats, monthBriefText } from '../src/utils/monthBrief.js'
+import { monthStats, monthBriefText, findSeller } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -802,6 +803,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(financeWaitAnswer(rows, todayBangkok(), { mine }))
         } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'sellerdlv') {
+      // (v1.0.1657) "<เซลส์> ส่งมอบปีไหน เดือนไหน กี่คัน" — เจ้าของเห็นทุกคน (หรือคนที่ระบุชื่อ) · เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'salesName', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'deleted'])).filter(b => !b.deleted)
+          const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
+          reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
+        } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'finfail') {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1101,7 +1115,7 @@ export function parseLineCommand(text) {
     { const w = u.replace(/^ยังไม่(?:ได้)?/, '').replace(/(?:หรือยัง|รึยัง|ยัง)$/, '')
       const st = PREP_STEPS.find(x => x.f !== 'allocated' && (x.label === w || x.label.replace(/^(?:ทำ|เบิก|เลข)/, '') === w))
       if (st) return { type: 'prep', focus: st.label } }
-    if (/^(?:เตรียมส่งมอบ|ส่งมอบ)(?:ราย(?:เซลส์|เซล|คน)|ทีม)$/.test(u)) return { type: 'prep', bySeller: true }
+    if (/^(?:เตรียมส่งมอบ(?:ราย(?:เซลส์|เซล|คน)|ทีม)|ส่งมอบทีม)$/.test(u)) return { type: 'prep', bySeller: true }
     // (v1.0.1567) ป้ายขาว: ใครยังไม่ได้ป้าย · "รับป้าย" = ป้ายมาแล้วยังไม่แจ้ง/ยังไม่มารับ
     if (/^(?:ป้ายขาว|ป้ายทะเบียน|ทะเบียนค้าง|ยังไม่ได้ป้าย(?:ขาว)?)$/.test(u)) return { type: 'plate' }
     if (/^(?:รับป้าย|แจ้งรับป้าย|ป้ายมาแล้ว|ยังไม่มารับป้าย)$/.test(u)) return { type: 'plate', notify: true } }
@@ -1130,12 +1144,22 @@ export function parseLineCommand(text) {
   { const m = t.match(/^(?:คุณ|ลูกค้า)?\s*(\S{2,30}?)\s*(?:เซ็น(?:ต์)?\s*สัญญา|อนุมัติ|ยื่น\s*(?:เคส|ไฟแนนซ์)|ไฟแนนซ์|ไฟแนนท์)\s*(?:แล้ว)?\s*(?:หรือ|รึ)?\s*(?:ยัง|ผ่าน\s*ยัง|ไปถึงไหน|ถึงไหน)?\s*(?:แล้ว)?\s*(?:ครับ|คะ|ค่ะ)?$/)
     if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด)/.test(m[1])) return { type: 'find', q: m[1] } }
   // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
+  // (v1.0.1658) ส่งมอบรายเซลส์ แยกปี/เดือน — เช็คจากข้อความดิบก่อน (ไม่ให้ "ส่งมอบรายเซลส์" กลายเป็นรายการเตรียมส่งมอบ)
+  // + "ยอดส่งมอบสมชาย" / "สมชายส่งมอบกี่คัน" (ชื่อเซลส์ หาจากใบจองจริงตอนตอบ)
+  if (t.length <= 80) {
+    const sd = sellerDlvSpec(t)
+    if (sd) return { type: 'sellerdlv', q: t, year: sd.year }
+    const nm = t.replace(/\s+/g, ' ').match(/^ยอด\s*ส่ง\s*มอบ\s*(?:ของ|เซลส์|เซลล์)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(?:ทั้งหมด)?$|^(?:เซลส์|เซลล์|คุณ)?\s*([^\s\d]{2,20}?)\s*ส่ง\s*มอบ\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*(?:ทั้งหมด)?\s*กี่\s*คัน(?:แล้ว)?$/)
+    const who = nm && (nm[1] || nm[2])
+    if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
+  }
   if (t.length <= 60) {
     let o = null
     try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null }
     // (v1.0.1656) ภาษาอังกฤษ "finance rejected" → ไฟแนนซ์ไม่ผ่าน
     if (/^ไฟแนนซ์ไม่ผ่าน$/.test(normalizeQuery(t).replace(/\s+/g, ''))) return { type: 'finfail' }
     if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(o.day ? { day: o.day } : {}), ...(!o.bySeller && !o.done && (!o.after || o.focus) ? { q: t } : {}) }
+    if (o?.kind === 'sellerdlv') return { type: 'sellerdlv', q: t, year: o.year }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
@@ -2496,6 +2520,7 @@ export const LINE_HELP_TEXT = [
   '👑 เจ้าของ',
   '• สรุป — รายงานวันนี้ · ยอดทีม / อันดับ — ยอดทั้งโชว์รูม + อันดับเซลส์',
   '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง · เตรียมส่งมอบรายเซลส์',
+  '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
   '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง',
   '',

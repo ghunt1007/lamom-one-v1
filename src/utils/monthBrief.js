@@ -4,6 +4,7 @@ import { rangeStats, shiftYm, periodLabel, openBookings, salesBoard, statRows, p
 import { carOf } from './carLabel.js'
 import { bookingPace } from './bookingPace.js'
 import { isCancelled } from './bookingStatus.js'
+import { sellerDlvSpec } from './sellerDeliveries.js'
 
 // (v1.0.1090) "รถรุ่นไหนขายดีสุดเดือนนี้" → เพิ่มอันดับรุ่นรถในสรุปยอด
 export const isModelRankQuestion = q => /รุ่น|ยี่ห้อ|แบรนด์|รถอะไร|คันไหน|แบบไหน/.test(String(q || ''))
@@ -177,6 +178,8 @@ export function monthFollowUps(s) {
 export function periodSpec(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
   if (!s || s.length > 60) return null
+  // (v1.0.1657) "สมชายส่งมอบปี 2568 กี่คัน" / "เซลส์แต่ละคนส่งมอบปีไหน" → ส่งมอบรายเซลส์ (ไม่ใช่สรุปยอดทั้งร้าน)
+  if (sellerDlvSpec(s) && (/เซลส์|เซล|คน|ของ|ไหน|ราย|แยก|แต่ละ|ทุก\s*ปี|ย้อนหลัง/.test(s) || !/^(?:ยอด|ปี|สรุป|ส่ง|ขาย|เดือน|ไตรมาส|ทั้ง)/.test(s))) return null
   if (!/ยอด|ขาย|ส่งมอบ|จอง|สรุป|กี่คัน|เป้า/.test(s) || /โทร|นัด|ค่าคอม|รายได้|กำไร|ค่าใช้จ่าย|ภาษี|ผ่อน|ดาวน์/.test(s)) return null
   // (v1.0.1506) "เดือนไหนขายดีที่สุด(ปีนี้)" → สรุปทั้งปี + บอกเดือนที่ดีที่สุด
   const best = /เดือน\s*(?:ไหน|อะไร)/.test(s) && /ดี|เยอะ|มาก|สูง|สุด/.test(s)
