@@ -40,6 +40,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
+import { sellerDeliveriesText } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
@@ -64,7 +65,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
-import { monthStats, monthBriefText } from '../src/utils/monthBrief.js'
+import { monthStats, monthBriefText, findSeller } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -802,6 +803,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(financeWaitAnswer(rows, todayBangkok(), { mine }))
         } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'sellerdlv') {
+      // (v1.0.1657) "<เซลส์> ส่งมอบปีไหน เดือนไหน กี่คัน" — เจ้าของเห็นทุกคน (หรือคนที่ระบุชื่อ) · เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'salesName', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'deleted'])).filter(b => !b.deleted)
+          const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
+          reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
+        } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'finfail') {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1136,6 +1150,7 @@ export function parseLineCommand(text) {
     // (v1.0.1656) ภาษาอังกฤษ "finance rejected" → ไฟแนนซ์ไม่ผ่าน
     if (/^ไฟแนนซ์ไม่ผ่าน$/.test(normalizeQuery(t).replace(/\s+/g, ''))) return { type: 'finfail' }
     if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(o.day ? { day: o.day } : {}), ...(!o.bySeller && !o.done && (!o.after || o.focus) ? { q: t } : {}) }
+    if (o?.kind === 'sellerdlv') return { type: 'sellerdlv', q: t, year: o.year }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }

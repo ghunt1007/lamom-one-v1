@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { sellerDlvSpec } from './sellerDeliveries.js'
 import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBookings, etaLabel, needsBooking, altColorText } from './orderNeeds.js'
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate } from './format.js'
@@ -82,6 +83,8 @@ function parseOpsSpecBase(q) {
   if (s.length < 4 || s.length > 80 || (COMMAND.test(s) && !topicOnly)) return null
   // (v1.0.1526) ค้นโน้ตลูกค้า: "ลูกค้าที่จดไว้ว่ารอโบนัส" · "ใครบอกว่าแพง" · "หาโน้ต สีขาว" · "ลูกค้าที่รอโบนัส"
   { const t = noteSearchTerm(s); if (t) return { kind: 'notesearch', term: t } }
+  // (v1.0.1657) "สมชายส่งมอบปีไหน เดือนไหน กี่คัน" / "ส่งมอบรายเซลส์" / "เซลส์แต่ละคนส่งมอบปี 2568 กี่คัน" → ส่งมอบรายเซลส์ แยกปี/เดือน
+  { const sd = sellerDlvSpec(s); if (sd) return sd }
   // (v1.0.1557) "รถเตรียมส่งมอบถึงขั้นตอนไหนแล้ว" / "แจ้งประกันหรือยัง" / "ได้เลขรับแจ้งหรือยัง" → ขั้นเตรียมส่งมอบรายคัน
   // (v1.0.1566) ป้ายขาวมาแล้ว แต่ยังไม่แจ้งลูกค้า / ลูกค้ายังไม่มารับ
   if (has(s, /ป้าย(?:ขาว|ทะเบียน)?|ทะเบียน/) && has(s, /แจ้ง\s*ลูกค้า|ลูกค้า.{0,8}(?:มา)?\s*รับ|มา\s*รับ|รับ\s*ป้าย|ยังไม่\s*(?:ได้)?\s*(?:มา)?\s*รับ/) && !has(s, /ราคา|ค่าจด|กี่บาท|เท่าไหร่/)) return { kind: 'plate', notify: true }
@@ -2174,6 +2177,7 @@ export const OPS_LINKS = {
   lowstock: { path: '/dms/stock', label: '🚙 เปิดหน้าสต็อก' },
   forecast: { path: '/dms/color-matrix', label: '📈 เปิดหน้าคาดการณ์สั่งรถ' },
   dlvfc: { path: '/analytics/delivery-forecast', label: '🚚 เปิดหน้าคาดการณ์ส่งมอบ' },
+  sellerdlv: { path: '/analytics/seller-deliveries', label: '🏁 เปิดหน้าส่งมอบรายเซลส์' },
   sboard: { path: '/', label: '🗂 เปิดหน้าภาพรวม (สถานะใบจอง)' },
   waiteta: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   hotbyseller: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },

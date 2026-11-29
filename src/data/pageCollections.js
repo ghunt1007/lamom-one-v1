@@ -414,6 +414,9 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/analytics/delivery-forecast": [],
+ "/analytics/seller-deliveries": [
+  "bookings"
+ ],
  "/finance/tax": [
   "invoices",
   "purchase_orders",
