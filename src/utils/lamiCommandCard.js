@@ -359,7 +359,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   if (!spec) return null
   const [{ listDocs, listAllDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
-  const today = todayBangkok()
+  const today = spec.asOf || todayBangkok() // (v1.0.1672) asOf = สิ้นเดือนที่ถามย้อนหลัง
   const f = companyScopeFilters()
   const vis = await getVisibilityScope().catch(() => null)
   if (!vis) return null
@@ -756,6 +756,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.unassignedAnswer(await (customersPromise || visibleCustomersForCommands()) || [])
   } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth })
   if (!res) return null
+  if (spec.asOf) res = { ...res, text: oq.asOfText(res.text, spec) }
   // (v1.0.1102) ถามเรื่องที่ไม่มีสิทธิ์ดู → ไม่ต้องมีปุ่มเปิดหน้านั้น/ถามต่อเรื่องเดียวกัน
   if (res.locked) return { text: res.text, next: ['ค่าคอมเดือนนี้เท่าไหร่', 'วันนี้มีอะไรบ้าง'] }
   // (v1.0.1103) ไม่เสนอปุ่มถามซ้ำคำถามเดิม

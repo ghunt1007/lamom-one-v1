@@ -135,6 +135,6 @@ export function lineOpsAnswer(kind, o, raw, today, mine, q = '') {
     const live = (raw?.[col] || []).filter(r => r && !r.deleted)
     data[col] = who ? live.filter(r => mine(r, who)) : live
   }
-  const res = d.run(data, o || {}, today, { mine, q })
-  return res && res.text ? res.text : null
+  const res = d.run(data, o || {}, (o && o.asOf) || today, { mine, q })
+  return res && res.text ? oq.asOfText(res.text, o) : null
 }

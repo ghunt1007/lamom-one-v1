@@ -138,3 +138,16 @@ describe('newcust named month (v1.0.1671)', () => {
     expect(t).toContain('ลูกค้าใหม่เดือน ก.ย. 2568 1 คน (01/09/2568–30/09/2568)')
   })
 })
+
+describe('asOf for named past months (v1.0.1672)', () => {
+  it('monthly kinds compute at that month end and relabel', async () => {
+    const { parseOpsSpec, asOfText } = await import('./opsQuestions.js')
+    const o = parseOpsSpec('ใครถอนจองเดือน ก.ย. 2568')
+    expect(o).toMatchObject({ kind: 'withdrawn', asOf: '2025-09-30', asOfLabel: 'เดือน ก.ย. 2568' })
+    expect(parseOpsSpec('ใครถอนจองเดือนนี้').asOf).toBeUndefined()
+    expect(asOfText('ถอนจองเดือนนี้ 1 ใบ', o)).toBe('ถอนจองเดือน ก.ย. 2568 1 ใบ')
+    const { lineOpsAnswer } = await import('../../workers/lineOps.js')
+    const t = lineOpsAnswer('withdrawn', o, { bookings: [{ status: 'ถอนจอง', bookingDate: '2025-09-03', cancelDate: '2025-09-09', custName: 'มานะ' }, { status: 'ถอนจอง', bookingDate: '2026-11-03', cancelDate: '2026-11-09', custName: 'ปิติ' }] }, '2026-11-30', () => true)
+    expect(t).toContain('มานะ'); expect(t).not.toContain('ปิติ'); expect(t).not.toContain('เดือนนี้')
+  })
+})
