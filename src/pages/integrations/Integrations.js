@@ -9,6 +9,7 @@ import { kpi } from '../../utils/kpiCard.js'
 const LINKS = [
   { icon: '⚙️', title: 'ตั้งค่าการเชื่อมต่อ', path: '/integrations/settings', desc: 'เชื่อมต่อ/ตัดการเชื่อม Payment, Messaging, CRM, Accounting, AI, Logistics' },
   { icon: '🔗', title: 'Webhook Builder', path: '/integrations/webhooks', desc: 'สร้าง Webhook รับข้อมูลจาก Platform ภายนอก' },
+  { icon: '🔵', title: 'เว็บดีลเลอร์ DEEPAL', path: '/crm/deepal-portal', desc: 'ซิงก์ใบจองกับ dealer.infinite-automobile.com · คัดลอกข้อมูลไปคีย์ใบจองในเว็บ' },
 ]
 
 export default async function IntegrationsPage(container) {

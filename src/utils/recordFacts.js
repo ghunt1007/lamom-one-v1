@@ -9,6 +9,7 @@ import { carLabel } from './carLabel.js'
 import { mentionedCustomers } from './aiActions.js'
 import { bookingNextStep } from './bookingNext.js'
 import { formatDate } from './format.js'
+import { portalStatusLabel } from './deepalPortal.js'
 
 const STAGE_TH = { lead: 'Lead', pp: 'Prospect (กำลังคุย)', booking: 'จองแล้ว', delivered: 'ส่งมอบแล้ว' }
 const TEMP_TH = { hot: 'ร้อน (พร้อมซื้อ)', warm: 'อุ่น', cold: 'เย็น' }
@@ -42,11 +43,12 @@ export function mentionedBookings(question, bookings = [], max = 3) {
   for (const b of bookings) {
     if (!b || b.deleted) continue
     const no = norm(b.bookingNo)
+    const pno = norm(b.dealerPortalNo)
     const name = norm(b.custName)
     let first = norm(String(b.custName || '').trim().split(/\s+/)[0])
     // (v1.0.1093) คำทั่วไป ("ลูกค้า ทดสอบ" / "คุณ สมชาย") ไม่นับเป็นชื่อ — เดิมถาม "ลูกค้าของฉันมีกี่คน" แล้วดึงใบจองคนชื่อ "ลูกค้า ..." มาตอบ
     if (GENERIC_FIRST.test(first)) first = ''
-    const score = no.length >= 4 && q.includes(no) ? 3 : name.length >= 4 && q.includes(name) ? 2 : first.length >= 3 && q.includes(first) ? 1 : 0
+    const score = (no.length >= 4 && q.includes(no)) || (pno.length >= 4 && q.includes(pno)) ? 3 : name.length >= 4 && q.includes(name) ? 2 : first.length >= 3 && q.includes(first) ? 1 : 0
     if (score) hits.push({ b, score })
   }
   return hits.sort((a, b) => b.score - a.score || String(b.b.bookingDate || '').localeCompare(String(a.b.bookingDate || ''))).slice(0, max).map(h => h.b)
@@ -69,6 +71,8 @@ function bookingLine(b, today) {
   }
   if (b.financeCo) parts.push(`ไฟแนนซ์ ${b.financeCo}`)
   if (b.vin) parts.push('ผูกเลขตัวถังแล้ว')
+  if (b.dealerPortalNo) parts.push(`เว็บดีลเลอร์ DEEPAL ใบ ${b.dealerPortalNo} สถานะ "${portalStatusLabel(b.dealerPortalStatus)}"`)
+  else if (b.dmsBooked === 'Y') parts.push('คีย์ระบบแบรนด์ (DMS) แล้ว')
   if (b.salesName) parts.push(`เซลส์ ${b.salesName}`)
   const next = bookingNextStep(b, today)
   if (next) parts.push(`ขั้นต่อไป: ${next.text}`)

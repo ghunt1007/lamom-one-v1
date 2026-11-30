@@ -68,6 +68,11 @@ export const PAGE_COLLECTIONS = {
   "vehicle_orders",
   "vehicles"
  ],
+ "/crm/deepal-portal": [
+  "bookings",
+  "customers",
+  "org_companies"
+ ],
  "/crm/sales-income": [
   "bookings",
   "customers",

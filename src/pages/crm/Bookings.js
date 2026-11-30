@@ -43,6 +43,7 @@ import { SHEET_COLUMNS, patchForCell, sheetExportRows, sheetFieldList, sheetYesC
 import { renderSheetGrid, deferWhileEditing } from './bookingSheetGrid.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
+import { portalFormText, portalStatusLabel } from '../../utils/deepalPortal.js'
 
 // ── แบรนด์หลักที่ตัวแทนขาย (ตาม LAMOM V8 — S.K. Bangbuathong) ──────────────
 const BRANDS = ['DEEPAL', 'AION', 'OMODA & JAECOO', 'SUZUKI', 'NISSAN']
@@ -619,6 +620,7 @@ export default async function BookingsPage(container) {
             <button class="btn btn-ghost btn-sm pa-more" id="bk-refresh">🔄 รีเฟรช</button>
             <button class="btn btn-ghost btn-sm pa-more" id="bk-eod">📊 สรุปวัน</button>
             <button class="btn btn-ghost btn-sm pa-more" id="bk-export">📥 ส่งออก</button>
+            <button class="btn btn-ghost btn-sm pa-more" id="bk-deepal-portal-btn" title="ซิงก์ใบจองกับเว็บดีลเลอร์ DEEPAL (dealer.infinite-automobile.com)">🔵 เว็บ DEEPAL</button>
             ${canImportExcel ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-import-excel-btn" title="นำเข้าใบจองจากไฟล์ Excel อื่น (ไฟล์ DATA Booking ใช้ปุ่มซิงก์ Sheet ได้เลย)">📤 นำเข้า Excel</button>` : ''}
             ${canFillDeposit ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-fill-deepal-deposit-btn" title="เครื่องมือครั้งเดียว: เติมเงินจอง 4,000 ให้ใบจอง DEEPAL ที่ยังว่าง">🔧 เติมเงินจอง</button>` : ''}
             <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
@@ -668,6 +670,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-wizard-btn').addEventListener('click', () => openWizard())
     document.getElementById('bk-fill-deepal-deposit-btn')?.addEventListener('click', () => fillDeepalDeposit())
     document.getElementById('bk-import-excel-btn')?.addEventListener('click', () => openExcelImport())
+    document.getElementById('bk-deepal-portal-btn')?.addEventListener('click', () => navigate('/crm/deepal-portal'))
     document.getElementById('bk-sheet-reconcile-btn')?.addEventListener('click', () => openSheetReconcile({ onDone: () => loadData() }))
     document.getElementById('bk-datacheck-btn')?.addEventListener('click', () => openDataCheck(dataIssues))
     container.querySelector('.pa-more-btn')?.addEventListener('click', e => e.currentTarget.closest('.page-actions').classList.toggle('pa-open'))
@@ -1524,6 +1527,7 @@ export default async function BookingsPage(container) {
         sec('🚗 รถ') +
         dRow('รุ่น', carLabel(detectBrand(b.brand, b.model) || b.brand, b.model, b.variant) || '-') + dRow('สีนอก / ใน', (b.colorOut || '-') + ' / ' + (b.colorIn || '-')) + dRow('เลขตัวถัง (VIN)', b.vin || '-') + dRow('เลขมอเตอร์', b.motorNo || '-') + dRow('เลขแบต', b.batNo || '-') + dRow('เลขเครื่องยนต์', b.engineNo || '-') + dRow('ป้ายแดง / ป้ายขาว', (b.redPlate || '-') + ' / ' + (b.whitePlate || '-')) +
         (needsBooking(b) ? '<div id="bk-eta" style="margin:4px 0 2px;padding:6px 10px;border-radius:8px;background:var(--surface-2);font-size:0.78rem;overflow-wrap:anywhere">⏳ กำลังดูว่ารถจะมาเมื่อไหร่…</div>' : '') +
+        (detectBrand(b.brand, b.model) === 'DEEPAL' ? dRow('🔵 เว็บดีลเลอร์', b.dealerPortalNo ? b.dealerPortalNo + ' · ' + portalStatusLabel(b.dealerPortalStatus) : (b.dmsBooked === 'Y' ? 'คีย์แล้ว (ยังไม่ซิงก์)' : 'ยังไม่ได้คีย์ — กด 🔵 คัดลอกไปคีย์เว็บ DEEPAL')) : '') +
         sec('💰 การเงิน / ไฟแนนซ์') +
         dRow('ราคารถ', formatCurrency(b.price)) + dRow('เงินจอง', formatCurrency(b.bookingDeposit || 0)) + dRow('เงินดาวน์', formatCurrency(b.down)) +
         (isCash ? dRow('การชำระ', 'ซื้อเงินสด') :
@@ -1582,6 +1586,7 @@ export default async function BookingsPage(container) {
               (b.lineUserId ? '' : '<button class="btn btn-secondary" id="bk-line-link" title="ลูกค้าสแกนครั้งเดียว แล้วรับแจ้งสถานะรถทาง LINE ได้">🔗 ผูก LINE</button>') +
               (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' && b.paymentVerifyStatus !== 'ยืนยันแล้ว' && b.paymentVerifyStatus !== 'รอการเงินยืนยัน'
                 ? '<button class="btn btn-secondary" id="bk-verify-pay" style="color:var(--warning)">💸 แจ้งการเงินตรวจยอด</button>' : '') +
+              (detectBrand(b.brand, b.model) === 'DEEPAL' ? '<button class="btn btn-secondary" id="bk-copy-portal" title="คัดลอกข้อมูลเรียงตามช่องในฟอร์มใบจองของเว็บดีลเลอร์ DEEPAL">🔵 คัดลอกไปคีย์เว็บ DEEPAL</button>' : '') +
               '<button class="btn btn-secondary" id="bk-print">📄 เอกสาร / พิมพ์' + ((b.files || []).length ? ' · 📎' + b.files.length : '') + '</button>' +
               (!isCash ? '<button class="btn btn-secondary" id="bk-finance-btn">🏦 ยื่นไฟแนนซ์</button>' : '') +
               (b.finStatus === 'ไม่ผ่าน' && bookingTotal(b) > 0 ? '<button class="btn btn-secondary" id="bk-replan">💡 แผนผ่อนใหม่</button>' : '') +
@@ -1619,6 +1624,7 @@ export default async function BookingsPage(container) {
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     document.getElementById('bk-print')?.addEventListener('click', () => openBookingDocs(b))
+    document.getElementById('bk-copy-portal')?.addEventListener('click', () => copyText(portalFormText(b), '📋 คัดลอกแล้ว — เปิดเว็บดีลเลอร์ กด New Booking แล้วกรอกตามข้อความนี้', 'คัดลอกไม่สำเร็จ'))
     document.getElementById('bk-next-act')?.addEventListener('click', e => {
       const k = e.currentTarget.dataset.act
       if (k.startsWith('print:')) return printBookingForm(b, k.slice(6))
