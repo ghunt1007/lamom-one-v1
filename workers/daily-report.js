@@ -557,7 +557,7 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
-        if (cmd.type === 'help') reply = LINE_HELP_TEXT
+        if (cmd.type === 'help') reply = lineHelpFor(!!owner && owner === userId)
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
@@ -2679,6 +2679,15 @@ async function logUnknownLine(env, accessToken, text) {
   try { items = JSON.parse(doc.fields?.items?.stringValue || '[]') } catch { items = [] }
   items = [{ q: String(text).slice(0, 120), at: new Date().toISOString() }, ...items].slice(0, 50)
   await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ fields: { items: { stringValue: JSON.stringify(items) }, updatedAt: { timestampValue: new Date().toISOString() } } }) })
+}
+// (v1.0.1684) เซลส์ไม่ต้องเห็นหมวด "เจ้าของ" (คำสั่งเหล่านั้นตอบเฉพาะเจ้าของ) — ตัดตั้งแต่หัว 👑 ถึงบรรทัดว่างถัดไป
+export function lineHelpFor(isOwner) {
+  if (isOwner) return LINE_HELP_TEXT
+  const lines = LINE_HELP_TEXT.split('\n')
+  const i = lines.findIndex(l => l.startsWith('👑'))
+  if (i < 0) return LINE_HELP_TEXT
+  let j = i; while (j < lines.length && lines[j] !== '') j++
+  return [...lines.slice(0, i), ...lines.slice(j + 1)].join('\n')
 }
 // (v1.0.1683) รายชื่อเซลส์ที่ลงทะเบียน LINE แล้ว/ยัง · active = มีใบจองหรือได้ลูกค้าใหม่ใน 90 วัน (นับจากชื่อในข้อมูลจริง)
 export function lineRegsText(targets = [], rows = [], today) {
