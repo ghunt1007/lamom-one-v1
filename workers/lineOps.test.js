@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
+import { LINE_HELP_TEXT, parseLineCommand } from './daily-report.js'
 
 describe('LINE_OPS', () => {
   it('every kind answers on empty and on sample data without throwing', () => {
@@ -27,5 +28,11 @@ describe('LINE_OPS', () => {
     }
     const t = lineOpsAnswer('apptday', { day: 'tomorrow', who: 'วิภา' }, raw, '2026-11-30', () => true, 'วิภามีนัดอะไรพรุ่งนี้')
     expect(t).toContain('วิภา'); expect(t).toContain('1 นัด'); expect(t).not.toContain('วีระ'); expect(t).toContain('อีก 1 ราย')
+  })
+  it('every quoted example in the LINE help gets an answer, not silence (v1.0.1667)', () => {
+    const qs = [...LINE_HELP_TEXT.matchAll(/"([^"]+)"/g)].map(m => m[1])
+    expect(qs.length).toBeGreaterThan(8)
+    for (const q of qs) expect(parseLineCommand(q).type, q).not.toBe('none')
+    for (const q of ['กำไรเดือนนี้', 'ค่าใช้จ่ายเดือนนี้', 'เงินเดือนรวมเดือนนี้', 'ค่าการตลาดเดือนนี้', 'ใบจองที่ข้อมูลไม่ครบ']) expect(parseLineCommand(q).type, q).toBe('ops')
   })
 })
