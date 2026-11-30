@@ -862,6 +862,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'lineregs') {
+      // (v1.0.1683) เจ้าของ: เซลส์คนไหนลงทะเบียนรับงาน 9 โมงทาง LINE แล้ว/ยัง (เทียบกับเซลส์ที่มีใบจอง/ลูกค้าใน 90 วัน)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const [targets, bs, cs] = await Promise.all([
+            runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']),
+            runQuery(env, accessToken, 'bookings', null, null, 5000, ['salesName', 'bookingDate', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'createdAt', 'deleted']),
+          ])
+          reply = clipLine(lineRegsText(targets, [...bs, ...cs], todayBangkok()))
+        } catch { reply = '⚠️ ดึงรายชื่อไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'sellerbrief') {
       // (v1.0.1681) เจ้าของถามถึงเซลส์รายคน — ยอดเดือนนี้ / งานค้าง ของคนนั้น · เซลส์ถามถึงตัวเองได้ ถามคนอื่น = 🔒
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1162,6 +1175,8 @@ async function handleLineWebhook(request, env, cors) {
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
+  // (v1.0.1683) ถามสถานะการลงทะเบียน "ใครยังไม่ลงทะเบียน" / "ลงทะเบียนครบยัง" → รายชื่อ (เดิม "ลงทะเบียนครบยัง" = ลงทะเบียนชื่อ "ครบยัง")
+  if (/ลง\s*ทะเบียน/.test(t) && (/ใคร|กี่\s*คน|ครบ|บ้าง|หรือ\s*ยัง|รึ\s*ยัง|ยัง\s*ไม่/.test(t) && !/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*[^\s]+\s+[^\s]+$/i.test(t))) return { type: 'lineregs' }
   const m = t.match(/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*(.+)$/i)
   if (m && m[1].trim()) return { type: 'register', name: m[1].trim().slice(0, 60) }
   if (/^(?:ยกเลิก|unregister)$/i.test(t)) return { type: 'unregister' }
@@ -2664,6 +2679,26 @@ async function logUnknownLine(env, accessToken, text) {
   try { items = JSON.parse(doc.fields?.items?.stringValue || '[]') } catch { items = [] }
   items = [{ q: String(text).slice(0, 120), at: new Date().toISOString() }, ...items].slice(0, 50)
   await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ fields: { items: { stringValue: JSON.stringify(items) }, updatedAt: { timestampValue: new Date().toISOString() } } }) })
+}
+// (v1.0.1683) รายชื่อเซลส์ที่ลงทะเบียน LINE แล้ว/ยัง · active = มีใบจองหรือได้ลูกค้าใหม่ใน 90 วัน (นับจากชื่อในข้อมูลจริง)
+export function lineRegsText(targets = [], rows = [], today) {
+  const since = new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10)
+  const reg = [...new Set((targets || []).map(x => String(x?.name || '').trim()).filter(Boolean))]
+  const regKeys = new Set(reg.map(normSalesName))
+  const active = new Map()
+  for (const r of rows || []) {
+    if (!r || r.deleted) continue
+    const n = String(r.salesName || r.assignedTo || '').trim()
+    const d = String(r.bookingDate || (typeof r.createdAt === 'string' ? r.createdAt : '') || '').slice(0, 10)
+    if (!n || !d || d < since) continue
+    const k = normSalesName(n)
+    if (k && !active.has(k)) active.set(k, n)
+  }
+  const missing = [...active.entries()].filter(([k]) => !regKeys.has(k)).map(([, n]) => n)
+  const lines = [`📲 ลงทะเบียน LINE รับงาน 9 โมงแล้ว ${reg.length} คน${reg.length ? ': ' + reg.slice(0, 20).join(', ') : ''}`]
+  if (missing.length) lines.push(`⬜ ยังไม่ลงทะเบียน ${missing.length} คน (มีใบจอง/ลูกค้าใน 90 วัน): ${missing.slice(0, 20).join(', ')}`, '💡 ให้เซลส์เพิ่มเพื่อน LINE นี้แล้วพิมพ์ "ลงทะเบียน ชื่อตัวเอง" (ชื่อให้ตรงกับในแอป)')
+  else if (active.size) lines.push('✅ เซลส์ที่มีงานใน 90 วันลงทะเบียนครบแล้ว')
+  return lines.join('\n')
 }
 // LINE ของเซลส์แต่ละคน: collection line_sales_targets/{userId} = { name, userId }
 async function writeSalesTarget(env, accessToken, userId, name) {
