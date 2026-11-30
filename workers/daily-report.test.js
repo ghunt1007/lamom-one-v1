@@ -2283,3 +2283,12 @@ describe('LINE lead-source/back/absence aliases (v1.0.1697)', () => {
     expect(parseLineCommand('ลูกค้าเก่ากลับมา')).toMatchObject({ type: 'ops', kind: 'back' })
   })
 })
+
+describe('LINE withdrawn month phrasing (v1.0.1698)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ถอนจองเดือนนี้')).toMatchObject({ type: 'ops', kind: 'withdrawn', spec: { prev: false } })
+    expect(parseLineCommand('ยกเลิกจองเดือนที่แล้ว')).toMatchObject({ type: 'ops', kind: 'withdrawn', spec: { prev: true } })
+    expect(parseLineCommand('ถอนจอง')).toEqual({ type: 'refund' })
+  })
+})
