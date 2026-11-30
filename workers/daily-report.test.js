@@ -2292,3 +2292,15 @@ describe('LINE withdrawn month phrasing (v1.0.1698)', () => {
     expect(parseLineCommand('ถอนจอง')).toEqual({ type: 'refund' })
   })
 })
+
+describe('LINE per-customer status questions (v1.0.1699)', () => {
+  it('maps to find, not for self/generic words', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('สมชายถึงไหนแล้ว')).toEqual({ type: 'find', q: 'สมชาย' })
+    expect(parseLineCommand('รถของสมชายมาหรือยัง')).toEqual({ type: 'find', q: 'สมชาย' })
+    expect(parseLineCommand('081-234-5678 จองหรือยัง')).toEqual({ type: 'find', q: '0812345678' })
+    expect(parseLineCommand('BK-1028 ถึงไหนแล้ว')).toEqual({ type: 'find', q: 'BK-1028' })
+    expect(parseLineCommand('รถของฉันมาหรือยัง').type).not.toBe('find')
+    expect(parseLineCommand('ใบจองถึงไหนแล้ว').type).not.toBe('find')
+  })
+})
