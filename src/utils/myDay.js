@@ -3,7 +3,8 @@ import { carOf } from './carLabel.js'
 // workers/daily-report.js: Lead ไม่ได้ติดตามเกิน 3 วัน, Follow-up ถึงกำหนด/เลยกำหนด, ส่งมอบแล้วยังไม่กรอกรายได้,
 // ใบจองค้างเกิน 14 วัน) + นัดส่งมอบ 7 วันข้างหน้า และ Lead ใหม่วันนี้ — ฟังก์ชันล้วน ไม่แตะฐานข้อมูล เทสได้
 import { toDate } from './format.js'
-import { DELIVERED_STATUSES, needsIncome } from './deliveryIncome.js'
+import { DELIVERED_STATUSES } from './bookingStatus.js'
+import { needsIncome } from './salesIncome.js'
 import { usedSteps, stepStatus, lateSteps, PREP_STEPS, afterDeliveryRows } from './deliveryPrep.js'
 import { classifyLostReason } from './lostReason.js'
 import { isFinancePassed } from './finance.js'

@@ -11,6 +11,7 @@ import { salesRowsFromBookings } from '../src/utils/salesRows.js'
 import { modelFunnel, modelFunnelText, modelInterestText } from '../src/utils/modelFunnel.js'
 import { spendSummary, accountResults } from '../src/utils/socialAccounts.js'
 import { knownPeopleNames } from '../src/utils/bookingDataCheck.js'
+import { eventMetrics } from '../src/utils/marketingEvents.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
@@ -120,6 +121,7 @@ export const LINE_OPS = {
     return oq.payrollAnswer(d.payroll_records.filter(r => r.month === month), { month, label: o.prev ? 'เดือนก่อน' : 'เดือนนี้' })
   } },
   datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
+  eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
   testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next }) },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }
