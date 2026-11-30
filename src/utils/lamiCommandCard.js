@@ -245,6 +245,7 @@ export async function loadAheadBrief(q, customersPromise) {
 // นับเฉพาะใบจองของเซลส์ที่ผู้ใช้มองเห็น (ตัวเอง + ลูกทีม · แอดมิน/เจ้าของ = ทั้งโชว์รูม)
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
+  q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
   // (v1.0.1670) ระบุชื่อเดือน "ยอดจองตุลาคม" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น (แบบเดียวกับเดือนก่อน)
   const named = !mb.isPrevMonthQuestion(q) ? mb.namedMonthEnd(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) : null
   const past = !!named || mb.isPrevMonthQuestion(q)

@@ -165,3 +165,15 @@ describe('named month: income + test drives (v1.0.1673)', () => {
     expect(parseLineCommand('ทดลองขับพรุ่งนี้')).toEqual({ type: 'testdrive', day: 'tomorrow' })
   })
 })
+
+describe('current month by name (v1.0.1674)', () => {
+  it('"ยอด <this month>" = this month brief', async () => {
+    const { currentMonthAsk } = await import('./monthBrief.js')
+    expect(currentMonthAsk('ยอด ต.ค.', '2026-10-15')).toBe('ยอด เดือนนี้')
+    expect(currentMonthAsk('ยอด ก.ย.', '2026-10-15')).toBe(null)
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const { parseLineCommand } = await import('../../workers/daily-report.js')
+    expect(parseLineCommand('ยอด ' + TH_MONTHS_[+today.slice(5, 7) - 1])).toEqual({ type: 'mystats' })
+  })
+})
+const TH_MONTHS_ = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
