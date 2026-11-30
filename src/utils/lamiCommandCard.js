@@ -360,6 +360,8 @@ export async function loadQuoteAnswer(q) {
 
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
+const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
+  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice'])
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
@@ -370,7 +372,21 @@ export async function loadOpsAnswer(q, customersPromise) {
   const f = companyScopeFilters()
   const vis = await getVisibilityScope().catch(() => null)
   if (!vis) return null
-  const mine = (name, rec) => scopeIncludesRecord(vis, name, rec)
+  let mine = (name, rec) => scopeIncludesRecord(vis, name, rec)
+  // (v1.0.1678) ถามเจาะชื่อเซลส์ "ลูกค้า hot ของวิภา" / "วิภามีใครถอนจอง" → เฉพาะของคนนั้น (ภายในสิทธิ์ที่เห็น) · เดิมได้ของทุกคน
+  let sellerHead = ''
+  if (SELLER_FILTER_KINDS.has(spec.kind)) {
+    try {
+      const [{ getSalesStaff }, { findSeller }, { normName }] = await Promise.all([import('../data/masterData.js'), import('./monthBrief.js'), import('../core/hierarchy.js')])
+      const seller = findSeller(q, getSalesStaff() || [])
+      if (seller) {
+        const k = normName(seller), w = normName(seller.split(/\s+/)[0]), base = mine
+        const same = n => { const x = normName(n); return !!x && (x === k || x === w || (x.length >= 2 && k.startsWith(x))) }
+        mine = (name, rec) => base(name, rec) && same(name)
+        sellerHead = `👤 ${seller}\n`
+      }
+    } catch { /* ไม่มีรายชื่อเซลส์ → ตอบแบบเดิม */ }
+  }
   let res
   if (spec.kind === 'aiteam') {
     const [{ loadAgentBoard }, { agentsSummary }] = await Promise.all([import('./aiAgentsLoad.js'), import('./aiAgents.js')])
@@ -764,6 +780,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth })
   if (!res) return null
   if (spec.asOf) res = { ...res, text: oq.asOfText(res.text, spec) }
+  if (sellerHead && !res.locked) res = { ...res, text: sellerHead + res.text }
   // (v1.0.1102) ถามเรื่องที่ไม่มีสิทธิ์ดู → ไม่ต้องมีปุ่มเปิดหน้านั้น/ถามต่อเรื่องเดียวกัน
   if (res.locked) return { text: res.text, next: ['ค่าคอมเดือนนี้เท่าไหร่', 'วันนี้มีอะไรบ้าง'] }
   // (v1.0.1103) ไม่เสนอปุ่มถามซ้ำคำถามเดิม
