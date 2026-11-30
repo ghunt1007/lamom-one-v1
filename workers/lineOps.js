@@ -8,6 +8,9 @@ import { findSeller } from '../src/utils/monthBrief.js'
 import { opexEntries } from '../src/utils/opex.js'
 import { saleCost } from '../src/utils/saleCost.js'
 import { salesRowsFromBookings } from '../src/utils/salesRows.js'
+import { modelFunnel, modelFunnelText, modelInterestText } from '../src/utils/modelFunnel.js'
+import { spendSummary, accountResults } from '../src/utils/socialAccounts.js'
+import { knownPeopleNames } from '../src/utils/bookingDataCheck.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
@@ -100,6 +103,24 @@ export const LINE_OPS = {
   dup: { cols: C, run: d => oq.dupAnswer(d.customers) },
   nomodel: { cols: C, run: d => oq.noModelAnswer(d.customers) },
   custbyseller: { cols: C, run: d => oq.custBySellerAnswer(d.customers) },
+  // (v1.0.1666) รุ่นที่ขายยาก/ถามเยอะ · บูธที่ได้ลีดเยอะ · ของเจ้าของ: ค่าการตลาด, เงินเดือน, ตรวจข้อมูลใบจอง
+  modelfunnel: { cols: C, run: (d, o, today) => {
+    if (o.period) {
+      const first = today.slice(0, 7) + '-01'
+      const from = o.period === 'today' ? today : o.period === 'week' ? oq.addDaysIso(today, -6) : o.period === 'prevmonth' ? oq.addDaysIso(first, -1).slice(0, 7) + '-01' : first
+      const to = o.period === 'prevmonth' ? oq.addDaysIso(first, -1) : today
+      return modelInterestText(d.customers, { fromYmd: from, toYmd: to, label: { today: 'วันนี้', week: 'ใน 7 วัน', prevmonth: 'เดือนก่อน', month: 'เดือนนี้' }[o.period] })
+    }
+    const r = modelFunnel(d.customers); return { n: r ? r.n : 0, text: modelFunnelText(r) }
+  } },
+  mktspend: { cols: { social_channels: null, marketing_events: null, customers: null }, ownerOnly: true, run: (d, o, today) => oq.mktSpendAnswer({ accounts: d.social_channels, events: d.marketing_events, customers: d.customers, today, prev: o.prev, spendSummary, accountResults }) },
+  payroll: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => {
+    const [y, m] = today.slice(0, 7).split('-').map(Number)
+    const month = o.prev ? `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}` : today.slice(0, 7)
+    return oq.payrollAnswer(d.payroll_records.filter(r => r.month === month), { month, label: o.prev ? 'เดือนก่อน' : 'เดือนนี้' })
+  } },
+  datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
+  testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next }) },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }
 
