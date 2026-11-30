@@ -10,6 +10,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
 import { callLink } from '../../utils/callLink.js'
+import { warrantyRows } from '../../utils/warrantyRows.js'
 
 const WARRANTY_STATUS = {
   active:   { label: 'มีผล', color: 'success' },
@@ -43,8 +44,6 @@ const MFG_CLAIM_STATUS = {
 function addDays(d, n) { const dt = new Date(d); dt.setDate(dt.getDate() + n); return dt }
 const daysLeft = endDate => daysFromToday(endDate)
 
-const EV_BRANDS = ['BYD', 'MG', 'Neta', 'ORA', 'AION', 'Tesla', 'Ora', 'DEEPAL']
-function addYears(d, y) { const dt = new Date(d); dt.setFullYear(dt.getFullYear() + y); return dt.toISOString().slice(0, 10) }
 
 // ดึงประกันจริงทั้งหมด (บันทึกไว้จริง + คำนวณสดจากใบจองที่ส่งมอบแล้วแต่ยังไม่มีเอกสารประกันของตัวเอง) — เดิม
 // อยู่ในตัว WarrantyManagementPage() เท่านั้น แยกออกมาเป็น export ระดับโมดูล (v1.0.359) เพื่อให้
@@ -52,25 +51,11 @@ function addYears(d, y) { const dt = new Date(d); dt.setFullYear(dt.getFullYear(
 // ใครเขียนจริงอีกต่อไป (เดิมเป็นข้อมูล seed ตายตัว ไม่ sync กับใบจองจริงเลยเหมือนไฟล์นี้ทำอยู่แล้ว)
 export async function loadWarranties() {
   const stored = await listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
-  let virtual = []
+  let bookings = []
   try {
-    const bookings = await listDocs('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
-    virtual = bookings.filter(b => !stored.some(s => s.sourceBookingId === b.id)).map(b => {
-      const startDate = (b.actualDeliveryDate || b.deliveryDate || b.updatedAt?.toDate?.()?.toISOString() || '').slice(0, 10)
-      const isEV = EV_BRANDS.some(br => (b.brand || '').includes(br))
-      return {
-        id: 'W-' + b.id, customerId: b.id, sourceBookingId: b.id,
-        customerName: b.custName || 'ลูกค้า', phone: b.phone || '',
-        vehiclePlate: b.plate || '', brand: b.brand || '', model: b.model || '',
-        year: new Date(startDate || new Date()).getFullYear(), vin: b.vin || '',
-        type: 'factory', startDate, endDate: startDate ? addYears(startDate, 3) : '',
-        km: 100000, status: 'active',
-        notes: 'รับประกันโรงงาน 3 ปี' + (isEV ? ' / แบตเตอรี่ 8 ปี' : ''),
-        _source: 'booking',
-      }
-    })
+    bookings = await listDocs('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
   } catch (e) {}
-  return [...stored, ...virtual]
+  return warrantyRows(stored, bookings)
 }
 
 // บันทึกการแก้ไข/เพิ่มเติมประกัน — ถ้าเป็นประกัน "virtual" (คำนวณสดจากใบจอง ยังไม่มีเอกสารจริง) จะสร้างเอกสาร

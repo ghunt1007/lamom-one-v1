@@ -12,6 +12,7 @@ import { modelFunnel, modelFunnelText, modelInterestText } from '../src/utils/mo
 import { spendSummary, accountResults } from '../src/utils/socialAccounts.js'
 import { knownPeopleNames } from '../src/utils/bookingDataCheck.js'
 import { eventMetrics } from '../src/utils/marketingEvents.js'
+import { warrantyRows } from '../src/utils/warrantyRows.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
@@ -123,6 +124,12 @@ export const LINE_OPS = {
   datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
   eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
   testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next }) },
+  // (v1.0.1687) รับประกันรถใกล้หมด — เอกสารจริง + คำนวณจากใบจองส่งมอบแล้ว (เซลส์เห็นเฉพาะรถที่ตัวเองขาย)
+  warranty: { cols: { vehicle_warranties: null, bookings: 'salesName' }, run: (d, o, today, ctx) => {
+    const ids = new Set(d.bookings.map(b => b.id))
+    const stored = d.vehicle_warranties.filter(w => !w.sourceBookingId || ids.has(w.sourceBookingId) || ctx.mine(w, 'salesName'))
+    return oq.warrantyAnswer(warrantyRows(stored, d.bookings), { today, range: o.range })
+  } },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }
 
