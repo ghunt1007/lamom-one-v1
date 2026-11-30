@@ -2249,3 +2249,15 @@ describe('LINE call list (v1.0.1694)', () => {
     expect(callListLineText({ customers: [], followups: [], today: '2026-11-30' })).toContain('ไม่มีลูกค้าที่ต้องโทร')
   })
 })
+
+describe('LINE board/goal aliases (v1.0.1695)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ใครทำยอดได้ดีสุด')).toEqual({ type: 'board' })
+    expect(parseLineCommand('ใครขายได้เยอะสุด')).toEqual({ type: 'board' })
+    expect(parseLineCommand('เป้าทีม')).toEqual({ type: 'mystats' })
+    expect(parseLineCommand('ยอดเทียบเป้า').type).not.toBe('sellerbrief')
+    expect(parseLineCommand('ใครมีงานค้างเยอะสุด')).toEqual({ type: 'tasks' })
+    expect(parseLineCommand('สรุปวิภา')).toMatchObject({ type: 'sellerbrief', who: 'วิภา' })
+  })
+})
