@@ -88,6 +88,17 @@ function canOpenPath(path) {
   return hasModuleAccess(u.role, getModuleForPath(path)?.key, u.extraGrants)
 }
 
+// (v1.0.1660) ลิงก์จาก LINE "…/?lami=คำถาม" → หลังล็อกอินเปิด LAMI แล้วถามให้เลย (เก็บไว้ก่อน เผื่อต้องผ่านหน้าล็อกอิน)
+try {
+  const lq = new URLSearchParams(window.location.search).get('lami')
+  if (lq) { sessionStorage.setItem('lami_pending', lq.slice(0, 200)); const u = new URL(window.location.href); u.searchParams.delete('lami'); window.history.replaceState({}, '', u.pathname + u.search + u.hash) }
+} catch { /* ไม่มี sessionStorage ก็แค่ไม่ถามอัตโนมัติ */ }
+function askPendingLami() {
+  let q = ''
+  try { q = sessionStorage.getItem('lami_pending') || ''; sessionStorage.removeItem('lami_pending') } catch { q = '' }
+  if (q) setTimeout(() => import('./utils/lamiPanel.js').then(mod => { mod.closeLamiPanel(); mod.openLamiPanel({ navigate })?.ask(q) }).catch(() => {}), 600)
+}
+
 async function bootstrapShell() {
   // (v1.0.1005) ฐานข้อมูลรุ่นรถ (~245 KB) โหลดแบบ dynamic import หลังล็อกอิน — หน้า Login ไม่ต้องดาวน์โหลดก่อน
   // seed demo data (lazy chunk) + โหลด vehicle catalog overrides + master data ให้เสร็จก่อน initRouter — กัน race หน้าแรกอ่านข้อมูลว่าง
@@ -129,6 +140,7 @@ async function bootstrapShell() {
 
   BottomNav(app)
   initRouter(main)
+  askPendingLami()
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
