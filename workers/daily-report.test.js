@@ -2219,3 +2219,14 @@ describe('LINE find/stuck aliases (v1.0.1692)', () => {
     expect(parseLineCommand('ใบจองไหนค้างนานสุด')).toMatchObject({ type: 'ops', kind: 'cancelrisk' })
   })
 })
+
+describe('LINE rates + promo alias (v1.0.1693)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('มีโปรอะไรบ้าง')).toEqual({ type: 'promo', q: '' })
+    expect(parseLineCommand('ดอกเบี้ยเท่าไหร่')).toEqual({ type: 'rates' })
+    expect(parseLineCommand('เรทไฟแนนซ์')).toEqual({ type: 'rates' })
+    expect(parseLineCommand('ไฟแนนซ์ไหนอนุมัติเยอะสุด')).toMatchObject({ kind: 'finbank' })
+    expect(parseLineCommand('ไฟแนนซ์')).toEqual({ type: 'finwait' })
+  })
+})

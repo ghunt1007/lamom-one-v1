@@ -62,6 +62,7 @@ import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
+import { isRateQuestion, ratesAnswer } from '../src/utils/payQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -864,6 +865,16 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'rates') {
+      // (v1.0.1693) เรทดอกเบี้ยไฟแนนซ์ที่ตั้งไว้ในหน้าคำนวณค่างวด (ไม่มี = บอกตรงๆ ไม่เดาเรท) · เฉพาะทีมงาน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const banks = (await runQuery(env, accessToken, 'finance_banks', null, null, 50, null)).filter(b => b && !b.deleted)
+          reply = clipLine(ratesAnswer(banks).replace(/LAMI จะตอบ/g, 'LAMI/LINE จะตอบ') + appPageLine(env, '/finance/loan-calc', 'คำนวณค่างวดในแอป'))
+        } catch { reply = '⚠️ ดึงเรทไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'quote') {
       // (v1.0.1690) ใบเสนอราคาค้าง/ใกล้หมดอายุ — เจ้าของเห็นทั้งโชว์รูม (ระบุชื่อเซลส์ได้) · เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1208,6 +1219,7 @@ export function parseLineCommand(text) {
   const t = String(text || '').trim()
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
+  if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
   // (v1.0.1683) ถามสถานะการลงทะเบียน "ใครยังไม่ลงทะเบียน" / "ลงทะเบียนครบยัง" → รายชื่อ (เดิม "ลงทะเบียนครบยัง" = ลงทะเบียนชื่อ "ครบยัง")
   if (/ลง\s*ทะเบียน/.test(t) && (/ใคร|กี่\s*คน|ครบ|บ้าง|หรือ\s*ยัง|รึ\s*ยัง|ยัง\s*ไม่/.test(t) && !/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*[^\s]+\s+[^\s]+$/i.test(t))) return { type: 'lineregs' }
   const m = t.match(/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*(.+)$/i)
@@ -1416,6 +1428,8 @@ export function parseLineCommand(text) {
     const sm = t.match(/^(?:ค่าคอม|คอมมิชชั่น|ยอดจอง|ยอดขาย|ยอดส่งมอบ)\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*ได้\s*(?:ค่าคอม|คอม)\s*(?:เท่าไหร่|เท่าไร|กี่บาท)?$/)
     if (sm && !/^(?:ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|ปี|ฉัน|ผม|หนู|เรา|ทุกคน)/.test(sm[1])) return { type: 'sellerbrief', what: 'stats', who: sm[1], q: t }
     if (/^ใบจอง(?:ใบ)?(?:ไหน|ที่)?ค้าง(?:อยู่)?(?:นาน(?:ที่)?สุด|นาน(?:ๆ)?(?:บ้าง)?|บ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'ops', kind: 'cancelrisk', spec: {}, q: t }
+    if (/^(?:มี|ตอนนี้มี|เดือนนี้มี)?(?:โปร|โปรโมชั่น|โปรโมชัน|แคมเปญ)(?:อะไร|ไร)?(?:บ้าง|มั้ย|ไหม)(?:ครับ|คะ|ค่ะ)?$|^(?:โปร|โปรโมชั่น)มีอะไรบ้าง$/.test(z)) return { type: 'promo', q: '' }
+    if (isRateQuestion(t)) return { type: 'rates' }
     // ใบเสนอราคา: ค้าง/ใกล้หมดอายุ/ยังไม่ส่ง (สูตรเดียวกับ LAMI · utils/quoteQuestions.js)
     const qs = /ใบ\s*เสนอ|quotation/i.test(t) && !/ยัง\s*ไม่\s*(?:มี|ได้\s*(?:ทำ|ออก))\s*ใบ\s*เสนอ/.test(t) ? parseQuoteSpec(t) : null
     if (qs) return { type: 'quote', spec: qs, q: t }
