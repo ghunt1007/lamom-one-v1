@@ -68,3 +68,14 @@ describe('LINE sellerdlv', () => {
     expect(parseLineCommand('ส่งมอบเดือนนี้กี่คัน').type).not.toBe('sellerdlv')
   })
 })
+
+describe('LINE period questions', () => {
+  it('answers year/quarter/month totals', () => {
+    expect(parseLineCommand('ปีนี้ส่งมอบไปแล้วกี่คัน')).toEqual({ type: 'period', period: 'year', prev: false })
+    expect(parseLineCommand('ยอดไตรมาสนี้')).toMatchObject({ type: 'period', period: 'quarter' })
+    expect(parseLineCommand('ปีที่แล้วขายได้กี่คัน')).toMatchObject({ type: 'period', prev: true })
+    expect(parseLineCommand('ยอดส่งมอบปี 2568')).toMatchObject({ type: 'period' })
+    expect(parseLineCommand('เดือนนี้ส่งมอบกี่คัน')).toEqual({ type: 'mystats' })
+    expect(parseLineCommand('สมชายส่งมอบปี 2568 กี่คัน')).toMatchObject({ type: 'sellerdlv' })
+  })
+})
