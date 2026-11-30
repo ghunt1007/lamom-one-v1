@@ -103,3 +103,27 @@ describe('LINE metachat (v1.0.1689)', () => {
     expect(lineOpsAnswer('metachat', {}, {}, '2026-11-30', () => true)).toContain('Facebook/IG')
   })
 })
+
+describe('LINE hotlist + aliases (v1.0.1691)', () => {
+  it('lists HOT not-booked customers, quietest first; seller sees own', async () => {
+    const { lineOpsAnswer } = await import('./lineOps.js')
+    const raw = { customers: [
+      { id: 'c1', firstName: 'ก', temperature: 'hot', assignedTo: 'สมชาย', lastContactAt: '2026-11-25' },
+      { id: 'c2', firstName: 'ข', temperature: 'hot', assignedTo: 'วิภา', lastContactAt: '2026-11-10' },
+      { id: 'c3', firstName: 'ค', temperature: 'hot', assignedTo: 'สมชาย', bookingId: 'b1' },
+      { id: 'c4', firstName: 'ง', temperature: 'warm', assignedTo: 'สมชาย' },
+    ] }
+    const all = lineOpsAnswer('hotlist', {}, raw, '2026-11-30', () => true)
+    expect(all).toContain('2 คน'); expect(all.indexOf('• ข')).toBeLessThan(all.indexOf('• ก')); expect(all).toContain('20 วันก่อน')
+    const mine = lineOpsAnswer('hotlist', {}, raw, '2026-11-30', (r, who) => r[who] === 'สมชาย')
+    expect(mine).toContain('1 คน'); expect(mine).not.toContain('• ข')
+  })
+  it('parses seller commission/booking questions', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ค่าคอมของวิภา')).toMatchObject({ type: 'sellerbrief', who: 'วิภา' })
+    expect(parseLineCommand('วิภาได้ค่าคอมเท่าไหร่')).toMatchObject({ type: 'sellerbrief', who: 'วิภา' })
+    expect(parseLineCommand('ค่าคอมของฉัน')).toEqual({ type: 'mystats' })
+    expect(parseLineCommand('ใครยังไม่ได้ป้าย')).toEqual({ type: 'plate' })
+    expect(parseLineCommand('ลูกค้ายังไม่ได้รับรถ')).toEqual({ type: 'deliveries' })
+  })
+})

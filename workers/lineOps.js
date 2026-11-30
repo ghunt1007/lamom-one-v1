@@ -130,6 +130,7 @@ export const LINE_OPS = {
     const stored = d.vehicle_warranties.filter(w => !w.sourceBookingId || ids.has(w.sourceBookingId) || ctx.mine(w, 'salesName'))
     return oq.warrantyAnswer(warrantyRows(stored, d.bookings), { today, range: o.range })
   } },
+  hotlist: { cols: C, run: (d, o, today) => oq.hotListAnswer(d.customers, { today }) },
   metachat: { cols: {}, run: () => oq.metaChatAnswer() },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }
