@@ -115,3 +115,16 @@ describe('dlvMonthSpec / dlvMonthText (v1.0.1669)', () => {
     expect(parseLineCommand('ใครส่งมอบรถเดือนนี้บ้าง').type).toBe('ops')
   })
 })
+
+describe('namedMonthEnd (v1.0.1670)', () => {
+  it('past named month questions → month end; this month / not a month question → null', async () => {
+    const { namedMonthEnd } = await import('./monthBrief.js')
+    expect(namedMonthEnd('ยอดจองตุลาคม', '2026-11-30')).toBe('2026-10-31')
+    expect(namedMonthEnd('ตุลาคมขายได้กี่คัน', '2026-11-30')).toBe('2026-10-31')
+    expect(namedMonthEnd('ยอด ก.ย. 2568', '2026-11-30')).toBe('2025-09-30')
+    expect(namedMonthEnd('ยอดธันวาคม', '2026-11-30')).toBe('2025-12-31')
+    expect(namedMonthEnd('ยอดพฤศจิกายน', '2026-11-30')).toBe(null)
+    expect(namedMonthEnd('ลูกค้าใหม่เดือนตุลาคม', '2026-11-30')).toBe(null)
+    expect(namedMonthEnd('ยอดเดือนนี้', '2026-11-30')).toBe(null)
+  })
+})

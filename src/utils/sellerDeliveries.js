@@ -83,16 +83,24 @@ export function sellerDeliveriesText(bookings = [], { seller = '', year = null }
 // เดือนที่ระบุชื่อ/เลขเท่านั้น ("เดือนนี้/เดือนที่แล้ว" ใช้สรุปยอดเดือนเดิม) · ไม่ระบุปี = ครั้งล่าสุดที่ผ่านมา (เดือนที่ยังไม่ถึงปีนี้ = ปีที่แล้ว)
 const MONTH_RE = [/มกรา|ม\.\s*ค\./, /กุมภา|ก\.\s*พ\./, /มีนา|มี\.\s*ค\./, /เมษา|เม\.\s*ย\./, /พฤษภา|พ\.\s*ค\./, /มิถุนา|มิ\.\s*ย\./,
   /กรกฎา|ก\.\s*ค\./, /สิงหา|ส\.\s*ค\./, /กันยา|ก\.\s*ย\./, /ตุลา|ต\.\s*ค\./, /พฤศจิกา|พ\.\s*ย\./, /ธันวา|ธ\.\s*ค\./]
-export function dlvMonthSpec(s, today = ymdBangkok(new Date())) {
+// (v1.0.1670) หาเดือนที่ระบุในข้อความ → { year, month, rest(ข้อความที่แทนเดือนด้วย "เดือนนี้") } · ไม่มี = null
+const MONTH_WORD = /(?:เดือน\s*)?(?:(?:มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา)(?:คม|ยน|พันธ์)?|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\.\s*(?:ค|พ|ย)\.)|เดือน\s*(?:ที่\s*)?\d{1,2}(?!\d)/
+export function monthMention(s, today = ymdBangkok(new Date())) {
   s = String(s || '')
-  if (!/ส่ง\s*มอบ|ออก\s*รถ/.test(s) || /คาดการณ์|พยากรณ์|คาดว่า|น่าจะ|ทันเป้า|นัด|เดือน\s*หน้า|เตรียม|ค้าง|ยัง\s*ไม่|ขาด|ล่าช้า|ปี\s*หน้า/.test(s)) return null
   let month = MONTH_RE.findIndex(re => re.test(s))
   if (month < 0) { const n = s.match(/เดือน\s*(?:ที่\s*)?(\d{1,2})(?!\d)/); if (n && +n[1] >= 1 && +n[1] <= 12) month = +n[1] - 1 }
   if (month < 0) return null
   const now = +String(today).slice(0, 4), curM = +String(today).slice(5, 7) - 1
   const y = s.match(/((?:25|20)\d\d)/)
   const year = y ? (+y[1] > 2400 ? +y[1] - 543 : +y[1]) : /ปี\s*(?:ที่แล้ว|ก่อน)/.test(s) ? now - 1 : month > curM ? now - 1 : now
-  return { kind: 'dlvmonth', year, month }
+  const rest = s.replace(MONTH_WORD, ' เดือนนี้ ').replace(/(?:ปี\s*)?(?:25|20)\d\d|ปี\s*(?:ที่แล้ว|ก่อน|นี้)/g, ' ').replace(/\s+/g, ' ').trim()
+  return { year, month, rest }
+}
+export function dlvMonthSpec(s, today = ymdBangkok(new Date())) {
+  s = String(s || '')
+  if (!/ส่ง\s*มอบ|ออก\s*รถ/.test(s) || /คาดการณ์|พยากรณ์|คาดว่า|น่าจะ|ทันเป้า|นัด|เดือน\s*หน้า|เตรียม|ค้าง|ยัง\s*ไม่|ขาด|ล่าช้า|ปี\s*หน้า/.test(s)) return null
+  const m = monthMention(s, today)
+  return m ? { kind: 'dlvmonth', year: m.year, month: m.month } : null
 }
 
 const dmyBE = d => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : '')

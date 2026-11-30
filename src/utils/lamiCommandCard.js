@@ -245,13 +245,15 @@ export async function loadAheadBrief(q, customersPromise) {
 // นับเฉพาะใบจองของเซลส์ที่ผู้ใช้มองเห็น (ตัวเอง + ลูกทีม · แอดมิน/เจ้าของ = ทั้งโชว์รูม)
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
-  const past = mb.isPrevMonthQuestion(q)
+  // (v1.0.1670) ระบุชื่อเดือน "ยอดจองตุลาคม" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น (แบบเดียวกับเดือนก่อน)
+  const named = !mb.isPrevMonthQuestion(q) ? mb.namedMonthEnd(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) : null
+  const past = !!named || mb.isPrevMonthQuestion(q)
   const per = !past ? mb.periodSpec(q) : null
   const sellerAsk = !past && !per && !mb.isMonthQuestion(q) && mb.isSellerSummaryAsk(q)
   if (!past && !per && !sellerAsk && !mb.isMonthQuestion(q)) return null
   const [{ listAllDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord, normName }, { todayBangkok }, { SALES_TARGETS_COLLECTION }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js'), import('./salesTargets.js')])
-  const today = past ? mb.prevMonthEnd(todayBangkok()) : todayBangkok()
+  const today = named || (past ? mb.prevMonthEnd(todayBangkok()) : todayBangkok())
   const [all, vis, tdoc] = await Promise.all([
     listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
     getVisibilityScope().catch(() => null),
@@ -273,7 +275,7 @@ export async function loadMonthBrief(q) {
   const scopeLabel = (seller ? `👤 ${seller}` : whole ? 'ทั้งโชว์รูม' : vis.hasSubordinates ? 'คุณและทีม' : 'ของคุณ') + (model ? ` · 🚗 ${model}` : '')
   if (per) return { text: mb.periodBriefText(mb.periodStats({ bookings, today, period: per.period, prev: per.prev }), { scope: scopeLabel, colors: mb.isColorRankQuestion(q), best: !!per.best }), next: ['ยอดเดือนนี้เป็นไง', per.period === 'year' ? 'ยอดไตรมาสนี้' : 'ปีนี้ขายได้กี่คัน', 'รถรุ่นไหนขายดีสุดเดือนนี้'] }
   const st = mb.monthStats({ bookings, today, target })
-  if (past) return { text: mb.monthBriefText(st, { scope: scopeLabel, past: true, models: mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q) }), next: ['ยอดเดือนนี้เป็นไง', 'ค่าคอมเดือนก่อนเท่าไหร่', 'ลูกค้าเสียดีลเดือนก่อนมีใครบ้าง'] }
+  if (past) return { text: mb.monthBriefText(st, { scope: scopeLabel, past: true, named: !!named, models: mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q) }), next: ['ยอดเดือนนี้เป็นไง', 'ค่าคอมเดือนก่อนเท่าไหร่', 'ลูกค้าเสียดีลเดือนก่อนมีใครบ้าง'] }
   return { text: mb.monthBriefText(st, { scope: scopeLabel, models: !model && mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q), noTarget: !!model }), next: mb.monthFollowUps(st) }
 }
 
