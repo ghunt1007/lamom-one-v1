@@ -2274,3 +2274,12 @@ describe('LINE tasks/help/stock aliases (v1.0.1696)', () => {
     expect(parseLineCommand('hot สมชาย')).toMatchObject({ type: 'temp', temp: 'hot', q: 'สมชาย' })
   })
 })
+
+describe('LINE lead-source/back/absence aliases (v1.0.1697)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ลีดจากเฟซ')).toMatchObject({ type: 'ops', kind: 'newcust', spec: { source: 'facebook', period: 'month' } })
+    expect(parseLineCommand('ใครไม่ได้มาทำงาน')).toEqual({ type: 'late' })
+    expect(parseLineCommand('ลูกค้าเก่ากลับมา')).toMatchObject({ type: 'ops', kind: 'back' })
+  })
+})
