@@ -20,4 +20,12 @@ describe('LINE_OPS', () => {
     const t = lineOpsAnswer('newcust', { period: 'month' }, raw, '2026-11-30', (r, who) => r[who] === 'A')
     expect(t).toContain('ลูกค้าใหม่เดือนนี้ 1 คน')
   })
+  it('apptday filters to the named seller and counts follow-ups (v1.0.1664)', () => {
+    const raw = {
+      appointments: [{ id: 'a1', date: '2026-12-01', time: '10:00', salesperson: 'วิภา', firstName: 'ชูใจ' }, { id: 'a2', date: '2026-12-01', time: '11:00', salesperson: 'สมชาย', firstName: 'วีระ' }],
+      test_drives: [], customers: [{ id: 'c1', assignedTo: 'วิภา' }], followups: [{ id: 'f1', customerId: 'c1', status: 'pending', dueDate: '2026-12-01' }],
+    }
+    const t = lineOpsAnswer('apptday', { day: 'tomorrow', who: 'วิภา' }, raw, '2026-11-30', () => true, 'วิภามีนัดอะไรพรุ่งนี้')
+    expect(t).toContain('วิภา'); expect(t).toContain('1 นัด'); expect(t).not.toContain('วีระ'); expect(t).toContain('อีก 1 ราย')
+  })
 })

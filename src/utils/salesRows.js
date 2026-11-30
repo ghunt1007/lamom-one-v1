@@ -1,0 +1,35 @@
+// แปลงใบจองเป็นแถวยอดขาย — แหล่งกลางของหน้าการเงิน/แดชบอร์ด (ย้ายมาจาก core/db.js v1.0.1664)
+import { toDateStr } from './format.js'
+import { isCancelled, isDelivered } from './bookingStatus.js'
+
+export function salesRowsFromBookings(bookings = []) {
+  return (bookings || [])
+    // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — ถ้าไม่กรองออกตรงนี้ ใบจองที่ "ลบ" ไปแล้วจะยัง
+    // ปนอยู่ใน Dashboard/คอมมิชชั่น/รายงานการเงินทุกหน้าที่เรียกใช้ฟังก์ชันกลางนี้
+    // (v1.0.1159) ใช้นิยามกลางจาก bookingStatus.js — เดิมกรองแค่ 'ถอนจอง' (หลุด 'ยกเลิก' ข้อมูลเก่า)
+    .filter(b => !b.deleted && !isCancelled(b))
+    .map(b => ({
+      id: b.id, bookingNo: b.bookingNo,
+      // b.createdAt คือ Firestore serverTimestamp() object เสมอ (ไม่ใช่ string) — .slice() ตรงๆ จะพัง
+      // ถ้าเคสไหนไปถึง fallback สุดท้ายนี้จริง (ปกติไม่ถึงเพราะ bookingDate มีเสมอ) ต้อง .toDate() ก่อน
+      date: b.actualDeliveryDate || b.cutDate || b.bookingDate || toDateStr(b.createdAt || 0),
+      // บางหน้าเรียก s.bookingDate / s.deliveryDate / s.custPhone — เดิมไม่มีใน object นี้ ทำให้หน้าพวกนั้น
+      // (สรุปผู้บริหาร, ภาษี, ลูกค้าเสี่ยงหาย, วันครบรอบ ฯลฯ) ได้ค่าว่างตลอด ใส่ให้ครบที่นี่ที่เดียว
+      bookingDate: b.bookingDate || '',
+      deliveryDate: b.actualDeliveryDate || (b.status === 'ส่งมอบแล้ว' ? (b.deliveryDate || '') : ''),
+      customerId: b.customerId || '', custPhone: b.phone || '', custEmail: b.email || '',
+      custName: b.custName, phone: b.phone || '', brand: b.brand, model: ((b.model || '') + ' ' + (b.variant || '')).trim(), plate: b.vin || '',
+      salePrice: b.price || 0, cost: b.cost || 0, financeAmount: b.financeAmount || 0,
+      finance: b.comFinance || 0, insurance: b.insuranceAmount || 0, accessory: b.accessoryAmount || 0, discount: 0,
+      margin: b.margin || 0, marginLeft: b.marginLeft || 0, totalIncome: b.totalIncome || 0,
+      com70: b.com70 || 0, comFinance: b.comFinance || 0, budgetUsed: b.budgetUsed || 0,
+      financeCo: b.financeCo || '', salesName: b.salesName || '', status: b.status || '',
+      // (v1.0.945) ช่องทางที่ลูกค้ามา — เดิมไม่ได้ส่งต่อ หน้า ROI การตลาด / ภาพรวมการตลาด / ข้อมูลเชิงลึกลูกค้า
+      // เลยเห็นทุกใบเป็น "อื่นๆ" หรือ "ยังไม่มีข้อมูลช่องทาง" ทั้งที่ฟอร์มจองมีช่องให้กรอก
+      source: b.source || b.leadSource || b.channel || '',
+      // (v1.0.1159) "ขายแล้ว" = ส่งมอบแล้ว หรือ ตัดตัวเลขรอส่งมอบ — นิยามเดียวกับรายงาน LINE 18:00 และหน้ารายได้/ค่าคอม
+      // เดิมนับแค่ 'ส่งมอบแล้ว' ทำให้แดชบอร์ด/KPI/จอทีวี/คอมมิชชั่นกลาง นับคันที่ตัดตัวเลขแล้วน้อยกว่ารายงาน
+      delivered: isDelivered(b),
+      createdAt: b.createdAt,
+    }))
+}

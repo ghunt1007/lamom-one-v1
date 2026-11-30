@@ -4,6 +4,10 @@
 import * as oq from '../src/utils/opsQuestions.js'
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
+import { findSeller } from '../src/utils/monthBrief.js'
+import { opexEntries } from '../src/utils/opex.js'
+import { saleCost } from '../src/utils/saleCost.js'
+import { salesRowsFromBookings } from '../src/utils/salesRows.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
@@ -48,6 +52,31 @@ export const LINE_OPS = {
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
   notesearch: { cols: { ...C, customer_notes: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, term: o.term }) },
   showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next }) },
+  // (v1.0.1664) นัดรายวัน/รายคน · แชท LINE รอตอบ · สรุปการโทร (เจ้าของเห็นรายคน)
+  apptday: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo', followups: null }, run: (d, o, today, ctx) => {
+    const date = oq.apptDate(today, o)
+    let ap = d.appointments, dr = d.test_drives, cs = d.customers, seller = ''
+    if (o.who) {
+      seller = findSeller(ctx.q, [...ap.map(a => a.salesperson), ...dr.map(t => t.staff), ...cs.map(c => c.assignedTo)])
+      if (!seller) return { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${o.who}" ในนัดหรือลูกค้า — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
+      const eq = n => String(n || '').trim() === seller
+      ap = ap.filter(a => eq(a.salesperson)); dr = dr.filter(t => eq(t.staff)); cs = cs.filter(c => eq(c.assignedTo))
+    }
+    const ids = new Set(cs.map(c => c.id))
+    const fuDue = d.followups.filter(x => x.status === 'pending' && ids.has(x.customerId) && String(x.dueDate || '').slice(0, 10) === date).length
+    return oq.apptDayAnswer(ap, dr, { today, day: o.day, wd: o.wd, next: o.next, fuDue, seller })
+  } },
+  line: { cols: { social_threads: null, customers: null }, run: (d, o, today, ctx) => {
+    const ids = new Set(d.customers.filter(c => ctx.mine(c, 'assignedTo')).map(c => c.lineUserId).filter(Boolean))
+    const all = d.customers.length && d.customers.every(c => ctx.mine(c, 'assignedTo'))
+    return oq.lineWaitingAnswer(d.social_threads.filter(t => all || ids.has(t.userId)), d.customers)
+  } },
+  calls: { cols: { comm_logs: null }, ownerOnly: true, run: (d, o, today) => oq.callsAnswer(d.comm_logs, { today, day: o.day, team: true, staff: [] }) },
+  profit: { cols: { bookings: null, expense_claims: null, petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: salesRowsFromBookings(d.bookings), opex: opexEntries(d.expense_claims, d.petty_cash), today, prev: o.prev, kind: 'profit', saleCost, perUnit: !!o.perUnit, low: !!o.low, byModel: !!o.byModel }) },
+  expense: { cols: { expense_claims: null, petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: [], opex: opexEntries(d.expense_claims, d.petty_cash), today, prev: o.prev, kind: 'expense', saleCost: () => 0, cat: o.cat || '', byWho: !!o.byWho }) },
+  servicerev: { cols: { job_cards: null }, ownerOnly: true, run: (d, o, today) => oq.serviceRevAnswer(d.job_cards, { today, prev: o.prev }) },
+  yesterday: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.yesterdayAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today }) },
+  weeksum: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.weekSummaryAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today, prev: o.prev }) },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }
 
