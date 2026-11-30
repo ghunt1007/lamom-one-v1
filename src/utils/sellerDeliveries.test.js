@@ -128,3 +128,13 @@ describe('namedMonthEnd (v1.0.1670)', () => {
     expect(namedMonthEnd('ยอดเดือนนี้', '2026-11-30')).toBe(null)
   })
 })
+
+describe('newcust named month (v1.0.1671)', () => {
+  it('uses that month, not this month', async () => {
+    const { parseOpsSpec, newCustomerAnswer } = await import('./opsQuestions.js')
+    expect(parseOpsSpec('ลูกค้าใหม่เดือนนี้').period).toBe('month')
+    expect(parseOpsSpec('ลีดเดือน ก.ย. 2568')).toMatchObject({ kind: 'newcust', period: 'ym:2025-09' })
+    const t = newCustomerAnswer([{ createdAt: '2025-09-03', firstName: 'ก' }, { createdAt: '2025-10-03', firstName: 'ข' }], { today: '2026-11-30', period: 'ym:2025-09' }).text
+    expect(t).toContain('ลูกค้าใหม่เดือน ก.ย. 2568 1 คน (01/09/2568–30/09/2568)')
+  })
+})
