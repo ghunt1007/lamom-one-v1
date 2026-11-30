@@ -66,3 +66,21 @@ describe('appPageLine (v1.0.1685)', () => {
     expect(appPageLine({}, '/x')).toBe('')
   })
 })
+
+describe('LINE warranty (v1.0.1687)', () => {
+  it('lists factory warranties ending soon; sellers see only their own cars', async () => {
+    const { lineOpsAnswer } = await import('./lineOps.js')
+    const raw = {
+      bookings: [
+        { id: 'b1', status: 'ส่งมอบแล้ว', salesName: 'สมชาย', custName: 'ลูกค้า ก', model: 'Seal', actualDeliveryDate: '2023-12-10' },
+        { id: 'b2', status: 'ส่งมอบแล้ว', salesName: 'วิภา', custName: 'ลูกค้า ข', model: 'Dolphin', actualDeliveryDate: '2023-12-20' },
+        { id: 'b3', status: 'จอง', salesName: 'สมชาย', custName: 'ลูกค้า ค', actualDeliveryDate: '2023-12-11' },
+      ],
+      vehicle_warranties: [{ id: 'w1', sourceBookingId: 'b2', customerName: 'ลูกค้า ข', endDate: '2026-12-25', status: 'active' }],
+    }
+    const all = lineOpsAnswer('warranty', { range: 30 }, raw, '2026-11-30', () => true)
+    expect(all).toContain('2 คัน'); expect(all).toContain('ลูกค้า ก'); expect(all).toContain('10/12/2569'); expect(all).not.toContain('ลูกค้า ค')
+    const mine = lineOpsAnswer('warranty', { range: 30 }, raw, '2026-11-30', (r, who) => r[who] === 'สมชาย')
+    expect(mine).toContain('1 คัน'); expect(mine).not.toContain('ลูกค้า ข')
+  })
+})
