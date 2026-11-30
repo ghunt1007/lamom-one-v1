@@ -61,6 +61,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -863,6 +864,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'quote') {
+      // (v1.0.1690) ใบเสนอราคาค้าง/ใกล้หมดอายุ — เจ้าของเห็นทั้งโชว์รูม (ระบุชื่อเซลส์ได้) · เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (isOwner || me?.name) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'quotations', null, null, 3000, null)).filter(r => r && !r.deleted)
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(r => r.salesperson)) : me.name
+          const mineRows = seller ? rows.filter(r => normSalesName(r.salesperson) === normSalesName(seller)) : rows
+          reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {}) + appPageLine(env, '/crm/quotation', 'เปิดหน้าใบเสนอราคา'))
+        } catch { reply = '⚠️ ดึงใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'mylink') {
       const me = await readSalesTarget(env, accessToken, userId)
       if (me?.name) {
@@ -1382,6 +1396,17 @@ export function parseLineCommand(text) {
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'tasks', who: m[1], q: t }
     m = t.match(/^ลูกค้า\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:กี่\s*คน|ใคร\s*บ้าง)?$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*ลูกค้า\s*(?:hot|ร้อน)?\s*(?:กี่\s*คน|ใคร\s*บ้าง|เท่าไหร่|เท่าไร)?$/i)
     if (m && !NOTNAME.test(m[1])) return { type: 'ops', kind: 'mycust', spec: { who: m[1] }, q: t }
+  }
+  // (v1.0.1690) สำนวนถามที่เดิมเงียบ → คำสั่งที่มีอยู่แล้ว
+  if (t.length <= 60) {
+    const z = t.replace(/\s+/g, '')
+    if (/^(?:รถ)?(?:ใน)?(?:สต็อก|สต๊อก|สต็อค)(?:รถ)?(?:เหลือ|มี|ตอนนี้)*(?:อยู่)?(?:กี่คัน|เท่าไหร่|เท่าไร|อะไรบ้าง|บ้าง|รุ่นอะไรบ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'stock', q: '' }
+    if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอรถ(?:อยู่)?(?:นาน(?:ที่)?สุด|บ้าง|กี่คน)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'waitcar' }
+    if (/(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)/.test(z) && /ใคร|บ้าง|กี่|คันไหน|ใบไหน/.test(z)) return { type: 'finfail' }
+    if (/ยัง\s*ไม่\s*(?:ได้)?\s*โทร/.test(t) && /ลูกค้า|ใคร/.test(t) && !/ใคร.*(?:โทร|ติดต่อ).*(?:ลูกค้า).*(?:ไหม|มั้ย)/.test(t)) return { type: 'ops', kind: 'stale', spec: { silent: true, min: 14 }, q: t }
+    // ใบเสนอราคา: ค้าง/ใกล้หมดอายุ/ยังไม่ส่ง (สูตรเดียวกับ LAMI · utils/quoteQuestions.js)
+    const qs = /ใบ\s*เสนอ|quotation/i.test(t) && !/ยัง\s*ไม่\s*(?:มี|ได้\s*(?:ทำ|ออก))\s*ใบ\s*เสนอ/.test(t) ? parseQuoteSpec(t) : null
+    if (qs) return { type: 'quote', spec: qs, q: t }
   }
   return { type: 'none' }
 }
@@ -2703,9 +2728,9 @@ async function logUnknownLine(env, accessToken, text) {
   await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ fields: { items: { stringValue: JSON.stringify(items) }, updatedAt: { timestampValue: new Date().toISOString() } } }) })
 }
 // (v1.0.1685) ลิงก์เปิดหน้าในแอปต่อท้ายคำตอบ LINE (ไม่มีโดเมนแอป = ไม่ใส่)
-export function appPageLine(env, path) {
+export function appPageLine(env, path, label = 'ดูแยกปี/เดือนในแอป') {
   const base = String(env?.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/+$/, '')
-  return /^https:\/\//.test(base) ? `\n\n📱 ดูแยกปี/เดือนในแอป: ${base}${path}` : ''
+  return /^https:\/\//.test(base) ? `\n\n📱 ${label}: ${base}${path}` : ''
 }
 // (v1.0.1684) เซลส์ไม่ต้องเห็นหมวด "เจ้าของ" (คำสั่งเหล่านั้นตอบเฉพาะเจ้าของ) — ตัดตั้งแต่หัว 👑 ถึงบรรทัดว่างถัดไป
 export function lineHelpFor(isOwner) {
@@ -2789,6 +2814,7 @@ export const LINE_HELP_TEXT = [
   '💬 ถามแบบเดียวกับ LAMI ในแอปได้เลย เช่น',
   '• "วิภามีนัดอะไรพรุ่งนี้" · "มีลูกค้าทัก LINE รอตอบไหม" · "ลูกค้าที่ทดลองขับแล้วยังไม่จอง"',
   '• "เรื่องร้องเรียนค้างไหม" · "อะไหล่ไหนใกล้หมด" · "รุ่นไหนขายยาก" · "เมื่อวานมีอะไรเกิดขึ้นบ้าง"',
+  '• "ใบเสนอราคาค้างอยู่กี่ใบ" · "ใครรอรถนานสุด" · "สต็อกเหลือกี่คัน"',
   '',
   '• ลงทะเบียน ชื่อเซลส์ — รับงานค้างทุก 9 โมงเช้า · ยกเลิก — หยุดรับ',
   '• "ขอ QR ของฉัน" — ลิงก์ฟอร์มลีดประจำตัว ส่งให้ลูกค้า ลีดเข้าชื่อคุณเอง',
