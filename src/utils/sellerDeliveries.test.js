@@ -195,3 +195,11 @@ describe('year compare + YoY month + best month (v1.0.1675)', () => {
     expect(parseLineCommand('ยอดเดือนนี้เทียบปีที่แล้ว').type).toBe('yoy')
   })
 })
+
+describe('isSellerSummaryAsk more phrasings (v1.0.1682)', () => {
+  it('accepts name-first and สรุป<name>', async () => {
+    const { isSellerSummaryAsk } = await import('./monthBrief.js')
+    for (const q of ['สรุปสมชาย', 'สมชายเป็นไงบ้าง', 'สมชายทำได้กี่คันแล้ว', 'ยอดสมชาย']) expect(isSellerSummaryAsk(q), q).toBe(true)
+    for (const q of ['สรุปงานวันนี้', 'ทีมเป็นไงบ้าง', 'อากาศเป็นไงบ้าง']) expect(isSellerSummaryAsk(q), q).toBe(false)
+  })
+})
