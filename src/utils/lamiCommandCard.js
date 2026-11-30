@@ -622,6 +622,14 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [{ loadDeliveryForecast }, { forecastOverview }] = await Promise.all([import('./deliveryForecastData.js'), import('./forecastOverview.js')])
     const [{ fc, next, bookings }, customers, reminders, jobs] = await Promise.all([loadDeliveryForecast({ today }), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => []), listDocs('service_reminders', f, 'dueDate', 'desc', 3000).catch(() => []), listDocs('job_cards', f, 'createdAt', 'desc', 3000).catch(() => [])])
     res = forecastOverview({ fc, next, bookings, customers, reminders, jobs, today, money: !!(vis.unrestricted || vis.companyOnly) })
+  } else if (spec.kind === 'dlvmonth') {
+    // (v1.0.1669) รถที่ส่งมอบในเดือนที่ระบุ — ของเซลส์ที่ระบุชื่อ / ของฉัน / ทุกคนที่มีสิทธิ์เห็น
+    const [{ dlvMonthText }, { findSeller }, { getState }] = await Promise.all([import('./sellerDeliveries.js'), import('./monthBrief.js'), import('../core/store.js')])
+    const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
+    const own = /ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง|ดิฉัน)|^(?:ฉัน|ผม|หนู|ดิฉัน)\s*ส่ง/.test(q)
+    const seller = own ? (getState('user')?.displayName || '') : (findSeller(q, bks.map(b => b && b.salesName)) || '')
+    const text = dlvMonthText(bks, { year: spec.year, month: spec.month, seller })
+    res = { n: /ยังไม่มี/.test(text) ? 0 : 1, text }
   } else if (spec.kind === 'sellerdlv') {
     // (v1.0.1657) ส่งมอบรายเซลส์ แยกปี/เดือน — ชื่อเซลส์ในคำถาม / "ของฉัน" = ตัวเอง / ไม่มีชื่อ = ทุกคนที่มีสิทธิ์เห็น
     const [{ sellerDeliveriesText }, { findSeller }, { getState }] = await Promise.all([import('./sellerDeliveries.js'), import('./monthBrief.js'), import('../core/store.js')])

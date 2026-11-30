@@ -71,11 +71,47 @@ describe('LINE sellerdlv', () => {
 
 describe('LINE period questions', () => {
   it('answers year/quarter/month totals', () => {
-    expect(parseLineCommand('ปีนี้ส่งมอบไปแล้วกี่คัน')).toEqual({ type: 'period', period: 'year', prev: false })
+    expect(parseLineCommand('ปีนี้ส่งมอบไปแล้วกี่คัน')).toMatchObject({ type: 'period', period: 'year', prev: false })
     expect(parseLineCommand('ยอดไตรมาสนี้')).toMatchObject({ type: 'period', period: 'quarter' })
     expect(parseLineCommand('ปีที่แล้วขายได้กี่คัน')).toMatchObject({ type: 'period', prev: true })
     expect(parseLineCommand('ยอดส่งมอบปี 2568')).toMatchObject({ type: 'period' })
     expect(parseLineCommand('เดือนนี้ส่งมอบกี่คัน')).toEqual({ type: 'mystats' })
     expect(parseLineCommand('สมชายส่งมอบปี 2568 กี่คัน')).toMatchObject({ type: 'sellerdlv' })
+  })
+})
+
+describe('dlvMonthSpec / dlvMonthText (v1.0.1669)', () => {
+  it('reads named and numbered months, year defaults to the latest past one', async () => {
+    const { dlvMonthSpec } = await import('./sellerDeliveries.js')
+    expect(dlvMonthSpec('ตุลาคมส่งมอบกี่คัน', '2026-11-30')).toEqual({ kind: 'dlvmonth', year: 2026, month: 9 })
+    expect(dlvMonthSpec('วิภาส่งมอบเดือน ธ.ค. กี่คัน', '2026-11-30')).toEqual({ kind: 'dlvmonth', year: 2025, month: 11 })
+    expect(dlvMonthSpec('ส่งมอบเดือน 3 ปี 2568', '2026-11-30')).toEqual({ kind: 'dlvmonth', year: 2025, month: 2 })
+    expect(dlvMonthSpec('ส่งมอบรถ มี.ค.', '2026-11-30').month).toBe(2)
+    expect(dlvMonthSpec('ส่งมอบ ม.ค.', '2026-11-30').month).toBe(0)
+    expect(dlvMonthSpec('ส่งมอบเดือนนี้', '2026-11-30')).toBe(null)
+    expect(dlvMonthSpec('ตุลาคมนัดส่งมอบใครบ้าง', '2026-11-30')).toBe(null)
+    expect(dlvMonthSpec('ยอดจองตุลาคม', '2026-11-30')).toBe(null)
+  })
+  it('lists the cars, per seller split when no seller named', async () => {
+    const { dlvMonthText } = await import('./sellerDeliveries.js')
+    const bks = [
+      { status: 'ส่งมอบแล้ว', salesName: 'วิภา', custName: 'มานะ', brand: 'BYD', model: 'Seal', actualDeliveryDate: '2026-10-05' },
+      { status: 'ส่งมอบแล้ว', salesName: 'สมชาย', custName: 'ปิติ', model: 'S07', actualDeliveryDate: '2026-10-20' },
+      { status: 'ส่งมอบแล้ว', salesName: 'วิภา', custName: 'ชูใจ', actualDeliveryDate: '2026-09-20' },
+      { status: 'จอง', salesName: 'วิภา', custName: 'วีระ', deliveryDate: '2026-10-25' },
+    ]
+    const all = dlvMonthText(bks, { year: 2026, month: 9 })
+    expect(all).toContain('ส่งมอบ ต.ค. 2569 — 2 คัน'); expect(all).toContain('วิภา 1 · สมชาย 1'); expect(all).toContain('05/10/2569 มานะ — BYD Seal')
+    expect(all).not.toContain('ชูใจ'); expect(all).not.toContain('วีระ')
+    const one = dlvMonthText(bks, { year: 2026, month: 9, seller: 'วิภา' })
+    expect(one).toContain('👤 วิภา — 1 คัน'); expect(one).not.toContain('ปิติ')
+    expect(dlvMonthText(bks, { year: 2026, month: 0 })).toContain('ยังไม่มีรถที่ส่งมอบแล้ว')
+  })
+  it('LINE routes month questions to dlvmonth and owner per-seller period', async () => {
+    const { parseLineCommand } = await import('../../workers/daily-report.js')
+    expect(parseLineCommand('ตุลาคมส่งมอบกี่คัน').type).toBe('dlvmonth')
+    expect(parseLineCommand('ยอดส่งมอบเดือนที่แล้ว').type).toBe('dlvmonth')
+    expect(parseLineCommand('วิภาส่งมอบปีนี้กี่คัน')).toMatchObject({ type: 'period', q: 'วิภาส่งมอบปีนี้กี่คัน' })
+    expect(parseLineCommand('ใครส่งมอบรถเดือนนี้บ้าง').type).toBe('ops')
   })
 })
