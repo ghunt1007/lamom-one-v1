@@ -14,6 +14,7 @@ import { socialStatus } from '../../utils/socialApi.js'
 import './health.css'
 import { readinessItems, readinessSummary } from './readiness.js'
 import { escHtml } from '../../utils/escape.js'
+import { parseLineUnknown, lineUnknownCard } from '../../utils/lineUnknown.js'
 
 function todayStr() { return todayBangkok() }
 
@@ -25,6 +26,9 @@ export default async function SystemHealthPage(container) {
     try {
       integrations = await listDocs('system_integrations', [], 'name', 'asc', 200)
     } catch (e) { firestoreOk = false }
+    // (v1.0.1679) เอกสารใน system_integrations ที่ไม่ใช่การเชื่อมต่อ (สวิตช์/บันทึกภายใน ไม่มีชื่อ) ไม่ต้องขึ้นเป็นการ์ด Integration
+    const lineUnknown = parseLineUnknown(integrations.find(i => i.id === 'line_unknown_questions'))
+    integrations = integrations.filter(i => i && i.name)
     const firestoreLatency = Math.round(performance.now() - t0)
     try { errors = await listDocs('error_log', [], 'createdAt', 'desc', 10) } catch (e) {}
     try { auditToday = await listDocs('audit_log', [], 'ts', 'desc', 500) } catch (e) {}
@@ -61,13 +65,13 @@ export default async function SystemHealthPage(container) {
       ready = readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings })
     }
 
-    return { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready }
+    return { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown }
   }
 
   async function renderPage() {
     container.innerHTML = `<div class="page-content"><div class="spinner"></div></div>`
     const data = await loadData()
-    const { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready } = data
+    const { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown } = data
 
     const connected = integrations.filter(i => i.status === 'connected').length
     const errored = integrations.filter(i => i.status === 'error')
@@ -101,6 +105,7 @@ export default async function SystemHealthPage(container) {
         </div>
 
         ${readyCard(ready)}
+        ${isProgramOwner() ? lineUnknownCard(lineUnknown) : ''}
 
         <!-- Services -->
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px">
@@ -126,7 +131,7 @@ export default async function SystemHealthPage(container) {
           ${!integrations.length ? `<div class="card" style="padding:12px 14px;grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:0.8rem">ยังไม่มี Integration ตั้งค่าไว้ — ดูที่ /integrations/settings</div>` : ''}
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px">
           <!-- Activity today (ประมาณจาก audit_log จริง — ไม่ใช่ Firebase Billing Quota จริง เพราะดึงจากฝั่ง client ไม่ได้) -->
           <div class="card" style="padding:14px">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">📊 กิจกรรมวันนี้ (ประมาณจาก Audit Log จริง)</div>
@@ -153,6 +158,10 @@ export default async function SystemHealthPage(container) {
       </div>
     `
 
+    // (v1.0.1679) แตะคำถามที่ LINE ตอบไม่ได้ → เปิด LAMI ถามคำถามนั้น
+    container.querySelectorAll('.lu-ask').forEach(b => b.addEventListener('click', () => {
+      Promise.all([import('../../utils/lamiPanel.js'), import('../../core/router.js')]).then(([mod, r]) => { mod.closeLamiPanel(); mod.openLamiPanel({ navigate: r.navigate })?.ask(b.dataset.q || '') }).catch(() => {})
+    }))
     document.getElementById('refresh-btn')?.addEventListener('click', async () => { await renderPage(); showToast('🔄 รีเฟรชสถานะแล้ว (ข้อมูลจริง)', 'primary') })
   }
 
