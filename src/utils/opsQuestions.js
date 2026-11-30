@@ -2226,9 +2226,13 @@ export function opsFollowUps(spec) {
   if (spec.kind === 'delivery' && spec.day === 'week') out[0] = 'มีนัดส่งมอบพรุ่งนี้ไหม'
   if (spec.kind === 'service' && spec.day === 'tomorrow') out[0] = 'เรื่องร้องเรียนค้างอยู่ไหม'
   if (spec.kind === 'showroom' && spec.day === 'tomorrow') out[0] = 'นัดทดลองขับพรุ่งนี้มีใครบ้าง'
+  // (v1.0.1680) kind ที่ไม่มีคำถามต่อ → ใช้ชุดสำรอง (เดิมได้ปุ่มว่างใน LAMI)
+  if (!out[0]) out[0] = FOLLOW_EXTRA[spec.kind] || ''
   out.push(spec.kind === 'newcust' ? 'ยอดเดือนนี้เป็นไง' : 'วันนี้ควรโทรหาใคร')
-  return [...new Set(out)]
+  return [...new Set(out.filter(Boolean))]
 }
+const FOLLOW_EXTRA = { sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
+  datacheck: 'ใบจองไหนค้างนานสุด', wdcomp: 'มีใครถอนจองบ้าง', boothshift: 'ลีดจากบูธเดือนนี้กี่คน', vat: 'กำไรเดือนนี้เท่าไหร่' }
 
 // (v1.0.1522) เวรบูธตามวัน: งานออกบูธ/อีเวนต์ที่ตรงกับวันที่ถาม + ชื่อคนเข้าเวร (shifts{YYYY-MM-DD:[ชื่อ]})
 export function boothShiftAnswer(events = [], { today, day = 'week', wd = -1, next = false } = {}) {
