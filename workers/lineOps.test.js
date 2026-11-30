@@ -49,3 +49,12 @@ describe('LINE registration status (v1.0.1683)', () => {
     expect(lineRegsText([{ name: 'สมชาย' }], [{ salesName: 'สมชาย', bookingDate: '2026-11-01' }], '2026-11-30')).toContain('ลงทะเบียนครบแล้ว')
   })
 })
+
+describe('LINE help per role (v1.0.1684)', () => {
+  it('sellers do not see the owner section', async () => {
+    const { lineHelpFor, LINE_HELP_TEXT } = await import('./daily-report.js')
+    expect(lineHelpFor(true)).toBe(LINE_HELP_TEXT)
+    const s = lineHelpFor(false)
+    expect(s).not.toContain('👑'); expect(s).not.toContain('กำไรเดือนนี้'); expect(s).toContain('ลงทะเบียน ชื่อเซลส์'); expect(s).toContain('💬')
+  })
+})
