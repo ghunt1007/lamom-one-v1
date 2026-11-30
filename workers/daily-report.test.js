@@ -2098,3 +2098,44 @@ describe('LINE English finance rejected (v1.0.1656)', () => {
     expect(parseLineCommand('finance rejected')).toEqual({ type: 'finfail' })
   })
 })
+
+describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบคำถามแบบ LAMI เอง', () => {
+  const run = async (text, userId, rows = []) => {
+    const replies = []; const logged = []
+    stubFetch([
+      ['oauth2.googleapis.com', () => ({ ok: true, json: async () => ({ access_token: 'fs' }) })],
+      ['system_integrations/line_daily_report', () => ({ ok: true, json: async () => ({ fields: { userId: { stringValue: 'UOWNER' } } }) })],
+      ['system_integrations/line_unknown_questions', (url, opts) => { if (opts?.method === 'PATCH') logged.push(JSON.parse(opts.body)); return { ok: true, json: async () => ({}) } }],
+      ['line_sales_targets/', () => ({ ok: userId === 'USALES', json: async () => (userId === 'USALES' ? { fields: { name: { stringValue: 'เซลส์ A' } } } : {}) })],
+      [':runQuery', () => ({ ok: true, json: async () => rows })],
+      ['api.line.me/v2/bot/message/reply', (url, opts) => { replies.push(JSON.parse(opts.body).messages[0].text); return { ok: true, json: async () => ({}) } }],
+      ['', () => ({ ok: true, json: async () => ({}) })],
+    ])
+    const body = JSON.stringify({ events: [{ type: 'message', replyToken: 'rt', source: { type: 'user', userId }, message: { type: 'text', text } }] })
+    const env = { ...BASE_ENV, ALLOWED_ORIGIN: 'https://lamom-one.pages.dev', LINE_CHANNEL_SECRET: 'sec', LINE_CHANNEL_ACCESS_TOKEN: 'tok', FIRESTORE_SERVICE_ACCOUNT_JSON: await fakeServiceAccount() }
+    await worker.fetch(new Request('https://w/line/webhook', { method: 'POST', headers: { 'X-Line-Signature': await lineSig(body, 'sec') }, body }), env)
+    return { replies, logged }
+  }
+  it('owner unknown question → LAMI link + logged', async () => {
+    const { replies, logged } = await run('ช่วยเขียนแคปชั่นโพสต์ขายรถให้หน่อย', 'UOWNER')
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('https://lamom-one.pages.dev/?lami=')
+    expect(logged).toHaveLength(1)
+  })
+  it('owner says thanks → no reply', async () => {
+    const { replies } = await run('ขอบคุณครับ', 'UOWNER')
+    expect(replies).toHaveLength(0)
+  })
+  it('customer unknown text → still silent', async () => {
+    const { replies } = await run('สนใจรถครับ ราคาเท่าไหร่', 'UCUST')
+    expect(replies).toHaveLength(0)
+  })
+  it('seller "ใครถอนจองเดือนนี้" → only own withdrawn bookings', async () => {
+    const ym = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const doc = (id, sales, name) => ({ document: { name: 'p/bookings/' + id, fields: { status: { stringValue: 'ถอนจอง' }, cancelDate: { stringValue: ym }, bookingDate: { stringValue: ym }, salesName: { stringValue: sales }, custName: { stringValue: name } } } })
+    const { replies } = await run('ใครถอนจองเดือนนี้', 'USALES', [doc('b1', 'เซลส์ A', 'มานะ'), doc('b2', 'เซลส์ B', 'ปิติ')])
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('มานะ')
+    expect(replies[0]).not.toContain('ปิติ')
+  })
+})
