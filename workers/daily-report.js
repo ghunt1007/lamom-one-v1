@@ -68,7 +68,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
-import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk } from '../src/utils/monthBrief.js'
+import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -865,6 +865,19 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
         } catch { reply = '⚠️ ดึงรายได้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'yoy') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, null)).filter(b => !b.deleted)
+          rows.forEach(cleanBookingDates)
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
+          const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          reply = clipLine(yoyMonthText(mine, todayBangkok(), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
+        } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'monthpast') {
       // (v1.0.1670) สรุปเดือนที่ระบุชื่อ — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม (หรือเซลส์ที่ระบุชื่อ) เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1248,6 +1261,7 @@ export function parseLineCommand(text) {
     if (ym && ym < todayBangkok().slice(0, 7)) return { type: 'incomemonth', ym, q: t }
   }
   // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
+  if (t.length <= 60 && isYoyMonthQuestion(t)) return { type: 'yoy', q: t } // (v1.0.1675) เดือนนี้เทียบปีที่แล้ว
   if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
   if (t.length <= 60 && currentMonthAsk(t, todayBangkok()) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ/.test(t)) return { type: 'mystats' } // (v1.0.1674) "ยอดพฤศจิกายน"
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้

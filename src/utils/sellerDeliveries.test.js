@@ -177,3 +177,21 @@ describe('current month by name (v1.0.1674)', () => {
   })
 })
 const TH_MONTHS_ = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+
+describe('year compare + YoY month + best month (v1.0.1675)', () => {
+  it('parses', async () => {
+    const { periodSpec, isYoyMonthQuestion, yoyMonthText } = await import('./monthBrief.js')
+    expect(periodSpec('ปีนี้เทียบปีที่แล้ว')).toEqual({ period: 'year', prev: false })
+    expect(periodSpec('ส่งมอบปีนี้เทียบปีที่แล้ว')).toEqual({ period: 'year', prev: false })
+    expect(periodSpec('ยอดปีที่แล้ว')).toEqual({ period: 'year', prev: true })
+    expect(periodSpec('ยอดเดือนนี้เทียบปีที่แล้ว')).toBe(null)
+    expect(isYoyMonthQuestion('ยอดเดือนนี้เทียบปีที่แล้ว')).toBe(true)
+    expect(periodSpec('ปีนี้เดือนไหนส่งมอบเยอะสุด')).toMatchObject({ period: 'year', best: true })
+    const t = yoyMonthText([{ status: 'ส่งมอบแล้ว', bookingDate: '2025-11-02', actualDeliveryDate: '2025-11-10' }, { status: 'ส่งมอบแล้ว', bookingDate: '2025-11-20', actualDeliveryDate: '2025-11-25' }, { status: 'ส่งมอบแล้ว', bookingDate: '2026-11-03', actualDeliveryDate: '2026-11-05' }], '2026-11-15')
+    expect(t).toContain('พ.ย. 2569 เทียบ พ.ย. 2568 (วันที่ 1–15')
+    expect(t).toContain('ส่งมอบ 1 คัน · ปีที่แล้ว 1 คัน (เท่าเดิม)')
+    expect(t).toContain('ทั้งเดือน: ส่งมอบ 2 คัน')
+    const { parseLineCommand } = await import('../../workers/daily-report.js')
+    expect(parseLineCommand('ยอดเดือนนี้เทียบปีที่แล้ว').type).toBe('yoy')
+  })
+})
