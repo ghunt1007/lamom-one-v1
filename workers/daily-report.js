@@ -681,9 +681,12 @@ async function handleLineWebhook(request, env, cors) {
             const seller = names.length ? findSeller(cmd.q || '', names) : ''
             if (seller) { mine = (r, who) => normSalesName(r?.[who]) === normSalesName(seller); head = `👤 ${seller}\n` }
           }
+          // (v1.0.1681) ถามชื่อคนที่ไม่ใช่เซลส์ ("ลูกค้าของ<ชื่อที่ไม่มี>") → ตอบแบบคำถามที่ไม่เข้าใจ ไม่ใช่ตอบของทั้งร้าน
+          if (cmd.spec?.who && isOwner && !head) throw Object.assign(new Error('noseller'), { noseller: true })
+          if (cmd.spec?.who && !isOwner && !findSeller(cmd.q || '', [me.name])) throw Object.assign(new Error('locked'), { locked: true })
           const ans = lineOpsAnswer(cmd.kind, cmd.spec || {}, raw, todayBangkok(), mine, cmd.q || '')
           reply = clipLine(ans ? head + ans : 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
-        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+        } catch (e) { if (e?.noseller) { cmd.type = 'none'; otherMessage = true } else if (e?.locked) { reply = '🔒 ดูได้เฉพาะของตัวเองครับ' } else { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' } }
       } else if (def && me?.name && def.ownerOnly) reply = '🔒 คำถามนี้ดูได้เฉพาะเจ้าของ/ผู้จัดการครับ'
       else otherMessage = true
     } else if (cmd.type === 'period') {
@@ -858,6 +861,25 @@ async function handleLineWebhook(request, env, cors) {
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'sellerbrief') {
+      // (v1.0.1681) เจ้าของถามถึงเซลส์รายคน — ยอดเดือนนี้ / งานค้าง ของคนนั้น · เซลส์ถามถึงตัวเองได้ ถามคนอื่น = 🔒
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (isOwner || me?.name) {
+        try {
+          const { data, today } = await buildMorningData(env, accessToken)
+          const seller = findSeller(cmd.q || '', [...(data.bookings || []).map(b => b?.salesName), ...(data.customers || []).map(c => c?.assignedTo)])
+          const self = !!(me?.name && seller && normSalesName(seller) === normSalesName(me.name))
+          if (!seller) { cmd.type = 'none'; otherMessage = true }
+          else if (!isOwner && !self) reply = '🔒 ดูได้เฉพาะของตัวเองครับ'
+          else if (cmd.what === 'tasks') reply = await buildTasksReply(env, accessToken, seller, false)
+          else {
+            const goals = await readSalesGoals(env, accessToken, today.slice(0, 7))
+            reply = myStatsText(data, seller, today, sellerGoal(data, goals, seller, today)).replace('📊 ยอดของคุณ', `📊 ยอดของ ${seller} · `)
+          }
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'incomemonth') {
       // (v1.0.1673) รายได้เดือนที่ระบุ — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม (หรือเซลส์ที่ระบุชื่อ) เซลส์เห็นของตัวเอง
@@ -1312,6 +1334,17 @@ export function parseLineCommand(text) {
     // (v1.0.1644) "ลูกค้าใหม่วันนี้" → ลีดใหม่ · "ยังไม่ได้ allocate" → คันที่เตรียมส่งมอบแต่ยังไม่ Allocate
     if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
     if (/ยัง\s*ไม่\s*(?:ได้)?\s*(?:allocate|อัลโลเคท|แอลโลเคท)/i.test(t)) return { type: 'prep', focus: 'Allocate', q: t }
+  }
+  // (v1.0.1681) ถามถึงเซลส์รายคน: "สรุปวิภา" / "วิภาเป็นไงบ้าง" → ยอดเดือนนี้ของคนนั้น · "วิภามีงานค้างอะไรบ้าง" → งานค้างของคนนั้น
+  // "ลูกค้าของวิภา" / "วิภามีลูกค้ากี่คน" → ลูกค้าของคนนั้น · ชื่อตรวจกับข้อมูลจริงตอนตอบ (ไม่พบ = ตอบแบบคำถามที่ไม่เข้าใจ)
+  if (t.length <= 40) {
+    const NOTNAME = /^(?:ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|พรุ่งนี้|เมื่อวาน|ปี|ยอด|งาน|ลูกค้า|รถ|ทั้ง|รวม|เรา|ฉัน|ผม|หนู|ใคร|มัน|อากาศ|ระบบ|แอป|ไลน์|line|ขาย|จอง|ส่งมอบ|สัปดาห์|อาทิตย์|ไตรมาส)/i
+    let m = t.match(/^(?:สรุป|ยอด)\s*(?:ของ)?\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:ยอด\s*)?(?:เป็น\s*ไง|ทำ\s*ได้\s*กี่\s*คัน)\s*(?:บ้าง)?\s*(?:แล้ว)?$/)
+    if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'stats', who: m[1], q: t }
+    m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*งาน\s*ค้าง\s*(?:อะไร)?\s*(?:บ้าง)?\s*(?:ไหม|มั้ย)?$/)
+    if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'tasks', who: m[1], q: t }
+    m = t.match(/^ลูกค้า\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:กี่\s*คน|ใคร\s*บ้าง)?$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*ลูกค้า\s*(?:hot|ร้อน)?\s*(?:กี่\s*คน|ใคร\s*บ้าง|เท่าไหร่|เท่าไร)?$/i)
+    if (m && !NOTNAME.test(m[1])) return { type: 'ops', kind: 'mycust', spec: { who: m[1] }, q: t }
   }
   return { type: 'none' }
 }

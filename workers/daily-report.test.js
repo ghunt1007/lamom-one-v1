@@ -2154,6 +2154,24 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     expect(replies).toHaveLength(1)
     expect(replies[0]).toContain('👤 วิภา'); expect(replies[0]).toContain('มานะ'); expect(replies[0]).not.toContain('ปิติ')
   })
+  it('owner asks about one seller by name (v1.0.1681)', async () => {
+    const cdoc = (id, who, name) => ({ document: { name: 'p/customers/' + id, fields: { assignedTo: { stringValue: who }, firstName: { stringValue: name }, createdAt: { stringValue: '2026-11-01' } } } })
+    const rows = [cdoc('c1', 'วิภา', 'มานะ'), cdoc('c2', 'สมชาย', 'ปิติ')]
+    const a = await run('ลูกค้าของวิภา', 'UOWNER', rows)
+    expect(a.replies).toHaveLength(1); expect(a.replies[0]).toContain('👤 วิภา')
+    const b = await run('ลูกค้าของมาลี', 'UOWNER', rows)
+    expect(b.replies).toHaveLength(1); expect(b.replies[0]).toContain('?lami=')
+    const c = await run('ลูกค้าของวิภา', 'USALES', rows)
+    expect(c.replies[0]).toContain('🔒')
+  })
+  it('owner "สรุปวิภา" → that seller\'s month stats (v1.0.1681)', async () => {
+    const ym = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const doc = (id, sales, st) => ({ document: { name: 'p/bookings/' + id, fields: { status: { stringValue: st }, cutDate: { stringValue: ym }, bookingDate: { stringValue: ym }, salesName: { stringValue: sales }, custName: { stringValue: 'x' } } } })
+    const { replies } = await run('สรุปวิภา', 'UOWNER', [doc('b1', 'วิภา', 'ส่งมอบแล้ว'), doc('b2', 'สมชาย', 'ส่งมอบแล้ว'), doc('b3', 'สมชาย', 'ส่งมอบแล้ว')])
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('📊 ยอดของ วิภา')
+    expect(replies[0]).toContain('ส่งมอบ: 1 คัน')
+  })
   it('owner "ยอดตุลาคม 2568" → whole-month brief for that month', async () => {
     const { replies } = await run('ยอดตุลาคม 2568', 'UOWNER', octRows)
     expect(replies).toHaveLength(1)
