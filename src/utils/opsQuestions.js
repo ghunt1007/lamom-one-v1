@@ -2,10 +2,10 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
-import { sellerDlvSpec, dlvMonthSpec } from './sellerDeliveries.js'
+import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBookings, etaLabel, needsBooking, altColorText } from './orderNeeds.js'
 import { orderForecast, orderForecastText } from './orderForecast.js'
-import { dmy, toDate } from './format.js'
+import { dmy, toDate, ymdBangkok } from './format.js'
 import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
@@ -73,6 +73,11 @@ export function parseOpsSpec(q) {
     const t = String(q || '')
     const m = t.match(/ส่ง\s*มอบ\s*(?:ใน)?\s*(วันนี้|พรุ่งนี้)|(วันนี้|พรุ่งนี้)\s*(?:ที่)?\s*(?:จะ)?\s*(?:ต้อง)?\s*ส่ง\s*มอบ/)
     if (m) return { ...o, day: (m[1] || m[2]) === 'วันนี้' ? 'today' : 'tomorrow' }
+  }
+  // (v1.0.1671) "ลูกค้าใหม่เดือนตุลาคม" → เดือนนั้นจริง (เดิมตอบเดือนนี้)
+  if (o?.kind === 'newcust' && (!o.period || o.period === 'month')) {
+    const mm = monthMention(q)
+    if (mm) { const ym = `${mm.year}-${String(mm.month + 1).padStart(2, '0')}`; if (ym < ymdBangkok(new Date()).slice(0, 7)) return { ...o, period: 'ym:' + ym } }
   }
   return o
 }
@@ -1673,6 +1678,7 @@ export function newCustomerAnswer(customers, { today, period = 'month', sourceLa
   else if (period === 'yesterday') { from = to = addDays(today, -1); label = 'เมื่อวาน' }
   else if (period === 'week') { from = addDays(today, -6); label = 'ในรอบ 7 วัน' }
   else if (period === 'prevmonth') { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)); from = d.toISOString().slice(0, 10); to = addDays(today.slice(0, 7) + '-01', -1); label = 'เดือนก่อน' }
+  else if (/^ym:\d{4}-\d{2}$/.test(period)) { const [y, m] = period.slice(3).split('-').map(Number); from = period.slice(3) + '-01'; to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); label = `เดือน ${TH_MONTHS[m - 1]} ${y + 543}` }
   else { from = today.slice(0, 7) + '-01'; label = 'เดือนนี้' }
   const all = alive(customers).filter(c => { const d = ymd(c.createdAt); return d && d >= from && d <= to })
   if (nofollow) {
