@@ -5,6 +5,7 @@ import { carOf } from './carLabel.js'
 import { bookingPace } from './bookingPace.js'
 import { isCancelled } from './bookingStatus.js'
 import { sellerDlvSpec } from './sellerDeliveries.js'
+import { ymdBangkok } from './format.js'
 
 // (v1.0.1090) "รถรุ่นไหนขายดีสุดเดือนนี้" → เพิ่มอันดับรุ่นรถในสรุปยอด
 export const isModelRankQuestion = q => /รุ่น|ยี่ห้อ|แบรนด์|รถอะไร|คันไหน|แบบไหน/.test(String(q || ''))
@@ -185,6 +186,14 @@ export function periodSpec(q) {
   const best = /เดือน\s*(?:ไหน|อะไร)/.test(s) && /ดี|เยอะ|มาก|สูง|สุด/.test(s)
   const period = /ไตรมาส|quarter|\bQ[1-4]\b/i.test(s) ? 'quarter' : /ปี(?:นี้|ที่แล้ว|ก่อน|\s*25\d\d|\s*20\d\d)/.test(s) || best ? 'year' : null
   if (!period) return null
+  // (v1.0.1659) ระบุปีตรงๆ "ปี 2568" → ปีนี้ / ปีที่แล้ว ตามจริง · ปีที่เก่ากว่านั้น = ไม่ใช่คำถามนี้ (ไปที่ส่งมอบรายเซลส์ซึ่งแยกได้ทุกปี)
+  { const y = s.match(/ปี\s*((?:25|20)\d\d)/)
+    if (y && period === 'year') {
+      const ce = +y[1] > 2400 ? +y[1] - 543 : +y[1], now = +String(ymdBangkok(new Date()) || '').slice(0, 4) || new Date().getFullYear()
+      if (ce === now) return { period, prev: false, ...(best ? { best: true } : {}) }
+      if (ce === now - 1) return { period, prev: true, ...(best ? { best: true } : {}) }
+      return null
+    } }
   return { period, prev: new RegExp((period === 'year' ? 'ปี' : 'ไตรมาส') + '\\s*(?:ที่แล้ว|ก่อน)').test(s), ...(best ? { best: true } : {}) }
 }
 

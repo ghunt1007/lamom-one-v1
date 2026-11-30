@@ -65,7 +65,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
-import { monthStats, monthBriefText, findSeller } from '../src/utils/monthBrief.js'
+import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -658,6 +658,19 @@ async function handleLineWebhook(request, env, cors) {
           }
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'period') {
+      // (v1.0.1659) "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" / "ยอดปีที่แล้ว" — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'color', 'brand'])).filter(b => !b.deleted)
+          const mine = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          const s = periodStats({ bookings: mine, today: todayBangkok(), period: cmd.period, prev: !!cmd.prev })
+          reply = clipLine(periodBriefText(s, { scope: isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best }))
+        } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'mystats') {
       const me = await readSalesTarget(env, accessToken, userId)
       if (me?.name) {
@@ -1148,10 +1161,16 @@ export function parseLineCommand(text) {
   // + "ยอดส่งมอบสมชาย" / "สมชายส่งมอบกี่คัน" (ชื่อเซลส์ หาจากใบจองจริงตอนตอบ)
   if (t.length <= 80) {
     const sd = sellerDlvSpec(t)
-    if (sd) return { type: 'sellerdlv', q: t, year: sd.year }
+    if (sd && !periodSpec(t)) return { type: 'sellerdlv', q: t, year: sd.year }
     const nm = t.replace(/\s+/g, ' ').match(/^ยอด\s*ส่ง\s*มอบ\s*(?:ของ|เซลส์|เซลล์)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(?:ทั้งหมด)?$|^(?:เซลส์|เซลล์|คุณ)?\s*([^\s\d]{2,20}?)\s*ส่ง\s*มอบ\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*(?:ทั้งหมด)?\s*กี่\s*คัน(?:แล้ว)?$/)
     const who = nm && (nm[1] || nm[2])
     if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
+  }
+  // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
+  if (t.length <= 60) {
+    const ps = periodSpec(t)
+    if (ps) return { type: 'period', ...ps }
+    if (isMonthQuestion(t)) return { type: 'mystats' }
   }
   if (t.length <= 60) {
     let o = null
