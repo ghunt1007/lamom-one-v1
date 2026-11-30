@@ -63,6 +63,8 @@ import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAn
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer } from '../src/utils/payQuestions.js'
+import { isCallListQuestion, callList } from '../src/utils/callList.js'
+import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -865,6 +867,20 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'calllist') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (isOwner || me?.name) {
+        try {
+          const [customers, followups, vehicles] = await Promise.all([
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lastContactAt', 'createdAt', 'deleted', 'score', 'source']),
+            runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'customerId', 'purpose', 'note', 'deleted'], ['status', 'pending']),
+            runQuery(env, accessToken, 'vehicles', null, null, 2000, ['status', 'brand', 'model', 'deleted']).catch(() => []),
+          ])
+          reply = clipLine(callListLineText({ customers: isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me.name)), followups, vehicles, today: todayBangkok(), owner: isOwner }))
+        } catch { reply = '⚠️ ดึงรายชื่อที่ควรโทรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'rates') {
       // (v1.0.1693) เรทดอกเบี้ยไฟแนนซ์ที่ตั้งไว้ในหน้าคำนวณค่างวด (ไม่มี = บอกตรงๆ ไม่เดาเรท) · เฉพาะทีมงาน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1206,6 +1222,18 @@ async function handleLineWebhook(request, env, cors) {
   return json({ ok: true }, 200, cors)
 }
 
+// (v1.0.1694) รายชื่อที่ควรโทรวันนี้ทาง LINE — เลยนัด → นัดวันนี้ → Hot/Warm ที่เงียบ (เบอร์แตะโทรได้ใน LINE)
+export function callListLineText({ customers = [], followups = [], vehicles = [], today, owner = false }) {
+  const readyByModel = new Map()
+  ;(vehicles || []).filter(v => v && !v.deleted && ['available', 'pdi'].includes(v.status)).forEach(v => { const k = modelKey(v); if (k) readyByModel.set(k, (readyByModel.get(k) || 0) + 1) })
+  const list = callList({ customers, followups, today, readyByModel, limit: 10 })
+  if (!list.length) return '📞 วันนี้ไม่มีลูกค้าที่ต้องโทรตาม — ไม่มีนัดเลยกำหนด/นัดวันนี้ และลูกค้า Hot/Warm ติดต่อภายใน 3 วันแล้ว 👍'
+  return [`📞 ควรโทรวันนี้ ${list.length} คน (เร่งด่วนก่อน)`, ...list.map((r, i) => {
+    const c = r.customer, name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
+    return `${i + 1}. ${name}${r.phone ? ' · ' + r.phone : ' (ไม่มีเบอร์)'}\n   ${r.why}${c.interestedModel ? ' · 🚗 ' + c.interestedModel : ''}${owner && c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`
+  })].join('\n')
+}
+
 // (v1.0.1688) ลิงก์ฟอร์มลีดประจำตัวเซลส์ทาง LINE — หา user ในแอปที่ชื่อตรงกับชื่อที่ลงทะเบียน LINE ไว้ (ชื่อซ้ำ/ไม่เจอ = ไม่เดา)
 export function myLinkLineText(name, users = []) {
   const ok = (users || []).filter(u => u && !u.deleted && u.active !== false && u.role !== 'pending' && normSalesName(u.displayName) && normSalesName(u.displayName) === normSalesName(name))
@@ -1419,7 +1447,9 @@ export function parseLineCommand(text) {
     if (/^(?:รถ)?(?:ใน)?(?:สต็อก|สต๊อก|สต็อค)(?:รถ)?(?:เหลือ|มี|ตอนนี้)*(?:อยู่)?(?:กี่คัน|เท่าไหร่|เท่าไร|อะไรบ้าง|บ้าง|รุ่นอะไรบ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'stock', q: '' }
     if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอรถ(?:อยู่)?(?:นาน(?:ที่)?สุด|บ้าง|กี่คน)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'waitcar' }
     if (/(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)/.test(z) && /ใคร|บ้าง|กี่|คันไหน|ใบไหน/.test(z)) return { type: 'finfail' }
-    if (/ยัง\s*ไม่\s*(?:ได้)?\s*โทร/.test(t) && /ลูกค้า|ใคร/.test(t) && !/ใคร.*(?:โทร|ติดต่อ).*(?:ลูกค้า).*(?:ไหม|มั้ย)/.test(t)) return { type: 'ops', kind: 'stale', spec: { silent: true, min: 14 }, q: t }
+    // (v1.0.1694) "วันนี้ควรโทรหาใคร" / "ลูกค้าที่ต้องโทรวันนี้" / "นัดติดตามวันนี้" → รายชื่อที่ควรโทร (สูตรเดียวกับ LAMI utils/callList.js)
+    if (/พรุ่งนี้/.test(t) && /(?:ต้อง|ควร)\s*(?:โทร|ตาม)|นัด\s*ติดตาม/.test(t)) return { type: 'tomorrow' }
+    if (isCallListQuestion(t) || /^(?:นัด\s*)?(?:ติดตาม|follow\s*up)\s*(?:ลูกค้า)?\s*วันนี้(?:มี)?(?:ใคร)?(?:บ้าง)?$/i.test(t)) return { type: 'calllist' }
     if (/^ลูกค้า(?:hot|ร้อน)(?:มี)?(?:ใคร)?(?:บ้าง|กี่คน|คนไหน)?(?:ครับ|คะ|ค่ะ)?$/i.test(z)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
     if (/^(?:รถ)?(?:คันไหน|ใคร)?ยังไม่(?:ได้)?ป้าย(?:บ้าง)?$/.test(z)) return { type: 'plate' }
     if (/^ลูกค้า(?:คนไหน|ใคร)?ยังไม่(?:ได้)?รับรถ(?:บ้าง)?$/.test(z)) return { type: 'deliveries' }
@@ -2840,7 +2870,7 @@ export const LINE_HELP_TEXT = [
   '💬 ถามแบบเดียวกับ LAMI ในแอปได้เลย เช่น',
   '• "วิภามีนัดอะไรพรุ่งนี้" · "มีลูกค้าทัก LINE รอตอบไหม" · "ลูกค้าที่ทดลองขับแล้วยังไม่จอง"',
   '• "เรื่องร้องเรียนค้างไหม" · "อะไหล่ไหนใกล้หมด" · "รุ่นไหนขายยาก" · "เมื่อวานมีอะไรเกิดขึ้นบ้าง"',
-  '• "ใบเสนอราคาค้างอยู่กี่ใบ" · "ใครรอรถนานสุด" · "สต็อกเหลือกี่คัน"',
+  '• "วันนี้ควรโทรหาใคร" · "ใบเสนอราคาค้างอยู่กี่ใบ" · "ใครรอรถนานสุด" · "สต็อกเหลือกี่คัน"',
   '',
   '• ลงทะเบียน ชื่อเซลส์ — รับงานค้างทุก 9 โมงเช้า · ยกเลิก — หยุดรับ',
   '• "ขอ QR ของฉัน" — ลิงก์ฟอร์มลีดประจำตัว ส่งให้ลูกค้า ลีดเข้าชื่อคุณเอง',
