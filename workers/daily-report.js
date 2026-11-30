@@ -673,8 +673,16 @@ async function handleLineWebhook(request, env, cors) {
           const lists = await Promise.all(cols.map(c => runQuery(env, accessToken, c, null, null, 5000, null).catch(() => [])))
           const raw = Object.fromEntries(cols.map((c, i) => [c, lists[i]]))
           ;(raw.bookings || []).forEach(cleanBookingDates)
-          const mine = isOwner ? () => true : (r, who) => normSalesName(r?.[who]) === normSalesName(me.name)
-          reply = clipLine(lineOpsAnswer(cmd.kind, cmd.spec || {}, raw, todayBangkok(), mine, cmd.q || '') || 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
+          let mine = isOwner ? () => true : (r, who) => normSalesName(r?.[who]) === normSalesName(me.name)
+          // (v1.0.1677) เจ้าของถามเจาะเซลส์ "ลูกค้าของวิภากี่คน" / "วิภามีลูกค้า hot ใครบ้าง" → เฉพาะของคนนั้น (เดิมได้ของทั้งโชว์รูม)
+          let head = ''
+          if (isOwner && cmd.kind !== 'apptday') {
+            const names = Object.entries(def.cols).filter(([, who]) => who).flatMap(([c, who]) => (raw[c] || []).map(r => r?.[who]))
+            const seller = names.length ? findSeller(cmd.q || '', names) : ''
+            if (seller) { mine = (r, who) => normSalesName(r?.[who]) === normSalesName(seller); head = `👤 ${seller}\n` }
+          }
+          const ans = lineOpsAnswer(cmd.kind, cmd.spec || {}, raw, todayBangkok(), mine, cmd.q || '')
+          reply = clipLine(ans ? head + ans : 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if (def && me?.name && def.ownerOnly) reply = '🔒 คำถามนี้ดูได้เฉพาะเจ้าของ/ผู้จัดการครับ'
       else otherMessage = true

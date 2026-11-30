@@ -2147,6 +2147,13 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     expect(replies[0]).toContain('ต.ค. 2568 · 👤 วิภา — 1 คัน')
     expect(replies[0]).toContain('มานะ'); expect(replies[0]).not.toContain('ปิติ'); expect(replies[0]).not.toContain('ชูใจ')
   })
+  it('owner ops question naming a seller → only that seller (v1.0.1677)', async () => {
+    const ym = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const doc = (id, sales, name) => ({ document: { name: 'p/bookings/' + id, fields: { status: { stringValue: 'ถอนจอง' }, cancelDate: { stringValue: ym }, bookingDate: { stringValue: ym }, salesName: { stringValue: sales }, custName: { stringValue: name } } } })
+    const { replies } = await run('วิภามีใครถอนจองเดือนนี้', 'UOWNER', [doc('b1', 'วิภา', 'มานะ'), doc('b2', 'สมชาย', 'ปิติ')])
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('👤 วิภา'); expect(replies[0]).toContain('มานะ'); expect(replies[0]).not.toContain('ปิติ')
+  })
   it('owner "ยอดตุลาคม 2568" → whole-month brief for that month', async () => {
     const { replies } = await run('ยอดตุลาคม 2568', 'UOWNER', octRows)
     expect(replies).toHaveLength(1)
