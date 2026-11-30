@@ -21,12 +21,8 @@ const fullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.n
 
 // เวลาในประโยค → 'HH:MM' 24 ชม. ('' ถ้าไม่ได้บอก) · "บ่าย 2" = 14:00 · "2 ทุ่ม" = 20:00 · "10 โมง" = 10:00
 // เลขไทย/คำอ่านตัวเลข → เลขอารบิก เฉพาะที่ติดกับคำบอกเวลา (พิมพ์ด้วยเสียงมักได้ "บ่ายสองโมง" / "สิบโมงครึ่ง")
-const NUM_WORDS = [['สิบสอง', 12], ['สิบเอ็ด', 11], ['สิบ', 10], ['เก้า', 9], ['แปด', 8], ['เจ็ด', 7], ['หก', 6], ['ห้า', 5], ['สี่', 4], ['สาม', 3], ['สอง', 2], ['หนึ่ง', 1], ['เอ็ด', 1]]
-export function thaiNumerals(q) {
-  let t = String(q || '').replace(/[๐-๙]/g, d => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)))
-  for (const [w, n] of NUM_WORDS) t = t.replace(new RegExp(`(บ่าย\\s*)${w}|${w}(?=\\s*(?:โมง|ทุ่ม))`, 'g'), (m, pre) => (pre || '') + n)
-  return t
-}
+export { thaiNumerals } from './thaiNumerals.js'
+import { thaiNumerals } from './thaiNumerals.js'
 
 export function timeIn(q) {
   const t = thaiNumerals(q)

@@ -1,7 +1,7 @@
 // (v1.0.1054) ถามค่างวด: "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่" / "ผ่อน AION V เดือนละเท่าไหร่" / "ราคา 899,000 ดาวน์ 25% 72 งวด"
 // → LAMI คิดค่างวดให้ทันที (ดอกเบี้ยคงที่ สูตรเดียวกับหน้าคำนวณสินเชื่อ) ไม่ต้องรอ AI · ฟังก์ชันล้วน ทดสอบได้
 import { flatMonthly } from './installment.js'
-import { thaiNumerals } from './lamiCommands.js'
+import { thaiNumerals } from './thaiNumerals.js'
 import { carLabel } from './carLabel.js'
 
 export const DEFAULT_RATE = 2.79
