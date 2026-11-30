@@ -36,3 +36,16 @@ describe('LINE_OPS', () => {
     for (const q of ['กำไรเดือนนี้', 'ค่าใช้จ่ายเดือนนี้', 'เงินเดือนรวมเดือนนี้', 'ค่าการตลาดเดือนนี้', 'ใบจองที่ข้อมูลไม่ครบ']) expect(parseLineCommand(q).type, q).toBe('ops')
   })
 })
+
+describe('LINE registration status (v1.0.1683)', () => {
+  it('parses questions without registering a fake name, and lists who is missing', async () => {
+    const { parseLineCommand, lineRegsText } = await import('./daily-report.js')
+    expect(parseLineCommand('ลงทะเบียนครบยัง')).toEqual({ type: 'lineregs' })
+    expect(parseLineCommand('ใครยังไม่ลงทะเบียน')).toEqual({ type: 'lineregs' })
+    expect(parseLineCommand('ลงทะเบียน สมชาย')).toEqual({ type: 'register', name: 'สมชาย' })
+    const t = lineRegsText([{ name: 'สมชาย' }], [{ salesName: 'สมชาย', bookingDate: '2026-11-01' }, { assignedTo: 'วิภา', createdAt: '2026-11-20' }, { salesName: 'เก่า', bookingDate: '2025-01-01' }], '2026-11-30')
+    expect(t).toContain('ลงทะเบียน LINE รับงาน 9 โมงแล้ว 1 คน: สมชาย')
+    expect(t).toContain('ยังไม่ลงทะเบียน 1 คน'); expect(t).toContain('วิภา'); expect(t).not.toContain('เก่า')
+    expect(lineRegsText([{ name: 'สมชาย' }], [{ salesName: 'สมชาย', bookingDate: '2026-11-01' }], '2026-11-30')).toContain('ลงทะเบียนครบแล้ว')
+  })
+})
