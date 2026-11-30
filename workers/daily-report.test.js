@@ -2126,6 +2126,10 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     const { replies } = await run('ขอบคุณครับ', 'UOWNER')
     expect(replies).toHaveLength(0)
   })
+  it('customer typing a phone number → still silent (v1.0.1692)', async () => {
+    const { replies } = await run('0812345678', 'UCUST')
+    expect(replies).toHaveLength(0)
+  })
   it('customer unknown text → still silent', async () => {
     const { replies } = await run('สนใจรถครับ ราคาเท่าไหร่', 'UCUST')
     expect(replies).toHaveLength(0)
@@ -2203,5 +2207,15 @@ describe('LINE phrasing aliases (v1.0.1690)', () => {
     expect(parseLineCommand('ใครยังไม่ได้โทรหาลูกค้า').kind).toBe('stale')
     expect(parseLineCommand('ใบเสนอราคาใบไหนใกล้หมดอายุ')).toMatchObject({ type: 'quote', spec: { focus: 'expiring' } })
     expect(parseLineCommand('ลูกค้าที่ยังไม่มีใบเสนอราคา').kind).toBe('noquote')
+  })
+})
+
+describe('LINE find/stuck aliases (v1.0.1692)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('หาลูกค้าชื่อสมชาย')).toEqual({ type: 'find', q: 'สมชาย' })
+    expect(parseLineCommand('081-234-5678')).toEqual({ type: 'find', q: '0812345678' })
+    expect(parseLineCommand('ลูกค้าเบอร์ 0812345678')).toEqual({ type: 'find', q: '0812345678' })
+    expect(parseLineCommand('ใบจองไหนค้างนานสุด')).toMatchObject({ type: 'ops', kind: 'cancelrisk' })
   })
 })
