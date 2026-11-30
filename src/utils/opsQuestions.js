@@ -80,16 +80,16 @@ export function parseOpsSpec(q) {
     if (mm) { const ym = `${mm.year}-${String(mm.month + 1).padStart(2, '0')}`; if (ym < ymdBangkok(new Date()).slice(0, 7)) return { ...o, period: 'ym:' + ym } }
   }
   // (v1.0.1672) คำถามรายเดือนที่ระบุชื่อเดือนย้อนหลัง ("ใครถอนจองเดือนตุลาคม", "กำไรเดือน ก.ย.") → คำนวณ ณ สิ้นเดือนนั้น (asOf) แทนเดือนนี้
-  if (o && ASOF_KINDS.has(o.kind) && (o.kind !== 'walkin' || o.day === 'month') && !/เดือน\s*(?:ก่อน|ที่แล้ว|นี้)/.test(String(q || ''))) {
+  if (o && ASOF_KINDS.has(o.kind) && (!['walkin', 'testdrive'].includes(o.kind) || ['month', 'today'].includes(o.day || 'today')) && !/เดือน\s*(?:ก่อน|ที่แล้ว|นี้)/.test(String(q || ''))) {
     const mm = monthMention(q)
     if (mm) {
       const ym = `${mm.year}-${String(mm.month + 1).padStart(2, '0')}`
-      if (ym < ymdBangkok(new Date()).slice(0, 7)) return { ...o, prev: false, asOf: new Date(Date.UTC(mm.year, mm.month + 1, 0)).toISOString().slice(0, 10), asOfLabel: `เดือน ${TH_MONTHS[mm.month]} ${mm.year + 543}` }
+      if (ym < ymdBangkok(new Date()).slice(0, 7)) return { ...o, ...(['walkin', 'testdrive'].includes(o.kind) ? { day: 'month' } : {}), prev: false, asOf: new Date(Date.UTC(mm.year, mm.month + 1, 0)).toISOString().slice(0, 10), asOfLabel: `เดือน ${TH_MONTHS[mm.month]} ${mm.year + 543}` }
     }
   }
   return o
 }
-const ASOF_KINDS = new Set(['withdrawn', 'profit', 'expense', 'payroll', 'lost', 'csat', 'mktspend', 'servicerev', 'vat', 'closerate', 'walkin'])
+const ASOF_KINDS = new Set(['withdrawn', 'profit', 'expense', 'payroll', 'lost', 'csat', 'mktspend', 'servicerev', 'vat', 'closerate', 'walkin', 'testdrive'])
 // ข้อความคำตอบที่คำนวณ ณ สิ้นเดือนย้อนหลัง → เปลี่ยนคำว่า "เดือนนี้" เป็นชื่อเดือนนั้น
 export function asOfText(text, spec) { return spec?.asOf && text ? String(text).replace(/เดือนนี้/g, spec.asOfLabel || 'เดือนนั้น') : text }
 function parseOpsSpecBase(q) {

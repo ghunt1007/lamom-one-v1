@@ -42,7 +42,8 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText } from '../src/utils/sellerDeliveries.js'
+import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
+import { isIncomeQuestion, incomeStats, incomeBriefText } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
@@ -850,6 +851,20 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'incomemonth') {
+      // (v1.0.1673) รายได้เดือนที่ระบุ — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม (หรือเซลส์ที่ระบุชื่อ) เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, null)).filter(b => !b.deleted)
+          rows.forEach(cleanBookingDates)
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
+          const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          reply = clipLine(incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
+        } catch { reply = '⚠️ ดึงรายได้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'monthpast') {
       // (v1.0.1670) สรุปเดือนที่ระบุชื่อ — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม (หรือเซลส์ที่ระบุชื่อ) เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1226,6 +1241,12 @@ export function parseLineCommand(text) {
     const who = nm && (nm[1] || nm[2])
     if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
   }
+  // (v1.0.1673) "ค่าคอมเดือนตุลาคม" / "รายได้เดือน ก.ย. 2568" → รายได้ของเดือนนั้น
+  if (t.length <= 60 && !/เดือน\s*(?:ก่อน|ที่แล้ว|นี้)/.test(t)) {
+    const mm = monthMention(t, todayBangkok())
+    const ym = mm && isIncomeQuestion(mm.rest) ? `${mm.year}-${String(mm.month + 1).padStart(2, '0')}` : ''
+    if (ym && ym < todayBangkok().slice(0, 7)) return { type: 'incomemonth', ym, q: t }
+  }
   // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
   if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
@@ -1243,7 +1264,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'sellerdlv') return { type: 'sellerdlv', q: t, year: o.year }
     // (v1.0.1660) คำถามแบบ LAMI ที่ LINE มีคำสั่งตอบอยู่แล้ว → ส่งไปคำสั่งนั้น (เดิมเงียบ)
     { const DAYS = ['today', 'tomorrow', 'week', 'month', 'yesterday']
-      if (o?.kind === 'testdrive' && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
+      if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
       if (o?.kind === 'late' || o?.kind === 'staffcount') return { type: 'late' }
