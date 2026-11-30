@@ -2172,6 +2172,14 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     expect(replies[0]).toContain('📊 ยอดของ วิภา')
     expect(replies[0]).toContain('ส่งมอบ: 1 คัน')
   })
+  it('owner "ยอดเดือนที่แล้ว" → previous month brief (v1.0.1686)', async () => {
+    const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const [y, m] = now.slice(0, 7).split('-').map(Number)
+    const pm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+    const { replies } = await run('ยอดเดือนที่แล้ว', 'UOWNER', [dlv('p1', 'วิภา', 'มานะ', pm + '-10'), dlv('p2', 'สมชาย', 'ปิติ', now)])
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('📊 ยอดเดือนก่อน'); expect(replies[0]).toContain('ส่งมอบ 1 คัน')
+  })
   it('owner "ยอดตุลาคม 2568" → whole-month brief for that month', async () => {
     const { replies } = await run('ยอดตุลาคม 2568', 'UOWNER', octRows)
     expect(replies).toHaveLength(1)
