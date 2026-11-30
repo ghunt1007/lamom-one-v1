@@ -96,3 +96,10 @@ describe('LINE mylink (v1.0.1688)', () => {
     expect(myLinkLineText('มานี', users)).toContain('มากกว่า 1 คน')
   })
 })
+
+describe('LINE metachat (v1.0.1689)', () => {
+  it('answers honestly that FB/IG chats are not stored', async () => {
+    const { lineOpsAnswer } = await import('./lineOps.js')
+    expect(lineOpsAnswer('metachat', {}, {}, '2026-11-30', () => true)).toContain('Facebook/IG')
+  })
+})
