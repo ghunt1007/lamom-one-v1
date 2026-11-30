@@ -151,3 +151,17 @@ describe('asOf for named past months (v1.0.1672)', () => {
     expect(t).toContain('มานะ'); expect(t).not.toContain('ปิติ'); expect(t).not.toContain('เดือนนี้')
   })
 })
+
+describe('named month: income + test drives (v1.0.1673)', () => {
+  it('income for a named month and LINE routing', async () => {
+    const { incomeStats, incomeBriefText } = await import('./incomeBrief.js')
+    const t = incomeBriefText(incomeStats({ bookings: [{ status: 'ส่งมอบแล้ว', actualDeliveryDate: '2025-10-05', totalIncome: 12000, salesName: 'A' }, { status: 'ส่งมอบแล้ว', actualDeliveryDate: '2025-11-05', totalIncome: 9000, salesName: 'A' }], today: '2026-11-30', month: '2025-10' }), {})
+    expect(t).toContain('💰 รายได้เดือน ต.ค.'); expect(t).toContain('฿12,000'); expect(t).not.toContain('เดือนนี้')
+    const { parseLineCommand } = await import('../../workers/daily-report.js')
+    expect(parseLineCommand('ค่าคอมเดือนตุลาคม 2568')).toMatchObject({ type: 'incomemonth', ym: '2025-10' })
+    expect(parseLineCommand('รายได้เดือน ก.ย. 2568')).toMatchObject({ type: 'incomemonth', ym: '2025-09' })
+    expect(parseLineCommand('ค่าคอมเดือนนี้').type).toBe('mystats')
+    expect(parseLineCommand('ทดลองขับเดือน ต.ค. 2568 กี่คน')).toMatchObject({ type: 'ops', kind: 'testdrive', spec: { day: 'month', asOf: '2025-10-31' } })
+    expect(parseLineCommand('ทดลองขับพรุ่งนี้')).toEqual({ type: 'testdrive', day: 'tomorrow' })
+  })
+})

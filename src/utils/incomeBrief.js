@@ -17,19 +17,21 @@ export function isIncomeQuestion(q) {
 }
 
 // bookings = ใบจองในขอบเขตที่ผู้ใช้มองเห็น · prev = ถามถึงเดือนก่อน
-export function incomeStats({ bookings = [], today, prev = false }) {
-  const ym = prev ? shiftYm(today.slice(0, 7), -1) : today.slice(0, 7)
+export function incomeStats({ bookings = [], today, prev = false, month = '' }) {
+  // (v1.0.1673) month = 'YYYY-MM' เดือนย้อนหลังที่ระบุชื่อ ("ค่าคอมเดือนตุลาคม") → สรุปแบบเดือนที่ผ่านไปแล้ว
+  if (month) prev = true
+  const ym = month || (prev ? shiftYm(today.slice(0, 7), -1) : today.slice(0, 7))
   const cur = summarizeSalesIncome(bookings, ym), before = summarizeSalesIncome(bookings, shiftYm(ym, -1))
   let forecast = null
   if (!prev) { try { forecast = incomeForecast({ bookings, today }) } catch { forecast = null } }
-  return { ym, label: periodLabel(ym), isPrev: prev, total: cur.total, rows: cur.rows.filter(r => r.delivered), before: before.total, forecast }
+  return { ym, label: periodLabel(ym), isPrev: prev, named: !!month, total: cur.total, rows: cur.rows.filter(r => r.delivered), before: before.total, forecast }
 }
 
 export const wantsPrevMonth = q => PREV.test(String(q || ''))
 
 export function incomeBriefText(s, { scope = '' } = {}) {
   const t = s.total
-  const lines = [`💰 รายได้${s.isPrev ? 'เดือนก่อน' : 'เดือนนี้'} ${s.label}${scope ? ` — ${scope}` : ''}`]
+  const lines = [`💰 รายได้${s.named ? 'เดือน' : s.isPrev ? 'เดือนก่อน' : 'เดือนนี้'} ${s.label}${scope ? ` — ${scope}` : ''}`]
   if (!t.delivered) {
     lines.push(`ยังไม่มีรถส่งมอบ${s.isPrev ? 'ในเดือนนั้น' : 'ในเดือนนี้'} จึงยังไม่มีรายได้`)
     if (s.before.delivered) lines.push(`เดือนก่อนหน้า: ส่งมอบ ${s.before.delivered} คัน · รายได้รวม ${baht(s.before.income)}`)
