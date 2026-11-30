@@ -24,6 +24,7 @@ const CSS = `
   .sdv-m button.on { border-color:color-mix(in srgb, var(--primary) 55%, transparent); background:color-mix(in srgb, var(--primary) calc(8% + var(--w) * 30%), var(--surface)); }
   .sdv-m small { display:block; font-size:0.62rem; color:var(--text-muted); white-space:nowrap; }
   .sdv-m em { display:block; font-style:normal; font-weight:800; font-size:0.86rem; font-variant-numeric:tabular-nums; }
+  .sdv-team { border-color:color-mix(in srgb, var(--primary) 40%, var(--border)); }
   .sdv-nd { font-size:0.72rem; color:var(--warning); margin-top:6px; }
   .sdv-row { padding:8px 0; border-bottom:1px solid var(--border-subtle); font-size:0.82rem; overflow-wrap:anywhere; }
   .sdv-row:last-child { border-bottom:0; }
@@ -75,6 +76,16 @@ export default async function SellerDeliveriesPage(container) {
     const sum = shown.reduce((n, s) => n + cnt(s), 0)
     let html = `<div class="sdv-sum">${who ? esc(list[0]?.name || '') : `ทุกคน ${shown.length} คน`} ส่งมอบ${yNum ? `ปี ${beYear(yNum)}` : 'ทั้งหมด'} <b>${sum}</b> คัน${!yNum && data.noDate && !who ? ` · ไม่มีวันที่ส่งมอบ ${data.noDate} คัน (ไม่นับเข้าเดือนไหน)` : ''}</div>`
     if (!shown.length) html += `<div class="empty-state"><div class="empty-icon">🚗</div><div class="empty-title">ไม่มีการส่งมอบ${yNum ? `ในปี ${beYear(yNum)}` : ''}</div></div>`
+    // (v1.0.1676) รวมทั้งทีม — ทุกคนรวมกันรายเดือน (แตะเดือน = รถทุกคันของเดือนนั้น)
+    if (!who && shown.length > 1) {
+      const team = { key: '__all', name: 'รวมทุกคน', years: {} }
+      for (const x of shown) for (const [y, yr] of Object.entries(x.years)) {
+        const t = team.years[y] || (team.years[y] = { months: Array(12).fill(0), total: 0 })
+        yr.months.forEach((n, i) => { t.months[i] += n }); t.total += yr.total
+      }
+      const ys = (yNum ? [yNum] : Object.keys(team.years).map(Number).sort((a, b) => b - a)).filter(y => team.years[y])
+      html += `<div class="sdv-card sdv-team"><div class="sdv-h"><b>👥 รวมทุกคน</b><span><strong>${sum}</strong> คัน</span></div>${ys.map(y => yearBlock(team, y)).join('')}</div>`
+    }
     html += shown.map(s => {
       const ys = (yNum ? [yNum] : Object.keys(s.years).map(Number).sort((a, b) => b - a)).filter(y => s.years[y])
       return `<div class="sdv-card"><div class="sdv-h"><b>👤 ${esc(s.name)}</b><span><strong>${cnt(s)}</strong> คัน</span></div>
@@ -89,14 +100,15 @@ export default async function SellerDeliveriesPage(container) {
   $('#sdv-body').addEventListener('click', e => {
     const btn = e.target.closest('.sdv-m button[data-m]')
     if (!btn || btn.disabled) return
-    const s = data.sellers.find(x => x.key === btn.dataset.k)
+    const teamAll = btn.dataset.k === '__all'
+    const s = teamAll ? { key: '__all', name: 'รวมทุกคน' } : data.sellers.find(x => x.key === btn.dataset.k)
     const y = +btn.dataset.y, m = +btn.dataset.m
-    const rows = deliveredRows(bookings, { seller: s?.key === '—' ? '' : s?.name, year: y, month: m }).filter(r => (s?.key === '—' ? !String(r.b.salesName || '').trim() : true))
+    const rows = deliveredRows(bookings, { seller: teamAll || s?.key === '—' ? '' : s?.name, year: y, month: m }).filter(r => (s?.key === '—' ? !String(r.b.salesName || '').trim() : true))
     openModal({
       title: `🚗 ${esc(s?.name || '')} · ${TH_MONTHS[m]} ${beYear(y)} · ${rows.length} คัน`,
       body: rows.map(({ b, day }) => {
         const car = [b.brand, b.model].filter(Boolean).join(' ').trim() || String(b.carModel || '').trim()
-        return `<div class="sdv-row"><b>${esc(String(b.custName || b.customerName || 'ลูกค้า').trim())}</b>${car ? ` · ${esc(car)}` : ''}<br><small>ส่งมอบ ${dmy(day)}${b.bookingNo ? ` · ${esc(b.bookingNo)}` : ''}</small></div>`
+        return `<div class="sdv-row"><b>${esc(String(b.custName || b.customerName || 'ลูกค้า').trim())}</b>${car ? ` · ${esc(car)}` : ''}<br><small>ส่งมอบ ${dmy(day)}${b.bookingNo ? ` · ${esc(b.bookingNo)}` : ''}${teamAll && b.salesName ? ` · 👤 ${esc(String(b.salesName).trim())}` : ''}</small></div>`
       }).join('') || '<div class="sdv-row">ไม่มีรายการ</div>',
     })
   })
