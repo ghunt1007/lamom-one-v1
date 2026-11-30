@@ -2180,10 +2180,28 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     expect(replies).toHaveLength(1)
     expect(replies[0]).toContain('📊 ยอดเดือนก่อน'); expect(replies[0]).toContain('ส่งมอบ 1 คัน')
   })
+  it('seller "ใบเสนอราคาค้างอยู่กี่ใบ" → only own open quotations (v1.0.1690)', async () => {
+    const q = (id, sp, name, status) => ({ document: { name: 'p/quotations/' + id, fields: { status: { stringValue: status }, salesperson: { stringValue: sp }, customerName: { stringValue: name }, createdDate: { stringValue: '2026-11-01' } } } })
+    const { replies } = await run('ใบเสนอราคาค้างอยู่กี่ใบ', 'USALES', [q('q1', 'เซลส์ A', 'ลูกค้าหนึ่ง', 'draft'), q('q2', 'เซลส์ B', 'ลูกค้าสอง', 'draft')])
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('ลูกค้าหนึ่ง'); expect(replies[0]).not.toContain('ลูกค้าสอง'); expect(replies[0]).toContain('/crm/quotation')
+  })
   it('owner "ยอดตุลาคม 2568" → whole-month brief for that month', async () => {
     const { replies } = await run('ยอดตุลาคม 2568', 'UOWNER', octRows)
     expect(replies).toHaveLength(1)
     expect(replies[0]).toContain('📊 ยอดเดือน')
     expect(replies[0]).toContain('ส่งมอบ 2 คัน')
+  })
+})
+
+describe('LINE phrasing aliases (v1.0.1690)', () => {
+  it('maps natural questions to existing commands', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('สต็อกเหลือกี่คัน')).toEqual({ type: 'stock', q: '' })
+    expect(parseLineCommand('ลูกค้าคนไหนรอรถนานสุด')).toEqual({ type: 'waitcar' })
+    expect(parseLineCommand('ไฟแนนซ์ไม่ผ่านมีใครบ้าง')).toEqual({ type: 'finfail' })
+    expect(parseLineCommand('ใครยังไม่ได้โทรหาลูกค้า').kind).toBe('stale')
+    expect(parseLineCommand('ใบเสนอราคาใบไหนใกล้หมดอายุ')).toMatchObject({ type: 'quote', spec: { focus: 'expiring' } })
+    expect(parseLineCommand('ลูกค้าที่ยังไม่มีใบเสนอราคา').kind).toBe('noquote')
   })
 })
