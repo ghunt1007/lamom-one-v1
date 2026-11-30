@@ -59,7 +59,8 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
+import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
@@ -862,6 +863,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'mylink') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const users = await runQuery(env, accessToken, 'users', null, null, 1000, ['displayName', 'active', 'deleted', 'role'])
+          reply = clipLine(myLinkLineText(me.name, users))
+        } catch { reply = '⚠️ ดึงลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else reply = 'ℹ️ ลงทะเบียนชื่อเซลส์ก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ" แล้วถามใหม่ได้เลย'
     } else if (cmd.type === 'lineregs') {
       // (v1.0.1683) เจ้าของ: เซลส์คนไหนลงทะเบียนรับงาน 9 โมงทาง LINE แล้ว/ยัง (เทียบกับเซลส์ที่มีใบจอง/ลูกค้าใน 90 วัน)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1172,9 +1181,19 @@ async function handleLineWebhook(request, env, cors) {
   return json({ ok: true }, 200, cors)
 }
 
+// (v1.0.1688) ลิงก์ฟอร์มลีดประจำตัวเซลส์ทาง LINE — หา user ในแอปที่ชื่อตรงกับชื่อที่ลงทะเบียน LINE ไว้ (ชื่อซ้ำ/ไม่เจอ = ไม่เดา)
+export function myLinkLineText(name, users = []) {
+  const ok = (users || []).filter(u => u && !u.deleted && u.active !== false && u.role !== 'pending' && normSalesName(u.displayName) && normSalesName(u.displayName) === normSalesName(name))
+  if (ok.length !== 1) return `ℹ️ ${ok.length ? 'มีผู้ใช้ชื่อ' : 'ไม่พบผู้ใช้ในแอปชื่อ'} "${name}"${ok.length ? ' มากกว่า 1 คน' : ''} — เปิดหน้า My Day ในแอปเพื่อดู QR/ลิงก์ของคุณได้เลยครับ`
+  const u = ok[0]
+  return myLinkAnswer({ uid: u.id, name: u.displayName, url: sellerCardUrl(u.id, u.displayName) }).text.replace(' · กด 📋 คัดลอก แล้วส่งทาง LINE/SMS ได้เลย', ' · กดค้างที่ลิงก์เพื่อคัดลอก แล้วส่งต่อให้ลูกค้าได้เลย')
+}
+
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
+  // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
+  if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
   // (v1.0.1683) ถามสถานะการลงทะเบียน "ใครยังไม่ลงทะเบียน" / "ลงทะเบียนครบยัง" → รายชื่อ (เดิม "ลงทะเบียนครบยัง" = ลงทะเบียนชื่อ "ครบยัง")
   if (/ลง\s*ทะเบียน/.test(t) && (/ใคร|กี่\s*คน|ครบ|บ้าง|หรือ\s*ยัง|รึ\s*ยัง|ยัง\s*ไม่/.test(t) && !/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*[^\s]+\s+[^\s]+$/i.test(t))) return { type: 'lineregs' }
   const m = t.match(/^(?:ลงทะเบียน|register)\s*(?:เซลส์|เซลล์|sales)?\s*[:：]?\s*(.+)$/i)
@@ -2772,6 +2791,7 @@ export const LINE_HELP_TEXT = [
   '• "เรื่องร้องเรียนค้างไหม" · "อะไหล่ไหนใกล้หมด" · "รุ่นไหนขายยาก" · "เมื่อวานมีอะไรเกิดขึ้นบ้าง"',
   '',
   '• ลงทะเบียน ชื่อเซลส์ — รับงานค้างทุก 9 โมงเช้า · ยกเลิก — หยุดรับ',
+  '• "ขอ QR ของฉัน" — ลิงก์ฟอร์มลีดประจำตัว ส่งให้ลูกค้า ลีดเข้าชื่อคุณเอง',
 ].join('\n')
 const CUST_STAGE = { lead: 'Lead', pp: 'Prospect', booking: 'จองแล้ว', delivered: 'ส่งมอบแล้ว' }
 // ค้นหาลูกค้า: ตัวเลข ≥ 4 หลัก = เทียบเบอร์ (เฉพาะตัวเลข) ไม่งั้นเทียบชื่อ/LINE ID แบบมีคำนี้อยู่ — ตอบสูงสุด 5 ราย

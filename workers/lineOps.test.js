@@ -84,3 +84,15 @@ describe('LINE warranty (v1.0.1687)', () => {
     expect(mine).toContain('1 คัน'); expect(mine).not.toContain('ลูกค้า ข')
   })
 })
+
+describe('LINE mylink (v1.0.1688)', () => {
+  it('returns the seller lead-form link only for a single exact user match', async () => {
+    const { myLinkLineText, parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('ขอ QR ของฉันหน่อย')).toEqual({ type: 'mylink' })
+    const users = [{ id: 'u1', displayName: 'สมชาย' }, { id: 'u2', displayName: 'วิภา', active: false }, { id: 'u3', displayName: 'มานี' }, { id: 'u4', displayName: 'มานี' }]
+    const ok = myLinkLineText('สมชาย', users)
+    expect(ok).toContain('lead.html?s=u1'); expect(ok).toContain('สมชาย'); expect(ok).not.toContain('📋')
+    expect(myLinkLineText('วิภา', users)).toContain('ไม่พบผู้ใช้')
+    expect(myLinkLineText('มานี', users)).toContain('มากกว่า 1 คน')
+  })
+})
