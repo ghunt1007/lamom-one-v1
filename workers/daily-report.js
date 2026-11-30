@@ -40,6 +40,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
+import { lineUnknownReply } from './lineSuggest.js'
 import { sellerDeliveriesText, sellerDlvSpec } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
@@ -1030,6 +1031,11 @@ async function handleLineWebhook(request, env, cors) {
         // ปลายทางเจ้าของทุกครั้ง พอเซลส์เริ่มทัก OA รายงานเจ้าของจะไปเข้า LINE เซลส์แทน จึงเขียนครั้งแรกครั้งเดียว
         await writeLineTarget(env, accessToken, userId)
         reply = '✅ ลงทะเบียนรับรายงานประจำวัน LAMOM ONE เรียบร้อยแล้วครับ'
+      } else if (cmd.type === 'none' && ev.type === 'message' && ev.message?.type === 'text' && (!ev.source?.type || ev.source.type === 'user') && String(ev.message.text || '').trim()
+        && (userId === owner || (await readSalesTarget(env, accessToken, userId))?.name)) {
+        // (v1.0.1660) เจ้าของ/เซลส์ถามแล้วระบบไม่เข้าใจ → ไม่เงียบ ตอบตัวอย่างคำถามใกล้เคียง + จดคำถามไว้ปรับปรุง
+        reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
+        if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
       } else if (userId !== owner && ev.type === 'message' && !(await readSalesTarget(env, accessToken, userId))?.name) {
         // ลูกค้าทักมา → เก็บลงกล่องแชต LINE OA ในแอป (หน้าเชื่อมช่องทาง) ให้ทีมตอบจากแอปได้ — ล้มเหลวไม่กระทบส่วนอื่น
         await recordLineInbound(env, accessToken, ev)
@@ -1179,6 +1185,22 @@ export function parseLineCommand(text) {
     if (/^ไฟแนนซ์ไม่ผ่าน$/.test(normalizeQuery(t).replace(/\s+/g, ''))) return { type: 'finfail' }
     if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(o.day ? { day: o.day } : {}), ...(!o.bySeller && !o.done && (!o.after || o.focus) ? { q: t } : {}) }
     if (o?.kind === 'sellerdlv') return { type: 'sellerdlv', q: t, year: o.year }
+    // (v1.0.1660) คำถามแบบ LAMI ที่ LINE มีคำสั่งตอบอยู่แล้ว → ส่งไปคำสั่งนั้น (เดิมเงียบ)
+    { const DAYS = ['today', 'tomorrow', 'week', 'month', 'yesterday']
+      if (o?.kind === 'testdrive' && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
+      if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
+      if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
+      if (o?.kind === 'late' || o?.kind === 'staffcount') return { type: 'late' }
+      if (o?.kind === 'refund') return { type: 'refund' }
+      if (o?.kind === 'waiteta') return { type: 'waitcar' }
+      if (o?.kind === 'forecast') return { type: 'forecast' }
+      if (o?.kind === 'nobookseller') return { type: 'nobook' }
+      if (o?.kind === 'dlvfc') return { type: 'dlvfc' }
+      if (o?.kind === 'fcall') return { type: 'fcall' }
+      if (o?.kind === 'sboard') return { type: 'sboard' }
+      if (o?.kind === 'boothshift') return { type: 'booth', day: o.next ? 'next' : o.day === 'today' ? 'today' : o.day === 'tomorrow' ? 'tomorrow' : 'week' }
+      if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
+      if (o?.kind === 'overdue') return { type: 'tasks' } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
@@ -2495,6 +2517,16 @@ async function writeLineTarget(env, accessToken, userId) {
       body: JSON.stringify({ fields: { userId: { stringValue: userId }, capturedAt: { timestampValue: new Date().toISOString() } } }),
     })
   } catch { /* ครั้งหน้าทักมาใหม่ก็จับได้อีก ไม่ critical ถ้าครั้งนี้เขียนไม่สำเร็จ */ }
+}
+// (v1.0.1660) คำถาม LINE ที่ระบบยังไม่เข้าใจ (จากเจ้าของ/เซลส์) เก็บ 50 รายการล่าสุด — ไว้ดูว่าทีมถามอะไรแล้วเพิ่มคำตอบ
+async function logUnknownLine(env, accessToken, text) {
+  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/system_integrations/line_unknown_questions`
+  const headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const doc = await fetch(url, { headers }).then(r => (r.ok ? r.json() : {})).catch(() => ({}))
+  let items = []
+  try { items = JSON.parse(doc.fields?.items?.stringValue || '[]') } catch { items = [] }
+  items = [{ q: String(text).slice(0, 120), at: new Date().toISOString() }, ...items].slice(0, 50)
+  await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ fields: { items: { stringValue: JSON.stringify(items) }, updatedAt: { timestampValue: new Date().toISOString() } } }) })
 }
 // LINE ของเซลส์แต่ละคน: collection line_sales_targets/{userId} = { name, userId }
 async function writeSalesTarget(env, accessToken, userId, name) {
