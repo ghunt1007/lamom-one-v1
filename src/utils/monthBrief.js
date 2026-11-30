@@ -91,6 +91,12 @@ export function namedMonthEnd(q, today) {
   if (ym >= String(today).slice(0, 7)) return null
   return new Date(Date.UTC(m.year, m.month + 1, 0)).toISOString().slice(0, 10)
 }
+// (v1.0.1674) ระบุชื่อเดือนปัจจุบัน "ยอดพฤศจิกายน" → ข้อความเดียวกับ "ยอดเดือนนี้" · ไม่ใช่ = null
+export function currentMonthAsk(q, today) {
+  const m = monthMention(q, today)
+  if (!m || `${m.year}-${String(m.month + 1).padStart(2, '0')}` !== String(today).slice(0, 7) || !isMonthQuestion(m.rest)) return null
+  return m.rest
+}
 // วันสุดท้ายของเดือนก่อน (ใช้เป็น "วันนี้" ของการสรุปเดือนก่อน → นับครบทั้งเดือน)
 export function prevMonthEnd(today) {
   return new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, 0)).toISOString().slice(0, 10)
