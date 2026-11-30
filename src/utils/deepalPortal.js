@@ -268,7 +268,8 @@ export function deepalPortalFacts(bookings = []) {
   const by = {}
   open.filter(b => b.dealerPortalStatus).forEach(b => { const k = portalStatusLabel(b.dealerPortalStatus); by[k] = (by[k] || 0) + 1 })
   const statusLine = Object.entries(by).sort((a, c) => c[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ')
-  const last = open.map(b => str(b.dealerPortalSyncedAt).slice(0, 10)).filter(Boolean).sort().pop()
+  const ymdOf = v => { if (!v) return ''; const d = typeof v.toDate === 'function' ? v.toDate() : new Date(v); return isNaN(d) ? '' : new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10) }
+  const last = open.map(b => ymdOf(b.dealerPortalSyncedAt)).filter(Boolean).sort().pop()
   const nk = notKeyed.slice(0, 8).map(b => `${str(b.bookingNo) || '(ไม่มีเลข)'} ${str(b.custName).split(/\s+/)[0] || ''}${b.salesName ? ' · เซลส์ ' + str(b.salesName) : ''}`).join(', ')
   return {
     'ใบจอง DEEPAL กับเว็บดีลเลอร์ (dealer.infinite-automobile.com)':

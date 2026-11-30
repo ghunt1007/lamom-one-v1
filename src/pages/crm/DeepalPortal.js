@@ -19,6 +19,9 @@ import {
 
 const isDeepal = b => /deepal/i.test(String(b.brand || '')) || /LUMIN|S05|S07|E07|L07|HUNTER|Q05|DEEPAL/i.test(String(b.model || ''))
 const CLOSED = ['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว']
+// เวลาไทย (ข้อมูลอาจเป็นข้อความ ISO หรือ Timestamp ของ Firestore)
+const toMs = v => { if (!v) return 0; const d = typeof v.toDate === 'function' ? v.toDate() : new Date(v); const t = d.getTime(); return isNaN(t) ? 0 : t }
+const bkkTime = ms => ms ? new Date(ms).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
 
 export default async function DeepalPortalPage(container) {
   let bookings = []
@@ -40,7 +43,7 @@ export default async function DeepalPortalPage(container) {
     const mine = bookings.filter(b => isDeepal(b) && canSee(b) && !CLOSED.includes(b.status))
     const notKeyed = mine.filter(b => !b.dealerPortalId && b.dmsBooked !== 'Y')
     const linked = mine.filter(b => b.dealerPortalId)
-    const lastSync = mine.map(b => String(b.dealerPortalSyncedAt || '').slice(0, 16).replace('T', ' ')).filter(Boolean).sort().pop()
+    const lastSync = bkkTime(Math.max(0, ...mine.map(b => toMs(b.dealerPortalSyncedAt))))
     const step = (n, t, body) => `<div class="card" style="padding:16px;margin-bottom:14px">
       <div style="font-weight:800;margin-bottom:8px"><span style="display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;background:var(--primary);color:#fff;margin-right:8px">${n}</span>${t}</div>
       <div style="font-size:0.85rem;line-height:1.7">${body}</div></div>`
@@ -123,7 +126,7 @@ export default async function DeepalPortalPage(container) {
       title: '🔵 ซิงก์ใบจองจากเว็บดีลเลอร์ DEEPAL',
       size: 'md',
       body: `<div style="font-size:0.85rem;line-height:1.7">
-        <div>ข้อมูลจากเว็บ ${payload.rows.length} ใบ${payload.at ? ` (ดึงเมื่อ ${escHtml(payload.at.slice(0, 16).replace('T', ' '))} UTC)` : ''}</div>
+        <div>ข้อมูลจากเว็บ ${payload.rows.length} ใบ${payload.at ? ` (ดึงเมื่อ ${escHtml(bkkTime(toMs(payload.at)))})` : ''}</div>
         <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
           ${box(updates.length, 'ใบจองเดิม (ผูก/อัปเดต)', 'var(--warning)')}
           ${box(creates.length, 'ใบจองใหม่ (จะสร้าง)', 'var(--success)')}
