@@ -58,3 +58,11 @@ describe('LINE help per role (v1.0.1684)', () => {
     expect(s).not.toContain('👑'); expect(s).not.toContain('กำไรเดือนนี้'); expect(s).toContain('ลงทะเบียน ชื่อเซลส์'); expect(s).toContain('💬')
   })
 })
+
+describe('appPageLine (v1.0.1685)', () => {
+  it('adds an app link only with an https origin', async () => {
+    const { appPageLine } = await import('./daily-report.js')
+    expect(appPageLine({ ALLOWED_ORIGIN: 'https://lamom-one.pages.dev/' }, '/analytics/seller-deliveries')).toBe('\n\n📱 ดูแยกปี/เดือนในแอป: https://lamom-one.pages.dev/analytics/seller-deliveries')
+    expect(appPageLine({}, '/x')).toBe('')
+  })
+})
