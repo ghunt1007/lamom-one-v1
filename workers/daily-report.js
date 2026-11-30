@@ -859,7 +859,7 @@ async function handleLineWebhook(request, env, cors) {
           const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'salesName', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'deleted'])).filter(b => !b.deleted)
           const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
-          reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
+          reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'lineregs') {
@@ -945,7 +945,7 @@ async function handleLineWebhook(request, env, cors) {
           const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'salesName', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'deleted'])).filter(b => !b.deleted)
           const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
-          reply = clipLine(dlvMonthText(mineRows, { year: cmd.year, month: cmd.month, seller }))
+          reply = clipLine(dlvMonthText(mineRows, { year: cmd.year, month: cmd.month, seller }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'finfail') {
@@ -2679,6 +2679,11 @@ async function logUnknownLine(env, accessToken, text) {
   try { items = JSON.parse(doc.fields?.items?.stringValue || '[]') } catch { items = [] }
   items = [{ q: String(text).slice(0, 120), at: new Date().toISOString() }, ...items].slice(0, 50)
   await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({ fields: { items: { stringValue: JSON.stringify(items) }, updatedAt: { timestampValue: new Date().toISOString() } } }) })
+}
+// (v1.0.1685) ลิงก์เปิดหน้าในแอปต่อท้ายคำตอบ LINE (ไม่มีโดเมนแอป = ไม่ใส่)
+export function appPageLine(env, path) {
+  const base = String(env?.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/+$/, '')
+  return /^https:\/\//.test(base) ? `\n\n📱 ดูแยกปี/เดือนในแอป: ${base}${path}` : ''
 }
 // (v1.0.1684) เซลส์ไม่ต้องเห็นหมวด "เจ้าของ" (คำสั่งเหล่านั้นตอบเฉพาะเจ้าของ) — ตัดตั้งแต่หัว 👑 ถึงบรรทัดว่างถัดไป
 export function lineHelpFor(isOwner) {
