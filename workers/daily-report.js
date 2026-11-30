@@ -41,6 +41,7 @@ import { referralOwed } from '../src/utils/publicLinks.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
+import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { sellerDeliveriesText, sellerDlvSpec } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
@@ -659,6 +660,20 @@ async function handleLineWebhook(request, env, cors) {
           }
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'ops') {
+      // (v1.0.1661) คำถามแบบ LAMI ที่ LINE คำนวณเองได้ — เจ้าของเห็นทั้งโชว์รูม เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      const def = LINE_OPS[cmd.kind]
+      if (def && (me?.name || isOwner)) {
+        try {
+          const rows = await runQuery(env, accessToken, def.col, null, null, 5000, null)
+          if (def.col === 'bookings') rows.forEach(cleanBookingDates)
+          const mine = isOwner ? () => true : r => normSalesName(r?.[def.who]) === normSalesName(me.name)
+          reply = clipLine(lineOpsAnswer(cmd.kind, cmd.spec || {}, rows, todayBangkok(), mine) || 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'period') {
       // (v1.0.1659) "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" / "ยอดปีที่แล้ว" — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1200,7 +1215,9 @@ export function parseLineCommand(text) {
       if (o?.kind === 'sboard') return { type: 'sboard' }
       if (o?.kind === 'boothshift') return { type: 'booth', day: o.next ? 'next' : o.day === 'today' ? 'today' : o.day === 'tomorrow' ? 'tomorrow' : 'week' }
       if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
-      if (o?.kind === 'overdue') return { type: 'tasks' } }
+      if (o?.kind === 'overdue') return { type: 'tasks' }
+      // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
+      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
