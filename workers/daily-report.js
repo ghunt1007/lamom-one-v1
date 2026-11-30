@@ -67,7 +67,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
-import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion } from '../src/utils/monthBrief.js'
+import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -850,6 +850,20 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'monthpast') {
+      // (v1.0.1670) สรุปเดือนที่ระบุชื่อ — สูตรเดียวกับ LAMI · เจ้าของเห็นทั้งโชว์รูม (หรือเซลส์ที่ระบุชื่อ) เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, null)).filter(b => !b.deleted)
+          rows.forEach(cleanBookingDates)
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
+          const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          reply = clipLine(monthBriefText(monthStats({ bookings: mine, today: cmd.end, target: 0 }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', past: true, named: true }))
+        } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'dlvmonth') {
       // (v1.0.1669) รถที่ส่งมอบในเดือนที่ระบุ — เจ้าของเห็นทุกคน (หรือคนที่ระบุชื่อ) · เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1212,6 +1226,8 @@ export function parseLineCommand(text) {
     const who = nm && (nm[1] || nm[2])
     if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
   }
+  // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
+  if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
   if (t.length <= 60) {
     const ps = periodSpec(t)

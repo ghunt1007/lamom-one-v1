@@ -2138,4 +2138,19 @@ describe('LINE webhook v1.0.1660–1661: ไม่เงียบ + ตอบค
     expect(replies[0]).toContain('มานะ')
     expect(replies[0]).not.toContain('ปิติ')
   })
+  // (v1.0.1669–1670) เดือนที่ระบุชื่อ
+  const dlv = (id, sales, name, day) => ({ document: { name: 'p/bookings/' + id, fields: { status: { stringValue: 'ส่งมอบแล้ว' }, actualDeliveryDate: { stringValue: day }, bookingDate: { stringValue: day }, salesName: { stringValue: sales }, custName: { stringValue: name }, model: { stringValue: 'S07' } } } })
+  const octRows = [dlv('b1', 'วิภา', 'มานะ', '2025-10-05'), dlv('b2', 'สมชาย', 'ปิติ', '2025-10-12'), dlv('b3', 'วิภา', 'ชูใจ', '2025-09-12')]
+  it('owner "วิภาส่งมอบเดือนตุลาคม 2568 กี่คัน" → only that seller, that month', async () => {
+    const { replies } = await run('วิภาส่งมอบเดือนตุลาคม 2568 กี่คัน', 'UOWNER', octRows)
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('ต.ค. 2568 · 👤 วิภา — 1 คัน')
+    expect(replies[0]).toContain('มานะ'); expect(replies[0]).not.toContain('ปิติ'); expect(replies[0]).not.toContain('ชูใจ')
+  })
+  it('owner "ยอดตุลาคม 2568" → whole-month brief for that month', async () => {
+    const { replies } = await run('ยอดตุลาคม 2568', 'UOWNER', octRows)
+    expect(replies).toHaveLength(1)
+    expect(replies[0]).toContain('📊 ยอดเดือน')
+    expect(replies[0]).toContain('ส่งมอบ 2 คัน')
+  })
 })

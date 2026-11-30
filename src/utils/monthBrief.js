@@ -4,7 +4,7 @@ import { rangeStats, shiftYm, periodLabel, openBookings, salesBoard, statRows, p
 import { carOf } from './carLabel.js'
 import { bookingPace } from './bookingPace.js'
 import { isCancelled } from './bookingStatus.js'
-import { sellerDlvSpec } from './sellerDeliveries.js'
+import { sellerDlvSpec, monthMention } from './sellerDeliveries.js'
 import { ymdBangkok } from './format.js'
 
 // (v1.0.1090) "รถรุ่นไหนขายดีสุดเดือนนี้" → เพิ่มอันดับรุ่นรถในสรุปยอด
@@ -83,6 +83,14 @@ export function isPrevMonthQuestion(q) {
   const s = String(q || '')
   return PREV.test(s) && !/เดือนนี้/.test(s) && isMonthQuestion(s.replace(new RegExp(PREV.source, 'g'), 'เดือนนี้'))
 }
+// (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → วันสุดท้ายของเดือนนั้น (สรุปทั้งเดือนแบบเดือนก่อน) · เดือนนี้/ไม่ใช่ = null
+export function namedMonthEnd(q, today) {
+  const m = monthMention(q, today)
+  if (!m || !isMonthQuestion(m.rest) || /เดือน\s*(?:ก่อน|ที่แล้ว|หน้า)/.test(String(q))) return null
+  const ym = `${m.year}-${String(m.month + 1).padStart(2, '0')}`
+  if (ym >= String(today).slice(0, 7)) return null
+  return new Date(Date.UTC(m.year, m.month + 1, 0)).toISOString().slice(0, 10)
+}
 // วันสุดท้ายของเดือนก่อน (ใช้เป็น "วันนี้" ของการสรุปเดือนก่อน → นับครบทั้งเดือน)
 export function prevMonthEnd(today) {
   return new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, 0)).toISOString().slice(0, 10)
@@ -133,9 +141,9 @@ const bahtM = n => '฿' + Math.round(n).toLocaleString('en-US')
 const valueLines = (s, word) => [`💵 มูลค่ารถที่ส่งมอบ${word} ${bahtM(s.deliveredValue || 0)}${s.deliveredNoPrice ? ` (ไม่นับ ${s.deliveredNoPrice} คันที่ใบจองยังไม่ใส่ราคา)` : ''}`,
   ...(s.bookedValue ? [`📝 มูลค่าใบจองใหม่${word} ${bahtM(s.bookedValue)} (ไม่รวมใบที่ถอน)`] : [])]
 export function isValueQuestion(q) { return /เป็นเงิน|มูลค่า|กี่บาท|เป็นบาท|เท่าไหร่บาท/.test(String(q || '')) }
-export function monthBriefText(s, { scope = '', past = false, models = false, colors = false, value = false, noTarget = false } = {}) {
+export function monthBriefText(s, { scope = '', past = false, named = false, models = false, colors = false, value = false, noTarget = false } = {}) {
   if (past) {
-    const out = [`📊 ยอดเดือนก่อน ${s.label}${scope ? ` — ${scope}` : ''} (ทั้งเดือน)`,
+    const out = [`📊 ยอด${named ? 'เดือน' : 'เดือนก่อน'} ${s.label}${scope ? ` — ${scope}` : ''} (ทั้งเดือน)`,
       `🚗 ส่งมอบ ${s.delivered} คัน · เดือนก่อนหน้านั้น ${s.prevDelivered} คัน (${diff(s.delivered, s.prevDelivered)})`,
       `📝 จองใหม่ ${s.booked} ใบ${s.withdrawn ? ` · ถอน ${s.withdrawn} ใบ` : ''} · เดือนก่อนหน้านั้น ${s.prevBooked} ใบ (${diff(s.booked, s.prevBooked)})`]
     if (s.target) out.push(`🎯 เป้าส่งมอบ ${s.target} คัน · ทำได้ ${Math.round(s.delivered / s.target * 100)}%${s.left ? ` · ขาด ${s.left} คัน` : ' · ✅ ถึงเป้า'}`)
