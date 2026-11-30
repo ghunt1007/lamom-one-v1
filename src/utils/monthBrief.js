@@ -195,7 +195,8 @@ export function periodSpec(q) {
   if (!s || s.length > 60) return null
   // (v1.0.1657) "สมชายส่งมอบปี 2568 กี่คัน" / "เซลส์แต่ละคนส่งมอบปีไหน" → ส่งมอบรายเซลส์ (ไม่ใช่สรุปยอดทั้งร้าน)
   if (sellerDlvSpec(s) && (/เซลส์|เซล|คน|ของ|ไหน|ราย|แยก|แต่ละ|ทุก\s*ปี|ย้อนหลัง/.test(s) || !/^(?:ยอด|ปี|สรุป|ส่ง|ขาย|เดือน|ไตรมาส|ทั้ง)/.test(s))) return null
-  if (!/ยอด|ขาย|ส่งมอบ|จอง|สรุป|กี่คัน|เป้า/.test(s) || /โทร|นัด|ค่าคอม|รายได้|กำไร|ค่าใช้จ่าย|ภาษี|ผ่อน|ดาวน์/.test(s)) return null
+  if (isYoyMonthQuestion(s)) return null // (v1.0.1675) "ยอดเดือนนี้เทียบปีที่แล้ว" = เดือนเดียวกันของปีที่แล้ว
+  if (!(/ยอด|ขาย|ส่งมอบ|จอง|สรุป|กี่คัน|เป้า/.test(s) || /^(?:ปี|ไตรมาส)\s*นี้\s*เทียบ/.test(s)) || /โทร|นัด|ค่าคอม|รายได้|กำไร|ค่าใช้จ่าย|ภาษี|ผ่อน|ดาวน์/.test(s)) return null
   // (v1.0.1506) "เดือนไหนขายดีที่สุด(ปีนี้)" → สรุปทั้งปี + บอกเดือนที่ดีที่สุด
   const best = /เดือน\s*(?:ไหน|อะไร)/.test(s) && /ดี|เยอะ|มาก|สูง|สุด/.test(s)
   const period = /ไตรมาส|quarter|\bQ[1-4]\b/i.test(s) ? 'quarter' : /ปี(?:นี้|ที่แล้ว|ก่อน|\s*25\d\d|\s*20\d\d)/.test(s) || best ? 'year' : null
@@ -208,7 +209,25 @@ export function periodSpec(q) {
       if (ce === now - 1) return { period, prev: true, ...(best ? { best: true } : {}) }
       return null
     } }
-  return { period, prev: new RegExp((period === 'year' ? 'ปี' : 'ไตรมาส') + '\\s*(?:ที่แล้ว|ก่อน)').test(s), ...(best ? { best: true } : {}) }
+  // (v1.0.1675) "ปีนี้เทียบปีที่แล้ว" = ปีนี้ (คำตอบเทียบกับปีก่อนให้อยู่แล้ว) ไม่ใช่ปีที่แล้ว
+  const w = period === 'year' ? 'ปี' : 'ไตรมาส'
+  const both = new RegExp(w + '\\s*นี้').test(s) && /เทียบ|กับ|vs/i.test(s)
+  return { period, prev: !both && new RegExp(w + '\\s*(?:ที่แล้ว|ก่อน)').test(s), ...(best ? { best: true } : {}) }
+}
+
+// (v1.0.1675) "ยอดเดือนนี้เทียบปีที่แล้ว" / "เดือนนี้เทียบเดือนเดียวกันปีก่อน" → เทียบเดือนเดียวกันของปีที่แล้ว (ช่วงวันเดียวกัน)
+export function isYoyMonthQuestion(q) {
+  const s = String(q || '')
+  return /เดือน\s*(?:นี้|เดียวกัน)/.test(s) && /ปี\s*(?:ที่แล้ว|ก่อน)/.test(s) && /เทียบ|กับ|vs/i.test(s) && !/ค่าคอม|รายได้|กำไร|ค่าใช้จ่าย|ภาษี/.test(s)
+}
+export function yoyMonthText(bookings = [], today, { scope = '' } = {}) {
+  const rows = bookings.filter(b => b && !b.deleted)
+  const ym = today.slice(0, 7), day = Number(today.slice(8, 10)), ly = shiftYm(ym, -12)
+  const cur = rangeStats(rows, [ym]), old = rangeStats(rows, [ly], day), full = rangeStats(rows, [ly])
+  return [`📊 ${periodLabel(ym)} เทียบ ${periodLabel(ly)} (วันที่ 1–${day} เหมือนกัน)${scope ? ` — ${scope}` : ''}`,
+    `🚗 ส่งมอบ ${cur.delivered} คัน · ปีที่แล้ว ${old.delivered} คัน (${diff(cur.delivered, old.delivered)})`,
+    `📝 จองใหม่ ${cur.booked} ใบ · ปีที่แล้ว ${old.booked} ใบ (${diff(cur.booked, old.booked)})`,
+    `📅 ${periodLabel(ly)} ทั้งเดือน: ส่งมอบ ${full.delivered} คัน · จอง ${full.booked} ใบ`].join('\n')
 }
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
