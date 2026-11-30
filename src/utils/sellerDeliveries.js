@@ -78,3 +78,40 @@ export function sellerDeliveriesText(bookings = [], { seller = '', year = null }
   if (!k && r.sellers.length > 15) lines.push(`…และอีก ${r.sellers.length - 15} คน`)
   return lines.join('\n')
 }
+
+// (v1.0.1669) "ตุลาคมส่งมอบกี่คัน" / "วิภาส่งมอบเดือน ต.ค. กี่คัน" / "ส่งมอบเดือน 10 ปี 2568" → { kind:'dlvmonth', year(ค.ศ.), month(0-11) }
+// เดือนที่ระบุชื่อ/เลขเท่านั้น ("เดือนนี้/เดือนที่แล้ว" ใช้สรุปยอดเดือนเดิม) · ไม่ระบุปี = ครั้งล่าสุดที่ผ่านมา (เดือนที่ยังไม่ถึงปีนี้ = ปีที่แล้ว)
+const MONTH_RE = [/มกรา|ม\.\s*ค\./, /กุมภา|ก\.\s*พ\./, /มีนา|มี\.\s*ค\./, /เมษา|เม\.\s*ย\./, /พฤษภา|พ\.\s*ค\./, /มิถุนา|มิ\.\s*ย\./,
+  /กรกฎา|ก\.\s*ค\./, /สิงหา|ส\.\s*ค\./, /กันยา|ก\.\s*ย\./, /ตุลา|ต\.\s*ค\./, /พฤศจิกา|พ\.\s*ย\./, /ธันวา|ธ\.\s*ค\./]
+export function dlvMonthSpec(s, today = ymdBangkok(new Date())) {
+  s = String(s || '')
+  if (!/ส่ง\s*มอบ|ออก\s*รถ/.test(s) || /คาดการณ์|พยากรณ์|คาดว่า|น่าจะ|ทันเป้า|นัด|เดือน\s*หน้า|เตรียม|ค้าง|ยัง\s*ไม่|ขาด|ล่าช้า|ปี\s*หน้า/.test(s)) return null
+  let month = MONTH_RE.findIndex(re => re.test(s))
+  if (month < 0) { const n = s.match(/เดือน\s*(?:ที่\s*)?(\d{1,2})(?!\d)/); if (n && +n[1] >= 1 && +n[1] <= 12) month = +n[1] - 1 }
+  if (month < 0) return null
+  const now = +String(today).slice(0, 4), curM = +String(today).slice(5, 7) - 1
+  const y = s.match(/((?:25|20)\d\d)/)
+  const year = y ? (+y[1] > 2400 ? +y[1] - 543 : +y[1]) : /ปี\s*(?:ที่แล้ว|ก่อน)/.test(s) ? now - 1 : month > curM ? now - 1 : now
+  return { kind: 'dlvmonth', year, month }
+}
+
+const dmyBE = d => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : '')
+// ข้อความตอบ: รถที่ส่งมอบในเดือนนั้น (ของเซลส์ที่ระบุ หรือทุกคน + แยกเซลส์)
+export function dlvMonthText(bookings = [], { year, month, seller = '' } = {}) {
+  const label = `${TH_MONTHS[month]} ${beYear(year)}`
+  const sw = seller ? ` · 👤 ${seller}` : ''
+  const rows = deliveredRows(bookings, { seller, year, month })
+  if (!rows.length) return `🏁 ${label}${sw} ยังไม่มีรถที่ส่งมอบแล้ว`
+  const lines = [`🏁 ส่งมอบ ${label}${sw} — ${rows.length} คัน`]
+  if (!seller) {
+    const by = {}; rows.forEach(({ b }) => { const n = String(b.salesName || '').trim() || 'ไม่ระบุเซลส์'; by[n] = (by[n] || 0) + 1 })
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th'))
+    lines.push(`👥 ${top.slice(0, 10).map(([n, c]) => `${n} ${c}`).join(' · ')}${top.length > 10 ? ` และอีก ${top.length - 10} คน` : ''}`)
+  }
+  for (const { b, day } of rows.slice(0, 15)) {
+    const car = [b.brand, b.model].filter(Boolean).join(' ')
+    lines.push(`• ${dmyBE(day)} ${String(b.custName || 'ลูกค้า').trim()}${car ? ' — ' + car : ''}${seller ? '' : b.salesName ? ' · ' + String(b.salesName).trim() : ''}`)
+  }
+  if (rows.length > 15) lines.push(`…และอีก ${rows.length - 15} คัน`)
+  return lines.join('\n')
+}

@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { sellerDeliveriesText, sellerDlvSpec } from '../src/utils/sellerDeliveries.js'
+import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText } from '../src/utils/sellerDeliveries.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
@@ -685,9 +685,11 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'color', 'brand'])).filter(b => !b.deleted)
-          const mine = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          // (v1.0.1669) เจ้าของถามยอดของเซลส์รายคน "วิภาส่งมอบปีนี้กี่คัน" → เฉพาะคนนั้น (เดิมได้ยอดทั้งโชว์รูม)
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
+          const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const s = periodStats({ bookings: mine, today: todayBangkok(), period: cmd.period, prev: !!cmd.prev })
-          reply = clipLine(periodBriefText(s, { scope: isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best }))
+          reply = clipLine(periodBriefText(s, { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best }))
         } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'mystats') {
@@ -846,6 +848,19 @@ async function handleLineWebhook(request, env, cors) {
           const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
           reply = clipLine(sellerDeliveriesText(mineRows, { seller, year: cmd.year ?? null }))
+        } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'dlvmonth') {
+      // (v1.0.1669) รถที่ส่งมอบในเดือนที่ระบุ — เจ้าของเห็นทุกคน (หรือคนที่ระบุชื่อ) · เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'salesName', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'deleted'])).filter(b => !b.deleted)
+          const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : me.name
+          reply = clipLine(dlvMonthText(mineRows, { year: cmd.year, month: cmd.month, seller }))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'finfail') {
@@ -1184,6 +1199,13 @@ export function parseLineCommand(text) {
   // (v1.0.1658) ส่งมอบรายเซลส์ แยกปี/เดือน — เช็คจากข้อความดิบก่อน (ไม่ให้ "ส่งมอบรายเซลส์" กลายเป็นรายการเตรียมส่งมอบ)
   // + "ยอดส่งมอบสมชาย" / "สมชายส่งมอบกี่คัน" (ชื่อเซลส์ หาจากใบจองจริงตอนตอบ)
   if (t.length <= 80) {
+    // (v1.0.1669) ระบุเดือน "ตุลาคมส่งมอบกี่คัน" / "วิภาส่งมอบเดือน 10" · "ยอดส่งมอบเดือนที่แล้ว" → รายการรถที่ส่งมอบเดือนนั้น
+    const dm = dlvMonthSpec(t, todayBangkok())
+    if (dm) return { type: 'dlvmonth', q: t, year: dm.year, month: dm.month }
+    if (/ส่ง\s*มอบ/.test(t) && /เดือน\s*(?:ที่\s*แล้ว|ก่อน)/.test(t) && !/คาดการณ์|น่าจะ|นัด|เตรียม|ค้าง|ยัง\s*ไม่|ขาด|ถอน/.test(t)) {
+      const [y, m] = todayBangkok().slice(0, 7).split('-').map(Number)
+      return { type: 'dlvmonth', q: t, year: m === 1 ? y - 1 : y, month: m === 1 ? 11 : m - 2 }
+    }
     const sd = sellerDlvSpec(t)
     if (sd && !periodSpec(t)) return { type: 'sellerdlv', q: t, year: sd.year }
     const nm = t.replace(/\s+/g, ' ').match(/^ยอด\s*ส่ง\s*มอบ\s*(?:ของ|เซลส์|เซลล์)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(?:ทั้งหมด)?$|^(?:เซลส์|เซลล์|คุณ)?\s*([^\s\d]{2,20}?)\s*ส่ง\s*มอบ\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*(?:ทั้งหมด)?\s*กี่\s*คัน(?:แล้ว)?$/)
@@ -1193,7 +1215,7 @@ export function parseLineCommand(text) {
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
   if (t.length <= 60) {
     const ps = periodSpec(t)
-    if (ps) return { type: 'period', ...ps }
+    if (ps) return { type: 'period', ...ps, q: t }
     if (isMonthQuestion(t)) return { type: 'mystats' }
   }
   if (t.length <= 60) {
@@ -1225,6 +1247,8 @@ export function parseLineCommand(text) {
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
+    // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
+    if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
     // (v1.0.1644) "ลูกค้าใหม่วันนี้" → ลีดใหม่ · "ยังไม่ได้ allocate" → คันที่เตรียมส่งมอบแต่ยังไม่ Allocate
     if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
     if (/ยัง\s*ไม่\s*(?:ได้)?\s*(?:allocate|อัลโลเคท|แอลโลเคท)/i.test(t)) return { type: 'prep', focus: 'Allocate', q: t }
