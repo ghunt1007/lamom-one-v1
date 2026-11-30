@@ -2261,3 +2261,16 @@ describe('LINE board/goal aliases (v1.0.1695)', () => {
     expect(parseLineCommand('สรุปวิภา')).toMatchObject({ type: 'sellerbrief', who: 'วิภา' })
   })
 })
+
+describe('LINE tasks/help/stock aliases (v1.0.1696)', () => {
+  it('maps', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('วันนี้มีอะไรบ้าง')).toEqual({ type: 'tasks' })
+    expect(parseLineCommand('ทำอะไรได้บ้าง')).toEqual({ type: 'help' })
+    expect(parseLineCommand('รถ S07 สีขาวมีไหม')).toEqual({ type: 'stock', q: 'S07' })
+    expect(parseLineCommand('AION V มีไหม')).toEqual({ type: 'stock', q: 'AION V' })
+    expect(parseLineCommand('มีรถสีขาวไหม')).toEqual({ type: 'stock', q: '' })
+    expect(parseLineCommand('hot มีกี่คน')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+    expect(parseLineCommand('hot สมชาย')).toMatchObject({ type: 'temp', temp: 'hot', q: 'สมชาย' })
+  })
+})
