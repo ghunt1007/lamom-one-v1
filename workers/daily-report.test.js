@@ -2204,7 +2204,7 @@ describe('LINE phrasing aliases (v1.0.1690)', () => {
     expect(parseLineCommand('สต็อกเหลือกี่คัน')).toEqual({ type: 'stock', q: '' })
     expect(parseLineCommand('ลูกค้าคนไหนรอรถนานสุด')).toEqual({ type: 'waitcar' })
     expect(parseLineCommand('ไฟแนนซ์ไม่ผ่านมีใครบ้าง')).toEqual({ type: 'finfail' })
-    expect(parseLineCommand('ใครยังไม่ได้โทรหาลูกค้า').kind).toBe('stale')
+    expect(parseLineCommand('ใครยังไม่ได้โทรหาลูกค้า')).toEqual({ type: 'calllist' })
     expect(parseLineCommand('ใบเสนอราคาใบไหนใกล้หมดอายุ')).toMatchObject({ type: 'quote', spec: { focus: 'expiring' } })
     expect(parseLineCommand('ลูกค้าที่ยังไม่มีใบเสนอราคา').kind).toBe('noquote')
   })
@@ -2228,5 +2228,24 @@ describe('LINE rates + promo alias (v1.0.1693)', () => {
     expect(parseLineCommand('เรทไฟแนนซ์')).toEqual({ type: 'rates' })
     expect(parseLineCommand('ไฟแนนซ์ไหนอนุมัติเยอะสุด')).toMatchObject({ kind: 'finbank' })
     expect(parseLineCommand('ไฟแนนซ์')).toEqual({ type: 'finwait' })
+  })
+})
+
+describe('LINE call list (v1.0.1694)', () => {
+  it('orders overdue → today → quiet hot; parses phrasings', async () => {
+    const { callListLineText, parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('วันนี้ควรโทรหาใคร')).toEqual({ type: 'calllist' })
+    expect(parseLineCommand('พรุ่งนี้ต้องโทรหาใคร')).toEqual({ type: 'tomorrow' })
+    const customers = [
+      { id: 'a', firstName: 'เอ', stage: 'lead', temperature: 'hot', lastContactAt: '2026-11-20', phone: '081-111-1111', assignedTo: 'สมชาย' },
+      { id: 'b', firstName: 'บี', stage: 'pp', temperature: 'warm', phone: '0822222222' },
+      { id: 'c', firstName: 'ซี', stage: 'lead', temperature: 'warm' },
+    ]
+    const followups = [{ customerId: 'b', status: 'pending', dueDate: '2026-11-27' }, { customerId: 'c', status: 'pending', dueDate: '2026-11-30', time: '10:00' }]
+    const txt = callListLineText({ customers, followups, today: '2026-11-30', owner: true })
+    expect(txt).toContain('ควรโทรวันนี้ 3 คน')
+    expect(txt.indexOf('บี')).toBeLessThan(txt.indexOf('ซี')); expect(txt.indexOf('ซี')).toBeLessThan(txt.indexOf('เอ'))
+    expect(txt).toContain('เลยนัด 3 วัน'); expect(txt).toContain('0811111111'); expect(txt).toContain('👤 สมชาย')
+    expect(callListLineText({ customers: [], followups: [], today: '2026-11-30' })).toContain('ไม่มีลูกค้าที่ต้องโทร')
   })
 })
