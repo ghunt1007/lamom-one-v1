@@ -1220,7 +1220,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
       if (o?.kind === 'overdue') return { type: 'tasks' }
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
-      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
