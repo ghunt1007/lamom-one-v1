@@ -2304,3 +2304,12 @@ describe('LINE per-customer status questions (v1.0.1699)', () => {
     expect(parseLineCommand('ใบจองถึงไหนแล้ว').type).not.toBe('find')
   })
 })
+
+describe('LINE: command center (v1.0.1702)', () => {
+  it('parses department backlog questions', () => {
+    expect(parseLineCommand('งานค้างรายฝ่าย')).toEqual({ type: 'command', dept: '' })
+    expect(parseLineCommand('งานค้างฝ่ายการเงิน')).toEqual({ type: 'command', dept: 'finance' })
+    expect(parseLineCommand('ฝ่ายทะเบียนค้างอะไรบ้าง')).toEqual({ type: 'command', dept: 'registration' })
+    expect(parseLineCommand('งานค้าง')).toEqual({ type: 'tasks' })
+  })
+})

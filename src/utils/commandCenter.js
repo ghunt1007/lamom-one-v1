@@ -112,3 +112,27 @@ export function deptBriefText(rows = [], dept, { today = '', max = 25 } = {}) {
   })
   return [head, ...lines, ...(mine.length > max ? [`…และอีก ${mine.length - max} ใบ`] : [])].join('\n')
 }
+
+// (v1.0.1702) บรรทัดสรุปในข้อความ LINE 09:00 ของเจ้าของ: งานค้างรายฝ่าย + ลิงก์ศูนย์บัญชาการ
+export function commandMorningLine(bookings = [], today, appUrl = '') {
+  const rows = commandRows(bookings, { today })
+  if (!rows.length) return ''
+  const c = deptCounts(rows)
+  const parts = Object.entries(c).filter(([, v]) => v.n).sort((a, b) => b[1].n - a[1].n)
+    .map(([k, v]) => `${DEPTS[k].icon} ${DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`)
+  return `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${parts.join(' · ')}${appUrl ? `
+👉 ${String(appUrl).replace(/\/$/, '')}/crm/command` : ''}`
+}
+
+// ชื่อฝ่ายที่พิมพ์ใน LINE → key ของ DEPTS ('' = ทุกฝ่าย, null = ไม่รู้จัก)
+export function deptFromText(t) {
+  const s = String(t || '').replace(/\s+/g, '')
+  if (!s || /^(?:ทุก|ราย|แต่ละ)?(?:ฝ่าย|แผนก)?$/.test(s)) return ''
+  if (/การเงิน|ไฟแนนซ์|ไฟแนน|บัญชี/.test(s)) return 'finance'
+  if (/สต็อก|สต๊อก|สตอก|รถ/.test(s)) return 'stock'
+  if (/ทะเบียน|ป้าย/.test(s)) return 'registration'
+  if (/เตรียมส่งมอบ|ส่งมอบ|เตรียมรถ/.test(s)) return 'prep'
+  if (/ธุรการ|คีย์|DMS|ดีลเลอร์/i.test(s)) return 'admin'
+  if (/ขาย|เซลส์|เซล/.test(s)) return 'sales'
+  return null
+}

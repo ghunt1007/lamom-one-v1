@@ -67,3 +67,19 @@ describe('commandCenter', () => {
     expect(t).not.toContain('081')
   })
 })
+
+import { commandMorningLine, deptFromText } from './commandCenter.js'
+describe('commandCenter LINE helpers', () => {
+  it('morning line counts per department with a link', () => {
+    const t = commandMorningLine([{ ...base, id: 'a', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }], today, 'https://app.example/')
+    expect(t).toContain('🛰️ งานค้างรายฝ่าย 1 ใบ: 🏦 การเงิน/ไฟแนนซ์ 1 (⚠️1)')
+    expect(t).toContain('https://app.example/crm/command')
+    expect(commandMorningLine([], today)).toBe('')
+  })
+  it('reads department names typed in LINE', () => {
+    expect(deptFromText('ไฟแนนซ์')).toBe('finance')
+    expect(deptFromText('สต็อก')).toBe('stock')
+    expect(deptFromText('')).toBe('')
+    expect(deptFromText('อวกาศ')).toBe(null)
+  })
+})
