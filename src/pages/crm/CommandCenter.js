@@ -9,7 +9,8 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows } from '../../utils/commandCenter.js'
+import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
@@ -61,6 +62,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
             <button class="btn btn-secondary btn-sm" id="cc-copy">📋 คัดลอกสรุปส่ง LINE ${dept ? 'ฝ่ายนี้' : 'ทุกฝ่าย'}</button>
           </div>
         </div>
@@ -107,6 +109,11 @@ export default async function CommandCenterPage(container) {
     container.querySelectorAll('.cc-row').forEach(tr => tr.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(tr.dataset.id))))
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
+    container.querySelector('#cc-xlsx').addEventListener('click', () => {
+      const vr = visibleRows()
+      if (!vr.length) { showToast('ไม่มีรายการให้ส่งออก', 'warning'); return }
+      exportToExcel(commandExportRows(vr), 'ศูนย์บัญชาการ-' + (dept ? DEPTS[dept].label.replace(/\//g, '-') + '-' : '') + today + '.xlsx', 'งานค้าง')
+    })
     container.querySelector('#cc-copy').addEventListener('click', () => copyText(deptBriefText(visibleRows(), dept, { today }), '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'))
   }
 

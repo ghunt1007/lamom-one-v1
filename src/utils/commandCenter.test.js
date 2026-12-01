@@ -138,3 +138,14 @@ describe('seller LINE: waiting on other departments (v1.0.1711)', () => {
     expect(sellerWaitingLines([], today)).toEqual([])
   })
 })
+
+import { commandExportRows } from './commandCenter.js'
+describe('excel export rows (v1.0.1713)', () => {
+  it('has Thai headers and no phone column', () => {
+    const rows = commandRows([{ ...base, id: 'a', bookingNo: 'SK1', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }], { today })
+    const [x] = commandExportRows(rows)
+    expect(x['ค้างที่ฝ่าย']).toBe('การเงิน/ไฟแนนซ์')
+    expect(x['เลยกำหนด']).toBe('ใช่')
+    expect(JSON.stringify(x)).not.toContain('081')
+  })
+})

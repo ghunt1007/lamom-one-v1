@@ -204,3 +204,22 @@ export function sellerWaitingLines(bookings = [], today, isMine = () => true, { 
     ...rows.slice(0, max).map(r => `${r.current.late ? '⚠️' : '•'} ${r.b.bookingNo || '-'} ${first(r.b.custName)} → ${DEPTS[r.dept].label}: ${r.current.label}${r.stuck ? ` (ค้าง ${r.stuck} วัน)` : ''}`),
     ...(rows.length > max ? [`…และอีก ${rows.length - max} ใบ`] : [])]
 }
+
+// (v1.0.1713) แถวสำหรับส่งออก Excel (หัวคอลัมน์ภาษาไทย) — มีเบอร์ไม่ได้ เพราะไฟล์อาจถูกส่งต่อ
+export function commandExportRows(rows = []) {
+  return rows.map(r => ({
+    'เลขใบจอง': r.b.bookingNo || '',
+    'ลูกค้า': r.b.custName || '',
+    'รุ่น': r.b.model || '',
+    'เซลส์': r.b.salesName || '',
+    'สถานะใบจอง': r.b.status || '',
+    'ค้างที่ฝ่าย': DEPTS[r.dept]?.label || r.dept,
+    'ขั้นงาน': r.current.label,
+    'รายละเอียด': r.current.note || '',
+    'เลยกำหนด': r.current.late ? 'ใช่' : '',
+    'ค้างขั้นนี้ (วัน)': r.stuck ?? '',
+    'จองมา (วัน)': r.age ?? '',
+    'กำหนดส่งมอบ': String(r.b.deliveryDate || '').slice(0, 10),
+    'แจ้งฝ่ายล่าสุด': r.b.lastHandoff?.dept === r.dept ? String(r.b.lastHandoff.at || '').slice(0, 16).replace('T', ' ') : '',
+  }))
+}
