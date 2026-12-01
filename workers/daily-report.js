@@ -76,6 +76,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
+import { commandRows, commandMorningLine, deptBriefText, deptFromText } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1070,6 +1071,22 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(refundAnswer(mine).text.replace(/\n💡 กด[^\n]*$/, '\n💡 กดส่งเอกสาร/โอนคืนได้ที่หน้าคืนเงินในแอป'))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'command') {
+      // (v1.0.1702) งานค้างรายฝ่าย (ศูนย์บัญชาการ) — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus'])])
+          const today = todayBangkok()
+          const rows = commandRows(all, { today, isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me.name) })
+          const pick = cmd.dept ? rows.filter(r => r.dept === cmd.dept) : rows
+          const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+          reply = clipLine(deptBriefText(pick, cmd.dept, { today, max: 15 }) + (url ? `
+👉 ${url}/crm/command` : ''))
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'prep') {
       // (v1.0.1557) รถเตรียมส่งมอบถึงขั้นไหน ขาดอะไร (แจ้งประกัน/เลขรับแจ้ง …) — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1289,6 +1306,10 @@ export function parseLineCommand(text) {
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
+  // (v1.0.1702) ศูนย์บัญชาการ: "งานค้างรายฝ่าย" / "งานค้างฝ่ายการเงิน" / "ฝ่ายสต็อกค้างอะไร"
+  { const z = t.replace(/\s+/g, '')
+    const m = z.match(/^(?:ศูนย์บัญชาการ|งานค้าง(?:ทุก|ราย|แต่ละ)ฝ่าย|ค้างที่ฝ่ายไหน(?:บ้าง)?|งานค้างฝ่าย(.+)|ฝ่าย(.+?)ค้างอะไร(?:บ้าง)?|ฝ่าย(.+?)มีงานค้าง(?:อะไร)?(?:บ้าง)?)$/)
+    if (m) { const d = deptFromText(m[1] || m[2] || m[3] || ''); if (d !== null) return { type: 'command', dept: d } } }
   if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|วันนี้|นัดวันนี้|งานวันนี้มีอะไร(?:บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   // (v1.0.1245) ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่ (เซลส์เห็นของตัวเอง เจ้าของเห็นทั้งหมด)
   if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
@@ -2019,7 +2040,7 @@ export const EVENING_CUSTOMER_FIELDS = ['stage', 'createdAt', 'source', 'assigne
 export const MORNING_CUSTOMER_FIELDS = ['stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt']
 async function buildMorningData(env, accessToken) {
   const [bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'deleted'], ['status', 'pending']),
@@ -2309,6 +2330,8 @@ export function buildMorningReminder(data, opts) {
   const lateOrd = lateOrderLines(data, today)
   const swing = swingMorningLines(data.bookings, today)
   const prep = deliveryPrepMorningLines(data.bookings, today)
+  let cmdLine = ''
+  try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '') } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
   // (เตรียมส่งมอบ / ไฟแนนซ์ / ศูนย์บริการ) ถูกตัดทิ้งท้าย → ถ้ายาวเกิน ย่อส่วนรายคนเหลือแค่หัวข้อ+จำนวน
@@ -2320,6 +2343,7 @@ export function buildMorningReminder(data, opts) {
     '',
     ...(secs.length ? secs.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
     ...(finLine ? ['', finLine] : []),
+    ...(cmdLine ? ['', cmdLine] : []),
     ...(pairs.length ? ['', ...pairs] : []),
     ...(noCar.length ? ['', ...noCar] : []),
     ...(lateOrd.length ? ['', ...lateOrd] : []),
