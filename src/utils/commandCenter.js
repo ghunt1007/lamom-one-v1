@@ -180,13 +180,16 @@ export function lastHandoffFor(row) {
 
 // (v1.0.1708) ขั้นปัจจุบันของใบจอง 1 ใบ โดยใช้บริบทของทั้งร้าน (ขั้นที่ร้านใช้จริง) — ให้ LAMI ตอบ "ใบนี้ค้างที่ฝ่ายไหน"
 // คืน null ถ้าใบนี้ไม่มีงานค้าง (ถอน/ส่งมอบครบแล้ว)
-export function currentStageFor(b, bookings = [], today) {
-  if (!b || b.deleted || isCancelled(b)) return null
+export function stagesInContext(b, bookings = [], today) {
   const live = (bookings || []).filter(x => x && !x.deleted && !isCancelled(x))
-  const stages = bookingStages(b, today, {
+  return bookingStages(b, today, {
     prepSteps: usedSteps(live, PREP_STEPS), afterSteps: usedSteps(live, AFTER_STEPS),
     useBrand: live.some(x => yes(x.dmsBooked) || x.dealerPortalId),
   })
+}
+export function currentStageFor(b, bookings = [], today) {
+  if (!b || b.deleted || isCancelled(b)) return null
+  const stages = stagesInContext(b, bookings, today)
   const cur = stages.find(s => !s.done)
   return cur ? { ...cur, deptLabel: DEPTS[cur.dept].label } : null
 }
