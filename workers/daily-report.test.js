@@ -2313,3 +2313,9 @@ describe('LINE: command center (v1.0.1702)', () => {
     expect(parseLineCommand('งานค้าง')).toEqual({ type: 'tasks' })
   })
 })
+
+describe('LINE: not-yet-keyed bookings (v1.0.1705)', () => {
+  it('maps to the admin backlog', () => {
+    for (const q of ['ยังไม่คีย์ DEEPAL', 'ยังไม่คีย์เว็บ', 'ใบไหนยังไม่คีย์', 'ยังไม่ได้คีย์ DMS']) expect(parseLineCommand(q)).toEqual({ type: 'command', dept: 'admin' })
+  })
+})
