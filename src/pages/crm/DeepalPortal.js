@@ -4,7 +4,7 @@
 // 3) กลับมาหน้านี้ วางข้อมูล → ดูสรุป → ยืนยันบันทึก (ผูกใบจองเดิม/สร้างใบจองใหม่/เติมช่องที่ว่าง)
 // ไม่เก็บรหัสผ่าน ไม่ล็อกอินแทน ไม่ส่งข้อมูลลูกค้าผ่านเซิร์ฟเวอร์อื่น
 import { listAllDocs, listDocs, createDoc, updateDocData } from '../../core/db.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { openModal } from '../../utils/modal.js'
@@ -14,7 +14,7 @@ import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
 import {
   PORTAL_URL, bookmarkletHref, parsePortalPayload, planPortalSync, newBookingFromPortal,
-  portalStatusLabel, portalFormText, FIELD_TH,
+  portalStatusLabel, portalFormText, FIELD_TH, planPortalCustomers, newCustomerFromPortal,
 } from '../../utils/deepalPortal.js'
 
 const isDeepal = b => /deepal/i.test(String(b.brand || '')) || /LUMIN|S05|S07|E07|L07|HUNTER|Q05|DEEPAL/i.test(String(b.model || ''))
@@ -70,7 +70,7 @@ export default async function DeepalPortalPage(container) {
 
         ${step(2, 'ดึงใบจองจากเว็บดีลเลอร์', `
           เปิด <a href="${PORTAL_URL}bookings" target="_blank" rel="noopener"><b>เว็บดีลเลอร์ → Bookings</b></a> (ล็อกอินตามปกติ) แล้วกดบุ๊กมาร์ก <b>📤 ส่งใบจองไป LAMOM</b>
-          — ระบบจะคัดลอกใบจองของคุณให้ (เฉพาะชื่อ เบอร์ ที่อยู่ รถ ราคา เงินจอง สถานะ ไม่เอาเลขบัตรหรือข้อมูลบัญชีธนาคาร)`)}
+          — ระบบจะคัดลอกใบจองและรายชื่อลูกค้า/ลีดของคุณให้ (เฉพาะชื่อ เบอร์ ที่อยู่ รถ ราคา เงินจอง สถานะ ไม่เอาเลขบัตรหรือข้อมูลบัญชีธนาคาร)<div style="margin-top:6px;color:var(--warning);font-size:0.8rem">ℹ️ ปุ่มรุ่นใหม่ (ธ.ค. 2569) ดึงลูกค้า/ลีดด้วย — ถ้าติดตั้งปุ่มไว้ก่อนหน้านี้ ให้ลบบุ๊กมาร์กเดิมแล้วลากปุ่มใหม่อีกครั้ง</div>`)}
 
         ${step(3, 'วางที่นี่ ตรวจสรุป แล้วยืนยัน', `
           <textarea id="dp-paste" class="form-control" rows="3" placeholder="วางข้อมูลที่คัดลอกจากเว็บดีลเลอร์ (Ctrl+V)" style="width:100%;font-family:monospace;font-size:0.75rem"></textarea>
@@ -113,12 +113,20 @@ export default async function DeepalPortalPage(container) {
   async function runSync(text) {
     let payload
     try { payload = parsePortalPayload(text) } catch (e) { showToast(e.message, 'warning', 6000); return }
-    if (!payload.rows.length) { showToast('ไม่พบใบจองในข้อมูลที่วาง', 'warning'); return }
+    if (!payload.rows.length && !payload.customers.length) { showToast('ไม่พบใบจองหรือลูกค้าในข้อมูลที่วาง', 'warning'); return }
     await load()
+    let allCustomers = [], companies = []
+    try {
+      ;[allCustomers, companies] = await Promise.all([
+        listAllDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+        listDocs('org_companies', [], 'name', 'asc', 50).catch(() => []),
+      ])
+    } catch {}
     const syncedAt = new Date().toISOString()
     const plan = planPortalSync(payload.rows, bookings, { canEdit: canSee, syncedAt })
     const { updates, creates, unchanged, notMine, skippedDraft, skippedCancelled, conflicts } = plan
-    const total = updates.length + creates.length
+    const cplan = planPortalCustomers(payload.customers, allCustomers, { skipPhones: creates.map(m => m.phone) })
+    const total = updates.length + creates.length + cplan.creates.length + cplan.links.length
     const box = (n, label, color) => `<div style="background:var(--surface-2);border-radius:8px;padding:10px"><div style="font-size:1.4rem;font-weight:800;color:${color}">${n}</div>${label}</div>`
     const HOW = { linked: 'ผูกไว้แล้ว', number: 'เลขใบจองตรง', phone: 'เบอร์ลูกค้าตรง' }
     const shown = v => typeof v === 'number' ? formatCurrency(v) : String(v ?? '')
@@ -126,34 +134,37 @@ export default async function DeepalPortalPage(container) {
       title: '🔵 ซิงก์ใบจองจากเว็บดีลเลอร์ DEEPAL',
       size: 'md',
       body: `<div style="font-size:0.85rem;line-height:1.7">
-        <div>ข้อมูลจากเว็บ ${payload.rows.length} ใบ${payload.at ? ` (ดึงเมื่อ ${escHtml(bkkTime(toMs(payload.at)))})` : ''}</div>
+        <div>ข้อมูลจากเว็บ ${payload.rows.length} ใบ${payload.customers.length ? ` · ลูกค้า ${payload.customers.length} คน` : ''}${payload.at ? ` (ดึงเมื่อ ${escHtml(bkkTime(toMs(payload.at)))})` : ''}</div>
         <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
           ${box(updates.length, 'ใบจองเดิม (ผูก/อัปเดต)', 'var(--warning)')}
           ${box(creates.length, 'ใบจองใหม่ (จะสร้าง)', 'var(--success)')}
           ${box(unchanged.length, 'ตรงกันแล้ว', 'var(--text-primary)')}
           ${box(skippedDraft.length + skippedCancelled.length + notMine.length, 'ข้าม (ร่าง/ยกเลิก/ของคนอื่น)', 'var(--text-muted)')}
         </div>
+        ${cplan.creates.length || cplan.links.length ? `<div style="margin-top:8px;font-size:0.78rem">👥 ลูกค้า/ลีดจากเว็บ: เพิ่มใหม่ ${cplan.creates.length} คน${cplan.links.length ? ` · ผูกกับลูกค้าเดิม ${cplan.links.length} คน` : ''}${cplan.creates.length ? '<br>' + cplan.creates.slice(0, 8).map(m => '• ➕ ' + escHtml(m.name || '-') + (m.model ? ' · ' + escHtml(m.model) : '')).join('<br>') : ''}</div>` : ''}
         ${updates.length ? `<div style="margin-top:10px;font-size:0.78rem">${updates.slice(0, 15).map(u => `• ${escHtml(u.bookingNo || '-')} ${escHtml(u.custName || '')} <span style="color:var(--text-muted)">(${HOW[u.how] || ''}${u.changes.length ? ': ' + u.changes.map(f => escHtml(FIELD_TH[f] || f)).join(', ') : ': ผูกเลขเว็บ'})</span>`).join('<br>')}${updates.length > 15 ? '<br>…' : ''}</div>` : ''}
         ${creates.length ? `<div style="margin-top:8px;font-size:0.78rem">${creates.slice(0, 10).map(m => `• ➕ ${escHtml(m.dealerPortalNo)} ${escHtml(m.custName)} · ${escHtml(m.model)} · ${escHtml(portalStatusLabel(m.dealerPortalStatus))}`).join('<br>')}${creates.length > 10 ? '<br>…' : ''}</div>` : ''}
         ${conflicts.length ? `<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb, var(--warning) 12%, transparent);font-size:0.78rem"><b>⚠️ ข้อมูลไม่ตรงกัน ${conflicts.length} จุด (ไม่แก้ให้ — กรุณาตรวจ)</b><br>${conflicts.slice(0, 12).map(c => `${escHtml(c.bookingNo || '-')} · ${escHtml(FIELD_TH[c.field] || c.field)}: LAMOM ${escHtml(shown(c.lamom))} / เว็บ ${escHtml(shown(c.portal))}`).join('<br>')}</div>` : ''}
         ${skippedDraft.length ? `<div style="margin-top:6px;font-size:0.76rem;color:var(--text-muted)">ใบร่างในเว็บที่ยังไม่มีใน LAMOM ${skippedDraft.length} ใบ: ${skippedDraft.slice(0, 8).map(m => escHtml(m.dealerPortalNo)).join(', ')} — ส่งใบจองในเว็บก่อน แล้วซิงก์ใหม่</div>` : ''}
         ${notMine.length ? `<div style="margin-top:6px;font-size:0.76rem;color:var(--text-muted)">ตรงกับใบจองที่คุณไม่มีสิทธิ์แก้ ${notMine.length} ใบ (ข้าม)</div>` : ''}
       </div>`,
-      confirmText: `✅ ยืนยันซิงก์ ${total} ใบ`,
+      confirmText: `✅ ยืนยันซิงก์ ${total} รายการ`,
       footer: total ? '' : '<span style="font-size:0.8rem;color:var(--text-muted)">ไม่มีอะไรต้องบันทึก — ข้อมูลตรงกันแล้ว</span>',
       onConfirm: total ? async () => {
         let up = 0, cr = 0, newCust = 0, err = 0
         for (const u of updates) {
           try { await updateDocData('bookings', u.id, { ...u.patch, updatedAt: syncedAt }); up++ } catch { err++ }
         }
+        const customers = allCustomers
+        let leadNew = 0
+        for (const l of cplan.links) { try { await updateDocData('customers', l.id, l.patch); up++ } catch { err++ } }
+        if (cplan.creates.length) {
+          const cid = companyForBrand('DEEPAL', companies.filter(c => !c.deleted), myEffectiveCompanyId(), brandCompanyMap(bookings))
+          const me = getState('user')
+          const assignedTo = me?.displayName || ''
+          for (const m of cplan.creates) { try { await createDoc('customers', newCustomerFromPortal(m, { companyId: cid, assignedTo, today: todayBangkok() })); leadNew++ } catch { err++ } }
+        }
         if (creates.length) {
-          let customers = [], companies = []
-          try {
-            ;[customers, companies] = await Promise.all([
-              listAllDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-              listDocs('org_companies', [], 'name', 'asc', 50).catch(() => []),
-            ])
-          } catch {}
           const companyId = companyForBrand('DEEPAL', companies.filter(c => !c.deleted), myEffectiveCompanyId(), brandCompanyMap(bookings))
           const byPhone = new Map(customers.filter(c => !c.deleted && c.phone).map(c => [String(c.phone).replace(/\D/g, ''), c]))
           for (const m of creates) {
@@ -175,7 +186,7 @@ export default async function DeepalPortalPage(container) {
             } catch { err++ }
           }
         }
-        showToast(`✅ ซิงก์เสร็จ: อัปเดต ${up} · ใบจองใหม่ ${cr}${newCust ? ' · ลูกค้าใหม่ ' + newCust : ''}${err ? ' · ผิดพลาด ' + err : ''}`, err ? 'warning' : 'success', 6000)
+        showToast(`✅ ซิงก์เสร็จ: อัปเดต ${up} · ใบจองใหม่ ${cr}${newCust ? ' · ลูกค้าใหม่ ' + newCust : ''}${leadNew ? ' · ลีดใหม่จากเว็บ ' + leadNew : ''}${err ? ' · ผิดพลาด ' + err : ''}`, err ? 'warning' : 'success', 6000)
         container.querySelector('#dp-paste').value = ''
         await load(); render()
         return true
