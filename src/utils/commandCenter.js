@@ -61,6 +61,23 @@ export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = A
   return S
 }
 
+// (v1.0.1710) ขั้นปัจจุบันเริ่มเมื่อไหร่ (ประมาณจากวันที่ของขั้นก่อนหน้าที่มีบันทึก) → ใช้นับ "ค้างขั้นนี้กี่วัน"
+const ymd = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''
+export function stageSince(b, key) {
+  const booked = ymd(b.bookingDate) || ymd(b.createdAt)
+  const sd = b.stepDates || {}
+  const latest = (...xs) => xs.map(ymd).filter(Boolean).sort().pop() || ''
+  switch (key) {
+    case 'sales': case 'brand': return booked
+    case 'finance': return latest(booked, b.submitDate) || booked
+    case 'stock': return latest(booked, b.approveDate) || booked
+    case 'prep': return latest(booked, b.approveDate, b.allocateDate, sd.allocated, sd.vin) || booked
+    case 'deliver': return latest(booked, b.approveDate, b.allocateDate, ...Object.values(sd)) || booked
+    case 'after': return latest(b.actualDeliveryDate, b.cutDate, b.deliveryDate) || booked
+    default: return booked
+  }
+}
+
 /**
  * แถวของศูนย์บัญชาการ: ใบจองที่ยังเดินอยู่ + ใบที่ส่งมอบแล้วแต่งานทะเบียนยังไม่จบ (ส่งมอบภายใน afterDays วัน)
  * แต่ละแถว: { b, stages, current (ขั้นแรกที่ยังไม่เสร็จ), dept, late, lateCount, age }
@@ -86,6 +103,7 @@ export function commandRows(bookings = [], { today, afterDays = 60, isMine = () 
       b, stages, current, dept: current.dept,
       late: lateList.length > 0, lateCount: lateList.length,
       age: between(b.bookingDate || String(b.createdAt || '').slice(0, 10), today),
+      stuck: between(stageSince(b, current.key), today),
     })
   }
   // เลยกำหนดก่อน → วันส่งมอบใกล้สุด → จองนานสุด
@@ -108,7 +126,7 @@ export function deptBriefText(rows = [], dept, { today = '', max = 25 } = {}) {
   const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
   const lines = mine.slice(0, max).map(r => {
     const b = r.b
-    return `${r.current.late ? '⚠️' : '•'} ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}`
+    return `${r.current.late ? '⚠️' : '•'} ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}${r.stuck ? ` · ค้าง ${r.stuck} วัน` : ''}`
   })
   return [head, ...lines, ...(mine.length > max ? [`…และอีก ${mine.length - max} ใบ`] : [])].join('\n')
 }
