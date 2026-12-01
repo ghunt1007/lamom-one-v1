@@ -45,7 +45,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { portalFormText, portalStatusLabel } from '../../utils/deepalPortal.js'
 import { stagesInContext, DEPTS, lastHandoffFor } from '../../utils/commandCenter.js'
-import { openHandoffModal, thaiWhen } from '../../utils/handoffModal.js'
+import { openHandoffModal, handoffStatusText, ackHandoff } from '../../utils/handoffModal.js'
 
 // ── แบรนด์หลักที่ตัวแทนขาย (ตาม LAMOM V8 — S.K. Bangbuathong) ──────────────
 const BRANDS = ['DEEPAL', 'AION', 'OMODA & JAECOO', 'SUZUKI', 'NISSAN']
@@ -1523,7 +1523,7 @@ export default async function BookingsPage(container) {
     return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">' +
       '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
       (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
-        (h ? '<span style="color:var(--text-muted)">· 📣 แจ้งแล้ว ' + escHtml(thaiWhen(h.at)) + '</span>' : '') +
+        (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button>') : '') +
         '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
       '</div>'
   }
@@ -1645,6 +1645,9 @@ export default async function BookingsPage(container) {
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     document.getElementById('bk-print')?.addEventListener('click', () => openBookingDocs(b))
+    document.getElementById('bk-ack')?.addEventListener('click', async () => {
+      try { if (await ackHandoff(b)) { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
     document.getElementById('bk-handoff')?.addEventListener('click', () => {
       const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)
       if (cur) openHandoffModal({ b, dept: cur.dept, current: cur }, { onDone: () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } })
