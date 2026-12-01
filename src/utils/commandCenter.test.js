@@ -1,0 +1,69 @@
+import { describe, it, expect } from 'vitest'
+import { bookingStages, commandRows, deptCounts, deptBriefText } from './commandCenter.js'
+
+const today = '2026-12-01'
+// ใบเก่าที่เคยติ๊ก จองDMS → ร้านนี้ใช้ขั้น "คีย์ระบบแบรนด์" (ใบนี้ส่งมอบนานแล้ว ไม่ขึ้นในรายการ)
+const ref = { id: 'ref', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-01-01', dmsBooked: 'Y' }
+const base = { custName: 'มานี ใจดี', phone: '0812345678', model: 'S05', price: 999000, salesName: 'เซลส์ หนึ่ง' }
+
+describe('commandCenter', () => {
+  it('walks the stages in order and points at the first unfinished department', () => {
+    const fresh = { ...base, id: 'a', bookingNo: 'SK1', status: 'ยอดจองคงค้าง', bookingDate: '2026-11-30' }
+    const [r] = commandRows([fresh, ref], { today })
+    expect(r.current.key).toBe('brand')
+    expect(r.dept).toBe('admin')
+    expect(r.late).toBe(false)
+
+    const keyed = { ...fresh, dmsBooked: 'Y', finStatus: 'รอผล', financeCo: 'KK' }
+    expect(commandRows([keyed, ref], { today })[0].dept).toBe('finance')
+    const fin = { ...keyed, finStatus: 'ผ่าน' }
+    expect(commandRows([fin, ref], { today })[0].dept).toBe('stock')
+    expect(commandRows([{ ...fin, vin: 'LVIN1', deliveryDate: '2026-12-10' }, ref], { today })[0].dept).toBe('sales')
+  })
+
+  it('skips the brand-system step when the shop never uses it, and trusts later statuses', () => {
+    const r = commandRows([{ ...base, id: 'x', status: 'รอส่งมอบ', bookingDate: today, deliveryDate: '2026-12-20' }], { today })[0]
+    expect(r.stages.map(s => s.key)).not.toContain('brand')
+    expect(r.stages.find(s => s.key === 'finance').done).toBe(true)
+    expect(r.stages.find(s => s.key === 'stock').done).toBe(true)
+    expect(r.dept).toBe('sales')
+  })
+
+  it('marks late work: missing phone, finance stuck 14+ days, overdue delivery', () => {
+    const s = bookingStages({ ...base, phone: '', bookingDate: '2026-11-01', status: 'รอผลไฟแนนซ์', deliveryDate: '2026-11-28' }, today)
+    const by = Object.fromEntries(s.map(x => [x.key, x]))
+    expect(by.sales.late).toBe(true)
+    expect(by.sales.note).toBe('ยังไม่มีเบอร์ลูกค้า')
+    expect(by.finance.late).toBe(true)
+    expect(by.deliver.note).toBe('เลยนัดมา 3 วัน')
+  })
+
+  it('cash and dealer-portal sync count as done; cancelled and old delivered are left out', () => {
+    const s = bookingStages({ ...base, finStatus: 'ซื้อสด', dealerPortalId: 'p1', dealerPortalStatus: 'approved', bookingDate: today }, today)
+    expect(s.find(x => x.key === 'brand')).toMatchObject({ done: true })
+    expect(s.find(x => x.key === 'finance')).toMatchObject({ done: true, label: 'ซื้อสด' })
+    const rows = commandRows([
+      { ...base, id: 'c', status: 'ถอนจอง' },
+      { ...base, id: 'd', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-06-01', whitePlate: 'กข 1234' },
+      { ...base, id: 'e', status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-20', dmsBooked: 'Y', whitePlate: '', registration: 'ยื่นแล้ว' },
+    ], { today })
+    expect(rows.map(r => r.b.id)).toEqual(['e'])
+    expect(rows[0].dept).toBe('registration')
+  })
+
+  it('respects visibility, counts per department, and writes a LINE brief without phone numbers', () => {
+    const bk = [
+      { ...base, id: 'a', bookingNo: 'SK1', status: 'ยอดจองคงค้าง', bookingDate: '2026-11-20' },
+      { ...base, id: 'b', bookingNo: 'SK2', status: 'ยอดจองคงค้าง', bookingDate: today, salesName: 'เซลส์ สอง' },
+      ref,
+    ]
+    expect(commandRows(bk, { today, isMine: b => b.salesName === 'เซลส์ สอง' }).map(r => r.b.id)).toEqual(['b'])
+    const rows = commandRows(bk, { today })
+    expect(rows[0].b.id).toBe('a') // เลยกำหนดขึ้นก่อน
+    expect(deptCounts(rows).admin).toEqual({ n: 2, late: 1 })
+    const t = deptBriefText(rows, 'admin', { today })
+    expect(t).toContain('งานค้างฝ่ายธุรการ/คีย์ระบบ (01/12) — 2 ใบ · ⚠️ เลยกำหนด 1')
+    expect(t).toContain('⚠️ SK1 มานี · S05')
+    expect(t).not.toContain('081')
+  })
+})

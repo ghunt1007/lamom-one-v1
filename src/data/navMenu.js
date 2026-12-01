@@ -17,6 +17,7 @@ export const NAV = [
       { icon: '📊', label: 'ภาพรวมการขาย', labelEn: 'CRM Dashboard', path: '/crm' },
       { icon: '👥', label: 'ลูกค้า (รวม Lead)', labelEn: 'Customers (incl. Leads)', labelZh: '客户（含潜在客户）', path: '/crm/customers' },
       { icon: '📋', label: 'Pipeline ดีล', labelEn: 'Pipeline', path: '/crm/pipeline' },
+      { icon: '🛰️', label: 'ศูนย์บัญชาการ (งานค้างทุกฝ่าย)', labelEn: 'Command Center', path: '/crm/command' },
       { icon: '🎯', label: 'ห้องบัญชาการขาย', labelEn: 'Sales War Room', path: '/crm/warroom' },
       { icon: '📝', label: 'จองรถ', labelEn: 'Bookings', labelZh: '订车', path: '/crm/bookings' },
       { icon: '🔵', label: 'เชื่อมเว็บ DEEPAL', labelEn: 'DEEPAL Dealer Portal', path: '/crm/deepal-portal' },
