@@ -17,6 +17,7 @@ export default async function CommandCenterPage(container) {
   let dept = ''
   let lateOnly = false
   let q = ''
+  let seller = ''
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   const today = todayBangkok()
 
@@ -41,7 +42,7 @@ export default async function CommandCenterPage(container) {
 
   function visibleRows() {
     const nq = q.trim().toLowerCase()
-    return rows.filter(r => (!dept || r.dept === dept) && (!lateOnly || r.current.late) &&
+    return rows.filter(r => (!dept || r.dept === dept) && (!lateOnly || r.current.late) && (!seller || String(r.b.salesName || '').trim() === seller) &&
       (!nq || [r.b.bookingNo, r.b.custName, r.b.model, r.b.salesName, r.b.dealerPortalNo].some(v => String(v || '').toLowerCase().includes(nq))))
   }
 
@@ -72,6 +73,7 @@ export default async function CommandCenterPage(container) {
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
           <input id="cc-q" class="form-control" placeholder="ค้นหาเลขใบจอง / ชื่อลูกค้า / รุ่น / เซลส์" value="${escHtml(q)}" style="flex:1;min-width:200px">
+          ${((names) => names.length > 1 ? `<select id="cc-seller" class="form-control" style="max-width:200px"><option value="">👥 ทุกเซลส์</option>${names.map(n => `<option value="${escHtml(n)}"${n === seller ? ' selected' : ''}>${escHtml(n)} (${rows.filter(r => String(r.b.salesName || '').trim() === n).length})</option>`).join('')}</select>` : '')([...new Set(rows.map(r => String(r.b.salesName || '').trim()).filter(Boolean))].sort())}
           <label style="font-size:0.82rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="cc-late" ${lateOnly ? 'checked' : ''}> เฉพาะที่เลยกำหนด</label>
         </div>
 
@@ -99,6 +101,7 @@ export default async function CommandCenterPage(container) {
       dept = b.dataset.d; try { localStorage.setItem('cc-dept', dept) } catch {}; render()
     }))
     container.querySelector('#cc-late').addEventListener('change', e => { lateOnly = e.target.checked; render() })
+    container.querySelector('#cc-seller')?.addEventListener('change', e => { seller = e.target.value; render() })
     const qi = container.querySelector('#cc-q')
     let t
     qi.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { q = qi.value; render(); const n = container.querySelector('#cc-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length) }, 250) })

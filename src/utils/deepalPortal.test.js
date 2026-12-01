@@ -77,3 +77,13 @@ describe('deepalPortal', () => {
     expect(f).not.toContain('081')
   })
 })
+
+describe('deepalPortal: completed in portal (v1.0.1709)', () => {
+  it('ticks dmsDelivered only when empty', () => {
+    const ex = [{ id: 'b1', bookingNo: 'SKA0000010', status: 'รอส่งมอบ', dealerPortalId: 'p1', dmsBooked: 'Y' }]
+    const u = planPortalSync([{ id: 'p1', no: 'SKA0000010', status: 'completed', cust: {}, car: {} }], ex).updates[0]
+    expect(u.patch.dmsDelivered).toBe('Y')
+    const ex2 = [{ ...ex[0], dmsDelivered: 'Y', dealerPortalStatus: 'completed', dealerPortalNo: 'SKA0000010' }]
+    expect(planPortalSync([{ id: 'p1', no: 'SKA0000010', status: 'completed', cust: {}, car: {} }], ex2).updates).toHaveLength(0)
+  })
+})

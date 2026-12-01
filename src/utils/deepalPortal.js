@@ -134,7 +134,7 @@ export const FIELD_TH = {
   price: 'ราคารถ', bookingDeposit: 'เงินจอง', down: 'ดาวน์', deliveryDate: 'กำหนดส่งมอบ', vin: 'VIN', custName: 'ชื่อลูกค้า',
   phone: 'เบอร์โทร', address: 'ที่อยู่', model: 'รุ่นรถ', colorOut: 'สีภายนอก', colorIn: 'สีภายใน', engineNo: 'เลขเครื่อง/มอเตอร์',
   financeAmount: 'ยอดจัด', bookingDate: 'วันที่จอง', installments: 'จำนวนงวด', interestRate: 'ดอกเบี้ย', monthly: 'ค่างวด',
-  finStatus: 'สถานะเช่าซื้อ', dealerPortalStatus: 'สถานะเว็บดีลเลอร์', dmsBooked: 'จองDMS',
+  finStatus: 'สถานะเช่าซื้อ', dealerPortalStatus: 'สถานะเว็บดีลเลอร์', dmsBooked: 'จองDMS', dmsDelivered: 'ส่งมอบDMS',
 }
 const isEmpty = v => v == null || v === '' || v === 0
 function same(a, b) {
@@ -180,6 +180,8 @@ export function planPortalSync(portalRows, existingBookings, { canEdit = () => t
     if (str(ex.dealerPortalNo) !== m.dealerPortalNo) { patch.dealerPortalNo = m.dealerPortalNo }
     if (str(ex.dealerPortalStatus) !== m.dealerPortalStatus) { patch.dealerPortalStatus = m.dealerPortalStatus; changes.push('dealerPortalStatus') }
     if (isKeyedStatus(m.dealerPortalStatus) && ex.dmsBooked !== 'Y') { patch.dmsBooked = 'Y'; changes.push('dmsBooked') }
+    // (v1.0.1709) เว็บดีลเลอร์ปิดงานแล้ว (completed) → ติ๊ก ส่งมอบDMS ให้ (เฉพาะที่ยังว่าง)
+    if (m.dealerPortalStatus === 'completed' && !ex.dmsDelivered) { patch.dmsDelivered = 'Y'; changes.push('dmsDelivered') }
     for (const f of FILL_EMPTY) {
       if (isEmpty(m[f]) || !isEmpty(ex[f])) continue
       patch[f] = m[f]; changes.push(f)
