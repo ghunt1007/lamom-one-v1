@@ -31,7 +31,7 @@ export function openHandoffModal(r, { onDone } = {}) {
       const by = me?.displayName || me?.email?.split('@')[0] || ''
       try {
         await notifyTeam({ type: 'handoff', ...msg, ...handoffTarget(r.dept, r.b) })
-        const lastHandoff = { dept: r.dept, at: new Date().toISOString(), by, note }
+        const lastHandoff = { dept: r.dept, at: new Date().toISOString(), by, byUid: me?.uid || '', note }
         await updateDocData('bookings', r.b.id, { lastHandoff })
         r.b.lastHandoff = lastHandoff
         showToast(`📣 แจ้งฝ่าย${d.label}แล้ว`, 'success')
@@ -40,4 +40,28 @@ export function openHandoffModal(r, { onDone } = {}) {
       } catch (e) { showToast('ส่งแจ้งไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
     },
   })
+}
+
+// (v1.0.1714) สถานะการแจ้งฝ่าย: แจ้งเมื่อไหร่ โดยใคร · รับเรื่องแล้วหรือยัง (ข้อความล้วน — ผู้เรียก escape เอง)
+export function handoffStatusText(h) {
+  if (!h) return ''
+  return `📣 แจ้งแล้ว ${thaiWhen(h.at)}${h.by ? ' โดย ' + h.by : ''}` +
+    (h.ackAt ? ` · ✋ รับเรื่องแล้ว${h.ackBy ? ' โดย ' + h.ackBy : ''} ${thaiWhen(h.ackAt)}` : ' · ⏳ ยังไม่มีคนรับเรื่อง')
+}
+
+// ✋ รับเรื่องแล้ว — คนในฝ่ายกดยืนยันว่าเห็นงานแล้ว · แจ้งกลับถึงคนที่แจ้ง (ถ้ารู้ uid)
+export async function ackHandoff(b) {
+  const h = b?.lastHandoff
+  if (!h || h.ackAt) return false
+  const me = getState('user')
+  const ackBy = me?.displayName || me?.email?.split('@')[0] || ''
+  const lastHandoff = { ...h, ackAt: new Date().toISOString(), ackBy }
+  await updateDocData('bookings', b.id, { lastHandoff })
+  b.lastHandoff = lastHandoff
+  const d = DEPTS[h.dept] || { icon: '✋', label: h.dept }
+  const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
+  notifyTeam({ type: 'handoff', title: `✋ ฝ่าย${d.label}รับเรื่องแล้ว: ${b.bookingNo || ''} ${first}`.trim(), body: ackBy ? 'โดย ' + ackBy : '',
+    link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''), uids: h.byUid ? [h.byUid] : [], names: b.salesName ? [String(b.salesName).trim()] : [] }).catch(() => {})
+  showToast('✋ บันทึกว่ารับเรื่องแล้ว', 'success')
+  return true
 }

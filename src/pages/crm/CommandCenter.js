@@ -3,7 +3,7 @@
 import { listAllDocs } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
-import { openHandoffModal } from '../../utils/handoffModal.js'
+import { openHandoffModal, handoffStatusText } from '../../utils/handoffModal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { escHtml } from '../../utils/escape.js'
@@ -90,7 +90,7 @@ export default async function CommandCenterPage(container) {
                 <td style="white-space:nowrap">${r.stages.map(dot).join('<span style="display:inline-block;width:6px;height:2px;background:var(--border);vertical-align:middle"></span>')}</td>
                 <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>
                   <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
-                  ${((h) => h ? `<div style="font-size:0.7rem;color:var(--text-muted)">📣 แจ้งแล้ว ${escHtml(when(h.at))}${h.by ? ' โดย ' + escHtml(h.by) : ''}</div>` : '')(lastHandoffFor(r))}
+                  ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
                   <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></td>
                 <td style="text-align:right;white-space:nowrap"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></td>
               </tr>`).join('')}</tbody></table>`
