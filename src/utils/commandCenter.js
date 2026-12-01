@@ -190,3 +190,14 @@ export function currentStageFor(b, bookings = [], today) {
   const cur = stages.find(s => !s.done)
   return cur ? { ...cur, deptLabel: DEPTS[cur.dept].label } : null
 }
+
+// (v1.0.1711) LINE เช้าของเซลส์: ใบจองของตัวเองที่ "รอฝ่ายอื่น" (ไม่ใช่งานของเซลส์เอง) — รู้ว่าต้องตามใคร
+// แสดงเฉพาะที่เลยกำหนด หรือค้างขั้นนี้ 3 วันขึ้นไป (ไม่ให้ข้อความยาวเกิน)
+export function sellerWaitingLines(bookings = [], today, isMine = () => true, { max = 4 } = {}) {
+  const rows = commandRows(bookings, { today, isMine }).filter(r => r.dept !== 'sales' && (r.current.late || (r.stuck || 0) >= 3))
+  if (!rows.length) return []
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  return [`🛰️ ใบจองของคุณที่รอฝ่ายอื่น ${rows.length} ใบ (ช่วยตาม):`,
+    ...rows.slice(0, max).map(r => `${r.current.late ? '⚠️' : '•'} ${r.b.bookingNo || '-'} ${first(r.b.custName)} → ${DEPTS[r.dept].label}: ${r.current.label}${r.stuck ? ` (ค้าง ${r.stuck} วัน)` : ''}`),
+    ...(rows.length > max ? [`…และอีก ${rows.length - max} ใบ`] : [])]
+}

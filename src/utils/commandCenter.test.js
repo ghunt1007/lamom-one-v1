@@ -121,3 +121,20 @@ describe('stuck days in the current stage (v1.0.1710)', () => {
     expect(r.stuck).toBe(3)
   })
 })
+
+import { sellerWaitingLines } from './commandCenter.js'
+describe('seller LINE: waiting on other departments (v1.0.1711)', () => {
+  it('lists only my bookings stuck at another department', () => {
+    const bk = [
+      { ...base, id: 'a', bookingNo: 'SK1', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' },
+      { ...base, id: 'b', bookingNo: 'SK2', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01', salesName: 'เซลส์ สอง' },
+      { ...base, id: 'c', bookingNo: 'SK3', phone: '', status: 'ยอดจองคงค้าง', bookingDate: '2026-11-01' },
+    ]
+    const l = sellerWaitingLines(bk, today, b => b.salesName === 'เซลส์ หนึ่ง')
+    expect(l[0]).toBe('🛰️ ใบจองของคุณที่รอฝ่ายอื่น 1 ใบ (ช่วยตาม):')
+    expect(l[1]).toContain('SK1 มานี → การเงิน/ไฟแนนซ์')
+    expect(l.join('\n')).not.toContain('SK2')
+    expect(l.join('\n')).not.toContain('SK3')
+    expect(sellerWaitingLines([], today)).toEqual([])
+  })
+})
