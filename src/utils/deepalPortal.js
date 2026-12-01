@@ -50,9 +50,10 @@ const j=await r.json();
 const P=s=>{if(typeof s==='string'&&/^[\\[{]/.test(s)){try{return JSON.parse(s)}catch(e){}}return s&&typeof s==='object'?s:{}};
 const list=Array.isArray(j)?j:(j.data||j.items||j.bookings||[]);
 const rows=list.map(b=>{const c=b.customer&&typeof b.customer==='object'?b.customer:P(b.customerSnapshot);const v=b.vehicle&&typeof b.vehicle==='object'?b.vehicle:P(b.vehicleSnapshot);const g=v.vehicleGroup&&typeof v.vehicleGroup==='object'?v.vehicleGroup:{};return{id:b.id,no:b.bookingNumber||b.booking_number||'',date:b.bookingDate||b.booking_date||'',status:b.status||'',price:b.totalPrice??b.total_price??0,deposit:b.depositAmount??b.deposit_amount??0,down:b.downPayment??b.down_payment??0,delivery:b.expectedDeliveryDate||b.expected_delivery_date||'',payType:b.paymentType||b.payment_type||'',months:b.maxMonths??b.max_months??0,rate:b.interestRate??b.interest_rate??0,monthly:b.monthlyInstallment??b.monthly_installment??0,updated:b.updatedAt||'',sales:b.salesperson_name||'',cust:{name:c.name||'',phone:c.phone||'',address:c.address||''},car:{model:v.model||'',group:[g.modelName||g.model_name||'',g.subModel||g.sub_model||''].join(' ').trim(),vin:v.vin||'',colorOut:v.exteriorColor||v.exterior_color||'',colorIn:v.interiorColor||v.interior_color||'',engineNo:v.engineNumber||v.engine_number||''}}});
-const t='${PAYLOAD_PREFIX}'+JSON.stringify({v:1,at:new Date().toISOString(),rows});
+let cs=[];try{const r2=await fetch('/api/customers',{credentials:'include'});if(r2.ok){const j2=await r2.json();const l2=Array.isArray(j2)?j2:(j2.data||j2.items||j2.customers||[]);cs=l2.map(c=>({id:c.id,name:c.name||[c.firstName||c.first_name||'',c.lastName||c.last_name||''].join(' ').trim(),phone:c.phone||c.mobile||'',email:c.email||'',status:c.leadStatus||c.status||'',interest:c.interestLevel||'',sales:(c.salesperson&&c.salesperson.fullName)||'',source:typeof c.source==='string'?c.source:(c.source&&c.source.name)||'',model:c.interestedModel||c.interested_model||c.vehicleInterest||c.vehicle_interest||'',created:c.createdAt||c.created_at||''}))}}catch(e){}
+const t='${PAYLOAD_PREFIX}'+JSON.stringify({v:2,at:new Date().toISOString(),rows,customers:cs});
 let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
-if(ok){say('คัดลอกใบจอง '+rows.length+' ใบแล้ว ✅\\nกลับไปที่ LAMOM One หน้า "เชื่อมเว็บ DEEPAL" แล้วกด 📋 วางข้อมูล');return}
+if(ok){say('คัดลอกใบจอง '+rows.length+' ใบ'+(cs.length?' และลูกค้า '+cs.length+' คน':'')+' แล้ว ✅\\nกลับไปที่ LAMOM One หน้า "เชื่อมเว็บ DEEPAL" แล้วกด 📋 วางข้อมูล');return}
 const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
 d.innerHTML='<div style="background:#fff;color:#111;padding:16px;border-radius:12px;width:min(92vw,520px);font:14px sans-serif"><b>LAMOM One</b><p>กด Ctrl+C (หรือกดค้างแล้วคัดลอก) แล้วไปวางในหน้า "เชื่อมเว็บ DEEPAL"</p><textarea style="width:100%;height:140px"></textarea><button style="margin-top:8px;padding:6px 14px">ปิด</button></div>';
 const ta=d.querySelector('textarea');ta.value=t;d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d);ta.focus();ta.select();
@@ -71,7 +72,8 @@ export function parsePortalPayload(text) {
   let data
   try { data = JSON.parse(s.slice(i + PAYLOAD_PREFIX.length)) } catch { throw new Error('ข้อมูลที่วางไม่ครบ — ลองกดปุ่มบนเว็บดีลเลอร์แล้วคัดลอกใหม่') }
   const rows = Array.isArray(data?.rows) ? data.rows.filter(r => r && (r.id || r.no)) : []
-  return { at: data?.at || '', rows }
+  const customers = Array.isArray(data?.customers) ? data.customers.filter(c => c && (c.id || c.phone)) : []
+  return { at: data?.at || '', rows, customers }
 }
 
 const str = v => (v == null ? '' : String(v).trim())
@@ -280,5 +282,41 @@ export function deepalPortalFacts(bookings = []) {
       (statusLine ? ` · สถานะในเว็บดีลเลอร์: ${statusLine}` : '') +
       (last ? ` · ซิงก์ล่าสุด ${last}` : ' · ยังไม่เคยซิงก์') +
       ' — วิธีซิงก์: เมนู เชื่อมเว็บ DEEPAL (/crm/deepal-portal)',
+  }
+}
+
+// ── (v1.0.1716) ลูกค้า/ลีดในเว็บดีลเลอร์ → ลูกค้าใน LAMOM ─────────────────────────────────────
+// สร้างเฉพาะคนที่เบอร์ยังไม่มีใน LAMOM และยังเป็นลีด/กำลังคุย (คนที่จองแล้วมาทางซิงก์ใบจองอยู่แล้ว)
+// คนที่มีอยู่แล้ว → ผูกรหัสลูกค้าเว็บไว้เท่านั้น (ไม่แก้ข้อมูลที่ทีมกรอกใน LAMOM)
+const LEAD_STATUSES = { new_lead: 'lead', negotiating: 'pp', test_drive: 'pp', appointment_set: 'pp', waiting_for_response: 'pp', active: 'pp' }
+export function planPortalCustomers(portalCustomers = [], existingCustomers = [], { skipPhones = [] } = {}) {
+  const byPhone = new Map()
+  for (const c of existingCustomers || []) { if (c && !c.deleted && digits(c.phone).length >= 9) byPhone.set(fmtPhone(c.phone), c) }
+  const skip = new Set((skipPhones || []).map(fmtPhone))
+  const creates = [], links = [], skipped = []
+  const seen = new Set()
+  for (const raw of portalCustomers || []) {
+    const phone = fmtPhone(raw.phone)
+    const status = str(raw.status).toLowerCase()
+    const m = { dealerPortalCustomerId: str(raw.id), name: str(raw.name).replace(/\s+/g, ' '), phone, email: str(raw.email), source: str(raw.source), model: str(raw.model), interest: str(raw.interest).toLowerCase(), sales: str(raw.sales), stage: LEAD_STATUSES[status] || '', status }
+    if (phone.length < 9 || seen.has(phone)) { skipped.push(m); continue }
+    seen.add(phone)
+    const ex = byPhone.get(phone)
+    if (ex) { if (m.dealerPortalCustomerId && str(ex.dealerPortalCustomerId) !== m.dealerPortalCustomerId) links.push({ id: ex.id, patch: { dealerPortalCustomerId: m.dealerPortalCustomerId } }); continue }
+    if (!m.stage || skip.has(phone)) { skipped.push(m); continue }
+    creates.push(m)
+  }
+  return { creates, links, skipped }
+}
+export function newCustomerFromPortal(m, { companyId = null, assignedTo = '', today = '' } = {}) {
+  const parts = m.name.split(' ').filter(Boolean)
+  const lastName = parts.length > 1 ? parts.pop() : ''
+  const at = (today || new Date().toISOString().slice(0, 10)) + 'T00:00:00.000Z'
+  return {
+    firstName: parts.join(' ') || m.name || '(ไม่ระบุ)', lastName, phone: m.phone, lineId: '', email: m.email,
+    interestedModel: m.model, budget: 0, occupation: '', monthlyIncome: 0, source: m.source || 'dealer-portal',
+    temperature: { high: 'hot', medium: 'warm', low: 'cold' }[m.interest] || null, assignedTo: m.sales || assignedTo, vip: false, notes: 'นำเข้าจากเว็บดีลเลอร์ DEEPAL',
+    stage: m.stage || 'lead', stageChangedAt: at, isLost: false, lostReason: '', lostAt: null,
+    companyId, createdAt: new Date().toISOString(), importedFromDealerPortal: true, dealerPortalCustomerId: m.dealerPortalCustomerId,
   }
 }

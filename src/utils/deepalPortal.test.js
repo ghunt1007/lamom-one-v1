@@ -87,3 +87,24 @@ describe('deepalPortal: completed in portal (v1.0.1709)', () => {
     expect(planPortalSync([{ id: 'p1', no: 'SKA0000010', status: 'completed', cust: {}, car: {} }], ex2).updates).toHaveLength(0)
   })
 })
+
+import { planPortalCustomers, newCustomerFromPortal } from './deepalPortal.js'
+describe('portal customers → LAMOM customers (v1.0.1716)', () => {
+  it('creates new leads, links existing phones, skips booked/inactive and booking phones', () => {
+    const p = planPortalCustomers([
+      { id: 'c1', name: 'ใหม่  สนใจ', phone: '0811111111', status: 'new_lead', model: 'S07', interest: 'high' },
+      { id: 'c2', name: 'มีแล้ว', phone: '081-222-2222', status: 'negotiating' },
+      { id: 'c3', name: 'จองแล้ว', phone: '0833333333', status: 'booked' },
+      { id: 'c4', name: 'ไม่มีเบอร์', phone: '', status: 'new_lead' },
+      { id: 'c5', name: 'มากับใบจอง', phone: '0855555555', status: 'test_drive' },
+    ], [{ id: 'x2', phone: '0812222222' }], { skipPhones: ['0855555555'] })
+    expect(p.creates.map(m => m.dealerPortalCustomerId)).toEqual(['c1'])
+    expect(p.creates[0]).toMatchObject({ name: 'ใหม่ สนใจ', stage: 'lead' })
+    expect(p.links).toEqual([{ id: 'x2', patch: { dealerPortalCustomerId: 'c2' } }])
+    const d = newCustomerFromPortal(p.creates[0], { companyId: 'co', assignedTo: 'เซลส์', today: '2026-12-01' })
+    expect(d).toMatchObject({ firstName: 'ใหม่', lastName: 'สนใจ', stage: 'lead', interestedModel: 'S07', assignedTo: 'เซลส์', importedFromDealerPortal: true, temperature: 'hot' })
+  })
+  it('old v1 payloads still parse (no customers)', () => {
+    expect(parsePortalPayload(PAYLOAD_PREFIX + JSON.stringify({ rows: [row()] })).customers).toEqual([])
+  })
+})
