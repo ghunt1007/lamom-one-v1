@@ -7,6 +7,7 @@ import { classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { stockAgeDays } from './stockAge.js'
 import { deliveryForecast } from './deliveryForecast.js'
 import { bookingPace, paceNote } from './bookingPace.js'
+import { deepalPortalFacts } from './deepalPortal.js'
 
 import { CANCELLED_STATUSES as CANCELLED, cancelledMonth, deliveredMonth } from './bookingStatus.js'
 const SOURCE_TH = { facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', 'walk-in': 'Walk-in', referral: 'แนะนำ', google: 'Google', website: 'เว็บไซต์', phone: 'โทรเข้า', event: 'บูธ/อีเวนต์', other: 'อื่นๆ' }
@@ -131,6 +132,7 @@ export function businessFacts({ customers = [], bookings = [] }, today) {
     ...(bkSrcLine ? { 'ใบจอง 90 วันล่าสุดแยกช่องทางที่ลูกค้ามา': bkSrcLine } : {}),
     ...(quietN ? { [`Lead/Prospect ที่ไม่ได้ติดต่อ ${STALE_LEAD_DAYS} วันขึ้นไป ${quietN} ราย แยกตามเซลส์`]: quietLine } : {}),
     ...(lostLine ? { 'เหตุผลเสียดีล 90 วันล่าสุด': lostLine } : {}),
+    ...deepalPortalFacts(bk),
     'ลูกค้าในแต่ละขั้น': `Lead ${stage('lead')} · Prospect ${stage('pp')} · จองแล้ว ${stage('booking')} · เสียดีล ${cs.filter(c => c.isLost).length}`,
   }
 }

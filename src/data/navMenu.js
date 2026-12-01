@@ -19,6 +19,7 @@ export const NAV = [
       { icon: '📋', label: 'Pipeline ดีล', labelEn: 'Pipeline', path: '/crm/pipeline' },
       { icon: '🎯', label: 'ห้องบัญชาการขาย', labelEn: 'Sales War Room', path: '/crm/warroom' },
       { icon: '📝', label: 'จองรถ', labelEn: 'Bookings', labelZh: '订车', path: '/crm/bookings' },
+      { icon: '🔵', label: 'เชื่อมเว็บ DEEPAL', labelEn: 'DEEPAL Dealer Portal', path: '/crm/deepal-portal' },
       { icon: '💰', label: 'รายได้รายเซลส์', labelEn: 'Sales Income', labelZh: '销售收入', path: '/crm/sales-income' },
       { icon: '🎯', label: 'โปร ดอกเบี้ย & เงินพิเศษเดือนนี้', labelEn: 'Campaigns & Finance Rates', labelZh: '本月活动与利率', path: '/crm/programs' },
       { icon: '🗂️', label: 'แผนงานขาย', labelEn: 'Action Plan', path: '/crm/action-plan' },
