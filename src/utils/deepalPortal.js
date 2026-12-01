@@ -33,6 +33,10 @@ export function portalStatusLabel(s) {
   return PORTAL_STATUS_TH[k] || (k ? k : '-')
 }
 // ใบจองที่ "คีย์เข้าระบบแบรนด์แล้วจริง" (ไม่ใช่ร่าง/ยกเลิก/ไม่อนุมัติ) → ติ๊ก จองDMS = Y
+// (v1.0.1717) ใบจองนี้คีย์เข้าระบบแบรนด์แล้วจริงไหม: ติ๊ก จองDMS หรือผูกเว็บแล้วและสถานะในเว็บไม่ใช่ร่าง/ยกเลิก
+export function isKeyedBooking(b) {
+  return String(b?.dmsBooked || '').trim().toUpperCase() === 'Y' || (!!b?.dealerPortalId && isKeyedStatus(b.dealerPortalStatus))
+}
 export function isKeyedStatus(s) {
   const k = String(s || '').trim().toLowerCase()
   return !!k && !NOT_KEYED.includes(k)
@@ -268,7 +272,7 @@ export function portalFormText(b) {
 export function deepalPortalFacts(bookings = []) {
   const open = (bookings || []).filter(b => b && !b.deleted && isDeepal(b) && !CANCELLED_TH.includes(b.status) && b.status !== 'ส่งมอบแล้ว')
   if (!open.length) return {}
-  const notKeyed = open.filter(b => !b.dealerPortalId && b.dmsBooked !== 'Y')
+  const notKeyed = open.filter(b => !isKeyedBooking(b))
   const by = {}
   open.filter(b => b.dealerPortalStatus).forEach(b => { const k = portalStatusLabel(b.dealerPortalStatus); by[k] = (by[k] || 0) + 1 })
   const statusLine = Object.entries(by).sort((a, c) => c[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(' · ')

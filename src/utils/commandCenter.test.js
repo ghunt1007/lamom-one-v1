@@ -166,3 +166,11 @@ describe('pending handoffs (v1.0.1715)', () => {
     expect(pendingHandoffLine(bk, today, { now })).toBe('📣 แจ้งฝ่ายแล้วยังไม่มีคนรับเรื่อง (เกิน 12 ชม.) 1 ใบ: การเงิน/ไฟแนนซ์ 1')
   })
 })
+
+describe('draft in dealer portal is not keyed (v1.0.1717)', () => {
+  it('keeps the brand stage open while the portal booking is a draft', () => {
+    const b = { ...base, id: 'a', status: 'ยอดจองคงค้าง', bookingDate: today, dealerPortalId: 'p1', dealerPortalStatus: 'draft' }
+    expect(commandRows([b], { today })[0].current.key).toBe('brand')
+    expect(commandRows([{ ...b, dealerPortalStatus: 'submitted' }], { today })[0].current.key).not.toBe('brand')
+  })
+})
