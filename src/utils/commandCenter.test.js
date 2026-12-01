@@ -109,3 +109,15 @@ describe('handoff', () => {
     expect(lastHandoffFor(r)).toEqual({ dept: 'finance', at: 'x' })
   })
 })
+
+import { stageSince } from './commandCenter.js'
+describe('stuck days in the current stage (v1.0.1710)', () => {
+  it('counts from the last recorded step before the stage', () => {
+    expect(stageSince({ bookingDate: '2026-11-01', submitDate: '2026-11-20' }, 'finance')).toBe('2026-11-20')
+    expect(stageSince({ bookingDate: '2026-11-01', approveDate: '2026-11-25' }, 'stock')).toBe('2026-11-25')
+    expect(stageSince({ bookingDate: '2026-11-01', stepDates: { allocated: '2026-11-28' } }, 'prep')).toBe('2026-11-28')
+    const [r] = commandRows([{ ...base, id: 'a', status: 'รอผลไฟแนนซ์', bookingDate: '2026-10-01', submitDate: '2026-11-28' }], { today })
+    expect(r.age).toBe(61)
+    expect(r.stuck).toBe(3)
+  })
+})

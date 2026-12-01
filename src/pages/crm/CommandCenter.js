@@ -81,7 +81,7 @@ export default async function CommandCenterPage(container) {
 
         <div class="card" style="padding:0;overflow:auto">
           ${list.length ? `<table class="table" style="width:100%;min-width:760px;font-size:0.82rem">
-            <thead><tr><th>ใบจอง</th><th>ลูกค้า / รถ</th><th>ขั้นงาน</th><th>ค้างที่</th><th style="text-align:right">จองมา</th></tr></thead>
+            <thead><tr><th>ใบจอง</th><th>ลูกค้า / รถ</th><th>ขั้นงาน</th><th>ค้างที่</th><th style="text-align:right">ค้างขั้นนี้ / จองมา</th></tr></thead>
             <tbody>${list.map(r => `
               <tr class="cc-row" data-id="${escHtml(r.b.id)}" style="cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
                 <td><b>${escHtml(r.b.bookingNo || '-')}</b><div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</div></td>
@@ -91,7 +91,7 @@ export default async function CommandCenterPage(container) {
                   <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
                   ${((h) => h ? `<div style="font-size:0.7rem;color:var(--text-muted)">📣 แจ้งแล้ว ${escHtml(when(h.at))}${h.by ? ' โดย ' + escHtml(h.by) : ''}</div>` : '')(lastHandoffFor(r))}
                   <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></td>
-                <td style="text-align:right;white-space:nowrap">${r.age != null ? r.age + ' วัน' : '-'}</td>
+                <td style="text-align:right;white-space:nowrap"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></td>
               </tr>`).join('')}</tbody></table>`
           : `<div style="padding:24px;text-align:center;color:var(--success)">✅ ไม่มีงานค้าง${dept ? 'ที่ฝ่าย' + escHtml(DEPTS[dept].label) : ''}${lateOnly ? ' ที่เลยกำหนด' : ''}</div>`}
         </div>
