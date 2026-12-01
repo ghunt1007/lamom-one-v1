@@ -16,16 +16,16 @@ export const ESSENTIALS = [
 
 // (v1.0.1131) เมนูหลักตามตำแหน่ง — แต่ละฝ่ายเห็นงานของตัวเองก่อน (เมนูอื่นยังอยู่ครบใน "ดูเมนูทั้งหมด")
 const G = (key, group, groupEn, paths) => ({ key, group, groupEn, groupZh: groupEn, paths })
-const RESULTS_MGR = G('results', 'ผลงานและรายงาน', 'Results', ['/', '/crm', '/crm/warroom', '/crm/sales-income', '/analytics/sales-metrics', '/finance/commission', '/finance/margin'])
+const RESULTS_MGR = G('results', 'ผลงานและรายงาน', 'Results', ['/', '/crm', '/crm/command', '/crm/sales-income', '/analytics/sales-metrics', '/finance/commission', '/finance/margin'])
 export const ROLE_ESSENTIALS = {
   manager: [ESSENTIALS[0], ESSENTIALS[1], RESULTS_MGR, ESSENTIALS[3], ESSENTIALS[4]],
   owner: [
-    G('boss', 'ภาพรวมเจ้าของ', 'Owner overview', ['/', '/crm', '/crm/warroom', '/finance/pl', '/finance/margin', '/analytics/sales-metrics', '/finance/commission', '/dms/stock', '/dms/color-matrix']),
+    G('boss', 'ภาพรวมเจ้าของ', 'Owner overview', ['/', '/crm', '/crm/command', '/finance/pl', '/finance/margin', '/analytics/sales-metrics', '/finance/commission', '/dms/stock', '/dms/color-matrix']),
     ESSENTIALS[0], ESSENTIALS[3],
     G('setup', 'ตั้งค่า', 'Settings', ['/settings', '/settings/daily-report', '/settings/page-usage', '/settings/backup']),
   ],
   admin: [
-    G('office', 'งานธุรการ', 'Back office', ['/crm/bookings', '/crm/customers', '/dms/delivery-calendar', '/dms/delivery', '/finance/application', '/finance/tracker', '/finance/invoice', '/documents/library', '/calendar']),
+    G('office', 'งานธุรการ', 'Back office', ['/crm/command', '/crm/bookings', '/crm/customers', '/dms/delivery-calendar', '/dms/delivery', '/finance/application', '/finance/tracker', '/finance/invoice', '/documents/library', '/calendar']),
     G('people', 'บุคคล & เบิกจ่าย', 'People & expenses', ['/hr/leave', '/hr/attendance', '/hr/expense', '/finance/payroll']),
     G('cars', 'รถและส่งมอบ', 'Cars & delivery', ['/dms/stock', '/dms/color-matrix', '/dms/receiving', '/crm/predelivery']),
     ESSENTIALS[3], ESSENTIALS[4],
@@ -35,7 +35,7 @@ export const ROLE_ESSENTIALS = {
     ESSENTIALS[3], ESSENTIALS[4],
   ],
   finance: [
-    G('money', 'การเงิน', 'Finance', ['/finance', '/finance/invoice', '/finance/application', '/finance/tracker', '/finance/commission', '/finance/cashflow', '/finance/pl', '/finance/tax', '/crm/bookings']),
+    G('money', 'การเงิน', 'Finance', ['/finance', '/finance/invoice', '/finance/application', '/finance/tracker', '/finance/commission', '/finance/cashflow', '/finance/pl', '/finance/tax', '/crm/bookings', '/crm/command']),
     ESSENTIALS[3], ESSENTIALS[4],
   ],
   marketing: [
@@ -53,7 +53,7 @@ export const SIMPLE_LABELS = {
   '/crm/testdrive': 'ทดลองขับ', '/crm/pipeline': 'Pipeline ดีล', '/dms/delivery-calendar': 'ปฏิทินส่งมอบ',
   '/finance/loan-calc': 'คำนวณค่างวด', '/finance/commission': 'ค่าคอมมิชชั่น', '/ai/ask': 'ถาม LAMI (AI)',
   '/tasks': 'งานที่ต้องทำ', '/calendar': 'ปฏิทินงาน', '/crm/programs': 'โปร ดอกเบี้ย & เงินพิเศษ', '/marketing/events': 'ออกบูธ & อีเวนต์', '/marketing/channels': 'แชต & โพสต์โซเชียล', '/analytics/sales-metrics': 'ตัวชี้วัดการขาย', '/analytics/delivery-forecast': 'คาดการณ์ส่งมอบ', '/analytics/seller-deliveries': 'ส่งมอบรายเซลส์', '/analytics/forecast': 'ศูนย์คาดการณ์', '/notifications': 'การแจ้งเตือน', '/settings/daily-report': 'รายงานส่ง LINE',
-  '/crm/warroom': 'ห้องบัญชาการขาย', '/finance/pl': 'กำไร-ขาดทุน', '/finance/margin': 'กำไร & เป้าหมาย', '/settings/page-usage': 'ซ่อนเมนูที่ไม่ใช้', '/ai/team': 'ทีม AI ทำงานให้', '/settings/backup': 'สำรองข้อมูล',
+  '/crm/command': 'ศูนย์บัญชาการ (งานค้างทุกฝ่าย)', '/crm/deepal-portal': 'เชื่อมเว็บ DEEPAL', '/crm/warroom': 'ห้องบัญชาการขาย', '/finance/pl': 'กำไร-ขาดทุน', '/finance/margin': 'กำไร & เป้าหมาย', '/settings/page-usage': 'ซ่อนเมนูที่ไม่ใช้', '/ai/team': 'ทีม AI ทำงานให้', '/settings/backup': 'สำรองข้อมูล',
 }
 
 export const MODE_KEY = 'lamom_nav_mode'
