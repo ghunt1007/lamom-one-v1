@@ -5,7 +5,7 @@
 // ใช้ข้อมูลช่องเดิมในใบจองทั้งหมด (ไม่มีช่องใหม่) · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps } from './deliveryPrep.js'
-import { portalStatusLabel } from './deepalPortal.js'
+import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
 
 export const DEPTS = {
   sales: { label: 'ขาย', icon: '🧑‍💼' },
@@ -40,7 +40,7 @@ export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = A
 
   add('sales', 'ข้อมูลลูกค้า/รถครบ', 'sales', b.custName && b.phone && b.model && Number(b.price) > 0, age != null && age >= 2,
     !b.phone ? 'ยังไม่มีเบอร์ลูกค้า' : !Number(b.price) ? 'ยังไม่มีราคารถ' : !b.model ? 'ยังไม่ระบุรุ่น' : '')
-  const keyed = yes(b.dmsBooked) || !!b.dealerPortalId
+  const keyed = isKeyedBooking(b)
   if (useBrand) add('brand', isDeepal(b) ? 'คีย์เว็บดีลเลอร์ DEEPAL' : 'คีย์ระบบแบรนด์ (DMS)', 'admin', keyed || delivered, age != null && age >= 3,
     b.dealerPortalStatus ? 'เว็บ: ' + portalStatusLabel(b.dealerPortalStatus) : '')
   const finOk = cash || b.finStatus === 'ผ่าน' || delivered || FIN_PASSED.includes(b.status)

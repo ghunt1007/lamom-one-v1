@@ -14,7 +14,7 @@ import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
 import {
   PORTAL_URL, bookmarkletHref, parsePortalPayload, planPortalSync, newBookingFromPortal,
-  portalStatusLabel, portalFormText, FIELD_TH, planPortalCustomers, newCustomerFromPortal,
+  portalStatusLabel, portalFormText, FIELD_TH, isKeyedBooking, planPortalCustomers, newCustomerFromPortal,
 } from '../../utils/deepalPortal.js'
 
 const isDeepal = b => /deepal/i.test(String(b.brand || '')) || /LUMIN|S05|S07|E07|L07|HUNTER|Q05|DEEPAL/i.test(String(b.model || ''))
@@ -41,7 +41,7 @@ export default async function DeepalPortalPage(container) {
 
   function render() {
     const mine = bookings.filter(b => isDeepal(b) && canSee(b) && !CLOSED.includes(b.status))
-    const notKeyed = mine.filter(b => !b.dealerPortalId && b.dmsBooked !== 'Y')
+    const notKeyed = mine.filter(b => !isKeyedBooking(b))
     const linked = mine.filter(b => b.dealerPortalId)
     const lastSync = bkkTime(Math.max(0, ...mine.map(b => toMs(b.dealerPortalSyncedAt))))
     const step = (n, t, body) => `<div class="card" style="padding:16px;margin-bottom:14px">
