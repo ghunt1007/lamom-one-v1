@@ -92,3 +92,20 @@ describe('LAMI facts', () => {
     expect(f[k]).toContain('การเงิน/ไฟแนนซ์ 1')
   })
 })
+
+import { handoffTarget, handoffMessage, lastHandoffFor } from './commandCenter.js'
+describe('handoff', () => {
+  it('routes to the right people and builds a short message without phone numbers', () => {
+    expect(handoffTarget('finance', { salesName: 'เซลส์ หนึ่ง' })).toEqual({ roles: ['finance'], names: ['เซลส์ หนึ่ง'] })
+    expect(handoffTarget('stock', {})).toEqual({ roles: ['manager'], names: [] })
+    const [r] = commandRows([{ ...base, id: 'a', bookingNo: 'SK9', status: 'รอผลไฟแนนซ์', bookingDate: today }], { today })
+    const m = handoffMessage(r, 'ลูกค้าส่งสลิปแล้ว')
+    expect(m.title).toBe('🏦 งานถึงฝ่ายการเงิน/ไฟแนนซ์: SK9 มานี')
+    expect(m.body).toContain('📝 ลูกค้าส่งสลิปแล้ว')
+    expect(m.body).not.toContain('081')
+    expect(m.link).toBe('/crm/bookings?id=a')
+    expect(lastHandoffFor(r)).toBe(null)
+    r.b.lastHandoff = { dept: 'finance', at: 'x' }
+    expect(lastHandoffFor(r)).toEqual({ dept: 'finance', at: 'x' })
+  })
+})
