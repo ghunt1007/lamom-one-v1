@@ -223,3 +223,20 @@ export function commandExportRows(rows = []) {
     'แจ้งฝ่ายล่าสุด': r.b.lastHandoff?.dept === r.dept ? String(r.b.lastHandoff.at || '').slice(0, 16).replace('T', ' ') : '',
   }))
 }
+
+// (v1.0.1715) งานที่แจ้งฝ่ายแล้วแต่ยังไม่มีใครกด "รับเรื่อง" — hours = แจ้งไปนานเกินกี่ชั่วโมงถึงนับ
+export function pendingHandoffs(rows = [], { now = Date.now(), hours = 0 } = {}) {
+  return rows.filter(r => {
+    const h = lastHandoffFor(r)
+    if (!h || h.ackAt) return false
+    const t = Date.parse(h.at || '')
+    return !hours || (!isNaN(t) && now - t >= hours * 3600000)
+  })
+}
+export function pendingHandoffLine(bookings = [], today, { now = Date.now(), hours = 12 } = {}) {
+  const p = pendingHandoffs(commandRows(bookings, { today }), { now, hours })
+  if (!p.length) return ''
+  const by = {}
+  p.forEach(r => { by[r.dept] = (by[r.dept] || 0) + 1 })
+  return `📣 แจ้งฝ่ายแล้วยังไม่มีคนรับเรื่อง (เกิน ${hours} ชม.) ${p.length} ใบ: ` + Object.entries(by).map(([k, n]) => `${DEPTS[k].label} ${n}`).join(' · ')
+}

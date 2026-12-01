@@ -149,3 +149,20 @@ describe('excel export rows (v1.0.1713)', () => {
     expect(JSON.stringify(x)).not.toContain('081')
   })
 })
+
+import { pendingHandoffs, pendingHandoffLine } from './commandCenter.js'
+describe('pending handoffs (v1.0.1715)', () => {
+  it('finds handoffs to the current department nobody acknowledged', () => {
+    const now = Date.parse('2026-12-01T12:00:00Z')
+    const bk = [
+      { ...base, id: 'a', status: 'รอผลไฟแนนซ์', bookingDate: today, lastHandoff: { dept: 'finance', at: '2026-11-30T10:00:00Z' } },
+      { ...base, id: 'b', status: 'รอผลไฟแนนซ์', bookingDate: today, lastHandoff: { dept: 'finance', at: '2026-11-30T10:00:00Z', ackAt: 'x' } },
+      { ...base, id: 'c', status: 'รอผลไฟแนนซ์', bookingDate: today, lastHandoff: { dept: 'finance', at: '2026-12-01T11:00:00Z' } },
+      { ...base, id: 'd', status: 'รอผลไฟแนนซ์', bookingDate: today, lastHandoff: { dept: 'stock', at: '2026-11-30T10:00:00Z' } },
+    ]
+    const rows = commandRows(bk, { today })
+    expect(pendingHandoffs(rows).map(r => r.b.id).sort()).toEqual(['a', 'c'])
+    expect(pendingHandoffs(rows, { now, hours: 12 }).map(r => r.b.id)).toEqual(['a'])
+    expect(pendingHandoffLine(bk, today, { now })).toBe('📣 แจ้งฝ่ายแล้วยังไม่มีคนรับเรื่อง (เกิน 12 ชม.) 1 ใบ: การเงิน/ไฟแนนซ์ 1')
+  })
+})
