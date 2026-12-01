@@ -44,6 +44,8 @@ import { renderSheetGrid, deferWhileEditing } from './bookingSheetGrid.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { portalFormText, portalStatusLabel } from '../../utils/deepalPortal.js'
+import { stagesInContext, DEPTS, lastHandoffFor } from '../../utils/commandCenter.js'
+import { openHandoffModal, thaiWhen } from '../../utils/handoffModal.js'
 
 // ── แบรนด์หลักที่ตัวแทนขาย (ตาม LAMOM V8 — S.K. Bangbuathong) ──────────────
 const BRANDS = ['DEEPAL', 'AION', 'OMODA & JAECOO', 'SUZUKI', 'NISSAN']
@@ -1508,6 +1510,24 @@ export default async function BookingsPage(container) {
     '</div>'
   }
 
+  // (v1.0.1712) แถบขั้นงาน 7 ขั้น (เหมือนศูนย์บัญชาการ) + ค้างที่ฝ่ายไหน + ปุ่มแจ้งฝ่าย
+  function stageStripHtml(b) {
+    let st = []
+    try { st = stagesInContext(b, bookings, todayBangkok()) } catch { return '' }
+    if (!st.length || b.status === 'ถอนจอง' || b.status === 'ยกเลิก') return ''
+    const cur = st.find(s => !s.done)
+    const chip = s => '<span title="' + escHtml(DEPTS[s.dept].label + (s.note ? ' — ' + s.note : '')) + '" style="font-size:0.7rem;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
+      (s.done ? 'background:color-mix(in srgb, var(--success) 18%, transparent);color:var(--success)' : s.late ? 'background:color-mix(in srgb, var(--danger) 15%, transparent);color:var(--danger);font-weight:700' : s === cur ? 'border:1px solid var(--primary);color:var(--primary);font-weight:700' : 'color:var(--text-muted);border:1px dashed var(--border)') +
+      '">' + (s.done ? '✓ ' : s.late ? '! ' : '') + escHtml(s.label) + '</span>'
+    const h = cur ? lastHandoffFor({ b, dept: cur.dept }) : null
+    return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
+      (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
+        (h ? '<span style="color:var(--text-muted)">· 📣 แจ้งแล้ว ' + escHtml(thaiWhen(h.at)) + '</span>' : '') +
+        '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
+      '</div>'
+  }
+
   function openDetail(b) {
     if (!b) return
     const isCash = b.finStatus === 'ซื้อสด'
@@ -1519,6 +1539,7 @@ export default async function BookingsPage(container) {
           statusBadge(b.status) +
           '<span style="font-size:1.25rem;font-weight:800;color:var(--accent)">' + formatCurrency(b.price) + '</span>' +
         '</div>' +
+        stageStripHtml(b) +
         ((n) => n ? '<div style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.8rem;line-height:1.5;background:color-mix(in srgb, var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ') 12%, transparent);border-left:3px solid var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ')">🧭 <b>ขั้นต่อไป:</b> ' + escHtml(n.text) + ((a) => a && (a.key !== 'finance' || !isCash) ? '<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-next-act" data-act="' + a.key + '">' + escHtml(a.label) + '</button></div>' : '')(bookingNextAction(b, todayBangkok())) + '</div>' : '')(bookingNextStep(b, todayBangkok())) +
         chanceBoxHtml(b) +
         sheetAllFields(b) +
@@ -1624,6 +1645,10 @@ export default async function BookingsPage(container) {
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     document.getElementById('bk-print')?.addEventListener('click', () => openBookingDocs(b))
+    document.getElementById('bk-handoff')?.addEventListener('click', () => {
+      const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)
+      if (cur) openHandoffModal({ b, dept: cur.dept, current: cur }, { onDone: () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } })
+    })
     document.getElementById('bk-copy-portal')?.addEventListener('click', () => copyText(portalFormText(b), '📋 คัดลอกแล้ว — เปิดเว็บดีลเลอร์ กด New Booking แล้วกรอกตามข้อความนี้', 'คัดลอกไม่สำเร็จ'))
     document.getElementById('bk-next-act')?.addEventListener('click', e => {
       const k = e.currentTarget.dataset.act
