@@ -1,0 +1,114 @@
+// (v1.0.1701) ศูนย์บัญชาการ — ใบจองแต่ละใบ "ค้างอยู่ที่ฝ่ายไหน" ในหน้าจอเดียว
+// ขั้นงานเรียงตามลำดับจริงของการขายรถ 1 คัน แต่ละขั้นมีฝ่ายเจ้าของ:
+//   ขาย (ข้อมูลครบ) → ธุรการ (คีย์ระบบแบรนด์/เว็บดีลเลอร์) → การเงิน (ไฟแนนซ์/ซื้อสด) → สต็อก (ผูกรถ)
+//   → ธุรการส่งมอบ (เตรียมส่งมอบ) → ขาย (ส่งมอบ) → ทะเบียน (งานหลังส่งมอบ)
+// ใช้ข้อมูลช่องเดิมในใบจองทั้งหมด (ไม่มีช่องใหม่) · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
+import { isCancelled, isDelivered } from './bookingStatus.js'
+import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps } from './deliveryPrep.js'
+import { portalStatusLabel } from './deepalPortal.js'
+
+export const DEPTS = {
+  sales: { label: 'ขาย', icon: '🧑‍💼' },
+  admin: { label: 'ธุรการ/คีย์ระบบ', icon: '🗂️' },
+  finance: { label: 'การเงิน/ไฟแนนซ์', icon: '🏦' },
+  stock: { label: 'สต็อกรถ', icon: '📦' },
+  prep: { label: 'เตรียมส่งมอบ', icon: '🧰' },
+  registration: { label: 'ทะเบียน', icon: '🪪' },
+}
+
+const DAY = 86400000
+const dayNum = d => { const t = Date.parse(String(d || '').slice(0, 10) + 'T00:00:00Z'); return isNaN(t) ? null : Math.round(t / DAY) }
+const between = (a, b) => { const x = dayNum(a), y = dayNum(b); return x == null || y == null ? null : y - x }
+const isDeepal = b => /deepal/i.test(String(b.brand || '')) || /LUMIN|S05|S07|E07|L07|HUNTER|Q05|DEEPAL/i.test(String(b.model || ''))
+const yes = v => String(v ?? '').trim().toUpperCase() === 'Y'
+// สถานะใบจองที่บอกว่าผ่านขั้นนั้นมาแล้ว (ทีมเปลี่ยนสถานะแต่ไม่ได้กรอกช่องย่อย ก็ยังนับว่าผ่าน)
+const FIN_PASSED = ['ผ่านไฟแนนซ์รอจอง', 'ผ่านไฟแนนซ์รอเบิก', 'ซื้อสดรอเบิกรถ', 'ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
+const CAR_ARRIVED = ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
+const cashOf = b => b.finStatus === 'ซื้อสด' || /ซื้อสด/.test(String(b.status || '')) || /ซื้อสด/.test(String(b.campaign || ''))
+
+/**
+ * ขั้นงานของใบจอง 1 ใบ → [{ key, label, dept, done, late, note }]
+ * prepSteps/afterSteps = ขั้นที่ร้านใช้จริง (usedSteps) — ขั้นที่ไม่มีใครเคยกรอกไม่นับ
+ */
+export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = AFTER_STEPS, useBrand = true } = {}) {
+  const age = between(b.bookingDate || String(b.createdAt || '').slice(0, 10), today)
+  const toDelivery = between(today, b.deliveryDate)
+  const delivered = isDelivered(b)
+  const cash = cashOf(b)
+  const S = []
+  const add = (key, label, dept, done, late, note = '') => S.push({ key, label, dept, done: !!done, late: !done && !!late, note })
+
+  add('sales', 'ข้อมูลลูกค้า/รถครบ', 'sales', b.custName && b.phone && b.model && Number(b.price) > 0, age != null && age >= 2,
+    !b.phone ? 'ยังไม่มีเบอร์ลูกค้า' : !Number(b.price) ? 'ยังไม่มีราคารถ' : !b.model ? 'ยังไม่ระบุรุ่น' : '')
+  const keyed = yes(b.dmsBooked) || !!b.dealerPortalId
+  if (useBrand) add('brand', isDeepal(b) ? 'คีย์เว็บดีลเลอร์ DEEPAL' : 'คีย์ระบบแบรนด์ (DMS)', 'admin', keyed || delivered, age != null && age >= 3,
+    b.dealerPortalStatus ? 'เว็บ: ' + portalStatusLabel(b.dealerPortalStatus) : '')
+  const finOk = cash || b.finStatus === 'ผ่าน' || delivered || FIN_PASSED.includes(b.status)
+  add('finance', cash ? 'ซื้อสด' : 'ไฟแนนซ์ผ่าน', 'finance', finOk, !finOk && ((age != null && age >= 14) || (toDelivery != null && toDelivery <= 7)),
+    !finOk ? (b.finStatus ? 'สถานะ: ' + b.finStatus : 'ยังไม่ยื่นไฟแนนซ์') + (b.financeCo ? ' · ' + b.financeCo : '') : '')
+  add('stock', 'ผูกรถ (VIN/Allocate)', 'stock', !!String(b.vin || '').trim() || yes(b.allocated) || delivered || CAR_ARRIVED.includes(b.status), toDelivery != null && toDelivery <= 7)
+  const prepMissing = delivered ? [] : prepSteps.filter(s => !stepDone(b, s))
+  const prepLate = delivered ? [] : lateSteps(b, prepSteps, toDelivery)
+  add('prep', 'เตรียมส่งมอบ', 'prep', !prepMissing.length, prepLate.length > 0,
+    prepMissing.length ? 'ขาด: ' + prepMissing.map(s => s.label).join(', ') : '')
+  add('deliver', 'ส่งมอบ', 'sales', delivered, toDelivery != null && toDelivery < 0,
+    delivered ? '' : b.deliveryDate ? (toDelivery < 0 ? `เลยนัดมา ${-toDelivery} วัน` : toDelivery === 0 ? 'นัดวันนี้' : `นัดอีก ${toDelivery} วัน`) : 'ยังไม่นัดวันส่งมอบ')
+  const afterMissing = afterSteps.filter(s => !stepDone(b, s))
+  const sinceDelivery = delivered ? between(b.actualDeliveryDate || b.cutDate || b.deliveryDate, today) : null
+  const afterLate = delivered && sinceDelivery != null && afterMissing.some(s => s.dueAfter != null && sinceDelivery > s.dueAfter)
+  add('after', 'ทะเบียน/หลังส่งมอบ', 'registration', delivered && !afterMissing.length, afterLate,
+    delivered && afterMissing.length ? 'ขาด: ' + afterMissing.map(s => s.label).join(', ') : '')
+  return S
+}
+
+/**
+ * แถวของศูนย์บัญชาการ: ใบจองที่ยังเดินอยู่ + ใบที่ส่งมอบแล้วแต่งานทะเบียนยังไม่จบ (ส่งมอบภายใน afterDays วัน)
+ * แต่ละแถว: { b, stages, current (ขั้นแรกที่ยังไม่เสร็จ), dept, late, lateCount, age }
+ */
+export function commandRows(bookings = [], { today, afterDays = 60, isMine = () => true } = {}) {
+  const live = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b))
+  const prepSteps = usedSteps(live, PREP_STEPS)
+  const afterSteps = usedSteps(live, AFTER_STEPS)
+  // ขั้น "คีย์ระบบแบรนด์" นับเฉพาะร้านที่ใช้ช่อง จองDMS หรือซิงก์เว็บดีลเลอร์แล้ว (ไม่งั้นทุกใบจะไปกองที่ธุรการ)
+  const useBrand = live.some(b => yes(b.dmsBooked) || b.dealerPortalId)
+  const rows = []
+  for (const b of live) {
+    if (!isMine(b)) continue
+    if (isDelivered(b)) {
+      const since = between(b.actualDeliveryDate || b.cutDate || b.deliveryDate, today)
+      if (since == null || since > afterDays) continue
+    }
+    const stages = bookingStages(b, today, { prepSteps, afterSteps, useBrand })
+    const current = stages.find(s => !s.done)
+    if (!current) continue
+    const lateList = stages.filter(s => s.late)
+    rows.push({
+      b, stages, current, dept: current.dept,
+      late: lateList.length > 0, lateCount: lateList.length,
+      age: between(b.bookingDate || String(b.createdAt || '').slice(0, 10), today),
+    })
+  }
+  // เลยกำหนดก่อน → วันส่งมอบใกล้สุด → จองนานสุด
+  return rows.sort((x, y) => (y.late - x.late) || String(x.b.deliveryDate || '9999').localeCompare(String(y.b.deliveryDate || '9999')) || ((y.age || 0) - (x.age || 0)))
+}
+
+// จำนวนงานค้างต่อฝ่าย (นับตามขั้นปัจจุบันของแต่ละใบ) + ที่เลยกำหนด
+export function deptCounts(rows = []) {
+  const c = {}
+  for (const k of Object.keys(DEPTS)) c[k] = { n: 0, late: 0 }
+  for (const r of rows) { const o = c[r.dept] || (c[r.dept] = { n: 0, late: 0 }); o.n++; if (r.current.late) o.late++ }
+  return c
+}
+
+// ข้อความสรุปงานค้างของฝ่าย สำหรับวางในกลุ่ม LINE ทีม (ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์)
+export function deptBriefText(rows = [], dept, { today = '', max = 25 } = {}) {
+  const mine = rows.filter(r => !dept || r.dept === dept)
+  const d = DEPTS[dept]
+  const head = `${d ? d.icon + ' งานค้างฝ่าย' + d.label : '🛰️ งานค้างทุกฝ่าย'}${today ? ' (' + today.slice(8, 10) + '/' + today.slice(5, 7) + ')' : ''} — ${mine.length} ใบ${mine.some(r => r.current.late) ? ` · ⚠️ เลยกำหนด ${mine.filter(r => r.current.late).length}` : ''}`
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const lines = mine.slice(0, max).map(r => {
+    const b = r.b
+    return `${r.current.late ? '⚠️' : '•'} ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}`
+  })
+  return [head, ...lines, ...(mine.length > max ? [`…และอีก ${mine.length - max} ใบ`] : [])].join('\n')
+}
