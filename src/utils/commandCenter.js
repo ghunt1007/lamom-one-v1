@@ -136,3 +136,26 @@ export function deptFromText(t) {
   if (/ขาย|เซลส์|เซล/.test(s)) return 'sales'
   return null
 }
+
+// (v1.0.1707) 📣 แจ้งฝ่าย — ส่งงานของใบจองไปให้ฝ่ายที่ค้าง (แจ้งเตือนในแอป + ผ่าน worker ถึงคนในฝ่าย)
+// ฝ่าย → ผู้รับ: การเงิน = ตำแหน่ง finance · สต็อก = ผู้จัดการ · ขาย = เซลส์เจ้าของใบ
+// ธุรการ/เตรียมส่งมอบ/ทะเบียน = ฉบับรวมที่เจ้าของ/แอดมินเห็น (ไม่มีตำแหน่งแยกในระบบ) · ทุกฝ่ายส่งถึงเซลส์เจ้าของใบด้วย
+export function handoffTarget(dept, b = {}) {
+  const seller = String(b.salesName || '').trim()
+  const roles = dept === 'finance' ? ['finance'] : dept === 'stock' ? ['manager'] : []
+  return { roles, names: seller ? [seller] : [] }
+}
+export function handoffMessage(row, note = '') {
+  const b = row.b, d = DEPTS[row.dept] || { icon: '📣', label: row.dept }
+  const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
+  return {
+    title: `${d.icon} งานถึงฝ่าย${d.label}: ${b.bookingNo || ''} ${first}`.trim(),
+    body: `${row.current.label}${row.current.note ? ' — ' + row.current.note : ''}${b.model ? ' · ' + b.model : ''}${b.salesName ? ' · เซลส์ ' + b.salesName : ''}${note ? '\n📝 ' + note : ''}`,
+    link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''),
+  }
+}
+// แจ้งฝ่ายนี้ไปแล้วหรือยัง (นับเฉพาะการแจ้งฝ่ายเดียวกับที่ค้างตอนนี้)
+export function lastHandoffFor(row) {
+  const h = row?.b?.lastHandoff
+  return h && h.dept === row.dept ? h : null
+}

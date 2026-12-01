@@ -1,14 +1,16 @@
 // (v1.0.1701) 🛰️ ศูนย์บัญชาการ — ใบจองทุกใบที่ยังเดินอยู่ในหน้าจอเดียว: ค้างที่ฝ่ายไหน เลยกำหนดไหม
 // ตรรกะทั้งหมดอยู่ใน utils/commandCenter.js · หน้านี้แค่โหลดข้อมูล กรอง และแสดง
-import { listAllDocs } from '../../core/db.js'
+import { listAllDocs, updateDocData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { openModal } from '../../utils/modal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, handoffTarget, handoffMessage, lastHandoffFor } from '../../utils/commandCenter.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
@@ -30,6 +32,7 @@ export default async function CommandCenterPage(container) {
     }
   }
 
+  const when = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
   const dot = s => {
     const c = s.done ? 'var(--success)' : s.late ? 'var(--danger)' : 'var(--text-muted)'
     const sym = s.done ? '✓' : s.late ? '!' : '•'
@@ -83,7 +86,9 @@ export default async function CommandCenterPage(container) {
                 <td>${escHtml(r.b.custName || '-')}<div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''} · ${formatCurrency(r.b.price || 0)}</div></td>
                 <td style="white-space:nowrap">${r.stages.map(dot).join('<span style="display:inline-block;width:6px;height:2px;background:var(--border);vertical-align:middle"></span>')}</td>
                 <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>
-                  <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div></td>
+                  <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
+                  ${((h) => h ? `<div style="font-size:0.7rem;color:var(--text-muted)">📣 แจ้งแล้ว ${escHtml(when(h.at))}${h.by ? ' โดย ' + escHtml(h.by) : ''}</div>` : '')(lastHandoffFor(r))}
+                  <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></td>
                 <td style="text-align:right;white-space:nowrap">${r.age != null ? r.age + ' วัน' : '-'}</td>
               </tr>`).join('')}</tbody></table>`
           : `<div style="padding:24px;text-align:center;color:var(--success)">✅ ไม่มีงานค้าง${dept ? 'ที่ฝ่าย' + escHtml(DEPTS[dept].label) : ''}${lateOnly ? ' ที่เลยกำหนด' : ''}</div>`}
@@ -98,8 +103,43 @@ export default async function CommandCenterPage(container) {
     let t
     qi.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { q = qi.value; render(); const n = container.querySelector('#cc-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length) }, 250) })
     container.querySelectorAll('.cc-row').forEach(tr => tr.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(tr.dataset.id))))
+    container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-copy').addEventListener('click', () => copyText(deptBriefText(visibleRows(), dept, { today }), '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'))
+  }
+
+  // 📣 แจ้งฝ่ายที่ค้าง: แจ้งเตือนในแอปถึงคนในฝ่าย + เซลส์เจ้าของใบ แล้วจดไว้ในใบจองว่าแจ้งแล้ว (ไม่แจ้งซ้ำโดยไม่รู้ตัว)
+  function openHandoff(r) {
+    if (!r) return
+    const d = DEPTS[r.dept]
+    const prev = lastHandoffFor(r)
+    const { el } = openModal({
+      title: `📣 แจ้งฝ่าย${escHtml(d.label)}`,
+      size: 'sm',
+      body: `<div style="font-size:0.84rem;line-height:1.6">
+        <div><b>${escHtml(r.b.bookingNo || '-')}</b> · ${escHtml(r.b.custName || '-')} · ${escHtml(r.b.model || '')}</div>
+        <div style="color:var(--text-muted)">ค้างที่: ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
+        ${prev ? `<div style="color:var(--warning);margin-top:6px">⚠️ เคยแจ้งฝ่ายนี้แล้ว ${escHtml(when(prev.at))}${prev.by ? ' โดย ' + escHtml(prev.by) : ''}</div>` : ''}
+        <label class="input-label" style="margin-top:8px">ข้อความเพิ่มเติม (ไม่บังคับ)</label>
+        <textarea id="cc-ho-note" class="input" rows="2" placeholder="เช่น ลูกค้าส่งเอกสารครบแล้ว ช่วยยื่นไฟแนนซ์ให้ด้วย"></textarea>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ส่งแจ้งเตือนในแอปถึงฝ่าย${escHtml(d.label)} และเซลส์เจ้าของใบจอง</div></div>`,
+      confirmText: '📣 ส่งแจ้งฝ่าย',
+      onConfirm: async () => {
+        const note = (el.querySelector('#cc-ho-note')?.value || '').trim().slice(0, 300)
+        const msg = handoffMessage(r, note)
+        const me = getState('user')
+        const by = me?.displayName || me?.email?.split('@')[0] || ''
+        try {
+          await notifyTeam({ type: 'handoff', ...msg, ...handoffTarget(r.dept, r.b) })
+          const lastHandoff = { dept: r.dept, at: new Date().toISOString(), by, note }
+          await updateDocData('bookings', r.b.id, { lastHandoff })
+          r.b.lastHandoff = lastHandoff
+          showToast(`📣 แจ้งฝ่าย${d.label}แล้ว`, 'success')
+          render()
+          return true
+        } catch (e) { showToast('ส่งแจ้งไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
+      },
+    })
   }
 
   container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:160px;border-radius:12px"></div></div>'
