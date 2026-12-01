@@ -50,3 +50,12 @@ describe('isFollowUpQuestion', () => {
     expect(isFollowUpQuestion('ยอดขายเดือนนี้เทียบเดือนก่อนเป็นยังไง')).toBe(false)
   })
 })
+
+describe('recordFacts: stuck department (v1.0.1708)', () => {
+  it('says which department the booking is waiting on', () => {
+    const bks = [{ id: 'x1', bookingNo: 'SKT9001', custName: 'วันดี มีสุข', phone: '0811111111', model: 'S05', price: 999000, status: 'รอผลไฟแนนซ์', bookingDate: '2026-10-01', financeCo: 'KK' }]
+    const text = Object.values(recordFacts('ใบจอง SKT9001 ถึงไหนแล้ว', { bookings: bks }, '2026-11-03'))[0]
+    expect(text).toContain('ค้างที่ฝ่ายการเงิน/ไฟแนนซ์: ไฟแนนซ์ผ่าน (รอผลไฟแนนซ์ · KK)')
+    expect(text).toContain('⚠️เลยกำหนด')
+  })
+})

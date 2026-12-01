@@ -45,7 +45,7 @@ export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = A
     b.dealerPortalStatus ? 'เว็บ: ' + portalStatusLabel(b.dealerPortalStatus) : '')
   const finOk = cash || b.finStatus === 'ผ่าน' || delivered || FIN_PASSED.includes(b.status)
   add('finance', cash ? 'ซื้อสด' : 'ไฟแนนซ์ผ่าน', 'finance', finOk, !finOk && ((age != null && age >= 14) || (toDelivery != null && toDelivery <= 7)),
-    !finOk ? (b.finStatus ? 'สถานะ: ' + b.finStatus : 'ยังไม่ยื่นไฟแนนซ์') + (b.financeCo ? ' · ' + b.financeCo : '') : '')
+    !finOk ? (b.finStatus ? 'สถานะ: ' + b.finStatus : /ไฟแนนซ์/.test(String(b.status || '')) ? String(b.status) : 'ยังไม่ยื่นไฟแนนซ์') + (b.financeCo ? ' · ' + b.financeCo : '') : '')
   add('stock', 'ผูกรถ (VIN/Allocate)', 'stock', !!String(b.vin || '').trim() || yes(b.allocated) || delivered || CAR_ARRIVED.includes(b.status), toDelivery != null && toDelivery <= 7)
   const prepMissing = delivered ? [] : prepSteps.filter(s => !stepDone(b, s))
   const prepLate = delivered ? [] : lateSteps(b, prepSteps, toDelivery)
@@ -158,4 +158,17 @@ export function handoffMessage(row, note = '') {
 export function lastHandoffFor(row) {
   const h = row?.b?.lastHandoff
   return h && h.dept === row.dept ? h : null
+}
+
+// (v1.0.1708) ขั้นปัจจุบันของใบจอง 1 ใบ โดยใช้บริบทของทั้งร้าน (ขั้นที่ร้านใช้จริง) — ให้ LAMI ตอบ "ใบนี้ค้างที่ฝ่ายไหน"
+// คืน null ถ้าใบนี้ไม่มีงานค้าง (ถอน/ส่งมอบครบแล้ว)
+export function currentStageFor(b, bookings = [], today) {
+  if (!b || b.deleted || isCancelled(b)) return null
+  const live = (bookings || []).filter(x => x && !x.deleted && !isCancelled(x))
+  const stages = bookingStages(b, today, {
+    prepSteps: usedSteps(live, PREP_STEPS), afterSteps: usedSteps(live, AFTER_STEPS),
+    useBrand: live.some(x => yes(x.dmsBooked) || x.dealerPortalId),
+  })
+  const cur = stages.find(s => !s.done)
+  return cur ? { ...cur, deptLabel: DEPTS[cur.dept].label } : null
 }

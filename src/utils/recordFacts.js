@@ -10,6 +10,7 @@ import { mentionedCustomers } from './aiActions.js'
 import { bookingNextStep } from './bookingNext.js'
 import { formatDate } from './format.js'
 import { portalStatusLabel } from './deepalPortal.js'
+import { currentStageFor } from './commandCenter.js'
 
 const STAGE_TH = { lead: 'Lead', pp: 'Prospect (กำลังคุย)', booking: 'จองแล้ว', delivered: 'ส่งมอบแล้ว' }
 const TEMP_TH = { hot: 'ร้อน (พร้อมซื้อ)', warm: 'อุ่น', cold: 'เย็น' }
@@ -61,7 +62,7 @@ export function customersByPhone(question, customers = []) {
   return customers.filter(c => c && !c.deleted && nums.includes(digits(c.phone)))
 }
 
-function bookingLine(b, today) {
+function bookingLine(b, today, all = []) {
   const parts = [`ใบจอง ${b.bookingNo || '(ไม่มีเลข)'}`]
   if (b.model) parts.push(`${carLabel(b.brand, b.model)}${b.color ? ' สี' + b.color : ''}`)
   if (b.status) parts.push(`สถานะ "${b.status}"`)
@@ -74,6 +75,7 @@ function bookingLine(b, today) {
   if (b.dealerPortalNo) parts.push(`เว็บดีลเลอร์ DEEPAL ใบ ${b.dealerPortalNo} สถานะ "${portalStatusLabel(b.dealerPortalStatus)}"`)
   else if (b.dmsBooked === 'Y') parts.push('คีย์ระบบแบรนด์ (DMS) แล้ว')
   if (b.salesName) parts.push(`เซลส์ ${b.salesName}`)
+  try { const st = currentStageFor(b, all.length ? all : [b], today); if (st) parts.push(`ค้างที่ฝ่าย${st.deptLabel}: ${st.label}${st.note ? ' (' + st.note + ')' : ''}${st.late ? ' ⚠️เลยกำหนด' : ''}`) } catch {}
   const next = bookingNextStep(b, today)
   if (next) parts.push(`ขั้นต่อไป: ${next.text}`)
   return parts.join(' · ')
@@ -120,7 +122,7 @@ export function recordFacts(question, { customers = [], bookings = [], followups
   for (const c of uniq) for (const b of bookings) if (b && !b.deleted && b.customerId && b.customerId === c.id && !bks.includes(b) && bks.length < 4) bks.push(b)
   const lines = []
   for (const c of uniq) lines.push('👤 ' + customerLine(c, today, followups))
-  for (const b of bks) lines.push('📝 ' + (b.custName ? String(b.custName).trim() + ' — ' : '') + bookingLine(b, today))
+  for (const b of bks) lines.push('📝 ' + (b.custName ? String(b.custName).trim() + ' — ' : '') + bookingLine(b, today, bookings))
   if (!lines.length) return {}
   return { 'ข้อมูลลูกค้า/ใบจองที่ถามถึง (จากระบบ ตอบตามนี้ ห้ามเดา)': lines.join('\n') }
 }
