@@ -83,3 +83,12 @@ describe('commandCenter LINE helpers', () => {
     expect(deptFromText('อวกาศ')).toBe(null)
   })
 })
+
+import { businessFacts } from './bizFacts.js'
+describe('LAMI facts', () => {
+  it('include the department backlog', () => {
+    const f = businessFacts({ bookings: [{ ...base, id: 'a', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }] }, today)
+    const k = Object.keys(f).find(x => x.startsWith('งานค้างรายฝ่าย'))
+    expect(f[k]).toContain('การเงิน/ไฟแนนซ์ 1')
+  })
+})

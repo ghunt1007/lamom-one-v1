@@ -16,7 +16,7 @@ describe('booking status list', () => {
   })
 
   it('no file compares a booking status that is spelled differently from the list', () => {
-    const files = execSync("git ls-files 'src/*.js'", { encoding: 'utf8' }).trim().split('\n').filter(f => !f.endsWith('.test.js'))
+    const files = execSync('git ls-files -- "src/*.js"', { encoding: 'utf8' }).trim().split('\n').filter(f => !f.endsWith('.test.js'))
     const bad = []
     for (const f of files) {
       const src = readFileSync(f, 'utf8')
