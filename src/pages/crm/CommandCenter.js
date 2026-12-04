@@ -1,6 +1,6 @@
 // (v1.0.1701) 🛰️ ศูนย์บัญชาการ — ใบจองทุกใบที่ยังเดินอยู่ในหน้าจอเดียว: ค้างที่ฝ่ายไหน เลยกำหนดไหม
 // ตรรกะทั้งหมดอยู่ใน utils/commandCenter.js · หน้านี้แค่โหลดข้อมูล กรอง และแสดง
-import { listAllDocs } from '../../core/db.js'
+import { listAllDocs, listDocs } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
 import { openHandoffModal, handoffStatusText } from '../../utils/handoffModal.js'
@@ -9,12 +9,13 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
   let durations = null
+  let prev = null
   let showDur = false
   try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
@@ -32,6 +33,8 @@ export default async function CommandCenterPage(container) {
       const all = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
       rows = commandRows(all, { today, isMine })
       durations = stageDurations(all.filter(isMine), today)
+      // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
+      prev = vis.unrestricted && !companyScopeFilters().length ? prevDeptCounts(await listDocs('delivery_forecast_log', [], 'date', 'desc', 10).catch(() => []), today) : null
     } catch (e) {
       rows = []
       durations = null
@@ -75,9 +78,10 @@ export default async function CommandCenterPage(container) {
     const counts = deptCounts(rows)
     const lateAll = rows.filter(r => r.current.late).length
     const list = visibleRows()
+    const tr = key => { if (!prev) return ''; const m = trendMark(key ? counts[key].n : rows.length, key ? prev.counts[key] : prev.counts.total); return m && m !== '=' ? ` <span style="font-size:0.7rem;font-weight:600;color:${dept === key ? '#fff' : m[0] === '▲' ? 'var(--danger)' : 'var(--success)'}">${m}</span>` : '' }
     const chip = (key, label, n, late) => `<button class="btn btn-sm ${dept === key ? 'btn-primary' : 'btn-secondary'} cc-dept" data-d="${key}" style="display:flex;flex-direction:column;align-items:flex-start;min-width:120px;padding:8px 12px;text-align:left">
         <span style="font-size:0.78rem">${label}</span>
-        <span style="font-size:1.2rem;font-weight:800">${n}${late ? ` <span style="font-size:0.72rem;color:${dept === key ? '#fff' : 'var(--danger)'}">⚠️ ${late}</span>` : ''}</span></button>`
+        <span style="font-size:1.2rem;font-weight:800">${n}${tr(key)}${late ? ` <span style="font-size:0.72rem;color:${dept === key ? '#fff' : 'var(--danger)'}">⚠️ ${late}</span>` : ''}</span></button>`
     container.innerHTML = `
       <div class="page-content animate-slide">
         <div class="page-header">
@@ -96,6 +100,7 @@ export default async function CommandCenterPage(container) {
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
           ${Object.entries(DEPTS).map(([k, d]) => chip(k, d.icon + ' ' + d.label, counts[k].n, counts[k].late)).join('')}
         </div>
+        ${prev ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 10px">▲▼ เทียบกับ${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'} (${prev.date.slice(8, 10)}/${prev.date.slice(5, 7)}/${prev.date.slice(0, 4)} 18:00) · ▲ งานค้างเพิ่ม ▼ ลดลง</div>` : ''}
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
           <input id="cc-q" class="form-control" placeholder="ค้นหาเลขใบจอง / ชื่อลูกค้า / รุ่น / เซลส์" value="${escHtml(q)}" style="flex:1;min-width:200px">

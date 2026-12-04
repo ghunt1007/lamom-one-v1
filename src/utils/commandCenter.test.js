@@ -223,3 +223,20 @@ describe('stageDurations (v1.0.1720)', () => {
     expect(t).toMatch(/🐢 ช้าสุด: ไฟแนนซ์ผ่าน → ตัดตัวเลข/)
   })
 })
+
+import { commandSnapshot, prevDeptCounts, trendMark } from './commandCenter.js'
+describe('dept trend (v1.0.1721)', () => {
+  it('snapshot counts per dept', () => {
+    const s = commandSnapshot([{ id: 'a', custName: 'ก', phone: '1', model: 'S07', price: 1, bookingDate: '2026-12-01', finStatus: 'รอผล', status: 'จองรอไฟแนนซ์' }], '2026-12-05')
+    expect(s).toMatchObject({ cc_total: 1, cc_finance: 1, cc_stock: 0 })
+  })
+  it('prefers the log from a week ago', () => {
+    const logs = [{ date: '2026-12-04', cc_total: 9, cc_finance: 4 }, { date: '2026-11-27', cc_total: 7, cc_finance: 2 }, { date: '2026-11-20', cc_total: 1 }, { date: '2026-12-03' }]
+    const p = prevDeptCounts(logs, '2026-12-05')
+    expect(p).toMatchObject({ date: '2026-11-27', weekAgo: true })
+    expect(p.counts.finance).toBe(2)
+    expect(prevDeptCounts([{ date: '2026-12-04', cc_total: 3 }], '2026-12-05')).toMatchObject({ weekAgo: false, date: '2026-12-04' })
+    expect(prevDeptCounts([], '2026-12-05')).toBe(null)
+    expect([trendMark(3, 1), trendMark(1, 3), trendMark(2, 2), trendMark(2, undefined)]).toEqual(['▲2', '▼2', '=', ''])
+  })
+})

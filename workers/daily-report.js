@@ -76,7 +76,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines } from '../src/utils/commandCenter.js'
+import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1546,7 +1546,7 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
@@ -1732,7 +1732,10 @@ export function forecastSnapshot(bookings, today, teamTargets = [], defaultTarge
   // (v1.0.1406) คาดยอดจองสิ้นเดือนด้วย (เฉพาะเมื่อประวัติพอ) — ไว้เทียบกับยอดจริงตอนสรุปเดือน
   const bp = bookingPace(live.filter(b => !CANCELLED_STATUSES.includes(b.status)).map(b => String(b.bookingDate || '').slice(0, 10)), today)
   const bk = bp?.method === 'history' ? { bk_exp: bp.expected, bk_lo: bp.low, bk_hi: bp.high } : {}
-  return { date: today, ym, day: fc.day, expected: Math.round(fc.expectedRaw * 10) / 10, worst: fc.worst, best: fc.best, delivered: fc.delivered, open: fc.open, target: fc.target || 0, atRisk: fc.atRisk.length, ...sb, ...bk }
+  // (v1.0.1721) งานค้างรายฝ่ายของศูนย์บัญชาการ — หน้า /crm/command เทียบ ▲▼ กับสัปดาห์ก่อน
+  let cc = {}
+  try { cc = commandSnapshot(live, today) } catch {}
+  return { date: today, ym, day: fc.day, expected: Math.round(fc.expectedRaw * 10) / 10, worst: fc.worst, best: fc.best, delivered: fc.delivered, open: fc.open, target: fc.target || 0, atRisk: fc.atRisk.length, ...sb, ...bk, ...cc }
 }
 async function saveForecastSnapshot(env, accessToken, snap) {
   if (!snap?.date) return
