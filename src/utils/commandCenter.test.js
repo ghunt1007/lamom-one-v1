@@ -262,3 +262,23 @@ describe('handoff history (v1.0.1722)', () => {
     expect(handoffHistory(same)).toHaveLength(1)
   })
 })
+
+import { applyCommandSla, commandSla, bookingStages } from './commandCenter.js'
+import { PREP_STEPS, AFTER_STEPS } from './deliveryPrep.js'
+describe('command SLA (v1.0.1725)', () => {
+  it('overrides deadlines and resets to defaults', () => {
+    const b = { custName: 'ก', model: 'S07', price: 1, bookingDate: '2026-12-01', finStatus: 'รอผล' }
+    expect(bookingStages(b, '2026-12-05')[0].late).toBe(true) // ไม่มีเบอร์ จอง 4 วัน ≥ 2
+    applyCommandSla({ sla: { sales: 10, finance: 'x' }, prep: { allocated: 9, vin: '' }, after: { registration: 20 } })
+    expect(commandSla()).toMatchObject({ sales: 10, finance: 14 })
+    expect(bookingStages(b, '2026-12-05')[0].late).toBe(false)
+    expect(PREP_STEPS.find(s => s.f === 'allocated').due).toBe(9)
+    expect(PREP_STEPS.find(s => s.f === 'vin').due).toBe(5)
+    expect(AFTER_STEPS.find(s => s.f === 'registration').dueAfter).toBe(20)
+    applyCommandSla({})
+    expect(commandSla().sales).toBe(2)
+    expect(PREP_STEPS.find(s => s.f === 'allocated').due).toBe(7)
+    expect(AFTER_STEPS.find(s => s.f === 'registration').dueAfter).toBe(30)
+    expect('dueAfter' in AFTER_STEPS.find(s => s.f === 'customerNotified')).toBe(false)
+  })
+})

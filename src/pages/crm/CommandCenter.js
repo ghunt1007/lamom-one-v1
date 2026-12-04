@@ -5,11 +5,14 @@ import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
 import { openHandoffModal, handoffStatusText } from '../../utils/handoffModal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
+import { getVisibilityScope, scopeIncludesRecord, isProgramOwner } from '../../core/hierarchy.js'
+import { openModal } from '../../utils/modal.js'
+import { loadCommandSla, saveCommandSla } from '../../utils/commandSla.js'
+import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
@@ -93,6 +96,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งว่าแต่ละขั้นควรเสร็จภายในกี่วัน (ใช้ตัดสินว่าเลยกำหนด)">⚙️ กำหนดเวลา</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
             <button class="btn btn-secondary btn-sm" id="cc-copy">📋 คัดลอกสรุปส่ง LINE ${dept ? 'ฝ่ายนี้' : 'ทุกฝ่าย'}</button>
           </div>
@@ -160,12 +164,44 @@ export default async function CommandCenterPage(container) {
     container.querySelectorAll('.cc-row').forEach(tr => tr.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(tr.dataset.id))))
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
+    container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-xlsx').addEventListener('click', () => {
       const vr = visibleRows()
       if (!vr.length) { showToast('ไม่มีรายการให้ส่งออก', 'warning'); return }
       exportToExcel(commandExportRows(vr), 'ศูนย์บัญชาการ-' + (dept ? DEPTS[dept].label.replace(/\//g, '-') + '-' : '') + today + '.xlsx', 'งานค้าง')
     })
     container.querySelector('#cc-copy').addEventListener('click', () => copyText(deptBriefText(visibleRows(), dept, { today }), '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'))
+  }
+
+  // (v1.0.1725) ⚙️ กำหนดเวลาแต่ละขั้น (เจ้าของโปรแกรม) — ช่องว่าง = ค่าเริ่มต้น · มีผลกับศูนย์บัญชาการ เตรียมส่งมอบ และ LINE 09:00
+  async function openSla() {
+    const cfg = await loadCommandSla(true)
+    const cur = commandSla()
+    const num = (id, val, def) => `<input type="number" min="0" max="365" inputmode="numeric" class="input cc-sla-in" id="${id}" value="${val ?? ''}" placeholder="${def ?? '-'}" style="width:80px;text-align:right">`
+    const row = (label, input) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border)"><span style="min-width:0;flex:1;font-size:0.82rem">${escHtml(label)}</span>${input}</div>`
+    const { el } = openModal({
+      title: '⚙️ กำหนดเวลาแต่ละขั้น', size: 'md',
+      body: `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">ใส่จำนวนวัน · เว้นว่าง = ใช้ค่าเริ่มต้น (ตัวเลขจาง) · ใบที่เกินกำหนดจะขึ้นสีแดงในศูนย์บัญชาการ หน้าเตรียมส่งมอบ และ LINE 09:00</div>
+        <div style="font-weight:700;margin:6px 0 2px">🛰️ ขั้นงานหลัก</div>
+        ${CC_SLA_FIELDS.map(f => row(f.label, num('sla-' + f.k, cfg?.sla?.[f.k] ?? (cur[f.k] !== CC_SLA_DEFAULT[f.k] ? cur[f.k] : ''), CC_SLA_DEFAULT[f.k]))).join('')}
+        <div style="font-weight:700;margin:10px 0 2px">🧰 เตรียมส่งมอบ — ต้องเสร็จก่อนวันส่งมอบกี่วัน</div>
+        ${PREP_STEPS.map(st => row(st.label, num('prep-' + st.f, cfg?.prep?.[st.f] ?? '', PREP_DEFAULT_DUE[st.f]))).join('')}
+        <div style="font-weight:700;margin:10px 0 2px">🪪 หลังส่งมอบ — ต้องเสร็จภายในกี่วันหลังส่งมอบ</div>
+        ${AFTER_STEPS.map(st => row(st.label, num('after-' + st.f, cfg?.after?.[st.f] ?? '', AFTER_DEFAULT_DUE[st.f]))).join('')}`,
+      confirmText: '💾 บันทึก',
+      onConfirm: async () => {
+        const v = id => { const x = el.querySelector('#' + id)?.value.trim(); return x === '' || x == null ? '' : Math.max(0, Math.min(365, Math.round(Number(x)) || 0)) }
+        const next = {
+          sla: Object.fromEntries(CC_SLA_FIELDS.map(f => [f.k, v('sla-' + f.k)])),
+          prep: Object.fromEntries(PREP_STEPS.map(st => [st.f, v('prep-' + st.f)])),
+          after: Object.fromEntries(AFTER_STEPS.map(st => [st.f, v('after-' + st.f)])),
+        }
+        try { await saveCommandSla(next) } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
+        showToast('💾 บันทึกกำหนดเวลาแล้ว', 'success')
+        await load(); render()
+        return true
+      },
+    })
   }
 
   const openHandoff = r => openHandoffModal(r, { onDone: render })

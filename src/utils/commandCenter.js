@@ -4,7 +4,7 @@
 //   → ธุรการส่งมอบ (เตรียมส่งมอบ) → ขาย (ส่งมอบ) → ทะเบียน (งานหลังส่งมอบ)
 // ใช้ข้อมูลช่องเดิมในใบจองทั้งหมด (ไม่มีช่องใหม่) · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
 import { isCancelled, isDelivered } from './bookingStatus.js'
-import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps } from './deliveryPrep.js'
+import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps, applyStepDeadlines, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from './deliveryPrep.js'
 import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
 import { dmy } from './format.js'
 
@@ -18,6 +18,26 @@ export const DEPTS = {
 }
 
 const DAY = 86400000
+// (v1.0.1725) กำหนดเวลา (วัน) ที่ใช้ตัดสินว่า "เลยกำหนด" — เจ้าของปรับได้ที่ ⚙️ ในศูนย์บัญชาการ (settings/command_sla)
+export const CC_SLA_DEFAULT = { sales: 2, brand: 3, finance: 14, financeBeforeDelivery: 7, stockBeforeDelivery: 7 }
+export const CC_SLA_FIELDS = [
+  { k: 'sales', label: 'ข้อมูลลูกค้า/รถครบ ภายใน (วันหลังจอง)' },
+  { k: 'brand', label: 'คีย์ระบบแบรนด์/เว็บดีลเลอร์ ภายใน (วันหลังจอง)' },
+  { k: 'finance', label: 'ไฟแนนซ์ผ่าน ภายใน (วันหลังจอง)' },
+  { k: 'financeBeforeDelivery', label: 'ไฟแนนซ์ต้องผ่านก่อนวันส่งมอบ (วัน)' },
+  { k: 'stockBeforeDelivery', label: 'ผูกรถ (VIN/Allocate) ก่อนวันส่งมอบ (วัน)' },
+]
+let SLA = { ...CC_SLA_DEFAULT }
+export const commandSla = () => ({ ...SLA })
+// cfg = เอกสาร settings/command_sla { sla: {...}, prep: { allocated: 7, … }, after: { dmsDelivered: 2, … } }
+export function applyCommandSla(cfg = {}) {
+  const next = { ...CC_SLA_DEFAULT }
+  for (const k of Object.keys(CC_SLA_DEFAULT)) { const n = Number(cfg?.sla?.[k]); if (cfg?.sla?.[k] !== '' && cfg?.sla?.[k] != null && Number.isInteger(n) && n >= 0 && n <= 365) next[k] = n }
+  SLA = next
+  applyStepDeadlines(cfg || {})
+  return commandSla()
+}
+export { PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE }
 const dayNum = d => { const t = Date.parse(String(d || '').slice(0, 10) + 'T00:00:00Z'); return isNaN(t) ? null : Math.round(t / DAY) }
 const between = (a, b) => { const x = dayNum(a), y = dayNum(b); return x == null || y == null ? null : y - x }
 const isDeepal = b => /deepal/i.test(String(b.brand || '')) || /LUMIN|S05|S07|E07|L07|HUNTER|Q05|DEEPAL/i.test(String(b.model || ''))
@@ -39,15 +59,15 @@ export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = A
   const S = []
   const add = (key, label, dept, done, late, note = '') => S.push({ key, label, dept, done: !!done, late: !done && !!late, note })
 
-  add('sales', 'ข้อมูลลูกค้า/รถครบ', 'sales', b.custName && b.phone && b.model && Number(b.price) > 0, age != null && age >= 2,
+  add('sales', 'ข้อมูลลูกค้า/รถครบ', 'sales', b.custName && b.phone && b.model && Number(b.price) > 0, age != null && age >= SLA.sales,
     !b.phone ? 'ยังไม่มีเบอร์ลูกค้า' : !Number(b.price) ? 'ยังไม่มีราคารถ' : !b.model ? 'ยังไม่ระบุรุ่น' : '')
   const keyed = isKeyedBooking(b)
-  if (useBrand) add('brand', isDeepal(b) ? 'คีย์เว็บดีลเลอร์ DEEPAL' : 'คีย์ระบบแบรนด์ (DMS)', 'admin', keyed || delivered, age != null && age >= 3,
+  if (useBrand) add('brand', isDeepal(b) ? 'คีย์เว็บดีลเลอร์ DEEPAL' : 'คีย์ระบบแบรนด์ (DMS)', 'admin', keyed || delivered, age != null && age >= SLA.brand,
     b.dealerPortalStatus ? 'เว็บ: ' + portalStatusLabel(b.dealerPortalStatus) : '')
   const finOk = cash || b.finStatus === 'ผ่าน' || delivered || FIN_PASSED.includes(b.status)
-  add('finance', cash ? 'ซื้อสด' : 'ไฟแนนซ์ผ่าน', 'finance', finOk, !finOk && ((age != null && age >= 14) || (toDelivery != null && toDelivery <= 7)),
+  add('finance', cash ? 'ซื้อสด' : 'ไฟแนนซ์ผ่าน', 'finance', finOk, !finOk && ((age != null && age >= SLA.finance) || (toDelivery != null && toDelivery <= SLA.financeBeforeDelivery)),
     !finOk ? (b.finStatus ? 'สถานะ: ' + b.finStatus : /ไฟแนนซ์/.test(String(b.status || '')) ? String(b.status) : 'ยังไม่ยื่นไฟแนนซ์') + (b.financeCo ? ' · ' + b.financeCo : '') : '')
-  add('stock', 'ผูกรถ (VIN/Allocate)', 'stock', !!String(b.vin || '').trim() || yes(b.allocated) || delivered || CAR_ARRIVED.includes(b.status), toDelivery != null && toDelivery <= 7)
+  add('stock', 'ผูกรถ (VIN/Allocate)', 'stock', !!String(b.vin || '').trim() || yes(b.allocated) || delivered || CAR_ARRIVED.includes(b.status), toDelivery != null && toDelivery <= SLA.stockBeforeDelivery)
   const prepMissing = delivered ? [] : prepSteps.filter(s => !stepDone(b, s))
   const prepLate = delivered ? [] : lateSteps(b, prepSteps, toDelivery)
   add('prep', 'เตรียมส่งมอบ', 'prep', !prepMissing.length, prepLate.length > 0,
