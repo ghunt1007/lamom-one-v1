@@ -1,6 +1,8 @@
 // (v1.0.1701) 🛰️ ศูนย์บัญชาการ — ใบจองทุกใบที่ยังเดินอยู่ในหน้าจอเดียว: ค้างที่ฝ่ายไหน เลยกำหนดไหม
 // ตรรกะทั้งหมดอยู่ใน utils/commandCenter.js · หน้านี้แค่โหลดข้อมูล กรอง และแสดง
-import { listAllDocs, listDocs } from '../../core/db.js'
+import { listAllDocs, listDocs, updateDocData } from '../../core/db.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
 import { openHandoffModal, handoffStatusText } from '../../utils/handoffModal.js'
@@ -12,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
@@ -98,6 +100,7 @@ export default async function CommandCenterPage(container) {
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
             ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งผู้รับผิดชอบแต่ละฝ่าย และแต่ละขั้นควรเสร็จภายในกี่วัน">⚙️ ตั้งค่าฝ่าย</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
+            ${dept && dept !== 'sales' && list.length ? `<button class="btn btn-primary btn-sm" id="cc-bulk" title="ส่งรายการที่เห็นอยู่ทั้งหมดไปให้ฝ่ายนี้ในข้อความเดียว">📣 แจ้งทั้งฝ่าย (${list.length})</button>` : ''}
             <button class="btn btn-secondary btn-sm" id="cc-copy">📋 คัดลอกสรุปส่ง LINE ${dept ? 'ฝ่ายนี้' : 'ทุกฝ่าย'}</button>
           </div>
         </div>
@@ -165,6 +168,7 @@ export default async function CommandCenterPage(container) {
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
+    container.querySelector('#cc-bulk')?.addEventListener('click', openBulk)
     container.querySelector('#cc-xlsx').addEventListener('click', () => {
       const vr = visibleRows()
       if (!vr.length) { showToast('ไม่มีรายการให้ส่งออก', 'warning'); return }
@@ -204,6 +208,43 @@ export default async function CommandCenterPage(container) {
         try { await saveCommandSla(next) } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
         showToast('💾 บันทึกกำหนดเวลาแล้ว', 'success')
         await load(); render()
+        return true
+      },
+    })
+  }
+
+  // (v1.0.1729) 📣 แจ้งทั้งฝ่าย — ข้อความเดียวรวมทุกใบที่เห็นอยู่ (ตามตัวกรอง) + จดว่าแจ้งแล้วในแต่ละใบ
+  function openBulk() {
+    const vr = visibleRows().filter(r => r.dept === dept)
+    if (!vr.length) return
+    const d = DEPTS[dept]
+    const preview = bulkHandoffMessage(vr, dept)
+    const { el } = openModal({
+      title: `📣 แจ้งทั้งฝ่าย${escHtml(d.label)}`, size: 'sm',
+      body: `<div style="font-size:0.82rem;line-height:1.6"><div style="font-weight:700">${escHtml(preview.title)}</div>
+        <div style="white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--text-muted);font-size:0.78rem;margin:6px 0;padding:6px 8px;border-radius:8px;background:var(--surface-2)">${escHtml(preview.body)}</div>
+        <label class="input-label">ข้อความเพิ่มเติม (ไม่บังคับ)</label>
+        <textarea id="cc-bulk-note" class="input" rows="2" placeholder="เช่น ช่วยเร่งให้ทันส่งมอบสิ้นเดือน"></textarea>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ส่งข้อความเดียวถึงฝ่าย${escHtml(d.label)} (ในแอป + LINE ของผู้รับผิดชอบ) และจดว่า "แจ้งแล้ว" ในทุกใบ — คนในฝ่ายกด ✋ รับเรื่องทีละใบได้</div></div>`,
+      confirmText: `📣 ส่ง ${vr.length} ใบ`,
+      onConfirm: async () => {
+        const note = (el.querySelector('#cc-bulk-note')?.value || '').trim().slice(0, 300)
+        const msg = bulkHandoffMessage(vr, dept, note)
+        const me = getState('user')
+        const by = me?.displayName || me?.email?.split('@')[0] || ''
+        try {
+          const t = handoffTarget(dept, {})
+          await notifyTeam({ type: 'handoff', title: msg.title, body: msg.body, link: msg.link, roles: t.roles, names: t.names })
+        } catch (e) { showToast('ส่งแจ้งไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
+        const at = new Date().toISOString()
+        let ok = 0
+        for (const r of vr) {
+          const lastHandoff = { dept, at, by, byUid: me?.uid || '', note, bulk: true }
+          const handoffLog = appendHandoffLog(r.b.handoffLog, { t: 'send', dept, at, by, note })
+          try { await updateDocData('bookings', r.b.id, { lastHandoff, handoffLog }); r.b.lastHandoff = lastHandoff; r.b.handoffLog = handoffLog; ok++ } catch {}
+        }
+        showToast(`📣 แจ้งฝ่าย${d.label}แล้ว ${ok} ใบ`, 'success')
+        render()
         return true
       },
     })

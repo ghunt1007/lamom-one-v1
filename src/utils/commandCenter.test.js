@@ -307,3 +307,18 @@ describe('commandMorningLine trend (v1.0.1728)', () => {
     expect(commandMorningLine(bk, '2026-12-05')).toMatch(/^🛰️ งานค้างรายฝ่าย 1 ใบ: /)
   })
 })
+
+import { bulkHandoffMessage } from './commandCenter.js'
+describe('bulkHandoffMessage (v1.0.1729)', () => {
+  it('lists rows of the dept only', () => {
+    const rows = [
+      { dept: 'finance', b: { bookingNo: 'B1', custName: 'สมชาย ใจดี' }, current: { label: 'ไฟแนนซ์ผ่าน', late: true }, stuck: 9 },
+      { dept: 'finance', b: { bookingNo: 'B2', custName: 'สมหญิง' }, current: { label: 'ไฟแนนซ์ผ่าน', late: false }, stuck: 0 },
+      { dept: 'stock', b: { bookingNo: 'B3' }, current: { label: 'x' } },
+    ]
+    const m = bulkHandoffMessage(rows, 'finance', 'ช่วยเร่ง')
+    expect(m.title).toBe('🏦 งานถึงฝ่ายการเงิน/ไฟแนนซ์ 2 ใบ · ⚠️ เลยกำหนด 1')
+    expect(m.body).toBe('⚠️ B1 สมชาย → ไฟแนนซ์ผ่าน (ค้าง 9 วัน)\n• B2 สมหญิง → ไฟแนนซ์ผ่าน\n📝 ช่วยเร่ง')
+    expect(m).toMatchObject({ link: '/crm/command?dept=finance', count: 2 })
+  })
+})
