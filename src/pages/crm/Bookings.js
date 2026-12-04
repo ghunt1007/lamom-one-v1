@@ -1524,7 +1524,8 @@ export default async function BookingsPage(container) {
       '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
       (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
         (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button><button class="btn btn-ghost btn-sm" id="bk-ack-note" style="padding:2px 8px;font-size:0.74rem" title="รับเรื่อง พร้อมตอบกลับคนที่แจ้ง">💬 รับ + ตอบกลับ</button>') : '') +
-        '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
+        '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>' +
+        '<button class="btn btn-ghost btn-sm" id="bk-urgent" style="padding:2px 8px;font-size:0.74rem' + (b.ccUrgent ? ';color:var(--danger);font-weight:700' : '') + '" title="ใบนี้ขึ้นบนสุดในคิวทุกฝ่าย และข้อความแจ้งฝ่ายมีคำว่า ด่วน">' + (b.ccUrgent ? '🔥 ด่วนอยู่ (กดเพื่อยกเลิก)' : '🔥 ตั้งเป็นงานด่วน') + '</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
       // (v1.0.1722) 📜 ประวัติประสานงาน — แจ้งฝ่าย/รับเรื่อง ทุกครั้ง (กดเปิดดู)
       ((hist) => hist.length ? '<details style="margin-top:6px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--text-muted)">📜 ประวัติประสานงาน (' + hist.length + ')</summary>' +
         hist.map(x => '<div style="padding:3px 0;border-top:1px dashed var(--border);overflow-wrap:anywhere"><span style="color:var(--text-muted);white-space:nowrap">' + escHtml(x.when) + '</span> ' + escHtml(x.text) + '</div>').join('') + '</details>' : '')(handoffHistory(b)) +
@@ -1665,6 +1666,16 @@ export default async function BookingsPage(container) {
         },
       })
       setTimeout(() => el.querySelector('#ack-note')?.focus(), 50)
+    })
+    // (v1.0.1739) 🔥 งานด่วน — ขึ้นบนสุดในศูนย์บัญชาการ/คิวฝ่าย
+    document.getElementById('bk-urgent')?.addEventListener('click', async () => {
+      const v = !b.ccUrgent
+      try {
+        await updateDocData('bookings', b.id, { ccUrgent: v })
+        b.ccUrgent = v
+        showToast(v ? '🔥 ตั้งเป็นงานด่วนแล้ว — ขึ้นบนสุดในคิวทุกฝ่าย' : 'ยกเลิกงานด่วนแล้ว', 'success')
+        document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b)
+      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     document.getElementById('bk-handoff')?.addEventListener('click', () => {
       const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)

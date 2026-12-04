@@ -440,3 +440,14 @@ describe('morningHuddleText (v1.0.1738)', () => {
     expect(t).not.toMatch(/ใจดี|0\d{8}/)
   })
 })
+
+describe('ccUrgent (v1.0.1739)', () => {
+  it('sorts urgent first and marks texts', async () => {
+    const { commandRows, deptBriefText, handoffMessage } = await import('./commandCenter.js')
+    const mk = (id, extra = {}) => ({ id, bookingNo: id, custName: 'ก', phone: '0', model: 'S07', price: 1, bookingDate: '2026-12-01', status: 'จองรอไฟแนนซ์', finStatus: 'รอผล', ...extra })
+    const rows = commandRows([mk('A'), mk('B', { ccUrgent: true })], { today: '2026-12-05' })
+    expect(rows[0].b.id).toBe('B')
+    expect(deptBriefText(rows, '')).toMatch(/🔥 B ก/)
+    expect(handoffMessage(rows[0]).title).toMatch(/^🔥 ด่วน · /)
+  })
+})

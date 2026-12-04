@@ -140,8 +140,8 @@ export function commandRows(bookings = [], { today, afterDays = 60, isMine = () 
       stuck: between(stageSince(b, current.key), today),
     })
   }
-  // เลยกำหนดก่อน → วันส่งมอบใกล้สุด → จองนานสุด
-  return rows.sort((x, y) => (y.late - x.late) || String(x.b.deliveryDate || '9999').localeCompare(String(y.b.deliveryDate || '9999')) || ((y.age || 0) - (x.age || 0)))
+  // (v1.0.1739) 🔥 ด่วน ก่อน → เลยกำหนด → วันส่งมอบใกล้สุด → จองนานสุด
+  return rows.sort((x, y) => (!!y.b.ccUrgent - !!x.b.ccUrgent) || (y.late - x.late) || String(x.b.deliveryDate || '9999').localeCompare(String(y.b.deliveryDate || '9999')) || ((y.age || 0) - (x.age || 0)))
 }
 
 // จำนวนงานค้างต่อฝ่าย (นับตามขั้นปัจจุบันของแต่ละใบ) + ที่เลยกำหนด
@@ -160,7 +160,7 @@ export function deptBriefText(rows = [], dept, { today = '', max = 25 } = {}) {
   const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
   const lines = mine.slice(0, max).map(r => {
     const b = r.b
-    return `${r.current.late ? '⚠️' : '•'} ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}${r.stuck ? ` · ค้าง ${r.stuck} วัน` : ''}`
+    return `${b.ccUrgent ? '🔥' : r.current.late ? '⚠️' : '•'} ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}${r.stuck ? ` · ค้าง ${r.stuck} วัน` : ''}`
   })
   return [head, ...lines, ...(mine.length > max ? [`…และอีก ${mine.length - max} ใบ`] : [])].join('\n')
 }
@@ -208,7 +208,7 @@ export function handoffMessage(row, note = '') {
   const b = row.b, d = DEPTS[row.dept] || { icon: '📣', label: row.dept }
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
   return {
-    title: `${d.icon} งานถึงฝ่าย${d.label}: ${b.bookingNo || ''} ${first}`.trim(),
+    title: `${b.ccUrgent ? '🔥 ด่วน · ' : ''}${d.icon} งานถึงฝ่าย${d.label}: ${b.bookingNo || ''} ${first}`.trim(),
     body: `${row.current.label}${row.current.note ? ' — ' + row.current.note : ''}${b.model ? ' · ' + b.model : ''}${b.salesName ? ' · เซลส์ ' + b.salesName : ''}${note ? '\n📝 ' + note : ''}`,
     link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''),
   }
