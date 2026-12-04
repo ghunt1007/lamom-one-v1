@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
@@ -144,6 +144,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            <button class="btn btn-ghost btn-sm" id="cc-guide" title="คู่มือย่อ: แจ้งฝ่าย · รับเรื่อง · คำสั่ง LINE — คัดลอกส่งกลุ่มทีมได้">📖 วิธีใช้</button>
             <button class="btn btn-ghost btn-sm" id="cc-huddle" title="สรุปเดียวสำหรับประชุมเช้า: ยอด · นัดส่งมอบ · ส่งมอบไม่ทัน · งานค้างรายฝ่าย">🗓️ ประชุมเช้า</button>
             ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งผู้รับผิดชอบแต่ละฝ่าย และแต่ละขั้นควรเสร็จภายในกี่วัน">⚙️ ตั้งค่าฝ่าย</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
@@ -223,6 +224,15 @@ export default async function CommandCenterPage(container) {
         title: '🗓️ สรุปประชุมเช้า', size: 'md',
         body: `<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.85rem;line-height:1.6;background:var(--surface-2);border-radius:10px;padding:10px 12px">${escHtml(text)}</div><div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์โทร — วางในกลุ่ม LINE ทีมได้</div>`,
         confirmText: '📋 คัดลอกส่ง LINE',
+        onConfirm: () => { copyText(text, '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'); return true },
+      })
+    })
+    container.querySelector('#cc-guide')?.addEventListener('click', () => {
+      const text = ccGuideText(location.origin)
+      openModal({
+        title: '📖 วิธีใช้ศูนย์ประสานงาน', size: 'md',
+        body: `<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.85rem;line-height:1.6;background:var(--surface-2);border-radius:10px;padding:10px 12px">${escHtml(text)}</div>`,
+        confirmText: '📋 คัดลอกส่งกลุ่มทีม',
         onConfirm: () => { copyText(text, '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'); return true },
       })
     })
