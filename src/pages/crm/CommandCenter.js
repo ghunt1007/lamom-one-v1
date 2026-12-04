@@ -239,6 +239,8 @@ export default async function CommandCenterPage(container) {
   async function openSla() {
     const cfg = await loadCommandSla(true)
     const cur = commandSla()
+    // (v1.0.1756) รายชื่อพนักงานในแอป ให้แตะเพิ่มเป็นผู้รับผิดชอบได้ (ไม่ต้องพิมพ์)
+    const staffNames = await listDocs('users', [], 'createdAt', 'desc', 500).then(us => [...new Set(us.filter(u => u && !u.deleted && u.active !== false && u.role !== 'pending').map(u => String(u.displayName || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))).catch(() => [])
     const num = (id, val, def) => `<input type="number" min="0" max="365" inputmode="numeric" class="input cc-sla-in" id="${id}" value="${val ?? ''}" placeholder="${def ?? '-'}" style="width:80px;text-align:right">`
     const row = (label, input) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border)"><span style="min-width:0;flex:1;font-size:0.82rem">${escHtml(label)}</span>${input}</div>`
     const { el } = openModal({
@@ -249,6 +251,7 @@ export default async function CommandCenterPage(container) {
         <div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2);margin-bottom:10px;flex-wrap:wrap"><span style="font-size:0.82rem;flex:1 1 200px;min-width:0"><b>⏰ เตือนซ้ำเมื่อยังไม่มีคนรับเรื่อง</b><br><span style="color:var(--text-muted);font-size:0.76rem">แจ้งฝ่ายแล้วไม่มีใครกด ✋ เกินกี่ชั่วโมง ระบบเตือนฝ่ายนั้นอีก 1 ครั้ง (คนที่แจ้งได้รู้ด้วย) · 0 = ปิด</span></span><span style="display:flex;gap:6px;align-items:center">${`<input type="number" min="0" max="72" inputmode="numeric" class="input" id="cc-remind" value="${cfg?.ackRemindHours ?? ''}" placeholder="${ACK_REMIND_DEFAULT}" style="width:70px;text-align:right">`}<span style="font-size:0.8rem">ชม.</span></span></div>
         <div style="font-weight:700;margin:6px 0 2px">👥 ผู้รับผิดชอบแต่ละฝ่าย</div>
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">ชื่อพนักงาน (คั่นด้วย ,) ให้ตรงกับชื่อในแอป/ที่ลงทะเบียน LINE — ได้รับ 📣 แจ้งฝ่าย (ในแอป + LINE) และคิวงานฝ่ายใน LINE 09:00 · การเงิน/ผู้จัดการได้ตามตำแหน่งอยู่แล้ว</div>
+        ${staffNames.length ? `<div style="font-size:0.74rem;color:var(--text-muted);margin:2px 0 4px">แตะชื่อเพื่อเพิ่มในช่องที่เลือกอยู่ (ช่องที่กดล่าสุด):</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">${staffNames.slice(0, 40).map(n => `<button type="button" class="btn btn-ghost btn-xs cc-own-pick" data-n="${escHtml(n)}" style="padding:2px 8px;font-size:0.74rem;border:1px solid var(--border)">${escHtml(n)}</button>`).join('')}</div>` : ''}
         ${Object.entries(DEPTS).filter(([k]) => k !== 'sales').map(([k, d]) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap"><span style="flex:0 0 150px;font-size:0.82rem">${d.icon} ${escHtml(d.label)}</span><input class="input" id="own-${k}" value="${escHtml(parseOwnerNames(cfg?.owners?.[k]).join(', '))}" placeholder="เช่น ${k === 'admin' ? 'น้องเอ' : k === 'registration' ? 'พี่บี' : 'ชื่อพนักงาน'}" style="flex:1 1 160px;min-width:0"></div>`).join('')}
         <div style="font-weight:700;margin:12px 0 2px">🛰️ ขั้นงานหลัก</div>
         <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">ใส่จำนวนวัน · เว้นว่าง = ใช้ค่าเริ่มต้น (ตัวเลขจาง) · ใบที่เกินกำหนดจะขึ้นสีแดงในศูนย์บัญชาการ หน้าเตรียมส่งมอบ และ LINE 09:00</div>
@@ -274,6 +277,14 @@ export default async function CommandCenterPage(container) {
         return true
       },
     })
+    let ownFocus = el.querySelector('[id^="own-"]')
+    el.querySelectorAll('[id^="own-"]').forEach(i => i.addEventListener('focus', () => { ownFocus = i }))
+    el.querySelectorAll('.cc-own-pick').forEach(btn => btn.addEventListener('click', () => {
+      if (!ownFocus) return
+      const list = parseOwnerNames(ownFocus.value)
+      if (!list.includes(btn.dataset.n)) ownFocus.value = [...list, btn.dataset.n].join(', ')
+      ownFocus.focus()
+    }))
   }
 
   // (v1.0.1729) 📣 แจ้งทั้งฝ่าย — ข้อความเดียวรวมทุกใบที่เห็นอยู่ (ตามตัวกรอง) + จดว่าแจ้งแล้วในแต่ละใบ
