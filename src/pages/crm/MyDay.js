@@ -9,7 +9,8 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
-import { commandRows, DEPTS, deptsFor, mySentHandoffs } from '../../utils/commandCenter.js'
+import { commandRows, DEPTS, deptsFor, mySentHandoffs, lastHandoffFor } from '../../utils/commandCenter.js'
+import { ackHandoff } from '../../utils/handoffModal.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
 import { QUICK_SOURCES } from '../../utils/quickLead.js'
 import { SALES_TARGETS_COLLECTION, targetFor, goalProgress } from '../../utils/salesTargets.js'
@@ -242,7 +243,8 @@ export default async function MyDayPage(container) {
     let rows = []
     try { rows = commandRows(data.bookings, { today }) } catch { return '' }
     return depts.map(dept => {
-      const mine = rows.filter(r => r.dept === dept).sort((a, b) => (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
+      const waitAck = r => { const h = lastHandoffFor(r); return h && !h.ackAt ? 1 : 0 }
+      const mine = rows.filter(r => r.dept === dept).sort((a, b) => ((b.b.ccUrgent ? 1 : 0) - (a.b.ccUrgent ? 1 : 0)) || (waitAck(b) - waitAck(a)) || (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
       const dd = DEPTS[dept]
       if (!mine.length) return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--success)">${dd.icon} คิวฝ่าย${escHtml(dd.label)}: ไม่มีใบจองค้าง ✅</div>`
       const late = mine.filter(r => r.current.late).length
@@ -250,8 +252,8 @@ export default async function MyDayPage(container) {
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><div style="flex:1 1 200px;min-width:0;font-weight:700">${dd.icon} คิวฝ่าย${escHtml(dd.label)} ${mine.length} ใบ${late ? ` <span style="color:var(--danger)">· ⚠️ เลยกำหนด ${late}</span>` : ''}</div>
           <button class="btn btn-secondary btn-xs md-ccq" data-dept="${dept}">🛰️ ดูทั้งหมด</button></div>
         ${mine.slice(0, 5).map(r => `<div class="md-ccrow" data-id="${escHtml(r.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);display:flex;gap:8px;align-items:flex-start">
-          <div style="flex:1;min-width:0;font-size:0.82rem;overflow-wrap:anywhere">${r.current.late ? '⚠️ ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b> ${escHtml(String(r.b.custName || '').trim().split(/\s+/)[0])} · ${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''}
-            <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div></div>
+          <div style="flex:1;min-width:0;font-size:0.82rem;overflow-wrap:anywhere">${r.b.ccUrgent ? '🔥 ' : ''}${r.current.late ? '⚠️ ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b> ${escHtml(String(r.b.custName || '').trim().split(/\s+/)[0])} · ${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''}
+            <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${waitAck(r) ? `<div style="font-size:0.74rem;color:var(--warning)">📣 ${escHtml(lastHandoffFor(r).by || 'มีคน')}แจ้งมา${lastHandoffFor(r).note ? ': ' + escHtml(String(lastHandoffFor(r).note).slice(0, 80)) : ''} <button class="btn btn-ghost btn-xs md-ack" data-id="${escHtml(r.b.id)}" style="color:var(--success);padding:1px 6px">✋ รับเรื่อง</button></div>` : ''}</div>
           <div style="font-size:0.76rem;white-space:nowrap;font-weight:700;color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : ''}</div></div>`).join('')}
         ${mine.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${mine.length - 5} ใบ</div>` : ''}
       </div>`
@@ -533,6 +535,11 @@ export default async function MyDayPage(container) {
     $$('.md-more').forEach(b => b.addEventListener('click', () => { expanded.add(b.dataset.key); const y = window.scrollY; render(); window.scrollTo(0, y) }))
     container.querySelector('#md-programs')?.addEventListener('click', () => navigate('/crm/programs'))
     container.querySelectorAll('.md-ccq').forEach(b => b.addEventListener('click', () => navigate('/crm/command?dept=' + b.dataset.dept)))
+    container.querySelectorAll('.md-ack').forEach(btn => btn.addEventListener('click', async e => {
+      e.stopPropagation(); btn.disabled = true
+      const b = (data.bookings || []).find(x => x.id === btn.dataset.id)
+      try { if (b && await ackHandoff(b)) render(); else btn.disabled = false } catch { btn.disabled = false }
+    }))
     container.querySelectorAll('.md-ccrow').forEach(r => r.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(r.dataset.id))))
     container.querySelector('#md-card')?.addEventListener('click', async () => {
       const [{ openQrModal }, { sellerCardUrl }] = await Promise.all([import('../../utils/qrModal.js'), import('../../utils/publicLinks.js')])
