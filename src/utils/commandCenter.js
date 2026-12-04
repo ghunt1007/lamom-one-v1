@@ -476,3 +476,43 @@ export function commandSpec(q) {
   if (m) { const d = deptFromText(m[1] || m[2]); if (d) return { kind: 'ccdept', dept: d } }
   return null
 }
+
+// (v1.0.1733) ⏰ เตือนซ้ำ 1 ครั้ง เมื่อแจ้งฝ่ายแล้วยังไม่มีใครกด ✋ รับเรื่อง เกิน hours ชั่วโมง (settings/command_sla.ackRemindHours, 0 = ปิด)
+// เตือนเฉพาะการแจ้งด้วยมือ (ไม่เตือนงานที่ระบบส่งต่ออัตโนมัติ) และใบที่งานยังค้างอยู่ที่ฝ่ายนั้นจริง (rows จาก commandRows) · แจ้งเก่ากว่า maxAgeHours ไม่เตือน (กันเตือนงานเก่าค้างทีเดียวเยอะ)
+export const ACK_REMIND_DEFAULT = 4
+export function ackRemindHours(cfg = {}) {
+  const v = cfg?.ackRemindHours
+  if (v === '' || v == null) return ACK_REMIND_DEFAULT
+  const n = Number(v)
+  return Number.isFinite(n) && n >= 0 && n <= 72 ? n : ACK_REMIND_DEFAULT
+}
+export function ackReminderRows(rows = [], { now = Date.now(), hours = ACK_REMIND_DEFAULT, maxAgeHours = 72 } = {}) {
+  if (!(hours > 0)) return []
+  const out = []
+  for (const r of rows || []) {
+    const h = r?.b?.lastHandoff
+    if (!h || !h.at || h.ackAt || h.remindAt || h.auto || h.dept !== r.dept) continue
+    const t = Date.parse(h.at)
+    if (isNaN(t)) continue
+    const ago = (now - t) / 3600000
+    if (ago >= hours && ago <= maxAgeHours) out.push({ row: r, h, hoursAgo: Math.floor(ago) })
+  }
+  return out
+}
+export function ackReminderMessages(list = [], { max = 12 } = {}) {
+  const by = {}
+  for (const x of list) (by[x.row.dept] || (by[x.row.dept] = [])).push(x)
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  return Object.entries(by).map(([dept, xs]) => {
+    const d = DEPTS[dept] || { label: dept }
+    const one = xs[0].row.b.bookingNo || ''
+    return {
+      dept, list: xs,
+      title: `⏰ ยังไม่มีคนรับเรื่อง: ฝ่าย${d.label} ${xs.length} ใบ`,
+      body: [...xs.slice(0, max).map(x => `• ${x.row.b.bookingNo || '-'} ${first(x.row.b.custName)} → ${x.row.current.label} · แจ้งไป ${x.hoursAgo} ชม.${x.h.by ? ' โดย ' + x.h.by : ''}`),
+        ...(xs.length > max ? [`…และอีก ${xs.length - max} ใบ`] : []),
+        one ? `✋ เห็นแล้วกด "รับเรื่อง" ในแอป หรือพิมพ์ "รับ ${one}" ใน LINE` : ''].filter(Boolean).join('\n'),
+      link: '/crm/command?dept=' + dept,
+    }
+  })
+}

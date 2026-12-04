@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -247,6 +247,7 @@ export default {
         await runServiceDueJob(e2, tok).catch(() => null)
         await runJobReadyJob(e2, tok).catch(() => null)
         await runCcAutoHandoffJob(e2, tok).catch(() => null)
+        await runCcAckRemindJob(e2, tok).catch(() => null)
       })())
       return
     }
@@ -3185,6 +3186,53 @@ export async function runCcAutoHandoffJob(env, token) {
   ]
   for (let i = 0; i < writes.length; i += 200) await commit(writes.slice(i, i + 200)).catch(() => null)
   return { moved: moved.length, init: init.length, cleared: cleared.length, notified }
+}
+
+// (v1.0.1733) ⏰ แจ้งฝ่ายแล้วยังไม่มีคนกด ✋ รับเรื่อง เกิน N ชม. (ค่าเริ่มต้น 4, ตั้ง 0 = ปิด ที่ ⚙️ ตั้งค่าฝ่าย) → เตือนซ้ำ 1 ครั้ง
+// รันชั่วโมงละครั้ง (รอบ 10 นาทีแรกของชั่วโมง) 08:00–20:00 · อ่านเฉพาะใบที่เคยแจ้งฝ่าย ก่อน แล้วค่อยโหลดทั้งหมดเมื่อมีใบที่ต้องเตือนจริง (ประหยัดการอ่าน)
+export async function runCcAckRemindJob(env, token, now = new Date()) {
+  if (!token || !autoHandoffHour(now) || now.getUTCMinutes() >= 10) return null
+  const cfg = await loadCommandSlaFor(env, token)
+  const hours = ackRemindHours(cfg)
+  if (!(hours > 0)) return null
+  const recent = await runQuery(env, token, 'bookings', 'lastHandoff.at', 'DESCENDING', 300, ['lastHandoff'])
+  const t = now.getTime()
+  const maybe = recent.some(b => { const h = b.lastHandoff; const at = Date.parse(h?.at || ''); return h && !h.ackAt && !h.remindAt && !h.auto && !isNaN(at) && t - at >= hours * 3600000 && t - at <= 72 * 3600000 })
+  if (!maybe) return { reminded: 0 }
+  const bookings = await runQuery(env, token, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
+  const list = ackReminderRows(commandRows(bookings, { today: todayBangkok() }), { now: t, hours })
+  if (!list.length) return { reminded: 0 }
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const commit = writes => fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) })
+  const nowIso = now.toISOString()
+  let notified = 0
+  try {
+    const [users, staff, targets] = await Promise.all([
+      runQuery(env, token, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+      runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+      env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+    ])
+    const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+    const groups = []
+    for (const g of ackReminderMessages(list.filter(x => x.row.dept !== 'sales'))) groups.push({ msg: g, t: handoffTarget(g.dept, {}) })
+    const bySeller = {}
+    for (const x of list.filter(y => y.row.dept === 'sales')) { const n = String(x.row.b.salesName || '').trim(); if (n) (bySeller[n] || (bySeller[n] = [])).push(x) }
+    for (const [n, xs] of Object.entries(bySeller)) for (const g of ackReminderMessages(xs)) groups.push({ msg: g, t: { roles: [], names: [n] } })
+    for (const { msg, t: tg } of groups) {
+      // คนที่กดแจ้ง (byUid) ได้รู้ด้วยว่ายังไม่มีคนรับ
+      const senders = [...new Set(msg.list.map(x => x.h.byUid).filter(Boolean))]
+      const uids = [...new Set([...notifyTargets(users, staff, tg, ''), ...senders])]
+      if (uids.length) { await commit(notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20))).catch(() => null); notified += uids.length }
+      if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+        const text = clipLine([msg.title, msg.body, url ? '👉 ' + url + msg.link : ''].filter(Boolean).join('\n'))
+        const deptUids = notifyTargets(users, staff, tg, '')
+        for (const to of handoffLineTargets(deptUids, users, staff, targets, tg.names)) await pushLine(env, to, text).catch(() => null)
+      }
+    }
+  } catch {}
+  const writes = list.map(x => ({ update: { name: `${base.replace('https://firestore.googleapis.com/v1/', '')}/bookings/${x.row.b.id}`, fields: { lastHandoff: toFsValue({ ...x.h, remindAt: nowIso }) } }, updateMask: { fieldPaths: ['lastHandoff'] }, currentDocument: { exists: true } }))
+  for (let i = 0; i < writes.length; i += 200) await commit(writes.slice(i, i + 200)).catch(() => null)
+  return { reminded: list.length, notified }
 }
 
 async function readSalesTarget(env, accessToken, userId) {
