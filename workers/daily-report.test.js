@@ -2361,3 +2361,11 @@ describe('LINE ccrisk (v1.0.1737)', () => {
 describe('LINE huddle (v1.0.1738)', () => {
   it('maps', () => { expect(parseLineCommand('ประชุมเช้า')).toEqual({ type: 'huddle' }); expect(parseLineCommand('สรุป ประชุม')).toEqual({ type: 'huddle' }) })
 })
+
+describe('weekly report ack speed (v1.0.1741)', () => {
+  it('adds the line when there were handoffs', () => {
+    const at = new Date(Date.now() - 2 * 86400000).toISOString(), ack = new Date(Date.now() - 2 * 86400000 + 3 * 3600000).toISOString()
+    const t = buildWeeklyReport({ bookings: [{ id: '1', status: 'จองรอไฟแนนซ์', lastHandoff: { dept: 'finance', at, ackAt: ack } }], customers: [] }, { today: '2026-12-07' })
+    expect(t).toMatch(/✋ การรับเรื่องแจ้งฝ่าย 7 วันล่าสุด: การเงิน\/ไฟแนนซ์ แจ้ง 1 ครั้ง รับแล้ว 1 \(ใช้เวลา ~3 ชม\.\)/)
+  })
+})
