@@ -6,6 +6,7 @@
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps } from './deliveryPrep.js'
 import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
+import { dmy } from './format.js'
 
 export const DEPTS = {
   sales: { label: 'ขาย', icon: '🧑‍💼' },
@@ -319,3 +320,24 @@ export function prevDeptCounts(logs = [], today = '') {
 }
 // ▲2 / ▼1 / = (เทียบกับภาพก่อนหน้า) · '' ถ้าไม่มีภาพเทียบ
 export const trendMark = (now, before) => before == null ? '' : now === before ? '=' : (now > before ? '▲' : '▼') + Math.abs(now - before)
+
+// (v1.0.1722) 📜 ประวัติประสานงานของใบจอง (handoffLog) — แจ้งฝ่าย/รับเรื่อง ทุกครั้ง เก็บล่าสุด max รายการ
+// entry = { t: 'send'|'ack', dept, at (ISO), by, note }
+export function appendHandoffLog(log, entry, max = 20) {
+  const list = Array.isArray(log) ? log.filter(x => x && x.at) : []
+  return [...list, entry].slice(-max)
+}
+const whenTh = iso => { const t = Date.parse(iso || ''); if (isNaN(t)) return ''; return `${dmy(iso)} ${new Date(t + 7 * 3600000).toISOString().slice(11, 16)}` }
+// แถวสำหรับแสดง (ใหม่สุดก่อน) — รวม lastHandoff เดิมที่เกิดก่อนมีประวัติ (ไม่ให้หาย)
+export function handoffHistory(b = {}) {
+  let log = Array.isArray(b.handoffLog) ? b.handoffLog.filter(x => x && x.at) : []
+  const h = b.lastHandoff
+  if (h?.at && !log.some(x => x.t === 'send' && x.at === h.at)) {
+    log = [...log, { t: 'send', dept: h.dept, at: h.at, by: h.by || '', note: h.note || '' }]
+    if (h.ackAt && !log.some(x => x.t === 'ack' && x.at === h.ackAt)) log.push({ t: 'ack', dept: h.dept, at: h.ackAt, by: h.ackBy || '' })
+  }
+  return log.sort((a, b2) => String(b2.at).localeCompare(String(a.at))).map(x => {
+    const d = DEPTS[x.dept] || { icon: '📣', label: x.dept || '' }
+    return { ...x, when: whenTh(x.at), text: x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
+  })
+}

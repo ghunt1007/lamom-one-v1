@@ -8,7 +8,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
-import { todayBangkok, formatCurrency } from '../../utils/format.js'
+import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
 import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
@@ -100,7 +100,7 @@ export default async function CommandCenterPage(container) {
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
           ${Object.entries(DEPTS).map(([k, d]) => chip(k, d.icon + ' ' + d.label, counts[k].n, counts[k].late)).join('')}
         </div>
-        ${prev ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 10px">▲▼ เทียบกับ${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'} (${prev.date.slice(8, 10)}/${prev.date.slice(5, 7)}/${prev.date.slice(0, 4)} 18:00) · ▲ งานค้างเพิ่ม ▼ ลดลง</div>` : ''}
+        ${prev ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:-6px 0 10px">▲▼ เทียบกับ${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'} (${dmy(prev.date)} 18:00) · ▲ งานค้างเพิ่ม ▼ ลดลง</div>` : ''}
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
           <input id="cc-q" class="form-control" placeholder="ค้นหาเลขใบจอง / ชื่อลูกค้า / รุ่น / เซลส์" value="${escHtml(q)}" style="flex:1;min-width:200px">
