@@ -16,6 +16,7 @@ import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
 import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
+import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
@@ -24,6 +25,7 @@ export default async function CommandCenterPage(container) {
   let ackSpeed = {}
   let showDur = false
   let mineAll = []
+  let eta = new Map()
   try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
   let lateOnly = false
@@ -42,6 +44,15 @@ export default async function CommandCenterPage(container) {
       const all = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
       rows = commandRows(all, { today, isMine })
       mineAll = all.filter(isMine)
+      // (v1.0.1745) ใบที่ค้างฝ่ายสต็อก (ผูกรถ) → บอกว่าได้รถคันไหน/เมื่อไหร่ (จองก่อนได้ก่อน: รถว่าง → กำลังขนส่ง → ใบสั่งรถ)
+      eta = new Map()
+      if (rows.some(r => r.dept === 'stock')) {
+        try {
+          const f = companyScopeFilters()
+          const [vehicles, orders] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 1000).catch(() => [])])
+          if (vehicles.length || orders.length) eta = etaForBookings({ bookings: all, vehicles, orders, today })
+        } catch { eta = new Map() }
+      }
       durations = stageDurations(all.filter(isMine), today)
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
@@ -84,6 +95,8 @@ export default async function CommandCenterPage(container) {
         ${showDur ? `<div style="margin-top:6px">${d.phases.map(bar).join('')}<div style="font-size:0.7rem;color:var(--text-muted);margin-top:6px">ค่ากลางจากวันที่ในใบจอง (วันจอง · วันที่ส่งเคส · วันที่ผ่าน · วันตัดตัวเลข · วันส่งมอบจริง) — ช่องไหนว่างจะไม่นับคันนั้นในช่วงนั้น</div></div>` : ''}
       </div>`
   }
+
+  const etaLine = r => { if (r.dept !== 'stock') return ''; const e = eta.get(r.b.id); return e ? `<div style="font-size:0.72rem;overflow-wrap:anywhere;color:${e.kind === 'ready' ? 'var(--success)' : e.kind === 'none' ? 'var(--warning)' : 'var(--text-muted)'}">${escHtml(etaLabel(e, dmy))}</div>` : '' }
 
   // (v1.0.1736) 🚨 นัดส่งมอบภายใน 3 วัน แต่ขั้นก่อนส่งมอบยังไม่ครบ
   function riskCard() {
@@ -154,7 +167,7 @@ export default async function CommandCenterPage(container) {
                 <div style="text-align:right;white-space:nowrap;flex-shrink:0"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? 'ค้าง ' + r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></div>
               </div>
               <div style="display:flex;gap:3px;margin:6px 0;flex-wrap:wrap">${r.stages.map(dot).join('')}</div>
-              <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
+              <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
               ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
               <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>
             </div>`).join('')}</div>
@@ -166,7 +179,7 @@ export default async function CommandCenterPage(container) {
                 <td>${escHtml(r.b.custName || '-')}<div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''} · ${formatCurrency(r.b.price || 0)}</div></td>
                 <td style="white-space:nowrap">${r.stages.map(dot).join('<span style="display:inline-block;width:6px;height:2px;background:var(--border);vertical-align:middle"></span>')}</td>
                 <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>
-                  <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
+                  <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
                   ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
                   <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></td>
                 <td style="text-align:right;white-space:nowrap"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></td>
