@@ -8,7 +8,7 @@ import { stockAgeDays } from './stockAge.js'
 import { deliveryForecast } from './deliveryForecast.js'
 import { bookingPace, paceNote } from './bookingPace.js'
 import { deepalPortalFacts } from './deepalPortal.js'
-import { commandMorningLine, stageDurationText } from './commandCenter.js'
+import { commandMorningLine, stageDurationText, ackSpeedText } from './commandCenter.js'
 
 import { CANCELLED_STATUSES as CANCELLED, cancelledMonth, deliveredMonth } from './bookingStatus.js'
 const SOURCE_TH = { facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', 'walk-in': 'Walk-in', referral: 'แนะนำ', google: 'Google', website: 'เว็บไซต์', phone: 'โทรเข้า', event: 'บูธ/อีเวนต์', other: 'อื่นๆ' }
@@ -134,6 +134,7 @@ export function businessFacts({ customers = [], bookings = [] }, today) {
     ...(quietN ? { [`Lead/Prospect ที่ไม่ได้ติดต่อ ${STALE_LEAD_DAYS} วันขึ้นไป ${quietN} ราย แยกตามเซลส์`]: quietLine } : {}),
     ...(lostLine ? { 'เหตุผลเสียดีล 90 วันล่าสุด': lostLine } : {}),
     ...deepalPortalFacts(bk),
+    ...((l => l ? { 'ความเร็วการรับเรื่องแจ้งฝ่าย (ตอบ "ฝ่ายไหนรับเรื่องช้า")': l } : {})(ackSpeedText(bk))),
     ...((l => l ? { 'แต่ละช่วงงานใช้เวลากี่วัน (ค่ากลาง จากรถที่ส่งมอบ 90 วันล่าสุด — ตอบ "ขั้นไหนช้าสุด/ส่งมอบใช้เวลากี่วัน")': l } : {})(stageDurationText(bk, today))),
     ...((l => l ? { 'งานค้างรายฝ่าย (ศูนย์บัญชาการ /crm/command — ใบจองแต่ละใบค้างที่ฝ่ายไหน)': l } : {})(commandMorningLine(bk, today))),
     'ลูกค้าในแต่ละขั้น': `Lead ${stage('lead')} · Prospect ${stage('pp')} · จองแล้ว ${stage('booking')} · เสียดีล ${cs.filter(c => c.isLost).length}`,

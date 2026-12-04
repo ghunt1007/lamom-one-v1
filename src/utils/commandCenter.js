@@ -394,3 +394,33 @@ export function bulkHandoffMessage(rows = [], dept, note = '', { max = 15 } = {}
     count: mine.length,
   }
 }
+
+// (v1.0.1730) ฝ่ายไหนรับเรื่องเร็ว/ช้า — จับคู่ "แจ้ง" กับ "รับเรื่อง" ครั้งถัดไปของฝ่ายเดียวกันในใบเดียวกัน (handoffLog + lastHandoff เดิม)
+// days = ดูย้อนหลังกี่วัน · คืน { [dept]: { sent, acked, pending, medianHours } }
+export function ackSpeedByDept(bookings = [], { now = Date.now(), days = 30 } = {}) {
+  const since = now - days * DAY
+  const out = {}
+  for (const b of bookings || []) {
+    if (!b || b.deleted) continue
+    const hist = handoffHistory(b).slice().reverse() // เก่า → ใหม่
+    for (let i = 0; i < hist.length; i++) {
+      const x = hist[i]
+      if (x.t !== 'send') continue
+      const t0 = Date.parse(x.at)
+      if (isNaN(t0) || t0 < since) continue
+      const o = out[x.dept] || (out[x.dept] = { sent: 0, acked: 0, pending: 0, hours: [] })
+      o.sent++
+      const ack = hist.slice(i + 1).find(y => y.dept === x.dept && (y.t === 'ack' || y.t === 'send'))
+      const t1 = ack && ack.t === 'ack' ? Date.parse(ack.at) : NaN
+      if (!isNaN(t1) && t1 >= t0) { o.acked++; o.hours.push((t1 - t0) / 3600000) } else if (!ack) o.pending++
+    }
+  }
+  for (const o of Object.values(out)) { o.medianHours = o.hours.length ? (h => { const m = h.length >> 1; return Math.round((h.length % 2 ? h[m] : (h[m - 1] + h[m]) / 2) * 10) / 10 })([...o.hours].sort((a, b) => a - b)) : null; delete o.hours }
+  return out
+}
+export function ackSpeedText(bookings = [], opts = {}) {
+  const s = ackSpeedByDept(bookings, opts)
+  const parts = Object.entries(s).filter(([k]) => DEPTS[k]).sort((a, b) => (b[1].medianHours ?? -1) - (a[1].medianHours ?? -1))
+    .map(([k, v]) => `${DEPTS[k].label} แจ้ง ${v.sent} ครั้ง รับแล้ว ${v.acked}${v.medianHours != null ? ` (ใช้เวลา ~${v.medianHours} ชม.)` : ''}${v.pending ? ` · ยังไม่รับ ${v.pending}` : ''}`)
+  return parts.length ? `✋ การรับเรื่องแจ้งฝ่าย ${opts.days || 30} วันล่าสุด: ${parts.join(' · ')}` : ''
+}
