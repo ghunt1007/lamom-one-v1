@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot } from '../src/utils/commandCenter.js'
+import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -428,6 +428,7 @@ export async function runReportAndRecord(env, kind, { run = runDailyReport, getT
 async function runDailyReport(env, morning = false) {
   const accessToken = await getFirestoreAccessToken(env)
   if (!accessToken) return { error: 'อ่าน Firestore ไม่ได้ — ตรวจสอบ secret FIRESTORE_SERVICE_ACCOUNT_JSON' }
+  await loadCommandSlaFor(env, accessToken)
   if (morning) return runMorningReminder(env, accessToken)
   const text = await buildReportText(env, accessToken)
   const [telegram, line] = await Promise.all([
@@ -525,6 +526,7 @@ async function handleLineWebhook(request, env, cors) {
   try { body = JSON.parse(rawBody) } catch { body = {} }
   const events = Array.isArray(body.events) ? body.events : []
   const accessToken = await getFirestoreAccessToken(env)
+  if (accessToken && events.length) await loadCommandSlaFor(env, accessToken)
   for (const ev of events) {
     const userId = ev.source?.userId
     if (!userId || !accessToken) continue
@@ -3098,6 +3100,17 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName) {
     }
   } catch {}
   return plan.reply
+}
+
+// (v1.0.1725) กำหนดเวลาแต่ละขั้นที่เจ้าของตั้งไว้ในแอป (settings/command_sla) — แคช 60 วิ · อ่านไม่ได้ = ค่าเริ่มต้น
+let slaCache = { at: 0 }
+export async function loadCommandSlaFor(env, accessToken) {
+  if (Date.now() - slaCache.at < 60000) return
+  slaCache = { at: Date.now() }
+  try {
+    const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/command_sla`, { headers: { Authorization: `Bearer ${accessToken}` } })
+    applyCommandSla(res.ok ? docToObject(await res.json()) : {})
+  } catch { applyCommandSla({}) }
 }
 
 async function readSalesTarget(env, accessToken, userId) {

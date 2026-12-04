@@ -27,6 +27,15 @@ export const AFTER_STEPS = [
   { f: 'customerNotified', label: 'แจ้งลูกค้ารับป้าย', yn: true },
   { f: 'whitePlateReceived', label: 'ลูกค้ารับป้ายขาว', yn: true },
 ]
+// (v1.0.1725) เจ้าของปรับกำหนดเวลาแต่ละขั้นได้ (settings/command_sla) — แก้ค่า due/dueAfter ในรายการขั้นงานตรงๆ
+// ทุกหน้าที่ใช้ PREP_STEPS/AFTER_STEPS (เตรียมส่งมอบ, LINE 09:00, ศูนย์บัญชาการ) จึงใช้ค่าเดียวกัน · ค่าไม่ถูกต้อง/ว่าง = ค่าเริ่มต้น
+export const PREP_DEFAULT_DUE = Object.fromEntries(PREP_STEPS.map(s => [s.f, s.due]))
+export const AFTER_DEFAULT_DUE = Object.fromEntries(AFTER_STEPS.map(s => [s.f, s.dueAfter]))
+const dayVal = v => { if (v === '' || v == null) return undefined; const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 365 ? n : undefined }
+export function applyStepDeadlines(cfg = {}) {
+  for (const s of PREP_STEPS) s.due = dayVal(cfg?.prep?.[s.f]) ?? PREP_DEFAULT_DUE[s.f]
+  for (const s of AFTER_STEPS) { const v = dayVal(cfg?.after?.[s.f]) ?? AFTER_DEFAULT_DUE[s.f]; if (v === undefined) delete s.dueAfter; else s.dueAfter = v }
+}
 const PREP_STATUSES = ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
 
 export const stepDone = (b, s) => s.yn ? yes(b?.[s.f]) : filled(b?.[s.f])
