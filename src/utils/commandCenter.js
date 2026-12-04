@@ -665,3 +665,11 @@ export function ccGuideText(appUrl = '') {
     '• ราคา S07 · ผ่อน S07 ดาวน์ 20% 60 งวด',
   ].join('\n')
 }
+
+// (v1.0.1767) LINE 09:00 ส่วนตัว: เรื่องที่ฉันแจ้งฝ่ายแล้วยังไม่มีคนรับ (7 วัน) — ให้คนแจ้งตามต่อได้
+export function mySentPendingLine(bookings = [], { uid = '', names = [], now = Date.now(), max = 5 } = {}) {
+  const list = mySentHandoffs(bookings, { uid, names, now }).filter(x => !x.acked)
+  if (!list.length) return ''
+  const items = list.slice(0, max).map(x => `${x.b.bookingNo || '-'} (${DEPTS[x.h.dept]?.label || x.h.dept || '-'} · ${x.hoursAgo < 24 ? x.hoursAgo + ' ชม.' : Math.floor(x.hoursAgo / 24) + ' วัน'})`)
+  return `📣 เรื่องที่คุณแจ้งฝ่ายแล้วยังไม่มีคนรับ ${list.length} เรื่อง: ${items.join(', ')}${list.length > max ? ' …' : ''}`
+}
