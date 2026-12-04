@@ -32,3 +32,10 @@ export function lineQuotaLine(q) {
     ? `⚠️ โควตาข้อความ LINE OA เดือนนี้ใช้ไป ${n(q.used)}/${n(q.limit)} (${q.pct}%) เหลือ ${n(q.left)} ข้อความ — ถ้าหมด รายงานและแจ้งเตือนทาง LINE จะหยุดจนถึงต้นเดือนหน้า (อัปแพ็กเกจได้ใน LINE OA Manager)`
     : `⛔ โควตาข้อความ LINE OA เดือนนี้หมดแล้ว (${n(q.used)}/${n(q.limit)}) — รายงานและแจ้งเตือนทาง LINE หยุดส่งจนถึงต้นเดือนหน้า หรืออัปแพ็กเกจใน LINE OA Manager`
 }
+
+// (v1.0.1765) งานเตือนอัตโนมัติที่ "ไม่จำเป็นต้องถึงทาง LINE" (เตือนซ้ำรับเรื่อง / ส่งต่อฝ่ายอัตโนมัติ) หยุดส่ง LINE เมื่อโควตาใกล้หมด
+// เก็บโควตาที่เหลือไว้ให้รายงาน 09:00/18:00 และแจ้งเตือนลีด · ยังแจ้งในแอปตามปกติ · อ่านโควตาไม่ได้ = ส่งตามปกติ
+export const QUOTA_RESERVE_PCT = 90
+export function quotaReserved(q, pct = QUOTA_RESERVE_PCT) {
+  return !!(q && q.limited && Number.isFinite(q.pct) && q.pct >= pct)
+}

@@ -22,3 +22,13 @@ describe('LINE quota', () => {
     expect(lineQuotaLine({ limited: true, limit: 300, used: 300, left: 0, pct: 100 })).toContain('หมดแล้ว')
   })
 })
+
+describe('quotaReserved (v1.0.1765)', () => {
+  it('true only when limited and at/above 90%', async () => {
+    const { quotaReserved } = await import('./lineQuota.js')
+    expect(quotaReserved({ limited: true, pct: 90 })).toBe(true)
+    expect(quotaReserved({ limited: true, pct: 89 })).toBe(false)
+    expect(quotaReserved({ limited: false, pct: null })).toBe(false)
+    expect(quotaReserved(null)).toBe(false)
+  })
+})
