@@ -385,3 +385,21 @@ describe('commandSpec (v1.0.1732)', () => {
     expect(opsFollowUps({ kind: 'ccspeed' }).join(' ')).toMatch(/ค้างที่ฝ่ายไหน/)
   })
 })
+
+describe('mySentHandoffs (v1.0.1735)', () => {
+  it('lists my recent handoffs, pending first', async () => {
+    const { mySentHandoffs } = await import('./commandCenter.js')
+    const now = Date.parse('2026-12-05T05:00:00Z')
+    const bk = (id, h) => ({ id, bookingNo: id, lastHandoff: h })
+    const l = mySentHandoffs([
+      bk('a', { dept: 'finance', at: '2026-12-05T01:00:00Z', byUid: 'u1', ackAt: 'x', ackNote: 'ขอสลิป' }),
+      bk('b', { dept: 'stock', at: '2026-12-04T01:00:00Z', byUid: 'u1' }),
+      bk('c', { dept: 'stock', at: '2026-12-05T01:00:00Z', byUid: 'u2' }),
+      bk('d', { dept: 'stock', at: '2026-12-05T01:00:00Z', by: 'เอ' }),
+      bk('e', { dept: 'stock', at: '2026-11-20T01:00:00Z', byUid: 'u1' }),
+      bk('f', { dept: 'stock', at: '2026-12-05T01:00:00Z', byUid: 'u1', auto: true }),
+    ], { uid: 'u1', names: ['เอ'], now })
+    expect(l.map(x => x.b.id)).toEqual(['d', 'b', 'a'])
+    expect(l[1].hoursAgo).toBe(28)
+  })
+})

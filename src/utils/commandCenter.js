@@ -516,3 +516,19 @@ export function ackReminderMessages(list = [], { max = 12 } = {}) {
     }
   })
 }
+
+// (v1.0.1735) 📣 เรื่องที่ฉันแจ้งฝ่าย (7 วันล่าสุด) — ให้คนแจ้งเห็นว่าฝ่ายรับเรื่องหรือยัง และตอบกลับว่าอะไร
+// ของฉัน = lastHandoff.byUid ตรง uid หรือ by ตรงชื่อ · ยังไม่รับมาก่อน แล้วเรียงใหม่ → เก่า
+export function mySentHandoffs(bookings = [], { uid = '', names = [], now = Date.now(), days = 7 } = {}) {
+  const nm = new Set((names || []).map(n => String(n || '').trim()).filter(Boolean))
+  const out = []
+  for (const b of bookings || []) {
+    const h = b?.lastHandoff
+    if (!b || b.deleted || !h?.at || h.auto) continue
+    if (!((uid && h.byUid === uid) || (!h.byUid && nm.has(String(h.by || '').trim())))) continue
+    const t = Date.parse(h.at)
+    if (isNaN(t) || now - t > days * 86400000) continue
+    out.push({ b, h, acked: !!h.ackAt, hoursAgo: Math.max(0, Math.floor((now - t) / 3600000)) })
+  }
+  return out.sort((x, y) => (x.acked - y.acked) || String(y.h.at).localeCompare(String(x.h.at)))
+}

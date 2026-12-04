@@ -9,7 +9,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
-import { commandRows, DEPTS, deptsFor } from '../../utils/commandCenter.js'
+import { commandRows, DEPTS, deptsFor, mySentHandoffs } from '../../utils/commandCenter.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
 import { QUICK_SOURCES } from '../../utils/quickLead.js'
 import { SALES_TARGETS_COLLECTION, targetFor, goalProgress } from '../../utils/salesTargets.js'
@@ -258,6 +258,22 @@ export default async function MyDayPage(container) {
     }).join('')
   }
 
+  // (v1.0.1735) 📣 เรื่องที่ฉันแจ้งฝ่าย — ฝ่ายรับเรื่องหรือยัง ตอบกลับว่าอะไร
+  function sentHandoffCard() {
+    let list = []
+    try { list = mySentHandoffs(data.bookings, { uid: me.uid, names: [me.displayName] }) } catch { return '' }
+    if (!list.length) return ''
+    const wait = list.filter(x => !x.acked).length
+    const ago = h => h < 1 ? 'เมื่อสักครู่' : h < 24 ? h + ' ชม.ก่อน' : Math.floor(h / 24) + ' วันก่อน'
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${wait ? 'warning' : 'success'})">
+      <div style="font-weight:700;margin-bottom:6px">📣 เรื่องที่ฉันแจ้งฝ่าย ${list.length} เรื่อง${wait ? ` <span style="color:var(--warning)">· ⏳ ยังไม่มีคนรับ ${wait}</span>` : ' · ✋ รับครบแล้ว'}</div>
+      ${list.slice(0, 5).map(x => { const d = DEPTS[x.h.dept] || { icon: '📣', label: x.h.dept || '' }; return `<div class="md-ccrow" data-id="${escHtml(x.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);font-size:0.82rem;overflow-wrap:anywhere">
+        ${x.acked ? '✋' : '⏳'} <b>${escHtml(x.b.bookingNo || '-')}</b> ${escHtml(String(x.b.custName || '').trim().split(/\s+/)[0])} → ${d.icon} ${escHtml(d.label)} <span style="color:var(--text-muted);font-size:0.74rem">· แจ้ง ${ago(x.hoursAgo)}</span>
+        <div style="font-size:0.74rem;color:var(--text-muted)">${x.acked ? 'รับเรื่องแล้ว' + (x.h.ackBy ? ' โดย ' + escHtml(x.h.ackBy) : '') : 'ยังไม่มีคนกดรับเรื่อง'}${x.h.ackNote ? ` · <span style="color:var(--text-primary)">💬 ${escHtml(x.h.ackNote)}</span>` : ''}</div></div>` }).join('')}
+      ${list.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${list.length - 5} เรื่อง</div>` : ''}
+    </div>`
+  }
+
   function focusCard(d) {
     const top = topPriorities(d, 3)
     if (!top.length) return ''
@@ -408,6 +424,7 @@ export default async function MyDayPage(container) {
         ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
         ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
         ${deptQueueCard(today)}
+        ${sentHandoffCard()}
         ${focusCard(d)}
         ${teamCard(today)}
         ${goalCard(today)}
