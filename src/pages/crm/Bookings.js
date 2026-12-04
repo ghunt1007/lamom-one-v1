@@ -827,7 +827,7 @@ export default async function BookingsPage(container) {
         <div class="bk-status-cell" data-id="${b.id}" style="cursor:pointer;flex-shrink:0;text-align:right">${statusBadge(b.status)}<span style="font-size:0.6rem;opacity:.4;margin-left:2px">▼</span></div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:8px;font-size:0.72rem;color:var(--text-muted)">
-        <div>👤 ${escHtml(b.salesName || '—')} · จอง ${formatDate(b.bookingDate)}${b.bookingNo ? ` · <span style="color:var(--primary);white-space:nowrap">${escHtml(b.bookingNo)}</span>` : ''}</div>
+        <div>👤 ${escHtml(b.salesName || '—')} · จอง ${formatDate(b.bookingDate)}${b.bookingNo ? ` · <span style="color:var(--primary);white-space:nowrap">${b.ccUrgent ? '🔥' : ''}${escHtml(b.bookingNo)}${b.lastHandoff?.at && !b.lastHandoff.ackAt ? ' ⏳' : ''}</span>` : ''}</div>
         <div style="text-align:right;white-space:nowrap">${b.deliveryDate ? `ส่งมอบ ${deliveryCell(b, true)}` : ''}${chanceChip(b) ? `<div style="margin-top:3px">${chanceChip(b)}</div>` : ''}</div>
       </div>
       ${cardMoreLine(b)}
@@ -855,7 +855,7 @@ export default async function BookingsPage(container) {
     const br = detectBrand(b.brand, b.model)
     return `<tr class="bk-row" data-id="${b.id}" style="${rowStyle(b)}cursor:pointer">
       <td><input type="checkbox" class="bk-row-check" data-id="${b.id}" ${selectedIds.has(b.id) ? 'checked' : ''}></td>
-      <td style="white-space:nowrap"><span style="font-weight:700;color:var(--primary);font-size:0.76rem">${escHtml(b.bookingNo)}</span></td>
+      <td style="white-space:nowrap">${b.ccUrgent ? '<span title="งานด่วน">🔥</span>' : ''}<span style="font-weight:700;color:var(--primary);font-size:0.76rem">${escHtml(b.bookingNo)}</span>${b.lastHandoff?.at && !b.lastHandoff.ackAt ? '<span title="แจ้งฝ่ายแล้ว ยังไม่มีคนรับเรื่อง" style="font-size:0.7rem"> ⏳</span>' : ''}</td>
       <td style="font-weight:600;font-size:0.8rem;min-width:150px">${escHtml(b.custName || '—')}${b.rightsOnly ? '<div style="font-size:0.6rem;color:var(--accent);font-weight:700">🎫 จองสิทธิ์</div>' : ''}</td>
       <td style="font-size:0.78rem">${br ? brandBadge(br) + '<br>' : ''}${escHtml(b.model || '—')}</td>
       <td class="bk-status-cell" data-id="${b.id}" style="cursor:pointer">${statusBadge(b.status)}<span style="font-size:0.6rem;opacity:.4;margin-left:2px">▼</span>${(n => n && n.tone === 'warning' ? `<div style="font-size:0.62rem;color:var(--warning);margin-top:3px;max-width:190px;line-height:1.35;white-space:normal" title="${escHtml(n.text)}">🧭 ${escHtml(n.text.split(' — ')[0])}</div>` : '')(bookingNextStep(b, todayBangkok()))}${b.status === 'ถอนจอง' ? (rs => `<div style="font-size:0.6rem;font-weight:700;margin-top:2px;color:${rs === 'คืนเงินแล้ว' ? 'var(--success)' : rs === 'รอคืนเงิน' ? 'var(--warning)' : 'var(--text-muted)'}">💸 ${escHtml(rs)}</div>`)(refundStatusOf(b)) : ''}</td>
