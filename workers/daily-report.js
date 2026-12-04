@@ -1554,6 +1554,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'ccdept') return { type: 'command', dept: o.dept || '' }
     if (o?.kind === 'ccspeed' || o?.kind === 'ccdur') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
+    if (o?.kind === 'cchuddle') return { type: 'huddle' }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
     // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
     if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
