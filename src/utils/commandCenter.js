@@ -175,7 +175,9 @@ export function commandMorningLine(bookings = [], today, appUrl = '', logs = nul
   const tm = (now, before) => { const m = prev ? trendMark(now, before) : ''; return m && m !== '=' ? ' ' + m : '' }
   const parts = Object.entries(c).filter(([, v]) => v.n).sort((a, b) => b[1].n - a[1].n)
     .map(([k, v]) => `${DEPTS[k].icon} ${DEPTS[k].label} ${v.n}${tm(v.n, prev?.counts[k])}${v.late ? ` (⚠️${v.late})` : ''}`)
-  return `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ${prev ? `${tm(rows.length, prev.counts.total) || ' ='} จาก${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'}` : ''}: ${parts.join(' · ')}${appUrl ? `
+  // (v1.0.1736) + รถที่นัดส่งมอบใน 3 วันแต่ยังไม่พร้อม
+  const risk = deliveryRiskText(deliveryRisks(rows, today), { max: 5 })
+  return `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ${prev ? `${tm(rows.length, prev.counts.total) || ' ='} จาก${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'}` : ''}: ${parts.join(' · ')}${risk ? '\n' + risk : ''}${appUrl ? `
 👉 ${String(appUrl).replace(/\/$/, '')}/crm/command` : ''}`
 }
 
@@ -531,4 +533,26 @@ export function mySentHandoffs(bookings = [], { uid = '', names = [], now = Date
     out.push({ b, h, acked: !!h.ackAt, hoursAgo: Math.max(0, Math.floor((now - t) / 3600000)) })
   }
   return out.sort((x, y) => (x.acked - y.acked) || String(y.h.at).localeCompare(String(x.h.at)))
+}
+
+// (v1.0.1736) 🚨 นัดส่งมอบภายใน days วัน (รวมวันนี้) แต่ขั้นก่อนส่งมอบยังไม่ครบ — ต้องเร่งก่อนถึงวันนัด
+export function deliveryRisks(rows = [], today, { days = 3 } = {}) {
+  const out = []
+  for (const r of rows || []) {
+    const b = r?.b
+    if (!b || isDelivered(b) || !ymd(b.deliveryDate)) continue
+    const d = between(today, b.deliveryDate)
+    if (d == null || d < 0 || d > days) continue
+    const missing = (r.stages || []).filter(s => !s.done && s.key !== 'deliver' && s.key !== 'after')
+    if (missing.length) out.push({ row: r, b, inDays: d, missing })
+  }
+  return out.sort((x, y) => x.inDays - y.inDays || String(x.b.bookingNo || '').localeCompare(String(y.b.bookingNo || '')))
+}
+export function deliveryRiskText(list = [], { max = 8 } = {}) {
+  if (!list.length) return ''
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const when = x => x.inDays === 0 ? 'วันนี้' : x.inDays === 1 ? 'พรุ่งนี้' : dmy(x.b.deliveryDate).slice(0, 5)
+  return [`🚨 นัดส่งมอบใกล้ถึงแต่ยังไม่พร้อม ${list.length} คัน`,
+    ...list.slice(0, max).map(x => `• ${x.b.bookingNo || '-'} ${first(x.b.custName)} ส่งมอบ${when(x)} — ขาด: ${x.missing.map(s => s.label + (s.key === 'prep' && s.note ? ' (' + s.note.replace(/^ขาด:\s*/, '') + ')' : '')).join(', ')}`),
+    ...(list.length > max ? [`…และอีก ${list.length - max} คัน`] : [])].join('\n')
 }

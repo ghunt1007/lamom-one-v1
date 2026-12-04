@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
@@ -83,6 +83,20 @@ export default async function CommandCenterPage(container) {
       </div>`
   }
 
+  // (v1.0.1736) 🚨 นัดส่งมอบภายใน 3 วัน แต่ขั้นก่อนส่งมอบยังไม่ครบ
+  function riskCard() {
+    const list = deliveryRisks(rows, today)
+    if (!list.length) return ''
+    const when = x => x.inDays === 0 ? 'วันนี้' : x.inDays === 1 ? 'พรุ่งนี้' : dmy(x.b.deliveryDate)
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--danger)">
+      <div style="font-weight:700;margin-bottom:6px">🚨 นัดส่งมอบใน 3 วัน แต่ยังไม่พร้อม ${list.length} คัน</div>
+      ${list.slice(0, 8).map(x => `<div class="cc-row" data-id="${escHtml(x.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);font-size:0.82rem;overflow-wrap:anywhere">
+        <b>${escHtml(x.b.bookingNo || '-')}</b> ${escHtml(String(x.b.custName || '').trim().split(/\s+/)[0])} · ${escHtml(x.b.model || '')}${x.b.salesName ? ' · ' + escHtml(x.b.salesName) : ''} <span style="color:var(--danger);font-weight:700;white-space:nowrap">ส่งมอบ${escHtml(when(x))}</span>
+        <div style="font-size:0.74rem;color:var(--text-muted)">ขาด: ${x.missing.map(s => `${DEPTS[s.dept]?.icon || ''} ${escHtml(s.label)}${s.note ? ' (' + escHtml(s.note.replace(/^ขาด:\s*/, '')) + ')' : ''}`).join(' · ')}</div></div>`).join('')}
+      ${list.length > 8 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${list.length - 8} คัน</div>` : ''}
+    </div>`
+  }
+
   function render() {
     const counts = deptCounts(rows)
     const lateAll = rows.filter(r => r.current.late).length
@@ -121,6 +135,7 @@ export default async function CommandCenterPage(container) {
         </div>
 
         ${((e) => e.length ? `<div style="font-size:0.76rem;color:var(--text-muted);margin:-4px 0 10px;overflow-wrap:anywhere">✋ รับเรื่องแจ้งฝ่าย (30 วัน): ${e.map(([k, v]) => `${DEPTS[k].icon} ${escHtml(DEPTS[k].label)} ${v.medianHours != null ? `<b style="color:${v.medianHours > 24 ? 'var(--danger)' : v.medianHours > 8 ? 'var(--warning)' : 'var(--success)'}">~${v.medianHours} ชม.</b>` : ''}${v.pending ? ` <span style="color:var(--warning)">ยังไม่รับ ${v.pending}</span>` : ''}`).join(' · ')}</div>` : '')(Object.entries(ackSpeed).filter(([k, v]) => DEPTS[k] && (v.medianHours != null || v.pending)))}
+        ${riskCard()}
         ${durationCard()}
 
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">ลำดับงาน: ข้อมูลครบ → คีย์ระบบแบรนด์ → ไฟแนนซ์/ซื้อสด → ผูกรถ → เตรียมส่งมอบ → ส่งมอบ → ทะเบียน · ✓ เสร็จ · ! เลยกำหนด · • ยังไม่ถึง (ชี้ที่วงกลมเพื่อดูรายละเอียด)</div>
