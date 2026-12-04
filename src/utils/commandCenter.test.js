@@ -339,3 +339,29 @@ describe('ackSpeedByDept (v1.0.1730)', () => {
     expect(ackSpeedText([], { now })).toBe('')
   })
 })
+
+import { stageTransitions, autoHandoffMessages, autoHandoffHour } from './commandCenter.js'
+describe('auto handoff (v1.0.1731)', () => {
+  const today = '2026-12-05'
+  const base = { custName: 'สมชาย ใจดี', phone: '1', model: 'S07', price: 1, bookingDate: '2026-12-01', status: 'จองรอไฟแนนซ์' }
+  it('detects moves, inits silently, clears finished', () => {
+    const bk = [
+      { ...base, id: 'a', finStatus: 'รอผล' }, // finance, no ccStage → init
+      { ...base, id: 'b', finStatus: 'ผ่าน', ccStage: 'finance:finance', bookingNo: 'B2' }, // moved to stock
+      { ...base, id: 'c', finStatus: 'รอผล', ccStage: 'finance:finance' }, // same
+      { ...base, id: 'd', status: 'ถอนจอง', ccStage: 'finance:finance' }, // cancelled → cleared
+    ]
+    const t = stageTransitions(bk, today)
+    expect(t.init.map(x => x.b.id)).toEqual(['a'])
+    expect(t.moved.map(x => [x.b.id, x.key, x.prevDept])).toEqual([['b', 'stock:stock', 'finance']])
+    expect(t.cleared.map(x => x.key)).toEqual(['done'])
+    const m = autoHandoffMessages(t.moved)
+    expect(m).toHaveLength(1)
+    expect(m[0].title).toBe('📥 งานเข้าฝ่ายสต็อกรถ 1 ใบ')
+    expect(m[0].body).toMatch(/^• B2 สมชาย · S07 → ผูกรถ/)
+  })
+  it('quiet hours', () => {
+    expect(autoHandoffHour(new Date('2026-12-05T02:00:00Z'))).toBe(true) // 09:00
+    expect(autoHandoffHour(new Date('2026-12-04T18:00:00Z'))).toBe(false) // 01:00
+  })
+})

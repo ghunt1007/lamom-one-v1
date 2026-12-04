@@ -424,3 +424,40 @@ export function ackSpeedText(bookings = [], opts = {}) {
     .map(([k, v]) => `${DEPTS[k].label} แจ้ง ${v.sent} ครั้ง รับแล้ว ${v.acked}${v.medianHours != null ? ` (ใช้เวลา ~${v.medianHours} ชม.)` : ''}${v.pending ? ` · ยังไม่รับ ${v.pending}` : ''}`)
   return parts.length ? `✋ การรับเรื่องแจ้งฝ่าย ${opts.days || 30} วันล่าสุด: ${parts.join(' · ')}` : ''
 }
+
+// (v1.0.1731) 🔁 ส่งต่อฝ่ายถัดไปอัตโนมัติ — เทียบขั้นปัจจุบันของแต่ละใบกับที่จดไว้ (b.ccStage = 'ฝ่าย:ขั้น')
+// ใบที่ขยับเข้าฝ่ายใหม่ → moved (ระบบแจ้งฝ่ายนั้น) · ใบที่ยังไม่เคยจด → init (จดเงียบๆ ไม่แจ้ง) · งานจบ → 'done'
+export function stageTransitions(bookings = [], today) {
+  const rows = commandRows(bookings, { today })
+  const byId = new Map(rows.map(r => [r.b.id, r]))
+  const moved = [], init = [], cleared = []
+  for (const b of bookings || []) {
+    if (!b || !b.id || b.deleted) continue
+    const r = byId.get(b.id)
+    const key = r ? `${r.dept}:${r.current.key}` : 'done'
+    const prev = String(b.ccStage || '')
+    if (prev === key) continue
+    if (!prev) { if (r) init.push({ b, key }); continue }
+    if (!r) { cleared.push({ b, key }); continue }
+    // ขยับภายในฝ่ายเดียวกัน (เช่น ขาย:ข้อมูลครบ → ขาย:ส่งมอบ) แจ้งเฉพาะเมื่อขั้นเปลี่ยนจริง
+    moved.push({ b, key, row: r, prevDept: prev.split(':')[0] })
+  }
+  return { moved, init, cleared }
+}
+// ข้อความ "📥 งานเข้าฝ่าย…" 1 ข้อความต่อฝ่าย
+export function autoHandoffMessages(moved = [], { max = 12 } = {}) {
+  const by = {}
+  for (const m of moved) (by[m.row.dept] || (by[m.row.dept] = [])).push(m.row)
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  return Object.entries(by).map(([dept, rows]) => {
+    const d = DEPTS[dept]
+    return {
+      dept, rows,
+      title: `📥 งานเข้าฝ่าย${d.label} ${rows.length} ใบ`,
+      body: [...rows.slice(0, max).map(r => `• ${r.b.bookingNo || '-'} ${first(r.b.custName)}${r.b.model ? ' · ' + r.b.model : ''} → ${r.current.label}${r.current.note ? ' (' + r.current.note + ')' : ''}`), ...(rows.length > max ? [`…และอีก ${rows.length - max} ใบ`] : []), '(ระบบส่งต่ออัตโนมัติเมื่อขั้นก่อนหน้าเสร็จ)'].join('\n'),
+      link: '/crm/command?dept=' + dept,
+    }
+  })
+}
+// ช่วงเวลาที่ส่งได้ (เวลาไทย) — กลางคืนไม่ส่ง งานที่ขยับตอนกลางคืนจะถูกแจ้งรอบแรกหลัง 08:00
+export const autoHandoffHour = (d = new Date()) => { const h = new Date(d.getTime() + 7 * 3600000).getUTCHours(); return h >= 8 && h < 20 }

@@ -189,6 +189,8 @@ export default async function CommandCenterPage(container) {
     const { el } = openModal({
       title: '⚙️ ผู้รับผิดชอบ & กำหนดเวลา', size: 'md',
       body: `
+        <label style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:var(--surface-2);margin-bottom:10px;cursor:pointer"><input type="checkbox" id="cc-auto" ${cfg?.autoHandoff ? 'checked' : ''} style="margin-top:3px">
+          <span style="font-size:0.82rem"><b>🔁 ส่งต่อฝ่ายถัดไปอัตโนมัติ</b><br><span style="color:var(--text-muted);font-size:0.76rem">เมื่อใบจองผ่านขั้นหนึ่งแล้วไปค้างที่ฝ่ายใหม่ (เช่น ไฟแนนซ์ผ่าน → สต็อกผูกรถ) ระบบแจ้งคนในฝ่ายนั้นเอง ทั้งในแอปและ LINE (รวม 1 ข้อความต่อฝ่าย, ตรวจทุก 10 นาที ช่วง 08:00–20:00) · ใช้โควตาข้อความ LINE</span></span></label>
         <div style="font-weight:700;margin:6px 0 2px">👥 ผู้รับผิดชอบแต่ละฝ่าย</div>
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">ชื่อพนักงาน (คั่นด้วย ,) ให้ตรงกับชื่อในแอป/ที่ลงทะเบียน LINE — ได้รับ 📣 แจ้งฝ่าย (ในแอป + LINE) และคิวงานฝ่ายใน LINE 09:00 · การเงิน/ผู้จัดการได้ตามตำแหน่งอยู่แล้ว</div>
         ${Object.entries(DEPTS).filter(([k]) => k !== 'sales').map(([k, d]) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap"><span style="flex:0 0 150px;font-size:0.82rem">${d.icon} ${escHtml(d.label)}</span><input class="input" id="own-${k}" value="${escHtml(parseOwnerNames(cfg?.owners?.[k]).join(', '))}" placeholder="เช่น ${k === 'admin' ? 'น้องเอ' : k === 'registration' ? 'พี่บี' : 'ชื่อพนักงาน'}" style="flex:1 1 160px;min-width:0"></div>`).join('')}
@@ -206,6 +208,7 @@ export default async function CommandCenterPage(container) {
           sla: Object.fromEntries(CC_SLA_FIELDS.map(f => [f.k, v('sla-' + f.k)])),
           prep: Object.fromEntries(PREP_STEPS.map(st => [st.f, v('prep-' + st.f)])),
           after: Object.fromEntries(AFTER_STEPS.map(st => [st.f, v('after-' + st.f)])),
+          autoHandoff: !!el.querySelector('#cc-auto')?.checked,
           owners: Object.fromEntries(Object.keys(DEPTS).filter(k => k !== 'sales').map(k => [k, parseOwnerNames(el.querySelector('#own-' + k)?.value || '')])),
         }
         try { await saveCommandSla(next) } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
