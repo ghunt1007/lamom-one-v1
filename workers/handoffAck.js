@@ -1,0 +1,48 @@
+// (v1.0.1724) ✋ รับเรื่องจาก LINE — คนในฝ่ายที่ได้ LINE "งานถึงฝ่าย…" พิมพ์ "รับ BK1000" ได้เลย ไม่ต้องเปิดแอป
+// ผลเหมือนกด ✋ รับเรื่องแล้ว ในแอป: lastHandoff.ackAt/ackBy + ต่อท้าย handoffLog (ดู src/utils/handoffModal.js)
+// ไฟล์นี้เป็นฟังก์ชันล้วน (แยก/ทดสอบได้) — ตัวเขียน Firestore อยู่ใน daily-report.js
+
+// "รับ BK1000" · "รับเรื่อง BK-1000" · "✋ รับแล้ว SKA0000002" → { bookingNo }
+export function parseAckCommand(text) {
+  const t = String(text || '').trim().replace(/^✋\s*/, '')
+  const m = t.match(/^รับ(?:เรื่อง)?(?:แล้ว)?\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})(?:\s*(?:แล้ว|ครับ|ค่ะ|คะ|นะ))*$/)
+  return m ? { bookingNo: m[1] } : null
+}
+const normNo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const sameBookingNo = (a, b) => !!normNo(a) && normNo(a) === normNo(b)
+
+// JS → Firestore REST value (รองรับ map/array/string/number/boolean/null)
+export function toFsValue(v) {
+  if (v === null || v === undefined) return { nullValue: null }
+  if (typeof v === 'boolean') return { booleanValue: v }
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsValue) } }
+  if (typeof v === 'object') return { mapValue: { fields: Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, toFsValue(x)])) } }
+  return { stringValue: String(v) }
+}
+
+const DEPT_LABEL = { sales: 'ขาย', admin: 'ธุรการ/คีย์ระบบ', finance: 'การเงิน/ไฟแนนซ์', stock: 'สต็อกรถ', prep: 'เตรียมส่งมอบ', registration: 'ทะเบียน' }
+
+// ใบจอง + ชื่อผู้รับ → { lastHandoff, handoffLog, reply } หรือ { reply } อย่างเดียวถ้ารับไม่ได้
+export function ackPlan(b, byName, nowIso) {
+  const h = b?.lastHandoff
+  const no = b?.bookingNo || ''
+  if (!h || !h.at) return { reply: `ℹ️ ${no} ยังไม่มีใครแจ้งฝ่าย — ไม่มีเรื่องให้รับ` }
+  const label = DEPT_LABEL[h.dept] || h.dept || ''
+  if (h.ackAt) return { reply: `✋ ${no} ฝ่าย${label}รับเรื่องไปแล้ว${h.ackBy ? ' โดย ' + h.ackBy : ''}` }
+  const lastHandoff = { ...h, ackAt: nowIso, ackBy: byName || '' }
+  const log = Array.isArray(b.handoffLog) ? b.handoffLog.filter(x => x && x.at) : []
+  const handoffLog = [...log, { t: 'ack', dept: h.dept, at: nowIso, by: byName || '', via: 'line' }].slice(-20)
+  const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
+  return {
+    lastHandoff, handoffLog,
+    reply: `✋ บันทึกแล้ว: ฝ่าย${label}รับเรื่อง ${no} ${first}${h.by ? `\nแจ้งกลับ ${h.by} แล้ว` : ''}`,
+    notice: { title: `✋ ฝ่าย${label}รับเรื่องแล้ว: ${no} ${first}`.trim(), body: byName ? `โดย ${byName} (ทาง LINE)` : 'ทาง LINE', link: '/crm/bookings?id=' + encodeURIComponent(b.id || '') },
+  }
+}
+
+// บรรทัดท้ายข้อความ LINE "งานถึงฝ่าย…" — บอกวิธีรับเรื่องใน LINE (ดึงเลขใบจองจากหัวข้อ)
+export function ackHintLine(title) {
+  const m = String(title || '').match(/งานถึงฝ่าย[^:]*:\s*([A-Za-z]{1,5}[-]?\d{3,})/)
+  return m ? `✋ รับเรื่อง: พิมพ์ "รับ ${m[1]}"` : ''
+}

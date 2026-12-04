@@ -2319,3 +2319,13 @@ describe('LINE: not-yet-keyed bookings (v1.0.1705)', () => {
     for (const q of ['ยังไม่คีย์ DEEPAL', 'ยังไม่คีย์เว็บ', 'ใบไหนยังไม่คีย์', 'ยังไม่ได้คีย์ DMS']) expect(parseLineCommand(q)).toEqual({ type: 'command', dept: 'admin' })
   })
 })
+
+describe('LINE ✋ รับเรื่อง (v1.0.1724)', () => {
+  it('parses ack before other commands', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('รับ BK-1028')).toEqual({ type: 'ack', bookingNo: 'BK-1028' })
+    expect(parseLineCommand('รับเรื่อง BK1000')).toEqual({ type: 'ack', bookingNo: 'BK1000' })
+    expect(parseLineCommand('งานค้างรายฝ่าย')).toEqual({ type: 'command', dept: '' })
+    expect(parseLineCommand('BK-1028').type).not.toBe('ack')
+  })
+})

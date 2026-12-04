@@ -1,0 +1,36 @@
+import { describe, it, expect } from 'vitest'
+import { parseAckCommand, sameBookingNo, toFsValue, ackPlan, ackHintLine } from './handoffAck.js'
+
+describe('handoffAck (v1.0.1724)', () => {
+  it('parses รับ commands', () => {
+    expect(parseAckCommand('รับ BK1000')).toEqual({ bookingNo: 'BK1000' })
+    expect(parseAckCommand('✋ รับเรื่องแล้ว BK-1028 ครับ')).toEqual({ bookingNo: 'BK-1028' })
+    expect(parseAckCommand('รับเรื่อง SKA0000002')).toEqual({ bookingNo: 'SKA0000002' })
+    expect(parseAckCommand('รับป้าย')).toBe(null)
+    expect(parseAckCommand('รับรถ BK1000 พรุ่งนี้')).toBe(null)
+    expect(parseAckCommand('ลูกค้ารับ BK1000')).toBe(null)
+  })
+  it('matches booking numbers loosely', () => {
+    expect(sameBookingNo('BK-1028', 'bk1028')).toBe(true)
+    expect(sameBookingNo('', '')).toBe(false)
+  })
+  it('encodes nested values', () => {
+    expect(toFsValue({ a: 1, b: [true, 'x'], c: null, d: 1.5 })).toEqual({ mapValue: { fields: {
+      a: { integerValue: '1' }, b: { arrayValue: { values: [{ booleanValue: true }, { stringValue: 'x' }] } }, c: { nullValue: null }, d: { doubleValue: 1.5 } } } })
+  })
+  it('plans an ack only when a pending handoff exists', () => {
+    const now = '2026-12-05T02:00:00Z'
+    expect(ackPlan({ bookingNo: 'BK1' }, 'ก', now).lastHandoff).toBeUndefined()
+    expect(ackPlan({ bookingNo: 'BK1', lastHandoff: { dept: 'finance', at: 'x', ackAt: 'y', ackBy: 'ข' } }, 'ก', now).reply).toMatch(/รับเรื่องไปแล้ว โดย ข/)
+    const p = ackPlan({ id: 'b1', bookingNo: 'BK1', custName: 'สมชาย ใจดี', lastHandoff: { dept: 'finance', at: 'x', by: 'เอ' }, handoffLog: [{ t: 'send', at: 'x' }] }, 'การเงิน', now)
+    expect(p.lastHandoff).toMatchObject({ ackAt: now, ackBy: 'การเงิน', by: 'เอ' })
+    expect(p.handoffLog).toHaveLength(2)
+    expect(p.handoffLog[1]).toMatchObject({ t: 'ack', dept: 'finance', via: 'line' })
+    expect(p.reply).toMatch(/BK1 สมชาย\nแจ้งกลับ เอ แล้ว/)
+    expect(p.notice.link).toBe('/crm/bookings?id=b1')
+  })
+  it('hint line from handoff title', () => {
+    expect(ackHintLine('🏦 งานถึงฝ่ายการเงิน/ไฟแนนซ์: BK1000 สมชาย')).toBe('✋ รับเรื่อง: พิมพ์ "รับ BK1000"')
+    expect(ackHintLine('✋ ฝ่ายการเงินรับเรื่องแล้ว: BK1')).toBe('')
+  })
+})

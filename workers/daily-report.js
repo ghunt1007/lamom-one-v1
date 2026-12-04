@@ -47,7 +47,8 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
-import { handleNotify, userNames, normName as notifyNorm } from './notify.js'
+import { handleNotify, userNames, normName as notifyNorm, notificationWrites } from './notify.js'
+import { parseAckCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
@@ -1084,6 +1085,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(refundAnswer(mine).text.replace(/\n💡 กด[^\n]*$/, '\n💡 กดส่งเอกสาร/โอนคืนได้ที่หน้าคืนเงินในแอป'))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'ack') {
+      // (v1.0.1724) ✋ รับเรื่องจาก LINE — เหมือนกด ✋ รับเรื่องแล้ว ในหน้าใบจอง (เฉพาะคนที่ลงทะเบียน LINE แล้ว/เจ้าของ)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineAckHandoff(env, accessToken, cmd.bookingNo, me?.name || 'เจ้าของ') } catch { reply = '⚠️ บันทึกรับเรื่องไม่สำเร็จ ลองใหม่อีกครั้ง หรือกด ✋ ในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'command') {
       // (v1.0.1702) งานค้างรายฝ่าย (ศูนย์บัญชาการ) — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1275,6 +1284,8 @@ export function myLinkLineText(name, users = []) {
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
+  // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
+  { const a = t.length <= 40 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
@@ -2916,6 +2927,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · รับ BK-1028 — ✋ รับเรื่องที่ถูกแจ้งฝ่าย (แจ้งกลับคนแจ้งให้)',
   '',
   '🏦 ไฟแนนซ์',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
@@ -3054,6 +3066,40 @@ function bookingLinesFor(b, bookings, today) {
   if (p) out.push('   ' + p)
   return out
 }
+// (v1.0.1724) ✋ รับเรื่องจาก LINE: หาใบจองจากเลข → เขียน lastHandoff/handoffLog → แจ้งกลับคนที่แจ้ง (ในแอป + LINE ถ้าลงทะเบียน)
+async function lineAckHandoff(env, accessToken, bookingNo, byName) {
+  const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'salesName', 'lastHandoff', 'handoffLog', 'deleted'])
+  const b = rows.find(x => x && !x.deleted && sameBookingNo(x.bookingNo, bookingNo))
+  if (!b) return `🔍 ไม่พบใบจอง ${bookingNo}`
+  const nowIso = new Date().toISOString()
+  const plan = ackPlan(b, byName, nowIso)
+  if (!plan.lastHandoff) return plan.reply
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const fields = { lastHandoff: toFsValue(plan.lastHandoff), handoffLog: toFsValue(plan.handoffLog) }
+  const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=lastHandoff&updateMask.fieldPaths=handoffLog&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+  })
+  if (!res.ok) return '⚠️ บันทึกรับเรื่องไม่สำเร็จ ลองใหม่อีกครั้ง หรือกด ✋ ในแอป'
+  // แจ้งกลับ: ในแอปถึงคนที่แจ้ง (byUid) · LINE ถึงคนที่แจ้งและเซลส์เจ้าของใบ (ถ้าลงทะเบียน LINE แล้ว) — พลาดได้ ไม่กระทบการรับเรื่อง
+  try {
+    const h = b.lastHandoff || {}
+    if (h.byUid) {
+      const writes = notificationWrites(env.FIREBASE_PROJECT_ID, [h.byUid], { type: 'handoff', ...plan.notice }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20))
+      await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) })
+    }
+    if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+      const want = new Set([h.by, b.salesName].map(notifyNorm).filter(Boolean))
+      want.delete(notifyNorm(byName))
+      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+      const text = [plan.notice.title, plan.notice.body, url ? '👉 ' + url + plan.notice.link : ''].filter(Boolean).join('\n')
+      const sent = new Set()
+      for (const t of targets) if (t?.userId && !sent.has(t.userId) && want.has(notifyNorm(t.name))) { sent.add(t.userId); await pushLine(env, t.userId, text).catch(() => null) }
+    }
+  } catch {}
+  return plan.reply
+}
+
 async function readSalesTarget(env, accessToken, userId) {
   try {
     const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/line_sales_targets/${encodeURIComponent(userId)}`, { headers: { Authorization: `Bearer ${accessToken}` } })

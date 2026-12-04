@@ -6,6 +6,8 @@
 // ตอนนี้แอปยังสร้างฉบับไม่ระบุผู้รับไว้เหมือนเดิม (เจ้าของ/แอดมินเห็น) แล้วเรียก worker นี้ให้สร้างสำเนาถึงทุกคน
 // ในฝ่ายที่เกี่ยวข้อง (ยกเว้นเจ้าของ/แอดมิน ที่เห็นฉบับรวมอยู่แล้ว และคนที่กดส่งเอง) — ไม่ต้องแก้กฎ Firestore
 
+import { ackHintLine } from './handoffAck.js'
+
 export const NOTIFY_ROLES = ['finance', 'hr', 'manager', 'service', 'sales']
 const SKIP_ROLES = ['owner', 'admin']
 const MAX_TARGETS = 50
@@ -45,7 +47,8 @@ export function handoffLineTargets(uids = [], users = [], staff = [], lineTarget
 }
 export function handoffLineText(n, appUrl = '') {
   const base = String(appUrl || '').split(',')[0].trim().replace(/\/$/, '')
-  return [n.title, n.body, base && n.link ? '👉 ' + base + n.link : ''].filter(Boolean).join('\n').slice(0, 1500)
+  // (v1.0.1724) + วิธีรับเรื่องใน LINE ("รับ BK1000")
+  return [n.title, n.body, base && n.link ? '👉 ' + base + n.link : '', ackHintLine(n.title)].filter(Boolean).join('\n').slice(0, 1500)
 }
 
 export function notifyTargets(users = [], staff = [], { roles = [], names = [], exclude = [] } = {}, senderUid = '') {
