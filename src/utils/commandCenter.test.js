@@ -403,3 +403,17 @@ describe('mySentHandoffs (v1.0.1735)', () => {
     expect(l[1].hoursAgo).toBe(28)
   })
 })
+
+describe('deliveryRisks (v1.0.1736)', () => {
+  it('flags near deliveries with unfinished stages', async () => {
+    const { deliveryRisks, deliveryRiskText } = await import('./commandCenter.js')
+    const st = (keys) => ['sales', 'finance', 'stock', 'prep', 'deliver'].map(k => ({ key: k, label: k === 'finance' ? 'ไฟแนนซ์ผ่าน' : k === 'prep' ? 'เตรียมส่งมอบ' : k, dept: k === 'prep' ? 'prep' : 'sales', done: !keys.includes(k), note: k === 'prep' ? 'ขาด: Allocate' : '' }))
+    const r = (id, dd, keys, status = 'รอส่งมอบ') => ({ b: { id, bookingNo: id, custName: 'สมชาย ใจดี', deliveryDate: dd, status }, stages: st(keys) })
+    const l = deliveryRisks([r('A', '2026-12-06', ['finance', 'prep', 'deliver']), r('B', '2026-12-05', ['deliver']), r('C', '2026-12-10', ['prep']), r('D', '2026-12-04', ['prep']), r('E', '2026-12-05', ['prep', 'deliver'])], '2026-12-05')
+    expect(l.map(x => x.b.id)).toEqual(['E', 'A'])
+    const t = deliveryRiskText(l)
+    expect(t).toMatch(/ยังไม่พร้อม 2 คัน/)
+    expect(t).toMatch(/E สมชาย ส่งมอบวันนี้ — ขาด: เตรียมส่งมอบ \(Allocate\)/)
+    expect(t).toMatch(/A สมชาย ส่งมอบพรุ่งนี้ — ขาด: ไฟแนนซ์ผ่าน, เตรียมส่งมอบ/)
+  })
+})
