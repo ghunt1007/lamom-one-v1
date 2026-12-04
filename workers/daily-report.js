@@ -48,7 +48,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
-import { parseAckCommand, parseUrgentCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
+import { parseAckCommand, parseUrgentCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
@@ -79,7 +79,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, handoffMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1118,6 +1118,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(refundAnswer(mine).text.replace(/\n💡 กด[^\n]*$/, '\n💡 กดส่งเอกสาร/โอนคืนได้ที่หน้าคืนเงินในแอป'))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'bkmsg') {
+      // (v1.0.1752) 💬 ข้อความในใบจองจาก LINE — ทีมงานที่ลงทะเบียน LINE/เจ้าของ (เซลส์ได้เฉพาะใบตัวเอง ฝ่ายอื่นได้ทุกใบที่ค้างอยู่)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineBookingMsg(env, accessToken, cmd, me?.name || 'เจ้าของ') } catch { reply = '⚠️ ส่งข้อความไม่สำเร็จ ลองใหม่อีกครั้ง หรือกด 💬 ในใบจองในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'urgent') {
       // (v1.0.1740) 🔥 ตั้ง/ยกเลิกงานด่วนจาก LINE — เจ้าของได้ทุกใบ เซลส์ได้เฉพาะใบของตัวเอง · ตั้งด่วน = แจ้งฝ่ายที่งานค้างอยู่ทันที
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1352,6 +1360,7 @@ export function myLinkLineText(name, users = []) {
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
+  { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
   { const a = t.length <= 340 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
@@ -3011,7 +3020,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '',
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
@@ -3196,6 +3205,37 @@ export async function lineCatalog(env, token) {
   const list = [...CATALOG, ...add.filter(a => a && !a.deleted)].filter(v => !gone.has(v.id)).map(v => over[v.id] ? { ...v, ...pick(over[v.id]) } : v)
   catalogCache = { at: Date.now(), list }
   return list
+}
+
+// (v1.0.1752) 💬 ข้อความในใบจองจาก LINE → handoffLog t:'msg' + แจ้งในแอป/LINE ถึงฝ่ายที่เกี่ยวข้อง เซลส์ และคนแจ้งล่าสุด (ไม่ส่งกลับหาคนพิมพ์)
+export async function lineBookingMsg(env, token, cmd, by) {
+  const rows = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'salesName', 'lastHandoff', 'handoffLog', 'deleted'])
+  const b = rows.find(x => x && !x.deleted && sameBookingNo(x.bookingNo, cmd.bookingNo))
+  if (!b) return `🔍 ไม่พบใบจอง ${cmd.bookingNo}`
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const nowIso = new Date().toISOString()
+  const m = bookingMessage(b, cmd.note, by)
+  const log = Array.isArray(b.handoffLog) ? b.handoffLog.filter(x => x && x.at) : []
+  const handoffLog = [...log, { t: 'msg', dept: b.lastHandoff?.dept || '', at: nowIso, by, note: m.body, via: 'line' }].slice(-20)
+  const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=handoffLog&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { handoffLog: toFsValue(handoffLog) } }) })
+  if (!res.ok) return '⚠️ บันทึกข้อความไม่สำเร็จ ลองใหม่อีกครั้ง'
+  try {
+    const [users, staff, targets] = await Promise.all([
+      runQuery(env, token, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+      runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+      env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+    ])
+    const names = m.names.filter(n => normSalesName(n) !== normSalesName(by))
+    const uids = [...new Set([...notifyTargets(users, staff, { roles: m.roles, names }, ''), ...m.uids])]
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title: m.title, body: m.body, link: m.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) }).catch(() => null)
+    if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+      const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+      const text = clipLine([m.title, m.body, url ? '👉 ' + url + m.link : '', `💬 ตอบกลับ: พิมพ์ "ตอบ ${b.bookingNo} ข้อความ"`].filter(Boolean).join('\n'))
+      const skipMe = new Set(targets.filter(x => normSalesName(x.name) === normSalesName(by)).map(x => x.userId))
+      for (const to of handoffLineTargets(uids, users, staff, targets, names)) if (!skipMe.has(to)) await pushLine(env, to, text).catch(() => null)
+    }
+  } catch {}
+  return `💬 ส่งข้อความในใบจอง ${b.bookingNo} แล้ว`
 }
 
 // (v1.0.1740) 🔥 งานด่วนจาก LINE

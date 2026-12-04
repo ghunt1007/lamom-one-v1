@@ -3,6 +3,13 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 const fsDoc = (id, fields) => ({ document: { name: `projects/p/databases/(default)/documents/x/${id}`, fields } })
 const S = v => ({ stringValue: v })
 describe('LINE urgent (v1.0.1740)', () => {
+  it('booking message from LINE (v1.0.1752)', async () => {
+    const calls = setup()
+    const { lineBookingMsg } = await import('./daily-report.js')
+    expect(await lineBookingMsg({ FIREBASE_PROJECT_ID: 'p' }, 'tok', { bookingNo: 'BK1000', note: 'เอกสารครบ' }, 'ฟ้า')).toBe('💬 ส่งข้อความในใบจอง BK1000 แล้ว')
+    const p = calls.find(c => c.method === 'PATCH')
+    expect(p.body.fields.handoffLog.arrayValue.values[0].mapValue.fields.t.stringValue).toBe('msg')
+  })
   afterEach(() => { vi.unstubAllGlobals() })
   const setup = () => {
     const calls = []

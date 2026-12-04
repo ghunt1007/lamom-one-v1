@@ -46,6 +46,8 @@ export function ackPlan(b, byName, nowIso, note = '') {
 
 // บรรทัดท้ายข้อความ LINE "งานถึงฝ่าย…" — บอกวิธีรับเรื่องใน LINE (ดึงเลขใบจองจากหัวข้อ)
 export function ackHintLine(title) {
+  const c = String(title || '').match(/^💬\s*([A-Za-z]{1,5}[-]?\d{3,})\s/)
+  if (c) return `💬 ตอบกลับ: พิมพ์ "ตอบ ${c[1]} ข้อความ"`
   const m = String(title || '').match(/งานถึงฝ่าย[^:]*:\s*([A-Za-z]{1,5}[-]?\d{3,})/)
   return m ? `✋ รับเรื่อง: พิมพ์ "รับ ${m[1]}" (ต่อท้ายข้อความเพื่อตอบกลับได้)` : ''
 }
@@ -59,4 +61,11 @@ export function parseUrgentCommand(text) {
   if (!m) return null
   const note = String(m[2] || '').trim().slice(0, 300)
   return note ? { bookingNo: m[1], on: true, note } : { bookingNo: m[1], on: true }
+}
+
+// (v1.0.1752) 💬 คุยงานในใบจองจาก LINE: "ตอบ BK1000 เอกสารครบแล้ว" · "💬 BK1000 ลูกค้าขอเลื่อนเป็นเสาร์"
+export function parseBookingMsgCommand(text) {
+  const t = String(text || '').trim()
+  const m = t.match(/^(?:💬\s*|ตอบ\s*|ข้อความ(?:ถึง)?\s*)(?:ใบจอง\s*)?([A-Za-z]{1,5}[-]?\d{3,})[\s:：\-–—]+([\s\S]{2,})$/)
+  return m ? { bookingNo: m[1], note: m[2].trim().slice(0, 300) } : null
 }
