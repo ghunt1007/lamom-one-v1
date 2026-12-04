@@ -35,9 +35,11 @@ export function userNames(u, staff = []) {
   return [dn, dn.split(/\s+/)[0], s.nickname, s.firstName, `${s.firstName || ''}${s.lastName || ''}`].map(normName).filter(Boolean)
 }
 // งาน "แจ้งฝ่าย" ส่งถึง LINE ด้วย: ผู้รับที่ลงทะเบียน LINE กับ LAMOM แล้ว (line_sales_targets) และชื่อตรงกัน
-export function handoffLineTargets(uids = [], users = [], staff = [], lineTargets = []) {
+export function handoffLineTargets(uids = [], users = [], staff = [], lineTargets = [], names = []) {
   const want = new Set()
   for (const u of users) if (uids.includes(u.id)) userNames(u, staff).forEach(n => want.add(n))
+  // (v1.0.1726) ชื่อที่ระบุตรงๆ (ผู้รับผิดชอบฝ่าย/เซลส์) ได้ LINE ด้วย แม้เป็นตำแหน่งแอดมินที่ไม่ได้สำเนาในแอป
+  for (const n of names || []) { const k = normName(n); if (k) want.add(k) }
   const seen = new Set(), out = []
   for (const t of lineTargets || []) {
     if (!t?.userId || seen.has(t.userId)) continue
@@ -112,7 +114,7 @@ export async function handleNotify(body, deps) {
   let line = 0
   if (n.type === 'handoff' && deps.pushLine && deps.lineTargets) {
     try {
-      const to = handoffLineTargets(uids, users, n.names.length ? staff : await deps.runQuery(token, 'staff', ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []), await deps.lineTargets())
+      const to = handoffLineTargets(uids, users, n.names.length ? staff : await deps.runQuery(token, 'staff', ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []), await deps.lineTargets(), n.names.filter(x => { const me = users.find(u => u.id === deps.uid); return !me || !userNames(me, staff).includes(normName(x)) }))
       const text = handoffLineText(n, deps.appUrl)
       for (const u of to) { try { const r = await deps.pushLine(u, text); if (r?.sent) line++ } catch {} }
     } catch {}

@@ -12,7 +12,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
@@ -96,7 +96,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
-            ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งว่าแต่ละขั้นควรเสร็จภายในกี่วัน (ใช้ตัดสินว่าเลยกำหนด)">⚙️ กำหนดเวลา</button>' : ''}
+            ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งผู้รับผิดชอบแต่ละฝ่าย และแต่ละขั้นควรเสร็จภายในกี่วัน">⚙️ ตั้งค่าฝ่าย</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
             <button class="btn btn-secondary btn-sm" id="cc-copy">📋 คัดลอกสรุปส่ง LINE ${dept ? 'ฝ่ายนี้' : 'ทุกฝ่าย'}</button>
           </div>
@@ -180,9 +180,13 @@ export default async function CommandCenterPage(container) {
     const num = (id, val, def) => `<input type="number" min="0" max="365" inputmode="numeric" class="input cc-sla-in" id="${id}" value="${val ?? ''}" placeholder="${def ?? '-'}" style="width:80px;text-align:right">`
     const row = (label, input) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border)"><span style="min-width:0;flex:1;font-size:0.82rem">${escHtml(label)}</span>${input}</div>`
     const { el } = openModal({
-      title: '⚙️ กำหนดเวลาแต่ละขั้น', size: 'md',
-      body: `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">ใส่จำนวนวัน · เว้นว่าง = ใช้ค่าเริ่มต้น (ตัวเลขจาง) · ใบที่เกินกำหนดจะขึ้นสีแดงในศูนย์บัญชาการ หน้าเตรียมส่งมอบ และ LINE 09:00</div>
-        <div style="font-weight:700;margin:6px 0 2px">🛰️ ขั้นงานหลัก</div>
+      title: '⚙️ ผู้รับผิดชอบ & กำหนดเวลา', size: 'md',
+      body: `
+        <div style="font-weight:700;margin:6px 0 2px">👥 ผู้รับผิดชอบแต่ละฝ่าย</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">ชื่อพนักงาน (คั่นด้วย ,) ให้ตรงกับชื่อในแอป/ที่ลงทะเบียน LINE — ได้รับ 📣 แจ้งฝ่าย (ในแอป + LINE) และคิวงานฝ่ายใน LINE 09:00 · การเงิน/ผู้จัดการได้ตามตำแหน่งอยู่แล้ว</div>
+        ${Object.entries(DEPTS).filter(([k]) => k !== 'sales').map(([k, d]) => `<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap"><span style="flex:0 0 150px;font-size:0.82rem">${d.icon} ${escHtml(d.label)}</span><input class="input" id="own-${k}" value="${escHtml(parseOwnerNames(cfg?.owners?.[k]).join(', '))}" placeholder="เช่น ${k === 'admin' ? 'น้องเอ' : k === 'registration' ? 'พี่บี' : 'ชื่อพนักงาน'}" style="flex:1 1 160px;min-width:0"></div>`).join('')}
+        <div style="font-weight:700;margin:12px 0 2px">🛰️ ขั้นงานหลัก</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">ใส่จำนวนวัน · เว้นว่าง = ใช้ค่าเริ่มต้น (ตัวเลขจาง) · ใบที่เกินกำหนดจะขึ้นสีแดงในศูนย์บัญชาการ หน้าเตรียมส่งมอบ และ LINE 09:00</div>
         ${CC_SLA_FIELDS.map(f => row(f.label, num('sla-' + f.k, cfg?.sla?.[f.k] ?? (cur[f.k] !== CC_SLA_DEFAULT[f.k] ? cur[f.k] : ''), CC_SLA_DEFAULT[f.k]))).join('')}
         <div style="font-weight:700;margin:10px 0 2px">🧰 เตรียมส่งมอบ — ต้องเสร็จก่อนวันส่งมอบกี่วัน</div>
         ${PREP_STEPS.map(st => row(st.label, num('prep-' + st.f, cfg?.prep?.[st.f] ?? '', PREP_DEFAULT_DUE[st.f]))).join('')}
@@ -195,6 +199,7 @@ export default async function CommandCenterPage(container) {
           sla: Object.fromEntries(CC_SLA_FIELDS.map(f => [f.k, v('sla-' + f.k)])),
           prep: Object.fromEntries(PREP_STEPS.map(st => [st.f, v('prep-' + st.f)])),
           after: Object.fromEntries(AFTER_STEPS.map(st => [st.f, v('after-' + st.f)])),
+          owners: Object.fromEntries(Object.keys(DEPTS).filter(k => k !== 'sales').map(k => [k, parseOwnerNames(el.querySelector('#own-' + k)?.value || '')])),
         }
         try { await saveCommandSla(next) } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
         showToast('💾 บันทึกกำหนดเวลาแล้ว', 'success')

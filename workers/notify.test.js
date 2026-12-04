@@ -100,3 +100,10 @@ describe('handoff → LINE (v1.0.1718)', () => {
     expect(pushed).toHaveLength(0)
   })
 })
+
+describe('handoffLineTargets names (v1.0.1726)', () => {
+  it('adds LINE targets for explicitly named people', async () => {
+    const { handoffLineTargets } = await import('./notify.js')
+    expect(handoffLineTargets([], [], [], [{ name: 'น้องเอ', userId: 'U1' }, { name: 'อื่น', userId: 'U2' }], ['น้อง เอ'])).toEqual(['U1'])
+  })
+})

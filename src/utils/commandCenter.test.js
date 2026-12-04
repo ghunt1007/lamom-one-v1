@@ -282,3 +282,17 @@ describe('command SLA (v1.0.1725)', () => {
     expect('dueAfter' in AFTER_STEPS.find(s => s.f === 'customerNotified')).toBe(false)
   })
 })
+
+import { handoffTarget, deptsFor, deptOwners } from './commandCenter.js'
+describe('dept owners (v1.0.1726)', () => {
+  it('named owners get handoffs and morning queues', () => {
+    applyCommandSla({ owners: { admin: 'น้องเอ, พี่บี', registration: ['คุณซี'], bogus: 'x' } })
+    expect(deptOwners()).toEqual({ admin: ['น้องเอ', 'พี่บี'], registration: ['คุณซี'] })
+    expect(handoffTarget('admin', { salesName: 'เซลส์ หนึ่ง' })).toEqual({ roles: [], names: ['เซลส์ หนึ่ง', 'น้องเอ', 'พี่บี'] })
+    expect(deptsFor('sales', ['ซี'])).toEqual(['registration'])
+    expect(deptsFor('finance', ['น้องเอ'])).toEqual(['admin', 'finance'])
+    expect(deptsFor(undefined, [])).toEqual([])
+    applyCommandSla({})
+    expect(deptOwners()).toEqual({})
+  })
+})
