@@ -44,7 +44,7 @@ import { renderSheetGrid, deferWhileEditing } from './bookingSheetGrid.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { portalFormText, portalStatusLabel } from '../../utils/deepalPortal.js'
-import { stagesInContext, DEPTS, lastHandoffFor, handoffHistory } from '../../utils/commandCenter.js'
+import { stagesInContext, DEPTS, lastHandoffFor, handoffHistory, ACK_QUICK_NOTES } from '../../utils/commandCenter.js'
 import { openHandoffModal, handoffStatusText, ackHandoff, openBookingMessage } from '../../utils/handoffModal.js'
 
 // ── แบรนด์หลักที่ตัวแทนขาย (ตาม LAMOM V8 — S.K. Bangbuathong) ──────────────
@@ -1657,7 +1657,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-ack-note')?.addEventListener('click', () => {
       const { el } = openModal({
         title: '💬 รับเรื่อง + ตอบกลับ', size: 'sm',
-        body: '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px">ข้อความถึงคนที่แจ้ง' + (b.lastHandoff?.by ? ' (' + escHtml(b.lastHandoff.by) + ')' : '') + ' และเซลส์เจ้าของใบ — ในแอป + LINE</div><textarea class="input" id="ack-note" rows="3" maxlength="300" placeholder="เช่น ขอสลิปเงินเดือน 3 เดือนเพิ่ม / รถเข้าวันศุกร์"></textarea>',
+        body: '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px">ข้อความถึงคนที่แจ้ง' + (b.lastHandoff?.by ? ' (' + escHtml(b.lastHandoff.by) + ')' : '') + ' และเซลส์เจ้าของใบ — ในแอป + LINE</div><textarea class="input" id="ack-note" rows="3" maxlength="300" placeholder="เช่น ขอสลิปเงินเดือน 3 เดือนเพิ่ม / รถเข้าวันศุกร์"></textarea>' + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + ACK_QUICK_NOTES.map(n => '<button type="button" class="btn btn-ghost btn-xs ack-quick" style="padding:2px 8px;font-size:0.74rem;border:1px solid var(--border);border-radius:999px">' + escHtml(n) + '</button>').join('') + '</div>',
         confirmText: '✋ รับเรื่อง + ส่ง',
         onConfirm: async () => {
           const note = el.querySelector('#ack-note').value.trim()
@@ -1667,6 +1667,7 @@ export default async function BookingsPage(container) {
         },
       })
       setTimeout(() => el.querySelector('#ack-note')?.focus(), 50)
+      el.querySelectorAll('.ack-quick').forEach(q => q.addEventListener('click', () => { const ta = el.querySelector('#ack-note'); const v = ta.value.trim(), n = q.textContent.trim(); if (!v.includes(n)) ta.value = v ? v + ' · ' + n : n; ta.focus() }))
     })
     // (v1.0.1739) 🔥 งานด่วน — ขึ้นบนสุดในศูนย์บัญชาการ/คิวฝ่าย
     document.getElementById('bk-urgent')?.addEventListener('click', async () => {
