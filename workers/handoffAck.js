@@ -63,6 +63,15 @@ export function parseUrgentCommand(text) {
   return note ? { bookingNo: m[1], on: true, note } : { bookingNo: m[1], on: true }
 }
 
+// (v1.0.1766) 📣 แจ้งฝ่ายจาก LINE (ไม่ใช่งานด่วน): "แจ้งฝ่าย BK1000 เอกสารครบแล้ว" → แจ้งฝ่ายที่งานค้างอยู่ตอนนี้
+export function parsePlainHandoffCommand(text) {
+  const t = String(text || '').trim()
+  const m = t.match(/^(?:📣\s*)?แจ้ง(?:ฝ่าย|งาน)?\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})(?:[\s:：\-–—]+([\s\S]+))?$/)
+  if (!m) return null
+  const note = String(m[2] || '').trim().slice(0, 300)
+  return note ? { bookingNo: m[1], on: true, plain: true, note } : { bookingNo: m[1], on: true, plain: true }
+}
+
 // (v1.0.1752) 💬 คุยงานในใบจองจาก LINE: "ตอบ BK1000 เอกสารครบแล้ว" · "💬 BK1000 ลูกค้าขอเลื่อนเป็นเสาร์"
 export function parseBookingMsgCommand(text) {
   const t = String(text || '').trim()

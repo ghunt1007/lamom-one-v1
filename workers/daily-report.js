@@ -48,7 +48,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
-import { parseAckCommand, parseUrgentCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
+import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
@@ -1364,6 +1364,7 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  { const u = t.length <= 340 ? parsePlainHandoffCommand(t) : null; if (u) return { type: 'urgent', ...u } }
   { const a = t.length <= 340 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
@@ -3025,7 +3026,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง · วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · แจ้งฝ่าย BK-1028 <ข้อความ> — 📣 แจ้งฝ่ายที่งานค้างอยู่ · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง · วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
@@ -3249,7 +3250,7 @@ export async function lineUrgent(env, token, cmd, { isOwner, name }) {
   const all = await runQuery(env, token, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
   const b = all.find(x => x && !x.deleted && sameBookingNo(x.bookingNo, cmd.bookingNo))
   if (!b) return `🔍 ไม่พบใบจอง ${cmd.bookingNo}`
-  if (!isOwner && normSalesName(b.salesName) !== normSalesName(name)) return `🔒 ${b.bookingNo} ไม่ใช่ใบจองของคุณ — ตั้งงานด่วนได้เฉพาะใบของตัวเอง`
+  if (!isOwner && normSalesName(b.salesName) !== normSalesName(name)) return `🔒 ${b.bookingNo} ไม่ใช่ใบจองของคุณ — ${cmd.plain ? 'แจ้งฝ่าย' : 'ตั้งงานด่วน'}ได้เฉพาะใบของตัวเอง`
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
   const patch = async (fields) => {
@@ -3258,15 +3259,18 @@ export async function lineUrgent(env, token, cmd, { isOwner, name }) {
     if (!res.ok) throw new Error('patch ' + res.status)
   }
   if (!cmd.on) { await patch({ ccUrgent: false }); return `ยกเลิกงานด่วน ${b.bookingNo} ${first} แล้ว` }
-  b.ccUrgent = true
+  const plain = !!cmd.plain
+  if (!plain) b.ccUrgent = true
   const today = todayBangkok()
   const row = commandRows(all, { today }).find(r => r.b.id === b.id)
   const by = name || 'เจ้าของ'
+  if (!row && plain) return `✅ ${b.bookingNo} ${first} ครบทุกขั้นแล้ว ไม่มีฝ่ายที่ต้องแจ้ง`
   if (!row) { await patch({ ccUrgent: true }); return `🔥 ตั้ง ${b.bookingNo} ${first} เป็นงานด่วนแล้ว (ใบนี้ครบทุกขั้นแล้ว ไม่มีฝ่ายให้แจ้ง)` }
   const nowIso = new Date().toISOString()
-  const lastHandoff = { dept: row.dept, at: nowIso, by, note: cmd.note || 'งานด่วน' }
+  const lastHandoff = { dept: row.dept, at: nowIso, by, note: cmd.note || (plain ? '' : 'งานด่วน') }
   const log = Array.isArray(b.handoffLog) ? b.handoffLog.filter(x => x && x.at) : []
-  await patch({ ccUrgent: true, lastHandoff, handoffLog: [...log, { t: 'send', dept: row.dept, at: nowIso, by, note: '🔥 ' + (cmd.note || 'งานด่วน'), via: 'line' }].slice(-20) })
+  const entry = { t: 'send', dept: row.dept, at: nowIso, by, note: plain ? (cmd.note || '') : '🔥 ' + (cmd.note || 'งานด่วน'), via: 'line' }
+  await patch({ ...(plain ? {} : { ccUrgent: true }), lastHandoff, handoffLog: [...log, entry].slice(-20) })
   const msg = handoffMessage(row, cmd.note || '')
   const tg = handoffTarget(row.dept, b)
   try {
@@ -3286,6 +3290,7 @@ export async function lineUrgent(env, token, cmd, { isOwner, name }) {
       for (const to of handoffLineTargets(uids, users, staff, targets, names)) if (!skipMe.has(to)) await pushLine(env, to, text).catch(() => null)
     }
   } catch {}
+  if (plain) return `📣 แจ้งฝ่าย${CC_DEPTS[row.dept]?.label || row.dept}แล้ว: ${b.bookingNo} ${first} (${row.current.label})`
   return `🔥 ตั้ง ${b.bookingNo} ${first} เป็นงานด่วนแล้ว — แจ้งฝ่าย${CC_DEPTS[row.dept]?.label || row.dept}แล้ว (${row.current.label})`
 }
 
