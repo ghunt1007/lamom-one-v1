@@ -45,3 +45,14 @@ describe('handoffAck (v1.0.1724)', () => {
     expect(p.reply).toMatch(/💬 ขอสลิป\nแจ้งกลับ เอ แล้ว/)
   })
 })
+
+describe('parseUrgentCommand (v1.0.1740)', async () => {
+  const { parseUrgentCommand } = await import('./handoffAck.js')
+  it('parses', () => {
+    expect(parseUrgentCommand('ด่วน BK1000 ลูกค้าขอรับรถวันศุกร์')).toEqual({ bookingNo: 'BK1000', on: true, note: 'ลูกค้าขอรับรถวันศุกร์' })
+    expect(parseUrgentCommand('🔥 BK-1028')).toEqual({ bookingNo: 'BK-1028', on: true })
+    expect(parseUrgentCommand('ยกเลิกด่วน BK1000')).toEqual({ bookingNo: 'BK1000', on: false })
+    expect(parseUrgentCommand('ด่วนมาก')).toBe(null)
+    expect(parseUrgentCommand('งานด่วนมีอะไร')).toBe(null)
+  })
+})
