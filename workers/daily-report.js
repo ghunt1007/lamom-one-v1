@@ -47,7 +47,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
-import { handleNotify, userNames, normName as notifyNorm, notificationWrites } from './notify.js'
+import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead } from './leadAlert.js'
@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla } from '../src/utils/commandCenter.js'
+import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -246,6 +246,7 @@ export default {
         await runApptRemindJob(e2, tok).catch(() => null)
         await runServiceDueJob(e2, tok).catch(() => null)
         await runJobReadyJob(e2, tok).catch(() => null)
+        await runCcAutoHandoffJob(e2, tok).catch(() => null)
       })())
       return
     }
@@ -3107,14 +3108,68 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName) {
 }
 
 // (v1.0.1725) กำหนดเวลาแต่ละขั้นที่เจ้าของตั้งไว้ในแอป (settings/command_sla) — แคช 60 วิ · อ่านไม่ได้ = ค่าเริ่มต้น
-let slaCache = { at: 0 }
+let slaCache = { at: 0, cfg: {} }
 export async function loadCommandSlaFor(env, accessToken) {
-  if (Date.now() - slaCache.at < 60000) return
-  slaCache = { at: Date.now() }
+  if (Date.now() - slaCache.at < 60000) return slaCache.cfg
+  slaCache = { at: Date.now(), cfg: {} }
   try {
     const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/command_sla`, { headers: { Authorization: `Bearer ${accessToken}` } })
-    applyCommandSla(res.ok ? docToObject(await res.json()) : {})
-  } catch { applyCommandSla({}) }
+    slaCache.cfg = res.ok ? docToObject(await res.json()) : {}
+  } catch { slaCache.cfg = {} }
+  applyCommandSla(slaCache.cfg)
+  return slaCache.cfg
+}
+
+// (v1.0.1731) 🔁 ส่งต่อฝ่ายถัดไปอัตโนมัติ (cron ทุก 10 นาที, 08:00–20:00) — เปิดสวิตช์ที่ ⚙️ ตั้งค่าฝ่าย (settings/command_sla.autoHandoff)
+// ใบที่ขยับเข้าฝ่ายใหม่ → แจ้งในแอป + LINE ถึงคนในฝ่าย (1 ข้อความต่อฝ่าย, ฝ่ายขายแยกรายเซลส์) และจด lastHandoff ให้กด ✋ รับเรื่องได้
+const CC_AUTO_FIELDS = [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'submitDate', 'approveDate', 'stepDates', 'ccStage', 'lastHandoff', 'handoffLog'])]
+export async function runCcAutoHandoffJob(env, token) {
+  if (!token || !autoHandoffHour()) return null
+  const cfg = await loadCommandSlaFor(env, token)
+  if (!cfg?.autoHandoff) return null
+  const bookings = await runQuery(env, token, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
+  const { moved, init, cleared } = stageTransitions(bookings, todayBangkok())
+  if (!moved.length && !init.length && !cleared.length) return { moved: 0 }
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const commit = writes => fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) })
+  const nowIso = new Date().toISOString()
+  let notified = 0
+  if (moved.length) {
+    try {
+      const [users, staff, targets] = await Promise.all([
+        runQuery(env, token, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+        runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+        env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+      ])
+      const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+      // ฝ่ายขาย: แยกข้อความรายเซลส์ (เห็นเฉพาะลูกค้าตัวเอง)
+      const groups = []
+      for (const g of autoHandoffMessages(moved.filter(m => m.row.dept !== 'sales'))) groups.push({ msg: g, t: handoffTarget(g.dept, {}) })
+      const bySeller = {}
+      for (const m of moved.filter(x => x.row.dept === 'sales')) { const n = String(m.b.salesName || '').trim(); if (n) (bySeller[n] || (bySeller[n] = [])).push(m) }
+      for (const [n, list] of Object.entries(bySeller)) for (const g of autoHandoffMessages(list)) groups.push({ msg: g, t: { roles: [], names: [n] } })
+      for (const { msg, t } of groups) {
+        const uids = notifyTargets(users, staff, t, '')
+        if (uids.length) { await commit(notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20))).catch(() => null); notified += uids.length }
+        if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+          const text = clipLine([msg.title, msg.body, url ? '👉 ' + url + msg.link : ''].filter(Boolean).join('\n'))
+          for (const to of handoffLineTargets(uids, users, staff, targets, t.names)) await pushLine(env, to, text).catch(() => null)
+        }
+      }
+    } catch {}
+  }
+  const name = id => `${base.replace('https://firestore.googleapis.com/v1/', '')}/bookings/${id}`
+  const writes = [
+    ...moved.map(m => {
+      const lastHandoff = { dept: m.row.dept, at: nowIso, by: 'ระบบ (อัตโนมัติ)', auto: true }
+      const log = Array.isArray(m.b.handoffLog) ? m.b.handoffLog.filter(x => x && x.at) : []
+      const handoffLog = [...log, { t: 'send', dept: m.row.dept, at: nowIso, by: 'ระบบ', note: 'ส่งต่ออัตโนมัติ' }].slice(-20)
+      return { update: { name: name(m.b.id), fields: { ccStage: toFsValue(m.key), lastHandoff: toFsValue(lastHandoff), handoffLog: toFsValue(handoffLog) } }, updateMask: { fieldPaths: ['ccStage', 'lastHandoff', 'handoffLog'] }, currentDocument: { exists: true } }
+    }),
+    ...[...init, ...cleared].map(x => ({ update: { name: name(x.b.id), fields: { ccStage: toFsValue(x.key) } }, updateMask: { fieldPaths: ['ccStage'] }, currentDocument: { exists: true } })),
+  ]
+  for (let i = 0; i < writes.length; i += 200) await commit(writes.slice(i, i + 200)).catch(() => null)
+  return { moved: moved.length, init: init.length, cleared: cleared.length, notified }
 }
 
 async function readSalesTarget(env, accessToken, userId) {
