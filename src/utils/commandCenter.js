@@ -166,13 +166,16 @@ export function deptBriefText(rows = [], dept, { today = '', max = 25 } = {}) {
 }
 
 // (v1.0.1702) บรรทัดสรุปในข้อความ LINE 09:00 ของเจ้าของ: งานค้างรายฝ่าย + ลิงก์ศูนย์บัญชาการ
-export function commandMorningLine(bookings = [], today, appUrl = '') {
+// (v1.0.1728) logs = delivery_forecast_log ล่าสุด → ใส่ ▲▼ เทียบสัปดาห์ก่อน (ไม่มีภาพเก็บไว้ = ไม่ใส่)
+export function commandMorningLine(bookings = [], today, appUrl = '', logs = null) {
   const rows = commandRows(bookings, { today })
   if (!rows.length) return ''
   const c = deptCounts(rows)
+  const prev = logs ? prevDeptCounts(logs, today) : null
+  const tm = (now, before) => { const m = prev ? trendMark(now, before) : ''; return m && m !== '=' ? ' ' + m : '' }
   const parts = Object.entries(c).filter(([, v]) => v.n).sort((a, b) => b[1].n - a[1].n)
-    .map(([k, v]) => `${DEPTS[k].icon} ${DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`)
-  return `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${parts.join(' · ')}${appUrl ? `
+    .map(([k, v]) => `${DEPTS[k].icon} ${DEPTS[k].label} ${v.n}${tm(v.n, prev?.counts[k])}${v.late ? ` (⚠️${v.late})` : ''}`)
+  return `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ${prev ? `${tm(rows.length, prev.counts.total) || ' ='} จาก${prev.weekAgo ? 'สัปดาห์ก่อน' : 'ภาพล่าสุด'}` : ''}: ${parts.join(' · ')}${appUrl ? `
 👉 ${String(appUrl).replace(/\/$/, '')}/crm/command` : ''}`
 }
 
