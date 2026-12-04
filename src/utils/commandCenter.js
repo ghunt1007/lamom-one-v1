@@ -388,7 +388,7 @@ export function handoffHistory(b = {}) {
   }
   return log.sort((a, b2) => String(b2.at).localeCompare(String(a.at))).map(x => {
     const d = DEPTS[x.dept] || { icon: '📣', label: x.dept || '' }
-    return { ...x, when: whenTh(x.at), text: x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}${x.note ? ': 💬 ' + x.note : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
+    return { ...x, when: whenTh(x.at), text: x.t === 'msg' ? `💬 ${x.by || 'ทีมงาน'}: ${x.note || ''}` : x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}${x.note ? ': 💬 ' + x.note : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
   })
 }
 
@@ -602,4 +602,19 @@ export function morningHuddleText(bookings = [], today, { now = Date.now(), max 
   if (parts.length) out.push(`🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${parts.join(' · ')}`)
   if (pend.length) out.push(`⏳ แจ้งฝ่ายแล้วยังไม่มีคนรับ ${pend.length} ใบ: ${pend.slice(0, max).map(r => `${r.b.bookingNo || '-'} (${DEPTS[r.dept]?.label || r.dept})`).join(', ')}`)
   return out.join('\n')
+}
+
+// (v1.0.1751) 💬 ข้อความในใบจอง — คุยงานต่อกันได้ในใบเดียว (เซลส์ ↔ ฝ่ายที่รับงาน) · เก็บใน handoffLog เป็น t:'msg'
+// ผู้รับ = ฝ่ายที่งานค้างอยู่/ที่แจ้งล่าสุด + เซลส์เจ้าของใบ + คนที่แจ้งล่าสุด (ระบบไม่ส่งกลับหาคนพิมพ์เอง)
+export function bookingMessage(b = {}, note = '', by = '', dept = '') {
+  const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
+  const d = dept || b.lastHandoff?.dept || ''
+  const t = d ? handoffTarget(d, b) : { roles: [], names: b.salesName ? [String(b.salesName).trim()] : [] }
+  return {
+    title: `💬 ${b.bookingNo || ''} ${first}: ข้อความจาก${by ? ' ' + by : 'ทีมงาน'}`.replace(/\s+/g, ' ').trim(),
+    body: String(note || '').trim().slice(0, 300),
+    link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''),
+    roles: t.roles || [], names: [...new Set([...(t.names || []), ...(b.salesName ? [String(b.salesName).trim()] : [])])],
+    uids: b.lastHandoff?.byUid ? [b.lastHandoff.byUid] : [],
+  }
 }
