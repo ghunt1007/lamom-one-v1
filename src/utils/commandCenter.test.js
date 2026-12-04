@@ -521,3 +521,14 @@ describe('ccDayText (v1.0.1757)', () => {
     expect(ccDayText([{ handoffLog: [{ t: 'send', dept: 'stock', at: '2026-12-03T23:30:00Z' }] }], '2026-12-04')).toContain('แจ้งฝ่าย 1')
   })
 })
+
+describe('ccGuideText (v1.0.1758)', () => {
+  it('lists LINE commands and app link', async () => {
+    const { ccGuideText } = await import('./commandCenter.js')
+    const t = ccGuideText('https://x.dev/')
+    expect(t).toContain('https://x.dev/crm/command')
+    expect(t).toContain('รับ BK1234')
+    expect(t).toContain('ด่วน BK1234')
+    expect(ccGuideText()).not.toContain('/crm/command')
+  })
+})
