@@ -49,24 +49,26 @@ export function openHandoffModal(r, { onDone } = {}) {
 export function handoffStatusText(h) {
   if (!h) return ''
   return `📣 แจ้งแล้ว ${thaiWhen(h.at)}${h.by ? ' โดย ' + h.by : ''}` +
-    (h.ackAt ? ` · ✋ รับเรื่องแล้ว${h.ackBy ? ' โดย ' + h.ackBy : ''} ${thaiWhen(h.ackAt)}` : ' · ⏳ ยังไม่มีคนรับเรื่อง')
+    (h.ackAt ? ` · ✋ รับเรื่องแล้ว${h.ackBy ? ' โดย ' + h.ackBy : ''} ${thaiWhen(h.ackAt)}${h.ackNote ? ' · 💬 ' + h.ackNote : ''}` : ' · ⏳ ยังไม่มีคนรับเรื่อง')
 }
 
 // ✋ รับเรื่องแล้ว — คนในฝ่ายกดยืนยันว่าเห็นงานแล้ว · แจ้งกลับถึงคนที่แจ้ง (ถ้ารู้ uid)
-export async function ackHandoff(b) {
+// (v1.0.1734) note = ตอบกลับถึงคนที่แจ้ง (ไม่บังคับ) เช่น "ขอสลิปเงินเดือนเพิ่ม"
+export async function ackHandoff(b, note = '') {
   const h = b?.lastHandoff
   if (!h || h.ackAt) return false
   const me = getState('user')
   const ackBy = me?.displayName || me?.email?.split('@')[0] || ''
-  const lastHandoff = { ...h, ackAt: new Date().toISOString(), ackBy }
-  const handoffLog = appendHandoffLog(b.handoffLog, { t: 'ack', dept: h.dept, at: lastHandoff.ackAt, by: ackBy })
+  note = String(note || '').trim().slice(0, 300)
+  const lastHandoff = { ...h, ackAt: new Date().toISOString(), ackBy, ...(note ? { ackNote: note } : {}) }
+  const handoffLog = appendHandoffLog(b.handoffLog, { t: 'ack', dept: h.dept, at: lastHandoff.ackAt, by: ackBy, ...(note ? { note } : {}) })
   await updateDocData('bookings', b.id, { lastHandoff, handoffLog })
   b.lastHandoff = lastHandoff
   b.handoffLog = handoffLog
   const d = DEPTS[h.dept] || { icon: '✋', label: h.dept }
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
-  notifyTeam({ type: 'handoff', title: `✋ ฝ่าย${d.label}รับเรื่องแล้ว: ${b.bookingNo || ''} ${first}`.trim(), body: ackBy ? 'โดย ' + ackBy : '',
+  notifyTeam({ type: 'handoff', title: `✋ ฝ่าย${d.label}รับเรื่องแล้ว: ${b.bookingNo || ''} ${first}`.trim(), body: [ackBy ? 'โดย ' + ackBy : '', note ? '💬 ' + note : ''].filter(Boolean).join('\n'),
     link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''), uids: h.byUid ? [h.byUid] : [], names: b.salesName ? [String(b.salesName).trim()] : [] }).catch(() => {})
-  showToast('✋ บันทึกว่ารับเรื่องแล้ว', 'success')
+  showToast(note ? '✋ รับเรื่องแล้ว — ส่งข้อความตอบกลับแล้ว' : '✋ บันทึกว่ารับเรื่องแล้ว', 'success')
   return true
 }

@@ -1096,7 +1096,7 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
-        try { reply = await lineAckHandoff(env, accessToken, cmd.bookingNo, me?.name || 'เจ้าของ') } catch { reply = '⚠️ บันทึกรับเรื่องไม่สำเร็จ ลองใหม่อีกครั้ง หรือกด ✋ ในแอป' }
+        try { reply = await lineAckHandoff(env, accessToken, cmd.bookingNo, me?.name || 'เจ้าของ', cmd.note || '') } catch { reply = '⚠️ บันทึกรับเรื่องไม่สำเร็จ ลองใหม่อีกครั้ง หรือกด ✋ ในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'command') {
       // (v1.0.1702) งานค้างรายฝ่าย (ศูนย์บัญชาการ) — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
@@ -1302,7 +1302,7 @@ export function myLinkLineText(name, users = []) {
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
-  { const a = t.length <= 40 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo } }
+  { const a = t.length <= 340 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
@@ -3090,12 +3090,12 @@ function bookingLinesFor(b, bookings, today) {
   return out
 }
 // (v1.0.1724) ✋ รับเรื่องจาก LINE: หาใบจองจากเลข → เขียน lastHandoff/handoffLog → แจ้งกลับคนที่แจ้ง (ในแอป + LINE ถ้าลงทะเบียน)
-async function lineAckHandoff(env, accessToken, bookingNo, byName) {
+async function lineAckHandoff(env, accessToken, bookingNo, byName, note = '') {
   const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'salesName', 'lastHandoff', 'handoffLog', 'deleted'])
   const b = rows.find(x => x && !x.deleted && sameBookingNo(x.bookingNo, bookingNo))
   if (!b) return `🔍 ไม่พบใบจอง ${bookingNo}`
   const nowIso = new Date().toISOString()
-  const plan = ackPlan(b, byName, nowIso)
+  const plan = ackPlan(b, byName, nowIso, note)
   if (!plan.lastHandoff) return plan.reply
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const fields = { lastHandoff: toFsValue(plan.lastHandoff), handoffLog: toFsValue(plan.handoffLog) }

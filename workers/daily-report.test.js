@@ -2346,3 +2346,10 @@ describe('LINE command-center questions (v1.0.1732)', () => {
     expect(parseLineCommand('งานค้างฝ่ายการเงิน')).toEqual({ type: 'command', dept: 'finance' })
   })
 })
+
+describe('LINE ack with reply (v1.0.1734)', () => {
+  it('keeps the note', () => {
+    expect(parseLineCommand('รับ BK1000 ขอสลิปเงินเดือน 3 เดือนเพิ่มครับ')).toEqual({ type: 'ack', bookingNo: 'BK1000', note: 'ขอสลิปเงินเดือน 3 เดือนเพิ่มครับ' })
+    expect(parseLineCommand('รับ BK1000')).toEqual({ type: 'ack', bookingNo: 'BK1000' })
+  })
+})
