@@ -10,7 +10,7 @@ import { mentionedCustomers } from './aiActions.js'
 import { bookingNextStep } from './bookingNext.js'
 import { formatDate } from './format.js'
 import { portalStatusLabel } from './deepalPortal.js'
-import { currentStageFor } from './commandCenter.js'
+import { currentStageFor, DEPTS } from './commandCenter.js'
 
 const STAGE_TH = { lead: 'Lead', pp: 'Prospect (กำลังคุย)', booking: 'จองแล้ว', delivered: 'ส่งมอบแล้ว' }
 const TEMP_TH = { hot: 'ร้อน (พร้อมซื้อ)', warm: 'อุ่น', cold: 'เย็น' }
@@ -76,6 +76,9 @@ function bookingLine(b, today, all = []) {
   else if (b.dmsBooked === 'Y') parts.push('คีย์ระบบแบรนด์ (DMS) แล้ว')
   if (b.salesName) parts.push(`เซลส์ ${b.salesName}`)
   try { const st = currentStageFor(b, all.length ? all : [b], today); if (st) parts.push(`ค้างที่ฝ่าย${st.deptLabel}: ${st.label}${st.note ? ' (' + st.note + ')' : ''}${st.late ? ' ⚠️เลยกำหนด' : ''}`) } catch {}
+  // (v1.0.1771) สถานะประสานงานล่าสุด — ให้ LAMI ตอบ "ใบนี้แจ้งฝ่ายหรือยัง / ฝ่ายรับเรื่องหรือยัง" ได้
+  { const h = b.lastHandoff; const d = h?.at ? DEPTS[h.dept]?.label || h.dept : ''; if (d) parts.push(`แจ้งฝ่าย${d}แล้ว ${thaiDate(((t) => isNaN(t) ? '' : new Date(t + 7 * 3600000).toISOString().slice(0, 10))(Date.parse(h.at)))}${h.by ? ' โดย ' + h.by : ''}${h.ackAt ? ` · ฝ่ายรับเรื่องแล้ว${h.ackBy ? ' (' + h.ackBy + ')' : ''}${h.ackNote ? ' ตอบว่า "' + h.ackNote + '"' : ''}` : ' · ยังไม่มีคนรับเรื่อง'}`) }
+  if (b.ccUrgent) parts.push('🔥 งานด่วน')
   const next = bookingNextStep(b, today)
   if (next) parts.push(`ขั้นต่อไป: ${next.text}`)
   return parts.join(' · ')

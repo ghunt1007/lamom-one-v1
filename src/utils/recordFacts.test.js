@@ -59,3 +59,14 @@ describe('recordFacts: stuck department (v1.0.1708)', () => {
     expect(text).toContain('⚠️เลยกำหนด')
   })
 })
+
+describe('recordFacts: handoff status (v1.0.1771)', () => {
+  it('says whether the dept acked', () => {
+    const bks = [{ id: 'x1', bookingNo: 'SKT9002', custName: 'วันดี มีสุข', phone: '0811111111', model: 'S05', status: 'รอผลไฟแนนซ์', bookingDate: '2026-10-01', ccUrgent: true,
+      lastHandoff: { dept: 'finance', at: '2026-11-02T18:30:00Z', by: 'เอ', ackAt: '2026-11-03T02:00:00Z', ackBy: 'ฟ้า', ackNote: 'ขอสลิปเพิ่ม' } }]
+    const text = Object.values(recordFacts('ใบจอง SKT9002 ถึงไหนแล้ว', { bookings: bks }, '2026-11-03'))[0]
+    expect(text).toContain('แจ้งฝ่ายการเงิน/ไฟแนนซ์แล้ว')
+    expect(text).toContain('ฝ่ายรับเรื่องแล้ว (ฟ้า) ตอบว่า "ขอสลิปเพิ่ม"')
+    expect(text).toContain('🔥 งานด่วน')
+  })
+})
