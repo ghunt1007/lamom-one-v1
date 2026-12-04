@@ -175,7 +175,7 @@ export default async function CommandCenterPage(container) {
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">ลำดับงาน: ข้อมูลครบ → คีย์ระบบแบรนด์ → ไฟแนนซ์/ซื้อสด → ผูกรถ → เตรียมส่งมอบ → ส่งมอบ → ทะเบียน · ✓ เสร็จ · ! เลยกำหนด · • ยังไม่ถึง (ชี้ที่วงกลมเพื่อดูรายละเอียด)</div>
 
         <div class="card" style="padding:0;overflow:auto">
-          ${list.length ? `<style>.cc-cards{display:none}@media (max-width:640px){.cc-table{display:none}.cc-cards{display:block}}</style>
+          ${list.length ? `<style>.cc-cards{display:none}@media (max-width:900px){.cc-table{display:none}.cc-cards{display:block}}@media (min-width:641px) and (max-width:900px){.cc-cards{display:grid;grid-template-columns:1fr 1fr}.cc-cards .cc-row:nth-child(odd){border-right:1px solid var(--border)}}</style>
           <div class="cc-cards">${list.map(r => `
             <div class="cc-row" data-id="${escHtml(r.b.id)}" style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
               <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
