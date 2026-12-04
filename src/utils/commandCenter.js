@@ -690,3 +690,20 @@ export const HANDOFF_QUICK_NOTES = {
 // (v1.0.1769) ข้อความตอบกลับสำเร็จรูปตอน 💬 รับ + ตอบกลับ
 export const ACK_QUICK_NOTES = ['รับทราบ กำลังดำเนินการ', 'ขอเอกสารเพิ่ม', 'ดำเนินการเสร็จแล้ว', 'รอผลอีก 1–2 วัน', 'โทรคุยกันหน่อย']
 export const MSG_QUICK_NOTES = ['ลูกค้าโอนเงินแล้ว', 'เอกสารครบแล้ว', 'ลูกค้าขอเลื่อนวันรับรถ', 'ลูกค้าถามความคืบหน้า']
+
+// (v1.0.1778) จำนวนการแจ้งฝ่าย/รับเรื่องต่อวัน (เวลาไทย) ย้อนหลัง days วัน — ดูว่าทีมใช้ระบบประสานงานจริงแค่ไหน
+export function ccDailySeries(bookings = [], today = '', { days = 14 } = {}) {
+  const dayOf = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 7 * 3600000).toISOString().slice(0, 10) }
+  const list = []
+  const base = new Date(today + 'T00:00:00Z')
+  for (let i = days - 1; i >= 0; i--) { const d = new Date(base); d.setUTCDate(d.getUTCDate() - i); list.push({ date: d.toISOString().slice(0, 10), sent: 0, acked: 0 }) }
+  const idx = new Map(list.map((x, i) => [x.date, i]))
+  for (const b of bookings || []) {
+    if (!b || b.deleted) continue
+    for (const x of handoffHistory(b)) {
+      const i = idx.get(dayOf(x.at)); if (i == null) continue
+      if (x.t === 'send') list[i].sent++; else if (x.t === 'ack') list[i].acked++
+    }
+  }
+  return list
+}
