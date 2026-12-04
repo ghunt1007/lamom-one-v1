@@ -63,12 +63,40 @@ describe('notificationWrites + handleNotify', () => {
       runQuery: async (tok, c) => (c === 'users' ? users : staff),
       fetch: async (url, opt) => { calls.push(JSON.parse(opt.body)); return { ok: true } },
     })
-    expect(r).toEqual({ status: 200, body: { sent: 1 } })
+    expect(r).toEqual({ status: 200, body: { sent: 1, line: 0 } })
     expect(calls[0].writes[0].update.fields.userId.stringValue).toBe('fin1')
   })
   it('rejects empty requests and sends nothing when nobody matches', async () => {
     expect((await handleNotify({}, {})).status).toBe(400)
     const r = await handleNotify({ title: 't', names: ['ไม่มี'] }, { uid: 'x', projectId: 'p', getAccessToken: async () => 't', runQuery: async (t, c) => (c === 'users' ? users : []), fetch: async () => { throw new Error('should not call') } })
     expect(r.body.sent).toBe(0)
+  })
+})
+
+import { handoffLineTargets, handoffLineText } from './notify.js'
+describe('handoff → LINE (v1.0.1718)', () => {
+  it('matches recipients to registered LINE names (display name, first name, nickname)', () => {
+    const targets = [{ name: 'บัญชี หนึ่ง', userId: 'Lfin' }, { name: 'บอย', userId: 'Lboy' }, { name: 'คนอื่น', userId: 'Lx' }, { name: 'บัญชี หนึ่ง', userId: 'Lfin' }]
+    expect(handoffLineTargets(['fin1', 's2'], users, staff, targets)).toEqual(['Lfin', 'Lboy'])
+    expect(handoffLineTargets([], users, staff, targets)).toEqual([])
+  })
+  it('builds a short text with the app link', () => {
+    expect(handoffLineText({ title: 'T', body: 'B', link: '/crm/bookings?id=a' }, 'https://app.example/,https://x')).toBe('T\nB\n👉 https://app.example/crm/bookings?id=a')
+  })
+  it('pushes LINE only for handoff notifications', async () => {
+    const pushed = []
+    const deps = {
+      uid: 'own', projectId: 'p', getAccessToken: async () => 't', appUrl: 'https://a',
+      runQuery: async (tok, c) => c === 'users' ? users : staff,
+      fetch: async () => ({ ok: true }),
+      pushLine: async (to, text) => { pushed.push([to, text]); return { sent: true } },
+      lineTargets: async () => [{ name: 'บัญชี หนึ่ง', userId: 'Lfin' }],
+    }
+    const r = await handleNotify({ type: 'handoff', title: 'งานถึงฝ่ายการเงิน', roles: ['finance'], link: '/crm/bookings?id=a' }, deps)
+    expect(r.body).toEqual({ sent: 1, line: 1 })
+    expect(pushed[0][0]).toBe('Lfin')
+    pushed.length = 0
+    await handleNotify({ type: 'finance', title: 'x', roles: ['finance'] }, deps)
+    expect(pushed).toHaveLength(0)
   })
 })
