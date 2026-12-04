@@ -451,3 +451,10 @@ describe('ccUrgent (v1.0.1739)', () => {
     expect(handoffMessage(rows[0]).title).toMatch(/^🔥 ด่วน · /)
   })
 })
+
+describe('cchuddle (v1.0.1744)', () => {
+  it('parses', () => {
+    for (const q of ['ประชุมเช้า', 'สรุปประชุมเช้า', 'สรุปสำหรับประชุม', 'ประชุมทีมวันนี้']) expect(parseOpsSpec(q), q).toEqual({ kind: 'cchuddle' })
+    expect(parseOpsSpec('ประชุมกี่โมง')?.kind).not.toBe('cchuddle')
+  })
+})
