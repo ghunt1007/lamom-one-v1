@@ -26,6 +26,28 @@ export function cleanNotify(b = {}) {
 }
 
 // เลือก uid ผู้รับ: ตำแหน่งตรงกับ roles หรือชื่อตรงกับ names (ชื่อในระบบ/ชื่อจริง/ชื่อเล่นในทะเบียนพนักงาน)
+// (v1.0.1718) ชื่อทั้งหมดที่ใช้เรียกผู้ใช้คนหนึ่ง (ชื่อในระบบ/ชื่อต้น/ชื่อเล่น/ชื่อจริงในทะเบียนพนักงาน) — ใช้จับคู่กับชื่อที่ลงทะเบียน LINE
+export function userNames(u, staff = []) {
+  const s = (staff || []).find(x => x && x.uid === u.id && !x.deleted) || {}
+  const dn = String(u.displayName || '')
+  return [dn, dn.split(/\s+/)[0], s.nickname, s.firstName, `${s.firstName || ''}${s.lastName || ''}`].map(normName).filter(Boolean)
+}
+// งาน "แจ้งฝ่าย" ส่งถึง LINE ด้วย: ผู้รับที่ลงทะเบียน LINE กับ LAMOM แล้ว (line_sales_targets) และชื่อตรงกัน
+export function handoffLineTargets(uids = [], users = [], staff = [], lineTargets = []) {
+  const want = new Set()
+  for (const u of users) if (uids.includes(u.id)) userNames(u, staff).forEach(n => want.add(n))
+  const seen = new Set(), out = []
+  for (const t of lineTargets || []) {
+    if (!t?.userId || seen.has(t.userId)) continue
+    if (want.has(normName(t.name))) { seen.add(t.userId); out.push(t.userId) }
+  }
+  return out.slice(0, 20)
+}
+export function handoffLineText(n, appUrl = '') {
+  const base = String(appUrl || '').split(',')[0].trim().replace(/\/$/, '')
+  return [n.title, n.body, base && n.link ? '👉 ' + base + n.link : ''].filter(Boolean).join('\n').slice(0, 1500)
+}
+
 export function notifyTargets(users = [], staff = [], { roles = [], names = [], exclude = [] } = {}, senderUid = '') {
   const skip = new Set([senderUid, ...exclude])
   const want = new Set(names.map(normName).filter(Boolean))
@@ -83,5 +105,14 @@ export async function handleNotify(body, deps) {
     body: JSON.stringify({ writes }),
   })
   if (!res.ok) return { status: 502, body: { error: `เขียนแจ้งเตือนไม่สำเร็จ (${res.status})` } }
-  return { status: 200, body: { sent: uids.length } }
+  // (v1.0.1718) งานแจ้งฝ่าย → ส่ง LINE ถึงคนที่ลงทะเบียน LINE ไว้ด้วย (พลาดได้ ไม่กระทบแจ้งเตือนในแอป)
+  let line = 0
+  if (n.type === 'handoff' && deps.pushLine && deps.lineTargets) {
+    try {
+      const to = handoffLineTargets(uids, users, n.names.length ? staff : await deps.runQuery(token, 'staff', ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []), await deps.lineTargets())
+      const text = handoffLineText(n, deps.appUrl)
+      for (const u of to) { try { const r = await deps.pushLine(u, text); if (r?.sent) line++ } catch {} }
+    } catch {}
+  }
+  return { status: 200, body: { sent: uids.length, line } }
 }

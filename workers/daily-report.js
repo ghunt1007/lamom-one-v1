@@ -211,6 +211,9 @@ export default {
           uid: auth_.uid, projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a),
           getAccessToken: () => getFirestoreAccessToken(env),
           runQuery: (tok, c, f) => runQuery(env, tok, c, null, null, 1000, f),
+          appUrl: env.ALLOWED_ORIGIN || '',
+          pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? (to, text) => pushLine(env, to, text) : null,
+          lineTargets: async () => runQuery(env, await getFirestoreAccessToken(env), 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []),
         })
         return json(r.body, r.status, cors)
       }
