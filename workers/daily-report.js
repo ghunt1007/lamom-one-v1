@@ -79,7 +79,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, ccDayText, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, ccDayText, ccGuideText, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1178,6 +1178,8 @@ async function handleLineWebhook(request, env, cors) {
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '', done: !!cmd.done, day: cmd.day || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'ccguide') {
+      reply = ccGuideText(env.ALLOWED_ORIGIN || '')
     } else if (cmd.type === 'huddle') {
       // (v1.0.1738) สรุปประชุมเช้า — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1416,6 +1418,8 @@ export function parseLineCommand(text) {
     const m = z.match(/^(?:ศูนย์บัญชาการ|งานค้าง(?:ทุก|ราย|แต่ละ)ฝ่าย|ค้างที่ฝ่ายไหน(?:บ้าง)?|งานค้างฝ่าย(.+)|ฝ่าย(.+?)ค้างอะไร(?:บ้าง)?|ฝ่าย(.+?)มีงานค้าง(?:อะไร)?(?:บ้าง)?)$/)
     if (m) { const d = deptFromText(m[1] || m[2] || m[3] || ''); if (d !== null) return { type: 'command', dept: d } }
     if (/^(?:ยังไม่(?:ได้)?คีย์(?:เว็บ)?(?:DEEPAL|ดีพาล|DMS|ดีลเลอร์|เว็บดีลเลอร์|ระบบแบรนด์)?|ใบไหนยังไม่คีย์(?:เว็บ|DMS)?|คีย์(?:DMS|เว็บ)ค้าง)$/i.test(z)) return { type: 'command', dept: 'admin' } }
+  // (v1.0.1759) 📖 คู่มือประสานงาน (ไม่มีข้อมูลลูกค้า — ตอบได้ทุกคน)
+  if (/^(?:วิธีใช้|คู่มือ)(?:ศูนย์)?(?:ประสานงาน|บัญชาการ|แจ้งฝ่าย)$|^วิธีแจ้งฝ่าย$/.test(t.replace(/\s+/g, ''))) return { type: 'ccguide' }
   // (v1.0.1738) 🗓️ สรุปประชุมเช้า
   if (/^(?:ประชุมเช้า|สรุปประชุม(?:เช้า)?|สรุปเช้านี้|huddle)$/i.test(t.replace(/\s+/g, ''))) return { type: 'huddle' }
   if (/^(?:คิวฝ่าย(?:ฉัน|ของฉัน)?|งานฝ่าย(?:ฉัน|ของฉัน)|งานฝ่ายฉันมีอะไร(?:บ้าง)?)$/.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
@@ -3021,7 +3025,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง · วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
