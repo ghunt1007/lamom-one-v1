@@ -34,7 +34,7 @@
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
-import { fetchLineQuota, lineQuotaLine } from './lineQuota.js'
+import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
@@ -3306,6 +3306,7 @@ export async function loadCommandSlaFor(env, accessToken) {
 // ใบที่ขยับเข้าฝ่ายใหม่ → แจ้งในแอป + LINE ถึงคนในฝ่าย (1 ข้อความต่อฝ่าย, ฝ่ายขายแยกรายเซลส์) และจด lastHandoff ให้กด ✋ รับเรื่องได้
 const CC_AUTO_FIELDS = [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'submitDate', 'approveDate', 'stepDates', 'ccStage', 'lastHandoff', 'handoffLog', 'ccUrgent'])]
 export async function runCcAutoHandoffJob(env, token) {
+  let lineLow = null
   // (v1.0.1748) ทุก 30 นาที (รอบ :00–:09 และ :30–:39) — โหลดใบจองทั้งหมดทุกรอบ จึงลดความถี่ให้การอ่าน Firestore ไม่เกินโควตาฟรีรายวัน
   if (!token || !autoHandoffHour() || new Date().getUTCMinutes() % 30 >= 10) return null
   const cfg = await loadCommandSlaFor(env, token)
@@ -3334,7 +3335,7 @@ export async function runCcAutoHandoffJob(env, token) {
       for (const { msg, t } of groups) {
         const uids = notifyTargets(users, staff, t, '')
         if (uids.length) { await commit(notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20))).catch(() => null); notified += uids.length }
-        if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+        if (env.LINE_CHANNEL_ACCESS_TOKEN && !(lineLow ??= quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN)))) {
           const text = clipLine([msg.title, msg.body, url ? '👉 ' + url + msg.link : ''].filter(Boolean).join('\n'))
           for (const to of handoffLineTargets(uids, users, staff, targets, t.names)) await pushLine(env, to, text).catch(() => null)
         }
@@ -3358,6 +3359,7 @@ export async function runCcAutoHandoffJob(env, token) {
 // (v1.0.1733) ⏰ แจ้งฝ่ายแล้วยังไม่มีคนกด ✋ รับเรื่อง เกิน N ชม. (ค่าเริ่มต้น 4, ตั้ง 0 = ปิด ที่ ⚙️ ตั้งค่าฝ่าย) → เตือนซ้ำ 1 ครั้ง
 // รันชั่วโมงละครั้ง (รอบ 10 นาทีแรกของชั่วโมง) 08:00–20:00 · อ่านเฉพาะใบที่เคยแจ้งฝ่าย ก่อน แล้วค่อยโหลดทั้งหมดเมื่อมีใบที่ต้องเตือนจริง (ประหยัดการอ่าน)
 export async function runCcAckRemindJob(env, token, now = new Date()) {
+  let lineLow = null
   if (!token || !autoHandoffHour(now) || now.getUTCMinutes() >= 10) return null
   const cfg = await loadCommandSlaFor(env, token)
   const hours = ackRemindHours(cfg)
@@ -3390,7 +3392,7 @@ export async function runCcAckRemindJob(env, token, now = new Date()) {
       const senders = [...new Set(msg.list.map(x => x.h.byUid).filter(Boolean))]
       const uids = [...new Set([...notifyTargets(users, staff, tg, ''), ...senders])]
       if (uids.length) { await commit(notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20))).catch(() => null); notified += uids.length }
-      if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+      if (env.LINE_CHANNEL_ACCESS_TOKEN && !(lineLow ??= quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN)))) {
         const text = clipLine([msg.title, msg.body, url ? '👉 ' + url + msg.link : ''].filter(Boolean).join('\n'))
         const deptUids = notifyTargets(users, staff, tg, '')
         for (const to of handoffLineTargets(deptUids, users, staff, targets, tg.names)) await pushLine(env, to, text).catch(() => null)

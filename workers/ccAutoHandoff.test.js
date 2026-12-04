@@ -22,6 +22,8 @@ describe('runCcAutoHandoffJob (v1.0.1731)', () => {
         if (col === 'line_sales_targets') return ok([fsDoc('L1', { name: S('ผจก'), userId: S('Uabc') })])
         return ok([])
       }
+      if (String(url).endsWith('/message/quota') && globalThis.__q) return ok({ type: 'limited', value: 300 })
+      if (String(url).endsWith('/quota/consumption') && globalThis.__q) return ok({ totalUsage: 290 })
       return ok({})
     }))
     const { runCcAutoHandoffJob } = await import('./daily-report.js')
@@ -33,7 +35,14 @@ describe('runCcAutoHandoffJob (v1.0.1731)', () => {
     const bw = commits.find(c => c.body.writes[0].update.name.includes('/bookings/')).body.writes
     expect(bw.map(w => [w.update.name.split('/').pop(), w.updateMask.fieldPaths.join(',')])).toEqual([['b1', 'ccStage,lastHandoff,handoffLog'], ['b2', 'ccStage']])
     expect(bw[0].update.fields.ccStage.stringValue).toBe('stock:stock')
-    expect(calls.some(c => c.url.includes('api.line.me') && c.body.to === 'Uabc')).toBe(true)
+    expect(calls.some(c => c.url.includes('api.line.me') && c.body?.to === 'Uabc')).toBe(true)
+    // (v1.0.1765) โควตา LINE ใกล้หมด → แจ้งในแอปอย่างเดียว ไม่ push LINE
+    calls.length = 0; globalThis.__q = true
+    try {
+      await runCcAutoHandoffJob({ FIREBASE_PROJECT_ID: 'p', LINE_CHANNEL_ACCESS_TOKEN: 't', ALLOWED_ORIGIN: 'https://app' }, 'tok')
+      expect(calls.some(c => c.url.includes('/message/push'))).toBe(false)
+      expect(calls.some(c => c.url.endsWith(':commit'))).toBe(true)
+    } finally { delete globalThis.__q }
   })
   it('does nothing at night or when switched off', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-04T18:00:00Z'))
