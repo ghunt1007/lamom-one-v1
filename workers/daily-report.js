@@ -1551,7 +1551,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
-    if (o?.kind === 'ccdept') return { type: 'command', dept: o.dept || '' }
+    if (o?.kind === 'ccdept') return o.mine ? { type: 'tasks' } : { type: 'command', dept: o.dept || '' }
     if (o?.kind === 'ccspeed' || o?.kind === 'ccdur') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
     if (o?.kind === 'cchuddle') return { type: 'huddle' }

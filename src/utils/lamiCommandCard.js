@@ -460,9 +460,20 @@ export async function loadOpsAnswer(q, customersPromise) {
     else if (spec.kind === 'ccrisk') res = { text: cc.deliveryRiskText(cc.deliveryRisks(cc.commandRows(bks, { today, isMine: b => mine(b.salesName, b) }), today)) || '✅ รถที่นัดส่งมอบใน 3 วันนี้ ขั้นก่อนส่งมอบครบทุกคัน (หรือยังไม่มีนัด)' }
     else if (spec.kind === 'ccdur') res = { text: cc.stageDurationText(bks, today) || '⏱️ ยังไม่มีรถที่ส่งมอบใน 90 วันล่าสุดที่มีวันที่ครบพอจะคำนวณ' }
     else {
+      // (v1.0.1749) "งานฝ่ายฉัน" — ฝ่ายตามตำแหน่ง/ชื่อผู้รับผิดชอบ (คิวฝ่ายดูทั้งร้าน) · ไม่ได้ดูแลฝ่ายไหน = งานขายของตัวเอง
+      if (spec.mine) {
+        const { getState } = await import('../core/store.js')
+        const u = getState('user') || {}
+        const depts = cc.deptsFor(getState('role') || u.role, [u.displayName, String(u.displayName || '').split(/\s+/)[0]])
+        if (depts.length) {
+          const all = cc.commandRows(bks, { today })
+          res = { text: depts.map(d => { const p = all.filter(r => r.dept === d); return p.length ? cc.deptBriefText(p, d, { today, max: 15 }) : `✅ ฝ่าย${cc.DEPTS[d].label}ไม่มีงานค้าง` }).join('\n\n') }
+        }
+      }
       const rows = cc.commandRows(bks, { today, isMine: b => mine(b.salesName, b) })
-      const pick = spec.dept ? rows.filter(r => r.dept === spec.dept) : rows
-      if (!spec.dept && rows.length) {
+      const pick = spec.mine ? rows.filter(r => r.dept === 'sales') : spec.dept ? rows.filter(r => r.dept === spec.dept) : rows
+      if (res) { /* คิวฝ่ายที่ดูแล ตอบไปแล้ว */ } else if (spec.mine) res = { text: pick.length ? cc.deptBriefText(pick, 'sales', { today, max: 15 }) : '✅ ไม่มีงานค้างที่ฝ่ายขายของคุณ (ถ้าดูแลฝ่ายอื่น ให้เจ้าของใส่ชื่อคุณที่ ⚙️ ตั้งค่าฝ่าย ในศูนย์บัญชาการ)' }
+      else if (!spec.dept && rows.length) {
         const c = cc.deptCounts(rows)
         const sum = Object.entries(c).filter(([, v]) => v.n).map(([k, v]) => `${cc.DEPTS[k].icon} ${cc.DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`).join(' · ')
         res = { text: `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${sum}\n\n` + cc.deptBriefText(pick, '', { today, max: 10 }).split('\n').slice(1).join('\n') }

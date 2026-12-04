@@ -458,3 +458,10 @@ describe('cchuddle (v1.0.1744)', () => {
     expect(parseOpsSpec('ประชุมกี่โมง')?.kind).not.toBe('cchuddle')
   })
 })
+
+describe('ccdept mine (v1.0.1749)', () => {
+  it('parses', () => {
+    for (const q of ['งานฝ่ายฉัน', 'คิวฝ่าย', 'คิวฝ่ายมีอะไร', 'งานค้างฝ่ายของฉัน']) expect(parseOpsSpec(q), q).toEqual({ kind: 'ccdept', dept: '', mine: true })
+    expect(parseOpsSpec('งานค้างฝ่ายการเงิน')).toEqual({ kind: 'ccdept', dept: 'finance' })
+  })
+})
