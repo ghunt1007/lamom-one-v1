@@ -2353,3 +2353,7 @@ describe('LINE ack with reply (v1.0.1734)', () => {
     expect(parseLineCommand('รับ BK1000')).toEqual({ type: 'ack', bookingNo: 'BK1000' })
   })
 })
+
+describe('LINE ccrisk (v1.0.1737)', () => {
+  it('maps', () => expect(parseLineCommand('คันไหนส่งมอบไม่ทัน')).toEqual({ type: 'command', dept: '', risk: true }))
+})

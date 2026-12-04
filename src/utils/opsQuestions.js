@@ -2169,6 +2169,7 @@ export const OPS_LINKS = {
   ccspeed: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   ccdur: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   ccdept: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
+  ccrisk: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   aftersales: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   payroll: { path: '/finance/payroll', label: '💳 เปิดหน้าเงินเดือน' },
   mylink: { path: '/crm/my-day', label: '📇 เปิด My Day (QR ของฉัน)' },
@@ -2248,7 +2249,7 @@ export function opsFollowUps(spec) {
   out.push(spec.kind === 'newcust' ? 'ยอดเดือนนี้เป็นไง' : 'วันนี้ควรโทรหาใคร')
   return [...new Set(out.filter(Boolean))]
 }
-const FOLLOW_EXTRA = { ccspeed: 'ค้างที่ฝ่ายไหน', ccdur: 'ฝ่ายไหนรับเรื่องช้า', ccdept: 'จองถึงส่งมอบกี่วัน', sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
+const FOLLOW_EXTRA = { ccrisk: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', ccspeed: 'ค้างที่ฝ่ายไหน', ccdur: 'ฝ่ายไหนรับเรื่องช้า', ccdept: 'จองถึงส่งมอบกี่วัน', sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
   datacheck: 'ใบจองไหนค้างนานสุด', wdcomp: 'มีใครถอนจองบ้าง', boothshift: 'ลีดจากบูธเดือนนี้กี่คน', vat: 'กำไรเดือนนี้เท่าไหร่' }
 
 // (v1.0.1522) เวรบูธตามวัน: งานออกบูธ/อีเวนต์ที่ตรงกับวันที่ถาม + ชื่อคนเข้าเวร (shifts{YYYY-MM-DD:[ชื่อ]})
