@@ -56,3 +56,17 @@ describe('parseUrgentCommand (v1.0.1740)', async () => {
     expect(parseUrgentCommand('งานด่วนมีอะไร')).toBe(null)
   })
 })
+
+describe('parseBookingMsgCommand (v1.0.1752)', async () => {
+  const { parseBookingMsgCommand } = await import('./handoffAck.js')
+  it('parses', () => {
+    expect(parseBookingMsgCommand('ตอบ BK1000 เอกสารครบแล้ว')).toEqual({ bookingNo: 'BK1000', note: 'เอกสารครบแล้ว' })
+    expect(parseBookingMsgCommand('💬 BK-1028: ลูกค้าขอเลื่อน')).toEqual({ bookingNo: 'BK-1028', note: 'ลูกค้าขอเลื่อน' })
+    expect(parseBookingMsgCommand('ตอบลูกค้าแล้ว')).toBe(null)
+    expect(parseBookingMsgCommand('ตอบ BK1000')).toBe(null)
+  })
+})
+
+describe('ackHintLine for messages (v1.0.1752)', () => {
+  it('hints reply', () => expect(ackHintLine('💬 BK1000 สมชาย: ข้อความจาก เอ')).toBe('💬 ตอบกลับ: พิมพ์ "ตอบ BK1000 ข้อความ"'))
+})
