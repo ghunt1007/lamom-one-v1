@@ -2348,6 +2348,7 @@ describe('LINE command-center questions (v1.0.1732)', () => {
   it('maps plain questions to command / ccstat', () => {
     expect(parseLineCommand('งานค้างฝ่ายการเงินมีอะไรบ้าง')).toEqual({ type: 'command', dept: 'finance' })
     expect(parseLineCommand('ฝ่ายไหนรับเรื่องช้า')).toEqual({ type: 'ccstat', what: 'ccspeed' })
+    expect(parseLineCommand('วันนี้ประสานงานไปกี่เรื่อง')).toEqual({ type: 'ccstat', what: 'ccday' })
     expect(parseLineCommand('จองถึงส่งมอบกี่วัน')).toEqual({ type: 'ccstat', what: 'ccdur' })
     expect(parseLineCommand('งานค้างฝ่ายการเงิน')).toEqual({ type: 'command', dept: 'finance' })
   })

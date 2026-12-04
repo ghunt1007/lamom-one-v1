@@ -1200,7 +1200,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || (!!owner && owner === userId)) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'bookingDate', 'createdAt', 'status', 'deleted', 'submitDate', 'approveDate', 'cutDate', 'deliveryDate', 'actualDeliveryDate', 'lastHandoff', 'handoffLog'])
-          reply = clipLine(cmd.what === 'ccspeed'
+          reply = clipLine(cmd.what === 'ccday' ? (ccDayText(rows, todayBangkok()) || '🛰️ วันนี้ยังไม่มีการแจ้งฝ่าย/รับเรื่องเลย') : cmd.what === 'ccspeed'
             ? (ackSpeedText(rows) || '✋ 30 วันล่าสุดยังไม่มีการแจ้งฝ่ายจากศูนย์บัญชาการ')
             : (stageDurationText(rows, todayBangkok()) || '⏱️ ยังไม่มีรถที่ส่งมอบใน 90 วันล่าสุดที่มีวันที่ครบพอจะคำนวณ'))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -1565,7 +1565,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
     if (o?.kind === 'ccdept') return o.mine ? { type: 'tasks' } : { type: 'command', dept: o.dept || '' }
-    if (o?.kind === 'ccspeed' || o?.kind === 'ccdur') return { type: 'ccstat', what: o.kind }
+    if (o?.kind === 'ccspeed' || o?.kind === 'ccdur' || o?.kind === 'ccday') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
     if (o?.kind === 'cchuddle') return { type: 'huddle' }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }

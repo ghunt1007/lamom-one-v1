@@ -532,3 +532,12 @@ describe('ccGuideText (v1.0.1758)', () => {
     expect(ccGuideText()).not.toContain('/crm/command')
   })
 })
+
+describe('commandSpec ccday (v1.0.1761)', () => {
+  it('maps today coordination questions', () => {
+    expect(commandSpec('วันนี้ประสานงานไปกี่เรื่อง')).toEqual({ kind: 'ccday' })
+    expect(commandSpec('วันนี้แจ้งฝ่ายอะไรบ้าง')).toEqual({ kind: 'ccday' })
+    expect(commandSpec('ใครยังไม่รับเรื่อง')).toEqual({ kind: 'ccday' })
+    expect(parseOpsSpec('สรุปการประสานงาน')?.kind).toBe('ccday')
+  })
+})
