@@ -605,6 +605,9 @@ export function morningHuddleText(bookings = [], today, { now = Date.now(), max 
   if (rt) out.push(rt)
   const parts = Object.entries(c).filter(([, v]) => v.n).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`)
   if (parts.length) out.push(`🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${parts.join(' · ')}`)
+  // (v1.0.1777) งานด่วนที่ยังค้าง
+  const urg = rows.filter(r => r.b.ccUrgent)
+  if (urg.length) out.push(`🔥 งานด่วน ${urg.length} ใบ: ${urg.slice(0, max).map(r => `${r.b.bookingNo || '-'} ${first(r.b.custName)} → ${DEPTS[r.dept]?.label || r.dept}`).join(', ')}`)
   if (pend.length) out.push(`⏳ แจ้งฝ่ายแล้วยังไม่มีคนรับ ${pend.length} ใบ: ${pend.slice(0, max).map(r => `${r.b.bookingNo || '-'} (${DEPTS[r.dept]?.label || r.dept})`).join(', ')}`)
   return out.join('\n')
 }

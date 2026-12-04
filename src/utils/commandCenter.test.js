@@ -562,3 +562,11 @@ describe('mySentPendingLine (v1.0.1767)', () => {
     expect(mySentPendingLine(bks, { names: ['ซี'], now })).toBe('')
   })
 })
+
+describe('morningHuddleText urgent (v1.0.1777)', () => {
+  it('lists urgent bookings', async () => {
+    const { morningHuddleText } = await import('./commandCenter.js')
+    const t = morningHuddleText([{ id: 'a', bookingNo: 'BK9', custName: 'สมชาย ใจดี', status: 'จองรอไฟแนนซ์', bookingDate: '2026-12-01', ccUrgent: true, phone: '1', model: 'S07', price: 1 }], '2026-12-05')
+    expect(t).toMatch(/🔥 งานด่วน 1 ใบ: BK9 สมชาย → /)
+  })
+})
