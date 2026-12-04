@@ -2378,3 +2378,11 @@ describe('LINE pay (v1.0.1742)', () => {
     expect(parseLineCommand('ลูกค้าสนใจผ่อน S07')?.type).not.toBe('pay')
   })
 })
+
+describe('LINE model (v1.0.1743)', () => {
+  it('maps', () => {
+    expect(parseLineCommand('ราคา S07 เท่าไหร่')).toEqual({ type: 'model', q: 'ราคา S07 เท่าไหร่' })
+    expect(parseLineCommand('เทียบ AION V กับ S07')?.type).toBe('model')
+    expect(parseLineCommand('ผ่อน S07 ดาวน์ 20% 60 งวด')?.type).toBe('pay')
+  })
+})

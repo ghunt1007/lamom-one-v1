@@ -65,6 +65,7 @@ import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
+import { maybeModelQuestion, parseModelSpec, modelAnswer } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
@@ -902,6 +903,18 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(callListLineText({ customers: isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me.name)), followups, vehicles, today: todayBangkok(), owner: isOwner }))
         } catch { reply = '⚠️ ดึงรายชื่อที่ควรโทรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'model') {
+      // (v1.0.1743) ราคา/สเปค/เทียบรุ่นรถ (ฟังก์ชันเดียวกับ LAMI) — ใช้ราคาที่แก้ไว้ในแอป · เฉพาะทีมงาน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const catalog = await lineCatalog(env, accessToken)
+          const spec = parseModelSpec(cmd.q, catalog)
+          const res = spec && modelAnswer(spec, catalog)
+          reply = res ? clipLine(res.text + (res.copy ? '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + res.copy : '') + appPageLine(env, spec.mode === 'compare' ? '/dms/compare?ids=' + encodeURIComponent(res.ids.join(',')) : '/dms/vehicle-db?q=' + encodeURIComponent(res.query), spec.mode === 'compare' ? 'เปรียบเทียบเต็มในแอป' : 'ดูข้อมูลรุ่นนี้ในแอป')) : '🤔 ไม่พบรุ่นนี้ในฐานข้อมูลรถ'
+        } catch { reply = '⚠️ ดึงข้อมูลรถไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'pay') {
       // (v1.0.1742) คิดค่างวดใน LINE (สูตรเดียวกับ LAMI/หน้าคำนวณ) — ราคาจากแคตตาล็อกรถ + ราคาที่แก้ในแอป · เรทจริงจาก finance_banks · เฉพาะทีมงาน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1346,6 +1359,8 @@ export function parseLineCommand(text) {
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
+  // (v1.0.1743) ราคา/สเปค/เทียบรุ่น: "ราคา S07 เท่าไหร่" · "S05 วิ่งได้กี่กิโล" · "เทียบ AION V กับ S07"
+  if (t.length <= 80 && maybeModelQuestion(t) && parseModelSpec(t, CATALOG)) return { type: 'model', q: t }
   // (v1.0.1698) "ถอนจองเดือนนี้" / "ยกเลิกจองเดือนที่แล้ว" → รายการถอนจองของเดือนนั้น (เดิมเงียบ/ได้ยอดรวม)
   { const wm = t.replace(/\s+/g, '').match(/^(?:ใคร)?(?:ถอน|ยกเลิก)(?:การ)?(?:จอง|ใบจอง)(?:กี่คัน|บ้าง)?(เดือนนี้|เดือนที่แล้ว|เดือนก่อน)(?:กี่คัน|บ้าง|มีใครบ้าง)?$/)
     if (wm) return { type: 'ops', kind: 'withdrawn', spec: { prev: wm[1] !== 'เดือนนี้' }, q: t } }
@@ -2998,7 +3013,7 @@ export const LINE_HELP_TEXT = [
   '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที',
   '',
   '🏦 ไฟแนนซ์',
-  '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า',
+  '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
