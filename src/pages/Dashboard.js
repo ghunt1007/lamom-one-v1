@@ -27,7 +27,7 @@ import { computeDeliveryForecast, loadDeliveryExtras } from '../utils/deliveryFo
 import { DFC_CSS, heroHtml as deliveryHeroHtml } from '../utils/deliveryForecastView.js'
 import { bookingPace, paceNote } from '../utils/bookingPace.js'
 import { deliveryPrepRows, afterDeliveryRows } from '../utils/deliveryPrep.js'
-import { commandRows, deptCounts, DEPTS } from '../utils/commandCenter.js'
+import { commandRows, deliveryRisks, pendingHandoffs, deptCounts, DEPTS } from '../utils/commandCenter.js'
 import { journeyStuck } from '../utils/bookingJourney.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -1556,7 +1556,7 @@ export default async function DashboardPage(container) {
           const c = deptCounts(cr), lateN = cr.filter(r => r.current.late).length
           const parts = Object.entries(c).filter(([, v]) => v.n).sort((x, y) => y[1].n - x[1].n)
             .map(([k, v]) => `${DEPTS[k].icon} ${escHtml(DEPTS[k].label)} <b>${v.n}</b>${v.late ? ` <span style="color:var(--danger)">⚠️${v.late}</span>` : ''}`).join(' · ')
-          slowHtml = `<a href="/crm/command" data-link id="dash-cmd" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${lateN ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🛰️ <b>งานค้างรายฝ่าย ${cr.length} ใบ</b>${lateN ? ` · <span style="color:var(--danger)">เลยกำหนด ${lateN}</span>` : ''}<div style="margin-top:4px">${parts}</div><span style="color:var(--primary);font-weight:600">เปิดศูนย์บัญชาการ →</span></a>` + slowHtml
+          slowHtml = `<a href="/crm/command" data-link id="dash-cmd" style="display:block;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--surface-2);border:1px solid ${lateN ? 'var(--danger)' : 'var(--border-subtle)'};font-size:0.8rem;color:var(--text);text-decoration:none">🛰️ <b>งานค้างรายฝ่าย ${cr.length} ใบ</b>${lateN ? ` · <span style="color:var(--danger)">เลยกำหนด ${lateN}</span>` : ''}<div style="margin-top:4px">${parts}</div>${((rk, pd) => rk || pd ? `<div style="margin-top:4px">${rk ? `<span style="color:var(--danger);font-weight:700">🚨 นัดส่งมอบ 3 วันแต่ยังไม่พร้อม ${rk}</span>` : ''}${rk && pd ? ' · ' : ''}${pd ? `<span style="color:var(--warning)">⏳ แจ้งฝ่ายแล้วยังไม่มีคนรับ ${pd}</span>` : ''}</div>` : '')(deliveryRisks(cr, todayBangkok()).length, pendingHandoffs(cr).length)}<span style="color:var(--primary);font-weight:600">เปิดศูนย์บัญชาการ →</span></a>` + slowHtml
         }
       } catch { /* ไม่มีข้อมูลใบจอง */ }
       // (v1.0.1620) งานหลังส่งมอบที่เกินกำหนด (DMS / จดทะเบียน / ป้ายขาว …) → แท็บ 📄 งานทะเบียนค้าง · แสดงเฉพาะตอนมีคันเกินกำหนด
