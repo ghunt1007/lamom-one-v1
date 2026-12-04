@@ -475,3 +475,17 @@ describe('deptTrendSeries (v1.0.1750)', () => {
     expect(s.finance.map(p => p.n)).toEqual([0, 0, 2])
   })
 })
+
+describe('bookingMessage (v1.0.1751)', () => {
+  it('targets dept + seller + last sender, history shows it', async () => {
+    const { bookingMessage, handoffHistory } = await import('./commandCenter.js')
+    const b = { id: 'b1', bookingNo: 'BK1', custName: 'สมชาย ใจดี', salesName: 'เอ', lastHandoff: { dept: 'finance', at: '2026-12-01T01:00:00Z', byUid: 'u9' } }
+    const m = bookingMessage(b, 'เอกสารครบแล้ว', 'การเงิน')
+    expect(m.title).toBe('💬 BK1 สมชาย: ข้อความจาก การเงิน')
+    expect(m.roles).toEqual(['finance'])
+    expect(m.names).toContain('เอ')
+    expect(m.uids).toEqual(['u9'])
+    const h = handoffHistory({ ...b, handoffLog: [{ t: 'send', dept: 'finance', at: '2026-12-01T01:00:00Z', by: 'เอ' }, { t: 'msg', dept: 'finance', at: '2026-12-01T02:00:00Z', by: 'ฟ้า', note: 'ขอสลิป' }] })
+    expect(h[0].text).toBe('💬 ฟ้า: ขอสลิป')
+  })
+})

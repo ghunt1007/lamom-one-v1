@@ -45,7 +45,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { portalFormText, portalStatusLabel } from '../../utils/deepalPortal.js'
 import { stagesInContext, DEPTS, lastHandoffFor, handoffHistory } from '../../utils/commandCenter.js'
-import { openHandoffModal, handoffStatusText, ackHandoff } from '../../utils/handoffModal.js'
+import { openHandoffModal, handoffStatusText, ackHandoff, openBookingMessage } from '../../utils/handoffModal.js'
 
 // ── แบรนด์หลักที่ตัวแทนขาย (ตาม LAMOM V8 — S.K. Bangbuathong) ──────────────
 const BRANDS = ['DEEPAL', 'AION', 'OMODA & JAECOO', 'SUZUKI', 'NISSAN']
@@ -1525,6 +1525,7 @@ export default async function BookingsPage(container) {
       (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
         (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button><button class="btn btn-ghost btn-sm" id="bk-ack-note" style="padding:2px 8px;font-size:0.74rem" title="รับเรื่อง พร้อมตอบกลับคนที่แจ้ง">💬 รับ + ตอบกลับ</button>') : '') +
         '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>' +
+        '<button class="btn btn-ghost btn-sm" id="bk-msg-btn" style="padding:2px 8px;font-size:0.74rem" title="ส่งข้อความถึงฝ่ายที่เกี่ยวข้องและเซลส์ เก็บในประวัติใบจองนี้">💬 ข้อความ</button>' +
         '<button class="btn btn-ghost btn-sm" id="bk-urgent" style="padding:2px 8px;font-size:0.74rem' + (b.ccUrgent ? ';color:var(--danger);font-weight:700' : '') + '" title="ใบนี้ขึ้นบนสุดในคิวทุกฝ่าย และข้อความแจ้งฝ่ายมีคำว่า ด่วน">' + (b.ccUrgent ? '🔥 ด่วนอยู่ (กดเพื่อยกเลิก)' : '🔥 ตั้งเป็นงานด่วน') + '</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
       // (v1.0.1722) 📜 ประวัติประสานงาน — แจ้งฝ่าย/รับเรื่อง ทุกครั้ง (กดเปิดดู)
       ((hist) => hist.length ? '<details style="margin-top:6px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--text-muted)">📜 ประวัติประสานงาน (' + hist.length + ')</summary>' +
@@ -1676,6 +1677,10 @@ export default async function BookingsPage(container) {
         showToast(v ? '🔥 ตั้งเป็นงานด่วนแล้ว — ขึ้นบนสุดในคิวทุกฝ่าย' : 'ยกเลิกงานด่วนแล้ว', 'success')
         document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b)
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+    document.getElementById('bk-msg-btn')?.addEventListener('click', () => {
+      const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)
+      openBookingMessage(b, { dept: cur?.dept && cur.dept !== 'sales' ? cur.dept : '', onDone: () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } })
     })
     document.getElementById('bk-handoff')?.addEventListener('click', () => {
       const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)

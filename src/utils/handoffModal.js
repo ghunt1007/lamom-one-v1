@@ -5,7 +5,7 @@ import { showToast, getState } from '../core/store.js'
 import { notifyTeam } from './teamNotify.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
-import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog } from './commandCenter.js'
+import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage } from './commandCenter.js'
 
 export const thaiWhen = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
 
@@ -71,4 +71,32 @@ export async function ackHandoff(b, note = '') {
     link: '/crm/bookings?id=' + encodeURIComponent(b.id || ''), uids: h.byUid ? [h.byUid] : [], names: b.salesName ? [String(b.salesName).trim()] : [] }).catch(() => {})
   showToast(note ? '✋ รับเรื่องแล้ว — ส่งข้อความตอบกลับแล้ว' : '✋ บันทึกว่ารับเรื่องแล้ว', 'success')
   return true
+}
+
+// (v1.0.1751) 💬 ข้อความในใบจอง — ส่งถึงฝ่ายที่เกี่ยวข้อง + เซลส์ + คนที่แจ้งล่าสุด แล้วเก็บในประวัติประสานงาน
+export function openBookingMessage(b, { dept = '', onDone } = {}) {
+  if (!b) return
+  const { el } = openModal({
+    title: '💬 ข้อความในใบจองนี้', size: 'sm',
+    body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px"><b>${escHtml(b.bookingNo || '-')}</b> · ${escHtml(String(b.custName || '').trim().split(/\s+/)[0])} — ส่งถึง${dept || b.lastHandoff?.dept ? 'ฝ่าย' + escHtml(DEPTS[dept || b.lastHandoff?.dept]?.label || '') + ', ' : ''}เซลส์เจ้าของใบ และคนที่แจ้งล่าสุด (ในแอป + LINE)</div>
+      <textarea class="input" id="bk-msg" rows="3" maxlength="300" placeholder="เช่น เอกสารครบแล้ว ส่งให้ไฟแนนซ์ได้เลย / ลูกค้าขอเลื่อนรับรถเป็นวันเสาร์"></textarea>`,
+    confirmText: '💬 ส่ง',
+    onConfirm: async () => {
+      const note = (el.querySelector('#bk-msg')?.value || '').trim().slice(0, 300)
+      if (!note) { showToast('พิมพ์ข้อความก่อน', 'warning'); return false }
+      const me = getState('user')
+      const by = me?.displayName || me?.email?.split('@')[0] || ''
+      const m = bookingMessage(b, note, by, dept)
+      try {
+        await notifyTeam({ type: 'handoff', title: m.title, body: m.body, link: m.link, roles: m.roles, names: m.names, uids: m.uids })
+        const handoffLog = appendHandoffLog(b.handoffLog, { t: 'msg', dept: dept || b.lastHandoff?.dept || '', at: new Date().toISOString(), by, note })
+        await updateDocData('bookings', b.id, { handoffLog })
+        b.handoffLog = handoffLog
+        showToast('💬 ส่งข้อความแล้ว', 'success')
+        onDone?.()
+        return true
+      } catch (e) { showToast('ส่งไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
+    },
+  })
+  setTimeout(() => el.querySelector('#bk-msg')?.focus(), 50)
 }
