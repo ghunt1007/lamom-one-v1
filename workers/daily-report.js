@@ -79,7 +79,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, ccDayText, ccGuideText, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, ccDayText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -484,6 +484,8 @@ async function runMorningReminder(env, accessToken) {
         // (v1.0.1726) + ฝ่ายที่เจ้าของตั้งชื่อคนนี้เป็นผู้รับผิดชอบ (ไม่ต้องมีตำแหน่งตรง)
         deptLines = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [t.name, ...(u ? userNames(u, staff) : [])] })
       } catch {}
+      // (v1.0.1767) เรื่องที่คนนี้แจ้งฝ่ายไปแล้วยังไม่มีคนรับ
+      try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const sl = mySentPendingLine(data.bookings, { uid: u?.id || '', names: [t.name, ...(u ? userNames(u, staff) : [])] }); if (sl) deptLines = [...deptLines, sl] } catch {}
       if (!mine.length) {
         if (deptLines.length) { const r = await pushLine(env, t.userId, clipLine(deptLines.join('\n'))); personal.push({ name: t.name, team: false, dept: true, ...r }) }
         continue

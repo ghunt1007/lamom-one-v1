@@ -541,3 +541,24 @@ describe('commandSpec ccday (v1.0.1761)', () => {
     expect(parseOpsSpec('สรุปการประสานงาน')?.kind).toBe('ccday')
   })
 })
+
+describe('mySentPendingLine (v1.0.1767)', () => {
+  it('lists my unacked handoffs only', async () => {
+    const { mySentPendingLine } = await import('./commandCenter.js')
+    const now = Date.parse('2026-12-05T02:00:00Z')
+    const bks = [
+      { bookingNo: 'BK1', lastHandoff: { dept: 'finance', at: '2026-12-04T02:00:00Z', by: 'เอ', byUid: 'u1' } },
+      { bookingNo: 'BK2', lastHandoff: { dept: 'stock', at: '2026-12-05T00:00:00Z', by: 'เอ' } },
+      { bookingNo: 'BK3', lastHandoff: { dept: 'stock', at: '2026-12-05T00:00:00Z', by: 'เอ', ackAt: '2026-12-05T01:00:00Z' } },
+      { bookingNo: 'BK4', lastHandoff: { dept: 'stock', at: '2026-12-05T00:00:00Z', by: 'บี' } },
+    ]
+    const t = mySentPendingLine(bks, { uid: 'u1', names: ['เอ'], now })
+    expect(t).toContain('ยังไม่มีคนรับ 2 เรื่อง')
+    expect(t).toContain('BK1 (การเงิน')
+    expect(t).toContain('1 วัน')
+    expect(t).toContain('BK2')
+    expect(t).not.toContain('BK3')
+    expect(t).not.toContain('BK4')
+    expect(mySentPendingLine(bks, { names: ['ซี'], now })).toBe('')
+  })
+})
