@@ -857,6 +857,11 @@ describe('ค้นหาลูกค้า / help ทาง LINE', () => {
     expect(parseLineCommand('หา ก')).toEqual({ type: 'none' })
     expect(parseLineCommand('คำสั่ง')).toEqual({ type: 'help' })
   })
+  it('findCustomersText shows handoff status (v1.0.1772)', async () => {
+    const { findCustomersText } = await import('./daily-report.js')
+    const t = findCustomersText([{ id: 'c9', firstName: 'เจ้าของใบ', bookingId: 'b9' }], [], 'bk-1028', '2026-10-25', [{ id: 'b9', bookingNo: 'BK-1028', status: 'รอรถ', ccUrgent: true, lastHandoff: { dept: 'stock', at: '2026-10-24T17:30:00Z', by: 'เอ' } }])
+    expect(t).toContain('🔥 📣 แจ้งฝ่ายสต็อกรถ 25/10 00:30 โดย เอ · ⏳ ยังไม่มีคนรับ — พิมพ์ "รับ BK-1028"')
+  })
   it('findCustomersText ค้นจากเบอร์และชื่อ พร้อมนัดถัดไป', async () => {
     const { findCustomersText } = await import('./daily-report.js')
     const customers = [

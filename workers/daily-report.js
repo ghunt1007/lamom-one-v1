@@ -593,7 +593,7 @@ async function handleLineWebhook(request, env, cors) {
               runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
-              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate'])]).catch(() => []),
+              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent'])]).catch(() => []),
             ])
             // นโยบายการมองเห็นเดียวกับในแอป: เซลส์เห็นเฉพาะลูกค้าที่ตัวเองดูแล — เจ้าของเห็นทั้งหมด
             const isOwner = owner && owner === userId
@@ -3166,6 +3166,13 @@ function bookingLinesFor(b, bookings, today) {
   { const fl = b.status !== 'ส่งมอบแล้ว' ? bookingFinanceLine(b) : ''; if (fl) out.push('   ' + fl) }
   const p = prepBriefLine(b, bookings, today)
   if (p) out.push('   ' + p)
+  // (v1.0.1772) สถานะประสานงาน: แจ้งฝ่ายไหน รับเรื่องหรือยัง
+  const h = b.lastHandoff
+  if (h?.at && b.status !== 'ส่งมอบแล้ว') {
+    const d = CC_DEPTS[h.dept]?.label || h.dept || ''
+    const when = (t => isNaN(t) ? '' : new Date(t + 7 * 3600000).toISOString().replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}).*$/, (_, y, m, dd, hm) => `${dd}/${m} ${hm}`))(Date.parse(h.at))
+    out.push(`   ${b.ccUrgent ? '🔥 ' : ''}📣 แจ้งฝ่าย${d} ${when}${h.by ? ' โดย ' + h.by : ''} · ${h.ackAt ? `✋ รับแล้ว${h.ackBy ? ' (' + h.ackBy + ')' : ''}${h.ackNote ? ' 💬 ' + h.ackNote : ''}` : `⏳ ยังไม่มีคนรับ — พิมพ์ "รับ ${b.bookingNo || ''}"`}`)
+  } else if (b.ccUrgent && b.status !== 'ส่งมอบแล้ว') out.push('   🔥 งานด่วน')
   return out
 }
 // (v1.0.1724) ✋ รับเรื่องจาก LINE: หาใบจองจากเลข → เขียน lastHandoff/handoffLog → แจ้งกลับคนที่แจ้ง (ในแอป + LINE ถ้าลงทะเบียน)
