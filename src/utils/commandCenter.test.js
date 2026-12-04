@@ -174,3 +174,23 @@ describe('draft in dealer portal is not keyed (v1.0.1717)', () => {
     expect(commandRows([{ ...b, dealerPortalStatus: 'submitted' }], { today })[0].current.key).not.toBe('brand')
   })
 })
+
+import { deptMorningLines } from './commandCenter.js'
+describe('deptMorningLines (v1.0.1719)', () => {
+  const today = '2026-12-05'
+  const bk = [
+    { id: 'a', bookingNo: 'BK1', custName: 'สมชาย ใจดี', phone: '0810000000', model: 'S07', price: 1000000, salesName: 'เซลส์ หนึ่ง', bookingDate: '2026-11-01', finStatus: 'รอผล', financeCo: 'SCB' },
+    { id: 'b', bookingNo: 'BK2', custName: 'สมหญิง', phone: '0810000001', model: 'S05', price: 900000, salesName: 'เซลส์ สอง', bookingDate: '2026-12-04', finStatus: 'ผ่าน' },
+  ]
+  it('finance role gets finance queue with link, no phone', () => {
+    const l = deptMorningLines(bk, today, 'finance', { appUrl: 'https://x.dev/,https://y' })
+    expect(l[0]).toMatch(/☀️ งานค้างฝ่ายการเงิน/)
+    expect(l.join('\n')).toMatch(/BK1 สมชาย/)
+    expect(l.join('\n')).not.toMatch(/081/)
+    expect(l[l.length - 1]).toBe('👉 https://x.dev/crm/command')
+  })
+  it('roles without a department get nothing', () => {
+    expect(deptMorningLines(bk, today, 'sales')).toEqual([])
+    expect(deptMorningLines([], today, 'finance')).toEqual([])
+  })
+})

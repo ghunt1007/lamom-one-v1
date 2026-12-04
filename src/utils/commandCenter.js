@@ -240,3 +240,24 @@ export function pendingHandoffLine(bookings = [], today, { now = Date.now(), hou
   p.forEach(r => { by[r.dept] = (by[r.dept] || 0) + 1 })
   return `📣 แจ้งฝ่ายแล้วยังไม่มีคนรับเรื่อง (เกิน ${hours} ชม.) ${p.length} ใบ: ` + Object.entries(by).map(([k, n]) => `${DEPTS[k].label} ${n}`).join(' · ')
 }
+
+// (v1.0.1719) LINE 09:00 ของ "คนในฝ่าย" — ฝ่ายการเงินได้คิวงานการเงิน ผู้จัดการได้คิวสต็อก (ตรงกับ handoffTarget)
+// คืน [] ถ้าตำแหน่งนี้ไม่มีฝ่ายประจำ หรือฝ่ายไม่มีงานค้าง · ใช้ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์
+export const ROLE_DEPTS = { finance: ['finance'], manager: ['stock'] }
+export function deptMorningLines(bookings = [], today, role, { appUrl = '', max = 8 } = {}) {
+  const depts = ROLE_DEPTS[role] || []
+  if (!depts.length) return []
+  const rows = commandRows(bookings, { today })
+  const out = []
+  for (const dept of depts) {
+    const mine = rows.filter(r => r.dept === dept)
+    if (!mine.length) continue
+    // เลยกำหนดก่อน แล้วค้างนานสุด
+    const sorted = [...mine].sort((a, b) => (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
+    const text = deptBriefText(sorted, dept, { today, max }).split('\n')
+    text[0] = text[0].replace('งานค้างฝ่าย', '☀️ งานค้างฝ่าย')
+    out.push(...text)
+  }
+  if (out.length && appUrl) out.push('👉 ' + String(appUrl).split(',')[0].trim().replace(/\/$/, '') + '/crm/command')
+  return out
+}

@@ -29,6 +29,8 @@ describe('after-sales follow-ups', () => {
     expect(await scheduleAfterSales(bk)).toBe(0)
   })
   it('also adds the first service reminder (180 days) once (v1.0.1272)', async () => {
+    // ตรึงวันที่ — ส่งมอบเกิน 14 วันจะไม่สร้างนัดย้อนหลัง (test เดิมพังเองหลัง 04/12/2026)
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-22T03:00:00Z'))
     const bk = { ...b, id: 'B4', actualDeliveryDate: '2026-11-20', phone: '0812345678', whitePlate: '1กก 99' }
     await scheduleAfterSales(bk)
     const rem = calls.filter(c => c[0] === 'create' && c[1] === 'service_reminders')
@@ -37,5 +39,6 @@ describe('after-sales follow-ups', () => {
     calls.length = 0
     await scheduleAfterSales(bk)
     expect(calls.length).toBe(0)
+    vi.useRealTimers()
   })
 })
