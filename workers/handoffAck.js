@@ -49,3 +49,14 @@ export function ackHintLine(title) {
   const m = String(title || '').match(/งานถึงฝ่าย[^:]*:\s*([A-Za-z]{1,5}[-]?\d{3,})/)
   return m ? `✋ รับเรื่อง: พิมพ์ "รับ ${m[1]}" (ต่อท้ายข้อความเพื่อตอบกลับได้)` : ''
 }
+
+// (v1.0.1740) 🔥 งานด่วนจาก LINE: "ด่วน BK1000 ลูกค้าขอรับรถวันศุกร์" · "🔥 BK1000" · "ยกเลิกด่วน BK1000"
+export function parseUrgentCommand(text) {
+  const t = String(text || '').trim()
+  const off = t.match(/^(?:ยกเลิก|เลิก|ไม่)\s*(?:🔥\s*)?ด่วน\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})\s*$/)
+  if (off) return { bookingNo: off[1], on: false }
+  const m = t.match(/^(?:(?:🔥\s*)?(?:งาน)?ด่วน|🔥)\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})(?:[\s:：\-–—]+([\s\S]+))?$/)
+  if (!m) return null
+  const note = String(m[2] || '').trim().slice(0, 300)
+  return note ? { bookingNo: m[1], on: true, note } : { bookingNo: m[1], on: true }
+}
