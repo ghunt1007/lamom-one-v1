@@ -3,7 +3,7 @@
 //   ขาย (ข้อมูลครบ) → ธุรการ (คีย์ระบบแบรนด์/เว็บดีลเลอร์) → การเงิน (ไฟแนนซ์/ซื้อสด) → สต็อก (ผูกรถ)
 //   → ธุรการส่งมอบ (เตรียมส่งมอบ) → ขาย (ส่งมอบ) → ทะเบียน (งานหลังส่งมอบ)
 // ใช้ข้อมูลช่องเดิมในใบจองทั้งหมด (ไม่มีช่องใหม่) · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
-import { isCancelled, isDelivered } from './bookingStatus.js'
+import { isCancelled, isDelivered, deliveredMonth } from './bookingStatus.js'
 import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps, applyStepDeadlines, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from './deliveryPrep.js'
 import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
 import { dmy } from './format.js'
@@ -557,4 +557,35 @@ export function deliveryRiskText(list = [], { max = 8 } = {}) {
   return [`🚨 นัดส่งมอบใกล้ถึงแต่ยังไม่พร้อม ${list.length} คัน`,
     ...list.slice(0, max).map(x => `• ${x.b.bookingNo || '-'} ${first(x.b.custName)} ส่งมอบ${when(x)} — ขาด: ${x.missing.map(s => s.label + (s.key === 'prep' && s.note ? ' (' + s.note.replace(/^ขาด:\s*/, '') + ')' : '')).join(', ')}`),
     ...(list.length > max ? [`…และอีก ${list.length - max} คัน`] : [])].join('\n')
+}
+
+// (v1.0.1738) 🗓️ สรุปประชุมเช้า — ข้อความเดียววางกลุ่ม LINE ทีม/อ่านตอนประชุม (ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์)
+// ยอดเมื่อวาน/เดือนนี้ · นัดส่งมอบวันนี้-พรุ่งนี้ · ส่งมอบไม่ทัน · งานค้างรายฝ่าย · แจ้งฝ่ายแล้วยังไม่มีคนรับ
+export function morningHuddleText(bookings = [], today, { now = Date.now(), max = 6 } = {}) {
+  const live = (bookings || []).filter(b => b && !b.deleted)
+  const ym = String(today).slice(0, 7)
+  const yest = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
+  const tmr = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10) })()
+  const bd = b => ymd(b.bookingDate) || ymd(b.createdAt)
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const bookYest = live.filter(b => bd(b) === yest).length
+  const bookMonth = live.filter(b => bd(b).startsWith(ym) && !isCancelled(b)).length
+  const dlvMonth = live.filter(b => deliveredMonth(b) === ym).length
+  const due = d => live.filter(b => !isCancelled(b) && !isDelivered(b) && ymd(b.deliveryDate) === d)
+  const dToday = due(today), dTmr = due(tmr)
+  const rows = commandRows(live, { today })
+  const risks = deliveryRisks(rows, today)
+  const c = deptCounts(rows)
+  const pend = pendingHandoffs(rows, { now, hours: 4 })
+  const line = (b) => `${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'}${b.salesName ? ' · ' + b.salesName : ''}`
+  const out = [`🗓️ ประชุมเช้า ${dmy(today)}`,
+    `📊 จองเมื่อวาน ${bookYest} · จองเดือนนี้ ${bookMonth} · ส่งมอบเดือนนี้ ${dlvMonth} คัน`]
+  out.push(`🚗 นัดส่งมอบวันนี้ ${dToday.length} · พรุ่งนี้ ${dTmr.length}`)
+  for (const b of [...dToday, ...dTmr].slice(0, max)) out.push(`  • ${ymd(b.deliveryDate) === today ? 'วันนี้' : 'พรุ่งนี้'} ${line(b)}`)
+  const rt = deliveryRiskText(risks, { max })
+  if (rt) out.push(rt)
+  const parts = Object.entries(c).filter(([, v]) => v.n).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`)
+  if (parts.length) out.push(`🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${parts.join(' · ')}`)
+  if (pend.length) out.push(`⏳ แจ้งฝ่ายแล้วยังไม่มีคนรับ ${pend.length} ใบ: ${pend.slice(0, max).map(r => `${r.b.bookingNo || '-'} (${DEPTS[r.dept]?.label || r.dept})`).join(', ')}`)
+  return out.join('\n')
 }
