@@ -358,6 +358,16 @@ export function prevDeptCounts(logs = [], today = '') {
   for (const k of Object.keys(DEPTS)) counts[k] = Number(l['cc_' + k]) || 0
   return { date: l.date, weekAgo: dayNum(l.date) <= wkDay, counts }
 }
+// (v1.0.1750) แนวโน้มงานค้างรายฝ่าย จากภาพ 18:00 ที่เก็บทุกวัน — { total: [{date, n}], <dept>: [...] } เก่า → ใหม่ · ภาพน้อยกว่า 3 วัน = null
+export function deptTrendSeries(logs = [], today = '', { days = 14 } = {}) {
+  const ok = (logs || []).filter(l => l && /^\d{4}-\d{2}-\d{2}$/.test(String(l.date || '')) && (!today || l.date <= today) && Number.isFinite(Number(l.cc_total)))
+  const byDate = new Map(ok.map(l => [l.date, l]))
+  const list = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-days)
+  if (list.length < 3) return null
+  const out = { total: list.map(l => ({ date: l.date, n: Number(l.cc_total) || 0 })) }
+  for (const k of Object.keys(DEPTS)) out[k] = list.map(l => ({ date: l.date, n: Number(l['cc_' + k]) || 0 }))
+  return out
+}
 // ▲2 / ▼1 / = (เทียบกับภาพก่อนหน้า) · '' ถ้าไม่มีภาพเทียบ
 export const trendMark = (now, before) => before == null ? '' : now === before ? '=' : (now > before ? '▲' : '▼') + Math.abs(now - before)
 

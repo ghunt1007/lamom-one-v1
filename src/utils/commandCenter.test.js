@@ -465,3 +465,13 @@ describe('ccdept mine (v1.0.1749)', () => {
     expect(parseOpsSpec('งานค้างฝ่ายการเงิน')).toEqual({ kind: 'ccdept', dept: 'finance' })
   })
 })
+
+describe('deptTrendSeries (v1.0.1750)', () => {
+  it('builds per-dept series oldest first', async () => {
+    const { deptTrendSeries } = await import('./commandCenter.js')
+    expect(deptTrendSeries([{ date: '2026-12-01', cc_total: 1 }], '2026-12-05')).toBe(null)
+    const s = deptTrendSeries([{ date: '2026-12-03', cc_total: 3, cc_finance: 2 }, { date: '2026-12-01', cc_total: 1 }, { date: '2026-12-02', cc_total: 2 }, { date: '2026-12-09', cc_total: 9 }, { date: 'x', cc_total: 5 }], '2026-12-05')
+    expect(s.total.map(p => p.n)).toEqual([1, 2, 3])
+    expect(s.finance.map(p => p.n)).toEqual([0, 0, 2])
+  })
+})
