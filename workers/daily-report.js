@@ -1338,6 +1338,7 @@ export function parseLineCommand(text) {
     const m = z.match(/^(?:ศูนย์บัญชาการ|งานค้าง(?:ทุก|ราย|แต่ละ)ฝ่าย|ค้างที่ฝ่ายไหน(?:บ้าง)?|งานค้างฝ่าย(.+)|ฝ่าย(.+?)ค้างอะไร(?:บ้าง)?|ฝ่าย(.+?)มีงานค้าง(?:อะไร)?(?:บ้าง)?)$/)
     if (m) { const d = deptFromText(m[1] || m[2] || m[3] || ''); if (d !== null) return { type: 'command', dept: d } }
     if (/^(?:ยังไม่(?:ได้)?คีย์(?:เว็บ)?(?:DEEPAL|ดีพาล|DMS|ดีลเลอร์|เว็บดีลเลอร์|ระบบแบรนด์)?|ใบไหนยังไม่คีย์(?:เว็บ|DMS)?|คีย์(?:DMS|เว็บ)ค้าง)$/i.test(z)) return { type: 'command', dept: 'admin' } }
+  if (/^(?:คิวฝ่าย(?:ฉัน|ของฉัน)?|งานฝ่าย(?:ฉัน|ของฉัน)|งานฝ่ายฉันมีอะไร(?:บ้าง)?)$/.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|วันนี้|นัดวันนี้|งานวันนี้มีอะไร(?:บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   // (v1.0.1245) ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่ (เซลส์เห็นของตัวเอง เจ้าของเห็นทั้งหมด)
   if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
@@ -2930,7 +2931,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · รับ BK-1028 — ✋ รับเรื่องที่ถูกแจ้งฝ่าย (แจ้งกลับคนแจ้งให้)',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 — ✋ รับเรื่องที่ถูกแจ้งฝ่าย',
   '',
   '🏦 ไฟแนนซ์',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
@@ -3163,13 +3164,24 @@ async function buildWaitCarText(env, accessToken, seller) {
 async function buildTasksReply(env, accessToken, name, isOwner = false) {
   try {
     const { sections, today, data } = await buildMorningData(env, accessToken)
-    const scope = isOwner ? { all: true } : teamScopeFor(name, ...await readStaffAndUsers(env, accessToken))
+    const [staff, users] = await readStaffAndUsers(env, accessToken)
+    const scope = isOwner ? { all: true } : teamScopeFor(name, staff, users)
     const mine = sectionsForScope(sections, scope, name)
-    if (scope.all || mine.length > 1 || (mine.length === 1 && normSalesName(mine[0].name) !== normSalesName(name))) {
-      return teamTasksText(mine, today, env.ALLOWED_ORIGIN)
+    // (v1.0.1727) คนในฝ่าย (ตำแหน่ง/ชื่อผู้รับผิดชอบ) ได้คิวงานฝ่ายต่อท้าย "งาน" ด้วย
+    let dept = ''
+    if (!isOwner && name) {
+      try {
+        const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(name)))
+        const dl = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [name, ...(u ? userNames(u, staff) : [])] })
+        if (dl.length) dept = '\n\n' + dl.join('\n').replace(/☀️ /g, '')
+      } catch {}
     }
+    if (scope.all || mine.length > 1 || (mine.length === 1 && normSalesName(mine[0].name) !== normSalesName(name))) {
+      return clipLine(teamTasksText(mine, today, env.ALLOWED_ORIGIN) + dept)
+    }
+    if (!mine.length && dept) return clipLine(dept.trim())
     const goals = await readSalesGoals(env, accessToken, today.slice(0, 7))
-    return tasksReplyText(sections, name, today, env.ALLOWED_ORIGIN, sellerGoal(data, goals, name, today))
+    return clipLine(tasksReplyText(sections, name, today, env.ALLOWED_ORIGIN, sellerGoal(data, goals, name, today)) + dept)
   } catch { return '⚠️ ดึงงานค้างไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
 }
 // (v1.0.1416) คาดคอมเซลส์สิ้นเดือนของคนนี้ จากคอมเฉลี่ยต่อคันของตัวเอง 3 เดือนก่อน — ประวัติไม่พอ/ไม่เคยกรอกคอม = ไม่ขึ้น

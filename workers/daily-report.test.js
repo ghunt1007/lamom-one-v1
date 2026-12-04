@@ -2329,3 +2329,11 @@ describe('LINE ✋ รับเรื่อง (v1.0.1724)', () => {
     expect(parseLineCommand('BK-1028').type).not.toBe('ack')
   })
 })
+
+describe('LINE คิวฝ่าย (v1.0.1727)', () => {
+  it('คิวฝ่าย → tasks', async () => {
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand('คิวฝ่าย')).toEqual({ type: 'tasks' })
+    expect(parseLineCommand('งานฝ่ายฉัน')).toEqual({ type: 'tasks' })
+  })
+})
