@@ -372,11 +372,11 @@ export function handoffHistory(b = {}) {
   const h = b.lastHandoff
   if (h?.at && !log.some(x => x.t === 'send' && x.at === h.at)) {
     log = [...log, { t: 'send', dept: h.dept, at: h.at, by: h.by || '', note: h.note || '' }]
-    if (h.ackAt && !log.some(x => x.t === 'ack' && x.at === h.ackAt)) log.push({ t: 'ack', dept: h.dept, at: h.ackAt, by: h.ackBy || '' })
+    if (h.ackAt && !log.some(x => x.t === 'ack' && x.at === h.ackAt)) log.push({ t: 'ack', dept: h.dept, at: h.ackAt, by: h.ackBy || '', note: h.ackNote || '' })
   }
   return log.sort((a, b2) => String(b2.at).localeCompare(String(a.at))).map(x => {
     const d = DEPTS[x.dept] || { icon: '📣', label: x.dept || '' }
-    return { ...x, when: whenTh(x.at), text: x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
+    return { ...x, when: whenTh(x.at), text: x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}${x.note ? ': 💬 ' + x.note : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
   })
 }
 

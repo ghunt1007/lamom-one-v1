@@ -3,10 +3,13 @@
 // ไฟล์นี้เป็นฟังก์ชันล้วน (แยก/ทดสอบได้) — ตัวเขียน Firestore อยู่ใน daily-report.js
 
 // "รับ BK1000" · "รับเรื่อง BK-1000" · "✋ รับแล้ว SKA0000002" → { bookingNo }
+// (v1.0.1734) ข้อความต่อท้าย = ตอบกลับคนที่แจ้ง: "รับ BK1000 ขอสลิปเงินเดือนเพิ่ม" → { bookingNo, note }
 export function parseAckCommand(text) {
   const t = String(text || '').trim().replace(/^✋\s*/, '')
-  const m = t.match(/^รับ(?:เรื่อง)?(?:แล้ว)?\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})(?:\s*(?:แล้ว|ครับ|ค่ะ|คะ|นะ))*$/)
-  return m ? { bookingNo: m[1] } : null
+  const m = t.match(/^รับ(?:เรื่อง)?(?:แล้ว)?\s*(?:ใบจอง\s*)?([A-Za-z]{1,5}[-\s]?\d{3,})(?:\s*(?:แล้ว|ครับ|ค่ะ|คะ|นะ)(?=[\s:：\-–—]|$))*(?:[\s:：\-–—]+([\s\S]+))?$/)
+  if (!m) return null
+  const note = String(m[2] || '').trim().replace(/^[:：\-–—]\s*/, '').slice(0, 300)
+  return note && !/^(?:แล้ว|ครับ|ค่ะ|คะ|นะ|\s)+$/.test(note) ? { bookingNo: m[1], note } : { bookingNo: m[1] }
 }
 const normNo = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const sameBookingNo = (a, b) => !!normNo(a) && normNo(a) === normNo(b)
@@ -24,25 +27,25 @@ export function toFsValue(v) {
 const DEPT_LABEL = { sales: 'ขาย', admin: 'ธุรการ/คีย์ระบบ', finance: 'การเงิน/ไฟแนนซ์', stock: 'สต็อกรถ', prep: 'เตรียมส่งมอบ', registration: 'ทะเบียน' }
 
 // ใบจอง + ชื่อผู้รับ → { lastHandoff, handoffLog, reply } หรือ { reply } อย่างเดียวถ้ารับไม่ได้
-export function ackPlan(b, byName, nowIso) {
+export function ackPlan(b, byName, nowIso, note = '') {
   const h = b?.lastHandoff
   const no = b?.bookingNo || ''
   if (!h || !h.at) return { reply: `ℹ️ ${no} ยังไม่มีใครแจ้งฝ่าย — ไม่มีเรื่องให้รับ` }
   const label = DEPT_LABEL[h.dept] || h.dept || ''
   if (h.ackAt) return { reply: `✋ ${no} ฝ่าย${label}รับเรื่องไปแล้ว${h.ackBy ? ' โดย ' + h.ackBy : ''}` }
-  const lastHandoff = { ...h, ackAt: nowIso, ackBy: byName || '' }
+  const lastHandoff = { ...h, ackAt: nowIso, ackBy: byName || '', ...(note ? { ackNote: note } : {}) }
   const log = Array.isArray(b.handoffLog) ? b.handoffLog.filter(x => x && x.at) : []
-  const handoffLog = [...log, { t: 'ack', dept: h.dept, at: nowIso, by: byName || '', via: 'line' }].slice(-20)
+  const handoffLog = [...log, { t: 'ack', dept: h.dept, at: nowIso, by: byName || '', via: 'line', ...(note ? { note } : {}) }].slice(-20)
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
   return {
     lastHandoff, handoffLog,
-    reply: `✋ บันทึกแล้ว: ฝ่าย${label}รับเรื่อง ${no} ${first}${h.by ? `\nแจ้งกลับ ${h.by} แล้ว` : ''}`,
-    notice: { title: `✋ ฝ่าย${label}รับเรื่องแล้ว: ${no} ${first}`.trim(), body: byName ? `โดย ${byName} (ทาง LINE)` : 'ทาง LINE', link: '/crm/bookings?id=' + encodeURIComponent(b.id || '') },
+    reply: `✋ บันทึกแล้ว: ฝ่าย${label}รับเรื่อง ${no} ${first}${note ? `\n💬 ${note}` : ''}${h.by ? `\nแจ้งกลับ ${h.by} แล้ว` : ''}`,
+    notice: { title: `✋ ฝ่าย${label}รับเรื่องแล้ว: ${no} ${first}`.trim(), body: (byName ? `โดย ${byName} (ทาง LINE)` : 'ทาง LINE') + (note ? `\n💬 ${note}` : ''), link: '/crm/bookings?id=' + encodeURIComponent(b.id || '') },
   }
 }
 
 // บรรทัดท้ายข้อความ LINE "งานถึงฝ่าย…" — บอกวิธีรับเรื่องใน LINE (ดึงเลขใบจองจากหัวข้อ)
 export function ackHintLine(title) {
   const m = String(title || '').match(/งานถึงฝ่าย[^:]*:\s*([A-Za-z]{1,5}[-]?\d{3,})/)
-  return m ? `✋ รับเรื่อง: พิมพ์ "รับ ${m[1]}"` : ''
+  return m ? `✋ รับเรื่อง: พิมพ์ "รับ ${m[1]}" (ต่อท้ายข้อความเพื่อตอบกลับได้)` : ''
 }

@@ -1523,7 +1523,7 @@ export default async function BookingsPage(container) {
     return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">' +
       '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
       (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
-        (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button>') : '') +
+        (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button><button class="btn btn-ghost btn-sm" id="bk-ack-note" style="padding:2px 8px;font-size:0.74rem" title="รับเรื่อง พร้อมตอบกลับคนที่แจ้ง">💬 รับ + ตอบกลับ</button>') : '') +
         '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></div>' : '<div style="margin-top:6px;font-size:0.78rem;color:var(--success)">✅ ครบทุกขั้นแล้ว</div>') +
       // (v1.0.1722) 📜 ประวัติประสานงาน — แจ้งฝ่าย/รับเรื่อง ทุกครั้ง (กดเปิดดู)
       ((hist) => hist.length ? '<details style="margin-top:6px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--text-muted)">📜 ประวัติประสานงาน (' + hist.length + ')</summary>' +
@@ -1650,6 +1650,21 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-print')?.addEventListener('click', () => openBookingDocs(b))
     document.getElementById('bk-ack')?.addEventListener('click', async () => {
       try { if (await ackHandoff(b)) { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+    // (v1.0.1734) 💬 รับเรื่อง + ตอบกลับคนที่แจ้ง (เช่น ขอเอกสารเพิ่ม)
+    document.getElementById('bk-ack-note')?.addEventListener('click', () => {
+      const { el } = openModal({
+        title: '💬 รับเรื่อง + ตอบกลับ', size: 'sm',
+        body: '<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px">ข้อความถึงคนที่แจ้ง' + (b.lastHandoff?.by ? ' (' + escHtml(b.lastHandoff.by) + ')' : '') + ' และเซลส์เจ้าของใบ — ในแอป + LINE</div><textarea class="input" id="ack-note" rows="3" maxlength="300" placeholder="เช่น ขอสลิปเงินเดือน 3 เดือนเพิ่ม / รถเข้าวันศุกร์"></textarea>',
+        confirmText: '✋ รับเรื่อง + ส่ง',
+        onConfirm: async () => {
+          const note = el.querySelector('#ack-note').value.trim()
+          if (!note) { showToast('พิมพ์ข้อความก่อน หรือกด ✋ รับเรื่องแล้ว', 'warning'); return false }
+          try { if (await ackHandoff(b, note)) { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openDetail(b) } } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+          return true
+        },
+      })
+      setTimeout(() => el.querySelector('#ack-note')?.focus(), 50)
     })
     document.getElementById('bk-handoff')?.addEventListener('click', () => {
       const st = stagesInContext(b, bookings, todayBangkok()); const cur = st.find(s => !s.done)
