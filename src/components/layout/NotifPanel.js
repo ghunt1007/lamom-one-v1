@@ -5,10 +5,10 @@ import { notifFilters, mineOrGeneral } from '../../utils/notifScope.js'
 import { navigate } from '../../core/router.js'
 import { t } from '../../i18n/index.js'
 import { escHtml } from '../../utils/escape.js'
+import { ackBookingId, ackFromNotice } from '../../utils/handoffNotice.js'
+export { ackBookingId }
 
 const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️', handoff: '📣' }
-// (v1.0.1746) แจ้งเตือน "งานถึงฝ่าย…" / "ยังไม่มีคนรับเรื่อง" ที่ชี้ไปใบจองเดียว → กด ✋ รับเรื่อง ได้จากกระดิ่งเลย
-export const ackBookingId = n => { if (n?.type !== 'handoff' || !/งานถึงฝ่าย|ยังไม่มีคนรับเรื่อง/.test(String(n.title || ''))) return ''; const m = String(n.link || '').match(/^\/crm\/bookings\?id=([^&]+)/); return m ? decodeURIComponent(m[1]) : '' }
 
 export async function openNotifPanel(anchorEl) {
   const existing = document.getElementById('notif-panel')
@@ -103,13 +103,7 @@ export async function openNotifPanel(anchorEl) {
   panel.querySelectorAll('.notif-ack').forEach(btn => btn.addEventListener('click', async e => {
     e.stopPropagation()
     btn.disabled = true
-    try {
-      const [{ readDoc }, { ackHandoff }, { showToast }] = await Promise.all([import('../../core/db.js'), import('../../utils/handoffModal.js'), import('../../core/store.js')])
-      const b = await readDoc('bookings', btn.dataset.bid)
-      if (!b?.lastHandoff) { showToast('ใบจองนี้ไม่มีเรื่องให้รับแล้ว', 'info'); btn.remove(); return }
-      if (b.lastHandoff.ackAt) { showToast('✋ มีคนรับเรื่องไปแล้ว' + (b.lastHandoff.ackBy ? ' (' + b.lastHandoff.ackBy + ')' : ''), 'info'); btn.textContent = '✋ รับแล้ว'; return }
-      if (await ackHandoff({ ...b, id: btn.dataset.bid })) btn.textContent = '✋ รับแล้ว'
-    } catch { btn.disabled = false }
+    try { const t = await ackFromNotice(btn.dataset.bid); if (t) btn.textContent = t; else btn.disabled = false } catch { btn.disabled = false }
   }))
 
   // Close on outside click
