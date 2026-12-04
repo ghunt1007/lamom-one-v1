@@ -297,3 +297,25 @@ export function stageDurationText(bookings = [], today, opts = {}) {
   const parts = ps.map(p => `${p.label} ~${p.median} วัน (${p.n} คัน)`)
   return `⏱️ ${r.days} วันล่าสุด ส่งมอบ ${r.delivered} คัน${r.total.n ? ` · จองถึงส่งมอบ ~${r.total.median} วัน` : ''}${parts.length ? '\n' + parts.join(' · ') : ''}${r.slowest ? `\n🐢 ช้าสุด: ${r.slowest.label} (ฝ่าย${DEPTS[r.slowest.dept].label})` : ''}`
 }
+
+// (v1.0.1721) ภาพถ่ายงานค้างรายฝ่ายทุกวัน (worker เก็บลง delivery_forecast_log ตอน 18:00 เป็น cc_<ฝ่าย>, cc_late)
+export function commandSnapshot(bookings = [], today) {
+  const rows = commandRows(bookings, { today })
+  const c = deptCounts(rows)
+  const out = { cc_total: rows.length, cc_late: rows.filter(r => r.current.late).length }
+  for (const k of Object.keys(DEPTS)) out['cc_' + k] = c[k].n
+  return out
+}
+// ภาพที่เก็บไว้ก่อนวันนี้ — ใช้ภาพ 7 วันก่อน (ถ้ามี) ไม่งั้นภาพล่าสุด · null ถ้ายังไม่เคยเก็บ
+export function prevDeptCounts(logs = [], today = '') {
+  const ok = (logs || []).filter(l => l && /^\d{4}-\d{2}-\d{2}$/.test(String(l.date || '')) && l.date < today && Number.isFinite(Number(l.cc_total)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  if (!ok.length) return null
+  const wkDay = dayNum(today) - 7
+  const l = ok.find(x => dayNum(x.date) <= wkDay) || ok[0]
+  const counts = { total: Number(l.cc_total) || 0, late: Number(l.cc_late) || 0 }
+  for (const k of Object.keys(DEPTS)) counts[k] = Number(l['cc_' + k]) || 0
+  return { date: l.date, weekAgo: dayNum(l.date) <= wkDay, counts }
+}
+// ▲2 / ▼1 / = (เทียบกับภาพก่อนหน้า) · '' ถ้าไม่มีภาพเทียบ
+export const trendMark = (now, before) => before == null ? '' : now === before ? '=' : (now > before ? '▲' : '▼') + Math.abs(now - before)
