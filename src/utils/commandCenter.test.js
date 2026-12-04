@@ -296,3 +296,14 @@ describe('dept owners (v1.0.1726)', () => {
     expect(deptOwners()).toEqual({})
   })
 })
+
+import { commandMorningLine } from './commandCenter.js'
+describe('commandMorningLine trend (v1.0.1728)', () => {
+  it('adds ▲▼ vs last week when logs exist', () => {
+    const bk = [{ id: 'a', custName: 'ก', phone: '1', model: 'S07', price: 1, bookingDate: '2026-12-01', finStatus: 'รอผล', status: 'จองรอไฟแนนซ์' }]
+    const l = commandMorningLine(bk, '2026-12-05', '', [{ date: '2026-11-28', cc_total: 3, cc_finance: 0 }])
+    expect(l).toMatch(/^🛰️ งานค้างรายฝ่าย 1 ใบ ▼2 จากสัปดาห์ก่อน: .*การเงิน\/ไฟแนนซ์ 1 ▲1/)
+    expect(commandMorningLine(bk, '2026-12-05', '', [])).toMatch(/^🛰️ งานค้างรายฝ่าย 1 ใบ: /)
+    expect(commandMorningLine(bk, '2026-12-05')).toMatch(/^🛰️ งานค้างรายฝ่าย 1 ใบ: /)
+  })
+})
