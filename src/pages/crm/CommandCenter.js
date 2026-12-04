@@ -33,6 +33,7 @@ export default async function CommandCenterPage(container) {
   let q = ''
   let seller = ''
   let pendingOnly = false
+  let urgentOnly = false
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
   try { const qd = new URLSearchParams(window.location.search).get('dept'); if (qd != null && (qd === '' || DEPTS[qd])) dept = qd } catch {}
@@ -76,7 +77,7 @@ export default async function CommandCenterPage(container) {
 
   function visibleRows() {
     const nq = q.trim().toLowerCase()
-    return rows.filter(r => (!dept || r.dept === dept) && (!lateOnly || r.current.late) && (!seller || String(r.b.salesName || '').trim() === seller) && (!pendingOnly || pendingHandoffs([r]).length > 0) &&
+    return rows.filter(r => (!dept || r.dept === dept) && (!lateOnly || r.current.late) && (!seller || String(r.b.salesName || '').trim() === seller) && (!pendingOnly || pendingHandoffs([r]).length > 0) && (!urgentOnly || !!r.b.ccUrgent) &&
       (!nq || [r.b.bookingNo, r.b.custName, r.b.model, r.b.salesName, r.b.dealerPortalNo].some(v => String(v || '').toLowerCase().includes(nq))))
   }
 
@@ -163,6 +164,7 @@ export default async function CommandCenterPage(container) {
           <input id="cc-q" class="form-control" placeholder="ค้นหาเลขใบจอง / ชื่อลูกค้า / รุ่น / เซลส์" value="${escHtml(q)}" style="flex:1;min-width:200px">
           ${((names) => names.length > 1 ? `<select id="cc-seller" class="form-control" style="max-width:200px"><option value="">👥 ทุกเซลส์</option>${names.map(n => `<option value="${escHtml(n)}"${n === seller ? ' selected' : ''}>${escHtml(n)} (${rows.filter(r => String(r.b.salesName || '').trim() === n).length})</option>`).join('')}</select>` : '')([...new Set(rows.map(r => String(r.b.salesName || '').trim()).filter(Boolean))].sort())}
           ${((n) => n ? `<label style="font-size:0.82rem;display:flex;gap:6px;align-items:center;color:var(--warning)"><input type="checkbox" id="cc-pending" ${pendingOnly ? 'checked' : ''}> ⏳ แจ้งแล้วยังไม่มีคนรับ (${n})</label>` : '')(pendingHandoffs(rows).length)}
+          ${((n) => n ? `<label style="font-size:0.82rem;display:flex;gap:6px;align-items:center;color:var(--danger)"><input type="checkbox" id="cc-urgent" ${urgentOnly ? 'checked' : ''}> 🔥 งานด่วน (${n})</label>` : '')(rows.filter(r => r.b.ccUrgent).length)}
           <label style="font-size:0.82rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="cc-late" ${lateOnly ? 'checked' : ''}> เฉพาะที่เลยกำหนด</label>
         </div>
 
@@ -210,6 +212,7 @@ export default async function CommandCenterPage(container) {
     container.querySelector('#cc-dur-toggle')?.addEventListener('click', () => { showDur = !showDur; try { localStorage.setItem('cc-dur', showDur ? '1' : '') } catch {}; render() })
     container.querySelector('#cc-late').addEventListener('change', e => { lateOnly = e.target.checked; render() })
     container.querySelector('#cc-pending')?.addEventListener('change', e => { pendingOnly = e.target.checked; render() })
+    container.querySelector('#cc-urgent')?.addEventListener('change', e => { urgentOnly = e.target.checked; render() })
     container.querySelector('#cc-seller')?.addEventListener('change', e => { seller = e.target.value; render() })
     const qi = container.querySelector('#cc-q')
     let t
