@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
@@ -26,6 +26,7 @@ export default async function CommandCenterPage(container) {
   let showDur = false
   let mineAll = []
   let eta = new Map()
+  let trend = null
   try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
   let lateOnly = false
@@ -56,7 +57,9 @@ export default async function CommandCenterPage(container) {
       durations = stageDurations(all.filter(isMine), today)
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
-      prev = vis.unrestricted && !companyScopeFilters().length ? prevDeptCounts(await listDocs('delivery_forecast_log', [], 'date', 'desc', 10).catch(() => []), today) : null
+      const logs = vis.unrestricted && !companyScopeFilters().length ? await listDocs('delivery_forecast_log', [], 'date', 'desc', 20).catch(() => []) : []
+      prev = logs.length ? prevDeptCounts(logs, today) : null
+      trend = logs.length ? deptTrendSeries(logs, today) : null
     } catch (e) {
       rows = []
       durations = null
@@ -112,6 +115,18 @@ export default async function CommandCenterPage(container) {
     </div>`
   }
 
+  // (v1.0.1750) เส้นแนวโน้มงานค้าง 14 วัน (ภาพ 18:00) ในแต่ละชิปฝ่าย — ชี้ดูตัวเลขรายวัน
+  function spark(key, active) {
+    const s = trend?.[key]
+    if (!s) return ''
+    const W = 96, H = 18, max = Math.max(1, ...s.map(p => p.n))
+    const x = i => 2 + i * (W - 4) / (s.length - 1), y = n => H - 2 - (n / max) * (H - 4)
+    const pts = s.map((p, i) => `${x(i).toFixed(1)},${y(p.n).toFixed(1)}`).join(' ')
+    const ink = active ? '#fff' : 'var(--primary)'
+    const tip = `แนวโน้ม ${s.length} วัน (ภาพ 18:00): ` + s.map(p => `${dmy(p.date).slice(0, 5)} ${p.n}`).join(' · ')
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escHtml(tip)}" style="display:block;margin-top:2px;overflow:visible"><title>${escHtml(tip)}</title><polyline points="${pts}" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity="0.85"/><circle cx="${x(s.length - 1).toFixed(1)}" cy="${y(s[s.length - 1].n).toFixed(1)}" r="2.5" fill="${ink}"/></svg>`
+  }
+
   function render() {
     const counts = deptCounts(rows)
     const lateAll = rows.filter(r => r.current.late).length
@@ -119,7 +134,7 @@ export default async function CommandCenterPage(container) {
     const tr = key => { if (!prev) return ''; const m = trendMark(key ? counts[key].n : rows.length, key ? prev.counts[key] : prev.counts.total); return m && m !== '=' ? ` <span style="font-size:0.7rem;font-weight:600;color:${dept === key ? '#fff' : m[0] === '▲' ? 'var(--danger)' : 'var(--success)'}">${m}</span>` : '' }
     const chip = (key, label, n, late) => `<button class="btn btn-sm ${dept === key ? 'btn-primary' : 'btn-secondary'} cc-dept" data-d="${key}" style="display:flex;flex-direction:column;align-items:flex-start;min-width:120px;padding:8px 12px;text-align:left">
         <span style="font-size:0.78rem">${label}</span>
-        <span style="font-size:1.2rem;font-weight:800">${n}${tr(key)}${late ? ` <span style="font-size:0.72rem;color:${dept === key ? '#fff' : 'var(--danger)'}">⚠️ ${late}</span>` : ''}</span></button>`
+        <span style="font-size:1.2rem;font-weight:800">${n}${tr(key)}${late ? ` <span style="font-size:0.72rem;color:${dept === key ? '#fff' : 'var(--danger)'}">⚠️ ${late}</span>` : ''}</span>${spark(key || 'total', dept === key)}</button>`
     container.innerHTML = `
       <div class="page-content animate-slide">
         <div class="page-header">
