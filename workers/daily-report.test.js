@@ -188,6 +188,12 @@ describe('daily-report worker — buildReport (pure, same definitions as Dashboa
   it('falls back to the default target when no unit target is set', () => {
     expect(buildReport({ ...data, teamTargets: [] }, { today, defaultTarget: 15 })).toContain('เป้าเดือนนี้: 15 คัน')
   })
+  it('adds 🛰️ today coordination line when there were handoffs (v1.0.1757)', () => {
+    const t = buildReport({ ...data, bookings: [...data.bookings, { bookingNo: 'BK2001', status: 'รอรถ', bookingDate: '2026-09-01', lastHandoff: { dept: 'finance', at: today + 'T03:00:00Z' }, handoffLog: [{ t: 'send', dept: 'finance', at: today + 'T03:00:00Z', by: 'ก' }] }] }, { today, defaultTarget: 15 })
+    expect(t).toContain('🛰️ ประสานงานวันนี้: แจ้งฝ่าย 1 เรื่อง')
+    expect(t).toContain('BK2001')
+    expect(buildReport(data, { today, defaultTarget: 15 })).not.toContain('ประสานงานวันนี้')
+  })
   it('adds the service section only when job cards exist (v1.0.1280)', () => {
     expect(text).not.toContain('🔧 ศูนย์บริการ')
     const t = buildReport({ ...data, jobCards: [{ status: 'done', createdAt: '2026-10-22T03:00:00Z' }] }, { today, defaultTarget: 15 })
