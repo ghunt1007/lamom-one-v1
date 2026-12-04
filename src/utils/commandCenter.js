@@ -379,3 +379,18 @@ export function handoffHistory(b = {}) {
     return { ...x, when: whenTh(x.at), text: x.t === 'ack' ? `✋ ฝ่าย${d.label}รับเรื่อง${x.by ? ' (' + x.by + ')' : ''}` : `📣 แจ้งฝ่าย${d.label}${x.by ? ' โดย ' + x.by : ''}${x.note ? ': ' + x.note : ''}` }
   })
 }
+
+// (v1.0.1729) 📣 แจ้งทั้งฝ่ายในครั้งเดียว — ข้อความรวมรายการใบจองที่ค้างฝ่ายนี้ (ชื่อต้นลูกค้า ไม่มีเบอร์)
+export function bulkHandoffMessage(rows = [], dept, note = '', { max = 15 } = {}) {
+  const d = DEPTS[dept] || { icon: '📣', label: dept }
+  const mine = rows.filter(r => r.dept === dept)
+  const late = mine.filter(r => r.current.late).length
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const lines = mine.slice(0, max).map(r => `${r.current.late ? '⚠️' : '•'} ${r.b.bookingNo || '-'} ${first(r.b.custName)} → ${r.current.label}${r.stuck ? ` (ค้าง ${r.stuck} วัน)` : ''}`)
+  return {
+    title: `${d.icon} งานถึงฝ่าย${d.label} ${mine.length} ใบ${late ? ` · ⚠️ เลยกำหนด ${late}` : ''}`,
+    body: [...lines, ...(mine.length > max ? [`…และอีก ${mine.length - max} ใบ`] : []), ...(note ? ['📝 ' + note] : [])].join('\n'),
+    link: '/crm/command?dept=' + dept,
+    count: mine.length,
+  }
+}
