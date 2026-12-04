@@ -6,7 +6,9 @@ import { navigate } from '../../core/router.js'
 import { t } from '../../i18n/index.js'
 import { escHtml } from '../../utils/escape.js'
 
-const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️' }
+const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️', handoff: '📣' }
+// (v1.0.1746) แจ้งเตือน "งานถึงฝ่าย…" / "ยังไม่มีคนรับเรื่อง" ที่ชี้ไปใบจองเดียว → กด ✋ รับเรื่อง ได้จากกระดิ่งเลย
+export const ackBookingId = n => { if (n?.type !== 'handoff' || !/งานถึงฝ่าย|ยังไม่มีคนรับเรื่อง/.test(String(n.title || ''))) return ''; const m = String(n.link || '').match(/^\/crm\/bookings\?id=([^&]+)/); return m ? decodeURIComponent(m[1]) : '' }
 
 export async function openNotifPanel(anchorEl) {
   const existing = document.getElementById('notif-panel')
@@ -45,7 +47,8 @@ export async function openNotifPanel(anchorEl) {
           <div style="font-size:1.3rem;flex-shrink:0">${NOTIF_ICONS[n.type] || '🔔'}</div>
           <div style="flex:1;min-width:0">
             <div style="font-size:0.85rem;font-weight:${n.read?'400':'600'};color:var(--text)">${escHtml(n.title)}</div>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${escHtml(n.body)}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;white-space:pre-line;overflow-wrap:anywhere">${escHtml(n.body)}</div>
+            ${ackBookingId(n) ? `<button class="btn btn-secondary btn-xs notif-ack" data-bid="${escHtml(ackBookingId(n))}" style="margin-top:6px">✋ รับเรื่อง</button>` : ''}
             <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">${timeAgo(n.createdAt)}</div>
           </div>
           ${!n.read ? '<div style="width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:4px"></div>' : ''}
@@ -95,6 +98,19 @@ export async function openNotifPanel(anchorEl) {
       if (n?.link) navigate(n.link)
     })
   })
+
+  // (v1.0.1746) ✋ รับเรื่องจากกระดิ่ง — อ่านใบจองล่าสุดก่อน (รับไปแล้ว = บอก)
+  panel.querySelectorAll('.notif-ack').forEach(btn => btn.addEventListener('click', async e => {
+    e.stopPropagation()
+    btn.disabled = true
+    try {
+      const [{ readDoc }, { ackHandoff }, { showToast }] = await Promise.all([import('../../core/db.js'), import('../../utils/handoffModal.js'), import('../../core/store.js')])
+      const b = await readDoc('bookings', btn.dataset.bid)
+      if (!b?.lastHandoff) { showToast('ใบจองนี้ไม่มีเรื่องให้รับแล้ว', 'info'); btn.remove(); return }
+      if (b.lastHandoff.ackAt) { showToast('✋ มีคนรับเรื่องไปแล้ว' + (b.lastHandoff.ackBy ? ' (' + b.lastHandoff.ackBy + ')' : ''), 'info'); btn.textContent = '✋ รับแล้ว'; return }
+      if (await ackHandoff({ ...b, id: btn.dataset.bid })) btn.textContent = '✋ รับแล้ว'
+    } catch { btn.disabled = false }
+  }))
 
   // Close on outside click
   setTimeout(() => { document.addEventListener('click', onDocClick) }, 100)
