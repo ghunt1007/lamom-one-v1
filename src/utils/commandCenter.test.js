@@ -1,3 +1,5 @@
+import { commandSpec } from './commandCenter.js'
+import { parseOpsSpec, opsFollowUps } from './opsQuestions.js'
 import { describe, it, expect } from 'vitest'
 import { bookingStages, commandRows, deptCounts, deptBriefText } from './commandCenter.js'
 
@@ -363,5 +365,23 @@ describe('auto handoff (v1.0.1731)', () => {
   it('quiet hours', () => {
     expect(autoHandoffHour(new Date('2026-12-05T02:00:00Z'))).toBe(true) // 09:00
     expect(autoHandoffHour(new Date('2026-12-04T18:00:00Z'))).toBe(false) // 01:00
+  })
+})
+
+describe('commandSpec (v1.0.1732)', () => {
+  it('routes command-center questions', () => {
+    expect(commandSpec('ฝ่ายไหนรับเรื่องช้า')).toEqual({ kind: 'ccspeed' })
+    expect(commandSpec('จองถึงส่งมอบกี่วัน')).toEqual({ kind: 'ccdur' })
+    expect(commandSpec('แต่ละขั้นใช้เวลากี่วัน')).toEqual({ kind: 'ccdur' })
+    expect(commandSpec('งานค้างฝ่ายการเงิน')).toEqual({ kind: 'ccdept', dept: 'finance' })
+    expect(commandSpec('ฝ่ายทะเบียนค้างอะไรบ้าง')).toEqual({ kind: 'ccdept', dept: 'registration' })
+    expect(commandSpec('ค้างที่ฝ่ายไหน')).toEqual({ kind: 'ccdept', dept: '' })
+    expect(commandSpec('งานค้างทุกฝ่าย')).toBe(null)
+    expect(commandSpec('ลีดค้างไหม')).toBe(null)
+  })
+  it('opsQuestions uses it', () => {
+    expect(parseOpsSpec('ฝ่ายสต็อกมีงานค้างไหม')).toEqual({ kind: 'ccdept', dept: 'stock' })
+    expect(parseOpsSpec('งานค้างทุกฝ่าย')?.kind).toBe('aiteam')
+    expect(opsFollowUps({ kind: 'ccspeed' }).join(' ')).toMatch(/ค้างที่ฝ่ายไหน/)
   })
 })

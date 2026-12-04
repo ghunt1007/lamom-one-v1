@@ -451,6 +451,21 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [bks, comps] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 300).catch(() => [])])
     const complainedNames = new Set(comps.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean))
     res = oq.referAskAnswer(bks.filter(b => mine(b.salesName, b)), { today, complainedNames })
+  } else if (spec.kind === 'ccspeed' || spec.kind === 'ccdur' || spec.kind === 'ccdept') {
+    // (v1.0.1732) ศูนย์บัญชาการ: เวลารับเรื่อง/ระยะเวลาแต่ละช่วง คิดจากทั้งร้าน · งานค้างรายฝ่ายแสดงเฉพาะใบที่คนถามดูแล
+    const cc = await import('./commandCenter.js')
+    const bks = await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])
+    if (spec.kind === 'ccspeed') res = { text: cc.ackSpeedText(bks) || '✋ 30 วันล่าสุดยังไม่มีการแจ้งฝ่ายจากศูนย์บัญชาการ — กด 📣 แจ้งฝ่าย ที่ใบจอง แล้วให้ฝ่ายกด ✋ รับเรื่อง ระบบจะจับเวลาให้เอง' }
+    else if (spec.kind === 'ccdur') res = { text: cc.stageDurationText(bks, today) || '⏱️ ยังไม่มีรถที่ส่งมอบใน 90 วันล่าสุดที่มีวันที่ครบพอจะคำนวณ' }
+    else {
+      const rows = cc.commandRows(bks, { today, isMine: b => mine(b.salesName, b) })
+      const pick = spec.dept ? rows.filter(r => r.dept === spec.dept) : rows
+      if (!spec.dept && rows.length) {
+        const c = cc.deptCounts(rows)
+        const sum = Object.entries(c).filter(([, v]) => v.n).map(([k, v]) => `${cc.DEPTS[k].icon} ${cc.DEPTS[k].label} ${v.n}${v.late ? ` (⚠️${v.late})` : ''}`).join(' · ')
+        res = { text: `🛰️ งานค้างรายฝ่าย ${rows.length} ใบ: ${sum}\n\n` + cc.deptBriefText(pick, '', { today, max: 10 }).split('\n').slice(1).join('\n') }
+      } else res = { text: pick.length ? cc.deptBriefText(pick, spec.dept, { today, max: 15 }) : `✅ ไม่มีงานค้างที่ฝ่าย${cc.DEPTS[spec.dept]?.label || ''}` }
+    }
   } else if (spec.kind === 'journeyslow') {
     // (v1.0.1584) ค่าปกติคิดจากใบจองทั้งร้าน แต่แสดงเฉพาะใบที่คนถามดูแล
     const { journeyStuckText } = await import('./bookingJourney.js')
