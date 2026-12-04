@@ -5,7 +5,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
-import { openHandoffModal, handoffStatusText } from '../../utils/handoffModal.js'
+import { openHandoffModal, handoffStatusText, ackHandoff } from '../../utils/handoffModal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, isProgramOwner } from '../../core/hierarchy.js'
 import { openModal } from '../../utils/modal.js'
@@ -187,7 +187,7 @@ export default async function CommandCenterPage(container) {
               <div style="display:flex;gap:3px;margin:6px 0;flex-wrap:wrap">${r.stages.map(dot).join('')}</div>
               <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
               ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
-              <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>
+              <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>${((h) => h && !h.ackAt ? ` <button class="btn btn-ghost btn-sm cc-ack" data-id="${escHtml(r.b.id)}" title="บันทึกว่าฝ่ายนี้รับเรื่องแล้ว (คนที่แจ้งได้รับแจ้งกลับ)" style="margin-top:4px;padding:2px 8px;font-size:0.74rem;color:var(--success)">✋ รับเรื่อง</button>` : '')(lastHandoffFor(r))}
             </div>`).join('')}</div>
           <table class="table cc-table" style="width:100%;min-width:760px;font-size:0.82rem">
             <thead><tr><th>ใบจอง</th><th>ลูกค้า / รถ</th><th>ขั้นงาน</th><th>ค้างที่</th><th style="text-align:right">ค้างขั้นนี้ / จองมา</th></tr></thead>
@@ -199,7 +199,7 @@ export default async function CommandCenterPage(container) {
                 <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>
                   <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
                   ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
-                  <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button></td>
+                  <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>${((h) => h && !h.ackAt ? ` <button class="btn btn-ghost btn-sm cc-ack" data-id="${escHtml(r.b.id)}" title="บันทึกว่าฝ่ายนี้รับเรื่องแล้ว (คนที่แจ้งได้รับแจ้งกลับ)" style="margin-top:4px;padding:2px 8px;font-size:0.74rem;color:var(--success)">✋ รับเรื่อง</button>` : '')(lastHandoffFor(r))}</td>
                 <td style="text-align:right;white-space:nowrap"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></td>
               </tr>`).join('')}</tbody></table>`
           : `<div style="padding:24px;text-align:center;color:var(--success)">✅ ไม่มีงานค้าง${dept ? 'ที่ฝ่าย' + escHtml(DEPTS[dept].label) : ''}${lateOnly ? ' ที่เลยกำหนด' : ''}</div>`}
@@ -218,6 +218,11 @@ export default async function CommandCenterPage(container) {
     let t
     qi.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { q = qi.value; render(); const n = container.querySelector('#cc-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length) }, 250) })
     container.querySelectorAll('.cc-row').forEach(tr => tr.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(tr.dataset.id))))
+    container.querySelectorAll('.cc-ack').forEach(btn => btn.addEventListener('click', async e => {
+      e.stopPropagation(); btn.disabled = true
+      const r = rows.find(x => x.b.id === btn.dataset.id)
+      try { if (r && await ackHandoff(r.b)) render(); else btn.disabled = false } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    }))
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
