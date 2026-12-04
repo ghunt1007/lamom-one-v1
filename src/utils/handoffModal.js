@@ -5,7 +5,7 @@ import { showToast, getState } from '../core/store.js'
 import { notifyTeam } from './teamNotify.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
-import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage } from './commandCenter.js'
+import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage, HANDOFF_QUICK_NOTES } from './commandCenter.js'
 
 export const thaiWhen = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
 
@@ -21,6 +21,7 @@ export function openHandoffModal(r, { onDone } = {}) {
       <div style="color:var(--text-muted)">ค้างที่: ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
       ${prev ? `<div style="color:var(--warning);margin-top:6px">⚠️ เคยแจ้งฝ่ายนี้แล้ว ${escHtml(thaiWhen(prev.at))}${prev.by ? ' โดย ' + escHtml(prev.by) : ''}</div>` : ''}
       <label class="input-label" style="margin-top:8px">ข้อความเพิ่มเติม (ไม่บังคับ)</label>
+      ${(HANDOFF_QUICK_NOTES[r.dept] || []).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${HANDOFF_QUICK_NOTES[r.dept].map(n => `<button type="button" class="btn btn-ghost btn-xs cc-ho-quick" style="padding:2px 8px;font-size:0.74rem;border:1px solid var(--border);border-radius:999px;white-space:normal;text-align:left">${escHtml(n)}</button>`).join('')}</div>` : ''}
       <textarea id="cc-ho-note" class="input" rows="2" placeholder="เช่น ลูกค้าส่งเอกสารครบแล้ว ช่วยยื่นไฟแนนซ์ให้ด้วย"></textarea>
       <div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ส่งแจ้งเตือนในแอปถึงฝ่าย${escHtml(d.label)} และเซลส์เจ้าของใบจอง</div></div>`,
     confirmText: '📣 ส่งแจ้งฝ่าย',
@@ -43,6 +44,13 @@ export function openHandoffModal(r, { onDone } = {}) {
       } catch (e) { showToast('ส่งแจ้งไม่สำเร็จ: ' + (e?.message || e), 'error'); return false }
     },
   })
+  // แตะข้อความสำเร็จรูป → ใส่ในช่อง (ต่อท้ายถ้ามีข้อความอยู่แล้ว)
+  el?.querySelectorAll('.cc-ho-quick').forEach(btn => btn.addEventListener('click', () => {
+    const ta = el.querySelector('#cc-ho-note'); if (!ta) return
+    const v = ta.value.trim(); const n = btn.textContent.trim()
+    if (!v.includes(n)) ta.value = v ? v + ' · ' + n : n
+    ta.focus()
+  }))
 }
 
 // (v1.0.1714) สถานะการแจ้งฝ่าย: แจ้งเมื่อไหร่ โดยใคร · รับเรื่องแล้วหรือยัง (ข้อความล้วน — ผู้เรียก escape เอง)
