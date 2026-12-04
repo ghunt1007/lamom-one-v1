@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1134,6 +1134,19 @@ async function handleLineWebhook(request, env, cors) {
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '', done: !!cmd.done, day: cmd.day || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'huddle') {
+      // (v1.0.1738) สรุปประชุมเช้า — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...CC_AUTO_FIELDS, 'cutDate', 'actualDeliveryDate', 'cancelDate'])])
+          const mineB = isOwner ? all : all.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
+          const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
+          reply = clipLine(morningHuddleText(mineB, todayBangkok()) + (url ? `\n👉 ${url}/crm/command` : ''))
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'ccstat') {
       // (v1.0.1732) ความเร็วรับเรื่องรายฝ่าย / แต่ละช่วงงานใช้เวลากี่วัน — คิดจากทั้งร้าน (ตัวเลขรวม ไม่มีชื่อลูกค้า)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1353,6 +1366,8 @@ export function parseLineCommand(text) {
     const m = z.match(/^(?:ศูนย์บัญชาการ|งานค้าง(?:ทุก|ราย|แต่ละ)ฝ่าย|ค้างที่ฝ่ายไหน(?:บ้าง)?|งานค้างฝ่าย(.+)|ฝ่าย(.+?)ค้างอะไร(?:บ้าง)?|ฝ่าย(.+?)มีงานค้าง(?:อะไร)?(?:บ้าง)?)$/)
     if (m) { const d = deptFromText(m[1] || m[2] || m[3] || ''); if (d !== null) return { type: 'command', dept: d } }
     if (/^(?:ยังไม่(?:ได้)?คีย์(?:เว็บ)?(?:DEEPAL|ดีพาล|DMS|ดีลเลอร์|เว็บดีลเลอร์|ระบบแบรนด์)?|ใบไหนยังไม่คีย์(?:เว็บ|DMS)?|คีย์(?:DMS|เว็บ)ค้าง)$/i.test(z)) return { type: 'command', dept: 'admin' } }
+  // (v1.0.1738) 🗓️ สรุปประชุมเช้า
+  if (/^(?:ประชุมเช้า|สรุปประชุม(?:เช้า)?|สรุปเช้านี้|huddle)$/i.test(t.replace(/\s+/g, ''))) return { type: 'huddle' }
   if (/^(?:คิวฝ่าย(?:ฉัน|ของฉัน)?|งานฝ่าย(?:ฉัน|ของฉัน)|งานฝ่ายฉันมีอะไร(?:บ้าง)?)$/.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|วันนี้|นัดวันนี้|งานวันนี้มีอะไร(?:บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   // (v1.0.1245) ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่ (เซลส์เห็นของตัวเอง เจ้าของเห็นทั้งหมด)
@@ -2952,7 +2967,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม',
   '',
   '🏦 ไฟแนนซ์',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',

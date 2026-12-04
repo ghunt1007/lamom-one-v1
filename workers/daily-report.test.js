@@ -2357,3 +2357,7 @@ describe('LINE ack with reply (v1.0.1734)', () => {
 describe('LINE ccrisk (v1.0.1737)', () => {
   it('maps', () => expect(parseLineCommand('คันไหนส่งมอบไม่ทัน')).toEqual({ type: 'command', dept: '', risk: true }))
 })
+
+describe('LINE huddle (v1.0.1738)', () => {
+  it('maps', () => { expect(parseLineCommand('ประชุมเช้า')).toEqual({ type: 'huddle' }); expect(parseLineCommand('สรุป ประชุม')).toEqual({ type: 'huddle' }) })
+})

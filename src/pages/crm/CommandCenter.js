@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
@@ -23,6 +23,7 @@ export default async function CommandCenterPage(container) {
   let prev = null
   let ackSpeed = {}
   let showDur = false
+  let mineAll = []
   try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
   let lateOnly = false
@@ -40,6 +41,7 @@ export default async function CommandCenterPage(container) {
       const isMine = b => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, b.salesName, b)
       const all = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
       rows = commandRows(all, { today, isMine })
+      mineAll = all.filter(isMine)
       durations = stageDurations(all.filter(isMine), today)
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
@@ -114,6 +116,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            <button class="btn btn-ghost btn-sm" id="cc-huddle" title="สรุปเดียวสำหรับประชุมเช้า: ยอด · นัดส่งมอบ · ส่งมอบไม่ทัน · งานค้างรายฝ่าย">🗓️ ประชุมเช้า</button>
             ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งผู้รับผิดชอบแต่ละฝ่าย และแต่ละขั้นควรเสร็จภายในกี่วัน">⚙️ ตั้งค่าฝ่าย</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-xlsx">📥 Excel</button>
             ${dept && dept !== 'sales' && list.length ? `<button class="btn btn-primary btn-sm" id="cc-bulk" title="ส่งรายการที่เห็นอยู่ทั้งหมดไปให้ฝ่ายนี้ในข้อความเดียว">📣 แจ้งทั้งฝ่าย (${list.length})</button>` : ''}
@@ -186,6 +189,15 @@ export default async function CommandCenterPage(container) {
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
+    container.querySelector('#cc-huddle')?.addEventListener('click', () => {
+      const text = morningHuddleText(mineAll, today)
+      openModal({
+        title: '🗓️ สรุปประชุมเช้า', size: 'md',
+        body: `<div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:0.85rem;line-height:1.6;background:var(--surface-2);border-radius:10px;padding:10px 12px">${escHtml(text)}</div><div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์โทร — วางในกลุ่ม LINE ทีมได้</div>`,
+        confirmText: '📋 คัดลอกส่ง LINE',
+        onConfirm: () => { copyText(text, '📋 คัดลอกแล้ว — วางในกลุ่ม LINE ทีมได้เลย'); return true },
+      })
+    })
     container.querySelector('#cc-bulk')?.addEventListener('click', openBulk)
     container.querySelector('#cc-xlsx').addEventListener('click', () => {
       const vr = visibleRows()

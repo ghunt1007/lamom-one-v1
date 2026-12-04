@@ -424,3 +424,19 @@ describe('ccrisk question (v1.0.1737)', () => {
     expect(parseOpsSpec('รถที่ส่งมอบวันนี้ขาดอะไร')?.kind).toBe('prep')
   })
 })
+
+describe('morningHuddleText (v1.0.1738)', () => {
+  it('summarises the day', async () => {
+    const { morningHuddleText } = await import('./commandCenter.js')
+    const t = morningHuddleText([
+      { id: '1', bookingNo: 'BK1', custName: 'สมชาย ใจดี', phone: '0', model: 'S07', price: 1, bookingDate: '2026-12-04', status: 'จองรอไฟแนนซ์', deliveryDate: '2026-12-05', salesName: 'เอ' },
+      { id: '2', bookingNo: 'BK2', custName: 'สมหญิง', bookingDate: '2026-12-01', status: 'ส่งมอบแล้ว', cutDate: '2026-12-02' },
+      { id: '3', bookingNo: 'BK3', custName: 'ก', bookingDate: '2026-12-04', status: 'ถอนจอง' },
+    ], '2026-12-05')
+    expect(t).toMatch(/^🗓️ ประชุมเช้า 05\/12\/25\d\d/)
+    expect(t).toMatch(/จองเมื่อวาน 2 · จองเดือนนี้ 2 · ส่งมอบเดือนนี้ 1 คัน/)
+    expect(t).toMatch(/นัดส่งมอบวันนี้ 1 · พรุ่งนี้ 0\n  • วันนี้ BK1 สมชาย · S07 · เอ/)
+    expect(t).toMatch(/🚨 นัดส่งมอบใกล้ถึงแต่ยังไม่พร้อม 1 คัน/)
+    expect(t).not.toMatch(/ใจดี|0\d{8}/)
+  })
+})
