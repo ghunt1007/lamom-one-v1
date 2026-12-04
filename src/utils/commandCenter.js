@@ -294,10 +294,13 @@ export function deptMorningLines(bookings = [], today, role, { appUrl = '', max 
     const mine = rows.filter(r => r.dept === dept)
     if (!mine.length) continue
     // เลยกำหนดก่อน แล้วค้างนานสุด
-    const sorted = [...mine].sort((a, b) => (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
+    const sorted = [...mine].sort((a, b) => (!!b.b.ccUrgent - !!a.b.ccUrgent) || (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
     const text = deptBriefText(sorted, dept, { today, max }).split('\n')
     text[0] = text[0].replace('งานค้างฝ่าย', '☀️ งานค้างฝ่าย')
     out.push(...text)
+    // (v1.0.1755) ใบที่ถูกแจ้งฝ่ายแล้วยังไม่มีใครกดรับ → บอกวิธีรับใน LINE
+    const pend = pendingHandoffs(mine).map(r => r.b.bookingNo).filter(Boolean)
+    if (pend.length) out.push(`⏳ แจ้งมาแล้วยังไม่มีคนรับ ${pend.length} ใบ: ${pend.slice(0, 6).join(', ')}${pend.length > 6 ? '…' : ''} — พิมพ์ "รับ ${pend[0]}"`)
   }
   if (out.length && appUrl) out.push('👉 ' + String(appUrl).split(',')[0].trim().replace(/\/$/, '') + '/crm/command')
   return out

@@ -489,3 +489,12 @@ describe('bookingMessage (v1.0.1751)', () => {
     expect(h[0].text).toBe('💬 ฟ้า: ขอสลิป')
   })
 })
+
+describe('deptMorningLines pending (v1.0.1755)', () => {
+  it('adds pending ack line', async () => {
+    const { deptMorningLines } = await import('./commandCenter.js')
+    const b = { id: '1', bookingNo: 'BK1000', custName: 'ก', phone: '0', model: 'S07', price: 1, bookingDate: '2026-12-01', status: 'จองรอไฟแนนซ์', finStatus: 'รอผล', lastHandoff: { dept: 'finance', at: '2026-12-04T01:00:00Z' } }
+    const l = deptMorningLines([b], '2026-12-05', 'finance')
+    expect(l.join('\n')).toMatch(/⏳ แจ้งมาแล้วยังไม่มีคนรับ 1 ใบ: BK1000 — พิมพ์ "รับ BK1000"/)
+  })
+})
