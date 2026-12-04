@@ -63,7 +63,8 @@ import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
-import { isRateQuestion, ratesAnswer } from '../src/utils/payQuestions.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText } from '../src/utils/payQuestions.js'
+import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
@@ -901,6 +902,20 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(callListLineText({ customers: isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me.name)), followups, vehicles, today: todayBangkok(), owner: isOwner }))
         } catch { reply = '⚠️ ดึงรายชื่อที่ควรโทรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'pay') {
+      // (v1.0.1742) คิดค่างวดใน LINE (สูตรเดียวกับ LAMI/หน้าคำนวณ) — ราคาจากแคตตาล็อกรถ + ราคาที่แก้ในแอป · เรทจริงจาก finance_banks · เฉพาะทีมงาน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const [banks, catalog] = await Promise.all([
+            runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
+            lineCatalog(env, accessToken),
+          ])
+          const spec = withRealRates(parsePaySpec(cmd.q, catalog), banks)
+          reply = spec ? clipLine(payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
+        } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'rates') {
       // (v1.0.1693) เรทดอกเบี้ยไฟแนนซ์ที่ตั้งไว้ในหน้าคำนวณค่างวด (ไม่มี = บอกตรงๆ ไม่เดาเรท) · เฉพาะทีมงาน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1329,6 +1344,8 @@ export function parseLineCommand(text) {
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
+  // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
+  if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
   // (v1.0.1698) "ถอนจองเดือนนี้" / "ยกเลิกจองเดือนที่แล้ว" → รายการถอนจองของเดือนนั้น (เดิมเงียบ/ได้ยอดรวม)
   { const wm = t.replace(/\s+/g, '').match(/^(?:ใคร)?(?:ถอน|ยกเลิก)(?:การ)?(?:จอง|ใบจอง)(?:กี่คัน|บ้าง)?(เดือนนี้|เดือนที่แล้ว|เดือนก่อน)(?:กี่คัน|บ้าง|มีใครบ้าง)?$/)
     if (wm) return { type: 'ops', kind: 'withdrawn', spec: { prev: wm[1] !== 'เดือนนี้' }, q: t } }
@@ -2981,6 +2998,7 @@ export const LINE_HELP_TEXT = [
   '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที',
   '',
   '🏦 ไฟแนนซ์',
+  '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
@@ -3149,6 +3167,19 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName, note = '') {
     }
   } catch {}
   return plan.reply
+}
+
+// (v1.0.1742) แคตตาล็อกรถสำหรับ LINE = ฐาน (vehicleList.js) + ที่เพิ่มเอง − ที่ลบ + ราคา/ชื่อที่แก้ในแอป (เหมือน getVehicles ในแอป) — แคช 5 นาที
+let catalogCache = { at: 0, list: null }
+export async function lineCatalog(env, token) {
+  if (catalogCache.list && Date.now() - catalogCache.at < 300000) return catalogCache.list
+  const [ov, add, del] = await Promise.all(['vehicle_catalog_overrides', 'vehicle_catalog_additions', 'vehicle_catalog_deletions'].map(c => runQuery(env, token, c, null, null, 1000, null).catch(() => [])))
+  const gone = new Set(del.filter(d => d && !d.deleted).map(d => d.vehicleId))
+  const over = Object.fromEntries(ov.filter(o => o && !o.deleted && o.vehicleId).map(o => [o.vehicleId, o]))
+  const pick = o => Object.fromEntries(['brand', 'model', 'variant', 'price', 'year'].filter(k => o[k] != null && o[k] !== '').map(k => [k, o[k]]))
+  const list = [...CATALOG, ...add.filter(a => a && !a.deleted)].filter(v => !gone.has(v.id)).map(v => over[v.id] ? { ...v, ...pick(over[v.id]) } : v)
+  catalogCache = { at: Date.now(), list }
+  return list
 }
 
 // (v1.0.1740) 🔥 งานด่วนจาก LINE
