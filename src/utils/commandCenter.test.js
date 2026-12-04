@@ -417,3 +417,10 @@ describe('deliveryRisks (v1.0.1736)', () => {
     expect(t).toMatch(/A สมชาย ส่งมอบพรุ่งนี้ — ขาด: ไฟแนนซ์ผ่าน, เตรียมส่งมอบ/)
   })
 })
+
+describe('ccrisk question (v1.0.1737)', () => {
+  it('parses', () => {
+    for (const q of ['คันไหนส่งมอบไม่ทัน', 'รถที่ส่งมอบไม่พร้อม', 'นัดส่งมอบที่เสี่ยง', 'ทันส่งมอบไหม']) expect(parseOpsSpec(q), q).toEqual({ kind: 'ccrisk' })
+    expect(parseOpsSpec('รถที่ส่งมอบวันนี้ขาดอะไร')?.kind).toBe('prep')
+  })
+})

@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1110,7 +1110,8 @@ async function handleLineWebhook(request, env, cors) {
           const rows = commandRows(all, { today, isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me.name) })
           const pick = cmd.dept ? rows.filter(r => r.dept === cmd.dept) : rows
           const url = String(env.ALLOWED_ORIGIN || '').split(',')[0].trim().replace(/\/$/, '')
-          reply = clipLine(deptBriefText(pick, cmd.dept, { today, max: 15 }) + (url ? `
+          const body = cmd.risk ? (deliveryRiskText(deliveryRisks(rows, today)) || '✅ รถที่นัดส่งมอบใน 3 วันนี้ ขั้นก่อนส่งมอบครบทุกคัน (หรือยังไม่มีนัด)') : deptBriefText(pick, cmd.dept, { today, max: 15 })
+          reply = clipLine(body + (url ? `
 👉 ${url}/crm/command` : ''))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -1496,6 +1497,7 @@ export function parseLineCommand(text) {
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
     if (o?.kind === 'ccdept') return { type: 'command', dept: o.dept || '' }
     if (o?.kind === 'ccspeed' || o?.kind === 'ccdur') return { type: 'ccstat', what: o.kind }
+    if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
     // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
     if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
@@ -2950,7 +2952,7 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 — ✋ รับเรื่องที่ถูกแจ้งฝ่าย',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม',
   '',
   '🏦 ไฟแนนซ์',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
