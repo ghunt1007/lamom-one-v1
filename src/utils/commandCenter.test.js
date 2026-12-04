@@ -322,3 +322,20 @@ describe('bulkHandoffMessage (v1.0.1729)', () => {
     expect(m).toMatchObject({ link: '/crm/command?dept=finance', count: 2 })
   })
 })
+
+import { ackSpeedByDept, ackSpeedText } from './commandCenter.js'
+describe('ackSpeedByDept (v1.0.1730)', () => {
+  it('pairs sends with the next ack of the same dept', () => {
+    const now = Date.parse('2026-12-05T00:00:00Z')
+    const bk = [
+      { handoffLog: [{ t: 'send', dept: 'finance', at: '2026-12-01T01:00:00Z' }, { t: 'ack', dept: 'finance', at: '2026-12-01T03:00:00Z' }] },
+      { handoffLog: [{ t: 'send', dept: 'finance', at: '2026-12-02T01:00:00Z' }, { t: 'ack', dept: 'finance', at: '2026-12-02T07:00:00Z' }, { t: 'send', dept: 'stock', at: '2026-12-03T00:00:00Z' }] },
+      { lastHandoff: { dept: 'finance', at: '2026-10-01T00:00:00Z' } },
+    ]
+    const s = ackSpeedByDept(bk, { now })
+    expect(s.finance).toEqual({ sent: 2, acked: 2, pending: 0, medianHours: 4 })
+    expect(s.stock).toEqual({ sent: 1, acked: 0, pending: 1, medianHours: null })
+    expect(ackSpeedText(bk, { now })).toBe('✋ การรับเรื่องแจ้งฝ่าย 30 วันล่าสุด: การเงิน/ไฟแนนซ์ แจ้ง 2 ครั้ง รับแล้ว 2 (ใช้เวลา ~4 ชม.) · สต็อกรถ แจ้ง 1 ครั้ง รับแล้ว 0 · ยังไม่รับ 1')
+    expect(ackSpeedText([], { now })).toBe('')
+  })
+})

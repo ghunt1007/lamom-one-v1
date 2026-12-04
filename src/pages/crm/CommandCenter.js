@@ -14,13 +14,14 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
   let durations = null
   let prev = null
+  let ackSpeed = {}
   let showDur = false
   try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
@@ -40,6 +41,7 @@ export default async function CommandCenterPage(container) {
       const all = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
       rows = commandRows(all, { today, isMine })
       durations = stageDurations(all.filter(isMine), today)
+      try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
       prev = vis.unrestricted && !companyScopeFilters().length ? prevDeptCounts(await listDocs('delivery_forecast_log', [], 'date', 'desc', 10).catch(() => []), today) : null
     } catch (e) {
@@ -118,6 +120,7 @@ export default async function CommandCenterPage(container) {
           <label style="font-size:0.82rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="cc-late" ${lateOnly ? 'checked' : ''}> เฉพาะที่เลยกำหนด</label>
         </div>
 
+        ${((e) => e.length ? `<div style="font-size:0.76rem;color:var(--text-muted);margin:-4px 0 10px;overflow-wrap:anywhere">✋ รับเรื่องแจ้งฝ่าย (30 วัน): ${e.map(([k, v]) => `${DEPTS[k].icon} ${escHtml(DEPTS[k].label)} ${v.medianHours != null ? `<b style="color:${v.medianHours > 24 ? 'var(--danger)' : v.medianHours > 8 ? 'var(--warning)' : 'var(--success)'}">~${v.medianHours} ชม.</b>` : ''}${v.pending ? ` <span style="color:var(--warning)">ยังไม่รับ ${v.pending}</span>` : ''}`).join(' · ')}</div>` : '')(Object.entries(ackSpeed).filter(([k, v]) => DEPTS[k] && (v.medianHours != null || v.pending)))}
         ${durationCard()}
 
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">ลำดับงาน: ข้อมูลครบ → คีย์ระบบแบรนด์ → ไฟแนนซ์/ซื้อสด → ผูกรถ → เตรียมส่งมอบ → ส่งมอบ → ทะเบียน · ✓ เสร็จ · ! เลยกำหนด · • ยังไม่ถึง (ชี้ที่วงกลมเพื่อดูรายละเอียด)</div>
