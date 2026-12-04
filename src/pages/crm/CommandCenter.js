@@ -148,7 +148,7 @@ export default async function CommandCenterPage(container) {
           <div class="cc-cards">${list.map(r => `
             <div class="cc-row" data-id="${escHtml(r.b.id)}" style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
               <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-                <div style="min-width:0"><b>${escHtml(r.b.bookingNo || '-')}</b> <span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</span>
+                <div style="min-width:0">${r.b.ccUrgent ? '<span title="ด่วน">🔥</span> ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b> <span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</span>
                   <div style="font-size:0.82rem;overflow-wrap:anywhere">${escHtml(r.b.custName || '-')}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''}</div></div>
                 <div style="text-align:right;white-space:nowrap;flex-shrink:0"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? 'ค้าง ' + r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></div>
@@ -162,7 +162,7 @@ export default async function CommandCenterPage(container) {
             <thead><tr><th>ใบจอง</th><th>ลูกค้า / รถ</th><th>ขั้นงาน</th><th>ค้างที่</th><th style="text-align:right">ค้างขั้นนี้ / จองมา</th></tr></thead>
             <tbody>${list.map(r => `
               <tr class="cc-row" data-id="${escHtml(r.b.id)}" style="cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
-                <td><b>${escHtml(r.b.bookingNo || '-')}</b><div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</div></td>
+                <td>${r.b.ccUrgent ? '<span title="ด่วน">🔥</span> ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b><div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</div></td>
                 <td>${escHtml(r.b.custName || '-')}<div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''} · ${formatCurrency(r.b.price || 0)}</div></td>
                 <td style="white-space:nowrap">${r.stages.map(dot).join('<span style="display:inline-block;width:6px;height:2px;background:var(--border);vertical-align:middle"></span>')}</td>
                 <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>

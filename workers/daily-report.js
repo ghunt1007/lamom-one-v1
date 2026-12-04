@@ -1105,7 +1105,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus'])])
+          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'ccUrgent'])])
           const today = todayBangkok()
           const rows = commandRows(all, { today, isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me.name) })
           const pick = cmd.dept ? rows.filter(r => r.dept === cmd.dept) : rows
@@ -3155,7 +3155,7 @@ export async function loadCommandSlaFor(env, accessToken) {
 
 // (v1.0.1731) 🔁 ส่งต่อฝ่ายถัดไปอัตโนมัติ (cron ทุก 10 นาที, 08:00–20:00) — เปิดสวิตช์ที่ ⚙️ ตั้งค่าฝ่าย (settings/command_sla.autoHandoff)
 // ใบที่ขยับเข้าฝ่ายใหม่ → แจ้งในแอป + LINE ถึงคนในฝ่าย (1 ข้อความต่อฝ่าย, ฝ่ายขายแยกรายเซลส์) และจด lastHandoff ให้กด ✋ รับเรื่องได้
-const CC_AUTO_FIELDS = [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'submitDate', 'approveDate', 'stepDates', 'ccStage', 'lastHandoff', 'handoffLog'])]
+const CC_AUTO_FIELDS = [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'submitDate', 'approveDate', 'stepDates', 'ccStage', 'lastHandoff', 'handoffLog', 'ccUrgent'])]
 export async function runCcAutoHandoffJob(env, token) {
   if (!token || !autoHandoffHour()) return null
   const cfg = await loadCommandSlaFor(env, token)
