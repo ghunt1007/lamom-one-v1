@@ -18,6 +18,7 @@ import { sourceConversion } from './leadScore.js'
 import { refundStatusOf, refundDocsSent } from './financeQueue.js'
 import { testDriveConversion } from './testDriveConversion.js'
 import { isOverviewForecastQuestion } from './forecastOverview.js'
+import { commandSpec } from './commandCenter.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
 
@@ -99,6 +100,8 @@ function parseOpsSpecBase(q) {
   if (s.length < 4 || s.length > 80 || (COMMAND.test(s) && !topicOnly)) return null
   // (v1.0.1526) ค้นโน้ตลูกค้า: "ลูกค้าที่จดไว้ว่ารอโบนัส" · "ใครบอกว่าแพง" · "หาโน้ต สีขาว" · "ลูกค้าที่รอโบนัส"
   { const t = noteSearchTerm(s); if (t) return { kind: 'notesearch', term: t } }
+  // (v1.0.1732) ศูนย์บัญชาการ: "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน" · "งานค้างฝ่ายการเงิน"
+  { const c = commandSpec(s); if (c) return c }
   // (v1.0.1657) "สมชายส่งมอบปีไหน เดือนไหน กี่คัน" / "ส่งมอบรายเซลส์" / "เซลส์แต่ละคนส่งมอบปี 2568 กี่คัน" → ส่งมอบรายเซลส์ แยกปี/เดือน
   // (v1.0.1669) ระบุเดือน: "ตุลาคมส่งมอบกี่คัน" / "วิภาส่งมอบเดือน ต.ค." → รายการรถที่ส่งมอบเดือนนั้น
   { const dm = dlvMonthSpec(s); if (dm) return dm }
@@ -2163,6 +2166,9 @@ export const OPS_LINKS = {
   prep: { path: '/crm/predelivery', label: '🚗 เปิดหน้าเตรียมส่งมอบ' },
   allocage: { path: '/crm/predelivery', label: '🚗 เปิดหน้าเตรียมส่งมอบ' },
   journeyslow: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  ccspeed: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
+  ccdur: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
+  ccdept: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   aftersales: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   payroll: { path: '/finance/payroll', label: '💳 เปิดหน้าเงินเดือน' },
   mylink: { path: '/crm/my-day', label: '📇 เปิด My Day (QR ของฉัน)' },
@@ -2242,7 +2248,7 @@ export function opsFollowUps(spec) {
   out.push(spec.kind === 'newcust' ? 'ยอดเดือนนี้เป็นไง' : 'วันนี้ควรโทรหาใคร')
   return [...new Set(out.filter(Boolean))]
 }
-const FOLLOW_EXTRA = { sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
+const FOLLOW_EXTRA = { ccspeed: 'ค้างที่ฝ่ายไหน', ccdur: 'ฝ่ายไหนรับเรื่องช้า', ccdept: 'จองถึงส่งมอบกี่วัน', sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
   datacheck: 'ใบจองไหนค้างนานสุด', wdcomp: 'มีใครถอนจองบ้าง', boothshift: 'ลีดจากบูธเดือนนี้กี่คน', vat: 'กำไรเดือนนี้เท่าไหร่' }
 
 // (v1.0.1522) เวรบูธตามวัน: งานออกบูธ/อีเวนต์ที่ตรงกับวันที่ถาม + ชื่อคนเข้าเวร (shifts{YYYY-MM-DD:[ชื่อ]})

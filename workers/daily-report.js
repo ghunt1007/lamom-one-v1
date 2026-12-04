@@ -77,7 +77,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1132,6 +1132,18 @@ async function handleLineWebhook(request, env, cors) {
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '', done: !!cmd.done, day: cmd.day || '' }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'ccstat') {
+      // (v1.0.1732) ความเร็วรับเรื่องรายฝ่าย / แต่ละช่วงงานใช้เวลากี่วัน — คิดจากทั้งร้าน (ตัวเลขรวม ไม่มีชื่อลูกค้า)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (!!owner && owner === userId)) {
+        try {
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'bookingDate', 'createdAt', 'status', 'deleted', 'submitDate', 'approveDate', 'cutDate', 'deliveryDate', 'actualDeliveryDate', 'lastHandoff', 'handoffLog'])
+          reply = clipLine(cmd.what === 'ccspeed'
+            ? (ackSpeedText(rows) || '✋ 30 วันล่าสุดยังไม่มีการแจ้งฝ่ายจากศูนย์บัญชาการ')
+            : (stageDurationText(rows, todayBangkok()) || '⏱️ ยังไม่มีรถที่ส่งมอบใน 90 วันล่าสุดที่มีวันที่ครบพอจะคำนวณ'))
+        } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'journeyslow') {
       // (v1.0.1592) ใบจองค้างขั้นนานกว่าปกติของร้าน — ค่าปกติคิดทั้งร้าน เซลส์เห็นเฉพาะใบของตัวเอง
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1480,6 +1492,9 @@ export function parseLineCommand(text) {
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
+    // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
+    if (o?.kind === 'ccdept') return { type: 'command', dept: o.dept || '' }
+    if (o?.kind === 'ccspeed' || o?.kind === 'ccdur') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
     // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
     if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
