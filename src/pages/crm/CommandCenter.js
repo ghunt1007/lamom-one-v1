@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
@@ -170,6 +170,9 @@ export default async function CommandCenterPage(container) {
         </div>
 
         ${((e) => e.length ? `<div style="font-size:0.76rem;color:var(--text-muted);margin:-4px 0 10px;overflow-wrap:anywhere">✋ รับเรื่องแจ้งฝ่าย (30 วัน): ${e.map(([k, v]) => `${DEPTS[k].icon} ${escHtml(DEPTS[k].label)} ${v.medianHours != null ? `<b style="color:${v.medianHours > 24 ? 'var(--danger)' : v.medianHours > 8 ? 'var(--warning)' : 'var(--success)'}">~${v.medianHours} ชม.</b>` : ''}${v.pending ? ` <span style="color:var(--warning)">ยังไม่รับ ${v.pending}</span>` : ''}`).join(' · ')}</div>` : '')(Object.entries(ackSpeed).filter(([k, v]) => DEPTS[k] && (v.medianHours != null || v.pending)))}
+        ${((ser) => { const tot = ser.reduce((a, x) => a + x.sent, 0); if (!tot) return ''; const acked = ser.reduce((a, x) => a + x.acked, 0); const max = Math.max(1, ...ser.map(x => x.sent)); const W = 14 * ser.length, H = 28
+          const bars = ser.map((x, i) => { const h = x.sent ? Math.max(3, Math.round(x.sent / max * (H - 2))) : 0; const tip = `${dmy(x.date).slice(0, 5)}: แจ้ง ${x.sent} · รับ ${x.acked}`; return `<g><title>${escHtml(tip)}</title><rect x="${i * 14}" y="0" width="14" height="${H}" fill="transparent"/>${h ? `<rect x="${i * 14 + 3}" y="${H - h}" width="8" height="${h}" rx="2" fill="var(--primary)"/>` : `<rect x="${i * 14 + 3}" y="${H - 1}" width="8" height="1" fill="var(--border)"/>`}</g>` }).join('')
+          return `<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:-4px 0 10px;font-size:0.76rem;color:var(--text-muted)"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="แจ้งฝ่ายต่อวัน 14 วัน" style="display:block;max-width:100%">${bars}</svg><span>📣 แจ้งฝ่าย 14 วัน <b style="color:var(--text-primary)">${tot}</b> ครั้ง · ✋ รับแล้ว <b style="color:var(--text-primary)">${acked}</b></span></div>` })(ccDailySeries(mineAll, today))}
         ${riskCard()}
         ${durationCard()}
 

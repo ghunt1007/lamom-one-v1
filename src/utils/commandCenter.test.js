@@ -570,3 +570,13 @@ describe('morningHuddleText urgent (v1.0.1777)', () => {
     expect(t).toMatch(/🔥 งานด่วน 1 ใบ: BK9 สมชาย → /)
   })
 })
+
+describe('ccDailySeries (v1.0.1778)', () => {
+  it('buckets sends/acks by Thai day', async () => {
+    const { ccDailySeries } = await import('./commandCenter.js')
+    const s = ccDailySeries([{ handoffLog: [{ t: 'send', dept: 'finance', at: '2026-12-04T17:30:00Z' }, { t: 'ack', dept: 'finance', at: '2026-12-05T02:00:00Z' }, { t: 'send', dept: 'finance', at: '2026-11-01T02:00:00Z' }] }], '2026-12-05', { days: 3 })
+    expect(s.map(x => x.date)).toEqual(['2026-12-03', '2026-12-04', '2026-12-05'])
+    expect(s[2]).toMatchObject({ sent: 1, acked: 1 })
+    expect(s[1].sent).toBe(0)
+  })
+})
