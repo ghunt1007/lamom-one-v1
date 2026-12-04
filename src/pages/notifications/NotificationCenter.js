@@ -4,6 +4,7 @@ import { notifFilters, mineOrGeneral } from '../../utils/notifScope.js'
 import { timeAgo } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
+import { ackBookingId, ackFromNotice } from '../../utils/handoffNotice.js'
 
 const NOTIF_TYPES = {
   lead:       { icon: '🧲', color: 'accent', label: 'Lead ใหม่' },
@@ -16,6 +17,7 @@ const NOTIF_TYPES = {
   finance:    { icon: '💳', color: 'success', label: 'การเงิน' },
   expense:    { icon: '🧾', color: 'warning', label: 'ค่าใช้จ่าย' },
   marketing:  { icon: '🎪', color: 'primary', label: 'แคมเปญ' },
+  handoff:    { icon: '📣', color: 'primary', label: 'ประสานงาน' },
   task:       { icon: '✅', color: 'primary', label: 'งาน' },
   alert:      { icon: '🚨', color: 'danger', label: 'แจ้งเตือน' },
   reminder:   { icon: '⏰', color: 'warning', label: 'เตือนความจำ' },
@@ -122,6 +124,10 @@ export default async function NotificationCenterPage(container) {
       })
     })
 
+    document.querySelectorAll('.notif-ack').forEach(btn => btn.addEventListener('click', async e => {
+      e.stopPropagation(); btn.disabled = true
+      try { const t = await ackFromNotice(btn.dataset.bid); if (t) btn.textContent = t; else btn.disabled = false } catch { btn.disabled = false }
+    }))
     document.querySelectorAll('.notif-dismiss').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation()
@@ -151,7 +157,8 @@ export default async function NotificationCenterPage(container) {
           <div style="display:flex;align-items:flex-start;gap:8px">
             <div style="flex:1">
               <div style="font-weight:${n.read?'400':'700'};font-size:0.88rem;margin-bottom:2px">${escHtml(n.title)}</div>
-              <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4">${escHtml(n.body)}</div>
+              <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4;white-space:pre-line;overflow-wrap:anywhere">${escHtml(n.body)}</div>
+              ${ackBookingId(n) ? `<button class="btn btn-secondary btn-xs notif-ack" data-bid="${escHtml(ackBookingId(n))}" style="margin-top:6px">✋ รับเรื่อง</button>` : ''}
             </div>
             ${!n.read ? '<div class="unread-dot" style="width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:4px"></div>' : ''}
           </div>
