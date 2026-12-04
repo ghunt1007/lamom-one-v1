@@ -2366,6 +2366,7 @@ describe('LINE ccrisk (v1.0.1737)', () => {
 
 describe('LINE huddle (v1.0.1738)', () => {
   it('maps', () => { expect(parseLineCommand('ประชุมเช้า')).toEqual({ type: 'huddle' }); expect(parseLineCommand('สรุป ประชุม')).toEqual({ type: 'huddle' }) })
+  it('ccguide (v1.0.1759)', () => { expect(parseLineCommand('วิธีแจ้งฝ่าย')).toEqual({ type: 'ccguide' }); expect(parseLineCommand('คู่มือ ประสานงาน')).toEqual({ type: 'ccguide' }); expect(parseLineCommand('วิธีใช้')).not.toEqual({ type: 'ccguide' }) })
 })
 
 describe('weekly report ack speed (v1.0.1741)', () => {
