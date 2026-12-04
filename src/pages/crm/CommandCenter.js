@@ -9,11 +9,14 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs } from '../../utils/commandCenter.js'
+import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 
 export default async function CommandCenterPage(container) {
   let rows = []
+  let durations = null
+  let showDur = false
+  try { showDur = localStorage.getItem('cc-dur') === '1' } catch {}
   let dept = ''
   let lateOnly = false
   let q = ''
@@ -28,8 +31,10 @@ export default async function CommandCenterPage(container) {
       const isMine = b => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, b.salesName, b)
       const all = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
       rows = commandRows(all, { today, isMine })
+      durations = stageDurations(all.filter(isMine), today)
     } catch (e) {
       rows = []
+      durations = null
       showToast('โหลดใบจองไม่สำเร็จ: ' + (e?.message || e), 'error')
     }
   }
@@ -45,6 +50,25 @@ export default async function CommandCenterPage(container) {
     const nq = q.trim().toLowerCase()
     return rows.filter(r => (!dept || r.dept === dept) && (!lateOnly || r.current.late) && (!seller || String(r.b.salesName || '').trim() === seller) && (!pendingOnly || pendingHandoffs([r]).length > 0) &&
       (!nq || [r.b.bookingNo, r.b.custName, r.b.model, r.b.salesName, r.b.dealerPortalNo].some(v => String(v || '').toLowerCase().includes(nq))))
+  }
+
+  // (v1.0.1720) ⏱️ แต่ละช่วงงานใช้เวลากี่วัน (ค่ากลาง จากรถที่ส่งมอบแล้ว 90 วันล่าสุด) — ช่วงที่ช้าสุดเป็นสีแดง
+  function durationCard() {
+    const d = durations
+    if (!d || !d.phases.some(p => p.n)) return ''
+    const maxMed = Math.max(1, ...d.phases.map(p => p.median || 0))
+    const bar = p => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:6px 0">
+        <div style="font-size:0.8rem;min-width:0;overflow-wrap:anywhere">${DEPTS[p.dept].icon} ${escHtml(p.label)}</div>
+        <div style="font-size:0.8rem;font-weight:700;white-space:nowrap;color:${d.slowest?.key === p.key ? 'var(--danger)' : 'var(--text-primary)'}">${p.n ? '~' + p.median + ' วัน' : '-'}</div>
+        <div style="grid-column:1/-1;height:6px;border-radius:3px;background:var(--border);overflow:hidden"><div style="height:100%;width:${p.n ? Math.max(4, Math.round(p.median / maxMed * 100)) : 0}%;background:${d.slowest?.key === p.key ? 'var(--danger)' : 'var(--primary)'}"></div></div>
+        <div style="grid-column:1/-1;font-size:0.7rem;color:var(--text-muted)">${p.n ? `จาก ${p.n} คัน · เฉลี่ย ${p.avg} · นานสุด ${p.max} วัน` : 'ยังไม่มีวันที่ครบพอให้คำนวณ'}</div>
+      </div>`
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px">
+        <button class="btn btn-ghost btn-sm" id="cc-dur-toggle" style="width:100%;white-space:normal;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:4px 0;text-align:left">
+          <span style="font-weight:700;min-width:0">⏱️ แต่ละช่วงใช้เวลากี่วัน <span style="font-weight:400;color:var(--text-muted);font-size:0.78rem">· ส่งมอบ ${d.delivered} คันใน ${d.days} วัน${d.total.n ? ` · จองถึงส่งมอบ ~${d.total.median} วัน` : ''}${d.slowest ? ` · 🐢 ช้าสุด: ${escHtml(DEPTS[d.slowest.dept].label)}` : ''}</span></span>
+          <span>${showDur ? '▲' : '▼'}</span></button>
+        ${showDur ? `<div style="margin-top:6px">${d.phases.map(bar).join('')}<div style="font-size:0.7rem;color:var(--text-muted);margin-top:6px">ค่ากลางจากวันที่ในใบจอง (วันจอง · วันที่ส่งเคส · วันที่ผ่าน · วันตัดตัวเลข · วันส่งมอบจริง) — ช่องไหนว่างจะไม่นับคันนั้นในช่วงนั้น</div></div>` : ''}
+      </div>`
   }
 
   function render() {
@@ -80,10 +104,26 @@ export default async function CommandCenterPage(container) {
           <label style="font-size:0.82rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="cc-late" ${lateOnly ? 'checked' : ''}> เฉพาะที่เลยกำหนด</label>
         </div>
 
+        ${durationCard()}
+
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">ลำดับงาน: ข้อมูลครบ → คีย์ระบบแบรนด์ → ไฟแนนซ์/ซื้อสด → ผูกรถ → เตรียมส่งมอบ → ส่งมอบ → ทะเบียน · ✓ เสร็จ · ! เลยกำหนด · • ยังไม่ถึง (ชี้ที่วงกลมเพื่อดูรายละเอียด)</div>
 
         <div class="card" style="padding:0;overflow:auto">
-          ${list.length ? `<table class="table" style="width:100%;min-width:760px;font-size:0.82rem">
+          ${list.length ? `<style>.cc-cards{display:none}@media (max-width:640px){.cc-table{display:none}.cc-cards{display:block}}</style>
+          <div class="cc-cards">${list.map(r => `
+            <div class="cc-row" data-id="${escHtml(r.b.id)}" style="padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+                <div style="min-width:0"><b>${escHtml(r.b.bookingNo || '-')}</b> <span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</span>
+                  <div style="font-size:0.82rem;overflow-wrap:anywhere">${escHtml(r.b.custName || '-')}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''}</div></div>
+                <div style="text-align:right;white-space:nowrap;flex-shrink:0"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? 'ค้าง ' + r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></div>
+              </div>
+              <div style="display:flex;gap:3px;margin:6px 0;flex-wrap:wrap">${r.stages.map(dot).join('')}</div>
+              <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>
+              ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
+              <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>
+            </div>`).join('')}</div>
+          <table class="table cc-table" style="width:100%;min-width:760px;font-size:0.82rem">
             <thead><tr><th>ใบจอง</th><th>ลูกค้า / รถ</th><th>ขั้นงาน</th><th>ค้างที่</th><th style="text-align:right">ค้างขั้นนี้ / จองมา</th></tr></thead>
             <tbody>${list.map(r => `
               <tr class="cc-row" data-id="${escHtml(r.b.id)}" style="cursor:pointer${r.current.late ? ';background:color-mix(in srgb, var(--danger) 6%, transparent)' : ''}">
@@ -103,6 +143,7 @@ export default async function CommandCenterPage(container) {
     container.querySelectorAll('.cc-dept').forEach(b => b.addEventListener('click', () => {
       dept = b.dataset.d; try { localStorage.setItem('cc-dept', dept) } catch {}; render()
     }))
+    container.querySelector('#cc-dur-toggle')?.addEventListener('click', () => { showDur = !showDur; try { localStorage.setItem('cc-dur', showDur ? '1' : '') } catch {}; render() })
     container.querySelector('#cc-late').addEventListener('change', e => { lateOnly = e.target.checked; render() })
     container.querySelector('#cc-pending')?.addEventListener('change', e => { pendingOnly = e.target.checked; render() })
     container.querySelector('#cc-seller')?.addEventListener('change', e => { seller = e.target.value; render() })

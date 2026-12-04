@@ -194,3 +194,32 @@ describe('deptMorningLines (v1.0.1719)', () => {
     expect(deptMorningLines([], today, 'finance')).toEqual([])
   })
 })
+
+import { stageDurations, stageDurationText } from './commandCenter.js'
+describe('stageDurations (v1.0.1720)', () => {
+  const today = '2026-12-05'
+  const mk = (id, bd, sd, ad, cd, dd, extra = {}) => ({ id, bookingDate: bd, submitDate: sd, approveDate: ad, cutDate: cd, actualDeliveryDate: dd, status: 'ส่งมอบแล้ว', ...extra })
+  const bk = [
+    mk('a', '2026-10-01', '2026-10-03', '2026-10-10', '2026-10-30', '2026-11-02'),
+    mk('b', '2026-10-05', '2026-10-06', '2026-10-20', '2026-11-15', '2026-11-20'),
+    mk('c', '2026-11-01', '2026-11-02', '', '', '2026-11-25'),
+    mk('old', '2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-02-01'),
+    mk('bad', '2026-11-10', '2026-11-05', '', '', '2026-11-30'),
+  ]
+  it('medians per phase from delivered bookings in window', () => {
+    const r = stageDurations(bk, today)
+    expect(r.delivered).toBe(4)
+    const p = Object.fromEntries(r.phases.map(x => [x.key, x]))
+    expect(p.submit.n).toBe(3) // bad ย้อนกลับ ไม่นับ
+    expect(p.approve).toMatchObject({ n: 2, median: 11 })
+    expect(p.cut).toMatchObject({ n: 2, median: 23 })
+    expect(r.slowest.key).toBe('cut')
+    expect(r.total.n).toBe(4)
+  })
+  it('text is empty without data and readable with data', () => {
+    expect(stageDurationText([], today)).toBe('')
+    const t = stageDurationText(bk, today)
+    expect(t).toMatch(/ส่งมอบ 4 คัน/)
+    expect(t).toMatch(/🐢 ช้าสุด: ไฟแนนซ์ผ่าน → ตัดตัวเลข/)
+  })
+})

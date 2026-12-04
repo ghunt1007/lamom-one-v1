@@ -261,3 +261,39 @@ export function deptMorningLines(bookings = [], today, role, { appUrl = '', max 
   if (out.length && appUrl) out.push('👉 ' + String(appUrl).split(',')[0].trim().replace(/\/$/, '') + '/crm/command')
   return out
 }
+
+// (v1.0.1720) ⏱️ แต่ละช่วงงานใช้เวลากี่วัน — จากใบจองที่ส่งมอบแล้วในช่วง days วันล่าสุด (ใช้ช่องวันที่ในใบจองเดิม)
+// ช่วง: จอง→ส่งเคส (ขาย) · ส่งเคส→ไฟแนนซ์ผ่าน (การเงิน) · ผ่าน→ตัดตัวเลข (รอรถ/ผูกรถ) · ตัดตัวเลข→ส่งมอบ (เตรียมส่งมอบ) · รวม จอง→ส่งมอบ
+// นับเฉพาะคู่วันที่ที่กรอกครบและไม่ย้อนกลับ (0–365 วัน) · คืน median/avg/n ต่อช่วง และช่วงที่ช้าสุด
+export const PHASES = [
+  { key: 'submit', label: 'จอง → ส่งเคสไฟแนนซ์', dept: 'sales', from: ['bookingDate'], to: 'submitDate' },
+  { key: 'approve', label: 'ส่งเคส → ไฟแนนซ์ผ่าน', dept: 'finance', from: ['submitDate'], to: 'approveDate' },
+  { key: 'cut', label: 'ไฟแนนซ์ผ่าน → ตัดตัวเลข (ได้รถ)', dept: 'stock', from: ['approveDate'], to: 'cutDate' },
+  { key: 'deliver', label: 'ตัดตัวเลข → ส่งมอบ', dept: 'prep', from: ['cutDate', 'approveDate'], to: 'actualDeliveryDate' },
+]
+const median = xs => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2) }
+export function stageDurations(bookings = [], today, { days = 90 } = {}) {
+  const done = (bookings || []).filter(b => {
+    if (!b || b.deleted || isCancelled(b) || !isDelivered(b)) return false
+    const d = between(ymd(b.actualDeliveryDate) || ymd(b.deliveryDate), today)
+    return d != null && d >= 0 && d <= days
+  })
+  const span = (b, from, to) => { for (const f of from) { const x = between(ymd(b[f]), ymd(to === 'actualDeliveryDate' ? (b.actualDeliveryDate || b.deliveryDate) : b[to])); if (x != null) return x >= 0 && x <= 365 ? x : null } return null }
+  const stat = xs => ({ n: xs.length, median: median(xs), avg: xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : null, max: xs.length ? Math.max(...xs) : null })
+  const phases = PHASES.map(p => {
+    const xs = done.map(b => span(b, p.from, p.to)).filter(x => x != null)
+    return { ...p, ...stat(xs) }
+  })
+  const totals = done.map(b => span(b, ['bookingDate'], 'actualDeliveryDate')).filter(x => x != null)
+  const usable = phases.filter(p => p.n >= 2)
+  const slowest = usable.length ? usable.reduce((a, b) => (b.median > a.median ? b : a)) : null
+  return { days, delivered: done.length, phases, total: stat(totals), slowest }
+}
+// ข้อความ 1–2 บรรทัด (LAMI/AI/LINE) — '' ถ้าข้อมูลไม่พอ
+export function stageDurationText(bookings = [], today, opts = {}) {
+  const r = stageDurations(bookings, today, opts)
+  const ps = r.phases.filter(p => p.n)
+  if (!ps.length && !r.total.n) return ''
+  const parts = ps.map(p => `${p.label} ~${p.median} วัน (${p.n} คัน)`)
+  return `⏱️ ${r.days} วันล่าสุด ส่งมอบ ${r.delivered} คัน${r.total.n ? ` · จองถึงส่งมอบ ~${r.total.median} วัน` : ''}${parts.length ? '\n' + parts.join(' · ') : ''}${r.slowest ? `\n🐢 ช้าสุด: ${r.slowest.label} (ฝ่าย${DEPTS[r.slowest.dept].label})` : ''}`
+}
