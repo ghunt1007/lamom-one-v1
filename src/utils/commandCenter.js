@@ -29,11 +29,24 @@ export const CC_SLA_FIELDS = [
 ]
 let SLA = { ...CC_SLA_DEFAULT }
 export const commandSla = () => ({ ...SLA })
+// (v1.0.1726) ผู้รับผิดชอบแต่ละฝ่าย (ชื่อพนักงาน) — เจ้าของตั้งใน ⚙️ · ใช้ส่งแจ้งฝ่าย + LINE 09:00 คิวฝ่าย
+let OWNERS = {}
+const nm = n => String(n || '').toLowerCase().replace(/^คุณ/, '').replace(/[\s.]/g, '')
+export const deptOwners = () => Object.fromEntries(Object.entries(OWNERS).map(([k, v]) => [k, [...v]]))
+export const parseOwnerNames = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,،\n]+/)).map(x => String(x || '').trim()).filter(Boolean))].slice(0, 10)
+// ฝ่ายที่คนนี้ดูแล: ตามตำแหน่ง (ROLE_DEPTS) + ที่ถูกตั้งชื่อไว้ (names = ชื่อทั้งหมดที่ใช้เรียกคนนี้)
+export function deptsFor(role, names = []) {
+  const keys = new Set((Array.isArray(names) ? names : [names]).map(nm).filter(Boolean))
+  const out = new Set(ROLE_DEPTS[role] || [])
+  for (const [d, list] of Object.entries(OWNERS)) if (DEPTS[d] && list.some(n => keys.has(nm(n)))) out.add(d)
+  return Object.keys(DEPTS).filter(d => out.has(d))
+}
 // cfg = เอกสาร settings/command_sla { sla: {...}, prep: { allocated: 7, … }, after: { dmsDelivered: 2, … } }
 export function applyCommandSla(cfg = {}) {
   const next = { ...CC_SLA_DEFAULT }
   for (const k of Object.keys(CC_SLA_DEFAULT)) { const n = Number(cfg?.sla?.[k]); if (cfg?.sla?.[k] !== '' && cfg?.sla?.[k] != null && Number.isInteger(n) && n >= 0 && n <= 365) next[k] = n }
   SLA = next
+  OWNERS = Object.fromEntries(Object.keys(DEPTS).map(k => [k, parseOwnerNames(cfg?.owners?.[k])]).filter(([, v]) => v.length))
   applyStepDeadlines(cfg || {})
   return commandSla()
 }
@@ -182,7 +195,9 @@ export function deptFromText(t) {
 export function handoffTarget(dept, b = {}) {
   const seller = String(b.salesName || '').trim()
   const roles = dept === 'finance' ? ['finance'] : dept === 'stock' ? ['manager'] : []
-  return { roles, names: seller ? [seller] : [] }
+  // (v1.0.1726) + ผู้รับผิดชอบฝ่ายที่เจ้าของตั้งชื่อไว้
+  const names = [...new Set([seller, ...(OWNERS[dept] || [])].filter(Boolean))].slice(0, 10)
+  return { roles, names }
 }
 export function handoffMessage(row, note = '') {
   const b = row.b, d = DEPTS[row.dept] || { icon: '📣', label: row.dept }
@@ -265,8 +280,8 @@ export function pendingHandoffLine(bookings = [], today, { now = Date.now(), hou
 // (v1.0.1719) LINE 09:00 ของ "คนในฝ่าย" — ฝ่ายการเงินได้คิวงานการเงิน ผู้จัดการได้คิวสต็อก (ตรงกับ handoffTarget)
 // คืน [] ถ้าตำแหน่งนี้ไม่มีฝ่ายประจำ หรือฝ่ายไม่มีงานค้าง · ใช้ชื่อต้นลูกค้าเท่านั้น ไม่มีเบอร์
 export const ROLE_DEPTS = { finance: ['finance'], manager: ['stock'] }
-export function deptMorningLines(bookings = [], today, role, { appUrl = '', max = 8 } = {}) {
-  const depts = ROLE_DEPTS[role] || []
+export function deptMorningLines(bookings = [], today, role, { appUrl = '', max = 8, names = [] } = {}) {
+  const depts = deptsFor(role, names)
   if (!depts.length) return []
   const rows = commandRows(bookings, { today })
   const out = []

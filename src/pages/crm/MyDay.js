@@ -9,7 +9,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
-import { commandRows, DEPTS, ROLE_DEPTS } from '../../utils/commandCenter.js'
+import { commandRows, DEPTS, deptsFor } from '../../utils/commandCenter.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
 import { QUICK_SOURCES } from '../../utils/quickLead.js'
 import { SALES_TARGETS_COLLECTION, targetFor, goalProgress } from '../../utils/salesTargets.js'
@@ -237,7 +237,7 @@ export default async function MyDayPage(container) {
   // "ทำ 3 อย่างนี้ก่อน" — เปิดหน้ามาเห็นทันทีว่าควรเริ่มจากอะไร (จัดลำดับด้วย topPriorities ใน utils/myDay.js)
   // (v1.0.1723) ฝ่ายการเงิน/ผู้จัดการ: คิวงานของฝ่ายตัวเองจากศูนย์บัญชาการ (ใบจองที่ค้างอยู่ที่ฝ่ายนี้) — กดแถวเปิดใบจอง
   function deptQueueCard(today) {
-    const depts = ROLE_DEPTS[getState('role') || me.role] || []
+    const depts = deptsFor(getState('role') || me.role, [me.displayName, String(me.displayName || '').split(/\s+/)[0]])
     if (!depts.length) return ''
     let rows = []
     try { rows = commandRows(data.bookings, { today }) } catch { return '' }

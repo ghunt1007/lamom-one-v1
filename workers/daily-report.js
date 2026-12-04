@@ -477,7 +477,8 @@ async function runMorningReminder(env, accessToken) {
       let deptLines = []
       try {
         const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name)))
-        if (u) deptLines = deptMorningLines(data.bookings, today, u.role, { appUrl: env.ALLOWED_ORIGIN || '' })
+        // (v1.0.1726) + ฝ่ายที่เจ้าของตั้งชื่อคนนี้เป็นผู้รับผิดชอบ (ไม่ต้องมีตำแหน่งตรง)
+        deptLines = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [t.name, ...(u ? userNames(u, staff) : [])] })
       } catch {}
       if (!mine.length) {
         if (deptLines.length) { const r = await pushLine(env, t.userId, clipLine(deptLines.join('\n'))); personal.push({ name: t.name, team: false, dept: true, ...r }) }
