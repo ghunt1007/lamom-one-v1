@@ -5,7 +5,7 @@ import { showToast, getState } from '../core/store.js'
 import { notifyTeam } from './teamNotify.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
-import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage, HANDOFF_QUICK_NOTES } from './commandCenter.js'
+import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage, HANDOFF_QUICK_NOTES, MSG_QUICK_NOTES } from './commandCenter.js'
 
 export const thaiWhen = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
 
@@ -87,7 +87,8 @@ export function openBookingMessage(b, { dept = '', onDone } = {}) {
   const { el } = openModal({
     title: '💬 ข้อความในใบจองนี้', size: 'sm',
     body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px"><b>${escHtml(b.bookingNo || '-')}</b> · ${escHtml(String(b.custName || '').trim().split(/\s+/)[0])} — ส่งถึง${dept || b.lastHandoff?.dept ? 'ฝ่าย' + escHtml(DEPTS[dept || b.lastHandoff?.dept]?.label || '') + ', ' : ''}เซลส์เจ้าของใบ และคนที่แจ้งล่าสุด (ในแอป + LINE)</div>
-      <textarea class="input" id="bk-msg" rows="3" maxlength="300" placeholder="เช่น เอกสารครบแล้ว ส่งให้ไฟแนนซ์ได้เลย / ลูกค้าขอเลื่อนรับรถเป็นวันเสาร์"></textarea>`,
+      <textarea class="input" id="bk-msg" rows="3" maxlength="300" placeholder="เช่น เอกสารครบแล้ว ส่งให้ไฟแนนซ์ได้เลย / ลูกค้าขอเลื่อนรับรถเป็นวันเสาร์"></textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${MSG_QUICK_NOTES.map(n => `<button type="button" class="btn btn-ghost btn-xs msg-quick" style="padding:2px 8px;font-size:0.74rem;border:1px solid var(--border);border-radius:999px">${escHtml(n)}</button>`).join('')}</div>`,
     confirmText: '💬 ส่ง',
     onConfirm: async () => {
       const note = (el.querySelector('#bk-msg')?.value || '').trim().slice(0, 300)
@@ -107,4 +108,5 @@ export function openBookingMessage(b, { dept = '', onDone } = {}) {
     },
   })
   setTimeout(() => el.querySelector('#bk-msg')?.focus(), 50)
+  el?.querySelectorAll('.msg-quick').forEach(q => q.addEventListener('click', () => { const ta = el.querySelector('#bk-msg'); const v = ta.value.trim(), n = q.textContent.trim(); if (!v.includes(n)) ta.value = v ? v + ' · ' + n : n; ta.focus() }))
 }
