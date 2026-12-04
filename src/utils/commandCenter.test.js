@@ -498,3 +498,26 @@ describe('deptMorningLines pending (v1.0.1755)', () => {
     expect(l.join('\n')).toMatch(/⏳ แจ้งมาแล้วยังไม่มีคนรับ 1 ใบ: BK1000 — พิมพ์ "รับ BK1000"/)
   })
 })
+
+describe('ccDayText (v1.0.1757)', () => {
+  it('counts today sends/acks/msgs in Thai time and lists unacked', async () => {
+    const { ccDayText } = await import('./commandCenter.js')
+    const bks = [
+      { bookingNo: 'BK1001', lastHandoff: { dept: 'finance', at: '2026-12-04T02:00:00Z' }, handoffLog: [
+        { t: 'send', dept: 'finance', at: '2026-12-04T02:00:00Z', by: 'ก' },
+        { t: 'msg', dept: 'finance', at: '2026-12-04T03:00:00Z', by: 'ข', note: 'x' }] },
+      { bookingNo: 'BK1002', lastHandoff: { dept: 'stock', at: '2026-12-04T01:00:00Z', ackAt: '2026-12-04T02:00:00Z' }, handoffLog: [
+        { t: 'send', dept: 'stock', at: '2026-12-04T01:00:00Z', by: 'ระบบ' },
+        { t: 'ack', dept: 'stock', at: '2026-12-04T02:00:00Z', by: 'ค' }] },
+      { bookingNo: 'BK1003', handoffLog: [{ t: 'send', dept: 'stock', at: '2026-12-02T01:00:00Z' }] },
+    ]
+    const t = ccDayText(bks, '2026-12-04')
+    expect(t).toContain('แจ้งฝ่าย 2 เรื่อง (อัตโนมัติ 1)')
+    expect(t).toContain('รับเรื่องแล้ว 1')
+    expect(t).toContain('💬 ข้อความ 1')
+    expect(t).toContain('ยังไม่มีคนรับ 1 ใบ: BK1001')
+    expect(ccDayText(bks, '2026-12-01')).toBe('')
+    // 23:30 UTC = next day Thai
+    expect(ccDayText([{ handoffLog: [{ t: 'send', dept: 'stock', at: '2026-12-03T23:30:00Z' }] }], '2026-12-04')).toContain('แจ้งฝ่าย 1')
+  })
+})

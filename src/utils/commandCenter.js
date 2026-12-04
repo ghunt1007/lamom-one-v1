@@ -621,3 +621,22 @@ export function bookingMessage(b = {}, note = '', by = '', dept = '') {
     uids: b.lastHandoff?.byUid ? [b.lastHandoff.byUid] : [],
   }
 }
+
+// (v1.0.1757) 🛰️ สรุปการประสานงานวันนี้ (รายงาน 18:00) — นับจาก handoffLog ที่เกิดวันนี้ (เวลาไทย)
+// คืน '' ถ้าวันนี้ไม่มีการแจ้ง/รับ/ข้อความเลย
+export function ccDayText(bookings = [], today = '') {
+  const dayOf = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t + 7 * 3600000).toISOString().slice(0, 10) }
+  let sent = 0, acked = 0, msgs = 0, auto = 0
+  const waiting = []
+  for (const b of bookings || []) {
+    if (!b || b.deleted) continue
+    for (const x of handoffHistory(b)) {
+      if (dayOf(x.at) !== today) continue
+      if (x.t === 'send') { sent++; if (x.auto || x.by === 'ระบบ') auto++ } else if (x.t === 'ack') acked++; else if (x.t === 'msg') msgs++
+    }
+    const h = b.lastHandoff
+    if (h?.at && !h.ackAt && !h.auto && dayOf(h.at) === today) waiting.push(b.bookingNo || '-')
+  }
+  if (!sent && !acked && !msgs) return ''
+  return `🛰️ ประสานงานวันนี้: แจ้งฝ่าย ${sent} เรื่อง${auto ? ` (อัตโนมัติ ${auto})` : ''} · รับเรื่องแล้ว ${acked}${msgs ? ` · 💬 ข้อความ ${msgs}` : ''}${waiting.length ? `\n  ⏳ ยังไม่มีคนรับ ${waiting.length} ใบ: ${waiting.slice(0, 6).join(', ')}${waiting.length > 6 ? ' …' : ''}` : ''}`
+}
