@@ -42,4 +42,11 @@ describe('runCcAutoHandoffJob (v1.0.1731)', () => {
     expect(await runCcAutoHandoffJob({ FIREBASE_PROJECT_ID: 'p' }, 'tok')).toBe(null)
     expect(f).not.toHaveBeenCalled()
   })
+  it('runs only in the first 10 minutes of each half hour (v1.0.1748)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-05T03:15:00Z'))
+    const f = vi.fn(); vi.stubGlobal('fetch', f)
+    const { runCcAutoHandoffJob } = await import('./daily-report.js')
+    expect(await runCcAutoHandoffJob({ FIREBASE_PROJECT_ID: 'p' }, 'tok')).toBe(null)
+    expect(f).not.toHaveBeenCalled()
+  })
 })

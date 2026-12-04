@@ -3261,7 +3261,8 @@ export async function loadCommandSlaFor(env, accessToken) {
 // ใบที่ขยับเข้าฝ่ายใหม่ → แจ้งในแอป + LINE ถึงคนในฝ่าย (1 ข้อความต่อฝ่าย, ฝ่ายขายแยกรายเซลส์) และจด lastHandoff ให้กด ✋ รับเรื่องได้
 const CC_AUTO_FIELDS = [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'submitDate', 'approveDate', 'stepDates', 'ccStage', 'lastHandoff', 'handoffLog', 'ccUrgent'])]
 export async function runCcAutoHandoffJob(env, token) {
-  if (!token || !autoHandoffHour()) return null
+  // (v1.0.1748) ทุก 30 นาที (รอบ :00–:09 และ :30–:39) — โหลดใบจองทั้งหมดทุกรอบ จึงลดความถี่ให้การอ่าน Firestore ไม่เกินโควตาฟรีรายวัน
+  if (!token || !autoHandoffHour() || new Date().getUTCMinutes() % 30 >= 10) return null
   const cfg = await loadCommandSlaFor(env, token)
   if (!cfg?.autoHandoff) return null
   const bookings = await runQuery(env, token, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
