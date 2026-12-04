@@ -2369,3 +2369,12 @@ describe('weekly report ack speed (v1.0.1741)', () => {
     expect(t).toMatch(/✋ การรับเรื่องแจ้งฝ่าย 7 วันล่าสุด: การเงิน\/ไฟแนนซ์ แจ้ง 1 ครั้ง รับแล้ว 1 \(ใช้เวลา ~3 ชม\.\)/)
   })
 })
+
+describe('LINE pay (v1.0.1742)', () => {
+  it('maps installment questions', () => {
+    expect(parseLineCommand('ผ่อน S07 ดาวน์ 20% 60 งวด')).toEqual({ type: 'pay', q: 'ผ่อน S07 ดาวน์ 20% 60 งวด' })
+    expect(parseLineCommand('ค่างวด ราคา 899,000 ดาวน์ 25% 72 งวด')?.type).toBe('pay')
+    expect(parseLineCommand('S05 ผ่อนเดือนละเท่าไหร่')?.type).toBe('pay')
+    expect(parseLineCommand('ลูกค้าสนใจผ่อน S07')?.type).not.toBe('pay')
+  })
+})
