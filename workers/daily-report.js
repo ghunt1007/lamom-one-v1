@@ -47,7 +47,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
-import { handleNotify } from './notify.js'
+import { handleNotify, userNames, normName as notifyNorm } from './notify.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
@@ -76,7 +76,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine } from '../src/utils/commandCenter.js'
+import { commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -471,14 +471,24 @@ async function runMorningReminder(env, accessToken) {
     for (const t of targets) {
       if (!t.userId || !t.name || t.userId === owner) continue
       const mine = sectionsForScope(sections, teamScopeFor(t.name, staff, users), t.name)
-      if (!mine.length) continue
+      // (v1.0.1719) คนในฝ่าย (การเงิน/ผู้จัดการ) ได้คิวงานค้างของฝ่ายตัวเองด้วย — แม้ไม่มีงานขายของตัวเอง
+      let deptLines = []
+      try {
+        const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name)))
+        if (u) deptLines = deptMorningLines(data.bookings, today, u.role, { appUrl: env.ALLOWED_ORIGIN || '' })
+      } catch {}
+      if (!mine.length) {
+        if (deptLines.length) { const r = await pushLine(env, t.userId, clipLine(deptLines.join('\n'))); personal.push({ name: t.name, team: false, dept: true, ...r }) }
+        continue
+      }
       const team = mine.length > 1 || normSalesName(mine[0].name) !== normSalesName(t.name)
       const text = team
         ? teamTasksText(mine, today, env.ALLOWED_ORIGIN).replace('📋 งานค้างของทีมตอนนี้', '☀️ งานค้างของทีมเช้านี้')
         : buildPersonalReminder(mine[0], today, env.ALLOWED_ORIGIN, withSellerForecast(sellerGoal(data, goals, t.name, today), data.bookings, t.name, today))
       // (v1.0.1579) + รถของเซลส์คนนี้ที่ขั้นเตรียมส่งมอบยังไม่ครบ/งานหลังส่งมอบเกินกำหนด
       const mineCars = team ? [] : [...readyPairLines(data, t.name), ...noSupplyLines(data, today, t.name), ...sellerPrepLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)), ...(() => { try { return sellerWaitingLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)) } catch { return [] } })()]
-      const r = await pushLine(env, t.userId, mineCars.length && !team ? clipLine(text + '\n\n' + mineCars.join('\n')) : text)
+      const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
+      const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body))
       personal.push({ name: t.name, team, ...r })
     }
   }
