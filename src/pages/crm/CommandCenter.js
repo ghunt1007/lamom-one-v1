@@ -24,6 +24,8 @@ export default async function CommandCenterPage(container) {
   let seller = ''
   let pendingOnly = false
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
+  // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
+  try { const qd = new URLSearchParams(window.location.search).get('dept'); if (qd != null && (qd === '' || DEPTS[qd])) dept = qd } catch {}
   const today = todayBangkok()
 
   async function load() {

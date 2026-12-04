@@ -9,6 +9,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
+import { commandRows, DEPTS, ROLE_DEPTS } from '../../utils/commandCenter.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
 import { QUICK_SOURCES } from '../../utils/quickLead.js'
 import { SALES_TARGETS_COLLECTION, targetFor, goalProgress } from '../../utils/salesTargets.js'
@@ -234,6 +235,29 @@ export default async function MyDayPage(container) {
   }
 
   // "ทำ 3 อย่างนี้ก่อน" — เปิดหน้ามาเห็นทันทีว่าควรเริ่มจากอะไร (จัดลำดับด้วย topPriorities ใน utils/myDay.js)
+  // (v1.0.1723) ฝ่ายการเงิน/ผู้จัดการ: คิวงานของฝ่ายตัวเองจากศูนย์บัญชาการ (ใบจองที่ค้างอยู่ที่ฝ่ายนี้) — กดแถวเปิดใบจอง
+  function deptQueueCard(today) {
+    const depts = ROLE_DEPTS[getState('role') || me.role] || []
+    if (!depts.length) return ''
+    let rows = []
+    try { rows = commandRows(data.bookings, { today }) } catch { return '' }
+    return depts.map(dept => {
+      const mine = rows.filter(r => r.dept === dept).sort((a, b) => (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
+      const dd = DEPTS[dept]
+      if (!mine.length) return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--success)">${dd.icon} คิวฝ่าย${escHtml(dd.label)}: ไม่มีใบจองค้าง ✅</div>`
+      const late = mine.filter(r => r.current.late).length
+      return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${late ? 'danger' : 'primary'})">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><div style="flex:1 1 200px;min-width:0;font-weight:700">${dd.icon} คิวฝ่าย${escHtml(dd.label)} ${mine.length} ใบ${late ? ` <span style="color:var(--danger)">· ⚠️ เลยกำหนด ${late}</span>` : ''}</div>
+          <button class="btn btn-secondary btn-xs md-ccq" data-dept="${dept}">🛰️ ดูทั้งหมด</button></div>
+        ${mine.slice(0, 5).map(r => `<div class="md-ccrow" data-id="${escHtml(r.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);display:flex;gap:8px;align-items:flex-start">
+          <div style="flex:1;min-width:0;font-size:0.82rem;overflow-wrap:anywhere">${r.current.late ? '⚠️ ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b> ${escHtml(String(r.b.custName || '').trim().split(/\s+/)[0])} · ${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''}
+            <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div></div>
+          <div style="font-size:0.76rem;white-space:nowrap;font-weight:700;color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : 'var(--text-primary)'}">${r.stuck != null ? r.stuck + ' วัน' : ''}</div></div>`).join('')}
+        ${mine.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${mine.length - 5} ใบ</div>` : ''}
+      </div>`
+    }).join('')
+  }
+
   function focusCard(d) {
     const top = topPriorities(d, 3)
     if (!top.length) return ''
@@ -383,6 +407,7 @@ export default async function MyDayPage(container) {
         <div id="md-jump"></div>
         ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
         ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
+        ${deptQueueCard(today)}
         ${focusCard(d)}
         ${teamCard(today)}
         ${goalCard(today)}
@@ -490,6 +515,8 @@ export default async function MyDayPage(container) {
     container.querySelector('#md-seller')?.addEventListener('change', e => { seller = e.target.value; render() })
     $$('.md-more').forEach(b => b.addEventListener('click', () => { expanded.add(b.dataset.key); const y = window.scrollY; render(); window.scrollTo(0, y) }))
     container.querySelector('#md-programs')?.addEventListener('click', () => navigate('/crm/programs'))
+    container.querySelectorAll('.md-ccq').forEach(b => b.addEventListener('click', () => navigate('/crm/command?dept=' + b.dataset.dept)))
+    container.querySelectorAll('.md-ccrow').forEach(r => r.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(r.dataset.id))))
     container.querySelector('#md-card')?.addEventListener('click', async () => {
       const [{ openQrModal }, { sellerCardUrl }] = await Promise.all([import('../../utils/qrModal.js'), import('../../utils/publicLinks.js')])
       openQrModal({ title: 'QR ของ ' + me.displayName, url: sellerCardUrl(me.uid, me.displayName), filename: 'QR-' + me.displayName,
