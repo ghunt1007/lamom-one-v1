@@ -240,3 +240,25 @@ describe('dept trend (v1.0.1721)', () => {
     expect([trendMark(3, 1), trendMark(1, 3), trendMark(2, 2), trendMark(2, undefined)]).toEqual(['▲2', '▼2', '=', ''])
   })
 })
+
+import { appendHandoffLog, handoffHistory } from './commandCenter.js'
+describe('handoff history (v1.0.1722)', () => {
+  it('appends and caps', () => {
+    let l = []
+    for (let i = 0; i < 25; i++) l = appendHandoffLog(l, { t: 'send', dept: 'finance', at: '2026-12-01T0' + (i % 10) + ':00:00Z' })
+    expect(l.length).toBe(20)
+    expect(appendHandoffLog(undefined, { t: 'ack', at: 'x' })).toHaveLength(1)
+  })
+  it('history newest first, includes legacy lastHandoff once, Bangkok time', () => {
+    const b = { handoffLog: [{ t: 'send', dept: 'stock', at: '2026-12-02T03:00:00Z', by: 'ก', note: 'ช่วยผูกรถ' }],
+      lastHandoff: { dept: 'finance', at: '2026-12-01T01:00:00Z', by: 'ข', ackAt: '2026-12-01T02:30:00Z', ackBy: 'ค' } }
+    const h = handoffHistory(b)
+    expect(h.map(x => x.t)).toEqual(['send', 'ack', 'send'])
+    expect(h[0].text).toBe('📣 แจ้งฝ่ายสต็อกรถ โดย ก: ช่วยผูกรถ')
+    expect(h[1]).toMatchObject({ text: '✋ ฝ่ายการเงิน/ไฟแนนซ์รับเรื่อง (ค)', })
+    expect(h[1].when).toMatch(/^01\/12\/(2026|2569) 09:30$/)
+    expect(handoffHistory({})).toEqual([])
+    const same = { handoffLog: [{ t: 'send', dept: 'stock', at: 'Z1' }], lastHandoff: { dept: 'stock', at: 'Z1' } }
+    expect(handoffHistory(same)).toHaveLength(1)
+  })
+})

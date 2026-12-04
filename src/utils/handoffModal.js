@@ -5,7 +5,7 @@ import { showToast, getState } from '../core/store.js'
 import { notifyTeam } from './teamNotify.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
-import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor } from './commandCenter.js'
+import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog } from './commandCenter.js'
 
 export const thaiWhen = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
 
@@ -32,8 +32,11 @@ export function openHandoffModal(r, { onDone } = {}) {
       try {
         await notifyTeam({ type: 'handoff', ...msg, ...handoffTarget(r.dept, r.b) })
         const lastHandoff = { dept: r.dept, at: new Date().toISOString(), by, byUid: me?.uid || '', note }
-        await updateDocData('bookings', r.b.id, { lastHandoff })
+        // (v1.0.1722) เก็บประวัติทุกครั้ง (lastHandoff เก็บแค่ครั้งล่าสุด)
+        const handoffLog = appendHandoffLog(r.b.handoffLog, { t: 'send', dept: r.dept, at: lastHandoff.at, by, note })
+        await updateDocData('bookings', r.b.id, { lastHandoff, handoffLog })
         r.b.lastHandoff = lastHandoff
+        r.b.handoffLog = handoffLog
         showToast(`📣 แจ้งฝ่าย${d.label}แล้ว`, 'success')
         onDone?.()
         return true
@@ -56,8 +59,10 @@ export async function ackHandoff(b) {
   const me = getState('user')
   const ackBy = me?.displayName || me?.email?.split('@')[0] || ''
   const lastHandoff = { ...h, ackAt: new Date().toISOString(), ackBy }
-  await updateDocData('bookings', b.id, { lastHandoff })
+  const handoffLog = appendHandoffLog(b.handoffLog, { t: 'ack', dept: h.dept, at: lastHandoff.ackAt, by: ackBy })
+  await updateDocData('bookings', b.id, { lastHandoff, handoffLog })
   b.lastHandoff = lastHandoff
+  b.handoffLog = handoffLog
   const d = DEPTS[h.dept] || { icon: '✋', label: h.dept }
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
   notifyTeam({ type: 'handoff', title: `✋ ฝ่าย${d.label}รับเรื่องแล้ว: ${b.bookingNo || ''} ${first}`.trim(), body: ackBy ? 'โดย ' + ackBy : '',
