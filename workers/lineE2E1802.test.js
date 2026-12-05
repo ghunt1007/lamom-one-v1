@@ -158,3 +158,16 @@ describe('LINE นัดทดลองขับ (v1.0.1832)', () => {
     expect(post.body.fields.staff.stringValue).toBe('เอ')
   })
 })
+
+describe('LINE นัดโชว์รูม (v1.0.1833)', () => {
+  it('books a showroom appointment', async () => {
+    mock({ customers: [['c1', { firstName: S('สมชาย'), lastName: S('ใจดี'), phone: S('0812345678'), assignedTo: S('เอ'), interestedModel: S('DEEPAL S07') }]], appointments: [] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : (String(url).endsWith('/appointments') && opt.method === 'POST') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    const r = await say('นัดเซ็นสัญญา สมชาย พรุ่งนี้ 15:00', 'SELLER')
+    expect(r).toContain('🏬 นัดเข้าโชว์รูมแล้ว: สมชาย ใจดี · ปิดดีล / เซ็นสัญญา')
+    const post = calls.find(c => c.url.endsWith('/appointments') && c.method === 'POST')
+    expect(post.body.fields.salesperson.stringValue).toBe('เอ')
+    expect(post.body.fields.custName.stringValue).toBe('สมชาย ใจดี')
+  })
+})

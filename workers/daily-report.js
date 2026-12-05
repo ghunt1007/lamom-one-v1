@@ -652,16 +652,24 @@ async function handleLineWebhook(request, env, cors) {
           try {
             const [customers, tds, staff] = await Promise.all([
               runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
-              runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
               runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
             ])
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             const pick = pickTouchTarget(mine, cmd.q)
             const c = pick.customer
-            const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show'].includes(x.status))
+            // ทดลองขับ: รถคันเดียว ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน
+            const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show', 'noshow'].includes(x.status) && (cmd.kind !== 'show' || normSalesName(x.salesperson) === normSalesName(String(c?.assignedTo || '').trim() || me?.name)))
             if (!c) reply = pick.reply.replace('"โทรแล้ว 0812345678"', '"นัดทดลองขับ 0812345678 พรุ่งนี้ 14:00"')
-            else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัดทดลองขับของ ${clash.customerName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
-            else {
+            else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัด${cmd.kind === 'show' ? '' : 'ทดลองขับ'}ของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+            else if (cmd.kind === 'show') {
+              const seller = String(c.assignedTo || '').trim() || me?.name || ''
+              const companyId = c.companyId || staffCompanyFor(staff, seller) || null
+              const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+              const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+              const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/appointments`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+              reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงกด 🏪 ในแอป` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+            } else {
               const seller = String(c.assignedTo || '').trim() || me?.name || ''
               const companyId = c.companyId || staffCompanyFor(staff, seller) || null
               const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
@@ -3280,6 +3288,7 @@ export const LINE_HELP_TEXT = [
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
   '• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00 — 🚙 ลงนัดทดลองขับให้ลูกค้าของคุณ (เวลาซ้อนจะเตือน)',
+  '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
@@ -3332,9 +3341,13 @@ const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') ||
 // คำสั่ง "โทรแล้ว ..." ต้องเจอลูกค้ารายเดียว — เจอหลายรายให้พิมพ์เจาะจงขึ้น (กันบันทึกผิดคน)
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {
-  const m = String(t).trim().match(/^นัด(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)\s+(.+)$/i)
+  // (v1.0.1833) + นัดเข้าโชว์รูม/ดูรถ/เซ็นสัญญา/คุยไฟแนนซ์ → appointments (kind 'show' + purpose ตามหน้า นัดหมายโชว์รูม)
+  const m = String(t).trim().match(/^นัด(ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive|(?:เข้า)?โชว์รูม|ดูรถ|เข้าร้าน|เซ็นสัญญา|ปิดดีล|คุยไฟแนนซ์|ไฟแนนซ์)\s+(.+)$/i)
   if (!m) return null
-  const tok = m[1].trim().split(/\s+/)
+  const kw = m[1]
+  const kind = /^(?:ทดลองขับ|ลองขับ|เทส|test)/i.test(kw) ? 'td' : 'show'
+  const purpose = kind === 'td' ? '' : /เซ็นสัญญา|ปิดดีล/.test(kw) ? 'ปิดดีล / เซ็นสัญญา' : /ไฟแนนซ์/.test(kw) ? 'พูดคุยไฟแนนซ์' : 'ดูรถ / สอบถาม'
+  const tok = m[2].trim().split(/\s+/)
   let time = '10:00'
   const last = tok[tok.length - 1].replace(/น\.?$/, '')
   const tm = last.match(/^(\d{1,2})[:.](\d{2})$/)
@@ -3346,7 +3359,7 @@ export function parseTdBooking(t = '') {
   if (tok.length < 2) return null
   const when = tok.pop()
   const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
-  return q.length >= 2 ? { q: q.slice(0, 40), when, time } : null
+  return q.length >= 2 ? { q: q.slice(0, 40), when, time, ...(kind === 'show' ? { kind, purpose } : {}) } : null
 }
 export function pickTouchTarget(customers, q) {
   const list = matchCustomers(customers, q)
