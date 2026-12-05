@@ -42,3 +42,11 @@ describe('v1.0.1786 รออนุมัติทั้งหมด', () => {
     expect(parseLineCommand('รออนุมัติส่วนลด')).toEqual({ type: 'discpending' })
   })
 })
+
+import { buildMorningReminder } from '../../workers/daily-report.js'
+describe('v1.0.1787 09:00 เจ้าของมีบรรทัดรออนุมัติ', () => {
+  it('line', () => {
+    const t = buildMorningReminder({ bookings: [], customers: [], followups: [], testDrives: [], approvals: approvalCounts({ leave: [{ status: 'pending' }], ot: [{ status: 'pending' }, { status: 'pending' }] }) }, { today: '2026-12-06' })
+    expect(t).toContain('📥 รออนุมัติ 3: 🏖 ลา 1 · ⏱ OT 2')
+  })
+})
