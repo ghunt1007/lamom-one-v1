@@ -43,6 +43,7 @@ import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { pendingDiscountText } from '../src/utils/discountApproval.js'
+import { APPROVAL_SOURCES, approvalCounts, approvalsText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -1304,10 +1305,15 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
         try {
-          const rows = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'])
           const url = env.ALLOWED_ORIGIN || ''
-          const t = pendingDiscountText(rows)
-          reply = clipLine(t ? t + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ')
+          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'] : ['status', 'deleted']).catch(() => [])))
+          const counts = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
+          const disc = pendingDiscountText(got[0])
+          // (v1.0.1786) ถาม "รออนุมัติ" = ทุกเรื่อง · ถามส่วนลด = รายการส่วนลด + เรื่องอื่นที่ค้างบรรทัดเดียว
+          const others = counts.filter(c => c.key !== 'discount')
+          reply = clipLine(cmd.all
+            ? (approvalsText(counts, url) || '✅ ไม่มีเรื่องรออนุมัติ')
+            : (disc ? disc + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ') + (others.length ? `\n📥 รออนุมัติอื่นๆ: ${others.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}` : ''))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'stockaged') {
@@ -1406,6 +1412,8 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  // (v1.0.1783/1786) เจ้าของ: รออนุมัติ (ทุกเรื่อง) / ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
+  if (t.length <= 40 && /^(?:มี)?(?:อะไร|เรื่อง|งาน)?(?:ที่)?(?:รอ|ค้าง)(?:การ)?อนุมัติ(?:อะไร|บ้าง|ไหม|มั้ย|กี่เรื่อง|กี่รายการ|อยู่)*(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
   // (v1.0.1783) เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
   if (/^(?:มี)?(?:ส่วนลด)?(?:ที่)?(?:รอ|ขอ)อนุมัติ(?:ส่วนลด)?(?:มี)?(?:กี่|อะไร|ไหม|มั้ย|บ้าง|อยู่)*|^ส่วนลดรออนุมัติ|^ขอส่วนลด(?:ค้าง|มี|รอ)/.test(t.replace(/\s+/g, '')) && /ส่วนลด/.test(t) && !/BK|\d{3,}/i.test(t)) return { type: 'discpending' }
   { const u = t.length <= 340 ? parsePlainHandoffCommand(t) : null; if (u) return { type: 'urgent', ...u } }
@@ -3096,7 +3104,7 @@ export const LINE_HELP_TEXT = [
   '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง · เตรียมส่งมอบรายเซลส์',
   '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
-  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติส่วนลด — ส่วนลดที่เซลส์ขอค้างอยู่',
+  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติ — ส่วนลด/ลา/OT/เบิกเงินที่ค้าง · รออนุมัติส่วนลด — รายการส่วนลด',
   '• กำไรเดือนนี้ · ค่าใช้จ่ายเดือนนี้ · เงินเดือนรวมเดือนนี้ · ค่าการตลาดเดือนนี้ · ใบจองที่ข้อมูลไม่ครบ',
   '• ถามรายคน: "สรุปสมชาย" · "สมชายมีงานค้างอะไรบ้าง" · "ลูกค้าของสมชาย"',
   '• ถามย้อนหลัง: "ตุลาคมส่งมอบกี่คัน" · "ยอดจองตุลาคม" · "ยอดเดือนนี้เทียบปีที่แล้ว"',

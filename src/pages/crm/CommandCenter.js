@@ -34,7 +34,7 @@ export default async function CommandCenterPage(container) {
   let seller = ''
   let pendingOnly = false
   let urgentOnly = false
-  let discPending = 0
+  let approvals = []
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
   try { const qd = new URLSearchParams(window.location.search).get('dept'); if (qd != null && (qd === '' || DEPTS[qd])) dept = qd } catch {}
@@ -60,9 +60,14 @@ export default async function CommandCenterPage(container) {
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
       const logs = vis.unrestricted && !companyScopeFilters().length ? await listDocs('delivery_forecast_log', [], 'date', 'desc', 20).catch(() => []) : []
-      // (v1.0.1783) ผู้จัดการ/เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
+      // (v1.0.1786) ผู้จัดการ/เจ้าของ: 📥 รออนุมัติทุกเรื่อง (ส่วนลด/ลา/OT/เบิกเงิน/ค่าใช้จ่าย/คืนเงิน/เงินสดย่อย) — แหล่งไหนอ่านไม่ได้ข้ามไป
       if (['manager', 'owner', 'admin'].includes(getState('role') || getState('user')?.role)) {
-        try { const { pendingDiscounts } = await import('../../utils/discountApproval.js'); discPending = pendingDiscounts(await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 200)).length } catch { discPending = 0 }
+        try {
+          const { APPROVAL_SOURCES, approvalCounts } = await import('../../utils/approvals.js')
+          const f = companyScopeFilters()
+          const got = await Promise.all(APPROVAL_SOURCES.map(src => listDocs(src.col, f, src.order, 'desc', 200).catch(() => [])))
+          approvals = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
+        } catch { approvals = [] }
       }
       prev = logs.length ? prevDeptCounts(logs, today) : null
       trend = logs.length ? deptTrendSeries(logs, today) : null
@@ -159,7 +164,7 @@ export default async function CommandCenterPage(container) {
           </div>
         </div>
 
-        ${discPending ? `<div role="link" tabindex="0" id="cc-disc" style="cursor:pointer;display:block;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);background:var(--warning-dim, transparent);font-size:0.82rem;color:var(--text);text-decoration:none">💰 รออนุมัติส่วนลด <b style="color:var(--warning)">${discPending}</b> รายการ — กดเพื่อดูและอนุมัติ</div>` : ''}
+        ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
@@ -237,7 +242,7 @@ export default async function CommandCenterPage(container) {
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-setup-hint')?.addEventListener('click', openSla)
-    container.querySelector('#cc-disc')?.addEventListener('click', () => navigate('/crm/price-negotiation'))
+    container.querySelectorAll('.cc-appr').forEach(b => b.addEventListener('click', () => navigate(b.dataset.path)))
     container.querySelector('#cc-huddle')?.addEventListener('click', () => {
       const text = morningHuddleText(mineAll, today)
       openModal({

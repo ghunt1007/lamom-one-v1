@@ -27,3 +27,18 @@ describe('v1.0.1783 ขออนุมัติส่วนลด', () => {
     expect(parseLineCommand('ส่วนลดรออนุมัติ')).toEqual({ type: 'discpending' })
   })
 })
+
+import { approvalCounts, approvalsText } from './approvals.js'
+describe('v1.0.1786 รออนุมัติทั้งหมด', () => {
+  it('นับเฉพาะ pending', () => {
+    const c = approvalCounts({ discount: [{ status: 'pending' }, { status: 'approved' }], leave: [{ status: 'pending' }, { status: 'pending', deleted: true }], ot: [] })
+    expect(c.map(x => [x.key, x.n])).toEqual([['discount', 1], ['leave', 1]])
+    expect(approvalsText(c, 'https://x.dev/')).toBe('📥 รออนุมัติ 2 รายการ\n• 💰 ส่วนลด 1 — https://x.dev/crm/price-negotiation\n• 🏖 ลา 1 — https://x.dev/hr/leave')
+    expect(approvalsText([])).toBe('')
+  })
+  it('LINE รออนุมัติ', () => {
+    expect(parseLineCommand('รออนุมัติ')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('มีอะไรรออนุมัติบ้าง')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('รออนุมัติส่วนลด')).toEqual({ type: 'discpending' })
+  })
+})
