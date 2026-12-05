@@ -7,6 +7,8 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { leaveNotice } from '../../utils/leaveNotice.js'
 
 // (v1.0.339) เดิม DEMO_QUOTA ด้านบนหน้าเป็นตัวเลข hardcode ของพนักงานสมมติ ไม่เกี่ยวกับข้อมูลลาจริงเลย
 // (ต่างจากแท็บ "สิทธิ์ลา" ที่คำนวณจากข้อมูลจริงอยู่แล้ว) และ dropdown "พนักงาน" ในฟอร์มยื่นลาเป็นชื่อปลอม
@@ -243,6 +245,7 @@ export default async function LeavePage(container) {
         if (!l) return
         try {
           await updateDocData('leave_requests', l.id, { status: 'approved', approvedBy: myName() })
+          notifyTeam(leaveNotice({ ...l, status: 'approved', approvedBy: myName() })).catch(() => {})
           showToast(`✅ อนุมัติการลา ${l.staff}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -255,6 +258,7 @@ export default async function LeavePage(container) {
         if (!l) return
         try {
           await updateDocData('leave_requests', l.id, { status: 'rejected' })
+          notifyTeam(leaveNotice({ ...l, status: 'rejected' })).catch(() => {})
           showToast('ไม่อนุมัติการลา', 'warning')
           if (container.__routerGen !== myGen) return
           await loadData()
@@ -294,13 +298,16 @@ export default async function LeavePage(container) {
       const from = el.querySelector('#lf-from').value
       const to = el.querySelector('#lf-to').value
       try {
-        await createDoc('leave_requests', {
+        const rec = {
           staff: el.querySelector('#lf-staff').value,
           type: el.querySelector('#lf-type').value,
           from, to, days: calcDays(from, to),
           reason, status: 'pending', approvedBy: null,
+          byUid: getState('user')?.uid || '',
           companyId: myEffectiveCompanyId(),
-        })
+        }
+        await createDoc('leave_requests', rec)
+        notifyTeam(leaveNotice(rec)).catch(() => {})
         showToast('📤 ยื่นคำขอลาแล้ว', 'success'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
