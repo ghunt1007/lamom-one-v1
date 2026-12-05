@@ -205,7 +205,7 @@ export default async function DeliveryForecastPage(container) {
       <div class="dfp-card" style="margin-bottom:16px" id="dfp-list-card">
         <div class="dfp-h">📋 ใบจองที่จะส่งมอบได้เดือนนี้ <span style="font-size:0.7rem;color:var(--text-muted);font-weight:400">กดเพื่อเปิดใบจอง</span></div>
         <div class="dfp-tabs" style="overflow-x:auto">${tabs.map(([k, l]) => `<button type="button" class="btn btn-xs ${tab === k ? 'btn-primary' : 'btn-secondary'}" data-tab="${k}">${l}</button>`).join('')}</div>
-        ${sellers.length > 1 ? `<div style="margin-bottom:10px"><select id="dfp-seller" class="form-select" style="max-width:220px;width:100%" aria-label="กรองตามเซลส์"><option value="">👥 ทุกเซลส์</option>${sellers.map(s => `<option value="${escHtml(s)}"${s === seller ? ' selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>` : ''}
+        ${sellers.length > 1 ? `<div style="margin-bottom:10px"><select id="dfp-seller" class="input" style="max-width:220px;width:100%" aria-label="กรองตามเซลส์"><option value="">👥 ทุกเซลส์</option>${sellers.map(s => `<option value="${escHtml(s)}"${s === seller ? ' selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>` : ''}
         <div id="dfp-whatif">${whatIfHtml()}</div>
         <div id="dfp-list">${listHtml()}</div>
       </div>
