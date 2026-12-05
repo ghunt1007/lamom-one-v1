@@ -43,7 +43,7 @@ export async function notifyTeam({ type = 'system', title, body = '', link = '',
     fetch(`${WORKER}/notify`, {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ type, title, body, link, roles: plan.roles, names: plan.names, exclude: plan.direct }),
+      body: JSON.stringify({ type, title, body, link, roles: plan.roles, names: plan.names, exclude: plan.direct, ...(apprRef ? { apprRef } : {}) }),
     }).catch(() => {})
   } catch { /* worker ไม่ตอบ — ฉบับรวมยังอยู่ */ }
 }

@@ -24,8 +24,13 @@ export function cleanNotify(b = {}) {
   const link = typeof b.link === 'string' && b.link.startsWith('/') && !b.link.startsWith('//') ? clip(b.link, 200) : ''
   // exclude = uid ที่แอปส่งถึงโดยตรงไปแล้ว (เช่น เจ้าของคำขอ) — กันได้ 2 ฉบับ
   const exclude = (Array.isArray(b.exclude) ? b.exclude : []).map(u => clip(u, 128)).filter(Boolean).slice(0, 50)
-  return { title, body: clip(b.body, 1000), link, type: clip(b.type, 20) || 'system', roles, names, exclude }
+  // (v1.0.1816) apprRef = "collection/id" ของคำขอ → ปุ่ม ✅/❌ ในแจ้งเตือนของทุกคนที่ได้รับ
+  const apprRef = typeof b.apprRef === 'string' && /^[a-z_]{3,40}\/[A-Za-z0-9_-]{1,64}$/.test(b.apprRef) ? b.apprRef : ''
+  return { title, body: clip(b.body, 1000), link, type: clip(b.type, 20) || 'system', roles, names, exclude, ...(apprRef ? { apprRef } : {}) }
 }
+
+// (v1.0.1816) ประเภทแจ้งเตือนที่ส่ง LINE ถึงคนที่ลงทะเบียนไว้ด้วย (งานแจ้งฝ่าย · ประกาศ · คำขอ/ผลอนุมัติ)
+export const LINE_NOTIFY_TYPES = ['handoff', 'announce', 'approval', 'hr', 'finance']
 
 // เลือก uid ผู้รับ: ตำแหน่งตรงกับ roles หรือชื่อตรงกับ names (ชื่อในระบบ/ชื่อจริง/ชื่อเล่นในทะเบียนพนักงาน)
 // (v1.0.1718) ชื่อทั้งหมดที่ใช้เรียกผู้ใช้คนหนึ่ง (ชื่อในระบบ/ชื่อต้น/ชื่อเล่น/ชื่อจริงในทะเบียนพนักงาน) — ใช้จับคู่กับชื่อที่ลงทะเบียน LINE
@@ -86,6 +91,7 @@ export function notificationWrites(projectId, uids, n, nowIso, newId) {
         read: { booleanValue: false },
         createdAt: { stringValue: nowIso },
         via: { stringValue: 'team-notify' },
+        ...(n.apprRef ? { apprRef: { stringValue: n.apprRef } } : {}),
       },
     },
     currentDocument: { exists: false },
@@ -112,8 +118,10 @@ export async function handleNotify(body, deps) {
   if (!res.ok) return { status: 502, body: { error: `เขียนแจ้งเตือนไม่สำเร็จ (${res.status})` } }
   // (v1.0.1718) งานแจ้งฝ่าย → ส่ง LINE ถึงคนที่ลงทะเบียน LINE ไว้ด้วย (พลาดได้ ไม่กระทบแจ้งเตือนในแอป)
   let line = 0
-  if (n.type === 'handoff' && deps.pushLine && deps.lineTargets) {
+  if (LINE_NOTIFY_TYPES.includes(n.type) && deps.pushLine && deps.lineTargets) {
     try {
+      // งานแจ้งฝ่ายส่งเสมอ · ประเภทอื่นหยุดส่ง LINE เมื่อโควตาเดือนนี้ใกล้หมด (ในแอปยังได้)
+      if (n.type !== 'handoff' && deps.quotaLow && await deps.quotaLow().catch(() => false)) return { status: 200, body: { sent: uids.length, line: 0, quotaLow: true } }
       const to = handoffLineTargets(uids, users, n.names.length ? staff : await deps.runQuery(token, 'staff', ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []), await deps.lineTargets(), n.names.filter(x => { const me = users.find(u => u.id === deps.uid); return !me || !userNames(me, staff).includes(normName(x)) }))
       const text = handoffLineText(n, deps.appUrl)
       for (const u of to) { try { const r = await deps.pushLine(u, text); if (r?.sent) line++ } catch {} }

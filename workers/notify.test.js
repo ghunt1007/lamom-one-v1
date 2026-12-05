@@ -83,7 +83,7 @@ describe('handoff → LINE (v1.0.1718)', () => {
   it('builds a short text with the app link', () => {
     expect(handoffLineText({ title: 'T', body: 'B', link: '/crm/bookings?id=a' }, 'https://app.example/,https://x')).toBe('T\nB\n👉 https://app.example/crm/bookings?id=a')
   })
-  it('pushes LINE only for handoff notifications', async () => {
+  it('pushes LINE for handoff (and request types since v1.0.1816), not system', async () => {
     const pushed = []
     const deps = {
       uid: 'own', projectId: 'p', getAccessToken: async () => 't', appUrl: 'https://a',
@@ -96,7 +96,7 @@ describe('handoff → LINE (v1.0.1718)', () => {
     expect(r.body).toEqual({ sent: 1, line: 1 })
     expect(pushed[0][0]).toBe('Lfin')
     pushed.length = 0
-    await handleNotify({ type: 'finance', title: 'x', roles: ['finance'] }, deps)
+    await handleNotify({ type: 'system', title: 'x', roles: ['finance'] }, deps)
     expect(pushed).toHaveLength(0)
   })
 })
@@ -105,5 +105,23 @@ describe('handoffLineTargets names (v1.0.1726)', () => {
   it('adds LINE targets for explicitly named people', async () => {
     const { handoffLineTargets } = await import('./notify.js')
     expect(handoffLineTargets([], [], [], [{ name: 'น้องเอ', userId: 'U1' }, { name: 'อื่น', userId: 'U2' }], ['น้อง เอ'])).toEqual(['U1'])
+  })
+})
+
+import { cleanNotify as cn1816, notificationWrites as nw1816, handleNotify as hn1816 } from './notify.js'
+describe('notify apprRef + LINE types (v1.0.1816)', () => {
+  it('keeps valid apprRef only and writes it', () => {
+    expect(cn1816({ title: 'T', roles: ['hr'], apprRef: 'leave_requests/Ab1' }).apprRef).toBe('leave_requests/Ab1')
+    expect(cn1816({ title: 'T', roles: ['hr'], apprRef: '../x' }).apprRef).toBeUndefined()
+    const w = nw1816('p', ['u1'], { type: 'hr', title: 'T', body: '', link: '', apprRef: 'leave_requests/Ab1' }, 'now', () => 'id1')
+    expect(w[0].update.fields.apprRef.stringValue).toBe('leave_requests/Ab1')
+  })
+  it('pushes LINE for request types, skips when quota low', async () => {
+    const mk = low => ({ uid: 'me', projectId: 'p', getAccessToken: async () => 't', fetch: async () => ({ ok: true }),
+      runQuery: async (tok, c) => c === 'users' ? [{ id: 'u1', role: 'hr', displayName: 'เอ' }] : [],
+      pushLine: async () => ({ sent: true }), lineTargets: async () => [{ name: 'เอ', userId: 'L1' }], quotaLow: async () => low })
+    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'] }, mk(false))).body.line).toBe(1)
+    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'] }, mk(true))).body.line).toBe(0)
+    expect((await hn1816({ type: 'system', title: 'x', roles: ['hr'] }, mk(false))).body.line).toBe(0)
   })
 })
