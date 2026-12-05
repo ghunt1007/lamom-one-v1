@@ -3,6 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
+import { modelKey } from './orderNeeds.js'
 import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBookings, etaLabel, needsBooking, altColorText } from './orderNeeds.js'
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate, ymdBangkok } from './format.js'
@@ -102,6 +103,11 @@ function parseOpsSpecBase(q) {
   { const t = noteSearchTerm(s); if (t) return { kind: 'notesearch', term: t } }
   // (v1.0.1732) ศูนย์บัญชาการ: "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน" · "งานค้างฝ่ายการเงิน"
   { const c = commandSpec(s); if (c) return c }
+  // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
+  { const lm = leadModelSpec(s); if (lm) return lm }
+  // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
+  if (/^ตาราง\s*(?:งาน|นัด)?\s*(?:วันนี้|พรุ่งนี้)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today' }
+  if (/^รถ\s*(?:เข้า|มา)\s*(?:ใหม่)?\s*(?:วันนี้|เมื่อวาน)\s*(?:กี่คัน|มี(?:อะไร|ไหม|มั้ย)?|อะไรบ้าง|บ้าง)?$/.test(s)) return { kind: 'arrived', days: /เมื่อวาน/.test(s) ? 'yesterday' : 1 }
   // (v1.0.1657) "สมชายส่งมอบปีไหน เดือนไหน กี่คัน" / "ส่งมอบรายเซลส์" / "เซลส์แต่ละคนส่งมอบปี 2568 กี่คัน" → ส่งมอบรายเซลส์ แยกปี/เดือน
   // (v1.0.1669) ระบุเดือน: "ตุลาคมส่งมอบกี่คัน" / "วิภาส่งมอบเดือน ต.ค." → รายการรถที่ส่งมอบเดือนนั้น
   { const dm = dlvMonthSpec(s); if (dm) return dm }
@@ -2191,6 +2197,7 @@ export const OPS_LINKS = {
   datacheck: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   campaignbest: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   mycust: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
+  leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   nophone: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   topscore: { path: '/ai/lead-scoring', label: '🎯 เปิดหน้า Lead Scoring' },
   finbank: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
@@ -2367,4 +2374,22 @@ export function schedPostsAnswer({ posts = null, broadcasts = [], nowIso = new D
   else lines.push('💬 ยังไม่มี LINE Broadcast ที่ตั้งเวลาไว้')
   if (!posts) lines.push('ℹ️ คิวโพสต์เพจดูได้เฉพาะผู้จัดการ/การตลาด (หน้าช่องทางโซเชียล)')
   return { n: ps.length + bc.length, text: ['⏰ งานที่ตั้งเวลาไว้', ...lines].join('\n') }
+}
+
+// (v1.0.1808) ลีดที่สนใจรุ่นที่ถาม — โทรบอกโปร/รถเข้า/ชวนทดลองขับ
+export function leadModelSpec(s) {
+  const m = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*สนใจ\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?\d[A-Za-z0-9]*|[A-Za-z]{3,}(?:\s+[A-Za-z0-9]+)?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
+  return m ? { kind: 'leadmodel', model: m[1].trim() } : null
+}
+export function leadModelAnswer(customers, { model = '' } = {}) {
+  const key = modelKey({ model })
+  if (!key) return { n: 0, text: '🚗 ระบุรุ่นที่ต้องการ เช่น "ใครสนใจ S07 บ้าง"' }
+  const rank = c => c.temperature === 'hot' ? 0 : c.temperature === 'warm' ? 1 : 2
+  const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && modelKey({ model: c.interestedModel }) === key)
+    .sort((a, b) => rank(a) - rank(b))
+  if (!list.length) return { n: 0, text: `🚗 ยังไม่มีลูกค้าที่กำลังติดตามและสนใจ ${model}` }
+  const t = k => list.filter(c => c.temperature === k).length
+  return { n: list.length, text: [`🚗 ลูกค้าที่สนใจ ${model} ${list.length} คน · 🔥 HOT ${t('hot')} · 🟡 WARM ${t('warm')}`,
+    ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.interestedColor ? ' · สี' + c.interestedColor : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}${c.phone ? ' · 📞 ' + c.phone : ''}`),
+    ...more(list.length), '💡 มีรถเข้า/โปรใหม่ของรุ่นนี้ โทรบอกกลุ่มนี้ก่อน'].join('\n') }
 }

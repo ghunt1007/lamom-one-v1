@@ -51,6 +51,7 @@ export const LINE_OPS = {
   repeat: { cols: B, run: d => oq.repeatAnswer(d.bookings) },
   noshow: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => oq.noShowAnswer(d.appointments, d.test_drives, { today, range: o.range, cancelled: o.cancelled }) },
   mycust: { cols: C, run: (d, o, today) => oq.myCustomersAnswer(d.customers, { today }) },
+  leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: d => oq.noQuoteAnswer(d.customers, d.quotations) },
   reminder: { cols: { service_reminders: null }, run: (d, o, today) => oq.reminderAnswer(d.service_reminders, { today, range: o.range }) },
