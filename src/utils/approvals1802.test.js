@@ -70,3 +70,16 @@ describe('decide from notice (v1.0.1813)', () => {
     expect(apprRefFor({ apprRef: '../x' })).toBe(null)
   })
 })
+
+import { requestedAt, waitLabel } from './approvals.js'
+describe('wait label (v1.0.1819)', () => {
+  it('formats waiting time', () => {
+    const now = Date.parse('2026-12-06T10:00:00Z')
+    expect(waitLabel('2026-12-06T09:30:00Z', now)).toBe('เพิ่งยื่น')
+    expect(waitLabel('2026-12-06T05:00:00Z', now)).toBe('รอ 5 ชม.')
+    expect(waitLabel('2026-12-03T10:00:00Z', now)).toBe('รอ 3 วัน')
+    expect(waitLabel('', now)).toBe('')
+    expect(requestedAt({ date: '2026-12-01' })).toBe('2026-12-01')
+    expect(requestedAt({ createdAt: '2026-12-02T01:00:00Z', date: '2026-12-01' })).toBe('2026-12-02T01:00:00Z')
+  })
+})
