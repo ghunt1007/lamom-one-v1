@@ -49,3 +49,12 @@ describe('tdbook parse (v1.0.1832)', () => {
     expect(parseLineCommand('นัด สมชาย พรุ่งนี้')).toMatchObject({ type: 'plan' })
   })
 })
+
+describe('showroom appt parse (v1.0.1833)', () => {
+  it('parses', () => {
+    expect(parseTdBooking('นัดโชว์รูม สมชาย พรุ่งนี้ 14:00')).toEqual({ q: 'สมชาย', when: 'พรุ่งนี้', time: '14:00', kind: 'show', purpose: 'ดูรถ / สอบถาม' })
+    expect(parseTdBooking('นัดเซ็นสัญญา สมชาย 10/12')).toMatchObject({ kind: 'show', purpose: 'ปิดดีล / เซ็นสัญญา', time: '10:00' })
+    expect(parseTdBooking('นัดคุยไฟแนนซ์ 0812345678 มะรืน 13.30')).toMatchObject({ kind: 'show', purpose: 'พูดคุยไฟแนนซ์', time: '13:30' })
+    expect(parseLineCommand('นัดเข้าโชว์รูม สมชาย พรุ่งนี้')).toMatchObject({ type: 'tdbook', kind: 'show' })
+  })
+})
