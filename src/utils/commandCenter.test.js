@@ -632,3 +632,21 @@ describe('v1.0.1789 sellerProgressMessages', async () => {
     expect(out[1].body).not.toContain('BK3')
   })
 })
+
+describe('v1.0.1795 ประกาศ', async () => {
+  const cc = await import('./commandCenter.js')
+  it('parse', () => {
+    expect(cc.parseAnnounceCommand('ประกาศ ประชุม 10 โมง')).toEqual({ dept: 'all', note: 'ประชุม 10 โมง' })
+    expect(cc.parseAnnounceCommand('ประกาศ ฝ่ายการเงิน ส่งเอกสารวันนี้')).toEqual({ dept: 'finance', note: 'ส่งเอกสารวันนี้' })
+    expect(cc.parseAnnounceCommand('ประกาศถึงเซลส์ ลงข้อมูลลูกค้าให้ครบ')).toEqual({ dept: 'sales', note: 'ลงข้อมูลลูกค้าให้ครบ' })
+    expect(cc.parseAnnounceCommand('ประกาศทุกคน พรุ่งนี้หยุด')).toEqual({ dept: 'all', note: 'พรุ่งนี้หยุด' })
+    expect(cc.parseAnnounceCommand('ประกาศ')).toBe(null)
+    expect(cc.parseAnnounceCommand('โปรประกาศ')).toBe(null)
+  })
+  it('message + target', () => {
+    const m = cc.announceMessage('finance', 'ส่งเอกสาร', 'บอส')
+    expect(m.title).toBe('📢 ประกาศถึงฝ่ายการเงิน/ไฟแนนซ์ จาก บอส')
+    expect(m.roles).toEqual(['finance'])
+    expect(cc.announceMessage('all', 'x').roles).toContain('sales')
+  })
+})

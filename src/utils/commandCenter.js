@@ -204,6 +204,32 @@ export function handoffTarget(dept, b = {}) {
   const names = [...new Set([seller, ...(OWNERS[dept] || [])].filter(Boolean))].slice(0, 10)
   return { roles, names }
 }
+// (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทั้งทีม (เจ้าของ/ผู้จัดการ) — ในแอป + LINE ของคนที่ลงทะเบียน · ไม่เกี่ยวกับลูกค้า
+const ANNOUNCE_ROLES = { sales: ['sales'], finance: ['finance'], stock: ['manager'], all: ['sales', 'finance', 'manager', 'hr', 'service'] }
+export function announceTarget(dept = 'all') {
+  const names = dept === 'all' ? [...new Set(Object.values(OWNERS).flat())] : (OWNERS[dept] || [])
+  return { roles: ANNOUNCE_ROLES[dept] || [], names: names.filter(Boolean).slice(0, 30) }
+}
+export function announceMessage(dept = 'all', note = '', by = '') {
+  const d = DEPTS[dept]
+  return {
+    title: `📢 ประกาศ${d ? 'ถึงฝ่าย' + d.label : 'ถึงทุกคน'}${by ? ' จาก ' + by : ''}`,
+    body: String(note || '').trim().slice(0, 500),
+    link: '/notifications',
+    ...announceTarget(dept),
+  }
+}
+// "ประกาศ ประชุม 10 โมง" (ทุกคน) · "ประกาศ ฝ่ายการเงิน ส่งเอกสารภายในวันนี้" · "ประกาศถึงเซลส์ …"
+export function parseAnnounceCommand(text) {
+  const m = String(text || '').trim().match(/^ประกาศ\s*(?:ถึง)?\s*([\s\S]+)$/)
+  if (!m) return null
+  let rest = m[1].trim(), dept = 'all'
+  const t = rest.match(/^(ทุกคน|ทั้งทีม|ทั้งร้าน|ฝ่าย\S+|แผนก\S+|เซลส์|เซลล์|ทีมขาย|การเงิน|ไฟแนนซ์|ธุรการ|สต็อก|ทะเบียน)\s+([\s\S]+)$/)
+  if (t) { const d = /^(ทุกคน|ทั้งทีม|ทั้งร้าน)$/.test(t[1]) ? 'all' : deptFromText(t[1]); if (d || d === '') { dept = d || 'all'; rest = t[2].trim() } }
+  if (rest.length < 2) return null
+  return { dept, note: rest.slice(0, 500) }
+}
+
 export function handoffMessage(row, note = '') {
   const b = row.b, d = DEPTS[row.dept] || { icon: '📣', label: row.dept }
   const first = String(b.custName || 'ลูกค้า').trim().split(/\s+/)[0]
