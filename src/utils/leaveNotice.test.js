@@ -22,3 +22,13 @@ describe('v1.0.1785 requestNotice', () => {
     expect(requestNotice({ what: ' OT 2 ชม.', staff: 'เอ', status: 'approved' })).toMatchObject({ names: ['เอ'], title: '✅ อนุมัติ OT 2 ชม.: เอ' })
   })
 })
+
+import { pendingLeaveText } from './leaveNotice.js'
+import { parseLineCommand } from '../../workers/daily-report.js'
+describe('v1.0.1792 อนุมัติใบลาจาก LINE', () => {
+  it('list + parse', () => {
+    const t = pendingLeaveText([{ id: 'Qw9ertY', staff: 'เอ', type: 'personal', from: '2026-12-08', to: '2026-12-08', days: 1, status: 'pending' }, { id: 'x', status: 'approved' }])
+    expect(t).toBe('🏖 ใบลารออนุมัติ 1 รายการ\n• เอ · ลากิจ 08/12/2026 (1 วัน)\n   ↳ ตอบ: อนุมัติ qw9er / ไม่อนุมัติ qw9er')
+    expect(parseLineCommand('อนุมัติลา qw9er')).toEqual({ type: 'discdecide', ok: true, code: 'qw9er' })
+  })
+})

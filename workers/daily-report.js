@@ -42,6 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
+import { leaveNotice, leaveCode, pendingLeaveText } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -1304,7 +1305,7 @@ async function handleLineWebhook(request, env, cors) {
     } else if (cmd.type === 'discdecide') {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
-        try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
+        try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'mydisc') {
       // (v1.0.1790) ส่วนลดที่เซลส์คนนี้ขอไว้ 30 วัน — รออนุมัติขึ้นก่อน
@@ -1320,13 +1321,13 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try {
           const url = env.ALLOWED_ORIGIN || ''
-          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'] : ['status', 'deleted']).catch(() => [])))
+          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted'] : ['status', 'deleted']).catch(() => [])))
           const counts = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
           const disc = pendingDiscountText(got[0])
           // (v1.0.1786) ถาม "รออนุมัติ" = ทุกเรื่อง · ถามส่วนลด = รายการส่วนลด + เรื่องอื่นที่ค้างบรรทัดเดียว
           const others = counts.filter(c => c.key !== 'discount')
           reply = clipLine(cmd.all
-            ? (approvalsText(counts, url) || '✅ ไม่มีเรื่องรออนุมัติ')
+            ? (approvalsText(counts, url) ? [approvalsText(counts, url), disc, pendingLeaveText(got[APPROVAL_SOURCES.findIndex(x => x.key === 'leave')])].filter(Boolean).join('\n\n') : '✅ ไม่มีเรื่องรออนุมัติ')
             : (disc ? disc + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ') + (others.length ? `\n📥 รออนุมัติอื่นๆ: ${others.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}` : ''))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -3298,7 +3299,7 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName, note = '') {
 async function lineDecideDiscount(env, accessToken, code, ok) {
   const rows = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'discPct', 'offerPrice', 'listPrice', 'status', 'sales', 'salesUid', 'date', 'deleted'])
   const n = findByDiscCode(rows, code)
-  if (!n) return `🔍 ไม่พบส่วนลดรออนุมัติรหัส ${code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติส่วนลด" ดูรายการล่าสุด`
+  if (!n) return ''
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const status = ok ? 'approved' : 'rejected', approver = 'เจ้าของ (LINE)'
   const res = await fetch(`${base}/price_negotiations/${encodeURIComponent(n.id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=approver&currentDocument.exists=true`, {
@@ -3318,6 +3319,33 @@ async function lineDecideDiscount(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].join('\n')).catch(() => null)
   } catch {}
   return `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}ส่วนลด ${n.customer || ''} ฿${(Number(n.discount) || 0).toLocaleString('en-US')} แล้ว — แจ้ง${n.sales ? ' ' + n.sales : 'เซลส์'}ให้แล้ว`
+}
+
+// (v1.0.1792) อนุมัติ/ไม่อนุมัติใบลาจาก LINE (เจ้าของ) — แจ้งพนักงานคนนั้น (ในแอป + LINE)
+async function lineDecideLeave(env, accessToken, code, ok) {
+  const rows = await runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'byUid', 'deleted'])
+  const list = rows.filter(l => l && !l.deleted && l.status === 'pending' && leaveCode(l.id) === code)
+  if (list.length !== 1) return ''
+  const l = list[0]
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const status = ok ? 'approved' : 'rejected', approvedBy = 'เจ้าของ (LINE)'
+  const res = await fetch(`${base}/leave_requests/${encodeURIComponent(l.id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=approvedBy&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { status: toFsValue(status), approvedBy: toFsValue(ok ? approvedBy : null) } }),
+  })
+  if (!res.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป'
+  const msg = leaveNotice({ ...l, status, approvedBy })
+  try {
+    const nowIso = new Date().toISOString()
+    const [users, staff, targets] = await Promise.all([
+      runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+      env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+    ])
+    const uids = [...new Set([...(msg.uids || []), ...notifyTargets(users, staff, { roles: [], names: msg.names }, '')])]
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'hr', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].join('\n')).catch(() => null)
+  } catch {}
+  return `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}การลาของ ${l.staff || 'พนักงาน'} แล้ว — แจ้งให้แล้ว`
 }
 
 // (v1.0.1742) แคตตาล็อกรถสำหรับ LINE = ฐาน (vehicleList.js) + ที่เพิ่มเอง − ที่ลบ + ราคา/ชื่อที่แก้ในแอป (เหมือน getVehicles ในแอป) — แคช 5 นาที

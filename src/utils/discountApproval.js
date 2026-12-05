@@ -54,7 +54,7 @@ export function myDiscountText(rows = [], seller = '', today = '', { days = 30, 
 export const discCode = id => String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase()
 // "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c" / "อนุมัติส่วนลด ab12c"
 export function parseDiscDecision(text) {
-  const m = String(text || '').trim().match(/^(ไม่อนุมัติ|ปฏิเสธ|อนุมัติ)\s*(?:ส่วนลด)?\s*([A-Za-z0-9]{5})$/)
+  const m = String(text || '').trim().match(/^(ไม่อนุมัติ|ปฏิเสธ|อนุมัติ)\s*(?:ส่วนลด|การลา|ใบลา|ลา)?\s*([A-Za-z0-9]{5})$/)
   return m ? { ok: m[1] === 'อนุมัติ', code: m[2].toLowerCase() } : null
 }
 export function findByDiscCode(rows = [], code = '') {
