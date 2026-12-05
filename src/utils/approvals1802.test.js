@@ -41,3 +41,15 @@ describe('approvalItems (v1.0.1803)', () => {
     expect(decisionFields('ot', false, 'x')).toEqual({ status: 'rejected', approvedBy: 'x' })
   })
 })
+
+import { approvalLineForRole } from './approvals.js'
+describe('approvalLineForRole (v1.0.1804)', () => {
+  const counts = [{ key: 'discount', icon: '💰', label: 'ส่วนลด', n: 2 }, { key: 'leave', icon: '🏖', label: 'ลา', n: 1 }, { key: 'petty', icon: '🪙', label: 'เงินสดย่อย', n: 3 }]
+  it('filters by role', () => {
+    expect(approvalLineForRole(counts, 'manager', 'https://a')).toContain('อนุมัติรวดเดียว: https://a/crm/command')
+    expect(approvalLineForRole(counts, 'manager')).toBe('📥 รอคุณอนุมัติ 6: 💰 ส่วนลด 2 · 🏖 ลา 1 · 🪙 เงินสดย่อย 3')
+    expect(approvalLineForRole(counts, 'hr', 'https://a/')).toBe('📥 รอคุณอนุมัติ 1: 🏖 ลา 1\n👉 https://a/hr/leave')
+    expect(approvalLineForRole(counts, 'finance')).toContain('เงินสดย่อย 3')
+    expect(approvalLineForRole(counts, 'sales')).toBe('')
+  })
+})
