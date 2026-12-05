@@ -24,3 +24,20 @@ describe('approvals codes (v1.0.1802)', () => {
     expect(approvalResultNotice('ot', data.ot[0], false).title).toContain('❌ ไม่อนุมัติOT 3 ชม.')
   })
 })
+
+import { approvalItems, decisionFields } from './approvals.js'
+describe('approvalItems (v1.0.1803)', () => {
+  it('flattens all sources', () => {
+    const it2 = approvalItems({
+      discount: [{ id: 'd1', sales: 'เอ', discount: 30000, discPct: 3.3, customer: 'สมชาย', status: 'pending' }],
+      leave: [{ id: 'l1', staff: 'บี', type: 'sick', from: '2026-12-05', to: '2026-12-05', days: 1, status: 'pending' }, { id: 'l2', status: 'approved' }],
+      petty: [{ id: 'p1', by: 'ซี', amount: 300, desc: 'น้ำมัน', status: 'pending' }],
+    })
+    expect(it2.map(x => x.key)).toEqual(['discount', 'leave', 'petty'])
+    expect(it2[0].what).toBe('ส่วนลด ฿30,000 (3.3%)')
+    expect(it2[1].what).toBe('ลาป่วย 05/12/2026 (1 วัน)')
+    expect(decisionFields('discount', true, 'x')).toEqual({ status: 'approved', approver: 'x' })
+    expect(decisionFields('leave', false, 'x')).toEqual({ status: 'rejected' })
+    expect(decisionFields('ot', false, 'x')).toEqual({ status: 'rejected', approvedBy: 'x' })
+  })
+})

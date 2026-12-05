@@ -58,9 +58,9 @@ export default async function PriceNegotiationPage(container) {
           '</div>' +
           '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + ' · ' + formatDate(n.date) + approverLine + '</div>' +
           '<div style="display:flex;gap:14px;font-size:0.74rem">' +
-            '<span>💰 ราคา List ฿' + n.listPrice.toLocaleString() + '</span>' +
-            '<span style="color:var(--warning)">🤝 เสนอ ฿' + n.offerPrice.toLocaleString() + '</span>' +
-            '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + n.discount.toLocaleString() + ' (' + n.discPct + '%)</span>' +
+            '<span>💰 ราคา List ฿' + (Number(n.listPrice) || 0).toLocaleString('en-US') + '</span>' +
+            '<span style="color:var(--warning)">🤝 เสนอ ฿' + (Number(n.offerPrice) || 0).toLocaleString('en-US') + '</span>' +
+            '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + ' (' + n.discPct + '%)</span>' +
           '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + approveBtn + rejectBtn + '</div>' +
@@ -77,7 +77,7 @@ export default async function PriceNegotiationPage(container) {
 
     const approved  = NEGOTIATIONS.filter(n=>n.status==='approved').length
     const pending   = NEGOTIATIONS.filter(n=>n.status==='pending').length
-    const totalDisc = NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+n.discount,0)
+    const totalDisc = NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+(Number(n.discount)||0),0)
     const avgDisc   = NEGOTIATIONS.filter(n=>n.status==='approved').length
       ? (NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+n.discPct,0)/approved).toFixed(1) : '0'
 
@@ -117,7 +117,7 @@ export default async function PriceNegotiationPage(container) {
       try {
         await updateDocData('price_negotiations', n.id, { status:'approved', approver: myName() })
         notifyTeam(discountNotice({ ...n, status: 'approved', approver: myName() })).catch(() => {})
-        showToast('✅ อนุมัติส่วนลด '+n.customer+' ฿'+n.discount.toLocaleString(),'success')
+        showToast('✅ อนุมัติส่วนลด '+n.customer+' ฿'+(Number(n.discount) || 0).toLocaleString('en-US'),'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
