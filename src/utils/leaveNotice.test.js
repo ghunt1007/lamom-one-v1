@@ -79,3 +79,18 @@ describe('myLeaveText (v1.0.1823)', () => {
     expect(myLeaveText(rows, [], '2026-12-06')).toBe('')
   })
 })
+
+import { parseOtRequest } from './leaveNotice.js'
+describe('parseOtRequest (v1.0.1824)', () => {
+  const T = '2026-12-06'
+  it('parses', () => {
+    expect(parseOtRequest('ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ', T)).toEqual({ date: T, hours: 2, reason: 'เคลียร์งานส่งรถ' })
+    expect(parseOtRequest('ขอโอที พรุ่งนี้ 3 ชั่วโมง', T)).toEqual({ date: '2026-12-07', hours: 3, reason: 'แจ้งทาง LINE' })
+    expect(parseOtRequest('ขอ OT 1.5 ชม', T)).toMatchObject({ date: T, hours: 1.5 })
+    expect(parseOtRequest('ขอot เมื่อวาน 2ชม', T)).toMatchObject({ date: '2026-12-05', hours: 2 })
+    expect(parseOtRequest('ขอ OT 10/12 4 ชม', T)).toMatchObject({ date: '2026-12-10', hours: 4 })
+    expect(parseOtRequest('ขอ OT 12 ชม', T)).toBe(null)
+    expect(parseOtRequest('ขอ OT 1.3 ชม', T)).toBe(null)
+    expect(parseOtRequest('OT รออนุมัติ', T)).toBe(null)
+  })
+})

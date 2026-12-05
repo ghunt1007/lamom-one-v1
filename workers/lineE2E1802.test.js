@@ -95,3 +95,17 @@ describe('LINE ขอลา (v1.0.1822)', () => {
     expect(post.body.fields.status.stringValue).toBe('pending')
   })
 })
+
+describe('LINE ขอ OT (v1.0.1824)', () => {
+  it('registered staff requests OT with hourly rate from salary', async () => {
+    mock({ staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7'), dept: S('ขาย') }]], staff_salaries: [['s1', { salary: { integerValue: '24000' } }]], users: [['h1', { role: S('hr'), displayName: S('HR') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/overtime_records?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    const r = await say('ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ', 'SELLER')
+    expect(r).toContain('📤 ขอ OT แล้ว: สมศรี ใจดี · 2 ชม.')
+    const post = calls.find(c => c.url.includes('/overtime_records?documentId='))
+    expect(post.body.fields.hourlyRate.integerValue ?? post.body.fields.hourlyRate.doubleValue).toEqual(expect.anything())
+    expect(Number(post.body.fields.hourlyRate.integerValue ?? post.body.fields.hourlyRate.doubleValue)).toBe(100)
+    expect(post.body.fields.status.stringValue).toBe('pending')
+  })
+})

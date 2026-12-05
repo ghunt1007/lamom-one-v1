@@ -99,3 +99,16 @@ export function myLeaveText(rows = [], names = [], today = '') {
   out.push('(ยื่นลาได้เลย: พิมพ์ "ขอลาป่วย วันนี้ เหตุผล")')
   return out.join('\n')
 }
+
+// (v1.0.1824) ขอ OT ทาง LINE: "ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ" · "ขอโอที พรุ่งนี้ 3 ชั่วโมง" · "ขอ OT 1.5 ชม" (ไม่บอกวัน = วันนี้)
+export function parseOtRequest(t = '', today = '') {
+  const D = '(วันนี้|พรุ่งนี้|เมื่อวาน|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)'
+  const m = String(t).trim().match(new RegExp(`^ขอ\\s*(?:OT|โอที)\\s*(?:${D}\\s*)?(\\d+(?:\\.\\d)?)\\s*(?:ชม\\.?|ชั่วโมง|h)\\s*(.*)$`, 'i'))
+  if (!m || !today) return null
+  let date = today
+  if (m[1] === 'เมื่อวาน') { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); date = d.toISOString().slice(0, 10) }
+  else if (m[1]) date = lineDate(m[1], today)
+  const hours = Number(m[2])
+  if (!date || !(hours >= 0.5 && hours <= 8) || Math.round(hours * 2) !== hours * 2) return null
+  return { date, hours, reason: String(m[3] || '').trim().slice(0, 200) || 'แจ้งทาง LINE' }
+}
