@@ -32,6 +32,7 @@ export async function decideFromNotice(col, id, ok) {
   if (!ap.canDecide(role, src.key)) { showToast('⛔ ไม่มีสิทธิ์อนุมัติเรื่องนี้', 'error'); return '' }
   const d = await readDoc(col, id)
   if (!d || d.deleted) { showToast('ไม่พบคำขอนี้แล้ว', 'info'); return '—' }
+  if (d.status === 'cancelled') { showToast('คนยื่นยกเลิกคำขอนี้แล้ว', 'info'); return '🚫 ยกเลิกแล้ว' }
   if (d.status !== 'pending') { showToast('คำขอนี้ตัดสินไปแล้ว', 'info'); return d.status === 'approved' ? '✅ อนุมัติแล้ว' : d.status === 'rejected' ? '❌ ไม่อนุมัติแล้ว' : '—' }
   const by = String(myName() || '').trim() || 'ผู้จัดการ'
   const item = ap.approvalItems({ [src.key]: [{ ...d, id }] })[0]
