@@ -45,7 +45,8 @@ const isPending = d => d && !d.deleted && d.status === 'pending'
 export function pendingItemsText(key, rows = [], { max = 5 } = {}) {
   const def = APPROVAL_DETAIL[key], src = APPROVAL_SOURCES.find(s => s.key === key)
   if (!def || !src) return ''
-  const p = (rows || []).filter(isPending)
+  // (v1.0.1855) ค้างนานสุดขึ้นก่อน (เหมือนหน้าศูนย์บัญชาการ)
+  const p = (rows || []).filter(isPending).sort((a, b) => String(requestedAt(a) || '9').localeCompare(String(requestedAt(b) || '9')))
   if (!p.length) return ''
   return [`${src.icon} ${src.label} รออนุมัติ ${p.length} รายการ`, ...p.slice(0, max).map(d => {
     const c = apprCode(d.id), det = String(def.detail(d) || '').slice(0, 60)

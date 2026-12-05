@@ -116,3 +116,11 @@ describe('approver map matches firestore rules (v1.0.1850)', () => {
     expect(canDecide('hr', 'expense')).toBe(true)
   })
 })
+
+import { pendingItemsText as pit1855 } from './approvals.js'
+describe('pending items oldest first (v1.0.1855)', () => {
+  it('sorts by request time', () => {
+    const t = pit1855('ot', [{ id: 'b2222', staff: 'บี', hours: 1, status: 'pending', createdAt: '2026-12-05T00:00:00Z' }, { id: 'a1111', staff: 'เอ', hours: 2, status: 'pending', createdAt: '2026-12-01T00:00:00Z' }])
+    expect(t.indexOf('เอ')).toBeLessThan(t.indexOf('บี'))
+  })
+})
