@@ -66,3 +66,19 @@ describe('LINE ตารางวันนี้ (v1.0.1812)', () => {
     expect(await say('ตารางวันนี้')).toContain('10:30 🚙 เอ · L07 · วิภา')
   })
 })
+
+describe('LINE ขอส่วนลด (v1.0.1821)', () => {
+  it('registered seller creates a pending discount request', async () => {
+    mock({ users: [['m1', { role: S('manager'), displayName: S('ผจก') }]] })
+    const SELLER = 'SELLER'
+    // seller registration lookup
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/price_negotiations?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    const r = await say('ขอส่วนลด สมชาย S07 30000', SELLER)
+    expect(r).toContain('📤 ส่งขออนุมัติส่วนลดแล้ว: สมชาย')
+    const post = calls.find(c => c.method === 'POST' && c.url.includes('/price_negotiations?documentId='))
+    expect(post.body.fields.status.stringValue).toBe('pending')
+    expect(post.body.fields.sales.stringValue).toBe('เอ')
+    expect(calls.some(c => c.url.endsWith(':commit') && JSON.stringify(c.body).includes('apprRef'))).toBe(true)
+  })
+})

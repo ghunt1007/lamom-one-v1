@@ -83,3 +83,14 @@ describe('wait label (v1.0.1819)', () => {
     expect(requestedAt({ createdAt: '2026-12-02T01:00:00Z', date: '2026-12-01' })).toBe('2026-12-02T01:00:00Z')
   })
 })
+
+import { parseDiscRequest, discRequestRecord } from './discountApproval.js'
+describe('parseDiscRequest (v1.0.1821)', () => {
+  it('parses amounts', () => {
+    expect(parseDiscRequest('ขอส่วนลด สมชาย S07 30,000')).toEqual({ customer: 'สมชาย', modelText: 'S07', amount: 30000 })
+    expect(parseDiscRequest('ขออนุมัติส่วนลด คุณสมหญิง DEEPAL S05 3หมื่น')).toEqual({ customer: 'สมหญิง', modelText: 'DEEPAL S05', amount: 30000 })
+    expect(parseDiscRequest('ขอส่วนลด สมชาย')).toBe(null)
+    expect(discRequestRecord({ customer: 'ก', model: 'S07', listPrice: 1000000, amount: 30000, sales: 'เอ', today: '2026-12-06' }).discPct).toBe(3)
+    expect(discRequestRecord({ customer: 'ก', model: 'S07', listPrice: 100000, amount: 30000, sales: 'เอ', today: '2026-12-06' })).toBe(null)
+  })
+})

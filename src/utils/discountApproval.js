@@ -61,3 +61,21 @@ export function findByDiscCode(rows = [], code = '') {
   const list = pendingDiscounts(rows).filter(n => discCode(n.id) === String(code).toLowerCase())
   return list.length === 1 ? list[0] : null
 }
+
+// (v1.0.1821) เซลส์ขอส่วนลดทาง LINE: "ขอส่วนลด สมชาย S07 30000" / "ขออนุมัติส่วนลด คุณสมชาย DEEPAL S07 3หมื่น"
+export function parseDiscRequest(t = '') {
+  const m = String(t).trim().match(/^ขอ(?:อนุมัติ)?ส่วนลด\s+(?:คุณ\s*)?(\S{2,30})\s+(.{2,40}?)\s+([\d,.]+)\s*(หมื่น|พัน|k|K)?\s*(?:บาท)?$/)
+  if (!m) return null
+  let amount = Number(m[3].replace(/,/g, ''))
+  if (m[4] === 'หมื่น') amount *= 10000
+  else if (m[4] === 'พัน' || /k/i.test(m[4] || '')) amount *= 1000
+  amount = Math.round(amount)
+  if (!(amount > 0)) return null
+  return { customer: m[1], modelText: m[2].trim(), amount }
+}
+// สร้างเอกสารคำขอเหมือนหน้า ต่อราคา ในแอป (ราคา List จากแคตตาล็อก) · null = ใช้ไม่ได้ (ส่วนลดเกิน 30% ของราคา)
+export function discRequestRecord({ customer, model, listPrice, amount, sales, today }) {
+  const list = Number(listPrice) || 0
+  if (!list || amount >= list * 0.3) return null
+  return { customer, model, listPrice: list, offerPrice: list - amount, discount: amount, discPct: +(amount / list * 100).toFixed(1), status: 'pending', sales, salesUid: '', date: today, approver: '', via: 'line' }
+}
