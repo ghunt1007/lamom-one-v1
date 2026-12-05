@@ -374,7 +374,7 @@ tbody tr:hover { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--p
 }
 .page-title { font-size: 1.4rem; font-weight: 700; }
 .page-subtitle { font-size: 0.875rem; color: var(--text-3); margin-top: 2px; }
-.page-actions { display: flex; gap: 8px; align-items: center; }
+.page-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%; min-width: 0; } /* (v1.0.1781) แท็บเล็ต: ปุ่มหัวหน้าเยอะ (หน้าใบจอง) ขึ้นบรรทัดใหม่ ไม่ดันหน้ากว้างเกินจอ */
 
 /* (v1.0.492) ใช้ใน 30+ หน้าเป็นแถบครอบปุ่มแท็บ (.tab-btn) แต่ไม่เคยมี base rule — ปุ่มแท็บยังพอมองเห็นได้
    เพราะ .btn เป็น inline-flex อยู่แล้ว แค่ไม่มี gap/wrap ทำให้ปุ่มชิดกันเกินไปและไม่ขึ้นบรรทัดใหม่บนจอแคบ */
