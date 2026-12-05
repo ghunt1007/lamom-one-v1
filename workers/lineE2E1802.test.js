@@ -216,3 +216,12 @@ describe('owner quick reply buttons (v1.0.1846)', () => {
     expect(r.body.messages.at(-1).quickReply.items.map(i => i.action.text)).toContain('อนุมัติ ot77k')
   })
 })
+
+describe('help quick buttons (v1.0.1852)', () => {
+  it('owner help carries shortcut buttons', async () => {
+    mock({})
+    await say('help')
+    const r = calls.filter(c => c.url.includes('/message/reply')).at(-1)
+    expect(r.body.messages.at(-1).quickReply.items.map(i => i.action.text)).toContain('รออนุมัติ')
+  })
+})

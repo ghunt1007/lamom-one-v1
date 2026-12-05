@@ -552,6 +552,7 @@ async function handleLineWebhook(request, env, cors) {
     if (!userId || !accessToken) continue
     const cmd = parseLineCommand(ev.type === 'message' && ev.message?.type === 'text' ? ev.message.text : '')
     let reply = null
+    let replyQuick = [] // (v1.0.1852) ปุ่มคำสั่งลัดใต้คำตอบ
     let otherMessage = false
     // (v1.0.1230) ลูกค้าบล็อก/เพิ่มเพื่อน OA กลับ → จดไว้ (ไม่ส่งข้อความอัตโนมัติหาคนที่บล็อก) — ไม่เปลี่ยนการทำงานเดิม
     if (ev.type === 'follow' || ev.type === 'unfollow') await markFollow(env, accessToken, { userId, follow: ev.type === 'follow' }).catch(() => 0)
@@ -599,7 +600,7 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
-        if (cmd.type === 'help') reply = lineHelpFor(!!owner && owner === userId)
+        if (cmd.type === 'help') { reply = lineHelpFor(!!owner && owner === userId); replyQuick = owner && owner === userId ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.seller }
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
@@ -1390,7 +1391,7 @@ async function handleLineWebhook(request, env, cors) {
       } else otherMessage = true
     } else if (cmd.type === 'reqhelp') {
       // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
-      if ((await readSalesTarget(env, accessToken, userId))?.name) reply = REQ_HELP[cmd.what] || REQ_HELP.leave
+      if ((await readSalesTarget(env, accessToken, userId))?.name) { reply = REQ_HELP[cmd.what] || REQ_HELP.leave; replyQuick = ['leave', 'ot', 'claim', 'disc'].includes(cmd.what) ? ['คำขอของฉัน', ...(cmd.what === 'leave' ? ['ใบลาของฉัน'] : [])] : [] }
       else otherMessage = true
     } else if (cmd.type === 'claimreq') {
       // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE (≤ ฿20,000) → expense_claims รออนุมัติ แจ้งการเงิน/HR/ผู้จัดการ
@@ -1545,7 +1546,7 @@ async function handleLineWebhook(request, env, cors) {
       await fetch('https://api.line.me/v2/bot/message/reply', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(reply, { quick: approvalCodesIn(reply).length > 0 && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken).catch(() => '')) === userId }) }),
+        body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(reply, { quickTexts: replyQuick, quick: approvalCodesIn(reply).length > 0 && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken).catch(() => '')) === userId }) }),
       }).catch(() => {})
     }
   }
