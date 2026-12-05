@@ -44,7 +44,16 @@ export function handoffLineTargets(uids = [], users = [], staff = [], lineTarget
   const want = new Set()
   for (const u of users) if (uids.includes(u.id)) userNames(u, staff).forEach(n => want.add(n))
   // (v1.0.1726) ชื่อที่ระบุตรงๆ (ผู้รับผิดชอบฝ่าย/เซลส์) ได้ LINE ด้วย แม้เป็นตำแหน่งแอดมินที่ไม่ได้สำเนาในแอป
-  for (const n of names || []) { const k = normName(n); if (k) want.add(k) }
+  // (v1.0.1836) + ชื่อเล่น/ชื่อจริงจากทะเบียนพนักงาน — ใบลา/OT เก็บชื่อเต็ม แต่ลงทะเบียน LINE ด้วยชื่อเล่น (และกลับกัน)
+  for (const n of names || []) {
+    const k = normName(n); if (!k) continue
+    want.add(k)
+    for (const x of staff || []) {
+      if (!x || x.deleted) continue
+      const al = [x.nickname, x.firstName, `${x.firstName || ''}${x.lastName || ''}`].map(normName).filter(Boolean)
+      if (al.includes(k)) al.forEach(a => want.add(a))
+    }
+  }
   const seen = new Set(), out = []
   for (const t of lineTargets || []) {
     if (!t?.userId || seen.has(t.userId)) continue
