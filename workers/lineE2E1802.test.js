@@ -145,3 +145,16 @@ describe('LINE ลีดใหม่ (v1.0.1831)', () => {
     expect(calls.some(c => c.url.includes('/customers?documentId='))).toBe(false)
   })
 })
+
+describe('LINE นัดทดลองขับ (v1.0.1832)', () => {
+  const route = () => { const orig = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : (String(url).endsWith('/test_drives') && opt.method === 'POST') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt))) }
+  it('books for own customer and refuses a clash', async () => {
+    mock({ customers: [['c1', { firstName: S('สมชาย'), lastName: S('ใจดี'), phone: S('0812345678'), assignedTo: S('เอ'), interestedModel: S('DEEPAL S07') }]], test_drives: [] })
+    route()
+    const r = await say('นัดทดลองขับ สมชาย พรุ่งนี้ 14:00', 'SELLER')
+    expect(r).toContain('🚙 นัดทดลองขับแล้ว: สมชาย ใจดี · DEEPAL S07')
+    const post = calls.find(c => c.url.endsWith('/test_drives') && c.method === 'POST')
+    expect(post.body.fields.time.stringValue).toBe('14:00')
+    expect(post.body.fields.staff.stringValue).toBe('เอ')
+  })
+})

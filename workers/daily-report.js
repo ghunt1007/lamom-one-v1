@@ -638,6 +638,40 @@ async function handleLineWebhook(request, env, cors) {
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
+    } else if (cmd.type === 'tdbook') {
+      // (v1.0.1832) นัดทดลองขับให้ลูกค้าของตัวเอง (เจ้าของ: ทุกคน) → test_drives เหมือนหน้า Test Drive · เวลาซ้อนกัน = ไม่บันทึก
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        const today = todayBangkok()
+        const due = parseThaiDue(cmd.when, today)
+        if (!due) reply = `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — เช่น นัดทดลองขับ สมชาย พรุ่งนี้ 14:00`
+        else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+        else {
+          try {
+            const [customers, tds, staff] = await Promise.all([
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
+              runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+            ])
+            const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+            const pick = pickTouchTarget(mine, cmd.q)
+            const c = pick.customer
+            const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show'].includes(x.status))
+            if (!c) reply = pick.reply.replace('"โทรแล้ว 0812345678"', '"นัดทดลองขับ 0812345678 พรุ่งนี้ 14:00"')
+            else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัดทดลองขับของ ${clash.customerName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+            else {
+              const seller = String(c.assignedTo || '').trim() || me?.name || ''
+              const companyId = c.companyId || staffCompanyFor(staff, seller) || null
+              const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+              const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+              const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+              reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · หลังขับบันทึกผลในแอป` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+            }
+          } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+        }
+      } else otherMessage = true
     } else if (cmd.type === 'touch') {
       // บันทึก "ติดต่อลูกค้าแล้ว" — เฉพาะเซลส์ที่ลงทะเบียน (ลูกค้าของตัวเอง) / เจ้าของ (ทุกคน) ต้องเจอลูกค้ารายเดียวเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1582,6 +1616,8 @@ export function parseLineCommand(text) {
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
+  // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
+  { const td = parseTdBooking(t); if (td) return { type: 'tdbook', ...td } }
   // เซลส์นัดติดตามลูกค้าผ่าน LINE: "นัด 0812345678 พรุ่งนี้" / "นัด สมชาย 28/10" (คำสุดท้าย = วันนัด)
   const pl = t.match(/^นัด(?:ติดตาม)?\s+(.+?)\s+(\S+)$/)
   if (pl && pl[1].trim().length >= 2) return { type: 'plan', q: pl[1].trim().slice(0, 40), when: pl[2] }
@@ -3243,6 +3279,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00 — 🚙 ลงนัดทดลองขับให้ลูกค้าของคุณ (เวลาซ้อนจะเตือน)',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
@@ -3293,6 +3330,24 @@ export function matchCustomers(customers, q) {
 }
 const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
 // คำสั่ง "โทรแล้ว ..." ต้องเจอลูกค้ารายเดียว — เจอหลายรายให้พิมพ์เจาะจงขึ้น (กันบันทึกผิดคน)
+// (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
+export function parseTdBooking(t = '') {
+  const m = String(t).trim().match(/^นัด(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)\s+(.+)$/i)
+  if (!m) return null
+  const tok = m[1].trim().split(/\s+/)
+  let time = '10:00'
+  const last = tok[tok.length - 1].replace(/น\.?$/, '')
+  const tm = last.match(/^(\d{1,2})[:.](\d{2})$/)
+  if (tm && tok.length >= 3) {
+    if (+tm[1] > 23 || +tm[2] > 59) return null
+    time = `${tm[1].padStart(2, '0')}:${tm[2]}`; tok.pop()
+    if (tok[tok.length - 1] === 'เวลา') tok.pop()
+  }
+  if (tok.length < 2) return null
+  const when = tok.pop()
+  const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
+  return q.length >= 2 ? { q: q.slice(0, 40), when, time } : null
+}
 export function pickTouchTarget(customers, q) {
   const list = matchCustomers(customers, q)
   if (list.length === 1) return { customer: list[0] }
