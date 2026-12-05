@@ -7,6 +7,7 @@ export const APPROVAL_SOURCES = [
   { key: 'ot', col: 'overtime_records', order: 'date', icon: '⏱', label: 'OT', path: '/hr/overtime' },
   { key: 'loan', col: 'staff_loans', order: 'date', icon: '💵', label: 'เบิกเงินล่วงหน้า', path: '/hr/loans' },
   { key: 'expense', col: 'expense_claims', order: 'date', icon: '🧾', label: 'เบิกค่าใช้จ่าย', path: '/hr/expense' },
+  { key: 'expappr', col: 'expense_approvals', order: 'submitDate', icon: '📑', label: 'ขออนุมัติค่าใช้จ่าย', path: '/finance/expenses' },
   { key: 'petty', col: 'petty_cash', order: 'time', icon: '🪙', label: 'เงินสดย่อย', path: '/finance/petty-cash' },
 ]
 
