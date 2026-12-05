@@ -38,3 +38,34 @@ export function pendingLeaveText(rows = [], { max = 8 } = {}) {
     return `• ${l.staff || 'พนักงาน'} · ${TYPE[l.type] || 'ลา'} ${span}${l.days ? ` (${l.days} วัน)` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
   }), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : [])].join('\n')
 }
+
+// (v1.0.1822) พนักงานขอลาทาง LINE: "ขอลาป่วย วันนี้ ไม่สบาย" · "ขอลากิจ พรุ่งนี้ ไปธุระ" · "ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว"
+const LTYPE = { ป่วย: 'sick', กิจ: 'personal', พักร้อน: 'annual', ไม่รับค่าจ้าง: 'unpaid' }
+function lineDate(s, today) {
+  const t0 = new Date(today + 'T00:00:00Z')
+  const plus = n => { const d = new Date(t0); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  if (s === 'วันนี้') return today
+  if (s === 'พรุ่งนี้') return plus(1)
+  if (s === 'มะรืน' || s === 'มะรืนนี้') return plus(2)
+  const m = String(s).match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/)
+  if (!m) return ''
+  const dd = +m[1], mm = +m[2]
+  if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return ''
+  let y = m[3] ? +m[3] : +today.slice(0, 4)
+  if (m[3] && y < 100) y += y > 50 ? 2500 : 2000
+  if (y > 2400) y -= 543
+  let iso = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+  if (!m[3] && iso < plus(-60)) iso = `${y + 1}${iso.slice(4)}` // ไม่บอกปี + เลยมานาน = ปีหน้า
+  return iso
+}
+export function parseLeaveRequest(t = '', today = '') {
+  const D = '(วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?)'
+  const m = String(t).trim().match(new RegExp(`^ขอลา(ป่วย|กิจ|พักร้อน|ไม่รับค่าจ้าง)?\\s*${D}(?:\\s*(?:-|–|ถึง)\\s*${D})?\\s*(.*)$`))
+  if (!m || !today) return null
+  const from = lineDate(m[2], today), to = m[3] ? lineDate(m[3], today) : from
+  if (!from || !to || to < from) return null
+  const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1
+  if (days > 30) return null
+  const type = LTYPE[m[1] || 'กิจ']
+  return { type, from, to, days, reason: String(m[4] || '').trim().slice(0, 200) || 'แจ้งทาง LINE' }
+}
