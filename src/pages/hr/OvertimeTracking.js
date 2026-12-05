@@ -10,6 +10,8 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const OT_STATUS = {
@@ -162,16 +164,25 @@ export default async function OvertimeTrackingPage(container) {
       </div>
     `
 
+    // (v1.0.1785) แจ้งผลอนุมัติ OT กลับพนักงาน (ในแอป + LINE ที่ลงทะเบียนไว้)
+    function otNotify(id, status) {
+      const o = records.find(x => x.id === id)
+      if (!o) return
+      const d = String(o.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+      notifyTeam(requestNotice({ what: ` OT ${o.hours || ''} ชม.${d ? ` วันที่ ${d[3]}/${d[2]}/${d[1]}` : ''}`, staff: o.staff, status, link: '/hr/overtime' })).catch(() => {})
+    }
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('overtime_records', b.dataset.id, { status: 'approved' })
+        otNotify(b.dataset.id, 'approved')
         showToast('✅ อนุมัติ OT แล้ว', 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('overtime_records', b.dataset.id, { status: 'rejected' })
+        otNotify(b.dataset.id, 'rejected')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -184,7 +195,7 @@ export default async function OvertimeTrackingPage(container) {
     document.getElementById('approve-all-btn')?.addEventListener('click', async () => {
       const toApprove = records.filter(o => o.status === 'pending')
       try {
-        for (const o of toApprove) { await updateDocData('overtime_records', o.id, { status: 'approved' }) }
+        for (const o of toApprove) { await updateDocData('overtime_records', o.id, { status: 'approved' }); otNotify(o.id, 'approved') }
         showToast('✅ อนุมัติ OT ทั้งหมดแล้ว', 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ — บางรายการอาจอนุมัติไปแล้ว', 'error'); await loadData() }
     })

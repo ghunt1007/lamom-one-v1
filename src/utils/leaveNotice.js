@@ -16,3 +16,13 @@ export function leaveNotice(l = {}) {
     title: `🏖 ขอ${what}: ${l.staff || ''}`.trim(),
     body: String(l.reason || '').slice(0, 200) }
 }
+
+// (v1.0.1785) คำขออื่นของพนักงาน (OT / เบิกเงินล่วงหน้า) — รูปแบบเดียวกัน: ยื่น → HR/ผู้จัดการ · ผล → พนักงานคนนั้น
+export function requestNotice({ what = '', staff = '', status = 'pending', link = '', detail = '', byUid = '' } = {}) {
+  if (status === 'approved' || status === 'rejected') {
+    const ok = status === 'approved'
+    return { type: 'hr', link, roles: [], uids: byUid ? [byUid] : [], names: staff ? [String(staff).trim()] : [],
+      title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}${what}: ${staff}`.trim(), body: detail }
+  }
+  return { type: 'hr', link, roles: ['hr', 'manager'], uids: [], names: [], title: `📝 ขอ${what}: ${staff}`.trim(), body: detail }
+}
