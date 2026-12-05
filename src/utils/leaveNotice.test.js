@@ -56,3 +56,26 @@ describe('parseLeaveRequest (v1.0.1822)', () => {
     expect(parseLeaveRequest('ขออนุมัติลา', T)).toBe(null)
   })
 })
+
+import { isMyLeaveQuestion, myLeaveText } from './leaveNotice.js'
+describe('myLeaveText (v1.0.1823)', () => {
+  it('detects questions', () => {
+    for (const q of ['ใบลาของฉัน', 'ฉันลาไปกี่วันแล้ว', 'เหลือวันลากี่วัน', 'สิทธิ์ลาเหลือเท่าไหร่', 'ใบลาที่ขอไปอนุมัติยัง', 'วันลาเหลือกี่วัน']) expect(isMyLeaveQuestion(q), q).toBe(true)
+    for (const q of ['ใครลาวันนี้', 'ขอลาป่วย วันนี้', 'ใบลารออนุมัติ']) expect(isMyLeaveQuestion(q), q).toBe(false)
+  })
+  it('summarises this year', () => {
+    const rows = [
+      { staff: 'สมชาย ใจดี', type: 'sick', from: '2026-03-01', to: '2026-03-02', days: 2, status: 'approved' },
+      { staff: 'สมชาย ใจดี', type: 'annual', from: '2026-12-20', to: '2026-12-22', days: 3, status: 'approved' },
+      { staff: 'ชาย', type: 'personal', from: '2026-12-10', to: '2026-12-10', days: 1, status: 'pending' },
+      { staff: 'สมชาย ใจดี', type: 'sick', from: '2025-03-01', days: 5, status: 'approved' },
+      { staff: 'คนอื่น', type: 'sick', from: '2026-03-01', days: 9, status: 'approved' },
+    ]
+    const t = myLeaveText(rows, ['ชาย', 'สมชาย ใจดี'], '2026-12-06')
+    expect(t).toContain('ลาป่วย: ใช้ 2/30 วัน · เหลือ 28')
+    expect(t).toContain('ลาพักร้อน: ใช้ 3/10 วัน · เหลือ 7')
+    expect(t).toContain('รออนุมัติ 1')
+    expect(t).toContain('20/12/2026–22/12/2026')
+    expect(myLeaveText(rows, [], '2026-12-06')).toBe('')
+  })
+})

@@ -69,3 +69,33 @@ export function parseLeaveRequest(t = '', today = '') {
   const type = LTYPE[m[1] || 'กิจ']
   return { type, from, to, days, reason: String(m[4] || '').trim().slice(0, 200) || 'แจ้งทาง LINE' }
 }
+
+// (v1.0.1823) "ใบลาของฉัน" / "เหลือวันลากี่วัน" — ใบลาปีนี้ของคนนั้น: รออนุมัติ · ใช้ไปกี่วัน/สิทธิ์ (ตามหน้า ลางาน) · ลาที่จะถึง
+export const LEAVE_MAX = { sick: 30, personal: 15, annual: 10, maternity: 90, ordain: 15 }
+export function isMyLeaveQuestion(t = '') {
+  const s = String(t).replace(/\s+/g, '')
+  if (s.length > 40) return false
+  return /^(?:ใบลา|วันลา|การลา)ของ(?:ฉัน|ผม|หนู|เรา)|(?:ฉัน|ผม|หนู)ลา(?:ไป)?(?:กี่|แล้วกี่)วัน|(?:เหลือ|ยังเหลือ)(?:วัน)?ลา(?:ได้)?(?:อีก)?กี่วัน|วันลา(?:ยัง)?เหลือ|สิทธิ์ลา(?:ของ(?:ฉัน|ผม|หนู))?(?:ยัง)?เหลือ|ใบลา(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,4}อนุมัติ(?:หรือ)?ยัง/.test(s)
+}
+export function myLeaveText(rows = [], names = [], today = '') {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const keys = new Set((names || []).map(k).filter(Boolean))
+  if (!keys.size || !today) return ''
+  const y = today.slice(0, 4)
+  const mine = (rows || []).filter(l => l && !l.deleted && keys.has(k(l.staff)) && String(l.from || '').slice(0, 4) === y)
+  const pend = mine.filter(l => l.status === 'pending').sort((a, b) => String(a.from).localeCompare(String(b.from)))
+  const ok = mine.filter(l => l.status === 'approved')
+  const used = {}
+  for (const l of ok) used[l.type] = (used[l.type] || 0) + (Number(l.days) || 0)
+  const span = l => l.from && l.to && l.from !== l.to ? `${dmy(l.from)}–${dmy(l.to)}` : dmy(l.from)
+  const out = [`🏖 วันลาของคุณ ปี ${y}`]
+  for (const t of ['sick', 'personal', 'annual']) out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${LEAVE_MAX[t]} วัน · เหลือ ${Math.max(0, LEAVE_MAX[t] - (used[t] || 0))}`)
+  for (const t of Object.keys(used)) if (!['sick', 'personal', 'annual'].includes(t)) out.push(`• ${TYPE[t] || t}: ใช้ ${used[t]} วัน`)
+  if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length}:`, ...pend.slice(0, 5).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)} (${l.days || 1} วัน)`))
+  const next = ok.filter(l => String(l.to || l.from) >= today).sort((a, b) => String(a.from).localeCompare(String(b.from)))
+  if (next.length) out.push('📅 ลาที่จะถึง:', ...next.slice(0, 3).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)}`))
+  const rej = mine.filter(l => l.status === 'rejected').length
+  if (rej) out.push(`❌ ไม่อนุมัติ ${rej} ใบ`)
+  out.push('(ยื่นลาได้เลย: พิมพ์ "ขอลาป่วย วันนี้ เหตุผล")')
+  return out.join('\n')
+}
