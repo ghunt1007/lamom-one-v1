@@ -73,7 +73,7 @@ export default async function DeepalPortalPage(container) {
           — ระบบจะคัดลอกใบจองและรายชื่อลูกค้า/ลีดของคุณให้ (เฉพาะชื่อ เบอร์ ที่อยู่ รถ ราคา เงินจอง สถานะ ไม่เอาเลขบัตรหรือข้อมูลบัญชีธนาคาร)<div style="margin-top:6px;color:var(--warning);font-size:0.8rem">ℹ️ ปุ่มรุ่นใหม่ (ธ.ค. 2569) ดึงลูกค้า/ลีดด้วย — ถ้าติดตั้งปุ่มไว้ก่อนหน้านี้ ให้ลบบุ๊กมาร์กเดิมแล้วลากปุ่มใหม่อีกครั้ง</div>`)}
 
         ${step(3, 'วางที่นี่ ตรวจสรุป แล้วยืนยัน', `
-          <textarea id="dp-paste" class="form-control" rows="3" placeholder="วางข้อมูลที่คัดลอกจากเว็บดีลเลอร์ (Ctrl+V)" style="width:100%;font-family:monospace;font-size:0.75rem"></textarea>
+          <textarea id="dp-paste" class="input" rows="3" placeholder="วางข้อมูลที่คัดลอกจากเว็บดีลเลอร์ (Ctrl+V)" style="width:100%;font-family:monospace;font-size:0.75rem"></textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
             <button class="btn btn-secondary" id="dp-read-clip">📋 วางจากคลิปบอร์ด</button>
             <button class="btn btn-primary" id="dp-check">🔍 ตรวจและซิงก์</button>

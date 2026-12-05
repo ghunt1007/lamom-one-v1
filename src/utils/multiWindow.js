@@ -84,7 +84,7 @@ export function openWindowMenu(anchor, { canOpen = () => true, nav = NAV } = {})
   pop.innerHTML = `
     <button class="win-menu-main" id="wm-here" type="button">🗗 เปิดหน้านี้ในหน้าต่างใหม่</button>
     <div class="win-menu-label">เปิดหน้าอื่นในหน้าต่างใหม่</div>
-    <input type="search" class="form-input win-menu-find" id="wm-find" placeholder="🔍 พิมพ์ชื่อหน้า เช่น สต็อก, ใบเสนอราคา" autocomplete="off">
+    <input type="search" class="input win-menu-find" id="wm-find" placeholder="🔍 พิมพ์ชื่อหน้า เช่น สต็อก, ใบเสนอราคา" autocomplete="off">
     <div class="win-menu-list" id="wm-list"></div>
     <div class="win-menu-tip">💡 Ctrl+คลิก หรือคลิกปุ่มกลางเมาส์ที่เมนูซ้าย ก็เปิดหน้าต่างใหม่ได้ · ลากหน้าต่างไปอีกจอ หรือกด ⊞ Win + ← / → จัดซ้าย-ขวา</div>`
   document.body.appendChild(pop)
