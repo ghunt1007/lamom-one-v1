@@ -69,3 +69,13 @@ describe('request phrasing (v1.0.1837)', () => {
     expect(parseLineCommand('ขอลาออก')).not.toEqual({ type: 'reqhelp', what: 'leave' })
   })
 })
+
+describe('more request help (v1.0.1838)', () => {
+  it('guides incomplete commands', () => {
+    expect(parseLineCommand('ขอส่วนลด สมชาย')).toEqual({ type: 'reqhelp', what: 'disc' })
+    expect(parseLineCommand('ลีดใหม่ สมชาย S07')).toEqual({ type: 'reqhelp', what: 'lead' })
+    expect(parseLineCommand('นัดทดลองขับ สมชาย')).toEqual({ type: 'reqhelp', what: 'appt' })
+    expect(parseLineCommand('ขอส่วนลด สมชาย S07 30000')).toMatchObject({ type: 'discreq' })
+    expect(parseLineCommand('ลีดใหม่')).toEqual({ type: 'leads' })
+  })
+})
