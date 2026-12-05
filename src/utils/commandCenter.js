@@ -814,3 +814,10 @@ export function todayAgenda({ bookings = [], testDrives = [], appointments = [],
   const counts = Object.keys(AGENDA_KINDS).map(k => ({ kind: k, ...AGENDA_KINDS[k], n: items.filter(x => x.kind === k).length }))
   return { items, counts }
 }
+
+// (v1.0.1812) ข้อความตารางทั้งร้าน (LINE "ตารางวันนี้" / "ตารางพรุ่งนี้")
+export function agendaText(ag, { label = 'วันนี้', max = 20 } = {}) {
+  if (!ag || !ag.items.length) return `📅 ${label}ทั้งร้านยังไม่มีนัด (ส่งมอบ/ทดลองขับ/โชว์รูม/เข้าศูนย์)`
+  const head = `📅 ${label}ทั้งร้าน ${ag.items.length} นัด: ${ag.counts.filter(c => c.n).map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}`
+  return [head, ...ag.items.slice(0, max).map(x => `${x.time || '--:--'} ${AGENDA_KINDS[x.kind].icon} ${x.text}${x.who ? ' · ' + x.who : ''}`), ...(ag.items.length > max ? [`… อีก ${ag.items.length - max} นัด`] : [])].join('\n')
+}
