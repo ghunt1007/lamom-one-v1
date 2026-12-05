@@ -35,6 +35,7 @@ export default async function CommandCenterPage(container) {
   let pendingOnly = false
   let urgentOnly = false
   let approvals = []
+  let apprData = {} // (v1.0.1803) เอกสารรออนุมัติจริง สำหรับอนุมัติในหน้านี้
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
   try { const qd = new URLSearchParams(window.location.search).get('dept'); if (qd != null && (qd === '' || DEPTS[qd])) dept = qd } catch {}
@@ -66,8 +67,9 @@ export default async function CommandCenterPage(container) {
           const { APPROVAL_SOURCES, approvalCounts } = await import('../../utils/approvals.js')
           const f = companyScopeFilters()
           const got = await Promise.all(APPROVAL_SOURCES.map(src => listDocs(src.col, f, src.order, 'desc', 200).catch(() => [])))
-          approvals = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
-        } catch { approvals = [] }
+          apprData = Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]]))
+          approvals = approvalCounts(apprData)
+        } catch { approvals = []; apprData = {} }
       }
       prev = logs.length ? prevDeptCounts(logs, today) : null
       trend = logs.length ? deptTrendSeries(logs, today) : null
@@ -165,7 +167,7 @@ export default async function CommandCenterPage(container) {
           </div>
         </div>
 
-        ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>` : ''}
+        ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}<button class="btn btn-primary btn-sm" id="cc-appr-open" style="padding:2px 12px;font-size:0.76rem;margin-left:auto">✅ อนุมัติที่นี่</button></div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
@@ -244,6 +246,7 @@ export default async function CommandCenterPage(container) {
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-setup-hint')?.addEventListener('click', openSla)
     container.querySelector('#cc-announce')?.addEventListener('click', openAnnounce)
+    container.querySelector('#cc-appr-open')?.addEventListener('click', openApprovals)
     container.querySelectorAll('.cc-appr').forEach(b => b.addEventListener('click', () => navigate(b.dataset.path)))
     container.querySelector('#cc-huddle')?.addEventListener('click', () => {
       const text = morningHuddleText(mineAll, today)
@@ -274,6 +277,43 @@ export default async function CommandCenterPage(container) {
 
   // (v1.0.1725) ⚙️ กำหนดเวลาแต่ละขั้น (เจ้าของโปรแกรม) — ช่องว่าง = ค่าเริ่มต้น · มีผลกับศูนย์บัญชาการ เตรียมส่งมอบ และ LINE 09:00
   // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน — ในแอป + LINE (คนที่ลงทะเบียน LINE กับ LAMOM แล้ว)
+  // (v1.0.1803) ✅ อนุมัติทุกเรื่องในที่เดียว — บันทึกฟิลด์เดียวกับหน้าต้นทาง แล้วแจ้งคนยื่น (ในแอป + LINE)
+  async function openApprovals() {
+    const { approvalItems, decisionFields, approvalResultNotice } = await import('../../utils/approvals.js')
+    const { discountNotice } = await import('../../utils/discountApproval.js')
+    const { leaveNotice } = await import('../../utils/leaveNotice.js')
+    const { myName } = await import('../../utils/myName.js')
+    const meName = String(myName() || '').trim()
+    const items = approvalItems(apprData)
+    let changed = false
+    const rowHtml = (x, i) => `<div class="cc-ap-row" data-i="${i}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div style="flex:1 1 180px;min-width:0;font-size:0.82rem"><b>${x.icon} ${escHtml(x.what)}</b><div style="font-size:0.74rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(x.who || 'ไม่ระบุชื่อ')}${x.detail ? ' · ' + escHtml(x.detail) : ''}</div></div>
+        ${x.who && x.who === meName ? '<span style="font-size:0.72rem;color:var(--text-muted)">คำขอของคุณเอง</span>' : `<span style="display:flex;gap:6px"><button class="btn btn-success btn-xs cc-ap-ok" data-i="${i}">✅ อนุมัติ</button><button class="btn btn-ghost btn-xs cc-ap-no" data-i="${i}" style="color:var(--danger)">❌</button></span>`}
+      </div>`
+    const { el } = openModal({
+      title: `📥 รออนุมัติ ${items.length} รายการ`, size: 'md',
+      body: items.length ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px">กดแล้วบันทึกทันที และแจ้งคนยื่นในแอป + LINE</div>${items.map(rowHtml).join('')}` : '<div style="padding:12px 0;color:var(--text-muted)">✅ ไม่มีเรื่องรออนุมัติ</div>',
+      confirmText: 'ปิด',
+      onConfirm: () => { if (changed) load().then(render); return true },
+      onClose: () => { if (changed) load().then(render) },
+    })
+    const decide = async (btn, ok) => {
+      const x = items[+btn.dataset.i]; if (!x) return
+      btn.disabled = true
+      const by = meName || 'ผู้จัดการ'
+      const fields = decisionFields(x.key, ok, by)
+      try { await updateDocData(x.col, x.id, fields) } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ — ลองอนุมัติที่หน้า' + x.label, 'error'); return }
+      changed = true
+      const d = { ...x.doc, ...fields }
+      const msg = x.key === 'discount' ? discountNotice(d) : x.key === 'leave' ? leaveNotice(d) : approvalResultNotice(x.key, x.doc, ok, by)
+      if (msg) notifyTeam(msg).catch(() => {})
+      const row = el.querySelector(`.cc-ap-row[data-i="${btn.dataset.i}"]`)
+      if (row) row.innerHTML = `<div style="font-size:0.8rem;color:${ok ? 'var(--success)' : 'var(--danger)'}">${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'} · ${escHtml(x.what)} · ${escHtml(x.who || '')} — แจ้งแล้ว</div>`
+    }
+    el.querySelectorAll('.cc-ap-ok').forEach(b => b.addEventListener('click', () => decide(b, true)))
+    el.querySelectorAll('.cc-ap-no').forEach(b => b.addEventListener('click', () => decide(b, false)))
+  }
+
   function openAnnounce() {
     const quick = ['ประชุมทีม 10:00 น.', 'ช่วยอัปเดตสถานะใบจองให้ครบภายในวันนี้', 'พรุ่งนี้มีส่งมอบหลายคัน เตรียมรถให้พร้อม', 'โปรใหม่เริ่มวันนี้ ดูในแอป']
     const { el, close } = openModal({

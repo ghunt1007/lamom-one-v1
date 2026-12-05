@@ -68,3 +68,27 @@ export function approvalResultNotice(key, d = {}, ok = true, by = 'เจ้า�
   return { type: def.ntype, link: key === 'loan' ? '' : src.path, roles: [], uids: uid ? [uid] : [], names: who ? [who] : [],
     title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}${def.what(d)}: ${who}`.trim(), body: [det, ok ? `อนุมัติโดย ${by}` : ''].filter(Boolean).join(' · ') }
 }
+
+// (v1.0.1803) อนุมัติทุกเรื่องจากหน้าศูนย์บัญชาการในที่เดียว — รายการ + ฟิลด์ที่ต้องบันทึก + ข้อความแจ้งผล (เหมือนหน้าต้นทางทุกอย่าง)
+const LEAVE_TYPE = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
+export function approvalItems(data = {}) {
+  const out = []
+  for (const src of APPROVAL_SOURCES) {
+    for (const d of (data[src.key] || []).filter(isPending)) {
+      let who = '', what = '', detail = ''
+      if (src.key === 'discount') { who = d.sales; what = `ส่วนลด ${baht(d.discount)}${d.discPct ? ` (${d.discPct}%)` : ''}`; detail = [d.customer, d.model].filter(Boolean).join(' · ') }
+      else if (src.key === 'leave') { who = d.staff; what = `${LEAVE_TYPE[d.type] || 'ลา'} ${dmy(d.from)}${d.to && d.to !== d.from ? '–' + dmy(d.to) : ''}${d.days ? ` (${d.days} วัน)` : ''}`; detail = d.reason || '' }
+      else if (APPROVAL_DETAIL[src.key]) { const def = APPROVAL_DETAIL[src.key]; who = def.who(d); what = def.what(d); detail = def.detail(d) }
+      else continue
+      out.push({ key: src.key, col: src.col, id: d.id, icon: src.icon, label: src.label, path: src.path, who: String(who || '').trim(), what, detail: String(detail || '').slice(0, 80), doc: d })
+    }
+  }
+  return out
+}
+// ฟิลด์ที่หน้าต้นทางบันทึกตอนอนุมัติ/ไม่อนุมัติ
+export function decisionFields(key, ok, by) {
+  const status = ok ? 'approved' : 'rejected'
+  if (key === 'discount') return { status, approver: by }
+  if (key === 'leave') return ok ? { status, approvedBy: by } : { status }
+  return { status, approvedBy: by }
+}
