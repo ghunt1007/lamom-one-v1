@@ -16,6 +16,7 @@ import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
 import { announceMessage, DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries, todayAgenda, AGENDA_KINDS } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
+import { onLeaveToday } from '../../utils/leaveNotice.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
 export default async function CommandCenterPage(container) {
@@ -129,10 +130,14 @@ export default async function CommandCenterPage(container) {
 
   // (v1.0.1736) 🚨 นัดส่งมอบภายใน 3 วัน แต่ขั้นก่อนส่งมอบยังไม่ครบ
   function agendaCard() {
-    if (!agenda || !agenda.items.length) return ''
-    const it = agenda.items
-    return `<div class="card" id="cc-agenda" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary)">
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${agenda.counts.filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>
+    // (v1.0.1830) 🏖 ใครลาวันนี้ (จากใบลาที่โหลดไว้สำหรับอนุมัติ — ผู้จัดการ/เจ้าของ/แอดมิน)
+    let off = []
+    try { off = onLeaveToday(apprData.leave || [], today) } catch { off = [] }
+    if ((!agenda || !agenda.items.length) && !off.length) return ''
+    const it = agenda?.items || []
+    const offLine = off.length ? `<div id="cc-off" style="font-size:0.78rem;margin-bottom:6px;overflow-wrap:anywhere">🏖 <b>ลาวันนี้ ${off.length} คน:</b> ${off.map(o => `${escHtml(o.staff)} <span style="color:var(--text-muted)">(${escHtml(o.label)}${o.pending ? ' · รออนุมัติ' : ''})</span>`).join(', ')}</div>` : ''
+    return `<div class="card" id="cc-agenda" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary)">${offLine}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${(agenda?.counts || []).filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>
       ${it.slice(0, 10).map(x => `<div${x.id ? ` class="cc-row" data-id="${escHtml(x.id)}"` : ''} style="${x.id ? 'cursor:pointer;' : ''}display:flex;gap:8px;padding:4px 0;border-top:1px dashed var(--border);font-size:0.8rem"><span style="width:40px;flex-shrink:0;color:var(--text-muted)">${escHtml(x.time || '—')}</span><span style="min-width:0;overflow-wrap:anywhere">${AGENDA_KINDS[x.kind].icon} ${escHtml(x.text)}${x.who ? ` <span style="color:var(--text-muted);font-size:0.74rem">· ${escHtml(x.who)}</span>` : ''}</span></div>`).join('')}
       ${it.length > 10 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${it.length - 10} นัด</div>` : ''}
     </div>`
