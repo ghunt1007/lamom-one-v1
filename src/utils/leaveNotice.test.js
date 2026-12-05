@@ -108,3 +108,17 @@ describe('parseClaimRequest (v1.0.1827)', () => {
     expect(parseClaimRequest('ขอเบิก')).toBe(null)
   })
 })
+
+import { onLeaveToday } from './leaveNotice.js'
+describe('onLeaveToday (v1.0.1830)', () => {
+  it('lists people off today', () => {
+    const r = onLeaveToday([
+      { staff: 'เอ', type: 'sick', from: '2026-12-06', to: '2026-12-06', status: 'approved' },
+      { staff: 'บี', type: 'annual', from: '2026-12-05', to: '2026-12-08', status: 'pending' },
+      { staff: 'ซี', type: 'annual', from: '2026-12-07', to: '2026-12-08', status: 'approved' },
+      { staff: 'ดี', type: 'sick', from: '2026-12-06', status: 'rejected' },
+      { staff: 'เอ', type: 'personal', from: '2026-12-06', status: 'pending' },
+    ], '2026-12-06')
+    expect(r).toEqual([{ staff: 'เอ', label: 'ลาป่วย', pending: false }, { staff: 'บี', label: 'ลาพักร้อน', pending: true }])
+  })
+})

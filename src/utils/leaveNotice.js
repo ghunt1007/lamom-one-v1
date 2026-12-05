@@ -129,3 +129,13 @@ export function parseClaimRequest(t = '') {
   const text = [what, desc].map(x => String(x || '').trim()).filter(Boolean).join(' ').slice(0, 200)
   return { cat, amount, desc: text || CLAIM_LABEL[cat] }
 }
+
+// (v1.0.1830) ใครลาวันนี้ (อนุมัติแล้ว + รออนุมัติ) — สำหรับการ์ด "วันนี้ทั้งร้าน" ในศูนย์บัญชาการ
+export function onLeaveToday(rows = [], today = '') {
+  if (!today) return []
+  const seen = new Set()
+  return (rows || []).filter(l => l && !l.deleted && (l.status === 'approved' || l.status === 'pending') && String(l.from || '') <= today && String(l.to || l.from || '') >= today)
+    .sort((a, b) => (a.status === 'pending') - (b.status === 'pending'))
+    .filter(l => { const k = String(l.staff || '').trim(); if (!k || seen.has(k)) return false; seen.add(k); return true })
+    .map(l => ({ staff: String(l.staff).trim(), label: TYPE[l.type] || 'ลา', pending: l.status === 'pending' }))
+}
