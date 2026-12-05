@@ -2441,7 +2441,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   { const pl = prepProgressLine(bookings, today); if (pl) lines.push('', pl) }
   { let cl = ''; try { cl = ccDayText(bookings, today) } catch {} if (cl) lines.push('', cl) }
   { const lu = lineUsageText(data.lineUsage); if (lu) lines.push('', lu) }
-  { const ap = data.approvals || []; if (ap.length) lines.push('', `📥 ยังรออนุมัติ ${ap.reduce((a, x) => a + x.n, 0)}: ${ap.map(x => `${x.icon} ${x.label} ${x.n}`).join(' · ')} (พิมพ์ "รออนุมัติ" เพื่ออนุมัติใน LINE)`) }
+  { const ap = data.approvals || []; if (ap.length) lines.push('', `📥 ยังรออนุมัติ ${ap.reduce((a, x) => a + x.n, 0)}: ${ap.map(x => `${x.icon} ${x.label} ${x.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`) }
   if (target > 0) {
     const pct = Math.round(dlvMonth.length / target * 100)
     const need = Math.max(0, target - dlvMonth.length)
@@ -2775,7 +2775,7 @@ export function buildMorningReminder(data, opts) {
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
-  try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (พิมพ์ "รออนุมัติ" ดูลิงก์)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
+  try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
   // (เตรียมส่งมอบ / ไฟแนนซ์ / ศูนย์บริการ) ถูกตัดทิ้งท้าย → ถ้ายาวเกิน ย่อส่วนรายคนเหลือแค่หัวข้อ+จำนวน
