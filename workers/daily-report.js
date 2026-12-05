@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest } from '../src/utils/leaveNotice.js'
+import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -1346,6 +1346,21 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name) {
         try { reply = await lineRequestDiscount(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)' }
       } else otherMessage = true
+    } else if (cmd.type === 'myleave') {
+      // (v1.0.1823) วันลาปีนี้ของคนที่ลงทะเบียน (ชื่อ LINE + ชื่อในทะเบียนพนักงาน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const [rows, staff] = await Promise.all([
+            runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted']),
+            runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'deleted']).catch(() => []),
+          ])
+          const key = notifyNorm(me.name)
+          const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
+          const names = [me.name, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
+          reply = clipLine(myLeaveText(rows, names, todayBangkok()))
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'mydisc') {
       // (v1.0.1790) ส่วนลดที่เซลส์คนนี้ขอไว้ 30 วัน — รออนุมัติขึ้นก่อน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1476,6 +1491,8 @@ export function parseLineCommand(text) {
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
+  // (v1.0.1823) ใบลา/วันลาของฉัน
+  if (isMyLeaveQuestion(t)) return { type: 'myleave' }
   // (v1.0.1822) พนักงานขอลาทาง LINE
   { const r = t.length <= 160 ? parseLeaveRequest(t, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
@@ -3183,6 +3200,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• ขอลาป่วย วันนี้ ไม่สบาย / ขอลาพักร้อน 20/12 ถึง 22/12 — 🏖 ยื่นใบลาจาก LINE · ใบลาของฉัน / เหลือวันลากี่วัน — ดูวันลาปีนี้',
   '• ขอส่วนลด สมชาย S07 30000 — 💰 เซลส์ขออนุมัติส่วนลดจาก LINE (ราคา List จากแคตตาล็อก) ผู้จัดการ/เจ้าของได้แจ้งพร้อมรหัสอนุมัติ',
   '• รออนุมัติ — 📥 ทุกเรื่องพร้อมรหัส → อนุมัติ <รหัส> / ไม่อนุมัติ <รหัส> (ส่วนลด ลา OT เบิกเงิน ค่าใช้จ่าย คืนเงิน เงินสดย่อย · เจ้าของ)',
   '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',

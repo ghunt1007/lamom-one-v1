@@ -11,3 +11,10 @@ describe('LINE phrasing (v1.0.1818)', () => {
     expect(parseLineCommand('ขออนุมัติลา').type).not.toBe('discpending')
   })
 })
+
+describe('myleave parse (v1.0.1823)', () => {
+  it('routes my-leave questions', () => {
+    for (const q of ['ใบลาของฉัน', 'ฉันลาไปกี่วันแล้ว', 'เหลือวันลากี่วัน', 'ใบลาที่ขอไปอนุมัติยัง']) expect(parseLineCommand(q), q).toEqual({ type: 'myleave' })
+    expect(parseLineCommand('ใบลารออนุมัติ')).toEqual({ type: 'discpending', all: true })
+  })
+})
