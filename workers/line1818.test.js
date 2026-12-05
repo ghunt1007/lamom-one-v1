@@ -58,3 +58,14 @@ describe('showroom appt parse (v1.0.1833)', () => {
     expect(parseLineCommand('นัดเข้าโชว์รูม สมชาย พรุ่งนี้')).toMatchObject({ type: 'tdbook', kind: 'show' })
   })
 })
+
+describe('request phrasing (v1.0.1837)', () => {
+  it('tolerates polite particles and guides partial requests', () => {
+    expect(parseLineCommand('ขอลาป่วยครับ วันนี้ ไม่สบายครับ')).toMatchObject({ type: 'leavereq', leaveType: 'sick', reason: 'ไม่สบาย' })
+    expect(parseLineCommand('ขอ OT วันนี้ 2 ชม.ค่ะ')).toMatchObject({ type: 'otreq', hours: 2 })
+    expect(parseLineCommand('ขอลาครับ')).toEqual({ type: 'reqhelp', what: 'leave' })
+    expect(parseLineCommand('ขอโอทีหน่อย')).toEqual({ type: 'reqhelp', what: 'ot' })
+    expect(parseLineCommand('ขอเบิกเงินล่วงหน้า 5000')).toEqual({ type: 'reqhelp', what: 'claim' })
+    expect(parseLineCommand('ขอลาออก')).not.toEqual({ type: 'reqhelp', what: 'leave' })
+  })
+})

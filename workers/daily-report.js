@@ -1378,6 +1378,10 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
       } else otherMessage = true
+    } else if (cmd.type === 'reqhelp') {
+      // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
+      if ((await readSalesTarget(env, accessToken, userId))?.name) reply = REQ_HELP[cmd.what] || REQ_HELP.leave
+      else otherMessage = true
     } else if (cmd.type === 'claimreq') {
       // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE (≤ ฿20,000) → expense_claims รออนุมัติ แจ้งการเงิน/HR/ผู้จัดการ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1574,12 +1578,15 @@ export function parseLineCommand(text) {
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
   // (v1.0.1823) ใบลา/วันลาของฉัน
   if (isMyLeaveQuestion(t)) return { type: 'myleave' }
+  // (v1.0.1837) คำขอทาง LINE พิมพ์ลงท้าย ครับ/ค่ะ ได้ · ขึ้นต้น ขอลา/ขอ OT/ขอเบิก แต่รูปแบบไม่ครบ = ตอบวิธีพิมพ์ (ไม่เงียบ)
+  const tq = politeStrip(t)
   // (v1.0.1827) ขอเบิกค่าใช้จ่ายทาง LINE
-  { const r = t.length <= 160 ? parseClaimRequest(t) : null; if (r) return { type: 'claimreq', ...r } }
+  { const r = tq.length <= 160 ? parseClaimRequest(tq) : null; if (r) return { type: 'claimreq', ...r } }
   // (v1.0.1824) ขอ OT ทาง LINE
-  { const r = t.length <= 160 ? parseOtRequest(t, todayBangkok()) : null; if (r) return { type: 'otreq', ...r } }
+  { const r = tq.length <= 160 ? parseOtRequest(tq, todayBangkok()) : null; if (r) return { type: 'otreq', ...r } }
   // (v1.0.1822) พนักงานขอลาทาง LINE
-  { const r = t.length <= 160 ? parseLeaveRequest(t, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
+  { const r = tq.length <= 160 ? parseLeaveRequest(tq, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
+  { const h = tq.length <= 120 && tq.match(/^ขอ\s*(ลา|OT|โอที|เบิก)/i); if (h && !/^ขอลาออก/.test(tq)) return { type: 'reqhelp', what: /^ลา/.test(h[1]) ? 'leave' : /^เบิก/.test(h[1]) ? 'claim' : 'ot' } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -3339,6 +3346,13 @@ export function matchCustomers(customers, q) {
 }
 const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
 // คำสั่ง "โทรแล้ว ..." ต้องเจอลูกค้ารายเดียว — เจอหลายรายให้พิมพ์เจาะจงขึ้น (กันบันทึกผิดคน)
+// (v1.0.1837) ตัดคำลงท้ายสุภาพออกก่อนแยกคำสั่งคำขอ ("ขอลาป่วยครับ วันนี้" = "ขอลาป่วย วันนี้")
+export const politeStrip = t => String(t || '').replace(/(?:นะ)?(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
+const REQ_HELP = {
+  leave: '🏖 ขอลาทาง LINE พิมพ์แบบนี้:\n• ขอลาป่วย วันนี้ ไม่สบาย\n• ขอลากิจ พรุ่งนี้ ไปธุระ\n• ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว\n(ประเภท: ป่วย/กิจ/พักร้อน/ไม่รับค่าจ้าง · วัน: วันนี้/พรุ่งนี้/มะรืน/วว/ดด)\nดูวันลาคงเหลือ: พิมพ์ "ใบลาของฉัน"',
+  ot: '⏱ ขอ OT ทาง LINE พิมพ์แบบนี้:\n• ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ\n• ขอ OT พรุ่งนี้ 3 ชม.\n• ขอ OT 10/12 1.5 ชม.\n(ครั้งละ 0.5–8 ชม.)',
+  claim: '🧾 ขอเบิกค่าใช้จ่ายทาง LINE พิมพ์แบบนี้:\n• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า\n• ขอเบิกค่าทางด่วน 120\n• ขอเบิก 350 ค่าอาหารลูกค้า\n(ไม่เกิน ฿20,000 · เบิกเงินเดือนล่วงหน้า ทำในแอปหน้า เบิกเงินล่วงหน้า)',
+}
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {
   // (v1.0.1833) + นัดเข้าโชว์รูม/ดูรถ/เซ็นสัญญา/คุยไฟแนนซ์ → appointments (kind 'show' + purpose ตามหน้า นัดหมายโชว์รูม)
