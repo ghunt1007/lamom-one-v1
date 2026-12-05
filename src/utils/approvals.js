@@ -104,5 +104,5 @@ export function approvalLineForRole(counts = [], role = '', appUrl = '') {
   const mine = (counts || []).filter(c => c && c.n > 0 && (!keys || keys.includes(c.key)))
   if (!mine.length) return ''
   const u = String(appUrl || '').replace(/\/$/, '')
-  return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
+  return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path || APPROVAL_SOURCES.find(s => s.key === mine[0].key)?.path || "/crm/command"}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
 }
