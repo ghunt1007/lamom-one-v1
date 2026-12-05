@@ -11,6 +11,8 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 
 
 const EXP_CATS = {
@@ -155,6 +157,7 @@ export default async function ExpenseApprovalPage(container) {
       if (!ok) return
       try {
         await updateDocData('expense_approvals', e.id, { status: 'approved', approvedBy: myName() })
+        notifyTeam(requestNotice({ type: 'finance', what: `ค่าใช้จ่าย ${formatCurrency(e.amount)}`, staff: e.submittedBy, status: 'approved', link: '/finance/expenses', detail: `${e.title} · อนุมัติโดย ${myName()}`, byUid: e.byUid })).catch(() => {})
         showToast(`✅ อนุมัติ "${e.title}" แล้ว`, 'success')
         await loadData()
       } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -167,6 +170,7 @@ export default async function ExpenseApprovalPage(container) {
       if (!ok) return
       try {
         await updateDocData('expense_approvals', e.id, { status: 'rejected', approvedBy: myName() })
+        notifyTeam(requestNotice({ type: 'finance', what: `ค่าใช้จ่าย ${formatCurrency(e.amount)}`, staff: e.submittedBy, status: 'rejected', link: '/finance/expenses', detail: e.title, byUid: e.byUid })).catch(() => {})
         showToast(`❌ ปฏิเสธ "${e.title}"`, 'warning')
         await loadData()
       } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -221,8 +225,9 @@ export default async function ExpenseApprovalPage(container) {
             status: 'pending', submittedBy: myName(), dept: 'ทั่วไป',
             submitDate: new Date().toISOString(), approvedBy: null, receipt: false,
             notes: document.getElementById('ef-notes')?.value||'',
-            companyId: myEffectiveCompanyId(),
+            companyId: myEffectiveCompanyId(), byUid: getState('user')?.uid || '',
           })
+          notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `อนุมัติค่าใช้จ่าย ${formatCurrency(amount)}`, staff: myName(), link: '/finance/expenses', detail: title })).catch(() => {})
           showToast('✅ ยื่นค่าใช้จ่ายแล้ว!', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

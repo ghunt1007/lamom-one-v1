@@ -13,6 +13,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { uploadFile, STORAGE_ENABLED } from '../../utils/storage.js'
 import { withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
@@ -210,12 +211,15 @@ export default async function RefundPage(container) {
       try {
         await updateDocData('refund_requests', b.dataset.id, { status: 'approved', approvedBy: myName() })
         const r = refunds.find(x => x.id === b.dataset.id)
+        if (r) notifyTeam(requestNotice({ type: 'finance', what: `คืนเงิน ${formatCurrency(r.amount || 0)}`, staff: r.requestedBy || '', status: 'approved', link: '/finance/refund', detail: `ลูกค้า ${r.customer || '-'} · อนุมัติโดย ${myName()}`, byUid: r.byUid })).catch(() => {})
         showToast('✅ อนุมัติคืนเงิน ' + formatCurrency(r?.amount || 0) + ' แล้ว', 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('refund_requests', b.dataset.id, { status: 'rejected', approvedBy: myName() })
+        const rr = refunds.find(x => x.id === b.dataset.id)
+        if (rr) notifyTeam(requestNotice({ type: 'finance', what: `คืนเงิน ${formatCurrency(rr.amount || 0)}`, staff: rr.requestedBy || '', status: 'rejected', link: '/finance/refund', detail: `ลูกค้า ${rr.customer || '-'}`, byUid: rr.byUid })).catch(() => {})
         showToast('❌ ปฏิเสธคำขอคืนเงิน', 'warning'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -285,7 +289,8 @@ export default async function RefundPage(container) {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         try {
-          await createDoc('refund_requests', { customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId() })
+          await createDoc('refund_requests', { customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId(), requestedBy: myName(), byUid: getState('user')?.uid || '' })
+          notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `${type} ${formatCurrency(amount)}`, staff: myName(), link: '/finance/refund', detail: `ลูกค้า ${cust} · ${reason}` })).catch(() => {})
           showToast('📤 ยื่นขอคืนเงิน ' + formatCurrency(amount) + ' แล้ว','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }

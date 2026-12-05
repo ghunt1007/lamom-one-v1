@@ -32,3 +32,13 @@ describe('v1.0.1792 อนุมัติใบลาจาก LINE', () => {
     expect(parseLineCommand('อนุมัติลา qw9er')).toEqual({ type: 'discdecide', ok: true, code: 'qw9er' })
   })
 })
+
+describe('requestNotice type/roles (v1.0.1801)', () => {
+  it('finance requests go to finance roles, results to requester', () => {
+    const a = requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: 'คืนเงิน 5,000', staff: 'เอ', link: '/finance/refund' })
+    expect(a.type).toBe('finance'); expect(a.roles).toEqual(['finance', 'manager'])
+    const b = requestNotice({ type: 'finance', what: 'คืนเงิน', staff: 'เอ', status: 'approved', byUid: 'u1' })
+    expect(b.roles).toEqual([]); expect(b.uids).toEqual(['u1']); expect(b.names).toEqual(['เอ'])
+    expect(requestNotice({ what: 'OT' }).roles).toEqual(['hr', 'manager'])
+  })
+})
