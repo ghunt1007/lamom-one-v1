@@ -120,8 +120,10 @@ describe('notify apprRef + LINE types (v1.0.1816)', () => {
     const mk = low => ({ uid: 'me', projectId: 'p', getAccessToken: async () => 't', fetch: async () => ({ ok: true }),
       runQuery: async (tok, c) => c === 'users' ? [{ id: 'u1', role: 'hr', displayName: 'เอ' }] : [],
       pushLine: async () => ({ sent: true }), lineTargets: async () => [{ name: 'เอ', userId: 'L1' }], quotaLow: async () => low })
-    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'] }, mk(false))).body.line).toBe(1)
-    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'] }, mk(true))).body.line).toBe(0)
+    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'], apprRef: 'leave_requests/a1' }, mk(false))).body.line).toBe(1)
+    expect((await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr'], apprRef: 'leave_requests/a1' }, mk(true))).body.line).toBe(0)
+    expect((await hn1816({ type: 'hr', title: 'เอกสารรอตรวจ', roles: ['hr'] }, mk(false))).body.line).toBe(0)
+    expect((await hn1816({ type: 'announce', title: 'ประชุม', roles: ['hr'] }, mk(false))).body.line).toBe(1)
     expect((await hn1816({ type: 'system', title: 'x', roles: ['hr'] }, mk(false))).body.line).toBe(0)
   })
 })
