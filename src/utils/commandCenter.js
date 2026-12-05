@@ -789,3 +789,28 @@ export function ccDailySeries(bookings = [], today = '', { days = 14 } = {}) {
   }
   return list
 }
+
+// (v1.0.1807) 📅 ตารางวันนี้ทั้งร้าน — ส่งมอบ · ทดลองขับ · นัดโชว์รูม · นัดเข้าศูนย์ เรียงตามเวลา (ศูนย์บัญชาการ)
+export const AGENDA_KINDS = {
+  dlv: { icon: '🚗', label: 'ส่งมอบ', path: '/crm/bookings' },
+  td: { icon: '🚙', label: 'ทดลองขับ', path: '/crm/testdrive' },
+  show: { icon: '🏬', label: 'นัดโชว์รูม', path: '/crm/showroom' },
+  svc: { icon: '🔧', label: 'เข้าศูนย์', path: '/service/appointment' },
+}
+export function todayAgenda({ bookings = [], testDrives = [], appointments = [], serviceAppts = [] } = {}, today = '') {
+  const off = s => /cancel|ยกเลิก|no.?show/i.test(String(s || ''))
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const tm = t => { const m = String(t || '').match(/(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '' }
+  const items = []
+  for (const b of bookings || []) if (b && !b.deleted && !isCancelled(b) && !isDelivered(b) && ymd(b.deliveryDate) === today)
+    items.push({ kind: 'dlv', time: tm(b.deliveryTime), id: b.id, text: `${b.bookingNo || ''} ${first(b.custName)} · ${b.model || '-'}`.trim(), who: b.salesName || '' })
+  for (const t of testDrives || []) if (t && !t.deleted && !off(t.status) && ymd(t.date) === today)
+    items.push({ kind: 'td', time: tm(t.time), text: `${first(t.customerName)} · ${t.model || '-'}`, who: t.staff || '' })
+  for (const a of appointments || []) if (a && !a.deleted && !off(a.status) && ymd(a.date) === today)
+    items.push({ kind: 'show', time: tm(a.time), text: `${first(a.custName)}${a.interestedIn ? ' · ' + a.interestedIn : ''}`, who: a.salesperson || '' })
+  for (const s of serviceAppts || []) if (s && !s.deleted && !off(s.status) && ymd(s.date) === today)
+    items.push({ kind: 'svc', time: tm(s.time), text: `${first(s.custName)} · ${s.model || s.plate || '-'}${s.type ? ' · ' + s.type : ''}`, who: s.tech || '' })
+  items.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'))
+  const counts = Object.keys(AGENDA_KINDS).map(k => ({ kind: k, ...AGENDA_KINDS[k], n: items.filter(x => x.kind === k).length }))
+  return { items, counts }
+}
