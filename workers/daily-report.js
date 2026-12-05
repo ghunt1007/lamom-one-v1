@@ -1435,6 +1435,8 @@ export function myLinkLineText(name, users = []) {
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
+  // (v1.0.1810) "ใครขายดีสุดเดือนนี้" / "ใครปิดการขายได้มากสุด" = อันดับทีม (เดิมตกไปเป็นยอดของตัวเอง)
+  if (t.length <= 40 && /^ใคร(?:ทำ)?(?:ยอด|ขาย|ปิด(?:การขาย)?|จอง|ส่งมอบ)(?:ได้)?(?:ดี|เยอะ|มาก)(?:ที่)?สุด(?:เดือนนี้)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'board' }
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
