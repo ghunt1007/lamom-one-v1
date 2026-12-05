@@ -212,7 +212,7 @@ export default async function ShowroomAppointmentPage(container) {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
-            <span style="font-weight:700;font-size:0.88rem">${escHtml(a.custName)}</span>
+            <span style="font-weight:700;font-size:0.88rem">${escHtml(a.custName)}${a.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${a.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</span>
             <span class="badge badge-${st.color}" style="font-size:0.63rem">${st.label}</span>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(a.purpose)} · ${escHtml(a.interestedIn)}</div>
@@ -238,7 +238,7 @@ export default async function ShowroomAppointmentPage(container) {
             const st = APPT_STATUS[a.status] || APPT_STATUS.scheduled
             return `<tr class="appt-row" data-id="${a.id}" style="cursor:pointer">
               <td style="font-size:0.8rem;white-space:nowrap">${formatDate(a.date)}<br><span style="color:var(--primary);font-weight:700">${escHtml(a.time)}</span></td>
-              <td><div style="font-weight:600;font-size:0.85rem">${escHtml(a.custName)}</div><div style="font-size:0.72rem;color:var(--text-muted)">${callLink(a.phone, a.custName)}</div></td>
+              <td><div style="font-weight:600;font-size:0.85rem">${escHtml(a.custName)}${a.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${a.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div><div style="font-size:0.72rem;color:var(--text-muted)">${callLink(a.phone, a.custName)}</div></td>
               <td style="font-size:0.82rem">${escHtml(a.purpose)}</td>
               <td style="font-size:0.82rem">${escHtml(a.interestedIn)}</td>
               <td style="font-size:0.8rem">${escHtml(a.salesperson)}</td>

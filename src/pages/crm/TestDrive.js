@@ -175,7 +175,7 @@ export default async function TestDrivePage(container) {
                 <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--primary-dim);border-radius:var(--radius-md)">
                   <div style="font-size:1.3rem;flex-shrink:0">🚗</div>
                   <div style="flex:1">
-                    <div style="font-weight:600">${escHtml(t.customerName)} · ${escHtml(t.time)}</div>
+                    <div style="font-weight:600">${escHtml(t.customerName)} · ${escHtml(t.time)}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(t.model)} · ${escHtml(t.staff)}</div>
                   </div>
                   <button class="btn btn-primary btn-sm start-td-btn" data-id="${t.id}">▶ เริ่ม</button>
@@ -205,7 +205,7 @@ export default async function TestDrivePage(container) {
                 const rs = TD_RESULT[t.result]
                 return `<tr>
                   <td>
-                    <div style="font-weight:600">${escHtml(t.customerName)}</div>
+                    <div style="font-weight:600">${escHtml(t.customerName)}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(t.phone, t.customerName)}</div>
                   </td>
                   <td style="font-size:0.83rem">${escHtml(t.model)}</td>
