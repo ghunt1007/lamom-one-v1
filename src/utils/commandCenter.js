@@ -474,6 +474,23 @@ export function autoHandoffMessages(moved = [], { max = 12 } = {}) {
     }
   })
 }
+// (v1.0.1789) 📈 บอกเซลส์เจ้าของใบเมื่อฝ่ายหลังบ้านทำขั้นของตัวเองเสร็จ แล้วงานไปต่อที่ฝ่ายอื่น (เซลส์บอกลูกค้าได้ทันที)
+// ข้ามใบที่งานกลับมาที่ฝ่ายขาย (เซลส์ได้ข้อความ "งานเข้าฝ่ายขาย" อยู่แล้ว) และใบที่ขยับจากฝ่ายขายเอง
+export function sellerProgressMessages(moved = [], { max = 10 } = {}) {
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const by = {}
+  for (const m of moved || []) {
+    if (!m?.row || m.row.dept === 'sales' || !m.prevDept || m.prevDept === 'sales' || m.prevDept === 'done' || m.prevDept === m.row.dept) continue
+    const n = String(m.b?.salesName || '').trim()
+    if (n) (by[n] || (by[n] = [])).push(m)
+  }
+  return Object.entries(by).map(([seller, list]) => ({
+    seller,
+    title: `📈 ลูกค้าของคุณขยับขั้น ${list.length} ใบ`,
+    body: [...list.slice(0, max).map(m => `• ${m.b.bookingNo || '-'} ${first(m.b.custName)}: ${DEPTS[m.prevDept]?.label || m.prevDept} เสร็จแล้ว → ตอนนี้ ${m.row.current.label} (ฝ่าย${DEPTS[m.row.dept]?.label || m.row.dept})`), ...(list.length > max ? [`…และอีก ${list.length - max} ใบ`] : [])].join('\n'),
+    link: '/crm/bookings?id=' + encodeURIComponent(list[0].b.id || ''),
+  }))
+}
 // ช่วงเวลาที่ส่งได้ (เวลาไทย) — กลางคืนไม่ส่ง งานที่ขยับตอนกลางคืนจะถูกแจ้งรอบแรกหลัง 08:00
 export const autoHandoffHour = (d = new Date()) => { const h = new Date(d.getTime() + 7 * 3600000).getUTCHours(); return h >= 8 && h < 20 }
 

@@ -620,3 +620,15 @@ describe('v1.0.1779 งานด่วน + เรื่องที่ฉัน
     expect(cc.mySentText(bks, { uid: 'zz', now })).toBe('')
   })
 })
+
+describe('v1.0.1789 sellerProgressMessages', async () => {
+  const cc = await import('./commandCenter.js')
+  it('แจ้งเซลส์เมื่อฝ่ายหลังบ้านเสร็จ', () => {
+    const mk = (no, prevDept, dept, seller) => ({ b: { id: no, bookingNo: no, custName: 'สมชาย ใจดี', salesName: seller }, prevDept, row: { dept, current: { label: 'ผูกรถ' } } })
+    const out = cc.sellerProgressMessages([mk('BK1', 'finance', 'stock', 'เอ'), mk('BK2', 'sales', 'finance', 'เอ'), mk('BK3', 'prep', 'sales', 'บี'), mk('BK4', 'admin', 'finance', 'บี')])
+    expect(out.map(o => o.seller)).toEqual(['เอ', 'บี'])
+    expect(out[0].body).toBe('• BK1 สมชาย: การเงิน/ไฟแนนซ์ เสร็จแล้ว → ตอนนี้ ผูกรถ (ฝ่ายสต็อกรถ)')
+    expect(out[1].body).toContain('BK4')
+    expect(out[1].body).not.toContain('BK3')
+  })
+})
