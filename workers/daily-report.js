@@ -43,7 +43,7 @@ import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText } from '../src/utils/leaveNotice.js'
-import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice } from '../src/utils/discountApproval.js'
+import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
@@ -69,7 +69,7 @@ import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
-import { maybeModelQuestion, parseModelSpec, modelAnswer } from '../src/utils/modelQuestions.js'
+import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
@@ -1334,6 +1334,12 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
       } else otherMessage = true
+    } else if (cmd.type === 'discreq') {
+      // (v1.0.1821) เซลส์ที่ลงทะเบียน: สร้างคำขอส่วนลด (ราคา List จากแคตตาล็อก) → แจ้งผู้จัดการ/เจ้าของ (ในแอป + LINE) พร้อมรหัสอนุมัติ
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try { reply = await lineRequestDiscount(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)' }
+      } else otherMessage = true
     } else if (cmd.type === 'mydisc') {
       // (v1.0.1790) ส่วนลดที่เซลส์คนนี้ขอไว้ 30 วัน — รออนุมัติขึ้นก่อน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1462,6 +1468,8 @@ export function parseLineCommand(text) {
   { const a = t.length <= 600 ? parseAnnounceCommand(t) : null; if (a) return { type: 'announce', ...a } }
   // (v1.0.1791) เจ้าของอนุมัติส่วนลดจาก LINE: "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c"
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
+  // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
+  { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -3167,6 +3175,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• ขอส่วนลด สมชาย S07 30000 — 💰 เซลส์ขออนุมัติส่วนลดจาก LINE (ราคา List จากแคตตาล็อก) ผู้จัดการ/เจ้าของได้แจ้งพร้อมรหัสอนุมัติ',
   '• รออนุมัติ — 📥 ทุกเรื่องพร้อมรหัส → อนุมัติ <รหัส> / ไม่อนุมัติ <รหัส> (ส่วนลด ลา OT เบิกเงิน ค่าใช้จ่าย คืนเงิน เงินสดย่อย · เจ้าของ)',
   '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
@@ -3455,6 +3464,42 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].filter(Boolean).join('\n')).catch(() => null)
   } catch {}
   return `${msg.title} แล้ว${msg.names.length ? ' — แจ้งให้แล้ว' : ''}`
+}
+
+// (v1.0.1821) สร้างคำขอส่วนลดจาก LINE แล้วแจ้งผู้จัดการ (ในแอป + LINE) · เจ้าของได้รหัสไว้ตอบ "อนุมัติ รหัส"
+async function lineRequestDiscount(env, accessToken, cmd, sales) {
+  const catalog = await lineCatalog(env, accessToken)
+  const model = findModels(cmd.modelText, catalog)[0]
+  if (!model) return `🔍 ไม่พบรุ่น "${cmd.modelText}" — พิมพ์แบบนี้: ขอส่วนลด สมชาย S07 30000`
+  const v = catalog.filter(x => String(x.model).trim() === model && Number(x.price) > 0).sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))[0]
+  const rec = discRequestRecord({ customer: cmd.customer, model, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok() })
+  if (!rec) return `⚠️ ส่วนลด ฿${cmd.amount.toLocaleString('en-US')} สูงเกินไปหรือไม่พบราคา ${model} — ขอในแอป (หน้า ต่อราคา) แทนนะครับ`
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => [])
+  const companyId = staffCompanyFor(staff, sales)
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  const fields = Object.fromEntries(Object.entries({ ...rec, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
+  const res = await fetch(`${base}/price_negotiations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
+  if (!res.ok) return '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)'
+  const msg = discountNotice(rec)
+  const code = discCode(id)
+  try {
+    const nowIso = new Date().toISOString()
+    const [users, targets] = await Promise.all([
+      runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+      env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+    ])
+    const uids = notifyTargets(users, staff, { roles: msg.roles || ['manager'], names: [] }, '')
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'approval', title: msg.title, body: msg.body, link: msg.link, apprRef: 'price_negotiations/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+    if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
+      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      const sent = new Set()
+      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+    }
+  } catch {}
+  return `📤 ส่งขออนุมัติส่วนลดแล้ว: ${rec.customer} · ${model} ส่วนลด ฿${rec.discount.toLocaleString('en-US')} (${rec.discPct}%) จากราคา ฿${rec.listPrice.toLocaleString('en-US')}\nได้ผลแล้วจะแจ้งกลับทาง LINE นี้ (พิมพ์ "ส่วนลดที่ขอไปอนุมัติยัง" เพื่อเช็ก)`
 }
 
 // (v1.0.1742) แคตตาล็อกรถสำหรับ LINE = ฐาน (vehicleList.js) + ที่เพิ่มเอง − ที่ลบ + ราคา/ชื่อที่แก้ในแอป (เหมือน getVehicles ในแอป) — แคช 5 นาที
