@@ -33,7 +33,7 @@ export function pendingDiscountText(rows = [], { max = 8 } = {}) {
   if (!p.length) return ''
   const code = n => discCode(n.id)
   const any = p.slice(0, max).some(n => code(n))
-  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}${code(n) ? `\n   ↳ ตอบ: อนุมัติ ${code(n)} / ไม่อนุมัติ ${code(n)}` : ''}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : []), ...(any ? ['(พิมพ์ตามบรรทัด ↳ เพื่ออนุมัติจาก LINE ได้เลย เซลส์ได้แจ้งผลอัตโนมัติ)'] : [])].join('\n')
+  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}${code(n) ? `\n   ↳ ตอบ: อนุมัติ ${code(n)} / ไม่อนุมัติ ${code(n)}` : ''}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : []), ...(any ? ['(แตะปุ่ม ✅/❌ ด้านล่าง หรือพิมพ์ตามบรรทัด ↳ — เซลส์ได้แจ้งผลอัตโนมัติ)'] : [])].join('\n')
 }
 
 // (v1.0.1790) ส่วนลดที่เซลส์คนหนึ่งขอไว้ใน days วัน — รออนุมัติก่อน แล้วตามด้วยผล
