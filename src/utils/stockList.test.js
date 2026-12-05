@@ -35,3 +35,12 @@ describe('สต็อก + interested leads (v1.0.1424)', () => {
     expect(stockLineAnswer(V)).not.toContain('🎯')
   })
 })
+
+import { stockGroups as sg1809 } from './stockList.js'
+describe('stock color filter (v1.0.1809)', () => {
+  it('filters by color and model', () => {
+    const vs = [{ model: 'S07', color: 'ขาว', status: 'available' }, { model: 'S07', color: 'เทา', status: 'available' }, { model: 'L07', color: 'ขาวมุก', status: 'available' }]
+    expect(sg1809(vs, 'สีขาว').map(g => g.name).sort()).toEqual(['L07', 'S07'])
+    expect(sg1809(vs, 'S07 สีเทา')[0].readyN).toBe(1)
+  })
+})

@@ -9,7 +9,10 @@ const nameOf = v => [v.brand, v.model, v.variant].map(x => String(x || '').trim(
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '')
 
 export function stockGroups(vehicles = [], q = '') {
-  const nq = norm(q)
+  // (v1.0.1809) "สต็อก สีขาว" / "S07 สีเทา" → กรองสีด้วย (ส่วนที่เหลือ = ชื่อรุ่น)
+  const cm = String(q || '').match(/สี\s*([^\s]+)/)
+  const nc = cm ? norm(cm[1]) : ''
+  const nq = norm(cm ? String(q).replace(cm[0], '') : q)
   const groups = new Map()
   for (const v of vehicles || []) {
     if (!v || v.deleted) continue
@@ -17,6 +20,7 @@ export function stockGroups(vehicles = [], q = '') {
     if (!kind) continue
     const name = nameOf(v) || 'ไม่ระบุรุ่น'
     if (nq && !norm(name).includes(nq)) continue
+    if (nc && !norm(v.color).includes(nc)) continue
     if (!groups.has(name)) groups.set(name, { name, key: modelKey(v), ready: {}, transit: {}, reserved: 0 })
     const g = groups.get(name)
     if (kind === 'reserved') { g.reserved++; continue }
