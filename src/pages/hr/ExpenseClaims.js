@@ -173,7 +173,7 @@ export default async function ExpenseClaimsPage(container) {
               const cat = CLAIM_CATS[c.cat] || { color: 'secondary', label: escHtml(c.cat || '-') }; const st = CLAIM_STATUS[c.status] || { color: 'secondary', label: escHtml(c.status || '-') }
               return `<tr>
                 <td style="font-size:0.8rem;white-space:nowrap">${formatDate(c.date)}</td>
-                <td style="font-size:0.85rem;font-weight:600">${escHtml(c.staffName)}</td>
+                <td style="font-size:0.85rem;font-weight:600">${escHtml(c.staffName)}${c.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
                 <td><span class="badge badge-${cat.color}" style="font-size:0.67rem">${cat.label}</span></td>
                 <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}</td>
                 <td class="text-right" style="font-weight:700">${formatCurrency(c.amount)}</td>
