@@ -26,6 +26,10 @@ const LEAVE_TYPES = {
   unpaid:   { label: '💔 ลาไม่รับค่าจ้าง', badge: 'danger', maxDays: 999, paid: false },
 }
 
+// (v1.0.1849) ปุ่ม ✅/❌ เฉพาะคนที่กฎฐานข้อมูลให้อนุมัติได้ (HR/ผู้จัดการ/เจ้าของ/แอดมิน) และไม่ใช่ใบของตัวเอง
+// เดิมพนักงานทุกคนเห็นปุ่ม กดแล้วขึ้น "บันทึกไม่สำเร็จ" · HR อนุมัติใบลาของตัวเองได้
+const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
+const canApprove = staffName => APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '') && String(staffName || '').trim() !== String(myName() || '').trim()
 const LEAVE_STATUS = {
   pending:  { label: '⏳ รอพิจารณา', badge: 'warning' },
   approved: { label: '✅ อนุมัติ', badge: 'success' },
@@ -166,7 +170,7 @@ export default async function LeavePage(container) {
                 <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.reason)}</td>
                 <td><span class="badge badge-${st?.badge}">${st?.label}</span></td>
                 <td>
-                  ${l.status === 'pending' ? `
+                  ${l.status === 'pending' && canApprove(l.staff) ? `
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-success btn-sm approve-btn" data-id="${l.id}">✅</button>
                       <button class="btn btn-ghost btn-sm reject-btn" data-id="${l.id}" style="color:var(--danger)">❌</button>
