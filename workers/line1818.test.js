@@ -150,3 +150,12 @@ describe('approval quick reply (v1.0.1846)', () => {
     expect(lineMessages('สวัสดี', { quick: true })[0].quickReply).toBeUndefined()
   })
 })
+import { REPORT_QUICK } from './daily-report.js'
+describe('report quick buttons (v1.0.1848)', () => {
+  it('every button is a real command and fits LINE limits', () => {
+    for (const t of [...REPORT_QUICK.seller, ...REPORT_QUICK.morning, ...REPORT_QUICK.evening]) { expect(parseLineCommand(t)).toBeTruthy(); expect(t.length).toBeLessThanOrEqual(20) }
+    expect(parseLineCommand('ใครขายดีสุด')).toMatchObject({ type: 'board' })
+    const m = lineMessages('รายงาน', { quickTexts: ['รออนุมัติ', ...REPORT_QUICK.morning] })
+    expect(m[0].quickReply.items.map(i => i.action.text)).toEqual(['รออนุมัติ', 'ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'])
+  })
+})
