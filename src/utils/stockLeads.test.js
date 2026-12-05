@@ -49,3 +49,14 @@ describe('newArrivalLeadLine (v1.0.1799)', () => {
     expect(newArrivalLeadLine(veh, cus, 'เอ', '2026-12-20')).toBe('')
   })
 })
+
+import { newArrivalLeadRows } from './stockLeads.js'
+describe('newArrivalLeadRows (v1.0.1800)', () => {
+  it('rows for open leads matching fresh arrivals', () => {
+    const r = newArrivalLeadRows([{ model: 'DEEPAL S07', color: 'ขาว', status: 'available', arrivedAt: '2026-12-05' }],
+      [{ stage: 'lead', interestedModel: 'S07', temperature: 'cold' }, { stage: 'lead', interestedModel: 'S07', temperature: 'hot' }, { stage: 'booked', interestedModel: 'S07' }], '2026-12-06')
+    expect(r.length).toBe(2)
+    expect(r[0].c.temperature).toBe('hot')
+    expect(r[0].colors).toEqual(['ขาว'])
+  })
+})
