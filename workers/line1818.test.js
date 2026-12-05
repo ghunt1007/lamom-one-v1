@@ -37,3 +37,15 @@ describe('myreq (v1.0.1828)', () => {
     expect(t).not.toContain('฿500')
   })
 })
+
+import { parseTdBooking } from './daily-report.js'
+describe('tdbook parse (v1.0.1832)', () => {
+  it('parses test-drive bookings', () => {
+    expect(parseTdBooking('นัดทดลองขับ สมชาย พรุ่งนี้ 14:00')).toEqual({ q: 'สมชาย', when: 'พรุ่งนี้', time: '14:00' })
+    expect(parseTdBooking('นัดลองขับ คุณสมชาย ใจดี 10/12 9.30น.')).toEqual({ q: 'สมชาย ใจดี', when: '10/12', time: '09:30' })
+    expect(parseTdBooking('นัดทดลองขับ 0812345678 มะรืน')).toEqual({ q: '0812345678', when: 'มะรืน', time: '10:00' })
+    expect(parseTdBooking('นัดทดลองขับ สมชาย')).toBe(null)
+    expect(parseLineCommand('นัดทดลองขับ สมชาย พรุ่งนี้ 14:00')).toMatchObject({ type: 'tdbook', q: 'สมชาย' })
+    expect(parseLineCommand('นัด สมชาย พรุ่งนี้')).toMatchObject({ type: 'plan' })
+  })
+})
