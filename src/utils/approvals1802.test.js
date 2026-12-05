@@ -107,3 +107,12 @@ describe('oldest waiting (v1.0.1825)', () => {
     expect(alr(c, 'hr')).toMatch(/ค้างนานสุด \d+ วัน/)
   })
 })
+
+describe('approver map matches firestore rules (v1.0.1850)', () => {
+  it('finance cannot decide expense claims / expense approvals', () => {
+    expect(canDecide('finance', 'expense')).toBe(false)
+    expect(canDecide('finance', 'expappr')).toBe(false)
+    expect(canDecide('finance', 'refund')).toBe(true)
+    expect(canDecide('hr', 'expense')).toBe(true)
+  })
+})
