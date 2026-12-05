@@ -18,3 +18,22 @@ describe('myleave parse (v1.0.1823)', () => {
     expect(parseLineCommand('ใบลารออนุมัติ')).toEqual({ type: 'discpending', all: true })
   })
 })
+
+import { myRequestsText } from '../src/utils/approvals.js'
+describe('myreq (v1.0.1828)', () => {
+  it('routes and summarises', () => {
+    for (const q of ['คำขอของฉัน', 'ที่ฉันขอไปอนุมัติยัง', 'OT ที่ขอไปอนุมัติยัง', 'เบิกค่าน้ำมันที่ขอไปได้ยัง']) expect(parseLineCommand(q), q).toEqual({ type: 'myreq' })
+    expect(parseLineCommand('ส่วนลดที่ขอไปอนุมัติยัง')).toEqual({ type: 'mydisc' })
+    expect(parseLineCommand('ใบลาที่ขอไปอนุมัติยัง')).toEqual({ type: 'myleave' })
+    const t = myRequestsText({
+      leave: [{ staff: 'สมศรี ใจดี', type: 'sick', from: '2026-12-05', status: 'approved', createdAt: '2026-12-04T01:00:00Z' }],
+      ot: [{ staff: 'สมศรี ใจดี', hours: 2, date: '2026-12-06', status: 'pending', createdAt: '2026-12-06T01:00:00Z' }, { staff: 'คนอื่น', hours: 3, date: '2026-12-06', status: 'pending' }],
+      expense: [{ staffName: 'เอ', amount: 500, status: 'paid', date: '2026-10-01' }],
+      discount: [{ sales: 'เอ', customer: 'ก', discount: 3000, status: 'rejected', date: '2026-12-01' }],
+    }, ['เอ', 'สมศรี ใจดี'], '2026-12-06')
+    expect(t).toContain('📨 คำขอของคุณ 30 วัน: 3 เรื่อง · รออนุมัติ 1')
+    expect(t.split('\n')[1]).toContain('OT 2 ชม.')
+    expect(t).toContain('❌ ไม่อนุมัติ')
+    expect(t).not.toContain('฿500')
+  })
+})

@@ -44,7 +44,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
-import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
+import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -1358,6 +1358,21 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name) {
         try { reply = await lineRequestDiscount(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)' }
       } else otherMessage = true
+    } else if (cmd.type === 'myreq') {
+      // (v1.0.1828) ทุกคำขอของคนที่ลงทะเบียน 30 วัน (ชื่อ LINE + ชื่อในทะเบียนพนักงาน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const [got, staff] = await Promise.all([
+            Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'status', 'sales', 'date', 'createdAt', 'deleted'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'status', 'createdAt', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'status', 'deleted']).catch(() => []))),
+            runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'deleted']).catch(() => []),
+          ])
+          const key = notifyNorm(me.name)
+          const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
+          const names = [me.name, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
+          reply = clipLine(myRequestsText(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])), names, todayBangkok()) || '📨 30 วันนี้คุณยังไม่มีคำขอ — ขอได้เลย เช่น "ขอลาป่วย วันนี้" / "ขอ OT วันนี้ 2 ชม." / "ขอเบิกค่าน้ำมัน 500"')
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'myleave') {
       // (v1.0.1823) วันลาปีนี้ของคนที่ลงทะเบียน (ชื่อ LINE + ชื่อในทะเบียนพนักงาน)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1503,6 +1518,8 @@ export function parseLineCommand(text) {
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
+  // (v1.0.1828) คำขอของฉัน (ทุกเรื่อง)
+  if (isMyRequestsQuestion(t)) return { type: 'myreq' }
   // (v1.0.1823) ใบลา/วันลาของฉัน
   if (isMyLeaveQuestion(t)) return { type: 'myleave' }
   // (v1.0.1827) ขอเบิกค่าใช้จ่ายทาง LINE
@@ -3216,6 +3233,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
   '• ขอ OT วันนี้ 2 ชม. เคลียร์งาน — ⏱ ขอ OT จาก LINE (HR/ผู้จัดการได้แจ้งพร้อมรหัสอนุมัติ)',
   '• ขอลาป่วย วันนี้ ไม่สบาย / ขอลาพักร้อน 20/12 ถึง 22/12 — 🏖 ยื่นใบลาจาก LINE · ใบลาของฉัน / เหลือวันลากี่วัน — ดูวันลาปีนี้',
