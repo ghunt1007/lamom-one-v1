@@ -45,3 +45,15 @@ describe('parseLeadText — name', () => {
     expect(parseLeadText('สนใจรถครับ ราคาเท่าไหร่').name).toBe('')
   })
 })
+
+import { parseLineLead } from './leadText.js'
+describe('parseLineLead (v1.0.1831)', () => {
+  const M = ['DEEPAL S07', 'DEEPAL S05']
+  it('parses', () => {
+    expect(parseLineLead('ลีดใหม่ สมชาย 081-234-5678 S07 hot', M)).toMatchObject({ name: 'สมชาย', contact: '0812345678', model: 'DEEPAL S07', source: 'walk-in', hot: true })
+    expect(parseLineLead('เพิ่มลีด คุณวิภา ใจดี @vipa สนใจ S05 จากเฟส', M)).toMatchObject({ name: 'วิภา ใจดี', contact: '@vipa', model: 'DEEPAL S05', source: 'facebook', hot: false })
+    expect(parseLineLead('ลูกค้าใหม่ วันนี้', M)).toBe(null)
+    expect(parseLineLead('ลีดใหม่ 0812345678', M)).toBe(null)
+    expect(parseLineLead('ลีดใหม่', M)).toBe(null)
+  })
+})

@@ -50,7 +50,9 @@ import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthM
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
-import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo } from './leadIntake.js'
+import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields } from './leadIntake.js'
+import { parseLineLead } from '../src/utils/leadText.js'
+import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -1358,6 +1360,12 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name) {
         try { reply = await lineRequestDiscount(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)' }
       } else otherMessage = true
+    } else if (cmd.type === 'addlead') {
+      // (v1.0.1831) เซลส์ที่ลงทะเบียนเพิ่มลีดเอง → ลูกค้า (ผู้ดูแล = คนพิมพ์) + นัดติดตาม 3 ครั้ง เหมือน + Lead ในแอป
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try { reply = await lineAddLead(env, accessToken, cmd.text, me.name) } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'myreq') {
       // (v1.0.1828) ทุกคำขอของคนที่ลงทะเบียน 30 วัน (ชื่อ LINE + ชื่อในทะเบียนพนักงาน)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1518,6 +1526,8 @@ export function parseLineCommand(text) {
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
+  // (v1.0.1831) เซลส์เพิ่มลีดทาง LINE (ต้องมีเบอร์/LINE ID) — รุ่นจับจากแคตตาล็อกตอนบันทึก
+  { const r = t.length <= 300 ? parseLineLead(t) : null; if (r) return { type: 'addlead', text: t } }
   // (v1.0.1828) คำขอของฉัน (ทุกเรื่อง)
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
   // (v1.0.1823) ใบลา/วันลาของฉัน
@@ -3233,6 +3243,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
   '• ขอ OT วันนี้ 2 ชม. เคลียร์งาน — ⏱ ขอ OT จาก LINE (HR/ผู้จัดการได้แจ้งพร้อมรหัสอนุมัติ)',
@@ -3526,6 +3537,46 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].filter(Boolean).join('\n')).catch(() => null)
   } catch {}
   return `${msg.title} แล้ว${msg.names.length ? ' — แจ้งให้แล้ว' : ''}`
+}
+
+// (v1.0.1831) เพิ่มลีดจาก LINE — เบอร์/LINE ซ้ำ = ไม่เพิ่ม บอกผู้ดูแลเดิม · ใหม่ = customers + followups +1/+3/+7 วัน
+export async function lineAddLead(env, accessToken, text, seller) {
+  const catalog = await lineCatalog(env, accessToken).catch(() => [])
+  const models = [...new Set((catalog || []).map(v => String(v.model || '').trim()).filter(Boolean))]
+  const lead = parseLineLead(text, models)
+  if (!lead) return '✍️ พิมพ์แบบนี้: ลีดใหม่ สมชาย 0812345678 S07 (ต้องมีเบอร์หรือ LINE ID)'
+  const isPhone = /^\d{9,10}$/.test(lead.contact)
+  const rows = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'deleted'])
+  const pk = x => { const d = String(x || '').replace(/\D/g, ''); return d.startsWith('66') && d.length === 11 ? '0' + d.slice(2) : d }
+  const lk = x => String(x || '').trim().toLowerCase().replace(/^@/, '')
+  const dup = (rows || []).find(c => c && !c.deleted && (isPhone ? pk(c.phone) === lead.contact : lk(c.lineId) === lk(lead.contact)))
+  if (dup) return `⚠️ ${isPhone ? 'เบอร์' : 'LINE'} นี้มีอยู่แล้ว: ${[dup.firstName, dup.lastName].filter(Boolean).join(' ') || 'ลูกค้า'}${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''} — ไม่ได้เพิ่มซ้ำ`
+  const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => [])
+  const companyId = staffCompanyFor(staff, seller) || env.LINE_LEAD_COMPANY_ID || null
+  const now = new Date().toISOString()
+  const parts = lead.name.split(/\s+/)
+  const f = buildLeadFields({ first: parts[0], last: parts.slice(1).join(' '), phone: isPhone ? lead.contact : '', email: '', lineId: isPhone ? '' : lead.contact, model: lead.model, note: '', source: lead.source, assignedTo: seller }, { now, companyId })
+  f.notes = { stringValue: lead.note ? `เพิ่มทาง LINE: ${lead.note}` : 'เพิ่มทาง LINE' }
+  f.tags = { arrayValue: { values: [{ stringValue: 'เพิ่มทาง LINE' }] } }
+  f.autoLead = { booleanValue: false }
+  f.via = { stringValue: 'line' }
+  f.createdByName = { stringValue: seller }
+  if (lead.hot) f.temperature = { stringValue: 'hot' }
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const res = await fetch(`${base}/customers?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: f }) })
+  if (!res.ok) return '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป'
+  const stage = isPhone || lead.contact ? 'pp' : 'lead'
+  const fus = buildLeadFollowups({ firstName: parts[0], lastName: parts.slice(1).join(' '), phone: isPhone ? lead.contact : '', interestedModel: lead.model, assignedTo: seller, stage, isLost: false }, id, todayBangkok())
+  let n = 0
+  if (fus.length) {
+    const writes = fus.map(x => ({ update: { name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/followups/${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`, fields: Object.fromEntries(Object.entries({ ...x, companyId, createdAt: now }).map(([k, v]) => [k, toFsValue(v)])) }, currentDocument: { exists: false } }))
+    const r2 = await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes }) }).catch(() => null)
+    if (r2?.ok) n = fus.length
+  }
+  const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7)
+  const src = { 'walk-in': 'Walk-in', phone: 'โทรเข้า', facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', instagram: 'IG', referral: 'แนะนำ', event: 'บูธ/อีเวนต์' }[lead.source] || lead.source
+  return `✅ เพิ่มลีดแล้ว: ${lead.name} · ${isPhone ? lead.contact : 'LINE ' + lead.contact}${lead.model ? ` · ${lead.model}` : ''} · ${src}${lead.hot ? ' · 🔥 Hot' : ''}\n${n ? `📅 นัดติดตาม ${n} ครั้ง: ${fus.map(x => dm(x.dueDate)).join(', ')} (ขึ้นในหน้า Follow-up/งานวันนี้)` : 'ดู/แก้ไขได้ในแอปหน้า ลูกค้า'}`
 }
 
 // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE → expense_claims (pending) เหมือนหน้า เบิกค่าใช้จ่าย · แจ้งการเงิน/HR/ผู้จัดการ พร้อมรหัส

@@ -122,3 +122,26 @@ describe('LINE ขอเบิก (v1.0.1827)', () => {
     expect(post.body.fields.status.stringValue).toBe('pending')
   })
 })
+
+describe('LINE ลีดใหม่ (v1.0.1831)', () => {
+  const route = () => { const orig = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/customers?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt))) }
+  it('seller adds a lead with follow-ups', async () => {
+    mock({ customers: [['c1', { firstName: S('เก่า'), phone: S('0899999999'), assignedTo: S('บี') }]] })
+    route()
+    const r = await say('ลีดใหม่ สมชาย 081-234-5678 hot', 'SELLER')
+    expect(r).toContain('✅ เพิ่มลีดแล้ว: สมชาย · 0812345678')
+    expect(r).toContain('นัดติดตาม 3 ครั้ง')
+    const post = calls.find(c => c.url.includes('/customers?documentId='))
+    expect(post.body.fields.assignedTo.stringValue).toBe('เอ')
+    expect(post.body.fields.stage.stringValue).toBe('pp')
+    expect(post.body.fields.temperature.stringValue).toBe('hot')
+    expect(calls.some(c => c.url.endsWith(':commit') && JSON.stringify(c.body).includes('ติดตาม Lead ใหม่'))).toBe(true)
+  })
+  it('duplicate phone is not added', async () => {
+    mock({ customers: [['c1', { firstName: S('เก่า'), phone: S('0812345678'), assignedTo: S('บี') }]] })
+    route()
+    const r = await say('ลีดใหม่ สมชาย 0812345678', 'SELLER')
+    expect(r).toContain('มีอยู่แล้ว: เก่า (ผู้ดูแล บี)')
+    expect(calls.some(c => c.url.includes('/customers?documentId='))).toBe(false)
+  })
+})

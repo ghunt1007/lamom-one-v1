@@ -53,3 +53,24 @@ export function parseLeadNameReply(text) {
     return { name: s(o.name), model: s(o.model), summary: s(o.summary) }
   } catch { return null }
 }
+
+// (v1.0.1831) เซลส์เพิ่มลีดทาง LINE: "ลีดใหม่ สมชาย 0812345678 S07 hot" · "เพิ่มลีด คุณวิภา @vipa สนใจ S05 จากเฟส"
+// ต้องมีเบอร์หรือ LINE ID (@…) · ชื่อ = ข้อความก่อนเบอร์ · ที่เหลือ = รุ่น/ที่มา/โน้ต (ใช้ parseLeadText)
+export function parseLineLead(t = '', models = []) {
+  const m = String(t).trim().match(/^(?:ลีดใหม่|เพิ่มลีด|เพิ่มลูกค้า|ลูกค้าใหม่)\s+(.+)$/)
+  if (!m) return null
+  const body = m[1]
+  const ph = body.match(/(?:\+?66[\s-]?|0)\d(?:[\s-]?\d){7,8}/)
+  const ln = ph ? null : body.match(/@[\w.\-]{3,}/)
+  const hit = ph || ln
+  if (!hit) return null
+  const name = body.slice(0, hit.index).replace(/^(?:คุณ|ชื่อ)\s*/, '').trim()
+  if (!name || name.length > 60) return null
+  let contact = hit[0]
+  if (ph) { let d = contact.replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); contact = d }
+  const rest = body.slice(hit.index + hit[0].length).trim()
+  const p = parseLeadText(rest, models)
+  const source = p.source || (/โทรเข้า/.test(rest) ? 'phone' : /บูธ|งาน(?:อีเว้นท์|event)/i.test(rest) ? 'event' : 'walk-in')
+  const hot = p.hot || /\b(?:hot)\b|ร้อน|สนใจมาก/i.test(rest)
+  return { name, contact, model: p.model || '', source, hot, note: rest.slice(0, 300) }
+}
