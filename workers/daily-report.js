@@ -1388,6 +1388,7 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
+        replyQuick = ['รออนุมัติ'] // (v1.0.1853) แตะดูเรื่องที่เหลือต่อได้เลย
       } else otherMessage = true
     } else if (cmd.type === 'reqhelp') {
       // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
