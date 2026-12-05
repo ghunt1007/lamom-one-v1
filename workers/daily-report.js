@@ -1751,7 +1751,10 @@ async function buildReportText(env, accessToken) {
   ])
   // (v1.0.1386) เก็บตัวเลขคาดการณ์ส่งมอบของวันนี้ไว้ เทียบกับยอดจริงตอนจบเดือน (หน้า คาดการณ์ส่งมอบ › ความแม่นยำ)
   try { await saveForecastSnapshot(env, accessToken, forecastSnapshot(bookings, todayBangkok(), teamTargets, parseInt(env.MONTHLY_DELIVERY_TARGET) || 0)) } catch { /* ไม่ให้รายงานล้ม */ }
-  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs }, {
+  // (v1.0.1793) 📥 เรื่องที่ยังรออนุมัติ ณ 18:00 (นับอย่างเดียว) — เคลียร์ก่อนปิดวัน
+  let approvals = []
+  try { const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted']).catch(() => []))); approvals = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]]))) } catch {}
+  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -2206,6 +2209,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   // (v1.0.1596) ความคืบหน้าวันนี้ของขั้นเตรียมส่งมอบ/ทะเบียน (วันที่จดตอนซิงก์ Sheet)
   { const pl = prepProgressLine(bookings, today); if (pl) lines.push('', pl) }
   { let cl = ''; try { cl = ccDayText(bookings, today) } catch {} if (cl) lines.push('', cl) }
+  { const ap = data.approvals || []; if (ap.length) lines.push('', `📥 ยังรออนุมัติ ${ap.reduce((a, x) => a + x.n, 0)}: ${ap.map(x => `${x.icon} ${x.label} ${x.n}`).join(' · ')} (พิมพ์ "รออนุมัติ" เพื่ออนุมัติใน LINE)`) }
   if (target > 0) {
     const pct = Math.round(dlvMonth.length / target * 100)
     const need = Math.max(0, target - dlvMonth.length)
