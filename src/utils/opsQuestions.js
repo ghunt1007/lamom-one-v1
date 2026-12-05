@@ -20,7 +20,7 @@ import { refundStatusOf, refundDocsSent } from './financeQueue.js'
 import { testDriveConversion } from './testDriveConversion.js'
 import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
-import { isMyRequestsQuestion } from './approvals.js'
+import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
 import { isMyLeaveQuestion } from './leaveNotice.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
@@ -108,6 +108,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1854) LAMI ตอบเหมือน LINE: "คำขอของฉัน" · "ที่ฉันขอไปอนุมัติยัง" · "ใบลาของฉัน" · "เหลือวันลากี่วัน"
   if (isMyRequestsQuestion(s)) return { kind: 'myreq' }
   if (isMyLeaveQuestion(s)) return { kind: 'myleave' }
+  { const o = otSummarySpec(s); if (o) return { kind: 'otsum', ...o } }
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
   { const lm = leadModelSpec(s); if (lm) return lm }
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้

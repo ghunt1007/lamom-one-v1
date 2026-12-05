@@ -44,7 +44,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
-import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel } from '../src/utils/approvals.js'
+import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -809,6 +809,17 @@ async function handleLineWebhook(request, env, cors) {
         // (v1.0.1637) เจ้าของ (ไม่ได้ลงทะเบียนเป็นเซลส์) พิมพ์ "ยอด" → ยอดทั้งโชว์รูม + อันดับเซลส์ (เหมือน "ยอดทีม")
         try { reply = await teamBoardReply(env, accessToken) } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'otsum') {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const today = todayBangkok()
+          const month = cmd.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7)
+          const rows = await runQuery(env, accessToken, 'overtime_records', null, null, 3000, ['staff', 'hours', 'hourlyRate', 'date', 'status', 'deleted'])
+          reply = clipLine(otSummaryText(rows, month, { label: cmd.prev ? 'เดือนที่แล้ว' : 'เดือนนี้' }) + appPageLine(env, '/hr/overtime', 'ดูในแอป'))
+        } catch { reply = '⚠️ ดึงข้อมูล OT ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = 'ℹ️ สรุป OT ทั้งร้านดูได้เฉพาะเจ้าของ — ดู OT ที่คุณขอ พิมพ์ "คำขอของฉัน"'
+      else otherMessage = true
     } else if (cmd.type === 'agenda') {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
@@ -1594,6 +1605,8 @@ export function parseLineCommand(text) {
   { const r = t.length <= 300 ? parseLineLead(t) : null; if (r) return { type: 'addlead', text: t } }
   // (v1.0.1828) คำขอของฉัน (ทุกเรื่อง)
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
+  // (v1.0.1856) สรุป OT รายเดือน (เจ้าของ)
+  { const o = otSummarySpec(t); if (o) return { type: 'otsum', ...o } }
   // (v1.0.1839) ถอนคำขอของตัวเองที่ยังรออนุมัติ
   { const code = parseReqCancel(t); if (code) return { type: 'reqcancel', code } }
   // (v1.0.1823) ใบลา/วันลาของฉัน
@@ -3400,7 +3413,7 @@ export const LINE_HELP_TEXT = [
   '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง · เตรียมส่งมอบรายเซลส์',
   '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
-  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติ — ส่วนลด/ลา/OT/เบิกเงินที่ค้าง · รออนุมัติส่วนลด — รายการส่วนลด',
+  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติ — ส่วนลด/ลา/OT/เบิกเงินที่ค้าง · รออนุมัติส่วนลด — รายการส่วนลด · OT เดือนนี้ — ชม./ค่า OT รายคน',
   '• กำไรเดือนนี้ · ค่าใช้จ่ายเดือนนี้ · เงินเดือนรวมเดือนนี้ · ค่าการตลาดเดือนนี้ · ใบจองที่ข้อมูลไม่ครบ',
   '• ถามรายคน: "สรุปสมชาย" · "สมชายมีงานค้างอะไรบ้าง" · "ลูกค้าของสมชาย"',
   '• ถามย้อนหลัง: "ตุลาคมส่งมอบกี่คัน" · "ยอดจองตุลาคม" · "ยอดเดือนนี้เทียบปีที่แล้ว"',
