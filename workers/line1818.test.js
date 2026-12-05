@@ -159,3 +159,11 @@ describe('report quick buttons (v1.0.1848)', () => {
     expect(m[0].quickReply.items.map(i => i.action.text)).toEqual(['รออนุมัติ', 'ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'])
   })
 })
+
+describe('LINE otsum (v1.0.1856)', () => {
+  it('parses without stealing requests', () => {
+    expect(parseLineCommand('OT เดือนนี้')).toMatchObject({ type: 'otsum', prev: false })
+    expect(parseLineCommand('ขอ OT วันนี้ 2 ชม.')).toMatchObject({ type: 'otreq' })
+    expect(parseLineCommand('OT ที่ขอไปอนุมัติยัง')).toEqual({ type: 'myreq' })
+  })
+})

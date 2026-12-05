@@ -166,6 +166,35 @@ export function isMyRequestsQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')
   return s.length <= 40 && /^(?:คำขอ|เรื่องที่ขอ|ที่ขอ)(?:อนุมัติ)?(?:ทั้งหมด)?ของ(?:ฉัน|ผม|หนู)|^(?:ที่|เรื่องที่)?(?:ฉัน|ผม|หนู)ขอ(?:อนุมัติ)?(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง|^(?:OT|โอที|ใบเบิก|เบิก(?:ค่า\S{0,8})?)(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง/i.test(s)
 }
+// (v1.0.1856) สรุป OT รายเดือน (เจ้าของ/ผู้จัดการ/HR): "OT เดือนนี้" · "ใครทำ OT เยอะสุด" · "OT เดือนที่แล้ว"
+export function otSummarySpec(t = '') {
+  const s = String(t).replace(/\s+/g, '').replace(/[?？]+$/, '')
+  if (s.length > 40 || /^ขอ/.test(s)) return null
+  const m = s.match(/^(?:สรุป|ยอด)?(?:ใคร(?:ทำ)?)?(?:OT|โอที)(?:ทั้งหมด|รวม)?(เดือนนี้|เดือนก่อน|เดือนที่แล้ว)?(?:ใคร)?(?:ทำ)?(?:เยอะ|มาก)?(?:ที่)?(?:สุด)?(?:รวม)?(?:กี่ชั่วโมง|กี่ชม\.?|เท่าไหร่|เท่าไร|ทั้งหมด|บ้าง)?(?:ครับ|ค่ะ|คะ)?$/i)
+  if (!m || /^(?:OT|โอที)$/i.test(s)) return null
+  return { prev: !!m[1] && m[1] !== 'เดือนนี้' }
+}
+// rows = overtime_records · month = 'YYYY-MM' · ค่า OT = ชม. × ค่าแรง/ชม. × 1.5 (เหมือนหน้า OT)
+export function otSummaryText(rows = [], month = '', { label = 'เดือนนี้', max = 10 } = {}) {
+  const ok = (rows || []).filter(o => o && !o.deleted && String(o.date || '').startsWith(month) && !['rejected', 'cancelled'].includes(o.status))
+  if (!ok.length) return `⏱ OT ${label}: ยังไม่มีรายการ`
+  const by = new Map()
+  for (const o of ok) {
+    const k = String(o.staff || '').trim() || 'ไม่ระบุชื่อ'
+    const r = by.get(k) || { h: 0, pay: 0, pend: 0 }
+    const h = Number(o.hours) || 0
+    r.h += h; r.pay += h * (Number(o.hourlyRate) || 0) * 1.5
+    if (o.status === 'pending') r.pend += h
+    by.set(k, r)
+  }
+  const rows_ = [...by.entries()].sort((a, b) => b[1].h - a[1].h)
+  const tot = rows_.reduce((a, [, r]) => ({ h: a.h + r.h, pay: a.pay + r.pay, pend: a.pend + r.pend }), { h: 0, pay: 0, pend: 0 })
+  const n = x => Math.round(x * 10) / 10
+  const baht_ = x => '฿' + Math.round(x).toLocaleString('en-US')
+  return [`⏱ OT ${label}: ${n(tot.h)} ชม. · ${rows_.length} คน · ค่า OT ประมาณ ${baht_(tot.pay)}${tot.pend ? ` (รออนุมัติ ${n(tot.pend)} ชม.)` : ''}`,
+    ...rows_.slice(0, max).map(([k, r], i) => `${i + 1}. ${k} — ${n(r.h)} ชม.${r.pay ? ` · ${baht_(r.pay)}` : ''}${r.pend ? ` · ⏳ ${n(r.pend)}` : ''}${r.h > 36 ? ' ⚠️ เกิน 36 ชม.' : ''}`),
+    ...(rows_.length > max ? [`… อีก ${rows_.length - max} คน`] : [])].join('\n')
+}
 // (v1.0.1839) "ยกเลิกคำขอ abcde" — คนยื่นถอนคำขอที่ยังรออนุมัติของตัวเอง (รหัส = 5 ตัวแรกของ id เหมือนฝั่งอนุมัติ)
 export function parseReqCancel(t = '') {
   const m = String(t).trim().match(/^(?:ยกเลิก|ถอน)\s*(?:คำขอ|ใบลา|การลา|OT|โอที|ใบเบิก|การเบิก|ส่วนลด)\s*([A-Za-z0-9]{5})$/i)

@@ -805,6 +805,17 @@ export async function loadOpsAnswer(q, customersPromise) {
       const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])
       res = { text: ap.myRequestsText({ leave, expense, discount }, names, today) || '📨 30 วันนี้คุณยังไม่มีคำขอ (ลา/เบิก/ส่วนลด)' }
     }
+  } else if (spec.kind === 'otsum') {
+    // (v1.0.1856) OT รายเดือน — อ่าน overtime_records ได้เฉพาะ HR/ผู้จัดการขึ้นไป (กฎฐานข้อมูล)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '⏱ สรุป OT ดูได้เฉพาะ HR และผู้จัดการ — ดู OT ของตัวเองถาม "คำขอของฉัน"' }
+    else {
+      const ap = await import('./approvals.js')
+      const month = spec.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7)
+      const rows = await listDocs('overtime_records', f, 'date', 'desc', 2000).catch(() => [])
+      res = { text: ap.otSummaryText(rows, month, { label: spec.prev ? 'เดือนที่แล้ว' : 'เดือนนี้' }), go: '/hr/overtime' }
+    }
   } else if (spec.kind === 'approvals' || spec.kind === 'staffcount') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
     if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: spec.kind === 'approvals' ? '📥 คิวอนุมัติดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูใบลา/ใบเบิกของตัวเองได้ที่หน้าการลาและหน้าเบิกค่าใช้จ่าย' : '👥 ข้อมูลพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ' }
