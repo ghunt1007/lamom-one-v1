@@ -151,3 +151,38 @@ export function oldestDays(counts = [], now = Date.now()) {
   const d = Math.floor((now - Math.min(...ts)) / 864e5)
   return d >= 1 ? d : 0
 }
+
+// (v1.0.1828) "คำขอของฉัน" — ทุกเรื่องที่คนนี้ยื่น (ลา/OT/เบิก/ส่วนลด …) 30 วัน: รออนุมัติขึ้นก่อน แล้วตามด้วยผล
+const MY_WHO = { discount: d => d.sales, leave: d => d.staff, ...Object.fromEntries(Object.entries(APPROVAL_DETAIL).map(([k, v]) => [k, v.who])) }
+const LEAVE_T = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
+const MY_WHAT = {
+  discount: d => `ส่วนลด ${d.customer || '-'}${d.model ? ' ' + d.model : ''} ${baht(d.discount)}`,
+  leave: d => `${LEAVE_T[d.type] || 'ลา'} ${dmy(d.from)}${d.to && d.to !== d.from ? '–' + dmy(d.to) : ''}`,
+}
+export function isMyRequestsQuestion(t = '') {
+  const s = String(t).replace(/\s+/g, '')
+  return s.length <= 40 && /^(?:คำขอ|เรื่องที่ขอ|ที่ขอ)(?:อนุมัติ)?(?:ทั้งหมด)?ของ(?:ฉัน|ผม|หนู)|^(?:ที่|เรื่องที่)?(?:ฉัน|ผม|หนู)ขอ(?:อนุมัติ)?(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง|^(?:OT|โอที|ใบเบิก|เบิก(?:ค่า\S{0,8})?)(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง/i.test(s)
+}
+export function myRequestsText(data = {}, names = [], today = '', { days = 30, max = 10 } = {}) {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const keys = new Set((names || []).map(k).filter(Boolean))
+  if (!keys.size) return ''
+  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const all = []
+  for (const src of APPROVAL_SOURCES) {
+    const who = MY_WHO[src.key], what = MY_WHAT[src.key] || APPROVAL_DETAIL[src.key]?.what
+    if (!who || !what) continue
+    for (const d of data[src.key] || []) {
+      if (!d || d.deleted || !keys.has(k(who(d)))) continue
+      const at = requestedAt(d)
+      if (from && at && at.slice(0, 10) < from) continue
+      all.push({ src, d, at, pend: d.status === 'pending' })
+    }
+  }
+  if (!all.length) return ''
+  all.sort((a, b) => (b.pend - a.pend) || String(b.at).localeCompare(String(a.at)))
+  const st = x => x.pend ? `⏳ รออนุมัติ${waitLabel(x.at) && waitLabel(x.at) !== 'เพิ่งยื่น' ? ' · ' + waitLabel(x.at) : ''}` : x.d.status === 'approved' ? '✅ อนุมัติ' : x.d.status === 'rejected' ? '❌ ไม่อนุมัติ' : x.d.status === 'paid' ? '💸 จ่ายแล้ว' : String(x.d.status || '-')
+  const what = x => (MY_WHAT[x.src.key] || APPROVAL_DETAIL[x.src.key].what)(x.d)
+  const np = all.filter(x => x.pend).length
+  return [`📨 คำขอของคุณ ${days} วัน: ${all.length} เรื่อง${np ? ` · รออนุมัติ ${np}` : ''}`, ...all.slice(0, max).map(x => `• ${x.src.icon} ${what(x)} — ${st(x)}`), ...(all.length > max ? [`… อีก ${all.length - max} เรื่อง (ดูในแอป)`] : [])].join('\n')
+}
