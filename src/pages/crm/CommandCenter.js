@@ -300,9 +300,7 @@ export default async function CommandCenterPage(container) {
   // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน — ในแอป + LINE (คนที่ลงทะเบียน LINE กับ LAMOM แล้ว)
   // (v1.0.1803) ✅ อนุมัติทุกเรื่องในที่เดียว — บันทึกฟิลด์เดียวกับหน้าต้นทาง แล้วแจ้งคนยื่น (ในแอป + LINE)
   async function openApprovals() {
-    const { approvalItems, decisionFields, approvalResultNotice } = await import('../../utils/approvals.js')
-    const { discountNotice } = await import('../../utils/discountApproval.js')
-    const { leaveNotice } = await import('../../utils/leaveNotice.js')
+    const { approvalItems, decisionFields, approvalDecisionNotice } = await import('../../utils/approvals.js')
     const { myName } = await import('../../utils/myName.js')
     const meName = String(myName() || '').trim()
     const items = approvalItems(apprData)
@@ -325,8 +323,7 @@ export default async function CommandCenterPage(container) {
       const fields = decisionFields(x.key, ok, by)
       try { await updateDocData(x.col, x.id, fields) } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ — ลองอนุมัติที่หน้า' + x.label, 'error'); return }
       changed = true
-      const d = { ...x.doc, ...fields }
-      const msg = x.key === 'discount' ? discountNotice(d) : x.key === 'leave' ? leaveNotice(d) : approvalResultNotice(x.key, x.doc, ok, by)
+      const msg = approvalDecisionNotice(x.key, x.doc, ok, by)
       if (msg) notifyTeam(msg).catch(() => {})
       const row = el.querySelector(`.cc-ap-row[data-i="${btn.dataset.i}"]`)
       if (row) row.innerHTML = `<div style="font-size:0.8rem;color:${ok ? 'var(--success)' : 'var(--danger)'}">${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'} · ${escHtml(x.what)} · ${escHtml(x.who || '')} — แจ้งแล้ว</div>`
