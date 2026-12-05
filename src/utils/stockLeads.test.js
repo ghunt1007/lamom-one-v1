@@ -23,3 +23,29 @@ describe('stock ↔ interested leads', () => {
   })
   it('no model → none', () => { expect(leadsForCar({ brand: 'DEEPAL' }, cs)).toEqual([]) })
 })
+
+import { newArrivalLeadLine } from './stockLeads.js'
+describe('newArrivalLeadLine (v1.0.1799)', () => {
+  const veh = [
+    { model: 'DEEPAL S07', status: 'available', arrivedAt: '2026-12-04' },
+    { model: 'DEEPAL S07', status: 'available', arrivedAt: '2026-12-05' },
+    { model: 'DEEPAL L07', status: 'available', arrivedAt: '2026-11-01' },
+  ]
+  const cus = [
+    { stage: 'lead', interestedModel: 'S07', assignedTo: 'เอ', firstName: 'สมชาย', temperature: 'hot' },
+    { stage: 'pp', interestedModel: 'DEEPAL S07', assignedTo: 'เอ', firstName: 'สมหญิง', temperature: 'cold' },
+    { stage: 'lead', interestedModel: 'S07', assignedTo: 'บี', firstName: 'คนอื่น' },
+    { stage: 'lead', interestedModel: 'L07', assignedTo: 'เอ', firstName: 'เก่า' },
+  ]
+  it('lists my leads for fresh arrivals, hot first', () => {
+    const s = newArrivalLeadLine(veh, cus, 'เอ', '2026-12-06')
+    expect(s).toContain('เข้า 2 คัน')
+    expect(s).toContain('สมชาย🔥, สมหญิง')
+    expect(s).not.toContain('คนอื่น')
+    expect(s).not.toContain('เก่า')
+  })
+  it('empty when no match', () => {
+    expect(newArrivalLeadLine(veh, cus, 'ซี', '2026-12-06')).toBe('')
+    expect(newArrivalLeadLine(veh, cus, 'เอ', '2026-12-20')).toBe('')
+  })
+})

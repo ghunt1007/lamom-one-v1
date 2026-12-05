@@ -88,7 +88,7 @@ import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, seller
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
-import { leadCountByModel } from '../src/utils/stockLeads.js'
+import { leadCountByModel, newArrivalLeadLine } from '../src/utils/stockLeads.js'
 import { testDriveConversion } from '../src/utils/testDriveConversion.js'
 import { discountWatch } from '../src/utils/discountWatch.js'
 import { speedImpact } from '../src/utils/speedImpact.js'
@@ -500,6 +500,8 @@ async function runMorningReminder(env, accessToken) {
         : buildPersonalReminder(mine[0], today, env.ALLOWED_ORIGIN, withSellerForecast(sellerGoal(data, goals, t.name, today), data.bookings, t.name, today))
       // (v1.0.1579) + รถของเซลส์คนนี้ที่ขั้นเตรียมส่งมอบยังไม่ครบ/งานหลังส่งมอบเกินกำหนด
       const mineCars = team ? [] : [...readyPairLines(data, t.name), ...noSupplyLines(data, today, t.name), ...sellerPrepLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)), ...(() => { try { return sellerWaitingLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)) } catch { return [] } })()]
+      // (v1.0.1799) รถเข้าใหม่ 3 วันที่ลูกค้าของคนนี้สนใจรุ่นนั้น
+      if (!team) { try { const nl = newArrivalLeadLine(data.vehicles || [], data.customers || [], t.name, today); if (nl) mineCars.push(nl) } catch {} }
       const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
       const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body))
       personal.push({ name: t.name, team, ...r })

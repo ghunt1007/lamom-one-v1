@@ -27,3 +27,26 @@ export function leadCountByModel(customers = []) {
   }
   return m
 }
+
+// (v1.0.1799) 🚗 รถเข้าใหม่ (days วันล่าสุด) ที่ลูกค้าของเซลส์คนนี้สนใจรุ่นนั้น — ข้อความ LINE 09:00 รายคน "โทรบอกลูกค้าได้เลย"
+export function newArrivalLeadLine(vehicles = [], customers = [], seller = '', today = '', { days = 3, max = 4, names = 3 } = {}) {
+  const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase()
+  const me = norm(seller)
+  if (!me || !today) return ''
+  const t0 = Date.parse(today + 'T00:00:00Z')
+  const fresh = (vehicles || []).filter(v => v && !v.deleted && (!v.status || v.status === 'available') && v.arrivedAt && (t0 - Date.parse(String(v.arrivedAt).slice(0, 10) + 'T00:00:00Z')) <= days * 864e5 && (t0 - Date.parse(String(v.arrivedAt).slice(0, 10) + 'T00:00:00Z')) >= 0)
+  if (!fresh.length) return ''
+  const mine = (customers || []).filter(c => isOpenLead(c) && norm(c.assignedTo) === me)
+  const byModel = new Map()
+  for (const v of fresh) { const k = modelKey(v); if (k) { const e = byModel.get(k) || { label: String(v.model || k).trim(), n: 0 }; e.n++; byModel.set(k, e) } }
+  const parts = []
+  for (const [k, e] of byModel) {
+    const leads = mine.filter(c => modelKey({ model: c.interestedModel }) === k)
+      .sort((a, b) => (TEMP_RANK[a.temperature] ?? 3) - (TEMP_RANK[b.temperature] ?? 3))
+    if (!leads.length) continue
+    const nm = c => `${String(c.firstName || 'ลูกค้า').trim()}${c.temperature === 'hot' ? '🔥' : ''}`
+    parts.push(`${e.label} (เข้า ${e.n} คัน) → ${leads.slice(0, names).map(nm).join(', ')}${leads.length > names ? ` +${leads.length - names}` : ''}`)
+  }
+  if (!parts.length) return ''
+  return `🚗 รถเข้าใหม่ที่ลูกค้าคุณสนใจ: ${parts.slice(0, max).join(' · ')} — โทรบอกลูกค้าได้เลย`
+}
