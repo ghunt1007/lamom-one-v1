@@ -306,8 +306,8 @@ export default async function LeavePage(container) {
           byUid: getState('user')?.uid || '',
           companyId: myEffectiveCompanyId(),
         }
-        await createDoc('leave_requests', rec)
-        notifyTeam(leaveNotice(rec)).catch(() => {})
+        const newId = await createDoc('leave_requests', rec)
+        notifyTeam({ ...leaveNotice(rec), apprRef: newId ? 'leave_requests/' + newId : '' }).catch(() => {})
         showToast('📤 ยื่นคำขอลาแล้ว', 'success'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })

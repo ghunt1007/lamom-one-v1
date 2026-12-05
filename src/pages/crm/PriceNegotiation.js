@@ -159,9 +159,9 @@ export default async function PriceNegotiationPage(container) {
         const model=document.getElementById('pn-model')?.value||''
         try {
           const rec = {customer:cust,model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()}
-          await createDoc('price_negotiations', rec)
+          const newId = await createDoc('price_negotiations', rec)
           // (v1.0.1783) ผู้จัดการ/เจ้าของได้แจ้งเตือนทันที (ในแอป + LINE ที่ลงทะเบียนไว้) — ไม่ต้องรอเปิดหน้านี้เอง
-          notifyTeam(discountNotice(rec)).catch(() => {})
+          notifyTeam({ ...discountNotice(rec), apprRef: newId ? 'price_negotiations/' + newId : '' }).catch(() => {})
           showToast('📤 ส่งขออนุมัติส่วนลด ฿'+disc.toLocaleString()+' แล้ว','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

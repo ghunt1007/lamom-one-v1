@@ -5,7 +5,7 @@ import { notifFilters, mineOrGeneral } from '../../utils/notifScope.js'
 import { navigate } from '../../core/router.js'
 import { t } from '../../i18n/index.js'
 import { escHtml } from '../../utils/escape.js'
-import { ackBookingId, ackFromNotice } from '../../utils/handoffNotice.js'
+import { ackBookingId, ackFromNotice, apprRefFor, decideFromNotice } from '../../utils/handoffNotice.js'
 export { ackBookingId }
 
 const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️', handoff: '📣', approval: '💰', announce: '📢' }
@@ -49,6 +49,7 @@ export async function openNotifPanel(anchorEl) {
             <div style="font-size:0.85rem;font-weight:${n.read?'400':'600'};color:var(--text)">${escHtml(n.title)}</div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;white-space:pre-line;overflow-wrap:anywhere">${escHtml(n.body)}</div>
             ${ackBookingId(n) ? `<button class="btn btn-secondary btn-xs notif-ack" data-bid="${escHtml(ackBookingId(n))}" style="margin-top:6px">✋ รับเรื่อง</button>` : ''}
+            ${apprRefFor(n) ? `<span class="notif-appr-wrap" style="display:inline-flex;gap:6px;margin-top:6px"><button class="btn btn-success btn-xs notif-appr" data-ref="${escHtml(n.apprRef)}" data-ok="1">✅ อนุมัติ</button><button class="btn btn-ghost btn-xs notif-appr" data-ref="${escHtml(n.apprRef)}" data-ok="0" style="color:var(--danger)">❌ ไม่อนุมัติ</button></span>` : ''}
             <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">${timeAgo(n.createdAt)}</div>
           </div>
           ${!n.read ? '<div style="width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:4px"></div>' : ''}
@@ -106,6 +107,16 @@ export async function openNotifPanel(anchorEl) {
     try { const t = await ackFromNotice(btn.dataset.bid); if (t) btn.textContent = t; else btn.disabled = false } catch { btn.disabled = false }
   }))
 
+
+  // (v1.0.1813) ✅/❌ จากแจ้งเตือนคำขอ
+  panel.querySelectorAll('.notif-appr').forEach(btn => btn.addEventListener('click', async e => {
+    e.stopPropagation()
+    const wrap = btn.closest('.notif-appr-wrap'); wrap?.querySelectorAll('button').forEach(b => { b.disabled = true })
+    const [col, id] = String(btn.dataset.ref).split('/')
+    let t = ''; try { t = await decideFromNotice(col, id, btn.dataset.ok === '1') } catch { t = '' }
+    if (t && wrap) wrap.innerHTML = `<span style="font-size:0.78rem;font-weight:600">${t}</span>`
+    else wrap?.querySelectorAll('button').forEach(b => { b.disabled = false })
+  }))
   // Close on outside click
   setTimeout(() => { document.addEventListener('click', onDocClick) }, 100)
 }

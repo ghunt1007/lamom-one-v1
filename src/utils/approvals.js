@@ -1,3 +1,5 @@
+import { discountNotice } from './discountApproval.js'
+import { leaveNotice } from './leaveNotice.js'
 // (v1.0.1786) 📥 รออนุมัติทั้งหมดในที่เดียว (ผู้จัดการ/เจ้าของ) — ส่วนลด · ลา · OT · เบิกเงิน · เบิกค่าใช้จ่าย · คืนเงินจอง · เงินสดย่อย
 // ฟังก์ชันล้วน: นับรายการ status 'pending' ของแต่ละแหล่ง ใช้ทั้งศูนย์บัญชาการ (แอป) และ LINE (worker)
 export const APPROVAL_SOURCES = [
@@ -106,3 +108,17 @@ export function approvalLineForRole(counts = [], role = '', appUrl = '') {
   const u = String(appUrl || '').replace(/\/$/, '')
   return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path || APPROVAL_SOURCES.find(s => s.key === mine[0].key)?.path || "/crm/command"}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
 }
+
+// (v1.0.1813) ข้อความแจ้งผลกลับคนยื่น สำหรับทุกแหล่ง (ใช้ทั้งศูนย์บัญชาการและปุ่มในแจ้งเตือน)
+export function approvalDecisionNotice(key, doc = {}, ok = true, by = '') {
+  const d = { ...doc, ...decisionFields(key, ok, by) }
+  if (key === 'discount') return discountNotice(d)
+  if (key === 'leave') return leaveNotice(d)
+  return approvalResultNotice(key, doc, ok, by)
+}
+// ใครกดอนุมัติจากแจ้งเตือนได้: ผู้จัดการ/เจ้าของ/แอดมินทุกเรื่อง · HR/การเงินเฉพาะเรื่องของฝ่าย
+export function canDecide(role = '', key = '') {
+  if (['manager', 'owner', 'admin'].includes(role)) return true
+  return (APPROVAL_ROLE_KEYS[role] || []).includes(key)
+}
+export const sourceByCol = col => APPROVAL_SOURCES.find(s => s.col === col) || null

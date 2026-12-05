@@ -219,12 +219,14 @@ export default async function OvertimeTrackingPage(container) {
           const staff = staffList.find(s => s.id === staffId)
           if (!staff) { showToast('❗ กรุณาเลือกพนักงาน', 'error'); return false }
           try {
-            await createDoc('overtime_records', {
+            const newId = await createDoc('overtime_records', {
               staff: staff.name, dept: staff.dept,
               date: document.getElementById('ot-date')?.value||addDays(0),
               hours: parseFloat(document.getElementById('ot-hours')?.value)||1, hourlyRate: staff.hourlyRate, reason, status: 'pending',
               companyId: myEffectiveCompanyId(),
             })
+            // (v1.0.1813) แจ้ง HR/ผู้จัดการตอนยื่น OT (กดอนุมัติจากแจ้งเตือนได้)
+            notifyTeam({ ...requestNotice({ what: `OT ${parseFloat(document.getElementById('ot-hours')?.value) || 1} ชม.`, staff: staff.name, link: '/hr/overtime', detail: reason || '' }), apprRef: newId ? 'overtime_records/' + newId : '' }).catch(() => {})
             showToast('✅ บันทึก OT แล้ว — รออนุมัติ', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }

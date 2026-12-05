@@ -53,3 +53,20 @@ describe('approvalLineForRole (v1.0.1804)', () => {
     expect(approvalLineForRole(counts, 'sales')).toBe('')
   })
 })
+
+import { canDecide, approvalDecisionNotice, sourceByCol } from './approvals.js'
+import { apprRefFor } from './handoffNotice.js'
+describe('decide from notice (v1.0.1813)', () => {
+  it('permissions and notices', () => {
+    expect(canDecide('hr', 'leave')).toBe(true)
+    expect(canDecide('hr', 'discount')).toBe(false)
+    expect(canDecide('finance', 'petty')).toBe(true)
+    expect(canDecide('manager', 'discount')).toBe(true)
+    expect(canDecide('sales', 'leave')).toBe(false)
+    expect(sourceByCol('leave_requests').key).toBe('leave')
+    expect(approvalDecisionNotice('discount', { customer: 'ก', discount: 1000, sales: 'เอ' }, true, 'บอส').title).toContain('✅ อนุมัติส่วนลด')
+    expect(approvalDecisionNotice('leave', { staff: 'บี', type: 'sick', from: '2026-12-06' }, false, 'บอส').title).toContain('❌ ไม่อนุมัติ')
+    expect(apprRefFor({ apprRef: 'leave_requests/Ab12' })).toEqual({ col: 'leave_requests', id: 'Ab12', role: '' })
+    expect(apprRefFor({ apprRef: '../x' })).toBe(null)
+  })
+})
