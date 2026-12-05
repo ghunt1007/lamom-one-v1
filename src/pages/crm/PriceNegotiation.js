@@ -10,6 +10,8 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { discountNotice } from '../../utils/discountApproval.js'
 
 
 const STATUS_CFG = {
@@ -114,6 +116,7 @@ export default async function PriceNegotiationPage(container) {
       if (!n) return
       try {
         await updateDocData('price_negotiations', n.id, { status:'approved', approver: myName() })
+        notifyTeam(discountNotice({ ...n, status: 'approved', approver: myName() })).catch(() => {})
         showToast('✅ อนุมัติส่วนลด '+n.customer+' ฿'+n.discount.toLocaleString(),'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -123,6 +126,7 @@ export default async function PriceNegotiationPage(container) {
       if (!n) return
       try {
         await updateDocData('price_negotiations', n.id, { status:'rejected', approver: myName() })
+        notifyTeam(discountNotice({ ...n, status: 'rejected', approver: myName() })).catch(() => {})
         showToast('❌ ปฏิเสธส่วนลด '+n.customer,'warning')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -154,7 +158,10 @@ export default async function PriceNegotiationPage(container) {
         const discPct=+(disc/list*100).toFixed(1)
         const model=document.getElementById('pn-model')?.value||''
         try {
-          await createDoc('price_negotiations', {customer:cust,model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()})
+          const rec = {customer:cust,model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()}
+          await createDoc('price_negotiations', rec)
+          // (v1.0.1783) ผู้จัดการ/เจ้าของได้แจ้งเตือนทันที (ในแอป + LINE ที่ลงทะเบียนไว้) — ไม่ต้องรอเปิดหน้านี้เอง
+          notifyTeam(discountNotice(rec)).catch(() => {})
           showToast('📤 ส่งขออนุมัติส่วนลด ฿'+disc.toLocaleString()+' แล้ว','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

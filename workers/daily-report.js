@@ -42,6 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
+import { pendingDiscountText } from '../src/utils/discountApproval.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -1299,6 +1300,16 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockLineAnswer(rows, { q: cmd.q, leadCounts: leadCountByModel(mineC) }))
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'discpending') {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const rows = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'])
+          const url = env.ALLOWED_ORIGIN || ''
+          const t = pendingDiscountText(rows)
+          reply = clipLine(t ? t + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ')
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'stockaged') {
       // (v1.0.1780) รถพร้อมขายที่ค้างสต็อกนาน (ดอกเบี้ยฟลอร์แพลนเดินทุกวัน) — ทีมงานที่ลงทะเบียน/เจ้าของ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1395,6 +1406,8 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  // (v1.0.1783) เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
+  if (/^(?:มี)?(?:ส่วนลด)?(?:ที่)?(?:รอ|ขอ)อนุมัติ(?:ส่วนลด)?(?:มี)?(?:กี่|อะไร|ไหม|มั้ย|บ้าง|อยู่)*|^ส่วนลดรออนุมัติ|^ขอส่วนลด(?:ค้าง|มี|รอ)/.test(t.replace(/\s+/g, '')) && /ส่วนลด/.test(t) && !/BK|\d{3,}/i.test(t)) return { type: 'discpending' }
   { const u = t.length <= 340 ? parsePlainHandoffCommand(t) : null; if (u) return { type: 'urgent', ...u } }
   { const a = t.length <= 340 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
@@ -3083,7 +3096,7 @@ export const LINE_HELP_TEXT = [
   '• ใครยังไม่มีจอง — เซลส์ที่เดือนนี้ยังไม่มีใบจอง · เตรียมส่งมอบรายเซลส์',
   '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
-  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง',
+  '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติส่วนลด — ส่วนลดที่เซลส์ขอค้างอยู่',
   '• กำไรเดือนนี้ · ค่าใช้จ่ายเดือนนี้ · เงินเดือนรวมเดือนนี้ · ค่าการตลาดเดือนนี้ · ใบจองที่ข้อมูลไม่ครบ',
   '• ถามรายคน: "สรุปสมชาย" · "สมชายมีงานค้างอะไรบ้าง" · "ลูกค้าของสมชาย"',
   '• ถามย้อนหลัง: "ตุลาคมส่งมอบกี่คัน" · "ยอดจองตุลาคม" · "ยอดเดือนนี้เทียบปีที่แล้ว"',

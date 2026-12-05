@@ -8,7 +8,7 @@ import { escHtml } from '../../utils/escape.js'
 import { ackBookingId, ackFromNotice } from '../../utils/handoffNotice.js'
 export { ackBookingId }
 
-const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️', handoff: '📣' }
+const NOTIF_ICONS = { lead: '🧲', reminder: '⏰', system: '⚙️', finance: '💰', service: '🔧', warning: '⚠️', handoff: '📣', approval: '💰' }
 
 export async function openNotifPanel(anchorEl) {
   const existing = document.getElementById('notif-panel')
