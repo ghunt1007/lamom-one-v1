@@ -35,6 +35,7 @@ export default async function CommandCenterPage(container) {
   let pendingOnly = false
   let urgentOnly = false
   let approvals = []
+  let apprOldest = 0 // (v1.0.1825) วันที่ค้างนานสุด
   let agenda = null // (v1.0.1807) ตารางวันนี้ทั้งร้าน
   let apprData = {} // (v1.0.1803) เอกสารรออนุมัติจริง สำหรับอนุมัติในหน้านี้
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
@@ -75,11 +76,12 @@ export default async function CommandCenterPage(container) {
       // (v1.0.1786) ผู้จัดการ/เจ้าของ: 📥 รออนุมัติทุกเรื่อง (ส่วนลด/ลา/OT/เบิกเงิน/ค่าใช้จ่าย/คืนเงิน/เงินสดย่อย) — แหล่งไหนอ่านไม่ได้ข้ามไป
       if (['manager', 'owner', 'admin'].includes(getState('role') || getState('user')?.role)) {
         try {
-          const { APPROVAL_SOURCES, approvalCounts } = await import('../../utils/approvals.js')
+          const { APPROVAL_SOURCES, approvalCounts, oldestDays } = await import('../../utils/approvals.js')
           const f = companyScopeFilters()
           const got = await Promise.all(APPROVAL_SOURCES.map(src => listDocs(src.col, f, src.order, 'desc', 200).catch(() => [])))
           apprData = Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]]))
           approvals = approvalCounts(apprData)
+          apprOldest = oldestDays(approvals)
         } catch { approvals = []; apprData = {} }
       }
       prev = logs.length ? prevDeptCounts(logs, today) : null
@@ -188,7 +190,7 @@ export default async function CommandCenterPage(container) {
           </div>
         </div>
 
-        ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}<button class="btn btn-primary btn-sm" id="cc-appr-open" style="padding:2px 12px;font-size:0.76rem;margin-left:auto">✅ อนุมัติที่นี่</button></div>` : ''}
+        ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${apprOldest ? `<span style="font-size:0.72rem;color:var(--text-muted)">⏳ ค้างนานสุด ${apprOldest} วัน</span>` : ''}${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}<button class="btn btn-primary btn-sm" id="cc-appr-open" style="padding:2px 12px;font-size:0.76rem;margin-left:auto">✅ อนุมัติที่นี่</button></div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
