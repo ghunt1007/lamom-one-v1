@@ -451,11 +451,17 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [bks, comps] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 300).catch(() => [])])
     const complainedNames = new Set(comps.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean))
     res = oq.referAskAnswer(bks.filter(b => mine(b.salesName, b)), { today, complainedNames })
-  } else if (spec.kind === 'ccspeed' || spec.kind === 'ccdur' || spec.kind === 'ccdept' || spec.kind === 'ccrisk' || spec.kind === 'cchuddle' || spec.kind === 'ccday') {
+  } else if (spec.kind === 'ccspeed' || spec.kind === 'ccdur' || spec.kind === 'ccdept' || spec.kind === 'ccrisk' || spec.kind === 'cchuddle' || spec.kind === 'ccday' || spec.kind === 'ccurgent' || spec.kind === 'ccmine') {
     // (v1.0.1732) ศูนย์บัญชาการ: เวลารับเรื่อง/ระยะเวลาแต่ละช่วง คิดจากทั้งร้าน · งานค้างรายฝ่ายแสดงเฉพาะใบที่คนถามดูแล
     const cc = await import('./commandCenter.js')
     const bks = await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])
     if (spec.kind === 'ccspeed') res = { text: cc.ackSpeedText(bks) || '✋ 30 วันล่าสุดยังไม่มีการแจ้งฝ่ายจากศูนย์บัญชาการ — กด 📣 แจ้งฝ่าย ที่ใบจอง แล้วให้ฝ่ายกด ✋ รับเรื่อง ระบบจะจับเวลาให้เอง' }
+    else if (spec.kind === 'ccurgent') res = { text: cc.ccUrgentText(cc.commandRows(bks, { today, isMine: b => mine(b.salesName, b) })) || '✅ ตอนนี้ไม่มีงานด่วนค้าง — ตั้งด่วนได้ที่ปุ่ม 🔥 ในใบจอง' }
+    else if (spec.kind === 'ccmine') {
+      const { getState } = await import('../core/store.js')
+      const u = getState('user') || {}
+      res = { text: cc.mySentText(bks, { uid: u.uid || u.id || '', names: [u.displayName, String(u.displayName || '').split(/\s+/)[0]] }) || '📣 7 วันนี้คุณยังไม่ได้แจ้งฝ่ายเรื่องไหน — กด 📣 แจ้งฝ่าย ที่ใบจองเพื่อส่งงานต่อ' }
+    }
     else if (spec.kind === 'ccday') res = { text: cc.ccDayText(bks, today) || '🛰️ วันนี้ยังไม่มีการแจ้งฝ่าย/รับเรื่องเลย — กด 📣 แจ้งฝ่าย ที่ใบจองเพื่อเริ่ม' }
     else if (spec.kind === 'cchuddle') { const t = cc.morningHuddleText(bks.filter(b => mine(b.salesName, b)), today); res = { text: t, copy: t } }
     else if (spec.kind === 'ccrisk') res = { text: cc.deliveryRiskText(cc.deliveryRisks(cc.commandRows(bks, { today, isMine: b => mine(b.salesName, b) }), today)) || '✅ รถที่นัดส่งมอบใน 3 วันนี้ ขั้นก่อนส่งมอบครบทุกคัน (หรือยังไม่มีนัด)' }

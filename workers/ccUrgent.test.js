@@ -64,3 +64,13 @@ describe('LINE urgent (v1.0.1740)', () => {
     expect(await lineUrgent({ FIREBASE_PROJECT_ID: 'p' }, 'tok', { bookingNo: 'BK1000', on: false }, { isOwner: false, name: 'เอ' })).toMatch(/^ยกเลิกงานด่วน BK1000/)
   })
 })
+
+import { parseLineCommand as plc1779 } from './daily-report.js'
+describe('v1.0.1779 LINE ถามงานด่วน/เรื่องที่ฉันแจ้ง', () => {
+  it('route', () => {
+    expect(plc1779('มีงานด่วนไหม')).toEqual({ type: 'ccstat', what: 'ccurgent' })
+    expect(plc1779('เรื่องที่ฉันแจ้งไปรับยัง')).toEqual({ type: 'ccstat', what: 'ccmine' })
+    expect(plc1779('ฝ่ายไหนช้าสุด')).toEqual({ type: 'ccstat', what: 'ccspeed' })
+    expect(plc1779('ด่วน BK-1028 ลูกค้ารอ').type).toBe('urgent')
+  })
+})
