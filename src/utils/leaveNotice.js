@@ -112,3 +112,20 @@ export function parseOtRequest(t = '', today = '') {
   if (!date || !(hours >= 0.5 && hours <= 8) || Math.round(hours * 2) !== hours * 2) return null
   return { date, hours, reason: String(m[3] || '').trim().slice(0, 200) || 'แจ้งทาง LINE' }
 }
+
+// (v1.0.1827) ขอเบิกค่าใช้จ่ายทาง LINE: "ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า" · "ขอเบิก ค่าอาหาร 350" · "ขอเบิก 200 ค่าจอดรถ"
+const CLAIM_WORDS = [[/^(?:น้ำมัน|ค่าน้ำมัน)/, 'fuel'], [/^(?:ค่า)?(?:อาหาร|ข้าว)/, 'meals'], [/^(?:ค่า)?(?:เดินทาง|แท็กซี่|รถ(?:ไฟ|ทัวร์|เมล์)|ทางด่วน|จอดรถ|วิน)/, 'transport'], [/^(?:ค่า)?โทรศัพท์/, 'phone'], [/^(?:ค่า)?ที่พัก/, 'accom'], [/^(?:ค่า)?การตลาด/, 'marketing'], [/^(?:ค่า)?เครื่องเขียน/, 'office']]
+export const CLAIM_LABEL = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอาหาร', transport: 'ค่าเดินทาง', phone: 'ค่าโทรศัพท์', accom: 'ค่าที่พัก', marketing: 'ค่าการตลาด', office: 'ค่าเครื่องเขียน', other: 'ค่าใช้จ่ายอื่นๆ' }
+export function parseClaimRequest(t = '') {
+  const s = String(t).trim()
+  if (!/^ขอเบิก/.test(s) || /^ขอเบิกเงิน(?:ล่วงหน้า|เดือน)/.test(s)) return null
+  const rest = s.replace(/^ขอเบิก\s*/, '')
+  let m = /^\d/.test(rest) ? null : rest.match(/^(\S[^\d]{0,30}?)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:บาท|฿)?\s*(.*)$/)
+  let what = m ? m[1].trim() : '', amt = m ? m[2] : '', desc = m ? m[3] : ''
+  if (!m) { m = rest.match(/^([\d,]+(?:\.\d{1,2})?)\s*(?:บาท|฿)?\s*(.+)$/); if (!m) return null; amt = m[1]; what = m[2].trim(); desc = '' }
+  const amount = Number(String(amt).replace(/,/g, ''))
+  if (!(amount > 0) || amount > 20000) return null
+  const cat = (CLAIM_WORDS.find(([re]) => re.test(what)) || [, 'other'])[1]
+  const text = [what, desc].map(x => String(x || '').trim()).filter(Boolean).join(' ').slice(0, 200)
+  return { cat, amount, desc: text || CLAIM_LABEL[cat] }
+}

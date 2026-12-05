@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice } from '../src/utils/leaveNotice.js'
+import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -1334,6 +1334,12 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
       } else otherMessage = true
+    } else if (cmd.type === 'claimreq') {
+      // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE (≤ ฿20,000) → expense_claims รออนุมัติ แจ้งการเงิน/HR/ผู้จัดการ
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try { reply = await lineRequestClaim(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งเบิกไม่สำเร็จ ลองใหม่ หรือเบิกในแอป (หน้า เบิกค่าใช้จ่าย)' }
+      } else otherMessage = true
     } else if (cmd.type === 'otreq') {
       // (v1.0.1824) ขอ OT จาก LINE — ต้องมีชื่อในทะเบียนพนักงาน (ใช้เงินเดือนคิดค่าแรงต่อชม.เหมือนหน้า OT)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1499,6 +1505,8 @@ export function parseLineCommand(text) {
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
   // (v1.0.1823) ใบลา/วันลาของฉัน
   if (isMyLeaveQuestion(t)) return { type: 'myleave' }
+  // (v1.0.1827) ขอเบิกค่าใช้จ่ายทาง LINE
+  { const r = t.length <= 160 ? parseClaimRequest(t) : null; if (r) return { type: 'claimreq', ...r } }
   // (v1.0.1824) ขอ OT ทาง LINE
   { const r = t.length <= 160 ? parseOtRequest(t, todayBangkok()) : null; if (r) return { type: 'otreq', ...r } }
   // (v1.0.1822) พนักงานขอลาทาง LINE
@@ -3208,6 +3216,7 @@ export const LINE_HELP_TEXT = [
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
+  '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
   '• ขอ OT วันนี้ 2 ชม. เคลียร์งาน — ⏱ ขอ OT จาก LINE (HR/ผู้จัดการได้แจ้งพร้อมรหัสอนุมัติ)',
   '• ขอลาป่วย วันนี้ ไม่สบาย / ขอลาพักร้อน 20/12 ถึง 22/12 — 🏖 ยื่นใบลาจาก LINE · ใบลาของฉัน / เหลือวันลากี่วัน — ดูวันลาปีนี้',
   '• ขอส่วนลด สมชาย S07 30000 — 💰 เซลส์ขออนุมัติส่วนลดจาก LINE (ราคา List จากแคตตาล็อก) ผู้จัดการ/เจ้าของได้แจ้งพร้อมรหัสอนุมัติ',
@@ -3499,6 +3508,41 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].filter(Boolean).join('\n')).catch(() => null)
   } catch {}
   return `${msg.title} แล้ว${msg.names.length ? ' — แจ้งให้แล้ว' : ''}`
+}
+
+// (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE → expense_claims (pending) เหมือนหน้า เบิกค่าใช้จ่าย · แจ้งการเงิน/HR/ผู้จัดการ พร้อมรหัส
+async function lineRequestClaim(env, accessToken, cmd, name) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const [staff, users] = await Promise.all([
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+  ])
+  const key = notifyNorm(name)
+  const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
+  const staffName = st ? [st.firstName, st.lastName].filter(Boolean).join(' ').trim() || name : name
+  const companyId = staffCompanyFor(staff, name)
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  const rec = { staffName, dept: 'other', cat: cmd.cat, desc: cmd.desc, amount: cmd.amount, date: todayBangkok(), status: 'pending', approvedBy: null, paidDate: null, receipt: false, byUid: st?.uid || '', via: 'line', ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }
+  const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+  const res = await fetch(`${base}/expense_claims?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
+  if (!res.ok) return '⚠️ ส่งเบิกไม่สำเร็จ ลองใหม่ หรือเบิกในแอป (หน้า เบิกค่าใช้จ่าย)'
+  const amt = '฿' + cmd.amount.toLocaleString('en-US')
+  const msg = requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${amt}`, staff: staffName, link: '/hr/expense', detail: cmd.desc })
+  const code = leaveCode(id)
+  try {
+    const nowIso = new Date().toISOString()
+    const uids = notifyTargets(users, staff, { roles: ['finance', 'hr', 'manager'], names: [] }, st?.uid || '')
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'finance', title: msg.title, body: msg.body, link: msg.link, apprRef: 'expense_claims/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
+      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      const sent = new Set()
+      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+    }
+  } catch {}
+  return `📤 ส่งเบิกแล้ว: ${staffName} · ${CLAIM_LABEL[cmd.cat] || 'ค่าใช้จ่าย'} ${amt}${cmd.desc ? ` (${cmd.desc})` : ''}\nมีใบเสร็จ → ส่งให้การเงิน หรือแนบในแอปหน้า เบิกค่าใช้จ่าย · อนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
 // (v1.0.1824) ขอ OT จาก LINE → overtime_records (pending) เหมือนหน้า OT · แจ้ง HR/ผู้จัดการ (ในแอป + LINE) พร้อมรหัส
