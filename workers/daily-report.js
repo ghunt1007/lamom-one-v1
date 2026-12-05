@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { leaveNotice, leaveCode, pendingLeaveText } from '../src/utils/leaveNotice.js'
+import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -1334,6 +1334,12 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
       } else otherMessage = true
+    } else if (cmd.type === 'leavereq') {
+      // (v1.0.1822) คนที่ลงทะเบียน LINE: ยื่นใบลาเหมือนหน้า ลางาน ในแอป → HR/ผู้จัดการได้แจ้ง (ในแอป + LINE) · เจ้าของได้รหัสอนุมัติ
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try { reply = await lineRequestLeave(env, accessToken, cmd, me.name) } catch { reply = '⚠️ ส่งใบลาไม่สำเร็จ ลองใหม่ หรือยื่นในแอป (หน้า ลางาน)' }
+      } else otherMessage = true
     } else if (cmd.type === 'discreq') {
       // (v1.0.1821) เซลส์ที่ลงทะเบียน: สร้างคำขอส่วนลด (ราคา List จากแคตตาล็อก) → แจ้งผู้จัดการ/เจ้าของ (ในแอป + LINE) พร้อมรหัสอนุมัติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1470,6 +1476,8 @@ export function parseLineCommand(text) {
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
+  // (v1.0.1822) พนักงานขอลาทาง LINE
+  { const r = t.length <= 160 ? parseLeaveRequest(t, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -3464,6 +3472,41 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].filter(Boolean).join('\n')).catch(() => null)
   } catch {}
   return `${msg.title} แล้ว${msg.names.length ? ' — แจ้งให้แล้ว' : ''}`
+}
+
+// (v1.0.1822) ยื่นใบลาจาก LINE — ชื่อพนักงานตามทะเบียน (ถ้าหาเจอ) ไม่งั้นใช้ชื่อที่ลงทะเบียน LINE
+async function lineRequestLeave(env, accessToken, cmd, name) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const [staff, users] = await Promise.all([
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+  ])
+  const key = notifyNorm(name)
+  const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
+  const staffName = st ? [st.firstName, st.lastName].filter(Boolean).join(' ').trim() || name : name
+  const companyId = staffCompanyFor(staff, name)
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  const rec = { staff: staffName, type: cmd.leaveType, from: cmd.from, to: cmd.to, days: cmd.days, reason: cmd.reason, status: 'pending', approvedBy: null, byUid: st?.uid || '', via: 'line', ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }
+  const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+  const res = await fetch(`${base}/leave_requests?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
+  if (!res.ok) return '⚠️ ส่งใบลาไม่สำเร็จ ลองใหม่ หรือยื่นในแอป (หน้า ลางาน)'
+  const msg = leaveNotice(rec)
+  const code = leaveCode(id)
+  try {
+    const nowIso = new Date().toISOString()
+    const uids = notifyTargets(users, staff, { roles: ['hr', 'manager'], names: [] }, st?.uid || '')
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'hr', title: msg.title, body: msg.body, link: msg.link, apprRef: 'leave_requests/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
+      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      const sent = new Set()
+      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+    }
+  } catch {}
+  const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
+  return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน)\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
 // (v1.0.1821) สร้างคำขอส่วนลดจาก LINE แล้วแจ้งผู้จัดการ (ในแอป + LINE) · เจ้าของได้รหัสไว้ตอบ "อนุมัติ รหัส"

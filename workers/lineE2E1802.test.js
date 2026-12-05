@@ -82,3 +82,16 @@ describe('LINE ขอส่วนลด (v1.0.1821)', () => {
     expect(calls.some(c => c.url.endsWith(':commit') && JSON.stringify(c.body).includes('apprRef'))).toBe(true)
   })
 })
+
+describe('LINE ขอลา (v1.0.1822)', () => {
+  it('registered staff files a leave request', async () => {
+    mock({ staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7') }]], users: [['h1', { role: S('hr'), displayName: S('HR') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/leave_requests?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    const r = await say('ขอลาป่วย วันนี้ ไม่สบาย', 'SELLER')
+    expect(r).toContain('📤 ยื่นใบลาแล้ว: สมศรี ใจดี · ลาป่วย')
+    const post = calls.find(c => c.url.includes('/leave_requests?documentId='))
+    expect(post.body.fields.byUid.stringValue).toBe('u7')
+    expect(post.body.fields.status.stringValue).toBe('pending')
+  })
+})

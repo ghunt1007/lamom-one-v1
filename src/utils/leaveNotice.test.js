@@ -42,3 +42,17 @@ describe('requestNotice type/roles (v1.0.1801)', () => {
     expect(requestNotice({ what: 'OT' }).roles).toEqual(['hr', 'manager'])
   })
 })
+
+import { parseLeaveRequest } from './leaveNotice.js'
+describe('parseLeaveRequest (v1.0.1822)', () => {
+  const T = '2026-12-06'
+  it('parses LINE leave requests', () => {
+    expect(parseLeaveRequest('ขอลาป่วย วันนี้ ไม่สบาย', T)).toEqual({ type: 'sick', from: T, to: T, days: 1, reason: 'ไม่สบาย' })
+    expect(parseLeaveRequest('ขอลากิจ พรุ่งนี้', T)).toEqual({ type: 'personal', from: '2026-12-07', to: '2026-12-07', days: 1, reason: 'แจ้งทาง LINE' })
+    expect(parseLeaveRequest('ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว', T)).toMatchObject({ type: 'annual', from: '2026-12-20', to: '2026-12-22', days: 3 })
+    expect(parseLeaveRequest('ขอลา 5/1/2570', T)).toMatchObject({ from: '2027-01-05' })
+    expect(parseLeaveRequest('ขอลา 5/1', T)).toMatchObject({ from: '2027-01-05' })
+    expect(parseLeaveRequest('ขอลา 22/12 ถึง 20/12', T)).toBe(null)
+    expect(parseLeaveRequest('ขออนุมัติลา', T)).toBe(null)
+  })
+})
