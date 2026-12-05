@@ -23,6 +23,9 @@ const CLAIM_CATS = {
   other:      { label: '📋 อื่นๆ', color: 'primary' },
 }
 
+// (v1.0.1849) อนุมัติ/ปฏิเสธได้เฉพาะ HR/ผู้จัดการ/เจ้าของ/แอดมิน (ตามกฎฐานข้อมูล) และไม่ใช่ใบของตัวเอง
+const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
+const canApprove = staffName => APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '') && String(staffName || '').trim() !== String(myName() || '').trim()
 const CLAIM_STATUS = {
   pending:  { label: 'รออนุมัติ', color: 'warning' },
   approved: { label: 'อนุมัติแล้ว', color: 'success' },
@@ -182,7 +185,7 @@ export default async function ExpenseClaimsPage(container) {
                 <td><span class="badge badge-${st.color}">${st.label}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">
-                    ${c.status === 'pending' ? `<button class="btn btn-xs btn-success approve-btn" data-id="${c.id}">อนุมัติ</button><button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">ปฏิเสธ</button>` : ''}
+                    ${c.status === 'pending' && canApprove(c.staffName) ? `<button class="btn btn-xs btn-success approve-btn" data-id="${c.id}">อนุมัติ</button><button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">ปฏิเสธ</button>` : ''}
                     ${c.status === 'approved' ? `<button class="btn btn-xs btn-primary pay-claim-btn" data-id="${c.id}">จ่าย</button>` : ''}
                     <button class="btn btn-xs btn-ghost del-claim-btn" data-id="${c.id}" title="ลบ">🗑️</button>
                   </div>
