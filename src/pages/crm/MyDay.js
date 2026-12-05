@@ -40,6 +40,7 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { quoteDueToday } from '../../utils/quoteQuestions.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
+import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
 
@@ -65,6 +66,7 @@ export default async function MyDayPage(container) {
   let events = []
   let quotes = []
   let speedHint = ''
+  let myReqData = {}
   let readyCars = null // (v1.0.1242) รถว่างในสต็อก — จับคู่กับลูกค้าที่จองรอ
 
   container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
@@ -104,6 +106,15 @@ export default async function MyDayPage(container) {
     try { quotes = (await listDocs('quotations', f, 'createdDate', 'desc', 500)).filter(q => !q.deleted) } catch { quotes = [] }
     try { readyCars = await listDocs('vehicles', f, 'arrivedAt', 'desc', 1000) } catch { readyCars = null }
     try { staff = staffChoices(await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000)) } catch { staff = [] }
+    // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
+    try {
+      const [lv, ex, dc] = await Promise.all([
+        listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []),
+        listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []),
+        listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []),
+      ])
+      myReqData = { leave: lv, expense: ex, discount: dc }
+    } catch { myReqData = {} }
     // ลงทะเบียนรับงานทาง LINE แล้วหรือยัง (ทัก LINE OA พิมพ์ "ลงทะเบียน ชื่อ") — โหลดไม่ได้ = ไม่แสดงคำแนะนำ
     try {
       const regs = await listDocs('line_sales_targets', [], 'registeredAt', 'desc', 500)
@@ -277,6 +288,21 @@ export default async function MyDayPage(container) {
     </div>`
   }
 
+  // (v1.0.1840) 📨 คำขอของฉัน: รออนุมัติ + ผลที่เพิ่งออก 3 วัน (ไม่ต้องเปิดหลายหน้าไปดูเอง)
+  function myRequestsCard(today) {
+    let list = []
+    try { list = myRecentRequests(myReqData, [me.displayName], today) } catch { return '' }
+    if (!list.length) return ''
+    const np = list.filter(x => x.pend).length
+    const lab = x => x.pend ? `⏳ รออนุมัติ${waitLabel(x.at) && waitLabel(x.at) !== 'เพิ่งยื่น' ? ' · ' + waitLabel(x.at) : ''}` : x.status === 'approved' ? '✅ อนุมัติแล้ว' : x.status === 'paid' ? '💸 จ่ายแล้ว' : '❌ ไม่อนุมัติ'
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${np ? 'warning' : 'success'})">
+      <div style="font-weight:700;margin-bottom:6px">📨 คำขอของฉัน${np ? ` <span style="color:var(--warning)">· รออนุมัติ ${np}</span>` : ' · มีผลแล้ว'}</div>
+      ${list.slice(0, 5).map(x => `<div class="md-myreq" data-path="${escHtml(x.path)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);font-size:0.82rem;overflow-wrap:anywhere">${x.icon} ${escHtml(x.what)} <span style="font-size:0.74rem;color:var(--${x.pend ? 'warning' : x.status === 'rejected' ? 'danger' : 'success'})">— ${lab(x)}</span></div>`).join('')}
+      ${list.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${list.length - 5} เรื่อง</div>` : ''}
+      ${np ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">ถอนคำขอทาง LINE: พิมพ์ "คำขอของฉัน" แล้ว "ยกเลิกคำขอ รหัส"</div>` : ''}
+    </div>`
+  }
+
   function focusCard(d) {
     const top = topPriorities(d, 3)
     if (!top.length) return ''
@@ -429,6 +455,7 @@ export default async function MyDayPage(container) {
         ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
         ${deptQueueCard(today)}
         ${sentHandoffCard()}
+        ${myRequestsCard(today)}
         ${focusCard(d)}
         ${teamCard(today)}
         ${goalCard(today)}
@@ -547,6 +574,7 @@ export default async function MyDayPage(container) {
       try { if (b && await ackHandoff(b)) render(); else btn.disabled = false } catch { btn.disabled = false }
     }))
     container.querySelectorAll('.md-ccrow').forEach(r => r.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(r.dataset.id))))
+    container.querySelectorAll('.md-myreq').forEach(r => r.addEventListener('click', () => navigate(r.dataset.path)))
     container.querySelector('#md-card')?.addEventListener('click', async () => {
       const [{ openQrModal }, { sellerCardUrl }] = await Promise.all([import('../../utils/qrModal.js'), import('../../utils/publicLinks.js')])
       openQrModal({ title: 'QR ของ ' + me.displayName, url: sellerCardUrl(me.uid, me.displayName), filename: 'QR-' + me.displayName,

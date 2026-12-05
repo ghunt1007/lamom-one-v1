@@ -190,6 +190,27 @@ export function myRequestLabel(key, d = {}) {
   const src = APPROVAL_SOURCES.find(s => s.key === key)
   return `${src?.icon || '📨'} ${f ? f(d) : 'คำขอ'}`
 }
+// (v1.0.1840) การ์ด "📨 คำขอของฉัน" ในหน้า งานของฉันวันนี้: ที่ยังรอ + ที่มีผลใน N วันล่าสุด (นับจาก updatedAt)
+export function myRecentRequests(data = {}, names = [], today = '', { days = 3 } = {}) {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const keys = new Set((names || []).map(k).filter(Boolean))
+  if (!keys.size) return []
+  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const out = []
+  for (const src of APPROVAL_SOURCES) {
+    const who = MY_WHO[src.key], what = MY_WHAT[src.key] || APPROVAL_DETAIL[src.key]?.what
+    if (!who || !what) continue
+    for (const d of data[src.key] || []) {
+      if (!d || d.deleted || !keys.has(k(who(d)))) continue
+      const pend = d.status === 'pending'
+      const at = String(d.updatedAt || requestedAt(d) || '')
+      if (!pend && (!from || !at || at.slice(0, 10) < from)) continue
+      if (!pend && !['approved', 'rejected', 'paid'].includes(d.status)) continue
+      out.push({ key: src.key, icon: src.icon, path: src.path, what: what(d), pend, status: d.status, at: requestedAt(d), code: apprCode(d.id), id: d.id })
+    }
+  }
+  return out.sort((a, b) => (b.pend - a.pend) || String(b.at).localeCompare(String(a.at)))
+}
 export function myRequestsText(data = {}, names = [], today = '', { days = 30, max = 10 } = {}) {
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const keys = new Set((names || []).map(k).filter(Boolean))
