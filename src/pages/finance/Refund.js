@@ -289,8 +289,8 @@ export default async function RefundPage(container) {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         try {
-          await createDoc('refund_requests', { customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId(), requestedBy: myName(), byUid: getState('user')?.uid || '' })
-          notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `${type} ${formatCurrency(amount)}`, staff: myName(), link: '/finance/refund', detail: `ลูกค้า ${cust} · ${reason}` })).catch(() => {})
+          const newId = await createDoc('refund_requests', { customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId(), requestedBy: myName(), byUid: getState('user')?.uid || '' })
+          notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `${type} ${formatCurrency(amount)}`, staff: myName(), link: '/finance/refund', detail: `ลูกค้า ${cust} · ${reason}` }), apprRef: newId ? 'refund_requests/' + newId : '' }).catch(() => {})
           showToast('📤 ยื่นขอคืนเงิน ' + formatCurrency(amount) + ' แล้ว','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }

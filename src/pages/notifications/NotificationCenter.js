@@ -4,7 +4,7 @@ import { notifFilters, mineOrGeneral } from '../../utils/notifScope.js'
 import { timeAgo } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
-import { ackBookingId, ackFromNotice } from '../../utils/handoffNotice.js'
+import { ackBookingId, ackFromNotice, apprRefFor, decideFromNotice } from '../../utils/handoffNotice.js'
 
 const NOTIF_TYPES = {
   lead:       { icon: '🧲', color: 'accent', label: 'Lead ใหม่' },
@@ -130,6 +130,16 @@ export default async function NotificationCenterPage(container) {
       e.stopPropagation(); btn.disabled = true
       try { const t = await ackFromNotice(btn.dataset.bid); if (t) btn.textContent = t; else btn.disabled = false } catch { btn.disabled = false }
     }))
+
+  // (v1.0.1813) ✅/❌ จากแจ้งเตือนคำขอ
+  document.querySelectorAll('.notif-appr').forEach(btn => btn.addEventListener('click', async e => {
+    e.stopPropagation()
+    const wrap = btn.closest('.notif-appr-wrap'); wrap?.querySelectorAll('button').forEach(b => { b.disabled = true })
+    const [col, id] = String(btn.dataset.ref).split('/')
+    let t = ''; try { t = await decideFromNotice(col, id, btn.dataset.ok === '1') } catch { t = '' }
+    if (t && wrap) wrap.innerHTML = `<span style="font-size:0.78rem;font-weight:600">${t}</span>`
+    else wrap?.querySelectorAll('button').forEach(b => { b.disabled = false })
+  }))
     document.querySelectorAll('.notif-dismiss').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation()
@@ -161,6 +171,7 @@ export default async function NotificationCenterPage(container) {
               <div style="font-weight:${n.read?'400':'700'};font-size:0.88rem;margin-bottom:2px">${escHtml(n.title)}</div>
               <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4;white-space:pre-line;overflow-wrap:anywhere">${escHtml(n.body)}</div>
               ${ackBookingId(n) ? `<button class="btn btn-secondary btn-xs notif-ack" data-bid="${escHtml(ackBookingId(n))}" style="margin-top:6px">✋ รับเรื่อง</button>` : ''}
+            ${apprRefFor(n) ? `<span class="notif-appr-wrap" style="display:inline-flex;gap:6px;margin-top:6px"><button class="btn btn-success btn-xs notif-appr" data-ref="${escHtml(n.apprRef)}" data-ok="1">✅ อนุมัติ</button><button class="btn btn-ghost btn-xs notif-appr" data-ref="${escHtml(n.apprRef)}" data-ok="0" style="color:var(--danger)">❌ ไม่อนุมัติ</button></span>` : ''}
             </div>
             ${!n.read ? '<div class="unread-dot" style="width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:4px"></div>' : ''}
           </div>

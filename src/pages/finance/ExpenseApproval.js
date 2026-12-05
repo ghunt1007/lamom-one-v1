@@ -219,7 +219,7 @@ export default async function ExpenseApprovalPage(container) {
         if (!title) { showToast('❗ กรุณากรอกรายละเอียด', 'error'); return false }
         if (amount <= 0) { showToast('❗ กรุณากรอกจำนวนเงิน', 'error'); return false }
         try {
-          await createDoc('expense_approvals', {
+          const newId = await createDoc('expense_approvals', {
             title,
             cat: document.getElementById('ef-cat')?.value||'other', amount,
             status: 'pending', submittedBy: myName(), dept: 'ทั่วไป',
@@ -227,7 +227,7 @@ export default async function ExpenseApprovalPage(container) {
             notes: document.getElementById('ef-notes')?.value||'',
             companyId: myEffectiveCompanyId(), byUid: getState('user')?.uid || '',
           })
-          notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `อนุมัติค่าใช้จ่าย ${formatCurrency(amount)}`, staff: myName(), link: '/finance/expenses', detail: title })).catch(() => {})
+          notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `อนุมัติค่าใช้จ่าย ${formatCurrency(amount)}`, staff: myName(), link: '/finance/expenses', detail: title }), apprRef: newId ? 'expense_approvals/' + newId : '' }).catch(() => {})
           showToast('✅ ยื่นค่าใช้จ่ายแล้ว!', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

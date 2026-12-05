@@ -25,10 +25,10 @@ export function teamNotifyPlan({ roles = [], names = [], uids = [] } = {}, myUid
   return { direct, roles: r, names: n, callWorker: r.length > 0 || n.length > 0 }
 }
 
-export async function notifyTeam({ type = 'system', title, body = '', link = '', roles = [], names = [], uids = [] }) {
+export async function notifyTeam({ type = 'system', title, body = '', link = '', roles = [], names = [], uids = [], apprRef = '' }) {
   const me = getState('user')
   const role = getState('role') || me?.role
-  const base = { type, title, body, read: false, link, createdAt: new Date().toISOString() }
+  const base = { type, title, body, read: false, link, createdAt: new Date().toISOString(), ...(apprRef ? { apprRef } : {}) }
   const plan = teamNotifyPlan({ roles, names, uids }, me?.uid)
   try {
     await createDoc('notifications', base)

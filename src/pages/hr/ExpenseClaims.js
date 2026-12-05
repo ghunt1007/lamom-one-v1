@@ -254,7 +254,7 @@ export default async function ExpenseClaimsPage(container) {
       const btn = e.currentTarget
       btn.disabled = true
       try {
-        await createDoc('expense_claims', {
+        const newId = await createDoc('expense_claims', {
           staffName, dept: 'other',
           cat: el.querySelector('#ex-cat').value,
           desc, amount, date: el.querySelector('#ex-date').value,
@@ -262,7 +262,7 @@ export default async function ExpenseClaimsPage(container) {
           receipt: el.querySelector('#ex-receipt').value === '1',
           companyId: myEffectiveCompanyId(),
         })
-        notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${formatCurrency(amount)}`, staff: staffName, link: '/hr/expense', detail: desc })).catch(() => {})
+        notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${formatCurrency(amount)}`, staff: staffName, link: '/hr/expense', detail: desc }), apprRef: newId ? 'expense_claims/' + newId : '' }).catch(() => {})
         showToast('📩 ยื่นเบิกแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

@@ -167,9 +167,9 @@ export default async function PettyCashPage(container) {
           if (!desc || amount <= 0) { showToast('❗ กรอกรายการและจำนวนเงิน', 'error'); return false }
           if (amount > balance()) { showToast('❗ เงินสดย่อยไม่พอ', 'error'); return false }
           try {
-            await createDoc('petty_cash', { type:'out', cat:document.getElementById('pt-cat')?.value||'other', amount, desc, by:document.getElementById('pt-by')?.value||'—', time:new Date().toISOString(), receipt:document.getElementById('pt-receipt')?.checked||false, status:'pending', companyId: myEffectiveCompanyId() })
+            const newId = await createDoc('petty_cash', { type:'out', cat:document.getElementById('pt-cat')?.value||'other', amount, desc, by:document.getElementById('pt-by')?.value||'—', time:new Date().toISOString(), receipt:document.getElementById('pt-receipt')?.checked||false, status:'pending', companyId: myEffectiveCompanyId() })
             // (v1.0.1798) แจ้งการเงิน/ผู้จัดการทันที
-            notifyTeam({ ...requestNotice({ what: `เบิกเงินสดย่อย ${formatCurrency(amount)}`, staff: document.getElementById('pt-by')?.value || '', link: '/finance/petty-cash', detail: desc }), roles: ['finance', 'manager'] }).catch(() => {})
+            notifyTeam({ ...requestNotice({ what: `เบิกเงินสดย่อย ${formatCurrency(amount)}`, staff: document.getElementById('pt-by')?.value || '', link: '/finance/petty-cash', detail: desc }), roles: ['finance', 'manager'], apprRef: newId ? 'petty_cash/' + newId : '' }).catch(() => {})
             showToast(`📝 ส่งคำขอเบิก ${formatCurrency(amount)} รออนุมัติแล้ว`, 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

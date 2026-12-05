@@ -221,8 +221,8 @@ export default async function StaffLoanPage(container) {
           if (amount > maxAmount) { showToast(`❗ เกินวงเงิน — ${LOAN_TYPES[type].label} สูงสุด ${formatCurrency(maxAmount)}`, 'error'); return false }
           const installments = type === 'advance' ? 1 : type === 'emergency' ? 6 : 12
           try {
-            await createDoc('staff_loans', { staff: staffName, salary, type, amount, installments, paidInstallments: 0, status: 'pending', date: addDays(0), reason: document.getElementById('ln-reason')?.value || '—', byUid: getState('user')?.uid || '', companyId: myEffectiveCompanyId() })
-            notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(amount)} (${installments} งวด)`, staff: staffName, link: '/hr/loans', detail: document.getElementById('ln-reason')?.value || '' })).catch(() => {})
+            const newId = await createDoc('staff_loans', { staff: staffName, salary, type, amount, installments, paidInstallments: 0, status: 'pending', date: addDays(0), reason: document.getElementById('ln-reason')?.value || '—', byUid: getState('user')?.uid || '', companyId: myEffectiveCompanyId() })
+            notifyTeam({ ...requestNotice({ what: `เบิกเงิน ${formatCurrency(amount)} (${installments} งวด)`, staff: staffName, link: '/hr/loans', detail: document.getElementById('ln-reason')?.value || '' }), apprRef: newId ? 'staff_loans/' + newId : '' }).catch(() => {})
             showToast('✅ ยื่นคำขอแล้ว — รอผู้จัดการอนุมัติ', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
