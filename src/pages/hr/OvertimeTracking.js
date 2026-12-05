@@ -32,7 +32,8 @@ const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 // (ฐานคำนวณมาตรฐานที่ใช้แปลงเงินเดือนเป็นค่าแรงรายวัน/รายชั่วโมงทั่วไป)
 // ต้องเป็น HR/การเงิน/ผู้จัดการขึ้นไปเท่านั้นถึงบันทึก OT ใหม่ได้ (เดิมไม่มีการจำกัดสิทธิ์เลย) เพราะต้อง
 // อ่านเงินเดือนจริงมาคำนวณ — ตรงกับสิทธิ์อ่าน staff_salaries ที่จำกัดไว้แล้วที่ระดับ Firestore Rules
-const OT_MANAGE_ROLES = ['owner', 'admin', 'manager', 'hr', 'finance']
+// (v1.0.1851) firestore.rules: overtime_records อ่าน/แก้ได้เฉพาะ HR/ผู้จัดการ/เจ้าของ/แอดมิน — การเงินกดอนุมัติแล้วบันทึกไม่ได้
+const OT_MANAGE_ROLES = ['owner', 'admin', 'manager', 'hr']
 function hourlyRateFromSalary(salary) { return Math.round((Number(salary) || 0) / 30 / 8) }
 
 function otPay(o) { return Math.round(o.hours * o.hourlyRate * OT_RATE) }
