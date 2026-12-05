@@ -285,7 +285,7 @@ async function leadTools(env, token) {
     salesTargets: () => runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']),
     ownerTarget: async () => env.LINE_TARGET_ID || await readLineTarget(env, token),
     pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? async (to, text) => {
-      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: [{ type: 'text', text }] }) })
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }) })
       return res.ok
     } : null,
     notify: body => handleNotify(body, { uid: '', projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a), getAccessToken: async () => token, runQuery: (tok, c, f) => runQuery(env, tok, c, null, null, 1000, f) }),
@@ -3241,7 +3241,7 @@ async function sendLineTarget(env, accessToken, text) {
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to: targetId, messages: [{ type: 'text', text }] }),
+    body: JSON.stringify({ to: targetId, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }),
   })
   if (res.ok) return { configured: true, sent: true }
   const data = await res.json().catch(() => ({}))
@@ -4506,7 +4506,8 @@ async function pushLine(env, to, text) {
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to, messages: [{ type: 'text', text }] }),
+    // (v1.0.1845) ยาวเกิน 5,000 ตัวอักษร → หลายข้อความในคำขอเดียว (ไม่ถูกปฏิเสธทั้งก้อน)
+    body: JSON.stringify({ to, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }),
   }).catch(() => null)
   if (res?.ok) return { sent: true }
   const data = res ? await res.json().catch(() => ({})) : {}
