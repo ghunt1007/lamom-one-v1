@@ -22,3 +22,49 @@ export function approvalsText(counts = [], appUrl = '') {
   const u = String(appUrl || '').replace(/\/$/, '')
   return [`📥 รออนุมัติ ${total} รายการ`, ...counts.map(c => `• ${c.icon} ${c.label} ${c.n}${u ? ` — ${u}${c.path}` : ''}`)].join('\n')
 }
+
+// (v1.0.1802) เรื่องรออนุมัติอื่นๆ (คืนเงิน/OT/เบิกเงิน/เบิกค่าใช้จ่าย/ขออนุมัติค่าใช้จ่าย/เงินสดย่อย) พร้อมรหัสสั้น
+// ให้เจ้าของตอบ "อนุมัติ รหัส" / "ไม่อนุมัติ รหัส" ใน LINE ได้เหมือนส่วนลดและใบลา — ในแอปทุกหน้านี้อนุมัติแค่เปลี่ยน status
+const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+const baht = n => '฿' + (Number(n) || 0).toLocaleString('en-US')
+export const apprCode = id => String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase()
+export const APPROVAL_DETAIL = {
+  refund: { fields: ['customer', 'type', 'amount', 'requestedBy', 'byUid'], who: d => d.requestedBy, what: d => `${d.type || 'คืนเงิน'} ${baht(d.amount)}`, detail: d => `ลูกค้า ${d.customer || '-'}`, ntype: 'finance' },
+  ot: { fields: ['staff', 'hours', 'date'], who: d => d.staff, what: d => `OT ${Number(d.hours) || 0} ชม.${d.date ? ' ' + dmy(d.date) : ''}`, detail: () => '', ntype: 'hr' },
+  loan: { fields: ['staff', 'amount', 'installments', 'byUid'], who: d => d.staff, what: d => `เบิกเงิน ${baht(d.amount)}${d.installments ? ` (${d.installments} งวด)` : ''}`, detail: () => '', ntype: 'hr' },
+  expense: { fields: ['staffName', 'desc', 'amount', 'createdByUid'], who: d => d.staffName, uid: d => d.createdByUid, what: d => `เบิกค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
+  expappr: { fields: ['submittedBy', 'title', 'amount', 'byUid'], who: d => d.submittedBy, what: d => `ค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.title || '', ntype: 'finance' },
+  petty: { fields: ['by', 'desc', 'amount', 'type'], who: d => d.by, what: d => `เบิกเงินสดย่อย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
+}
+const isPending = d => d && !d.deleted && d.status === 'pending'
+
+export function pendingItemsText(key, rows = [], { max = 5 } = {}) {
+  const def = APPROVAL_DETAIL[key], src = APPROVAL_SOURCES.find(s => s.key === key)
+  if (!def || !src) return ''
+  const p = (rows || []).filter(isPending)
+  if (!p.length) return ''
+  return [`${src.icon} ${src.label} รออนุมัติ ${p.length} รายการ`, ...p.slice(0, max).map(d => {
+    const c = apprCode(d.id), det = String(def.detail(d) || '').slice(0, 60)
+    return `• ${String(def.who(d) || '').trim() || 'ไม่ระบุชื่อ'} · ${def.what(d)}${det ? ` · ${det}` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
+  }), ...(p.length > max ? [`… อีก ${p.length - max} รายการ (ดูในแอป)`] : [])].join('\n')
+}
+
+// data = { refund: [...], ot: [...], ... } → [{ key, doc }] ที่รหัสตรง (ใช้ได้เมื่อเจอ 1 รายการเท่านั้น)
+export function findApprovalByCode(data = {}, code = '') {
+  const c = String(code || '').toLowerCase()
+  if (c.length < 4) return []
+  const out = []
+  for (const key of Object.keys(APPROVAL_DETAIL)) for (const d of data[key] || []) if (isPending(d) && apprCode(d.id) === c) out.push({ key, doc: d })
+  return out
+}
+
+// ข้อความแจ้งผลกลับคนยื่น (รูปแบบเดียวกับ requestNotice ใน leaveNotice.js)
+export function approvalResultNotice(key, d = {}, ok = true, by = 'เจ้าของ (LINE)') {
+  const def = APPROVAL_DETAIL[key], src = APPROVAL_SOURCES.find(s => s.key === key)
+  if (!def || !src) return null
+  const who = String(def.who(d) || '').trim()
+  const uid = (def.uid ? def.uid(d) : d.byUid) || ''
+  const det = String(def.detail(d) || '').slice(0, 80)
+  return { type: def.ntype, link: key === 'loan' ? '' : src.path, roles: [], uids: uid ? [uid] : [], names: who ? [who] : [],
+    title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}${def.what(d)}: ${who}`.trim(), body: [det, ok ? `อนุมัติโดย ${by}` : ''].filter(Boolean).join(' · ') }
+}
