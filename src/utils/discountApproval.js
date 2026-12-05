@@ -33,3 +33,17 @@ export function pendingDiscountText(rows = [], { max = 8 } = {}) {
   if (!p.length) return ''
   return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : [])].join('\n')
 }
+
+// (v1.0.1790) ส่วนลดที่เซลส์คนหนึ่งขอไว้ใน days วัน — รออนุมัติก่อน แล้วตามด้วยผล
+export function myDiscountText(rows = [], seller = '', today = '', { days = 30, max = 8 } = {}) {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const me = k(seller)
+  if (!me) return ''
+  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const mine = (rows || []).filter(n => n && !n.deleted && k(n.sales) === me && (!from || String(n.date || '') >= from))
+    .sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || String(b.date || '').localeCompare(String(a.date || '')))
+  if (!mine.length) return ''
+  const st = n => n.status === 'approved' ? `✅ อนุมัติ${n.approver ? ' (' + n.approver + ')' : ''}` : n.status === 'rejected' ? '❌ ไม่อนุมัติ' : '⏳ รออนุมัติ'
+  const pend = mine.filter(n => n.status === 'pending').length
+  return [`💰 ส่วนลดที่คุณขอ ${days} วัน: ${mine.length} รายการ${pend ? ` · รออนุมัติ ${pend}` : ''}`, ...mine.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} — ${st(n)}`)].join('\n')
+}
