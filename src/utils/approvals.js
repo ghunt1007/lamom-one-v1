@@ -92,3 +92,17 @@ export function decisionFields(key, ok, by) {
   if (key === 'leave') return ok ? { status, approvedBy: by } : { status }
   return { status, approvedBy: by }
 }
+
+// (v1.0.1804) ใครควรเห็นเรื่องรออนุมัติไหน (LINE 09:00 รายคน) — ผู้จัดการ/แอดมินเห็นทุกเรื่อง
+export const APPROVAL_ROLE_KEYS = {
+  hr: ['leave', 'ot', 'loan', 'expense'],
+  finance: ['refund', 'expense', 'expappr', 'petty'],
+}
+export function approvalLineForRole(counts = [], role = '', appUrl = '') {
+  const keys = role === 'manager' || role === 'admin' ? null : APPROVAL_ROLE_KEYS[role]
+  if (keys === undefined) return ''
+  const mine = (counts || []).filter(c => c && c.n > 0 && (!keys || keys.includes(c.key)))
+  if (!mine.length) return ''
+  const u = String(appUrl || '').replace(/\/$/, '')
+  return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
+}

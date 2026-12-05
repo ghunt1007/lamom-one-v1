@@ -44,7 +44,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice } from '../src/utils/discountApproval.js'
-import { APPROVAL_SOURCES, approvalCounts, approvalsText, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
+import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -488,6 +488,8 @@ async function runMorningReminder(env, accessToken) {
         // (v1.0.1726) + ฝ่ายที่เจ้าของตั้งชื่อคนนี้เป็นผู้รับผิดชอบ (ไม่ต้องมีตำแหน่งตรง)
         deptLines = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [t.name, ...(u ? userNames(u, staff) : [])] })
       } catch {}
+      // (v1.0.1804) ผู้จัดการ/HR/การเงิน: เรื่องที่รอตัวเองอนุมัติ
+      try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const al = approvalLineForRole(data.approvals || [], u?.role, env.ALLOWED_ORIGIN || ''); if (al) deptLines = [...deptLines, al] } catch {}
       // (v1.0.1767) เรื่องที่คนนี้แจ้งฝ่ายไปแล้วยังไม่มีคนรับ
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const sl = mySentPendingLine(data.bookings, { uid: u?.id || '', names: [t.name, ...(u ? userNames(u, staff) : [])] }); if (sl) deptLines = [...deptLines, sl] } catch {}
       if (!mine.length) {
