@@ -118,7 +118,9 @@ export async function handleNotify(body, deps) {
   if (!res.ok) return { status: 502, body: { error: `เขียนแจ้งเตือนไม่สำเร็จ (${res.status})` } }
   // (v1.0.1718) งานแจ้งฝ่าย → ส่ง LINE ถึงคนที่ลงทะเบียน LINE ไว้ด้วย (พลาดได้ ไม่กระทบแจ้งเตือนในแอป)
   let line = 0
-  if (LINE_NOTIFY_TYPES.includes(n.type) && deps.pushLine && deps.lineTargets) {
+  // hr/finance: เฉพาะคำขอที่ต้องอนุมัติ (apprRef) หรือผลส่งถึงตัวคน (ไม่มี roles) — แจ้งเตือนฝ่ายทั่วไปยังอยู่ในแอปอย่างเดียว
+  const wantLine = LINE_NOTIFY_TYPES.includes(n.type) && (!['hr', 'finance'].includes(n.type) || !!n.apprRef || !n.roles.length)
+  if (wantLine && deps.pushLine && deps.lineTargets) {
     try {
       // งานแจ้งฝ่ายส่งเสมอ · ประเภทอื่นหยุดส่ง LINE เมื่อโควตาเดือนนี้ใกล้หมด (ในแอปยังได้)
       if (n.type !== 'handoff' && deps.quotaLow && await deps.quotaLow().catch(() => false)) return { status: 200, body: { sent: uids.length, line: 0, quotaLow: true } }
