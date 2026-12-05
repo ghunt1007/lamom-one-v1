@@ -42,6 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
+import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
@@ -1298,6 +1299,16 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockLineAnswer(rows, { q: cmd.q, leadCounts: leadCountByModel(mineC) }))
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'stockaged') {
+      // (v1.0.1780) รถพร้อมขายที่ค้างสต็อกนาน (ดอกเบี้ยฟลอร์แพลนเดินทุกวัน) — ทีมงานที่ลงทะเบียน/เจ้าของ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const rows = await runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'arrivedAt', 'deleted'])
+          reply = clipLine(stockQAnswer({ vehicles: rows, spec: { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
+        } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'promo') {
       // (v1.0.1319) โปรที่ใช้ได้วันนี้ (เฉพาะที่บอกลูกค้าได้ — ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1612,6 +1623,10 @@ export function parseLineCommand(text) {
     const z = t.replace(/\s+/g, '')
     if (/^(?:รถ)?(?:ใน)?(?:สต็อก|สต๊อก|สต็อค)(?:รถ)?(?:เหลือ|มี|ตอนนี้)*(?:อยู่)?(?:กี่คัน|เท่าไหร่|เท่าไร|อะไรบ้าง|บ้าง|รุ่นอะไรบ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'stock', q: '' }
     if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอรถ(?:อยู่)?(?:นาน(?:ที่)?สุด|บ้าง|กี่คน)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'waitcar' }
+    // (v1.0.1780) "ลูกค้าคนไหนรอนานสุด" · "รถคันไหนจอดนานสุด" / "รถค้างสต็อก" · "ลีดที่ยังไม่โทร"
+    if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอ(?:รถ)?นาน(?:ที่)?สุด/.test(z)) return { type: 'waitcar' }
+    if (isAgedStockQuestion(t)) { const d = t.match(/(\d{1,3})\s*วัน/); return { type: 'stockaged', ...(d ? { days: +d[1] } : {}) } }
+    if (/^(?:ลีด|ลูกค้าใหม่|lead)(?:ที่)?(?:ยัง)?ไม่(?:ได้)?(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(z)) return { type: 'leads' }
     if (/(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)/.test(z) && /ใคร|บ้าง|กี่|คันไหน|ใบไหน/.test(z)) return { type: 'finfail' }
     // (v1.0.1699) ถามถึงลูกค้ารายคน "สมชายถึงไหนแล้ว" / "รถของสมชายมาหรือยัง" / "0812345678 จองหรือยัง" → ค้นหาลูกค้า (บอกขั้นใบจองให้)
     { const cm = t.match(/^(?:ลูกค้า\s*(?:คนนี้)?\s*)?(?:คุณ|คุณ\s*)?([^\s]{2,20}?)\s*(?:ถึง\s*(?:ขั้น)?\s*ไหน\s*แล้ว|จอง\s*รถ\s*(?:อะไร|รุ่นไหน)|จอง\s*(?:หรือ|รึ)\s*ยัง|ได้\s*รถ\s*(?:เมื่อไหร่|วันไหน|หรือยัง)|รถ\s*มา\s*(?:หรือ|รึ)\s*ยัง|ส่งมอบ\s*(?:หรือ|รึ)\s*ยัง|ไฟแนนซ์\s*ผ่าน\s*(?:หรือ|รึ)\s*ยัง)(?:ครับ|คะ|ค่ะ)?$/)
@@ -3059,7 +3074,7 @@ export const LINE_HELP_TEXT = [
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
-  '• สต็อก (สต็อก S07) — รถพร้อมขาย/กำลังมา · โปร (โปร S07 / โปรใกล้หมด)',
+  '• สต็อก (สต็อก S07) — รถพร้อมขาย/กำลังมา · รถค้างสต็อก — คันที่จอดนานเกิน 60 วัน · โปร (โปร S07 / โปรใกล้หมด)',
   '• บูธ / บูธพรุ่งนี้ / บูธครั้งหน้า — งานออกบูธ + ใครเข้าเวร',
   '• เข้าศูนย์ / เข้าศูนย์พรุ่งนี้ · งานซ่อม · รออะไหล่ · ครบระยะ — รถถึงกำหนดเช็คระยะ',
   '',
