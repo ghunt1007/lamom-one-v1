@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { pendingDiscountText, myDiscountText } from '../src/utils/discountApproval.js'
+import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
@@ -1301,6 +1301,11 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockLineAnswer(rows, { q: cmd.q, leadCounts: leadCountByModel(mineC) }))
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'discdecide') {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'mydisc') {
       // (v1.0.1790) ส่วนลดที่เซลส์คนนี้ขอไว้ 30 วัน — รออนุมัติขึ้นก่อน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1421,6 +1426,8 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  // (v1.0.1791) เจ้าของอนุมัติส่วนลดจาก LINE: "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c"
+  { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -3285,6 +3292,32 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName, note = '') {
     }
   } catch {}
   return plan.reply
+}
+
+// (v1.0.1791) อนุมัติ/ไม่อนุมัติส่วนลดจาก LINE (เจ้าของ) — แก้เฉพาะ status/approver แล้วแจ้งเซลส์ที่ขอ (ในแอป + LINE)
+async function lineDecideDiscount(env, accessToken, code, ok) {
+  const rows = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'discPct', 'offerPrice', 'listPrice', 'status', 'sales', 'salesUid', 'date', 'deleted'])
+  const n = findByDiscCode(rows, code)
+  if (!n) return `🔍 ไม่พบส่วนลดรออนุมัติรหัส ${code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติส่วนลด" ดูรายการล่าสุด`
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const status = ok ? 'approved' : 'rejected', approver = 'เจ้าของ (LINE)'
+  const res = await fetch(`${base}/price_negotiations/${encodeURIComponent(n.id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=approver&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { status: toFsValue(status), approver: toFsValue(approver) } }),
+  })
+  if (!res.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป'
+  const msg = discountNotice({ ...n, status, approver })
+  try {
+    const nowIso = new Date().toISOString()
+    const [users, staff, targets] = await Promise.all([
+      runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+      env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+    ])
+    const uids = [...new Set([...(msg.uids || []), ...notifyTargets(users, staff, { roles: [], names: msg.names }, '')])]
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'approval', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].join('\n')).catch(() => null)
+  } catch {}
+  return `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}ส่วนลด ${n.customer || ''} ฿${(Number(n.discount) || 0).toLocaleString('en-US')} แล้ว — แจ้ง${n.sales ? ' ' + n.sales : 'เซลส์'}ให้แล้ว`
 }
 
 // (v1.0.1742) แคตตาล็อกรถสำหรับ LINE = ฐาน (vehicleList.js) + ที่เพิ่มเอง − ที่ลบ + ราคา/ชื่อที่แก้ในแอป (เหมือน getVehicles ในแอป) — แคช 5 นาที
