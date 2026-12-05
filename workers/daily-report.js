@@ -1543,7 +1543,7 @@ async function handleLineWebhook(request, env, cors) {
       await fetch('https://api.line.me/v2/bot/message/reply', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ replyToken: ev.replyToken, messages: splitLineText(reply).map(text => ({ type: 'text', text })) }),
+        body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(reply, { quick: approvalCodesIn(reply).length > 0 && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken).catch(() => '')) === userId }) }),
       }).catch(() => {})
     }
   }
@@ -2867,6 +2867,19 @@ export function splitLineText(text, max = 4900, maxParts = 5) {
   out[maxParts - 1] = clipLine(out[maxParts - 1].slice(0, max - 60) + '\n…(ตัดข้อความ ดูต่อในแอป)')
   return out
 }
+// (v1.0.1846) ปุ่มกดตอบ (Quick Reply) ใต้ข้อความที่มีรหัสอนุมัติ — เจ้าของแตะ ✅/❌ แทนพิมพ์ (สูงสุด 6 รหัส = 12 ปุ่ม)
+export function approvalCodesIn(text = '') {
+  return [...new Set([...String(text).matchAll(/อนุมัติ ([a-z0-9]{4,8}) \/ ไม่อนุมัติ \1/g)].map(m => m[1]))].slice(0, 6)
+}
+export function lineMessages(text, { quick = false } = {}) {
+  const msgs = splitLineText(text).map(t => ({ type: 'text', text: t }))
+  const codes = quick ? approvalCodesIn(text) : []
+  if (codes.length) msgs[msgs.length - 1].quickReply = { items: codes.flatMap(c => [
+    { type: 'action', action: { type: 'message', label: `✅ อนุมัติ ${c}`, text: `อนุมัติ ${c}` } },
+    { type: 'action', action: { type: 'message', label: `❌ ไม่อนุมัติ ${c}`, text: `ไม่อนุมัติ ${c}` } },
+  ]) }
+  return msgs
+}
 function clipLine(text) {
   return text.length > 4900 ? text.slice(0, 4850) + '\n…(ตัดข้อความ ดูต่อในแอป)' : text
 }
@@ -3834,10 +3847,11 @@ async function lineRequestClaim(env, accessToken, cmd, name) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
-      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
+      const text = [msg.title, msg.body].filter(Boolean).join('\n')
       const sent = new Set()
-      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
-      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
     }
   } catch {}
   return `📤 ส่งเบิกแล้ว: ${staffName} · ${CLAIM_LABEL[cmd.cat] || 'ค่าใช้จ่าย'} ${amt}${cmd.desc ? ` (${cmd.desc})` : ''}\nมีใบเสร็จ → ส่งให้การเงิน หรือแนบในแอปหน้า เบิกค่าใช้จ่าย · อนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
@@ -3873,10 +3887,11 @@ async function lineRequestOt(env, accessToken, cmd, name) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
-      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
+      const text = [msg.title, msg.body].filter(Boolean).join('\n')
       const sent = new Set()
-      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
-      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
     }
   } catch {}
   return `📤 ขอ OT แล้ว: ${staffName} · ${cmd.hours} ชม. วันที่ ${dm(cmd.date)}\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
@@ -3907,10 +3922,11 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
-      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
+      const text = [msg.title, msg.body].filter(Boolean).join('\n')
       const sent = new Set()
-      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
-      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
     }
   } catch {}
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
@@ -3944,10 +3960,11 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
     if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'approval', title: msg.title, body: msg.body, link: msg.link, apprRef: 'price_negotiations/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
     const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
     if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
-      const text = [msg.title, msg.body, `↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`].filter(Boolean).join('\n')
+      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
+      const text = [msg.title, msg.body].filter(Boolean).join('\n')
       const sent = new Set()
-      if (owner) { sent.add(owner); await pushLine(env, owner, text).catch(() => null) }
-      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text).catch(() => null) }
+      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
     }
   } catch {}
   return `📤 ส่งขออนุมัติส่วนลดแล้ว: ${rec.customer} · ${model} ส่วนลด ฿${rec.discount.toLocaleString('en-US')} (${rec.discPct}%) จากราคา ฿${rec.listPrice.toLocaleString('en-US')}\nได้ผลแล้วจะแจ้งกลับทาง LINE นี้ (พิมพ์ "ส่วนลดที่ขอไปอนุมัติยัง" เพื่อเช็ก)`
@@ -4502,12 +4519,12 @@ export function buildLineLeadFields({ userId, displayName, firstText, now, compa
   }
 }
 
-async function pushLine(env, to, text) {
+async function pushLine(env, to, text, opts = {}) {
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
     // (v1.0.1845) ยาวเกิน 5,000 ตัวอักษร → หลายข้อความในคำขอเดียว (ไม่ถูกปฏิเสธทั้งก้อน)
-    body: JSON.stringify({ to, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }),
+    body: JSON.stringify({ to, messages: lineMessages(text, opts) }),
   }).catch(() => null)
   if (res?.ok) return { sent: true }
   const data = res ? await res.json().catch(() => ({})) : {}

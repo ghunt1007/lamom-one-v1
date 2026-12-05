@@ -137,3 +137,16 @@ describe('splitLineText (v1.0.1844)', () => {
     expect(splitLineText('x\n'.repeat(20000)).length).toBe(5)
   })
 })
+
+import { lineMessages, approvalCodesIn } from './daily-report.js'
+describe('approval quick reply (v1.0.1846)', () => {
+  it('adds buttons for codes only when asked', () => {
+    const t = 'รอ\n   ↳ ตอบ: อนุมัติ ab12c / ไม่อนุมัติ ab12c\n   ↳ ตอบ: อนุมัติ zz9yy / ไม่อนุมัติ zz9yy'
+    expect(approvalCodesIn(t)).toEqual(['ab12c', 'zz9yy'])
+    const m = lineMessages(t, { quick: true })
+    expect(m[0].quickReply.items.map(i => i.action.text)).toEqual(['อนุมัติ ab12c', 'ไม่อนุมัติ ab12c', 'อนุมัติ zz9yy', 'ไม่อนุมัติ zz9yy'])
+    expect(m[0].quickReply.items.every(i => i.action.label.length <= 20)).toBe(true)
+    expect(lineMessages(t)[0].quickReply).toBeUndefined()
+    expect(lineMessages('สวัสดี', { quick: true })[0].quickReply).toBeUndefined()
+  })
+})

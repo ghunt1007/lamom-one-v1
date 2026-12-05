@@ -207,3 +207,12 @@ describe('LINE เลื่อน/ยกเลิกนัด (v1.0.1841)', () =
     expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/test_drives/Td1')).body.fields.status.stringValue).toBe('cancelled')
   })
 })
+
+describe('owner quick reply buttons (v1.0.1846)', () => {
+  it('รออนุมัติ reply carries ✅/❌ buttons for the owner', async () => {
+    mock({ overtime_records: [['Ot77kAA', { staff: S('ซี'), hours: I(3), date: S('2026-12-05'), status: S('pending') }]] })
+    await say('รออนุมัติ')
+    const r = calls.filter(c => c.url.includes('/message/reply')).at(-1)
+    expect(r.body.messages.at(-1).quickReply.items.map(i => i.action.text)).toContain('อนุมัติ ot77k')
+  })
+})
