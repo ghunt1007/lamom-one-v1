@@ -14,3 +14,11 @@ describe('v1.0.1784 แจ้งเตือนคำขอลา', () => {
     expect(leaveNotice({ ...l, status: 'rejected' }).title.startsWith('❌ ไม่อนุมัติ')).toBe(true)
   })
 })
+
+import { requestNotice } from './leaveNotice.js'
+describe('v1.0.1785 requestNotice', () => {
+  it('ยื่น/ผล', () => {
+    expect(requestNotice({ what: 'เบิกเงิน ฿5,000', staff: 'เอ' })).toMatchObject({ roles: ['hr', 'manager'], title: '📝 ขอเบิกเงิน ฿5,000: เอ' })
+    expect(requestNotice({ what: ' OT 2 ชม.', staff: 'เอ', status: 'approved' })).toMatchObject({ names: ['เอ'], title: '✅ อนุมัติ OT 2 ชม.: เอ' })
+  })
+})

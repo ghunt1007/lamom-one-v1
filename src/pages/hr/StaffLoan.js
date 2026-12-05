@@ -10,6 +10,8 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 // (v1.0.537) เดิม dropdown "พนักงาน" ตอนยื่นขอกู้/เบิกล่วงหน้า hardcode รายชื่อ+เงินเดือนปลอม 4 คนเสมอ
@@ -149,6 +151,7 @@ export default async function StaffLoanPage(container) {
       if (!l) return
       try {
         await updateDocData('staff_loans', l.id, { status: 'approved' })
+        notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'approved', link: '', detail: 'โอนพร้อมรอบเงินเดือน', byUid: l.byUid })).catch(() => {})
         showToast(`✅ อนุมัติ ${formatCurrency(l.amount)} — โอนพร้อมรอบเงินเดือน`, 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -157,6 +160,7 @@ export default async function StaffLoanPage(container) {
       if (!l) return
       try {
         await updateDocData('staff_loans', l.id, { status: 'rejected' })
+        notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'rejected', link: '', byUid: l.byUid })).catch(() => {})
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -217,7 +221,8 @@ export default async function StaffLoanPage(container) {
           if (amount > maxAmount) { showToast(`❗ เกินวงเงิน — ${LOAN_TYPES[type].label} สูงสุด ${formatCurrency(maxAmount)}`, 'error'); return false }
           const installments = type === 'advance' ? 1 : type === 'emergency' ? 6 : 12
           try {
-            await createDoc('staff_loans', { staff: staffName, salary, type, amount, installments, paidInstallments: 0, status: 'pending', date: addDays(0), reason: document.getElementById('ln-reason')?.value || '—', companyId: myEffectiveCompanyId() })
+            await createDoc('staff_loans', { staff: staffName, salary, type, amount, installments, paidInstallments: 0, status: 'pending', date: addDays(0), reason: document.getElementById('ln-reason')?.value || '—', byUid: getState('user')?.uid || '', companyId: myEffectiveCompanyId() })
+            notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(amount)} (${installments} งวด)`, staff: staffName, link: '/hr/loans', detail: document.getElementById('ln-reason')?.value || '' })).catch(() => {})
             showToast('✅ ยื่นคำขอแล้ว — รอผู้จัดการอนุมัติ', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
