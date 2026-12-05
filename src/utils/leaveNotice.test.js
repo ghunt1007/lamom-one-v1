@@ -94,3 +94,17 @@ describe('parseOtRequest (v1.0.1824)', () => {
     expect(parseOtRequest('OT รออนุมัติ', T)).toBe(null)
   })
 })
+
+import { parseClaimRequest } from './leaveNotice.js'
+describe('parseClaimRequest (v1.0.1827)', () => {
+  it('parses', () => {
+    expect(parseClaimRequest('ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า')).toEqual({ cat: 'fuel', amount: 500, desc: 'ค่าน้ำมัน ไปส่งรถลูกค้า' })
+    expect(parseClaimRequest('ขอเบิก ค่าอาหาร 350 บาท')).toMatchObject({ cat: 'meals', amount: 350 })
+    expect(parseClaimRequest('ขอเบิก 200 ค่าจอดรถ')).toMatchObject({ cat: 'transport', amount: 200, desc: 'ค่าจอดรถ' })
+    expect(parseClaimRequest('ขอเบิกค่าทางด่วน 1,250')).toMatchObject({ cat: 'transport', amount: 1250 })
+    expect(parseClaimRequest('ขอเบิกค่าป้ายโฆษณา 900')).toMatchObject({ cat: 'other', amount: 900 })
+    expect(parseClaimRequest('ขอเบิกเงินล่วงหน้า 5000')).toBe(null)
+    expect(parseClaimRequest('ขอเบิกค่าน้ำมัน 50000')).toBe(null)
+    expect(parseClaimRequest('ขอเบิก')).toBe(null)
+  })
+})

@@ -109,3 +109,16 @@ describe('LINE ขอ OT (v1.0.1824)', () => {
     expect(post.body.fields.status.stringValue).toBe('pending')
   })
 })
+
+describe('LINE ขอเบิก (v1.0.1827)', () => {
+  it('registered staff files an expense claim', async () => {
+    mock({ staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7') }]], users: [['f1', { role: S('finance'), displayName: S('FIN') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/expense_claims?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    const r = await say('ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า', 'SELLER')
+    expect(r).toContain('📤 ส่งเบิกแล้ว: สมศรี ใจดี · ค่าน้ำมัน ฿500')
+    const post = calls.find(c => c.url.includes('/expense_claims?documentId='))
+    expect(post.body.fields.cat.stringValue).toBe('fuel')
+    expect(post.body.fields.status.stringValue).toBe('pending')
+  })
+})
