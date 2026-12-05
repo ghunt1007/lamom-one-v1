@@ -94,3 +94,16 @@ describe('parseDiscRequest (v1.0.1821)', () => {
     expect(discRequestRecord({ customer: 'ก', model: 'S07', listPrice: 100000, amount: 30000, sales: 'เอ', today: '2026-12-06' })).toBe(null)
   })
 })
+
+import { approvalCounts, approvalsText, approvalLineForRole as alr, oldestDays } from './approvals.js'
+describe('oldest waiting (v1.0.1825)', () => {
+  it('reports the longest wait', () => {
+    const now = Date.parse('2026-12-06T02:00:00Z')
+    const c = approvalCounts({ leave: [{ status: 'pending', createdAt: '2026-12-02T03:00:00Z' }, { status: 'pending', createdAt: '2026-12-05T03:00:00Z' }], ot: [{ status: 'pending', date: '2026-12-01' }, { status: 'approved', date: '2026-11-01' }] })
+    expect(c.find(x => x.key === 'ot').oldest).toBe('2026-12-01')
+    expect(oldestDays(c, now)).toBe(5)
+    expect(oldestDays([{ oldest: '' }], now)).toBe(0)
+    expect(approvalsText(c)).toMatch(/ค้างนานสุด \d+ วัน/)
+    expect(alr(c, 'hr')).toMatch(/ค้างนานสุด \d+ วัน/)
+  })
+})
