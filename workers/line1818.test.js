@@ -125,3 +125,15 @@ describe('line usage (v1.0.1842)', () => {
     expect(lineUsageText({ leads: 0, appts: 0, requests: 0 })).toBe('')
   })
 })
+import { splitLineText } from './daily-report.js'
+describe('splitLineText (v1.0.1844)', () => {
+  it('splits long replies on line boundaries', () => {
+    expect(splitLineText('สั้น')).toEqual(['สั้น'])
+    const long = Array.from({ length: 300 }, (_, i) => 'บรรทัดที่ ' + i + ' ' + 'ก'.repeat(30)).join('\n')
+    const parts = splitLineText(long)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.every(p => p.length <= 4900)).toBe(true)
+    expect(parts.join('\n')).toBe(long)
+    expect(splitLineText('x\n'.repeat(20000)).length).toBe(5)
+  })
+})

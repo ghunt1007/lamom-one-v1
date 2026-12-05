@@ -1543,7 +1543,7 @@ async function handleLineWebhook(request, env, cors) {
       await fetch('https://api.line.me/v2/bot/message/reply', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ replyToken: ev.replyToken, messages: [{ type: 'text', text: reply }] }),
+        body: JSON.stringify({ replyToken: ev.replyToken, messages: splitLineText(reply).map(text => ({ type: 'text', text })) }),
       }).catch(() => {})
     }
   }
@@ -2851,6 +2851,22 @@ export function noSupplyLines(data, today, seller = '') {
 }
 
 // LINE รับข้อความได้ไม่เกิน 5,000 ตัวอักษร — ตัดท้ายแทนที่จะส่งไม่ออกทั้งข้อความ
+// (v1.0.1844) ข้อความตอบกลับยาวเกิน 5,000 ตัวอักษร LINE จะปฏิเสธทั้งข้อความ (ผู้ใช้ไม่ได้อะไรเลย)
+// → แบ่งตามบรรทัดเป็นหลายข้อความ (reply ส่งได้ 5 ข้อความ ไม่นับโควตา) เกินนั้นตัดท้าย
+export function splitLineText(text, max = 4900, maxParts = 5) {
+  const t = String(text || '')
+  if (t.length <= max) return [t]
+  const parts = []; let cur = ''
+  for (const ln of t.split('\n')) {
+    const piece = ln.length > max ? ln.slice(0, max) : ln
+    if (cur && cur.length + 1 + piece.length > max) { parts.push(cur); cur = piece } else cur = cur ? cur + '\n' + piece : piece
+  }
+  if (cur) parts.push(cur)
+  if (parts.length <= maxParts) return parts
+  const out = parts.slice(0, maxParts)
+  out[maxParts - 1] = clipLine(out[maxParts - 1].slice(0, max - 60) + '\n…(ตัดข้อความ ดูต่อในแอป)')
+  return out
+}
 function clipLine(text) {
   return text.length > 4900 ? text.slice(0, 4850) + '\n…(ตัดข้อความ ดูต่อในแอป)' : text
 }
