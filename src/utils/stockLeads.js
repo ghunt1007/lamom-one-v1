@@ -70,3 +70,10 @@ export function newArrivalLeadRows(vehicles = [], customers = [], today = '', { 
     return e ? { c, model: e.label, n: e.n, colors: [...e.colors] } : null
   }).filter(Boolean).sort((a, b) => (TEMP_RANK[a.c.temperature] ?? 3) - (TEMP_RANK[b.c.temperature] ?? 3))
 }
+
+// (v1.0.1806) ร่างข้อความบอกลูกค้าว่ารถรุ่นที่สนใจเข้าแล้ว — เซลส์แก้/คัดลอก/กดส่งเอง (ไม่ส่งอัตโนมัติ)
+export function newArrivalMessage(r = {}, seller = '') {
+  const name = String(r.c?.firstName || '').trim()
+  const color = (r.colors || []).length ? ` มีสี${r.colors.slice(0, 3).join(' / ')}` : ''
+  return `สวัสดีครับ${name ? 'คุณ' + name : ''} 🙏\n${r.model || 'รถรุ่นที่สนใจ'} ที่เคยสอบถามไว้ เพิ่งเข้าโชว์รูมครับ${color} พร้อมให้ดูคันจริงและทดลองขับ\nสะดวกแวะชมวันไหน แจ้งได้เลยครับ จะเตรียมรถไว้ให้${seller ? `\n— ${seller}` : ''}`
+}

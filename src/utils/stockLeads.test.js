@@ -60,3 +60,14 @@ describe('newArrivalLeadRows (v1.0.1800)', () => {
     expect(r[0].colors).toEqual(['ขาว'])
   })
 })
+
+import { newArrivalMessage } from './stockLeads.js'
+describe('newArrivalMessage (v1.0.1806)', () => {
+  it('drafts a polite message', () => {
+    const m = newArrivalMessage({ c: { firstName: 'สมชาย' }, model: 'DEEPAL S07', colors: ['ขาว', 'เทา'] }, 'เอ')
+    expect(m).toContain('สวัสดีครับคุณสมชาย')
+    expect(m).toContain('DEEPAL S07')
+    expect(m).toContain('มีสีขาว / เทา')
+    expect(m).toContain('— เอ')
+  })
+})

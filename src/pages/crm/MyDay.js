@@ -39,7 +39,7 @@ import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { quoteDueToday } from '../../utils/quoteQuestions.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
-import { newArrivalLeadRows } from '../../utils/stockLeads.js'
+import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
 
@@ -316,6 +316,7 @@ export default async function MyDayPage(container) {
 
   let promoRows = []
   let lastDay = { stale: [], revisit: [] }
+  let arrivalRows = [] // (v1.0.1806) แถว 🆕 รถเข้าใหม่ — ใช้กับปุ่ม 💬 ข้อความ
   // (v1.0.1365) ลูกค้าที่ผูก LINE แล้ว = ปุ่ม 💚 ส่ง LINE ส่งเข้าแชตให้เลย + บันทึกว่าติดต่อแล้ว (พนักงานกดเองเท่านั้น)
   const rawCust = id => (data.customers || []).find(x => x.id === id)
   async function pushAndTouch(id, text, btn) {
@@ -457,10 +458,10 @@ export default async function MyDayPage(container) {
           `${escHtml(String(b.custName || '').trim() || 'ลูกค้า')}`,
           `${escHtml(carOf(v) || v.model || '')} สี${escHtml(v.color || '-')}${v.vin ? ` · ตัวถัง ${escHtml(v.vin)}` : ''}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone, b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(b.id)}">📝 ใบจอง</button>`), 'success') : '' })()}
-        ${(() => { let na = []; try { na = readyCars ? newArrivalLeadRows(readyCars, data.customers, today).filter(r => mine(r.c.assignedTo, r.c)) : [] } catch { na = [] } return na.length ? section('🆕', 'รถเข้าใหม่ ตรงรุ่นที่ลูกค้าสนใจ', 'รถเพิ่งเข้าสต็อก 3 วันล่าสุด — โทรบอกก่อนคนอื่นจองไป', na, r => line(
+        ${(() => { let na = []; try { na = readyCars ? newArrivalLeadRows(readyCars, data.customers, today).filter(r => mine(r.c.assignedTo, r.c)) : [] } catch { na = [] } arrivalRows = na; return na.length ? section('🆕', 'รถเข้าใหม่ ตรงรุ่นที่ลูกค้าสนใจ', 'รถเพิ่งเข้าสต็อก 3 วันล่าสุด — โทรบอกก่อนคนอื่นจองไป', na, r => line(
           `${escHtml(String(r.c.firstName || r.c.name || '').trim() || 'ลูกค้า')}${r.c.temperature === 'hot' ? ' 🔥' : ''}`,
           `${escHtml(r.model)} เข้า ${r.n} คัน${r.colors.length ? ` · สี${escHtml(r.colors.slice(0, 3).join('/'))}` : ''}${ownerTag(r.c.assignedTo)}`,
-          `${callBtn(r.c.phone, r.c.id)}<button class="btn btn-ghost btn-xs md-open" data-id="${escHtml(r.c.id)}">เปิด</button>`), 'success') : '' })()}
+          `${callBtn(r.c.phone, r.c.id)}<button class="btn btn-primary btn-xs md-arrive" data-id="${escHtml(r.c.id)}">💬 ข้อความ</button><button class="btn btn-ghost btn-xs md-open" data-id="${escHtml(r.c.id)}">เปิด</button>`), 'success') : '' })()}
         ${(() => { let cr = null; try { cr = cancelRisk(data.bookings, today) } catch { cr = null } const rk = cr?.threshold ? cr.risky.filter(x => mine(x.b.salesName, x.b)).slice(0, 10) : []; return rk.length ? section('⚠️', 'ใบจองค้างนาน เสี่ยงถอน', `ใบที่ค้างเกิน ${cr.threshold.age} วัน ในอดีตถอน ${Math.round(cr.threshold.rate * 100)}% (ร้านเฉลี่ย ${Math.round(cr.overall * 100)}%) — โทรเช็กความตั้งใจ/อัปเดตกำหนดรถ`, rk, ({ b, age }) => line(
           `${escHtml(String(b.custName || '').trim() || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">จองมา ${age} วัน</span>`,
           `${escHtml(carOf(b) || b.model || '')}${b.status ? ` · ${escHtml(b.status)}` : ''}${ownerTag(b.salesName)}`,
@@ -641,6 +642,25 @@ export default async function MyDayPage(container) {
         close()
         showToast(`💚 ส่งโปรเข้า LINE ของ ${r.name} แล้ว`, 'success')
         if (await logLineSent(r.c.id, el.querySelector('#pm-msg')?.value)) { r.c.updatedAt = new Date().toISOString(); r.c.lastContactAt = r.c.updatedAt; render() }
+      })
+    }))
+    $$('.md-arrive').forEach(b => b.addEventListener('click', () => {
+      const r = arrivalRows.find(x => x.c.id === b.dataset.id)
+      if (!r) return
+      const nm = String(r.c.firstName || 'ลูกค้า').trim()
+      const { el, close } = openModal({
+        title: `🆕 บอก ${escHtml(nm)} ว่ารถเข้าแล้ว`, size: 'sm',
+        body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">${escHtml(r.model)} เข้า ${r.n} คัน · แก้ข้อความได้ก่อนส่ง</div><textarea class="input" id="na-msg" data-no-mic rows="6" style="width:100%;font-size:16px">${escHtml(newArrivalMessage(r, me.displayName || ''))}</textarea>`,
+        footer: `<button class="btn btn-secondary" id="na-close">ปิด</button><button class="btn btn-${canPushLine(r.c) ? 'secondary' : 'primary'}" id="na-copy">📋 คัดลอกไปส่ง</button>${lineSendBtnHtml(r.c, 'na-line').replace('btn-xs', '')}`,
+      })
+      el.querySelector('#na-close').addEventListener('click', close)
+      el.querySelector('#na-copy').addEventListener('click', async () => {
+        if (!(await copyText(el.querySelector('#na-msg').value, '📋 คัดลอกแล้ว วางในแชต LINE ของลูกค้าได้เลย', 'คัดลอกไม่สำเร็จ — กดค้างที่ข้อความแล้วคัดลอกเอง'))) return
+        close()
+        if (await touchCustomerContact(r.c.id)) { r.c.updatedAt = new Date().toISOString(); r.c.lastContactAt = r.c.updatedAt; render() }
+      })
+      el.querySelector('#na-line')?.addEventListener('click', async e => {
+        if (await pushAndTouch(r.c.id, el.querySelector('#na-msg').value, e.currentTarget)) { close(); render() }
       })
     }))
     $$('.md-replan').forEach(btn => btn.addEventListener('click', () => {
