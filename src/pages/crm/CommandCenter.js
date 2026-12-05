@@ -177,6 +177,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            <button class="btn btn-ghost btn-sm" id="cc-tv" title="เปิดค้างบนจอใหญ่ในห้องหลังบ้าน: เต็มจอ + อัปเดตเองทุก 3 นาที">${tvTimer ? '⏹ ปิดจอใหญ่' : '📺 จอใหญ่'}</button>
             ${['manager', 'owner', 'admin'].includes(getState('role') || getState('user')?.role) ? '<button class="btn btn-ghost btn-sm" id="cc-announce" title="ส่งข้อความถึงฝ่าย/ทุกคน ในแอป + LINE">📢 ประกาศ</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-guide" title="คู่มือย่อ: แจ้งฝ่าย · รับเรื่อง · คำสั่ง LINE — คัดลอกส่งกลุ่มทีมได้">📖 วิธีใช้</button>
             <button class="btn btn-ghost btn-sm" id="cc-huddle" title="สรุปเดียวสำหรับประชุมเช้า: ยอด · นัดส่งมอบ · ส่งมอบไม่ทัน · งานค้างรายฝ่าย">🗓️ ประชุมเช้า</button>
@@ -264,6 +265,7 @@ export default async function CommandCenterPage(container) {
     }))
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
+    container.querySelector('#cc-tv')?.addEventListener('click', toggleTv)
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-setup-hint')?.addEventListener('click', openSla)
     container.querySelector('#cc-announce')?.addEventListener('click', openAnnounce)
@@ -450,7 +452,23 @@ export default async function CommandCenterPage(container) {
 
   const openHandoff = r => openHandoffModal(r, { onDone: render })
 
+  // (v1.0.1815) 📺 จอใหญ่: เต็มจอ + อัปเดตเองทุก 3 นาที (เฉพาะตอนเปิดโหมดนี้ — ประหยัดการอ่านข้อมูล) · ออกจากหน้า = หยุดเอง
+  let tvTimer = null
+  function stopTv() { if (tvTimer) { clearInterval(tvTimer); tvTimer = null } }
+  function toggleTv() {
+    if (tvTimer) { stopTv(); try { if (document.fullscreenElement) document.exitFullscreen?.() } catch {} render(); return }
+    const gen = container.__routerGen
+    tvTimer = setInterval(async () => {
+      if (!container.isConnected || container.__routerGen !== gen) { stopTv(); return }
+      if (document.hidden) return
+      await load(); if (tvTimer) render()
+    }, 180000)
+    try { document.documentElement.requestFullscreen?.().catch?.(() => {}) } catch {}
+    render()
+  }
+
   container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:160px;border-radius:12px"></div></div>'
   await load()
   render()
+  return () => stopTv()
 }
