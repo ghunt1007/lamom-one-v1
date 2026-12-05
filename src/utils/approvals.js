@@ -15,14 +15,16 @@ export const APPROVAL_SOURCES = [
 
 // data = { discount: [...docs], leave: [...], ... } → [{ ...source, n }] เฉพาะที่มีค้าง
 export function approvalCounts(data = {}) {
-  return APPROVAL_SOURCES.map(s => ({ ...s, n: (data[s.key] || []).filter(d => d && !d.deleted && d.status === 'pending').length })).filter(s => s.n > 0)
+  // (v1.0.1825) oldest = วันยื่นของใบที่ค้างนานสุด (ถ้ามีวันที่) → บอก "ค้างนานสุด N วัน"
+  return APPROVAL_SOURCES.map(s => { const p = (data[s.key] || []).filter(d => d && !d.deleted && d.status === 'pending'); const ts = p.map(requestedAt).filter(Boolean).sort(); return { ...s, n: p.length, oldest: ts[0] || '' } }).filter(s => s.n > 0)
 }
 
 export function approvalsText(counts = [], appUrl = '') {
   if (!counts.length) return ''
   const total = counts.reduce((a, c) => a + c.n, 0)
   const u = String(appUrl || '').replace(/\/$/, '')
-  return [`📥 รออนุมัติ ${total} รายการ`, ...counts.map(c => `• ${c.icon} ${c.label} ${c.n}${u ? ` — ${u}${c.path}` : ''}`)].join('\n')
+  const old = oldestDays(counts)
+  return [`📥 รออนุมัติ ${total} รายการ${old ? ` (ค้างนานสุด ${old} วัน)` : ''}`, ...counts.map(c => `• ${c.icon} ${c.label} ${c.n}${u ? ` — ${u}${c.path}` : ''}`)].join('\n')
 }
 
 // (v1.0.1802) เรื่องรออนุมัติอื่นๆ (คืนเงิน/OT/เบิกเงิน/เบิกค่าใช้จ่าย/ขออนุมัติค่าใช้จ่าย/เงินสดย่อย) พร้อมรหัสสั้น
@@ -107,7 +109,8 @@ export function approvalLineForRole(counts = [], role = '', appUrl = '') {
   const mine = (counts || []).filter(c => c && c.n > 0 && (!keys || keys.includes(c.key)))
   if (!mine.length) return ''
   const u = String(appUrl || '').replace(/\/$/, '')
-  return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path || APPROVAL_SOURCES.find(s => s.key === mine[0].key)?.path || "/crm/command"}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
+  const old = oldestDays(mine)
+  return `📥 รอคุณอนุมัติ ${mine.reduce((a, c) => a + c.n, 0)}${old ? ` (ค้างนานสุด ${old} วัน)` : ''}: ${mine.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}${u ? (keys ? `\n👉 ${u}${mine[0].path || APPROVAL_SOURCES.find(s => s.key === mine[0].key)?.path || "/crm/command"}` : `\n👉 อนุมัติรวดเดียว: ${u}/crm/command`) : ''}`
 }
 
 // (v1.0.1813) ข้อความแจ้งผลกลับคนยื่น สำหรับทุกแหล่ง (ใช้ทั้งศูนย์บัญชาการและปุ่มในแจ้งเตือน)
@@ -139,4 +142,12 @@ export function waitLabel(since = '', now = Date.now()) {
   if (h < 1) return 'เพิ่งยื่น'
   if (h < 24) return `รอ ${h} ชม.`
   return `รอ ${Math.floor(h / 24)} วัน`
+}
+
+// (v1.0.1825) ใบที่ค้างนานสุดกี่วัน (เต็มวัน ≥1) จาก counts[].oldest — 0 = ไม่มี/เพิ่งยื่นวันนี้
+export function oldestDays(counts = [], now = Date.now()) {
+  const ts = (counts || []).map(c => Date.parse(c?.oldest || '')).filter(Number.isFinite)
+  if (!ts.length) return 0
+  const d = Math.floor((now - Math.min(...ts)) / 864e5)
+  return d >= 1 ? d : 0
 }
