@@ -445,7 +445,8 @@ async function runDailyReport(env, morning = false) {
   const text = await buildReportText(env, accessToken)
   const [telegram, line] = await Promise.all([
     sendTelegram(env, text),
-    sendLineTarget(env, accessToken, text),
+    // (v1.0.1848) ปุ่มคำสั่งที่ใช้บ่อยใต้รายงาน — แตะแทนพิมพ์
+    sendLineTarget(env, accessToken, text, { quickTexts: REPORT_QUICK.evening }),
   ])
   return { text, telegram, line }
 }
@@ -455,7 +456,7 @@ async function runMorningReminder(env, accessToken) {
   const { text, sections, today, data } = await buildMorningData(env, accessToken)
   const [telegram, line] = await Promise.all([
     sendTelegram(env, text),
-    sendLineTarget(env, accessToken, text),
+    sendLineTarget(env, accessToken, text, { quickTexts: (data.approvals || []).length ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.morning }),
   ])
   // วันจันทร์: ส่งสรุปสัปดาห์ที่แล้วตามไปอีกข้อความ (แทนสรุปรายสัปดาห์ของ CRM เก่าที่ปิดไปแล้ว)
   let weekly = null
@@ -509,7 +510,7 @@ async function runMorningReminder(env, accessToken) {
       // (v1.0.1799) รถเข้าใหม่ 3 วันที่ลูกค้าของคนนี้สนใจรุ่นนั้น
       if (!team) { try { const nl = newArrivalLeadLine(data.vehicles || [], data.customers || [], t.name, today); if (nl) mineCars.push(nl) } catch {} }
       const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
-      const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body))
+      const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body), { quickTexts: REPORT_QUICK.seller })
       personal.push({ name: t.name, team, ...r })
     }
   }
@@ -2872,13 +2873,18 @@ export function splitLineText(text, max = 4900, maxParts = 5) {
 export function approvalCodesIn(text = '') {
   return [...new Set([...String(text).matchAll(/อนุมัติ ([a-z0-9]{4,8}) \/ ไม่อนุมัติ \1/g)].map(m => m[1]))].slice(0, 6)
 }
-export function lineMessages(text, { quick = false } = {}) {
+export const REPORT_QUICK = { seller: ['งาน', 'พรุ่งนี้', 'ยอด', 'คำขอของฉัน'], morning: ['ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'], evening: ['รออนุมัติ', 'ตารางพรุ่งนี้', 'คาดการณ์เดือนนี้', 'ใครขายดีสุด'] }
+export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
   const msgs = splitLineText(text).map(t => ({ type: 'text', text: t }))
   const codes = quick ? approvalCodesIn(text) : []
-  if (codes.length) msgs[msgs.length - 1].quickReply = { items: codes.flatMap(c => [
-    { type: 'action', action: { type: 'message', label: `✅ อนุมัติ ${c}`, text: `อนุมัติ ${c}` } },
-    { type: 'action', action: { type: 'message', label: `❌ ไม่อนุมัติ ${c}`, text: `ไม่อนุมัติ ${c}` } },
-  ]) }
+  const items = [
+    ...codes.flatMap(c => [
+      { type: 'action', action: { type: 'message', label: `✅ อนุมัติ ${c}`, text: `อนุมัติ ${c}` } },
+      { type: 'action', action: { type: 'message', label: `❌ ไม่อนุมัติ ${c}`, text: `ไม่อนุมัติ ${c}` } },
+    ]),
+    ...[...new Set(quickTexts)].map(t => ({ type: 'action', action: { type: 'message', label: String(t).slice(0, 20), text: String(t) } })),
+  ].slice(0, 13)
+  if (items.length) msgs[msgs.length - 1].quickReply = { items }
   return msgs
 }
 function clipLine(text) {
@@ -3244,7 +3250,7 @@ export function splitByLines(text, max = 4000) {
 }
 
 // ── ส่ง LINE — push เจาะจงคนเดียว (ไม่ broadcast หาลูกค้า ตามที่เลือกไว้) ──────────
-async function sendLineTarget(env, accessToken, text) {
+async function sendLineTarget(env, accessToken, text, opts = {}) {
   if (!env.LINE_CHANNEL_ACCESS_TOKEN) {
     return { configured: false, error: 'LINE ยังไม่ได้ตั้งค่า (ต้องตั้ง secret LINE_CHANNEL_ACCESS_TOKEN)' }
   }
@@ -3255,7 +3261,7 @@ async function sendLineTarget(env, accessToken, text) {
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to: targetId, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }),
+    body: JSON.stringify({ to: targetId, messages: lineMessages(text, opts) }),
   })
   if (res.ok) return { configured: true, sent: true }
   const data = await res.json().catch(() => ({}))
