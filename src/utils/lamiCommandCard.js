@@ -792,6 +792,19 @@ export async function loadOpsAnswer(q, customersPromise) {
       listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 3000).catch(() => []), g('service_appointments', f, 'date'), g('tasks', f, 'dueDate')])
     const items = buildWorkItems({ bookings, appointments, testDrives, followups, serviceAppts, tasks }, today).filter(it => it.shared || mine(it.owner, it.rec))
     res = oq.overdueAnswer(items, { today, labels: KINDS })
+  } else if (spec.kind === 'myreq' || spec.kind === 'myleave') {
+    // (v1.0.1854) คำขอของตัวเอง (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) · ชื่อเต็ม + ชื่อแรก
+    const { getState } = await import('../core/store.js')
+    const ap = await import('./approvals.js'), ln = await import('./leaveNotice.js')
+    const u = getState('user') || {}
+    const names = [u.displayName, String(u.displayName || '').split(/\s+/)[0]].filter(Boolean)
+    if (spec.kind === 'myleave') {
+      const rows = await listDocs('leave_requests', f, 'from', 'desc', 1000).catch(() => [])
+      res = { text: ln.myLeaveText(rows, names, today) || '🏖 ปีนี้คุณยังไม่มีใบลา — ยื่นได้ที่หน้า การลา หรือพิมพ์ใน LINE "ขอลาป่วย วันนี้"' }
+    } else {
+      const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])
+      res = { text: ap.myRequestsText({ leave, expense, discount }, names, today) || '📨 30 วันนี้คุณยังไม่มีคำขอ (ลา/เบิก/ส่วนลด)' }
+    }
   } else if (spec.kind === 'approvals' || spec.kind === 'staffcount') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
     if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: spec.kind === 'approvals' ? '📥 คิวอนุมัติดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูใบลา/ใบเบิกของตัวเองได้ที่หน้าการลาและหน้าเบิกค่าใช้จ่าย' : '👥 ข้อมูลพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ' }
