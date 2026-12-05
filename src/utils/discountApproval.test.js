@@ -69,3 +69,21 @@ describe('v1.0.1790 ส่วนลดของฉัน + สำนวนให
     expect(cc.commandSpec('ด่วน BK1028 ลูกค้ารอ')).toBe(null)
   })
 })
+
+import { discCode, parseDiscDecision, findByDiscCode } from './discountApproval.js'
+describe('v1.0.1791 อนุมัติส่วนลดจาก LINE', () => {
+  it('code + parse', () => {
+    expect(discCode('Ab-12cXYZ')).toBe('ab12c')
+    expect(parseDiscDecision('อนุมัติ ab12c')).toEqual({ ok: true, code: 'ab12c' })
+    expect(parseDiscDecision('ไม่อนุมัติ AB12C')).toEqual({ ok: false, code: 'ab12c' })
+    expect(parseDiscDecision('อนุมัติส่วนลด ab12c')).toEqual({ ok: true, code: 'ab12c' })
+    expect(parseDiscDecision('อนุมัติแล้ว')).toBe(null)
+    expect(parseLineCommand('อนุมัติ ab12c')).toEqual({ type: 'discdecide', ok: true, code: 'ab12c' })
+  })
+  it('find only pending unique', () => {
+    const rows = [{ id: 'ab12cQ', status: 'pending' }, { id: 'zz999', status: 'approved' }]
+    expect(findByDiscCode(rows, 'ab12c').id).toBe('ab12cQ')
+    expect(findByDiscCode(rows, 'zz999')).toBe(null)
+    expect(pendingDiscountText(rows)).toContain('↳ ตอบ: อนุมัติ ab12c / ไม่อนุมัติ ab12c')
+  })
+})

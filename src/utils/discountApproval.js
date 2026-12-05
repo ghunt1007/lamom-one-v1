@@ -31,7 +31,9 @@ export function pendingDiscounts(rows = []) {
 export function pendingDiscountText(rows = [], { max = 8 } = {}) {
   const p = pendingDiscounts(rows)
   if (!p.length) return ''
-  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : [])].join('\n')
+  const code = n => discCode(n.id)
+  const any = p.slice(0, max).some(n => code(n))
+  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}${code(n) ? `\n   ↳ ตอบ: อนุมัติ ${code(n)} / ไม่อนุมัติ ${code(n)}` : ''}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : []), ...(any ? ['(พิมพ์ตามบรรทัด ↳ เพื่ออนุมัติจาก LINE ได้เลย เซลส์ได้แจ้งผลอัตโนมัติ)'] : [])].join('\n')
 }
 
 // (v1.0.1790) ส่วนลดที่เซลส์คนหนึ่งขอไว้ใน days วัน — รออนุมัติก่อน แล้วตามด้วยผล
@@ -46,4 +48,16 @@ export function myDiscountText(rows = [], seller = '', today = '', { days = 30, 
   const st = n => n.status === 'approved' ? `✅ อนุมัติ${n.approver ? ' (' + n.approver + ')' : ''}` : n.status === 'rejected' ? '❌ ไม่อนุมัติ' : '⏳ รออนุมัติ'
   const pend = mine.filter(n => n.status === 'pending').length
   return [`💰 ส่วนลดที่คุณขอ ${days} วัน: ${mine.length} รายการ${pend ? ` · รออนุมัติ ${pend}` : ''}`, ...mine.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} — ${st(n)}`)].join('\n')
+}
+
+// (v1.0.1791) รหัสสั้นสำหรับอนุมัติจาก LINE = 5 ตัวแรกของ id เอกสาร (ตัวพิมพ์เล็ก)
+export const discCode = id => String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase()
+// "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c" / "อนุมัติส่วนลด ab12c"
+export function parseDiscDecision(text) {
+  const m = String(text || '').trim().match(/^(ไม่อนุมัติ|ปฏิเสธ|อนุมัติ)\s*(?:ส่วนลด)?\s*([A-Za-z0-9]{5})$/)
+  return m ? { ok: m[1] === 'อนุมัติ', code: m[2].toLowerCase() } : null
+}
+export function findByDiscCode(rows = [], code = '') {
+  const list = pendingDiscounts(rows).filter(n => discCode(n.id) === String(code).toLowerCase())
+  return list.length === 1 ? list[0] : null
 }
