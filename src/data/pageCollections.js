@@ -75,6 +75,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/command": [
   "bookings",
+  "price_negotiations",
   "stock",
   "users",
   "vehicle_orders",

@@ -34,6 +34,7 @@ export default async function CommandCenterPage(container) {
   let seller = ''
   let pendingOnly = false
   let urgentOnly = false
+  let discPending = 0
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
   try { const qd = new URLSearchParams(window.location.search).get('dept'); if (qd != null && (qd === '' || DEPTS[qd])) dept = qd } catch {}
@@ -59,6 +60,10 @@ export default async function CommandCenterPage(container) {
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
       const logs = vis.unrestricted && !companyScopeFilters().length ? await listDocs('delivery_forecast_log', [], 'date', 'desc', 20).catch(() => []) : []
+      // (v1.0.1783) ผู้จัดการ/เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
+      if (['manager', 'owner', 'admin'].includes(getState('role') || getState('user')?.role)) {
+        try { const { pendingDiscounts } = await import('../../utils/discountApproval.js'); discPending = pendingDiscounts(await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 200)).length } catch { discPending = 0 }
+      }
       prev = logs.length ? prevDeptCounts(logs, today) : null
       trend = logs.length ? deptTrendSeries(logs, today) : null
     } catch (e) {
@@ -154,6 +159,7 @@ export default async function CommandCenterPage(container) {
           </div>
         </div>
 
+        ${discPending ? `<div role="link" tabindex="0" id="cc-disc" style="cursor:pointer;display:block;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);background:var(--warning-dim, transparent);font-size:0.82rem;color:var(--text);text-decoration:none">💰 รออนุมัติส่วนลด <b style="color:var(--warning)">${discPending}</b> รายการ — กดเพื่อดูและอนุมัติ</div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
@@ -231,6 +237,7 @@ export default async function CommandCenterPage(container) {
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-setup-hint')?.addEventListener('click', openSla)
+    container.querySelector('#cc-disc')?.addEventListener('click', () => navigate('/crm/price-negotiation'))
     container.querySelector('#cc-huddle')?.addEventListener('click', () => {
       const text = morningHuddleText(mineAll, today)
       openModal({
