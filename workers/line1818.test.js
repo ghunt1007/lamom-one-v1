@@ -95,3 +95,23 @@ describe('request cancel (v1.0.1839)', () => {
     expect(findMyPendingByCode(data, ['เอ'], 'zzz99').mine).toEqual([])
   })
 })
+
+import { parseApptChange, pickUpcomingAppt } from './daily-report.js'
+describe('appt change (v1.0.1841)', () => {
+  it('parses move/cancel', () => {
+    expect(parseApptChange('เลื่อนนัด สมชาย มะรืน 15:00')).toEqual({ act: 'move', kind: '', q: 'สมชาย', when: 'มะรืน', time: '15:00' })
+    expect(parseApptChange('เลื่อนนัดทดลองขับ คุณสมชาย ใจดี เป็น 10/12')).toEqual({ act: 'move', kind: 'td', q: 'สมชาย ใจดี', when: '10/12', time: '' })
+    expect(parseApptChange('ยกเลิกนัดโชว์รูม 0812345678')).toEqual({ act: 'cancel', kind: 'show', q: '0812345678' })
+    expect(parseApptChange('เลื่อนนัด สมชาย')).toBe(null)
+    expect(parseLineCommand('ยกเลิกนัด สมชาย')).toMatchObject({ type: 'apptchange', act: 'cancel' })
+    expect(parseLineCommand('นัดทดลองขับ สมชาย พรุ่งนี้')).toMatchObject({ type: 'tdbook' })
+  })
+  it('picks only upcoming, matching', () => {
+    const rows = [{ id: 'a', customerName: 'สมชาย ใจดี', date: '2026-12-07', status: 'scheduled' }, { id: 'b', customerName: 'สมชาย ใจดี', date: '2026-12-01', status: 'scheduled' }, { id: 'c', custName: 'วิภา', phone: '081-234-5678', date: '2026-12-08', status: 'cancelled' }]
+    expect(pickUpcomingAppt(rows, 'สมชาย', '2026-12-06').map(r => r.id)).toEqual(['a'])
+    expect(pickUpcomingAppt(rows, '0812345678', '2026-12-06')).toEqual([])
+  })
+})
+describe('appt change help (v1.0.1841)', () => {
+  it('guides', () => { expect(parseLineCommand('เลื่อนนัด สมชาย')).toEqual({ type: 'reqhelp', what: 'appt' }) })
+})
