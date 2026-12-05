@@ -9,6 +9,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 
 
 const CLAIM_CATS = {
@@ -261,6 +262,7 @@ export default async function ExpenseClaimsPage(container) {
           receipt: el.querySelector('#ex-receipt').value === '1',
           companyId: myEffectiveCompanyId(),
         })
+        notifyTeam(requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${formatCurrency(amount)}`, staff: staffName, link: '/hr/expense', detail: desc })).catch(() => {})
         showToast('📩 ยื่นเบิกแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

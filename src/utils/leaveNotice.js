@@ -18,13 +18,13 @@ export function leaveNotice(l = {}) {
 }
 
 // (v1.0.1785) คำขออื่นของพนักงาน (OT / เบิกเงินล่วงหน้า) — รูปแบบเดียวกัน: ยื่น → HR/ผู้จัดการ · ผล → พนักงานคนนั้น
-export function requestNotice({ what = '', staff = '', status = 'pending', link = '', detail = '', byUid = '' } = {}) {
+export function requestNotice({ what = '', staff = '', status = 'pending', link = '', detail = '', byUid = '', type = 'hr', roles = ['hr', 'manager'], resultLink = '' } = {}) {
   if (status === 'approved' || status === 'rejected') {
     const ok = status === 'approved'
-    return { type: 'hr', link, roles: [], uids: byUid ? [byUid] : [], names: staff ? [String(staff).trim()] : [],
+    return { type, link: resultLink || link, roles: [], uids: byUid ? [byUid] : [], names: staff ? [String(staff).trim()] : [],
       title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}${what}: ${staff}`.trim(), body: detail }
   }
-  return { type: 'hr', link, roles: ['hr', 'manager'], uids: [], names: [], title: `📝 ขอ${what}: ${staff}`.trim(), body: detail }
+  return { type, link, roles, uids: [], names: [], title: `📝 ขอ${what}: ${staff}`.trim(), body: detail }
 }
 
 // (v1.0.1792) ใบลารออนุมัติ พร้อมรหัสสั้นให้เจ้าของตอบ "อนุมัติ รหัส" ใน LINE (รหัส = 5 ตัวแรกของ id)
