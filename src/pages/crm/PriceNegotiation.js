@@ -56,7 +56,7 @@ export default async function PriceNegotiationPage(container) {
             '<span style="font-size:0.66rem;background:var(--surface-2);padding:1px 7px;border-radius:8px">' + escHtml(n.model) + '</span>' +
             '<span style="font-size:0.62rem;background:' + cfg.bg + ';color:#fff;padding:1px 7px;border-radius:8px">' + cfg.icon + ' ' + cfg.label + '</span>' +
           '</div>' +
-          '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + ' · ' + formatDate(n.date) + approverLine + '</div>' +
+          '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + (n.via === 'line' ? ' · <span style="color:#06c755;font-weight:600">📱LINE</span>' : '') + ' · ' + formatDate(n.date) + approverLine + '</div>' +
           '<div style="display:flex;gap:14px;font-size:0.74rem">' +
             '<span>💰 ราคา List ฿' + (Number(n.listPrice) || 0).toLocaleString('en-US') + '</span>' +
             '<span style="color:var(--warning)">🤝 เสนอ ฿' + (Number(n.offerPrice) || 0).toLocaleString('en-US') + '</span>' +
