@@ -50,3 +50,22 @@ describe('v1.0.1787 09:00 เจ้าของมีบรรทัดรออ
     expect(t).toContain('📥 รออนุมัติ 3: 🏖 ลา 1 · ⏱ OT 2')
   })
 })
+
+import { myDiscountText } from './discountApproval.js'
+describe('v1.0.1790 ส่วนลดของฉัน + สำนวนใหม่', () => {
+  it('myDiscountText', () => {
+    const rows = [{ sales: 'เอ', customer: 'ก', discount: 1000, status: 'approved', approver: 'บอส', date: '2026-12-01' }, { sales: 'เอ', customer: 'ข', discount: 2000, status: 'pending', date: '2026-11-30' }, { sales: 'บี', customer: 'ค', status: 'pending', date: '2026-12-01' }, { sales: 'เอ', customer: 'เก่า', status: 'pending', date: '2026-09-01' }]
+    const t = myDiscountText(rows, 'เอ', '2026-12-06')
+    expect(t.split('\n')).toEqual(['💰 ส่วนลดที่คุณขอ 30 วัน: 2 รายการ · รออนุมัติ 1', '• ข ฿2,000 — ⏳ รออนุมัติ', '• ก ฿1,000 — ✅ อนุมัติ (บอส)'])
+  })
+  it('routes', async () => {
+    const cc = await import('./commandCenter.js')
+    expect(parseLineCommand('ส่วนลดที่ขอไปอนุมัติยัง')).toEqual({ type: 'mydisc' })
+    expect(parseLineCommand('ใบลารออนุมัติ')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('ด่วนมีไหม')).toEqual({ type: 'ccstat', what: 'ccurgent' })
+    expect(parseLineCommand('แจ้งฝ่ายแล้วมีใครรับยัง')).toEqual({ type: 'ccstat', what: 'ccmine' })
+    expect(parseLineCommand('ที่ฉันแจ้งไป')).toEqual({ type: 'ccstat', what: 'ccmine' })
+    expect(parseLineCommand('สรุปเช้า')).toEqual({ type: 'huddle' })
+    expect(cc.commandSpec('ด่วน BK1028 ลูกค้ารอ')).toBe(null)
+  })
+})

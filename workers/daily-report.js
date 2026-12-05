@@ -42,7 +42,7 @@ import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
-import { pendingDiscountText } from '../src/utils/discountApproval.js'
+import { pendingDiscountText, myDiscountText } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
@@ -1301,6 +1301,15 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockLineAnswer(rows, { q: cmd.q, leadCounts: leadCountByModel(mineC) }))
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'mydisc') {
+      // (v1.0.1790) ส่วนลดที่เซลส์คนนี้ขอไว้ 30 วัน — รออนุมัติขึ้นก่อน
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const rows = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'approver', 'deleted'])
+          reply = clipLine(myDiscountText(rows, me.name, todayBangkok()) || '💰 30 วันนี้คุณยังไม่ได้ขออนุมัติส่วนลด (ขอได้ที่หน้า ต่อราคา/ขออนุมัติส่วนลด ในแอป)')
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'discpending') {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
@@ -1412,6 +1421,9 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
+  if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
+  if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
   // (v1.0.1783/1786) เจ้าของ: รออนุมัติ (ทุกเรื่อง) / ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
   if (t.length <= 40 && /^(?:มี)?(?:อะไร|เรื่อง|งาน)?(?:ที่)?(?:รอ|ค้าง)(?:การ)?อนุมัติ(?:อะไร|บ้าง|ไหม|มั้ย|กี่เรื่อง|กี่รายการ|อยู่)*(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
   // (v1.0.1783) เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
@@ -3093,7 +3105,7 @@ export const LINE_HELP_TEXT = [
   '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม',
   '• แจ้งฝ่าย BK-1028 <ข้อความ> — 📣 ส่งงานถึงฝ่ายที่งานค้างอยู่ · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งด่วน + แจ้งทันที',
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
-  '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
+  '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
   '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
