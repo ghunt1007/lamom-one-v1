@@ -135,7 +135,11 @@ export async function handleNotify(body, deps) {
       if (n.type !== 'handoff' && deps.quotaLow && await deps.quotaLow().catch(() => false)) return { status: 200, body: { sent: uids.length, line: 0, quotaLow: true } }
       const to = handoffLineTargets(uids, users, n.names.length ? staff : await deps.runQuery(token, 'staff', ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []), await deps.lineTargets(), n.names.filter(x => { const me = users.find(u => u.id === deps.uid); return !me || !userNames(me, staff).includes(normName(x)) }))
       const text = handoffLineText(n, deps.appUrl)
-      for (const u of to) { try { const r = await deps.pushLine(u, text); if (r?.sent) line++ } catch {} }
+      // (v1.0.1847) คำขอที่ต้องอนุมัติจากแอป → เจ้าของได้ LINE พร้อมรหัส + ปุ่ม ✅/❌ (เหมือนคำขอที่ยื่นทาง LINE)
+      const owner = n.apprRef && deps.ownerTarget ? await deps.ownerTarget().catch(() => '') : ''
+      const code = String(n.apprRef || '').split('/')[1]?.replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase() || ''
+      for (const u of to) { if (owner && u === owner) continue; try { const r = await deps.pushLine(u, text); if (r?.sent) line++ } catch {} }
+      if (owner && code) { try { const r = await deps.pushLine(owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }); if (r?.sent) line++ } catch {} }
     } catch {}
   }
   return { status: 200, body: { sent: uids.length, line } }
