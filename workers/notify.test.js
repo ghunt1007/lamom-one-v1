@@ -127,3 +127,14 @@ describe('notify apprRef + LINE types (v1.0.1816)', () => {
     expect((await hn1816({ type: 'system', title: 'x', roles: ['hr'] }, mk(false))).body.line).toBe(0)
   })
 })
+
+import { handoffLineTargets as hlt } from './notify.js'
+describe('handoffLineTargets staff aliases (v1.0.1836)', () => {
+  it('full name on request reaches LINE registered by nickname', () => {
+    const staff = [{ firstName: 'สมศรี', lastName: 'ใจดี', nickname: 'เอ' }]
+    const targets = [{ name: 'เอ', userId: 'U1' }, { name: 'บี', userId: 'U2' }]
+    expect(hlt([], [], staff, targets, ['สมศรี ใจดี'])).toEqual(['U1'])
+    expect(hlt([], [], [{ firstName: 'สมศรี', lastName: 'ใจดี', nickname: 'เอ' }], [{ name: 'สมศรี', userId: 'U3' }], ['เอ'])).toEqual(['U3'])
+    expect(hlt([], [], staff, targets, ['ซี'])).toEqual([])
+  })
+})
