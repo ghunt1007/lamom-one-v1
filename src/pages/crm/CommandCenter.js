@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries } from '../../utils/commandCenter.js'
+import { announceMessage, DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
@@ -155,6 +155,7 @@ export default async function CommandCenterPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="cc-refresh">🔄 รีเฟรช</button>
+            ${['manager', 'owner', 'admin'].includes(getState('role') || getState('user')?.role) ? '<button class="btn btn-ghost btn-sm" id="cc-announce" title="ส่งข้อความถึงฝ่าย/ทุกคน ในแอป + LINE">📢 ประกาศ</button>' : ''}
             <button class="btn btn-ghost btn-sm" id="cc-guide" title="คู่มือย่อ: แจ้งฝ่าย · รับเรื่อง · คำสั่ง LINE — คัดลอกส่งกลุ่มทีมได้">📖 วิธีใช้</button>
             <button class="btn btn-ghost btn-sm" id="cc-huddle" title="สรุปเดียวสำหรับประชุมเช้า: ยอด · นัดส่งมอบ · ส่งมอบไม่ทัน · งานค้างรายฝ่าย">🗓️ ประชุมเช้า</button>
             ${isProgramOwner() ? '<button class="btn btn-ghost btn-sm" id="cc-sla" title="ตั้งผู้รับผิดชอบแต่ละฝ่าย และแต่ละขั้นควรเสร็จภายในกี่วัน">⚙️ ตั้งค่าฝ่าย</button>' : ''}
@@ -242,6 +243,7 @@ export default async function CommandCenterPage(container) {
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-sla')?.addEventListener('click', openSla)
     container.querySelector('#cc-setup-hint')?.addEventListener('click', openSla)
+    container.querySelector('#cc-announce')?.addEventListener('click', openAnnounce)
     container.querySelectorAll('.cc-appr').forEach(b => b.addEventListener('click', () => navigate(b.dataset.path)))
     container.querySelector('#cc-huddle')?.addEventListener('click', () => {
       const text = morningHuddleText(mineAll, today)
@@ -271,6 +273,32 @@ export default async function CommandCenterPage(container) {
   }
 
   // (v1.0.1725) ⚙️ กำหนดเวลาแต่ละขั้น (เจ้าของโปรแกรม) — ช่องว่าง = ค่าเริ่มต้น · มีผลกับศูนย์บัญชาการ เตรียมส่งมอบ และ LINE 09:00
+  // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน — ในแอป + LINE (คนที่ลงทะเบียน LINE กับ LAMOM แล้ว)
+  function openAnnounce() {
+    const quick = ['ประชุมทีม 10:00 น.', 'ช่วยอัปเดตสถานะใบจองให้ครบภายในวันนี้', 'พรุ่งนี้มีส่งมอบหลายคัน เตรียมรถให้พร้อม', 'โปรใหม่เริ่มวันนี้ ดูในแอป']
+    const { el, close } = openModal({
+      title: '📢 ประกาศถึงทีม', size: 'sm',
+      body: `<div style="display:flex;flex-direction:column;gap:10px">
+        <select class="input" id="an-dept"><option value="all">👥 ทุกคน</option>${Object.entries(DEPTS).map(([k, d]) => `<option value="${k}">${d.icon} ฝ่าย${escHtml(d.label)}</option>`).join('')}</select>
+        <textarea class="input" id="an-note" rows="3" placeholder="ข้อความประกาศ" maxlength="500"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${quick.map(q => `<button type="button" class="btn btn-ghost btn-xs an-quick" style="padding:2px 8px;font-size:0.74rem;border:1px solid var(--border);border-radius:999px;white-space:normal;text-align:left">${escHtml(q)}</button>`).join('')}</div>
+        <div style="font-size:0.74rem;color:var(--text-muted)">ส่งในแอป (กระดิ่ง) และ LINE ของคนที่ลงทะเบียนไว้ · ไม่ส่งถึงลูกค้า</div>
+      </div>`,
+      footer: '<button class="btn btn-secondary" id="an-cancel">ยกเลิก</button><button class="btn btn-primary" id="an-send">📢 ส่งประกาศ</button>',
+    })
+    el.querySelectorAll('.an-quick').forEach(b => b.addEventListener('click', () => { const t = el.querySelector('#an-note'); t.value = b.textContent; t.focus() }))
+    el.querySelector('#an-cancel').addEventListener('click', close)
+    el.querySelector('#an-send').addEventListener('click', async () => {
+      const note = el.querySelector('#an-note').value.trim()
+      if (note.length < 2) { showToast('พิมพ์ข้อความก่อน', 'warning'); return }
+      const dept = el.querySelector('#an-dept').value
+      const me = getState('user') || {}
+      const m = announceMessage(dept, note, me.displayName || '')
+      try { await notifyTeam({ type: 'announce', title: m.title, body: m.body, link: m.link, roles: m.roles, names: m.names }); showToast('📢 ส่งประกาศแล้ว', 'success'); close() }
+      catch { showToast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    })
+  }
+
   async function openSla() {
     const cfg = await loadCommandSla(true)
     const cur = commandSla()

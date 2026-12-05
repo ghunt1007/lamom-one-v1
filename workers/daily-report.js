@@ -83,7 +83,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, ccDayText, ccUrgentText, mySentText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1302,6 +1302,13 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockLineAnswer(rows, { q: cmd.q, leadCounts: leadCountByModel(mineC) }))
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'announce') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (isOwner || me?.name) {
+        try { reply = await lineAnnounce(env, accessToken, cmd, { isOwner, name: me?.name || '' }) } catch { reply = '⚠️ ส่งประกาศไม่สำเร็จ ลองใหม่อีกครั้ง หรือประกาศจากศูนย์บัญชาการในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'discdecide') {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
@@ -1427,6 +1434,8 @@ export function parseLineCommand(text) {
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
   { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน (เจ้าของ/ผู้จัดการ)
+  { const a = t.length <= 600 ? parseAnnounceCommand(t) : null; if (a) return { type: 'announce', ...a } }
   // (v1.0.1791) เจ้าของอนุมัติส่วนลดจาก LINE: "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c"
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
@@ -3118,6 +3127,7 @@ export const LINE_HELP_TEXT = [
   '• แจ้งฝ่าย BK-1028 <ข้อความ> — 📣 ส่งงานถึงฝ่ายที่งานค้างอยู่ · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งด่วน + แจ้งทันที',
   '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
   '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ส่วนลดที่ขอไปอนุมัติยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
+  '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
   '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
@@ -3297,6 +3307,29 @@ async function lineAckHandoff(env, accessToken, bookingNo, byName, note = '') {
     }
   } catch {}
   return plan.reply
+}
+
+// (v1.0.1795) 📢 ประกาศจาก LINE — เจ้าของ หรือผู้ใช้ตำแหน่งผู้จัดการ/แอดมิน (จับจากชื่อที่ลงทะเบียน LINE)
+export async function lineAnnounce(env, accessToken, cmd, { isOwner = false, name = '' } = {}) {
+  const [users, staff, targets] = await Promise.all([
+    runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+    env.LINE_CHANNEL_ACCESS_TOKEN ? runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) : [],
+  ])
+  const meU = name ? (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(name))) : null
+  if (!isOwner && !['manager', 'admin', 'owner'].includes(meU?.role)) return '🔒 ประกาศได้เฉพาะเจ้าของและผู้จัดการ'
+  const msg = announceMessage(cmd.dept, cmd.note, isOwner ? 'เจ้าของ' : name)
+  const uids = notifyTargets(users, staff, { roles: msg.roles, names: msg.names }, meU?.id || '')
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const nowIso = new Date().toISOString()
+  if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'announce', title: msg.title, body: msg.body, link: msg.link }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+  let lineN = 0, low = false
+  if (env.LINE_CHANNEL_ACCESS_TOKEN) {
+    low = quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))
+    if (!low) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) { await pushLine(env, to, [msg.title, msg.body].join('\n')).catch(() => null); lineN++ }
+  }
+  const who = CC_DEPTS[cmd.dept] ? 'ฝ่าย' + CC_DEPTS[cmd.dept].label : 'ทุกคน'
+  return uids.length || lineN ? `📢 ส่งประกาศถึง${who}แล้ว — ในแอป ${uids.length} คน${env.LINE_CHANNEL_ACCESS_TOKEN ? ` · LINE ${lineN} คน${low ? ' (โควตา LINE ใกล้หมด ส่งเฉพาะในแอป)' : ''}` : ''}` : `ℹ️ ยังไม่มีผู้รับใน${who} — ตั้งชื่อผู้รับผิดชอบที่ ⚙️ ตั้งค่าฝ่าย ในศูนย์บัญชาการ`
 }
 
 // (v1.0.1791) อนุมัติ/ไม่อนุมัติส่วนลดจาก LINE (เจ้าของ) — แก้เฉพาะ status/approver แล้วแจ้งเซลส์ที่ขอ (ในแอป + LINE)

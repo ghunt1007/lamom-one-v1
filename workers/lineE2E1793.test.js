@@ -86,3 +86,16 @@ describe('v1.0.1793 รายงาน 18:00 มีบรรทัดรออ�
     expect(JSON.stringify(r)).toContain('📥 ยังรออนุมัติ 1: 💰 ส่วนลด 1')
   })
 })
+
+describe('v1.0.1795 LINE ประกาศ', () => {
+  it('เจ้าของประกาศถึงทุกคน → แจ้งในแอป + LINE', async () => {
+    mock({ users: [['u1', { role: S('sales'), displayName: S('เอ') }], ['u2', { role: S('finance'), displayName: S('บี') }]], line_sales_targets: [['L1', { name: S('เอ'), userId: S('L1') }]] })
+    const r = await say('ประกาศ ประชุม 10 โมง')
+    expect(r).toMatch(/^📢 ส่งประกาศถึงทุกคนแล้ว — ในแอป 2 คน · LINE 1 คน/)
+    expect(calls.some(c => c.url.includes('/message/push') && c.body.to === 'L1')).toBe(true)
+  })
+  it('เซลส์ประกาศไม่ได้', async () => {
+    mock({ users: [['u1', { role: S('sales'), displayName: S('เอ') }]] })
+    expect(await say('ประกาศ หยุดงาน', 'SELLER')).toBe('🔒 ประกาศได้เฉพาะเจ้าของและผู้จัดการ')
+  })
+})

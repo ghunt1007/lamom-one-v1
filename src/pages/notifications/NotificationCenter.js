@@ -19,6 +19,7 @@ const NOTIF_TYPES = {
   marketing:  { icon: '🎪', color: 'primary', label: 'แคมเปญ' },
   handoff:    { icon: '📣', color: 'primary', label: 'ประสานงาน' },
   approval:   { icon: '💰', color: 'warning', label: 'ขออนุมัติ' },
+  announce:   { icon: '📢', color: 'primary', label: 'ประกาศ' },
   task:       { icon: '✅', color: 'primary', label: 'งาน' },
   alert:      { icon: '🚨', color: 'danger', label: 'แจ้งเตือน' },
   reminder:   { icon: '⏰', color: 'warning', label: 'เตือนความจำ' },
