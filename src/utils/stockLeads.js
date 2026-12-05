@@ -50,3 +50,23 @@ export function newArrivalLeadLine(vehicles = [], customers = [], seller = '', t
   if (!parts.length) return ''
   return `🚗 รถเข้าใหม่ที่ลูกค้าคุณสนใจ: ${parts.slice(0, max).join(' · ')} — โทรบอกลูกค้าได้เลย`
 }
+
+// (v1.0.1800) แถวสำหรับหน้า "งานวันนี้": ลีดเปิดที่สนใจรุ่นซึ่งมีรถเพิ่งเข้าสต็อก (days วัน) · hot ก่อน · กรองเจ้าของที่หน้าเพจ
+export function newArrivalLeadRows(vehicles = [], customers = [], today = '', { days = 3 } = {}) {
+  if (!today) return []
+  const t0 = Date.parse(today + 'T00:00:00Z')
+  const byModel = new Map()
+  for (const v of vehicles || []) {
+    if (!v || v.deleted || (v.status && v.status !== 'available') || !v.arrivedAt) continue
+    const age = t0 - Date.parse(String(v.arrivedAt?.toDate ? v.arrivedAt.toDate().toISOString() : v.arrivedAt).slice(0, 10) + 'T00:00:00Z')
+    if (!(age >= 0 && age <= days * 864e5)) continue
+    const k = modelKey(v); if (!k) continue
+    const e = byModel.get(k) || { label: String(v.model || k).trim(), n: 0, colors: new Set() }
+    e.n++; if (v.color) e.colors.add(String(v.color).trim()); byModel.set(k, e)
+  }
+  if (!byModel.size) return []
+  return (customers || []).filter(isOpenLead).map(c => {
+    const e = byModel.get(modelKey({ model: c.interestedModel }))
+    return e ? { c, model: e.label, n: e.n, colors: [...e.colors] } : null
+  }).filter(Boolean).sort((a, b) => (TEMP_RANK[a.c.temperature] ?? 3) - (TEMP_RANK[b.c.temperature] ?? 3))
+}
