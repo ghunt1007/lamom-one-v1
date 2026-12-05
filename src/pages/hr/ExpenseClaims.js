@@ -28,6 +28,7 @@ const CLAIM_STATUS = {
   approved: { label: 'อนุมัติแล้ว', color: 'success' },
   paid:     { label: 'จ่ายแล้ว', color: 'primary' },
   rejected: { label: 'ไม่อนุมัติ', color: 'danger' },
+  cancelled: { label: 'ยกเลิกแล้ว', color: 'secondary' },
 }
 
 export default async function ExpenseClaimsPage(container) {
@@ -198,7 +199,7 @@ export default async function ExpenseClaimsPage(container) {
   function renderSummary() {
     const byCat = {}
     Object.keys(CLAIM_CATS).forEach(k => { byCat[k] = 0 })
-    claims.filter(c => c.status !== 'rejected').forEach(c => { byCat[c.cat] = (byCat[c.cat] || 0) + c.amount })
+    claims.filter(c => c.status !== 'rejected' && c.status !== 'cancelled').forEach(c => { byCat[c.cat] = (byCat[c.cat] || 0) + c.amount })
     const total = Object.values(byCat).reduce((a, v) => a + v, 0) || 1
     const sorted = Object.entries(byCat).sort(([,a],[,b]) => b - a).filter(([,v]) => v > 0)
     return `

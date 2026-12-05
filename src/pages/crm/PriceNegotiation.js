@@ -18,6 +18,7 @@ const STATUS_CFG = {
   approved: { label:'อนุมัติแล้ว', bg:'var(--success)',    icon:'✅' },
   pending:  { label:'รออนุมัติ',   bg:'var(--warning)',    icon:'⏳' },
   rejected: { label:'ปฏิเสธ',     bg:'var(--danger)',     icon:'❌' },
+  cancelled:{ label:'ยกเลิกแล้ว', bg:'var(--text-muted)', icon:'🚫' },
 }
 
 const APPROVER_ROLES = ['manager', 'owner', 'admin']

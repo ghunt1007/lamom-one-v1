@@ -79,3 +79,19 @@ describe('more request help (v1.0.1838)', () => {
     expect(parseLineCommand('ลีดใหม่')).toEqual({ type: 'leads' })
   })
 })
+
+import { parseReqCancel, findMyPendingByCode } from '../src/utils/approvals.js'
+describe('request cancel (v1.0.1839)', () => {
+  it('parses and finds own pending only', () => {
+    expect(parseReqCancel('ยกเลิกคำขอ AbC12')).toBe('abc12')
+    expect(parseReqCancel('ถอนใบลา abc12')).toBe('abc12')
+    expect(parseReqCancel('ยกเลิก')).toBe('')
+    expect(parseLineCommand('ยกเลิกคำขอ abc12')).toEqual({ type: 'reqcancel', code: 'abc12' })
+    expect(parseLineCommand('ยกเลิก')).toEqual({ type: 'unregister' })
+    const data = { leave: [{ id: 'ABC12xyz', staff: 'เอ', status: 'pending' }], ot: [{ id: 'abc12qq', staff: 'บี', status: 'pending' }, { id: 'zzz99', staff: 'เอ', status: 'approved' }] }
+    const r = findMyPendingByCode(data, ['เอ'], 'abc12')
+    expect(r.mine.map(x => x.key)).toEqual(['leave'])
+    expect(r.other).toBe(1)
+    expect(findMyPendingByCode(data, ['เอ'], 'zzz99').mine).toEqual([])
+  })
+})

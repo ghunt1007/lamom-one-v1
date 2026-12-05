@@ -44,7 +44,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
-import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText } from '../src/utils/approvals.js'
+import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
@@ -1412,6 +1412,12 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name) {
         try { reply = await lineAddLead(env, accessToken, cmd.text, me.name) } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
       } else otherMessage = true
+    } else if (cmd.type === 'reqcancel') {
+      // (v1.0.1839) ถอนคำขอของตัวเอง (status pending → cancelled) — ของคนอื่นถอนไม่ได้
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try { reply = await lineCancelRequest(env, accessToken, cmd.code, me.name) } catch { reply = '⚠️ ยกเลิกไม่สำเร็จ ลองใหม่ หรือแจ้งผู้อนุมัติในแอป' }
+      } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'myreq') {
       // (v1.0.1828) ทุกคำขอของคนที่ลงทะเบียน 30 วัน (ชื่อ LINE + ชื่อในทะเบียนพนักงาน)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1576,6 +1582,8 @@ export function parseLineCommand(text) {
   { const r = t.length <= 300 ? parseLineLead(t) : null; if (r) return { type: 'addlead', text: t } }
   // (v1.0.1828) คำขอของฉัน (ทุกเรื่อง)
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
+  // (v1.0.1839) ถอนคำขอของตัวเองที่ยังรออนุมัติ
+  { const code = parseReqCancel(t); if (code) return { type: 'reqcancel', code } }
   // (v1.0.1823) ใบลา/วันลาของฉัน
   if (isMyLeaveQuestion(t)) return { type: 'myleave' }
   // (v1.0.1837) คำขอทาง LINE พิมพ์ลงท้าย ครับ/ค่ะ ได้ · ขึ้นต้น ขอลา/ขอ OT/ขอเบิก แต่รูปแบบไม่ครบ = ตอบวิธีพิมพ์ (ไม่เงียบ)
@@ -3302,6 +3310,7 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
+  '• ยกเลิกคำขอ abcde — 🚫 ถอนคำขอของตัวเองที่ยังรออนุมัติ (รหัสดูจาก คำขอของฉัน)',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
   '• ขอ OT วันนี้ 2 ชม. เคลียร์งาน — ⏱ ขอ OT จาก LINE (HR/ผู้จัดการได้แจ้งพร้อมรหัสอนุมัติ)',
   '• ขอลาป่วย วันนี้ ไม่สบาย / ขอลาพักร้อน 20/12 ถึง 22/12 — 🏖 ยื่นใบลาจาก LINE · ใบลาของฉัน / เหลือวันลากี่วัน — ดูวันลาปีนี้',
@@ -3626,6 +3635,27 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of handoffLineTargets(uids, users, staff, targets, msg.names)) await pushLine(env, to, [msg.title, msg.body].filter(Boolean).join('\n')).catch(() => null)
   } catch {}
   return `${msg.title} แล้ว${msg.names.length ? ' — แจ้งให้แล้ว' : ''}`
+}
+
+// (v1.0.1839) ถอนคำขอของตัวเองที่ยังรออนุมัติ: ชื่อ LINE + ชื่อเล่น/ชื่อจริงในทะเบียนพนักงาน ต้องตรงคนยื่น
+export async function lineCancelRequest(env, accessToken, code, myName) {
+  const [got, staff] = await Promise.all([
+    Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'status', 'sales', 'deleted'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'status', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'status', 'deleted']).catch(() => []))),
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'deleted']).catch(() => []),
+  ])
+  const key = notifyNorm(myName)
+  const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
+  const names = [myName, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
+  const { mine, other } = findMyPendingByCode(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])), names, code)
+  if (!mine.length) return other ? `⚠️ รหัส ${code} เป็นคำขอของคนอื่น — ถอนได้เฉพาะคำขอของตัวเองครับ` : `❓ ไม่พบคำขอรหัส ${code} ที่ยังรออนุมัติ (อาจอนุมัติ/ยกเลิกไปแล้ว) — พิมพ์ "คำขอของฉัน" เพื่อดูรหัส`
+  if (mine.length > 1) return `⚠️ รหัส ${code} ซ้ำกันหลายรายการ — ยกเลิกในแอปแทนนะครับ`
+  const { col, doc } = mine[0]
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const res = await fetch(`${base}/${col}/${encodeURIComponent(doc.id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=cancelledAt&updateMask.fieldPaths=cancelledVia&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { status: toFsValue('cancelled'), cancelledAt: toFsValue(new Date().toISOString()), cancelledVia: toFsValue('line') } }),
+  })
+  if (!res.ok) return '⚠️ ยกเลิกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return `🚫 ยกเลิกคำขอแล้ว: ${myRequestLabel(mine[0].key, doc)}\nไม่ต้องอนุมัติแล้ว · ขอใหม่ได้ตลอด`
 }
 
 // (v1.0.1831) เพิ่มลีดจาก LINE — เบอร์/LINE ซ้ำ = ไม่เพิ่ม บอกผู้ดูแลเดิม · ใหม่ = customers + followups +1/+3/+7 วัน

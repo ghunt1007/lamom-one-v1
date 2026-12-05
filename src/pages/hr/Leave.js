@@ -30,6 +30,7 @@ const LEAVE_STATUS = {
   pending:  { label: '⏳ รอพิจารณา', badge: 'warning' },
   approved: { label: '✅ อนุมัติ', badge: 'success' },
   rejected: { label: '❌ ไม่อนุมัติ', badge: 'danger' },
+  cancelled: { label: '🚫 ยกเลิกแล้ว', badge: 'secondary' },
 }
 
 function calcDays(from, to) {
