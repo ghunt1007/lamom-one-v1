@@ -220,6 +220,7 @@ export default {
           runQuery: (tok, c, f) => runQuery(env, tok, c, null, null, 1000, f),
           appUrl: env.ALLOWED_ORIGIN || '',
           pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? (to, text) => pushLine(env, to, text) : null,
+          quotaLow: async () => quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null)),
           lineTargets: async () => runQuery(env, await getFirestoreAccessToken(env), 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []),
         })
         return json(r.body, r.status, cors)
