@@ -34,7 +34,8 @@ const EXP_STATUS = {
 // เดิมไม่มีการเช็คสิทธิ์เลย — พนักงานคนไหนก็อนุมัติ/ปฏิเสธค่าใช้จ่ายของใครก็ได้ (รวมของตัวเอง) โดยไม่มี
 // confirmDialog เลย ต่างจากหน้าอื่นๆที่มี role gate ชัดเจน (เช่น Payroll.js) แก้ให้จำกัดเฉพาะฝ่ายการเงิน/
 // ผู้จัดการขึ้นไป และห้ามอนุมัติรายการที่ตัวเองยื่นเอง
-const EXP_APPROVE_ROLES = ['owner', 'admin', 'manager', 'finance']
+// (v1.0.1851) firestore.rules: expense_approvals แก้สถานะได้เฉพาะผู้จัดการ/เจ้าของ/แอดมิน — เดิมการเงินเห็นปุ่มแต่บันทึกไม่ได้
+const EXP_APPROVE_ROLES = ['owner', 'admin', 'manager']
 
 export default async function ExpenseApprovalPage(container) {
   const myGen = container.__routerGen
