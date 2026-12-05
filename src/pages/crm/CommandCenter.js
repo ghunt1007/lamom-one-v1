@@ -14,7 +14,7 @@ import { PREP_STEPS, AFTER_STEPS } from '../../utils/deliveryPrep.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, formatCurrency, dmy } from '../../utils/format.js'
-import { announceMessage, DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries } from '../../utils/commandCenter.js'
+import { announceMessage, DEPTS, commandRows, deptCounts, deptBriefText, lastHandoffFor, commandExportRows, pendingHandoffs, stageDurations, prevDeptCounts, trendMark, CC_SLA_FIELDS, CC_SLA_DEFAULT, commandSla, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE, parseOwnerNames, bulkHandoffMessage, handoffTarget, appendHandoffLog, ackSpeedByDept, ACK_REMIND_DEFAULT, deliveryRisks, morningHuddleText, deptTrendSeries, ccGuideText, deptOwners, ccDailySeries, todayAgenda, AGENDA_KINDS } from '../../utils/commandCenter.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { etaForBookings, etaLabel } from '../../utils/orderNeeds.js'
 
@@ -35,6 +35,7 @@ export default async function CommandCenterPage(container) {
   let pendingOnly = false
   let urgentOnly = false
   let approvals = []
+  let agenda = null // (v1.0.1807) ตารางวันนี้ทั้งร้าน
   let apprData = {} // (v1.0.1803) เอกสารรออนุมัติจริง สำหรับอนุมัติในหน้านี้
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
@@ -58,6 +59,16 @@ export default async function CommandCenterPage(container) {
         } catch { eta = new Map() }
       }
       durations = stageDurations(all.filter(isMine), today)
+      // (v1.0.1807) ตารางวันนี้: นัดที่เป็นของคนที่เห็นได้เท่านั้น (เซลส์เห็นของตัวเอง) · อ่านไม่ได้ = ไม่แสดงส่วนนั้น
+      try {
+        const f = companyScopeFilters()
+        const [td, ap, sv] = await Promise.all([
+          listDocs('test_drives', f, 'date', 'desc', 200).catch(() => []),
+          listDocs('appointments', f, 'date', 'desc', 200).catch(() => []),
+          listDocs('service_appointments', f, 'date', 'desc', 200).catch(() => []),
+        ])
+        agenda = todayAgenda({ bookings: all.filter(isMine), testDrives: td.filter(x => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, x.staff, x)), appointments: ap.filter(x => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, x.salesperson, x)), serviceAppts: vis.unrestricted || vis.companyOnly ? sv : [] }, today)
+      } catch { agenda = null }
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
       // (v1.0.1721) ▲▼ เทียบสัปดาห์ก่อน — ภาพที่เก็บไว้เป็นของทั้งร้าน จึงแสดงเฉพาะคนที่เห็นทั้งร้าน
       const logs = vis.unrestricted && !companyScopeFilters().length ? await listDocs('delivery_forecast_log', [], 'date', 'desc', 20).catch(() => []) : []
@@ -115,6 +126,15 @@ export default async function CommandCenterPage(container) {
   const etaLine = r => { if (r.dept !== 'stock') return ''; const e = eta.get(r.b.id); return e ? `<div style="font-size:0.72rem;overflow-wrap:anywhere;color:${e.kind === 'ready' ? 'var(--success)' : e.kind === 'none' ? 'var(--warning)' : 'var(--text-muted)'}">${escHtml(etaLabel(e, dmy))}</div>` : '' }
 
   // (v1.0.1736) 🚨 นัดส่งมอบภายใน 3 วัน แต่ขั้นก่อนส่งมอบยังไม่ครบ
+  function agendaCard() {
+    if (!agenda || !agenda.items.length) return ''
+    const it = agenda.items
+    return `<div class="card" id="cc-agenda" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary)">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${agenda.counts.filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>
+      ${it.slice(0, 10).map(x => `<div${x.id ? ` class="cc-row" data-id="${escHtml(x.id)}"` : ''} style="${x.id ? 'cursor:pointer;' : ''}display:flex;gap:8px;padding:4px 0;border-top:1px dashed var(--border);font-size:0.8rem"><span style="width:40px;flex-shrink:0;color:var(--text-muted)">${escHtml(x.time || '—')}</span><span style="min-width:0;overflow-wrap:anywhere">${AGENDA_KINDS[x.kind].icon} ${escHtml(x.text)}${x.who ? ` <span style="color:var(--text-muted);font-size:0.74rem">· ${escHtml(x.who)}</span>` : ''}</span></div>`).join('')}
+      ${it.length > 10 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${it.length - 10} นัด</div>` : ''}
+    </div>`
+  }
   function riskCard() {
     const list = deliveryRisks(rows, today)
     if (!list.length) return ''
@@ -187,6 +207,7 @@ export default async function CommandCenterPage(container) {
         ${((ser) => { const tot = ser.reduce((a, x) => a + x.sent, 0); if (!tot) return ''; const acked = ser.reduce((a, x) => a + x.acked, 0); const max = Math.max(1, ...ser.map(x => x.sent)); const W = 14 * ser.length, H = 28
           const bars = ser.map((x, i) => { const h = x.sent ? Math.max(3, Math.round(x.sent / max * (H - 2))) : 0; const tip = `${dmy(x.date).slice(0, 5)}: แจ้ง ${x.sent} · รับ ${x.acked}`; return `<g><title>${escHtml(tip)}</title><rect x="${i * 14}" y="0" width="14" height="${H}" fill="transparent"/>${h ? `<rect x="${i * 14 + 3}" y="${H - h}" width="8" height="${h}" rx="2" fill="var(--primary)"/>` : `<rect x="${i * 14 + 3}" y="${H - 1}" width="8" height="1" fill="var(--border)"/>`}</g>` }).join('')
           return `<div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:-4px 0 10px;font-size:0.76rem;color:var(--text-muted)"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="แจ้งฝ่ายต่อวัน 14 วัน" style="display:block;max-width:100%">${bars}</svg><span>📣 แจ้งฝ่าย 14 วัน <b style="color:var(--text-primary)">${tot}</b> ครั้ง · ✋ รับแล้ว <b style="color:var(--text-primary)">${acked}</b></span></div>` })(ccDailySeries(mineAll, today))}
+        ${agendaCard()}
         ${riskCard()}
         ${durationCard()}
 

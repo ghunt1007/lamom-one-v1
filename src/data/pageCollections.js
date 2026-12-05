@@ -74,8 +74,11 @@ export const PAGE_COLLECTIONS = {
   "org_companies"
  ],
  "/crm/command": [
+  "appointments",
   "bookings",
+  "service_appointments",
   "stock",
+  "test_drives",
   "users",
   "vehicle_orders",
   "vehicles"
