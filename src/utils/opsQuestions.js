@@ -2172,6 +2172,8 @@ export const OPS_LINKS = {
   ccrisk: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   cchuddle: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   ccday: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
+  ccurgent: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
+  ccmine: { path: '/crm/my-day', label: '☀️ เปิดงานของฉัน' },
   aftersales: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   payroll: { path: '/finance/payroll', label: '💳 เปิดหน้าเงินเดือน' },
   mylink: { path: '/crm/my-day', label: '📇 เปิด My Day (QR ของฉัน)' },
@@ -2251,7 +2253,7 @@ export function opsFollowUps(spec) {
   out.push(spec.kind === 'newcust' ? 'ยอดเดือนนี้เป็นไง' : 'วันนี้ควรโทรหาใคร')
   return [...new Set(out.filter(Boolean))]
 }
-const FOLLOW_EXTRA = { ccday: 'ฝ่ายไหนรับเรื่องช้า', cchuddle: 'คันไหนส่งมอบไม่ทัน', ccrisk: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', ccspeed: 'ค้างที่ฝ่ายไหน', ccdur: 'ฝ่ายไหนรับเรื่องช้า', ccdept: 'จองถึงส่งมอบกี่วัน', sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
+const FOLLOW_EXTRA = { ccurgent: 'ใครยังไม่รับเรื่อง', ccmine: 'มีงานด่วนไหม', ccday: 'ฝ่ายไหนรับเรื่องช้า', cchuddle: 'คันไหนส่งมอบไม่ทัน', ccrisk: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', ccspeed: 'ค้างที่ฝ่ายไหน', ccdur: 'ฝ่ายไหนรับเรื่องช้า', ccdept: 'จองถึงส่งมอบกี่วัน', sellerdlv: 'ยอดเดือนนี้เป็นไง', dlvmonth: 'ส่งมอบรายเซลส์', notesearch: 'ลูกค้า hot มีใครบ้าง', schedposts: 'โปรเดือนนี้มีอะไรบ้าง',
   datacheck: 'ใบจองไหนค้างนานสุด', wdcomp: 'มีใครถอนจองบ้าง', boothshift: 'ลีดจากบูธเดือนนี้กี่คน', vat: 'กำไรเดือนนี้เท่าไหร่' }
 
 // (v1.0.1522) เวรบูธตามวัน: งานออกบูธ/อีเวนต์ที่ตรงกับวันที่ถาม + ชื่อคนเข้าเวร (shifts{YYYY-MM-DD:[ชื่อ]})

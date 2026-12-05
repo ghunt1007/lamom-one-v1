@@ -79,7 +79,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, ccDayText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, ccDayText, ccUrgentText, mySentText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1201,10 +1201,28 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (!!owner && owner === userId)) {
         try {
+          if (cmd.what === 'ccurgent') {
+            // (v1.0.1779) งานด่วนที่ยังค้าง — เซลส์เห็นเฉพาะใบของตัวเอง เจ้าของเห็นทั้งร้าน
+            const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent'])])
+            const isOwner = !!owner && owner === userId
+            const crows = commandRows(all, { today: todayBangkok(), isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me?.name) })
+            reply = clipLine(ccUrgentText(crows) || '✅ ตอนนี้ไม่มีงานด่วนค้าง (ตั้งด่วนได้: พิมพ์ ด่วน BK1234 เหตุผล)')
+          } else if (cmd.what === 'ccmine') {
+            // (v1.0.1779) เรื่องที่ฉันแจ้งฝ่าย 7 วัน — จับคนจากชื่อที่ลงทะเบียน LINE (uid ในแอป + ชื่อ)
+            const [all, users, staff] = await Promise.all([
+              runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'deleted', 'lastHandoff']),
+              runQuery(env, accessToken, 'users', null, null, 1000, ['displayName', 'active', 'deleted', 'role']).catch(() => []),
+              runQuery(env, accessToken, 'staff', null, null, 1000, ['uid', 'nickname', 'firstName', 'lastName', 'deleted']).catch(() => []),
+            ])
+            const nm = me?.name || ''
+            const u = nm ? (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(nm))) : null
+            reply = clipLine(mySentText(all, { uid: u?.id || '', names: [nm, ...(u ? [u.displayName, String(u.displayName || '').split(/\s+/)[0]] : [])] }) || (nm ? '📣 7 วันนี้คุณยังไม่ได้แจ้งฝ่ายเรื่องไหน (พิมพ์ แจ้งฝ่าย BK1234 ข้อความ)' : 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'))
+          } else {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'bookingDate', 'createdAt', 'status', 'deleted', 'submitDate', 'approveDate', 'cutDate', 'deliveryDate', 'actualDeliveryDate', 'lastHandoff', 'handoffLog'])
           reply = clipLine(cmd.what === 'ccday' ? (ccDayText(rows, todayBangkok()) || '🛰️ วันนี้ยังไม่มีการแจ้งฝ่าย/รับเรื่องเลย') : cmd.what === 'ccspeed'
             ? (ackSpeedText(rows) || '✋ 30 วันล่าสุดยังไม่มีการแจ้งฝ่ายจากศูนย์บัญชาการ')
             : (stageDurationText(rows, todayBangkok()) || '⏱️ ยังไม่มีรถที่ส่งมอบใน 90 วันล่าสุดที่มีวันที่ครบพอจะคำนวณ'))
+          }
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'journeyslow') {
@@ -1568,7 +1586,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
     if (o?.kind === 'ccdept') return o.mine ? { type: 'tasks' } : { type: 'command', dept: o.dept || '' }
-    if (o?.kind === 'ccspeed' || o?.kind === 'ccdur' || o?.kind === 'ccday') return { type: 'ccstat', what: o.kind }
+    if (o?.kind === 'ccspeed' || o?.kind === 'ccdur' || o?.kind === 'ccday' || o?.kind === 'ccurgent' || o?.kind === 'ccmine') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
     if (o?.kind === 'cchuddle') return { type: 'huddle' }
     if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
@@ -3028,7 +3046,13 @@ export const LINE_HELP_TEXT = [
   '• allocate — รถ Allocate ค้างกี่วัน · คอขวด — ใบจองค้างขั้นนานกว่าปกติ',
   '• สถานะ — ใบจองค้างแยกสถานะ · ลุ้น — ใบที่ลุ้นส่งทันเดือนนี้ · เสี่ยงถอน — ใบที่ควรโทรเช็ก',
   '• คาดการณ์ส่งมอบ — เดือนนี้น่าจะส่งมอบได้กี่คัน · คืนเงิน — ใบถอนจองที่รอคืนเงิน',
-  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน — ศูนย์บัญชาการ · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · รับ BK-1028 (ต่อท้ายข้อความตอบกลับได้) — ✋ รับเรื่องที่ถูกแจ้งฝ่าย · ส่งมอบไม่ทัน — นัดส่งมอบ 3 วันที่ยังไม่พร้อม · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม · แจ้งฝ่าย BK-1028 <ข้อความ> — 📣 แจ้งฝ่ายที่งานค้างอยู่ · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งงานด่วน + แจ้งฝ่ายทันที · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง · วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
+  '',
+  '📡 ประสานงาน (ศูนย์บัญชาการ)',
+  '• งานค้างรายฝ่าย / งานค้างฝ่ายการเงิน · คิวฝ่าย — คิวงานของฝ่ายที่คุณดูแล · ประชุมเช้า — สรุปเดียวอ่านตอนประชุม',
+  '• แจ้งฝ่าย BK-1028 <ข้อความ> — 📣 ส่งงานถึงฝ่ายที่งานค้างอยู่ · ด่วน BK-1028 <ข้อความ> — 🔥 ตั้งด่วน + แจ้งทันที',
+  '• รับ BK-1028 <ข้อความตอบกลับ> — ✋ รับเรื่อง · ตอบ BK-1028 <ข้อความ> — 💬 คุยงานในใบจอง',
+  '• มีงานด่วนไหม · เรื่องที่ฉันแจ้งไปรับยัง · ใครยังไม่รับเรื่อง · ฝ่ายไหนรับเรื่องช้า · ส่งมอบไม่ทัน',
+  '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',

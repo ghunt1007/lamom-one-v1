@@ -491,7 +491,10 @@ export function commandSpec(q) {
   if (/ส่งมอบ(?:จะ)?(?:ไม่ทัน|ไม่พร้อม|ไม่ได้ตามนัด)|ไม่พร้อม(?:ส่ง)?มอบ|เสี่ยง.{0,8}ส่งมอบ|ส่งมอบ.{0,10}เสี่ยง|ทันส่งมอบ(?:ไหม|มั้ย|หรือเปล่า)/.test(s)) return { kind: 'ccrisk' }
   // (v1.0.1761) "วันนี้ประสานงานไปกี่เรื่อง" / "วันนี้แจ้งฝ่ายกี่เรื่อง" → สรุปการประสานงานวันนี้
   if (/(?:วันนี้)?(?:ประสานงาน|แจ้งฝ่าย)(?:ไป)?(?:กี่เรื่อง|กี่ครั้ง|อะไรบ้าง)|สรุป(?:การ)?ประสานงาน|(?:วันนี้)?ใครยังไม่รับเรื่อง/.test(s)) return { kind: 'ccday' }
-  if (/(?:ฝ่าย|แผนก)ไหน.{0,8}รับเรื่อง|รับเรื่อง.{0,8}(?:ช้า|เร็ว|กี่ชั่วโมง|กี่ชม|นานไหม|ไวไหม)|ความเร็ว.{0,6}รับเรื่อง/.test(s)) return { kind: 'ccspeed' }
+  // (v1.0.1779) "มีงานด่วนไหม" / "งานด่วนมีอะไรบ้าง" → ใบจอง 🔥 ที่ยังค้าง · "เรื่องที่ฉันแจ้งไปรับยัง" → เรื่องที่ฉันแจ้งฝ่าย 7 วัน
+  if (!/BK|\d{3,}/i.test(s) && /(?:งาน|เรื่อง|ใบ(?:จอง)?)ด่วน|(?:มี)?อะไรด่วน|ด่วน(?:มี)?อะไร(?:บ้าง)?|ใบไหนด่วน|คันไหนด่วน/.test(s)) return { kind: 'ccurgent' }
+  if (/เรื่องที่(?:ฉัน|ผม|หนู|เรา|กู)?แจ้ง(?:ฝ่าย)?(?:ไป)?|ที่(?:ฉัน|ผม|หนู|เรา)แจ้ง(?:ฝ่าย)?(?:ไป)?(?:แล้ว)?.{0,10}(?:รับ|ยัง|ถึงไหน)|(?:ฉัน|ผม|หนู)แจ้งฝ่าย(?:อะไร|ไป)|แจ้งฝ่ายไปแล้ว.{0,8}(?:รับ|ยัง)/.test(s)) return { kind: 'ccmine' }
+  if (/(?:ฝ่าย|แผนก)ไหน(?:ทำงาน)?(?:ช้า|ไว|เร็ว)(?:สุด|ที่สุด)?|(?:ฝ่าย|แผนก)ไหน.{0,8}รับเรื่อง|รับเรื่อง.{0,8}(?:ช้า|เร็ว|กี่ชั่วโมง|กี่ชม|นานไหม|ไวไหม)|ความเร็ว.{0,6}รับเรื่อง/.test(s)) return { kind: 'ccspeed' }
   if (/(?:ใบ)?จอง(?:ถึง|จน(?:ถึง)?|ไป(?:ถึง)?)ส่งมอบ.{0,12}(?:กี่วัน|นาน|เฉลี่ย|ใช้เวลา)|(?:แต่ละ)(?:ขั้น(?:ตอน)?|ช่วง(?:งาน)?|ฝ่าย).{0,6}(?:ใช้เวลา|กี่วัน)|ขั้น(?:ตอน)?ไหนใช้เวลา(?:นาน|มาก)|ระยะเวลา(?:แต่ละ)(?:ขั้น|ช่วง|ฝ่าย)/.test(s)) return { kind: 'ccdur' }
   if (/ซ่อม|ศูนย์บริการ|ลีด|ทีม(?:AI|เอไอ)/i.test(s)) return null
   if (/^(?:งาน)?ค้าง(?:อยู่)?(?:ที่)?ฝ่ายไหน|ฝ่ายไหน(?:มี)?(?:งาน)?ค้าง|งานค้าง(?:ราย|แต่ละ)ฝ่าย|ศูนย์บัญชาการ(?:มี|ค้าง)/.test(s)) return { kind: 'ccdept', dept: '' }
@@ -625,6 +628,36 @@ export function bookingMessage(b = {}, note = '', by = '', dept = '') {
     roles: t.roles || [], names: [...new Set([...(t.names || []), ...(b.salesName ? [String(b.salesName).trim()] : [])])],
     uids: b.lastHandoff?.byUid ? [b.lastHandoff.byUid] : [],
   }
+}
+
+// (v1.0.1779) 🔥 งานด่วนที่ยังค้าง — ใบละบรรทัด: ค้างฝ่ายไหน · แจ้งแล้ว/รับแล้วหรือยัง · เหตุผลที่ตั้งด่วน
+export function ccUrgentText(rows = [], { max = 10, now = Date.now() } = {}) {
+  const urg = (rows || []).filter(r => r?.b?.ccUrgent)
+  if (!urg.length) return ''
+  const first = n => String(n || 'ลูกค้า').trim().split(/\s+/)[0]
+  const ago = iso => { const t = Date.parse(iso || ''); if (isNaN(t)) return ''; const h = Math.max(0, Math.floor((now - t) / 3600000)); return h < 24 ? h + ' ชม.' : Math.floor(h / 24) + ' วัน' }
+  const lines = urg.slice(0, max).map(r => {
+    const b = r.b, h = b.lastHandoff
+    const st = h?.at && h.dept === r.dept ? (h.ackAt ? `✋ ${h.ackBy || 'รับแล้ว'}` : `⏳ ยังไม่มีคนรับ (${ago(h.at)})`) : '📣 ยังไม่ได้แจ้งฝ่าย'
+    const why = typeof b.ccUrgent === 'object' && b.ccUrgent?.note ? ` · "${String(b.ccUrgent.note).slice(0, 40)}"` : ''
+    return `🔥 ${b.bookingNo || '-'} ${first(b.custName)} · ${b.model || '-'} → ${DEPTS[r.dept]?.label || r.dept} · ${st}${why}`
+  })
+  return [`🔥 งานด่วนที่ยังค้าง ${urg.length} ใบ`, ...lines, ...(urg.length > max ? [`… อีก ${urg.length - max} ใบ`] : [])].join('\n')
+}
+
+// (v1.0.1779) 📣 เรื่องที่ฉันแจ้งฝ่าย 7 วัน — ยังไม่มีคนรับขึ้นก่อน แล้วตามด้วยที่รับแล้ว (พร้อมข้อความตอบกลับ)
+export function mySentText(bookings = [], { uid = '', names = [], now = Date.now(), max = 10 } = {}) {
+  const list = mySentHandoffs(bookings, { uid, names, now })
+  if (!list.length) return ''
+  const ago = h => h < 24 ? h + ' ชม.' : Math.floor(h / 24) + ' วัน'
+  const pend = list.filter(x => !x.acked).length
+  const lines = list.slice(0, max).map(x => {
+    const d = DEPTS[x.h.dept]?.label || x.h.dept || '-'
+    return x.acked
+      ? `✋ ${x.b.bookingNo || '-'} → ${d} · ${x.h.ackBy || 'รับแล้ว'}${x.h.ackNote ? ` "${String(x.h.ackNote).slice(0, 40)}"` : ''}`
+      : `⏳ ${x.b.bookingNo || '-'} → ${d} · ยังไม่มีคนรับ (${ago(x.hoursAgo)})`
+  })
+  return [`📣 เรื่องที่คุณแจ้งฝ่าย 7 วัน: ${list.length} เรื่อง · ยังไม่มีคนรับ ${pend}`, ...lines, ...(list.length > max ? ['…'] : [])].join('\n')
 }
 
 // (v1.0.1757) 🛰️ สรุปการประสานงานวันนี้ (รายงาน 18:00) — นับจาก handoffLog ที่เกิดวันนี้ (เวลาไทย)

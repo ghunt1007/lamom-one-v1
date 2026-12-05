@@ -580,3 +580,43 @@ describe('ccDailySeries (v1.0.1778)', () => {
     expect(s[1].sent).toBe(0)
   })
 })
+
+describe('v1.0.1779 งานด่วน + เรื่องที่ฉันแจ้ง', async () => {
+  const cc = await import('./commandCenter.js')
+  it('commandSpec จับคำถามใหม่', () => {
+    expect(cc.commandSpec('มีงานด่วนไหม')).toEqual({ kind: 'ccurgent' })
+    expect(cc.commandSpec('งานด่วนมีอะไรบ้าง')).toEqual({ kind: 'ccurgent' })
+    expect(cc.commandSpec('ด่วน BK1028 ลูกค้ารอ')).toBe(null)
+    expect(cc.commandSpec('เรื่องที่ฉันแจ้งไปรับยัง')).toEqual({ kind: 'ccmine' })
+    expect(cc.commandSpec('ที่ผมแจ้งฝ่ายไปแล้วถึงไหน')).toEqual({ kind: 'ccmine' })
+    expect(cc.commandSpec('ฝ่ายไหนช้าสุด')).toEqual({ kind: 'ccspeed' })
+  })
+  it('ccUrgentText บอกฝ่ายและสถานะรับเรื่อง', () => {
+    const now = Date.parse('2026-12-06T03:00:00Z')
+    const rows = [
+      { dept: 'finance', b: { bookingNo: 'BK1', custName: 'สมชาย ใจดี', model: 'S07', ccUrgent: true, lastHandoff: { dept: 'finance', at: '2026-12-06T00:00:00Z' } } },
+      { dept: 'stock', b: { bookingNo: 'BK2', custName: 'วิภา', model: 'V', ccUrgent: true, lastHandoff: { dept: 'stock', at: '2026-12-05T00:00:00Z', ackAt: '2026-12-05T01:00:00Z', ackBy: 'ต้น' } } },
+      { dept: 'admin', b: { bookingNo: 'BK3', ccUrgent: false } },
+    ]
+    const t = cc.ccUrgentText(rows, { now })
+    expect(t).toContain('งานด่วนที่ยังค้าง 2 ใบ')
+    expect(t).toContain('BK1 สมชาย · S07 → การเงิน/ไฟแนนซ์ · ⏳ ยังไม่มีคนรับ (3 ชม.)')
+    expect(t).toContain('✋ ต้น')
+    expect(t).not.toContain('BK3')
+    expect(cc.ccUrgentText([rows[2]])).toBe('')
+  })
+  it('mySentText รวมที่รับแล้วพร้อมข้อความตอบกลับ', () => {
+    const now = Date.parse('2026-12-06T03:00:00Z')
+    const bks = [
+      { bookingNo: 'BK1', lastHandoff: { dept: 'finance', at: '2026-12-06T01:00:00Z', byUid: 'u1' } },
+      { bookingNo: 'BK2', lastHandoff: { dept: 'stock', at: '2026-12-05T01:00:00Z', byUid: 'u1', ackAt: '2026-12-05T02:00:00Z', ackBy: 'ต้น', ackNote: 'รถเข้า 10/12' } },
+      { bookingNo: 'BK3', lastHandoff: { dept: 'stock', at: '2026-12-05T01:00:00Z', byUid: 'u2' } },
+    ]
+    const t = cc.mySentText(bks, { uid: 'u1', now })
+    expect(t.split('\n')[0]).toBe('📣 เรื่องที่คุณแจ้งฝ่าย 7 วัน: 2 เรื่อง · ยังไม่มีคนรับ 1')
+    expect(t.split('\n')[1]).toContain('⏳ BK1')
+    expect(t).toContain('"รถเข้า 10/12"')
+    expect(t).not.toContain('BK3')
+    expect(cc.mySentText(bks, { uid: 'zz', now })).toBe('')
+  })
+})
