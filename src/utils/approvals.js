@@ -31,12 +31,12 @@ const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); 
 const baht = n => '฿' + (Number(n) || 0).toLocaleString('en-US')
 export const apprCode = id => String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase()
 export const APPROVAL_DETAIL = {
-  refund: { fields: ['customer', 'type', 'amount', 'requestedBy', 'byUid'], who: d => d.requestedBy, what: d => `${d.type || 'คืนเงิน'} ${baht(d.amount)}`, detail: d => `ลูกค้า ${d.customer || '-'}`, ntype: 'finance' },
-  ot: { fields: ['staff', 'hours', 'date'], who: d => d.staff, what: d => `OT ${Number(d.hours) || 0} ชม.${d.date ? ' ' + dmy(d.date) : ''}`, detail: () => '', ntype: 'hr' },
-  loan: { fields: ['staff', 'amount', 'installments', 'byUid'], who: d => d.staff, what: d => `เบิกเงิน ${baht(d.amount)}${d.installments ? ` (${d.installments} งวด)` : ''}`, detail: () => '', ntype: 'hr' },
-  expense: { fields: ['staffName', 'desc', 'amount', 'createdByUid'], who: d => d.staffName, uid: d => d.createdByUid, what: d => `เบิกค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
-  expappr: { fields: ['submittedBy', 'title', 'amount', 'byUid'], who: d => d.submittedBy, what: d => `ค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.title || '', ntype: 'finance' },
-  petty: { fields: ['by', 'desc', 'amount', 'type'], who: d => d.by, what: d => `เบิกเงินสดย่อย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
+  refund: { fields: ['customer', 'type', 'amount', 'requestedBy', 'byUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.requestedBy, what: d => `${d.type || 'คืนเงิน'} ${baht(d.amount)}`, detail: d => `ลูกค้า ${d.customer || '-'}`, ntype: 'finance' },
+  ot: { fields: ['staff', 'hours', 'date', 'createdAt', 'submitDate', 'time'], who: d => d.staff, what: d => `OT ${Number(d.hours) || 0} ชม.${d.date ? ' ' + dmy(d.date) : ''}`, detail: () => '', ntype: 'hr' },
+  loan: { fields: ['staff', 'amount', 'installments', 'byUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.staff, what: d => `เบิกเงิน ${baht(d.amount)}${d.installments ? ` (${d.installments} งวด)` : ''}`, detail: () => '', ntype: 'hr' },
+  expense: { fields: ['staffName', 'desc', 'amount', 'createdByUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.staffName, uid: d => d.createdByUid, what: d => `เบิกค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
+  expappr: { fields: ['submittedBy', 'title', 'amount', 'byUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.submittedBy, what: d => `ค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.title || '', ntype: 'finance' },
+  petty: { fields: ['by', 'desc', 'amount', 'type', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.by, what: d => `เบิกเงินสดย่อย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
 }
 const isPending = d => d && !d.deleted && d.status === 'pending'
 
@@ -47,7 +47,8 @@ export function pendingItemsText(key, rows = [], { max = 5 } = {}) {
   if (!p.length) return ''
   return [`${src.icon} ${src.label} รออนุมัติ ${p.length} รายการ`, ...p.slice(0, max).map(d => {
     const c = apprCode(d.id), det = String(def.detail(d) || '').slice(0, 60)
-    return `• ${String(def.who(d) || '').trim() || 'ไม่ระบุชื่อ'} · ${def.what(d)}${det ? ` · ${det}` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
+    const w = waitLabel(requestedAt(d))
+    return `• ${String(def.who(d) || '').trim() || 'ไม่ระบุชื่อ'} · ${def.what(d)}${det ? ` · ${det}` : ''}${w ? ` (${w})` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
   }), ...(p.length > max ? [`… อีก ${p.length - max} รายการ (ดูในแอป)`] : [])].join('\n')
 }
 
