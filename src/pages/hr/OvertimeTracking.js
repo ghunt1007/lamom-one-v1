@@ -19,6 +19,7 @@ const OT_STATUS = {
   approved: { label: 'อนุมัติแล้ว', color: 'success', icon: '✅' },
   rejected: { label: 'ไม่อนุมัติ', color: 'danger', icon: '❌' },
   paid:     { label: 'จ่ายแล้ว', color: 'secondary', icon: '💸' },
+  cancelled: { label: 'ยกเลิกแล้ว', color: 'secondary', icon: '🚫' },
 }
 
 const OT_RATE = 1.5 // เท่าของค่าจ้างปกติ
@@ -71,7 +72,7 @@ export default async function OvertimeTrackingPage(container) {
   function monthlyHoursByStaff() {
     const ym = todayBangkok().slice(0, 7)
     const byName = {}
-    records.filter(o => o.status !== 'rejected' && (o.date || '').startsWith(ym)).forEach(o => {
+    records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && (o.date || '').startsWith(ym)).forEach(o => {
       byName[o.staff] = (byName[o.staff] || 0) + (o.hours || 0)
     })
     return staffList.map(s => ({ name: s.name, hours: byName[s.name] || 0, limit: MONTHLY_LIMIT_HOURS }))
@@ -85,7 +86,7 @@ export default async function OvertimeTrackingPage(container) {
     const list = records.filter(o => statusFilter === 'all' || o.status === statusFilter)
     const pending = records.filter(o => o.status === 'pending')
     const ymNow = todayBangkok().slice(0, 7)
-    const monthHours = records.filter(o => o.status !== 'rejected' && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + (Number(o.hours) || 0), 0)
+    const monthHours = records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + (Number(o.hours) || 0), 0)
     const monthCost = records.filter(o => ['approved','paid'].includes(o.status) && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + otPay(o), 0)
     const byStaff = monthlyHoursByStaff()
     const nearLimit = byStaff.filter(s => s.hours / s.limit >= 0.75)

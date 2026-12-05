@@ -171,3 +171,19 @@ describe('LINE นัดโชว์รูม (v1.0.1833)', () => {
     expect(post.body.fields.custName.stringValue).toBe('สมชาย ใจดี')
   })
 })
+
+describe('LINE ยกเลิกคำขอ (v1.0.1839)', () => {
+  const seller = () => { const orig = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : orig(url, opt))) }
+  const data = { leave_requests: [['Lv12aXX', { staff: S('เอ'), type: S('sick'), from: S('2026-12-08'), to: S('2026-12-08'), status: S('pending') }]], overtime_records: [['Ot99zYY', { staff: S('บี'), hours: I(2), status: S('pending') }]] }
+  it('cancels own pending leave', async () => {
+    mock(data); seller()
+    expect(await say('ยกเลิกคำขอ lv12a', 'SELLER')).toContain('🚫 ยกเลิกคำขอแล้ว: 🏖 ลาป่วย 08/12/2026')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/leave_requests/Lv12aXX'))
+    expect(p.body.fields.status.stringValue).toBe('cancelled')
+  })
+  it('refuses someone else request', async () => {
+    mock(data); seller()
+    expect(await say('ยกเลิกคำขอ ot99z', 'SELLER')).toContain('คำขอของคนอื่น')
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false)
+  })
+})

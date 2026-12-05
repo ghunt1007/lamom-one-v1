@@ -163,6 +163,33 @@ export function isMyRequestsQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')
   return s.length <= 40 && /^(?:คำขอ|เรื่องที่ขอ|ที่ขอ)(?:อนุมัติ)?(?:ทั้งหมด)?ของ(?:ฉัน|ผม|หนู)|^(?:ที่|เรื่องที่)?(?:ฉัน|ผม|หนู)ขอ(?:อนุมัติ)?(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง|^(?:OT|โอที|ใบเบิก|เบิก(?:ค่า\S{0,8})?)(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?(?:ได้|อนุมัติ|ผ่าน)(?:หรือ)?ยัง/i.test(s)
 }
+// (v1.0.1839) "ยกเลิกคำขอ abcde" — คนยื่นถอนคำขอที่ยังรออนุมัติของตัวเอง (รหัส = 5 ตัวแรกของ id เหมือนฝั่งอนุมัติ)
+export function parseReqCancel(t = '') {
+  const m = String(t).trim().match(/^(?:ยกเลิก|ถอน)\s*(?:คำขอ|ใบลา|การลา|OT|โอที|ใบเบิก|การเบิก|ส่วนลด)\s*([A-Za-z0-9]{5})$/i)
+  return m ? m[1].toLowerCase() : ''
+}
+export function findMyPendingByCode(data = {}, names = [], code = '') {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const keys = new Set((names || []).map(k).filter(Boolean))
+  const c = String(code || '').toLowerCase()
+  if (!keys.size || c.length < 4) return { mine: [], other: 0 }
+  const mine = []; let other = 0
+  for (const src of APPROVAL_SOURCES) {
+    const who = MY_WHO[src.key]
+    if (!who) continue
+    for (const d of data[src.key] || []) {
+      if (!isPending(d) || apprCode(d.id) !== c) continue
+      if (keys.has(k(who(d)))) mine.push({ key: src.key, col: src.col, doc: d })
+      else other++
+    }
+  }
+  return { mine, other }
+}
+export function myRequestLabel(key, d = {}) {
+  const f = MY_WHAT[key] || APPROVAL_DETAIL[key]?.what
+  const src = APPROVAL_SOURCES.find(s => s.key === key)
+  return `${src?.icon || '📨'} ${f ? f(d) : 'คำขอ'}`
+}
 export function myRequestsText(data = {}, names = [], today = '', { days = 30, max = 10 } = {}) {
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const keys = new Set((names || []).map(k).filter(Boolean))
@@ -181,7 +208,7 @@ export function myRequestsText(data = {}, names = [], today = '', { days = 30, m
   }
   if (!all.length) return ''
   all.sort((a, b) => (b.pend - a.pend) || String(b.at).localeCompare(String(a.at)))
-  const st = x => x.pend ? `⏳ รออนุมัติ${waitLabel(x.at) && waitLabel(x.at) !== 'เพิ่งยื่น' ? ' · ' + waitLabel(x.at) : ''}` : x.d.status === 'approved' ? '✅ อนุมัติ' : x.d.status === 'rejected' ? '❌ ไม่อนุมัติ' : x.d.status === 'paid' ? '💸 จ่ายแล้ว' : String(x.d.status || '-')
+  const st = x => x.pend ? `⏳ รออนุมัติ${waitLabel(x.at) && waitLabel(x.at) !== 'เพิ่งยื่น' ? ' · ' + waitLabel(x.at) : ''}${apprCode(x.d.id) ? `\n   ↳ ถอนได้: ยกเลิกคำขอ ${apprCode(x.d.id)}` : ''}` : x.d.status === 'approved' ? '✅ อนุมัติ' : x.d.status === 'rejected' ? '❌ ไม่อนุมัติ' : x.d.status === 'paid' ? '💸 จ่ายแล้ว' : x.d.status === 'cancelled' ? '🚫 ยกเลิกแล้ว' : String(x.d.status || '-')
   const what = x => (MY_WHAT[x.src.key] || APPROVAL_DETAIL[x.src.key].what)(x.d)
   const np = all.filter(x => x.pend).length
   return [`📨 คำขอของคุณ ${days} วัน: ${all.length} เรื่อง${np ? ` · รออนุมัติ ${np}` : ''}`, ...all.slice(0, max).map(x => `• ${x.src.icon} ${what(x)} — ${st(x)}`), ...(all.length > max ? [`… อีก ${all.length - max} เรื่อง (ดูในแอป)`] : [])].join('\n')
