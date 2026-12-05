@@ -2072,21 +2072,30 @@ export function serviceTopAnswer(jobs, { today, by = 'customer', free = false })
 }
 
 // (v1.0.1119) คิวรออนุมัติ: ลา (leave_requests) + เบิกค่าใช้จ่าย (expense_claims, expense_approvals) + เงินสดย่อย (petty_cash ออก)
-export function approvalsAnswer({ leaves = [], claims = [], expenses = [], petty = [], only = '' }) {
+// (v1.0.1797) + ส่วนลด (price_negotiations) · OT · เบิกเงินล่วงหน้า (staff_loans) · คืนเงินจอง (refund_requests)
+export function approvalsAnswer({ leaves = [], claims = [], expenses = [], petty = [], discounts = [], ot = [], loans = [], refunds = [], only = '' }) {
   const fmt = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
   const lv = only === 'money' ? [] : alive(leaves).filter(l => l.status === 'pending')
   const money = only === 'leave' ? [] : [
     ...alive(claims).filter(c => c.status === 'pending').map(c => ({ who: c.staffName, what: c.desc || c.cat || 'เบิกค่าใช้จ่าย', amount: c.amount, d: ymd(c.date) })),
     ...alive(expenses).filter(e => e.status === 'pending').map(e => ({ who: e.submittedBy, what: e.title || 'ขออนุมัติค่าใช้จ่าย', amount: e.amount, d: ymd(e.submitDate) })),
-    ...alive(petty).filter(p => p.status === 'pending' && p.type === 'out').map(p => ({ who: p.by, what: '💵 เงินสดย่อย' + (p.desc ? ' · ' + p.desc : ''), amount: p.amount, d: ymd(p.time) }))]
-  if (!lv.length && !money.length) return { n: 0, text: `✅ ไม่มี${only === 'leave' ? 'ใบลา' : only === 'money' ? 'ใบเบิก' : 'รายการ'}รออนุมัติ` }
-  const lines = [`📥 รออนุมัติ ${lv.length + money.length} รายการ${lv.length && money.length ? ` (ลา ${lv.length} · เบิก ${money.length})` : ''}`]
+    ...alive(petty).filter(p => p.status === 'pending' && p.type === 'out').map(p => ({ who: p.by, what: '💵 เงินสดย่อย' + (p.desc ? ' · ' + p.desc : ''), amount: p.amount, d: ymd(p.time) })),
+    ...alive(loans).filter(l => l.status === 'pending').map(l => ({ who: l.staff, what: '💵 เบิกเงินล่วงหน้า', amount: l.amount, d: ymd(l.date) })),
+    ...alive(refunds).filter(r => r.status === 'pending').map(r => ({ who: r.custName || r.customer || r.requestedBy, what: '↩️ คืนเงินจอง' + (r.bookingNo ? ' ' + r.bookingNo : ''), amount: r.amount, d: ymd(r.date) }))]
+  const disc = only ? [] : alive(discounts).filter(n => n.status === 'pending')
+  const ots = only === 'money' ? [] : alive(ot).filter(o => o.status === 'pending')
+  if (!lv.length && !money.length && !disc.length && !ots.length) return { n: 0, text: `✅ ไม่มี${only === 'leave' ? 'ใบลา' : only === 'money' ? 'ใบเบิก' : 'รายการ'}รออนุมัติ` }
+  const tot = lv.length + money.length + disc.length + ots.length
+  const parts = [disc.length ? `ส่วนลด ${disc.length}` : '', lv.length ? `ลา ${lv.length}` : '', ots.length ? `OT ${ots.length}` : '', money.length ? `เบิก ${money.length}` : ''].filter(Boolean)
+  const lines = [`📥 รออนุมัติ ${tot} รายการ${parts.length > 1 ? ` (${parts.join(' · ')})` : ''}`]
+  if (disc.length) lines.push('💰 ส่วนลด', ...disc.slice(0, 6).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} · ${fmt(n.discount)} · เซลส์ ${n.sales || '-'}`), ...(disc.length > 6 ? [`…และอีก ${disc.length - 6} รายการ`] : []))
   if (lv.length) lines.push('🏖 ใบลา', ...lv.slice(0, 6).map(l => `• ${l.staff || 'พนักงาน'} · ${LEAVE_TH[l.type] || l.type || 'ลา'} · ${dmy(ymd(l.from))}${ymd(l.to) > ymd(l.from) ? '–' + dmy(ymd(l.to)) : ''}`), ...(lv.length > 6 ? [`…และอีก ${lv.length - 6} ใบ`] : []))
+  if (ots.length) lines.push(`⏱ OT ${ots.length} รายการ: ${ots.slice(0, 6).map(o => `${o.staff || '-'} ${o.hours || ''} ชม.`).join(' · ')}${ots.length > 6 ? ' …' : ''}`)
   if (money.length) {
     const total = money.reduce((a, m) => a + (Number(m.amount) || 0), 0)
     lines.push(`💸 ใบเบิก ${money.length} รายการ รวม ${fmt(total)}`, ...money.sort((a, b) => String(a.d).localeCompare(String(b.d))).slice(0, 6).map(m => `• ${m.who || 'ไม่ระบุ'} · ${m.what} · ${fmt(m.amount)}${m.d ? ' · ' + dmy(m.d) : ''}`), ...(money.length > 6 ? [`…และอีก ${money.length - 6} รายการ`] : []))
   }
-  return { n: lv.length + money.length, text: lines.join('\n') }
+  return { n: tot, text: lines.join('\n') }
 }
 
 // (v1.0.1119) จำนวนพนักงานที่ยังทำงาน แยกตำแหน่ง + คนที่เพิ่งเริ่มงาน 60 วัน

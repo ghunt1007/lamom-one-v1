@@ -87,3 +87,16 @@ describe('v1.0.1791 อนุมัติส่วนลดจาก LINE', () =
     expect(pendingDiscountText(rows)).toContain('↳ ตอบ: อนุมัติ ab12c / ไม่อนุมัติ ab12c')
   })
 })
+
+import { approvalsAnswer } from './opsQuestions.js'
+describe('v1.0.1797 LAMI รออนุมัติครบทุกเรื่อง', () => {
+  it('รวมส่วนลด/OT/เบิกเงิน/คืนเงิน', () => {
+    const r = approvalsAnswer({ discounts: [{ status: 'pending', customer: 'สมชาย', discount: 30000, sales: 'เอ' }], ot: [{ status: 'pending', staff: 'บี', hours: 2 }], loans: [{ status: 'pending', staff: 'ซี', amount: 5000, date: '2026-12-05' }], refunds: [{ status: 'pending', customer: 'ดี', amount: 10000, date: '2026-12-04' }] })
+    expect(r.n).toBe(4)
+    expect(r.text).toContain('📥 รออนุมัติ 4 รายการ (ส่วนลด 1 · OT 1 · เบิก 2)')
+    expect(r.text).toContain('• สมชาย · ฿30,000 · เซลส์ เอ')
+    expect(r.text).toContain('⏱ OT 1 รายการ: บี 2 ชม.')
+    expect(r.text).toContain('↩️ คืนเงินจอง')
+    expect(approvalsAnswer({}).text).toBe('✅ ไม่มีรายการรออนุมัติ')
+  })
+})
