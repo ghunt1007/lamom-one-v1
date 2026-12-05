@@ -638,6 +638,14 @@ async function handleLineWebhook(request, env, cors) {
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
+    } else if (cmd.type === 'apptchange') {
+      // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineChangeAppt(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ แก้นัดไม่สำเร็จ ลองใหม่ หรือแก้ในแอป' }
+      } else otherMessage = true
     } else if (cmd.type === 'tdbook') {
       // (v1.0.1832) นัดทดลองขับให้ลูกค้าของตัวเอง (เจ้าของ: ทุกคน) → test_drives เหมือนหน้า Test Drive · เวลาซ้อนกัน = ไม่บันทึก
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1599,6 +1607,7 @@ export function parseLineCommand(text) {
   if (tq.length <= 120 && /^ขอ(?:อนุมัติ)?ส่วนลด(?:\s|$)/.test(tq) && !parseDiscRequest(tq)) return { type: 'reqhelp', what: 'disc' }
   if (tq.length <= 120 && /^(?:ลีดใหม่|เพิ่มลีด|เพิ่มลูกค้า)\s+\S/.test(tq) && !parseLineLead(tq)) return { type: 'reqhelp', what: 'lead' }
   if (tq.length <= 120 && /^นัด(?:ทดลองขับ|ลองขับ|โชว์รูม|เข้าโชว์รูม|เซ็นสัญญา|คุยไฟแนนซ์)(?:\s|$)/.test(tq) && !parseTdBooking(tq)) return { type: 'reqhelp', what: 'appt' }
+  if (tq.length <= 120 && /^(?:เลื่อน|ยกเลิก)\s*นัด/.test(tq) && !parseApptChange(tq)) return { type: 'reqhelp', what: 'appt' }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -1643,6 +1652,8 @@ export function parseLineCommand(text) {
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
+  // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
+  { const ch = parseApptChange(t); if (ch) return { type: 'apptchange', ...ch } }
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
   { const td = parseTdBooking(t); if (td) return { type: 'tdbook', ...td } }
   // เซลส์นัดติดตามลูกค้าผ่าน LINE: "นัด 0812345678 พรุ่งนี้" / "นัด สมชาย 28/10" (คำสุดท้าย = วันนัด)
@@ -3308,6 +3319,7 @@ export const LINE_HELP_TEXT = [
   '• ประกาศ ข้อความ — 📢 ถึงทุกคน · ประกาศ ฝ่ายการเงิน ข้อความ — ถึงฝ่ายเดียว (เจ้าของ/ผู้จัดการ)',
   '• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00 — 🚙 ลงนัดทดลองขับให้ลูกค้าของคุณ (เวลาซ้อนจะเตือน)',
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
+  '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ยกเลิกคำขอ abcde — 🚫 ถอนคำขอของตัวเองที่ยังรออนุมัติ (รหัสดูจาก คำขอของฉัน)',
@@ -3366,8 +3378,73 @@ const REQ_HELP = {
   ot: '⏱ ขอ OT ทาง LINE พิมพ์แบบนี้:\n• ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ\n• ขอ OT พรุ่งนี้ 3 ชม.\n• ขอ OT 10/12 1.5 ชม.\n(ครั้งละ 0.5–8 ชม.)',
   disc: '💰 ขออนุมัติส่วนลดทาง LINE พิมพ์แบบนี้:\n• ขอส่วนลด สมชาย S07 30000\n• ขอส่วนลด คุณวิภา DEEPAL S05 3หมื่น\n(ชื่อลูกค้า รุ่น จำนวนเงิน · ราคา List จากแคตตาล็อก · เกิน 30% ขอในแอป)',
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
-  appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน',
+  appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน\nแก้นัด: เลื่อนนัด สมชาย มะรืน 15:00 · ยกเลิกนัด สมชาย',
   claim: '🧾 ขอเบิกค่าใช้จ่ายทาง LINE พิมพ์แบบนี้:\n• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า\n• ขอเบิกค่าทางด่วน 120\n• ขอเบิก 350 ค่าอาหารลูกค้า\n(ไม่เกิน ฿20,000 · เบิกเงินเดือนล่วงหน้า ทำในแอปหน้า เบิกเงินล่วงหน้า)',
+}
+// (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
+// kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม
+export function parseApptChange(t = '') {
+  const m = String(t).trim().match(/^(เลื่อน|ยกเลิก)\s*นัด(ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive|(?:เข้า)?โชว์รูม|ดูรถ|เข้าร้าน|เซ็นสัญญา|ปิดดีล|คุยไฟแนนซ์|ไฟแนนซ์)?\s+(.+)$/i)
+  if (!m) return null
+  const kind = !m[2] ? '' : /^(?:ทดลองขับ|ลองขับ|เทส|test)/i.test(m[2]) ? 'td' : 'show'
+  const tok = m[3].trim().split(/\s+/)
+  if (m[1] === 'ยกเลิก') {
+    const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
+    return q.length >= 2 ? { act: 'cancel', kind, q: q.slice(0, 40) } : null
+  }
+  let time = ''
+  const tm = tok[tok.length - 1].replace(/น\.?$/, '').match(/^(\d{1,2})[:.](\d{2})$/)
+  if (tm && tok.length >= 3) {
+    if (+tm[1] > 23 || +tm[2] > 59) return null
+    time = `${tm[1].padStart(2, '0')}:${tm[2]}`; tok.pop()
+    if (tok[tok.length - 1] === 'เวลา') tok.pop()
+  }
+  if (tok.length < 2) return null
+  const when = tok.pop()
+  if (tok[tok.length - 1] === 'เป็น' || tok[tok.length - 1] === 'ไป') tok.pop()
+  const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
+  return q.length >= 2 ? { act: 'move', kind, q: q.slice(0, 40), when, time } : null
+}
+const APPT_DONE = ['done', 'completed', 'cancelled', 'no_show', 'noshow', 'in_progress', 'arrived']
+// เลือกนัดที่ยังไม่ถึงของลูกค้าคนนั้น (ชื่อบางส่วน หรือเบอร์) — ต้องเจอ 1 นัดเท่านั้น
+export function pickUpcomingAppt(rows = [], q = '', today = '') {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const qd = String(q).replace(/\D/g, ''), qk = k(q)
+  return rows.filter(r => r && !r.deleted && String(r.date || '') >= today && !APPT_DONE.includes(r.status))
+    .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName || r.custName).includes(qk)))
+    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+}
+export async function lineChangeAppt(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  const cols = cmd.kind === 'td' ? ['test_drives'] : cmd.kind === 'show' ? ['appointments'] : ['test_drives', 'appointments']
+  const got = await Promise.all(cols.map(col => runQuery(env, accessToken, col, 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'phone', 'staff', 'salesperson', 'purpose', 'deleted']).then(rs => (rs || []).map(r => ({ ...r, _col: col }))).catch(() => [])))
+  const all = got.flat()
+  const mineOnly = rs => myName ? rs.filter(r => normSalesName(r._col === 'appointments' ? r.salesperson : r.staff) === normSalesName(myName)) : rs
+  const hits = pickUpcomingAppt(mineOnly(all), cmd.q, today)
+  const label = r => `${r._col === 'appointments' ? '🏬 นัดโชว์รูม' : '🚙 ทดลองขับ'} ${r.customerName || r.custName || '-'} · ${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
+  if (!hits.length) return `🔍 ไม่พบนัดที่ยังไม่ถึงของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}`
+  if (hits.length > 1) return [`พบ ${hits.length} นัด — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์ หรือ เลื่อนนัดทดลองขับ / เลื่อนนัดโชว์รูม)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
+  const r = hits[0]
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const patch = async fields => {
+    const q = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
+    const res = await fetch(`${base}/${r._col}/${encodeURIComponent(r.id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    return !!res?.ok
+  }
+  const nowIso = new Date().toISOString()
+  if (cmd.act === 'cancel') {
+    return await patch({ status: 'cancelled', cancelledAt: nowIso, cancelledVia: 'line' }) ? `🚫 ยกเลิกนัดแล้ว: ${label(r)}` : '⚠️ ยกเลิกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const due = parseThaiDue(cmd.when, today)
+  if (!due) return `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — เช่น เลื่อนนัด สมชาย มะรืน 15:00`
+  if (due < today) return '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+  const time = cmd.time || r.time || '10:00'
+  const owner = x => x._col === 'appointments' ? x.salesperson : x.staff
+  // ทดลองขับ: ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน (กติกาเดียวกับตอนลงนัด)
+  const clash = all.find(x => x._col === r._col && x.id !== r.id && !x.deleted && x.date === due && x.time === time && !APPT_DONE.includes(x.status) && (r._col !== 'appointments' || normSalesName(owner(x)) === normSalesName(owner(r))))
+  if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+  const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
+  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {

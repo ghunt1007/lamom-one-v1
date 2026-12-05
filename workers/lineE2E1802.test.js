@@ -187,3 +187,23 @@ describe('LINE ยกเลิกคำขอ (v1.0.1839)', () => {
     expect(calls.some(c => c.method === 'PATCH')).toBe(false)
   })
 })
+
+describe('LINE เลื่อน/ยกเลิกนัด (v1.0.1841)', () => {
+  const seller = () => { const orig = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : orig(url, opt))) }
+  const day = n => new Date(Date.now() + 7 * 36e5 + n * 864e5).toISOString().slice(0, 10)
+  const data = () => ({ test_drives: [['Td1', { customerName: S('สมชาย ใจดี'), date: S(day(1)), time: S('10:00'), staff: S('เอ'), status: S('scheduled') }], ['Td2', { customerName: S('วิภา'), date: S(day(2)), time: S('15:00'), staff: S('บี'), status: S('scheduled') }]], appointments: [] })
+  it('moves own test drive, keeps shop-wide clash rule', async () => {
+    mock(data()); seller()
+    expect(await say('เลื่อนนัด สมชาย มะรืน 15:00', 'SELLER')).toContain('มีนัดของ วิภา อยู่แล้ว')
+    expect(await say('เลื่อนนัด สมชาย มะรืน 16:00', 'SELLER')).toContain('📅 เลื่อนนัดแล้ว: 🚙 สมชาย ใจดี')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/test_drives/Td1'))
+    expect(p.body.fields.time.stringValue).toBe('16:00')
+    expect(p.body.fields.date.stringValue).toBe(day(2))
+  })
+  it('cancels; cannot touch others', async () => {
+    mock(data()); seller()
+    expect(await say('ยกเลิกนัด วิภา', 'SELLER')).toContain('ไม่พบนัด')
+    expect(await say('ยกเลิกนัดทดลองขับ สมชาย', 'SELLER')).toContain('🚫 ยกเลิกนัดแล้ว')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/test_drives/Td1')).body.fields.status.stringValue).toBe('cancelled')
+  })
+})
