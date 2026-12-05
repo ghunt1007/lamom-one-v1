@@ -99,9 +99,11 @@ export function decisionFields(key, ok, by) {
 }
 
 // (v1.0.1804) ใครควรเห็นเรื่องรออนุมัติไหน (LINE 09:00 รายคน) — ผู้จัดการ/แอดมินเห็นทุกเรื่อง
+// (v1.0.1850) ตรงกับ firestore.rules: expense_claims แก้ได้เฉพาะ HR/ผู้จัดการ · expense_approvals เฉพาะผู้จัดการ
+// (เดิมการเงินเห็นปุ่มอนุมัติ 2 อย่างนี้ กดแล้วบันทึกไม่ได้)
 export const APPROVAL_ROLE_KEYS = {
   hr: ['leave', 'ot', 'loan', 'expense'],
-  finance: ['refund', 'expense', 'expappr', 'petty'],
+  finance: ['refund', 'petty'],
 }
 export function approvalLineForRole(counts = [], role = '', appUrl = '') {
   const keys = role === 'manager' || role === 'admin' ? null : APPROVAL_ROLE_KEYS[role]
