@@ -138,3 +138,22 @@ describe('handoffLineTargets staff aliases (v1.0.1836)', () => {
     expect(hlt([], [], staff, targets, ['ซี'])).toEqual([])
   })
 })
+
+describe('owner gets coded approval from app requests (v1.0.1847)', () => {
+  it('pushes owner once with code + quick option; others plain', async () => {
+    const pushed = []
+    const deps = { uid: 'me', projectId: 'p', getAccessToken: async () => 't', fetch: async () => ({ ok: true }),
+      runQuery: async (tok, c) => c === 'users' ? [{ id: 'u1', role: 'hr', displayName: 'เอ' }, { id: 'u2', role: 'owner', displayName: 'บอส' }] : [],
+      pushLine: async (to, text, opts) => { pushed.push({ to, text, opts }); return { sent: true } }, lineTargets: async () => [{ name: 'เอ', userId: 'L1' }, { name: 'บอส', userId: 'OWN' }], quotaLow: async () => false, ownerTarget: async () => 'OWN' }
+    const r = await hn1816({ type: 'hr', title: 'ขอลา', roles: ['hr', 'owner'], apprRef: 'leave_requests/Ab1Cd2' }, deps)
+    expect(r.body.line).toBe(2)
+    expect(pushed.find(p => p.to === 'L1').text).not.toContain('อนุมัติ ab1cd')
+    const o = pushed.filter(p => p.to === 'OWN')
+    expect(o).toHaveLength(1)
+    expect(o[0].text).toContain('↳ ตอบ: อนุมัติ ab1cd / ไม่อนุมัติ ab1cd')
+    expect(o[0].opts).toEqual({ quick: true })
+    pushed.length = 0
+    await hn1816({ type: 'announce', title: 'ประชุม', roles: ['hr'] }, deps)
+    expect(pushed.some(p => p.to === 'OWN')).toBe(false)
+  })
+})
