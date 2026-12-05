@@ -82,7 +82,7 @@ export function approvalItems(data = {}) {
       else if (src.key === 'leave') { who = d.staff; what = `${LEAVE_TYPE[d.type] || 'ลา'} ${dmy(d.from)}${d.to && d.to !== d.from ? '–' + dmy(d.to) : ''}${d.days ? ` (${d.days} วัน)` : ''}`; detail = d.reason || '' }
       else if (APPROVAL_DETAIL[src.key]) { const def = APPROVAL_DETAIL[src.key]; who = def.who(d); what = def.what(d); detail = def.detail(d) }
       else continue
-      out.push({ key: src.key, col: src.col, id: d.id, icon: src.icon, label: src.label, path: src.path, who: String(who || '').trim(), what, detail: String(detail || '').slice(0, 80), doc: d })
+      out.push({ key: src.key, col: src.col, id: d.id, icon: src.icon, label: src.label, path: src.path, who: String(who || '').trim(), what, detail: String(detail || '').slice(0, 80), since: requestedAt(d), doc: d })
     }
   }
   return out
@@ -122,3 +122,20 @@ export function canDecide(role = '', key = '') {
   return (APPROVAL_ROLE_KEYS[role] || []).includes(key)
 }
 export const sourceByCol = col => APPROVAL_SOURCES.find(s => s.col === col) || null
+
+// (v1.0.1819) ยื่นมาเมื่อไหร่ (วันที่ YYYY-MM-DD) → "รอ 3 วัน" ให้ผู้อนุมัติรู้ว่าอันไหนค้างนาน
+export function requestedAt(d = {}) {
+  for (const v of [d.createdAt, d.submitDate, d.time, d.date]) {
+    const t = v?.toDate ? v.toDate().toISOString() : String(v || '')
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t
+  }
+  return ''
+}
+export function waitLabel(since = '', now = Date.now()) {
+  const t = Date.parse(since)
+  if (!Number.isFinite(t)) return ''
+  const h = Math.floor((now - t) / 36e5)
+  if (h < 1) return 'เพิ่งยื่น'
+  if (h < 24) return `รอ ${h} ชม.`
+  return `รอ ${Math.floor(h / 24)} วัน`
+}
