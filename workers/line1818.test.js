@@ -115,3 +115,13 @@ describe('appt change (v1.0.1841)', () => {
 describe('appt change help (v1.0.1841)', () => {
   it('guides', () => { expect(parseLineCommand('เลื่อนนัด สมชาย')).toEqual({ type: 'reqhelp', what: 'appt' }) })
 })
+
+import { lineUsageCounts, lineUsageText } from './daily-report.js'
+describe('line usage (v1.0.1842)', () => {
+  it('counts today via line', () => {
+    const u = lineUsageCounts({ leads: [{ via: 'line', createdAt: '2026-12-05T20:00:00Z' }, { via: 'line', createdAt: '2026-12-04T10:00:00Z' }, { createdAt: '2026-12-05T20:00:00Z' }], testDrives: [{ via: 'line', createdAt: '2026-12-06T01:00:00Z' }], requests: [{ via: 'line', createdAt: '2026-12-06T02:00:00Z', deleted: true }] }, '2026-12-06')
+    expect(u).toEqual({ leads: 1, appts: 1, requests: 0 })
+    expect(lineUsageText(u)).toBe('📱 วันนี้ทีมทำงานผ่าน LINE: ลีดใหม่ 1 · ลงนัด 1')
+    expect(lineUsageText({ leads: 0, appts: 0, requests: 0 })).toBe('')
+  })
+})

@@ -1930,13 +1930,13 @@ async function buildReportText(env, accessToken) {
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
@@ -1950,13 +1950,29 @@ async function buildReportText(env, accessToken) {
   // (v1.0.1386) เก็บตัวเลขคาดการณ์ส่งมอบของวันนี้ไว้ เทียบกับยอดจริงตอนจบเดือน (หน้า คาดการณ์ส่งมอบ › ความแม่นยำ)
   try { await saveForecastSnapshot(env, accessToken, forecastSnapshot(bookings, todayBangkok(), teamTargets, parseInt(env.MONTHLY_DELIVERY_TARGET) || 0)) } catch { /* ไม่ให้รายงานล้ม */ }
   // (v1.0.1793) 📥 เรื่องที่ยังรออนุมัติ ณ 18:00 (นับอย่างเดียว) — เคลียร์ก่อนปิดวัน
-  let approvals = []
-  try { const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => []))); approvals = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]]))) } catch {}
-  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals }, {
+  let approvals = [], lineUsage = null
+  try {
+    const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time', 'via']).catch(() => [])))
+    approvals = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
+    // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
+    lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
+  } catch {}
+  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
   })
+}
+
+// (v1.0.1842) นับรายการที่ทีมบันทึกผ่านคำสั่ง LINE วันนี้ (via === 'line', createdAt เป็นวันนี้ตามเวลาไทย)
+export function lineUsageCounts({ leads = [], testDrives = [], appointments = [], requests = [] } = {}, today = '') {
+  const n = rows => (rows || []).filter(x => x && !x.deleted && x.via === 'line' && toBangkokDate(x.createdAt) === today).length
+  return { leads: n(leads), appts: n(testDrives) + n(appointments), requests: n(requests) }
+}
+export function lineUsageText(u) {
+  if (!u) return ''
+  const parts = [u.leads && `ลีดใหม่ ${u.leads}`, u.appts && `ลงนัด ${u.appts}`, u.requests && `ยื่นคำขอ ${u.requests}`].filter(Boolean)
+  return parts.length ? `📱 วันนี้ทีมทำงานผ่าน LINE: ${parts.join(' · ')}` : ''
 }
 
 // ── สร้างข้อความรายงานจากข้อมูลล้วนๆ (ไม่แตะเครือข่าย) — export ไว้เทสตรงๆ ──────────────
@@ -2407,6 +2423,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   // (v1.0.1596) ความคืบหน้าวันนี้ของขั้นเตรียมส่งมอบ/ทะเบียน (วันที่จดตอนซิงก์ Sheet)
   { const pl = prepProgressLine(bookings, today); if (pl) lines.push('', pl) }
   { let cl = ''; try { cl = ccDayText(bookings, today) } catch {} if (cl) lines.push('', cl) }
+  { const lu = lineUsageText(data.lineUsage); if (lu) lines.push('', lu) }
   { const ap = data.approvals || []; if (ap.length) lines.push('', `📥 ยังรออนุมัติ ${ap.reduce((a, x) => a + x.n, 0)}: ${ap.map(x => `${x.icon} ${x.label} ${x.n}`).join(' · ')} (พิมพ์ "รออนุมัติ" เพื่ออนุมัติใน LINE)`) }
   if (target > 0) {
     const pct = Math.round(dlvMonth.length / target * 100)
@@ -2435,7 +2452,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
 
 // ── เตือนงานค้างตอนเช้า (09:00) — แยกรายเซลส์ ─────────────────────────────────
 // ช่องของลูกค้าที่รายงาน 18:00 อ่าน (รวมที่ entryPointOf ใช้แยกลิงก์/QR: autoLead/utm*/tags — v1.0.1211 เดิมขาด ลีดจากลิงก์แคมเปญ/ติดรถไม่ถูกนับ)
-export const EVENING_CUSTOMER_FIELDS = ['stage', 'createdAt', 'source', 'assignedTo', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
+export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
 // ช่องของลูกค้าที่ buildMorningSections อ่าน — ขาดช่องไหน หัวข้อนั้นจะเงียบหายในรายงานจริง (เทสต์เช็กไว้)
 // (v1.0.1211) เดิมไม่มี autoLead → หัวข้อ "🆕 Lead ใหม่ที่ยังไม่มีใครโทร" ไม่เคยขึ้นในรายงานจริง
 export const MORNING_CUSTOMER_FIELDS = ['stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt']
