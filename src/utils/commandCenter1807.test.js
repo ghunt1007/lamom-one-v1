@@ -16,3 +16,13 @@ describe('todayAgenda (v1.0.1807)', () => {
     expect(a.counts.find(c => c.kind === 'td').n).toBe(1)
   })
 })
+
+import { agendaText } from './commandCenter.js'
+describe('agendaText (v1.0.1812)', () => {
+  it('formats', () => {
+    const t = '2026-12-06'
+    const a = todayAgenda({ testDrives: [{ date: t, time: '10:30', customerName: 'เอ', model: 'L07', staff: 'วิภา' }] }, t)
+    expect(agendaText(a)).toBe('📅 วันนี้ทั้งร้าน 1 นัด: 🚙 ทดลองขับ 1\n10:30 🚙 เอ · L07 · วิภา')
+    expect(agendaText(todayAgenda({}, t), { label: 'พรุ่งนี้' })).toContain('พรุ่งนี้ทั้งร้านยังไม่มีนัด')
+  })
+})

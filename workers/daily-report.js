@@ -83,7 +83,7 @@ import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
-import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -753,6 +753,21 @@ async function handleLineWebhook(request, env, cors) {
         // (v1.0.1637) เจ้าของ (ไม่ได้ลงทะเบียนเป็นเซลส์) พิมพ์ "ยอด" → ยอดทั้งโชว์รูม + อันดับเซลส์ (เหมือน "ยอดทีม")
         try { reply = await teamBoardReply(env, accessToken) } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'agenda') {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try {
+          const day = cmd.day === 'tomorrow' ? new Date(Date.parse(todayBangkok() + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : todayBangkok()
+          const [bookings, testDrives, appointments, serviceAppts] = await Promise.all([
+            runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'deliveryDate', 'deliveryTime', 'bookingNo', 'custName', 'model', 'salesName', 'cancelDate', 'actualDeliveryDate', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'service_appointments', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']).catch(() => []),
+          ])
+          reply = clipLine(agendaText(todayAgenda({ bookings, testDrives, appointments, serviceAppts }, day), { label: cmd.day === 'tomorrow' ? 'พรุ่งนี้' : 'วันนี้' }))
+        } catch { reply = '⚠️ ดึงตารางไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = `ℹ️ ตารางทั้งร้านดูได้เฉพาะเจ้าของ — พิมพ์ "${cmd.day === 'tomorrow' ? 'พรุ่งนี้' : 'งาน'}" ดูนัดของคุณ`
+      else otherMessage = true
     } else if (cmd.type === 'tomorrow') {
       const me = await readSalesTarget(env, accessToken, userId)
       if (me?.name) {
@@ -1435,6 +1450,8 @@ export function myLinkLineText(name, users = []) {
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
   const t = String(text || '').trim()
+  // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
+  if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
   // (v1.0.1810) "ใครขายดีสุดเดือนนี้" / "ใครปิดการขายได้มากสุด" = อันดับทีม (เดิมตกไปเป็นยอดของตัวเอง)
   if (t.length <= 40 && /^ใคร(?:ทำ)?(?:ยอด|ขาย|ปิด(?:การขาย)?|จอง|ส่งมอบ)(?:ได้)?(?:ดี|เยอะ|มาก)(?:ที่)?สุด(?:เดือนนี้)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'board' }
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย

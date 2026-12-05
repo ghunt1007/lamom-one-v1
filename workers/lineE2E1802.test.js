@@ -58,3 +58,11 @@ describe('LINE approve other requests by code (v1.0.1802)', () => {
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/refund_requests/Rf55xBB'))).toBe(true)
   })
 })
+
+describe('LINE ตารางวันนี้ (v1.0.1812)', () => {
+  it('owner gets whole-shop agenda', async () => {
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
+    mock({ test_drives: [['t1', { date: S(today), time: S('10:30'), customerName: S('เอ'), model: S('L07'), staff: S('วิภา') }]] })
+    expect(await say('ตารางวันนี้')).toContain('10:30 🚙 เอ · L07 · วิภา')
+  })
+})
