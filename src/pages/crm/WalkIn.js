@@ -84,7 +84,7 @@ export default async function WalkInPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🚶 ลูกค้า Walk-in</div>
+            <div class="page-title">🚶 ลูกค้าเดินเข้าโชว์รูม</div>
             <div class="page-subtitle">บันทึกลูกค้าเดินเข้าโชว์รูม — วันนี้</div>
           </div>
           <div class="page-actions">

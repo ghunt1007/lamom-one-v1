@@ -81,7 +81,7 @@ export default async function ComplaintsPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📢 เรื่องร้องเรียน</div>
+            <div class="page-title">📢 ร้องเรียน</div>
             <div class="page-subtitle">จัดการเรื่องร้องเรียนและ Case ลูกค้า</div>
           </div>
           <div class="page-actions">
