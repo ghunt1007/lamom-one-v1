@@ -3204,10 +3204,13 @@ export function sellerWeekLine(data = {}, name = '', today = '') {
   const live = rows => (rows || []).filter(r => r && !r.deleted)
   const leads = live(data.customers).filter(c => me(c.assignedTo) && inWk(toBangkokDate(c.createdAt))).length
   const td = live(data.testDrives).filter(t => me(t.staff) && inWk(t.date) && !['cancelled', 'no_show'].includes(t.status)).length
-  const qs = live(data.quotes).filter(q => me(q.salesperson) && inWk(q.createdDate)).length
+  const qRows = markBooked(live(data.quotes).filter(q => me(q.salesperson) && inWk(q.createdDate) && q.status !== 'cancelled'), { bookings: live(data.bookings), customers: live(data.customers) })
+  const qs = qRows.length
+  // (v1.0.1925) ใบเสนอที่ออกสัปดาห์ที่แล้ว ลูกค้าตกลง/จองแล้วกี่ใบ
+  const qWon = qRows.filter(q => q.status === 'accepted' || q.bookingId).length
   const bk = live(data.bookings).filter(b => me(b.salesName) && inWk(b.bookingDate) && b.status !== 'ถอนจอง').length
   if (!leads && !td && !qs && !bk) return null
-  return `📊 สัปดาห์ที่แล้วของคุณ (${formatThaiDate(start)}–${formatThaiDate(end)}): ลีดใหม่ ${leads} · ทดลองขับ ${td} · ใบเสนอราคา ${qs} · จอง ${bk} คัน${bk ? ' 👏' : ''}`
+  return `📊 สัปดาห์ที่แล้วของคุณ (${formatThaiDate(start)}–${formatThaiDate(end)}): ลีดใหม่ ${leads} · ทดลองขับ ${td} · ใบเสนอราคา ${qs}${qWon ? ` (ตกลง ${qWon})` : ''} · จอง ${bk} คัน${bk ? ' 👏' : ''}`
 }
 // (v1.0.1923) สรุปใบเสนอราคาสัปดาห์ที่แล้ว (ส่งวันจันทร์): ออกกี่ใบ ผลเป็นยังไง เหตุผลที่ไม่เอา + % ปิดได้ 90 วัน
 // ใบที่ลูกค้าจองใน Sheet แล้ว (ไม่ได้ผูกใบเสนอ) นับเป็นตกลง · ไม่มีใบเสนอเลย = ไม่แสดง
@@ -4778,8 +4781,18 @@ export function myStatsText(data, name, today, goal = null) {
     `✅ ส่งมอบ: ${dlv.length} คัน · 💰 รายได้ ${income === 0 && missing && missing >= dlv.length ? `ยังไม่กรอก (${missing} คัน)` : `${fmtBaht(income)}${missing ? ` (ยังไม่กรอกรายได้ ${missing} คัน)` : ''}`}`,
     `📋 จองใหม่: ${booked} คัน${cancelled ? ` · ❌ ถอนจอง ${cancelled} คัน` : ''}`,
     `🚗 ใบจองที่ยังไม่ส่งมอบ: ${pending} คัน`,
+    myQuoteMonthLine(data, name, month),
     myComForecastLine(mine, today),
   ].filter(Boolean).join('\n')
+}
+// (v1.0.1925) "ยอด" ของเซลส์: ใบเสนอราคาที่ออกเดือนนี้ ตกลง/ไม่เอา/ยังรอ (ใบที่ลูกค้าจองใน Sheet แล้วนับเป็นตกลง)
+export function myQuoteMonthLine(data = {}, name = '', month = '') {
+  const me = normSalesName(name)
+  const qs = markBooked((data.quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled' && normSalesName(q.salesperson) === me && String(q.createdDate || '').startsWith(month)), { bookings: (data.bookings || []).filter(b => b && !b.deleted), customers: data.customers || [] })
+  if (!qs.length) return null
+  const won = qs.filter(q => q.status === 'accepted' || q.bookingId).length
+  const lost = qs.filter(q => q.status === 'rejected' && !q.bookingId).length
+  return `📄 ใบเสนอราคา: ออก ${qs.length} ใบ · ตกลง/จองแล้ว ${won} · ไม่เอา ${lost} · ยังรอ ${qs.length - won - lost}${won + lost ? ` (ปิดได้ ${Math.round(won / (won + lost) * 100)}%)` : ''}`
 }
 // คำสั่ง "พรุ่งนี้" — นัดติดตาม/ส่งมอบ/ทดลองขับของเซลส์คนนี้ในวันพรุ่งนี้ (เทียบชื่อแบบเดียวกับเตือน 9 โมง)
 export function buildTomorrowText(data, name, today) {
