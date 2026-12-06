@@ -161,10 +161,12 @@ export function markBooked(quotes = [], opts = {}) {
   return (quotes || []).map(q => keep.has(q) || !['draft', 'sent', 'accepted'].includes(q.status) ? q : { ...q, status: 'accepted', bookingId: q.bookingId || 'sheet' })
 }
 
-export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings = null, customers = [] } = {}) {
+export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings = null, customers = [], followups = null } = {}) {
   if (bookings) quotes = withoutBooked(quotes, { bookings, customers })
   const due = quoteDueToday(quotes, today)
   const seen = new Set(due.map(q => q.id || q))
+  // (v1.0.1951) มีนัดโทรถามผลของใบนี้รออยู่ในวันข้างหน้าแล้ว (เช่น "ยังคิดอยู่") → ไม่นับว่า "เงียบ" ซ้ำ
+  if (Array.isArray(followups)) for (const f of followups) if (f && !f.deleted && f.status === 'pending' && f.sourceQuotationId && String(f.dueDate || '').slice(0, 10) > today) seen.add(f.sourceQuotationId)
   const st = quoteStats({ quotes, today })
   const quiet = st.waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
   // (v1.0.1942) เพิ่งหมดอายุ (≤7 วัน) ยังไม่รู้ผล → เตือนต่ออายุ/ถามผล (เดิมหลุดจากทุกรายการเงียบๆ)
