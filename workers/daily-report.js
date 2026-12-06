@@ -5077,6 +5077,7 @@ export function buildTomorrowText(data, name, today) {
   const isMe = n => normSalesName(n) === me
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const fus = alive(data.followups).filter(f => f.status === 'pending' && String(f.dueDate || '').slice(0, 10) === tmr && isMe(f.salesperson))
+    .sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99'))) // (v1.0.2015) นัดโทรมีเวลา
   const dlv = alive(data.bookings).filter(b => (b.deliveryDate || '').slice(0, 10) === tmr && b.status !== 'ส่งมอบแล้ว' && !CANCELLED_STATUSES.includes(b.status) && isMe(b.salesName))
     .sort((a, b) => String(a.deliveryTime || '').localeCompare(String(b.deliveryTime || '')))
   const tds = alive(data.testDrives).filter(t => (t.date || '').slice(0, 10) === tmr && ['scheduled', 'confirmed'].includes(t.status || 'scheduled') && isMe(t.staff))
@@ -5090,7 +5091,7 @@ export function buildTomorrowText(data, name, today) {
     ...(dlv.length ? ['', `🚗 ส่งมอบรถ ${dlv.length} คัน`, ...cap(dlv, b => `  - ${b.deliveryTime ? b.deliveryTime + ' ' : ''}${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''}`)] : []),
     ...(tds.length ? ['', `🔑 ทดลองขับ ${tds.length} ราย`, ...cap(tds, t => `  - ${t.time ? t.time + ' ' : ''}${t.customerName || 'ลูกค้า'}${t.model ? ` (${t.model})` : ''}`)] : []),
     ...(apts.length ? ['', `🏬 นัดเข้าโชว์รูม ${apts.length} ราย`, ...cap(apts, a => `  - ${a.time ? a.time + ' ' : ''}${a.custName || 'ลูกค้า'}${a.interestedIn ? ` (${a.interestedIn})` : ''}`)] : []),
-    ...(fus.length ? ['', `📞 นัดติดตาม ${fus.length} ราย`, ...cap(fus, f => `  - ${f.customerName || 'ลูกค้า'}`)] : []),
+    ...(fus.length ? ['', `📞 นัดติดตาม ${fus.length} ราย`, ...cap(fus, f => `  - ${/^\d{2}:\d{2}$/.test(f.time || '') ? f.time + ' ' : ''}${f.customerName || 'ลูกค้า'}`)] : []),
   ].join('\n')
 }
 async function readStaffAndUsers(env, accessToken) {

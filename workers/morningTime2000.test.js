@@ -18,3 +18,14 @@ describe('morning list shows follow-up time (v1.0.2000)', () => {
     expect(i('15:00 ช้า')).toBeLessThan(i('ไม่มีเวลา'))
   })
 })
+
+import { buildTomorrowText } from './daily-report.js'
+describe('tomorrow list follow-up time (v1.0.2015)', () => {
+  it('shows and sorts by time', () => {
+    const t = buildTomorrowText({ followups: [
+      { status: 'pending', dueDate: '2026-12-08', time: '15:00', salesperson: 'บี', customerName: 'บ่าย' },
+      { status: 'pending', dueDate: '2026-12-08', time: '09:00', salesperson: 'บี', customerName: 'เช้า' }] }, 'บี', '2026-12-07')
+    expect(t.indexOf('09:00 เช้า')).toBeGreaterThan(-1)
+    expect(t.indexOf('09:00 เช้า')).toBeLessThan(t.indexOf('15:00 บ่าย'))
+  })
+})
