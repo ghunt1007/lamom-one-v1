@@ -4,11 +4,13 @@ import { dmy } from './format.js'
 
 const INTENT = /ใบเสนอ|ใบเสนอราคา|quotation|quote/i
 // คำสั่งสร้างใบใหม่ ไม่ใช่คำถาม → ให้ตัวสั่งงานจัดการ
+// (v1.0.1901) "ใบเสนอ <ชื่อ> ตกลง/ไม่เอา/ส่งแล้ว/ต่ออายุ" = คำสั่งบันทึกผล (quoteResultCmd.js) ไม่ใช่คำถาม
+export const RESULT_CMD = /^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|โอเค|ok|เอา|จะจอง|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ไม่ซื้อ|ยกเลิก|ส่งแล้ว|ส่งให้แล้ว|ต่ออายุ|ขยายเวลา|ต่อเวลา)(?:\s|$)/i
 const COMMAND = /สร้าง|ออกใบ|ทำใบ|เปิดใบใหม่|ทำให้|ช่วยทำ|ส่งให้/
 
 export function maybeQuoteQuestion(q) {
   const s = String(q || '').trim()
-  return s.length >= 5 && s.length <= 80 && INTENT.test(s) && !COMMAND.test(s)
+  return s.length >= 5 && s.length <= 80 && INTENT.test(s) && !COMMAND.test(s) && !RESULT_CMD.test(s)
 }
 
 // 'expiring' = ถามเฉพาะใบใกล้หมดอายุ · 'unsent' = ยังไม่ส่ง · 'waiting' = รอคำตอบ · 'book' = ยอมรับแล้วรอจอง · 'all' = สรุปทั้งหมด

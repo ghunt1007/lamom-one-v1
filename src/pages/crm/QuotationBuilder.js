@@ -292,7 +292,7 @@ export default async function QuotationBuilderPage(container) {
     const { el } = openModal({
       title: '📄 ใบเสนอราคา — ' + escHtml(q.customerName || 'ลูกค้า'), // (v1.0.1072) เดิมโชว์ไอดีระบบยาวๆ อ่านไม่ออก
       size: 'lg',
-      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
+      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
       body: `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
@@ -342,6 +342,11 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-send')?.addEventListener('click', async () => { el.remove(); await markSent(q) })
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
       try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
+      catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+    // (v1.0.1901) ใกล้หมดอายุ/หมดแล้ว → ต่ออายุ 30 วันจากวันนี้ (เหมือน LINE "ใบเสนอ <ชื่อ> ต่ออายุ")
+    el.querySelector('#qt-extend')?.addEventListener('click', async () => {
+      try { await updateDocData('quotations', q.id, { validUntil: addDays(30), extendedAt: new Date().toISOString() }); el.remove(); showToast(`⏳ ต่ออายุถึง ${formatDate(addDays(30))}`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     // (v1.0.1894) ลูกค้าไม่เอา → ปิดใบพร้อมเหตุผล (ไม่ขึ้นเตือน "ใบเสนอราคาต้องตาม" อีก) + ปิดนัดโทรตามใบนี้
@@ -662,7 +667,19 @@ export default async function QuotationBuilderPage(container) {
     // (v1.0.1075) ?open=<id> → เปิดใบเสนอราคานั้นทันที (ลิงก์จากหน้างานวันนี้)
     const oid = new URLSearchParams(location.search).get('open')
     const oq = oid && quotes.find(q => q.id === oid)
-    if (oq) openQuoteDetail(oq)
+    if (oq) {
+      openQuoteDetail(oq)
+      // (v1.0.1901) จาก LAMI "ใบเสนอ <ชื่อ> ตกลง/ไม่เอา/ต่ออายุ" → กดปุ่มนั้นให้ (ไม่เอา = เลือกเหตุผลไว้ให้ ยังต้องกดยืนยัน)
+      const sp = new URLSearchParams(location.search), act = sp.get('act'), why = sp.get('r')
+      setTimeout(() => {
+        if (act === 'accept') document.getElementById('qt-accept')?.click()
+        else if (act === 'extend') document.getElementById('qt-extend')?.click()
+        else if (act === 'reject') {
+          document.getElementById('qt-reject')?.click()
+          setTimeout(() => { if (why) [...document.querySelectorAll('.qt-rj')].find(b => b.dataset.r === why)?.click(); const n = document.getElementById('qt-rj-note'); if (n && sp.get('n')) n.value = sp.get('n') }, 50)
+        }
+      }, 50)
+    }
   }
 }
 
