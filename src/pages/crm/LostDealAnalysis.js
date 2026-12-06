@@ -84,8 +84,11 @@ export default async function LostDealAnalysisPage(container) {
 
     // (v1.0.1899) ใบเสนอราคาที่ลูกค้าไม่เอา (ปุ่ม ✗ / LINE "ใบเสนอ <ชื่อ> ไม่เอา") — ข้ามลูกค้าที่นับเป็นเสียดีลแล้ว
     const lostIds = new Set(fromLeads.map(d => d.id))
+    // (v1.0.1984) ใบเสนอที่ผูกด้วยเบอร์ (ไม่มี customerId) ของลูกค้าที่เสียดีลแล้ว ก็ไม่นับซ้ำ (เสียดีลตอนนี้ปิดใบเสนอให้อัตโนมัติ)
+    const ph9 = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+    const lostPhones = new Set(fromLeads.map(d => ph9(d.phone)).filter(Boolean))
     const fromQuotes = (quotes || [])
-      .filter(q => q && !q.deleted && q.status === 'rejected' && !(q.customerId && lostIds.has(q.customerId)) && scopeIncludesRecord(visScope, q.salesperson, q))
+      .filter(q => q && !q.deleted && q.status === 'rejected' && !(q.customerId && lostIds.has(q.customerId)) && !(ph9(q.phone) && lostPhones.has(ph9(q.phone))) && scopeIncludesRecord(visScope, q.salesperson, q))
       .map(q => ({
         id: q.id,
         custName: q.customerName || '',
