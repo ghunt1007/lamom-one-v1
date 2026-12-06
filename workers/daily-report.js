@@ -78,7 +78,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
@@ -1942,6 +1942,8 @@ export function parseLineCommand(text) {
   if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
   // (v1.0.1874) "สรุปเบิกเดือนนี้" เคยตกเป็นยอดขายของฉัน → ค่าใช้จ่าย/เบิก (เจ้าของ)
   if (t.length <= 60 && /เบิก/.test(t) && !/ขอ/.test(t)) { let o = null; try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null } if (o?.kind === 'expense') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+  // (v1.0.1940) "รุ่นไหนขายดี / ยอดขายรายรุ่น" ก่อนตีความเป็นยอดของฉัน
+  if (t.length <= 60 && isTopModelQuestion(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'topmodel') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   if (t.length <= 60 && currentMonthAsk(t, todayBangkok()) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ/.test(t)) return { type: 'mystats' } // (v1.0.1674) "ยอดพฤศจิกายน"
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
   if (t.length <= 60) {
