@@ -171,7 +171,9 @@ export default async function ShowroomAppointmentPage(container) {
         const a = appts.find(x => x.id === btn.dataset.id)
         if (!a) return
         try {
-          await updateDocData('appointments', a.id, { status: btn.dataset.s })
+          // (v1.0.1888) นัดวันนี้ที่ยังไม่ยืนยันกด "มาถึง" ได้เลย (ไม่ต้องยืนยันก่อน) · เก็บเวลาที่มาถึง/ไม่มา
+          const at = new Date().toISOString()
+          await updateDocData('appointments', a.id, { status: btn.dataset.s, ...(btn.dataset.s === 'arrived' ? { arrivedAt: at } : btn.dataset.s === 'noshow' ? { noshowAt: at } : {}) })
           showToast('✅ อัพเดตแล้ว', 'success')
           await loadData()
           afterStatus(a, btn.dataset.s)
@@ -221,7 +223,7 @@ export default async function ShowroomAppointmentPage(container) {
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
           ${a.status === 'scheduled' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="confirmed">ยืนยัน</button>` : ''}
-          ${a.status === 'confirmed' ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
+          ${a.status === 'confirmed' || (a.status === 'scheduled' && a.date === todayBangkok()) ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
           ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button>` : ''}
           ${['scheduled','confirmed'].includes(a.status) ? `<button class="btn btn-xs btn-danger status-quick-btn" data-id="${a.id}" data-s="noshow">ไม่มา</button>` : ''}
         </div>
@@ -246,7 +248,7 @@ export default async function ShowroomAppointmentPage(container) {
               <td onclick="event.stopPropagation()">
                 <div style="display:flex;gap:4px">
                   ${a.status === 'scheduled' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="confirmed">ยืนยัน</button>` : ''}
-                  ${a.status === 'confirmed' ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
+                  ${a.status === 'confirmed' || (a.status === 'scheduled' && a.date === todayBangkok()) ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
                   ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button>` : ''}
                 </div>
               </td>
