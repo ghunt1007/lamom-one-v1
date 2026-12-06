@@ -671,7 +671,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         const today = todayBangkok()
         const due = parseThaiDue(cmd.when, today)
-        if (!due) reply = `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — ใช้ได้เช่น พรุ่งนี้ / มะรืน / 3วัน / 28/10 / 28/10/69`
+        if (!due) reply = `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — ใช้ได้เช่น พรุ่งนี้ / มะรืน / เสาร์นี้ / จันทร์หน้า / 3วัน / 28/10 / 28/10/69`
         else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
         else {
           try {
@@ -1853,8 +1853,9 @@ export function parseLineCommand(text) {
   { const pm = t.match(/^นัด(?:ติดตาม|โทร)?(\s*)(.+)$/)
     if (pm) {
       const tx = extractThaiTime(pm[2]), rest = tx ? tx.text : pm[2]
-      const pl = rest.match(/^(.+?)\s+(\S+)$/)
-      const dateLike = pl && /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\+?\d{1,3}\s*วัน|\+\d{1,3}|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)$/.test(pl[2])
+      // "นัดวิภาพรุ่งนี้" / "นัดวิภาวันเสาร์" — ชื่อติดวันนัด
+      const pl = rest.match(/^(.+?)\s+(\S+)$/) || rest.match(/^([^\s\d]{2,20}?)(วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?|(?:สัปดาห์|วีค)หน้า)$/)
+      const dateLike = pl && /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\+?\d{1,3}\s*วัน|\+\d{1,3}|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|(?:สัปดาห์|อาทิตย์|วีค)หน้า|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?)$/.test(pl[2])
       const spaced = pm[1].length > 0
       const okNoSpace = dateLike && !/^(?:ทดลอง|ลองขับ|เทส|test|โชว์รูม|เข้า|ดูรถ|เซ็น|ปิดดีล|คุย|ไฟแนนซ์|พรุ่งนี้|วันนี้|มะรืน|ใคร|ส่งมอบ|รับรถ|ลูกค้า|ประชุม|ซ่อม|ศูนย์|ที่|หมาย|ไหน|อะไร|ของ|กี่|ยัง|ไม่|ทั้ง|สัปดาห์|อาทิตย์|เดือน)/i.test(pm[2]) && !/[?？]|ไหม|มั้ย|บ้าง|ใคร|อะไร|เมื่อไหร่/.test(pm[2])
       if (pl && (spaced || okNoSpace) && pl[1].replace(/^คุณ\s*/, '').trim().length >= 2) return { type: 'plan', q: pl[1].replace(/^คุณ\s*/, '').trim().slice(0, 40), when: pl[2], ...(tx ? { time: tx.time } : {}) }
@@ -1888,6 +1889,9 @@ export function parseLineCommand(text) {
   if (tp && /^(?:ที่|ยัง|ไม่|กี่|ใคร)/.test(tp[2])) return /^(?:hot|ร้อน)$/i.test(tp[1]) ? { type: 'ops', kind: 'hotlist', spec: {}, q: t } : { type: 'none' }
   if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
+  // (v1.0.2003) ชื่อขึ้นก่อน: "วิภา hot" / "วิภาร้อน" / "0812345678 warm" / "วิภาเป็น hot แล้ว"
+  { const nt = t.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เป็น|ปรับเป็น|เปลี่ยนเป็น)?\s*(hot|warm|cold|ร้อน|อุ่น)(?:\s*แล้ว)?$/i)
+    if (nt && !/^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|รถ|อากาศ|แอร์|เครื่อง|แดด|น้ำ|กาแฟ|ชา|ห้อง|เขา|เค้า|ผม|ฉัน|หนู|เรา|วันนี้|ข้างนอก|ทั้ง|ทุก)/.test(nt[1])) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm' }[nt[2]] || nt[2].toLowerCase(), q: nt[1].slice(0, 40) } }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?|เมนู|menu|ช่วยด้วย)$/i.test(t)) return { type: 'help' }
   // (v1.0.1885) พิมพ์แค่ชื่อคำสั่ง (เช่น "โทรแล้ว" "ด่วน" "ราคา") เคยได้ลิงก์ LAMI → ตอบวิธีพิมพ์จากคู่มือ
   { const kw = BARE_HELP[t.trim().replace(/\s+/g, '')]; if (kw) return { type: 'barehelp', kw } }
@@ -4248,6 +4252,16 @@ export function parseThaiDue(token, today) {
   if (/^มะรืน(?:นี้)?$/.test(t)) return plus(2)
   const n = t.match(/^\+?(\d{1,3})\s*วัน$/) || t.match(/^\+(\d{1,3})$/)
   if (n) return plus(Number(n[1]))
+  // (v1.0.2003) "เสาร์นี้" / "วันจันทร์" / "ศุกร์หน้า" (= ศุกร์ของสัปดาห์หน้า จันทร์–อาทิตย์) / "สัปดาห์หน้า" / "สิ้นเดือน"
+  if (/^(?:สัปดาห์|อาทิตย์|วีค)หน้า$/.test(t)) return plus(7)
+  if (/^(?:สิ้น|ปลาย)เดือน(?:นี้)?$/.test(t)) return new Date(Date.UTC(ty, tm, 0)).toISOString().slice(0, 10)
+  const wd = t.match(/^(?:วัน)?(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(นี้|หน้า)?$/)
+  if (wd) {
+    const want = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'].findIndex(x => wd[1].startsWith(x))
+    const dow = new Date(Date.UTC(ty, tm - 1, td)).getUTCDay()
+    if (wd[2] === 'หน้า') return plus(7 - ((dow + 6) % 7) + ((want + 6) % 7))
+    return plus(((want - dow + 7) % 7) || 7)
+  }
   const m = t.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/)
   if (!m) return null
   const d = Number(m[1]), mo = Number(m[2])

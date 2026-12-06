@@ -44,3 +44,26 @@ describe('v1.0.1996 LINE: time words, no-space names, no-answer', () => {
     expect(parseNoAnswer('ใครไม่รับสาย')).toBeNull()
   })
 })
+
+import { parseThaiDue } from './daily-report.js'
+describe('v1.0.2003 weekdays + name-first temperature', () => {
+  it('weekday due dates (2026-12-07 is Monday)', () => {
+    expect(parseThaiDue('เสาร์นี้', '2026-12-07')).toBe('2026-12-12')
+    expect(parseThaiDue('วันจันทร์', '2026-12-07')).toBe('2026-12-14')
+    expect(parseThaiDue('ศุกร์หน้า', '2026-12-07')).toBe('2026-12-18')
+    expect(parseThaiDue('สัปดาห์หน้า', '2026-12-07')).toBe('2026-12-14')
+    expect(parseThaiDue('สิ้นเดือน', '2026-12-07')).toBe('2026-12-31')
+    expect(parseThaiDue('วันพฤหัสบดี', '2026-12-07')).toBe('2026-12-10')
+  })
+  it('plan with weekday', () => {
+    expect(parseLineCommand('นัดวิภาวันเสาร์')).toEqual({ type: 'plan', q: 'วิภา', when: 'วันเสาร์' })
+    expect(parseLineCommand('นัดวิภา เสาร์นี้ บ่าย 2')).toEqual({ type: 'plan', q: 'วิภา', when: 'เสาร์นี้', time: '14:00' })
+  })
+  it('name-first temperature', () => {
+    expect(parseLineCommand('วิภา hot')).toEqual({ type: 'temp', temp: 'hot', q: 'วิภา' })
+    expect(parseLineCommand('วิภาร้อน')).toEqual({ type: 'temp', temp: 'hot', q: 'วิภา' })
+    expect(parseLineCommand('อากาศร้อน').type).not.toBe('temp')
+    expect(parseLineCommand('แอร์ร้อน').type).not.toBe('temp')
+    expect(parseLineCommand('ลูกค้า hot').type).toBe('ops')
+  })
+})
