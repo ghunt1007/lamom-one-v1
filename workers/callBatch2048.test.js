@@ -118,3 +118,13 @@ describe('reassign v1.0.2051', () => {
     expect(calls.some(c => c.method === 'PATCH')).toBe(false)
   })
 })
+
+describe('price question with customer name (v1.0.2052)', () => {
+  it('adds quote tip', async () => {
+    mock({})
+    const r = await say('วิภาขอราคา S07', 'SELLER')
+    expect(r).toMatch(/📄 ออกใบเสนอให้เลย: ออกใบเสนอ วิภา \S+/)
+    mock({})
+    expect(await say('ราคา S07', 'SELLER')).not.toContain('ออกใบเสนอให้เลย')
+  })
+})

@@ -1187,6 +1187,9 @@ async function handleLineWebhook(request, env, cors) {
           const spec = parseModelSpec(cmd.q, catalog)
           const res = spec && modelAnswer(spec, catalog)
           reply = res ? clipLine(res.text + (res.copy ? '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + res.copy : '') + appPageLine(env, spec.mode === 'compare' ? '/dms/compare?ids=' + encodeURIComponent(res.ids.join(',')) : '/dms/vehicle-db?q=' + encodeURIComponent(res.query), spec.mode === 'compare' ? 'เปรียบเทียบเต็มในแอป' : 'ดูข้อมูลรุ่นนี้ในแอป')) : '🤔 ไม่พบรุ่นนี้ในฐานข้อมูลรถ'
+          // (v1.0.2052) "วิภาขอราคา S07" — ชื่อลูกค้าขึ้นก่อน → บอกทางออกใบเสนอให้ลูกค้าคนนั้นต่อ
+          { const nm = String(cmd.q).match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|ถาม|อยากรู้)\s*(?:ราคา|ค่างวด|โปร)/)
+            if (res && nm && spec.mode !== 'compare' && !/^(?:ลูกค้า|ใคร|คน|ฉัน|ผม|เรา|เขา|เค้า)/.test(nm[1])) reply += `\n\n📄 ออกใบเสนอให้เลย: ออกใบเสนอ ${nm[1]} ${res.query || ''}`.trimEnd() }
         } catch { reply = '⚠️ ดึงข้อมูลรถไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'pay') {
