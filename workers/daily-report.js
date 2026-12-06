@@ -3929,7 +3929,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
       const all = mine.filter(r => r && !r.deleted && ((qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk))))
       if (all.length && new Set(all.map(r => String(r.customerName || '').trim())).size === 1) return `${quoteStatusLine(all)}\nℹ️ ไม่มีใบที่ยังเปิดอยู่ — ออกใบใหม่พิมพ์: ออกใบเสนอ ${String(all[0].customerName || cmd.q).trim().split(/\s+/)[0]} <รุ่น>`
     }
-    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}`
+    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? '\nℹ️ ถ้าเป็นลีดที่ยังไม่มีใบเสนอ บันทึกผลในแอปหน้าลูกค้า หรือพิมพ์: จด ' + cmd.q + ' <ข้อความ>' : ''}`
   }
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]

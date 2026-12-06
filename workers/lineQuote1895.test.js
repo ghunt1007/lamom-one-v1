@@ -222,3 +222,19 @@ describe('v1.0.1976 LINE short quote asks', () => {
     expect(parseLineCommand('ตกลงแล้วยังไม่จอง')).toMatchObject({ type: 'quote', spec: { focus: 'book' } })
   })
 })
+
+describe('v1.0.1977 name-first quote results', () => {
+  it('parses', () => {
+    expect(parseQuoteResult('วิภาไม่เอาแล้ว ราคาแพง')).toMatchObject({ act: 'reject', q: 'วิภา', reason: 'ราคาสูงไป', nameFirst: true })
+    expect(parseQuoteResult('คุณสมชายตกลงแล้วครับ')).toMatchObject({ act: 'accept', q: 'สมชาย' })
+    expect(parseQuoteResult('วิภา ยังคิดอยู่ 7วัน')).toMatchObject({ act: 'think', q: 'วิภา', days: 7 })
+    expect(parseQuoteResult('เขาไม่เอาแล้ว')).toBe(null)
+    expect(parseQuoteResult('ลูกค้าคนไหนตกลงแล้ว')).toBe(null)
+    expect(parseQuoteResult('วิภาไม่เอา')).toBe(null)
+  })
+  it('LINE routes', () => {
+    expect(parseLineCommand('วิภาไม่เอาแล้ว')).toMatchObject({ type: 'quoteresult', act: 'reject', q: 'วิภา' })
+    expect(parseLineCommand('ใครยังคิดอยู่บ้าง')).toMatchObject({ type: 'quote' })
+    expect(parseLineCommand('ใครยังคิดอยู่')).toMatchObject({ type: 'quote' })
+  })
+})
