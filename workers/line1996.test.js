@@ -81,3 +81,12 @@ describe('v1.0.2004 implicit test-drive booking', () => {
     expect(parseLineCommand('ทดลองขับ วันนี้ มีใครบ้าง').type).toBe('testdrive')
   })
 })
+
+describe('v1.0.2008 send-quote phrasing', () => {
+  it('ส่งใบเสนอ วิภา → show text', () => {
+    expect(parseLineCommand('ส่งใบเสนอ วิภา')).toMatchObject({ type: 'quoteresult', act: 'show', q: 'วิภา' })
+    expect(parseLineCommand('ส่งใบเสนอให้วิภา')).toMatchObject({ type: 'quoteresult', act: 'show', q: 'วิภา' })
+    expect(parseLineCommand('ส่งใบเสนอ วิภา แล้ว')).toMatchObject({ act: 'sent' })
+    expect(parseLineCommand('ส่งใบเสนอให้ลูกค้า').type).toBe('quote')
+  })
+})
