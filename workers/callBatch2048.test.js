@@ -91,3 +91,30 @@ describe('phrasing v1.0.2050', () => {
     expect(parseLineCommand('ลบนัดวิภา')).toMatchObject({ type: 'apptchange', act: 'cancel', q: 'วิภา' })
   })
 })
+
+describe('reassign v1.0.2051', () => {
+  it('parses', () => {
+    for (const t of ['โอนวิภาให้บี', 'ย้ายลูกค้าวิภาไปให้บี', 'เปลี่ยนเซลส์วิภาเป็นบี', 'ให้บีดูแลวิภา']) expect(parseLineCommand(t)).toEqual({ type: 'reassign', q: 'วิภา', to: 'บี' })
+    expect(parseLineCommand('โอนเงินให้บี').type).not.toBe('reassign')
+    expect(parseLineCommand('โอนลีดทั้งหมดให้บี').type).not.toBe('reassign')
+    expect(parseLineCommand('ใครดูแลวิภา')).toEqual({ type: 'find', q: 'วิภา' })
+  })
+  it('owner moves customer + pending follow-ups', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }], ['c2', { firstName: S('มานี'), assignedTo: S('บี') }]],
+      followups: [['f1', { customerId: S('c1'), status: S('pending') }], ['f2', { customerId: S('c2'), status: S('pending') }]] })
+    const r = await say('โอนวิภาให้บี')
+    expect(r).toContain('👤 ย้าย วิภา ทดสอบ จาก เอ ให้ บี แล้วครับ')
+    expect(r).toContain('นัดติดตามที่ค้าง 1 รายการ')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/c1'))
+    expect(p.body.fields.assignedTo.stringValue).toBe('บี')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/f1'))).toBe(true)
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/f2'))).toBe(false)
+  })
+  it('unknown seller / not owner', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), assignedTo: S('เอ') }]] })
+    expect(await say('โอนวิภาให้ซี')).toContain('ไม่รู้จักเซลส์ "ซี"')
+    mock({ customers: [['c1', { firstName: S('วิภา'), assignedTo: S('เอ') }]] })
+    expect(await say('โอนวิภาให้บี', 'SELLER')).toContain('เฉพาะเจ้าของ')
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false)
+  })
+})
