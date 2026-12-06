@@ -205,3 +205,12 @@ describe('ชื่อขึ้นก่อน ทดลองขับแล้
     expect(parseLineCommand('ใครทดลองขับแล้วสนใจบ้าง').type).not.toBe('tdresult')
   })
 })
+
+describe('ใบเสนอ <ชื่อ> ที่ปิดไปแล้ว (v1.0.1969)', () => {
+  it('shows latest closed status', async () => {
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('rejected'), rejectReason: S('ราคาสูงไป'), salesperson: S('เอ'), vehicleLabel: S('S07'), createdDate: S('2026-12-01') }]] })
+    const r = await say('ใบเสนอ วิภา', 'SELLER')
+    expect(r).toContain('❌ ไม่เอา (ราคาสูงไป)')
+    expect(r).toContain('ออกใบเสนอ วิภา <รุ่น>')
+  })
+})
