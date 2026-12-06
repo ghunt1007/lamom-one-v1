@@ -7,7 +7,7 @@ describe('parseQuoteCreate (v1.0.1898)', () => {
   it('parses', () => {
     expect(parseQuoteCreate('ออกใบเสนอ สมชาย S07')).toEqual({ words: 'สมชาย S07', discount: null, downPct: null, months: null })
     expect(parseQuoteCreate('ออกใบเสนอราคา คุณสมชาย ใจดี S07 ลด 2หมื่น ดาวน์ 20% 72 งวด')).toEqual({ words: 'สมชาย ใจดี S07', discount: 20000, downPct: 20, months: 72 })
-    expect(parseQuoteCreate('ออกใบเสนอ สมชาย')).toEqual({ bad: true })
+    expect(parseQuoteCreate('ออกใบเสนอ สมชาย')).toMatchObject({ words: 'สมชาย', nameOnly: true }) // (v1.0.2031) ใช้รุ่นที่ลูกค้าสนใจ
     expect(parseQuoteCreate('ใบเสนอราคาค้างกี่ใบ')).toBe(null)
     expect(parseLineCommand('ทำใบเสนอ สมชาย S07')).toMatchObject({ type: 'quotecreate' })
   })

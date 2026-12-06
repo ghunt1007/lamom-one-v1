@@ -6,8 +6,11 @@ const num = s => Number(String(s).replace(/,/g, ''))
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '')
 
 export function parseQuoteCreate(t = '') {
-  const m = String(t).trim().replace(/\s+/g, ' ').match(/^(?:ออก|ทำ|สร้าง|ขอ)\s?ใบ\s?เสนอ(?:ราคา)?\s+(.+)$/)
-  if (!m) return null
+  const t0 = String(t).trim().replace(/\s+/g, ' ')
+  // (v1.0.2031) "ทำใบเสนอให้วิภา S07" / ชื่อขึ้นก่อน "วิภาขอใบเสนอ (S07)"
+  let m = t0.match(/^(?:ออก|ทำ|สร้าง|ขอ)\s?ใบ\s?เสนอ(?:ราคา)?(?:\s+|\s*ให้\s*(?:คุณ\s*)?)(.+)$/)
+  if (!m) { const nf = t0.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|อยากได้|ต้องการ)\s?ใบ\s?เสนอ(?:ราคา)?(?:\s+(.+))?$/); if (nf && !/^(?:ใคร|ลูกค้า|ผม|ฉัน|หนู|เรา|พี่|น้อง|เขา|เค้า|ยัง|มี|คน)/.test(nf[1])) m = [nf[0], `${nf[1]} ${nf[2] || ''}`.trim()] }
+  if (!m || /ไหม|มั้ย|ยังไง|อย่างไร|กี่|ใคร|บ้าง|[?？]/.test(m[1])) return null
   let rest = ' ' + m[1] + ' '
   const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
@@ -20,9 +23,11 @@ export function parseQuoteCreate(t = '') {
   const months = tm ? +tm[1] : null
   if (months != null && (months < 12 || months > 96)) return null
   const words = rest.trim().replace(/^คุณ\s*/, '')
-  if (words.split(' ').length < 2) return { bad: true }
+  if (!words) return { bad: true }
+  // (v1.0.2031) ชื่ออย่างเดียว → ใช้รุ่นที่ลูกค้าสนใจในแอป (ตรวจตอนออกใบ)
+  const nameOnly = words.split(' ').length < 2
   if (downAmount != null && downAmount < 1000) return { bad: true } // "ดาวน์ 20" ไม่มี % = ไม่ชัด
-  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(downAmount ? { downAmount } : {}) }
+  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
 }
 
 // แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)

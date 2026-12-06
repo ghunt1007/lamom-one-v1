@@ -4010,13 +4010,20 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const [catalog, banks, customers, staff, negs, oldQuotes] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'interestedModel', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
   ])
-  const sp = splitNameModel(cmd.words, catalog, findModels)
-  if (!sp) return `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
+  let sp = cmd.nameOnly ? null : splitNameModel(cmd.words, catalog, findModels)
+  // (v1.0.2031) ไม่ใส่รุ่น → รุ่นที่ลูกค้าสนใจในแอป (ต้องเจอลูกค้าคนเดียว)
+  if (!sp) {
+    const pool = myName ? customers.filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(myName)) : customers.filter(c => c && !c.deleted)
+    const one = matchCustomers(pool, cmd.words)
+    const im = one.length === 1 ? String(one[0].interestedModel || '').trim() : ''
+    if (im) sp = splitNameModel(`${cmd.words} ${im}`, catalog, findModels)
+    if (!sp) return one.length === 1 ? `🔍 ยังไม่รู้ว่า ${custFullName(one[0])} สนใจรุ่นไหน — พิมพ์รุ่นด้วย: ออกใบเสนอ ${cmd.words} S07` : one.length > 1 ? `🔍 ชื่อ "${cmd.words}" มี ${one.length} คน — พิมพ์ชื่อ-นามสกุลหรือเบอร์ + รุ่น: ออกใบเสนอ 0812345678 S07` : cmd.nameOnly ? `🔍 ไม่พบลูกค้า "${cmd.words}" — พิมพ์รุ่นด้วยได้: ออกใบเสนอ ${cmd.words} S07` : `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
+  }
   const v = pickVariant(catalog, sp.model, sp.modelText)
   const mine = myName ? customers.filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(myName)) : customers.filter(c => c && !c.deleted)
   const hit = matchCustomers(mine, sp.name)

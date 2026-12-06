@@ -218,3 +218,18 @@ describe('LINE call result in one message (v1.0.2024)', () => {
     expect(r).toContain('ส่งรูปให้')
   })
 })
+
+describe('LINE quote without model (v1.0.2031)', () => {
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, finance_banks: [], staff: [], price_negotiations: [], quotations: [] }
+  it('ออกใบเสนอ วิภา → uses interestedModel', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S07') }]] })
+    const r = await say('ออกใบเสนอ วิภา')
+    const q = calls.find(c => c.method === 'POST' && c.url.includes('/quotations'))
+    expect(q, r).toBeTruthy()
+    expect(JSON.stringify(q.body)).toContain('S07')
+  })
+  it('no model known → hint', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), assignedTo: S('บี') }]] })
+    expect(await say('วิภาขอใบเสนอ')).toContain('สนใจรุ่นไหน')
+  })
+})
