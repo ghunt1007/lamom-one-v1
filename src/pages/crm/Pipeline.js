@@ -9,7 +9,7 @@ import { heuristicScore as baseScore, sourceConversion } from '../../utils/leadS
 import { dealValue } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { escHtml } from '../../utils/escape.js'
-import { quotesByCustomer, quoteCardBadge } from '../../utils/customerSalesLines.js'
+import { quotesByCustomer, quoteCardBadge, quoteStatusLine } from '../../utils/customerSalesLines.js'
 
 // Kanban over the unified `customers` collection (stage-based pipeline).
 // Only lead ⇄ pp is a valid drag target here — booking/delivered require the real actions
@@ -200,6 +200,12 @@ export default async function PipelinePage(container) {
     const stage = STAGES.find(s => s.key === c.stage)
     const nextStage = stage?.droppable ? STAGES[STAGES.findIndex(s => s.key === c.stage) + 1] : null
 
+    // (v1.0.1945) ใบเสนอราคาล่าสุด + ปุ่มขั้นต่อไป: ตกลงแล้ว → จองเลย · มีใบที่ยังเปิด → เปิดใบ · ไม่มี/ไม่เอา → ทำใบใหม่
+    const cq = quotesOf(c), lq = cq[0]
+    const qline = quoteStatusLine(cq)
+    const qAct = lq && !lq.bookingId && lq.status === 'accepted' ? { label: '📝 จองเลย', go: () => navigate('/crm/bookings?fromQuote=' + encodeURIComponent(lq.id)) }
+      : lq && !lq.bookingId && ['draft', 'sent'].includes(lq.status) ? { label: '📄 เปิดใบเสนอ', go: () => navigate('/crm/quotation?open=' + encodeURIComponent(lq.id)) }
+      : { label: '📄 ทำใบเสนอ', go: () => { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ } navigate('/crm/quotation') } }
     const existing = document.getElementById('lead-quick-popup')
     if (existing) existing.remove()
 
@@ -220,10 +226,12 @@ export default async function PipelinePage(container) {
         <div>🚗 ${escHtml(c.interestedModel || '-')}</div>
         <div>💰 ${c.budget ? '฿' + Number(c.budget).toLocaleString() : '-'}</div>
         <div>📱 ${escHtml(c.phone || '-')}</div>
+        ${qline ? `<div>${escHtml(qline)}</div>` : ''}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${c.phone ? `<a class="btn btn-secondary btn-sm" href="tel:${escHtml(String(c.phone).replace(/[^\d+]/g, ''))}" style="flex:1;justify-content:center">📞 โทร</a>` : ''}
         ${nextStage ? `<button class="btn btn-primary btn-sm" id="qp-next" style="flex:1;justify-content:center">→ ${nextStage.label}</button>` : ''}
+        ${['lead', 'pp'].includes(c.stage) ? `<button class="btn btn-secondary btn-sm" id="qp-quote" style="flex:1;justify-content:center">${qAct.label}</button>` : ''}
         <button class="btn btn-secondary btn-sm" id="qp-detail" style="flex:1;justify-content:center">ดูรายละเอียด</button>
       </div>
     `
@@ -233,6 +241,7 @@ export default async function PipelinePage(container) {
     function closePopup() { popup.remove(); document.removeEventListener('click', onDocClick) }
     function onDocClick(e) { if (!popup.contains(e.target)) closePopup() }
     popup.querySelector('#qp-close').addEventListener('click', () => closePopup())
+    popup.querySelector('#qp-quote')?.addEventListener('click', () => { closePopup(); qAct.go() })
     popup.querySelector('#qp-detail').addEventListener('click', () => { closePopup(); navigate('/crm/customers?id=' + encodeURIComponent(c.id)) })
     popup.querySelector('#qp-next')?.addEventListener('click', async () => {
       if (!nextStage) return
