@@ -23,13 +23,15 @@ export const AGREED_WHO = /^(?:มี)?(?:ลูกค้า|ใคร)(?:ที
 export function parseQuoteSpec(q) {
   const flat = String(q || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
   if (AGREED_NOT_BOOKED.test(flat) || AGREED_WHO.test(flat)) return { focus: 'book' }
+  // (v1.0.1972) "ใครยังคิดอยู่บ้าง / ลูกค้าที่ขอคิดดูก่อน" = ใบที่ส่งแล้วรอคำตอบ
+  if (/^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน)?(?:ยัง|ขอ)คิด(?:อยู่|ดู)?(?:ก่อน)?(?:บ้าง)?(?:ไหม|มั้ย)?$/.test(flat)) return { focus: 'waiting' }
   if (!maybeQuoteQuestion(q)) return null
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null
   // (v1.0.1937) ผลของใบเสนอ: "ใบเสนอปิดได้กี่ % / win rate / ไม่เอาเพราะอะไร / ใครปิดใบเสนอได้เยอะสุด"
   // (v1.0.1971) "เดือนนี้ออกใบเสนอกี่ใบ" → ผลใบเสนอของเดือนนี้
-  if (COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
+  if ((COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) || /ยอด.{0,12}เดือนนี้|เดือนนี้.{0,12}ยอด/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
   if (/ปิด\s*(?:ได้|การขาย)|win|ไม่เอา|ปฏิเสธ|ไม่ซื้อ|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
   if (/ใกล้หมด|หมดอายุ|จะหมด|หมดเขต/.test(s)) return { focus: 'expiring' }
   if (/ยังไม่ส่ง|ยังไม่ได้ส่ง|ร่าง/.test(s)) return { focus: 'unsent' }

@@ -23,3 +23,17 @@ describe('v1.0.1971 quote phrasing', () => {
     expect(quoteOutcomeText([], '2026-12-06', { month: true })).toBe('📄 ยังไม่มีใบเสนอราคาในเดือนนี้')
   })
 })
+
+import { parseQuoteNameOnly } from './quoteResultCmd.js'
+describe('v1.0.1972 more phrasing', () => {
+  it('name with ของ no space', () => {
+    expect(parseQuoteNameOnly('ใบเสนอราคาของสมชาย')).toMatchObject({ act: 'show', q: 'สมชาย' })
+    expect(parseQuoteNameOnly('ใบเสนอคุณวิภา')).toMatchObject({ act: 'show', q: 'วิภา' })
+    expect(parseQuoteNameOnly('ใบเสนอราคาค้าง')).toBe(null)
+  })
+  it('thinking + month total', () => {
+    expect(parseQuoteSpec('ใครยังคิดอยู่บ้าง')).toEqual({ focus: 'waiting' })
+    expect(parseQuoteSpec('ลูกค้าที่ขอคิดดูก่อน')).toEqual({ focus: 'waiting' })
+    expect(parseQuoteSpec('ยอดใบเสนอเดือนนี้')).toMatchObject({ focus: 'outcome', month: true })
+  })
+})
