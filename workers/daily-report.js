@@ -519,6 +519,8 @@ async function runMorningReminder(env, accessToken) {
       const mineCars = team ? [] : [...readyPairLines(data, t.name), ...noSupplyLines(data, today, t.name), ...sellerPrepLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)), ...(() => { try { return sellerWaitingLines(data.bookings, today, b => normSalesName(b.salesName) === normSalesName(t.name)) } catch { return [] } })()]
       // (v1.0.1799) รถเข้าใหม่ 3 วันที่ลูกค้าของคนนี้สนใจรุ่นนั้น
       if (!team) { try { const nl = newArrivalLeadLine(data.vehicles || [], data.customers || [], t.name, today); if (nl) mineCars.push(nl) } catch {} }
+      // (v1.0.1902) วันจันทร์: ผลงานสัปดาห์ที่แล้วของคนนี้ (ลีด → ทดลองขับ → ใบเสนอ → จอง) ต่อท้ายข้อความเดิม ไม่ส่งเพิ่ม
+      if (!team && isMonday(today)) { try { const wl = sellerWeekLine(data, t.name, today); if (wl) mineCars.push(wl) } catch {} }
       const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
       const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body), { quickTexts: withTdQuick(body, REPORT_QUICK.seller) })
       personal.push({ name: t.name, team, ...r })
@@ -3162,6 +3164,20 @@ export function matchSalesTargets(sections, targets) {
   return out
 }
 
+// (v1.0.1902) "📊 สัปดาห์ที่แล้วของคุณ" — นับตามวันที่สร้าง/นัด จันทร์–อาทิตย์ก่อนหน้า (ข้อมูลเดียวกับข้อความเช้า)
+export function sellerWeekLine(data = {}, name = '', today = '') {
+  const end = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)
+  const start = new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10)
+  const inWk = d => { const x = String(d || '').slice(0, 10); return x >= start && x <= end }
+  const me = n => normSalesName(n) === normSalesName(name)
+  const live = rows => (rows || []).filter(r => r && !r.deleted)
+  const leads = live(data.customers).filter(c => me(c.assignedTo) && inWk(toBangkokDate(c.createdAt))).length
+  const td = live(data.testDrives).filter(t => me(t.staff) && inWk(t.date) && !['cancelled', 'no_show'].includes(t.status)).length
+  const qs = live(data.quotes).filter(q => me(q.salesperson) && inWk(q.createdDate)).length
+  const bk = live(data.bookings).filter(b => me(b.salesName) && inWk(b.bookingDate) && b.status !== 'ถอนจอง').length
+  if (!leads && !td && !qs && !bk) return null
+  return `📊 สัปดาห์ที่แล้วของคุณ (${formatThaiDate(start)}–${formatThaiDate(end)}): ลีดใหม่ ${leads} · ทดลองขับ ${td} · ใบเสนอราคา ${qs} · จอง ${bk} คัน${bk ? ' 👏' : ''}`
+}
 export function isMonday(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 1
