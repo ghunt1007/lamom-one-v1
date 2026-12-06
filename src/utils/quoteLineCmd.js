@@ -68,13 +68,16 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
 
 // (v1.0.1905) ส่วนลดที่อนุมัติแล้ว (price_negotiations status approved) ของลูกค้าชื่อนี้ + รุ่นนี้ · ใหม่สุดก่อน · 60 วัน
 // ชื่อลูกค้าเทียบคำแรก (ไม่สนคำนำหน้า "คุณ") · รุ่นเทียบแบบไม่สนช่องว่าง/ตัวพิมพ์ (รุ่นว่าง = ใช้ได้ทุกรุ่น)
-export function approvedDiscountFor(rows, { name = '', model = '', sales = '', today = '', norm = x => String(x || '').trim() } = {}) {
+export function approvedDiscountFor(rows, { name = '', model = '', sales = '', today = '', customerId = '', phone = '', norm = x => String(x || '').trim() } = {}) {
   const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
   const nm = x => String(x || '').toLowerCase().replace(/[\s-]/g, '')
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
   const want = first(name), m = nm(model)
-  if (!want) return null
+  if (!want && !customerId && !ph(phone)) return null
+  // (v1.0.1992) คำขอที่ผูกลูกค้า (customerId/เบอร์) จับคู่ด้วยข้อมูลนั้นก่อน · ไม่ผูก = เทียบชื่อคำแรกเหมือนเดิม
+  const same = r => (r.customerId && customerId) ? r.customerId === customerId : (ph(r.phone) && ph(phone)) ? ph(r.phone) === ph(phone) : (!!want && first(r.customer) === want)
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 60 * 864e5).toISOString().slice(0, 10) : ''
-  const hit = (rows || []).filter(r => r && !r.deleted && r.status === 'approved' && first(r.customer) === want
+  const hit = (rows || []).filter(r => r && !r.deleted && r.status === 'approved' && same(r)
     && (!sales || !r.sales || norm(r.sales) === norm(sales))
     && (!m || !nm(r.model) || nm(r.model).includes(m) || m.includes(nm(r.model)))
     && (!since || String(r.date || '') >= since))
