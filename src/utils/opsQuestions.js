@@ -20,6 +20,7 @@ import { refundStatusOf, refundDocsSent } from './financeQueue.js'
 import { testDriveConversion } from './testDriveConversion.js'
 import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
+import { parseTdResult } from './tdResultCmd.js'
 import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
 import { isMyLeaveQuestion } from './leaveNotice.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
@@ -72,6 +73,8 @@ export function afterSalesAnswer(followups = [], { today = '', ahead = 3 } = {})
 }
 // (v1.0.1651) "รถที่ส่งมอบวันนี้ขาดอะไร" / "ส่งมอบพรุ่งนี้ครบทุกขั้นยัง" → เตรียมส่งมอบเฉพาะคันที่นัดวันนั้น
 export function parseOpsSpec(q) {
+  // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
+  { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
   const o = parseOpsSpecBase(q)
   if (o?.kind === 'prep' && !o.after && !o.bySeller && !o.done && !o.alloc) {
     const t = String(q || '')

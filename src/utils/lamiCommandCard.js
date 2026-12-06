@@ -397,6 +397,17 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.tdNoBookAnswer(drives.filter(t => mine(t.staff, t)), bks, { today, range: spec.range, customers: ((await (customersPromise || visibleCustomersForCommands())) || []) })
   } else if (spec.kind === 'deposits') {
     res = oq.depositsAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
+  } else if (spec.kind === 'tdresultcmd') {
+    const tr = await import('./tdResultCmd.js')
+    const hits = tr.pickTdForResult((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), spec.q, today)
+    const lbl = t => `${t.customerName || 'ลูกค้า'}${t.model ? ` (${t.model})` : ''} · ${String(t.date || '').slice(0, 10).split('-').reverse().map((x, i) => i === 2 ? String(+x + 543) : x).join('/')}${t.time ? ' ' + t.time : ''}`
+    if (!hits.length) res = { n: 0, text: `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${spec.q}" (7 วันล่าสุด)` }
+    else if (hits.length > 1 && new Set(hits.map(t => String(t.customerName || '').trim())).size > 1) res = { n: hits.length, text: [`พบ ${hits.length} คัน — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(t => '• ' + lbl(t))].join('\n') }
+    else {
+      const t = hits[0]
+      const qs = new URLSearchParams({ result: t.id, r: spec.result || '', s: spec.status || 'done', ...(spec.note ? { n: spec.note } : {}) })
+      res = { n: 1, text: `📝 ${lbl(t)}\nผล: ${tr.TD_RESULT_LABEL[spec.result || spec.status]}${spec.note ? `\nหมายเหตุ: ${spec.note}` : ''}\nกด "✅ เปิดฟอร์มบันทึกผล" แล้วกดบันทึก — ระบบนัดโทรตามให้`, go: { path: '/crm/testdrive?' + qs.toString(), label: '✅ เปิดฟอร์มบันทึกผล' } }
+    }
   } else if (spec.kind === 'tdpending') {
     res = oq.tdPendingAnswer((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), { today })
   } else if (spec.kind === 'tdmodel') {
@@ -852,7 +863,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   if (res.locked) return { text: res.text, next: ['ค่าคอมเดือนนี้เท่าไหร่', 'วันนี้มีอะไรบ้าง'] }
   // (v1.0.1103) ไม่เสนอปุ่มถามซ้ำคำถามเดิม
   const same = x => String(x).replace(/\s+/g, '').toLowerCase() === String(q || '').replace(/[?？\s]+/g, '').toLowerCase()
-  return { text: res.text, next: oq.opsFollowUps(spec).filter(x => !same(x)), copy: res.copy || undefined, go: oq.OPS_LINKS[spec.kind] }
+  return { text: res.text, next: oq.opsFollowUps(spec).filter(x => !same(x)), copy: res.copy || undefined, go: res.go && typeof res.go === 'object' ? res.go : oq.OPS_LINKS[spec.kind] }
 }
 
 // (v1.0.1070) "รถไฟฟ้าไม่เกิน 1 ล้าน / SUV 7 ที่นั่ง งบ 1.2 ล้าน" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }

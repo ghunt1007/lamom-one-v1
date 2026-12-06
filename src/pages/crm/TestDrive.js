@@ -280,7 +280,7 @@ export default async function TestDrivePage(container) {
     })
   }
 
-  function openResultForm(t) {
+  function openResultForm(t, preset = {}) {
     const { el, close } = openModal({
       title: '✅ บันทึกผลทดลองขับ — ' + escHtml(t.customerName), size:'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
@@ -306,6 +306,9 @@ export default async function TestDrivePage(container) {
       </div>`,
       footer: `<button class="btn btn-secondary" id="trc">ยกเลิก</button><button class="btn btn-primary" id="trs">💾 บันทึก</button>`
     })
+    if (['done', 'no_show', 'cancelled'].includes(preset.status)) el.querySelector('#tr-status').value = preset.status
+    if (preset.result && TD_RESULT[preset.result]) el.querySelector('#tr-result').value = preset.result
+    if (preset.note) el.querySelector('#tr-note').value = [t.notes || '', preset.note].filter(Boolean).join('\n')
     el.querySelector('#trc').addEventListener('click', close)
     el.querySelector('#trs').addEventListener('click', async () => {
       const fields = {
@@ -409,8 +412,9 @@ export default async function TestDrivePage(container) {
   // ?new=1 (คำสั่งจากช่องค้นหารวม) = เปิดฟอร์มเพิ่มใหม่ทันที
   if (container.__routerGen === myGen && new URLSearchParams(window.location.search).get('new') === '1') { window.history.replaceState({}, '', window.location.pathname); openNewForm() }
   // (v1.0.1868) ?result=<id> (จากงานของฉันวันนี้) → เปิดฟอร์มบันทึกผลของคันนั้นทันที
-  const resId = new URLSearchParams(window.location.search).get('result')
-  if (container.__routerGen === myGen && resId) { window.history.replaceState({}, '', window.location.pathname); const t = testdrives.find(x => x.id === resId); if (t) openResultForm(t) }
+  const qp = new URLSearchParams(window.location.search), resId = qp.get('result')
+  // (v1.0.1882) &r=ผล &s=สถานะ &n=หมายเหตุ (จาก LAMI "ผลทดลองขับ วิภา สนใจมาก") → เลือกไว้ให้ในฟอร์ม
+  if (container.__routerGen === myGen && resId) { window.history.replaceState({}, '', window.location.pathname); const t = testdrives.find(x => x.id === resId); if (t) openResultForm(t, { result: qp.get('r') || '', status: qp.get('s') || '', note: qp.get('n') || '' }) }
 }
 
 // รุ่นที่โชว์รูมขาย (Deepal) ขึ้นก่อน — เดิมเรียงตามฐานข้อมูลรถทั้งตลาด ค่าเริ่มต้นจึงเป็น Toyota Camry

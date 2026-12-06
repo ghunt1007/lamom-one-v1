@@ -21,3 +21,10 @@ describe('ops links (v1.0.1881)', () => {
     for (const k of ['tdpending', 'otsum', 'myleave', 'myreq']) expect(OPS_LINKS[k]?.path).toMatch(/^\//)
   })
 })
+
+describe('LAMI test-drive result command (v1.0.1882)', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('ผลทดลองขับ วิภา สนใจมาก ชอบช่วงล่าง')).toEqual({ kind: 'tdresultcmd', q: 'วิภา', result: 'interested', status: 'done', note: 'ชอบช่วงล่าง' })
+    expect(parseOpsSpec('ทดลองขับที่ยังไม่บันทึกผล')).toMatchObject({ kind: 'tdpending' })
+  })
+})
