@@ -38,6 +38,7 @@ import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
+import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
@@ -501,6 +502,10 @@ export default async function MyDayPage(container) {
           `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : q._why === 'quiet' ? 'secondary' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._why === 'quiet' ? `ส่งไป ${q._days} วัน ยังเงียบ` : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
           `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
           `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
+        ${(() => { const dq = approvedNoQuote((myReqData.discount || []).filter(n => mine(n.sales, n)), quotes, today); return dq.length ? section('💰', 'ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา', 'ส่งราคาที่อนุมัติให้ลูกค้าเร็ว ก่อนลูกค้าไปเทียบที่อื่น', dq, x => line(
+          `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
+          `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
+          `<button class="btn btn-primary btn-xs md-dq" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-disc="${x.discount}" data-sales="${escHtml(x.sales || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
         ${(() => { const tq = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }); return tq.length ? section('🧾', 'ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา', 'ออกใบเสนอตอนลูกค้ายังอุ่นอยู่ — กดแล้วกรอกชื่อ/รุ่นให้', tq, x => line(
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
@@ -605,6 +610,10 @@ export default async function MyDayPage(container) {
       })
     })
     // (v1.0.1909) ทดลองขับแล้วสนใจ → เปิดฟอร์มใบเสนอราคาที่กรอกลูกค้า/รุ่นให้ (ส่วนลดที่อนุมัติแล้วฟอร์มเสนอให้เอง)
+    $$('.md-dq').forEach(b => b.addEventListener('click', () => {
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerName: b.dataset.name, interestedModel: b.dataset.model, discount: Number(b.dataset.disc) || 0, salesperson: b.dataset.sales || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      navigate('/crm/quotation')
+    }))
     $$('.md-tdq').forEach(b => b.addEventListener('click', () => {
       const c = b.dataset.cid ? data.customers.find(x => x.id === b.dataset.cid) : null
       try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c?.id || '', customerName: c ? [c.firstName, c.lastName].filter(Boolean).join(' ') : b.dataset.name, phone: c?.phone || '', email: c?.email || '', lineId: c?.lineId || '', interestedModel: b.dataset.model || c?.interestedModel || '', salesperson: b.dataset.sales || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
