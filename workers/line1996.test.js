@@ -108,3 +108,18 @@ describe('v1.0.2014 no-space note', () => {
     expect(parseLineCommand('จดทะเบียนวิภา เสร็จแล้ว').type).not.toBe('note')
   })
 })
+
+import { parseQuoteCreate, quoteRecordFromLine } from '../src/utils/quoteLineCmd.js'
+describe('v1.0.2018 baht down payment', () => {
+  it('parses ดาวน์ 2 แสน', () => {
+    expect(parseQuoteCreate('ออกใบเสนอ วิภา S07 ลด 3 หมื่น ดาวน์ 2 แสน 72 งวด')).toEqual({ words: 'วิภา S07', discount: 30000, downPct: null, months: 72, downAmount: 200000 })
+    expect(parseQuoteCreate('ออกใบเสนอ วิภา S07 ดาวน์ 150k').downAmount).toBe(150000)
+    expect(parseQuoteCreate('ออกใบเสนอ วิภา S07 ดาวน์ 20%')).toMatchObject({ downPct: 20 })
+    expect(parseQuoteCreate('ออกใบเสนอ วิภา S07 ดาวน์ 20')).toEqual({ bad: true })
+  })
+  it('uses the amount', () => {
+    const r = quoteRecordFromLine({ v: { brand: 'DEEPAL', model: 'S07', price: 1000000 }, downAmount: 200000, months: 60, rate: 2.5, today: '2026-12-07' })
+    expect(r.downPayment).toBe(200000)
+    expect(quoteRecordFromLine({ v: { price: 1000000 }, downAmount: 2000000, rate: 2.5, today: 'x' })).toBeNull()
+  })
+})
