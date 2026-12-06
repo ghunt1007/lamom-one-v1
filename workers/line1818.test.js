@@ -246,3 +246,13 @@ describe('forced message split (v1.0.1871)', () => {
     expect(lineMessages('a\nb').map(x => x.text)).toEqual(['a\nb'])
   })
 })
+
+describe('LINE expense summary (v1.0.1874)', () => {
+  it('routes to ops expense, not my sales', () => {
+    expect(parseLineCommand('สรุปเบิกเดือนนี้')).toMatchObject({ type: 'ops', kind: 'expense' })
+    expect(parseLineCommand('เบิกเดือนนี้เท่าไหร่')).toMatchObject({ type: 'ops', kind: 'expense' })
+    expect(parseLineCommand('ขอเบิกค่าน้ำมัน 500 ไปส่งรถ')).toMatchObject({ type: 'claimreq' })
+    expect(parseLineCommand('เบิกที่ขอไปอนุมัติยัง')).toEqual({ type: 'myreq' })
+    expect(parseLineCommand('สรุปเดือนนี้')).toEqual({ type: 'mystats' })
+  })
+})
