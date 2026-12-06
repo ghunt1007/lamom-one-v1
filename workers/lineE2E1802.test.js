@@ -295,3 +295,13 @@ describe('seller สรุป (v1.0.1883)', () => {
     expect(await say('สรุป', 'SELLER')).toContain('ของคุณพิมพ์')
   })
 })
+describe('seller owner-only approvals (v1.0.1884)', () => {
+  it('hints instead of silence', async () => {
+    for (const [q, want] of [['รออนุมัติ', 'คำขอของฉัน'], ['อนุมัติ ab12c', 'อนุมัติทาง LINE ได้เฉพาะเจ้าของ']]) {
+      mock({})
+      const orig = globalThis.fetch
+      vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : orig(url, opt)))
+      expect(await say(q, 'SELLER')).toContain(want)
+    }
+  })
+})

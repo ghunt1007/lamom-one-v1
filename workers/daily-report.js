@@ -1456,6 +1456,9 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try { reply = await lineDecideDiscount(env, accessToken, cmd.code, cmd.ok) || await lineDecideLeave(env, accessToken, cmd.code, cmd.ok) || await lineDecideOther(env, accessToken, cmd.code, cmd.ok) || `🔍 ไม่พบเรื่องรออนุมัติรหัส ${cmd.code} (อาจอนุมัติไปแล้ว) — พิมพ์ "รออนุมัติ" ดูรายการล่าสุด` } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรืออนุมัติในแอป' }
         replyQuick = ['รออนุมัติ'] // (v1.0.1853) แตะดูเรื่องที่เหลือต่อได้เลย
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) {
+        // (v1.0.1884) อนุมัติด้วยรหัสใน LINE ได้เฉพาะเจ้าของ (ชื่อที่ลงทะเบียนพิมพ์เองได้ — ปลอมได้) → บอกทางในแอปแทนเงียบ
+        reply = `🔒 อนุมัติทาง LINE ได้เฉพาะเจ้าของ — ผู้จัดการ/HR อนุมัติในแอป: ศูนย์สั่งการ › ✅ อนุมัติที่นี่${env.ALLOWED_ORIGIN ? `\n👉 ${env.ALLOWED_ORIGIN}/crm/command` : ''}`
       } else otherMessage = true
     } else if (cmd.type === 'reqhelp') {
       // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
@@ -1550,6 +1553,10 @@ async function handleLineWebhook(request, env, cors) {
             ? (approvalsText(counts, url) ? [approvalsText(counts, url), disc, pendingLeaveText(got[APPROVAL_SOURCES.findIndex(x => x.key === 'leave')]), ...APPROVAL_SOURCES.map((src, i) => APPROVAL_DETAIL[src.key] ? pendingItemsText(src.key, got[i], { max: 4 }) : '')].filter(Boolean).join('\n\n') : '✅ ไม่มีเรื่องรออนุมัติ')
             : (disc ? disc + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ') + (others.length ? `\n📥 รออนุมัติอื่นๆ: ${others.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}` : ''))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) {
+        // (v1.0.1884) เซลส์พิมพ์ "รออนุมัติ" เคยเงียบ → ดูคำขอของตัวเองแทน
+        reply = 'ℹ️ รายการรออนุมัติทั้งร้านดูได้เฉพาะเจ้าของ — ดูเรื่องที่คุณขอไป (ลา/เบิก/ส่วนลด/OT) พิมพ์ "คำขอของฉัน"'
+        replyQuick = ['คำขอของฉัน']
       } else otherMessage = true
     } else if (cmd.type === 'stockaged') {
       // (v1.0.1780) รถพร้อมขายที่ค้างสต็อกนาน (ดอกเบี้ยฟลอร์แพลนเดินทุกวัน) — ทีมงานที่ลงทะเบียน/เจ้าของ
