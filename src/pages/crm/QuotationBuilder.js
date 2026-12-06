@@ -108,6 +108,7 @@ export default async function QuotationBuilderPage(container) {
 
   let sheetBooked = new Set()
   let chase = new Map()
+  let nextCall = new Map()
   // ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนี้ (ลูกค้าตอบแล้ว ไม่ต้องโทรถามผลอีก) — ปิดไม่ได้ก็ไม่เป็นไร
   async function closeQuoteFollowups(qid, result) {
     try {
@@ -128,6 +129,8 @@ export default async function QuotationBuilderPage(container) {
     // (v1.0.1958) ใบที่ต้องตามวันนี้ (สูตรเดียวกับ 09:00/งานของฉัน) → ชิป "🔔 ต้องตาม"
     try {
       const fus = await listDocs('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000).catch(() => null)
+      nextCall = new Map()
+      for (const f of fus || []) if (f && !f.deleted && f.status === 'pending' && f.sourceQuotationId) { const d = String(f.dueDate || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!nextCall.has(f.sourceQuotationId) || d < nextCall.get(f.sourceQuotationId))) nextCall.set(f.sourceQuotationId, d) }
       chase = new Map(quoteFollowItems(quotes.filter(q => !sheetBooked.has(q.id)), todayBangkok(), { followups: fus }).map(q => [q.id, q._why]))
     } catch { chase = new Map() }
     loading = false
@@ -152,6 +155,9 @@ export default async function QuotationBuilderPage(container) {
       if (left != null && left <= 7) t = `<span style="color:var(--warning)">⏳ ${left === 0 ? 'หมดวันนี้' : 'เหลือ ' + left + ' วัน'}</span>`
       else if (q.status === 'sent' && /^\d{4}-\d{2}-\d{2}/.test(q.sentDate || '')) { const d = days(String(q.sentDate).slice(0, 10), today); if (d > 0) t = `<span style="color:var(--text-muted)">📞 ส่งไป ${d} วัน</span>` }
     }
+    // (v1.0.1960) นัดโทรถามผลครั้งถัดไปของใบนี้ (ใบที่ส่งแล้ว)
+    const nc = q.status === 'sent' ? nextCall.get(q.id) : ''
+    if (nc) t += `${t ? '<br>' : ''}<span style="color:${nc < today ? 'var(--danger)' : 'var(--text-muted)'}">📅 นัดโทร ${formatDate(nc)}${nc < today ? ' (เลยแล้ว)' : ''}</span>`
     return t ? `<div style="font-size:0.7rem;margin-top:2px">${t}</div>` : ''
   }
 
