@@ -1,3 +1,4 @@
+import { navigate } from '../../core/router.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatDate, timeAgo, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -179,6 +180,8 @@ export default async function FollowUpPage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    // (v1.0.1946) นัดตามใบเสนอราคา: ตกลง/ไม่เอา → เปิดใบนั้นแล้วกดปุ่มให้ (ตกลง = ปิดนัดนี้ด้วย · ไม่เอา = เลือกเหตุผลก่อนยืนยัน)
+    document.querySelectorAll('.fu-qt-btn').forEach(b => b.addEventListener('click', () => navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.q) + (b.dataset.act ? '&act=' + b.dataset.act : ''))))
     document.querySelectorAll('.fu-detail-btn').forEach(b => b.addEventListener('click', () => { const f = followups.find(x => x.id === b.dataset.id); if (f) openFUDetail(f) }))
     // (v1.0.1041) 📅 เลื่อน: แตะแล้วเลือก พรุ่งนี้ / 3 วัน / 7 วัน — ไม่ต้องเปิดฟอร์มแก้วันที่
     document.querySelectorAll('.fu-snooze-btn').forEach(b => b.addEventListener('click', e => {
@@ -231,6 +234,11 @@ export default async function FollowUpPage(container) {
           <div style="font-size:0.8rem;color:var(--text-muted)">${[f.vehicleModel ? escHtml(f.vehicleModel) : '', f.salesperson ? '👤 ' + escHtml(f.salesperson) : '', callLink(f.phone, f.customerName)].filter(Boolean).join(' · ')}</div>
           <div style="font-size:0.82rem;margin-top:4px"><strong>${escHtml(f.purpose)}</strong>${f.note ? ` — ${escHtml(f.note)}` : ''}</div>
           ${f.result ? `<div style="font-size:0.8rem;margin-top:4px;color:var(--success)">✓ ${escHtml(f.result)}</div>` : ''}
+          ${f.sourceQuotationId && f.status === 'pending' ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px" title="ผลของใบเสนอราคา — บันทึกที่ใบเสนอและปิดนัดนี้ให้">
+            <button class="btn btn-xs btn-success fu-qt-btn" data-q="${escHtml(f.sourceQuotationId)}" data-act="accept">✅ ลูกค้าตกลง</button>
+            <button class="btn btn-xs btn-secondary fu-qt-btn" data-q="${escHtml(f.sourceQuotationId)}" data-act="reject">✗ ไม่เอา</button>
+            <button class="btn btn-xs btn-secondary fu-qt-btn" data-q="${escHtml(f.sourceQuotationId)}" data-act="">📄 ดูใบเสนอ</button>
+          </div>` : ''}
         </div>
         <div class="fu-side" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
           <div style="font-size:0.78rem;color:${overdue?'var(--danger)':'var(--text-muted)'}">📅 ${formatDate(f.dueDate)}${f.time ? ' ' + escHtml(f.time) + ' น.' : ''}</div>
