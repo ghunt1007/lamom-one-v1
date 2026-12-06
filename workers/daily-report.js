@@ -3830,7 +3830,7 @@ export function bareHelpText(kw, help = LINE_HELP_TEXT) {
 const REQ_HELP = {
   leave: '🏖 ขอลาทาง LINE พิมพ์แบบนี้:\n• ขอลาป่วย วันนี้ ไม่สบาย\n• ขอลากิจ พรุ่งนี้ ไปธุระ\n• ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว\n(ประเภท: ป่วย/กิจ/พักร้อน/ไม่รับค่าจ้าง · วัน: วันนี้/พรุ่งนี้/มะรืน/วว/ดด)\nดูวันลาคงเหลือ: พิมพ์ "ใบลาของฉัน"',
   ot: '⏱ ขอ OT ทาง LINE พิมพ์แบบนี้:\n• ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ\n• ขอ OT พรุ่งนี้ 3 ชม.\n• ขอ OT 10/12 1.5 ชม.\n(ครั้งละ 0.5–8 ชม.)',
-  disc: '💰 ขออนุมัติส่วนลดทาง LINE พิมพ์แบบนี้:\n• ขอส่วนลด สมชาย S07 30000\n• ขอส่วนลด คุณวิภา DEEPAL S05 3หมื่น\n(ชื่อลูกค้า รุ่น จำนวนเงิน · ราคา List จากแคตตาล็อก · เกิน 30% ขอในแอป)',
+  disc: '💰 ขออนุมัติส่วนลดทาง LINE พิมพ์แบบนี้:\n• ขอส่วนลด สมชาย S07 30000\n• ขอส่วนลด คุณวิภา DEEPAL S05 3หมื่น\n• วิภาขอส่วนลด 10000 (ไม่ใส่รุ่น = รุ่นที่ลูกค้าสนใจในแอป)\n(ชื่อลูกค้า รุ่น จำนวนเงิน · ราคา List จากแคตตาล็อก · เกิน 30% ขอในแอป)',
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
   appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน\nแก้นัด: เลื่อนนัด สมชาย มะรืน 15:00 · ยกเลิกนัด สมชาย',
   note: '📝 จดโน้ตลงไทม์ไลน์ลูกค้า พิมพ์ ชื่อ/เบอร์ + ข้อความ:\n• จด สมชาย ชอบสีขาว รอโบนัส\n• จด 0812345678 ให้โทรกลับหลัง 6 โมง',
@@ -4735,8 +4735,18 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
 // (v1.0.1821) สร้างคำขอส่วนลดจาก LINE แล้วแจ้งผู้จัดการ (ในแอป + LINE) · เจ้าของได้รหัสไว้ตอบ "อนุมัติ รหัส"
 async function lineRequestDiscount(env, accessToken, cmd, sales) {
   const catalog = await lineCatalog(env, accessToken)
-  const model = findModels(cmd.modelText, catalog)[0]
-  if (!model) return `🔍 ไม่พบรุ่น "${cmd.modelText}" — พิมพ์แบบนี้: ขอส่วนลด สมชาย S07 30000`
+  // (v1.0.1994) ชื่อตรงกับลูกค้าของเซลส์คนเดียว → ผูก customerId + เบอร์ (จับคู่ใบเสนอ/ส่วนลดแม่นขึ้น ชื่อซ้ำไม่ปน)
+  // (v1.0.2020) ไม่ใส่รุ่น → ใช้รุ่นที่ลูกค้าสนใจในแอป
+  let link = {}, custModel = ''
+  try {
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'deleted'])
+    const hit = matchCustomers((cs || []).filter(c => c && !c.deleted && (!sales || normSalesName(c.assignedTo) === normSalesName(sales))), cmd.customer)
+    if (hit.length === 1) { link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }; custModel = String(hit[0].interestedModel || '').trim() }
+  } catch {}
+  const modelText = cmd.modelText || custModel
+  if (!modelText) return `🔍 ยังไม่รู้ว่า ${cmd.customer} สนใจรุ่นไหน — ใส่รุ่นด้วย: ขอส่วนลด ${cmd.customer} S07 ${cmd.amount}\n(หรือบอกก่อน: ${cmd.customer}สนใจ S07)`
+  const model = findModels(modelText, catalog)[0]
+  if (!model) return `🔍 ไม่พบรุ่น "${modelText}" — พิมพ์แบบนี้: ขอส่วนลด ${cmd.customer} S07 ${cmd.amount}`
   const v = catalog.filter(x => String(x.model).trim() === model && Number(x.price) > 0).sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))[0]
   const rec = discRequestRecord({ customer: cmd.customer, model, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok() })
   if (!rec) return `⚠️ ส่วนลด ฿${cmd.amount.toLocaleString('en-US')} สูงเกินไปหรือไม่พบราคา ${model} — ขอในแอป (หน้า ต่อราคา) แทนนะครับ`
@@ -4744,13 +4754,6 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
   const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => [])
   const companyId = staffCompanyFor(staff, sales)
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
-  // (v1.0.1994) ชื่อตรงกับลูกค้าของเซลส์คนเดียว → ผูก customerId + เบอร์ (จับคู่ใบเสนอ/ส่วนลดแม่นขึ้น ชื่อซ้ำไม่ปน)
-  let link = {}
-  try {
-    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'deleted'])
-    const hit = matchCustomers((cs || []).filter(c => c && !c.deleted && (!sales || normSalesName(c.assignedTo) === normSalesName(sales))), cmd.customer)
-    if (hit.length === 1) link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }
-  } catch {}
   const fields = Object.fromEntries(Object.entries({ ...rec, ...link, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
   const res = await fetch(`${base}/price_negotiations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
   if (!res.ok) return '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)'

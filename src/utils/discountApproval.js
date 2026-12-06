@@ -64,14 +64,21 @@ export function findByDiscCode(rows = [], code = '') {
 
 // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE: "ขอส่วนลด สมชาย S07 30000" / "ขออนุมัติส่วนลด คุณสมชาย DEEPAL S07 3หมื่น"
 export function parseDiscRequest(t = '') {
-  const m = String(t).trim().match(/^ขอ(?:อนุมัติ)?ส่วนลด\s+(?:คุณ\s*)?(\S{2,30})\s+(.{2,40}?)\s+([\d,.]+)\s*(หมื่น|พัน|k|K)?\s*(?:บาท)?$/)
+  const s = String(t).trim()
+  // (v1.0.2020) รุ่นไม่ใส่ก็ได้ (ใช้รุ่นที่ลูกค้าสนใจในแอป) · ชื่อขึ้นก่อนได้ "วิภาขอส่วนลด 10000" · "ขอส่วนลดวิภา 1หมื่น"
+  let m = s.match(/^ขอ(?:อนุมัติ)?ส่วนลด\s*(?:ให้\s*)?(?:คุณ\s*)?(\S{2,30}?)(?:\s+(.{2,40}?))?\s+([\d,.]+)\s*(หมื่น|พัน|k|K)?\s*(?:บาท)?$/)
+  if (!m) {
+    m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*ขอ(?:อนุมัติ)?ส่วนลด\s*(?:รุ่น\s*)?(?:(.{2,40}?)\s+)?([\d,.]+)\s*(หมื่น|พัน|k|K)?\s*(?:บาท)?$/)
+    if (m && /^(?:ลูกค้า|ใคร|ผม|ฉัน|หนู|เรา|พี่|น้อง|เขา|เค้า|ช่วย|อยาก|จะ|ยัง|มี)/.test(m[1])) m = null
+  }
   if (!m) return null
   let amount = Number(m[3].replace(/,/g, ''))
   if (m[4] === 'หมื่น') amount *= 10000
   else if (m[4] === 'พัน' || /k/i.test(m[4] || '')) amount *= 1000
+  else if (amount < 100) return null
   amount = Math.round(amount)
   if (!(amount > 0)) return null
-  return { customer: m[1], modelText: m[2].trim(), amount }
+  return { customer: m[1], modelText: String(m[2] || '').trim(), amount }
 }
 // สร้างเอกสารคำขอเหมือนหน้า ต่อราคา ในแอป (ราคา List จากแคตตาล็อก) · null = ใช้ไม่ได้ (ส่วนลดเกิน 30% ของราคา)
 export function discRequestRecord({ customer, model, listPrice, amount, sales, today }) {

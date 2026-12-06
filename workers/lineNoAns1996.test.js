@@ -21,6 +21,7 @@ function mock(data) {
     if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body.messages.map(m => m.text).join('\n')); return ok({}) }
     if (u.includes('api.line.me')) return ok({ totalUsage: 0, value: 1000 })
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
+    { const k = u.split('/documents/')[1]; if (!opt.method && data.__docs && k in data.__docs) return ok({ fields: data.__docs[k] }) }
     if (opt.method === 'PATCH' || opt.method === 'POST' || u.endsWith(':commit')) return ok({})
     return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
   }))
@@ -134,5 +135,22 @@ describe('LINE team brief (v1.0.2017)', () => {
     const r = await say('ทีมวันนี้เป็นไง')
     expect(r).toContain('งานติดตามของทีมวันนี้')
     expect(r).toContain('บี')
+  })
+})
+
+describe('LINE discount without model + ไม่สนใจ (v1.0.2020)', () => {
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, users: [], staff: [] }
+  it('วิภาขอส่วนลด 10000 → uses interestedModel', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S07') }]] })
+    await say('วิภาขอส่วนลด 10000')
+    const p = calls.find(c => c.method === 'POST' && c.url.includes('/price_negotiations'))
+    expect(p).toBeTruthy()
+    expect(p.body.fields.model.stringValue).toMatch(/S07/)
+    expect(p.body.fields.customerId.stringValue).toBe('C1')
+  })
+  it('no model known → hint, no write', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('บี') }]] })
+    expect(await say('ขอส่วนลด วิภา 10000')).toContain('สนใจรุ่นไหน')
+    expect(calls.some(c => c.url.includes('/price_negotiations'))).toBe(false)
   })
 })
