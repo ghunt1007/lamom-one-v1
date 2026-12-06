@@ -48,7 +48,7 @@ export default async function FleetCorporatePage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🏢 Fleet & Corporate Sales</div>
+            <div class="page-title">🏢 ขายลูกค้าองค์กร (Fleet)</div>
             <div class="page-subtitle">ดีลองค์กร/หน่วยงาน · บริหารราคาพิเศษ เงื่อนไขพิเศษ</div>
           </div>
           <div class="page-actions">

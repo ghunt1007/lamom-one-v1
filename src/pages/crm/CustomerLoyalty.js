@@ -127,7 +127,7 @@ export default async function CustomerLoyaltyPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">👑 Customer Loyalty</div>
+            <div class="page-title">👑 ความภักดีลูกค้า</div>
             <div class="page-subtitle">โปรแกรมสะสมคะแนนและสิทธิพิเศษลูกค้า
               ${dataSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริง</span>' : ''}
             </div>

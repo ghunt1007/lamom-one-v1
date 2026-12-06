@@ -125,7 +125,7 @@ export default async function CustomerSegmentationPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🎯 Customer Segmentation</div>
+            <div class="page-title">🎯 แบ่งกลุ่มลูกค้า</div>
             <div class="page-subtitle">แบ่งกลุ่มลูกค้าเพื่อวางกลยุทธ์การตลาด${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

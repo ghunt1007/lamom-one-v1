@@ -58,7 +58,7 @@ export default async function CustomerNotesPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📒 Customer Notes</div>
+            <div class="page-title">📒 บันทึกลูกค้า</div>
             <div class="page-subtitle">สมุดบันทึกลูกค้า — ทุกการติดต่อในที่เดียว</div>
           </div>
           <div class="page-actions">
