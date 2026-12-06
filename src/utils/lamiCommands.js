@@ -266,6 +266,9 @@ export function parseLamiCommand(q, customers = [], today) {
       out.push({ kind: 'log', customer: c, type, text, contacted: !noAnswer, next, ...(tempHit ? { temp: tempHit[1] } : {}),
         label: `✅ ${noAnswer ? 'โทรไม่ติด' : 'ติดต่อแล้ว'} ${name}${next ? ` · นัดต่อ ${dmy(next.dueDate)}${time ? ' ' + time + ' น.' : ''}` : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
         desc: `${type === 'line' ? '💚 LINE' : type === 'visit' ? '🚶 เจอตัว' : '📞 โทร'} · ${text.length > 50 ? text.slice(0, 50) + '…' : text}` })
+      // (v1.0.2030) "โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้" → การ์ดตั้งรุ่นที่สนใจด้วย (กด ✅ ทำทั้งหมด ได้ในครั้งเดียว)
+      const im = !noAnswer && s.match(/สนใจ\s*(?:รุ่น|รถ)?\s*([A-Za-z][A-Za-z0-9]*(?:\s?[A-Za-z]*\d+[A-Za-z]?|\s[A-Za-z]{1,3}(?![A-Za-z]))?)/)
+      if (im && String(c.interestedModel || '').trim().toLowerCase() !== im[1].trim().toLowerCase()) out.push({ kind: 'model', customer: c, model: im[1].trim(), label: `🚗 ${name} สนใจ ${im[1].trim()}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' })
     } else if (isNote) {
       const text = noteText(s, c)
       if (!text) continue
