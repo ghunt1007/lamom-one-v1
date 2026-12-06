@@ -164,6 +164,7 @@ export default async function SalesMetricsPage(container) {
           <div class="sm-s">เสียดีลสะสม ${p.lost} ราย</div>${link('/crm/pipeline')}</div>
         <div class="sm-grid">
           <div class="sm-card">${head('conversion')}<div class="sm-v">${pct(m.conversion.pct)} ${dl(m.conversion.pct, pm?.conversion.pct, 'pt')}</div><div class="sm-s">ลูกค้าใหม่ ${m.conversion.leads} ราย จองแล้ว ${m.conversion.won}${m.conversion.cancelPct ? ` · ถอนจอง ${m.conversion.cancelPct}%` : ''}</div></div>
+          <div class="sm-card">${head('quote')}<div class="sm-v">${m.quoteOutcome.issued ? pct(m.quoteOutcome.winPct) : '<span class="sm-muted">—</span>'}</div><div class="sm-s">${m.quoteOutcome.issued ? `ออก ${m.quoteOutcome.issued} ใบ · ตกลง ${m.quoteOutcome.won} · ไม่เอา ${m.quoteOutcome.lost} · ค้าง ${m.quoteOutcome.open}${m.quoteOutcome.reasons[0] ? ` · ไม่เอาเพราะ${esc(m.quoteOutcome.reasons[0].reason)} ${m.quoteOutcome.reasons[0].n}` : ''}` : 'ยังไม่มีใบเสนอราคาในช่วงนี้'}</div>${link('/crm/quotation', 'ไปหน้าใบเสนอราคา')}</div>
           <div class="sm-card">${head('cycle')}<div class="sm-v">${m.salesCycle.avg ?? '—'}<small> วัน</small></div><div class="sm-s">${m.salesCycle.n ? `ค่ากลาง ${m.salesCycle.median} วัน · จาก ${m.salesCycle.n} ใบจองที่ผูกลูกค้า` : 'ใบจองยังไม่ได้ผูกกับลูกค้าในระบบ'}</div></div>
           <div class="sm-card">${head('lead')}<div class="sm-v">${m.lead.total}</div><div class="sm-s">ใหม่ในช่วงนี้ ${m.lead.new} ราย</div>${link('/crm/customers', 'ไปหน้าลูกค้า')}</div>
           <div class="sm-card">${head('prospect')}<div class="sm-v">${m.prospect.total}</div><div class="sm-s">🔥 สนใจมาก ${m.prospect.hot} ราย</div></div>
@@ -190,7 +191,7 @@ export default async function SalesMetricsPage(container) {
           <div class="sm-kpi-n"><span>${i + 1}</span>${esc(k.name)}</div>
           <div class="sm-kpi-c"><b>${k.leads}</b><small>Lead ใหม่</small></div>
           <div class="sm-kpi-c"><b>${k.testDrives}</b><small>ทดลองขับ</small></div>
-          <div class="sm-kpi-c"><b>${k.quotes}</b><small>ใบเสนอ</small></div>
+          <div class="sm-kpi-c"><b>${k.quotes}</b><small>ใบเสนอ${k.quotesWon || k.quotesLost ? ` ✓${k.quotesWon} ✗${k.quotesLost}` : ''}</small></div>
           <div class="sm-kpi-c"><b>${k.bookings}</b><small>จอง</small></div>
           <div class="sm-kpi-c"><b>${k.delivered}</b><small>ส่งมอบ</small></div>
           <div class="sm-kpi-c"><b>${k.closeRate == null ? '—' : k.closeRate + '%'}</b><small>ปิดได้</small></div>

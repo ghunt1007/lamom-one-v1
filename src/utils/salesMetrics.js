@@ -193,10 +193,14 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
 
   // KPI รายเซลส์ในช่วงนี้: Lead ใหม่ · ทดลองขับ · ใบเสนอราคา · ใบจอง · ส่งมอบ
   const per = {}
-  const P = n => (per[(n || 'ไม่ระบุ').trim()] ||= { leads: 0, testDrives: 0, quotes: 0, bookings: 0, delivered: 0, value: 0 })
+  const P = n => (per[(n || 'ไม่ระบุ').trim()] ||= { leads: 0, testDrives: 0, quotes: 0, quotesWon: 0, quotesLost: 0, bookings: 0, delivered: 0, value: 0 })
   newCust.forEach(c => P(c.assignedTo).leads++)
   live(src.testDrives).filter(x => mine(x.staff) && inRange(ymdBangkok(x.date), r) && !['cancelled', 'noshow', 'no_show'].includes(x.status)).forEach(x => P(x.staff).testDrives++)
-  live(src.quotations).filter(q => mine(q.salesName || q.salesperson || q.createdByName) && inRange(ymdBangkok(q.createdAt) || ymdBangkok(q.date), r)).forEach(q => P(q.salesName || q.salesperson || q.createdByName).quotes++)
+  // (v1.0.1904) ใบเสนอราคาที่ออกในช่วงนี้ → ตกลง (ยอมรับ/ทำใบจองแล้ว) · ไม่เอา · ยังค้าง
+  const qIssued = live(src.quotations).filter(q => mine(q.salesName || q.salesperson || q.createdByName) && inRange(ymdBangkok(q.createdAt) || ymdBangkok(q.date), r))
+  const qWon = q => q.status === 'accepted' || !!q.bookingId
+  qIssued.forEach(q => { const p = P(q.salesName || q.salesperson || q.createdByName); p.quotes++; if (qWon(q)) p.quotesWon++; else if (q.status === 'rejected') p.quotesLost++ })
+  const quoteOutcome = quoteOutcomeOf(qIssued)
   booked.forEach(b => { P(b.salesName).bookings++; P(b.salesName).value += price(b) })
   delivered.forEach(b => P(b.salesName).delivered++)
   const kpi = Object.entries(per).map(([name, v]) => ({ name, ...v, closeRate: v.leads ? Math.round(v.bookings / v.leads * 100) : null }))
@@ -249,11 +253,23 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
   return {
     range: r,
     units: { booked: booked.length, delivered: delivered.length, cancelled: cancelled.length },
-    target, forecast, gmv, grossProfit, revShare, pipeline, conversion, aov, salesCycle, mix, crossSell, upSell, kpi, crm, quota,
+    target, forecast, gmv, grossProfit, revShare, pipeline, conversion, aov, salesCycle, mix, crossSell, upSell, kpi, crm, quota, quoteOutcome,
     lead: { total: pipeline.lead, new: newCust.filter(c => c.stage === 'lead').length },
     prospect: { total: pipeline.prospect, hot: openCust.filter(c => c.stage === 'pp' && heuristicScore(c).score >= 80).length },
     churn, ltv, cac,
   }
+}
+
+// (v1.0.1904) ผลของใบเสนอราคาชุดหนึ่ง: ตกลง = ยอมรับหรือทำใบจองแล้ว · ไม่เอา = rejected · ที่เหลือ = ยังค้าง
+// winPct คิดจากใบที่รู้ผลแล้วเท่านั้น (ใบที่ยังค้างไม่ถือว่าแพ้) · เหตุผลที่ไม่เอาเรียงมากไปน้อย
+export function quoteOutcomeOf(quotes) {
+  const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled')
+  const won = qs.filter(q => q.status === 'accepted' || !!q.bookingId).length
+  const lostQ = qs.filter(q => q.status === 'rejected' && !q.bookingId)
+  const decided = won + lostQ.length
+  const reasons = {}
+  lostQ.forEach(q => { const k = String(q.rejectReason || 'ไม่ระบุเหตุผล').trim() || 'ไม่ระบุเหตุผล'; reasons[k] = (reasons[k] || 0) + 1 })
+  return { issued: qs.length, won, lost: lostQ.length, open: qs.length - decided, winPct: decided ? Math.round(won / decided * 100) : null, reasons: Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([reason, n]) => ({ reason, n })) }
 }
 
 // คำอธิบายสั้นๆ ของแต่ละตัว (ภาษาเดียวกับที่เจ้าของเขียนไว้)
@@ -265,6 +281,7 @@ export const METRIC_INFO = {
   revshare: ['RevShare', 'ส่วนแบ่งรายได้', 'รายได้ที่แบ่งมาจากพันธมิตร เช่น คอมไฟแนนซ์ คอมประกัน'],
   kpi: ['KPI', 'ดัชนีชี้วัดรายคน', 'Lead ใหม่ ทดลองขับ ใบเสนอราคา ใบจอง ส่งมอบ ของแต่ละเซลส์'],
   pipeline: ['Pipeline', 'ไปป์ไลน์การขาย', 'ลูกค้าในแต่ละขั้นตั้งแต่ Lead จนส่งมอบ — เห็นว่ามีดีลไหนอยู่ในมือบ้าง'],
+  quote: ['Quote Win Rate', 'ใบเสนอราคาที่ปิดได้', 'ใบเสนอราคาที่ออกในช่วงนี้ ลูกค้าตกลง (ยอมรับ/ทำใบจองแล้ว) กี่ % — คิดจากใบที่รู้ผลแล้ว ใบที่ยังค้างไม่นับ'],
   conversion: ['Conversion Rate', 'อัตราการปิดการขาย', '% ของลูกค้าใหม่ในช่วงนี้ที่จองรถจริง'],
   aov: ['AOV', 'ยอดเฉลี่ยต่อใบจอง', 'มูลค่าเฉลี่ยต่อคัน ยิ่งเพิ่มได้ ยอดรวมยิ่งโต'],
   cycle: ['Sales Cycle', 'วงจรการขาย', 'จำนวนวันเฉลี่ยตั้งแต่ลูกค้าเข้าระบบจนจองรถ'],
@@ -287,6 +304,7 @@ export function metricsFacts(m, pm = null, label = '') {
   if (m.target?.revenue) out.push(`เป้า ${baht(m.target.revenue)} ทำได้ ${m.target.revenuePct}%${m.target.units ? ` · เป้า ${m.target.units} คัน ทำได้ ${m.target.unitsPct}%` : ''}`)
   if (m.forecast) out.push(`คาดการณ์สิ้นเดือน ~${m.forecast.units} คัน ~${baht(m.forecast.revenue)}`)
   if (m.aov) out.push(`AOV (เฉลี่ยต่อใบจอง) ${baht(m.aov)}`)
+  if (m.quoteOutcome?.issued) out.push(`ใบเสนอราคา ${m.quoteOutcome.issued} ใบ ตกลง ${m.quoteOutcome.won} ไม่เอา ${m.quoteOutcome.lost} ค้าง ${m.quoteOutcome.open}${m.quoteOutcome.winPct != null ? ` (ปิดได้ ${m.quoteOutcome.winPct}% ของใบที่รู้ผล)` : ''}`)
   if (m.grossProfit?.pct != null && m.grossProfit?.units) out.push(`GP ${m.grossProfit.pct}% (${baht(m.grossProfit.value)} จาก ${m.grossProfit.units} คันที่ส่งมอบ)`)
   if (m.conversion?.pct != null) out.push(`Conversion ลูกค้าใหม่→จอง ${m.conversion.pct}% (${m.conversion.won}/${m.conversion.leads})`)
   if (m.salesCycle?.avg != null) out.push(`Sales cycle เฉลี่ย ${m.salesCycle.avg} วัน`)
