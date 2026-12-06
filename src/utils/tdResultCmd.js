@@ -10,6 +10,12 @@ export function parseTdResult(t = '') {
     const tail = nf[2].trim()
     const w = TD_RESULT_WORDS.find(([k]) => tail.startsWith(k))
     if (w) { const r = parseTdResult(`ผลทดลองขับ ${nf[1]} ${w[0]} ${tail.slice(w[0].length)}`.trim()); if (r && !r.bad) return r }
+    // (v1.0.2054) คำพูดทั่วไป: "วิภาทดลองขับแล้ว ชอบมาก" / "วิภาขับแล้วไม่ชอบช่วงล่าง" / "…เฉยๆ" → ผลตามความหมาย เก็บประโยคเต็มเป็นหมายเหตุ
+    const syn = /^(?:ไม่ชอบ|ไม่ถูกใจ|ไม่โอเค|ไม่ค่อยชอบ|ไม่เอา)/.test(tail) ? 'notinterested'
+      : /^(?:ชอบ|ถูกใจ|โอเค|ok|ประทับใจ|ปลื้ม|ติดใจ)/i.test(tail) ? 'interested'
+      : /^(?:เฉยๆ|เฉย ๆ|ยังไม่แน่ใจ|ขอคิด|ลังเล|ยังลังเล|รอคุย|รอปรึกษา)/.test(tail) ? 'maybe' : ''
+    const q = nf[1].replace(/^คุณ\s*/, '')
+    if (syn && q.length >= 2) return { q: q.slice(0, 40), result: syn, status: 'done', note: tail.slice(0, 500) }
   }
   const m = String(t).trim().match(/^(?:บันทึก)?ผล(?:การ)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)(?:\s+(.*))?$/i)
   if (!m) return null
