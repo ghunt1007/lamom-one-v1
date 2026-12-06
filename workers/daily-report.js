@@ -1453,7 +1453,7 @@ async function handleLineWebhook(request, env, cors) {
       } else otherMessage = true
     } else if (cmd.type === 'reqhelp') {
       // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
-      if ((await readSalesTarget(env, accessToken, userId))?.name) { reply = REQ_HELP[cmd.what] || REQ_HELP.leave; replyQuick = ['leave', 'ot', 'claim', 'disc'].includes(cmd.what) ? ['คำขอของฉัน', ...(cmd.what === 'leave' ? ['ใบลาของฉัน'] : [])] : [] }
+      if ((await readSalesTarget(env, accessToken, userId))?.name) { reply = REQ_HELP[cmd.what] || REQ_HELP.leave; replyQuick = ['leave', 'ot', 'claim', 'disc', 'cancel'].includes(cmd.what) ? ['คำขอของฉัน', ...(cmd.what === 'leave' ? ['ใบลาของฉัน'] : [])] : [] }
       else otherMessage = true
     } else if (cmd.type === 'claimreq') {
       // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE (≤ ฿20,000) → expense_claims รออนุมัติ แจ้งการเงิน/HR/ผู้จัดการ
@@ -1670,13 +1670,18 @@ export function parseLineCommand(text) {
   // (v1.0.1824) ขอ OT ทาง LINE
   { const r = tq.length <= 160 ? parseOtRequest(tq, todayBangkok()) : null; if (r) return { type: 'otreq', ...r } }
   // (v1.0.1822) พนักงานขอลาทาง LINE
-  { const r = tq.length <= 160 ? parseLeaveRequest(tq, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
+  // (v1.0.1876) "ลาป่วยวันนี้" (ไม่มี ขอ) = ขอลาเหมือนกัน
+  { const tl = /^ลา(?:ป่วย|กิจ|พักร้อน)\s*(?:วันนี้|พรุ่งนี้|มะรืน|\d)/.test(tq) ? 'ขอ' + tq : tq
+    const r = tl.length <= 160 ? parseLeaveRequest(tl, todayBangkok()) : null; if (r) return { ...r, leaveType: r.type, type: 'leavereq' } }
   { const h = tq.length <= 120 && tq.match(/^ขอ\s*(ลา|OT|โอที|เบิก)/i); if (h && !/^ขอลาออก/.test(tq)) return { type: 'reqhelp', what: /^ลา/.test(h[1]) ? 'leave' : /^เบิก/.test(h[1]) ? 'claim' : 'ot' } }
   // (v1.0.1838) ขอส่วนลด/ลีดใหม่/นัดทดลองขับ ที่พิมพ์ไม่ครบ → วิธีพิมพ์
   if (tq.length <= 120 && /^ขอ(?:อนุมัติ)?ส่วนลด(?:\s|$)/.test(tq) && !parseDiscRequest(tq)) return { type: 'reqhelp', what: 'disc' }
   if (tq.length <= 120 && /^(?:ลีดใหม่|เพิ่มลีด|เพิ่มลูกค้า)\s+\S/.test(tq) && !parseLineLead(tq)) return { type: 'reqhelp', what: 'lead' }
   if (tq.length <= 120 && /^นัด(?:ทดลองขับ|ลองขับ|โชว์รูม|เข้าโชว์รูม|เซ็นสัญญา|คุยไฟแนนซ์)(?:\s|$)/.test(tq) && !parseTdBooking(tq)) return { type: 'reqhelp', what: 'appt' }
   if (tq.length <= 120 && /^(?:เลื่อน|ยกเลิก)\s*นัด/.test(tq) && !parseApptChange(tq)) return { type: 'reqhelp', what: 'appt' }
+  // (v1.0.1876) พิมพ์แค่คำสั่ง → บอกวิธีพิมพ์
+  if (/^(?:จด|จดโน้ต|จดไว้|โน้ต|note)$/i.test(tq)) return { type: 'reqhelp', what: 'note' }
+  if (/^ยกเลิกคำขอ$/.test(tq)) return { type: 'reqhelp', what: 'cancel' }
   // (v1.0.1790) เซลส์ถามส่วนลดที่ตัวเองขอ: "ส่วนลดที่ขอไปอนุมัติยัง" · "ใบลารออนุมัติ" / "OT รออนุมัติ" = รออนุมัติทุกเรื่อง (เจ้าของ)
   if (t.length <= 40 && /ส่วนลด.{0,10}(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,6}(?:อนุมัติ|ผ่าน)(?:หรือ)?ยัง|ส่วนลดของ(?:ฉัน|ผม|หนู)/.test(t.replace(/\s+/g, ''))) return { type: 'mydisc' }
   if (t.length <= 40 && /^(?:ใบลา|ใบเบิก|OT|โอที|เบิกเงิน|ค่าใช้จ่าย|คืนเงิน)(?:ที่)?(?:รอ|ค้าง)อนุมัติ/i.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -1765,7 +1770,7 @@ export function parseLineCommand(text) {
   if (/^(?:คิวฝ่าย(?:ฉัน|ของฉัน)?|งานฝ่าย(?:ฉัน|ของฉัน)|งานฝ่ายฉันมีอะไร(?:บ้าง)?)$/.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   if (/^(?:งาน|งานวันนี้|งานค้าง|งานของฉัน|(?:วันนี้)?ต้องทำอะไร(?:บ้าง)?|(?:วันนี้)?โทรใคร(?:ดี|บ้าง)?|วันนี้|นัดวันนี้|งานวันนี้มีอะไร(?:บ้าง)?|tasks?|todo)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tasks' }
   // (v1.0.1245) ลูกค้าที่จองรอรถ + รถจะมาเมื่อไหร่ (เซลส์เห็นของตัวเอง เจ้าของเห็นทั้งหมด)
-  if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
+  if (/^(?:รอรถ|ลูกค้ารอรถ|รถมาเมื่อไหร่|waitcar|ใบจอง(?:ของ)?(?:ฉัน|ผม)|ลูกค้า(?:ของ)?(?:ฉัน|ผม)?ที่จอง(?:แล้ว|ไว้)?|รถลูกค้า(?:ของ)?(?:ฉัน|ผม)?มา(?:หรือ)?ยัง)$/i.test(t.replace(/\s+/g, ''))) return { type: 'waitcar' }
   // (v1.0.1279) ทีมงานดูงานศูนย์บริการ (กำลังซ่อม/รออะไหล่/เสร็จรอรับ)
   if (/^(?:งานซ่อม|งานศูนย์|ใบงาน|jobs)$/i.test(t.replace(/\s+/g, ''))) return { type: 'jobs' }
   // (v1.0.1609) "เข้าศูนย์" / "เข้าศูนย์พรุ่งนี้" / "นัดศูนย์สัปดาห์นี้" / "รออะไหล่"
@@ -3530,6 +3535,8 @@ const REQ_HELP = {
   disc: '💰 ขออนุมัติส่วนลดทาง LINE พิมพ์แบบนี้:\n• ขอส่วนลด สมชาย S07 30000\n• ขอส่วนลด คุณวิภา DEEPAL S05 3หมื่น\n(ชื่อลูกค้า รุ่น จำนวนเงิน · ราคา List จากแคตตาล็อก · เกิน 30% ขอในแอป)',
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
   appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน\nแก้นัด: เลื่อนนัด สมชาย มะรืน 15:00 · ยกเลิกนัด สมชาย',
+  note: '📝 จดโน้ตลงไทม์ไลน์ลูกค้า พิมพ์ ชื่อ/เบอร์ + ข้อความ:\n• จด สมชาย ชอบสีขาว รอโบนัส\n• จด 0812345678 ให้โทรกลับหลัง 6 โมง',
+  cancel: '🚫 ถอนคำขอที่ยังรออนุมัติ พิมพ์รหัสคำขอ:\n• ยกเลิกคำขอ ab12c\nดูรหัสได้จาก "คำขอของฉัน"',
   claim: '🧾 ขอเบิกค่าใช้จ่ายทาง LINE พิมพ์แบบนี้:\n• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า\n• ขอเบิกค่าทางด่วน 120\n• ขอเบิก 350 ค่าอาหารลูกค้า\n(ไม่เกิน ฿20,000 · เบิกเงินเดือนล่วงหน้า ทำในแอปหน้า เบิกเงินล่วงหน้า)',
 }
 export function lastNotesText(notes = [], max = 2) {

@@ -266,3 +266,15 @@ describe('LINE phrasing (v1.0.1875)', () => {
     expect(parseLineCommand('โน้ต วิภา ชอบสีขาว')).toMatchObject({ type: 'note' })
   })
 })
+
+describe('LINE phrasing (v1.0.1876)', () => {
+  it('routes', () => {
+    expect(parseLineCommand('ลาป่วยวันนี้')).toMatchObject({ type: 'leavereq', leaveType: 'sick' })
+    expect(parseLineCommand('ใครลาป่วยวันนี้')?.type).not.toBe('leavereq')
+    expect(parseLineCommand('จด')).toEqual({ type: 'reqhelp', what: 'note' })
+    expect(parseLineCommand('ยกเลิกคำขอ')).toEqual({ type: 'reqhelp', what: 'cancel' })
+    expect(parseLineCommand('ใบจองของฉัน')).toEqual({ type: 'waitcar' })
+    expect(parseLineCommand('รถลูกค้าฉันมาหรือยัง')).toEqual({ type: 'waitcar' })
+    expect(parseLineCommand('ยกเลิกคำขอ ab12c')).toMatchObject({ type: 'reqcancel' })
+  })
+})
