@@ -815,7 +815,8 @@ async function handleLineWebhook(request, env, cors) {
             const ok = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
             reply = !ok ? '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
               : (cmd.note || cmd.model || cmd.when) ? await lineCallResult(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
-              : `✅ บันทึกว่าติดต่อ ${custFullName(t.customer)} แล้วครับ\n💡 ครั้งหน้าพิมพ์ผลต่อท้ายได้: "โทรแล้ว ${String(t.customer.firstName || cmd.q).split(/\s+/)[0]} สนใจ S07 นัดพรุ่งนี้ บ่าย 2"`
+              // (v1.0.2029) "โทรแล้ว วิภา" เฉยๆ ก็นับเป็นสายที่โทร (comm_logs) + ปิดนัดที่ถึงกำหนด
+              : ((await lineCallResult(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ').catch(() => '')) || `✅ บันทึกผลโทร ${custFullName(t.customer)} แล้วครับ`).replace(/^✅ บันทึกผล(?:โทร|ทัก LINE) /, '✅ บันทึกว่าติดต่อ ') + `\n💡 ครั้งหน้าพิมพ์ผลต่อท้ายได้: "โทรแล้ว ${String(t.customer.firstName || cmd.q).split(/\s+/)[0]} สนใจ S07 นัดพรุ่งนี้ บ่าย 2"`
           } else reply = t.reply
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true

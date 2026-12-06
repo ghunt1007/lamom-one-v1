@@ -2115,7 +2115,7 @@ export function callsAnswer(logs, { today, day = 'today', team = false, staff = 
   const to = day === 'yesterday' ? from : today
   const word = day === 'yesterday' ? `เมื่อวาน (${dmy(from)})` : day === 'week' ? `7 วันล่าสุด (${dmy(from)}–${dmy(to)})` : day === 'month' ? `เดือนนี้ (${dmy(from)}–${dmy(to)})` : `วันนี้ (${dmy(from)})`
   const list = alive(logs).filter(l => l.type === 'call' && ymd(l.createdAt) >= from && ymd(l.createdAt) <= to)
-  const note = 'ℹ️ นับเฉพาะสายที่กด 📞 จากแอปแล้วบันทึกผลการโทร'
+  const note = 'ℹ️ นับสายที่บันทึกผล (กด 📞 ในแอป หรือพิมพ์ โทรแล้ว/ไม่รับสาย ใน LINE)'
   if (!list.length) return { n: 0, text: [`📞 ${word} ยังไม่มีการโทรที่บันทึกผล`, note].join('\n') }
   const sq = v => String(v || '').toLowerCase().replace(/\s+/g, '')
   const kinds = CALL_KINDS.map(([lab, re]) => [lab, list.filter(l => re.test(String(l.note || ''))).length]).filter(([, n]) => n)
