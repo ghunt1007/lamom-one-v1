@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isMyDayDoneQuestion, myDayDoneText } from './myDayDone.js'
+import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseLineCommand, toBangkokDate, normSalesName, formatThaiDate } from './daily-report.js'
 
 describe('my day done (v1.0.2040)', () => {
