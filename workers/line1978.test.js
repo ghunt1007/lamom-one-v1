@@ -32,3 +32,16 @@ describe('v1.0.1979 name-first lost deal', () => {
     expect(parseLineCommand('ลูกค้าคนไหนซื้อที่อื่นแล้ว')).not.toMatchObject({ type: 'lost', q: 'คนไหน' })
   })
 })
+
+describe('v1.0.1980 stock / finance / waiting car', () => {
+  it('routes', () => {
+    expect(parseLineCommand('รถว่างมีรุ่นอะไรบ้าง')).toEqual({ type: 'stock', q: '' })
+    expect(parseLineCommand('สต็อกเหลือกี่คัน')).toEqual({ type: 'stock', q: '' })
+    expect(parseLineCommand('สต็อก S07')).toEqual({ type: 'stock', q: 'S07' })
+    expect(parseLineCommand('สต็อก')).toEqual({ type: 'stock', q: '' })
+    expect(parseLineCommand('รถว่างคันไหนให้ใคร')).not.toEqual({ type: 'stock', q: 'คันไหนให้ใคร' })
+    expect(parseLineCommand('รอไฟแนนซ์กี่คน')).toEqual({ type: 'finwait' })
+    expect(parseLineCommand('ลูกค้าที่จองแต่ยังไม่ส่งมอบ')).toEqual({ type: 'waitcar' })
+    expect(parseLineCommand('จองแล้วยังไม่ได้รับรถ')).toEqual({ type: 'waitcar' })
+  })
+})
