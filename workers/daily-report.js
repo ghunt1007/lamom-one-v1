@@ -59,6 +59,7 @@ import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCm
 import { buildQuoteFollowup } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
+import { latestNegFor, negLine, negQuoteTip, quoteStatusLine } from '../src/utils/customerSalesLines.js'
 import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
@@ -640,6 +641,16 @@ async function handleLineWebhook(request, env, cors) {
                 const notes = await runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'staff', 'deleted'], ['customerId', one[0].id]).catch(() => [])
                 const nl = lastNotesText(notes)
                 if (nl) reply = clipLine(reply + '\n' + nl)
+                // (v1.0.1929) ใบเสนอราคาล่าสุด + คำขอส่วนลด (ลีด/Prospect) ของลูกค้าคนนี้
+                const c1 = one[0], open1 = !c1.isLost && ['lead', 'pp'].includes(c1.stage)
+                const [qs1, ng1] = await Promise.all([
+                  runQuery(env, accessToken, 'quotations', null, null, 20, ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted'], ['customerId', c1.id]).catch(() => []),
+                  open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
+                ])
+                const ng = open1 ? latestNegFor(ng1, c1, todayBangkok()) : null
+                const tip = negQuoteTip(ng, qs1, c1)
+                const extra = [quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : ''].filter(Boolean).join('\n')
+                if (extra) reply = clipLine(reply + '\n' + extra)
               }
             } catch {}
           } catch { reply = '⚠️ ค้นหาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }

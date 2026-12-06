@@ -6,6 +6,7 @@ import { thaiNumerals, WHEN } from './lamiCommands.js'
 import { dmy } from './format.js'
 import { carOf } from './carLabel.js'
 import { bookingFinanceLine } from './financeQueue.js'
+import { latestNegFor, negLine, negQuoteTip } from './customerSalesLines.js'
 
 const DAY = 86400e3
 const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY
@@ -95,10 +96,8 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
   // (v1.0.1928) คำขอส่วนลดล่าสุดของลูกค้าคนนี้ (ชื่อแรกตรงกัน · 60 วัน) — รออนุมัติ/อนุมัติแล้ว/ไม่อนุมัติ
   const ng = negs && !c.isLost && ['lead', 'pp'].includes(c.stage) ? latestNegFor(negs, c, today) : null
   if (ng) {
-    const NS = { pending: '⏳ รออนุมัติ', approved: '✅ อนุมัติแล้ว', rejected: '❌ ไม่อนุมัติ' }
-    lines.push(`💰 ขอส่วนลด ฿${Math.round(Number(ng.discount) || 0).toLocaleString('en-US')}${ng.model ? ` (${ng.model})` : ''}: ${NS[ng.status] || ng.status || ''}${isDate(ng.date) ? ' · ' + dmy(String(ng.date).slice(0, 10)) : ''}`)
-    const qAfter = (quotes || []).some(x => x && !x.deleted && x.status !== 'rejected' && String(x.createdDate || '').slice(0, 10) >= String(ng.date || '').slice(0, 10))
-    if (!tip && ng.status === 'approved' && !qAfter) tip = `ส่วนลดอนุมัติแล้วแต่ยังไม่ออกใบเสนอ — พิมพ์: ออกใบเสนอ ${c.firstName || ''} ${ng.model || ''}`.trim()
+    lines.push(negLine(ng))
+    if (!tip) tip = negQuoteTip(ng, quotes, c)
   }
   if (!tip && !c.isLost && ['lead', 'pp'].includes(c.stage)) {
     if (next?.late > 0) tip = `นัดเลยกำหนดมา ${next.late} วัน — โทรวันนี้เลย`
@@ -110,14 +109,7 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
   return lines.join('\n')
 }
 
-export function latestNegFor(negs = [], c = {}, today = '') {
-  const k = s => String(s || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
-  const first = k(c.firstName)
-  if (!first) return null
-  const from = isDate(today) ? new Date(Date.parse(today.slice(0, 10) + 'T00:00:00Z') - 60 * DAY).toISOString().slice(0, 10) : ''
-  return (negs || []).filter(n => n && !n.deleted && k(n.customer) === first && String(n.date || '').slice(0, 10) >= from && (!c.assignedTo || !n.sales || String(n.sales).trim() === String(c.assignedTo).trim()))
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null
-}
+export { latestNegFor } from './customerSalesLines.js'
 
 // ปุ่มหลักใต้สรุป: โทร (ถ้ามีเบอร์) + เปิดหน้าลูกค้า
 export function briefCommands(c) {
