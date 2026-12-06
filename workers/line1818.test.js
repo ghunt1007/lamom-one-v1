@@ -315,3 +315,14 @@ describe('LINE HR phrasing (v1.0.1891)', () => {
     expect(parseLineCommand('ลา')).toEqual({ type: 'leave', day: 'today' })
   })
 })
+
+describe('LINE สรุป<topic>เดือนนี้ (v1.0.1892)', () => {
+  it('routes to the topic', () => {
+    expect(parseLineCommand('สรุปทดลองขับเดือนนี้')).toEqual({ type: 'testdrive', day: 'month' })
+    expect(parseLineCommand('สรุปลีดเดือนนี้')).toMatchObject({ type: 'ops', kind: 'newcust' })
+    expect(parseLineCommand('สรุปเสียดีลเดือนนี้')).toMatchObject({ type: 'lost' })
+    expect(parseLineCommand('สรุปงานซ่อมเดือนนี้')).toEqual({ type: 'service', day: 'month' })
+    expect(parseLineCommand('สรุปเดือนนี้')).toEqual({ type: 'mystats' })
+    expect(parseLineCommand('สรุปยอดเดือนนี้')?.type).toBe('mystats')
+  })
+})
