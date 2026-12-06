@@ -463,7 +463,7 @@ export default async function MyDayPage(container) {
         ${bonusCard(today)}
         <div class="md-grid">
         ${section('📞', 'นัดติดตามวันนี้/เลยกำหนด', 'กด ✅ เมื่อติดต่อแล้ว', d.followups, f => line(
-          `${escHtml(f.customerName || 'ลูกค้า')}${f.late > 0 ? ` <span class="badge badge-danger" style="font-size:0.62rem">เลย ${f.late} วัน</span>` : ''}${f.also?.length ? ` <span class="badge badge-secondary" style="font-size:0.62rem" title="ลูกค้าคนนี้มีนัดค้างอีก ${f.also.length} นัด — กดทำแล้วครั้งเดียวปิดทั้งหมด">+${f.also.length} นัด</span>` : ''}`,
+          `${!(f.late > 0) && /^\d{2}:\d{2}$/.test(f.time || '') ? `<b>${escHtml(f.time)}</b> ` : ''}${escHtml(f.customerName || 'ลูกค้า')}${f.late > 0 ? ` <span class="badge badge-danger" style="font-size:0.62rem">เลย ${f.late} วัน</span>` : ''}${f.also?.length ? ` <span class="badge badge-secondary" style="font-size:0.62rem" title="ลูกค้าคนนี้มีนัดค้างอีก ${f.also.length} นัด — กดทำแล้วครั้งเดียวปิดทั้งหมด">+${f.also.length} นัด</span>` : ''}`,
           `${escHtml(f.purpose || '')}${f.vehicleModel ? ` · ${escHtml(f.vehicleModel)}` : ''}${ownerTag(f.salesperson)}`,
           `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
 
