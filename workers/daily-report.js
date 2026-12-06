@@ -2830,7 +2830,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.fin.length) {
         p.fin.sort((a, b) => Number(b.rejected) - Number(a.rejected) || b.days - a.days)
@@ -3809,7 +3809,9 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const r = hits[0]
   if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
   const now = new Date().toISOString()
-  const fields = cmd.act === 'accept' ? { status: 'accepted', acceptedAt: now, resultVia: 'line' }
+  const plus30 = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
+  const fields = cmd.act === 'extend' ? { validUntil: plus30, extendedAt: now }
+    : cmd.act === 'accept' ? { status: 'accepted', acceptedAt: now, resultVia: 'line' }
     : cmd.act === 'reject' ? { ...quoteRejectPatch(cmd.reason, cmd.note, today), resultVia: 'line' }
       : { status: 'sent', sentDate: today, sentVia: 'LINE' }
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -3824,6 +3826,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
     return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\n💡 ระบบจะไม่เตือนตามใบนี้อีก`
   }
+  if (cmd.act === 'extend') return `✅ ต่ออายุใบเสนอราคาแล้ว: ${label(r)}\nใช้ได้ถึง ${formatThaiDate(plus30)}`
   if (cmd.act === 'accept') return `🎉 ลูกค้าตกลงแล้ว: ${label(r)}\n📝 ทำใบจองต่อได้ทันที (ดึงข้อมูลจากใบเสนอราคาให้ ไม่ต้องกรอกซ้ำ)` + appPageLine(env, '/crm/bookings?fromQuote=' + encodeURIComponent(r.id), 'ทำใบจอง')
   return `✅ บันทึกว่าส่งใบเสนอราคาแล้ว: ${label(r)}\n📞 ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง / ไม่เอา ราคาสูง`
 }

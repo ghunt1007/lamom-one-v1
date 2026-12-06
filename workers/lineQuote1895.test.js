@@ -78,3 +78,15 @@ describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา
     expect(await say('ใบเสนอ วิภา ตกลง')).toContain('พบหลายราย')
   })
 })
+
+describe('LINE ใบเสนอ <ชื่อ> ต่ออายุ (v1.0.1900)', () => {
+  it('extends validUntil 30 days', async () => {
+    expect(parseQuoteResult('ใบเสนอ วิภา ต่ออายุ').act).toBe('extend')
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), createdDate: S('2026-11-01') }]] })
+    const r = await say('ใบเสนอ วิภา ต่ออายุ', 'SELLER')
+    expect(r).toContain('✅ ต่ออายุใบเสนอราคาแล้ว')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1'))
+    expect(p.body.fields.validUntil.stringValue).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(p.body.fields.status).toBeUndefined()
+  })
+})
