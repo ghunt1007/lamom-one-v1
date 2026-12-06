@@ -365,7 +365,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote'])
+  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved'])
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
@@ -432,6 +432,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'discapproved') {
+    const [negs, quotes] = await Promise.all([listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
+    res = oq.discApprovedAnswer(negs.filter(n => mine(n.sales, n)), quotes, { today })
   } else if (spec.kind === 'tdpending') {
     res = oq.tdPendingAnswer((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), { today })
   } else if (spec.kind === 'tdmodel') {
