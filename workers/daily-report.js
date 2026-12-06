@@ -2813,7 +2813,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม — แยกตามเซลส์ผู้ออกใบ
   const qBy = new Map()
   alive(data.quotes).forEach(q => { const k = String(q.salesperson || '').trim(); if (!qBy.has(k)) qBy.set(k, []); qBy.get(k).push(q) })
-  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [] }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days })))
+  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [] }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days, ago: q._ago })))
 
   // (v1.0.1909) ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน) → ออกใบเสนอวันนี้
   try { tdNeedQuote(alive(data.testDrives), alive(data.quotes), today, { customers: data.customers || [], bookings: alive(data.bookings) }).forEach(x => person(x.staff).tdq.push(x)) } catch (e) { console.error('tdq', e) }
@@ -2866,7 +2866,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.disc.length) {
         out.push(`  💰 ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา: ${p.disc.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> (ใส่ส่วนลดให้เอง)`, ...list(p.disc.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ลด ฿${x.discount.toLocaleString('en-US')}`)))
@@ -2924,7 +2924,7 @@ export function focusLines(p, limit = 3) {
   ;(p.promo || []).forEach(x => push(x.left !== null && x.left <= 2 ? 72 : 48, `บอกโปร ${x.name}${x.left === null ? ' (โปรใหม่)' : x.left === 0 ? ' (โปรหมดวันนี้)' : ` (โปรหมดใน ${x.left} วัน)`}`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))
-  ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
+  ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : q.why === 'expired' ? `ต่ออายุ/ถามผลใบเสนอราคา ${q.name} (หมดอายุแล้ว ${q.ago} วัน)` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
   p.income.forEach(i => push(45, `กรอกรายได้ ${i.name}`, i.name))
   p.stuck.forEach(b => push(30, `เคลียร์ใบจอง ${b.name} (ค้าง ${b.days} วัน)`, b.name))
   const seen = new Set()

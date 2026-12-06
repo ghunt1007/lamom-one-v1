@@ -11,18 +11,21 @@ describe('quotes to chase in the 09:00 seller message (v1.0.1893)', () => {
     { id: 'd', status: 'sent', customerName: 'เพิ่งส่ง', salesperson: 'สมชาย', sentDate: '2026-12-04', validUntil: '2026-12-28' },
     { id: 'e', status: 'accepted', bookingId: 'x', customerName: 'จองแล้ว', salesperson: 'สมชาย' },
     { id: 'f', status: 'sent', customerName: 'หมดแล้ว', salesperson: 'สมชาย', sentDate: '2026-11-01', validUntil: '2026-12-01' },
+    { id: 'g', status: 'sent', customerName: 'หมดนาน', salesperson: 'สมชาย', sentDate: '2026-10-01', validUntil: '2026-11-01' },
   ]
   it('picks accepted-not-booked, expiring and quiet', () => {
-    expect(quoteFollowItems(quotes, today).map(q => q.id + q._why)).toEqual(['abook', 'bexpiring', 'cquiet'])
+    expect(quoteFollowItems(quotes, today).map(q => q.id + q._why)).toEqual(['abook', 'bexpiring', 'cquiet', 'fexpired']) // v1.0.1942: expired ≤7 days
   })
   it('shows under the seller', () => {
     const [sec] = buildMorningSections({ ...base, quotes }, { today })
     expect(sec.name).toBe('สมชาย')
-    expect(sec.text).toContain('📄 ใบเสนอราคาต้องตาม: 3 ใบ · ตอบใน LINE')
+    expect(sec.text).toContain('📄 ใบเสนอราคาต้องตาม: 4 ใบ · ตอบใน LINE')
     expect(sec.text).toContain('ตกลงแล้ว (Deepal S07) · ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง')
     expect(sec.text).toContain('ใกล้หมด · หมดอายุใน 2 วัน')
     expect(sec.text).toContain('เงียบ · ส่งไป 8 วันยังเงียบ')
     expect(sec.text).not.toContain('เพิ่งส่ง')
+    expect(sec.text).toContain('หมดแล้ว · หมดอายุแล้ว 5 วัน (ต่ออายุ: ใบเสนอ หมดแล้ว ต่ออายุ)')
+    expect(sec.text).not.toContain('หมดนาน')
   })
   it('no quotes, no line', () => {
     expect(buildMorningSections(base, { today })).toEqual([])
