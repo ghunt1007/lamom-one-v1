@@ -19,6 +19,8 @@ export function parseQuoteSpec(q) {
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null
+  // (v1.0.1937) ผลของใบเสนอ: "ใบเสนอปิดได้กี่ % / win rate / ไม่เอาเพราะอะไร / ใครปิดใบเสนอได้เยอะสุด"
+  if (/ปิด\s*(?:ได้|การขาย)|win|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
   if (/ใกล้หมด|หมดอายุ|จะหมด|หมดเขต/.test(s)) return { focus: 'expiring' }
   if (/ยังไม่ส่ง|ยังไม่ได้ส่ง|ร่าง/.test(s)) return { focus: 'unsent' }
   if (/รอ(คำ)?ตอบ|ยังไม่ตอบ|ตามผล|ต้องตาม|ส่งแล้ว/.test(s)) return { focus: 'waiting' }
@@ -47,7 +49,7 @@ export function quoteStats({ quotes = [], today }) {
   const expired = open.filter(q => !notExpired(q))
   const toBook = live.filter(q => q.status === 'accepted' && !q.bookingId).sort(byOld)
   const openValue = [...unsent, ...waiting].reduce((s, q) => s + (Number(q.finalPrice) || 0), 0)
-  return { total: live.length, unsent, waiting, expiring, expired, toBook, openValue }
+  return { total: live.length, unsent, waiting, expiring, expired, toBook, openValue, _live: live, _today: today }
 }
 
 const baht = n => Math.round(n).toLocaleString('en-US')
@@ -59,8 +61,30 @@ function list(rows, fmt) {
   return out
 }
 
+// (v1.0.1937) ผลใบเสนอที่ออกใน N วัน: ตกลง (ยอมรับ/จองแล้ว) · ไม่เอา + เหตุผล · ยังรอ · % ปิดได้ (เฉพาะใบที่รู้ผล) · รายเซลส์
+export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller = false } = {}) {
+  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || '').slice(0, 10) >= from)
+  if (!qs.length) return `📄 ยังไม่มีใบเสนอราคาใน ${days} วันล่าสุด`
+  const won = q => q.status === 'accepted' || !!q.bookingId, lost = q => q.status === 'rejected' && !q.bookingId
+  const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + '%' : '-'
+  const w = qs.filter(won).length, l = qs.filter(lost).length
+  const why = {}
+  qs.filter(lost).forEach(q => { const k = String(q.rejectReason || 'ไม่ระบุเหตุผล').trim() || 'ไม่ระบุเหตุผล'; why[k] = (why[k] || 0) + 1 })
+  const lines = [`📄 ผลใบเสนอราคา ${days} วันล่าสุด: ออก ${qs.length} ใบ`, `✅ ตกลง/จองแล้ว ${w} · ❌ ไม่เอา ${l} · ⏳ ยังรอ ${qs.length - w - l}`, `🎯 ปิดได้ ${pct(w, l)} (คิดจากใบที่รู้ผลแล้ว)`]
+  const whyTxt = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(' · ')
+  if (whyTxt) lines.push(`เหตุผลที่ไม่เอา: ${whyTxt}`)
+  if (bySeller) {
+    const by = {}
+    qs.forEach(q => { const k = String(q.salesperson || '').trim() || '(ไม่ระบุ)'; const r = (by[k] ||= { n: 0, w: 0, l: 0 }); r.n++; if (won(q)) r.w++; else if (lost(q)) r.l++ })
+    lines.push('', '👤 รายเซลส์ (ตกลง/ออก):', ...Object.entries(by).sort((a, b) => b[1].w - a[1].w || b[1].n - a[1].n).slice(0, 8).map(([k, r]) => `• ${k}: ${r.w}/${r.n} ใบ · ปิดได้ ${pct(r.w, r.l)}`))
+  }
+  return lines.join('\n')
+}
+
 export function quoteBriefText(st, spec = { focus: 'all' }) {
   const f = spec.focus || 'all'
+  if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller })
   const lines = []
   const sec = (key, title, rows, fmt, empty) => {
     if (f !== 'all' && f !== key) return
@@ -92,6 +116,7 @@ export function quoteFollowUps(st, spec = { focus: 'all' }) {
 // ลิงก์ไปหน้าใบเสนอราคาพร้อมตัวกรองสถานะที่ตรงกับคำถาม
 export function quotePageQuery(st, spec = { focus: 'all' }) {
   const m = { unsent: 'draft', waiting: 'sent', book: 'accepted', expiring: 'sent' }
+  if (spec.focus === 'outcome') return ''
   if (spec.focus !== 'all') return m[spec.focus] || ''
   if (st.toBook.length) return 'accepted'
   if (st.waiting.length) return 'sent'
