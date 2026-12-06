@@ -1698,28 +1698,31 @@ export function myLinkLineText(name, users = []) {
 
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
 export function parseLineCommand(text) {
-  const t = String(text || '').trim()
+  // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
+  // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
+  const raw = String(text || '').trim()
+  const t = raw.replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || raw
   // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
   if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
   // (v1.0.1810) "ใครขายดีสุดเดือนนี้" / "ใครปิดการขายได้มากสุด" = อันดับทีม (เดิมตกไปเป็นยอดของตัวเอง)
   if (t.length <= 40 && /^ใคร(?:ทำ)?(?:ยอด|ขาย|ปิด(?:การขาย)?|จอง|ส่งมอบ)(?:ได้)?(?:ดี|เยอะ|มาก)(?:ที่)?สุด(?:เดือนนี้)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'board' }
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
-  { const m = t.length <= 340 ? parseBookingMsgCommand(t) : null; if (m) return { type: 'bkmsg', ...m } }
-  { const u = t.length <= 340 ? parseUrgentCommand(t) : null; if (u) return { type: 'urgent', ...u } }
+  { const m = raw.length <= 340 ? parseBookingMsgCommand(raw) : null; if (m) return { type: 'bkmsg', ...m } }
+  { const u = raw.length <= 340 ? parseUrgentCommand(raw) : null; if (u) return { type: 'urgent', ...u } }
   // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน (เจ้าของ/ผู้จัดการ)
-  { const a = t.length <= 600 ? parseAnnounceCommand(t) : null; if (a) return { type: 'announce', ...a } }
+  { const a = raw.length <= 600 ? parseAnnounceCommand(raw) : null; if (a) return { type: 'announce', ...a } }
   // (v1.0.1791) เจ้าของอนุมัติส่วนลดจาก LINE: "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c"
   { const d = parseDiscDecision(t); if (d) return { type: 'discdecide', ...d } }
   // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE
   { const r = t.length <= 120 ? parseDiscRequest(t) : null; if (r) return { type: 'discreq', ...r } }
   // (v1.0.1831) เซลส์เพิ่มลีดทาง LINE (ต้องมีเบอร์/LINE ID) — รุ่นจับจากแคตตาล็อกตอนบันทึก
-  { const r = t.length <= 300 ? parseLineLead(t) : null; if (r) return { type: 'addlead', text: t } }
+  { const r = raw.length <= 300 ? parseLineLead(raw) : null; if (r) return { type: 'addlead', text: raw } }
   // (v1.0.1828) คำขอของฉัน (ทุกเรื่อง)
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
   // (v1.0.1856) สรุป OT รายเดือน (เจ้าของ)
   { const o = otSummarySpec(t); if (o) return { type: 'otsum', ...o } }
   // (v1.0.1858) จดโน้ตลูกค้าจาก LINE: "จด สมชาย ชอบสีขาว รอโบนัส" → ไทม์ไลน์ลูกค้า (customer_notes) เหมือน LAMI
-  { const n = parseLineNote(t); if (n) return { type: 'note', ...n } }
+  { const n = parseLineNote(raw); if (n) return { type: 'note', ...n } }
   // (v1.0.1839) ถอนคำขอของตัวเองที่ยังรออนุมัติ
   { const code = parseReqCancel(t); if (code) return { type: 'reqcancel', code } }
   // (v1.0.1823) ใบลา/วันลาของฉัน
@@ -1763,8 +1766,8 @@ export function parseLineCommand(text) {
   if (t.length <= 40 && /^(?:มี)?(?:อะไร|เรื่อง|งาน)?(?:ที่)?(?:รอ|ค้าง)(?:การ)?อนุมัติ(?:อะไร|บ้าง|ไหม|มั้ย|กี่เรื่อง|กี่รายการ|อยู่)*(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
   // (v1.0.1783) เจ้าของ: ส่วนลดที่เซลส์ขออนุมัติค้างอยู่
   if (/^(?:มี)?(?:ส่วนลด)?(?:ที่)?(?:รอ|ขอ)อนุมัติ(?:ส่วนลด)?(?:มี)?(?:กี่|อะไร|ไหม|มั้ย|บ้าง|อยู่)*|^ส่วนลดรออนุมัติ|^ขอส่วนลด(?:ค้าง|มี|รอ)/.test(t.replace(/\s+/g, '')) && /ส่วนลด/.test(t) && !/BK|\d{3,}/i.test(t)) return { type: 'discpending' }
-  { const u = t.length <= 340 ? parsePlainHandoffCommand(t) : null; if (u) return { type: 'urgent', ...u } }
-  { const a = t.length <= 340 ? parseAckCommand(t) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
+  { const u = raw.length <= 340 ? parsePlainHandoffCommand(raw) : null; if (u) return { type: 'urgent', ...u } }
+  { const a = raw.length <= 340 ? parseAckCommand(raw) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }

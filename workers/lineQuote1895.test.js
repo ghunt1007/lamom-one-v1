@@ -178,3 +178,12 @@ describe('พิมพ์ผลใบเสนอแบบพูด (v1.0.1962)'
     expect(parseQuoteResult('ส่งใบเสนอให้ลูกค้าแล้ว')).toBe(null)
   })
 })
+
+describe('ตัดคำลงท้ายสุภาพ (v1.0.1963)', () => {
+  it('commands with ครับ/ค่ะ', () => {
+    expect(parseLineCommand('ขอส่วนลด วิภา S07 20000 ครับ')).toMatchObject({ type: 'discreq', amount: 20000 })
+    expect(parseLineCommand('ออกใบเสนอ วิภา S07 ค่ะ')).toMatchObject({ type: 'quotecreate', words: 'วิภา S07' })
+    expect(parseLineCommand('เสียดีล วิภา ซื้อที่อื่นครับ')).toMatchObject({ type: 'lost', reason: 'ซื้อที่อื่น' })
+    expect(parseLineCommand('รับ BK1000 ขอสลิปเพิ่มครับ')).toMatchObject({ type: 'ack', note: 'ขอสลิปเพิ่มครับ' })
+  })
+})
