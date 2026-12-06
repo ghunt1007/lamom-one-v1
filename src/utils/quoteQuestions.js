@@ -26,6 +26,8 @@ export function quoteShortAsk(q) {
   if (AGREED_NOT_BOOKED.test(flat) || AGREED_WHO.test(flat)) return { focus: 'book' }
   // (v1.0.1972) "ใครยังคิดอยู่บ้าง / ลูกค้าที่ขอคิดดูก่อน" = ใบที่ส่งแล้วรอคำตอบ
   if (/^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน)?(?:ยัง|ขอ)คิด(?:อยู่|ดู)?(?:ก่อน)?(?:บ้าง)?(?:ไหม|มั้ย)?$/.test(flat)) return { focus: 'waiting' }
+  // (v1.0.2071) "ลูกค้าที่รอตัดสินใจ / ใครยังไม่ตัดสินใจ" = รอคำตอบเหมือนกัน
+  if (/^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน)?(?:รอ|ยังไม่(?:ได้)?)ตัดสินใจ(?:อยู่)?(?:บ้าง)?(?:ไหม|มั้ย)?$/.test(flat)) return { focus: 'waiting' }
   return null
 }
 export function parseQuoteSpec(q) {
