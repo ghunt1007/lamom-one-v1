@@ -22,7 +22,7 @@ function splitNameNote(rest) {
 }
 
 export function parseCallDone(t = '') {
-  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|นะ)$/, '')
+  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|นะ)$/, '').replace(/^โทร\s+แล้ว/, 'โทรแล้ว').replace(/^((?:โทร|ติดต่อ|ทัก)แล้ว)\s*(?:ครับ|ค่ะ|คะ|จ้า|นะ)(?=\s)/, '$1')
   if (!s || s.length > 200 || /ใคร|กี่คน|บ้าง|ไหม|มั้ย|[?？]/.test(s)) return null
   let via = 'call', base = null, lead = ''
   let m = s.match(/^(?:โทรแล้ว|ติดต่อแล้ว|ทักแล้ว|called)\s*(.+)$/i)

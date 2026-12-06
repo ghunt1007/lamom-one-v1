@@ -208,3 +208,11 @@ describe('inbound contact (v1.0.2041)', async () => {
     expect(parseCallDone('ลูกค้าโทรมา')).toBeNull()
   })
 })
+
+describe('polite call-done (v1.0.2042)', async () => {
+  const { parseCallDone } = await import('./callDoneCmd.js')
+  it('parses', () => {
+    expect(parseCallDone('โทรแล้วค่ะ วิภา')).toMatchObject({ q: 'วิภา' })
+    expect(parseCallDone('โทร แล้ว วิภา')).toMatchObject({ q: 'วิภา' })
+  })
+})
