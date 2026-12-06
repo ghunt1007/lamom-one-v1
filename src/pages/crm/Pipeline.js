@@ -4,7 +4,7 @@ import { formatCurrency, initials, fullName, timeAgo, todayBangkok, formatDate }
 import { navigate } from '../../core/router.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
-import { quietDays, QUIET_DAYS } from '../../utils/customerFollowups.js'
+import { quietDays, QUIET_DAYS, followupWindowFilters } from '../../utils/customerFollowups.js'
 import { heuristicScore as baseScore, sourceConversion } from '../../utils/leadScore.js'
 import { dealValue } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
@@ -322,16 +322,17 @@ export default async function PipelinePage(container) {
     })
   }
   startWatchCustomers()
-  listDocs('followups', [['status', '==', 'pending']], 'dueDate', 'asc', 3000).then(rows => {
+  // รูปแบบ query เดียวกับหน้า งานวันนี้ (บริษัท + ช่วงวันที่) — ผ่านกฎสิทธิ์ตามบริษัท และไม่ต้องสร้าง index ใหม่
+  listDocs('followups', [...companyScopeFilters(), ...followupWindowFilters(todayBangkok())], 'dueDate', 'asc', 3000).then(rows => {
     if (container.__routerGen !== myGen) return
     const m = new Map()
-    ;(rows || []).filter(f => f && !f.deleted && f.customerId && f.dueDate).forEach(f => {
+    ;(rows || []).filter(f => f && !f.deleted && f.status === 'pending' && f.customerId && f.dueDate).forEach(f => {
       const o = m.get(f.customerId), k = x => `${x.dueDate} ${x.time || '99'}`
       if (!o || k(f) < k(o)) m.set(f.customerId, f)
     })
     nextFu = m; safeRenderBoard()
   }).catch(() => {})
-  listDocs('quotations').then(rows => {
+  listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).then(rows => { // (v1.0.2011) เดิมไม่กรองบริษัท → เซลส์ (ไม่ใช่ทั้งกลุ่ม) ถูกกฎสิทธิ์ปฏิเสธ ป้ายใบเสนอไม่ขึ้น
     if (container.__routerGen !== myGen) return
     quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
   }).catch(() => {})
