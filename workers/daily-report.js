@@ -1990,7 +1990,7 @@ async function buildReportText(env, accessToken) {
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
@@ -2450,7 +2450,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     lostToday.length ? `  • 💔 เสียดีลวันนี้: ${lostToday.length} ราย (${lostLine})` : null,
     `  • Follow-up วันนี้: ${followUpToday} ราย`,
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
-    `  • ทดลองขับวันนี้: ${testDriveToday} ราย`,
+    tdTodayLine(testDrives, today, testDriveToday),
     showroomVisitLine(data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
@@ -2951,6 +2951,16 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
   ].slice(0, 13)
   if (items.length) msgs[msgs.length - 1].quickReply = { items }
   return msgs
+}
+// (v1.0.1865) ทดลองขับวันนี้ + ผลที่บันทึกแล้ว (สนใจ/จอง/ไม่มา) และที่ยังไม่บันทึก
+export function tdTodayLine(rows = [], today = '', n = 0) {
+  const day = (rows || []).filter(t => t && !t.deleted && String(t.date || '').slice(0, 10) === today && t.status !== 'cancelled')
+  const cnt = k => day.filter(k).length
+  const parts = [
+    [cnt(t => t.result === 'booked'), '📝 จอง'], [cnt(t => t.result === 'interested'), '🔥 สนใจมาก'], [cnt(t => t.result === 'maybe'), '🤔 อาจจะ'],
+    [cnt(t => t.status === 'no_show'), '👻 ไม่มา'], [cnt(t => !t.result && ['scheduled', 'confirmed', 'in_progress', undefined, ''].includes(t.status)), '⏳ ยังไม่บันทึกผล'],
+  ].filter(([c]) => c).map(([c, l]) => `${l} ${c}`)
+  return `  • ทดลองขับวันนี้: ${n} ราย${n && parts.length ? ` (${parts.join(' · ')})` : ''}`
 }
 function clipLine(text) {
   return text.length > 4900 ? text.slice(0, 4850) + '\n…(ตัดข้อความ ดูต่อในแอป)' : text
