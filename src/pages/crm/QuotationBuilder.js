@@ -34,6 +34,7 @@ import { copyText } from '../../utils/copyText.js'
 import { callLink } from '../../utils/callLink.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { approvedDiscountFor } from '../../utils/quoteLineCmd.js'
+import { matchCustomers, uniqueByPhone, customerFullName } from '../../utils/customerPick.js'
 import { orderNeeds, stockForModel } from '../../utils/orderNeeds.js'
 import { programsForCar, carSummary, bestRates, CUSTOMER_TYPES, PROGRAM_TYPES, rangeLabel, normalizeProgram } from '../../utils/salesPrograms.js'
 
@@ -461,7 +462,10 @@ export default async function QuotationBuilderPage(container) {
   }
 
   function openCreateForm(prefill = null) {
-    const customerId = prefill?.customerId || null
+    let customerId = prefill?.customerId || null
+    // (v1.0.1989) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกใบเสนอกับลูกค้า (customerId + เบอร์ + รุ่นที่สนใจ)
+    let custList = null
+    const loadCusts = () => custList ? Promise.resolve(custList) : listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).then(r => (custList = r || [])).catch(() => (custList = []))
     const matchedVehicle = (prefill?.vehicleId && getVehicles().find(v => v.id === prefill.vehicleId)) || matchVehicle(prefill?.interestedModel)
     let customAccessories = [] // {name, price} — อุปกรณ์พิมพ์เองนอกแคตตาล็อก
     // (v1.0.976) แคมเปญที่ใช้ได้วันนี้ (จากหน้า "แคมเปญ & เงื่อนไขขาย") — กดใช้ได้ทันที ไม่ต้องพิมพ์ส่วนลด/ดอกเบี้ยเอง
@@ -595,6 +599,7 @@ export default async function QuotationBuilderPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="qf-name" placeholder="ชื่อลูกค้า" value="${escHtml(prefill?.customerName || '')}"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="qf-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone || '')}"></div>
+          <div id="qf-cust-sug" class="qf-cust-sug" style="grid-column:1/-1;display:none"></div>
           <div class="input-group" style="grid-column:1/-1">
             <label class="input-label">รถที่เสนอ *</label>
             <select class="input" id="qf-vehicle">
@@ -665,6 +670,8 @@ export default async function QuotationBuilderPage(container) {
         const finalPrice = (vehicle?.price || 0) + regFee + accTotal - discount - tradeIn
         const loanAmount = finalPrice - downPayment
         const monthly = loanAmount > 0 ? Math.round(loanAmount * (1 + rate / 100 * term / 12) / term) : 0
+        // (v1.0.1989) ไม่ได้เลือกลูกค้า แต่เบอร์ตรงกับลูกค้าเดิมคนเดียว → ผูกให้อัตโนมัติ
+        if (!customerId && custList) { const u = uniqueByPhone(custList, document.getElementById('qf-phone')?.value || ''); if (u) customerId = u.id }
         try {
           await createDoc('quotations', {
             customerId: customerId || null,
@@ -722,6 +729,36 @@ export default async function QuotationBuilderPage(container) {
     }
     listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 500).then(rows => { negs = rows; showAppr() }).catch(() => {})
     document.getElementById('qf-name')?.addEventListener('change', showAppr)
+    {
+      const box = document.getElementById('qf-cust-sug')
+      const showLinked = c => { box.style.display = ''; box.innerHTML = `<span class="qf-cust-linked">🔗 ผูกกับลูกค้า <b>${escHtml(customerFullName(c))}</b>${c.phone ? ' · ' + escHtml(c.phone) : ''}</span> <button type="button" class="btn btn-xs btn-ghost" id="qf-cust-unlink">ไม่ใช่คนนี้</button>`
+        box.querySelector('#qf-cust-unlink').addEventListener('click', () => { customerId = null; box.style.display = 'none'; box.innerHTML = '' }) }
+      const suggest = async e => {
+        if (customerId && prefill?.customerId) return
+        const txt = e.target.value
+        const list = matchCustomers(await loadCusts(), txt, 4)
+        if (customerId) return
+        if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return }
+        box.style.display = ''
+        box.innerHTML = '<div class="qf-cust-h">👤 ลูกค้าเดิม — กดเพื่อผูกใบเสนอกับลูกค้า</div>' + list.map(c => `<button type="button" class="qf-cust-i" data-cid="${__escA(c.id)}"><b>${escHtml(customerFullName(c))}</b>${c.phone ? ' · ' + escHtml(c.phone) : ''}${c.interestedModel ? ' · ' + escHtml(c.interestedModel) : ''}</button>`).join('')
+        box.querySelectorAll('[data-cid]').forEach(b => b.addEventListener('click', () => {
+          const c = (custList || []).find(x => x.id === b.dataset.cid); if (!c) return
+          customerId = c.id
+          document.getElementById('qf-name').value = customerFullName(c)
+          if (c.phone) document.getElementById('qf-phone').value = c.phone
+          const mv = matchVehicle(c.interestedModel)
+          const sel = document.getElementById('qf-vehicle')
+          if (mv && sel && [...sel.options].some(o => o.value === mv.id)) { sel.value = mv.id; sel.dispatchEvent(new Event('change')) }
+          showLinked(c); showAppr()
+        }))
+      }
+      let tm = null
+      const deb = e => { clearTimeout(tm); tm = setTimeout(() => suggest(e), 200) }
+      if (!customerId) {
+        document.getElementById('qf-name')?.addEventListener('input', deb)
+        document.getElementById('qf-phone')?.addEventListener('input', deb)
+      }
+    }
     document.getElementById('qf-vehicle')?.addEventListener('change', showAppr)
     document.getElementById('qf-discount')?.addEventListener('change', showAppr)
     document.querySelectorAll('.modal .acc-mode').forEach(sel => sel.addEventListener('change', (e) => {
