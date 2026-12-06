@@ -65,3 +65,12 @@ describe('LAMI log + interest (v1.0.2030)', async () => {
     expect(parseLamiCommand('โทรหาวิภาแล้ว สนใจมาก', cs, '2026-12-07').map(x => x.kind)).toEqual(['log'])
   })
 })
+
+describe('LAMI story follow-up (v1.0.2037)', async () => {
+  const { parseLamiCommand } = await import('./lamiCommands.js')
+  const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001' }]
+  it('cards', () => {
+    expect(parseLamiCommand('วิภาจะโอนจองพรุ่งนี้', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', dueDate: '2026-12-08' })
+    expect(parseLamiCommand('วิภาจะตัดสินใจสิ้นเดือน', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', dueDate: '2026-12-31' })
+  })
+})

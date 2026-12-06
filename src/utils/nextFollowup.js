@@ -48,6 +48,8 @@ export function suggestNextDue(text, today) {
   if (dated) return dated
   const n = t.match(/(\d{1,2})\s*วัน/)
   if (n && +n[1] > 0 && +n[1] <= 60) return { dueDate: iso(today, +n[1]), why: `อีก ${+n[1]} วันตามที่คุยไว้` }
+  // (v1.0.2037) สิ้นเดือน = วันสุดท้ายของเดือนนี้
+  if (/สิ้นเดือน/.test(t)) { const [y, m] = today.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); return { dueDate: last > today ? last : today, why: 'สิ้นเดือน' } }
   if (/(สัปดาห์|อาทิตย์|วีค)หน้า/.test(t)) return { dueDate: iso(today, 7), why: 'สัปดาห์หน้า' }
   if (/เดือนหน้า/.test(t)) return { dueDate: iso(today, 30), why: 'เดือนหน้า' }
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
