@@ -225,3 +225,15 @@ describe('help quick buttons (v1.0.1852)', () => {
     expect(r.body.messages.at(-1).quickReply.items.map(i => i.action.text)).toContain('รออนุมัติ')
   })
 })
+
+describe('LINE จดโน้ต (v1.0.1858)', () => {
+  it('writes customer_notes for own customer', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0833333333'), assignedTo: S('เอ') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : (String(url).endsWith('/customer_notes') && opt.method === 'POST') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    expect(await say('จด วิภา รอไฟแนนซ์อนุมัติ', 'SELLER')).toContain('📝 จดไว้ที่ วิภา ทดสอบ แล้ว')
+    const post = calls.find(c => c.url.endsWith('/customer_notes'))
+    expect(post.body.fields.text.stringValue).toBe('รอไฟแนนซ์อนุมัติ')
+    expect(post.body.fields.customerId.stringValue).toBe('c1')
+  })
+})

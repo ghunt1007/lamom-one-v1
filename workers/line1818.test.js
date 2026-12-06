@@ -167,3 +167,17 @@ describe('LINE otsum (v1.0.1856)', () => {
     expect(parseLineCommand('OT ที่ขอไปอนุมัติยัง')).toEqual({ type: 'myreq' })
   })
 })
+
+import { parseLineNote, pickNoteTarget } from './daily-report.js'
+describe('LINE note (v1.0.1858)', () => {
+  it('parses and picks', () => {
+    expect(parseLineCommand('จด สมชาย ชอบสีขาว รอโบนัส')).toEqual({ type: 'note', words: ['สมชาย', 'ชอบสีขาว', 'รอโบนัส'] })
+    expect(parseLineNote('จด สมชาย')).toBe(null)
+    const cs = [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111' }, { id: 'b', firstName: 'สมชาย', lastName: 'มั่นคง', phone: '0822222222' }, { id: 'c', firstName: 'วิภา', phone: '0833333333' }]
+    expect(pickNoteTarget(cs, ['วิภา', 'รอไฟแนนซ์'])).toEqual({ customer: cs[2], text: 'รอไฟแนนซ์' })
+    expect(pickNoteTarget(cs, ['สมชาย', 'มั่นคง', 'ชอบสีเทา'])).toEqual({ customer: cs[1], text: 'ชอบสีเทา' })
+    expect(pickNoteTarget(cs, ['0811111111', 'โทรกลับ'])).toEqual({ customer: cs[0], text: 'โทรกลับ' })
+    expect(pickNoteTarget(cs, ['สมชาย', 'ชอบ']).reply).toContain('พบ')
+    expect(pickNoteTarget(cs, ['ไม่มี', 'x']).reply).toContain('ไม่พบ')
+  })
+})
