@@ -204,7 +204,9 @@ describe('LINE เลื่อน/ยกเลิกนัด (v1.0.1841)', () =
   it('moves own test drive, keeps shop-wide clash rule', async () => {
     mock(data()); seller()
     expect(await say('เลื่อนนัด สมชาย มะรืน 15:00', 'SELLER')).toContain('มีนัดของ วิภา อยู่แล้ว')
-    expect(await say('เลื่อนนัด สมชาย มะรืน 16:00', 'SELLER')).toContain('📅 เลื่อนนัดแล้ว: 🚙 สมชาย ใจดี')
+    const rr = await say('เลื่อนนัด สมชาย มะรืน 16:00', 'SELLER')
+    expect(rr).toContain('📅 เลื่อนนัดแล้ว: 🚙 สมชาย ใจดี')
+    expect(rr).toMatch(/คุณสมชาย .*16:00 น\./)
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/test_drives/Td1'))
     expect(p.body.fields.time.stringValue).toBe('16:00')
     expect(p.body.fields.date.stringValue).toBe(day(2))
