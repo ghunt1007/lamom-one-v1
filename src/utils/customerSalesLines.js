@@ -34,3 +34,35 @@ export function quoteStatusLine(quotes = []) {
   const ST = { draft: 'ร่าง ยังไม่ส่ง', sent: 'ส่งแล้ว รอลูกค้าตอบ', accepted: '✅ ลูกค้าตกลง', rejected: `❌ ไม่เอา${q.rejectReason ? ' (' + q.rejectReason + ')' : ''}`, cancelled: 'ยกเลิก' }
   return `🧾 ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''}: ${q.bookingId ? '📝 ทำใบจองแล้ว' : ST[q.status] || q.status || ''}${isDate(q.createdDate) ? ' · ออก ' + dmy(q.createdDate) : ''}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`
 }
+
+// (v1.0.1944) ป้ายใบเสนอราคาบนการ์ดลูกค้า (บอร์ด Pipeline) — ใบล่าสุดที่ผูกด้วย customerId หรือเบอร์ (9 หลักท้าย)
+// คืน { text, color, title } หรือ null · ไม่โชว์ใบที่ทำใบจองแล้ว/ยกเลิก
+const p9 = v => { const d = String(v ?? '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+export function quotesByCustomer(quotes = []) {
+  const byId = new Map(), byPhone = new Map()
+  for (const q of quotes || []) {
+    if (!q || q.deleted) continue
+    const add = (m, k) => { if (!k) return; const a = m.get(k) || []; a.push(q); m.set(k, a) }
+    add(byId, q.customerId); add(byPhone, p9(q.phone))
+  }
+  return c => {
+    const seen = new Set(), out = []
+    for (const q of [...(byId.get(c?.id) || []), ...(byPhone.get(p9(c?.phone)) || [])]) if (!seen.has(q.id)) { seen.add(q.id); out.push(q) }
+    return out.sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
+  }
+}
+export function quoteCardBadge(qs = [], today = '') {
+  const q = (qs || [])[0]
+  if (!q || q.bookingId || q.status === 'cancelled') return null
+  const days = d => isDate(d) && isDate(today) ? Math.round((Date.parse(today.slice(0, 10)) - Date.parse(String(d).slice(0, 10))) / DAY) : null
+  const label = q.vehicleLabel ? ` ${String(q.vehicleLabel).trim()}` : ''
+  if (q.status === 'draft') return { text: '📄 ร่างยังไม่ส่ง', color: 'warning', title: `ใบเสนอราคา${label} ยังไม่ได้ส่งให้ลูกค้า` }
+  if (q.status === 'accepted') return { text: '✅ ตกลงแล้ว รอจอง', color: 'success', title: `ลูกค้าตกลงใบเสนอราคา${label} — ทำใบจองต่อ` }
+  if (q.status === 'rejected') return { text: '✗ ไม่เอา', color: 'secondary', title: `ใบเสนอราคา${label}: ลูกค้าไม่เอา${q.rejectReason ? ' (' + q.rejectReason + ')' : ''}` }
+  if (q.status === 'sent') {
+    if (isDate(q.validUntil) && isDate(today) && q.validUntil.slice(0, 10) < today.slice(0, 10)) return { text: '⌛ ใบเสนอหมดอายุ', color: 'danger', title: `ใบเสนอราคา${label} หมดอายุ ${dmy(q.validUntil)} — ต่ออายุแล้วโทรตาม` }
+    const n = days(q.sentDate || q.createdDate)
+    return { text: `📄 ส่งแล้ว${n != null ? ' ' + Math.max(0, n) + ' วัน' : ''}`, color: n != null && n >= 5 ? 'warning' : 'primary', title: `ส่งใบเสนอราคา${label} แล้ว รอลูกค้าตอบ` }
+  }
+  return null
+}
