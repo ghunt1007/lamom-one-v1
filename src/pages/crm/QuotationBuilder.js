@@ -20,7 +20,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
-import { buildRejectRecall, REJECT_RECALL_DAYS } from '../../utils/quoteFollowupPlan.js'
+import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
 import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -335,7 +335,7 @@ export default async function QuotationBuilderPage(container) {
     const { el } = openModal({
       title: '📄 ใบเสนอราคา — ' + escHtml(q.customerName || 'ลูกค้า'), // (v1.0.1072) เดิมโชว์ไอดีระบบยาวๆ อ่านไม่ออก
       size: 'lg',
-      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
+      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-secondary" id="qt-think" title="ลูกค้ายังไม่ตัดสินใจ — เลื่อนนัดโทรถามผลไปอีก 3 วัน">🤔 ยังคิดอยู่</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
       body: `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
@@ -386,6 +386,16 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
       try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); await closeQuoteFollowups(q.id, 'ลูกค้าตกลงตามใบเสนอราคา'); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+    // (v1.0.1949) ลูกค้ายังคิดอยู่ → เลื่อนนัดโทรถามผลของใบนี้ไป 3 วัน (ไม่มีนัด → สร้างให้) เหมือน LINE "ใบเสนอ <ชื่อ> ยังคิดอยู่"
+    el.querySelector('#qt-think')?.addEventListener('click', async () => {
+      const due = addDays(3), note = 'ลูกค้ายังคิดอยู่ — โทรถามอีกครั้ง'
+      try {
+        const fus = (await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', q.id]], 'dueDate', 'asc', 20).catch(() => [])).filter(f => f.status === 'pending' && !f.deleted)
+        if (fus.length) await Promise.all(fus.map(f => updateDocData('followups', f.id, { dueDate: due, note })))
+        else { const fu = buildQuoteFollowup({ ...q, status: 'draft' }, todayBangkok()); if (fu) await createDoc('followups', { ...fu, dueDate: due, note, companyId: q.companyId || myEffectiveCompanyId() }) }
+        el.remove(); showToast(`📞 นัดโทรถามผลอีกครั้ง ${formatDate(due)}`, 'success')
+      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     // (v1.0.1901) ใกล้หมดอายุ/หมดแล้ว → ต่ออายุ 30 วันจากวันนี้ (เหมือน LINE "ใบเสนอ <ชื่อ> ต่ออายุ")
     el.querySelector('#qt-extend')?.addEventListener('click', async () => {
@@ -738,6 +748,7 @@ export default async function QuotationBuilderPage(container) {
       const sp = new URLSearchParams(location.search), act = sp.get('act'), why = sp.get('r')
       setTimeout(() => {
         if (act === 'accept') document.getElementById('qt-accept')?.click()
+        else if (act === 'think') document.getElementById('qt-think')?.click()
         else if (act === 'extend') document.getElementById('qt-extend')?.click()
         else if (act === 'reject') {
           document.getElementById('qt-reject')?.click()
