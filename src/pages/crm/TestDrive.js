@@ -18,6 +18,7 @@ import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
 import { testDriveConversion } from '../../utils/testDriveConversion.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
+import { navigate } from '../../core/router.js'
 
 // (v1.0.523) เดิมหน้านี้เขียน collection แยก 'test_drive_records' ของตัวเอง ในขณะที่ TestDriveScheduler.js
 // (/dms/testdrive-schedule) เขียน collection 'test_drives' คนละตัวโดยสิ้นเชิง — ทำระบบเดียวกัน (นัด→ทดลองขับ→
@@ -221,6 +222,7 @@ export default async function TestDrivePage(container) {
                     <div style="display:flex;gap:3px">
                       <button class="btn btn-ghost btn-sm td-view-btn" data-id="${t.id}">📋</button>
                       ${['scheduled','confirmed','in_progress'].includes(t.status) ? `<button class="btn btn-primary btn-sm td-result-btn" data-id="${t.id}">✅ บันทึกผล</button>` : ''}
+                      ${['interested', 'maybe'].includes(t.result) ? `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>` : ''}
                     </div>
                   </td>
                 </tr>`
@@ -233,6 +235,8 @@ export default async function TestDrivePage(container) {
 
     document.getElementById('new-td-btn')?.addEventListener('click', openNewForm)
     document.querySelectorAll('.fs-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
+    // (v1.0.1921) ทดลองขับแล้วสนใจ → ทำใบเสนอราคาต่อทันที (ฟอร์มกรอกชื่อ/เบอร์/รุ่นให้ · ส่วนลดที่อนุมัติแล้วมีปุ่มใส่ให้)
+    document.querySelectorAll('.td-quote-btn').forEach(b => b.addEventListener('click', () => quoteFor(testdrives.find(x => x.id === b.dataset.id))))
     document.querySelectorAll('.td-view-btn').forEach(b => {
       b.addEventListener('click', () => { const t = testdrives.find(x => x.id === b.dataset.id); if (t) openDetail(t) })
     })
@@ -328,14 +332,21 @@ export default async function TestDrivePage(container) {
     })
   }
 
+  function quoteFor(t) {
+    if (!t) return
+    try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: t.customerId || '', customerName: t.customerName || '', phone: t.phone || '', interestedModel: t.model || '', salesperson: t.staff || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+    navigate('/crm/quotation')
+  }
+
   // ทดลองขับเสร็จ → เสนอข้อความขอบคุณให้คัดลอกไปส่ง LINE (ลูกค้าที่ได้รับข้อความวันเดียวกันมักตอบกลับและคุยต่อ)
   function offerThanks(t) {
     const { el, close } = openModal({
       title: '💌 ส่งข้อความขอบคุณ ' + escHtml(t.customerName), size: 'sm',
       body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result))}</textarea>`,
-      footer: `<button class="btn btn-secondary" id="tdt-skip">ไม่ต้อง</button><button class="btn btn-primary" id="tdt-copy">📋 คัดลอกไปส่ง</button>`,
+      footer: `<button class="btn btn-secondary" id="tdt-skip">ไม่ต้อง</button>${['interested', 'maybe'].includes(t.result) ? '<button class="btn btn-secondary" id="tdt-quote">📄 ทำใบเสนอต่อ</button>' : ''}<button class="btn btn-primary" id="tdt-copy">📋 คัดลอกไปส่ง</button>`,
     })
     el.querySelector('#tdt-skip').addEventListener('click', close)
+    el.querySelector('#tdt-quote')?.addEventListener('click', () => { close(); quoteFor(t) })
     el.querySelector('#tdt-copy').addEventListener('click', async () => {
       if (await copyText(el.querySelector('#td-thanks').value, '📋 คัดลอกแล้ว', 'คัดลอกไม่สำเร็จ — กดค้างที่ข้อความแล้วคัดลอกเอง')) close()
     })
