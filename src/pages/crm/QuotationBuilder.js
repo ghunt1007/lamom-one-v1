@@ -156,7 +156,18 @@ export default async function QuotationBuilderPage(container) {
     }
     const list = filtered()
     const totalValue = quotes.filter(q => q.status === 'accepted').reduce((a, q) => a + (Number(q.finalPrice) || 0), 0)
-    const convRate = quotes.length ? Math.round(quotes.filter(q => q.status === 'accepted').length / quotes.filter(q => q.status !== 'draft').length * 100) : 0
+    // (v1.0.1943) อัตราปิดได้ = ตกลง ÷ ใบที่รู้ผลแล้ว (ตกลง+ไม่เอา) — ตรงกับ Quote Win Rate ในหน้าวิเคราะห์ ไม่นับใบที่ยังรอผล
+    const nWon = quotes.filter(q => q.status === 'accepted' || q.bookingId || sheetBooked.has(q.id)).length
+    const nLost = quotes.filter(q => q.status === 'rejected' && !q.bookingId && !sheetBooked.has(q.id)).length
+    const convRate = nWon + nLost ? Math.round(nWon / (nWon + nLost) * 100) : 0
+    const qtActions = q => `<div style="display:flex;gap:4px;flex-wrap:wrap">
+                      <button class="btn btn-xs btn-secondary open-qt-btn" data-id="${q.id}">ดู</button>
+                      ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-qt-btn" data-id="${q.id}" title="คัดลอกข้อความใบเสนอราคาไปวางใน LINE แล้วบันทึกว่าส่งแล้ว">📤 ส่ง LINE</button>` : ''}
+                      ${q.status === 'sent' ? `<button class="btn btn-xs btn-success accept-qt-btn" data-id="${q.id}">✓ ยอมรับ</button>` : ''}
+                      ${q.bookingId ? `<button class="btn btn-xs btn-secondary book-qt-btn" data-id="${q.id}" title="เปิดใบจองของใบเสนอราคานี้">📝 ใบจอง</button>` : q.status !== 'rejected' ? `<button class="btn btn-xs btn-success book-qt-btn" data-id="${q.id}" title="จองจากใบเสนอราคานี้ ไม่ต้องกรอกซ้ำ">📝 จองเลย</button>` : ''}
+                      <button class="btn btn-xs btn-danger del-qt-btn" data-id="${q.id}" title="ลบใบเสนอราคา">🗑</button>
+                    </div>`
+    const isExp = q => q.validUntil < addDays(0) && !['accepted','rejected'].includes(q.status)
 
     container.innerHTML = `
       <div class="page-content animate-slide">
@@ -183,7 +194,7 @@ export default async function QuotationBuilderPage(container) {
           ${kpi('📄 ทั้งหมด', quotes.length, 'primary')}
           ${kpi('✅ ยอมรับ', quotes.filter(q=>q.status==='accepted').length, 'success')}
           ${kpi('💰 มูลค่ายอมรับ', formatCurrency(totalValue), 'success')}
-          ${kpi('📈 อัตรายอมรับ', (isNaN(convRate) ? 0 : convRate) + '%', convRate >= 50 ? 'success' : 'warning')}
+          ${kpi('📈 อัตราปิดได้', (nWon + nLost ? convRate + '%' : '—'), convRate >= 50 ? 'success' : 'warning')}
         </div>
 
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
@@ -191,7 +202,28 @@ export default async function QuotationBuilderPage(container) {
           ${Object.entries(QT_STATUS).map(([k,v]) => { const n = quotes.filter(q => q.status === k).length; return n || statusFilter === k ? `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label} (${n})</button>` : '' }).join('')}
         </div>
 
-        <div class="card" style="padding:0;overflow:hidden">
+        <!-- (v1.0.1943) มือถือ: การ์ดแทนตาราง 9 คอลัมน์ ที่ต้องเลื่อนข้างถึงจะเห็นสถานะ/ปุ่ม -->
+        <div class="qt-cards">
+          ${list.map(q => { const st = QT_STATUS[q.status], ex = isExp(q); return `<div class="card" style="padding:10px 12px;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+              <div style="min-width:0">
+                <div style="font-weight:600;font-size:0.9rem;overflow-wrap:anywhere">${escHtml(q.customerName)}${q.customerId ? ' <span style="font-size:0.7rem">🔗</span>' : ''}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(q.vehicleLabel)}${q.color ? ' · ' + escHtml(q.color) : ''}</div>
+              </div>
+              <span class="badge badge-${st?.color}" style="flex-shrink:0">${st?.label}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.8rem;margin:6px 0">
+              <span style="font-weight:700;color:var(--success)">${formatCurrency(q.finalPrice)}</span>
+              ${q.monthlyPayment ? `<span>ผ่อน ${formatCurrency(q.monthlyPayment)}/ด.</span>` : ''}
+              <span style="color:var(--text-muted)">ออก ${formatDate(q.createdDate)}</span>
+              <span style="color:${ex ? 'var(--danger)' : 'var(--text-muted)'}">หมด ${formatDate(q.validUntil)}${quoteHint(q, ex)}</span>
+            </div>
+            ${sheetBooked.has(q.id) ? '<div style="margin-bottom:6px"><span class="badge badge-success" style="font-size:0.62rem">📝 ลูกค้าจองแล้ว</span></div>' : ''}
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${q.phone ? `<span style="font-size:0.78rem">${callLink(q.phone, q.customerName)}</span>` : ''}${qtActions(q)}</div>
+          </div>` }).join('')}
+          ${!list.length ? '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่พบใบเสนอราคา</div>' : ''}
+        </div>
+        <div class="card qt-table" style="padding:0;overflow:hidden">
           <div class="table-wrap"><table class="table">
             <thead><tr><th>วันที่</th><th>ลูกค้า</th><th>รถ</th><th class="text-right">ราคาสุทธิ</th><th class="text-right">ดาวน์</th><th class="text-right">ผ่อน/เดือน</th><th>วันหมดอายุ</th><th>สถานะ</th><th></th></tr></thead>
             <tbody>
@@ -214,13 +246,7 @@ export default async function QuotationBuilderPage(container) {
                   <td style="font-size:0.82rem;color:${isExpired?'var(--danger)':'inherit'}">${formatDate(q.validUntil)}${quoteHint(q, isExpired)}</td>
                   <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
                   <td>
-                    <div style="display:flex;gap:4px">
-                      <button class="btn btn-xs btn-secondary open-qt-btn" data-id="${q.id}">ดู</button>
-                      ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-qt-btn" data-id="${q.id}" title="คัดลอกข้อความใบเสนอราคาไปวางใน LINE แล้วบันทึกว่าส่งแล้ว">📤 ส่ง LINE</button>` : ''}
-                      ${q.status === 'sent' ? `<button class="btn btn-xs btn-success accept-qt-btn" data-id="${q.id}">✓ ยอมรับ</button>` : ''}
-                      ${q.bookingId ? `<button class="btn btn-xs btn-secondary book-qt-btn" data-id="${q.id}" title="เปิดใบจองของใบเสนอราคานี้">📝 ใบจอง</button>` : q.status !== 'rejected' ? `<button class="btn btn-xs btn-success book-qt-btn" data-id="${q.id}" title="จองจากใบเสนอราคานี้ ไม่ต้องกรอกซ้ำ">📝 จองเลย</button>` : ''}
-                      <button class="btn btn-xs btn-danger del-qt-btn" data-id="${q.id}" title="ลบใบเสนอราคา">🗑</button>
-                    </div>
+                    ${qtActions(q)}
                   </td>
                 </tr>`
               }).join('')}

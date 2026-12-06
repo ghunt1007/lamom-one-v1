@@ -945,3 +945,10 @@
 :root:not([data-mode="light"]) :is([style*="background:var(--success)"], [style*="background: var(--success)"]):is([style*="color:#fff"], [style*="color: #fff"], [style*="color:white"], [style*="color: white"]) { background: color-mix(in srgb, var(--success) 70%, #000) !important; }
 :root:not([data-mode="light"]) :is([style*="background:var(--warning)"], [style*="background: var(--warning)"]):is([style*="color:#fff"], [style*="color: #fff"], [style*="color:white"], [style*="color: white"]) { background: color-mix(in srgb, var(--warning) 70%, #000) !important; }
 :root:not([data-mode="light"]) .solid-bar { background-image: linear-gradient(rgba(0,0,0,0.32), rgba(0,0,0,0.32)) !important; }
+
+/* (v1.0.1943) ใบเสนอราคา: มือถือแสดงการ์ด จอใหญ่แสดงตาราง */
+.qt-cards { display: none; }
+@media (max-width: 640px) {
+  .qt-cards { display: block; }
+  .qt-table { display: none; }
+}
