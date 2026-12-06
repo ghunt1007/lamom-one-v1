@@ -82,9 +82,11 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     const q0 = qs[0]
     if (q0) {
       const sd = isDate(q0.sentDate) ? String(q0.sentDate).slice(0, 10) : ''
-      const st = q0.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองได้เลย' : q0.status === 'sent' ? `ส่งแล้ว${sd ? ' ' + dmy(sd) + (t - dayNum(sd) > 0 ? ` (${t - dayNum(sd)} วันก่อน)` : '') : ''} · รอลูกค้าตอบ` : q0.status === 'draft' ? 'ร่างไว้ ยังไม่ได้ส่ง' : (q0.status || '')
+      const st = q0.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองได้เลย' : q0.status === 'sent' ? `ส่งแล้ว${sd ? ' ' + dmy(sd) + (t - dayNum(sd) > 0 ? ` (${t - dayNum(sd)} วันก่อน)` : '') : ''} · รอลูกค้าตอบ` : q0.status === 'draft' ? 'ร่างไว้ ยังไม่ได้ส่ง' : q0.status === 'rejected' ? `❌ ลูกค้าไม่เอา${q0.rejectReason ? ' (' + q0.rejectReason + ')' : ''}` : (q0.status || '')
       lines.push(`🧾 ใบเสนอราคา${q0.vehicleLabel ? ' ' + q0.vehicleLabel : ''}: ${st}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`)
       if (!tip && q0.status === 'draft') tip = 'ใบเสนอราคายังเป็นร่าง — ส่งให้ลูกค้าทาง LINE ได้เลย'
+      // (v1.0.1918) ใบที่ยังเปิดแต่หมดอายุแล้ว → บอกให้ต่ออายุ (คำสั่งเดียวกับ LINE)
+      if (!tip && ['draft', 'sent', 'accepted'].includes(q0.status) && !q0.bookingId && isDate(q0.validUntil) && String(q0.validUntil).slice(0, 10) < today) tip = `ใบเสนอราคาหมดอายุแล้ว (${dmy(String(q0.validUntil).slice(0, 10))}) — ต่ออายุ: ใบเสนอ ${c.firstName || ''} ต่ออายุ`.replace(/\s+ต่ออายุ$/, ' ต่ออายุ')
     } else {
       lines.push('🧾 ยังไม่เคยทำใบเสนอราคา')
       if (!tip && lines.some(l => l.startsWith('🚗 ทดลองขับแล้ว'))) tip = 'ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา — ทำใบเสนอราคาส่งเลย'
