@@ -256,3 +256,13 @@ describe('LINE expense summary (v1.0.1874)', () => {
     expect(parseLineCommand('สรุปเดือนนี้')).toEqual({ type: 'mystats' })
   })
 })
+
+describe('LINE phrasing (v1.0.1875)', () => {
+  it('routes', () => {
+    expect(parseLineCommand('เมนู')).toEqual({ type: 'help' })
+    expect(parseLineCommand('ประวัติ คุณวิภา')).toEqual({ type: 'find', q: 'วิภา' })
+    expect(parseLineCommand('โน้ตลูกค้า วิภา')).toEqual({ type: 'find', q: 'วิภา' })
+    expect(parseLineCommand('รถที่จองแล้วยังไม่ได้ป้าย')).toEqual({ type: 'plate' })
+    expect(parseLineCommand('โน้ต วิภา ชอบสีขาว')).toMatchObject({ type: 'note' })
+  })
+})
