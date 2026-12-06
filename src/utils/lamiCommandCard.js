@@ -175,7 +175,7 @@ export async function loadCustomerBrief(q, customersPromise) {
   const [{ listDocs, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js'), import('./lamiCommands.js')])
   const today = todayBangkok()
-  const [followups, booking, drives, logs, { customerCallHint }, quotes] = await Promise.all([
+  const [followups, booking, drives, logs, { customerCallHint }, quotesById, recentQuotes, { quotesByCustomer }] = await Promise.all([
     listDocs('followups', [...companyScopeFilters(), ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []),
     c.bookingId ? readDoc('bookings', c.bookingId).catch(() => null)
       : listDocs('bookings', [...companyScopeFilters(), ['customerId', '==', c.id]], 'createdAt', 'desc', 3).then(r => r.find(b => !b.deleted) || null).catch(() => null), // (v1.0.1101) ใบจองที่ผูกด้วย customerId
@@ -184,7 +184,11 @@ export async function loadCustomerBrief(q, customersPromise) {
     import('./callTimes.js'),
     // (v1.0.1586) ใบเสนอราคาของลูกค้าคนนี้
     listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => null),
+    // (v1.0.1956) + ใบที่ไม่ได้ผูกรหัสลูกค้า (ออกจาก LINE/Walk-in) จับด้วยเบอร์
+    c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
+    import('./customerSalesLines.js'),
   ])
+  const quotes = quotesById == null && !recentQuotes.length ? null : quotesByCustomer([...(quotesById || []), ...recentQuotes])(c)
   // (v1.0.1928) คำขอส่วนลดของลูกค้าคนนี้ (เฉพาะลีด/Prospect)
   const negs = !c.isLost && ['lead', 'pp'].includes(c.stage) ? await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => null) : null
   const callHint = logs.length ? customerCallHint(logs) : ''
