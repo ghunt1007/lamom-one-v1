@@ -55,7 +55,7 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
-import { testDriveThanks } from '../src/utils/bookingNotify.js'
+import { testDriveThanks, firstReplyMessage } from '../src/utils/bookingNotify.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -4059,6 +4059,8 @@ export async function lineAddLead(env, accessToken, text, seller) {
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7)
   const src = { 'walk-in': 'Walk-in', phone: 'โทรเข้า', facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', instagram: 'IG', referral: 'แนะนำ', event: 'บูธ/อีเวนต์' }[lead.source] || lead.source
   return `✅ เพิ่มลีดแล้ว: ${lead.name} · ${isPhone ? lead.contact : 'LINE ' + lead.contact}${lead.model ? ` · ${lead.model}` : ''} · ${src}${lead.hot ? ' · 🔥 Hot' : ''}\n${n ? `📅 นัดติดตาม ${n} ครั้ง: ${fus.map(x => dm(x.dueDate)).join(', ')} (ขึ้นในหน้า Follow-up/งานวันนี้)` : 'ดู/แก้ไขได้ในแอปหน้า ลูกค้า'}`
+    // (v1.0.1872) ลีดที่มีแค่ LINE → ข้อความทักแรก (ขอเบอร์ + ชวนทดลองขับ) แยกกล่องให้คัดลอกส่งเอง
+    + (isPhone ? '' : `${MSG_SPLIT}💬 ข้อความทักแรก (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${firstReplyMessage({ firstName: parts[0], interestedModel: lead.model }, String(seller || '').split(/\s+/)[0])}`)
 }
 
 // (v1.0.1827) ขอเบิกค่าใช้จ่ายจาก LINE → expense_claims (pending) เหมือนหน้า เบิกค่าใช้จ่าย · แจ้งการเงิน/HR/ผู้จัดการ พร้อมรหัส

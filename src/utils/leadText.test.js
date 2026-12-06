@@ -57,3 +57,13 @@ describe('parseLineLead (v1.0.1831)', () => {
     expect(parseLineLead('ลีดใหม่', M)).toBe(null)
   })
 })
+
+describe('model match as a word (v1.0.1872)', () => {
+  it('does not match "7" inside S07 and ignores year suffix', () => {
+    const models = ['7', 'S07 (2024)', 'S05', 'X', '7X']
+    expect(parseLeadText('สนใจ S07', models).model).toBe('S07 (2024)')
+    expect(parseLeadText('สนใจ s05 สีขาว', models).model).toBe('S05')
+    expect(parseLeadText('สนใจ 7X', models).model).toBe('7X')
+    expect(parseLeadText('สนใจ BMW X5', ['X', 'BMW X5']).model).toBe('BMW X5')
+  })
+})
