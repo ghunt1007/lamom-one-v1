@@ -297,3 +297,12 @@ describe('bare command help (v1.0.1885)', () => {
     expect(parseLineCommand('ราคา S07')?.type).not.toBe('barehelp')
   })
 })
+
+import { withTdQuick } from './daily-report.js'
+describe('morning quick for unrecorded test drives (v1.0.1886)', () => {
+  it('adds a button only when the section is present', () => {
+    expect(withTdQuick('x\n  📝 ทดลองขับแล้วยังไม่บันทึกผล: 1 ราย', ['งาน'])).toEqual(['งาน', 'ลองขับค้างผล'])
+    expect(withTdQuick('x', ['งาน'])).toEqual(['งาน'])
+    expect(parseLineCommand('ลองขับค้างผล')).toMatchObject({ type: 'ops', kind: 'tdpending' })
+  })
+})

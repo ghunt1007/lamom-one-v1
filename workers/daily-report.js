@@ -461,7 +461,7 @@ async function runMorningReminder(env, accessToken) {
   const { text, sections, today, data } = await buildMorningData(env, accessToken)
   const [telegram, line] = await Promise.all([
     sendTelegram(env, text),
-    sendLineTarget(env, accessToken, text, { quickTexts: (data.approvals || []).length ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.morning }),
+    sendLineTarget(env, accessToken, text, { quickTexts: withTdQuick(text, (data.approvals || []).length ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.morning) }),
   ])
   // วันจันทร์: ส่งสรุปสัปดาห์ที่แล้วตามไปอีกข้อความ (แทนสรุปรายสัปดาห์ของ CRM เก่าที่ปิดไปแล้ว)
   let weekly = null
@@ -515,7 +515,7 @@ async function runMorningReminder(env, accessToken) {
       // (v1.0.1799) รถเข้าใหม่ 3 วันที่ลูกค้าของคนนี้สนใจรุ่นนั้น
       if (!team) { try { const nl = newArrivalLeadLine(data.vehicles || [], data.customers || [], t.name, today); if (nl) mineCars.push(nl) } catch {} }
       const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
-      const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body), { quickTexts: REPORT_QUICK.seller })
+      const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body), { quickTexts: withTdQuick(body, REPORT_QUICK.seller) })
       personal.push({ name: t.name, team, ...r })
     }
   }
@@ -2980,6 +2980,10 @@ export function splitLineText(text, max = 4900, maxParts = 5) {
 // (v1.0.1846) ปุ่มกดตอบ (Quick Reply) ใต้ข้อความที่มีรหัสอนุมัติ — เจ้าของแตะ ✅/❌ แทนพิมพ์ (สูงสุด 6 รหัส = 12 ปุ่ม)
 export function approvalCodesIn(text = '') {
   return [...new Set([...String(text).matchAll(/อนุมัติ ([a-z0-9]{4,8}) \/ ไม่อนุมัติ \1/g)].map(m => m[1]))].slice(0, 6)
+}
+// (v1.0.1886) มีหัวข้อ "ทดลองขับแล้วยังไม่บันทึกผล" ในข้อความ → เพิ่มปุ่ม "ลองขับค้างผล" (ตอบรายชื่อ + วิธีบันทึกทาง LINE)
+export function withTdQuick(text, quick = []) {
+  return /ทดลองขับแล้วยังไม่บันทึกผล/.test(String(text || '')) ? [...quick, 'ลองขับค้างผล'] : quick
 }
 export const REPORT_QUICK = { seller: ['งาน', 'พรุ่งนี้', 'ยอด', 'คำขอของฉัน'], morning: ['ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'], evening: ['รออนุมัติ', 'ตารางพรุ่งนี้', 'คาดการณ์เดือนนี้', 'ใครขายดีสุด'] }
 // (v1.0.1871) MSG_SPLIT ในข้อความ = แยกเป็นอีกกล่องข้อความ (เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า) · รวมไม่เกิน 5 กล่อง
