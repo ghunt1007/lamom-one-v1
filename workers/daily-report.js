@@ -3919,7 +3919,15 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
   const hits = pickQuoteForResult(mine, cmd.q)
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
-  if (!hits.length) return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}`
+  if (!hits.length) {
+    // (v1.0.1969) ขอดูใบ แต่ใบปิดไปแล้ว (ไม่เอา/จองแล้ว) → บอกสถานะใบล่าสุดแทน "ไม่พบ"
+    if (cmd.act === 'show') {
+      const k = x => String(x || '').replace(/\s+/g, '').toLowerCase(), qk = k(cmd.q), qd = String(cmd.q).replace(/\D/g, '')
+      const all = mine.filter(r => r && !r.deleted && ((qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk))))
+      if (all.length && new Set(all.map(r => String(r.customerName || '').trim())).size === 1) return `${quoteStatusLine(all)}\nℹ️ ไม่มีใบที่ยังเปิดอยู่ — ออกใบใหม่พิมพ์: ออกใบเสนอ ${String(all[0].customerName || cmd.q).trim().split(/\s+/)[0]} <รุ่น>`
+    }
+    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}`
+  }
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
   if (cmd.act === 'show') {
