@@ -663,6 +663,7 @@ export const PAGE_COLLECTIONS = {
   "technician_schedule"
  ],
  "/crm/walkin": [
+  "customers",
   "walk_ins"
  ],
  "/analytics/daily": [
