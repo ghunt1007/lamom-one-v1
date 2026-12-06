@@ -4133,6 +4133,12 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม
 export function parseApptChange(t = '') {
+  // (v1.0.2005) "เลื่อนวิภาไปพรุ่งนี้" / "วิภาขอเลื่อนเป็นวันเสาร์" / "วิภาขอเลื่อนนัดเป็นพรุ่งนี้ บ่าย 2" → รูปแบบ "เลื่อนนัด วิภา …"
+  { const x = String(t).trim()
+    const a = x.match(/^เลื่อน(?!นัด)(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ไป|เป็น)\s*(\S.*)$/)
+    const b = x.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ)?เลื่อน(?:นัด)?\s*(?:ไป|เป็น)?\s*(\S.*)$/)
+    const h = a || b
+    if (h && !/^(?:ใคร|ลูกค้า|คน|ที่|มี|ยัง|เขา|เค้า|ผม|ฉัน|หนู|เรา|ขอ|นัด)/.test(h[1]) && !/ไหม|มั้ย|กี่|ใคร|บ้าง|[?？]/.test(x)) return parseApptChange(`เลื่อนนัด ${h[1]} ${h[2]}`) }
   const m = String(t).trim().match(/^(เลื่อน|ยกเลิก)\s*นัด(ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive|(?:เข้า)?โชว์รูม|ดูรถ|เข้าร้าน|เซ็นสัญญา|ปิดดีล|คุยไฟแนนซ์|ไฟแนนซ์)?\s+(.+)$/i)
   if (!m) return null
   const kind = !m[2] ? '' : /^(?:ทดลองขับ|ลองขับ|เทส|test)/i.test(m[2]) ? 'td' : 'show'
@@ -4142,12 +4148,10 @@ export function parseApptChange(t = '') {
     return q.length >= 2 ? { act: 'cancel', kind, q: q.slice(0, 40) } : null
   }
   let time = ''
-  const tm = tok[tok.length - 1].replace(/น\.?$/, '').match(/^(\d{1,2})[:.](\d{2})$/)
-  if (tm && tok.length >= 3) {
-    if (+tm[1] > 23 || +tm[2] > 59) return null
-    time = `${tm[1].padStart(2, '0')}:${tm[2]}`; tok.pop()
-    if (tok[tok.length - 1] === 'เวลา') tok.pop()
-  }
+  // (v1.0.2005) เวลาแบบพูดได้ "บ่าย 2" / "10 โมง"
+  const tx = extractThaiTime(tok.join(' '))
+  if (tx && tx.text.split(/\s+/).length >= 2) { time = tx.time; tok.splice(0, tok.length, ...tx.text.split(/\s+/)); if (tok[tok.length - 1] === 'เวลา') tok.pop() }
+  else if (/^\d{1,2}:\d{2}(?:น\.?)?$/.test(tok[tok.length - 1]) && tok.length >= 3) return null
   if (tok.length < 2) return null
   const when = tok.pop()
   if (tok[tok.length - 1] === 'เป็น' || tok[tok.length - 1] === 'ไป') tok.pop()
@@ -4163,6 +4167,30 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
     .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName || r.custName).includes(qk)))
     .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
 }
+// (v1.0.2005) "เลื่อนนัด วิภา เสาร์นี้" ไม่มีนัดทดลองขับ/โชว์รูม → เลื่อนนัดติดตาม (โทร) ที่ค้างของลูกค้าคนนั้นแทน
+export async function lineMoveFollowup(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  const rows = await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'customerName', 'phone', 'salesperson', 'dueDate', 'time', 'note', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const qd = String(cmd.q).replace(/\D/g, ''), qk = k(String(cmd.q).replace(/^คุณ\s*/, ''))
+  const hits = (rows || []).filter(f => f && !f.deleted && f.dueDate && (!myName || normSalesName(f.salesperson) === normSalesName(myName)))
+    .filter(f => (qd.length >= 9 && String(f.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(f.customerName).includes(qk)))
+  const people = new Set(hits.map(f => f.customerId || k(f.customerName)))
+  if (!hits.length) return ''
+  if (people.size > 1) return [`พบนัดติดตามของ ${people.size} คน — ใส่ชื่อ-นามสกุลหรือเบอร์ให้ชัดขึ้น`, ...hits.slice(0, 5).map(f => `• 📞 ${f.customerName || '-'} · ${formatThaiDate(String(f.dueDate).slice(0, 10))}`)].join('\n')
+  const f = hits.sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
+  const due = parseThaiDue(cmd.when, today)
+  if (!due) return `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — เช่น เลื่อนนัด สมชาย เสาร์นี้ บ่าย 2`
+  if (due < today) return '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+  const was = String(f.dueDate).slice(0, 10)
+  const fields = { dueDate: due, ...(cmd.time ? { time: cmd.time } : {}), note: `${f.note ? f.note + ' · ' : ''}เลื่อนจาก ${formatThaiDate(was)} (LINE)`.slice(0, 300), updatedAt: new Date().toISOString() }
+  const q = [...Object.keys(fields).map(x => `updateMask.fieldPaths=${x}`), 'currentDocument.exists=true'].join('&')
+  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/followups/${encodeURIComponent(f.id)}?${q}`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([x, v]) => [x, x === 'updatedAt' ? { timestampValue: v } : { stringValue: String(v) }])) }),
+  }).catch(() => null)
+  return res?.ok ? `📅 เลื่อนนัดติดตามแล้ว: 📞 ${f.customerName || '-'}\n${formatThaiDate(was)}${f.time ? ' ' + f.time : ''} → ${formatThaiDate(due)}${cmd.time ? ' ' + cmd.time : ''}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่ หรือแก้ในแอป'
+}
 export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   const cols = cmd.kind === 'td' ? ['test_drives'] : cmd.kind === 'show' ? ['appointments'] : ['test_drives', 'appointments']
@@ -4171,6 +4199,7 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const mineOnly = rs => myName ? rs.filter(r => normSalesName(r._col === 'appointments' ? r.salesperson : r.staff) === normSalesName(myName)) : rs
   const hits = pickUpcomingAppt(mineOnly(all), cmd.q, today)
   const label = r => `${r._col === 'appointments' ? '🏬 นัดโชว์รูม' : '🚙 ทดลองขับ'} ${r.customerName || r.custName || '-'} · ${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
+  if (!hits.length && !cmd.kind && cmd.act === 'move') { const fu = await lineMoveFollowup(env, accessToken, cmd, myName); if (fu) return fu }
   if (!hits.length) return `🔍 ไม่พบนัดที่ยังไม่ถึงของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}`
   if (hits.length > 1) return [`พบ ${hits.length} นัด — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์ หรือ เลื่อนนัดทดลองขับ / เลื่อนนัดโชว์รูม)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
