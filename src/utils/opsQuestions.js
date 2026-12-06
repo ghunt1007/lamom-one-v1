@@ -7,6 +7,7 @@ import { modelKey } from './orderNeeds.js'
 import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBookings, etaLabel, needsBooking, altColorText } from './orderNeeds.js'
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate, ymdBangkok } from './format.js'
+import { tdNeedQuote } from './quoteQuestions.js'
 import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
@@ -78,6 +79,9 @@ export function parseOpsSpec(q) {
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
   { const qr = parseQuoteResult(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
+  // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
+  { const z = String(q || '').replace(/\s+/g, '')
+    if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' } }
   const o = parseOpsSpecBase(q)
   if (o?.kind === 'prep' && !o.after && !o.bySeller && !o.done && !o.alloc) {
     const t = String(q || '')
@@ -784,6 +788,16 @@ export function depositsAnswer(bookings) {
 
 // (v1.0.1514) อันดับรุ่นที่ทดลองขับ (ไม่นับนัดที่ยกเลิก/ไม่มา และนัดในอนาคต)
 // (v1.0.1867) ทดลองขับวันนี้ถึง 7 วันก่อนที่ยังไม่บันทึกผล (ถึงเวลาแล้ว) — บันทึกผลแล้วระบบนัดโทรตามให้
+// (v1.0.1914) ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา (เกณฑ์เดียวกับ 09:00 / งานของฉันวันนี้ — tdNeedQuote)
+export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [] }) {
+  const list = tdNeedQuote(alive(drives), alive(quotes), today, { customers, bookings: alive(bookings) })
+  if (!list.length) return { n: 0, text: '✅ ลูกค้าที่ทดลองขับแล้วสนใจ (10 วันล่าสุด) ได้ใบเสนอราคาครบแล้ว' }
+  return { n: list.length, text: [`🧾 ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา ${list.length} ราย (10 วันล่าสุด)`,
+    ...list.slice(0, 10).map(x => `• ${x.name}${x.model ? ` (${x.model})` : ''} · ขับ ${dmy(x.date)}${x.result === 'interested' ? ' · สนใจมาก' : ' · อาจจะ'}${x.staff ? ` · ${x.staff}` : ''}`),
+    list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
+    `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
+}
+
 export function tdPendingAnswer(drives, { today, days = 7 }) {
   const from = addDays(today, -days)
   const list = alive(drives).filter(t => { const d = String(t.date || '').slice(0, 10); return d >= from && d <= today && !t.result && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') })
@@ -2246,6 +2260,7 @@ export const OPS_LINKS = {
   cancelrisk: { path: '/crm/bookings', label: '📝 เปิดใบจอง' },
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
+  tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
   stale: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   noanswer: { path: '/crm/followup', label: '📞 เปิดหน้านัดติดตาม' },
   leave: { path: '/hr/leave', label: '👥 เปิดหน้าการลา' },
