@@ -69,7 +69,7 @@ describe('LINE ตารางวันนี้ (v1.0.1812)', () => {
 
 describe('LINE ขอส่วนลด (v1.0.1821)', () => {
   it('registered seller creates a pending discount request', async () => {
-    mock({ users: [['m1', { role: S('manager'), displayName: S('ผจก') }]] })
+    mock({ users: [['m1', { role: S('manager'), displayName: S('ผจก') }]], customers: [['c7', { firstName: S('สมชาย'), lastName: S('ใจดี'), phone: S('0811112222'), assignedTo: S('เอ') }], ['c8', { firstName: S('สมชาย'), assignedTo: S('บี') }]] })
     const SELLER = 'SELLER'
     // seller registration lookup
     const orig = globalThis.fetch
@@ -80,6 +80,9 @@ describe('LINE ขอส่วนลด (v1.0.1821)', () => {
     expect(post.body.fields.status.stringValue).toBe('pending')
     expect(post.body.fields.sales.stringValue).toBe('เอ')
     expect(calls.some(c => c.url.endsWith(':commit') && JSON.stringify(c.body).includes('apprRef'))).toBe(true)
+    // (v1.0.1994) ชื่อตรงกับลูกค้าของเซลส์คนเดียว → ผูก customerId + เบอร์
+    expect(post.body.fields.customerId.stringValue).toBe('c7')
+    expect(post.body.fields.phone.stringValue).toBe('0811112222')
   })
 })
 

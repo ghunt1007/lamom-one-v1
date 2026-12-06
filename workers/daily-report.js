@@ -646,7 +646,7 @@ async function handleLineWebhook(request, env, cors) {
                 const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
-                  open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
+                  open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
                   // (v1.0.1955) ใบที่ออกจาก LINE โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (เหมือนหน้าลูกค้า)
                   c1.phone ? runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, QF).catch(() => []) : [],
                 ])
@@ -2674,7 +2674,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
-  const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
+  const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
   const fixes = bookings.filter(b => b.id && finPassPatch(b))
   if (fixes.length && await commitFinancePassed(env, accessToken, fixes.map(b => b.id))) fixes.forEach(b => { b.finStatus = 'ผ่าน' })
@@ -3894,7 +3894,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
   ])
   const sp = splitNameModel(cmd.words, catalog, findModels)
@@ -4553,7 +4553,14 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
   const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => [])
   const companyId = staffCompanyFor(staff, sales)
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
-  const fields = Object.fromEntries(Object.entries({ ...rec, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
+  // (v1.0.1994) ชื่อตรงกับลูกค้าของเซลส์คนเดียว → ผูก customerId + เบอร์ (จับคู่ใบเสนอ/ส่วนลดแม่นขึ้น ชื่อซ้ำไม่ปน)
+  let link = {}
+  try {
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'deleted'])
+    const hit = matchCustomers((cs || []).filter(c => c && !c.deleted && (!sales || normSalesName(c.assignedTo) === normSalesName(sales))), cmd.customer)
+    if (hit.length === 1) link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }
+  } catch {}
+  const fields = Object.fromEntries(Object.entries({ ...rec, ...link, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
   const res = await fetch(`${base}/price_negotiations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
   if (!res.ok) return '⚠️ ส่งคำขอไม่สำเร็จ ลองใหม่ หรือขอในแอป (หน้า ต่อราคา)'
   const msg = discountNotice(rec)
