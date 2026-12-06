@@ -56,7 +56,7 @@ import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, pickQuoteForResult, rejectNextStep } from '../src/utils/quoteResultCmd.js'
-import { buildQuoteFollowup } from '../src/utils/quoteFollowupPlan.js'
+import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { latestNegFor, negLine, negQuoteTip, quoteStatusLine } from '../src/utils/customerSalesLines.js'
@@ -3925,6 +3925,12 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: cmd.act === 'accept' ? 'ลูกค้าตกลงตามใบเสนอราคา' : 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
   }
   if (cmd.act === 'reject') {
+    // (v1.0.1936) ยังไม่พร้อม/ติดต่อไม่ได้ → นัดถามใหม่ให้เลย (เหมือนในแอป)
+    const rc = buildRejectRecall(r, fields.rejectReason, today)
+    if (rc) {
+      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...rc, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+      if (res?.ok) return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}\n📅 นัดถามใหม่ให้แล้ว ${formatThaiDate(rc.dueDate)} (${rc.purpose})`
+    }
     return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\nระบบจะไม่เตือนตามใบนี้อีก${(s => s ? '\n' + s : '')(rejectNextStep(fields.rejectReason, String(r.customerName || cmd.q).trim().split(/\s+/)[0], r.model || ''))}`
   }
   if (cmd.act === 'extend') return `✅ ต่ออายุใบเสนอราคาแล้ว: ${label(r)}\nใช้ได้ถึง ${formatThaiDate(plus30)}`
