@@ -259,3 +259,11 @@ describe('LAMI เปลี่ยนรุ่นเป็น (v1.0.2057)', () =>
     expect(parseLamiCommand('วิภาเปลี่ยนเป็นสีขาว', cs, '2026-12-07').some(c => c.kind === 'model')).toBe(false)
   })
 })
+
+describe('LAMI ตามแล้ว/ปิดนัด (v1.0.2060)', () => {
+  it('log card', () => {
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'เอ' }]
+    for (const t of ['ตามวิภาแล้ว', 'ปิดนัดวิภา', 'นัดวิภาเสร็จแล้ว']) expect(parseLamiCommand(t, cs, '2026-12-07')[0]?.kind, t).toBe('log')
+    expect(parseLamiCommand('นัดวิภาพรุ่งนี้', cs, '2026-12-07')[0]?.kind).toBe('fu')
+  })
+})
