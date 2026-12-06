@@ -13,12 +13,16 @@ export function parseQuoteCreate(t = '') {
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
   const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : null
   const dp = take(/\sดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%(?=\s)/)
+  // (v1.0.2018) ดาวน์เป็นบาท: "ดาวน์ 2 แสน" / "ดาวน์ 200,000" / "ดาวน์ 150k"
+  const da = dp ? null : take(/\sดาวน์\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|ล้าน|k|บาท)?(?=\s)/i)
+  const downAmount = da ? Math.round(num(da[1]) * ({ หมื่น: 1e4, แสน: 1e5, ล้าน: 1e6, k: 1e3, K: 1e3 }[da[2]] || 1)) : null
   const tm = take(/\s(\d{2,3})\s*(?:งวด|เดือน)(?=\s)/)
   const months = tm ? +tm[1] : null
   if (months != null && (months < 12 || months > 96)) return null
   const words = rest.trim().replace(/^คุณ\s*/, '')
   if (words.split(' ').length < 2) return { bad: true }
-  return { words, discount, downPct: dp ? +dp[1] : null, months }
+  if (downAmount != null && downAmount < 1000) return { bad: true } // "ดาวน์ 20" ไม่มี % = ไม่ชัด
+  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(downAmount ? { downAmount } : {}) }
 }
 
 // แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)
@@ -44,7 +48,7 @@ export const QUOTE_DEFAULT_MONTHS = 60
 
 // คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
 // approvedDiscount = ส่วนลดที่ผู้จัดการอนุมัติแล้วให้ลูกค้าคนนี้/รุ่นนี้ (v1.0.1905) → ใช้ได้ถึงยอดนั้นแม้เกิน 15%
-export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, months, rate, sales = '', today, validUntil, approvedDiscount = 0 }) {
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0 }) {
   const price = Number(v?.price) || 0
   if (!price) return null
   if (discount < 0 || discount > Math.max(price * 0.15, Number(approvedDiscount) || 0)) return null
@@ -52,7 +56,8 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
   const finalPrice = price + regFee - discount
   const pct = downPct ?? QUOTE_DEFAULT_DOWN
   const term = months ?? QUOTE_DEFAULT_MONTHS
-  const downPayment = Math.round(finalPrice * pct / 100 / 1000) * 1000
+  if (downAmount && (downAmount < 0 || downAmount >= finalPrice)) return null
+  const downPayment = downAmount ? Math.round(downAmount) : Math.round(finalPrice * pct / 100 / 1000) * 1000
   const loan = finalPrice - downPayment
   const monthlyPayment = loan > 0 ? Math.round(loan * (1 + rate / 100 * term / 12) / term) : 0
   const custName = [customer.firstName, customer.lastName].filter(Boolean).join(' ').trim() || String(name).replace(/^คุณ\s*/, '').trim()

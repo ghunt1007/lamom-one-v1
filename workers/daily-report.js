@@ -3995,7 +3995,8 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
   const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, customerId: c?.id || '', phone: c?.phone || '', model: sp.model, sales, today, norm: normSalesName })
   const discount = cmd.discount == null && appr ? appr.discount : cmd.discount
-  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: appr?.discount || 0 })
+  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: appr?.discount || 0 })
+  if (!rec && cmd.downAmount) return `⚠️ ดาวน์ ฿${cmd.downAmount.toLocaleString('en-US')} ต้องน้อยกว่าราคารถหลังหักส่วนลด — ลองใหม่ เช่น ดาวน์ 2 แสน หรือ ดาวน์ 20%`
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
@@ -4006,7 +4007,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const fmt = n => '฿' + Math.round(n).toLocaleString('en-US')
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''} = ${fmt(rec.finalPrice)}`,
-    `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${cmd.downPct == null || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
