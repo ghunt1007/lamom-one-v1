@@ -41,7 +41,7 @@ import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { openLineLinkQr, lineLinkState } from '../../utils/lineLink.js'
 import { myName } from '../../utils/myName.js'
 import { planLeadImport } from '../../utils/leadImport.js'
-import { scheduleLeadFollowups, closeAutoLeadFollowups } from '../../utils/leadFollowups.js'
+import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer } from '../../utils/leadFollowups.js'
 import { pendingFollowupsFor, followupWindowFilters, followupStatusByCustomer, matchFollowupFilter, QUIET_DAYS, quietDays } from '../../utils/customerFollowups.js'
 import { reasonChipsHtml, bindReasonChips } from '../../utils/lostReason.js'
 import { mailHref } from '../../utils/callLink.js'
@@ -1241,7 +1241,9 @@ export default async function CustomersPage(container) {
         await updateDocData('customers', c.id, patch)
         Object.assign(c, patch)
         closeAutoLeadFollowups(c.id, `ปิดอัตโนมัติ: เสียดีล (${reason})`)
-        close(); showToast('⬛ มาร์คเป็นเสียดีลแล้ว', 'warning')
+        // (v1.0.1983) ปิดใบเสนอที่ค้างของลูกค้าคนนี้ด้วย
+        const nq = await closeQuotesForLostCustomer(c, reason).catch(() => 0)
+        close(); showToast(`⬛ มาร์คเป็นเสียดีลแล้ว${nq ? ` · ปิดใบเสนอที่ค้าง ${nq} ใบ` : ''}`, 'warning')
         onDone?.()
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })

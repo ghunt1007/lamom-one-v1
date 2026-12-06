@@ -49,3 +49,21 @@ export async function closeQuoteFollowupsFor(quotationId, result = 'ลูกค
   }
   return n
 }
+
+// (v1.0.1983) เสียดีลในแอป/LAMI → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนี้ = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
+// (เหมือน LINE "เสียดีล …" v1.0.1982) · ไม่ throw คืนจำนวนใบที่ปิด
+export async function closeQuotesForLostCustomer(c, reason = '') {
+  if (!c || !c.id) return 0
+  const [{ quoteRejectPatch }, { guessLostReason }] = await Promise.all([import('./quoteQuestions.js'), import('./quoteResultCmd.js')])
+  const seen = new Map()
+  const grab = async filter => { try { (await listDocs('quotations', [...companyScopeFilters(), filter], 'createdDate', 'desc', 50)).forEach(q => q && q.id && seen.set(q.id, q)) } catch { /* ข้าม */ } }
+  await grab(['customerId', '==', c.id])
+  if (c.phone) await grab(['phone', '==', c.phone])
+  const open = [...seen.values()].filter(q => !q.deleted && !q.bookingId && ['draft', 'sent', 'accepted'].includes(q.status))
+  const f = { ...quoteRejectPatch(guessLostReason(reason), String(reason || '').slice(0, 200), todayBangkok()), resultVia: 'lost' }
+  let n = 0
+  for (const q of open) {
+    try { await updateDocData('quotations', q.id, f); n++; await closeQuoteFollowupsFor(q.id, 'ลูกค้าไม่ซื้อ (บันทึกเสียดีล)') } catch { /* ข้าม */ }
+  }
+  return n
+}
