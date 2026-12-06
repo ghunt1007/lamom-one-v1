@@ -187,3 +187,13 @@ describe('ตัดคำลงท้ายสุภาพ (v1.0.1963)', () => {
     expect(parseLineCommand('รับ BK1000 ขอสลิปเพิ่มครับ')).toMatchObject({ type: 'ack', note: 'ขอสลิปเพิ่มครับ' })
   })
 })
+
+describe('ชื่อขึ้นก่อน มาแล้ว/ไม่มา (v1.0.1966)', () => {
+  it('parses', () => {
+    expect(parseLineCommand('วิภามาแล้ว')).toMatchObject({ type: 'apptarrive', act: 'arrived', q: 'วิภา' })
+    expect(parseLineCommand('คุณวิภา มาถึงโชว์รูมแล้วครับ')).toMatchObject({ type: 'apptarrive', act: 'arrived', q: 'วิภา' })
+    expect(parseLineCommand('วิภา ไม่มาตามนัด')).toMatchObject({ type: 'apptarrive', act: 'noshow' })
+    expect(parseLineCommand('ลูกค้ามาแล้ว').type).not.toBe('apptarrive')
+    expect(parseLineCommand('รถมาแล้ว').type).not.toBe('apptarrive')
+  })
+})
