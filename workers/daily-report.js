@@ -55,6 +55,8 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
+import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
+import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
 import { testDriveThanks, firstReplyMessage } from '../src/utils/bookingNotify.js'
@@ -697,6 +699,14 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = TD_RESULT_HELP
         else try { reply = await lineTdResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่ หรือบันทึกที่หน้า Test Drive' }
+      } else otherMessage = true
+    } else if (cmd.type === 'quoteresult') {
+      // (v1.0.1895) ผลใบเสนอราคา — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineQuoteResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า ใบเสนอราคา' }
       } else otherMessage = true
     } else if (cmd.type === 'apptchange') {
       // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
@@ -1748,6 +1758,8 @@ export function parseLineCommand(text) {
   { const a = parseApptArrive(t); if (a) return { type: 'apptarrive', ...a } }
   // (v1.0.1864) บันทึกผลทดลองขับ: "ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง"
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
+  // (v1.0.1895) ผลใบเสนอราคา: ตกลง/ไม่เอา/ส่งแล้ว
+  { const r = parseQuoteResult(t); if (r) return { type: 'quoteresult', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
   { const ch = parseApptChange(t); if (ch) return { type: 'apptchange', ...ch } }
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
@@ -2802,7 +2814,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.fin.length) {
         p.fin.sort((a, b) => Number(b.rejected) - Number(a.rejected) || b.days - a.days)
@@ -3518,6 +3530,7 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
+  '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว — 📄 บันทึกผลใบเสนอราคา',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
@@ -3719,6 +3732,36 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   // (v1.0.1871) ขับเสร็จ → ข้อความขอบคุณแยกกล่อง กดค้างคัดลอกส่งให้ลูกค้าเองได้ทันที (ระบบไม่ส่งหาลูกค้าเอง)
   const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result)}` : ''
   return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip.replace('\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive', '')}${thanks}`
+}
+// (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
+export async function lineQuoteResult(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'deleted']).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const hits = pickQuoteForResult(mine, cmd.q)
+  const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
+  if (!hits.length) return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}`
+  if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
+  const r = hits[0]
+  if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
+  const now = new Date().toISOString()
+  const fields = cmd.act === 'accept' ? { status: 'accepted', acceptedAt: now, resultVia: 'line' }
+    : cmd.act === 'reject' ? { ...quoteRejectPatch(cmd.reason, cmd.note, today), resultVia: 'line' }
+      : { status: 'sent', sentDate: today, sentVia: 'LINE' }
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const patch = async (col, id, f) => {
+    const q = [...Object.keys(f).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+    const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    return !!res?.ok
+  }
+  if (!await patch('quotations', r.id, fields)) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  if (cmd.act === 'reject') {
+    const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
+    await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
+    return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\n💡 ระบบจะไม่เตือนตามใบนี้อีก`
+  }
+  if (cmd.act === 'accept') return `🎉 ลูกค้าตกลงแล้ว: ${label(r)}\n📝 ทำใบจองต่อได้ทันที (ดึงข้อมูลจากใบเสนอราคาให้ ไม่ต้องกรอกซ้ำ)` + appPageLine(env, '/crm/bookings?fromQuote=' + encodeURIComponent(r.id), 'ทำใบจอง')
+  return `✅ บันทึกว่าส่งใบเสนอราคาแล้ว: ${label(r)}\n📞 ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง / ไม่เอา ราคาสูง`
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม
