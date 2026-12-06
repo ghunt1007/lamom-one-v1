@@ -21,7 +21,7 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
 import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
-import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked } from '../../utils/quoteQuestions.js'
+import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked, quoteFollowItems } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -100,13 +100,14 @@ export default async function QuotationBuilderPage(container) {
   let quotes = []
   let statusFilter = 'all'
   // (v1.0.1073) ?status=sent → เปิดหน้ามาพร้อมตัวกรองสถานะ (ลิงก์จาก LAMI)
-  try { const st = new URLSearchParams(location.search).get('status'); if (st && QT_STATUS[st]) statusFilter = st } catch (e) { /* ใช้ค่าเริ่มต้น */ }
+  try { const st = new URLSearchParams(location.search).get('status'); if (st && (QT_STATUS[st] || st === 'chase')) statusFilter = st } catch (e) { /* ใช้ค่าเริ่มต้น */ }
   let loading = true
   // เซลส์เห็นเฉพาะใบเสนอราคาของตัวเอง/ลูกทีม (หรือที่ตัวเองสร้าง) — ผู้บริหาร/เจ้าของเห็นทั้งหมด
   const visScope = await getVisibilityScope()
   const myDisplayName = getState('user')?.displayName || ''
 
   let sheetBooked = new Set()
+  let chase = new Map()
   // ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนี้ (ลูกค้าตอบแล้ว ไม่ต้องโทรถามผลอีก) — ปิดไม่ได้ก็ไม่เป็นไร
   async function closeQuoteFollowups(qid, result) {
     try {
@@ -124,12 +125,17 @@ export default async function QuotationBuilderPage(container) {
       const left = new Set(withoutBooked(open, { bookings: bks }))
       sheetBooked = new Set(open.filter(q => !left.has(q)).map(q => q.id))
     } catch (e) { sheetBooked = new Set() }
+    // (v1.0.1958) ใบที่ต้องตามวันนี้ (สูตรเดียวกับ 09:00/งานของฉัน) → ชิป "🔔 ต้องตาม"
+    try {
+      const fus = await listDocs('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000).catch(() => null)
+      chase = new Map(quoteFollowItems(quotes.filter(q => !sheetBooked.has(q.id)), todayBangkok(), { followups: fus }).map(q => [q.id, q._why]))
+    } catch { chase = new Map() }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
   function filtered() {
-    return quotes.filter(q => statusFilter === 'all' || q.status === statusFilter)
+    return quotes.filter(q => statusFilter === 'all' || (statusFilter === 'chase' ? chase.has(q.id) : q.status === statusFilter))
       .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
   }
 
@@ -199,6 +205,7 @@ export default async function QuotationBuilderPage(container) {
 
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด (${quotes.length})</button>
+          ${chase.size || statusFilter === 'chase' ? `<button class="btn btn-sm ${statusFilter==='chase'?'btn-primary':'btn-secondary'} sf-btn" data-s="chase" title="ตกลงแล้วยังไม่จอง / ใกล้หมดอายุ / ส่งไปนานยังเงียบ / เพิ่งหมดอายุ">🔔 ต้องตาม (${chase.size})</button>` : ''}
           ${Object.entries(QT_STATUS).map(([k,v]) => { const n = quotes.filter(q => q.status === k).length; return n || statusFilter === k ? `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label} (${n})</button>` : '' }).join('')}
         </div>
 
