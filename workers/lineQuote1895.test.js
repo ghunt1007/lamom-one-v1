@@ -238,3 +238,22 @@ describe('v1.0.1977 name-first quote results', () => {
     expect(parseLineCommand('ใครยังคิดอยู่')).toMatchObject({ type: 'quote' })
   })
 })
+
+describe('v1.0.1982 LINE lost deal closes open quotes', () => {
+  it('closes matching open quotes + follow-ups', async () => {
+    mock({
+      customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0812345678'), stage: S('lead'), assignedTo: S('เอ') }]],
+      quotations: [['q1', { customerId: S('c1'), status: S('sent') }], ['q2', { phone: S('081-234-5678'), status: S('draft') }], ['q3', { customerId: S('c1'), status: S('rejected') }], ['q4', { customerId: S('zz'), status: S('sent') }]],
+      followups: [['f1', { sourceQuotationId: S('q1'), status: S('pending') }]],
+    })
+    const r = await say('วิภาซื้อที่อื่นแล้ว')
+    expect(r).toContain('เป็นเสียดีลแล้ว')
+    expect(r).toContain('ปิดใบเสนอราคาที่ค้างอยู่ให้ด้วย 2 ใบ')
+    const patched = calls.filter(c => c.method === 'PATCH').map(c => c.url.split('?')[0].split('/').slice(-2).join('/'))
+    expect(patched).toEqual(expect.arrayContaining(['customers/c1', 'quotations/q1', 'quotations/q2', 'followups/f1']))
+    expect(patched).not.toContain('quotations/q3')
+    const q1 = calls.find(c => c.method === 'PATCH' && c.url.includes('quotations/q1'))
+    expect(q1.body.fields.status.stringValue).toBe('rejected')
+    expect(q1.body.fields.rejectReason.stringValue).toBe('ไปซื้อที่อื่น/ยี่ห้ออื่น')
+  })
+})

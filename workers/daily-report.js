@@ -55,7 +55,7 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
-import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep } from '../src/utils/quoteResultCmd.js'
+import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep, guessLostReason } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -826,6 +826,8 @@ async function handleLineWebhook(request, env, cors) {
                 method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
               }).catch(() => null)
               reply = res?.ok ? `⬛ บันทึก ${custFullName(t.customer)} เป็นเสียดีลแล้ว (${cmd.reason})\nถ้าลูกค้ากลับมา กด "ยกเลิกเสียดีล" ในหน้าลูกค้าได้ครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+              // (v1.0.1982) ปิดใบเสนอที่ยังเปิดอยู่ของลูกค้าคนนี้ด้วย (เหตุผลเดียวกัน) — หน้าใบเสนอ/ยอดปิดได้ ตรงกับความจริง
+              if (res?.ok) { const n = await closeOpenQuotesForLost(env, accessToken, t.customer, cmd.reason).catch(() => 0); if (n) reply += `\n📄 ปิดใบเสนอราคาที่ค้างอยู่ให้ด้วย ${n} ใบ` }
             }
           } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
@@ -3928,6 +3930,28 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}`
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
+// (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
+export async function closeOpenQuotesForLost(env, accessToken, customer, reason) {
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+  const cp = ph(customer.phone)
+  const rows = await runQuery(env, accessToken, 'quotations', null, null, 1500, ['status', 'customerId', 'phone', 'bookingId', 'deleted']).catch(() => [])
+  const open = (rows || []).filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent', 'accepted'].includes(q.status) && ((customer.id && q.customerId === customer.id) || (cp && ph(q.phone) === cp)))
+  if (!open.length) return 0
+  const today = todayBangkok()
+  const f = { ...quoteRejectPatch(guessLostReason(reason), String(reason || '').slice(0, 200), today), resultVia: 'line-lost' }
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const patch = async (col, id, x) => {
+    const q = [...Object.keys(x).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+    const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(x).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    return !!res?.ok
+  }
+  const done = (await Promise.all(open.map(q => patch('quotations', q.id, f)))).filter(Boolean).length
+  const ids = new Set(open.map(q => q.id))
+  const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
+  await Promise.all((fus || []).filter(x => x && ids.has(x.sourceQuotationId)).map(x => patch('followups', x.id, { status: 'done', result: 'ลูกค้าไม่ซื้อ (บันทึกเสียดีล)' })))
+  return done
+}
+
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
