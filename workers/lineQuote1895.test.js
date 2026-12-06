@@ -71,6 +71,7 @@ describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา
     mock(data)
     const r = await say('ใบเสนอ วิภา ไม่เอา ไปออก BYD', 'SELLER')
     expect(r).toContain('เหตุผล: ไปซื้อที่อื่น/ยี่ห้ออื่น')
+    expect(r).toContain('💡 ลูกค้าซื้อที่อื่นแล้ว ปิดลูกค้า พิมพ์: เสียดีล วิภา ซื้อที่อื่น') // v1.0.1934
     expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1')).body.fields.rejectReason.stringValue).toBe('ไปซื้อที่อื่น/ยี่ห้ออื่น')
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/f1'))).toBe(true)
   })
@@ -103,5 +104,14 @@ describe('LINE ใบเสนอ <ชื่อ> ส่งแล้ว → น�
     expect(f.body.fields.salesperson.stringValue).toBe('เอ')
     expect(f.body.fields.purpose.stringValue).toBe('ติดตามใบเสนอราคา')
     expect(f.body.fields.customerId.stringValue).toBe('c1')
+  })
+})
+
+import { rejectNextStep } from '../src/utils/quoteResultCmd.js'
+describe('rejectNextStep (v1.0.1934)', () => {
+  it('per reason', () => {
+    expect(rejectNextStep('ราคาสูงไป', 'วิภา', 'S07 (2024)')).toBe('💡 ยังพอช่วยได้ — ขอส่วนลดเพิ่ม พิมพ์: ขอส่วนลด วิภา S07 <ยอด>')
+    expect(rejectNextStep('ยังไม่พร้อมซื้อ', 'วิภา')).toContain('นัด วิภา 30วัน')
+    expect(rejectNextStep('อื่นๆ', 'วิภา')).toBe('')
   })
 })

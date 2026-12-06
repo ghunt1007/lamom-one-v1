@@ -41,4 +41,16 @@ export function pickQuoteForResult(rows = [], q = '') {
     .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
 }
 
+// (v1.0.1934) ลูกค้าไม่เอา → ขั้นต่อไปตามเหตุผล (คำสั่ง LINE ที่พิมพ์ต่อได้ทันที)
+export function rejectNextStep(reason = '', first = '', model = '') {
+  const n = String(first || '').trim() || '<ชื่อ>'
+  const m = String(model || '').replace(/\s*\(\d{4}\)\s*/g, ' ').trim()
+  if (reason === QUOTE_LOST_REASONS[0]) return `💡 ยังพอช่วยได้ — ขอส่วนลดเพิ่ม พิมพ์: ขอส่วนลด ${n} ${m || '<รุ่น>'} <ยอด>`
+  if (reason === QUOTE_LOST_REASONS[1]) return `💡 ลูกค้าซื้อที่อื่นแล้ว ปิดลูกค้า พิมพ์: เสียดีล ${n} ซื้อที่อื่น`
+  if (reason === QUOTE_LOST_REASONS[2]) return `💡 ลองไฟแนนซ์อื่น/เพิ่มดาวน์ — หรือปิดลูกค้า พิมพ์: เสียดีล ${n} ไฟแนนซ์ไม่ผ่าน`
+  if (reason === QUOTE_LOST_REASONS[3]) return `💡 นัดถามใหม่อีกเดือน พิมพ์: นัด ${n} 30วัน`
+  if (reason === QUOTE_LOST_REASONS[4]) return `💡 นัดโทรอีกครั้ง พิมพ์: นัด ${n} 3วัน`
+  return ''
+}
+
 export const QUOTE_RESULT_HELP = '📄 ตอบผลใบเสนอราคา:\n• ใบเสนอ <ชื่อลูกค้า> ตกลง\n• ใบเสนอ <ชื่อลูกค้า> ไม่เอา ราคาสูง\n• ใบเสนอ <ชื่อลูกค้า> ส่งแล้ว\n• ใบเสนอ <ชื่อลูกค้า> ต่ออายุ (อีก 30 วัน)\n• ใบเสนอ <ชื่อลูกค้า> ข้อความ (ขอข้อความส่งลูกค้าอีกรอบ)'

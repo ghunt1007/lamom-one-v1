@@ -55,7 +55,7 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
-import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
+import { parseQuoteResult, pickQuoteForResult, rejectNextStep } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -3894,7 +3894,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
-  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, cmd.act === 'show' ? null : ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'companyId', 'deleted']).catch(() => [])
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, cmd.act === 'show' ? null : ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
   const hits = pickQuoteForResult(mine, cmd.q)
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
@@ -3925,7 +3925,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: cmd.act === 'accept' ? 'ลูกค้าตกลงตามใบเสนอราคา' : 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
   }
   if (cmd.act === 'reject') {
-    return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\n💡 ระบบจะไม่เตือนตามใบนี้อีก`
+    return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\nระบบจะไม่เตือนตามใบนี้อีก${(s => s ? '\n' + s : '')(rejectNextStep(fields.rejectReason, String(r.customerName || cmd.q).trim().split(/\s+/)[0], r.model || ''))}`
   }
   if (cmd.act === 'extend') return `✅ ต่ออายุใบเสนอราคาแล้ว: ${label(r)}\nใช้ได้ถึง ${formatThaiDate(plus30)}`
   if (cmd.act === 'accept') return `🎉 ลูกค้าตกลงแล้ว: ${label(r)}\n📝 ทำใบจองต่อได้ทันที (ดึงข้อมูลจากใบเสนอราคาให้ ไม่ต้องกรอกซ้ำ)` + appPageLine(env, '/crm/bookings?fromQuote=' + encodeURIComponent(r.id), 'ทำใบจอง')
