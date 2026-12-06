@@ -1,3 +1,4 @@
+import { greetFirst } from './greetName.js'
 // (v1.0.1265) แจ้งลูกค้าทาง LINE เมื่องานซ่อม/เช็กระยะ (ใบงาน job_cards) เปลี่ยนเป็น "เสร็จแล้ว" — รถพร้อมรับ
 // เปิดสวิตช์ inbox_auto.jobReadyLine ก่อน (ปิดไว้เป็นค่าเริ่มต้น) · ทำงาน 08:00–19:59 น. (cron ทุก 10 นาที)
 // เฉพาะใบงานที่แก้ล่าสุดภายใน 3 ชั่วโมง (กันส่งย้อนหลังใบงานเก่าทั้งหมดตอนเพิ่งเปิดสวิตช์)
@@ -8,7 +9,7 @@ export const JOB_READY_WINDOW_MS = 3 * 3600e3
 export const JOB_READY_MAX = 30
 const UID = /^U[0-9a-f]{10,40}$/i
 const digits = s => String(s || '').replace(/\D/g, '').replace(/^66/, '0')
-const first = n => { const w = String(n || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]; return w && !/^ลูกค้า/.test(w) ? w : '' }
+const first = greetFirst
 
 export const JOB_READY_FIELDS = ['status', 'custName', 'phone', 'customerId', 'brand', 'model', 'plate', 'jobNo', 'updatedAt', 'lineReadySent', 'deleted']
 export const JOB_READY_CUSTOMER_FIELDS = ['firstName', 'phone', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'deleted']

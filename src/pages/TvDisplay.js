@@ -14,6 +14,7 @@ import { formatCurrency, todayBangkok, toDateStr } from '../utils/format.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { escHtml } from '../utils/escape.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../utils/format.js'
+import { stripTitle } from '../../workers/greetName.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
 const TH_DAYS = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์']
@@ -367,8 +368,8 @@ export default async function TvDisplayPage(container) {
       const name = b.custName || 'ลูกค้า'
       const car = carOf(b) || 'รถยนต์'
       const sales = b.salesName || ''
-      if (b.status === 'ส่งมอบแล้ว') return `🎉 คุณ${sales || '-'} ส่งมอบ ${car} ให้คุณ${name} แล้ว!`
-      return `📝 คุณ${name} จอง ${car}${sales ? ' — ดูแลโดยคุณ' + sales : ''}`
+      if (b.status === 'ส่งมอบแล้ว') return `🎉 คุณ${sales || '-'} ส่งมอบ ${car} ให้คุณ${stripTitle(name)} แล้ว!`
+      return `📝 คุณ${stripTitle(name)} จอง ${car}${sales ? ' — ดูแลโดยคุณ' + sales : ''}`
     })
     if (!tickerItems.length) tickerItems = ['📣 ยังไม่มีกิจกรรมล่าสุดในระบบ']
     tickerIdx = 0

@@ -1,3 +1,4 @@
+import { greetFirst } from './greetName.js'
 // (v1.0.1260) เตือนลูกค้าทาง LINE เมื่อรถใกล้ถึงกำหนดเข้าศูนย์ (รายการในหน้า "แจ้งเตือนเช็คระยะ" — service_reminders)
 // ส่งล่วงหน้าไม่เกิน 7 วันก่อนวันครบกำหนด (และวันครบกำหนดเอง) เฉพาะรายการที่ยังไม่จองคิว
 // จับคู่ลูกค้าด้วยเบอร์โทร → ต้องผูก LINE แล้ว ไม่เลิกรับ/ไม่บล็อก · เปิดสวิตช์ inbox_auto.serviceDueLine ก่อน (ปิดไว้เป็นค่าเริ่มต้น)
@@ -9,7 +10,7 @@ const UID = /^U[0-9a-f]{10,40}$/i
 const digits = s => String(s || '').replace(/\D/g, '').replace(/^66/, '0')
 const day = v => String(v || '').slice(0, 10)
 const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
-const first = n => { const w = String(n || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]; return w && !/^ลูกค้า/.test(w) ? w : '' }
+const first = greetFirst
 const dayNum = iso => { const [y, m, d] = String(iso).split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5 }
 
 export const DUE_REMINDER_FIELDS = ['customer', 'phone', 'plate', 'model', 'type', 'detail', 'dueDate', 'booked', 'lineDueSent', 'deleted']

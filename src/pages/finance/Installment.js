@@ -11,6 +11,7 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 // เดิม status ในระบบเขียนแค่ 'current'/'completed' เท่านั้น ไม่มีจุดไหนเขียน 'overdue' เลยแม้แต่ครั้งเดียว
 // (รวมถึงฟิลด์ overdue ที่นับจำนวนวันก็ไม่เคยถูกคำนวณใหม่เลย ค้างที่ 0 ตลอดตั้งแต่สร้างสัญญา) ทำให้แท็บ
@@ -167,7 +168,7 @@ export default async function InstallmentPage(container) {
       )
       if (p.phone) {
         try {
-          const ch = await sendToCustomer(p.phone, `LAMOM แจ้งคุณ${p.customer}: ค้างชำระค่างวด ${p.model} มา ${deriveOverdueDays(p)} วัน กรุณาชำระ ${(p.monthly||0).toLocaleString()} บาทโดยเร็ว`, await loadContactPrefs()) // (v1.0.1357) ผูก LINE แล้ว = LINE
+          const ch = await sendToCustomer(p.phone, `LAMOM แจ้งคุณ${stripTitle(p.customer)}: ค้างชำระค่างวด ${p.model} มา ${deriveOverdueDays(p)} วัน กรุณาชำระ ${(p.monthly||0).toLocaleString()} บาทโดยเร็ว`, await loadContactPrefs()) // (v1.0.1357) ผูก LINE แล้ว = LINE
           showToast('📱 ส่ง ' + ch + ' ทวงถาม ' + p.customer + ' แล้ว', 'success')
         } catch { showToast('⚠️ ส่งข้อความให้ ' + p.customer + ' ไม่สำเร็จ', 'error') }
       } else {
@@ -217,7 +218,7 @@ export default async function InstallmentPage(container) {
       const prefs = await loadContactPrefs()
       for (const p of withPhone) {
         try {
-          await sendToCustomer(p.phone, `LAMOM แจ้งคุณ${p.customer}: ค้างชำระค่างวด ${p.model} มา ${deriveOverdueDays(p)} วัน กรุณาชำระ ${(p.monthly||0).toLocaleString()} บาทโดยเร็ว`, prefs)
+          await sendToCustomer(p.phone, `LAMOM แจ้งคุณ${stripTitle(p.customer)}: ค้างชำระค่างวด ${p.model} มา ${deriveOverdueDays(p)} วัน กรุณาชำระ ${(p.monthly||0).toLocaleString()} บาทโดยเร็ว`, prefs)
           sent++
         } catch {}
       }

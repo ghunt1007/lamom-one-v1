@@ -3,6 +3,7 @@
 import { carLabel } from './carLabel.js'
 import { formatDate } from './format.js'
 import { docHeader, docFooter, esc, printDocument } from './print.js'
+import { stripTitle } from '../../workers/greetName.js'
 
 const m0 = n => Math.round(Number(n) || 0).toLocaleString('th-TH')
 
@@ -20,7 +21,7 @@ export function vehicleQuoteHtml(q = {}, accessories = []) {
   const kv = (a, b) => '<tr><td class="lbl">' + a + '</td><td class="val">' + esc(b == null || b === '' ? '-' : b) + '</td></tr>'
   const fin = q.monthlyPayment > 0 && q.term
   return '<div class="doc">' + docHeader('ใบเสนอราคา', q.quoteNo || '') +
-    '<table class="kv"><tbody>' + kv('เรียน', q.customerName ? 'คุณ' + String(q.customerName).trim().replace(/^คุณ\s*/, '') : 'ลูกค้า') + kv('รถที่เสนอ', car + (q.color ? ' · สี' + q.color : '')) +
+    '<table class="kv"><tbody>' + kv('เรียน', q.customerName ? 'คุณ' + stripTitle(q.customerName) : 'ลูกค้า') + kv('รถที่เสนอ', car + (q.color ? ' · สี' + q.color : '')) +
       kv('วันที่เสนอ', q.createdDate ? formatDate(q.createdDate) : '') + kv('ราคานี้ใช้ได้ถึง', q.validUntil ? formatDate(q.validUntil) : '') + '</tbody></table>' +
     '<table class="grid"><thead><tr><th>รายการ</th><th class="num">จำนวนเงิน (บาท)</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
     (free.length ? '<div class="note-box">🎁 ของแถม: ' + free.map(a => esc(a.name)).join(', ') + '</div>' : '') +

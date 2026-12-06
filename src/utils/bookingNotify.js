@@ -1,4 +1,5 @@
 import { dmy as fmtDMY, hm as fmtHM } from './format.js'
+import { greetFirst } from '../../workers/greetName.js'
 // ข้อความแจ้งความคืบหน้าให้ลูกค้า (ส่งทาง LINE) เมื่อเปลี่ยนสถานะใบจอง — เซลส์อ่าน/แก้แล้วคัดลอกไปส่งเอง
 // ลูกค้ามักโทรถามว่า "รถถึงไหนแล้ว" แจ้งก่อนทุกครั้งที่สถานะขยับช่วยลดสายถามและสร้างความประทับใจ
 const fmtDate = s => {
@@ -7,7 +8,7 @@ const fmtDate = s => {
 }
 
 export function customerStatusMessage(b, status) {
-  const first = String(b.custName || '').trim().split(/\s+/)[0]
+  const first = greetFirst(b.custName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ') || 'รถ'
   const sales = b.salesName ? `\n${b.salesName} (เซลส์ผู้ดูแล)` : ''
@@ -36,7 +37,7 @@ export function customerStatusMessage(b, status) {
 // ข้อความทักลูกค้าที่เสียดีลไปแล้ว 30 วัน+ ตามเหตุผลเดิม (หัวข้อ "ลองติดต่อใหม่" ในงานของฉันวันนี้)
 // reasonKey มาจาก classifyLostReason() — ไม่ใส่ราคา/โปรที่ไม่รู้จริง ชวนคุยกลับเฉยๆ
 export function revisitMessage(c, reasonKey) {
-  const first = String(c.firstName || c.name || '').trim().split(/\s+/)[0]
+  const first = greetFirst(c.firstName || c.name)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const car = c.interestedModel ? ` ${c.interestedModel}` : ''
   switch (reasonKey) {
@@ -55,7 +56,7 @@ export function revisitMessage(c, reasonKey) {
 
 // ขอบคุณหลังทดลองขับ (ส่ง LINE วันเดียวกัน) — ข้อความต่างกันตามผล: สนใจมาก/อาจจะ/ไม่สนใจ/จองแล้ว
 export function testDriveThanks(t, result) {
-  const first = String(t.customerName || '').trim().split(/\s+/)[0]
+  const first = greetFirst(t.customerName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const car = String(t.model || '').trim() || 'รถ'
   const sales = t.staff ? `\n${t.staff} (เซลส์ผู้ดูแล)` : ''
@@ -73,7 +74,7 @@ export function testDriveThanks(t, result) {
 
 // Lead ทักมาทางแชท (ยังไม่มีเบอร์) → ข้อความตอบครั้งแรก: ขอบคุณ + ขอเบอร์ + ชวนทดลองขับ
 export function firstReplyMessage(c, me = '') {
-  const first = String(c.firstName || '').trim().split(/\s+/)[0]
+  const first = greetFirst(c.firstName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const who = me ? ` ผม${me}` : ''
   const car = String(c.interestedModel || '').trim()

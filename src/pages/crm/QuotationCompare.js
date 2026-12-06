@@ -13,6 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 
 export default async function QuotationComparePage(container) {
@@ -36,7 +37,7 @@ export default async function QuotationComparePage(container) {
   }
 
   function compareText(chosen, name) {
-    return [`ใบเปรียบเทียบรุ่นรถสำหรับคุณ${name}`,
+    return [`ใบเปรียบเทียบรุ่นรถสำหรับคุณ${stripTitle(name)}`,
       ...chosen.map(v => `🚗 ${vehicleLabel(v)}\n   ราคา ${formatCurrency(net(v))}${discount > 0 ? ` (หักส่วนลด ${formatCurrency(discount)})` : ''}\n   ดาวน์ ${downPct}% ${formatCurrency(Math.round(net(v) * downPct / 100))} · ผ่อน ${term} งวด ประมาณ ${formatCurrency(monthly(Math.round(net(v) * (1 - downPct / 100))))}/เดือน`),
       `(ค่างวดเป็นการประมาณ ดอกเบี้ย ${FLAT_RATE}% ต่อปี ยืนยันกับไฟแนนซ์อีกครั้ง)`].join('\n')
   }

@@ -1,3 +1,4 @@
+import { greetFirst } from '../../workers/greetName.js'
 // (v1.0.1380) ต่ออายุประกัน — สถานะคำนวณจากวันหมดอายุจริง (เดิมใช้ค่าที่บันทึกไว้ตอนเพิ่ม = "ต่อแล้ว" ตลอดไป
 // กรมธรรม์ใกล้หมด/หมดแล้วจึงไม่เคยขึ้นเตือน) · ยกเลิก = ยกเลิกเสมอ
 export const RENEW_WARN_DAYS = 60
@@ -19,7 +20,7 @@ export function renewalStatus(p, today) {
 
 const TYPE_TH = { class1: 'ชั้น 1', class2: 'ชั้น 2', class2plus: 'ชั้น 2+', class3: 'ชั้น 3', class3plus: 'ชั้น 3+', compulsory: 'พ.ร.บ.' }
 const dmyTh = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`
-const firstName = n => { const w = String(n || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]; return w && !/^ลูกค้า/.test(w) ? w : '' }
+const firstName = greetFirst
 
 // ข้อความแจ้งลูกค้าว่าประกันใกล้หมด/หมดแล้ว — พนักงานกดส่งเอง
 export function renewalNoticeText(p, today) {

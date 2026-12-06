@@ -23,6 +23,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { copyText } from '../../utils/copyText.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 export default async function InsuranceComparePage(container) {
   const myGen = container.__routerGen
@@ -152,7 +153,7 @@ export default async function InsuranceComparePage(container) {
           const channel = document.getElementById('ins-channel')?.value || 'LINE'
           if (!custName) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
           const phone = document.getElementById('ins-phone')?.value?.trim() || ''
-          const txt = `เรียนคุณ${custName}\nใบเสนอประกันรถ ${vehicleLabel(vehicle)}\nบริษัท ${name} · เบี้ยประมาณการ ${formatCurrency(est.premium)}\n(ราคาจริงตามที่บริษัทประกันยืนยัน)`
+          const txt = `เรียนคุณ${stripTitle(custName)}\nใบเสนอประกันรถ ${vehicleLabel(vehicle)}\nบริษัท ${name} · เบี้ยประมาณการ ${formatCurrency(est.premium)}\n(ราคาจริงตามที่บริษัทประกันยืนยัน)`
           try {
             // (v1.0.1363) เลือก LINE + ใส่เบอร์ที่ลูกค้าผูก LINE กับร้านแล้ว = ส่งเข้า LINE ให้เลย ไม่ต้องคัดลอกไปวาง
             let pushed = false
@@ -167,9 +168,9 @@ export default async function InsuranceComparePage(container) {
               premium: est.premium, custName, ...(phone ? { phone } : {}), channel, status: 'sent', sentAt: new Date().toISOString(),
               ...(pushed ? { linePushed: true } : {}),
             })
-            if (pushed) showToast(`💾 บันทึกใบเสนอแล้ว · 💚 ส่งเข้า LINE ของคุณ${custName} แล้ว`, 'success')
+            if (pushed) showToast(`💾 บันทึกใบเสนอแล้ว · 💚 ส่งเข้า LINE ของคุณ${stripTitle(custName)} แล้ว`, 'success')
             else await copyText(txt,
-              `💾 บันทึกใบเสนอแล้ว · คัดลอกข้อความให้แล้ว วางส่ง${channel === 'พิมพ์เอกสาร' ? '' : 'ทาง ' + channel} ให้คุณ${custName} ได้เลย`)
+              `💾 บันทึกใบเสนอแล้ว · คัดลอกข้อความให้แล้ว วางส่ง${channel === 'พิมพ์เอกสาร' ? '' : 'ทาง ' + channel} ให้คุณ${stripTitle(custName)} ได้เลย`)
           } catch {
             showToast('❗ บันทึกใบเสนอไม่สำเร็จ', 'error')
             return false

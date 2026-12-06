@@ -9,6 +9,7 @@
 //
 // ทุกฟังก์ชันรับ fetchImpl เพื่อเทสได้โดยไม่ยิงจริง
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
+import { greetFirst } from './greetName.js'
 
 const fsBase = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
 async function call(fetchImpl, url, init) { try { return await fetchImpl(url, init) } catch { return null } }
@@ -70,7 +71,7 @@ export function codeFresh(doc, nowMs = Date.now()) {
 }
 
 export function linkedReply({ name = '', statusText = '' } = {}) {
-  const first = String(name || '').trim().split(/\s+/)[0]
+  const first = greetFirst(name)
   return [
     `✅ ผูก LINE เรียบร้อยแล้วครับ${first ? ` คุณ${first}` : ''} 🙏`,
     'ต่อจากนี้เราจะแจ้งความคืบหน้ารถ นัดหมาย และเรื่องสำคัญให้ทาง LINE นี้',
