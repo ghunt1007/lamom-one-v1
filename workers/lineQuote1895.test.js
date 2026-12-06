@@ -165,3 +165,16 @@ describe('ใบเสนอ <ชื่อ> เฉยๆ → ใบของล�
     expect(r).toContain('ตอบผล: ใบเสนอ วิภา ตกลง / ไม่เอา / ยังคิดอยู่')
   })
 })
+
+describe('พิมพ์ผลใบเสนอแบบพูด (v1.0.1962)', () => {
+  it('parses', () => {
+    expect(parseQuoteResult('ใบเสนอ วิภา ตกลงแล้ว')).toMatchObject({ act: 'accept', q: 'วิภา' })
+    expect(parseQuoteResult('ใบเสนอ วิภา ลูกค้าไม่เอา แพง')).toMatchObject({ act: 'reject', reason: 'ราคาสูงไป' })
+    expect(parseQuoteResult('ใบเสนอ วิภา ส่งแล้วครับ')).toMatchObject({ act: 'sent' })
+    expect(parseQuoteResult('ใบเสนอ วิภา ไม่เอา ไปซื้อ BYD ครับ')).toMatchObject({ act: 'reject', note: 'ไปซื้อ BYD' })
+    expect(parseQuoteResult('ส่งใบเสนอ วิภา แล้ว')).toMatchObject({ act: 'sent', q: 'วิภา' })
+    expect(parseQuoteResult('ส่งใบเสนอให้คุณวิภาเรียบร้อยแล้ว')).toMatchObject({ act: 'sent', q: 'วิภา' })
+    expect(parseQuoteResult('ส่งใบเสนอราคาแล้ว')).toBe(null)
+    expect(parseQuoteResult('ส่งใบเสนอให้ลูกค้าแล้ว')).toBe(null)
+  })
+})
