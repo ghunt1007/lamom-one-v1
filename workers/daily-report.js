@@ -86,6 +86,7 @@ import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAn
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
+import { parseCallDone } from './callDoneCmd.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -801,12 +802,19 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'companyId', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
-          const t = pickTouchTarget(mine, cmd.q)
+          let t = pickTouchTarget(mine, cmd.q)
+          // "ทักแล้ว วิภา ส่งรูปให้" — คำที่สองไม่ใช่นามสกุล → ใช้คำแรกเป็นชื่อ ที่เหลือเป็นโน้ต
+          if (!t.customer && /\s/.test(cmd.q) && !matchCustomers(mine, cmd.q).length) {
+            const [a, ...b] = cmd.q.split(/\s+/); const t2 = pickTouchTarget(mine, a)
+            if (t2.customer) { t = t2; cmd.note = [b.join(' '), cmd.note].filter(Boolean).join(' '); cmd.q = a }
+          }
           if (t.customer) {
             const ok = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
-            reply = ok ? `✅ บันทึกว่าติดต่อ ${custFullName(t.customer)} แล้วครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+            reply = !ok ? '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+              : (cmd.note || cmd.model || cmd.when) ? await lineCallResult(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
+              : `✅ บันทึกว่าติดต่อ ${custFullName(t.customer)} แล้วครับ\n💡 ครั้งหน้าพิมพ์ผลต่อท้ายได้: "โทรแล้ว ${String(t.customer.firstName || cmd.q).split(/\s+/)[0]} สนใจ S07 นัดพรุ่งนี้ บ่าย 2"`
           } else reply = t.reply
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -1899,8 +1907,8 @@ export function parseLineCommand(text) {
   { const na = parseNoAnswer(t); if (na) return { type: 'noanswer', ...na } }
   // (v1.0.1997) "วิภาสนใจ S07" → อัปเดตรุ่นที่สนใจ
   { const it = parseInterest(t); if (it) return { type: 'interest', ...it } }
-  const tc = t.match(/^(?:โทรแล้ว|ติดต่อแล้ว|ทักแล้ว|called)\s+(.+)$/i)
-  if (tc && tc[1].trim().length >= 2) return { type: 'touch', q: tc[1].trim().slice(0, 40) }
+  // (v1.0.2024) ผลโทรในข้อความเดียว: "โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2" / "วิภาไม่ว่าง โทรใหม่พรุ่งนี้" / "คุยกับวิภาแล้ว รอโบนัส"
+  { const cd = parseCallDone(t); if (cd) return { type: 'touch', ...cd } }
   // เซลส์บันทึกเสียดีล: "เสียดีล 0812345678 ราคา" / "เสียดีล สมชาย ไฟแนนซ์ไม่ผ่าน" (คำแรก = ลูกค้า ที่เหลือ = เหตุผล)
   // (v1.0.1979) ชื่อขึ้นก่อน: "วิภาซื้อที่อื่นแล้ว" / "สมชายไปซื้อ BYD แล้ว" → บันทึกเสียดีล (เหตุผล = ซื้อที่อื่น/ยี่ห้อนั้น)
   { const lb = t.match(/^(?:ลูกค้า\s*)?(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ไป)?ซื้อ(?:รถ)?\s*(ที่อื่น|ร้านอื่น|ยี่ห้ออื่น|คันอื่น|(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?)\s*(?:ไป)?แล้ว$/i)
@@ -3749,7 +3757,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• โทรแล้ว สมชาย — บันทึกว่าติดต่อแล้ว · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ',
+  '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
@@ -4058,6 +4066,46 @@ export async function lineSetInterest(env, accessToken, c, model, staff) {
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+}
+
+// (v1.0.2024) ผลโทร: จดใน comm_logs · ปิดนัดติดตามที่ถึงกำหนดแล้ว (done + ผล) · รุ่นที่สนใจ · นัดครั้งถัดไป (วัน/เวลา)
+export async function lineCallResult(env, accessToken, c, cmd, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const now = new Date().toISOString(), today = todayBangkok()
+  const s = v => ({ stringValue: String(v ?? '') })
+  const name = custFullName(c), first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const note = String(cmd.note || '').trim()
+  const lines = [`✅ บันทึกผล${cmd.via === 'line' ? 'ทัก LINE' : 'โทร'} ${name} แล้วครับ${note ? `\n📝 ${note}` : ''}`]
+  await fetch(`${base}/comm_logs`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), type: s(cmd.via === 'line' ? 'line' : 'call'), note: s((note || 'ติดต่อแล้ว') + ' (บันทึกผ่าน LINE)'), createdBy: s(staff), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now } } }) }).catch(() => null)
+  const patch = (id, f) => fetch(`${base}/followups/${encodeURIComponent(id)}?${[...Object.keys(f).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).then(r => !!r?.ok).catch(() => false)
+  const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'time', 'deleted'], ['status', 'pending']).catch(() => []) || [])
+    .filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate)
+  // นัดที่ถึงกำหนดแล้ว (วันนี้/เลยมา) = โทรรอบนี้ทำแล้ว
+  let closed = 0
+  for (const f of fus.filter(f => String(f.dueDate).slice(0, 10) <= today)) if (await patch(f.id, { status: s('done'), result: s(note || 'ติดต่อแล้ว (LINE)'), updatedAt: { timestampValue: now } })) closed++
+  if (closed) lines.push(`☑️ ปิดนัดติดตามที่ถึงกำหนด ${closed} รายการ`)
+  if (cmd.model) {
+    const model = findModels(cmd.model, await lineCatalog(env, accessToken))[0]
+    if (model) lines.push((await lineSetInterest(env, accessToken, c, model, staff)).split('\n')[0].replace(/ แล้วครับ$/, ''))
+    else lines.push(`🔍 ไม่พบรุ่น "${cmd.model}" — ตั้งทีหลังได้: ${first}สนใจ S07`)
+  }
+  let due = null
+  if (cmd.when) {
+    const n = String(cmd.when).match(/^อีก(\d{1,2})วัน$/)
+    if (n) { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n[1])); due = d.toISOString().slice(0, 10) }
+    else due = parseThaiDue(cmd.when, today)
+  }
+  const time = extractThaiTime(note.replace(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/g, ' '))?.time || ''
+  if (due) {
+    const later = fus.filter(f => String(f.dueDate).slice(0, 10) > today).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
+    let ok
+    if (later) ok = await patch(later.id, { dueDate: s(due), ...(time ? { time: s(time) } : {}), note: s(note.slice(0, 200)), updatedAt: { timestampValue: now } })
+    else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: s(note.slice(0, 200) || 'นัดผ่าน LINE') } }) }).catch(() => null))?.ok
+    lines.push(ok ? `📅 นัดครั้งถัดไป ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''}` : '⚠️ ลงนัดถัดไปไม่สำเร็จ — พิมพ์: นัด' + first + ' ' + cmd.when)
+  } else if (cmd.when) lines.push(`⚠️ อ่านวันนัด "${cmd.when}" ไม่ออก — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
+  else if (!fus.some(f => String(f.dueDate).slice(0, 10) > today)) lines.push(`💡 ยังไม่มีนัดครั้งถัดไป — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
+  return lines.join('\n')
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {

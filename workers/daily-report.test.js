@@ -923,8 +923,8 @@ describe('LINE webhook — เซลส์ค้นหาลูกค้า', ()
 
 describe('LINE "โทรแล้ว" — บันทึกว่าติดต่อลูกค้าแล้ว', () => {
   it('parse คำสั่ง', () => {
-    expect(parseLineCommand('โทรแล้ว 0812345678')).toEqual({ type: 'touch', q: '0812345678' })
-    expect(parseLineCommand('ติดต่อแล้ว สมชาย')).toEqual({ type: 'touch', q: 'สมชาย' })
+    expect(parseLineCommand('โทรแล้ว 0812345678')).toMatchObject({ type: 'touch', q: '0812345678' })
+    expect(parseLineCommand('ติดต่อแล้ว สมชาย')).toMatchObject({ type: 'touch', q: 'สมชาย' })
     expect(parseLineCommand('โทรแล้ว')).toEqual({ type: 'barehelp', kw: 'โทรแล้ว' })
   })
   it('ต้องเจอลูกค้ารายเดียว และ patch เฉพาะ field ที่ระบุ', async () => {
