@@ -24,3 +24,11 @@ describe('v1.0.1978 LINE sales phrasing', () => {
     expect(parseLineCommand('ลีดค้างไม่ได้โทร')).toMatchObject({ type: 'ops', kind: 'newcust' })
   })
 })
+
+describe('v1.0.1979 name-first lost deal', () => {
+  it('parses', () => {
+    expect(parseLineCommand('วิภาซื้อที่อื่นแล้ว')).toEqual({ type: 'lost', q: 'วิภา', reason: 'ซื้อที่อื่น' })
+    expect(parseLineCommand('สมชายไปซื้อ BYD แล้วครับ')).toEqual({ type: 'lost', q: 'สมชาย', reason: 'ซื้อ BYD' })
+    expect(parseLineCommand('ลูกค้าคนไหนซื้อที่อื่นแล้ว')).not.toMatchObject({ type: 'lost', q: 'คนไหน' })
+  })
+})

@@ -1813,6 +1813,9 @@ export function parseLineCommand(text) {
   const tc = t.match(/^(?:โทรแล้ว|ติดต่อแล้ว|ทักแล้ว|called)\s+(.+)$/i)
   if (tc && tc[1].trim().length >= 2) return { type: 'touch', q: tc[1].trim().slice(0, 40) }
   // เซลส์บันทึกเสียดีล: "เสียดีล 0812345678 ราคา" / "เสียดีล สมชาย ไฟแนนซ์ไม่ผ่าน" (คำแรก = ลูกค้า ที่เหลือ = เหตุผล)
+  // (v1.0.1979) ชื่อขึ้นก่อน: "วิภาซื้อที่อื่นแล้ว" / "สมชายไปซื้อ BYD แล้ว" → บันทึกเสียดีล (เหตุผล = ซื้อที่อื่น/ยี่ห้อนั้น)
+  { const lb = t.match(/^(?:ลูกค้า\s*)?(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ไป)?ซื้อ(?:รถ)?\s*(ที่อื่น|ร้านอื่น|ยี่ห้ออื่น|คันอื่น|(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?)\s*(?:ไป)?แล้ว$/i)
+    if (lb && !/^(?:ใคร|คนไหน|ไหน|ที่|ใบ|ทุก|มี|ยัง|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่|น้อง|คน|ทีม|เซลส์|ส่วนใหญ่|หลาย|กี่)/.test(lb[1])) return { type: 'lost', q: lb[1], reason: /ที่อื่น|ร้านอื่น|คันอื่น/.test(lb[2]) ? 'ซื้อที่อื่น' : `ซื้อ ${lb[2].trim()}` } }
   const lo = t.match(/^เสียดีล\s+(\S+)\s+(.+)$/)
   if (lo && lo[1].length >= 2) return { type: 'lost', q: lo[1].slice(0, 40), reason: lo[2].trim().replace(/^[-–—:]\s*/, '').slice(0, 200) }
   if (/^เสียดีล(?:\s+\S+)?$/.test(t)) return { type: 'lost', q: '', reason: '' }
@@ -3935,7 +3938,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
       const all = mine.filter(r => r && !r.deleted && ((qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk))))
       if (all.length && new Set(all.map(r => String(r.customerName || '').trim())).size === 1) return `${quoteStatusLine(all)}\nℹ️ ไม่มีใบที่ยังเปิดอยู่ — ออกใบใหม่พิมพ์: ออกใบเสนอ ${String(all[0].customerName || cmd.q).trim().split(/\s+/)[0]} <รุ่น>`
     }
-    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? '\nℹ️ ถ้าเป็นลีดที่ยังไม่มีใบเสนอ บันทึกผลในแอปหน้าลูกค้า หรือพิมพ์: จด ' + cmd.q + ' <ข้อความ>' : ''}`
+    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? (cmd.act === 'reject' ? `\nℹ️ ถ้าลูกค้ายังไม่มีใบเสนอและไม่ซื้อแล้ว พิมพ์: เสียดีล ${cmd.q} <เหตุผล>` : `\nℹ️ ถ้ายังไม่มีใบเสนอ พิมพ์: จด ${cmd.q} <ข้อความ>`) : ''}`
   }
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
