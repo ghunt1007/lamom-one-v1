@@ -26,3 +26,18 @@ describe('short sales questions (v1.0.1939)', () => {
     expect(r.text).toContain('นัด ก พรุ่งนี้')
   })
 })
+
+describe('LAMI ตัดคำลงท้าย (v1.0.1964)', () => {
+  it('td result note', () => {
+    expect(parseOpsSpec('ผลทดลองขับ วิภา สนใจมากค่ะ')).toMatchObject({ kind: 'tdresultcmd', result: 'interested', note: '' })
+    expect(parseOpsSpec('ใบเสนอ วิภา ยังคิดอยู่ครับ')).toMatchObject({ kind: 'quoteresultcmd', act: 'think' })
+  })
+})
+
+describe('LAMI ใบเสนอ <ชื่อ> (v1.0.1953)', () => {
+  it('name only → show', () => {
+    expect(parseOpsSpec('ใบเสนอ วิภา')).toMatchObject({ kind: 'quoteresultcmd', act: 'show', q: 'วิภา' })
+    expect(parseOpsSpec('ใบเสนอ ค้าง')?.kind).not.toBe('quoteresultcmd')
+    expect(parseOpsSpec('ใบเสนอ ราคา')?.kind).not.toBe('quoteresultcmd')
+  })
+})
