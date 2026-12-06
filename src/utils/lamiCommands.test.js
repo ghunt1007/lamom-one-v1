@@ -276,3 +276,12 @@ describe('LAMI temp/phone phrasing (v1.0.2064)', () => {
     expect(parseLamiCommand('เพิ่มเบอร์วิภา 0812345678', cs, '2026-12-07')[0]).toMatchObject({ kind: 'phone', phone: '0812345678' })
   })
 })
+
+describe('LAMI english shorthand (v1.0.2067)', () => {
+  it('cards', () => {
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'เอ' }]
+    expect(parseLamiCommand('fu วิภา พรุ่งนี้', cs, '2026-12-07')[0]?.kind).toBe('fu')
+    expect(parseLamiCommand('วิภา NA', cs, '2026-12-07')[0]?.kind).toBe('log')
+    expect(parseLamiCommand('TD วิภา พรุ่งนี้ 10:00', cs, '2026-12-07')[0]?.kind).toBe('td')
+  })
+})
