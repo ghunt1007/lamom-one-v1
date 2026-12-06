@@ -120,7 +120,7 @@ import { lineUsageCounts, lineUsageText } from './daily-report.js'
 describe('line usage (v1.0.1842)', () => {
   it('counts today via line', () => {
     const u = lineUsageCounts({ leads: [{ via: 'line', createdAt: '2026-12-05T20:00:00Z' }, { via: 'line', createdAt: '2026-12-04T10:00:00Z' }, { createdAt: '2026-12-05T20:00:00Z' }], testDrives: [{ via: 'line', createdAt: '2026-12-06T01:00:00Z' }], requests: [{ via: 'line', createdAt: '2026-12-06T02:00:00Z', deleted: true }] }, '2026-12-06')
-    expect(u).toEqual({ leads: 1, appts: 1, requests: 0 })
+    expect(u).toEqual({ leads: 1, appts: 1, requests: 0, updates: 0 })
     expect(lineUsageText(u)).toBe('📱 วันนี้ทีมทำงานผ่าน LINE: ลีดใหม่ 1 · ลงนัด 1')
     expect(lineUsageText({ leads: 0, appts: 0, requests: 0 })).toBe('')
   })
@@ -276,5 +276,12 @@ describe('LINE phrasing (v1.0.1876)', () => {
     expect(parseLineCommand('ใบจองของฉัน')).toEqual({ type: 'waitcar' })
     expect(parseLineCommand('รถลูกค้าฉันมาหรือยัง')).toEqual({ type: 'waitcar' })
     expect(parseLineCommand('ยกเลิกคำขอ ab12c')).toMatchObject({ type: 'reqcancel' })
+  })
+})
+describe('line usage updates (v1.0.1879)', () => {
+  it('counts result/arrival updates made today', () => {
+    const u = lineUsageCounts({ testDrives: [{ resultVia: 'line', resultAt: '2026-12-06T05:00:00Z', startedVia: 'line', startedAt: '2026-12-06T03:00:00Z' }, { resultVia: 'line', resultAt: '2026-12-01T05:00:00Z' }], appointments: [{ noshowVia: 'line', noshowAt: '2026-12-06T09:00:00Z' }] }, '2026-12-06')
+    expect(u.updates).toBe(3)
+    expect(lineUsageText(u)).toBe('📱 วันนี้ทีมทำงานผ่าน LINE: อัปเดตนัด/ผลลองขับ 3')
   })
 })
