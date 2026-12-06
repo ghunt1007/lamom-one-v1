@@ -4409,7 +4409,10 @@ export async function lineBareNameFind(env, accessToken, text, myName) {
   // ต้องตรงชื่อจริง/ชื่อเล่น/ชื่อ-สกุล (ไม่ใช่แค่มีคำนี้อยู่ข้างใน) กันคำทั่วไปไปเจอลูกค้า
   const hits = mine.filter(c => c && !c.deleted && [c.firstName, c.nickname, `${c.firstName || ''}${c.lastName || ''}`].some(n => n && k(n) === k(q)))
   if (!hits.length) return ''
-  return findCustomersText(hits, followups, q, todayBangkok()) + `\n💡 พิมพ์ต่อได้: "${q.split(/\s+/)[0]}ไม่รับสาย" · "นัด${q.split(/\s+/)[0]} พรุ่งนี้ บ่าย 2" · "ออกใบเสนอ ${q.split(/\s+/)[0]} <รุ่น>"`
+  // (v1.0.2039) เจอคนเดียว → โน้ตล่าสุด (รวมที่จดจาก LINE) เหมือน "หา วิภา"
+  let notes = ''
+  if (hits.length === 1) { const ns = await runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'staff', 'deleted'], ['customerId', hits[0].id]).catch(() => []); notes = lastNotesText(ns) || '' }
+  return findCustomersText(hits, followups, q, todayBangkok()) + (notes ? '\n' + notes : '') + `\n💡 พิมพ์ต่อได้: "${q.split(/\s+/)[0]}ไม่รับสาย" · "นัด${q.split(/\s+/)[0]} พรุ่งนี้ บ่าย 2" · "ออกใบเสนอ ${q.split(/\s+/)[0]} <รุ่น>"`
 }
 
 // (v1.0.2005) "เลื่อนนัด วิภา เสาร์นี้" ไม่มีนัดทดลองขับ/โชว์รูม → เลื่อนนัดติดตาม (โทร) ที่ค้างของลูกค้าคนนั้นแทน
