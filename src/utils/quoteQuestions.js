@@ -98,6 +98,13 @@ export function quotePageQuery(st, spec = { focus: 'all' }) {
 }
 
 // (v1.0.1075) งานวันนี้: ลูกค้ายอมรับแล้วแต่ยังไม่ทำใบจอง + ใบที่เปิดอยู่และหมดอายุภายใน 3 วัน (ไม่ซ้ำกัน)
+// (v1.0.1893) ใบที่ต้องตามในข้อความ 09:00 ของเซลส์: ตกลงแล้วยังไม่จอง · ใกล้หมดอายุ ≤3 วัน · ส่งแล้วเงียบ ≥5 วัน
+export function quoteFollowItems(quotes = [], today, { quietDays = 5 } = {}) {
+  const due = quoteDueToday(quotes, today)
+  const seen = new Set(due.map(q => q.id || q))
+  const quiet = quoteStats({ quotes, today }).waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
+  return [...due, ...quiet]
+}
 export function quoteDueToday(quotes = [], today, days = 3) {
   const st = quoteStats({ quotes, today })
   const book = st.toBook.map(q => ({ ...q, _why: 'book' }))
