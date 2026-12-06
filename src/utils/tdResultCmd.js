@@ -4,6 +4,13 @@ const TD_RESULT_WORDS = [['ไม่สนใจ', 'notinterested'], ['สนใ
 export const TD_RESULT_LABEL = { interested: '🔥 สนใจมาก', maybe: '🤔 อาจจะ', notinterested: '😐 ไม่สนใจ', booked: '📝 จองแล้ว!', no_show: '👻 ไม่มา' }
 export const TD_RESULT_HELP = '📝 บันทึกผลทดลองขับ พิมพ์ ชื่อ/เบอร์ลูกค้า + ผล (+ หมายเหตุ):\n• ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง\n• ผลทดลองขับ 0812345678 อาจจะ รอคุยภรรยา\nผล: สนใจมาก · อาจจะ · ไม่สนใจ · จองแล้ว · ไม่มา'
 export function parseTdResult(t = '') {
+  // (v1.0.1967) แบบพูด ชื่อขึ้นก่อน: "วิภา ทดลองขับแล้ว สนใจมาก ชอบช่วงล่าง" / "วิภาขับแล้วสนใจ"
+  const nf = String(t).trim().match(/^(?:คุณ\s*)?([^\s\d]{2,30}?|\d{9,10})\s*(?:ทดลองขับ|ลองขับ|ขับ)\s*(?:รถ)?\s*แล้ว\s*(\S.*)$/)
+  if (nf && !/^(?:ลูกค้า|ใคร|รถ|รุ่น|ยัง|คน|ทุกคน|เขา|เค้า|ผม|ฉัน|หนู|อัตรา)/.test(nf[1]) && !/กี่|ไหน|อะไร|ใคร|เยอะ|บ้าง|อัตรา|เปอร์เซ็น|%|สุด|ไหม|มั้ย|\?/.test(String(t))) {
+    const tail = nf[2].trim()
+    const w = TD_RESULT_WORDS.find(([k]) => tail.startsWith(k))
+    if (w) { const r = parseTdResult(`ผลทดลองขับ ${nf[1]} ${w[0]} ${tail.slice(w[0].length)}`.trim()); if (r && !r.bad) return r }
+  }
   const m = String(t).trim().match(/^(?:บันทึก)?ผล(?:การ)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)(?:\s+(.*))?$/i)
   if (!m) return null
   const tok = String(m[1] || '').replace(/^คุณ\s*/, '').trim().split(/\s+/).filter(Boolean)
