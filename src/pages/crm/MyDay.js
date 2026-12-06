@@ -465,7 +465,7 @@ export default async function MyDayPage(container) {
         ${section('📞', 'นัดติดตามวันนี้/เลยกำหนด', 'กด ✅ เมื่อติดต่อแล้ว', d.followups, f => line(
           `${escHtml(f.customerName || 'ลูกค้า')}${f.late > 0 ? ` <span class="badge badge-danger" style="font-size:0.62rem">เลย ${f.late} วัน</span>` : ''}${f.also?.length ? ` <span class="badge badge-secondary" style="font-size:0.62rem" title="ลูกค้าคนนี้มีนัดค้างอีก ${f.also.length} นัด — กดทำแล้วครั้งเดียวปิดทั้งหมด">+${f.also.length} นัด</span>` : ''}`,
           `${escHtml(f.purpose || '')}${f.vehicleModel ? ` · ${escHtml(f.vehicleModel)}` : ''}${ownerTag(f.salesperson)}`,
-          `${callBtn(f.phone, f.customerId)}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
+          `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
 
         ${(d.tdNoResult || []).length ? section('📝', 'ทดลองขับแล้วยังไม่บันทึกผล', 'บันทึกผลแล้วระบบนัดโทรตามให้ + รู้ว่าขับแล้วจองไหม', d.tdNoResult, t => line(
           `${escHtml(t.customerName || 'ลูกค้า')}`,
@@ -596,6 +596,8 @@ export default async function MyDayPage(container) {
     })
     container.querySelector('#md-bonus-more')?.addEventListener('click', () => navigate('/crm/programs'))
     container.querySelectorAll('[data-nav-ev]').forEach(b => b.addEventListener('click', () => navigate('/marketing/events')))
+    // (v1.0.1947) นัดตามใบเสนอราคา → เปิดใบนั้น (กดตกลง/ไม่เอาแล้วนัดนี้ปิดเอง)
+    container.querySelectorAll('[data-nav-qt]').forEach(b => b.addEventListener('click', () => navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.navQt))))
     container.querySelector('#md-nextmonth')?.addEventListener('click', e => navigate('/crm/programs?month=' + e.currentTarget.dataset.month))
     container.querySelector('#md-reload').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#md-speak')?.addEventListener('click', async e => {
