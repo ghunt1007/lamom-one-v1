@@ -3765,7 +3765,9 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const clash = all.find(x => x._col === r._col && x.id !== r.id && !x.deleted && x.date === due && x.time === time && !APPT_DONE.includes(x.status) && (r._col !== 'appointments' || normSalesName(owner(x)) === normSalesName(owner(r))))
   if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
   const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
-  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  // (v1.0.1890) + ข้อความยืนยันวันเวลาใหม่ แยกกล่องให้คัดลอกส่งลูกค้า
+  const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today)
+  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {
