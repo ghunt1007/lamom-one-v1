@@ -408,6 +408,18 @@ export async function loadOpsAnswer(q, customersPromise) {
       const qs = new URLSearchParams({ result: t.id, r: spec.result || '', s: spec.status || 'done', ...(spec.note ? { n: spec.note } : {}) })
       res = { n: 1, text: `📝 ${lbl(t)}\nผล: ${tr.TD_RESULT_LABEL[spec.result || spec.status]}${spec.note ? `\nหมายเหตุ: ${spec.note}` : ''}\nกด "✅ เปิดฟอร์มบันทึกผล" แล้วกดบันทึก — ระบบนัดโทรตามให้`, go: { path: '/crm/testdrive?' + qs.toString(), label: '✅ เปิดฟอร์มบันทึกผล' } }
     }
+  } else if (spec.kind === 'quoteresultcmd') {
+    const qr = await import('./quoteResultCmd.js')
+    const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
+    const lbl = q => `${q.customerName || 'ลูกค้า'}${q.vehicleLabel ? ` · ${String(q.vehicleLabel).trim()}` : ''}`
+    const ACT = { accept: '✓ ลูกค้ายอมรับ', reject: '✗ ลูกค้าไม่เอา', extend: '⏳ ต่ออายุ 30 วัน', sent: '📄 เปิดใบ' }
+    if (!hits.length) res = { n: 0, text: `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${spec.q}"` }
+    else if (new Set(hits.map(q => String(q.customerName || '').trim())).size > 1) res = { n: hits.length, text: ['พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)', ...hits.slice(0, 5).map(q => '• ' + lbl(q))].join('\n') }
+    else {
+      const q = hits[0]
+      const qs = new URLSearchParams({ open: q.id, ...(spec.act !== 'sent' ? { act: spec.act } : {}), ...(spec.reason ? { r: spec.reason } : {}), ...(spec.note ? { n: spec.note } : {}) })
+      res = { n: 1, text: `📄 ${lbl(q)}\n${ACT[spec.act]}${spec.reason ? ` · เหตุผล: ${spec.reason}` : ''}\nกดปุ่มด้านล่าง — ระบบเปิดใบนั้นและเลือกให้แล้ว${spec.act === 'reject' ? ' (กดยืนยันอีกครั้ง)' : ''}`, go: { path: '/crm/quotation?' + qs.toString(), label: ACT[spec.act] } }
+    }
   } else if (spec.kind === 'tdpending') {
     res = oq.tdPendingAnswer((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), { today })
   } else if (spec.kind === 'tdmodel') {
