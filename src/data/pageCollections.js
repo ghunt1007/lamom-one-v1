@@ -343,7 +343,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/lostdeals": [
   "bookings",
-  "customers"
+  "customers",
+  "quotations"
  ],
  "/analytics/reports": [
   "attendance",
