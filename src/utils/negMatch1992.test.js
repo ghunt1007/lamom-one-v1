@@ -47,3 +47,12 @@ describe('LAMI name + ร้อน (v1.0.2013)', () => {
     expect(parseLamiCommand('อากาศร้อน', cs, '2026-12-07')).toEqual([])
   })
 })
+
+describe('LAMI ไม่ว่าง/จะมาโชว์รูม (v1.0.2026)', async () => {
+  const { parseLamiCommand } = await import('./lamiCommands.js')
+  const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001' }]
+  it('follow-up cards', () => {
+    expect(parseLamiCommand('วิภาไม่ว่าง โทรใหม่พรุ่งนี้', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', dueDate: '2026-12-08', type: 'call' })
+    expect(parseLamiCommand('วิภาจะมาโชว์รูมพรุ่งนี้ 10 โมง', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', time: '10:00', type: 'visit' })
+  })
+})
