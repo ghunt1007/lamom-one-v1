@@ -2133,6 +2133,14 @@ export function parseLineCommand(text) {
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'stats', who: m[1], q: t }
     m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*งาน\s*ค้าง\s*(?:อะไร)?\s*(?:บ้าง)?\s*(?:ไหม|มั้ย)?$/)
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'tasks', who: m[1], q: t }
+    // (v1.0.2038) "งานของบี" / "บีเดือนนี้ได้กี่คัน" / "เทียบเซลส์"
+    m = t.match(/^งาน\s*(?:ค้าง)?\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/)
+    if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'tasks', who: m[1], q: t }
+    m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:เดือนนี้)?\s*(?:ได้|ปิดได้|ขายได้|จองได้|ส่งมอบได้)\s*กี่\s*คัน(?:แล้ว)?$/)
+    if (m && !NOTNAME.test(m[1]) && !/^(?:ใคร|ทีม|เรา)/.test(m[1])) return { type: 'sellerbrief', what: 'stats', who: m[1], q: t }
+    if (/^(?:เปรียบ)?เทียบ\s*(?:ยอด)?\s*(?:เซลส์|เซลล์|พนักงานขาย)(?:ทุกคน)?$/.test(t)) return { type: 'board' }
+    { const w = t.match(/^(ฉัน|ผม|หนู|ทีม|เรา|ร้าน|ใคร)\s*(?:เดือนนี้)?\s*(?:ได้|ปิดได้|ขายได้|จองได้)\s*กี่\s*คัน(?:แล้ว)?$/)
+      if (w) return /^(?:ฉัน|ผม|หนู)$/.test(w[1]) ? { type: 'mystats' } : /^ใคร$/.test(w[1]) ? { type: 'board' } : { type: 'ops', kind: 'bookday', spec: { day: 'month' }, q: t } }
     m = t.match(/^ลูกค้า\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:กี่\s*คน|ใคร\s*บ้าง)?$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*ลูกค้า\s*(?:hot|ร้อน)?\s*(?:กี่\s*คน|ใคร\s*บ้าง|เท่าไหร่|เท่าไร)?$/i)
     if (m && !NOTNAME.test(m[1])) return { type: 'ops', kind: 'mycust', spec: { who: m[1] }, q: t }
   }
