@@ -1,0 +1,28 @@
+import { describe, it, expect } from 'vitest'
+import { parseOpsSpec, wakeAnswer, noFollowupAnswer } from './opsQuestions.js'
+import { parseLineCommand } from '../../workers/daily-report.js'
+
+describe('short sales questions (v1.0.1939)', () => {
+  it('parse', () => {
+    expect(parseOpsSpec('ลูกค้าเงียบ')).toMatchObject({ kind: 'stale', silent: true })
+    expect(parseOpsSpec('ปลุกลีดเก่า')).toEqual({ kind: 'wake' })
+    expect(parseOpsSpec('ลีดเก่าที่ควรทัก')).toEqual({ kind: 'wake' })
+    expect(parseOpsSpec('ลูกค้าที่ยังไม่มีนัด')).toEqual({ kind: 'nofu' })
+    expect(parseOpsSpec('ใครยังไม่มีนัดติดตาม')).toEqual({ kind: 'nofu' })
+    expect(parseOpsSpec('ใครยังไม่ได้ทดลองขับ')).toMatchObject({ kind: 'notd' })
+    for (const q of ['ลูกค้าเงียบ', 'ปลุกลีดเก่า', 'ลูกค้าที่ยังไม่มีนัด']) expect(parseLineCommand(q).type).toBe('ops')
+  })
+  it('answers', () => {
+    const today = '2026-12-06'
+    const cs = [
+      { id: 'a', firstName: 'ก', stage: 'lead', temperature: 'hot', phone: '0811111111', lastContactAt: '2026-10-01' },
+      { id: 'b', firstName: 'ข', stage: 'pp', phone: '0822222222', lastContactAt: '2026-12-01' },
+      { id: 'c', firstName: 'ค', stage: 'pp', isLost: true },
+    ]
+    expect(wakeAnswer(cs, { today }).text).toContain('• ก · เงียบ 66 วัน · 📞 โทร')
+    const r = noFollowupAnswer(cs, [{ customerId: 'b', status: 'pending' }], { today })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('• ก 🔥')
+    expect(r.text).toContain('นัด ก พรุ่งนี้')
+  })
+})

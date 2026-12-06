@@ -9,6 +9,7 @@ import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate, ymdBangkok } from './format.js'
 import { tdNeedQuote } from './quoteQuestions.js'
 import { approvedNoQuote } from './quoteLineCmd.js'
+import { pickWakeLeads } from './wakeLeads.js'
 import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
@@ -84,6 +85,10 @@ export function parseOpsSpec(q) {
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
     // (v1.0.1938) "ส่วนลดที่อนุมัติแล้ว / ส่วนลดอนุมัติแล้วยังไม่ออกใบเสนอ" (เดิม LINE เข้าใจเป็นค้นหาลูกค้าชื่อนี้)
+    // (v1.0.1939) ถามสั้นๆ ที่เคยไม่มีคำตอบ: "ลูกค้าเงียบ" · "ปลุกลีดเก่า / ลีดเก่าที่ควรทัก" · "ลูกค้าที่ยังไม่มีนัด"
+    if (z.length <= 30 && /^(?:มี)?(?:ลูกค้า|ลีด)(?:ที่)?เงียบ(?:ๆ|ไป|อยู่)?(?:ใคร)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return { kind: 'stale', silent: true, min: 14 }
+    if (z.length <= 40 && /ปลุกลีด|ลีดเก่า(?:ที่)?(?:ควร|ต้อง|น่า)?ทัก|ทักลีดเก่า|ลีดเงียบ(?:เกิน)?30วัน/.test(z)) return { kind: 'wake' }
+    if (z.length <= 40 && /^(?:มี)?(?:ลูกค้า|ลีด|ใคร)(?:ที่|คนไหน)?(?:ยังไม่(?:ได้)?|ไม่)(?:มี)?นัด(?:ติดตาม)?(?:เลย|ต่อ|ไว้)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return { kind: 'nofu' }
     if (z.length <= 45 && /ส่วนลด/.test(z) && /(?:ที่|ได้|ผ่าน)?อนุมัติแล้ว|ที่อนุมัติ|ได้อนุมัติ|อนุมัติผ่าน/.test(z) && !/^ขอส่วนลด/.test(z) && !/รอ(?:การ)?อนุมัติ/.test(z)) return { kind: 'discapproved' } }
   const o = parseOpsSpecBase(q)
   if (o?.kind === 'prep' && !o.after && !o.bySeller && !o.done && !o.alloc) {
@@ -799,6 +804,30 @@ export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [
     ...list.slice(0, 10).map(x => `• ${x.name}${x.model ? ` (${x.model})` : ''} · ขับ ${dmy(x.date)}${x.result === 'interested' ? ' · สนใจมาก' : ' · อาจจะ'}${x.staff ? ` · ${x.staff}` : ''}`),
     list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
     `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
+}
+
+// (v1.0.1939) ลีดเงียบเกิน 30 วันที่ทักได้ (กติกาเดียวกับหน้า "ปลุกลีดเก่า")
+export function wakeAnswer(customers, { today }) {
+  const list = pickWakeLeads(alive(customers), { today })
+  if (!list.length) return { n: 0, text: '✅ ไม่มีลีดเงียบเกิน 30 วันที่ควรทักตอนนี้' }
+  return { n: list.length, text: [`😴 ลีดเงียบเกิน 30 วันที่ควรทัก ${list.length} ราย (ส่ง LINE ได้ ${list.filter(x => x.channel === 'line').length})`,
+    ...list.slice(0, 10).map(x => `• ${x.name}${x.c.interestedModel ? ` (${x.c.interestedModel})` : ''} · เงียบ ${x.days} วัน · ${x.channel === 'line' ? '💬 LINE' : '📞 โทร'}${x.c.assignedTo ? ` · ${x.c.assignedTo}` : ''}`),
+    list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
+    '💡 เปิดหน้า "ปลุกลีดเก่า" ส่งข้อความทีเดียวทุกคน'].filter(Boolean).join('\n') }
+}
+
+// (v1.0.1939) ลีด/Prospect ที่กำลังคุย (ไม่เสียดีล ยังไม่จอง) แต่ไม่มีนัดติดตามค้างเลย — HOT ขึ้นก่อน
+export function noFollowupAnswer(customers, followups, { today }) {
+  const has = new Set(alive(followups).filter(f => f.status === 'pending' && f.customerId).map(f => f.customerId))
+  const t = { hot: 0, warm: 1, cold: 3 }
+  const list = alive(customers).filter(c => !c.isLost && ['lead', 'pp'].includes(c.stage) && !c.bookingId && !has.has(c.id))
+    .sort((a, b) => (t[a.temperature] ?? 2) - (t[b.temperature] ?? 2) || String(b.lastContactAt || '').localeCompare(String(a.lastContactAt || '')))
+  if (!list.length) return { n: 0, text: '✅ ลูกค้าที่กำลังคุยมีนัดติดตามครบทุกคน' }
+  const nm = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า'
+  return { n: list.length, text: [`📅 ลูกค้าที่กำลังคุยแต่ยังไม่มีนัดติดตาม ${list.length} ราย`,
+    ...list.slice(0, 10).map(c => `• ${nm(c)}${c.temperature === 'hot' ? ' 🔥' : ''}${c.interestedModel ? ` (${c.interestedModel})` : ''}${c.assignedTo ? ` · ${c.assignedTo}` : ''}`),
+    list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
+    `💡 นัดเลย พิมพ์: นัด ${list[0].firstName || nm(list[0])} พรุ่งนี้`].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1938) ส่วนลดที่อนุมัติแล้ว 30 วันล่าสุด — แยกที่ยังไม่ออกใบเสนอ (พร้อมคำสั่ง) กับที่ออกแล้ว
@@ -2278,6 +2307,8 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  wake: { path: '/crm/wake-leads', label: '😴 เปิดหน้าปลุกลีดเก่า' },
+  nofu: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   discapproved: { path: '/crm/price-negotiation', label: '💰 เปิดหน้าส่วนลด (มีปุ่มทำใบเสนอ)' },
   stale: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   noanswer: { path: '/crm/followup', label: '📞 เปิดหน้านัดติดตาม' },
