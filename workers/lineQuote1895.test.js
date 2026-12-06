@@ -197,3 +197,11 @@ describe('ชื่อขึ้นก่อน มาแล้ว/ไม่ม�
     expect(parseLineCommand('รถมาแล้ว').type).not.toBe('apptarrive')
   })
 })
+
+describe('ชื่อขึ้นก่อน ทดลองขับแล้ว <ผล> (v1.0.1967)', () => {
+  it('parses', () => {
+    expect(parseLineCommand('วิภา ทดลองขับแล้ว สนใจมาก ชอบช่วงล่าง')).toMatchObject({ type: 'tdresult', q: 'วิภา', result: 'interested', note: 'ชอบช่วงล่าง' })
+    expect(parseLineCommand('วิภาขับแล้วสนใจ')).toMatchObject({ type: 'tdresult', q: 'วิภา', result: 'interested' })
+    expect(parseLineCommand('ใครทดลองขับแล้วสนใจบ้าง').type).not.toBe('tdresult')
+  })
+})
