@@ -7,23 +7,30 @@ const INTENT = /ใบเสนอ|ใบเสนอราคา|quotation|quot
 // (v1.0.1901) "ใบเสนอ <ชื่อ> ตกลง/ไม่เอา/ส่งแล้ว/ต่ออายุ" = คำสั่งบันทึกผล (quoteResultCmd.js) ไม่ใช่คำถาม
 export const RESULT_CMD = /^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|โอเค|ok|เอา|จะจอง|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ไม่ซื้อ|ยกเลิก|ส่งแล้ว|ส่งให้แล้ว|ต่ออายุ|ขยายเวลา|ต่อเวลา)(?:\s|$)/i
 const COMMAND = /สร้าง|ออกใบ|ทำใบ|เปิดใบใหม่|ทำให้|ช่วยทำ|ส่งให้/
+// (v1.0.1971) "เดือนนี้ออกใบเสนอกี่ใบ" = ถามจำนวน ไม่ใช่สั่งออกใบ
+const COUNT_Q = /กี่\s*ใบ|ได้กี่|ไปกี่|ทั้งหมดกี่/
 
 export function maybeQuoteQuestion(q) {
   const s = String(q || '').trim()
-  return s.length >= 5 && s.length <= 80 && INTENT.test(s) && !COMMAND.test(s) && !RESULT_CMD.test(s)
+  return s.length >= 5 && s.length <= 80 && INTENT.test(s) && (!COMMAND.test(s) || COUNT_Q.test(s)) && !RESULT_CMD.test(s)
 }
 
 // 'expiring' = ถามเฉพาะใบใกล้หมดอายุ · 'unsent' = ยังไม่ส่ง · 'waiting' = รอคำตอบ · 'book' = ยอมรับแล้วรอจอง · 'all' = สรุปทั้งหมด
 // (v1.0.1941) "ตกลงแล้วยังไม่จอง" (ไม่มีคำว่าใบเสนอ) = ใบเสนอที่ลูกค้าตกลงแล้วแต่ยังไม่ทำใบจอง
 export const AGREED_NOT_BOOKED = /^(?:มี)?(?:ลูกค้า|ใคร)?(?:ที่|คนไหน)?(?:ตกลง|ยอมรับ)(?:ใบเสนอ(?:ราคา)?)?แล้ว(?:แต่)?ยังไม่(?:ได้)?(?:ทำ(?:ใบ)?)?จอง/
+// (v1.0.1971) "ลูกค้าคนไหนตกลงแล้ว / ใครตกลงแล้วบ้าง" (ไม่มีคำว่าใบเสนอ) = ใบที่ลูกค้าตกลงแล้ว
+export const AGREED_WHO = /^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน|ไหน)?(?:ตกลง|ยอมรับ)(?:ใบเสนอ(?:ราคา)?)?แล้ว(?:บ้าง)?(?:ไหม|มั้ย)?$/
 export function parseQuoteSpec(q) {
-  if (AGREED_NOT_BOOKED.test(String(q || '').replace(/\s+/g, ''))) return { focus: 'book' }
+  const flat = String(q || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
+  if (AGREED_NOT_BOOKED.test(flat) || AGREED_WHO.test(flat)) return { focus: 'book' }
   if (!maybeQuoteQuestion(q)) return null
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null
   // (v1.0.1937) ผลของใบเสนอ: "ใบเสนอปิดได้กี่ % / win rate / ไม่เอาเพราะอะไร / ใครปิดใบเสนอได้เยอะสุด"
-  if (/ปิด\s*(?:ได้|การขาย)|win|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
+  // (v1.0.1971) "เดือนนี้ออกใบเสนอกี่ใบ" → ผลใบเสนอของเดือนนี้
+  if (COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
+  if (/ปิด\s*(?:ได้|การขาย)|win|ไม่เอา|ปฏิเสธ|ไม่ซื้อ|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
   if (/ใกล้หมด|หมดอายุ|จะหมด|หมดเขต/.test(s)) return { focus: 'expiring' }
   if (/ยังไม่ส่ง|ยังไม่ได้ส่ง|ร่าง/.test(s)) return { focus: 'unsent' }
   if (/รอ(คำ)?ตอบ|ยังไม่ตอบ|ตามผล|ต้องตาม|ส่งแล้ว/.test(s)) return { focus: 'waiting' }
@@ -65,16 +72,17 @@ function list(rows, fmt) {
 }
 
 // (v1.0.1937) ผลใบเสนอที่ออกใน N วัน: ตกลง (ยอมรับ/จองแล้ว) · ไม่เอา + เหตุผล · ยังรอ · % ปิดได้ (เฉพาะใบที่รู้ผล) · รายเซลส์
-export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller = false } = {}) {
-  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller = false, month = false } = {}) {
+  const from = month && today ? today.slice(0, 8) + '01' : today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const span = month ? 'เดือนนี้' : `${days} วันล่าสุด`
   const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || '').slice(0, 10) >= from)
-  if (!qs.length) return `📄 ยังไม่มีใบเสนอราคาใน ${days} วันล่าสุด`
+  if (!qs.length) return `📄 ยังไม่มีใบเสนอราคาใน${month ? '' : ' '}${span}`
   const won = q => q.status === 'accepted' || !!q.bookingId, lost = q => q.status === 'rejected' && !q.bookingId
   const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + '%' : '-'
   const w = qs.filter(won).length, l = qs.filter(lost).length
   const why = {}
   qs.filter(lost).forEach(q => { const k = String(q.rejectReason || 'ไม่ระบุเหตุผล').trim() || 'ไม่ระบุเหตุผล'; why[k] = (why[k] || 0) + 1 })
-  const lines = [`📄 ผลใบเสนอราคา ${days} วันล่าสุด: ออก ${qs.length} ใบ`, `✅ ตกลง/จองแล้ว ${w} · ❌ ไม่เอา ${l} · ⏳ ยังรอ ${qs.length - w - l}`, `🎯 ปิดได้ ${pct(w, l)} (คิดจากใบที่รู้ผลแล้ว)`]
+  const lines = [`📄 ผลใบเสนอราคา ${span}: ออก ${qs.length} ใบ`, `✅ ตกลง/จองแล้ว ${w} · ❌ ไม่เอา ${l} · ⏳ ยังรอ ${qs.length - w - l}`, `🎯 ปิดได้ ${pct(w, l)} (คิดจากใบที่รู้ผลแล้ว)`]
   const whyTxt = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(' · ')
   if (whyTxt) lines.push(`เหตุผลที่ไม่เอา: ${whyTxt}`)
   if (bySeller) {
@@ -87,7 +95,7 @@ export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller 
 
 export function quoteBriefText(st, spec = { focus: 'all' }) {
   const f = spec.focus || 'all'
-  if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller })
+  if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller, month: !!spec.month })
   const lines = []
   const sec = (key, title, rows, fmt, empty) => {
     if (f !== 'all' && f !== key) return
