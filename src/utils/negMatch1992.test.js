@@ -19,3 +19,13 @@ describe('v1.0.1992 discount matching by customer link', () => {
     expect(latestNegFor(negs, { firstName: 'สมชาย' }, '2026-12-07').id).toBe('n3')
   })
 })
+
+import { approvedNoQuote } from './quoteLineCmd.js'
+describe('v1.0.1993 approvedNoQuote by link', () => {
+  it('same first name but other customer still needs a quote', () => {
+    const ng = [{ customer: 'วิภา ก', customerId: 'c1', status: 'approved', date: '2026-12-05', discount: 1, sales: 'เอ' }]
+    expect(approvedNoQuote(ng, [{ customerName: 'วิภา ข', customerId: 'c2', createdDate: '2026-12-06', status: 'sent' }], '2026-12-07').length).toBe(1)
+    expect(approvedNoQuote(ng, [{ customerName: 'วิภา ก', customerId: 'c1', createdDate: '2026-12-06', status: 'sent' }], '2026-12-07').length).toBe(0)
+    expect(approvedNoQuote([{ customer: 'สมชาย', status: 'approved', date: '2026-12-05' }], [{ customerName: 'สมชาย', createdDate: '2026-12-06' }], '2026-12-07').length).toBe(0)
+  })
+})

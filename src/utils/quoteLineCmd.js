@@ -91,11 +91,14 @@ export function approvedNoQuote(negs = [], quotes = [], today = '', { days = 7 }
   const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
   const qs = (quotes || []).filter(q => q && !q.deleted && !['cancelled'].includes(q.status))
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+  const sameCust = (q, n) => (q.customerId && n.customerId) ? q.customerId === n.customerId : (ph(q.phone) && ph(n.phone)) ? ph(q.phone) === ph(n.phone) : first(q.customerName) === first(n.customer)
   const seen = new Set()
   return (negs || []).filter(n => n && !n.deleted && n.status === 'approved' && String(n.date || '') >= since && first(n.customer))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-    .filter(n => { const k = first(n.customer) + '|' + String(n.sales || '').trim(); if (seen.has(k)) return false; seen.add(k); return true })
-    .filter(n => !qs.some(q => first(q.customerName) === first(n.customer) && String(q.createdDate || '').slice(0, 10) >= String(n.date || '')))
+    .filter(n => { const k = (n.customerId || first(n.customer)) + '|' + String(n.sales || '').trim(); if (seen.has(k)) return false; seen.add(k); return true })
+    // (v1.0.1993) คำขอที่ผูกลูกค้า → เทียบใบเสนอด้วย customerId/เบอร์ (ชื่อซ้ำคนละคนไม่ถือว่ามีใบแล้ว)
+    .filter(n => !qs.some(q => sameCust(q, n) && String(q.createdDate || '').slice(0, 10) >= String(n.date || '')))
     .map(n => ({ name: String(n.customer || '').replace(/^คุณ\s*/, '').trim(), model: n.model || '', discount: Number(n.discount) || 0, date: n.date || '', sales: n.sales || '' }))
 }
 
