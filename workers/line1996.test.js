@@ -90,3 +90,14 @@ describe('v1.0.2008 send-quote phrasing', () => {
     expect(parseLineCommand('ส่งใบเสนอให้ลูกค้า').type).toBe('quote')
   })
 })
+
+describe('v1.0.2010 rank/target/no-quote phrasing', () => {
+  it('routes', () => {
+    expect(parseLineCommand('เป้าฉัน').type).toBe('mystats')
+    expect(parseLineCommand('ฉันอยู่อันดับที่เท่าไหร่').type).toBe('board')
+    expect(parseLineCommand('เดือนนี้ใครส่งมอบเยอะสุด').type).toBe('board')
+    expect(parseLineCommand('ใครยังไม่ได้ใบเสนอ')).toMatchObject({ type: 'ops', kind: 'noquote' })
+    expect(parseLineCommand('ลูกค้าที่ต้องส่งใบเสนอ')).toMatchObject({ type: 'ops', kind: 'noquote' })
+    expect(parseLineCommand('ใบเสนอที่ยังไม่ส่ง')).toMatchObject({ type: 'quote' })
+  })
+})
