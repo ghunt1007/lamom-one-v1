@@ -181,8 +181,17 @@ export function markBooked(quotes = [], opts = {}) {
   return (quotes || []).map(q => keep.has(q) || !['draft', 'sent', 'accepted'].includes(q.status) ? q : { ...q, status: 'accepted', bookingId: q.bookingId || 'sheet' })
 }
 
+const ph9 = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+function lostKeys(customers = []) {
+  const ids = new Set(), phones = new Set()
+  for (const c of customers || []) if (c && c.isLost && !c.deleted) { if (c.id) ids.add(c.id); const p = ph9(c.phone); if (p) phones.add(p) }
+  return { ids, phones }
+}
 export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings = null, customers = [], followups = null } = {}) {
   if (bookings) quotes = withoutBooked(quotes, { bookings, customers })
+  // (v1.0.1981) ลูกค้าที่บันทึกเสียดีลแล้ว (เช่น LINE "วิภาซื้อที่อื่นแล้ว") ไม่ต้องเตือนตามใบเสนออีก
+  const lost = lostKeys(customers)
+  if (lost.ids.size || lost.phones.size) quotes = quotes.filter(q => !(q && ((q.customerId && lost.ids.has(q.customerId)) || (ph9(q.phone) && lost.phones.has(ph9(q.phone))))))
   const due = quoteDueToday(quotes, today)
   const seen = new Set(due.map(q => q.id || q))
   // (v1.0.1951) มีนัดโทรถามผลของใบนี้รออยู่ในวันข้างหน้าแล้ว (เช่น "ยังคิดอยู่") → ไม่นับว่า "เงียบ" ซ้ำ
