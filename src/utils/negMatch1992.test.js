@@ -74,3 +74,13 @@ describe('LAMI story follow-up (v1.0.2037)', async () => {
     expect(parseLamiCommand('วิภาจะตัดสินใจสิ้นเดือน', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', dueDate: '2026-12-31' })
   })
 })
+
+describe('LAMI inbound + เปลี่ยนใจ (v1.0.2044)', async () => {
+  const { parseLamiCommand } = await import('./lamiCommands.js')
+  const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001', interestedModel: 'S05' }]
+  it('cards', () => {
+    expect(parseLamiCommand('วิภาโทรมาถามราคา S07', cs, '2026-12-07').map(x => x.kind)).toEqual(['log', 'model'])
+    expect(parseLamiCommand('วิภาเปลี่ยนใจไป S07', cs, '2026-12-07').map(x => x.kind)).toEqual(['model'])
+    expect(parseLamiCommand('วิภาจะมาดูรถพรุ่งนี้', cs, '2026-12-07').map(x => x.kind)).toEqual(['fu'])
+  })
+})
