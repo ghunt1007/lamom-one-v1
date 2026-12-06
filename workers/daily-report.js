@@ -4277,6 +4277,8 @@ export async function lineCallBatch(env, accessToken, items, myName, staff) {
       } else {
         const patched = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
         r = patched ? await lineCallResult(env, accessToken, t.customer, cmd, staff) : '⚠️ บันทึกไม่สำเร็จ'
+        const td = patched && tdBookFromNote(cmd.note, t.customer.phone || cmd.q)
+        if (td) { const r2 = await lineTdBook(env, accessToken, td, myName ? { name: myName } : null, !myName).catch(() => ''); if (r2) r = r.replace(/\n💡 ยังไม่มีนัดครั้งถัดไป[^\n]*/, '') + '\n' + r2.split(MSG_SPLIT)[0].split('\n')[0] }
       }
     } catch { r = `⚠️ บันทึก ${custFullName(t.customer)} ไม่สำเร็จ` }
     if (!/^[⚠🔍❓]/u.test(r)) ok++
