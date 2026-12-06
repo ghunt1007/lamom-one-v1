@@ -483,7 +483,9 @@ async function runMorningReminder(env, accessToken) {
       // (v1.0.1397) ภาพจำนวนใบค้างที่เก็บทุกวัน 18:00 — เทียบกับสัปดาห์ก่อน
       runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => []),
     ])
-    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs }, { today })
+    // (v1.0.1923) ใบเสนอราคา 90 วัน (มีผล/เหตุผล) — สรุปผลใบเสนอสัปดาห์ที่แล้ว
+    const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted']).catch(() => null)
+    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes }, { today })
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
     weekly = { text: wText, telegram: wt, line: wl }
   }
@@ -3207,6 +3209,33 @@ export function sellerWeekLine(data = {}, name = '', today = '') {
   if (!leads && !td && !qs && !bk) return null
   return `📊 สัปดาห์ที่แล้วของคุณ (${formatThaiDate(start)}–${formatThaiDate(end)}): ลีดใหม่ ${leads} · ทดลองขับ ${td} · ใบเสนอราคา ${qs} · จอง ${bk} คัน${bk ? ' 👏' : ''}`
 }
+// (v1.0.1923) สรุปใบเสนอราคาสัปดาห์ที่แล้ว (ส่งวันจันทร์): ออกกี่ใบ ผลเป็นยังไง เหตุผลที่ไม่เอา + % ปิดได้ 90 วัน
+// ใบที่ลูกค้าจองใน Sheet แล้ว (ไม่ได้ผูกใบเสนอ) นับเป็นตกลง · ไม่มีใบเสนอเลย = ไม่แสดง
+export function quoteWeekLines(quotes, { bookings = [], customers = [], range, prevRange, today } = {}) {
+  if (!Array.isArray(quotes) || !range) return []
+  const qs = markBooked(quotes.filter(q => q && !q.deleted && q.status !== 'cancelled'), { bookings, customers })
+  const inR = (q, r) => { const d = String(q.createdDate || '').slice(0, 10); return !!d && !!r && d >= r[0] && d <= r[1] }
+  const won = q => q.status === 'accepted' || !!q.bookingId
+  const lost = q => q.status === 'rejected' && !q.bookingId
+  const wk = qs.filter(q => inR(q, range))
+  const prevN = prevRange ? qs.filter(q => inR(q, prevRange)).length : null
+  const d90 = today ? new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10) : range[0]
+  const q90 = qs.filter(q => inR(q, [d90, range[1]]))
+  const w90 = q90.filter(won).length, l90 = q90.filter(lost)
+  if (!wk.length && !w90 && !l90.length) return []
+  const w = wk.filter(won).length, l = wk.filter(lost).length
+  const diffTxt = prevN == null ? '' : wk.length === prevN ? ' (➖ เท่าเดิม)' : wk.length > prevN ? ` (🔺 +${wk.length - prevN})` : ` (🔻 −${prevN - wk.length})`
+  const why = {}
+  l90.forEach(q => { const k = String(q.rejectReason || 'ไม่ระบุเหตุผล').trim() || 'ไม่ระบุเหตุผล'; why[k] = (why[k] || 0) + 1 })
+  const whyTxt = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ${n}`).join(' · ')
+  const dec = w90 + l90.length
+  return [
+    '',
+    `📄 ใบเสนอราคา: ออก ${wk.length} ใบ${diffTxt}${wk.length ? ` → ตกลง/จองแล้ว ${w} · ไม่เอา ${l} · ยังรอ ${wk.length - w - l}` : ''}`,
+    dec ? `    ปิดได้ (90 วัน): ${Math.round(w90 / dec * 100)}% — ตกลง ${w90}/${dec} ใบที่รู้ผล` : null,
+    whyTxt ? `    เหตุผลที่ไม่เอา: ${whyTxt}` : null,
+  ].filter(x => x != null)
+}
 export function isMonday(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 1
@@ -3362,6 +3391,7 @@ export function buildWeeklyReport(data, { today }) {
     ...lostLines,
     ...serviceWeekLines(data.jobCards, weeks[0], weeks[1]),
     tdConvWeekLine(data.testDrives, data.bookings, data.customers, today),
+    ...quoteWeekLines(data.weekQuotes, { bookings, customers, range: weeks[0], prevRange: weeks[1], today }),
     discountWeekLine(data.bookings, today),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),
