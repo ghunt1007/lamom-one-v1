@@ -155,3 +155,22 @@ describe('TD result without appointment (v1.0.2054)', () => {
     expect(r).toContain('ออกใบเสนอ วิภา S07')
   })
 })
+
+describe('quote phrasing v1.0.2056', () => {
+  it('maps', () => {
+    expect(parseLineCommand('วิภาได้ใบเสนอแล้ว')).toMatchObject({ type: 'quoteresult', act: 'sent', q: 'วิภา' })
+    expect(parseLineCommand('วิภาโอเคราคา')).toMatchObject({ type: 'quoteresult', act: 'accept', q: 'วิภา' })
+    expect(parseLineCommand('วิภาตอบใบเสนอแล้ว ตกลง')).toMatchObject({ type: 'quoteresult', act: 'accept' })
+    expect(parseLineCommand('วิภาไม่โอเคราคา').act).not.toBe('accept')
+    expect(parseLineCommand('ต่ออายุใบเสนอวิภา')).toMatchObject({ type: 'quoteresult', act: 'extend', q: 'วิภา' })
+    expect(parseLineCommand('ออกใบเสนอใหม่ วิภา S05')).toMatchObject({ type: 'quotecreate', words: 'วิภา S05' })
+    expect(parseLineCommand('วิภาเปลี่ยนรุ่นเป็น S05')).toEqual({ type: 'interest', q: 'วิภา', model: 'S05' })
+    expect(parseLineCommand('ใครได้ใบเสนอแล้วบ้าง').type).toBe('quote')
+  })
+  it('price objection note suggests discount request', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }]] })
+    const r = await say('วิภาว่าแพงไป รอคุยแฟน', 'SELLER')
+    expect(r).toContain('📝 จดไว้ที่ วิภา ทดสอบ')
+    expect(r).toContain('💰 ขออนุมัติส่วนลดให้: วิภาขอส่วนลด')
+  })
+})
