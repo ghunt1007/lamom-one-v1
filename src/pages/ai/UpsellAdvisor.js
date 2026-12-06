@@ -11,6 +11,7 @@ import { loadContactPrefs, phoneKey } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor, viaSummary } from '../../utils/customerSend.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 // (v1.0.328) เดิม CUSTOMERS 3 คนพร้อมโอกาส upsell ทั้งหมด (ราคา/เหตุผล/% ความน่าจะซื้อ) เป็นข้อมูลปลอม
 // ตายตัวทั้งหมด และปุ่ม "ส่ง LINE ทุกราย"/"ส่ง Offer" แค่ตั้ง u.sent=true ในหน่วยความจำ ไม่ได้เรียกฟังก์ชัน
@@ -184,7 +185,7 @@ export default async function UpsellAdvisorPage(container) {
   }
 
   function buildMsg(c, o) {
-    return `สวัสดีคุณ${c.name} ทีม LAMOM แจ้งว่า${OPP_TYPES[o.type].label}สำหรับ ${c.model} ของคุณ เพราะ ${o.reason} สนใจให้เจ้าหน้าที่ติดต่อกลับไหมครับ?`
+    return `สวัสดีคุณ${stripTitle(c.name)} ทีม LAMOM แจ้งว่า${OPP_TYPES[o.type].label}สำหรับ ${c.model} ของคุณ เพราะ ${o.reason} สนใจให้เจ้าหน้าที่ติดต่อกลับไหมครับ?`
   }
 
   function customerBlock(c) {
@@ -244,13 +245,13 @@ export default async function UpsellAdvisorPage(container) {
       async onConfirm() {
         if (!c.phone) { showToast('❗ ไม่มีเบอร์โทรลูกค้ารายนี้', 'error'); return false }
         const prefs = await loadContactPrefs()
-        if (prefs.optedOut.has(phoneKey(c.phone))) { showToast(`🔕 คุณ${c.name} ไม่ยินยอมรับข่าวสาร (PDPA) — ไม่ส่ง`, 'warning'); return false }
+        if (prefs.optedOut.has(phoneKey(c.phone))) { showToast(`🔕 คุณ${stripTitle(c.name)} ไม่ยินยอมรับข่าวสาร (PDPA) — ไม่ส่ง`, 'warning'); return false }
         const msg = document.getElementById('offer-msg')?.value?.trim()
         if (!msg) { showToast('❗ กรุณาใส่ข้อความ', 'error'); return false }
         try {
           const ch = await sendToCustomer(c.phone, msg, prefs)
           await createDoc('upsell_offers', { customer: c.name, phone: c.phone, type: o.type, channel: ch.toLowerCase(), message: msg, sentAt: new Date().toISOString() })
-          showToast(`📤 ส่ง ${ch} ถึงคุณ${c.name} แล้ว`, 'success')
+          showToast(`📤 ส่ง ${ch} ถึงคุณ${stripTitle(c.name)} แล้ว`, 'success')
         } catch { showToast('ส่งไม่สำเร็จ', 'error'); return false }
       }
     })

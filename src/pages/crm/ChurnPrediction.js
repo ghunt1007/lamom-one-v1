@@ -9,9 +9,10 @@ import { escHtml } from '../../utils/escape.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { loadContactPrefs, splitByConsent, phoneKey } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor, viaSummary } from '../../utils/customerSend.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 // (v1.0.1281) เดิมข้อความบอกลูกค้าว่า "มีโปรพิเศษสำหรับคุณ ... เพื่อรับสิทธิ์" ทั้งที่ร้านอาจไม่มีโปร — ใช้ข้อความกลางๆ แทน
-export const retainSms = c => `LAMOM: สวัสดีคุณ${c.name} ขอบคุณที่เป็นลูกค้าเราครับ หากสนใจรุ่นใหม่ ประเมินราคาเทิร์นรถ หรือนัดเช็คระยะ ติดต่อเซลส์${c.sales ? ' ' + c.sales + ' ' : ''}ได้เลยครับ`
+export const retainSms = c => `LAMOM: สวัสดีคุณ${stripTitle(c.name)} ขอบคุณที่เป็นลูกค้าเราครับ หากสนใจรุ่นใหม่ ประเมินราคาเทิร์นรถ หรือนัดเช็คระยะ ติดต่อเซลส์${c.sales ? ' ' + c.sales + ' ' : ''}ได้เลยครับ`
 
 const RISK = {
   high:   { label: '🔴 เสี่ยงสูง',    color: 'var(--danger)',   action: 'โทรหาด่วน + เสนอโปรพิเศษ' },

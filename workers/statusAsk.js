@@ -8,6 +8,7 @@ import { isCancelled } from '../src/utils/bookingStatus.js'
 // ยังไม่ได้รับรถ = ไม่ถอน และยังไม่ "ส่งมอบแล้ว" (ตัดตัวเลขรอส่งมอบ นับเป็นยอดขายแต่ลูกค้ายังรอรับรถ — ต้องตอบได้)
 const isOpenBooking = b => !isCancelled(b) && b?.status !== 'ส่งมอบแล้ว'
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
+import { greetFirst } from './greetName.js'
 
 export const STATUS_ASK_RE = /(?:รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:มา|ถึง|เข้า)(?:ถึง)?(?:โชว์รูม)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|ได้รถ(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|สถานะ(?:รถ|การจอง|ใบจอง)|เช็ค?สถานะ|รับรถ(?:ได้)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:มา|ถึง|เข้า)(?:โชว์รูม)?(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี)|ได้รถ(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี))/
 // (v1.0.1266) ถามงานศูนย์บริการ: "รถซ่อมเสร็จยัง" / "เช็คระยะเสร็จหรือยัง" / "รับรถที่ศูนย์ได้กี่โมง"
@@ -19,7 +20,7 @@ export function jobAskReply({ jobs = [], name = '' } = {}) {
   const open = jobs.filter(j => j && !j.deleted && j.id && JOB_LABEL[j.status])
     .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
   if (!open.length) return null
-  const n = String(name || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]
+  const n = greetFirst(name)
   const lines = open.slice(0, 2).map(j => {
     const car = [[j.brand, j.model].filter(Boolean).join(' ').trim(), j.plate ? `ทะเบียน ${String(j.plate).trim()}` : ''].filter(Boolean).join(' ')
     return `🔧 รถ${car ? ` ${car}` : 'ของคุณ'}: ${JOB_LABEL[j.status]}`
@@ -37,7 +38,7 @@ export function dueAskReply({ reminders = [], name = '', today = '' } = {}) {
   const rows = reminders.filter(r => r && !r.deleted && /^\d{4}-\d{2}-\d{2}/.test(String(r.dueDate || '')) && dayN(r.dueDate) >= dayN(today) - 60)
     .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
   if (!rows.length) return null
-  const n = String(name || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]
+  const n = greetFirst(name)
   const lines = rows.slice(0, 2).map(r => {
     const car = [String(r.model || '').trim(), r.plate ? `ทะเบียน ${String(r.plate).trim()}` : ''].filter(Boolean).join(' ')
     const left = dayN(r.dueDate) - dayN(today)
@@ -58,7 +59,7 @@ export function apptAskReply({ items = [], name = '', today = '' } = {}) {
   const rows = items.filter(a => a && /^\d{4}-\d{2}-\d{2}/.test(String(a.date || '')) && String(a.date).slice(0, 10) >= today)
     .sort((a, b) => (String(a.date).slice(0, 10) + (a.time || '')).localeCompare(String(b.date).slice(0, 10) + (b.time || '')))
   if (!rows.length) return null
-  const n = String(name || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]
+  const n = greetFirst(name)
   const lines = rows.slice(0, 3).map(a => {
     const d = String(a.date).slice(0, 10)
     const t = /^\d{1,2}:\d{2}/.test(String(a.time || '')) ? ` เวลา ${String(a.time).slice(0, 5)} น.` : ''
@@ -77,7 +78,7 @@ export function statusAskReply({ mine = [], all = [], vehicles = [], orders = []
   if (!open.length) return null
   const eta = open.some(needsBooking) ? etaForBookings({ bookings: all.length ? all : open, vehicles, orders, today }) : new Map()
   const parts = open.slice(0, 2).map(b => {
-    const base = customerStatusMessage(b, b.status) || `${String(b.custName || '').trim() ? `สวัสดีครับคุณ${String(b.custName).trim().split(/\s+/)[0]}` : 'สวัสดีครับ'} ใบจอง${[b.brand, b.model].filter(Boolean).join(' ') || 'รถ'}ของคุณอยู่ในสถานะ "${b.status || 'กำลังดำเนินการ'}" ครับ`
+    const base = customerStatusMessage(b, b.status) || `${greetFirst(b.custName) ? `สวัสดีครับคุณ${greetFirst(b.custName)}` : 'สวัสดีครับ'} ใบจอง${[b.brand, b.model].filter(Boolean).join(' ') || 'รถ'}ของคุณอยู่ในสถานะ "${b.status || 'กำลังดำเนินการ'}" ครับ`
     if (!needsBooking(b)) return base
     const e = eta.get(b.id)
     const when = e?.date && e.date >= today ? dmy(e.date) : ''

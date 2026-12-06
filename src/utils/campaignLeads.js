@@ -2,6 +2,7 @@
 // ให้เซลส์มีเหตุผลโทรหาลูกค้า: โปรจะหมดใน 7 วัน หรือโปรใหม่เพิ่งเริ่ม (3 วันแรก) · ฟังก์ชันล้วน เทสได้
 import { programsForCar, carSummary, CUSTOMER_TYPES, daysLeft } from './salesPrograms.js'
 import { toDateStr } from './format.js'
+import { greetFirst } from '../../workers/greetName.js'
 
 export const ENDING_DAYS = 7
 export const NEW_DAYS = 3
@@ -47,7 +48,7 @@ export function campaignLeads(programs, customers, { today, mine = () => true, b
 
 // ข้อความทักลูกค้า (แก้ได้ก่อนส่ง) — ไม่มีข้อมูลภายใน
 export function campaignMessage(row) {
-  const first = String(row.c.firstName || '').trim()
+  const first = greetFirst(row.c.firstName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const when = row.reason === 'ending' ? (row.left === 0 ? 'ถึงวันนี้วันสุดท้าย' : `ถึงอีก ${row.left} วันเท่านั้น`) : 'เพิ่งเริ่มเดือนนี้'
   return [`${hi} ${row.model} ตอนนี้มีโปรพิเศษ${when}ครับ`, ...row.lines.map(x => '• ' + x), 'สนใจนัดดูรถหรือให้คำนวณค่างวดให้ ทักกลับได้เลยครับ 🙏'].join('\n')

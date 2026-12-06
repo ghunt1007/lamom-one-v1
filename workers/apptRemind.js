@@ -2,6 +2,7 @@
 // ส่งเฉพาะลูกค้าที่ผูก LINE แล้ว (lineUserId) ไม่เลิกรับ/ไม่บล็อก · เปิดสวิตช์ inbox_auto.apptLine ก่อน (ปิดไว้เป็นค่าเริ่มต้น)
 // ทำงานช่วง 17:00–17:59 น. (cron ทุก 10 นาที) · จด lineRemindFor = วันนัด ก่อนส่ง → ไม่ส่งซ้ำ
 import { carLabel } from '../src/utils/carLabel.js'
+import { greetFirst } from './greetName.js'
 
 export const APPT_REMIND_HOUR = 17
 export const APPT_REMIND_MAX = 40
@@ -14,7 +15,7 @@ const digits = s => String(s || '').replace(/\D/g, '').replace(/^66/, '0')
 const day = v => String(v || '').slice(0, 10)
 const hhmm = v => /^\d{1,2}:\d{2}/.test(String(v || '')) ? String(v).slice(0, 5) : ''
 const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
-const first = n => { const w = String(n || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]; return w && !/^ลูกค้า/.test(w) ? w : '' }
+const first = greetFirst
 
 export const REMIND_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'deliveryDate', 'deliveryTime', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'lineRemindFor', 'deleted']
 export const REMIND_TD_FIELDS = ['date', 'time', 'status', 'customerId', 'customerName', 'phone', 'model', 'lineRemindFor', 'deleted']

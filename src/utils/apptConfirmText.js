@@ -2,9 +2,10 @@
 // (workers/apptRemind.js remindText) ไม่งั้นบอกวันที่ตรงๆ (DD/MM/YYYY พ.ศ. · เวลา 24 ชม.)
 import { remindText } from '../../workers/apptRemind.js'
 import { carLabel } from './carLabel.js'
+import { greetFirst } from '../../workers/greetName.js'
 
 const dmyTh = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
-const firstName = n => { const w = String(n || '').trim().replace(/^คุณ/, '').split(/\s+/)[0]; return w && !/^ลูกค้า/.test(w) ? w : '' }
+const firstName = greetFirst
 const hhmm = v => /^\d{1,2}:\d{2}/.test(String(v || '')) ? String(v).slice(0, 5) : ''
 
 export function addDaysYmd(ymd, n) {

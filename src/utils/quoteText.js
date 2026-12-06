@@ -2,12 +2,13 @@
 // q = เอกสาร quotations · accessories = รายการที่ normalize แล้ว [{ name, price, free }] · ฟังก์ชันล้วน ทดสอบได้
 import { carLabel } from './carLabel.js'
 import { formatDate } from './format.js'
+import { greetFirst } from '../../workers/greetName.js'
 
 const baht = n => Math.round(Number(n) || 0).toLocaleString('en-US') + ' บาท'
 
 export function quoteText(q = {}, accessories = []) {
   // (v1.0.1985) ชื่อที่ขึ้นต้นด้วย "คุณ" เคยออกมาเป็น "เรียนคุณคุณวิภา" · ราคารถ 0 (ไม่ได้กรอก) ไม่ต้องโชว์ "0 บาท"
-  const first = String(q.customerName || '').trim().replace(/^คุณ\s*/, '').split(/\s+/)[0]
+  const first = greetFirst(q.customerName)
   const car = carLabel(q.brand, String(q.model || '').replace(/\s*\(\d{4}\)\s*$/, ''), q.variant) || q.vehicleLabel || 'รถยนต์'
   const paid = accessories.filter(a => a && !a.free && Number(a.price) > 0)
   const free = accessories.filter(a => a && a.free)

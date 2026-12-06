@@ -9,6 +9,7 @@ import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { escHtml } from '../../utils/escape.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 // NCB schedule ตามมาตรฐาน คปภ.
 const NCB_TABLE = [
@@ -126,7 +127,7 @@ export default async function NoClaimPage(container) {
       if (!p) return
       // เดิมอ้างว่าแจ้งลูกค้าผ่าน LINE แต่ไม่มีการส่งจริง (LINE ที่เชื่อมจริงเป็น broadcast ทั้งฐานลูกค้าเท่านั้น
       // ส่งเจาะรายบุคคลไม่ได้) แก้ให้ส่ง SMS จริงถ้ามีเบอร์โทร
-      const msg = `LAMOM แจ้งคุณ${p.customer}: ประกันรถ ${p.plate} จะหมดอายุใน ${daysUntil(p.renewDate)} วัน (NCB ${ncbOf(p).pct}%) กรุณาติดต่อต่ออายุ`
+      const msg = `LAMOM แจ้งคุณ${stripTitle(p.customer)}: ประกันรถ ${p.plate} จะหมดอายุใน ${daysUntil(p.renewDate)} วัน (NCB ${ncbOf(p).pct}%) กรุณาติดต่อต่ออายุ`
       if (p.phone) {
         try {
           const ch = await sendToCustomer(p.phone, msg, await loadContactPrefs()) // (v1.0.1357) ผูก LINE แล้ว = LINE
