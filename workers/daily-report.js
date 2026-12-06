@@ -2866,7 +2866,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา / ยังคิดอยู่`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.disc.length) {
         out.push(`  💰 ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา: ${p.disc.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> (ใส่ส่วนลดให้เอง)`, ...list(p.disc.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ลด ฿${x.discount.toLocaleString('en-US')}`)))
@@ -3926,6 +3926,22 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     const q = [...Object.keys(f).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
     const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
     return !!res?.ok
+  }
+  // (v1.0.1948) ลูกค้ายังคิดอยู่ → เลื่อนนัดโทรถามผลของใบนี้ไป N วัน (ไม่มีนัด → สร้างให้) · ใบยังเปิดอยู่ตามเดิม
+  if (cmd.act === 'think') {
+    const due = new Date(Date.parse(today + 'T00:00:00Z') + (cmd.days || 3) * 864e5).toISOString().slice(0, 10)
+    const why = `ลูกค้ายังคิดอยู่${cmd.note ? ' (' + cmd.note.slice(0, 80) + ')' : ''} — โทรถามอีกครั้ง`
+    const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted', 'note'], ['status', 'pending']).catch(() => [])
+    const mineFu = (fus || []).filter(f => f && !f.deleted && f.sourceQuotationId === r.id)
+    let ok = false
+    if (mineFu.length) ok = (await Promise.all(mineFu.map(f => patch('followups', f.id, { dueDate: due, note: why })))).some(Boolean)
+    else {
+      const fu = { ...(buildQuoteFollowup({ ...r, status: 'draft' }, today) || {}), dueDate: due, note: why }
+      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+      ok = !!res?.ok
+    }
+    if (!ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+    return `🤔 รับทราบ ลูกค้ายังคิดอยู่: ${label(r)}\n📞 ${mineFu.length ? 'เลื่อนนัด' : 'นัด'}โทรถามผลเป็น ${formatThaiDate(due)}${r.status === 'draft' ? `\nℹ️ ใบนี้ยังเป็นร่าง — ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}`
   }
   if (!await patch('quotations', r.id, fields)) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   // ลูกค้าตอบแล้ว (ไม่เอา/ตกลง) → ปิดนัดโทรถามผลของใบนี้ (v1.0.1916: ตกลงด้วย)
