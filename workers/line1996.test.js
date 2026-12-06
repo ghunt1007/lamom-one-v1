@@ -101,3 +101,10 @@ describe('v1.0.2010 rank/target/no-quote phrasing', () => {
     expect(parseLineCommand('ใบเสนอที่ยังไม่ส่ง')).toMatchObject({ type: 'quote' })
   })
 })
+
+describe('v1.0.2014 no-space note', () => {
+  it('จดวิภา …', () => {
+    expect(parseLineCommand('จดวิภา ชอบสีขาว')).toEqual({ type: 'note', words: ['วิภา', 'ชอบสีขาว'] })
+    expect(parseLineCommand('จดทะเบียนวิภา เสร็จแล้ว').type).not.toBe('note')
+  })
+})
