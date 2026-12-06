@@ -10,3 +10,4 @@
 .qf-pg .btn { align-self: flex-start; }
 .qf-pg-empty { font-size: 0.76rem; color: var(--text-3); }
 .qf-pg-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.qf-appr { font-size: 0.8rem; padding: 6px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--success) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border)); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }

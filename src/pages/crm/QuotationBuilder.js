@@ -32,6 +32,7 @@ import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { copyText } from '../../utils/copyText.js'
 import { callLink } from '../../utils/callLink.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { approvedDiscountFor } from '../../utils/quoteLineCmd.js'
 import { orderNeeds, stockForModel } from '../../utils/orderNeeds.js'
 import { programsForCar, carSummary, bestRates, CUSTOMER_TYPES, PROGRAM_TYPES, rangeLabel, normalizeProgram } from '../../utils/salesPrograms.js'
 
@@ -532,6 +533,7 @@ export default async function QuotationBuilderPage(container) {
           <div class="input-group"><label class="input-label">สี</label><input class="input" id="qf-color" placeholder="Cosmos Black"></div>
           <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(DEFAULT_REG_FEE)}"></div>
           <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input type="number" class="input" id="qf-discount" value="0"></div>
+          <div id="qf-appr" style="grid-column:1/-1"></div>
           <div class="input-group"><label class="input-label">มูลค่าเทิร์นอิน (บาท)</label><input type="number" class="input" id="qf-tradein" value="0"></div>
           <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="qf-down" placeholder="200000"></div>
           <div class="input-group"><label class="input-label">ระยะผ่อน (เดือน)</label><select class="input" id="qf-term"><option>48</option><option selected>60</option><option>72</option></select></div>
@@ -633,6 +635,23 @@ export default async function QuotationBuilderPage(container) {
       listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000),
       listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
     ]).then(([vs, bks, ords]) => { stockRows = orderNeeds({ bookings: bks, vehicles: vs, orders: ords }); showStock() }).catch(() => {})
+    // (v1.0.1906) ผู้จัดการอนุมัติส่วนลดให้ลูกค้าคนนี้/รุ่นนี้แล้ว (60 วัน) → แสดงยอด + ปุ่มใส่ให้ ไม่ต้องจำ/พิมพ์เอง
+    let negs = []
+    const showAppr = () => {
+      const box = document.getElementById('qf-appr'); if (!box) return
+      const v = getVehicles().find(x => x.id === currentVehicleId())
+      const a = approvedDiscountFor(negs, { name: document.getElementById('qf-name')?.value || '', model: v?.model || '', today: todayBangkok() })
+      const cur = +document.getElementById('qf-discount')?.value || 0
+      // วาดใหม่เฉพาะเมื่อเนื้อหาเปลี่ยน — กดปุ่มหลังพิมพ์ชื่อ ช่องชื่อ blur → change → ถ้าวาดทับ ปุ่มหายแล้วกดไม่ติด
+      const html = a && a.discount ? `<div class="qf-appr">💰 ส่วนลดที่อนุมัติแล้ว <b>${formatCurrency(a.discount)}</b>${a.date ? ` <small>(${formatDate(a.date)})</small>` : ''}${cur === a.discount ? ' <small>✓ ใส่แล้ว</small>' : ' <button type="button" class="btn btn-xs btn-primary" id="qf-appr-use">ใช้ส่วนลดนี้</button>'}</div>` : ''
+      if (box.__html === html) return
+      box.innerHTML = html; box.__html = html
+      box.querySelector('#qf-appr-use')?.addEventListener('click', () => { document.getElementById('qf-discount').value = a.discount; updateSummary(); showAppr() })
+    }
+    listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 500).then(rows => { negs = rows; showAppr() }).catch(() => {})
+    document.getElementById('qf-name')?.addEventListener('change', showAppr)
+    document.getElementById('qf-vehicle')?.addEventListener('change', showAppr)
+    document.getElementById('qf-discount')?.addEventListener('change', showAppr)
     document.querySelectorAll('.modal .acc-mode').forEach(sel => sel.addEventListener('change', (e) => {
       refreshAccRow(e.target.closest('.acc-row'), currentVehicleId())
       updateSummary()
