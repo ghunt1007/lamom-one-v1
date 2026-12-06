@@ -151,3 +151,17 @@ describe('ใบเสนอ <ชื่อ> ยังคิดอยู่ (v1.0
     expect(f.body.fields.sourceQuotationId.stringValue).toBe('q1')
   })
 })
+
+describe('ใบเสนอ <ชื่อ> เฉยๆ → ใบของลูกค้าคนนั้น (v1.0.1952)', () => {
+  it('routes', () => {
+    expect(parseLineCommand('ใบเสนอ วิภา')).toMatchObject({ type: 'quoteresult', act: 'show', q: 'วิภา' })
+    expect(parseLineCommand('ใบเสนอราคา คุณวิภา ทดสอบ')).toMatchObject({ type: 'quoteresult', act: 'show', q: 'วิภา ทดสอบ' })
+    for (const t of ['ใบเสนอ ค้าง', 'ใบเสนอ ของฉัน', 'ใบเสนอ เดือนนี้', 'ใบเสนอ ทั้งหมด', 'ใบเสนอ ล่าสุด']) expect(parseLineCommand(t).type).toBe('quote')
+    expect(parseLineCommand('ยอดใบเสนอ').type).toBe('quote')
+  })
+  it('shows status line', async () => {
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), createdDate: S('2026-12-01'), finalPrice: { integerValue: '1000000' } }]] })
+    const r = await say('ใบเสนอ วิภา', 'SELLER')
+    expect(r).toContain('ตอบผล: ใบเสนอ วิภา ตกลง / ไม่เอา / ยังคิดอยู่')
+  })
+})

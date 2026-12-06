@@ -2001,7 +2001,7 @@ export function parseLineCommand(text) {
   // (v1.0.1681) ถามถึงเซลส์รายคน: "สรุปวิภา" / "วิภาเป็นไงบ้าง" → ยอดเดือนนี้ของคนนั้น · "วิภามีงานค้างอะไรบ้าง" → งานค้างของคนนั้น
   // "ลูกค้าของวิภา" / "วิภามีลูกค้ากี่คน" → ลูกค้าของคนนั้น · ชื่อตรวจกับข้อมูลจริงตอนตอบ (ไม่พบ = ตอบแบบคำถามที่ไม่เข้าใจ)
   if (t.length <= 40) {
-    const NOTNAME = /^(?:เทียบ|เป้า|ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|พรุ่งนี้|เมื่อวาน|ปี|ยอด|งาน|ลูกค้า|รถ|ทั้ง|รวม|เรา|ฉัน|ผม|หนู|ใคร|มัน|อากาศ|ระบบ|แอป|ไลน์|line|ขาย|จอง|ส่งมอบ|สัปดาห์|อาทิตย์|ไตรมาส)/i
+    const NOTNAME = /^(?:เทียบ|เป้า|ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|พรุ่งนี้|เมื่อวาน|ปี|ยอด|งาน|ลูกค้า|รถ|ทั้ง|รวม|เรา|ฉัน|ผม|หนู|ใคร|มัน|อากาศ|ระบบ|แอป|ไลน์|line|ขาย|จอง|ส่งมอบ|ใบเสนอ|ใบจอง|ทดลองขับ|ลีด|นัด|ส่วนลด|คอม|สัปดาห์|อาทิตย์|ไตรมาส)/i
     let m = t.match(/^(?:สรุป|ยอด)\s*(?:ของ)?\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:ยอด\s*)?(?:เป็น\s*ไง|ทำ\s*ได้\s*กี่\s*คัน)\s*(?:บ้าง)?\s*(?:แล้ว)?$/)
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'stats', who: m[1], q: t }
     m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*งาน\s*ค้าง\s*(?:อะไร)?\s*(?:บ้าง)?\s*(?:ไหม|มั้ย)?$/)
@@ -2061,6 +2061,11 @@ export function parseLineCommand(text) {
     if (isRateQuestion(t)) return { type: 'rates' }
     // ใบเสนอราคา: ค้าง/ใกล้หมดอายุ/ยังไม่ส่ง (สูตรเดียวกับ LAMI · utils/quoteQuestions.js)
     const qs = /ใบ\s*เสนอ|quotation/i.test(t) && !/ยัง\s*ไม่\s*(?:มี|ได้\s*(?:ทำ|ออก))\s*ใบ\s*เสนอ/.test(t) ? parseQuoteSpec(t) : null
+    // (v1.0.1952) "ใบเสนอ วิภา" (มีแค่ชื่อลูกค้า) → ใบของลูกค้าคนนั้น + สถานะ + ข้อความส่งลูกค้า (เดิมได้รายการใบเสนอทั้งหมด)
+    if (qs && qs.focus === 'all') {
+      const nm = t.match(/^ใบ\s?เสนอ(?:ราคา)?\s+(?:ของ\s*)?(?:คุณ\s*)?([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$/)
+      if (nm && !/ค้าง|ทั้งหมด|เดือน|วันนี้|สัปดาห์|อาทิตย์|ฉัน|ผม|หนู|เรา|ทีม|กี่|ไหน|อะไร|ยัง|มี|ที่|เท่า|ล่าสุด|หมด|ใกล้|ส่ง|ร่าง|ตกลง|ไม่|บ้าง|ปี|ใคร|รวม|สรุป|ยอด/.test(nm[1])) return { type: 'quoteresult', act: 'show', q: nm[1].trim(), note: '' }
+    }
     if (qs) return { type: 'quote', spec: qs, q: t }
   }
   return { type: 'none' }
@@ -3912,7 +3917,9 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const r = hits[0]
   if (cmd.act === 'show') {
     const acc = (Array.isArray(r.accessories) ? r.accessories : []).filter(a => a && typeof a === 'object')
-    return `${label(r)}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}`
+    const fn = String(r.customerName || cmd.q).trim().split(/\s+/)[0]
+    const stl = r.bookingId ? '📝 ทำใบจองแล้ว' : r.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองต่อ' : r.status === 'sent' ? `⏳ ส่งแล้ว รอลูกค้าตอบ · ตอบผล: ใบเสนอ ${fn} ตกลง / ไม่เอา / ยังคิดอยู่` : ''
+    return `${label(r)}${stl ? '\n' + stl : ''}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}`
   }
   if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
   const now = new Date().toISOString()
