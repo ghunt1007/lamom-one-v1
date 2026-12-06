@@ -1118,7 +1118,7 @@ export default async function CustomersPage(container) {
           <button type="button" class="card wk-quote-open" data-id="${escHtml(q.id)}" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;cursor:pointer;width:100%">
             <div style="min-width:0">
               <div style="font-size:0.8rem;font-weight:600">${escHtml(q.vehicleLabel || q.model || '-')}</div>
-              <div style="font-size:0.7rem;color:var(--text-muted)">${q.createdDate ? formatDate(q.createdDate) + ' · ' : ''}<span class="badge badge-${st[1]}" style="font-size:0.62rem">${st[0]}</span>${q.bookingId ? ' · 📝 มีใบจองแล้ว' : ''}</div>
+              <div style="font-size:0.7rem;color:var(--text-muted)">${q.createdDate ? formatDate(q.createdDate) + ' · ' : ''}<span class="badge badge-${st[1]}" style="font-size:0.62rem">${st[0]}</span>${q.status === 'rejected' && q.rejectReason ? ' · ' + escHtml(q.rejectReason) : ''}${q.bookingId ? ' · 📝 มีใบจองแล้ว' : ''}</div>
             </div>
             <div style="font-size:0.78rem;font-weight:700;color:var(--accent);white-space:nowrap">${q.finalPrice ? formatCurrency(q.finalPrice) : ''}</div>
           </button>`}).join('')}
