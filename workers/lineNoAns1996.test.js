@@ -154,3 +154,11 @@ describe('LINE discount without model + ไม่สนใจ (v1.0.2020)', () =
     expect(calls.some(c => c.url.includes('/price_negotiations'))).toBe(false)
   })
 })
+
+describe('LINE customer card phrasing (v1.0.2021)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), stage: S('lead') }]], followups: [] }
+  for (const t of ['วิภาอยู่ขั้นไหน', 'สรุปลูกค้าวิภา', 'วิภาเป็นไงบ้าง', 'ลูกค้าวิภา']) it(t, async () => {
+    mock(data)
+    expect(await say(t)).toContain('วิภา ทดสอบ')
+  })
+})

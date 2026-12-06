@@ -4207,7 +4207,11 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 }
 // (v1.0.2006) ชื่อลูกค้าล้วนๆ (1–2 คำ ไม่มีตัวเลข) ที่ parser ไม่รู้จัก → ค้นลูกค้าของคนพิมพ์ (เจ้าของ: ทุกคน) เจอ = ตอบแบบ "หา"
 export async function lineBareNameFind(env, accessToken, text, myName) {
-  const q = String(text || '').trim().replace(/^คุณ\s*/, '')
+  // (v1.0.2021) "วิภาอยู่ขั้นไหน" / "สรุปลูกค้าวิภา" / "วิภาเป็นไงบ้าง" = การ์ดลูกค้าเดียวกัน
+  const q = String(text || '').trim()
+    .replace(/^(?:สรุป|ข้อมูล|สถานะ|ดู|เช็ค|เช็ก)\s*(?:ลูกค้า\s*)?|^ลูกค้า\s*(?=คุณ|\S{2})/, '')
+    .replace(/\s*(?:อยู่\s*ขั้น\s*ไหน(?:แล้ว)?|ถึงไหนแล้ว|เป็นไง(?:บ้าง)?|เป็นยังไง(?:บ้าง)?|ล่าสุด(?:เป็นไง)?|สถานะ(?:อะไร)?)\s*(?:ครับ|ค่ะ|คะ)?\s*[?？]?$/, '')
+    .replace(/^คุณ\s*/, '')
   if (!/^[ก-๙A-Za-z.]{2,20}(?:\s+[ก-๙A-Za-z.]{2,25})?$/.test(q) || /ไหม|มั้ย|อะไร|ยังไง|เท่าไหร่|ครับ$|ค่ะ$|ขอบคุณ|สวัสดี|โอเค|ok|รับทราบ|ได้เลย|เรียบร้อย/i.test(q)) return ''
   const [customers, followups] = await Promise.all([
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
