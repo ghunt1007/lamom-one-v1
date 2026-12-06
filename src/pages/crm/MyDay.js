@@ -647,6 +647,8 @@ export default async function MyDayPage(container) {
         const c = ph.length === 9 ? data.customers.find(x => !x.deleted && String(x.phone || '').replace(/\D/g, '').endsWith(ph)) : null
         if (c && await touchCustomerContact(c.id, now)) c.lastContactAt = now
         showToast(`🏪 ${a.custName || 'ลูกค้า'} มาถึงแล้ว${c ? ' · บันทึกว่าติดต่อวันนี้' : ''}`, 'success'); render()
+        // ยังไม่อยู่ในรายชื่อลูกค้า → เปิดฟอร์ม + Lead ที่กรอกชื่อ/เบอร์/รุ่นให้แล้ว (เหมือนหน้านัดหมายโชว์รูม)
+        if (!c && a.phone) { const { openQuickLead } = await import('../../utils/quickLead.js'); openQuickLead({ name: a.custName || '', contact: a.phone, model: a.interestedIn || '', source: 'walk-in' }) }
       } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     $$('.md-line').forEach(b => b.addEventListener('click', () => navigate(`/marketing/channels?tab=inbox&open=${encodeURIComponent(b.dataset.id)}`)))
