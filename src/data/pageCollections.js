@@ -481,6 +481,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/quotation": [
   "bookings",
+  "followups",
   "quotations",
   "sales_programs",
   "vehicle_orders",
