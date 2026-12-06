@@ -361,7 +361,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice'])
+  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending'])
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
@@ -397,6 +397,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.tdNoBookAnswer(drives.filter(t => mine(t.staff, t)), bks, { today, range: spec.range, customers: ((await (customersPromise || visibleCustomersForCommands())) || []) })
   } else if (spec.kind === 'deposits') {
     res = oq.depositsAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
+  } else if (spec.kind === 'tdpending') {
+    res = oq.tdPendingAnswer((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), { today })
   } else if (spec.kind === 'tdmodel') {
     res = oq.tdModelAnswer((await listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => [])).filter(t => mine(t.staff, t)), { today })
   } else if (spec.kind === 'tdconv') {

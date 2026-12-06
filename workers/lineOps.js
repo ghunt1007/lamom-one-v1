@@ -94,6 +94,7 @@ export const LINE_OPS = {
   petty: { cols: { petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.pettyAnswer(d.petty_cash, { today }) },
   vat: { cols: { bookings: null, purchase_orders: null }, ownerOnly: true, run: (d, o, today) => oq.vatAnswer({ sales: salesRowsFromBookings(d.bookings), pos: d.purchase_orders, today, prev: o.prev }) },
   schedposts: { cols: { broadcasts: null }, ownerOnly: true, run: d => oq.schedPostsAnswer({ posts: null, broadcasts: d.broadcasts }) },
+  tdpending: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdPendingAnswer(d.test_drives, { today }) },
   tdnobook: { cols: { test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => oq.tdNoBookAnswer(d.test_drives, d.bookings, { today, range: o.range, customers: d.customers }) },
   tdmodel: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdModelAnswer(d.test_drives, { today }) },
   deposits: { cols: B, run: d => oq.depositsAnswer(d.bookings) },
