@@ -762,41 +762,7 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
-        const today = todayBangkok()
-        const due = parseThaiDue(cmd.when, today)
-        if (!due) reply = `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — เช่น นัดทดลองขับ สมชาย พรุ่งนี้ 14:00`
-        else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
-        else {
-          try {
-            const [customers, tds, staff] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
-              runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
-              runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
-            ])
-            const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
-            const pick = pickTouchTarget(mine, cmd.q)
-            const c = pick.customer
-            // ทดลองขับ: รถคันเดียว ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน
-            const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show', 'noshow'].includes(x.status) && (cmd.kind !== 'show' || normSalesName(x.salesperson) === normSalesName(String(c?.assignedTo || '').trim() || me?.name)))
-            if (!c) reply = pick.reply.replace('"โทรแล้ว 0812345678"', '"นัดทดลองขับ 0812345678 พรุ่งนี้ 14:00"')
-            else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัด${cmd.kind === 'show' ? '' : 'ทดลองขับ'}ของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
-            else if (cmd.kind === 'show') {
-              const seller = String(c.assignedTo || '').trim() || me?.name || ''
-              const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-              const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
-              const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
-              const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/appointments`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-              reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงพิมพ์: มาแล้ว ${String(rec.custName).split(/\s+/)[0]}${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${showroomApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-            } else {
-              const seller = String(c.assignedTo || '').trim() || me?.name || ''
-              const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-              const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
-              const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
-              const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-              reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-            }
-          } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
-        }
+        reply = await lineTdBook(env, accessToken, cmd, me, isOwner)
       } else otherMessage = true
     } else if (cmd.type === 'callbatch') {
       // (v1.0.2048) สิทธิ์เดียวกับ "โทรแล้ว" — ทำทีละบรรทัด ตอบรวมข้อความเดียว
@@ -834,6 +800,9 @@ async function handleLineWebhook(request, env, cors) {
               : (cmd.note || cmd.model || cmd.when) ? await lineCallResult(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
               // (v1.0.2029) "โทรแล้ว วิภา" เฉยๆ ก็นับเป็นสายที่โทร (comm_logs) + ปิดนัดที่ถึงกำหนด
               : ((await lineCallResult(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ').catch(() => '')) || `✅ บันทึกผลโทร ${custFullName(t.customer)} แล้วครับ`).replace(/^✅ บันทึกผล(?:โทร|ทัก LINE) /, '✅ บันทึกว่าติดต่อ ') + `\n💡 ครั้งหน้าพิมพ์ผลต่อท้ายได้: "โทรแล้ว ${String(t.customer.firstName || cmd.q).split(/\s+/)[0]} สนใจ S07 นัดพรุ่งนี้ บ่าย 2"`
+            // (v1.0.2061) "โทรแล้ว วิภา สนใจ S07 ทดลองขับเสาร์นี้ 10 โมง" → ลงนัดทดลองขับ/นัดโชว์รูมให้ด้วยในข้อความเดียว
+            if (ok) { const td = tdBookFromNote(cmd.note, t.customer.phone || cmd.q)
+              if (td) { const r2 = await lineTdBook(env, accessToken, td, me, isOwner).catch(() => ''); if (r2) reply = reply.replace(/\n💡 ยังไม่มีนัดครั้งถัดไป[^\n]*/, '') + '\n\n' + r2 } }
           } else reply = t.reply
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -4351,6 +4320,56 @@ export async function lineMyDone(env, accessToken, name, week = false) {
   // (v1.0.2053) สัปดาห์นี้ = ตั้งแต่วันจันทร์
   const from = week ? (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })() : ''
   return myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate, from })
+}
+
+// (v1.0.2061) โน้ตผลโทรมี "ทดลองขับ/มาโชว์รูม/มาดูรถ/เซ็นสัญญา + วัน (+เวลา)" → คำสั่งนัด (ไม่มีวัน = ไม่นัด)
+export function tdBookFromNote(note, q) {
+  const m = String(note || '').match(/(?:นัด)?(?:จะ)?(?:มา|เข้ามา)?\s*(ทดลองขับ|ลองขับ|โชว์รูม|ดูรถ|เซ็นสัญญา)\s*(.+)$/)
+  if (!m || !q) return null
+  const r = m[2].replace(/(วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|เสาร์นี้|อาทิตย์นี้)(?=\S)/, '$1 ').replace(/([^\s\d:.])(บ่าย|เที่ยง|\d{1,2}\s*โมง|\d{1,2}[:.]\d{2})/, '$1 $2').trim()
+  if (!/(?:^|\s)(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?|(?:สัปดาห์|วีค)หน้า)(?:\s|$)/.test(' ' + r + ' ')) return null
+  const kw = /ทดลองขับ|ลองขับ/.test(m[1]) ? 'ทดลองขับ' : m[1]
+  return parseTdBooking(`นัด${kw} ${q} ${r}`)
+}
+// (v1.0.2061) นัดทดลองขับ/นัดโชว์รูม (แยกออกมาใช้ซ้ำใน "โทรแล้ว … ทดลองขับเสาร์นี้ 10 โมง")
+export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
+  let reply = ''
+  const today = todayBangkok()
+  const due = parseThaiDue(cmd.when, today)
+  if (!due) reply = `⚠️ ไม่เข้าใจวันนัด "${cmd.when}" — เช่น นัดทดลองขับ สมชาย พรุ่งนี้ 14:00`
+  else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+  else {
+    try {
+      const [customers, tds, staff] = await Promise.all([
+        runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
+        runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
+        runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+      ])
+      const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+      const pick = pickTouchTarget(mine, cmd.q)
+      const c = pick.customer
+      // ทดลองขับ: รถคันเดียว ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน
+      const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show', 'noshow'].includes(x.status) && (cmd.kind !== 'show' || normSalesName(x.salesperson) === normSalesName(String(c?.assignedTo || '').trim() || me?.name)))
+      if (!c) reply = pick.reply.replace('"โทรแล้ว 0812345678"', '"นัดทดลองขับ 0812345678 พรุ่งนี้ 14:00"')
+      else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัด${cmd.kind === 'show' ? '' : 'ทดลองขับ'}ของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+      else if (cmd.kind === 'show') {
+        const seller = String(c.assignedTo || '').trim() || me?.name || ''
+        const companyId = c.companyId || staffCompanyFor(staff, seller) || null
+        const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+        const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/appointments`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+        reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงพิมพ์: มาแล้ว ${String(rec.custName).split(/\s+/)[0]}${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${showroomApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+      } else {
+        const seller = String(c.assignedTo || '').trim() || me?.name || ''
+        const companyId = c.companyId || staffCompanyFor(staff, seller) || null
+        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+        const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+        reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+      }
+    } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+  }
+  return reply
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {
