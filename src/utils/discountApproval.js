@@ -11,7 +11,7 @@ export function discountNotice(n = {}) {
     return {
       type: 'approval', link,
       title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}ส่วนลด: ${what}`,
-      body: `${ok ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${n.approver || 'ผู้จัดการ'} · ราคาที่เสนอ ${baht(n.offerPrice)}`,
+      body: `${ok ? 'อนุมัติ' : 'ไม่อนุมัติ'}โดย ${n.approver || 'ผู้จัดการ'} · ราคาที่เสนอ ${baht(n.offerPrice)}${ok && n.customer && n.model ? `\n📄 ออกใบเสนอใน LINE (ใส่ส่วนลดนี้ให้เอง): ออกใบเสนอ ${String(n.customer).replace(/^คุณ\s*/, '').trim().split(/\s+/)[0]} ${n.model}` : ''}`,
       names: n.sales ? [String(n.sales).trim()] : [], uids: n.salesUid ? [n.salesUid] : [], roles: [],
     }
   }

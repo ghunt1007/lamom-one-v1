@@ -11,7 +11,7 @@ export function parseQuoteCreate(t = '') {
   let rest = ' ' + m[1] + ' '
   const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
-  const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : 0
+  const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : null
   const dp = take(/\sดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%(?=\s)/)
   const tm = take(/\s(\d{2,3})\s*(?:งวด|เดือน)(?=\s)/)
   const months = tm ? +tm[1] : null
@@ -43,10 +43,11 @@ export const QUOTE_DEFAULT_DOWN = 25
 export const QUOTE_DEFAULT_MONTHS = 60
 
 // คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
-export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, months, rate, sales = '', today, validUntil }) {
+// approvedDiscount = ส่วนลดที่ผู้จัดการอนุมัติแล้วให้ลูกค้าคนนี้/รุ่นนี้ (v1.0.1905) → ใช้ได้ถึงยอดนั้นแม้เกิน 15%
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, months, rate, sales = '', today, validUntil, approvedDiscount = 0 }) {
   const price = Number(v?.price) || 0
   if (!price) return null
-  if (discount < 0 || discount > price * 0.15) return null
+  if (discount < 0 || discount > Math.max(price * 0.15, Number(approvedDiscount) || 0)) return null
   const regFee = QUOTE_REG_FEE
   const finalPrice = price + regFee - discount
   const pct = downPct ?? QUOTE_DEFAULT_DOWN
@@ -63,6 +64,22 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
     programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
     salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
   }
+}
+
+// (v1.0.1905) ส่วนลดที่อนุมัติแล้ว (price_negotiations status approved) ของลูกค้าชื่อนี้ + รุ่นนี้ · ใหม่สุดก่อน · 60 วัน
+// ชื่อลูกค้าเทียบคำแรก (ไม่สนคำนำหน้า "คุณ") · รุ่นเทียบแบบไม่สนช่องว่าง/ตัวพิมพ์ (รุ่นว่าง = ใช้ได้ทุกรุ่น)
+export function approvedDiscountFor(rows, { name = '', model = '', sales = '', today = '', norm = x => String(x || '').trim() } = {}) {
+  const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
+  const nm = x => String(x || '').toLowerCase().replace(/[\s-]/g, '')
+  const want = first(name), m = nm(model)
+  if (!want) return null
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 60 * 864e5).toISOString().slice(0, 10) : ''
+  const hit = (rows || []).filter(r => r && !r.deleted && r.status === 'approved' && first(r.customer) === want
+    && (!sales || !r.sales || norm(r.sales) === norm(sales))
+    && (!m || !nm(r.model) || nm(r.model).includes(m) || m.includes(nm(r.model)))
+    && (!since || String(r.date || '') >= since))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  return hit[0] ? { discount: Number(hit[0].discount) || 0, id: hit[0].id || '', date: hit[0].date || '' } : null
 }
 
 export const QUOTE_CREATE_HELP = '📄 ออกใบเสนอราคาใน LINE:\n• ออกใบเสนอ สมชาย S07\n• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด\n(ไม่บอกดาวน์/งวด = ดาวน์ 25% 60 งวด · ส่วนลดเกิน 15% ให้ขอส่วนลดก่อน)'
