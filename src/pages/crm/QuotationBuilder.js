@@ -719,7 +719,7 @@ export default async function QuotationBuilderPage(container) {
     const showAppr = () => {
       const box = document.getElementById('qf-appr'); if (!box) return
       const v = getVehicles().find(x => x.id === currentVehicleId())
-      const a = approvedDiscountFor(negs, { name: document.getElementById('qf-name')?.value || '', model: v?.model || '', today: todayBangkok() })
+      const a = approvedDiscountFor(negs, { name: document.getElementById('qf-name')?.value || '', customerId: customerId || '', phone: document.getElementById('qf-phone')?.value || '', model: v?.model || '', today: todayBangkok() })
       const cur = +document.getElementById('qf-discount')?.value || 0
       // วาดใหม่เฉพาะเมื่อเนื้อหาเปลี่ยน — กดปุ่มหลังพิมพ์ชื่อ ช่องชื่อ blur → change → ถ้าวาดทับ ปุ่มหายแล้วกดไม่ติด
       const html = a && a.discount ? `<div class="qf-appr">💰 ส่วนลดที่อนุมัติแล้ว <b>${formatCurrency(a.discount)}</b>${a.date ? ` <small>(${formatDate(a.date)})</small>` : ''}${cur === a.discount ? ' <small>✓ ใส่แล้ว</small>' : ' <button type="button" class="btn btn-xs btn-primary" id="qf-appr-use">ใช้ส่วนลดนี้</button>'}</div>` : ''

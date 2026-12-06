@@ -8,9 +8,12 @@ const NS = { pending: '⏳ รออนุมัติ', approved: '✅ อน�
 export function latestNegFor(negs = [], c = {}, today = '') {
   const k = s => String(s || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
   const first = k(c.firstName)
-  if (!first) return null
+  // (v1.0.1992) คำขอที่ผูกลูกค้าแล้ว (customerId/เบอร์) จับคู่แม่นกว่าชื่อ — ชื่อซ้ำแต่คนละคนไม่ปนกัน
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+  const same = n => (n.customerId && c.id) ? n.customerId === c.id : (ph(n.phone) && ph(c.phone)) ? ph(n.phone) === ph(c.phone) : (!!first && k(n.customer) === first)
+  if (!first && !c.id && !ph(c.phone)) return null
   const from = isDate(today) ? new Date(Date.parse(today.slice(0, 10) + 'T00:00:00Z') - 60 * DAY).toISOString().slice(0, 10) : ''
-  return (negs || []).filter(n => n && !n.deleted && k(n.customer) === first && String(n.date || '').slice(0, 10) >= from && (!c.assignedTo || !n.sales || String(n.sales).trim() === String(c.assignedTo).trim()))
+  return (negs || []).filter(n => n && !n.deleted && same(n) && String(n.date || '').slice(0, 10) >= from && (!c.assignedTo || !n.sales || String(n.sales).trim() === String(c.assignedTo).trim()))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null
 }
 
