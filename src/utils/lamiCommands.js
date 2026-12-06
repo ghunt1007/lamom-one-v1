@@ -217,7 +217,7 @@ export function parseLamiCommand(q, customers = [], today) {
     const ph = phoneM[1].replace(/[^\d+]/g, '').replace(/^\+66/, '0')
     if (/^0\d{8,9}$/.test(ph)) return hits.slice(0, 1).map(c => ({ kind: 'phone', customer: c, phone: ph, label: `📞 บันทึกเบอร์ ${fullName(c)} → ${ph}`, desc: c.phone ? `เดิม ${c.phone}` : 'ยังไม่มีเบอร์เดิม' }))
   }
-  const modelM = plain && !WHEN.test(s) && s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/)
+  const modelM = plain && !WHEN.test(s) && (s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/) || s.match(/.*เปลี่ยน(?:รุ่น|รถ)?(?:เป็น|ไปเป็น|มาเป็น)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9][A-Za-z0-9ก-๙ .\-]{1,24})$/))
   // (v1.0.1531) "สนใจอีกครั้ง" / "สนใจมาก" ไม่ใช่ชื่อรุ่น
   if (modelM && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
     const model = modelM[1].trim()
