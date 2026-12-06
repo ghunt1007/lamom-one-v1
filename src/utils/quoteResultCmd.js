@@ -34,6 +34,13 @@ export function thinkDays(note = '') {
   return 3
 }
 
+// (v1.0.1953) "ใบเสนอ วิภา" (มีแค่ชื่อลูกค้า) → { act: 'show', q } · คำทั่วไป (ค้าง/เดือนนี้/ของฉัน…) ไม่ใช่ชื่อ
+export function parseQuoteNameOnly(t = '') {
+  const nm = String(t).trim().replace(/\s+/g, ' ').match(/^ใบ\s?เสนอ(?:ราคา)?\s+(?:ของ\s*)?(?:คุณ\s*)?([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$/)
+  if (!nm || /ค้าง|ทั้งหมด|เดือน|วันนี้|สัปดาห์|อาทิตย์|ฉัน|ผม|หนู|เรา|ทีม|กี่|ไหน|อะไร|ยัง|มี|ที่|เท่า|ล่าสุด|หมด|ใกล้|ส่ง|ร่าง|ตกลง|ไม่|บ้าง|ปี|ใคร|รวม|สรุป|ยอด|ราคา|รุ่น|รถ|ลูกค้า|เซลส์/.test(nm[1])) return null
+  return { act: 'show', q: nm[1].trim(), note: '' }
+}
+
 export function guessLostReason(note = '') {
   const s = String(note)
   if (/ราคา|แพง|งบ/.test(s)) return QUOTE_LOST_REASONS[0]

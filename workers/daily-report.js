@@ -55,7 +55,7 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
-import { parseQuoteResult, pickQuoteForResult, rejectNextStep } from '../src/utils/quoteResultCmd.js'
+import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -2062,10 +2062,7 @@ export function parseLineCommand(text) {
     // ใบเสนอราคา: ค้าง/ใกล้หมดอายุ/ยังไม่ส่ง (สูตรเดียวกับ LAMI · utils/quoteQuestions.js)
     const qs = /ใบ\s*เสนอ|quotation/i.test(t) && !/ยัง\s*ไม่\s*(?:มี|ได้\s*(?:ทำ|ออก))\s*ใบ\s*เสนอ/.test(t) ? parseQuoteSpec(t) : null
     // (v1.0.1952) "ใบเสนอ วิภา" (มีแค่ชื่อลูกค้า) → ใบของลูกค้าคนนั้น + สถานะ + ข้อความส่งลูกค้า (เดิมได้รายการใบเสนอทั้งหมด)
-    if (qs && qs.focus === 'all') {
-      const nm = t.match(/^ใบ\s?เสนอ(?:ราคา)?\s+(?:ของ\s*)?(?:คุณ\s*)?([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$/)
-      if (nm && !/ค้าง|ทั้งหมด|เดือน|วันนี้|สัปดาห์|อาทิตย์|ฉัน|ผม|หนู|เรา|ทีม|กี่|ไหน|อะไร|ยัง|มี|ที่|เท่า|ล่าสุด|หมด|ใกล้|ส่ง|ร่าง|ตกลง|ไม่|บ้าง|ปี|ใคร|รวม|สรุป|ยอด/.test(nm[1])) return { type: 'quoteresult', act: 'show', q: nm[1].trim(), note: '' }
-    }
+    if (qs && qs.focus === 'all') { const nm = parseQuoteNameOnly(t); if (nm) return { type: 'quoteresult', ...nm } }
     if (qs) return { type: 'quote', spec: qs, q: t }
   }
   return { type: 'none' }
