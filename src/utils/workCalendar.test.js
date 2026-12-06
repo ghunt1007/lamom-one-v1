@@ -185,3 +185,11 @@ describe('prep deadline items (v1.0.1571)', () => {
     expect(p[0].title).toBe('เตรียมส่งมอบ ก: แจ้งประกัน, เลขรับแจ้ง')
   })
 })
+
+describe('follow-up time on calendar (v1.0.2009)', () => {
+  it('uses followups.time', () => {
+    const items = buildWorkItems({ followups: [{ id: 'a', dueDate: '2026-12-08', time: '14:00', status: 'pending' }, { id: 'b', dueDate: '2026-12-08', time: 'x', status: 'pending' }] })
+    expect(items.find(i => i.key === 'fu:a').time).toBe('14:00')
+    expect(items.find(i => i.key === 'fu:b').time).toBe('')
+  })
+})

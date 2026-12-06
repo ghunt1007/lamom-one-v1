@@ -75,7 +75,7 @@ export function buildWorkItems(src = {}, today) {
   live(src.followups).forEach(f => {
     if (f.status !== 'pending' && f.status !== 'done') return
     const fdone = f.status === 'done'
-    add({ key: 'fu:' + f.id, kind: 'followup', date: day(f.dueDate), time: '',
+    add({ key: 'fu:' + f.id, kind: 'followup', date: day(f.dueDate), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', // (v1.0.2009) นัดโทรมีเวลาแล้ว
       title: `ตาม ${f.customerName || 'ลูกค้า'}`, sub: [fdone && f.result ? '✅ ' + f.result : '', f.purpose, f.vehicleModel].filter(Boolean).join(' · '),
       owner: f.salesperson || '', phone: f.phone || '', done: fdone, canOverdue: true,
       nav: f.customerId ? `/crm/customers?id=${f.customerId}` : '/crm/followup', rec: f })
