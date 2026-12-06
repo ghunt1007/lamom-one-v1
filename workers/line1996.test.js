@@ -123,3 +123,14 @@ describe('v1.0.2018 baht down payment', () => {
     expect(quoteRecordFromLine({ v: { price: 1000000 }, downAmount: 2000000, rate: 2.5, today: 'x' })).toBeNull()
   })
 })
+
+describe('implicit showroom booking + arrive (v1.0.2025)', async () => {
+  const { parseLineCommand: P } = await import('./daily-report.js')
+  it('books', () => {
+    expect(P('วิภาจะมาโชว์รูมพรุ่งนี้ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'วิภา', when: 'พรุ่งนี้', time: '10:00', kind: 'show' })
+    expect(P('วิภาจะเข้ามาเซ็นสัญญาพรุ่งนี้บ่าย 2')).toMatchObject({ type: 'tdbook', time: '14:00', purpose: 'ปิดดีล / เซ็นสัญญา' })
+    expect(P('วิภาจะมาดูรถเสาร์นี้')).toMatchObject({ type: 'tdbook', when: 'เสาร์นี้' })
+    expect(P('ลูกค้าจะมาดูรถพรุ่งนี้กี่คน').type).not.toBe('tdbook')
+    expect(P('วิภามาดูรถแล้ว')).toMatchObject({ type: 'apptarrive', act: 'arrived', q: 'วิภา' })
+  })
+})
