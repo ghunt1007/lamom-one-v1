@@ -112,3 +112,18 @@ describe('LINE move follow-up (v1.0.2005)', () => {
     expect(await say('เลื่อนนัด วิภา พรุ่งนี้')).toContain('ไม่พบนัด')
   })
 })
+
+describe('LINE bare customer name (v1.0.2006)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), stage: S('lead') }]], followups: [] }
+  it('วิภา → customer card', async () => {
+    mock(data)
+    const r = await say('วิภา')
+    expect(r).toContain('วิภา ทดสอบ')
+    expect(r).toContain('พิมพ์ต่อได้')
+  })
+  it('unknown word → normal unknown reply', async () => {
+    mock(data)
+    const r = await say('มานะ')
+    expect(r).not.toContain('พิมพ์ต่อได้')
+  })
+})
