@@ -136,3 +136,22 @@ describe('phrasing v1.0.2053', () => {
     expect(parseLineCommand('ลูกค้า hot ที่ยังไม่จอง')).toMatchObject({ type: 'ops', kind: 'hotlist' })
   })
 })
+
+describe('TD result without appointment (v1.0.2054)', () => {
+  it('parses spoken result', () => {
+    expect(parseLineCommand('วิภาทดลองขับแล้ว ชอบมาก')).toMatchObject({ type: 'tdresult', q: 'วิภา', result: 'interested', note: 'ชอบมาก' })
+    expect(parseLineCommand('วิภาลองขับแล้ว ไม่ชอบช่วงล่าง')).toMatchObject({ type: 'tdresult', result: 'notinterested' })
+    expect(parseLineCommand('ใครทดลองขับแล้วชอบบ้าง').type).not.toBe('tdresult')
+  })
+  it('creates a done test drive for own customer', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ'), interestedModel: S('S07') }]] })
+    const r = await say('วิภาทดลองขับแล้ว ชอบมาก', 'SELLER')
+    const post = calls.find(c => c.method === 'POST' && c.url.endsWith('/test_drives'))
+    expect(post.body.fields.status.stringValue).toBe('done')
+    expect(post.body.fields.result.stringValue).toBe('interested')
+    expect(post.body.fields.customerId.stringValue).toBe('c1')
+    expect(r).toContain('✅ ลงทดลองขับวันนี้ + ผลแล้ว: 🚙 วิภา ทดสอบ (S07)')
+    expect(r).toContain('📞 นัดโทรตามพรุ่งนี้')
+    expect(r).toContain('ออกใบเสนอ วิภา S07')
+  })
+})

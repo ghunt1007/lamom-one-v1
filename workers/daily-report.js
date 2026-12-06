@@ -4055,6 +4055,25 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   const mine = myName ? (rows || []).filter(r => normSalesName(r.staff) === normSalesName(myName)) : (rows || [])
   const hits = pickTdForResult(mine, cmd.q, today)
   const label = r => `🚙 ${r.customerName || '-'}${r.model ? ` (${r.model})` : ''} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}`
+  // (v1.0.2054) ไม่มีนัดไว้ก่อน (ลูกค้า walk-in ขับเลย) แต่เป็นลูกค้าในระบบคนเดียว → ลงทดลองขับวันนี้พร้อมผล
+  if (!hits.length && cmd.status === 'done') {
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']).catch(() => [])
+    const pick = pickTouchTarget(myName ? (cs || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (cs || []), cmd.q)
+    if (pick.customer) {
+      const c = pick.customer, now = new Date()
+      const hhmm = new Date(now.getTime() + 7 * 3600e3).toISOString().slice(11, 16)
+      const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: today, time: hhmm, staff: String(c.assignedTo || '').trim() || myName || '', status: 'done', result: cmd.result || null, notes: ['ทดลองขับ (ไม่ได้นัดล่วงหน้า) บันทึกทาง LINE', cmd.note].filter(Boolean).join('\n'), km: 0, duration: 30, customerId: c.id, via: 'line', companyId: c.companyId || null, createdAt: now.toISOString(), resultAt: now.toISOString(), resultVia: 'line' }
+      const base0 = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+      const H0 = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+      const res0 = await fetch(`${base0}/test_drives`, { method: 'POST', headers: H0, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+      if (!res0?.ok) return '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+      const fu0 = buildTestDriveFollowup(rec, { status: 'done', result: rec.result }, today)
+      let fuOk0 = false
+      if (fu0) fuOk0 = !!(await fetch(`${base0}/followups`, { method: 'POST', headers: H0, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu0, companyId: rec.companyId, createdAt: rec.resultAt, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null))?.ok
+      const first = String(c.firstName || cmd.q).trim().split(/\s+/)[0]
+      return `✅ ลงทดลองขับวันนี้ + ผลแล้ว: 🚙 ${rec.customerName}${rec.model ? ` (${rec.model})` : ''} · ${formatThaiDate(today)} ${hhmm}\nผล: ${TD_RESULT_LABEL[rec.result || 'interested']}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${fuOk0 ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu0.dueDate)})` : ''}${cmd.result !== 'notinterested' ? `\n📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ ${first} ${rec.model || '<รุ่น>'}` : ''}`
+    }
+  }
   if (!hits.length) return `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${cmd.q}" (7 วันล่าสุด${myName ? ' · เฉพาะของคุณ' : ''})`
   if (hits.length > 1 && new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบ ${hits.length} คัน — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
