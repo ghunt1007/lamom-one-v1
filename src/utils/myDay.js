@@ -156,7 +156,7 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     return { ...c, name: custName(c), days }
   }).filter(Boolean).sort((a, b) => a.days - b.days)
 
-  out.followups.sort((a, b) => b.late - a.late)
+  out.followups.sort((a, b) => b.late - a.late || String(a.time || '99').localeCompare(String(b.time || '99'))) // (v1.0.2001) วันเดียวกัน เรียงตามเวลานัด
   // ลูกค้าคนเดียวมีหลายนัดค้าง (เช่น นัดซ้ำจากหลายหน้า) → แสดงแถวเดียว (นัดที่เลยนานสุด) และเก็บ id นัดอื่นไว้ใน also
   // กด ✅ ทำแล้วครั้งเดียวปิดได้ทุกนัดของคนนั้น ไม่ต้องกดซ้ำหลายแถว
   const fuByCust = new Map()
