@@ -97,3 +97,18 @@ describe('LINE "วิภาจองแล้ว" (v1.0.1998)', () => {
     expect(await say('วิภาจองแล้ว')).toContain('Google Sheet')
   })
 })
+
+describe('LINE move follow-up (v1.0.2005)', () => {
+  it('เลื่อนวิภาไปเสาร์นี้ บ่าย 2 → PATCH followups dueDate+time', async () => {
+    mock({ test_drives: [], appointments: [], followups: [['F1', { customerId: S('C1'), customerName: S('วิภา ทดสอบ'), status: S('pending'), dueDate: S('2026-12-07'), salesperson: S('บี') }]] })
+    const r = await say('เลื่อนวิภาไปเสาร์นี้ บ่าย 2')
+    expect(r).toContain('เลื่อนนัดติดตามแล้ว')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/followups/F1'))
+    expect(p.body.fields.time.stringValue).toBe('14:00')
+    expect(p.body.fields.dueDate.stringValue).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+  it('nothing found → not found reply', async () => {
+    mock({ test_drives: [], appointments: [], followups: [] })
+    expect(await say('เลื่อนนัด วิภา พรุ่งนี้')).toContain('ไม่พบนัด')
+  })
+})
