@@ -75,6 +75,7 @@ import { runChatNudge } from './chatNudge.js'
 import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { parseInterest } from './interestCmd.js'
+import { isTeamQuestion, teamStats, teamBriefText } from '../src/utils/teamBrief.js'
 import { pickWakeLeads } from '../src/utils/wakeLeads.js'
 import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.js'
 import { runApptRemind } from './apptRemind.js'
@@ -808,6 +809,13 @@ async function handleLineWebhook(request, env, cors) {
           } else reply = t.reply
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'teambrief') {
+      // (v1.0.2017) เจ้าของเท่านั้น (เห็นทั้งโชว์รูม) — เซลส์ได้คำแนะนำให้ใช้ "งาน"
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try { reply = await lineTeamBrief(env, accessToken) } catch { reply = '⚠️ ดึงข้อมูลทีมไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👥 ภาพรวมทีมดูได้เฉพาะเจ้าของ — งานของคุณพิมพ์ "งาน" ได้เลยครับ'
+      else otherMessage = true
     } else if (cmd.type === 'interest') {
       // (v1.0.1997) ตั้งรุ่นที่สนใจ — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1909,6 +1917,8 @@ export function parseLineCommand(text) {
   // (v1.0.2003) ชื่อขึ้นก่อน: "วิภา hot" / "วิภาร้อน" / "0812345678 warm" / "วิภาเป็น hot แล้ว"
   { const nt = t.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เป็น|ปรับเป็น|เปลี่ยนเป็น)?\s*(hot|warm|cold|ร้อน|อุ่น)(?:\s*แล้ว)?$/i)
     if (nt && !/^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|รถ|อากาศ|แอร์|เครื่อง|แดด|น้ำ|กาแฟ|ชา|ห้อง|เขา|เค้า|ผม|ฉัน|หนู|เรา|วันนี้|ข้างนอก|ทั้ง|ทุก)/.test(nt[1])) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm' }[nt[2]] || nt[2].toLowerCase(), q: nt[1].slice(0, 40) } }
+  // (v1.0.2017) เจ้าของถามภาพรวมทีมเหมือนใน LAMI: "ทีมวันนี้เป็นไง" / "เซลส์คนไหนนัดค้างเยอะ" / "วันนี้ใครโทรลูกค้าบ้าง"
+  if ((isTeamQuestion(t) && !/^ใคร\s*(?:มี)?\s*งาน\s*ค้าง/.test(t)) || /^(?:วันนี้)?\s*(?:ใคร|เซลส์คนไหน)\s*(?:โทร|ติดต่อ)\s*(?:หา)?\s*ลูกค้า\s*(?:ไป)?\s*(?:แล้ว)?\s*(?:บ้าง|กี่คน)(?:\s*วันนี้)?$/.test(t) || /^(?:เซลส์|ลูกทีม|ทีม)\s*(?:คนไหน)?\s*(?:มี)?\s*นัด\s*ค้าง\s*(?:เยอะ|มาก)(?:ที่)?(?:สุด)?$/.test(t)) return { type: 'teambrief' }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?|เมนู|menu|ช่วยด้วย)$/i.test(t)) return { type: 'help' }
   // (v1.0.1885) พิมพ์แค่ชื่อคำสั่ง (เช่น "โทรแล้ว" "ด่วน" "ราคา") เคยได้ลิงก์ LAMI → ตอบวิธีพิมพ์จากคู่มือ
   { const kw = BARE_HELP[t.trim().replace(/\s+/g, '')]; if (kw) return { type: 'barehelp', kw } }
@@ -4005,6 +4015,22 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
+export async function lineTeamBrief(env, accessToken) {
+  const today = todayBangkok()
+  const [customers, followups] = await Promise.all([
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'stage', 'temperature', 'isLost', 'bookingId', 'createdAt', 'lastContactAt', 'deleted']),
+    runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted'], ['status', 'pending']).catch(() => []),
+  ])
+  const st = teamStats({ customers, followups, today })
+  const text = teamBriefText(st, formatThaiDate(today))
+  // + ติดต่อลูกค้าแล้ววันนี้ (lastContactAt วันนี้) ต่อเซลส์
+  const bkk = v => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10) : '' }
+  const n = new Map()
+  ;(customers || []).filter(c => c && !c.deleted && bkk(c.lastContactAt) === today).forEach(c => { const k = String(c.assignedTo || '').trim() || 'ยังไม่มีผู้ดูแล'; n.set(k, (n.get(k) || 0) + 1) })
+  const contacted = [...n.entries()].sort((a, b) => b[1] - a[1])
+  return text + (contacted.length ? `\n☎️ ติดต่อลูกค้าแล้ววันนี้: ${contacted.slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' · ')}` : '\n☎️ วันนี้ยังไม่มีใครบันทึกการติดต่อลูกค้า')
+}
+
 export async function lineSetInterest(env, accessToken, c, model, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
