@@ -122,3 +122,18 @@ describe('deliveries line in the Monday weekly report (v1.0.1305)', () => {
     expect(buildWeeklyReport({ bookings: [], customers: [] }, { today: '2026-11-23' })).not.toContain('นัดส่งมอบสัปดาห์นี้')
   })
 })
+
+describe('test drives without a result (v1.0.1862)', () => {
+  it('reminds the seller for 1–7 days ago only', () => {
+    const testDrives = [
+      { date: '2026-11-08', status: 'scheduled', staff: 'สมชาย', customerName: 'ขับแล้วยังไม่บันทึก', model: 'S07' },
+      { date: '2026-11-09', status: 'completed', staff: 'สมชาย', customerName: 'บันทึกแล้ว', result: 'interested' },
+      { date: '2026-11-01', status: 'scheduled', staff: 'สมชาย', customerName: 'เก่าเกิน' },
+      { date: '2026-11-09', status: 'cancelled', staff: 'สมชาย', customerName: 'ยกเลิก' },
+    ]
+    const [sec] = buildMorningSections({ ...base, testDrives }, { today })
+    expect(sec.text).toContain('📝 ทดลองขับแล้วยังไม่บันทึกผล: 1 ราย')
+    expect(sec.text).toContain('ขับแล้วยังไม่บันทึก (S07)')
+    expect(sec.text).not.toContain('เก่าเกิน')
+  })
+})
