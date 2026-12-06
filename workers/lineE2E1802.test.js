@@ -258,6 +258,7 @@ describe('LINE ผลทดลองขับ (v1.0.1864)', () => {
     const rep = await say('ผลทดลองขับ วิภา สนใจมาก ชอบช่วงล่าง', 'SELLER')
     expect(rep).toContain('✅ บันทึกผลแล้ว')
     expect(rep).toContain('สวัสดีครับคุณวิภา ขอบคุณที่มาทดลองขับ S07')
+    expect(rep).toContain('📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ วิภา S07')
     const p = calls.find(c => c.url.includes('/test_drives/t1') && c.method === 'PATCH')
     expect(p.body.fields.result.stringValue).toBe('interested')
     expect(p.body.fields.status.stringValue).toBe('done')
