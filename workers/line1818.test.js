@@ -209,3 +209,13 @@ describe('LINE test-drive result (v1.0.1864)', () => {
     expect(pickTdForResult(rows, 'วิภา', '2026-12-06')).toEqual([])
   })
 })
+
+import { tdTodayLine } from './daily-report.js'
+describe('evening test-drive line (v1.0.1865)', () => {
+  it('summarises results', () => {
+    const d = '2026-12-06'
+    const rows = [{ date: d, status: 'done', result: 'booked' }, { date: d, status: 'done', result: 'interested' }, { date: d, status: 'scheduled' }, { date: d, status: 'no_show' }, { date: '2026-12-05', status: 'scheduled' }]
+    expect(tdTodayLine(rows, d, 4)).toBe('  • ทดลองขับวันนี้: 4 ราย (📝 จอง 1 · 🔥 สนใจมาก 1 · 👻 ไม่มา 1 · ⏳ ยังไม่บันทึกผล 1)')
+    expect(tdTodayLine([], d, 0)).toBe('  • ทดลองขับวันนี้: 0 ราย')
+  })
+})
