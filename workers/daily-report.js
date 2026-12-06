@@ -2746,14 +2746,14 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.td.length) {
         p.td.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
+        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
       }
       if (p.tdres.length) {
         out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย · ตอบใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))
       }
       if (p.appt.length) {
         p.appt.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🏬 นัดเข้าโชว์รูมวันนี้: ${p.appt.length} ราย`, ...list(p.appt.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
+        out.push(`  🏬 นัดเข้าโชว์รูมวันนี้: ${p.appt.length} ราย · มาถึงแล้วพิมพ์: มาแล้ว <ชื่อ>`, ...list(p.appt.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
       }
       if (p.fin.length) {
         p.fin.sort((a, b) => Number(b.rejected) - Number(a.rejected) || b.days - a.days)
