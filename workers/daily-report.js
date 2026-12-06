@@ -613,6 +613,15 @@ async function handleLineWebhook(request, env, cors) {
             const isOwner = owner && owner === userId
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             reply = findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
+            // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
+            try {
+              const one = matchCustomers(mine, cmd.q)
+              if (one.length === 1) {
+                const notes = await runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'staff', 'deleted'], ['customerId', one[0].id]).catch(() => [])
+                const nl = lastNotesText(notes)
+                if (nl) reply = clipLine(reply + '\n' + nl)
+              }
+            } catch {}
           } catch { reply = '⚠️ ค้นหาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
@@ -3471,6 +3480,12 @@ const REQ_HELP = {
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
   appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน\nแก้นัด: เลื่อนนัด สมชาย มะรืน 15:00 · ยกเลิกนัด สมชาย',
   claim: '🧾 ขอเบิกค่าใช้จ่ายทาง LINE พิมพ์แบบนี้:\n• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า\n• ขอเบิกค่าทางด่วน 120\n• ขอเบิก 350 ค่าอาหารลูกค้า\n(ไม่เกิน ฿20,000 · เบิกเงินเดือนล่วงหน้า ทำในแอปหน้า เบิกเงินล่วงหน้า)',
+}
+export function lastNotesText(notes = [], max = 2) {
+  const rows = (notes || []).filter(x => x && !x.deleted && String(x.text || '').trim()).sort((a, b) => String(b.time || '').localeCompare(String(a.time || ''))).slice(0, max)
+  if (!rows.length) return ''
+  const one = x => { const t = String(x.text).replace(/\s+/g, ' ').trim(); return t.length > 70 ? t.slice(0, 70) + '…' : t }
+  return ['📝 โน้ตล่าสุด:', ...rows.map(x => `  • ${x.time ? formatThaiDate(String(x.time).slice(0, 10)) + ' ' : ''}${one(x)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
 }
 // (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
 export function parseLineNote(t = '') {

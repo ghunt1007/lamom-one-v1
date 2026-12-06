@@ -181,3 +181,12 @@ describe('LINE note (v1.0.1858)', () => {
     expect(pickNoteTarget(cs, ['ไม่มี', 'x']).reply).toContain('ไม่พบ')
   })
 })
+import { lastNotesText } from './daily-report.js'
+describe('find shows last notes (v1.0.1858)', () => {
+  it('formats newest two', () => {
+    const t = lastNotesText([{ text: 'เก่า', time: '2026-12-01T01:00:00Z' }, { text: 'ใหม่สุด', time: '2026-12-05T01:00:00Z', staff: 'เอ' }, { text: 'กลาง', time: '2026-12-03T01:00:00Z' }, { text: 'ลบ', time: '2026-12-06T01:00:00Z', deleted: true }])
+    expect(t.split('\n')).toHaveLength(3)
+    expect(t.split('\n')[1]).toContain('ใหม่สุด (เอ)')
+    expect(lastNotesText([])).toBe('')
+  })
+})
