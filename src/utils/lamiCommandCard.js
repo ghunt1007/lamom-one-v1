@@ -460,7 +460,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.wakeAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { today })
   } else if (spec.kind === 'nofu') {
     const [customers, fus] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('followups', f, 'dueDate', 'desc', 5000).catch(() => [])])
-    res = oq.noFollowupAnswer((customers || []).filter(c => mine(c.assignedTo, c)), fus, { today })
+    res = oq.noFollowupAnswer((customers || []).filter(c => mine(c.assignedTo, c)), fus, { today, hot: !!spec.hot })
   } else if (spec.kind === 'discapproved') {
     const [negs, quotes] = await Promise.all([listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
     res = oq.discApprovedAnswer(negs.filter(n => mine(n.sales, n)), quotes, { today })
