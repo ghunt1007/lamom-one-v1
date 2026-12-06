@@ -24,3 +24,17 @@ describe('LAMI command does not open the create form for a result (v1.0.1901)', 
     expect(parseLamiCommand('ทำใบเสนอราคาให้วิภา', cs, '2026-12-06')[0].kind).toBe('quote')
   })
 })
+
+import { quotePrefill } from './lamiCommands.js'
+import { parseOpsSpec as ops2 } from './opsQuestions.js'
+describe('LAMI ออกใบเสนอ like LINE (v1.0.1908)', () => {
+  it('opens the form with model + discount', () => {
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0811111111' }]
+    const [c] = parseLamiCommand('ออกใบเสนอ วิภา S07 ลด 2หมื่น', cs, '2026-12-06')
+    expect(c).toMatchObject({ kind: 'quote', model: 'S07', discount: 20000 })
+    expect(quotePrefill(c)).toMatchObject({ customerId: 'c1', interestedModel: 'S07', discount: 20000 })
+    expect(parseLamiCommand('ทำใบเสนอ วิภา S07', cs, '2026-12-06')[0]).toMatchObject({ kind: 'quote', discount: 0 })
+    expect(quotePrefill(parseLamiCommand('ทำใบเสนอ วิภา S07', cs, '2026-12-06')[0]).discount).toBe(undefined)
+    expect(ops2('ออกใบเสนอ วิภา S07')?.kind).not.toBe('quoteresultcmd')
+  })
+})
