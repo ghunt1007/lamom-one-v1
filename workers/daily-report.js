@@ -74,6 +74,7 @@ import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './sc
 import { runChatNudge } from './chatNudge.js'
 import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
+import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest } from './interestCmd.js'
 import { isTeamQuestion, teamStats, teamBriefText } from '../src/utils/teamBrief.js'
 import { pickWakeLeads } from '../src/utils/wakeLeads.js'
@@ -805,6 +806,13 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try { reply = await lineCallBatch(env, accessToken, cmd.items, isOwner ? '' : me?.name, me?.name || 'เจ้าของ') } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'reassign') {
+      // (v1.0.2051) เจ้าของเท่านั้น — ย้ายผู้ดูแลลูกค้า + นัดค้างย้ายตาม
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (owner && owner === userId) {
+        try { reply = await lineReassign(env, accessToken, cmd) } catch { reply = '⚠️ ย้ายไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👤 การย้ายลูกค้าให้เซลส์คนอื่นทำได้เฉพาะเจ้าของ — แจ้งเจ้าของ หรือย้ายในหน้าลูกค้าของแอป (ถ้ามีสิทธิ์) ครับ'
+      else otherMessage = true
     } else if (cmd.type === 'touch') {
       // บันทึก "ติดต่อลูกค้าแล้ว" — เฉพาะเซลส์ที่ลงทะเบียน (ลูกค้าของตัวเอง) / เจ้าของ (ทุกคน) ต้องเจอลูกค้ารายเดียวเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1911,6 +1919,7 @@ export function parseLineCommand(text) {
   // (v1.0.2050) ถามเรื่องลูกค้าคนเดียว: "วิภาสนใจรุ่นอะไร" / "วิภานัดวันไหน" / "นัดวิภาวันไหน" / "วิภามีนัดไหม" / "วิภาใครดูแล" / "วิภาโทรล่าสุดเมื่อไหร่" → การ์ดลูกค้า (มีรุ่น/ผู้ดูแล/นัดถัดไป/ติดต่อล่าสุด)
   { const m = t.match(/^(?:คุณ\s*)?([^\d]{2,30}?)\s*(?:สนใจ\s*(?:รุ่น|รถ)?\s*(?:อะไร|ไหน|คันไหน)|(?:มี)?นัด(?:ครั้งหน้า|ถัดไป|ครั้งต่อไป)?\s*(?:วันไหน|เมื่อไหร่|เมื่อไร|ไหม|มั้ย|หรือยัง)|(?:โทร|ติดต่อ|คุย)\s*(?:ครั้ง)?ล่าสุด\s*(?:วันไหน|เมื่อไหร่|เมื่อไร)|(?:ใคร(?:เป็นคน)?ดูแล|เป็นลูกค้า(?:ของ)?ใคร|อยู่กับใคร|เซลส์(?:คน)?ไหน(?:ดูแล)?|ใครเป็นเซลส์))$/)
       || t.match(/^นัด(?:คุณ\s*)?([^\d\s]{2,20}?)\s*(?:วันไหน|เมื่อไหร่|เมื่อไร)$/)
+      || t.match(/^(?:ใคร(?:เป็นคน)?ดูแล|เซลส์(?:คน)?ไหนดูแล)\s*(?:ลูกค้า)?\s*(?:คุณ\s*)?([^\d]{2,30})$/)
     if (m && !/^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ทุก|มี|ยัง|เขา|เค้า|ฉัน|ผม|หนู|เรา|วันนี้|พรุ่งนี้|รถ|ส่วนใหญ่|ส่วนมาก|เดือน|สัปดาห์|งาน|ทีม|เซลส์|นัด|ทดลอง|ลองขับ|ส่งมอบ|ใบ|ของฉัน)/.test(m[1].trim())) return { type: 'find', q: m[1].trim() } }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
@@ -1953,6 +1962,8 @@ export function parseLineCommand(text) {
     } }
   // เซลส์บันทึกว่าโทร/ทักลูกค้าแล้ว: "โทรแล้ว 0812345678" / "ติดต่อแล้ว สมชาย"
   // (v1.0.1996) โทรไม่ติด: "วิภาไม่รับสาย" / "โทรหาวิภาไม่ติด" → บันทึกผลโทร + นัดโทรใหม่พรุ่งนี้
+  // (v1.0.2051) เจ้าของย้ายลูกค้า: "โอนวิภาให้บี" / "เปลี่ยนเซลส์วิภาเป็นบี"
+  { const ra = parseReassign(t); if (ra) return { type: 'reassign', ...ra } }
   { const na = parseNoAnswer(t); if (na) return { type: 'noanswer', ...na } }
   // (v1.0.1997) "วิภาสนใจ S07" → อัปเดตรุ่นที่สนใจ
   { const it = parseInterest(t); if (it) return { type: 'interest', ...it } }
@@ -3854,6 +3865,7 @@ export const LINE_HELP_TEXT = [
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
+  '• โอนสมชายให้บี / ให้บีดูแลสมชาย — 👤 ย้ายลูกค้าให้เซลส์คนอื่น พร้อมนัดค้าง (เจ้าของ)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ยกเลิกคำขอ abcde — 🚫 ถอนคำขอของตัวเองที่ยังรออนุมัติ (รหัสดูจาก คำขอของฉัน)',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
@@ -4277,6 +4289,27 @@ export async function lineCallBatch(env, accessToken, items, myName, staff) {
   }
   const head = `🗂 บันทึก ${ok}/${items.length} รายการ`
   return [head, ...out].join('\n\n').slice(0, 4900)
+}
+
+export async function lineReassign(env, accessToken, cmd) {
+  const [customers, targets] = await Promise.all([
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'isLost', 'deleted']),
+    runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name']).catch(() => [])])
+  const to = pickSeller([...(customers || []).map(c => c && c.assignedTo), ...(targets || []).map(x => x && x.name)], cmd.to, normSalesName)
+  if (!to) return `🔍 ไม่รู้จักเซลส์ "${cmd.to}" — ใช้ชื่อเดียวกับช่องผู้ดูแลในแอป เช่น: โอน${cmd.q}ให้บี`
+  const t = pickTouchTarget(customers, cmd.q)
+  if (!t.customer) return t.reply.replace(' (ค้นเฉพาะลูกค้าที่คุณดูแล)', '').replace('"โทรแล้ว 0812345678"', `"โอน 0812345678 ให้${to}"`)
+  const c = t.customer, from = String(c.assignedTo || '').trim()
+  if (normSalesName(from) === normSalesName(to)) return `ℹ️ ${custFullName(c)} อยู่กับ ${to} อยู่แล้วครับ`
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const now = new Date().toISOString()
+  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=assignedTo&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { assignedTo: { stringValue: to }, updatedAt: { timestampValue: now } } }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ ย้ายไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'deleted'], ['status', 'pending']).catch(() => []) || []).filter(f => f && !f.deleted && f.customerId === c.id)
+  let moved = 0
+  for (const f of fus) if ((await fetch(`${base}/followups/${encodeURIComponent(f.id)}?updateMask.fieldPaths=salesperson&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { salesperson: { stringValue: to }, updatedAt: { timestampValue: now } } }) }).catch(() => null))?.ok) moved++
+  return `👤 ย้าย ${custFullName(c)} ${from ? `จาก ${from} ` : ''}ให้ ${to} แล้วครับ${moved ? `\n📅 นัดติดตามที่ค้าง ${moved} รายการย้ายตามไปด้วย` : ''}\n💡 ${to} เห็นในงานพรุ่งนี้เช้า หรือพิมพ์ "งาน" ได้ทันที`
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {
