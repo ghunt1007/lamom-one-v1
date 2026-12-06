@@ -127,3 +127,12 @@ describe('LINE bare customer name (v1.0.2006)', () => {
     expect(r).not.toContain('พิมพ์ต่อได้')
   })
 })
+
+describe('LINE team brief (v1.0.2017)', () => {
+  it('owner gets team summary', async () => {
+    mock({ customers: [['C1', { assignedTo: S('บี'), stage: S('lead'), temperature: S('hot') }]], followups: [] })
+    const r = await say('ทีมวันนี้เป็นไง')
+    expect(r).toContain('งานติดตามของทีมวันนี้')
+    expect(r).toContain('บี')
+  })
+})
