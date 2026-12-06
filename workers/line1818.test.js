@@ -190,3 +190,22 @@ describe('find shows last notes (v1.0.1858)', () => {
     expect(lastNotesText([])).toBe('')
   })
 })
+
+import { parseTdResult, pickTdForResult } from './daily-report.js'
+describe('LINE test-drive result (v1.0.1864)', () => {
+  it('parses', () => {
+    expect(parseLineCommand('ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง')).toEqual({ type: 'tdresult', q: 'สมชาย', result: 'interested', status: 'done', note: 'ชอบช่วงล่าง' })
+    expect(parseTdResult('ผลทดลองขับ สมชาย ใจดี ไม่สนใจ')).toMatchObject({ q: 'สมชาย ใจดี', result: 'notinterested' })
+    expect(parseTdResult('บันทึกผลลองขับ 0812345678 ไม่มา')).toMatchObject({ q: '0812345678', result: null, status: 'no_show' })
+    expect(parseTdResult('ผลทดลองขับ สมชาย จองแล้ว')).toMatchObject({ result: 'booked' })
+    expect(parseTdResult('ผลทดลองขับ สมชาย')).toEqual({ bad: true })
+    expect(parseTdResult('ผลทดลองขับ')).toEqual({ bad: true })
+    expect(parseTdResult('ทดลองขับวันนี้')).toBe(null)
+  })
+  it('picks', () => {
+    const rows = [{ id: 'a', customerName: 'สมชาย ใจดี', date: '2026-12-04', status: 'scheduled' }, { id: 'b', customerName: 'สมชาย ใจดี', date: '2026-11-01', status: 'scheduled' },
+      { id: 'c', customerName: 'สมชาย ใจดี', date: '2026-12-05', status: 'done', result: 'maybe' }, { id: 'd', customerName: 'วิภา', date: '2026-12-07', status: 'scheduled' }]
+    expect(pickTdForResult(rows, 'สมชาย', '2026-12-06').map(r => r.id)).toEqual(['a'])
+    expect(pickTdForResult(rows, 'วิภา', '2026-12-06')).toEqual([])
+  })
+})

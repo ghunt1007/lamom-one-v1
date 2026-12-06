@@ -237,3 +237,17 @@ describe('LINE จดโน้ต (v1.0.1858)', () => {
     expect(post.body.fields.customerId.stringValue).toBe('c1')
   })
 })
+
+describe('LINE ผลทดลองขับ (v1.0.1864)', () => {
+  it('patches own test drive', async () => {
+    const d = new Date(Date.now() + 7 * 3600e3 - 864e5).toISOString().slice(0, 10)
+    mock({ test_drives: [['t1', { customerName: S('วิภา ทดสอบ'), date: S(d), time: S('14:00'), status: S('scheduled'), staff: S('เอ'), model: S('S07') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : (String(url).includes('/test_drives/t1') && opt.method === 'PATCH') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    expect(await say('ผลทดลองขับ วิภา สนใจมาก ชอบช่วงล่าง', 'SELLER')).toContain('✅ บันทึกผลแล้ว')
+    const p = calls.find(c => c.url.includes('/test_drives/t1') && c.method === 'PATCH')
+    expect(p.body.fields.result.stringValue).toBe('interested')
+    expect(p.body.fields.status.stringValue).toBe('done')
+    expect(p.body.fields.notes.stringValue).toBe('ชอบช่วงล่าง')
+  })
+})
