@@ -58,6 +58,7 @@ import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from 
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
 import { testDriveThanks, firstReplyMessage } from '../src/utils/bookingNotify.js'
+import { testDriveApptText, showroomApptText } from '../src/utils/apptConfirmText.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -735,14 +736,14 @@ async function handleLineWebhook(request, env, cors) {
               const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
               const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
               const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/appointments`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-              reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงกด 🏪 ในแอป` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+              reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงพิมพ์: มาแล้ว ${String(rec.custName).split(/\s+/)[0]}${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${showroomApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
             } else {
               const seller = String(c.assignedTo || '').trim() || me?.name || ''
               const companyId = c.companyId || staffCompanyFor(staff, seller) || null
               const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
               const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
               const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-              reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · หลังขับบันทึกผลในแอป` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+              reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
             }
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
