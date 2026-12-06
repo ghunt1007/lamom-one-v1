@@ -67,3 +67,17 @@ describe('v1.0.2003 weekdays + name-first temperature', () => {
     expect(parseLineCommand('ลูกค้า hot').type).toBe('ops')
   })
 })
+
+describe('v1.0.2004 implicit test-drive booking', () => {
+  it('parses without นัด', () => {
+    expect(parseLineCommand('ทดลองขับ วิภา พรุ่งนี้ 14:00')).toEqual({ type: 'tdbook', q: 'วิภา', when: 'พรุ่งนี้', time: '14:00' })
+    expect(parseLineCommand('วิภามาทดลองขับพรุ่งนี้บ่ายสอง')).toEqual({ type: 'tdbook', q: 'วิภา', when: 'พรุ่งนี้', time: '14:00' })
+    expect(parseLineCommand('วิภาจะมาลองขับเสาร์นี้ 10 โมง')).toEqual({ type: 'tdbook', q: 'วิภา', when: 'เสาร์นี้', time: '10:00' })
+  })
+  it('questions stay lists', () => {
+    expect(parseLineCommand('ทดลองขับพรุ่งนี้').type).toBe('testdrive')
+    expect(parseLineCommand('ใครมาทดลองขับวันนี้').type).toBe('testdrive')
+    expect(parseLineCommand('ลูกค้ามาทดลองขับพรุ่งนี้').type).toBe('testdrive')
+    expect(parseLineCommand('ทดลองขับ วันนี้ มีใครบ้าง').type).toBe('testdrive')
+  })
+})
