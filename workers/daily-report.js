@@ -72,6 +72,8 @@ import { alertNewLead } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
 import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './scheduledSend.js'
 import { runChatNudge } from './chatNudge.js'
+import { extractThaiTime } from './thaiClock.js'
+import { parseNoAnswer } from './noAnswerCmd.js'
 import { pickWakeLeads } from '../src/utils/wakeLeads.js'
 import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.js'
 import { runApptRemind } from './apptRemind.js'
@@ -676,11 +678,11 @@ async function handleLineWebhook(request, env, cors) {
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             const t = pickTouchTarget(mine, cmd.q)
             if (t.customer) {
-              const fields = buildPlannedFollowupFields(t.customer, { dueDate: due, salesperson: String(t.customer.assignedTo || '').trim() || me?.name || '', now: new Date().toISOString() })
+              const fields = buildPlannedFollowupFields(t.customer, { dueDate: due, salesperson: String(t.customer.assignedTo || '').trim() || me?.name || '', now: new Date().toISOString(), time: cmd.time || '' })
               const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/followups`, {
                 method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
               }).catch(() => null)
-              reply = res?.ok ? `📅 นัดติดตาม ${custFullName(t.customer)} วันที่ ${formatThaiDate(due)} แล้วครับ` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+              reply = res?.ok ? `📅 นัดติดตาม ${custFullName(t.customer)} วันที่ ${formatThaiDate(due)}${cmd.time ? ` เวลา ${cmd.time} น.` : ''} แล้วครับ` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
             } else reply = t.reply.replace('"โทรแล้ว 0812345678"', '"นัด 0812345678 พรุ่งนี้"')
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
@@ -803,6 +805,20 @@ async function handleLineWebhook(request, env, cors) {
             const ok = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
             reply = ok ? `✅ บันทึกว่าติดต่อ ${custFullName(t.customer)} แล้วครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
           } else reply = t.reply
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'noanswer') {
+      // (v1.0.1996) โทรไม่ติด — สิทธิ์เดียวกับ "โทรแล้ว" · บันทึก comm_logs (ขึ้นในรายการ "ลูกค้าที่ไม่รับสาย") + นัดโทรใหม่พรุ่งนี้ถ้ายังไม่มีนัดค้าง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 ไม่รับสาย"')
+          else reply = await lineNoAnswer(env, accessToken, t.customer, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'lost') {
@@ -1796,6 +1812,9 @@ export function parseLineCommand(text) {
   if (/^(?:\+?66|0)\d{8,9}$/.test(t.replace(/[\s-]/g, ''))) return { type: 'find', q: t.replace(/[\s-]/g, '').slice(0, 20) }
   const f = t.match(/^(?:หา|ค้นหา|find)\s+(.+)$/i)
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
+  // (v1.0.1996) "หาวิภา" (ไม่เว้นวรรค) — คำเดียว ไม่ใช่คำทั่วไป/คำถาม
+  { const fn = t.match(/^(?:ค้นหา|หา)(?:คุณ)?([^\s\d]{2,20})$/)
+    if (fn && !/^(?:ลูกค้า|ลีด|เบอร์|รถ|ใคร|ที่|งาน|ไม่|ยัง|เงิน|อะไร|ข้อมูล|โปร|ราคา|เซลส์|ใบ|ทาง|ให้|เจอ|ย|ก|ว่า|ดู|อยู่|ซื้อ|ของ|คน|ทุก|นัด|เวลา|เรื่อง)/.test(fn[1]) && !/ไหม|มั้ย|บ้าง|กี่|ไหน|อะไร|เมื่อ|ยังไง|อย่างไร/.test(fn[1])) return { type: 'find', q: fn[1].slice(0, 40) } }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
   // (v1.0.1869) นัดโชว์รูมวันนี้: "มาแล้ว สมชาย" / "ไม่มา สมชาย"
@@ -1811,9 +1830,19 @@ export function parseLineCommand(text) {
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
   { const td = parseTdBooking(t); if (td) return { type: 'tdbook', ...td } }
   // เซลส์นัดติดตามลูกค้าผ่าน LINE: "นัด 0812345678 พรุ่งนี้" / "นัด สมชาย 28/10" (คำสุดท้าย = วันนัด)
-  const pl = t.match(/^นัด(?:ติดตาม)?\s+(.+?)\s+(\S+)$/)
-  if (pl && pl[1].trim().length >= 2) return { type: 'plan', q: pl[1].trim().slice(0, 40), when: pl[2] }
+  // (v1.0.1996) ใส่เวลาได้ "นัด วิภา พรุ่งนี้ 10 โมง" / "บ่าย 2" / "14:00" · ชื่อติดคำว่านัดได้ "นัดวิภา พรุ่งนี้"
+  { const pm = t.match(/^นัด(?:ติดตาม|โทร)?(\s*)(.+)$/)
+    if (pm) {
+      const tx = extractThaiTime(pm[2]), rest = tx ? tx.text : pm[2]
+      const pl = rest.match(/^(.+?)\s+(\S+)$/)
+      const dateLike = pl && /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\+?\d{1,3}\s*วัน|\+\d{1,3}|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?)$/.test(pl[2])
+      const spaced = pm[1].length > 0
+      const okNoSpace = dateLike && !/^(?:ทดลอง|ลองขับ|เทส|test|โชว์รูม|เข้า|ดูรถ|เซ็น|ปิดดีล|คุย|ไฟแนนซ์|พรุ่งนี้|วันนี้|มะรืน|ใคร|ส่งมอบ|รับรถ|ลูกค้า|ประชุม|ซ่อม|ศูนย์|ที่|หมาย|ไหน|อะไร|ของ|กี่|ยัง|ไม่|ทั้ง|สัปดาห์|อาทิตย์|เดือน)/i.test(pm[2]) && !/[?？]|ไหม|มั้ย|บ้าง|ใคร|อะไร|เมื่อไหร่/.test(pm[2])
+      if (pl && (spaced || okNoSpace) && pl[1].replace(/^คุณ\s*/, '').trim().length >= 2) return { type: 'plan', q: pl[1].replace(/^คุณ\s*/, '').trim().slice(0, 40), when: pl[2], ...(tx ? { time: tx.time } : {}) }
+    } }
   // เซลส์บันทึกว่าโทร/ทักลูกค้าแล้ว: "โทรแล้ว 0812345678" / "ติดต่อแล้ว สมชาย"
+  // (v1.0.1996) โทรไม่ติด: "วิภาไม่รับสาย" / "โทรหาวิภาไม่ติด" → บันทึกผลโทร + นัดโทรใหม่พรุ่งนี้
+  { const na = parseNoAnswer(t); if (na) return { type: 'noanswer', ...na } }
   const tc = t.match(/^(?:โทรแล้ว|ติดต่อแล้ว|ทักแล้ว|called)\s+(.+)$/i)
   if (tc && tc[1].trim().length >= 2) return { type: 'touch', q: tc[1].trim().slice(0, 40) }
   // เซลส์บันทึกเสียดีล: "เสียดีล 0812345678 ราคา" / "เสียดีล สมชาย ไฟแนนซ์ไม่ผ่าน" (คำแรก = ลูกค้า ที่เหลือ = เหตุผล)
@@ -1828,7 +1857,7 @@ export function parseLineCommand(text) {
   if (/^สรุป\s*(?:ยอด|งานขาย|การขาย|ยอดขาย)\s*(?:ของ)?\s*วันนี้$|^สรุป\s*(?:งานขาย|การขาย)$/.test(t)) return { type: 'report' }
   // (v1.0.1978) "เบอร์วิภา" / "วิภา เบอร์อะไร" / "ขอเบอร์ คุณสมชาย" → ค้นหาลูกค้า (เหมือน "หา วิภา")
   { const bm = t.match(/^(?:ขอ)?เบอร์(?:โทร)?(?:ของ)?\s*(?:คุณ\s*)?([^\s\d][^\d]{1,29})$/) || t.match(/^(?:คุณ\s*)?([^\s\d][^\d]{1,29}?)\s*(?:ขอ)?เบอร์(?:โทร)?\s*(?:อะไร|เท่าไหร่|เท่าไร|ไร|หน่อย)?$/)
-    if (bm && !/^(?:ลูกค้า|ใคร|ไหน|ที่|โทร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ฉัน|ผม)/.test(bm[1].trim())) return { type: 'find', q: bm[1].trim().slice(0, 40) } }
+    if (bm && !/^(?:ลูกค้า|ใคร|ไหน|ที่|โทร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ฉัน|ผม)/.test(bm[1].trim()) && !/^(?:หา|ค้นหา|ขอ|ดู)$/.test(bm[1].trim())) return { type: 'find', q: bm[1].trim().slice(0, 40) } }
   // เซลส์ตั้งความสนใจลูกค้า: "ร้อน 0812345678" / "อุ่น สมชาย" / "เย็น 0812345678"
   const tp = t.match(/^(ร้อน|อุ่น|เย็น|hot|warm|cold)\s+(\S+)$/i)
   // (v1.0.1696) "hot มีกี่คน" / "hot ใครบ้าง" = ถามรายชื่อ ไม่ใช่ตั้งสถานะลูกค้าชื่อ "มีกี่คน"
@@ -3657,7 +3686,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• โทรแล้ว สมชาย — บันทึกว่าติดต่อแล้ว · นัด สมชาย 28/10 — นัดติดตาม',
+  '• โทรแล้ว สมชาย — บันทึกว่าติดต่อแล้ว · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
@@ -3931,6 +3960,23 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
+export async function lineNoAnswer(env, accessToken, c, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const now = new Date().toISOString()
+  const post = (col, rec) => fetch(`${base}/${col}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: rec }) }).catch(() => null)
+  const s = v => ({ stringValue: String(v ?? '') })
+  const log = await post('comm_logs', { customerId: s(c.id), type: s('call'), note: s('ไม่รับสาย (บันทึกผ่าน LINE)'), createdBy: s(staff), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now } })
+  if (!log?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted'], ['status', 'pending']).catch(() => [])
+  const next = (fus || []).filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate).map(f => String(f.dueDate).slice(0, 10)).sort()[0]
+  const name = custFullName(c)
+  if (next) return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ\n📅 มีนัดติดตามอยู่แล้ววันที่ ${formatThaiDate(next)}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน`
+  const due = parseThaiDue('พรุ่งนี้', todayBangkok())
+  const fields = { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now }), note: s('โทรไม่ติด — โทรใหม่ (ลองช่วงเย็น)') }
+  const fu = await post('followups', fields)
+  return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ${fu?.ok ? `\n📅 นัดโทรใหม่พรุ่งนี้ ${formatThaiDate(due)} ให้แล้ว` : ''}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน`
+}
+
 export async function closeOpenQuotesForLost(env, accessToken, customer, reason) {
   const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
   const cp = ph(customer.phone)
@@ -4106,15 +4152,13 @@ export function parseTdBooking(t = '') {
   const kw = m[1]
   const kind = /^(?:ทดลองขับ|ลองขับ|เทส|test)/i.test(kw) ? 'td' : 'show'
   const purpose = kind === 'td' ? '' : /เซ็นสัญญา|ปิดดีล/.test(kw) ? 'ปิดดีล / เซ็นสัญญา' : /ไฟแนนซ์/.test(kw) ? 'พูดคุยไฟแนนซ์' : 'ดูรถ / สอบถาม'
-  const tok = m[2].trim().split(/\s+/)
   let time = '10:00'
-  const last = tok[tok.length - 1].replace(/น\.?$/, '')
-  const tm = last.match(/^(\d{1,2})[:.](\d{2})$/)
-  if (tm && tok.length >= 3) {
-    if (+tm[1] > 23 || +tm[2] > 59) return null
-    time = `${tm[1].padStart(2, '0')}:${tm[2]}`; tok.pop()
-    if (tok[tok.length - 1] === 'เวลา') tok.pop()
-  }
+  let body = m[2].trim()
+  // (v1.0.1996) เวลาแบบพูด "บ่าย 2" / "10 โมง" / "14:00" (เดิมรับเฉพาะ 14:00 ท้ายข้อความ)
+  const tx = extractThaiTime(body)
+  if (tx && tx.text.split(/\s+/).length >= 2) { time = tx.time; body = tx.text.replace(/\s*เวลา$/, '') }
+  else if (/(?:^|\s)(\d{1,2}):(\d{2})\s*(?:น\.?)?$/.test(body) && body.split(/\s+/).length >= 3) return null // 25:00 ฯลฯ
+  const tok = body.split(/\s+/)
   if (tok.length < 2) return null
   const when = tok.pop()
   const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
@@ -4177,12 +4221,13 @@ export function parseThaiDue(token, today) {
   if (!m[3] && out < today) out = new Date(Date.UTC(y + 1, mo - 1, d)).toISOString().slice(0, 10)
   return out
 }
-export function buildPlannedFollowupFields(customer, { dueDate, salesperson, now }) {
+export function buildPlannedFollowupFields(customer, { dueDate, salesperson, now, time = '' }) {
   const str = v => ({ stringValue: String(v ?? '') })
   return {
     customerId: str(customer.id), customerName: str(custFullName(customer)), phone: str(customer.phone), vehicleModel: str(customer.interestedModel),
     salesperson: str(salesperson), type: str('call'), purpose: str('ทั่วไป'), note: str('นัดผ่าน LINE'),
     dueDate: str(dueDate), status: str('pending'), result: str(''),
+    ...(time ? { time: str(time) } : {}),
     companyId: customer.companyId ? str(customer.companyId) : { nullValue: null },
     createdAt: { timestampValue: now }, updatedAt: { timestampValue: now },
   }
