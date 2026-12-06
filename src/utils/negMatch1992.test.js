@@ -38,3 +38,12 @@ describe('buildManualFollowup time (v1.0.2002)', () => {
     expect(buildManualFollowup({ id: 'c' }, { dueDate: '2026-12-08', time: 'x' }).time).toBeUndefined()
   })
 })
+
+import { parseLamiCommand } from './lamiCommands.js'
+describe('LAMI name + ร้อน (v1.0.2013)', () => {
+  const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ใจดี', phone: '0800000001', stage: 'lead' }]
+  it('sets temperature', () => {
+    expect(parseLamiCommand('วิภาร้อน', cs, '2026-12-07')[0]).toMatchObject({ kind: 'temp', temp: 'hot' })
+    expect(parseLamiCommand('อากาศร้อน', cs, '2026-12-07')).toEqual([])
+  })
+})
