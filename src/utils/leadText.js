@@ -61,9 +61,11 @@ export function parseLeadNameReply(text) {
 // (v1.0.1831) เซลส์เพิ่มลีดทาง LINE: "ลีดใหม่ สมชาย 0812345678 S07 hot" · "เพิ่มลีด คุณวิภา @vipa สนใจ S05 จากเฟส"
 // ต้องมีเบอร์หรือ LINE ID (@…) · ชื่อ = ข้อความก่อนเบอร์ · ที่เหลือ = รุ่น/ที่มา/โน้ต (ใช้ parseLeadText)
 export function parseLineLead(t = '', models = []) {
-  const m = String(t).trim().match(/^(?:ลีดใหม่|เพิ่มลีด|เพิ่มลูกค้า|ลูกค้าใหม่)\s+(.+)$/)
+  // (v1.0.2050) "walk in วิภา 0812345678 สนใจ S07" / "ลูกค้าโทรเข้า สมชาย 081…" — คำนำหน้าบอกที่มาด้วย
+  const m = String(t).trim().match(/^(ลีดใหม่|เพิ่มลีด|เพิ่มลูกค้า|ลูกค้าใหม่|(?:ลูกค้า\s*)?(?:walk\s*-?\s*in|วอล์?ค\s*อิน)|ลูกค้าเดินเข้า(?:มา)?|(?:ลูกค้า|ลีด)โทรเข้า(?:มา)?)\s+(.+)$/i)
   if (!m) return null
-  const body = m[1]
+  const body = m[2]
+  const pre = m[1]
   const ph = body.match(/(?:\+?66[\s-]?|0)\d(?:[\s-]?\d){7,8}/)
   const ln = ph ? null : body.match(/@[\w.\-]{3,}/)
   const hit = ph || ln
@@ -74,7 +76,7 @@ export function parseLineLead(t = '', models = []) {
   if (ph) { let d = contact.replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); contact = d }
   const rest = body.slice(hit.index + hit[0].length).trim()
   const p = parseLeadText(rest, models)
-  const source = p.source || (/โทรเข้า/.test(rest) ? 'phone' : /บูธ|งาน(?:อีเว้นท์|event)/i.test(rest) ? 'event' : 'walk-in')
+  const source = p.source || (/โทรเข้า/.test(pre) ? 'phone' : /walk|วอล|เดินเข้า/i.test(pre) ? 'walk-in' : /โทรเข้า/.test(rest) ? 'phone' : /บูธ|งาน(?:อีเว้นท์|event)/i.test(rest) ? 'event' : 'walk-in')
   const hot = p.hot || /\b(?:hot)\b|ร้อน|สนใจมาก/i.test(rest)
   return { name, contact, model: p.model || '', source, hot, note: rest.slice(0, 300) }
 }
