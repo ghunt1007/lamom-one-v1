@@ -3474,7 +3474,7 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ',
-  '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดโชว์รูมมาถึง/ไม่มา',
+  '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
@@ -3589,7 +3589,26 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
   const hits = pickOpenShowAppt(mine, cmd.q, today, cmd.act)
   const name = r => r.custName || r.customerName || '-'
   const label = r => `🏬 ${name(r)} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}${r.purpose ? ` · ${r.purpose}` : ''}`
-  if (!hits.length) return `🔍 ไม่พบนัดโชว์รูม${cmd.act === 'noshow' ? 'วันนี้/เมื่อวาน' : 'วันนี้'}ของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}\nℹ️ ทดลองขับใช้: ผลทดลองขับ ${cmd.q} ${cmd.act === 'noshow' ? 'ไม่มา' : 'สนใจมาก'}`
+  if (!hits.length) {
+    // (v1.0.1878) ไม่ใช่นัดโชว์รูม → ลองนัดทดลองขับวันนี้ (มาแล้ว = กำลังขับ · ไม่มา = no_show + นัดโทรตาม)
+    if (cmd.act === 'noshow') {
+      const r2 = await lineTdResult(env, accessToken, { q: cmd.q, result: null, status: 'no_show', note: '' }, myName)
+      if (!/^🔍/.test(r2)) return r2
+    } else {
+      const tds = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'result', 'customerName', 'phone', 'staff', 'model', 'deleted']).catch(() => [])
+      const tdHits = pickTdForResult((tds || []).filter(x => String(x.date || '').slice(0, 10) === today && (!myName || normSalesName(x.staff) === normSalesName(myName))), cmd.q, today)
+      if (tdHits.length === 1) {
+        const t = tdHits[0]
+        const base0 = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+        const fields = { status: 'in_progress', startedAt: new Date().toISOString(), startedVia: 'line' }
+        const q0 = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
+        const ok = await fetch(`${base0}/test_drives/${encodeURIComponent(t.id)}?${q0}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).then(x => x.ok).catch(() => false)
+        const first = String(t.customerName || cmd.q).split(/\s+/)[0]
+        return ok ? `🚗 ${t.customerName || cmd.q} มาถึงแล้ว — กำลังทดลองขับ${t.model ? ` ${t.model}` : ''}\nขับเสร็จพิมพ์: ผลทดลองขับ ${first} สนใจมาก` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+      }
+    }
+    return `🔍 ไม่พบนัดโชว์รูม/ทดลองขับ${cmd.act === 'noshow' ? 'วันนี้/เมื่อวาน' : 'วันนี้'}ของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}`
+  }
   if (hits.length > 1) return [`พบ ${hits.length} นัด — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
