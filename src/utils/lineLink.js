@@ -7,6 +7,7 @@ import { openQrModal } from './qrModal.js'
 import { formatDate } from './format.js'
 import { smsHref } from './callLink.js'
 import { isOpenBooking } from './bookingStatus.js'
+import { stripTitle } from '../../workers/greetName.js'
 
 const WORKER = import.meta.env.VITE_DAILY_REPORT_URL || 'https://lamom-daily-report.ghunt1007.workers.dev'
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -70,6 +71,7 @@ export function lineLinkInvite(url) {
 }
 
 export async function openLineLinkQr({ targets = [], name = '', phone = '' } = {}) {
+  name = stripTitle(name) // (v1.0.2016) กัน "คุณคุณ…" / "คุณนาย…"
   const ready = await prepareLineLink(targets)
   if (!ready) return null
   const { oa, code, url } = ready
