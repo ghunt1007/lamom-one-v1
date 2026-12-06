@@ -285,3 +285,15 @@ describe('line usage updates (v1.0.1879)', () => {
     expect(lineUsageText(u)).toBe('📱 วันนี้ทีมทำงานผ่าน LINE: อัปเดตนัด/ผลลองขับ 3')
   })
 })
+
+import { bareHelpText } from './daily-report.js'
+describe('bare command help (v1.0.1885)', () => {
+  it('maps bare words to help lines', () => {
+    for (const w of ['หา', 'โทรแล้ว', 'นัด', 'ร้อน', 'ด่วน', 'รับเรื่อง', 'แจ้งฝ่าย', 'มาแล้ว', 'ราคา', 'ค่างวด', 'ใครสนใจ', 'จอง', 'ประกาศ']) {
+      const c = parseLineCommand(w)
+      expect(c.type, w).toBe('barehelp')
+      expect(bareHelpText(c.kw), w).toMatch(/^พิมพ์แบบนี้ครับ:\n•/)
+    }
+    expect(parseLineCommand('ราคา S07')?.type).not.toBe('barehelp')
+  })
+})
