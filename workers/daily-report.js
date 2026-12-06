@@ -86,7 +86,7 @@ import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAn
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
@@ -3853,19 +3853,6 @@ export function lastNotesText(notes = [], max = 2) {
   return ['📝 โน้ตล่าสุด:', ...rows.map(x => `  • ${x.time ? formatThaiDate(String(x.time).slice(0, 10)) + ' ' : ''}${one(x)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
 }
 // (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
-// (v1.0.2022) ค่างวดของลูกค้าคนนี้ (รุ่นจากที่ลูกค้าสนใจ) — คืน { q: ชื่อ, rest: ดาวน์/งวด ที่พิมพ์มา }
-export function parsePayCustomer(t = '') {
-  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '').replace(/^ลูกค้า\s*/, '')
-  let m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ)?(?:ผ่อน|ค่างวด)(?!ได้|ไม่|ผ่าน)(.*)$/)
-  if (!m) m = s.match(/^(?:คิด)?(?:ผ่อน|ค่างวด)(?:ของ|ให้)?\s*(?:คุณ\s*)?([^\s\d]{2,20})(?:\s+(.*))?$/)
-  if (!m) return null
-  const q = m[1]
-  if (/^(?:ใคร|ผม|ฉัน|หนู|เรา|ถ้า|รถ|ราคา|ดาวน์|งวด|ต้อง|จะ|ยัง|อยาก|เดือน|ค่า|คิด|ช่วย|ขอ|ลอง|ถาม|กี่|ไฟแนนซ์|ธนาคาร|ดอก|เรท|โปร|เท่า|กี่|ไม่|ได้|หมด|ครบ)/.test(q) || /เดือน|งวด|ดาวน์|ละ$|ไหร่|ไร$/.test(q)) return null
-  if (/[A-Za-z]/.test(q) && /\d|^(?:BYD|MG|AION|DEEPAL|NETA|ORA|GWM|ZEEKR|TESLA|ATTO|DOLPHIN|SEAL)/i.test(q)) return null
-  const rest = String(m[2] || '').replace(/เดือนละ|เท่าไหร่|เท่าไร|กี่บาท|ต่อเดือน|ไหม|มั้ย|ยังไง|[?？]/g, ' ').replace(/\s+/g, ' ').trim()
-  return { q, rest }
-}
-
 export function parseLineNote(t = '') {
   // (v1.0.2014) "จดวิภา ชอบสีขาว" (ชื่อติดคำว่าจด) ก็ได้
   const m = String(t).trim().match(/^(?:จด(?:ไว้|โน้ต)?|โน้ต|note)(?:ว่า)?\s+(.+)$/i) || String(t).trim().replace(/^จด(?!ไว้|โน้ต|ว่า|ทะเบียน|หมาย)((?:คุณ)?[^\s\d]{2,20})\s+(\S)/, 'จด $1 $2').match(/^จด\s+(.+)$/)
