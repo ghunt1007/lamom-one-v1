@@ -18,7 +18,7 @@ describe('quotes to chase in the 09:00 seller message (v1.0.1893)', () => {
   it('shows under the seller', () => {
     const [sec] = buildMorningSections({ ...base, quotes }, { today })
     expect(sec.name).toBe('สมชาย')
-    expect(sec.text).toContain('📄 ใบเสนอราคาต้องตาม: 3 ใบ')
+    expect(sec.text).toContain('📄 ใบเสนอราคาต้องตาม: 3 ใบ · ตอบใน LINE')
     expect(sec.text).toContain('ตกลงแล้ว (Deepal S07) · ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง')
     expect(sec.text).toContain('ใกล้หมด · หมดอายุใน 2 วัน')
     expect(sec.text).toContain('เงียบ · ส่งไป 8 วันยังเงียบ')

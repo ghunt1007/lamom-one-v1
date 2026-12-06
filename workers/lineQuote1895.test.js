@@ -1,0 +1,80 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { generateKeyPairSync, createHmac } from 'node:crypto'
+import worker, { parseLineCommand } from './daily-report.js'
+import { parseQuoteResult, guessLostReason, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
+
+describe('parseQuoteResult (v1.0.1895)', () => {
+  it('parses', () => {
+    expect(parseQuoteResult('ใบเสนอ สมชาย ตกลง')).toEqual({ act: 'accept', q: 'สมชาย', note: '' })
+    expect(parseQuoteResult('ใบเสนอราคา คุณสมชาย ใจดี ไม่เอา แพงไป')).toEqual({ act: 'reject', q: 'สมชาย ใจดี', note: 'แพงไป', reason: 'ราคาสูงไป' })
+    expect(parseQuoteResult('ใบเสนอ วิภา ส่งแล้ว').act).toBe('sent')
+    expect(parseQuoteResult('ใบเสนอราคาค้างอยู่กี่ใบ')).toBe(null)
+    expect(guessLostReason('ไปออก BYD')).toBe('ไปซื้อที่อื่น/ยี่ห้ออื่น')
+    expect(guessLostReason('')).toBe('อื่นๆ')
+    expect(parseLineCommand('ใบเสนอ สมชาย ตกลง')).toMatchObject({ type: 'quoteresult', act: 'accept' })
+    expect(parseLineCommand('ใบเสนอราคาค้างอยู่กี่ใบ')).toMatchObject({ type: 'quote' })
+  })
+  it('picks open quotes only', () => {
+    const rows = [{ id: 'a', customerName: 'สมชาย', status: 'sent', createdDate: '2026-12-01' }, { id: 'b', customerName: 'สมชาย', status: 'rejected' }, { id: 'c', customerName: 'สมชาย', status: 'accepted', bookingId: 'x' }, { id: 'd', customerName: 'สมชาย', status: 'draft', createdDate: '2026-12-03' }]
+    expect(pickQuoteForResult(rows, 'สมชาย').map(r => r.id)).toEqual(['d', 'a'])
+  })
+})
+
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const SECRET = 'test-secret'
+const env = {
+  FIREBASE_PROJECT_ID: 'p', LINE_CHANNEL_SECRET: SECRET, LINE_CHANNEL_ACCESS_TOKEN: 'lt', ALLOWED_ORIGIN: 'https://app.test', LINE_TARGET_ID: 'OWNER',
+  FIRESTORE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'sa@test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }),
+}
+const S = v => ({ stringValue: v })
+const doc = (col, id, fields) => ({ document: { name: `projects/p/databases/(default)/documents/${col}/${id}`, fields } })
+let calls, replies
+function mock(data) {
+  calls = []; replies = []
+  vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => {
+    const u = String(url), body = opt.body && typeof opt.body === 'string' && opt.body.startsWith('{') ? JSON.parse(opt.body) : null
+    calls.push({ url: u, method: opt.method, body })
+    const ok = j => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) })
+    if (u.includes('/line_sales_targets/SELLER')) return ok({ fields: { name: S('เอ') } })
+    if (u.includes('oauth2.googleapis.com/token')) return ok({ access_token: 'tok', expires_in: 3600 })
+    if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body.messages.map(m => m.text).join('\n')); return ok({}) }
+    if (u.includes('api.line.me')) return ok({ totalUsage: 0, value: 1000 })
+    if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
+    if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
+    return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
+  }))
+}
+async function say(text, userId = 'OWNER') {
+  const raw = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId }, message: { type: 'text', text } }] })
+  const sig = createHmac('sha256', SECRET).update(raw).digest('base64')
+  const res = await worker.fetch(new Request('https://w.test/line/webhook', { method: 'POST', headers: { 'X-Line-Signature': sig, 'Content-Type': 'application/json' }, body: raw }), env)
+  expect(res.status).toBe(200)
+  return replies.at(-1) || ''
+}
+afterEach(() => vi.unstubAllGlobals())
+
+describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา (v1.0.1895)', () => {
+  const data = {
+    quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), vehicleLabel: S('DEEPAL S07'), createdDate: S('2026-12-01') }], ['q2', { customerName: S('วิภาอื่น'), status: S('sent'), salesperson: S('บี'), createdDate: S('2026-12-01') }]],
+    followups: [['f1', { sourceQuotationId: S('q1'), status: S('pending') }]],
+  }
+  it('seller accepts own quote → link to booking', async () => {
+    mock(data)
+    const r = await say('ใบเสนอ วิภา ตกลง', 'SELLER')
+    expect(r).toContain('🎉 ลูกค้าตกลงแล้ว: 📄 วิภา ทดสอบ · DEEPAL S07')
+    expect(r).toContain('https://app.test/crm/bookings?fromQuote=q1')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1'))
+    expect(p.body.fields.status.stringValue).toBe('accepted')
+  })
+  it('reject closes quote + follow-up', async () => {
+    mock(data)
+    const r = await say('ใบเสนอ วิภา ไม่เอา ไปออก BYD', 'SELLER')
+    expect(r).toContain('เหตุผล: ไปซื้อที่อื่น/ยี่ห้ออื่น')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1')).body.fields.rejectReason.stringValue).toBe('ไปซื้อที่อื่น/ยี่ห้ออื่น')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/f1'))).toBe(true)
+  })
+  it('owner sees both → asks to be specific', async () => {
+    mock(data)
+    expect(await say('ใบเสนอ วิภา ตกลง')).toContain('พบหลายราย')
+  })
+})
