@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest'
+import { parseQuoteSpec, quoteOutcomeText, maybeQuoteQuestion } from './quoteQuestions.js'
+import { parseOpsSpec } from './opsQuestions.js'
+
+describe('v1.0.1971 quote phrasing', () => {
+  it('count questions', () => {
+    expect(parseQuoteSpec('เดือนนี้ออกใบเสนอกี่ใบ')).toMatchObject({ focus: 'outcome', month: true })
+    expect(maybeQuoteQuestion('ออกใบเสนอ วิภา S07')).toBe(false)
+  })
+  it('agreed / rejected', () => {
+    expect(parseQuoteSpec('ลูกค้าคนไหนตกลงแล้ว')).toEqual({ focus: 'book' })
+    expect(parseQuoteSpec('ใครตกลงแล้วบ้างครับ')).toEqual({ focus: 'book' })
+    expect(parseQuoteSpec('ใบเสนอที่ลูกค้าไม่เอา')).toMatchObject({ focus: 'outcome' })
+    expect(parseQuoteSpec('ใบเสนอ วิภา ไม่เอา')).toBe(null)
+  })
+  it('close rate', () => {
+    expect(parseOpsSpec('ปิดการขายได้กี่%')).toMatchObject({ kind: 'closerate' })
+  })
+  it('month outcome text', () => {
+    const qs = [{ status: 'accepted', createdDate: '2026-12-02' }, { status: 'rejected', createdDate: '2026-12-03', rejectReason: 'ราคาสูงไป' }, { status: 'sent', createdDate: '2026-11-20' }]
+    const t = quoteOutcomeText(qs, '2026-12-06', { month: true })
+    expect(t).toContain('ผลใบเสนอราคา เดือนนี้: ออก 2 ใบ')
+    expect(quoteOutcomeText([], '2026-12-06', { month: true })).toBe('📄 ยังไม่มีใบเสนอราคาในเดือนนี้')
+  })
+})
