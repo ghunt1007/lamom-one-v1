@@ -14,7 +14,10 @@ export function maybeQuoteQuestion(q) {
 }
 
 // 'expiring' = ถามเฉพาะใบใกล้หมดอายุ · 'unsent' = ยังไม่ส่ง · 'waiting' = รอคำตอบ · 'book' = ยอมรับแล้วรอจอง · 'all' = สรุปทั้งหมด
+// (v1.0.1941) "ตกลงแล้วยังไม่จอง" (ไม่มีคำว่าใบเสนอ) = ใบเสนอที่ลูกค้าตกลงแล้วแต่ยังไม่ทำใบจอง
+export const AGREED_NOT_BOOKED = /^(?:มี)?(?:ลูกค้า|ใคร)?(?:ที่|คนไหน)?(?:ตกลง|ยอมรับ)(?:ใบเสนอ(?:ราคา)?)?แล้ว(?:แต่)?ยังไม่(?:ได้)?(?:ทำ(?:ใบ)?)?จอง/
 export function parseQuoteSpec(q) {
+  if (AGREED_NOT_BOOKED.test(String(q || '').replace(/\s+/g, ''))) return { focus: 'book' }
   if (!maybeQuoteQuestion(q)) return null
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง

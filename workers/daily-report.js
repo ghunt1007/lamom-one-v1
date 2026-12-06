@@ -80,7 +80,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, AGREED_NOT_BOOKED } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1750,6 +1750,10 @@ export function parseLineCommand(text) {
     const m = t.length <= 40 && z.match(/^(?:ฝ่าย)?(การเงิน|ไฟแนนซ์|บัญชี|สต็อก|สต๊อก|ธุรการ|เตรียมส่งมอบ)(?:ยัง)?ค้าง(?:ผูกรถ|อยู่)?(?:กี่ใบ|กี่คัน|กี่เรื่อง|อะไร(?:บ้าง)?|เท่าไหร่)?(?:ครับ|คะ|ค่ะ)?$/)
     if (m) { const d = deptFromText(m[1]); if (d) return { type: 'command', dept: d } }
     if (/^ใบจอง(?:ไหน|ที่)?(?:ยัง)?ไม่ได้คีย์(?:ระบบ|ดีลเลอร์|DMS)?(?:บ้าง)?$/i.test(z)) return { type: 'command', dept: 'admin' }
+    // (v1.0.1941) "ใบจองรอไฟแนนซ์ / ใครรอผลไฟแนนซ์" → คิวไฟแนนซ์ (เหมือน "ใครรอไฟแนนซ์" · เดิมไม่มีคำตอบ)
+    if (t.length <= 40 && /^(?:มี)?(?:ใบจอง|ใคร|ลูกค้า|คัน)?(?:ไหน|ที่)?(?:ยัง)?(?:รอ|ค้าง)(?:ผล)?ไฟแนน(?:ซ์|ท์)(?:อยู่)?(?:กี่ใบ|กี่คัน|กี่ราย|ใครบ้าง|บ้าง|อะไรบ้าง)?$/.test(z)) return { type: 'finwait' }
+    // (v1.0.1941) "ตกลงแล้วยังไม่จอง" → ใบเสนอที่ลูกค้าตกลงแล้วแต่ยังไม่ทำใบจอง
+    if (AGREED_NOT_BOOKED.test(z)) return { type: 'quote', spec: { focus: 'book' }, q: t }
     if (/^ใคร(?:ยัง)?ไม่ได้รับเรื่อง(?:บ้าง)?$/.test(z)) return { type: 'ccstat', what: 'ccday' }
   }
   if (t.length <= 40 && /^(?:มี)?(?:อะไร|เรื่อง|งาน)?(?:ที่)?(?:รอ|ค้าง)(?:การ)?อนุมัติ(?:อะไร|บ้าง|ไหม|มั้ย|กี่เรื่อง|กี่รายการ|อยู่)*(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }
@@ -1810,6 +1814,9 @@ export function parseLineCommand(text) {
   // (v1.0.1696) "hot มีกี่คน" / "hot ใครบ้าง" = ถามรายชื่อ ไม่ใช่ตั้งสถานะลูกค้าชื่อ "มีกี่คน"
   if (tp && /^(?:hot|ร้อน)$/i.test(tp[1]) && /^(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/.test(tp[2])) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (tp && /^(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/.test(tp[2])) return { type: 'none' }
+  // (v1.0.1941) "hot ที่ยังไม่ได้โทร" เคยกลายเป็นตั้งสถานะลูกค้าชื่อ "ที่ยังไม่ได้โทร" → รายชื่อ HOT
+  if (tp && /^(?:ที่|ยัง|ไม่|กี่|ใคร)/.test(tp[2])) return /^(?:hot|ร้อน)$/i.test(tp[1]) ? { type: 'ops', kind: 'hotlist', spec: {}, q: t } : { type: 'none' }
+  if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?|เมนู|menu|ช่วยด้วย)$/i.test(t)) return { type: 'help' }
   // (v1.0.1885) พิมพ์แค่ชื่อคำสั่ง (เช่น "โทรแล้ว" "ด่วน" "ราคา") เคยได้ลิงก์ LAMI → ตอบวิธีพิมพ์จากคู่มือ
