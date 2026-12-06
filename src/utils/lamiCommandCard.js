@@ -422,7 +422,18 @@ export async function loadOpsAnswer(q, customersPromise) {
     const tr = await import('./tdResultCmd.js')
     const hits = tr.pickTdForResult((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), spec.q, today)
     const lbl = t => `${t.customerName || 'ลูกค้า'}${t.model ? ` (${t.model})` : ''} · ${String(t.date || '').slice(0, 10).split('-').reverse().map((x, i) => i === 2 ? String(+x + 543) : x).join('/')}${t.time ? ' ' + t.time : ''}`
-    if (!hits.length) res = { n: 0, text: `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${spec.q}" (7 วันล่าสุด)` }
+    // (v1.0.2055) ไม่ได้นัดไว้ (walk-in ขับเลย) แต่เป็นลูกค้าคนเดียวในระบบ → เปิดฟอร์มลงทดลองขับวันนี้ (กรอกให้แล้ว) แล้วต่อด้วยฟอร์มผล
+    let walk = null
+    if (!hits.length && spec.status === 'done') {
+      const { matchCustomers } = await import('./customerPick.js')
+      const cs = matchCustomers(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), spec.q)
+      if (cs.length === 1) walk = cs[0]
+    }
+    if (walk) {
+      const nm = [walk.firstName, walk.lastName].filter(Boolean).join(' ')
+      try { sessionStorage.setItem('lamom_td_prefill', JSON.stringify({ name: nm, phone: walk.phone || '', model: walk.interestedModel || '', staff: walk.assignedTo || '', customerId: walk.id, now: true, result: spec.result || '', note: spec.note || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      res = { n: 1, text: `🚙 ${nm} ยังไม่มีนัดทดลองขับ — กดปุ่มด้านล่าง ระบบกรอกชื่อ/รุ่น/เวลาตอนนี้ให้ กดลงทดลองขับแล้วผล ${tr.TD_RESULT_LABEL[spec.result || 'interested']} ถูกเลือกไว้ให้ต่อทันที`, go: { path: '/crm/testdrive?new=1', label: '🚙 ลงทดลองขับ + บันทึกผล' } }
+    } else if (!hits.length) res = { n: 0, text: `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${spec.q}" (7 วันล่าสุด)` }
     else if (hits.length > 1 && new Set(hits.map(t => String(t.customerName || '').trim())).size > 1) res = { n: hits.length, text: [`พบ ${hits.length} คัน — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(t => '• ' + lbl(t))].join('\n') }
     else {
       const t = hits[0]
