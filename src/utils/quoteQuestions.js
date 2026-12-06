@@ -108,7 +108,27 @@ export function quoteRejectPatch(reason, note = '', today = '') {
   return { status: 'rejected', rejectReason: r, rejectNote: n, rejectedAt: today }
 }
 // (v1.0.1893) ใบที่ต้องตามในข้อความ 09:00 ของเซลส์: ตกลงแล้วยังไม่จอง · ใกล้หมดอายุ ≤3 วัน · ส่งแล้วเงียบ ≥5 วัน
-export function quoteFollowItems(quotes = [], today, { quietDays = 5 } = {}) {
+// (v1.0.1910) ใบจองส่วนใหญ่มาจาก Sheet (ไม่ผูกใบเสนอ) → ลูกค้าที่จองแล้วยังโดนเตือน "ตกลงแล้วยังไม่ทำใบจอง/ตามผล" ไม่จบ
+// ตัดใบเสนอที่ลูกค้ามีใบจอง (ไม่ถอน) ลงวันที่ตั้งแต่วันออกใบเสนอ−3 วันขึ้นไป จับด้วย customerId หรือเบอร์ 9 หลักท้าย
+// ใบจองเก่ากว่านั้น = คันก่อน (ลูกค้าซื้อซ้ำ) ไม่นับ · ลูกค้าที่ stage = booking ก็ถือว่าจองแล้ว
+export function withoutBooked(quotes = [], { bookings = [], customers = [] } = {}) {
+  const ph = x => String(x || '').replace(/\D/g, '').slice(-9)
+  const live = (bookings || []).filter(b => b && !b.deleted && !/ถอน|ยกเลิก|cancel/i.test(String(b.status || '')))
+  const byId = new Map(), byPh = new Map()
+  const add = (m, k, d) => { if (!k) return; if (!m.has(k) || String(d) > String(m.get(k))) m.set(k, d) }
+  live.forEach(b => { const d = String(b.bookingDate || b.createdAt || '9999').slice(0, 10); add(byId, b.customerId, d); if (ph(b.phone).length === 9) add(byPh, ph(b.phone), d) })
+  const bookingStage = new Set((customers || []).filter(c => c && c.stage === 'booking').map(c => c.id))
+  return (quotes || []).filter(q => {
+    if (q.customerId && bookingStage.has(q.customerId)) return false
+    const from = String(q.createdDate || '').slice(0, 10)
+    const since = /^\d{4}-\d{2}-\d{2}$/.test(from) ? new Date(Date.parse(from + 'T00:00:00Z') - 3 * 864e5).toISOString().slice(0, 10) : ''
+    const hit = d => d != null && (!since || String(d) >= since)
+    return !(hit(q.customerId ? byId.get(q.customerId) : null) || hit(ph(q.phone).length === 9 ? byPh.get(ph(q.phone)) : null))
+  })
+}
+
+export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings = null, customers = [] } = {}) {
+  if (bookings) quotes = withoutBooked(quotes, { bookings, customers })
   const due = quoteDueToday(quotes, today)
   const seen = new Set(due.map(q => q.id || q))
   const quiet = quoteStats({ quotes, today }).waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
@@ -124,7 +144,7 @@ export function quoteDueToday(quotes = [], today, days = 3) {
 // (v1.0.1909) ทดลองขับแล้วสนใจ (สนใจมาก/อาจจะ) ใน N วันล่าสุด แต่ยังไม่มีใบเสนอราคาเลย → ควรออกใบเสนอวันนี้
 // จับคู่ใบเสนอกับลูกค้าด้วย customerId / เบอร์ (9 หลักท้าย) / ชื่อคำแรก · ใบเสนอที่ออกก่อนทดลองขับ ≤30 วันก็นับว่ามีแล้ว
 // ลูกค้าที่จองแล้ว/ส่งมอบแล้ว/เสียดีลแล้ว ไม่ต้องเตือน
-export function tdNeedQuote(testDrives = [], quotes = [], today, { days = 10, customers = [] } = {}) {
+export function tdNeedQuote(testDrives = [], quotes = [], today, { days = 10, customers = [], bookings = null } = {}) {
   if (!today) return []
   const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
   const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
@@ -142,6 +162,7 @@ export function tdNeedQuote(testDrives = [], quotes = [], today, { days = 10, cu
       if (ago < 0 || ago > days) return
       const c = t.customerId ? custById.get(t.customerId) : null
       if (c && (c.deleted || c.isLost || ['booking', 'delivered'].includes(c.stage))) return
+      if (bookings && withoutBooked([{ customerId: t.customerId, phone: t.phone, createdDate: d }], { bookings }).length === 0) return
       const key = t.customerId || ph(t.phone) || first(t.customerName)
       if (!key || seen.has(key)) return
       seen.add(key)

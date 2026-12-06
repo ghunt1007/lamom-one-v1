@@ -2785,10 +2785,10 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม — แยกตามเซลส์ผู้ออกใบ
   const qBy = new Map()
   alive(data.quotes).forEach(q => { const k = String(q.salesperson || '').trim(); if (!qBy.has(k)) qBy.set(k, []); qBy.get(k).push(q) })
-  qBy.forEach((rows, k) => quoteFollowItems(rows, today).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days })))
+  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [] }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days })))
 
   // (v1.0.1909) ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน) → ออกใบเสนอวันนี้
-  try { tdNeedQuote(alive(data.testDrives), alive(data.quotes), today, { customers: data.customers || [] }).forEach(x => person(x.staff).tdq.push(x)) } catch (e) { console.error('tdq', e) }
+  try { tdNeedQuote(alive(data.testDrives), alive(data.quotes), today, { customers: data.customers || [], bookings: alive(data.bookings) }).forEach(x => person(x.staff).tdq.push(x)) } catch (e) { console.error('tdq', e) }
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
