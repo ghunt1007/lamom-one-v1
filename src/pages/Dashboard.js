@@ -1350,6 +1350,27 @@ export default async function DashboardPage(container) {
     }
 
     // ── Intelligence Center: สแกนเรื่องค้าง/ด่วนจากข้อมูลจริง (กดแล้วพาไปหน้านั้น) ──
+    // (v1.0.1933) งานขายค้าง (ใบเสนอที่ต้องตาม · ทดลองขับแล้วยังไม่มีใบเสนอ · ส่วนลดอนุมัติแล้วยังไม่ออกใบ) — โหลดแยก ไม่ให้หน้าแรกช้า
+    let dashSalesAlerts = []
+    ;(async () => {
+      try {
+        const [{ crmSalesAlerts }, { getVisibilityScope, scopeIncludesRecord }] = await Promise.all([import('../utils/crmSalesAlerts.js'), import('../core/hierarchy.js')])
+        const f = companyScopeFilters()
+        const [vis, quotes, drives, negs] = await Promise.all([
+          getVisibilityScope().catch(() => null),
+          listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []),
+          listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []),
+          listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []),
+        ])
+        dashSalesAlerts = crmSalesAlerts({
+          quotes: quotes.filter(q => q && scopeIncludesRecord(vis, q.salesperson, q)),
+          drives: drives.filter(t => t && scopeIncludesRecord(vis, t.staff, t)),
+          negs: negs.filter(n => n && scopeIncludesRecord(vis, n.sales, n)),
+          bookings: bookings || [], today: todayBangkok(),
+        }).map(a => ({ icon: a.icon, sev: 'warning', nav: a.nav, text: a.msg, age: null }))
+        if (dashSalesAlerts.length) renderAlerts()
+      } catch { dashSalesAlerts = [] }
+    })()
     function renderAlerts() {
       const el = document.getElementById('alerts-body')
       if (!el) return
@@ -1396,9 +1417,10 @@ export default async function DashboardPage(container) {
       const agingStock = vehicles.filter(v => !['sold', 'ขายแล้ว', 'ส่งมอบแล้ว', 'transit'].includes(v.status) && !v.deleted && stockSince(v) && daysSince(stockSince(v)) >= 90)
       if (agingStock.length) alerts.push({ icon: '🚗', sev: 'warning', nav: '/dms/aging', text: `รถค้างสต็อกเกิน 90 วัน: ${agingStock.length} คัน`, age: null })
 
+      alerts.push(...dashSalesAlerts)
       const badge = document.getElementById('alert-count')
       if (badge) {
-        const total = stuck.length + openJobs7.length + (staleLeads.length ? 1 : 0) + (agingStock.length ? 1 : 0)
+        const total = stuck.length + openJobs7.length + (staleLeads.length ? 1 : 0) + (agingStock.length ? 1 : 0) + dashSalesAlerts.length
         badge.textContent = total + ' เรื่อง'
         badge.style.display = total ? '' : 'none'
       }

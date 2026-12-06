@@ -5,9 +5,12 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "job_cards",
   "pdi",
+  "price_negotiations",
+  "quotations",
   "staff",
   "tasks",
   "team_targets",
+  "test_drives",
   "vehicles"
  ],
  "/login": [],
