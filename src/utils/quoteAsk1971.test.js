@@ -37,3 +37,21 @@ describe('v1.0.1972 more phrasing', () => {
     expect(parseQuoteSpec('ยอดใบเสนอเดือนนี้')).toMatchObject({ focus: 'outcome', month: true })
   })
 })
+
+import { quoteStats, quoteBriefText } from './quoteQuestions.js'
+describe('v1.0.1974 expired quotes', () => {
+  const quotes = [{ status: 'sent', customerName: 'วิภา', validUntil: '2026-12-01', createdDate: '2026-11-20' }, { status: 'sent', customerName: 'สมชาย', validUntil: '2026-12-20', createdDate: '2026-12-01' }]
+  it('parses', () => {
+    expect(parseQuoteSpec('ใบเสนอที่หมดอายุแล้ว')).toEqual({ focus: 'expired' })
+    expect(parseQuoteSpec('ใบเสนอไหนใกล้หมดอายุ')).toEqual({ focus: 'expiring' })
+    expect(parseQuoteSpec('ใบเสนอราคาที่หมดอายุ')).toEqual({ focus: 'expired' })
+  })
+  it('lists expired only', () => {
+    const t = quoteBriefText(quoteStats({ quotes, today: '2026-12-06' }), { focus: 'expired' })
+    expect(t).toContain('⌛ หมดอายุแล้ว (ลูกค้ายังไม่ตอบ) (1 ใบ)')
+    expect(t).toContain('วิภา — หมดไป 5 วัน')
+    expect(t).not.toContain('สมชาย')
+    const all = quoteBriefText(quoteStats({ quotes, today: '2026-12-06' }), { focus: 'all' })
+    expect(all.match(/หมดอายุแล้ว/g).length).toBe(1)
+  })
+})
