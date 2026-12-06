@@ -188,3 +188,11 @@ describe('owner asks seller day (v1.0.2058)', () => {
     expect(await say('สรุปวันนี้ของบี', 'SELLER')).toContain('🔒')
   })
 })
+
+describe('follow-up done phrasing (v1.0.2059)', () => {
+  it('maps to touch', () => {
+    for (const t of ['ตามวิภาแล้ว', 'ติดตามวิภาแล้ว', 'วิภาตามแล้ว', 'ปิดนัดวิภา', 'นัดวิภาเสร็จแล้ว', 'done วิภา']) expect(parseLineCommand(t)).toMatchObject({ type: 'touch', q: 'วิภา' })
+    for (const t of ['ตามงานแล้ว', 'ปิดนัดทั้งหมด', 'ตามเรื่องไฟแนนซ์แล้ว', 'นัดพรุ่งนี้เสร็จแล้ว']) expect(parseLineCommand(t).type).not.toBe('touch')
+    expect(parseLineCommand('ตามเรื่องไฟแนนซ์แล้ว').type).not.toBe('find')
+  })
+})
