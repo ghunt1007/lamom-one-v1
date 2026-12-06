@@ -137,6 +137,13 @@ describe('LINE ลีดใหม่ (v1.0.1831)', () => {
     expect(post.body.fields.temperature.stringValue).toBe('hot')
     expect(calls.some(c => c.url.endsWith(':commit') && JSON.stringify(c.body).includes('ติดตาม Lead ใหม่'))).toBe(true)
   })
+  it('LINE-only lead gets a first-message bubble (v1.0.1872)', async () => {
+    mock({ customers: [] })
+    route()
+    const r = await say('ลีดใหม่ วิภา @wipa99 S07', 'SELLER')
+    expect(r).toContain('✅ เพิ่มลีดแล้ว: วิภา')
+    expect(r).toContain('สวัสดีครับคุณวิภา ผมเอ ขอบคุณที่สนใจ S07')
+  })
   it('duplicate phone is not added', async () => {
     mock({ customers: [['c1', { firstName: S('เก่า'), phone: S('0812345678'), assignedTo: S('บี') }]] })
     route()

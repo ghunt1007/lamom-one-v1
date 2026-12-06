@@ -22,10 +22,14 @@ export function parseLeadText(text, models = []) {
   const nm = t.match(/(?:คุณ|ชื่อ)\s*([ก-๙a-zA-Z]{2,20}?)(?=\s|\d|$|[,.!?]|ค่ะ|คะ|ครับ|นะ)/)
   if (nm && !/^(ลูกค้า|ครับ|ค่ะ)$/.test(nm[1])) out.name = nm[1]
   const low = t.toLowerCase()
-  const hit = [...models].sort((a, b) => b.length - a.length).find(m => m && low.includes(String(m).toLowerCase()))
+  // (v1.0.1872) ชื่อรุ่นต้องอยู่เป็นคำ (กัน "7" ของ Jaecoo ไปจับใน "S07") · ไม่ต้องพิมพ์ปี "S07 (2024)" ก็จับได้
+  const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const inText = k => !!k && new RegExp(`(?:^|[^a-z0-9])${esc(k)}(?![a-z0-9])`).test(low)
+  const keys = m => { const k = String(m || '').trim().toLowerCase(); const y = k.replace(/\s*\(\d{4}\)$/, ''); return y && y !== k ? [k, y] : [k] }
+  const hit = [...models].map(m => [m, keys(m).find(inText)]).filter(([, k]) => k).sort((a, b) => b[1].length - a[1].length)[0]?.[0]
   // พูด/พิมพ์แค่ชื่อรุ่นไม่มียี่ห้อ (เช่น "สนใจ S05") ก็ยังจับรุ่นเต็ม "DEEPAL S05" ได้
   const tail = m => String(m).trim().split(/\s+/).slice(1).join(' ').toLowerCase()
-  const hit2 = hit || [...models].filter(m => tail(m).length >= 3).sort((a, b) => tail(b).length - tail(a).length).find(m => low.includes(tail(m)))
+  const hit2 = hit || [...models].filter(m => tail(m).length >= 3).sort((a, b) => tail(b).length - tail(a).length).find(m => inText(tail(m)))
   if (hit2) out.model = hit2
   if (/facebook|เฟส|เฟซ|fb\b|เพจ/i.test(t)) out.source = 'facebook'
   else if (/tiktok|ติ๊กต็อก|ติ๊กตอก/i.test(t)) out.source = 'tiktok'
