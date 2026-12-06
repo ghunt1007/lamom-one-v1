@@ -837,7 +837,7 @@ export default async function CustomersPage(container) {
             <div style="font-size:0.8rem;font-weight:600">${escHtml(f.purpose || 'ติดตาม')}
               ${f.late > 0 ? `<span class="badge badge-danger" style="font-size:0.65rem">เลย ${f.late} วัน</span>` : f.late === 0 ? `<span class="badge badge-warning" style="font-size:0.65rem">วันนี้</span>` : ''}
             </div>
-            <div style="font-size:0.72rem;color:var(--text-muted)">${formatDate(f.dueDate)}${f.salesperson ? ` · ${escHtml(f.salesperson)}` : ''}${f.note ? ` · ${escHtml(f.note)}` : ''}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted)">${formatDate(f.dueDate)}${/^\d{2}:\d{2}$/.test(f.time || '') ? ` ${escHtml(f.time)} น.` : ''}${f.salesperson ? ` · ${escHtml(f.salesperson)}` : ''}${f.note ? ` · ${escHtml(f.note)}` : ''}</div>
           </div>
           <button class="btn btn-ghost btn-xs wk-fu-snooze" data-id="${escHtml(f.id)}" title="เลื่อนนัดนี้">📅 เลื่อน</button>
           <button class="btn btn-ghost btn-xs wk-fu-done" data-id="${escHtml(f.id)}">✅ ทำแล้ว</button>

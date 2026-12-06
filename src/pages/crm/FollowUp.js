@@ -308,7 +308,7 @@ export default async function FollowUpPage(container) {
         ${rowD('ลูกค้า', escHtml(f.customerName))}${rowD('โทร', callLink(f.phone, f.customerName))}${rowD('รถ', escHtml(f.vehicleModel))}${rowD('เซลส์', escHtml(f.salesperson))}
         ${rowD('ประเภท', `${tp.icon} ${tp.label}`)}
         ${rowD('วัตถุประสงค์', escHtml(f.purpose))}
-        ${rowD('กำหนดวันที่', formatDate(f.dueDate))}
+        ${rowD('กำหนดวันที่', formatDate(f.dueDate) + (/^\d{2}:\d{2}$/.test(f.time || '') ? ' ' + f.time + ' น.' : ''))}
         ${rowD('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}
         ${f.note ? rowD('หมายเหตุ', escHtml(f.note)) : ''}
         ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;border-left:3px solid var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
