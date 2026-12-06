@@ -37,7 +37,7 @@ export function briefTarget(q, customers = []) {
   return mentionedCustomers(s, customers, 1)[0] || null
 }
 
-export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '', quotes = null }) {
+export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '', quotes = null, negs = null }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
   const t = dayNum(today)
   const lines = [`👤 ${name} — ${[c.isLost ? '⬛ เสียดีล' : STAGE[c.stage] || c.stage || '', TEMP[c.temperature] || '', c.interestedModel ? '🚗 ' + c.interestedModel : ''].filter(Boolean).join(' · ')}`]
@@ -92,6 +92,14 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
       if (!tip && lines.some(l => l.startsWith('🚗 ทดลองขับแล้ว'))) tip = 'ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา — ทำใบเสนอราคาส่งเลย'
     }
   }
+  // (v1.0.1928) คำขอส่วนลดล่าสุดของลูกค้าคนนี้ (ชื่อแรกตรงกัน · 60 วัน) — รออนุมัติ/อนุมัติแล้ว/ไม่อนุมัติ
+  const ng = negs && !c.isLost && ['lead', 'pp'].includes(c.stage) ? latestNegFor(negs, c, today) : null
+  if (ng) {
+    const NS = { pending: '⏳ รออนุมัติ', approved: '✅ อนุมัติแล้ว', rejected: '❌ ไม่อนุมัติ' }
+    lines.push(`💰 ขอส่วนลด ฿${Math.round(Number(ng.discount) || 0).toLocaleString('en-US')}${ng.model ? ` (${ng.model})` : ''}: ${NS[ng.status] || ng.status || ''}${isDate(ng.date) ? ' · ' + dmy(String(ng.date).slice(0, 10)) : ''}`)
+    const qAfter = (quotes || []).some(x => x && !x.deleted && x.status !== 'rejected' && String(x.createdDate || '').slice(0, 10) >= String(ng.date || '').slice(0, 10))
+    if (!tip && ng.status === 'approved' && !qAfter) tip = `ส่วนลดอนุมัติแล้วแต่ยังไม่ออกใบเสนอ — พิมพ์: ออกใบเสนอ ${c.firstName || ''} ${ng.model || ''}`.trim()
+  }
   if (!tip && !c.isLost && ['lead', 'pp'].includes(c.stage)) {
     if (next?.late > 0) tip = `นัดเลยกำหนดมา ${next.late} วัน — โทรวันนี้เลย`
     else if (!next && quiet !== null && quiet >= 7) tip = `เงียบมา ${quiet} วันและไม่มีนัด — โทรแล้วนัดครั้งถัดไปไว้`
@@ -100,6 +108,15 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
   }
   if (tip) lines.push('💡 ' + tip)
   return lines.join('\n')
+}
+
+export function latestNegFor(negs = [], c = {}, today = '') {
+  const k = s => String(s || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
+  const first = k(c.firstName)
+  if (!first) return null
+  const from = isDate(today) ? new Date(Date.parse(today.slice(0, 10) + 'T00:00:00Z') - 60 * DAY).toISOString().slice(0, 10) : ''
+  return (negs || []).filter(n => n && !n.deleted && k(n.customer) === first && String(n.date || '').slice(0, 10) >= from && (!c.assignedTo || !n.sales || String(n.sales).trim() === String(c.assignedTo).trim()))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null
 }
 
 // ปุ่มหลักใต้สรุป: โทร (ถ้ามีเบอร์) + เปิดหน้าลูกค้า
