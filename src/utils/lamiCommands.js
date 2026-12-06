@@ -406,8 +406,9 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const patch = { isLost: true, lostReason: cmd.reason, lostAt: new Date().toISOString() }
     await db.updateDocData('customers', c.id, patch)
     Object.assign(c, patch)
-    try { const { closeAutoLeadFollowups } = await import('./leadFollowups.js'); await closeAutoLeadFollowups(c.id, `ปิดอัตโนมัติ: เสียดีล (${cmd.reason})`) } catch {}
-    return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})`
+    let nq = 0
+    try { const { closeAutoLeadFollowups, closeQuotesForLostCustomer } = await import('./leadFollowups.js'); await closeAutoLeadFollowups(c.id, `ปิดอัตโนมัติ: เสียดีล (${cmd.reason})`); nq = await closeQuotesForLostCustomer(c, cmd.reason) } catch {}
+    return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})${nq ? `\n📄 ปิดใบเสนอราคาที่ค้างให้ด้วย ${nq} ใบ` : ''}`
   }
   if (cmd.kind === 'phone') {
     await db.updateDocData('customers', c.id, { phone: cmd.phone })
