@@ -278,7 +278,10 @@ export default async function QuotationBuilderPage(container) {
       exportToExcel(quotes.map(q => ({
         เลขที่: q.id, ลูกค้า: q.customerName, customerId: q.customerId || '', รถ: q.vehicleLabel,
         ราคารถ: q.basePrice, ค่าจดทะเบียน: q.regFee || 0, ราคาสุทธิ: q.finalPrice, ดาวน์: q.downPayment, ผ่อน: q.monthlyPayment,
-        สถานะ: QT_STATUS[q.status]?.label
+        สถานะ: QT_STATUS[q.status]?.label,
+        // (v1.0.1961) ข้อมูลที่ใช้ตามงาน/วิเคราะห์ผลต่อใน Excel
+        วันที่ออก: formatDate(q.createdDate), เซลส์: q.salesperson || '', เบอร์: q.phone || '', หมดอายุ: formatDate(q.validUntil),
+        เหตุผลที่ไม่เอา: q.rejectReason || '', ใบจอง: q.bookingId ? 'มีแล้ว' : sheetBooked.has(q.id) ? 'จองแล้ว (Sheet)' : '', นัดโทรถัดไป: nextCall.get(q.id) ? formatDate(nextCall.get(q.id)) : ''
       })), 'quotations')
       showToast('📥 Export แล้ว!', 'success')
     })
