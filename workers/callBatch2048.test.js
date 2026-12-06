@@ -174,3 +174,17 @@ describe('quote phrasing v1.0.2056', () => {
     expect(r).toContain('💰 ขออนุมัติส่วนลดให้: วิภาขอส่วนลด')
   })
 })
+
+describe('owner asks seller day (v1.0.2058)', () => {
+  it('shows that seller summary', async () => {
+    const now = new Date().toISOString()
+    mock({ customers: [['c1', { firstName: S('วิภา'), assignedTo: S('บี') }]], comm_logs: [['l1', { type: S('call'), createdBy: S('บี'), createdAt: { timestampValue: now }, customerId: S('c1'), note: S('คุยแล้ว') }]] })
+    const r = await say('บีวันนี้ทำอะไรไปบ้าง')
+    expect(r).toContain('📊 สรุปวันนี้ของ บี')
+    expect(r).toContain('📞 โทร 1 สาย')
+  })
+  it('seller cannot see others', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), assignedTo: S('บี') }], ['c2', { firstName: S('มานี'), assignedTo: S('เอ') }]] })
+    expect(await say('สรุปวันนี้ของบี', 'SELLER')).toContain('🔒')
+  })
+})
