@@ -144,3 +144,16 @@ export function loanCalcQuery(spec) {
   if (spec.months != null) p.set('term', String(spec.months))
   return p.toString()
 }
+
+// (v1.0.2022) ค่างวดของลูกค้าคนนี้ (รุ่นจากที่ลูกค้าสนใจ) — คืน { q: ชื่อ, rest: ดาวน์/งวด ที่พิมพ์มา }
+export function parsePayCustomer(t = '') {
+  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '').replace(/^ลูกค้า\s*/, '')
+  let m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ)?(?:ผ่อน|ค่างวด)(?!ได้|ไม่|ผ่าน)(.*)$/)
+  if (!m) m = s.match(/^(?:คิด)?(?:ผ่อน|ค่างวด)(?:ของ|ให้)?\s*(?:คุณ\s*)?([^\s\d]{2,20})(?:\s+(.*))?$/)
+  if (!m) return null
+  const q = m[1]
+  if (/^(?:ใคร|ผม|ฉัน|หนู|เรา|ถ้า|รถ|ราคา|ดาวน์|งวด|ต้อง|จะ|ยัง|อยาก|เดือน|ค่า|คิด|ช่วย|ขอ|ลอง|ถาม|กี่|ไฟแนนซ์|ธนาคาร|ดอก|เรท|โปร|เท่า|กี่|ไม่|ได้|หมด|ครบ)/.test(q) || /เดือน|งวด|ดาวน์|ละ$|ไหร่|ไร$/.test(q)) return null
+  if (/[A-Za-z]/.test(q) && /\d|^(?:BYD|MG|AION|DEEPAL|NETA|ORA|GWM|ZEEKR|TESLA|ATTO|DOLPHIN|SEAL)/i.test(q)) return null
+  const rest = String(m[2] || '').replace(/เดือนละ|เท่าไหร่|เท่าไร|กี่บาท|ต่อเดือน|ไหม|มั้ย|ยังไง|[?？]/g, ' ').replace(/\s+/g, ' ').trim()
+  return { q, rest }
+}

@@ -329,22 +329,34 @@ export async function loadStockAnswer(q) {
 }
 
 // (v1.0.1054) "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่ / ผ่อน AION V เดือนละเท่าไหร่" → null ถ้าไม่ใช่ · คืน { text, next, go }
-export async function loadPayAnswer(q) {
+export async function loadPayAnswer(q, custPromise) {
   const pq = await import('./payQuestions.js')
   if (pq.isRateQuestion(q)) {
     let banks = []
     try { const { listDocs } = await import('../core/db.js'); banks = await listDocs('finance_banks', [], 'name', 'asc', 50) } catch {}
     return { text: pq.ratesAnswer(banks), next: ['ผ่อน DEEPAL S07 ดาวน์ 20% 60 งวด เดือนละเท่าไหร่', 'ไฟแนนซ์ไหนอนุมัติเยอะสุด'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
   }
-  if (!pq.maybePayQuestion(q)) return null
+  // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 30%" → รุ่นที่ลูกค้าสนใจ
+  let who = null, qq = q
+  if (!pq.maybePayQuestion(q) || !pq.parsePaySpec(q, (await import('../data/vehicleDatabase.js')).getVehicles())) {
+    const pc = custPromise ? pq.parsePayCustomer(q) : null
+    if (!pc) return null
+    const { matchCustomers } = await import('./customerPick.js')
+    const hits = matchCustomers(await Promise.resolve(custPromise).catch(() => []) || [], pc.q, 20)
+    const models = [...new Set(hits.map(c => String(c.interestedModel || '').trim()).filter(Boolean))]
+    if (!hits.length) return null
+    if (models.length !== 1) return { text: models.length ? `🔍 ชื่อ "${pc.q}" มีหลายคน (สนใจ ${models.join(', ')}) — ถามแบบใส่รุ่น เช่น "ผ่อน ${models[0]} ดาวน์ 20%"` : `🔍 ยังไม่รู้ว่า ${pc.q} สนใจรุ่นไหน — บอก LAMI ก่อน เช่น "${pc.q}สนใจ S07" แล้วถามใหม่`, next: [`ผ่อน S07 ${pc.rest || 'ดาวน์ 20%'}`] }
+    who = { c: hits.length === 1 ? hits[0] : null, model: models[0], name: pc.q }
+    qq = `ผ่อน ${models[0]} ${pc.rest}`.trim()
+  }
   const { getVehicles } = await import('../data/vehicleDatabase.js')
-  const parsed = pq.parsePaySpec(q, getVehicles())
-  if (!parsed) return null
+  const parsed = pq.parsePaySpec(qq, getVehicles())
+  if (!parsed) return who ? { text: `🤔 ไม่พบราคารุ่น "${who.model}" ในแคตตาล็อก — ลองถาม "ผ่อน <รุ่น> ดาวน์ 20%"` } : null
   // (v1.0.1284) ใช้เรทไฟแนนซ์จริงที่ตั้งไว้ (ถ้ามี) แทนค่าเริ่มต้น
   let banks = []
   try { const { listDocs } = await import('../core/db.js'); banks = await listDocs('finance_banks', [], 'name', 'asc', 50) } catch {}
   const spec = pq.withRealRates(parsed, banks)
-  return { text: pq.payAnswer(spec), copy: pq.payCustomerText(spec), next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
+  return { text: (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec), copy: pq.payCustomerText(spec), next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
 }
 
 // (v1.0.1073) "ใบเสนอราคาค้างอยู่กี่ใบ / ใบไหนใกล้หมดอายุ" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้าใบเสนอราคา
