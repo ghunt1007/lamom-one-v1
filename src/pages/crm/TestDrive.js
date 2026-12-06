@@ -18,6 +18,7 @@ import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
 import { testDriveConversion } from '../../utils/testDriveConversion.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
+import { quotesByCustomer } from '../../utils/customerSalesLines.js'
 import { navigate } from '../../core/router.js'
 
 // (v1.0.523) เดิมหน้านี้เขียน collection แยก 'test_drive_records' ของตัวเอง ในขณะที่ TestDriveScheduler.js
@@ -62,6 +63,8 @@ export default async function TestDrivePage(container) {
 
   let testdrives = []
   let conv = null
+  // (v1.0.1957) ใบเสนอราคาของลูกค้าแต่ละคัน (id/เบอร์) — มีใบที่ออกหลังวันขับแล้ว → ปุ่มเปิดใบนั้นแทนทำใหม่
+  let quotesOf = () => []
   let filterStatus = new URLSearchParams(window.location.search).get('filter') === 'nores' ? 'nores' : 'all' // (v1.0.1880) ?filter=nores จากศูนย์สั่งการ
   let viewMode = 'list' // list | calendar
   let loading = true
@@ -77,8 +80,12 @@ export default async function TestDrivePage(container) {
     Promise.all([listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1500).catch(() => [])])
       .then(([bookings, customers]) => { conv = testDriveConversion({ testDrives: testdrives, bookings, customers, today: todayBangkok() }); if (container.__routerGen === myGen) renderPage() })
       .catch(() => {})
+    listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)
+      .then(rows => { quotesOf = quotesByCustomer(rows || []); if (container.__routerGen === myGen) renderPage() })
+      .catch(() => {})
     if (canMigrate) checkLegacy()
   }
+  const tdQuote = t => quotesOf({ id: t.customerId, phone: t.phone }).find(q => q.status !== 'cancelled' && String(q.createdDate || '').slice(0, 10) >= String(t.date || '').slice(0, 10))
 
   async function checkLegacy() {
     try {
@@ -222,7 +229,7 @@ export default async function TestDrivePage(container) {
                     <div style="display:flex;gap:3px">
                       <button class="btn btn-ghost btn-sm td-view-btn" data-id="${t.id}">📋</button>
                       ${['scheduled','confirmed','in_progress'].includes(t.status) ? `<button class="btn btn-primary btn-sm td-result-btn" data-id="${t.id}">✅ บันทึกผล</button>` : ''}
-                      ${['interested', 'maybe'].includes(t.result) ? `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>` : ''}
+                      ${['interested', 'maybe'].includes(t.result) ? (tq => tq ? `<button class="btn btn-secondary btn-sm td-quote-open" data-q="${escHtml(tq.id)}" title="ออกใบเสนอให้ลูกค้าคนนี้แล้ว — เปิดดู">📄 ใบเสนอ: ${escHtml(({ draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ตกลง', rejected: 'ไม่เอา' })[tq.status] || tq.status || '')}</button>` : `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>`)(tdQuote(t)) : ''}
                     </div>
                   </td>
                 </tr>`
@@ -236,6 +243,7 @@ export default async function TestDrivePage(container) {
     document.getElementById('new-td-btn')?.addEventListener('click', openNewForm)
     document.querySelectorAll('.fs-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
     // (v1.0.1921) ทดลองขับแล้วสนใจ → ทำใบเสนอราคาต่อทันที (ฟอร์มกรอกชื่อ/เบอร์/รุ่นให้ · ส่วนลดที่อนุมัติแล้วมีปุ่มใส่ให้)
+    document.querySelectorAll('.td-quote-open').forEach(b => b.addEventListener('click', () => navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.q))))
     document.querySelectorAll('.td-quote-btn').forEach(b => b.addEventListener('click', () => quoteFor(testdrives.find(x => x.id === b.dataset.id))))
     document.querySelectorAll('.td-view-btn').forEach(b => {
       b.addEventListener('click', () => { const t = testdrives.find(x => x.id === b.dataset.id); if (t) openDetail(t) })
