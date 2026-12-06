@@ -797,6 +797,14 @@ async function handleLineWebhook(request, env, cors) {
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
+    } else if (cmd.type === 'callbatch') {
+      // (v1.0.2048) สิทธิ์เดียวกับ "โทรแล้ว" — ทำทีละบรรทัด ตอบรวมข้อความเดียว
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineCallBatch(env, accessToken, cmd.items, isOwner ? '' : me?.name, me?.name || 'เจ้าของ') } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'touch') {
       // บันทึก "ติดต่อลูกค้าแล้ว" — เฉพาะเซลส์ที่ลงทะเบียน (ลูกค้าของตัวเอง) / เจ้าของ (ทุกคน) ต้องเจอลูกค้ารายเดียวเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1777,11 +1785,27 @@ export function myLinkLineText(name, users = []) {
 }
 
 // "ลงทะเบียน สมชาย" / "ลงทะเบียนเซลส์: สมชาย" / "register Somchai" → { type:'register', name }, "ยกเลิก" → unregister
+// (v1.0.2048) "โทรแล้ว วิภา สนใจ S07\nมานีไม่รับสาย\nโทรแล้ว สมชาย รอโบนัส" → { type: 'callbatch', items }
+const BATCH_TYPES = ['touch', 'noanswer', 'interest']
+export function parseCallBatch(text) {
+  const lines = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean)
+  if (lines.length < 2 || lines.length > 15) return null
+  const items = []
+  for (const line of lines) {
+    const c = parseLineCommand(line)
+    if (!c || !BATCH_TYPES.includes(c.type)) return null
+    items.push({ ...c, line })
+  }
+  return { type: 'callbatch', items }
+}
+
 export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
   const raw = String(text || '').trim()
   const t = raw.replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || raw
+  // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
+  if (/\n/.test(raw)) { const b = parseCallBatch(raw); if (b) return b }
   // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
   if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
   // (v1.0.1810) "ใครขายดีสุดเดือนนี้" / "ใครปิดการขายได้มากสุด" = อันดับทีม (เดิมตกไปเป็นยอดของตัวเอง)
@@ -3798,7 +3822,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ',
+  '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
@@ -4216,6 +4240,39 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   }
   lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   return lines.join('\n')
+}
+
+export async function lineCallBatch(env, accessToken, items, myName, staff) {
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'companyId', 'deleted'])
+  const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
+  const catalog = items.some(i => i.type === 'interest') ? await lineCatalog(env, accessToken).catch(() => []) : []
+  const short = r => String(r || '').split('\n').filter(l => l && !/^💡/.test(l)).join('\n')
+  const out = []
+  let ok = 0
+  for (const it of items) {
+    const cmd = { ...it }
+    let t = pickTouchTarget(mine, cmd.q)
+    if (!t.customer && cmd.type === 'touch' && /\s/.test(cmd.q) && !matchCustomers(mine, cmd.q).length) {
+      const [a, ...b] = cmd.q.split(/\s+/); const t2 = pickTouchTarget(mine, a)
+      if (t2.customer) { t = t2; cmd.note = [b.join(' '), cmd.note].filter(Boolean).join(' '); cmd.q = a }
+    }
+    if (!t.customer) { out.push(`❓ "${it.line.slice(0, 60)}" — ${String(t.reply || 'ไม่พบลูกค้า').split('\n')[0]}`); continue }
+    let r
+    try {
+      if (cmd.type === 'noanswer') r = await lineNoAnswer(env, accessToken, t.customer, staff)
+      else if (cmd.type === 'interest') {
+        const model = findModels(cmd.model, catalog)[0]
+        r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
+      } else {
+        const patched = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
+        r = patched ? await lineCallResult(env, accessToken, t.customer, cmd, staff) : '⚠️ บันทึกไม่สำเร็จ'
+      }
+    } catch { r = `⚠️ บันทึก ${custFullName(t.customer)} ไม่สำเร็จ` }
+    if (!/^[⚠🔍❓]/u.test(r)) ok++
+    out.push(short(r).split('\n').slice(0, 4).join('\n'))
+  }
+  const head = `🗂 บันทึก ${ok}/${items.length} รายการ`
+  return [head, ...out].join('\n\n').slice(0, 4900)
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {
