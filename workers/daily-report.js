@@ -53,6 +53,7 @@ import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields } from './leadIntake.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
+import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -3567,7 +3568,7 @@ export function pickTdForResult(rows = [], q = '', today = '') {
 }
 export async function lineTdResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
-  const rows = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'result', 'customerName', 'phone', 'staff', 'model', 'notes', 'deleted']).catch(() => [])
+  const rows = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'result', 'customerName', 'phone', 'staff', 'model', 'notes', 'customerId', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.staff) === normSalesName(myName)) : (rows || [])
   const hits = pickTdForResult(mine, cmd.q, today)
   const label = r => `🚙 ${r.customerName || '-'}${r.model ? ` (${r.model})` : ''} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}`
@@ -3580,7 +3581,14 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   const q = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
   const res = await fetch(`${base}/test_drives/${encodeURIComponent(r.id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
   if (!res?.ok) return '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-  const tip = cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 โทรตามภายใน 24 ชม. — ส่งข้อความขอบคุณได้จากหน้า Test Drive' : cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : ''
+  // (v1.0.1866) นัดโทรตามพรุ่งนี้ให้เหมือนบันทึกในแอป
+  const fu = buildTestDriveFollowup(r, fields, today)
+  let fuOk = false
+  if (fu) {
+    const r2 = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: fields.resultAt, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    fuOk = !!r2?.ok
+  }
+  const tip = (fuOk ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu.dueDate)})` : '') + (cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive' : '')
   return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip}`
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
