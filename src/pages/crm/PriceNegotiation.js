@@ -3,6 +3,7 @@
  * Route: /crm/price-negotiation
  */
 import { openModal } from '../../utils/modal.js'
+import { navigate } from '../../core/router.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -47,22 +48,25 @@ export default async function PriceNegotiationPage(container) {
     const cfg        = STATUS_CFG[n.status]
     const approveBtn = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-primary appr-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">✅ อนุมัติ</button>' : ''
     const rejectBtn  = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-secondary rej-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">❌ ปฏิเสธ</button>' : ''
+    // (v1.0.1907) อนุมัติแล้ว → ทำใบเสนอราคาต่อได้ทันที (ชื่อ/รุ่น/ส่วนลดกรอกให้)
+    const quoteBtn = n.status==='approved' ? '<button class="btn btn-xs btn-primary qt-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">📄 ทำใบเสนอราคา</button>' : ''
     const approverLine = n.approver ? ' · โดย ' + escHtml(n.approver) : ''
     return '<div class="card" style="padding:14px">' +
       '<div style="display:flex;align-items:flex-start;gap:12px">' +
         '<div style="font-size:1.6rem">💬</div>' +
-        '<div style="flex:1">' +
-          '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-bottom:4px">' +
             '<span style="font-weight:700;font-size:0.88rem">' + escHtml(n.customer) + '</span>' +
             '<span style="font-size:0.66rem;background:var(--surface-2);padding:1px 7px;border-radius:8px">' + escHtml(n.model) + '</span>' +
             '<span style="font-size:0.62rem;background:' + cfg.bg + ';color:#fff;padding:1px 7px;border-radius:8px">' + cfg.icon + ' ' + cfg.label + '</span>' +
           '</div>' +
           '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + (n.via === 'line' ? ' · <span style="color:#06c755;font-weight:600">📱LINE</span>' : '') + ' · ' + formatDate(n.date) + approverLine + '</div>' +
-          '<div style="display:flex;gap:14px;font-size:0.74rem">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:0.74rem">' +
             '<span>💰 ราคา List ฿' + (Number(n.listPrice) || 0).toLocaleString('en-US') + '</span>' +
             '<span style="color:var(--warning)">🤝 เสนอ ฿' + (Number(n.offerPrice) || 0).toLocaleString('en-US') + '</span>' +
             '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + ' (' + n.discPct + '%)</span>' +
           '</div>' +
+          (quoteBtn ? '<div style="margin-top:8px">' + quoteBtn + '</div>' : '') +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + approveBtn + rejectBtn + '</div>' +
       '</div>' +
@@ -131,6 +135,12 @@ export default async function PriceNegotiationPage(container) {
         showToast('❌ ปฏิเสธส่วนลด '+n.customer,'warning')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+    container.querySelectorAll('.qt-btn').forEach(b=>b.addEventListener('click', ()=>{
+      const n=NEGOTIATIONS.find(x=>x.id===b.dataset.id)
+      if (!n) return
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerName: n.customer || '', interestedModel: n.model || '', discount: Number(n.discount) || 0, salesperson: n.sales || '' })) } catch (e) { /* เปิดหน้าเปล่าแทน */ }
+      navigate('/crm/quotation')
     }))
     document.getElementById('new-neg-btn')?.addEventListener('click',()=>openNewModal())
   }
