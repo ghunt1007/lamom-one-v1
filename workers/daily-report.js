@@ -1004,18 +1004,7 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId)
       if (me?.name) {
         try {
-          const today = todayBangkok()
-          const [logs, quotes, drives, notes, customers, followups] = await Promise.all([
-            runQuery(env, accessToken, 'comm_logs', 'createdAt', 'DESCENDING', 1500, ['type', 'note', 'createdBy', 'createdAt', 'customerId', 'deleted']).catch(() => []),
-            runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['createdDate', 'salesperson', 'deleted']).catch(() => []),
-            runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'staff', 'status', 'result', 'deleted']).catch(() => []),
-            runQuery(env, accessToken, 'customer_notes', 'time', 'DESCENDING', 500, ['time', 'staff', 'deleted']).catch(() => []),
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'createdAt', 'lastContactAt', 'deleted']).catch(() => []),
-            runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'deleted'], ['status', 'pending']).catch(() => []),
-          ])
-          // (v1.0.2053) สัปดาห์นี้ = ตั้งแต่วันจันทร์
-          const from = cmd.week ? (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })() : ''
-          reply = myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name: me.name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate, from })
+          reply = await lineMyDone(env, accessToken, me.name, !!cmd.week)
         } catch { reply = '⚠️ ดึงสรุปไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) === userId) reply = '👥 ภาพรวมทีมวันนี้ พิมพ์ "ทีมวันนี้เป็นไง" ครับ'
       else otherMessage = true
@@ -1273,6 +1262,7 @@ async function handleLineWebhook(request, env, cors) {
           if (!seller) { cmd.type = 'none'; otherMessage = true }
           else if (!isOwner && !self) reply = '🔒 ดูได้เฉพาะของตัวเองครับ'
           else if (cmd.what === 'tasks') reply = await buildTasksReply(env, accessToken, seller, false)
+          else if (cmd.what === 'done') reply = await lineMyDone(env, accessToken, seller, !!cmd.week)
           else {
             const goals = await readSalesGoals(env, accessToken, today.slice(0, 7))
             reply = myStatsText(data, seller, today, sellerGoal(data, goals, seller, today)).replace('📊 ยอดของคุณ', `📊 ยอดของ ${seller} · `)
@@ -1997,6 +1987,9 @@ export function parseLineCommand(text) {
   if (/^(?:ลูกค้า|ลีด)?\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:มี)?\s*นัด/i.test(t) && !/ใคร|กี่/.test(t.replace(/บ้าง|กี่คน|กี่ราย/g, ''))) return { type: 'ops', kind: 'nofu', spec: { hot: true }, q: t }
   if (tp && /^(?:ที่|ยัง|ไม่|กี่|ใคร)/.test(tp[2])) return /^(?:hot|ร้อน)$/i.test(tp[1]) ? { type: 'ops', kind: 'hotlist', spec: {}, q: t } : { type: 'none' }
   if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก|จอง|ปิด)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
+  // (v1.0.2058) "ลีดไม่มีเจ้าของ" → ยังไม่มีผู้ดูแล · "ทีมโทรรวมกี่สาย" → การโทรทั้งทีมวันนี้
+  if (/^(?:ลีด|ลูกค้า)(?:ที่)?(?:ยัง)?ไม่มี(?:เจ้าของ|คนดูแล|ผู้ดูแล|เซลส์)(?:บ้าง|กี่คน|กี่ราย)?$/.test(t.replace(/\s+/g, ''))) return { type: 'ops', kind: 'unassigned', spec: {}, q: t }
+  if (/^(?:ทีม|ทั้งทีม|ทั้งร้าน)(?:วันนี้)?โทร(?:ไป)?(?:รวม)?(?:กี่สาย|เท่าไหร่|เท่าไร)(?:วันนี้)?$/.test(t.replace(/\s+/g, ''))) return { type: 'ops', kind: 'calls', spec: { day: 'today', team: true }, q: t }
   // (v1.0.2053) "วันนี้ได้กี่คัน" / "วันนี้จองได้กี่คัน" → จองวันนี้
   if (/^วันนี้(?:ทีม|ร้าน|เรา)?(?:จอง|ขาย|ปิด(?:การขาย)?)?ได้(?:กี่คัน|เท่าไหร่|เท่าไร)(?:แล้ว)?$/.test(t.replace(/\s+/g, ''))) return { type: 'ops', kind: 'bookday', spec: { day: 'today' }, q: t }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
@@ -2197,7 +2190,12 @@ export function parseLineCommand(text) {
     const NOTNAME = /^(?:เทียบ|เป้า|ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|พรุ่งนี้|เมื่อวาน|ปี|ยอด|งาน|ลูกค้า|รถ|ทั้ง|รวม|เรา|ฉัน|ผม|หนู|ใคร|มัน|อากาศ|ระบบ|แอป|ไลน์|line|ขาย|จอง|ส่งมอบ|ใบเสนอ|ใบจอง|ทดลองขับ|ลีด|นัด|ส่วนลด|คอม|สัปดาห์|อาทิตย์|ไตรมาส)/i
     let m = t.match(/^(?:สรุป|ยอด)\s*(?:ของ)?\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/) || t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(?:ยอด\s*)?(?:เป็น\s*ไง|ทำ\s*ได้\s*กี่\s*คัน)\s*(?:บ้าง)?\s*(?:แล้ว)?$/)
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'stats', who: m[1], q: t }
-    m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*งาน\s*ค้าง\s*(?:อะไร)?\s*(?:บ้าง)?\s*(?:ไหม|มั้ย)?$/)
+    // (v1.0.2058) เจ้าของถามว่าเซลส์คนนั้นทำอะไรไปบ้างวันนี้/สัปดาห์นี้: "บีวันนี้ทำอะไรไปบ้าง" / "สรุปวันนี้ของบี" / "ผลงานสัปดาห์นี้ของบี"
+    m = t.match(/^(?:สรุป(?:งาน|ผลงาน)?|ผลงาน)\s*(วันนี้|สัปดาห์นี้|อาทิตย์นี้)\s*(?:ของ)?\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/)
+    if (m && !NOTNAME.test(m[2])) return { type: 'sellerbrief', what: 'done', week: m[1] !== 'วันนี้', who: m[2], q: t }
+    m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*(วันนี้|สัปดาห์นี้|อาทิตย์นี้)\s*(?:โทร|ทำ)\s*(?:อะไร)?\s*ไป\s*(?:แล้ว)?\s*(?:บ้าง|เท่าไหร่|เท่าไร|กี่อย่าง)$/)
+    if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'done', week: m[2] !== 'วันนี้', who: m[1], q: t }
+    m = t.match(/^(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20}?)\s*มี\s*งาน\s*ค้าง\s*(?:กี่\s*(?:อัน|อย่าง|งาน|รายการ))?\s*(?:อะไร)?\s*(?:บ้าง)?\s*(?:ไหม|มั้ย)?$/)
     if (m && !NOTNAME.test(m[1])) return { type: 'sellerbrief', what: 'tasks', who: m[1], q: t }
     // (v1.0.2038) "งานของบี" / "บีเดือนนี้ได้กี่คัน" / "เทียบเซลส์"
     m = t.match(/^งาน\s*(?:ค้าง)?\s*ของ\s*(?:คุณ|เซลส์|เซลล์)?\s*([^\s\d]{2,20})$/)
@@ -4338,6 +4336,21 @@ export async function lineReassign(env, accessToken, cmd) {
   let moved = 0
   for (const f of fus) if ((await fetch(`${base}/followups/${encodeURIComponent(f.id)}?updateMask.fieldPaths=salesperson&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { salesperson: { stringValue: to }, updatedAt: { timestampValue: now } } }) }).catch(() => null))?.ok) moved++
   return `👤 ย้าย ${custFullName(c)} ${from ? `จาก ${from} ` : ''}ให้ ${to} แล้วครับ${moved ? `\n📅 นัดติดตามที่ค้าง ${moved} รายการย้ายตามไปด้วย` : ''}\n💡 ${to} เห็นในงานพรุ่งนี้เช้า หรือพิมพ์ "งาน" ได้ทันที`
+}
+
+export async function lineMyDone(env, accessToken, name, week = false) {
+  const today = todayBangkok()
+  const [logs, quotes, drives, notes, customers, followups] = await Promise.all([
+    runQuery(env, accessToken, 'comm_logs', 'createdAt', 'DESCENDING', 1500, ['type', 'note', 'createdBy', 'createdAt', 'customerId', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['createdDate', 'salesperson', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'staff', 'status', 'result', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customer_notes', 'time', 'DESCENDING', 500, ['time', 'staff', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'createdAt', 'lastContactAt', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'deleted'], ['status', 'pending']).catch(() => []),
+  ])
+  // (v1.0.2053) สัปดาห์นี้ = ตั้งแต่วันจันทร์
+  const from = week ? (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })() : ''
+  return myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate, from })
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {
