@@ -13,6 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { discountNotice } from '../../utils/discountApproval.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 
 
 const STATUS_CFG = {
@@ -150,10 +151,12 @@ export default async function PriceNegotiationPage(container) {
   }
 
   function openNewModal(pre = null) {
+    let picker = null
     openModal({
       title:'💬 ขอส่วนลดพิเศษ', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ลูกค้า</label><input class="input" id="pn-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
+        <div id="pn-cust-sug" class="cp-box"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
           <select class="input" id="pn-model" style="width:100%;margin-top:3px">
             ${[...new Set(getVehicles().map(v => `${v.brand} ${v.model}${v.variant ? ' ' + v.variant : ''}`.trim()))].map(m => `<option>${escHtml(m)}</option>`).join('')}
@@ -173,7 +176,8 @@ export default async function PriceNegotiationPage(container) {
         const discPct=+(disc/list*100).toFixed(1)
         const model=document.getElementById('pn-model')?.value||''
         try {
-          const rec = {customer:cust,model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()}
+          const pc = picker?.id ? (picker.list().find(c => c.id === picker.id) || null) : null
+          const rec = {customer:cust,...(pc ? { customerId: pc.id, phone: pc.phone || '' } : {}),model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()}
           const newId = await createDoc('price_negotiations', rec)
           // (v1.0.1783) ผู้จัดการ/เจ้าของได้แจ้งเตือนทันที (ในแอป + LINE ที่ลงทะเบียนไว้) — ไม่ต้องรอเปิดหน้านี้เอง
           notifyTeam({ ...discountNotice(rec), apprRef: newId ? 'price_negotiations/' + newId : '' }).catch(() => {})
@@ -182,6 +186,11 @@ export default async function PriceNegotiationPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+    // (v1.0.1991) พิมพ์ชื่อ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกคำขอกับลูกค้า + เลือกรุ่นที่สนใจให้
+    const pBox = document.getElementById('pn-cust-sug')
+    if (pBox) picker = attachCustomerPicker({ nameEl: document.getElementById('pn-cust'), box: pBox,
+      load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+      onPick: c => { const s2 = document.getElementById('pn-model'); const k = x => String(x || '').replace(/\s+/g, '').toLowerCase(); const o = c.interestedModel && s2 && [...s2.options].find(x => k(x.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(x.value))); if (o) { s2.value = o.value; s2.dispatchEvent(new Event('change')) } } })
     // (v1.0.1965) เลือกรุ่นแล้วเติมราคา List ให้ · เปิดจาก LAMI "ขอส่วนลด <ชื่อ> <รุ่น> <ยอด>" เติมทุกช่องให้
     const sel = document.getElementById('pn-model'), list = document.getElementById('pn-list'), offer = document.getElementById('pn-offer')
     if (!sel || !list) return
