@@ -306,3 +306,12 @@ describe('morning quick for unrecorded test drives (v1.0.1886)', () => {
     expect(parseLineCommand('ลองขับค้างผล')).toMatchObject({ type: 'ops', kind: 'tdpending' })
   })
 })
+
+describe('LINE HR phrasing (v1.0.1891)', () => {
+  it('routes', () => {
+    expect(parseLineCommand('สรุปการลาเดือนนี้')).toEqual({ type: 'leave', day: 'month' })
+    expect(parseLineCommand('วันนี้ใครมาทำงาน')).toEqual({ type: 'late' })
+    expect(parseLineCommand('ใครลาบ้างวันนี้')).toEqual({ type: 'leave', day: 'today' })
+    expect(parseLineCommand('ลา')).toEqual({ type: 'leave', day: 'today' })
+  })
+})
