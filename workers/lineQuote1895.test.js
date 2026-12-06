@@ -65,6 +65,7 @@ describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา
     expect(r).toContain('https://app.test/crm/bookings?fromQuote=q1')
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1'))
     expect(p.body.fields.status.stringValue).toBe('accepted')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/followups/f1')).body.fields.result.stringValue).toBe('ลูกค้าตกลงตามใบเสนอราคา')
   })
   it('reject closes quote + follow-up', async () => {
     mock(data)

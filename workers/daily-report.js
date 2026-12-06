@@ -3851,9 +3851,12 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     return !!res?.ok
   }
   if (!await patch('quotations', r.id, fields)) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-  if (cmd.act === 'reject') {
+  // ลูกค้าตอบแล้ว (ไม่เอา/ตกลง) → ปิดนัดโทรถามผลของใบนี้ (v1.0.1916: ตกลงด้วย)
+  if (cmd.act === 'reject' || cmd.act === 'accept') {
     const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
-    await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
+    await Promise.all((fus || []).filter(f => f && f.sourceQuotationId === r.id).map(f => patch('followups', f.id, { status: 'done', result: cmd.act === 'accept' ? 'ลูกค้าตกลงตามใบเสนอราคา' : 'ลูกค้าไม่เอา: ' + fields.rejectReason })))
+  }
+  if (cmd.act === 'reject') {
     return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\n💡 ระบบจะไม่เตือนตามใบนี้อีก`
   }
   if (cmd.act === 'extend') return `✅ ต่ออายุใบเสนอราคาแล้ว: ${label(r)}\nใช้ได้ถึง ${formatThaiDate(plus30)}`
