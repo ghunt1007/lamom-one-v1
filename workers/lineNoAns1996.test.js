@@ -268,3 +268,21 @@ describe('LINE ไม่สนใจแล้ว without quote → lost (v1.0.20
     expect(JSON.stringify(p.body)).toContain('ราคาแพง')
   })
 })
+
+describe('owner (unregistered) paths (v1.0.2038)', () => {
+  const cust = [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S07'), stage: S('lead') }]]
+  for (const [t, want] of [['โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2', 'บันทึกผลโทร'], ['วิภาผ่อนเท่าไหร่', 'สนใจ S07'], ['วิภาจะโอนจองพรุ่งนี้', 'จดไว้ที่'], ['นัดสัปดาห์นี้', ''], ['วิภาจะมาโชว์รูมพรุ่งนี้ 10 โมง', '']]) {
+    it(t, async () => {
+      mock({ customers: cust, followups: [], finance_banks: [], test_drives: [], appointments: [], bookings: [], staff: [], users: [] })
+      const r = await say(t)
+      if (want) expect(r).toContain(want)
+    })
+  }
+})
+
+describe('bare name card shows notes (v1.0.2039)', () => {
+  it('notes', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('บี'), stage: S('lead') }]], followups: [], customer_notes: [['N1', { text: S('รอโบนัสสิ้นปี'), time: S('2026-12-06T10:00:00Z'), staff: S('บี') }]] })
+    expect(await say('วิภา')).toContain('รอโบนัสสิ้นปี')
+  })
+})
