@@ -56,6 +56,8 @@ import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
+import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
+import { quoteText } from '../src/utils/quoteText.js'
 import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
@@ -77,7 +79,7 @@ import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems } from '../src/utils/quoteQuestions.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText } from '../src/utils/payQuestions.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
@@ -699,6 +701,15 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = TD_RESULT_HELP
         else try { reply = await lineTdResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่ หรือบันทึกที่หน้า Test Drive' }
+      } else otherMessage = true
+    } else if (cmd.type === 'quotecreate') {
+      // (v1.0.1898) ออกใบเสนอราคา (ร่าง) — เซลส์: ลูกค้าของตัวเอง/ชื่อใหม่ · เจ้าของ: ทุกคน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        if (cmd.bad) reply = QUOTE_CREATE_HELP
+        else try { reply = await lineCreateQuote(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ออกใบเสนอราคาไม่สำเร็จ ลองใหม่ หรือทำในหน้า ใบเสนอราคา' }
       } else otherMessage = true
     } else if (cmd.type === 'quoteresult') {
       // (v1.0.1895) ผลใบเสนอราคา — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
@@ -1760,6 +1771,8 @@ export function parseLineCommand(text) {
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1895) ผลใบเสนอราคา: ตกลง/ไม่เอา/ส่งแล้ว
   { const r = parseQuoteResult(t); if (r) return { type: 'quoteresult', ...r } }
+  // (v1.0.1898) ออกใบเสนอราคาจาก LINE
+  { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
   { const ch = parseApptChange(t); if (ch) return { type: 'apptchange', ...ch } }
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
@@ -3545,6 +3558,7 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
+  '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว — 📄 บันทึกผลใบเสนอราคา',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
@@ -3747,6 +3761,41 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   // (v1.0.1871) ขับเสร็จ → ข้อความขอบคุณแยกกล่อง กดค้างคัดลอกส่งให้ลูกค้าเองได้ทันที (ระบบไม่ส่งหาลูกค้าเอง)
   const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result)}` : ''
   return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip.replace('\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive', '')}${thanks}`
+}
+// (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
+export async function lineCreateQuote(env, accessToken, cmd, myName) {
+  const [catalog, banks, customers, staff] = await Promise.all([
+    lineCatalog(env, accessToken),
+    runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+  ])
+  const sp = splitNameModel(cmd.words, catalog, findModels)
+  if (!sp) return `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
+  const v = pickVariant(catalog, sp.model, sp.modelText)
+  const mine = myName ? customers.filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(myName)) : customers.filter(c => c && !c.deleted)
+  const hit = matchCustomers(mine, sp.name)
+  const c = hit.length === 1 ? hit[0] : null
+  const term = cmd.months || 60
+  const rate = realRates(banks)?.[term]?.rate ?? DEFAULT_RATE
+  const today = todayBangkok()
+  const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
+  const sales = myName || String(c?.assignedTo || '').trim()
+  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: cmd.discount, downPct: cmd.downPct, months: cmd.months, rate, sales, today, validUntil })
+  if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
+  const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
+  const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const fields = Object.fromEntries(Object.entries({ ...rec, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
+  const res = await fetch(`${base}/quotations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const fmt = n => '฿' + Math.round(n).toLocaleString('en-US')
+  const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
+    `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}` : ''} = ${fmt(rec.finalPrice)}`,
+    `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${cmd.downPct == null || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
+    `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
+  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}`
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
