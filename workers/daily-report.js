@@ -3874,12 +3874,13 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
-  const [catalog, banks, customers, staff, negs] = await Promise.all([
+  const [catalog, banks, customers, staff, negs, oldQuotes] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
   ])
   const sp = splitNameModel(cmd.words, catalog, findModels)
   if (!sp) return `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
@@ -3908,6 +3909,8 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''} = ${fmt(rec.finalPrice)}`,
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${cmd.downPct == null || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
+    // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
+    (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
   return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}`
 }

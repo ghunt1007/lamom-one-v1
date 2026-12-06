@@ -97,3 +97,15 @@ describe('approved discount → quote (v1.0.1905)', () => {
     expect(r).toContain('ส่วนลด ฿25,000 (ที่อนุมัติแล้ว)')
   })
 })
+
+describe('ออกใบเสนอ เมื่อมีใบเดิมเปิดอยู่ (v1.0.1970)', () => {
+  it('mentions the open quote', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), assignedTo: S('เอ'), companyId: S('co1') }]], quotations: [['q0', { phone: S('081-111-1111'), status: S('sent'), vehicleLabel: S('S05'), createdDate: S('2026-12-01') }]] })
+    const r = await say('ออกใบเสนอ วิภา S07', 'SELLER')
+    expect(r).toContain('ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ 1 ใบ (ล่าสุด S05 01/12/2569)')
+  })
+  it('no note when none', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), assignedTo: S('เอ') }]] })
+    expect(await say('ออกใบเสนอ วิภา S07', 'SELLER')).not.toContain('ใบเสนอเดิม')
+  })
+})
