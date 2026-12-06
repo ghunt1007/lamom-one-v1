@@ -641,6 +641,26 @@ async function handleLineWebhook(request, env, cors) {
           } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
+    } else if (cmd.type === 'note') {
+      // (v1.0.1858) จดโน้ตลงลูกค้าของตัวเอง (เจ้าของ: ทุกคน) — ชื่อ 1 คำ ไม่พอ ลอง 2 คำ (ชื่อ+นามสกุล)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const hit = pickNoteTarget(mine, cmd.words)
+          if (!hit.customer) reply = hit.reply || `🔍 ไม่พบลูกค้า "${cmd.words[0]}" (ค้นเฉพาะลูกค้าที่คุณดูแล)`
+          else {
+            const c = hit.customer
+            const rec = { customerId: c.id, customer: custFullName(c), type: 'internal', text: hit.text.slice(0, 1000), staff: me?.name || 'เจ้าของ', time: new Date().toISOString(), pinned: false, via: 'line', companyId: c.companyId || null }
+            const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
+            const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+            reply = res?.ok ? `📝 จดไว้ที่ ${rec.customer} แล้ว: "${rec.text.length > 80 ? rec.text.slice(0, 80) + '…' : rec.text}"\nดูในไทม์ไลน์ลูกค้า · ค้นทีหลังได้ เช่น ถาม LAMI "ลูกค้าที่จดไว้ว่า…"` : '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+          }
+        } catch { reply = '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'apptchange') {
       // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1607,6 +1627,8 @@ export function parseLineCommand(text) {
   if (isMyRequestsQuestion(t)) return { type: 'myreq' }
   // (v1.0.1856) สรุป OT รายเดือน (เจ้าของ)
   { const o = otSummarySpec(t); if (o) return { type: 'otsum', ...o } }
+  // (v1.0.1858) จดโน้ตลูกค้าจาก LINE: "จด สมชาย ชอบสีขาว รอโบนัส" → ไทม์ไลน์ลูกค้า (customer_notes) เหมือน LAMI
+  { const n = parseLineNote(t); if (n) return { type: 'note', ...n } }
   // (v1.0.1839) ถอนคำขอของตัวเองที่ยังรออนุมัติ
   { const code = parseReqCancel(t); if (code) return { type: 'reqcancel', code } }
   // (v1.0.1823) ใบลา/วันลาของฉัน
@@ -3388,6 +3410,7 @@ export const LINE_HELP_TEXT = [
   '• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00 — 🚙 ลงนัดทดลองขับให้ลูกค้าของคุณ (เวลาซ้อนจะเตือน)',
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
+  '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ยกเลิกคำขอ abcde — 🚫 ถอนคำขอของตัวเองที่ยังรออนุมัติ (รหัสดูจาก คำขอของฉัน)',
@@ -3448,6 +3471,24 @@ const REQ_HELP = {
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
   appt: '📅 ลงนัดทาง LINE พิมพ์ ชื่อ/เบอร์ลูกค้า + วัน (+ เวลา):\n• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00\n• นัดโชว์รูม 0812345678 10/12 10:30\n• นัดเซ็นสัญญา สมชาย มะรืน\nแก้นัด: เลื่อนนัด สมชาย มะรืน 15:00 · ยกเลิกนัด สมชาย',
   claim: '🧾 ขอเบิกค่าใช้จ่ายทาง LINE พิมพ์แบบนี้:\n• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า\n• ขอเบิกค่าทางด่วน 120\n• ขอเบิก 350 ค่าอาหารลูกค้า\n(ไม่เกิน ฿20,000 · เบิกเงินเดือนล่วงหน้า ทำในแอปหน้า เบิกเงินล่วงหน้า)',
+}
+// (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
+export function parseLineNote(t = '') {
+  const m = String(t).trim().match(/^(?:จด(?:ไว้|โน้ต)?|โน้ต|note)(?:ว่า)?\s+(.+)$/i)
+  if (!m) return null
+  const words = m[1].replace(/^คุณ\s*/, '').trim().split(/\s+/)
+  return words.length >= 2 && words[0].length >= 2 ? { words: words.slice(0, 60) } : null
+}
+// ชื่อ 1 คำเจอคนเดียว = ใช้เลย · เจอหลายคน = ลองชื่อ+นามสกุล 2 คำ · ข้อความ = คำที่เหลือ
+export function pickNoteTarget(customers, words = []) {
+  for (const n of [1, 2]) {
+    if (words.length <= n) break
+    const list = matchCustomers(customers, words.slice(0, n).join(' '))
+    if (list.length === 1) return { customer: list[0], text: words.slice(n).join(' ') }
+    if (!list.length && n === 1) return { reply: `🔍 ไม่พบลูกค้า "${words[0]}" (ค้นเฉพาะลูกค้าที่คุณดูแล)` }
+    if (n === 2 || words.length <= 2) return { reply: [`พบ ${list.length || 'หลาย'} ราย — ใส่เบอร์แทนชื่อ เช่น "จด 0812345678 ${words.slice(1).join(' ').slice(0, 20)}"`, ...list.slice(0, 5).map(c => `• ${custFullName(c)} · 📱 ${c.phone || '-'}`)].join('\n') }
+  }
+  return { reply: 'พิมพ์แบบนี้: จด สมชาย ชอบสีขาว รอโบนัส' }
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม
