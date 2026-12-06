@@ -9,6 +9,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { formatDate, timeAgo, formatPhone, formatCurrency, initials, fullName, todayBangkok, toDate } from '../../utils/format.js'
+import { latestNegFor, negLine, negQuoteTip } from '../../utils/customerSalesLines.js'
 import { customerCallHint } from '../../utils/callTimes.js'
 import { openQuickDatePop } from '../../utils/quickDatePop.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
@@ -1102,10 +1103,22 @@ export default async function CustomersPage(container) {
     const el = document.getElementById('wk-quote-panel')
     if (!el) return
     let quotes = []
-    try { quotes = await listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20) } catch { quotes = [] }
+    // (v1.0.1930) คำขอส่วนลดล่าสุดของลูกค้า (ลีด/Prospect) — อนุมัติแล้วยังไม่ออกใบ = ปุ่มทำใบเสนอพร้อมส่วนลด
+    const negOn = !c.isLost && ['lead', 'pp'].includes(c.stage)
+    let negs = []
+    ;[quotes, negs] = await Promise.all([
+      listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => []),
+      negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []) : [],
+    ])
     if (!document.getElementById('wk-quote-panel')) return
     quotes = quotes.filter(q => !q.deleted).sort((x, y) => String(y.createdDate || '').localeCompare(String(x.createdDate || '')))
-    if (!quotes.length) {
+    const ng = negOn ? latestNegFor(negs, c, todayBangkok()) : null
+    const ngTip = negQuoteTip(ng, quotes, c)
+    const negHtml = ng ? `<div class="card" style="padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <div style="font-size:0.78rem;min-width:0;flex:1 1 180px">${escHtml(negLine(ng))}</div>
+        ${ngTip ? `<button type="button" class="btn btn-primary btn-xs" id="wk-neg-quote">📄 ทำใบเสนอพร้อมส่วนลดนี้</button>` : ''}
+      </div>` : ''
+    if (!quotes.length && !ng) {
       markPanelEmpty(el, '🧾 ใบเสนอราคา')
       return
     }
@@ -1113,6 +1126,7 @@ export default async function CustomersPage(container) {
     const QS = { draft: ['ร่าง', 'secondary'], sent: ['ส่งแล้ว', 'primary'], accepted: ['ลูกค้ายอมรับ', 'success'], rejected: ['ลูกค้าปฏิเสธ', 'danger'], expired: ['หมดอายุ', 'secondary'] }
     el.innerHTML = `
       <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🧾 ใบเสนอราคาที่เกี่ยวข้อง</div>
+      ${negHtml}
       <div style="display:flex;flex-direction:column;gap:6px">
         ${quotes.map(q => { const st = QS[q.status] || QS.draft; return `
           <button type="button" class="card wk-quote-open" data-id="${escHtml(q.id)}" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;cursor:pointer;width:100%">
@@ -1125,6 +1139,11 @@ export default async function CustomersPage(container) {
       </div>
     `
     el.querySelectorAll('.wk-quote-open').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.id)) }))
+    el.querySelector('#wk-neg-quote')?.addEventListener('click', () => {
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: ng.model || c.interestedModel || '', discount: Number(ng.discount) || 0, salesperson: ng.sales || c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate('/crm/quotation')
+    })
   }
 
   // (v1.0.459) ประวัติ Job Card ของลูกค้าคนนี้ — job_cards ยังไม่มี field customerId มาก่อน (พึ่งเพิ่มใหม่)
