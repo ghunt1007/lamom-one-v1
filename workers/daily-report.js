@@ -2700,7 +2700,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
-    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'deleted'], ['status', 'pending']),
+    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'deleted'], ['status', 'pending']),
     runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
@@ -2827,7 +2827,9 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   }
   alive(data.followups)
     .filter(f => f.status === 'pending' && f.dueDate && f.dueDate <= today && !autoDone(f))
-    .forEach(f => person(f.salesperson).fu.push({ name: f.customerName || 'ลูกค้า', late: f.dueDate < today }))
+    // (v1.0.2000) นัดที่มีเวลา (นัดผ่าน LINE "บ่าย 2" / ฟอร์มในแอป) เรียงตามเวลา แสดงเวลาด้วย
+    .sort((x, y) => (y.dueDate < today) - (x.dueDate < today) || String(x.time || '99').localeCompare(String(y.time || '99')))
+    .forEach(f => person(f.salesperson).fu.push({ name: f.customerName || 'ลูกค้า', late: f.dueDate < today, time: f.dueDate === today && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '' }))
   alive(data.bookings)
     .filter(b => DELIVERED_STATUSES.includes(b.status) && (b.cutDate || b.actualDeliveryDate || '').startsWith(thisMonth) && !(Number(b.totalIncome) || 0))
     .forEach(b => person(b.salesName).income.push({ name: b.custName || 'ลูกค้า', model: b.model }))
@@ -2968,7 +2970,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
         p.promo.sort((a, b) => (a.left ?? 99) - (b.left ?? 99))
         out.push(`  🎁 บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่): ${p.promo.length} ราย`, ...list(p.promo.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ${x.left === null ? 'โปรใหม่' : x.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${x.left} วัน`}`)))
       }
-      if (p.fu.length) out.push(`  📞 Follow-up วันนี้/เลยกำหนด: ${p.fu.length} ราย`, ...list(p.fu.map(f => `${f.name}${f.late ? ' ⚠️ เลยกำหนด' : ''}`)))
+      if (p.fu.length) out.push(`  📞 Follow-up วันนี้/เลยกำหนด: ${p.fu.length} ราย`, ...list(p.fu.map(f => `${f.time ? f.time + ' ' : ''}${f.name}${f.late ? ' ⚠️ เลยกำหนด' : ''}`)))
       if (p.income.length) out.push(`  💰 ส่งมอบแล้วยังไม่กรอกรายได้: ${p.income.length} คัน`, ...list(p.income.map(i => `${i.name}${i.model ? ` (${i.model})` : ''}`)))
       if (p.stuck.length) {
         p.stuck.sort((a, b) => b.days - a.days)
@@ -2988,7 +2990,7 @@ export function focusLines(p, limit = 3) {
   ;(p.back || []).forEach(x => push(96 - Math.min(4, x.days * 2), `โทรกลับ ${x.name} (ลูกค้าเดิมทักมาอีกครั้ง${x.days === 0 ? '' : x.days === 1 ? ' เมื่อวาน' : ` ${x.days} วันก่อน`})`, x.name))
   ;(p.fresh || []).forEach(x => push(90 + Math.min(5, x.days), `โทรหา Lead ใหม่ ${x.name} (${x.days === 0 ? 'เข้ามาเมื่อคืน' : x.days === 1 ? 'เข้ามาเมื่อวาน' : `เข้ามา ${x.days} วันก่อน`} ยังไม่มีใครโทร)`, x.name))
   p.stale.filter(s => s.hot).forEach(s => push(85 + Math.min(10, s.days), `ทักลูกค้า Hot ${s.name} (เงียบมา ${s.days} วัน)`, s.name))
-  p.fu.forEach(f => push(f.late ? 82 : 78, `ติดต่อ ${f.name}${f.late ? ' (เลยกำหนดแล้ว)' : ' ตามนัดวันนี้'}`, f.name))
+  p.fu.forEach(f => push(f.late ? 82 : 78, `ติดต่อ ${f.name}${f.late ? ' (เลยกำหนดแล้ว)' : f.time ? ` เวลา ${f.time}` : ' ตามนัดวันนี้'}`, f.name))
   p.fin.forEach(f => push(f.rejected ? 76 : 60 + Math.min(10, f.days), f.rejected ? `หาไฟแนนซ์ใหม่ให้ ${f.name}` : `ตามผลไฟแนนซ์ ${f.name} (รอ ${f.days} วัน)`, f.name))
   p.unsched.forEach(d => push(d.missed ? 74 : 68, `โทรนัดวันส่งมอบ ${d.name}`, d.name))
   p.td.forEach(t => push(70, `ทดลองขับ ${t.name}${t.time ? ` เวลา ${t.time}` : ''}`, t.name))
