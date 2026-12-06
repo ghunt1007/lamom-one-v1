@@ -66,3 +66,15 @@ describe('LINE callbatch (v1.0.2048)', () => {
     expect(r).not.toContain('💡')
   })
 })
+
+describe('phrasing v1.0.2049', () => {
+  it('no-answer variants, name-first นัด, เซ็นสัญญา arrival', () => {
+    for (const t of ['วิภาปิดเครื่อง', 'โทรหาวิภาแล้วไม่รับ', 'วิภาสายไม่ว่าง']) expect(parseLineCommand(t)).toMatchObject({ type: 'noanswer', q: 'วิภา' })
+    expect(parseLineCommand('แม่ไม่รับสาย').type).not.toBe('noanswer')
+    expect(parseLineCommand('วิภาไม่รับรถ').type).not.toBe('noanswer')
+    expect(parseLineCommand('วิภานัดทดลองขับพรุ่งนี้ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'วิภา', time: '10:00' })
+    expect(parseLineCommand('วิภานัดเซ็นสัญญาพรุ่งนี้บ่าย 2')).toMatchObject({ type: 'tdbook', kind: 'show', time: '14:00' })
+    expect(parseLineCommand('ใครนัดทดลองขับพรุ่งนี้').type).toBe('testdrive')
+    expect(parseLineCommand('วิภามาเซ็นสัญญาแล้ว')).toMatchObject({ type: 'apptarrive', q: 'วิภา' })
+  })
+})
