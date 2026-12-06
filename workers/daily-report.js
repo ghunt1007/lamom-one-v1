@@ -56,6 +56,7 @@ import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
+import { buildQuoteFollowup } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
@@ -3829,7 +3830,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
-  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'deleted']).catch(() => [])
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
   const hits = pickQuoteForResult(mine, cmd.q)
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
@@ -3857,7 +3858,14 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   }
   if (cmd.act === 'extend') return `✅ ต่ออายุใบเสนอราคาแล้ว: ${label(r)}\nใช้ได้ถึง ${formatThaiDate(plus30)}`
   if (cmd.act === 'accept') return `🎉 ลูกค้าตกลงแล้ว: ${label(r)}\n📝 ทำใบจองต่อได้ทันที (ดึงข้อมูลจากใบเสนอราคาให้ ไม่ต้องกรอกซ้ำ)` + appPageLine(env, '/crm/bookings?fromQuote=' + encodeURIComponent(r.id), 'ทำใบจอง')
-  return `✅ บันทึกว่าส่งใบเสนอราคาแล้ว: ${label(r)}\n📞 ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง / ไม่เอา ราคาสูง`
+  // (v1.0.1915) เหมือนปุ่ม 📤 ส่ง LINE ในแอป: นัดโทรถามผลอีก 2 วัน (ขึ้น Follow-up / งานของฉันวันนี้ / 09:00)
+  const fu = buildQuoteFollowup(r, today)
+  let fuOk = false
+  if (fu) {
+    const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    fuOk = !!res?.ok
+  }
+  return `✅ บันทึกว่าส่งใบเสนอราคาแล้ว: ${label(r)}${fuOk ? `\n📞 นัดโทรถามผลให้แล้ว ${formatThaiDate(fu.dueDate)}` : ''}\n💬 ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง / ไม่เอา ราคาสูง`
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม

@@ -40,7 +40,7 @@ function mock(data) {
     if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body.messages.map(m => m.text).join('\n')); return ok({}) }
     if (u.includes('api.line.me')) return ok({ totalUsage: 0, value: 1000 })
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
-    if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
+    if (opt.method === 'PATCH' || u.endsWith(':commit') || (opt.method === 'POST' && u.endsWith('/followups'))) return ok({})
     return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
   }))
 }
@@ -88,5 +88,19 @@ describe('LINE ใบเสนอ <ชื่อ> ต่ออายุ (v1.0.190
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1'))
     expect(p.body.fields.validUntil.stringValue).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(p.body.fields.status).toBeUndefined()
+  })
+})
+
+describe('LINE ใบเสนอ <ชื่อ> ส่งแล้ว → นัดโทรถามผล (v1.0.1915)', () => {
+  it('marks sent and adds a 2-day call follow-up', async () => {
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), customerId: S('c1'), status: S('draft'), salesperson: S('เอ'), vehicleLabel: S('DEEPAL S07'), createdDate: S('2026-12-01') }]] })
+    const r = await say('ใบเสนอ วิภา ส่งแล้ว', 'SELLER')
+    expect(r).toContain('✅ บันทึกว่าส่งใบเสนอราคาแล้ว')
+    expect(r).toContain('📞 นัดโทรถามผลให้แล้ว')
+    const f = calls.find(c => c.method === 'POST' && c.url.endsWith('/followups'))
+    expect(f.body.fields.sourceQuotationId.stringValue).toBe('q1')
+    expect(f.body.fields.salesperson.stringValue).toBe('เอ')
+    expect(f.body.fields.purpose.stringValue).toBe('ติดตามใบเสนอราคา')
+    expect(f.body.fields.customerId.stringValue).toBe('c1')
   })
 })
