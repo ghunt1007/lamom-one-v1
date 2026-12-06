@@ -240,3 +240,15 @@ describe('set phone + temp phrasing (v1.0.2063)', () => {
     expect(parseLineCommand('อากาศร้อนมาก').type).not.toBe('temp')
   })
 })
+
+describe('english shorthand (v1.0.2066)', () => {
+  it('maps', () => {
+    expect(parseLineCommand('fu วิภา พรุ่งนี้')).toMatchObject({ type: 'plan', q: 'วิภา' })
+    expect(parseLineCommand('TD วิภา พรุ่งนี้ 10:00')).toMatchObject({ type: 'tdbook', time: '10:00' })
+    expect(parseLineCommand('QT วิภา S07')).toMatchObject({ type: 'quotecreate' })
+    expect(parseLineCommand('วิภา NA')).toMatchObject({ type: 'noanswer', q: 'วิภา' })
+    expect(parseLineCommand('called วิภา สนใจ S07')).toMatchObject({ type: 'touch', model: 'S07' })
+    expect(parseLineCommand('td')).toMatchObject({ type: 'testdrive' })
+    expect(parseLineCommand('call me').type).toBe('none')
+  })
+})
