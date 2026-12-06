@@ -13,7 +13,10 @@ export const PAGE_COLLECTIONS = {
  "/login": [],
  "/help": [],
  "/crm": [
-  "customers"
+  "customers",
+  "price_negotiations",
+  "quotations",
+  "test_drives"
  ],
  "/crm/leads": [
   "bookings",

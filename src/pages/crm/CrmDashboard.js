@@ -1,6 +1,7 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
-import { formatCurrency, toDate } from '../../utils/format.js'
+import { formatCurrency, toDate, todayBangkok } from '../../utils/format.js'
+import { crmSalesAlerts } from '../../utils/crmSalesAlerts.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 
@@ -71,17 +72,27 @@ export default async function CrmDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let customers = [], sales = []
+  let customers = [], sales = [], salesAlerts = []
   try {
-    let visScope = null
-    ;[customers, sales, visScope] = await Promise.all([
+    let visScope = null, quotes = [], drives = [], negs = []
+    ;[customers, sales, visScope, quotes, drives, negs] = await Promise.all([
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
       getSalesData().catch(() => []),
       getVisibilityScope().catch(() => null),
+      // (v1.0.1932) งานขายที่ค้าง: ใบเสนอ/ทดลองขับ/ส่วนลด
+      listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
+      listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+      listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
     ])
     // เซลส์เห็นตัวเลขของตัวเอง/ลูกทีม (เดิมเห็นจำนวนลูกค้าและยอดขายรวมของทั้งบริษัท)
     customers = customers.filter(c => !c.deleted && scopeIncludesRecord(visScope, c.assignedTo, c))
     sales = sales.filter(s => scopeIncludesRecord(visScope, s.salesName, s))
+    salesAlerts = crmSalesAlerts({
+      quotes: (quotes || []).filter(q => scopeIncludesRecord(visScope, q.salesperson, q)),
+      drives: (drives || []).filter(t => scopeIncludesRecord(visScope, t.staff, t)),
+      negs: (negs || []).filter(n => scopeIncludesRecord(visScope, n.sales, n)),
+      customers, today: todayBangkok(),
+    })
   } catch {}
 
   if (container.__routerGen !== myGen) return
@@ -99,12 +110,12 @@ export default async function CrmDashboard(container) {
     ${kCard('💰', 'ยอดขายรวม', formatCurrency(bookingValue), 'success', '/crm/bookings')}
   `
 
-  renderAlerts(customers, sales)
+  renderAlerts(customers, sales, salesAlerts)
 }
 
 // ── Alerts: สแกนเรื่องค้าง/ด่วนจากข้อมูลจริง (customers + sales) — CRM-scoped version ของ
 // Intelligence Center ใน Dashboard.js — กดแล้วพาไปหน้านั้น ──
-function renderAlerts(customers, sales) {
+function renderAlerts(customers, sales, salesAlerts = []) {
   const el = document.getElementById('crm-alerts')
   if (!el) return
   const now = Date.now()
@@ -125,6 +136,7 @@ function renderAlerts(customers, sales) {
   const stuckBookings = sales.filter(s => !s.delivered && s.status !== 'ถอนจอง' && s.date && daysSince(s.date) >= 14)
   if (stuckBookings.length) alerts.push({ type: 'warning', icon: '⏳', nav: '/crm/bookings', msg: `ใบจองค้างสถานะเกิน 14 วัน: ${stuckBookings.length} รายการ` })
 
+  alerts.push(...salesAlerts)
   el.innerHTML = alerts.length
     ? alerts.map(a => `
       <div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
