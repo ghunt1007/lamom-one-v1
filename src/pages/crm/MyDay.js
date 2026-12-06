@@ -469,7 +469,7 @@ export default async function MyDayPage(container) {
         ${(d.tdNoResult || []).length ? section('📝', 'ทดลองขับแล้วยังไม่บันทึกผล', 'บันทึกผลแล้วระบบนัดโทรตามให้ + รู้ว่าขับแล้วจองไหม', d.tdNoResult, t => line(
           `${escHtml(t.customerName || 'ลูกค้า')}`,
           `${formatDate(t.date)}${t.model ? ' · ' + escHtml(t.model) : ''}${ownerTag(t.staff)}`,
-          `<button class="btn btn-primary btn-xs md-td">✅ บันทึกผล</button>`), 'warning') : ''}
+          `<button class="btn btn-primary btn-xs md-tdres" data-id="${escHtml(t.id)}">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
           `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}`,
           `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
@@ -632,6 +632,7 @@ export default async function MyDayPage(container) {
       })
     }))
     $$('.md-td').forEach(b => b.addEventListener('click', () => navigate('/crm/testdrive')))
+    $$('.md-tdres').forEach(b => b.addEventListener('click', () => navigate('/crm/testdrive?result=' + encodeURIComponent(b.dataset.id))))
     $$('.md-appt').forEach(b => b.addEventListener('click', () => navigate('/crm/showroom')))
     $$('.md-line').forEach(b => b.addEventListener('click', () => navigate(`/marketing/channels?tab=inbox&open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-plan').forEach(b => b.addEventListener('click', () => {

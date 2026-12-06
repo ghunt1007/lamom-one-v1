@@ -404,6 +404,9 @@ export default async function TestDrivePage(container) {
   await loadData()
   // ?new=1 (คำสั่งจากช่องค้นหารวม) = เปิดฟอร์มเพิ่มใหม่ทันที
   if (container.__routerGen === myGen && new URLSearchParams(window.location.search).get('new') === '1') { window.history.replaceState({}, '', window.location.pathname); openNewForm() }
+  // (v1.0.1868) ?result=<id> (จากงานของฉันวันนี้) → เปิดฟอร์มบันทึกผลของคันนั้นทันที
+  const resId = new URLSearchParams(window.location.search).get('result')
+  if (container.__routerGen === myGen && resId) { window.history.replaceState({}, '', window.location.pathname); const t = testdrives.find(x => x.id === resId); if (t) openResultForm(t) }
 }
 
 // รุ่นที่โชว์รูมขาย (Deepal) ขึ้นก่อน — เดิมเรียงตามฐานข้อมูลรถทั้งตลาด ค่าเริ่มต้นจึงเป็น Toyota Camry
