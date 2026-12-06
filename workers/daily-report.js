@@ -3909,7 +3909,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
   const sales = myName || String(c?.assignedTo || '').trim()
   // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
-  const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, model: sp.model, sales, today, norm: normSalesName })
+  const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, customerId: c?.id || '', phone: c?.phone || '', model: sp.model, sales, today, norm: normSalesName })
   const discount = cmd.discount == null && appr ? appr.discount : cmd.discount
   const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: appr?.discount || 0 })
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
