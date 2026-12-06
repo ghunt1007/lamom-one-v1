@@ -179,3 +179,12 @@ describe('dueFromStory / splitNameFirst (v1.0.2034)', async () => {
     expect(splitNameFirst('วิภาครับ', cs)).toBeNull()
   })
 })
+
+describe('sent-info as LINE contact (v1.0.2036)', async () => {
+  const { parseCallDone } = await import('./callDoneCmd.js')
+  it('parses', () => {
+    expect(parseCallDone('ส่งโปรให้วิภาแล้ว')).toMatchObject({ q: 'วิภา', via: 'line', note: 'ส่งโปรแล้ว' })
+    expect(parseCallDone('ส่งราคาให้วิภาแล้ว นัดพรุ่งนี้')).toMatchObject({ when: 'พรุ่งนี้' })
+    expect(parseCallDone('ส่งโปรให้ลูกค้าแล้ว')).toBeNull()
+  })
+})
