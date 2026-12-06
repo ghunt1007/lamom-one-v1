@@ -9,7 +9,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { formatDate, timeAgo, formatPhone, formatCurrency, initials, fullName, todayBangkok, toDate } from '../../utils/format.js'
-import { latestNegFor, negLine, negQuoteTip } from '../../utils/customerSalesLines.js'
+import { latestNegFor, negLine, negQuoteTip, quotesByCustomer } from '../../utils/customerSalesLines.js'
 import { customerCallHint } from '../../utils/callTimes.js'
 import { openQuickDatePop } from '../../utils/quickDatePop.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
@@ -1106,12 +1106,15 @@ export default async function CustomersPage(container) {
     // (v1.0.1930) คำขอส่วนลดล่าสุดของลูกค้า (ลีด/Prospect) — อนุมัติแล้วยังไม่ออกใบ = ปุ่มทำใบเสนอพร้อมส่วนลด
     const negOn = !c.isLost && ['lead', 'pp'].includes(c.stage)
     let negs = []
-    ;[quotes, negs] = await Promise.all([
+    let recent = []
+    ;[quotes, negs, recent] = await Promise.all([
       listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => []),
       negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []) : [],
+      // (v1.0.1954) ใบที่ออกจาก LINE/Walk-in โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (9 หลักท้าย) จากใบล่าสุด 300 ใบ
+      c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
     ])
     if (!document.getElementById('wk-quote-panel')) return
-    quotes = quotes.filter(q => !q.deleted).sort((x, y) => String(y.createdDate || '').localeCompare(String(x.createdDate || '')))
+    quotes = quotesByCustomer([...quotes, ...recent])(c)
     const ng = negOn ? latestNegFor(negs, c, todayBangkok()) : null
     const ngTip = negQuoteTip(ng, quotes, c)
     const negHtml = ng ? `<div class="card" style="padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
