@@ -43,7 +43,8 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     .filter(f => f.status === 'pending' && f.dueDate && f.dueDate <= today && mine(f.salesperson, f))
     .filter(f => {
       // นัดติดตาม Lead อัตโนมัติของลูกค้าที่จองแล้ว/เสียดีลแล้ว ไม่ต้องทำต่อ
-      if (!f.autoLead) return true
+      // (v1.0.1917) นัดโทรถามผลใบเสนอราคาก็เหมือนกัน — ลูกค้าจองแล้ว (Sheet) ไม่ต้องโทรถามผลอีก
+      if (!f.autoLead && !f.sourceQuotationId) return true
       const c = custById.get(f.customerId)
       return !(c && (c.deleted || c.isLost || !['lead', 'pp'].includes(c.stage)))
     })
