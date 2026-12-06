@@ -233,3 +233,28 @@ describe('LINE quote without model (v1.0.2031)', () => {
     expect(await say('วิภาขอใบเสนอ')).toContain('สนใจรุ่นไหน')
   })
 })
+
+describe('LINE name + story → note (v1.0.2034)', () => {
+  const cust = [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]]
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } } }
+  it('วิภาจะโอนจองพรุ่งนี้ → note + follow-up', async () => {
+    mock({ ...base, customers: cust, followups: [] })
+    const r = await say('วิภาจะโอนจองพรุ่งนี้')
+    expect(r).toContain('จดไว้ที่ วิภา ทดสอบ')
+    expect(calls.find(c => c.method === 'POST' && c.url.endsWith('/customer_notes')).body.fields.text.stringValue).toBe('จะโอนจองพรุ่งนี้')
+    expect(r).toContain('นัดติดตาม')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/followups'))).toBe(true)
+  })
+  it('วิภารอเงินเดือน → note only', async () => {
+    mock({ ...base, customers: cust, followups: [] })
+    const r = await say('วิภารอเงินเดือน')
+    expect(r).toContain('จดไว้ที่')
+    expect(calls.some(c => c.url.endsWith('/followups') && c.method === 'POST')).toBe(false)
+  })
+  it('question / unknown name → no note', async () => {
+    mock({ ...base, customers: cust, followups: [] })
+    await say('วิภาจะมาไหม')
+    await say('มานะจะมาพรุ่งนี้')
+    expect(calls.some(c => c.url.endsWith('/customer_notes'))).toBe(false)
+  })
+})
