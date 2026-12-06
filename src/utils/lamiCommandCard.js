@@ -216,6 +216,8 @@ export async function loadCustomerBrief(q, customersPromise) {
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
 export async function loadTodayBrief(q, customersPromise) {
+  const md = await loadMyDayDone(q, customersPromise)
+  if (md) return md
   const tb = await import('./todayBrief.js')
   if (!tb.isTodayQuestion(q)) return null
   const [{ listDocs, listAllDocs }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok, addDaysBangkok, dmy }] = await Promise.all([
@@ -228,6 +230,34 @@ export async function loadTodayBrief(q, customersPromise) {
   ])
   const st = tb.todayStats({ customers, followups, bookings, today, tomorrow: addDaysBangkok(1) })
   return { text: tb.todayBriefText(st, dmy(today)), next: tb.todayFollowUps(st) }
+}
+
+// (v1.0.2070) "สรุปวันนี้ของฉัน" / "วันนี้ฉันทำอะไรไปบ้าง" / "ผลงานสัปดาห์นี้ของฉัน" → ผลงานจริงของผู้ใช้ (สูตรเดียวกับ LINE)
+export async function loadMyDayDone(q, customersPromise) {
+  const mdd = await import('./myDayDone.js')
+  const kind = mdd.isMyDayDoneQuestion(q)
+  if (!kind) return null
+  const [{ listDocs }, { companyScopeFilters }, { getState }, { todayBangkok, ymdBangkok, dmy }, { followupWindowFilters }] = await Promise.all([
+    import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js'), import('./customerFollowups.js')])
+  const u = getState('user') || {}
+  const name = u.displayName || u.email || ''
+  if (!name) return { text: 'ยังไม่รู้ชื่อผู้ใช้ — เข้าสู่ระบบใหม่อีกครั้งครับ', next: [] }
+  const today = todayBangkok()
+  const sc = companyScopeFilters()
+  const [logs, quotes, drives, notes, customers, followups] = await Promise.all([
+    listDocs('comm_logs', sc, 'createdAt', 'desc', 1500).catch(() => []),
+    listDocs('quotations', sc, 'createdDate', 'desc', 300).catch(() => []),
+    listDocs('test_drives', sc, 'date', 'desc', 500).catch(() => []),
+    listDocs('customer_notes', sc, 'time', 'desc', 500).catch(() => []),
+    customersPromise || visibleCustomersForCommands(),
+    listDocs('followups', [...sc, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []),
+  ])
+  const from = kind === 'week' ? (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })() : ''
+  const norm = x => String(x || '').toLowerCase().replace(/\s+/g, '')
+  const toDate = v => { try { return ymdBangkok(v) || '' } catch { return '' } }
+  const text = mdd.myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name, today, toDate, norm, fmtDate: dmy, from })
+    .replace(/ \(พิมพ์ "งาน"\)/, '')
+  return { text, next: kind === 'week' ? ['สรุปวันนี้ของฉัน'] : ['พรุ่งนี้มีอะไรบ้าง', 'ผลงานสัปดาห์นี้ของฉัน'] }
 }
 
 // (v1.0.1059) "พรุ่งนี้มีอะไรบ้าง / สัปดาห์นี้มีอะไรบ้าง" → null ถ้าไม่ใช่ · คืน { text, next, go }
