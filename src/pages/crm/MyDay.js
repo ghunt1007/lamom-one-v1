@@ -37,7 +37,7 @@ import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { quoteDueToday } from '../../utils/quoteQuestions.js'
+import { quoteFollowItems } from '../../utils/quoteQuestions.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
@@ -497,8 +497,8 @@ export default async function MyDayPage(container) {
           `${escHtml(String(b.custName || '').trim() || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">จองมา ${age} วัน</span>`,
           `${escHtml(carOf(b) || b.model || '')}${b.status ? ` · ${escHtml(b.status)}` : ''}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone, b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(b.id)}">📝 ใบจอง</button>`), 'warning') : '' })()}
-        ${(() => { const qd = quoteDueToday(quotes.filter(q => mine(q.salesperson, q)), today); return qd.length ? section('📄', 'ใบเสนอราคาต้องปิด', 'ลูกค้าตกลงแล้ว = ทำใบจอง · ใกล้หมดอายุ = โทรชวนจอง', qd, q => line(
-          `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
+        ${(() => { const qd = quoteFollowItems(quotes.filter(q => mine(q.salesperson, q)), today); return qd.length ? section('📄', 'ใบเสนอราคาต้องปิด', 'ตกลงแล้ว = ทำใบจอง · ใกล้หมด/เงียบ = โทรถามผล', qd, q => line(
+          `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : q._why === 'quiet' ? 'secondary' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._why === 'quiet' ? `ส่งไป ${q._days} วัน ยังเงียบ` : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
           `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
           `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
         ${promoRows.length ? section('🎁', 'บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่)', 'กด 💬 ได้ข้อความพร้อมส่ง', promoRows, r => line(
