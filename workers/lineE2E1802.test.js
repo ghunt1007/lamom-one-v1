@@ -244,7 +244,9 @@ describe('LINE ผลทดลองขับ (v1.0.1864)', () => {
     mock({ test_drives: [['t1', { customerName: S('วิภา ทดสอบ'), date: S(d), time: S('14:00'), status: S('scheduled'), staff: S('เอ'), model: S('S07') }]] })
     const orig = globalThis.fetch
     vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : ((String(url).includes('/test_drives/t1') && opt.method === 'PATCH') || (String(url).endsWith('/followups') && opt.method === 'POST')) ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
-    expect(await say('ผลทดลองขับ วิภา สนใจมาก ชอบช่วงล่าง', 'SELLER')).toContain('✅ บันทึกผลแล้ว')
+    const rep = await say('ผลทดลองขับ วิภา สนใจมาก ชอบช่วงล่าง', 'SELLER')
+    expect(rep).toContain('✅ บันทึกผลแล้ว')
+    expect(rep).toContain('สวัสดีครับคุณวิภา ขอบคุณที่มาทดลองขับ S07')
     const p = calls.find(c => c.url.includes('/test_drives/t1') && c.method === 'PATCH')
     expect(p.body.fields.result.stringValue).toBe('interested')
     expect(p.body.fields.status.stringValue).toBe('done')
