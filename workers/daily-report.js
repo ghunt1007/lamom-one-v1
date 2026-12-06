@@ -2059,6 +2059,8 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
+  // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'deleted']).catch(() => [])
   // (v1.0.1406) วันที่ 1–2: สรุปเดือนที่แล้ว คาดไว้ vs ได้จริง (ต้องใช้ตัวเลขคาดการณ์ที่เก็บไว้)
   const forecastLogs = Number(todayBangkok().slice(8, 10)) <= 2 ? await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 40).catch(() => []) : []
   const followups = [...fuPending, ...fuDone]
@@ -2076,7 +2078,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage }, {
+  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -2512,6 +2514,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     `  • Follow-up วันนี้: ${followUpToday} ราย`,
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
     tdTodayLine(testDrives, today, testDriveToday),
+    quoteDayLine(data.quotes, today),
     showroomVisitLine(data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
@@ -3034,6 +3037,18 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
   return msgs
 }
 // (v1.0.1865) ทดลองขับวันนี้ + ผลที่บันทึกแล้ว (สนใจ/จอง/ไม่มา) และที่ยังไม่บันทึก
+// (v1.0.1897) 📄 ใบเสนอราคาวันนี้: ออกใหม่ · ลูกค้าตกลง · ไม่เอา (เหตุผลที่เจอบ่อย) — ไม่มีอะไรเลย = ไม่ใส่บรรทัด
+export function quoteDayLine(rows = [], today = '') {
+  const live = (rows || []).filter(q => q && !q.deleted)
+  const fresh = live.filter(q => String(q.createdDate || '').slice(0, 10) === today).length
+  const acc = live.filter(q => q.status === 'accepted' && toBangkokDate(q.acceptedAt) === today).length
+  const rej = live.filter(q => q.status === 'rejected' && String(q.rejectedAt || '').slice(0, 10) === today)
+  if (!fresh && !acc && !rej.length) return null
+  const why = {}
+  rej.forEach(q => { const k = q.rejectReason || 'อื่นๆ'; why[k] = (why[k] || 0) + 1 })
+  const whyTxt = Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')
+  return `  • 📄 ใบเสนอราคาวันนี้: ออกใหม่ ${fresh} · ลูกค้าตกลง ${acc}${rej.length ? ` · ไม่เอา ${rej.length} (${whyTxt})` : ''}`
+}
 export function tdTodayLine(rows = [], today = '', n = 0) {
   const day = (rows || []).filter(t => t && !t.deleted && String(t.date || '').slice(0, 10) === today && t.status !== 'cancelled')
   const cnt = k => day.filter(k).length

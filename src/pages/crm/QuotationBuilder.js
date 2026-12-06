@@ -237,7 +237,7 @@ export default async function QuotationBuilderPage(container) {
     container.querySelectorAll('.accept-qt-btn').forEach(b => b.addEventListener('click', async () => {
       const q = quotes.find(x => x.id === b.dataset.id)
       if (!q) return
-      try { await updateDocData('quotations', q.id, { status: 'accepted' }); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
+      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.book-qt-btn').forEach(b => b.addEventListener('click', () => {
@@ -341,7 +341,7 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-copy')?.addEventListener('click', () => copyText(quoteText(q, accItems), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'))
     el.querySelector('#qt-send')?.addEventListener('click', async () => { el.remove(); await markSent(q) })
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
-      try { await updateDocData('quotations', q.id, { status: 'accepted' }); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
+      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     // (v1.0.1894) ลูกค้าไม่เอา → ปิดใบพร้อมเหตุผล (ไม่ขึ้นเตือน "ใบเสนอราคาต้องตาม" อีก) + ปิดนัดโทรตามใบนี้
