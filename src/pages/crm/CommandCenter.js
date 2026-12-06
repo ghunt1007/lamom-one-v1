@@ -38,6 +38,7 @@ export default async function CommandCenterPage(container) {
   let approvals = []
   let apprOldest = 0 // (v1.0.1825) วันที่ค้างนานสุด
   let agenda = null // (v1.0.1807) ตารางวันนี้ทั้งร้าน
+  let tdPend = 0 // (v1.0.1877) ทดลองขับ 7 วันล่าสุดที่ยังไม่บันทึกผล
   let apprData = {} // (v1.0.1803) เอกสารรออนุมัติจริง สำหรับอนุมัติในหน้านี้
   try { dept = localStorage.getItem('cc-dept') || '' } catch {}
   // (v1.0.1723) ลิงก์ /crm/command?dept=finance เปิดที่ฝ่ายนั้นเลย
@@ -69,6 +70,8 @@ export default async function CommandCenterPage(container) {
           listDocs('appointments', f, 'date', 'desc', 200).catch(() => []),
           listDocs('service_appointments', f, 'date', 'desc', 200).catch(() => []),
         ])
+        { const from = new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10)
+          tdPend = td.filter(x => !x.deleted && !x.result && ['scheduled', 'confirmed', 'in_progress'].includes(x.status || 'scheduled') && String(x.date || '').slice(0, 10) >= from && String(x.date || '').slice(0, 10) < today && (vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, x.staff, x))).length }
         agenda = todayAgenda({ bookings: all.filter(isMine), testDrives: td.filter(x => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, x.staff, x)), appointments: ap.filter(x => vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, x.salesperson, x)), serviceAppts: vis.unrestricted || vis.companyOnly ? sv : [] }, today)
       } catch { agenda = null }
       try { ackSpeed = ackSpeedByDept(all.filter(isMine)) } catch { ackSpeed = {} }
@@ -133,11 +136,11 @@ export default async function CommandCenterPage(container) {
     // (v1.0.1830) 🏖 ใครลาวันนี้ (จากใบลาที่โหลดไว้สำหรับอนุมัติ — ผู้จัดการ/เจ้าของ/แอดมิน)
     let off = []
     try { off = onLeaveToday(apprData.leave || [], today) } catch { off = [] }
-    if ((!agenda || !agenda.items.length) && !off.length) return ''
+    if ((!agenda || !agenda.items.length) && !off.length && !tdPend) return ''
     const it = agenda?.items || []
     const offLine = off.length ? `<div id="cc-off" style="font-size:0.78rem;margin-bottom:6px;overflow-wrap:anywhere">🏖 <b>ลาวันนี้ ${off.length} คน:</b> ${off.map(o => `${escHtml(o.staff)} <span style="color:var(--text-muted)">(${escHtml(o.label)}${o.pending ? ' · รออนุมัติ' : ''})</span>`).join(', ')}</div>` : ''
     return `<div class="card" id="cc-agenda" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary)">${offLine}
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${(agenda?.counts || []).filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${(agenda?.counts || []).filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}${tdPend ? `<button id="cc-tdpend" class="btn btn-ghost btn-sm cc-appr" data-path="/crm/testdrive" title="ทดลองขับ 7 วันล่าสุดที่ยังไม่บันทึกผล — บันทึกแล้วระบบนัดโทรตามให้" style="padding:2px 8px;font-size:0.74rem;color:var(--warning)">📝 ยังไม่บันทึกผลลองขับ <b>${tdPend}</b></button>` : ''}</div>
       ${it.slice(0, 10).map(x => `<div${x.id ? ` class="cc-row" data-id="${escHtml(x.id)}"` : ''} style="${x.id ? 'cursor:pointer;' : ''}display:flex;gap:8px;padding:4px 0;border-top:1px dashed var(--border);font-size:0.8rem"><span style="width:40px;flex-shrink:0;color:var(--text-muted)">${escHtml(x.time || '—')}</span><span style="min-width:0;overflow-wrap:anywhere">${AGENDA_KINDS[x.kind].icon} ${escHtml(x.text)}${x.who ? ` <span style="color:var(--text-muted);font-size:0.74rem">· ${escHtml(x.who)}</span>` : ''}</span></div>`).join('')}
       ${it.length > 10 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${it.length - 10} นัด</div>` : ''}
     </div>`
