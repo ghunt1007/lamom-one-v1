@@ -23,3 +23,14 @@ describe('ทดลองขับแล้วยังไม่ออกใบ�
     expect(txt).not.toContain('วิภา')
   })
 })
+
+import { buildReport, tdNoQuoteLine } from './daily-report.js'
+describe('18:00 tdNoQuoteLine (v1.0.1919)', () => {
+  it('counts by seller', () => {
+    const drives = [{ customerName: 'วิภา', model: 'S07', date: '2026-12-05', result: 'interested', staff: 'เอ' }, { customerName: 'มานี', date: '2026-12-04', result: 'maybe', staff: 'เอ' }, { customerName: 'ปิติ', date: '2026-12-04', result: 'maybe', staff: 'บี' }]
+    expect(tdNoQuoteLine(drives, [], [], [], '2026-12-06')).toBe('  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: 3 ราย (เอ 2, บี 1)')
+    expect(tdNoQuoteLine([], [], [], [], '2026-12-06')).toBe(null)
+    const txt = buildReport({ bookings: [], customers: [], followups: [], testDrives: drives, quotes: [] }, { today: '2026-12-06', time: '18:00' })
+    expect(txt).toContain('🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: 3 ราย')
+  })
+})

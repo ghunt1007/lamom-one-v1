@@ -2067,7 +2067,7 @@ async function buildReportText(env, accessToken) {
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
@@ -2078,7 +2078,7 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'deleted']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted']).catch(() => [])
   // (v1.0.1406) วันที่ 1–2: สรุปเดือนที่แล้ว คาดไว้ vs ได้จริง (ต้องใช้ตัวเลขคาดการณ์ที่เก็บไว้)
   const forecastLogs = Number(todayBangkok().slice(8, 10)) <= 2 ? await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 40).catch(() => []) : []
   const followups = [...fuPending, ...fuDone]
@@ -2533,6 +2533,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
     tdTodayLine(testDrives, today, testDriveToday),
     quoteDayLine(data.quotes, today),
+    tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
@@ -3063,6 +3064,15 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
 }
 // (v1.0.1865) ทดลองขับวันนี้ + ผลที่บันทึกแล้ว (สนใจ/จอง/ไม่มา) และที่ยังไม่บันทึก
 // (v1.0.1897) 📄 ใบเสนอราคาวันนี้: ออกใหม่ · ลูกค้าตกลง · ไม่เอา (เหตุผลที่เจอบ่อย) — ไม่มีอะไรเลย = ไม่ใส่บรรทัด
+// (v1.0.1919) เจ้าของเห็นภาพรวม: ทดลองขับแล้วสนใจ (10 วัน) แต่ยังไม่มีใบเสนอราคา — แยกรายเซลส์
+export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers = [], today = '') {
+  let list = []
+  try { list = tdNeedQuote((drives || []).filter(t => t && !t.deleted), (quotes || []).filter(q => q && !q.deleted), today, { customers: customers || [], bookings: (bookings || []).filter(b => b && !b.deleted) }) } catch { return null }
+  if (!list.length) return null
+  const by = {}
+  list.forEach(x => { const k = String(x.staff || '').trim() || 'ไม่ระบุ'; by[k] = (by[k] || 0) + 1 })
+  return `  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`
+}
 export function quoteDayLine(rows = [], today = '') {
   const live = (rows || []).filter(q => q && !q.deleted)
   const fresh = live.filter(q => String(q.createdDate || '').slice(0, 10) === today).length
