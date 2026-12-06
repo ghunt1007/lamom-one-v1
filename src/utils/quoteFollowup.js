@@ -2,21 +2,11 @@
 import { createDoc } from '../core/db.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
 import { todayBangkok, formatCurrency } from './format.js'
-import { addDaysTo } from './leadFollowups.js'
+import { buildQuoteFollowup as planQuoteFollowup } from './quoteFollowupPlan.js'
 
-export const QUOTE_FOLLOWUP_DAYS = 2
-
-export function buildQuoteFollowup(q, today = todayBangkok()) {
-  if (!q?.id || ['sent', 'accepted', 'rejected', 'expired'].includes(q.status)) return null
-  const price = Number(q.finalPrice) || 0
-  return {
-    customerId: q.customerId || '', sourceQuotationId: q.id,
-    customerName: q.customerName || 'ลูกค้า', phone: q.phone || '', vehicleModel: q.vehicleLabel || '',
-    salesperson: q.salesperson || '', type: 'call', purpose: 'ติดตามใบเสนอราคา',
-    note: `ส่งใบเสนอราคาไปแล้ว ${QUOTE_FOLLOWUP_DAYS} วัน${price ? ` (ราคาสุทธิ ${formatCurrency(price)}${q.monthlyPayment ? `, ผ่อน ${formatCurrency(q.monthlyPayment)}/เดือน` : ''})` : ''} — โทรถามผล ตอบข้อสงสัย ชวนจอง`,
-    dueDate: addDaysTo(today, QUOTE_FOLLOWUP_DAYS), status: 'pending', result: '',
-  }
-}
+// (v1.0.1915) ตัวคำนวณย้ายไป quoteFollowupPlan.js (worker LINE ใช้ร่วม) — ที่นี่ใส่วันนี้/รูปแบบเงินของแอป
+export { QUOTE_FOLLOWUP_DAYS } from './quoteFollowupPlan.js'
+export function buildQuoteFollowup(q, today = todayBangkok()) { return planQuoteFollowup(q, today, formatCurrency) }
 
 export async function scheduleQuoteFollowup(q) {
   const f = buildQuoteFollowup(q)
