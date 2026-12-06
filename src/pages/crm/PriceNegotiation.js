@@ -63,9 +63,10 @@ export default async function PriceNegotiationPage(container) {
           '</div>' +
           '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + (n.via === 'line' ? ' · <span style="color:#06c755;font-weight:600">📱LINE</span>' : '') + ' · ' + formatDate(n.date) + approverLine + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:0.74rem">' +
-            '<span>💰 ราคา List ฿' + (Number(n.listPrice) || 0).toLocaleString('en-US') + '</span>' +
-            '<span style="color:var(--warning)">🤝 เสนอ ฿' + (Number(n.offerPrice) || 0).toLocaleString('en-US') + '</span>' +
-            '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + ' (' + n.discPct + '%)</span>' +
+            // (v1.0.1973) คำขอจาก LINE/LAMI ที่ไม่รู้ราคา List → ไม่โชว์ "฿0" ให้งง แสดงแค่ยอดส่วนลด
+            (Number(n.listPrice) > 0 ? '<span>💰 ราคา List ฿' + Number(n.listPrice).toLocaleString('en-US') + '</span>' : '') +
+            (Number(n.offerPrice) > 0 ? '<span style="color:var(--warning)">🤝 เสนอ ฿' + Number(n.offerPrice).toLocaleString('en-US') + '</span>' : '') +
+            '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + (Number(n.discPct) > 0 ? ' (' + n.discPct + '%)' : '') + '</span>' +
           '</div>' +
           (quoteBtn ? '<div style="margin-top:8px">' + quoteBtn + '</div>' : '') +
         '</div>' +
@@ -85,7 +86,7 @@ export default async function PriceNegotiationPage(container) {
     const pending   = NEGOTIATIONS.filter(n=>n.status==='pending').length
     const totalDisc = NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+(Number(n.discount)||0),0)
     const avgDisc   = NEGOTIATIONS.filter(n=>n.status==='approved').length
-      ? (NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+n.discPct,0)/approved).toFixed(1) : '0'
+      ? (NEGOTIATIONS.filter(n=>n.status==='approved').reduce((s,n)=>s+(Number(n.discPct)||0),0)/approved).toFixed(1) : '0'
 
     const statusBtns = ['all','approved','pending','rejected'].map(s=>{
       const lbl = s==='all'?'ทั้งหมด':STATUS_CFG[s].icon+' '+STATUS_CFG[s].label
@@ -96,7 +97,7 @@ export default async function PriceNegotiationPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">💬 Price Negotiation Log</div>
+            <div class="page-title">💬 ขอส่วนลด / ต่อรองราคา</div>
             <div class="page-subtitle">บันทึกประวัติการต่อราคา · ${NEGOTIATIONS.length} รายการ</div>
           </div>
           <div class="page-actions">
@@ -107,7 +108,7 @@ export default async function PriceNegotiationPage(container) {
           ${sc('✅ อนุมัติ', approved+' รายการ', 'var(--success)')}
           ${sc('⏳ รออนุมัติ', pending+' รายการ', 'var(--warning)')}
           ${sc('💸 ส่วนลดรวม', '฿'+totalDisc.toLocaleString(), 'var(--danger)')}
-          ${sc('📊 Avg Disc.', avgDisc+'%', 'var(--primary)')}
+          ${sc('📊 ส่วนลดเฉลี่ย', avgDisc+'%', 'var(--primary)')}
         </div>
         <div style="display:flex;gap:6px;margin-bottom:14px">${statusBtns}</div>
         <div style="display:flex;flex-direction:column;gap:8px">
