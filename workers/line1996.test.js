@@ -146,3 +146,14 @@ describe('hot without follow-up (v1.0.2028)', async () => {
     expect(noFollowupAnswer(cs, [], { today: '2026-12-07' }).n).toBe(2)
   })
 })
+
+describe('appt phrasing (v1.0.2032)', async () => {
+  const { parseLineCommand: P } = await import('./daily-report.js')
+  it('parses', () => {
+    expect(P('นัดวิภาทดลองขับเสาร์นี้')).toMatchObject({ type: 'tdbook', q: 'วิภา', when: 'เสาร์นี้' })
+    expect(P('เลื่อนทดลองขับวิภาไปอาทิตย์')).toMatchObject({ type: 'apptchange', act: 'move', kind: 'td', q: 'วิภา' })
+    expect(P('ยกเลิกนัดวิภา')).toMatchObject({ type: 'apptchange', act: 'cancel', q: 'วิภา' })
+    expect(P('ยกเลิกทดลองขับวิภา')).toMatchObject({ type: 'apptchange', act: 'cancel', kind: 'td', q: 'วิภา' })
+    expect(P('ยกเลิกจอง').type).not.toBe('apptchange')
+  })
+})
