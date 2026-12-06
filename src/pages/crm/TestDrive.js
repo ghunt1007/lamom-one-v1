@@ -415,6 +415,7 @@ export default async function TestDrivePage(container) {
       const st = pre.staff && [...el.querySelectorAll('#nf-staff option')].find(o => o.value === pre.staff)
       if (st) el.querySelector('#nf-staff').value = st.value
       if (pre.now) { const t = new Date(Date.now() + 7 * 3600e3); el.querySelector('#nf-time').value = t.toISOString().slice(11, 16) }
+      if (pre.result) el.querySelector('#nfs').textContent = '🚙 ลงทดลองขับ แล้วบันทึกผล'
     }
     el.querySelector('#nfs').addEventListener('click', async (e) => {
       const name = el.querySelector('#nf-name').value.trim()
@@ -430,7 +431,7 @@ export default async function TestDrivePage(container) {
       btn.disabled = true
       const cid = pre?.customerId || picker?.id || uniqueByPhone(picker?.list() || [], el.querySelector('#nf-phone').value)?.id || ''
       try {
-        await createDoc('test_drives', {
+        const rec = {
           customerName: name,
           phone: el.querySelector('#nf-phone').value,
           model: el.querySelector('#nf-vehicle').value,
@@ -440,9 +441,12 @@ export default async function TestDrivePage(container) {
           km: 0, duration: 30,
           ...(cid ? { customerId: cid } : {}),
           companyId: myEffectiveCompanyId(),
-        })
-        showToast('📅 นัดทดลองขับแล้ว', 'success'); close()
+        }
+        const newId = await createDoc('test_drives', rec)
+        showToast(pre?.result ? '🚙 ลงทดลองขับแล้ว — บันทึกผลต่อได้เลย' : '📅 นัดทดลองขับแล้ว', 'success'); close()
         await loadData()
+        // (v1.0.2055) มาจาก LAMI "วิภาทดลองขับแล้ว ชอบมาก" (ไม่ได้นัดไว้) → เปิดฟอร์มบันทึกผลของคันที่เพิ่งลงต่อทันที
+        if (pre?.result) { const t = testdrives.find(x => x.id === newId) || { id: newId, ...rec }; openResultForm(t, { result: pre.result, status: 'done', note: pre.note || '' }) }
       } catch (e) { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
