@@ -56,3 +56,12 @@ describe('LAMI ไม่ว่าง/จะมาโชว์รูม (v1.0.202
     expect(parseLamiCommand('วิภาจะมาโชว์รูมพรุ่งนี้ 10 โมง', cs, '2026-12-07')[0]).toMatchObject({ kind: 'fu', time: '10:00', type: 'visit' })
   })
 })
+
+describe('LAMI log + interest (v1.0.2030)', async () => {
+  const { parseLamiCommand } = await import('./lamiCommands.js')
+  const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001', interestedModel: 'S05' }]
+  it('adds model card', () => {
+    expect(parseLamiCommand('โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2', cs, '2026-12-07').map(x => x.kind)).toEqual(['log', 'model'])
+    expect(parseLamiCommand('โทรหาวิภาแล้ว สนใจมาก', cs, '2026-12-07').map(x => x.kind)).toEqual(['log'])
+  })
+})
