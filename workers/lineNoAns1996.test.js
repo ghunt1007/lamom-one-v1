@@ -258,3 +258,13 @@ describe('LINE name + story → note (v1.0.2034)', () => {
     expect(calls.some(c => c.url.endsWith('/customer_notes'))).toBe(false)
   })
 })
+
+describe('LINE ไม่สนใจแล้ว without quote → lost (v1.0.2035)', () => {
+  it('marks lost', async () => {
+    mock({ __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, quotations: [], customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('บี'), stage: S('lead') }]] })
+    const r = await say('วิภาไม่สนใจแล้ว ราคาแพง')
+    expect(r).toContain('เป็นเสียดีลแล้ว')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(JSON.stringify(p.body)).toContain('ราคาแพง')
+  })
+})
