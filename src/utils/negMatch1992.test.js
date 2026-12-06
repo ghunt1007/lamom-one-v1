@@ -29,3 +29,12 @@ describe('v1.0.1993 approvedNoQuote by link', () => {
     expect(approvedNoQuote([{ customer: 'สมชาย', status: 'approved', date: '2026-12-05' }], [{ customerName: 'สมชาย', createdDate: '2026-12-06' }], '2026-12-07').length).toBe(0)
   })
 })
+
+import { buildManualFollowup } from './customerFollowups.js'
+describe('buildManualFollowup time (v1.0.2002)', () => {
+  it('keeps valid time only', () => {
+    expect(buildManualFollowup({ id: 'c' }, { dueDate: '2026-12-08', time: '14:00' }).time).toBe('14:00')
+    expect(buildManualFollowup({ id: 'c' }, { dueDate: '2026-12-08', time: '' }).time).toBeUndefined()
+    expect(buildManualFollowup({ id: 'c' }, { dueDate: '2026-12-08', time: 'x' }).time).toBeUndefined()
+  })
+})

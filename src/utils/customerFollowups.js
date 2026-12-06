@@ -28,14 +28,14 @@ export function followupWindowFilters(today, days = FOLLOWUP_WINDOW_DAYS) {
 }
 
 // สร้างข้อมูลนัดติดตามใหม่จากลูกค้า (ยังไม่บันทึก) — ผู้ดูแล = ผู้ดูแลลูกค้า ถ้าไม่มีใช้ชื่อผู้กด
-export function buildManualFollowup(c, { dueDate, purpose, type = 'call', note = '', me = '' }) {
+export function buildManualFollowup(c, { dueDate, purpose, type = 'call', note = '', me = '', time = '' }) {
   return {
     customerId: c.id,
     customerName: [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า',
     phone: c.phone || '',
     vehicleModel: c.interestedModel || '',
     salesperson: c.assignedTo || me || '',
-    type, purpose: purpose || 'ทั่วไป', dueDate, status: 'pending', note: String(note || '').trim(), result: '',
+    type, purpose: purpose || 'ทั่วไป', dueDate, ...(/^\d{2}:\d{2}$/.test(time) ? { time } : {}), status: 'pending', note: String(note || '').trim(), result: '',
   }
 }
 
