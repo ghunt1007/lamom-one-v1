@@ -5,7 +5,7 @@ export function parseInterest(t = '') {
   const s = String(t).trim()
   if (/ใคร|บ้าง|กี่|ไหม|มั้ย|อะไร|ไหน|เท่าไหร่|[?？]/.test(s)) return null
   const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เปลี่ยน(?:ไป|มา)?\s*)?สนใจ\s*(?:รุ่น|รถ)?\s*([A-Za-z฀-๿0-9][^\n]{0,40})$/)
-  if (!m || NOT_NAME.test(m[1])) return null
+  if (!m || NOT_NAME.test(m[1]) || /ไม่$/.test(m[1])) return null
   const model = m[2].trim()
   if (!/[A-Za-z0-9]/.test(model) && model.length < 3) return null
   if (/^(?:มาก|น้อย|อยู่|ไม่|แต่|ผ่อน|ดาวน์|โปร|ราคา|ส่วนลด|จะ|ครับ|ค่ะ)/.test(model)) return null
