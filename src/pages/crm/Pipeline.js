@@ -1,6 +1,6 @@
 import { watchDocs, updateDocData, seedDemoData, listDocs } from '../../core/db.js'
 import { showToast, on } from '../../core/store.js'
-import { formatCurrency, initials, fullName, timeAgo, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, initials, fullName, timeAgo, todayBangkok, formatDate } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -29,6 +29,7 @@ export default async function PipelinePage(container) {
   let dragging = null
   // (v1.0.1944) ใบเสนอราคาล่าสุดของแต่ละคน → ป้ายบนการ์ด (ส่งแล้ว N วัน / หมดอายุ / ตกลงรอจอง)
   let quotesOf = () => []
+  let nextFu = new Map() // (v1.0.2011) customerId → นัดติดตามที่ใกล้สุด { dueDate, time }
   let vehicles = []
   try { vehicles = getVehicles() } catch {}
   const valCache = new Map() // ชื่อรุ่น → ราคา (ลูกค้าหลายคนสนใจรุ่นเดียวกัน)
@@ -135,6 +136,7 @@ export default async function PipelinePage(container) {
           <span style="font-size:0.78rem;font-weight:600;color:var(--accent)">${c.budget ? '฿' + Number(c.budget).toLocaleString() : val(c) ? `<span title="ราคาตั้งรุ่นที่สนใจ (ลูกค้ายังไม่บอกงบ)" style="color:var(--text-muted);font-weight:500">≈฿${val(c).toLocaleString()}</span>` : ''}${['lead', 'pp'].includes(c.stage) && !c.isLost ? (sc => `<span title="โอกาสปิดการขาย" style="margin-left:${c.budget || val(c) ? 6 : 0}px;font-size:0.68rem;color:${sc >= 80 ? 'var(--danger)' : sc >= 60 ? 'var(--warning)' : 'var(--text-muted)'}">🎯 ${sc}%</span>`)(heuristicScore(c).score) : ''}</span>
           <span style="font-size:0.7rem;color:var(--text-muted)">${timeAgo(c.createdAt)}</span>
         </div>
+        ${['lead', 'pp'].includes(c.stage) ? (f => f ? `<div style="font-size:0.7rem;margin-top:4px;color:${f.dueDate < todayBangkok() ? 'var(--danger)' : f.dueDate === todayBangkok() ? 'var(--warning)' : 'var(--text-muted)'}">${f.dueDate < todayBangkok() ? '⚠️ เลยนัด' : '📅 นัด'} ${f.dueDate === todayBangkok() ? 'วันนี้' : formatDate(f.dueDate)}${/^\d{2}:\d{2}$/.test(f.time || '') ? ' ' + escHtml(f.time) : ''}</div>` : '')(nextFu.get(c.id)) : ''}
       </div>
     `
   }
@@ -320,6 +322,15 @@ export default async function PipelinePage(container) {
     })
   }
   startWatchCustomers()
+  listDocs('followups', [['status', '==', 'pending']], 'dueDate', 'asc', 3000).then(rows => {
+    if (container.__routerGen !== myGen) return
+    const m = new Map()
+    ;(rows || []).filter(f => f && !f.deleted && f.customerId && f.dueDate).forEach(f => {
+      const o = m.get(f.customerId), k = x => `${x.dueDate} ${x.time || '99'}`
+      if (!o || k(f) < k(o)) m.set(f.customerId, f)
+    })
+    nextFu = m; safeRenderBoard()
+  }).catch(() => {})
   listDocs('quotations').then(rows => {
     if (container.__routerGen !== myGen) return
     quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
