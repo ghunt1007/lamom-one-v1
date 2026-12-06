@@ -20,6 +20,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
+import { buildRejectRecall, REJECT_RECALL_DAYS } from '../../utils/quoteFollowupPlan.js'
 import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -372,20 +373,27 @@ export default async function QuotationBuilderPage(container) {
         title: '✗ ลูกค้าไม่เอา — ' + escHtml(q.customerName || 'ลูกค้า'),
         body: `<div style="font-size:0.85rem;margin-bottom:8px">เหตุผล (ใช้ดูว่าเสียลูกค้าเพราะอะไรบ่อย)</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${QUOTE_LOST_REASONS.map(r => `<button type="button" class="btn btn-sm btn-secondary qt-rj" data-r="${escHtml(r)}">${escHtml(r)}</button>`).join('')}</div>
-          <input class="input" id="qt-rj-note" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น ไปออก BYD ที่อื่น" style="width:100%">`,
+          <input class="input" id="qt-rj-note" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น ไปออก BYD ที่อื่น" style="width:100%">
+          <label id="qt-rj-recall-row" style="display:none;align-items:center;gap:8px;margin-top:10px;font-size:0.82rem;cursor:pointer"><input type="checkbox" id="qt-rj-recall" checked> <span id="qt-rj-recall-txt"></span></label>`,
         confirmText: '✗ ปิดใบเสนอราคานี้',
         onConfirm: async () => {
           if (!pick) { showToast('❗ เลือกเหตุผลก่อน', 'warning'); return false }
           try {
             await updateDocData('quotations', q.id, quoteRejectPatch(pick, document.getElementById('qt-rj-note')?.value, todayBangkok()))
             await closeQuoteFollowups(q.id, 'ลูกค้าไม่เอา: ' + pick)
-            el.remove(); showToast('ปิดใบเสนอราคาแล้ว', 'success'); await loadData()
+            // (v1.0.1935) ยังไม่พร้อม/ติดต่อไม่ได้ → นัดถามใหม่ (ติ๊กไว้ให้)
+            const rc = document.getElementById('qt-rj-recall')?.checked ? buildRejectRecall(q, pick, todayBangkok()) : null
+            let rcOk = false
+            if (rc) { try { await createDoc('followups', { ...rc, companyId: q.companyId || myEffectiveCompanyId() }); rcOk = true } catch { rcOk = false } }
+            el.remove(); showToast(rcOk ? `ปิดใบเสนอราคาแล้ว · นัดถามใหม่ ${formatDate(rc.dueDate)}` : 'ปิดใบเสนอราคาแล้ว', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })
       m.el.querySelectorAll('.qt-rj').forEach(b => b.addEventListener('click', () => {
         pick = b.dataset.r
         m.el.querySelectorAll('.qt-rj').forEach(x => { x.classList.toggle('btn-primary', x === b); x.classList.toggle('btn-secondary', x !== b) })
+        const d = REJECT_RECALL_DAYS[pick], row = m.el.querySelector('#qt-rj-recall-row')
+        if (row) { row.style.display = d ? 'flex' : 'none'; m.el.querySelector('#qt-rj-recall-txt').textContent = d ? `📅 นัดถามใหม่อีก ${d} วัน (${formatDate(addDays(d))})` : '' }
       }))
     })
     el.querySelector('#qt-book')?.addEventListener('click', () => { el.remove(); navigate(q.bookingId ? '/crm/bookings?id=' + encodeURIComponent(q.bookingId) : '/crm/bookings?fromQuote=' + encodeURIComponent(q.id)) })
