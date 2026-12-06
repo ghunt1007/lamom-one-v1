@@ -59,7 +59,7 @@ export default async function QuotationComparePage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">⚖️ เปรียบเทียบใบเสนอราคา</div>
+            <div class="page-title">⚖️ เทียบใบเสนอราคา</div>
             <div class="page-subtitle">เปรียบเทียบรุ่นรถจากแคตตาล็อกจริง + ค่างวด ให้ลูกค้าตัดสินใจ</div>
           </div>
           <div class="page-actions">

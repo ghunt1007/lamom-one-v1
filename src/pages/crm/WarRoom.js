@@ -366,7 +366,7 @@ export default async function WarRoomPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🎯 ห้องวางแผนยอดขาย</div>
+            <div class="page-title">🎯 ห้องบัญชาการขาย</div>
             <div class="page-subtitle">ศูนย์บัญชาการขาย — Pipeline, Funnel, Win/Loss, Journey ในหน้าเดียว</div>
           </div>
         </div>
