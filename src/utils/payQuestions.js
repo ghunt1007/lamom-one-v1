@@ -28,11 +28,11 @@ export function parsePaySpec(q, vehicles = []) {
   const rm = s.match(/ดอก(?:เบี้ย)?\s*(\d{1,2}(?:\.\d+)?)\s*%?/) || s.match(/ผ่อน\s*(0)\s*%/)
   const rate = rm ? +rm[1] : null
   const dp = s.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/)
-  const dl = s.match(/ดาวน์\s*(\d+(?:\.\d+)?)\s*(แสน|หมื่น|ล้าน)/)
+  const dl = s.match(/ดาวน์\s*(\d+(?:\.\d+)?)\s*(แสน|หมื่น|ล้าน|k|K)(?![A-Za-z])/) // (v1.0.2019) + 150k
   const da = s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d{4,8})(?!\s*%)/)
-  const downAmt = dl ? +dl[1] * { แสน: 1e5, หมื่น: 1e4, ล้าน: 1e6 }[dl[2]] : da ? num(da[1]) : null
+  const downAmt = dl ? +dl[1] * { แสน: 1e5, หมื่น: 1e4, ล้าน: 1e6, k: 1e3, K: 1e3 }[dl[2]] : da ? num(da[1]) : null
   // ราคา: ตัวเลขที่พิมพ์มา (ไม่ใช่ตัวเลขหลังคำว่าดาวน์) หรือราคาจากฐานข้อมูลรุ่นรถ
-  const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%)?/, ' ')
+  const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ')
   const pl = rest.match(/(\d+(?:\.\d+)?)\s*ล้าน/), pa = rest.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)
   let price = pl ? Math.round(+pl[1] * 1e6) : pa ? num(pa[1]) : null
   let car = ''
