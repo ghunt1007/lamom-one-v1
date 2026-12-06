@@ -55,6 +55,7 @@ import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
+import { testDriveThanks } from '../src/utils/bookingNotify.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -2951,8 +2952,11 @@ export function approvalCodesIn(text = '') {
   return [...new Set([...String(text).matchAll(/อนุมัติ ([a-z0-9]{4,8}) \/ ไม่อนุมัติ \1/g)].map(m => m[1]))].slice(0, 6)
 }
 export const REPORT_QUICK = { seller: ['งาน', 'พรุ่งนี้', 'ยอด', 'คำขอของฉัน'], morning: ['ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'], evening: ['รออนุมัติ', 'ตารางพรุ่งนี้', 'คาดการณ์เดือนนี้', 'ใครขายดีสุด'] }
+// (v1.0.1871) MSG_SPLIT ในข้อความ = แยกเป็นอีกกล่องข้อความ (เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า) · รวมไม่เกิน 5 กล่อง
+export const MSG_SPLIT = '\n\u2063\n'
 export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
-  const msgs = splitLineText(text).map(t => ({ type: 'text', text: t }))
+  const chunks = String(text ?? '').split(MSG_SPLIT).map(x => x.trim()).filter(Boolean)
+  const msgs = (chunks.length > 1 ? chunks.flatMap(c => splitLineText(c)).slice(0, 5) : splitLineText(text)).map(t => ({ type: 'text', text: t }))
   const codes = quick ? approvalCodesIn(text) : []
   const items = [
     ...codes.flatMap(c => [
@@ -3659,7 +3663,9 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
     fuOk = !!r2?.ok
   }
   const tip = (fuOk ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu.dueDate)})` : '') + (cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive' : '')
-  return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip}`
+  // (v1.0.1871) ขับเสร็จ → ข้อความขอบคุณแยกกล่อง กดค้างคัดลอกส่งให้ลูกค้าเองได้ทันที (ระบบไม่ส่งหาลูกค้าเอง)
+  const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result)}` : ''
+  return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip.replace('\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive', '')}${thanks}`
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม

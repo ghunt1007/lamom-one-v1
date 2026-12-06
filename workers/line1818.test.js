@@ -236,3 +236,13 @@ describe('LINE showroom arrived/no-show (v1.0.1869)', () => {
     expect(pickOpenShowAppt(rows, 'สมชาย', '2026-12-06', 'noshow').map(r => r.id)).toEqual(['a', 'b'])
   })
 })
+
+import { MSG_SPLIT } from './daily-report.js'
+describe('forced message split (v1.0.1871)', () => {
+  it('splits into separate bubbles', () => {
+    const m = lineMessages(`a${MSG_SPLIT}b${MSG_SPLIT}c`, { quickTexts: ['x'] })
+    expect(m.map(x => x.text)).toEqual(['a', 'b', 'c'])
+    expect(m[2].quickReply.items).toHaveLength(1)
+    expect(lineMessages('a\nb').map(x => x.text)).toEqual(['a\nb'])
+  })
+})
