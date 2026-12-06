@@ -165,8 +165,11 @@ export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings =
   if (bookings) quotes = withoutBooked(quotes, { bookings, customers })
   const due = quoteDueToday(quotes, today)
   const seen = new Set(due.map(q => q.id || q))
-  const quiet = quoteStats({ quotes, today }).waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
-  return [...due, ...quiet]
+  const st = quoteStats({ quotes, today })
+  const quiet = st.waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
+  // (v1.0.1942) เพิ่งหมดอายุ (≤7 วัน) ยังไม่รู้ผล → เตือนต่ออายุ/ถามผล (เดิมหลุดจากทุกรายการเงียบๆ)
+  const expired = st.expired.map(q => ({ ...q, _ago: dayDiff(String(q.validUntil || '').slice(0, 10), today) })).filter(q => q._ago != null && q._ago >= 1 && q._ago <= 7).map(q => ({ ...q, _why: 'expired' }))
+  return [...due, ...quiet, ...expired]
 }
 export function quoteDueToday(quotes = [], today, days = 3) {
   const st = quoteStats({ quotes, today })
