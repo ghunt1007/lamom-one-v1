@@ -56,7 +56,7 @@ import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, pickQuoteForResult } from '../src/utils/quoteResultCmd.js'
-import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
+import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
@@ -3780,11 +3780,12 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
-  const [catalog, banks, customers, staff] = await Promise.all([
+  const [catalog, banks, customers, staff, negs] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
   ])
   const sp = splitNameModel(cmd.words, catalog, findModels)
   if (!sp) return `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
@@ -3797,7 +3798,10 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
   const sales = myName || String(c?.assignedTo || '').trim()
-  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: cmd.discount, downPct: cmd.downPct, months: cmd.months, rate, sales, today, validUntil })
+  // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
+  const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, model: sp.model, sales, today, norm: normSalesName })
+  const discount = cmd.discount == null && appr ? appr.discount : cmd.discount
+  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: appr?.discount || 0 })
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
@@ -3807,7 +3811,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   if (!res?.ok) return '⚠️ บันทึกใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   const fmt = n => '฿' + Math.round(n).toLocaleString('en-US')
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
-    `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}` : ''} = ${fmt(rec.finalPrice)}`,
+    `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''} = ${fmt(rec.finalPrice)}`,
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${cmd.downPct == null || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import worker, { parseLineCommand } from './daily-report.js'
-import { parseQuoteCreate, quoteRecordFromLine } from '../src/utils/quoteLineCmd.js'
+import { parseQuoteCreate, quoteRecordFromLine, approvedDiscountFor } from '../src/utils/quoteLineCmd.js'
 
 describe('parseQuoteCreate (v1.0.1898)', () => {
   it('parses', () => {
-    expect(parseQuoteCreate('ออกใบเสนอ สมชาย S07')).toEqual({ words: 'สมชาย S07', discount: 0, downPct: null, months: null })
+    expect(parseQuoteCreate('ออกใบเสนอ สมชาย S07')).toEqual({ words: 'สมชาย S07', discount: null, downPct: null, months: null })
     expect(parseQuoteCreate('ออกใบเสนอราคา คุณสมชาย ใจดี S07 ลด 2หมื่น ดาวน์ 20% 72 งวด')).toEqual({ words: 'สมชาย ใจดี S07', discount: 20000, downPct: 20, months: 72 })
     expect(parseQuoteCreate('ออกใบเสนอ สมชาย')).toEqual({ bad: true })
     expect(parseQuoteCreate('ใบเสนอราคาค้างกี่ใบ')).toBe(null)
@@ -68,5 +68,32 @@ describe('LINE ออกใบเสนอ (v1.0.1898)', () => {
     expect(r).toContain('✅ ออกใบเสนอราคาแล้ว (ร่าง): วิภา ทดสอบ')
     expect(r).toContain('เรียนคุณวิภา ใบเสนอราคา')
     expect(r).toContain('https://app.test/crm/quotation?open=')
+  })
+})
+
+describe('approved discount → quote (v1.0.1905)', () => {
+  it('approvedDiscountFor matches customer first name + model, newest first', () => {
+    const rows = [
+      { id: 'n1', customer: 'คุณวิภา ทดสอบ', model: 'S07', discount: 30000, status: 'approved', sales: 'เอ', date: '2026-12-01' },
+      { id: 'n2', customer: 'วิภา', model: 'S07', discount: 40000, status: 'approved', sales: 'เอ', date: '2026-12-03' },
+      { id: 'n3', customer: 'วิภา', model: 'S07', discount: 90000, status: 'pending', sales: 'เอ', date: '2026-12-05' },
+      { id: 'n4', customer: 'วิภา', model: 'Seal', discount: 50000, status: 'approved', sales: 'เอ', date: '2026-12-05' },
+      { id: 'n5', customer: 'วิภา', model: 'S07', discount: 60000, status: 'approved', sales: 'บี', date: '2026-12-05' },
+    ]
+    expect(approvedDiscountFor(rows, { name: 'วิภา', model: 'S07', sales: 'เอ', today: '2026-12-06' })).toMatchObject({ discount: 40000, id: 'n2' })
+    expect(approvedDiscountFor(rows, { name: 'มานี', model: 'S07', today: '2026-12-06' })).toBe(null)
+    expect(approvedDiscountFor(rows, { name: 'วิภา', model: 'S07', sales: 'เอ', today: '2027-03-01' })).toBe(null)
+  })
+  it('quoteRecordFromLine allows up to the approved amount above 15%', () => {
+    const v = { price: 1000000 }
+    expect(quoteRecordFromLine({ name: 'x', v, discount: 200000, rate: 3, today: 'd', approvedDiscount: 200000 })?.discount).toBe(200000)
+    expect(quoteRecordFromLine({ name: 'x', v, discount: 210000, rate: 3, today: 'd', approvedDiscount: 200000 })).toBe(null)
+  })
+  it('LINE quote with no discount uses the approved one', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }]], price_negotiations: [['n2', { customer: S('วิภา ทดสอบ'), model: S('S07'), discount: I(25000), status: S('approved'), sales: S('เอ'), date: S(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) }]] })
+    const r = await say('ออกใบเสนอ วิภา S07', 'SELLER')
+    const post = calls.find(c => c.method === 'POST' && c.url.includes('/quotations?documentId='))
+    expect(post.body.fields.discount.integerValue).toBe('25000')
+    expect(r).toContain('ส่วนลด ฿25,000 (ที่อนุมัติแล้ว)')
   })
 })

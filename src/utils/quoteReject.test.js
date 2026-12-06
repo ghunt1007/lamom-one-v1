@@ -12,3 +12,11 @@ describe('quote rejected (v1.0.1894)', () => {
     expect(quoteFollowItems([{ ...q, ...quoteRejectPatch('ราคาสูงไป') }], '2026-12-06')).toHaveLength(0)
   })
 })
+
+import { discountNotice } from './discountApproval.js'
+describe('discountNotice approved → quote hint (v1.0.1905)', () => {
+  it('adds LINE quote command', () => {
+    expect(discountNotice({ status: 'approved', customer: 'คุณวิภา ทดสอบ', model: 'S07', discount: 30000, discPct: 3, offerPrice: 970000 }).body).toContain('ออกใบเสนอ วิภา S07')
+    expect(discountNotice({ status: 'rejected', customer: 'วิภา', model: 'S07' }).body).not.toContain('ออกใบเสนอ')
+  })
+})
