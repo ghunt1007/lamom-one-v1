@@ -41,3 +41,9 @@ describe('LAMI ใบเสนอ <ชื่อ> (v1.0.1953)', () => {
     expect(parseOpsSpec('ใบเสนอ ราคา')?.kind).not.toBe('quoteresultcmd')
   })
 })
+
+describe('LAMI ขอส่วนลด (v1.0.1965)', () => {
+  it('parses', () => {
+    expect(parseOpsSpec('ขอส่วนลด วิภา S07 3หมื่น ครับ')).toMatchObject({ kind: 'discreqcmd', customer: 'วิภา', modelText: 'S07', amount: 30000 })
+  })
+})

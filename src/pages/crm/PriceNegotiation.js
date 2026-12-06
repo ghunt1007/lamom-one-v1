@@ -28,6 +28,7 @@ export default async function PriceNegotiationPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
   const me = getState('user') || {}
+  let openedFromLink = false
   // เดิมพนักงานคนไหนก็กด "อนุมัติ/ปฏิเสธ" ส่วนลดของตัวเองได้เลย (ไม่มีการเช็คสิทธิ์ในหน้าจอเลย ตกอยู่ใต้
   // Firestore Rules แบบเปิดกว้าง isStaff()) แก้ Rules ให้จำกัดจริงแล้ว (เฉพาะผู้จัดการขึ้นไป) ตรงนี้แค่ซ่อน
   // ปุ่มไม่ให้พนักงานทั่วไปเห็นเป็นชั้นป้องกันซ้อน (UX เท่านั้น การบังคับใช้จริงอยู่ที่ Rules)
@@ -143,9 +144,11 @@ export default async function PriceNegotiationPage(container) {
       navigate('/crm/quotation')
     }))
     document.getElementById('new-neg-btn')?.addEventListener('click',()=>openNewModal())
+    // ?new=1&c=<ลูกค้า>&m=<รุ่น>&d=<ส่วนลด> (จาก LAMI) → เปิดฟอร์มขอส่วนลดที่กรอกไว้ให้ ครั้งเดียว
+    { const sp = new URLSearchParams(location.search); if (sp.get('new') === '1' && !openedFromLink) { openedFromLink = true; openNewModal({ customer: sp.get('c') || '', modelText: sp.get('m') || '', amount: Number(sp.get('d')) || 0 }) } }
   }
 
-  function openNewModal() {
+  function openNewModal(pre = null) {
     openModal({
       title:'💬 ขอส่วนลดพิเศษ', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
@@ -178,6 +181,21 @@ export default async function PriceNegotiationPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+    // (v1.0.1965) เลือกรุ่นแล้วเติมราคา List ให้ · เปิดจาก LAMI "ขอส่วนลด <ชื่อ> <รุ่น> <ยอด>" เติมทุกช่องให้
+    const sel = document.getElementById('pn-model'), list = document.getElementById('pn-list'), offer = document.getElementById('pn-offer')
+    if (!sel || !list) return
+    const lbl = v => `${v.brand} ${v.model}${v.variant ? ' ' + v.variant : ''}`.trim()
+    const priceOf = m => Number((getVehicles().find(v => lbl(v) === m) || {}).price) || 0
+    const fill = () => { const p = priceOf(sel.value); if (p) { list.value = p; if (pre?.amount && offer) offer.value = p - pre.amount } }
+    sel.addEventListener('change', fill)
+    if (pre) {
+      const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+      const want = k(pre.modelText)
+      const opt = want && [...sel.options].find(o => k(o.value).includes(want))
+      if (opt) sel.value = opt.value
+      const c = document.getElementById('pn-cust'); if (c && pre.customer) c.value = pre.customer
+    }
+    fill()
   }
 
   function sc(l,v,c){

@@ -417,6 +417,9 @@ export async function loadOpsAnswer(q, customersPromise) {
       const qs = new URLSearchParams({ result: t.id, r: spec.result || '', s: spec.status || 'done', ...(spec.note ? { n: spec.note } : {}) })
       res = { n: 1, text: `📝 ${lbl(t)}\nผล: ${tr.TD_RESULT_LABEL[spec.result || spec.status]}${spec.note ? `\nหมายเหตุ: ${spec.note}` : ''}\nกด "✅ เปิดฟอร์มบันทึกผล" แล้วกดบันทึก — ระบบนัดโทรตามให้`, go: { path: '/crm/testdrive?' + qs.toString(), label: '✅ เปิดฟอร์มบันทึกผล' } }
     }
+  } else if (spec.kind === 'discreqcmd') {
+    const qs = new URLSearchParams({ new: '1', c: spec.customer, m: spec.modelText, d: String(spec.amount) })
+    res = { n: 1, text: `💰 ขอส่วนลด ฿${Number(spec.amount).toLocaleString('en-US')} · ${spec.customer} · ${spec.modelText}\nกดปุ่มด้านล่าง — ระบบเปิดฟอร์มที่กรอกชื่อ/รุ่น/ราคาไว้ให้ ตรวจแล้วกด "ส่งขออนุมัติ"`, go: { path: '/crm/price-negotiation?' + qs.toString(), label: '💬 เปิดฟอร์มขอส่วนลด' } }
   } else if (spec.kind === 'quoteresultcmd') {
     const qr = await import('./quoteResultCmd.js')
     const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
