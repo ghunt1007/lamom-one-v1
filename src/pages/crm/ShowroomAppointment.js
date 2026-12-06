@@ -213,7 +213,7 @@ export default async function ShowroomAppointmentPage(container) {
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
             <span style="font-weight:700;font-size:0.88rem">${escHtml(a.custName)}${a.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${a.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</span>
-            <span class="badge badge-${st.color}" style="font-size:0.63rem">${st.label}</span>
+            <span class="badge badge-${st.color}" style="font-size:0.63rem">${st.label}</span>${(a.status === 'arrived' && a.arrivedVia === 'line') || (a.status === 'noshow' && a.noshowVia === 'line') ? '<span title="บันทึกทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱</span>' : ''}
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(a.purpose)} · ${escHtml(a.interestedIn)}</div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${callLink(a.phone, a.custName)} · 👤 ${escHtml(a.salesperson)} · 📣 ${escHtml(a.source)}</div>
