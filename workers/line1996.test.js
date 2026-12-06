@@ -188,3 +188,14 @@ describe('sent-info as LINE contact (v1.0.2036)', async () => {
     expect(parseCallDone('ส่งโปรให้ลูกค้าแล้ว')).toBeNull()
   })
 })
+
+describe('seller phrasing (v1.0.2038)', async () => {
+  const { parseLineCommand: P } = await import('./daily-report.js')
+  it('routes', () => {
+    expect(P('งานของบี')).toMatchObject({ type: 'sellerbrief', what: 'tasks', who: 'บี' })
+    expect(P('บีเดือนนี้ได้กี่คัน')).toMatchObject({ type: 'sellerbrief', what: 'stats', who: 'บี' })
+    expect(P('ฉันเดือนนี้ได้กี่คัน').type).toBe('mystats')
+    expect(P('ใครได้กี่คัน').type).toBe('board')
+    expect(P('เปรียบเทียบเซลส์').type).toBe('board')
+  })
+})
