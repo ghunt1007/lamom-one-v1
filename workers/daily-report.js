@@ -59,7 +59,7 @@ import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextSte
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
-import { latestNegFor, negLine, negQuoteTip, quoteStatusLine } from '../src/utils/customerSalesLines.js'
+import { latestNegFor, negLine, negQuoteTip, quoteStatusLine, quotesByCustomer } from '../src/utils/customerSalesLines.js'
 import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
@@ -643,10 +643,14 @@ async function handleLineWebhook(request, env, cors) {
                 if (nl) reply = clipLine(reply + '\n' + nl)
                 // (v1.0.1929) ใบเสนอราคาล่าสุด + คำขอส่วนลด (ลีด/Prospect) ของลูกค้าคนนี้
                 const c1 = one[0], open1 = !c1.isLost && ['lead', 'pp'].includes(c1.stage)
-                const [qs1, ng1] = await Promise.all([
-                  runQuery(env, accessToken, 'quotations', null, null, 20, ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted'], ['customerId', c1.id]).catch(() => []),
+                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone']
+                const [qsId, ng1, qsRecent] = await Promise.all([
+                  runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
                   open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
+                  // (v1.0.1955) ใบที่ออกจาก LINE โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (เหมือนหน้าลูกค้า)
+                  c1.phone ? runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, QF).catch(() => []) : [],
                 ])
+                const qs1 = quotesByCustomer([...(qsId || []), ...(qsRecent || [])])(c1)
                 const ng = open1 ? latestNegFor(ng1, c1, todayBangkok()) : null
                 const tip = negQuoteTip(ng, qs1, c1)
                 const extra = [quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : ''].filter(Boolean).join('\n')
