@@ -1693,8 +1693,13 @@ async function handleLineWebhook(request, env, cors) {
       } else if (cmd.type === 'none' && ev.type === 'message' && ev.message?.type === 'text' && (!ev.source?.type || ev.source.type === 'user') && String(ev.message.text || '').trim()
         && (userId === owner || (await readSalesTarget(env, accessToken, userId))?.name)) {
         // (v1.0.1660) เจ้าของ/เซลส์ถามแล้วระบบไม่เข้าใจ → ไม่เงียบ ตอบตัวอย่างคำถามใกล้เคียง + จดคำถามไว้ปรับปรุง
-        reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
-        if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
+        // (v1.0.2006) พิมพ์ชื่อลูกค้าเฉยๆ "วิภา" / "คุณสมชาย ใจดี" → ถ้าตรงลูกค้าของตัวเอง ตอบเหมือน "หา วิภา"
+        const bare = await lineBareNameFind(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => '')
+        if (bare) reply = bare
+        else {
+          reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
+          if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
+        }
       } else if (userId !== owner && ev.type === 'message' && !(await readSalesTarget(env, accessToken, userId))?.name) {
         // ลูกค้าทักมา → เก็บลงกล่องแชต LINE OA ในแอป (หน้าเชื่อมช่องทาง) ให้ทีมตอบจากแอปได้ — ล้มเหลวไม่กระทบส่วนอื่น
         await recordLineInbound(env, accessToken, ev)
@@ -4167,6 +4172,22 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
     .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName || r.custName).includes(qk)))
     .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
 }
+// (v1.0.2006) ชื่อลูกค้าล้วนๆ (1–2 คำ ไม่มีตัวเลข) ที่ parser ไม่รู้จัก → ค้นลูกค้าของคนพิมพ์ (เจ้าของ: ทุกคน) เจอ = ตอบแบบ "หา"
+export async function lineBareNameFind(env, accessToken, text, myName) {
+  const q = String(text || '').trim().replace(/^คุณ\s*/, '')
+  if (!/^[ก-๙A-Za-z.]{2,20}(?:\s+[ก-๙A-Za-z.]{2,25})?$/.test(q) || /ไหม|มั้ย|อะไร|ยังไง|เท่าไหร่|ครับ$|ค่ะ$|ขอบคุณ|สวัสดี|โอเค|ok|รับทราบ|ได้เลย|เรียบร้อย/i.test(q)) return ''
+  const [customers, followups] = await Promise.all([
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
+    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']).catch(() => []),
+  ])
+  const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  // ต้องตรงชื่อจริง/ชื่อเล่น/ชื่อ-สกุล (ไม่ใช่แค่มีคำนี้อยู่ข้างใน) กันคำทั่วไปไปเจอลูกค้า
+  const hits = mine.filter(c => c && !c.deleted && [c.firstName, c.nickname, `${c.firstName || ''}${c.lastName || ''}`].some(n => n && k(n) === k(q)))
+  if (!hits.length) return ''
+  return findCustomersText(hits, followups, q, todayBangkok()) + `\n💡 พิมพ์ต่อได้: "${q.split(/\s+/)[0]}ไม่รับสาย" · "นัด${q.split(/\s+/)[0]} พรุ่งนี้ บ่าย 2" · "ออกใบเสนอ ${q.split(/\s+/)[0]} <รุ่น>"`
+}
+
 // (v1.0.2005) "เลื่อนนัด วิภา เสาร์นี้" ไม่มีนัดทดลองขับ/โชว์รูม → เลื่อนนัดติดตาม (โทร) ที่ค้างของลูกค้าคนนั้นแทน
 export async function lineMoveFollowup(env, accessToken, cmd, myName) {
   const today = todayBangkok()
