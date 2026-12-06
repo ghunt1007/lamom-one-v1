@@ -3773,7 +3773,7 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
     const r2 = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: fields.resultAt, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
     fuOk = !!r2?.ok
   }
-  const tip = (fuOk ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu.dueDate)})` : '') + (cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive' : '')
+  const tip = (fuOk ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu.dueDate)})` : '') + (cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive' : '') + ((cmd.result === 'interested' || cmd.result === 'maybe') ? `\n📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ ${String(r.customerName || cmd.q).trim().split(/\s+/)[0]} ${r.model || '<รุ่น>'}` : '')
   // (v1.0.1871) ขับเสร็จ → ข้อความขอบคุณแยกกล่อง กดค้างคัดลอกส่งให้ลูกค้าเองได้ทันที (ระบบไม่ส่งหาลูกค้าเอง)
   const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result)}` : ''
   return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip.replace('\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive', '')}${thanks}`
