@@ -128,3 +128,11 @@ describe('price question with customer name (v1.0.2052)', () => {
     expect(await say('ราคา S07', 'SELLER')).not.toContain('ออกใบเสนอให้เลย')
   })
 })
+
+describe('phrasing v1.0.2053', () => {
+  it('maps', () => {
+    expect(parseLineCommand('ผลงานสัปดาห์นี้ของฉัน')).toEqual({ type: 'mydone', week: true })
+    expect(parseLineCommand('วันนี้ได้กี่คัน')).toMatchObject({ type: 'ops', kind: 'bookday' })
+    expect(parseLineCommand('ลูกค้า hot ที่ยังไม่จอง')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+  })
+})
