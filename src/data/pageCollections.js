@@ -362,6 +362,7 @@ export const PAGE_COLLECTIONS = {
  "/crm/testdrive": [
   "bookings",
   "customers",
+  "quotations",
   "test_drive_records",
   "test_drives"
  ],
