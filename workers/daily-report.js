@@ -85,6 +85,7 @@ import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
+import { greetFirst } from './greetName.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1164,6 +1165,12 @@ async function handleLineWebhook(request, env, cors) {
           reply = spec ? clipLine(payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
         } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'paycust') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try { reply = await linePayForCustomer(env, accessToken, cmd, owner && owner === userId ? '' : me.name) || `🔍 ไม่พบลูกค้าชื่อ "${cmd.q}"${owner && owner === userId ? '' : ' (ของคุณ)'} — คิดจากรุ่นแทนได้: ผ่อน S07 ดาวน์ 20%` } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'rates') {
       // (v1.0.1693) เรทดอกเบี้ยไฟแนนซ์ที่ตั้งไว้ในหน้าคำนวณค่างวด (ไม่มี = บอกตรงๆ ไม่เดาเรท) · เฉพาะทีมงาน
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1830,6 +1837,8 @@ export function parseLineCommand(text) {
   if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
+  // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 20%" → ใช้รุ่นที่ลูกค้าสนใจในแอป
+  { const c = t.length <= 90 ? parsePayCustomer(t) : null; if (c) return { type: 'paycust', ...c } }
   // (v1.0.1743) ราคา/สเปค/เทียบรุ่น: "ราคา S07 เท่าไหร่" · "S05 วิ่งได้กี่กิโล" · "เทียบ AION V กับ S07"
   if (t.length <= 80 && maybeModelQuestion(t) && parseModelSpec(t, CATALOG)) return { type: 'model', q: t }
   // (v1.0.1698) "ถอนจองเดือนนี้" / "ยกเลิกจองเดือนที่แล้ว" → รายการถอนจองของเดือนนั้น (เดิมเงียบ/ได้ยอดรวม)
@@ -3778,7 +3787,7 @@ export const LINE_HELP_TEXT = [
   '• วิธีแจ้งฝ่าย — 📖 คู่มือย่อส่งต่อทีม',
   '',
   '🏦 ไฟแนนซ์',
-  '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
+  '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · วิภาผ่อนเท่าไหร่ = รุ่นที่ลูกค้าสนใจ · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
@@ -3844,6 +3853,19 @@ export function lastNotesText(notes = [], max = 2) {
   return ['📝 โน้ตล่าสุด:', ...rows.map(x => `  • ${x.time ? formatThaiDate(String(x.time).slice(0, 10)) + ' ' : ''}${one(x)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
 }
 // (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
+// (v1.0.2022) ค่างวดของลูกค้าคนนี้ (รุ่นจากที่ลูกค้าสนใจ) — คืน { q: ชื่อ, rest: ดาวน์/งวด ที่พิมพ์มา }
+export function parsePayCustomer(t = '') {
+  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '').replace(/^ลูกค้า\s*/, '')
+  let m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ)?(?:ผ่อน|ค่างวด)(?!ได้|ไม่|ผ่าน)(.*)$/)
+  if (!m) m = s.match(/^(?:คิด)?(?:ผ่อน|ค่างวด)(?:ของ|ให้)?\s*(?:คุณ\s*)?([^\s\d]{2,20})(?:\s+(.*))?$/)
+  if (!m) return null
+  const q = m[1]
+  if (/^(?:ใคร|ผม|ฉัน|หนู|เรา|ถ้า|รถ|ราคา|ดาวน์|งวด|ต้อง|จะ|ยัง|อยาก|เดือน|ค่า|คิด|ช่วย|ขอ|ลอง|ถาม|กี่|ไฟแนนซ์|ธนาคาร|ดอก|เรท|โปร|เท่า|กี่|ไม่|ได้|หมด|ครบ)/.test(q) || /เดือน|งวด|ดาวน์|ละ$|ไหร่|ไร$/.test(q)) return null
+  if (/[A-Za-z]/.test(q) && /\d|^(?:BYD|MG|AION|DEEPAL|NETA|ORA|GWM|ZEEKR|TESLA|ATTO|DOLPHIN|SEAL)/i.test(q)) return null
+  const rest = String(m[2] || '').replace(/เดือนละ|เท่าไหร่|เท่าไร|กี่บาท|ต่อเดือน|ไหม|มั้ย|ยังไง|[?？]/g, ' ').replace(/\s+/g, ' ').trim()
+  return { q, rest }
+}
+
 export function parseLineNote(t = '') {
   // (v1.0.2014) "จดวิภา ชอบสีขาว" (ชื่อติดคำว่าจด) ก็ได้
   const m = String(t).trim().match(/^(?:จด(?:ไว้|โน้ต)?|โน้ต|note)(?:ว่า)?\s+(.+)$/i) || String(t).trim().replace(/^จด(?!ไว้|โน้ต|ว่า|ทะเบียน|หมาย)((?:คุณ)?[^\s\d]{2,20})\s+(\S)/, 'จด $1 $2').match(/^จด\s+(.+)$/)
@@ -4206,6 +4228,24 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
     .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
 }
 // (v1.0.2006) ชื่อลูกค้าล้วนๆ (1–2 คำ ไม่มีตัวเลข) ที่ parser ไม่รู้จัก → ค้นลูกค้าของคนพิมพ์ (เจ้าของ: ทุกคน) เจอ = ตอบแบบ "หา"
+// (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
+export async function linePayForCustomer(env, accessToken, cmd, myName) {
+  const [customers, banks, catalog] = await Promise.all([
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'deleted']),
+    runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
+    lineCatalog(env, accessToken),
+  ])
+  const mine = (customers || []).filter(c => c && !c.deleted && (!myName || normSalesName(c.assignedTo) === normSalesName(myName)))
+  const hits = matchCustomers(mine, cmd.q)
+  if (!hits.length) return ''
+  const models = [...new Set(hits.map(c => String(c.interestedModel || '').trim()).filter(Boolean))]
+  const name = hits.length === 1 ? greetFirst(`${hits[0].firstName || ''} ${hits[0].lastName || ''}`) || cmd.q : cmd.q
+  if (models.length !== 1) return models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
+  const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
+  if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
+  return clipLine(`👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
+}
+
 export async function lineBareNameFind(env, accessToken, text, myName) {
   // (v1.0.2021) "วิภาอยู่ขั้นไหน" / "สรุปลูกค้าวิภา" / "วิภาเป็นไงบ้าง" = การ์ดลูกค้าเดียวกัน
   const q = String(text || '').trim()
