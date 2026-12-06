@@ -145,7 +145,7 @@ export default async function LostDealAnalysisPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📉 Lost Deal Analysis</div>
+            <div class="page-title">📉 วิเคราะห์ดีลที่เสีย</div>
             <div class="page-subtitle">วิเคราะห์สาเหตุที่เสียดีล</div>
           </div>
           <div class="page-actions">
@@ -216,7 +216,7 @@ export default async function LostDealAnalysisPage(container) {
             }).join('') : '<div style="color:var(--text-muted);font-size:0.83rem">ยังไม่มีข้อมูลคู่แข่ง</div>'}
 
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
-              <div style="font-weight:700;font-size:0.82rem;margin-bottom:8px">📊 ดีลตาม Salesperson</div>
+              <div style="font-weight:700;font-size:0.82rem;margin-bottom:8px">📊 ดีลที่เสียแยกตามเซลส์</div>
               ${Object.entries(analytics.bySales).sort(([,a],[,b])=>b-a).map(([name, count]) => `
                 <div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:3px 0">
                   <span>${escHtml(name)}</span><span class="badge badge-warning">${count} ดีล</span>
