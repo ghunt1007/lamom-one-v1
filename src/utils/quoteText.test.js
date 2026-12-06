@@ -25,3 +25,13 @@ describe('quoteText', () => {
     expect(quoteText({ basePrice: 1, finalPrice: 1, downPayment: 0, monthlyPayment: 100, term: 60, rate: 2.99 })).toContain('💳 ไม่ใช้เงินดาวน์ · ผ่อน 100 บาท/เดือน')
   })
 })
+
+describe('v1.0.1985 quoteText polish', () => {
+  it('strips คุณ and skips zero base price', () => {
+    const t = quoteText({ customerName: 'คุณวิภา ทดสอบ', vehicleLabel: 'DEEPAL S07', finalPrice: 1000000 })
+    expect(t).toContain('เรียนคุณวิภา ใบเสนอราคา')
+    expect(t).not.toContain('คุณคุณ')
+    expect(t).not.toContain('ราคารถ 0')
+    expect(quoteText({ customerName: 'คุณ สมชาย', basePrice: 999000, finalPrice: 999000 })).toContain('เรียนคุณสมชาย')
+  })
+})

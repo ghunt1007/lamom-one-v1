@@ -6,13 +6,14 @@ import { formatDate } from './format.js'
 const baht = n => Math.round(Number(n) || 0).toLocaleString('en-US') + ' บาท'
 
 export function quoteText(q = {}, accessories = []) {
-  const first = String(q.customerName || '').trim().split(/\s+/)[0]
+  // (v1.0.1985) ชื่อที่ขึ้นต้นด้วย "คุณ" เคยออกมาเป็น "เรียนคุณคุณวิภา" · ราคารถ 0 (ไม่ได้กรอก) ไม่ต้องโชว์ "0 บาท"
+  const first = String(q.customerName || '').trim().replace(/^คุณ\s*/, '').split(/\s+/)[0]
   const car = carLabel(q.brand, String(q.model || '').replace(/\s*\(\d{4}\)\s*$/, ''), q.variant) || q.vehicleLabel || 'รถยนต์'
   const paid = accessories.filter(a => a && !a.free && Number(a.price) > 0)
   const free = accessories.filter(a => a && a.free)
   const lines = [
     `${first ? `เรียนคุณ${first}` : 'เรียนลูกค้า'} ใบเสนอราคา ${car}${q.color ? ` สี${q.color}` : ''}`,
-    `• ราคารถ ${baht(q.basePrice)}`,
+    ...(Number(q.basePrice) > 0 ? [`• ราคารถ ${baht(q.basePrice)}`] : []),
   ]
   if (q.regFee) lines.push(`• ค่าจดทะเบียน ${baht(q.regFee)}`)
   paid.forEach(a => lines.push(`• ${a.name} ${baht(a.price)}`))
