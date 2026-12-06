@@ -28,3 +28,13 @@ describe('quote outcome questions (v1.0.1937)', () => {
     expect(quoteOutcomeText([], '2026-12-06')).toContain('ยังไม่มีใบเสนอราคา')
   })
 })
+
+import { quoteFollowItems as qfi1951 } from './quoteQuestions.js'
+describe('quoteFollowItems skips quotes with a future follow-up (v1.0.1951)', () => {
+  it('quiet quote with future call is not listed', () => {
+    const qs = [{ id: 'q1', status: 'sent', sentDate: '2026-11-25', createdDate: '2026-11-25', validUntil: '2026-12-25', customerName: 'ก' }]
+    expect(qfi1951(qs, '2026-12-06').map(q => q._why)).toEqual(['quiet'])
+    expect(qfi1951(qs, '2026-12-06', { followups: [{ sourceQuotationId: 'q1', status: 'pending', dueDate: '2026-12-09' }] })).toEqual([])
+    expect(qfi1951(qs, '2026-12-06', { followups: [{ sourceQuotationId: 'q1', status: 'pending', dueDate: '2026-12-06' }] }).length).toBe(1)
+  })
+})

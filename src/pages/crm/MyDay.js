@@ -498,7 +498,7 @@ export default async function MyDayPage(container) {
           `${escHtml(String(b.custName || '').trim() || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">จองมา ${age} วัน</span>`,
           `${escHtml(carOf(b) || b.model || '')}${b.status ? ` · ${escHtml(b.status)}` : ''}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone, b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(b.id)}">📝 ใบจอง</button>`), 'warning') : '' })()}
-        ${(() => { const qd = quoteFollowItems(quotes.filter(q => mine(q.salesperson, q)), today, { bookings: data.bookings, customers: data.customers }); return qd.length ? section('📄', 'ใบเสนอราคาต้องปิด', 'ตกลงแล้ว = ทำใบจอง · ใกล้หมด/เงียบ = โทรถามผล', qd, q => line(
+        ${(() => { const qd = quoteFollowItems(quotes.filter(q => mine(q.salesperson, q)), today, { bookings: data.bookings, customers: data.customers, followups: data.followups }); return qd.length ? section('📄', 'ใบเสนอราคาต้องปิด', 'ตกลงแล้ว = ทำใบจอง · ใกล้หมด/เงียบ = โทรถามผล', qd, q => line(
           `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : q._why === 'quiet' ? 'secondary' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._why === 'quiet' ? `ส่งไป ${q._days} วัน ยังเงียบ` : q._why === 'expired' ? `หมดอายุแล้ว ${q._ago} วัน` : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
           `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
           `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
