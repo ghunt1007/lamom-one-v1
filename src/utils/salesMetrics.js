@@ -6,6 +6,7 @@ import { ymdBangkok } from './format.js'
 import { saleCost, isCostEstimated } from './saleCost.js'
 import { heuristicScore } from './leadScore.js'
 import { bookingPace } from './bookingPace.js'
+import { markBooked } from './quoteQuestions.js'
 // เทียบชื่อแบบเดียวกับ core/hierarchy.js normName (ตัดคำนำหน้า/ช่องว่าง) — เขียนซ้ำที่นี่ให้ไฟล์นี้ไม่ต้องโหลด firebase
 const NAME_PREFIX = /^(นางสาว|นาง|นาย|น\.ส\.|คุณ|mrs\.?|mr\.?|ms\.?|miss)\s*/i
 export const normName = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(NAME_PREFIX, '').trim()
@@ -197,7 +198,8 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
   newCust.forEach(c => P(c.assignedTo).leads++)
   live(src.testDrives).filter(x => mine(x.staff) && inRange(ymdBangkok(x.date), r) && !['cancelled', 'noshow', 'no_show'].includes(x.status)).forEach(x => P(x.staff).testDrives++)
   // (v1.0.1904) ใบเสนอราคาที่ออกในช่วงนี้ → ตกลง (ยอมรับ/ทำใบจองแล้ว) · ไม่เอา · ยังค้าง
-  const qIssued = live(src.quotations).filter(q => mine(q.salesName || q.salesperson || q.createdByName) && inRange(ymdBangkok(q.createdAt) || ymdBangkok(q.date), r))
+  // (v1.0.1912) ลูกค้าที่จองใน Sheet หลังได้ใบเสนอ = ใบนั้นปิดได้ (ใบจองจาก Sheet ไม่ได้ผูกใบเสนอ)
+  const qIssued = markBooked(live(src.quotations), { bookings: src.bookings || [], customers: src.customers || [] }).filter(q => mine(q.salesName || q.salesperson || q.createdByName) && inRange(ymdBangkok(q.createdAt) || ymdBangkok(q.date), r))
   const qWon = q => q.status === 'accepted' || !!q.bookingId
   qIssued.forEach(q => { const p = P(q.salesName || q.salesperson || q.createdByName); p.quotes++; if (qWon(q)) p.quotesWon++; else if (q.status === 'rejected') p.quotesLost++ })
   const quoteOutcome = quoteOutcomeOf(qIssued)

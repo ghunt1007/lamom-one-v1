@@ -28,3 +28,11 @@ describe('computeSalesMetrics per-seller quote outcome (v1.0.1904)', () => {
     expect(m.kpi.find(k => k.name === 'เอ')).toMatchObject({ quotes: 2, quotesWon: 1, quotesLost: 1 })
   })
 })
+
+describe('Sheet booking counts as quote won (v1.0.1912)', () => {
+  it('marks won by phone', () => {
+    const m = computeSalesMetrics({ quotations: [{ salesName: 'เอ', createdAt: '2026-12-02T03:00:00Z', createdDate: '2026-12-02', status: 'sent', phone: '0812223333' }],
+      bookings: [{ phone: '081-222-3333', bookingDate: '2026-12-04', status: 'รอรถ', salesName: 'เอ' }] }, { today: '2026-12-06', period: 'month' })
+    expect(m.quoteOutcome).toMatchObject({ issued: 1, won: 1, winPct: 100 })
+  })
+})
