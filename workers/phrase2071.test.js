@@ -33,3 +33,10 @@ describe('v1.0.2072 เตือนตัวเองโทรหาลูกค
     expect(parseLineCommand('โทรหาวิภาแล้ว').type).not.toBe('plan')
   })
 })
+
+describe('v1.0.2073 เล่าผลไฟแนนซ์', () => {
+  it('ไม่ค้นชื่อ "วิภาผ่าน"', () => {
+    expect(parseLineCommand('วิภาผ่านไฟแนนซ์แล้ว').type).toBe('none')
+    expect(parseLineCommand('วิภาไฟแนนซ์ผ่านยัง')).toEqual({ type: 'find', q: 'วิภา' })
+  })
+})

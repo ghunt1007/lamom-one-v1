@@ -173,6 +173,12 @@ describe('quote phrasing v1.0.2056', () => {
     expect(r).toContain('📝 จดไว้ที่ วิภา ทดสอบ')
     expect(r).toContain('💰 ขออนุมัติส่วนลดให้: วิภาขอส่วนลด')
   })
+  it('finance result note reminds to update the Sheet (v1.0.2073)', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }]] })
+    const r = await say('วิภาผ่านไฟแนนซ์แล้ว', 'SELLER')
+    expect(r).toContain('📝 จดไว้ที่ วิภา ทดสอบ')
+    expect(r).toContain('Google Sheet')
+  })
 })
 
 describe('owner asks seller day (v1.0.2058)', () => {
