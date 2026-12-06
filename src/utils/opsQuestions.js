@@ -8,6 +8,7 @@ import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBooki
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate, ymdBangkok } from './format.js'
 import { tdNeedQuote } from './quoteQuestions.js'
+import { approvedNoQuote } from './quoteLineCmd.js'
 import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
@@ -81,7 +82,9 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
-    if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' } }
+    if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
+    // (v1.0.1938) "ส่วนลดที่อนุมัติแล้ว / ส่วนลดอนุมัติแล้วยังไม่ออกใบเสนอ" (เดิม LINE เข้าใจเป็นค้นหาลูกค้าชื่อนี้)
+    if (z.length <= 45 && /ส่วนลด/.test(z) && /(?:ที่|ได้|ผ่าน)?อนุมัติแล้ว|ที่อนุมัติ|ได้อนุมัติ|อนุมัติผ่าน/.test(z) && !/^ขอส่วนลด/.test(z) && !/รอ(?:การ)?อนุมัติ/.test(z)) return { kind: 'discapproved' } }
   const o = parseOpsSpecBase(q)
   if (o?.kind === 'prep' && !o.after && !o.bySeller && !o.done && !o.alloc) {
     const t = String(q || '')
@@ -796,6 +799,20 @@ export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [
     ...list.slice(0, 10).map(x => `• ${x.name}${x.model ? ` (${x.model})` : ''} · ขับ ${dmy(x.date)}${x.result === 'interested' ? ' · สนใจมาก' : ' · อาจจะ'}${x.staff ? ` · ${x.staff}` : ''}`),
     list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
     `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
+}
+
+// (v1.0.1938) ส่วนลดที่อนุมัติแล้ว 30 วันล่าสุด — แยกที่ยังไม่ออกใบเสนอ (พร้อมคำสั่ง) กับที่ออกแล้ว
+export function discApprovedAnswer(negs, quotes, { today, days = 30 }) {
+  const from = addDays(today, -days)
+  const appr = alive(negs).filter(n => n.status === 'approved' && String(n.date || '').slice(0, 10) >= from).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  if (!appr.length) return { n: 0, text: `ยังไม่มีส่วนลดที่อนุมัติใน ${days} วันล่าสุด` }
+  const todo = approvedNoQuote(appr, alive(quotes), today, { days })
+  const money = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
+  return { n: appr.length, text: [`💰 ส่วนลดที่อนุมัติแล้ว ${days} วันล่าสุด: ${appr.length} รายการ`,
+    todo.length ? `📄 ยังไม่ออกใบเสนอ ${todo.length} ราย:` : '✅ ออกใบเสนอครบทุกรายแล้ว',
+    ...todo.slice(0, 8).map(x => `• ${x.name}${x.model ? ` (${x.model})` : ''} ลด ${money(x.discount)} · อนุมัติ ${dmy(String(x.date).slice(0, 10))}${x.sales ? ` · ${x.sales}` : ''}`),
+    todo.length > 8 ? `… อีก ${todo.length - 8} ราย` : '',
+    todo.length ? `💡 ออกใบเสนอ (ใช้ส่วนลดที่อนุมัติให้เอง): พิมพ์ ออกใบเสนอ ${String(todo[0].name).split(' ')[0]} ${todo[0].model || '<รุ่น>'}` : ''].filter(Boolean).join('\n') }
 }
 
 export function tdPendingAnswer(drives, { today, days = 7 }) {
@@ -2261,6 +2278,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  discapproved: { path: '/crm/price-negotiation', label: '💰 เปิดหน้าส่วนลด (มีปุ่มทำใบเสนอ)' },
   stale: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   noanswer: { path: '/crm/followup', label: '📞 เปิดหน้านัดติดตาม' },
   leave: { path: '/hr/leave', label: '👥 เปิดหน้าการลา' },

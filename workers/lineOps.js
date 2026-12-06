@@ -54,6 +54,7 @@ export const LINE_OPS = {
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: d => oq.noQuoteAnswer(d.customers, d.quotations) },
+  discapproved: { cols: { price_negotiations: 'sales', quotations: null }, run: (d, o, today) => oq.discApprovedAnswer(d.price_negotiations, d.quotations, { today }) },
   tdnoquote: { cols: { test_drives: 'staff', quotations: null, bookings: null, customers: null }, run: (d, o, today) => oq.tdNoQuoteAnswer(d.test_drives, d.quotations, d.bookings, { today, customers: d.customers }) },
   reminder: { cols: { service_reminders: null }, run: (d, o, today) => oq.reminderAnswer(d.service_reminders, { today, range: o.range }) },
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
