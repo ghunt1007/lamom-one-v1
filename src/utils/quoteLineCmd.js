@@ -82,4 +82,18 @@ export function approvedDiscountFor(rows, { name = '', model = '', sales = '', t
   return hit[0] ? { discount: Number(hit[0].discount) || 0, id: hit[0].id || '', date: hit[0].date || '' } : null
 }
 
+// (v1.0.1922) ส่วนลดอนุมัติแล้ว (≤ days วัน) แต่ยังไม่มีใบเสนอราคาของลูกค้าคนนี้ที่ออกตั้งแต่วันขอ → เตือนเซลส์ออกใบเสนอ
+// จับคู่ชื่อคำแรก (ไม่สนคำว่า "คุณ") · ใบที่ไม่เอาแล้ว/ยกเลิกไม่นับ
+export function approvedNoQuote(negs = [], quotes = [], today = '', { days = 7 } = {}) {
+  const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const qs = (quotes || []).filter(q => q && !q.deleted && !['cancelled'].includes(q.status))
+  const seen = new Set()
+  return (negs || []).filter(n => n && !n.deleted && n.status === 'approved' && String(n.date || '') >= since && first(n.customer))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .filter(n => { const k = first(n.customer) + '|' + String(n.sales || '').trim(); if (seen.has(k)) return false; seen.add(k); return true })
+    .filter(n => !qs.some(q => first(q.customerName) === first(n.customer) && String(q.createdDate || '').slice(0, 10) >= String(n.date || '')))
+    .map(n => ({ name: String(n.customer || '').replace(/^คุณ\s*/, '').trim(), model: n.model || '', discount: Number(n.discount) || 0, date: n.date || '', sales: n.sales || '' }))
+}
+
 export const QUOTE_CREATE_HELP = '📄 ออกใบเสนอราคาใน LINE:\n• ออกใบเสนอ สมชาย S07\n• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด\n(ไม่บอกดาวน์/งวด = ดาวน์ 25% 60 งวด · ส่วนลดเกิน 15% ให้ขอส่วนลดก่อน)'

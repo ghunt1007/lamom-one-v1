@@ -84,3 +84,23 @@ describe('quote call-back follow-up skipped once the customer booked (v1.0.1917)
     expect(txt).toContain('📞 Follow-up วันนี้/เลยกำหนด: 2')
   })
 })
+
+import { approvedNoQuote } from '../src/utils/quoteLineCmd.js'
+describe('approved discount without quote (v1.0.1922)', () => {
+  const negs = [
+    { customer: 'คุณวิภา ทดสอบ', model: 'S07', discount: 30000, status: 'approved', sales: 'สมชาย', date: '2026-12-04' },
+    { customer: 'มานี', model: 'S05', discount: 20000, status: 'approved', sales: 'สมชาย', date: '2026-12-03' },
+    { customer: 'ปิติ', model: 'S05', discount: 20000, status: 'pending', sales: 'สมชาย', date: '2026-12-03' },
+    { customer: 'ชูใจ', model: 'S05', discount: 20000, status: 'approved', sales: 'สมชาย', date: '2026-11-01' },
+  ]
+  const quotes = [{ customerName: 'มานี ใจดี', createdDate: '2026-12-04' }]
+  it('lists approved (7 days) with no quote since approval', () => {
+    expect(approvedNoQuote(negs, quotes, '2026-12-06')).toEqual([{ name: 'วิภา ทดสอบ', model: 'S07', discount: 30000, date: '2026-12-04', sales: 'สมชาย' }])
+  })
+  it('09:00 line + focus', () => {
+    const [sec] = buildMorningSections({ bookings: [], customers: [], followups: [], testDrives: [], quotes, discNegs: negs }, { today: '2026-12-06' })
+    expect(sec.text).toContain('💰 ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา: 1 ราย')
+    expect(sec.text).toContain('วิภา ทดสอบ (S07) · ลด ฿30,000')
+    expect(sec.focus.join('\n')).toContain('ออกใบเสนอราคาให้ วิภา ทดสอบ พร้อมส่วนลดที่อนุมัติแล้ว ฿30,000')
+  })
+})
