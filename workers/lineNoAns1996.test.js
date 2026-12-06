@@ -180,3 +180,40 @@ describe('LINE pay for customer (v1.0.2022)', () => {
     expect(await say('ค่างวดมานะ')).toContain('ไม่พบลูกค้า')
   })
 })
+
+describe('LINE call result in one message (v1.0.2024)', () => {
+  const cust = [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S05') }]]
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } } }
+  it('โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2 → log + close due + interest + next', async () => {
+    mock({ ...base, customers: cust, followups: [['F0', { customerId: S('C1'), status: S('pending'), dueDate: S('2020-01-01') }]] })
+    const r = await say('โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2')
+    expect(r).toContain('บันทึกผลโทร วิภา ทดสอบ')
+    expect(r).toContain('ปิดนัดติดตามที่ถึงกำหนด 1')
+    expect(r).toMatch(/สนใจ .*S07/)
+    expect(r).toContain('เวลา 14:00 น.')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/followups/F0')).body.fields.status.stringValue).toBe('done')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/customers/C1') && c.url.includes('interestedModel'))).toBe(true)
+    const f = calls.find(c => c.method === 'POST' && c.url.endsWith('/followups'))
+    expect(f.body.fields.time.stringValue).toBe('14:00')
+    expect(calls.find(c => c.method === 'POST' && c.url.endsWith('/comm_logs')).body.fields.note.stringValue).toContain('สนใจ S07')
+  })
+  it('วิภาไม่ว่าง โทรใหม่เสาร์นี้ → moves later follow-up', async () => {
+    mock({ ...base, customers: cust, followups: [['F9', { customerId: S('C1'), status: S('pending'), dueDate: S('2099-01-01') }]] })
+    const r = await say('วิภาไม่ว่าง โทรใหม่เสาร์นี้')
+    expect(r).toContain('เลื่อนนัดเดิม')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/F9'))).toBe(true)
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/followups'))).toBe(false)
+  })
+  it('plain โทรแล้ววิภา → contact only + tip', async () => {
+    mock({ ...base, customers: cust, followups: [] })
+    const r = await say('โทรแล้ววิภา')
+    expect(r).toContain('บันทึกว่าติดต่อ วิภา ทดสอบ')
+    expect(calls.some(c => c.url.endsWith('/comm_logs'))).toBe(false)
+  })
+  it('ทักแล้ว วิภา ส่งรูปให้ → second word is note', async () => {
+    mock({ ...base, customers: cust, followups: [] })
+    const r = await say('ทักแล้ว วิภา ส่งรูปให้')
+    expect(r).toContain('บันทึกผลทัก LINE วิภา ทดสอบ')
+    expect(r).toContain('ส่งรูปให้')
+  })
+})
