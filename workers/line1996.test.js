@@ -199,3 +199,12 @@ describe('seller phrasing (v1.0.2038)', async () => {
     expect(P('เปรียบเทียบเซลส์').type).toBe('board')
   })
 })
+
+describe('inbound contact (v1.0.2041)', async () => {
+  const { parseCallDone } = await import('./callDoneCmd.js')
+  it('parses', () => {
+    expect(parseCallDone('วิภาโทรมาถามราคา S07')).toMatchObject({ q: 'วิภา', via: 'call', model: 'S07' })
+    expect(parseCallDone('วิภาทักไลน์มาถามโปร')).toMatchObject({ q: 'วิภา', via: 'line' })
+    expect(parseCallDone('ลูกค้าโทรมา')).toBeNull()
+  })
+})
