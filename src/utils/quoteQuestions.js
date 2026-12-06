@@ -120,3 +120,35 @@ export function quoteDueToday(quotes = [], today, days = 3) {
   const exp = st.expiring.filter(q => q._left <= days).map(q => ({ ...q, _why: 'expiring' }))
   return [...book, ...exp]
 }
+
+// (v1.0.1909) ทดลองขับแล้วสนใจ (สนใจมาก/อาจจะ) ใน N วันล่าสุด แต่ยังไม่มีใบเสนอราคาเลย → ควรออกใบเสนอวันนี้
+// จับคู่ใบเสนอกับลูกค้าด้วย customerId / เบอร์ (9 หลักท้าย) / ชื่อคำแรก · ใบเสนอที่ออกก่อนทดลองขับ ≤30 วันก็นับว่ามีแล้ว
+// ลูกค้าที่จองแล้ว/ส่งมอบแล้ว/เสียดีลแล้ว ไม่ต้องเตือน
+export function tdNeedQuote(testDrives = [], quotes = [], today, { days = 10, customers = [] } = {}) {
+  if (!today) return []
+  const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
+  const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
+  const ph = x => String(x || '').replace(/\D/g, '').slice(-9)
+  const custById = new Map((customers || []).filter(c => c && c.id).map(c => [c.id, c]))
+  const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled')
+  const out = []
+  const seen = new Set()
+  ;(testDrives || []).filter(t => t && !t.deleted && ['interested', 'maybe'].includes(t.result))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .forEach(t => {
+      const d = String(t.date || '').slice(0, 10)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return
+      const ago = dn(today) - dn(d)
+      if (ago < 0 || ago > days) return
+      const c = t.customerId ? custById.get(t.customerId) : null
+      if (c && (c.deleted || c.isLost || ['booking', 'delivered'].includes(c.stage))) return
+      const key = t.customerId || ph(t.phone) || first(t.customerName)
+      if (!key || seen.has(key)) return
+      seen.add(key)
+      const since = new Date((dn(d) - 30) * 864e5).toISOString().slice(0, 10)
+      const has = qs.some(q => String(q.createdDate || '').slice(0, 10) >= since && (
+        (t.customerId && q.customerId === t.customerId) || (ph(t.phone) && ph(q.phone) === ph(t.phone)) || (first(t.customerName) && first(q.customerName) === first(t.customerName))))
+      if (!has) out.push({ name: t.customerName || 'ลูกค้า', model: t.model || '', date: d, ago, result: t.result, staff: t.staff || '', customerId: t.customerId || null })
+    })
+  return out
+}
