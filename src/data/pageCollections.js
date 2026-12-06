@@ -1252,6 +1252,7 @@ export const PAGE_COLLECTIONS = {
   "compliance_events"
  ],
  "/crm/price-negotiation": [
+  "customers",
   "price_negotiations",
   "staff"
  ],
