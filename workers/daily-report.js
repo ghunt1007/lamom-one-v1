@@ -671,6 +671,15 @@ async function handleLineWebhook(request, env, cors) {
           }
         } catch { reply = '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'tdresult') {
+      // (v1.0.1864) บันทึกผลทดลองขับ 0–7 วันที่แล้ว — เซลส์: ของตัวเอง · เจ้าของ: ทุกคัน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        if (cmd.bad) reply = TD_RESULT_HELP
+        else try { reply = await lineTdResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่ หรือบันทึกที่หน้า Test Drive' }
+      } else otherMessage = true
     } else if (cmd.type === 'apptchange') {
       // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1701,6 +1710,8 @@ export function parseLineCommand(text) {
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
+  // (v1.0.1864) บันทึกผลทดลองขับ: "ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง"
+  { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
   { const ch = parseApptChange(t); if (ch) return { type: 'apptchange', ...ch } }
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
@@ -2726,7 +2737,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
         out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
       }
       if (p.tdres.length) {
-        out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย (บันทึกที่หน้า Test Drive)`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))
+        out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย · ตอบใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))
       }
       if (p.appt.length) {
         p.appt.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
@@ -3427,6 +3438,7 @@ export const LINE_HELP_TEXT = [
   '• นัดทดลองขับ สมชาย พรุ่งนี้ 14:00 — 🚙 ลงนัดทดลองขับให้ลูกค้าของคุณ (เวลาซ้อนจะเตือน)',
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
+  '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
@@ -3512,6 +3524,54 @@ export function pickNoteTarget(customers, words = []) {
     if (n === 2 || words.length <= 2) return { reply: [`พบ ${list.length || 'หลาย'} ราย — ใส่เบอร์แทนชื่อ เช่น "จด 0812345678 ${words.slice(1).join(' ').slice(0, 20)}"`, ...list.slice(0, 5).map(c => `• ${custFullName(c)} · 📱 ${c.phone || '-'}`)].join('\n') }
   }
   return { reply: 'พิมพ์แบบนี้: จด สมชาย ชอบสีขาว รอโบนัส' }
+}
+// (v1.0.1864) "ผลทดลองขับ <ลูกค้า> <สนใจมาก|อาจจะ|ไม่สนใจ|จองแล้ว|ไม่มา> [หมายเหตุ]" → { q, result, status, note }
+// ผลตรงกับหน้า Test Drive (TD_RESULT) · ไม่มา = status no_show ไม่มีผล
+const TD_RESULT_WORDS = [['ไม่สนใจ', 'notinterested'], ['สนใจมาก', 'interested'], ['สนใจ', 'interested'], ['อาจจะ', 'maybe'], ['ลังเล', 'maybe'], ['จองแล้ว', 'booked'], ['จอง', 'booked'], ['ไม่มา', 'no_show']]
+export const TD_RESULT_LABEL = { interested: '🔥 สนใจมาก', maybe: '🤔 อาจจะ', notinterested: '😐 ไม่สนใจ', booked: '📝 จองแล้ว!', no_show: '👻 ไม่มา' }
+const TD_RESULT_HELP = '📝 บันทึกผลทดลองขับ พิมพ์ ชื่อ/เบอร์ลูกค้า + ผล (+ หมายเหตุ):\n• ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง\n• ผลทดลองขับ 0812345678 อาจจะ รอคุยภรรยา\nผล: สนใจมาก · อาจจะ · ไม่สนใจ · จองแล้ว · ไม่มา'
+export function parseTdResult(t = '') {
+  const m = String(t).trim().match(/^(?:บันทึก)?ผล(?:การ)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)(?:\s+(.*))?$/i)
+  if (!m) return null
+  const tok = String(m[1] || '').replace(/^คุณ\s*/, '').trim().split(/\s+/).filter(Boolean)
+  for (let i = 1; i < tok.length; i++) {
+    const w = TD_RESULT_WORDS.find(([k]) => tok[i] === k || (tok[i].startsWith(k) && k.length >= 4))
+    if (!w) continue
+    const q = tok.slice(0, i).join(' ')
+    const rest = tok[i].slice(w[0].length)
+    const note = [rest, ...tok.slice(i + 1)].filter(Boolean).join(' ').slice(0, 500)
+    if (q.length < 2) break
+    return w[1] === 'no_show' ? { q: q.slice(0, 40), result: null, status: 'no_show', note } : { q: q.slice(0, 40), result: w[1], status: 'done', note }
+  }
+  return { bad: true }
+}
+// ทดลองขับที่ยังไม่บันทึกผลของลูกค้าคนนั้น วันนี้ถึง 7 วันก่อน (ล่าสุดก่อน)
+export function pickTdForResult(rows = [], q = '', today = '') {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const qd = String(q).replace(/\D/g, ''), qk = k(q)
+  const from = new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10)
+  return rows.filter(r => r && !r.deleted && !r.result && ['scheduled', 'confirmed', 'in_progress'].includes(r.status || 'scheduled'))
+    .filter(r => { const d = String(r.date || '').slice(0, 10); return d >= from && d <= today })
+    .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk)))
+    .sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`))
+}
+export async function lineTdResult(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  const rows = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'result', 'customerName', 'phone', 'staff', 'model', 'notes', 'deleted']).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.staff) === normSalesName(myName)) : (rows || [])
+  const hits = pickTdForResult(mine, cmd.q, today)
+  const label = r => `🚙 ${r.customerName || '-'}${r.model ? ` (${r.model})` : ''} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}`
+  if (!hits.length) return `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${cmd.q}" (7 วันล่าสุด${myName ? ' · เฉพาะของคุณ' : ''})`
+  if (hits.length > 1 && new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบ ${hits.length} คัน — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
+  const r = hits[0]
+  const notes = [String(r.notes || '').trim(), cmd.note].filter(Boolean).join('\n').slice(0, 2000)
+  const fields = { status: cmd.status, result: cmd.result || null, notes, resultAt: new Date().toISOString(), resultVia: 'line' }
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const q = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
+  const res = await fetch(`${base}/test_drives/${encodeURIComponent(r.id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกผลไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const tip = cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 โทรตามภายใน 24 ชม. — ส่งข้อความขอบคุณได้จากหน้า Test Drive' : cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : ''
+  return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip}`
 }
 // (v1.0.1841) "เลื่อนนัด[ทดลองขับ|โชว์รูม…] <ลูกค้า> <วัน> [เวลา]" / "ยกเลิกนัด[…] <ลูกค้า>" → { act, kind, q, when, time }
 // kind '' = หาทั้งนัดทดลองขับและนัดโชว์รูม · เลื่อนโดยไม่บอกเวลา = ใช้เวลาเดิม
