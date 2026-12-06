@@ -290,6 +290,8 @@ function parseOpsSpecBase(q) {
   // (v1.0.1420) "ช่องทางไหนปิดได้ดีสุด" / "ลีดจากไหนปิดได้จริง" → อัตราปิด + ช่องทางที่ปิดได้จริง
   // (v1.0.1432) "ทดลองขับแล้วจองกี่ %" / "รุ่นไหนทดลองขับแล้วจองเยอะสุด" → อัตราจองจริงจากใบจอง (ไม่ใช่นัดวันนี้)
   // (v1.0.1514) "รุ่นไหนทดลองขับเยอะสุด" → อันดับรุ่นที่ทดลองขับจริง 90 วันล่าสุด
+  // (v1.0.1867) "ทดลองขับที่ยังไม่บันทึกผล" / "ใครยังไม่ใส่ผลทดลองขับ"
+  if (has(s, /ทดลองขับ|ลองขับ|test\s*drive/i) && has(s, /(?:ยังไม่|ไม่ได้)\s*(?:ได้)?\s*(?:บันทึก|ใส่|กรอก|ลง)\s*ผล|ค้าง\s*(?:บันทึก)?\s*ผล/i)) return { kind: 'tdpending' }
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive/i) && has(s, /รุ่น\s*(?:ไหน|อะไร)|คัน\s*ไหน/) && has(s, /เยอะ|มาก|บ่อย|สุด|นิยม|อันดับ/) && !has(s, /จอง|ปิด|ซื้อ|ว่าง/)) return { kind: 'tdmodel' }
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && has(s, /จอง|ปิด|ซื้อ/) && has(s, /กี่\s*%|กี่เปอร์เซ็นต์|เปอร์เซ็นต์|อัตรา|เท่าไหร่|เท่าไร|กี่คน|กี่ราย|เยอะสุด|มากสุด|ดีสุด|conversion/i) && !has(s, /ยังไม่(?:ได้)?(?:จอง|ซื้อ|ปิด)|ไม่จอง|ไม่ซื้อ/)) return { kind: 'tdconv' }
   if (has(s, /ช่องทาง|ที่มา|จากไหน|จากที่ไหน/) && has(s, /ปิด(?:ได้|การขาย)|ได้ผล|คุ้ม|ดีสุด|ดีที่สุด|อัตรา|กลายเป็นจอง|(?:จอง|ซื้อ)\s*(?:มา)?\s*(?:จาก)?.{0,10}(?:มาก|เยอะ)|(?:มาก|เยอะ)\s*(?:สุด|ที่สุด).{0,6}(?:จอง|ซื้อ)/)) return { kind: 'closerate', prev: false, bySource: true }
@@ -773,6 +775,18 @@ export function depositsAnswer(bookings) {
 }
 
 // (v1.0.1514) อันดับรุ่นที่ทดลองขับ (ไม่นับนัดที่ยกเลิก/ไม่มา และนัดในอนาคต)
+// (v1.0.1867) ทดลองขับวันนี้ถึง 7 วันก่อนที่ยังไม่บันทึกผล (ถึงเวลาแล้ว) — บันทึกผลแล้วระบบนัดโทรตามให้
+export function tdPendingAnswer(drives, { today, days = 7 }) {
+  const from = addDays(today, -days)
+  const list = alive(drives).filter(t => { const d = String(t.date || '').slice(0, 10); return d >= from && d <= today && !t.result && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') })
+    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+  if (!list.length) return { n: 0, text: `✅ ทดลองขับ ${days} วันล่าสุดบันทึกผลครบแล้ว` }
+  return { n: list.length, go: '/crm/testdrive', text: [`📝 ทดลองขับที่ยังไม่บันทึกผล ${list.length} คัน (${days} วันล่าสุด)`,
+    ...list.slice(0, 10).map(t => `• ${t.customerName || 'ลูกค้า'}${t.model ? ` (${t.model})` : ''} · ${dmy(String(t.date).slice(0, 10))}${t.time ? ' ' + t.time : ''}${t.staff ? ` · ${t.staff}` : ''}`),
+    list.length > 10 ? `… อีก ${list.length - 10} คัน` : '',
+    '💡 บันทึกที่หน้า Test Drive หรือพิมพ์ใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก'].filter(Boolean).join('\n') }
+}
+
 export function tdModelAnswer(drives, { today, days = 90 }) {
   const from = addDays(today, -days + 1)
   const list = alive(drives).filter(t => { const d = String(t.date || '').slice(0, 10); return d >= from && d <= today && !['cancelled', 'no_show', 'noshow'].includes(t.status) })
