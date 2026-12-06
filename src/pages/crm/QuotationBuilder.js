@@ -20,7 +20,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
-import { QUOTE_LOST_REASONS, quoteRejectPatch } from '../../utils/quoteQuestions.js'
+import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -105,9 +105,17 @@ export default async function QuotationBuilderPage(container) {
   const visScope = await getVisibilityScope()
   const myDisplayName = getState('user')?.displayName || ''
 
+  let sheetBooked = new Set()
   async function loadData() {
     loading = true
     try { quotes = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 200)).filter(q => !q.deleted && scopeIncludesRecord(visScope, q.salesperson, q)) } catch (e) { quotes = [] }
+    // (v1.0.1913) ลูกค้าจองแล้วใน Sheet (ใบจองไม่ได้ผูกใบเสนอ) → ป้าย "ลูกค้าจองแล้ว" ไม่ต้องตามต่อ
+    try {
+      const bks = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000)
+      const open = quotes.filter(q => ['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId)
+      const left = new Set(withoutBooked(open, { bookings: bks }))
+      sheetBooked = new Set(open.filter(q => !left.has(q)).map(q => q.id))
+    } catch (e) { sheetBooked = new Set() }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -186,7 +194,7 @@ export default async function QuotationBuilderPage(container) {
                   <td style="font-size:0.8rem;white-space:nowrap" title="${escHtml(q.id)}">${formatDate(q.createdDate)}</td>
                   <td>
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.customerName)}${q.customerId ? ' <span title="ลิงค์กับข้อมูลลูกค้า" style="font-size:0.7rem">🔗</span>' : ''}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName)}</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName)}</div>${sheetBooked.has(q.id) ? '<div><span class="badge badge-success" style="font-size:0.62rem;margin-top:3px" title="พบใบจองของลูกค้าคนนี้ (จากเบอร์/รหัสลูกค้า) หลังวันออกใบเสนอ — ไม่ต้องตามต่อ">📝 ลูกค้าจองแล้ว</span></div>' : ''}
                   </td>
                   <td>
                     <div style="font-size:0.85rem">${escHtml(q.vehicleLabel)}</div>
