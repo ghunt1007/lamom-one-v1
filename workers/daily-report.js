@@ -3835,7 +3835,8 @@ export function lastNotesText(notes = [], max = 2) {
 }
 // (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
 export function parseLineNote(t = '') {
-  const m = String(t).trim().match(/^(?:จด(?:ไว้|โน้ต)?|โน้ต|note)(?:ว่า)?\s+(.+)$/i)
+  // (v1.0.2014) "จดวิภา ชอบสีขาว" (ชื่อติดคำว่าจด) ก็ได้
+  const m = String(t).trim().match(/^(?:จด(?:ไว้|โน้ต)?|โน้ต|note)(?:ว่า)?\s+(.+)$/i) || String(t).trim().replace(/^จด(?!ไว้|โน้ต|ว่า|ทะเบียน|หมาย)((?:คุณ)?[^\s\d]{2,20})\s+(\S)/, 'จด $1 $2').match(/^จด\s+(.+)$/)
   if (!m) return null
   const words = m[1].replace(/^คุณ\s*/, '').trim().split(/\s+/)
   return words.length >= 2 && words[0].length >= 2 ? { words: words.slice(0, 60) } : null
