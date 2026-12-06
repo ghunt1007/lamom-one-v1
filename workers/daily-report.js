@@ -779,6 +779,14 @@ async function handleLineWebhook(request, env, cors) {
         try { reply = await lineReassign(env, accessToken, cmd) } catch { reply = '⚠️ ย้ายไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '👤 การย้ายลูกค้าให้เซลส์คนอื่นทำได้เฉพาะเจ้าของ — แจ้งเจ้าของ หรือย้ายในหน้าลูกค้าของแอป (ถ้ามีสิทธิ์) ครับ'
       else otherMessage = true
+    } else if (cmd.type === 'setphone') {
+      // (v1.0.2063) สิทธิ์เดียวกับ "โทรแล้ว" — เบอร์ซ้ำกับลูกค้าคนอื่น = ไม่เปลี่ยน (บอกว่าเป็นของใคร)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineSetPhone(env, accessToken, cmd, isOwner ? '' : me?.name) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'touch') {
       // บันทึก "ติดต่อลูกค้าแล้ว" — เฉพาะเซลส์ที่ลงทะเบียน (ลูกค้าของตัวเอง) / เจ้าของ (ทุกคน) ต้องเจอลูกค้ารายเดียวเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1965,6 +1973,19 @@ export function parseLineCommand(text) {
   // (v1.0.2003) ชื่อขึ้นก่อน: "วิภา hot" / "วิภาร้อน" / "0812345678 warm" / "วิภาเป็น hot แล้ว"
   { const nt = t.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เป็น|ปรับเป็น|เปลี่ยนเป็น)?\s*(hot|warm|cold|ร้อน|อุ่น)(?:\s*แล้ว)?$/i)
     if (nt && !/^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|รถ|อากาศ|แอร์|เครื่อง|แดด|น้ำ|กาแฟ|ชา|ห้อง|เขา|เค้า|ผม|ฉัน|หนู|เรา|วันนี้|ข้างนอก|ทั้ง|ทุก)/.test(nt[1])) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm' }[nt[2]] || nt[2].toLowerCase(), q: nt[1].slice(0, 40) } }
+  // (v1.0.2063) "วิภาร้อนมาก" / "วิภาสนใจมาก" = hot · "วิภาเย็นลง" / "วิภาไม่ค่อยสนใจ" / "วิภาสนใจน้อย" = cold
+  { const nt = t.match(/^(?:ลูกค้า\s*)?(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(ร้อนมาก|สนใจมาก(?:ๆ|\s*ๆ)?|hot\s*มาก|เย็นลง(?:แล้ว)?|เย็นแล้ว|ไม่ค่อยสนใจ(?:แล้ว)?|สนใจน้อย(?:ลง)?|(?:hot|warm|cold|ร้อน|อุ่น))$/i)
+    if (nt && !/^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|รถ|อากาศ|แอร์|เครื่อง|แดด|น้ำ|กาแฟ|ชา|ห้อง|เขา|เค้า|ผม|ฉัน|หนู|เรา|วันนี้|ข้างนอก|ทั้ง|ทุก|ส่วนใหญ่|หลาย|อาหาร|ข้าว|ตอน)/.test(nt[1])) {
+      const w = nt[2].toLowerCase()
+      const temp = /ร้อน|สนใจมาก|hot/.test(w) ? 'hot' : /อุ่น|warm/.test(w) ? 'warm' : 'cold'
+      return { type: 'temp', temp, q: nt[1].slice(0, 40) } } }
+  // (v1.0.2063) เปลี่ยน/เพิ่มเบอร์ลูกค้า: "วิภาเปลี่ยนเบอร์เป็น 0812345678" / "เพิ่มเบอร์วิภา 081-234-5678" / "แก้เบอร์ วิภา 0812345678"
+  { const ph = '((?:\\+?66|0)\\d[\\d\\s-]{7,11}\\d)'
+    const a = t.match(new RegExp('^(?:เปลี่ยน|แก้|เพิ่ม|อัปเดต|อัพเดท|บันทึก|ใส่)\\s*เบอร์(?:โทร)?(?:ใหม่)?\\s*(?:ของ|ให้)?\\s*(?:คุณ\\s*)?([^\\s\\d]{2,20}(?:\\s+[^\\s\\d]{2,20})?)\\s*(?:เป็น|=|:)?\\s*' + ph + '$'))
+      || t.match(new RegExp('^(?:คุณ\\s*)?([^\\s\\d]{2,20}?)\\s*(?:เปลี่ยน|มี|ได้|ให้)?\\s*เบอร์(?:โทร)?(?:ใหม่)?\\s*(?:เป็น|คือ|=|:)\\s*' + ph + '$'))
+    if (a && !/^(?:ลูกค้า|ใคร|ฉัน|ผม|หนู|เรา|เขา|เค้า|ร้าน|โชว์รูม)/.test(a[1].trim())) {
+      let d = a[2].replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2)
+      if (/^0\d{8,9}$/.test(d)) return { type: 'setphone', q: a[1].trim().slice(0, 40), phone: d } } }
   // (v1.0.2017) เจ้าของถามภาพรวมทีมเหมือนใน LAMI: "ทีมวันนี้เป็นไง" / "เซลส์คนไหนนัดค้างเยอะ" / "วันนี้ใครโทรลูกค้าบ้าง"
   if ((isTeamQuestion(t) && !/^ใคร\s*(?:มี)?\s*งาน\s*ค้าง/.test(t)) || /^(?:วันนี้)?\s*(?:ใคร|เซลส์คนไหน)\s*(?:โทร|ติดต่อ)\s*(?:หา)?\s*ลูกค้า\s*(?:ไป)?\s*(?:แล้ว)?\s*(?:บ้าง|กี่คน)(?:\s*วันนี้)?$/.test(t) || /^(?:เซลส์|ลูกทีม|ทีม)\s*(?:คนไหน)?\s*(?:มี)?\s*นัด\s*ค้าง\s*(?:เยอะ|มาก)(?:ที่)?(?:สุด)?$/.test(t)) return { type: 'teambrief' }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?|เมนู|menu|ช่วยด้วย)$/i.test(t)) return { type: 'help' }
@@ -3840,6 +3861,7 @@ export const LINE_HELP_TEXT = [
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• โอนสมชายให้บี / ให้บีดูแลสมชาย — 👤 ย้ายลูกค้าให้เซลส์คนอื่น พร้อมนัดค้าง (เจ้าของ)',
+  '• สมชายเปลี่ยนเบอร์เป็น 0812345678 — 📞 แก้เบอร์ลูกค้า (เบอร์ซ้ำคนอื่นจะไม่เปลี่ยน) · สมชายสนใจมาก / สมชายไม่ค่อยสนใจ — ตั้ง Hot/Cold',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
   '• ยกเลิกคำขอ abcde — 🚫 ถอนคำขอของตัวเองที่ยังรออนุมัติ (รหัสดูจาก คำขอของฉัน)',
   '• ขอเบิกค่าน้ำมัน 500 ไปส่งรถลูกค้า — 🧾 เบิกค่าใช้จ่ายจาก LINE (ไม่เกิน ฿20,000)',
@@ -4372,6 +4394,20 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
     } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
   }
   return reply
+}
+
+export async function lineSetPhone(env, accessToken, cmd, myName) {
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'isLost', 'deleted'])
+  const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
+  const t = pickTouchTarget(mine, cmd.q)
+  if (!t.customer) return t.reply.replace('"โทรแล้ว 0812345678"', `"เปลี่ยนเบอร์ ${cmd.q} นามสกุล ${cmd.phone}"`)
+  const c = t.customer, k9 = x => String(x || '').replace(/\D/g, '').slice(-9)
+  if (k9(c.phone) === k9(cmd.phone)) return `ℹ️ ${custFullName(c)} ใช้เบอร์ ${cmd.phone} อยู่แล้วครับ`
+  const dup = customers.find(x => x && !x.deleted && x.id !== c.id && k9(x.phone) === k9(cmd.phone))
+  if (dup) return `⚠️ เบอร์ ${cmd.phone} เป็นของ ${custFullName(dup)}${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''} อยู่แล้ว — ไม่ได้เปลี่ยน ถ้าเป็นคนเดียวกันให้รวมรายชื่อในหน้า ลูกค้าซ้ำ ของแอปครับ`
+  const now = new Date().toISOString()
+  const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=phone&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { phone: { stringValue: cmd.phone }, updatedAt: { timestampValue: now } } }) }).catch(() => null)
+  return res?.ok ? `📞 บันทึกเบอร์ ${custFullName(c)} เป็น ${cmd.phone} แล้วครับ${c.phone ? ` (เดิม ${c.phone})` : ''}` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {

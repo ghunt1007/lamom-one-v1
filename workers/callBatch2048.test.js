@@ -223,3 +223,20 @@ describe('batch books TD (v1.0.2062)', () => {
     expect(r).toContain('🗂 บันทึก 2/2')
   })
 })
+
+describe('set phone + temp phrasing (v1.0.2063)', () => {
+  it('updates phone, refuses duplicate', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000000'), assignedTo: S('เอ') }], ['c2', { firstName: S('มานี'), phone: S('0822222222'), assignedTo: S('บี') }]] })
+    const r = await say('วิภาเปลี่ยนเบอร์เป็น 081-234-5678', 'SELLER')
+    expect(r).toContain('📞 บันทึกเบอร์ วิภา ทดสอบ เป็น 0812345678 แล้วครับ (เดิม 0800000000)')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/c1')).body.fields.phone.stringValue).toBe('0812345678')
+    mock({ customers: [['c1', { firstName: S('วิภา'), phone: S('0800000000'), assignedTo: S('เอ') }], ['c2', { firstName: S('มานี'), phone: S('0822222222'), assignedTo: S('บี') }]] })
+    expect(await say('เพิ่มเบอร์วิภา 0822222222', 'SELLER')).toContain('เป็นของ มานี')
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false)
+  })
+  it('temp phrasing', () => {
+    expect(parseLineCommand('วิภาสนใจมาก')).toEqual({ type: 'temp', temp: 'hot', q: 'วิภา' })
+    expect(parseLineCommand('วิภาไม่ค่อยสนใจ')).toEqual({ type: 'temp', temp: 'cold', q: 'วิภา' })
+    expect(parseLineCommand('อากาศร้อนมาก').type).not.toBe('temp')
+  })
+})
