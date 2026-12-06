@@ -62,3 +62,13 @@ describe('buildWeekText (v1.0.2027)', async () => {
     expect(parseLineCommand('งานพรุ่งนี้').type).toBe('tomorrow')
   })
 })
+
+describe('fuNoteShort (v1.0.2045)', async () => {
+  const { fuNoteShort } = await import('./daily-report.js')
+  it('cleans', () => {
+    expect(fuNoteShort('ตามผล: จะโอนจองพรุ่งนี้')).toBe('จะโอนจองพรุ่งนี้')
+    expect(fuNoteShort('นัดผ่าน LINE')).toBe('')
+    expect(fuNoteShort('')).toBe('')
+    expect(fuNoteShort('x'.repeat(60)).length).toBe(41)
+  })
+})

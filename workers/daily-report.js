@@ -2783,7 +2783,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
-    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'deleted'], ['status', 'pending']),
+    runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'note', 'deleted'], ['status', 'pending']),
     runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
@@ -2863,6 +2863,12 @@ export const APPT_OPEN = ['scheduled', 'confirmed']
 export { serviceTodayLines, showroomVisitLine }
 
 
+// (v1.0.2045) โน้ตสั้นของนัดที่จดจาก LINE ("ตามผล: จะโอนจองพรุ่งนี้" / ผลโทรครั้งก่อน) — ไม่แสดงโน้ตอัตโนมัติของระบบ
+export function fuNoteShort(n) {
+  const t = String(n || '').replace(/^ตามผล:\s*/, '').replace(/\s*\(บันทึกผ่าน LINE\)$/, '').trim()
+  if (!t || /^(?:นัดผ่าน LINE|โทรไม่ติด — โทรใหม่|นัดติดตาม|ติดตามผล|ติดตาม Lead|Lead ใหม่|ติดตามหลังส่งมอบ)/.test(t) || /^เลื่อนจาก/.test(t)) return ''
+  return t.length > 40 ? t.slice(0, 40) + '…' : t
+}
 export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS, maxNames = 5 }) {
   const thisMonth = today.slice(0, 7)
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
@@ -2912,7 +2918,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     .filter(f => f.status === 'pending' && f.dueDate && f.dueDate <= today && !autoDone(f))
     // (v1.0.2000) นัดที่มีเวลา (นัดผ่าน LINE "บ่าย 2" / ฟอร์มในแอป) เรียงตามเวลา แสดงเวลาด้วย
     .sort((x, y) => (y.dueDate < today) - (x.dueDate < today) || String(x.time || '99').localeCompare(String(y.time || '99')))
-    .forEach(f => person(f.salesperson).fu.push({ name: f.customerName || 'ลูกค้า', late: f.dueDate < today, time: f.dueDate === today && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '' }))
+    .forEach(f => person(f.salesperson).fu.push({ name: f.customerName || 'ลูกค้า', late: f.dueDate < today, time: f.dueDate === today && /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', note: fuNoteShort(f.note) }))
   alive(data.bookings)
     .filter(b => DELIVERED_STATUSES.includes(b.status) && (b.cutDate || b.actualDeliveryDate || '').startsWith(thisMonth) && !(Number(b.totalIncome) || 0))
     .forEach(b => person(b.salesName).income.push({ name: b.custName || 'ลูกค้า', model: b.model }))
@@ -3053,7 +3059,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
         p.promo.sort((a, b) => (a.left ?? 99) - (b.left ?? 99))
         out.push(`  🎁 บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่): ${p.promo.length} ราย`, ...list(p.promo.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ${x.left === null ? 'โปรใหม่' : x.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${x.left} วัน`}`)))
       }
-      if (p.fu.length) out.push(`  📞 Follow-up วันนี้/เลยกำหนด: ${p.fu.length} ราย`, ...list(p.fu.map(f => `${f.time ? f.time + ' ' : ''}${f.name}${f.late ? ' ⚠️ เลยกำหนด' : ''}`)))
+      if (p.fu.length) out.push(`  📞 Follow-up วันนี้/เลยกำหนด: ${p.fu.length} ราย`, ...list(p.fu.map(f => `${f.time ? f.time + ' ' : ''}${f.name}${f.late ? ' ⚠️ เลยกำหนด' : ''}${f.note ? ` — ${f.note}` : ''}`)))
       if (p.income.length) out.push(`  💰 ส่งมอบแล้วยังไม่กรอกรายได้: ${p.income.length} คัน`, ...list(p.income.map(i => `${i.name}${i.model ? ` (${i.model})` : ''}`)))
       if (p.stuck.length) {
         p.stuck.sort((a, b) => b.days - a.days)
@@ -5325,7 +5331,7 @@ export function buildWeekText(data, name, today, mode = 'week') {
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const inR = d => { const x = String(d || '').slice(0, 10); return x >= from && x <= to ? x : '' }
   const items = [
-    ...alive(data.followups).filter(f => f.status === 'pending' && inR(f.dueDate) && isMe(f.salesperson)).map(f => ({ d: inR(f.dueDate), t: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', ic: '📞', n: f.customerName || 'ลูกค้า' })),
+    ...alive(data.followups).filter(f => f.status === 'pending' && inR(f.dueDate) && isMe(f.salesperson)).map(f => ({ d: inR(f.dueDate), t: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', ic: '📞', n: `${f.customerName || 'ลูกค้า'}${fuNoteShort(f.note) ? ' — ' + fuNoteShort(f.note) : ''}` })),
     ...alive(data.testDrives).filter(x => inR(x.date) && ['scheduled', 'confirmed'].includes(x.status || 'scheduled') && isMe(x.staff)).map(x => ({ d: inR(x.date), t: x.time || '', ic: '🔑', n: `${x.customerName || 'ลูกค้า'}${x.model ? ` (${x.model})` : ''}` })),
     ...alive(data.appointments).filter(a => inR(a.date) && APPT_OPEN.includes(a.status || 'scheduled') && isMe(a.salesperson)).map(a => ({ d: inR(a.date), t: a.time || '', ic: '🏬', n: `${a.custName || 'ลูกค้า'}${a.interestedIn ? ` (${a.interestedIn})` : ''}` })),
     ...alive(data.bookings).filter(b => inR(b.deliveryDate) && b.status !== 'ส่งมอบแล้ว' && !CANCELLED_STATUSES.includes(b.status) && isMe(b.salesName)).map(b => ({ d: inR(b.deliveryDate), t: b.deliveryTime || '', ic: '🚗', n: `ส่งมอบ ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''}` })),
@@ -5366,7 +5372,7 @@ export function buildTomorrowText(data, name, today) {
     ...(dlv.length ? ['', `🚗 ส่งมอบรถ ${dlv.length} คัน`, ...cap(dlv, b => `  - ${b.deliveryTime ? b.deliveryTime + ' ' : ''}${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''}`)] : []),
     ...(tds.length ? ['', `🔑 ทดลองขับ ${tds.length} ราย`, ...cap(tds, t => `  - ${t.time ? t.time + ' ' : ''}${t.customerName || 'ลูกค้า'}${t.model ? ` (${t.model})` : ''}`)] : []),
     ...(apts.length ? ['', `🏬 นัดเข้าโชว์รูม ${apts.length} ราย`, ...cap(apts, a => `  - ${a.time ? a.time + ' ' : ''}${a.custName || 'ลูกค้า'}${a.interestedIn ? ` (${a.interestedIn})` : ''}`)] : []),
-    ...(fus.length ? ['', `📞 นัดติดตาม ${fus.length} ราย`, ...cap(fus, f => `  - ${/^\d{2}:\d{2}$/.test(f.time || '') ? f.time + ' ' : ''}${f.customerName || 'ลูกค้า'}`)] : []),
+    ...(fus.length ? ['', `📞 นัดติดตาม ${fus.length} ราย`, ...cap(fus, f => `  - ${/^\d{2}:\d{2}$/.test(f.time || '') ? f.time + ' ' : ''}${f.customerName || 'ลูกค้า'}${fuNoteShort(f.note) ? ' — ' + fuNoteShort(f.note) : ''}`)] : []),
   ].join('\n')
 }
 async function readStaffAndUsers(env, accessToken) {
