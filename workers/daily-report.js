@@ -4052,7 +4052,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
       const all = mine.filter(r => r && !r.deleted && ((qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk))))
       if (all.length && new Set(all.map(r => String(r.customerName || '').trim())).size === 1) return `${quoteStatusLine(all)}\nℹ️ ไม่มีใบที่ยังเปิดอยู่ — ออกใบใหม่พิมพ์: ออกใบเสนอ ${String(all[0].customerName || cmd.q).trim().split(/\s+/)[0]} <รุ่น>`
     }
-    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? (cmd.act === 'reject' ? `\nℹ️ ถ้าลูกค้ายังไม่มีใบเสนอและไม่ซื้อแล้ว พิมพ์: เสียดีล ${cmd.q} <เหตุผล>` : `\nℹ️ ถ้ายังไม่มีใบเสนอ พิมพ์: จด ${cmd.q} <ข้อความ>`) : ''}`
+    return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? (cmd.booked ? `\n📌 ใบจองคีย์ใน Google Sheet ตามปกติ ระบบจะซิงก์เข้าแอปเอง (จดไว้ก่อนได้: จด ${cmd.q} โอนจองแล้ว)` : cmd.act === 'reject' ? `\nℹ️ ถ้าลูกค้ายังไม่มีใบเสนอและไม่ซื้อแล้ว พิมพ์: เสียดีล ${cmd.q} <เหตุผล>` : `\nℹ️ ถ้ายังไม่มีใบเสนอ พิมพ์: จด ${cmd.q} <ข้อความ>`) : ''}`
   }
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
