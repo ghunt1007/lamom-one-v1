@@ -118,7 +118,7 @@ export default async function ShowroomAppointmentPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🏪 Showroom Appointment</div>
+            <div class="page-title">🏪 นัดเข้าโชว์รูม</div>
             <div class="page-subtitle">จัดการนัดหมายลูกค้าเข้าโชว์รูม</div>
           </div>
           <div class="page-actions">

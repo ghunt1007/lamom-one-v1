@@ -82,7 +82,7 @@ export default async function ChurnPredictionPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔮 Churn Prediction</div>
+            <div class="page-title">🔮 ลูกค้าเสี่ยงหาย</div>
             <div class="page-subtitle">AI วิเคราะห์พฤติกรรม — ทำนายลูกค้าที่จะหนีไปคู่แข่ง${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

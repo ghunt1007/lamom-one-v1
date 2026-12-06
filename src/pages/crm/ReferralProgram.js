@@ -88,7 +88,7 @@ export default async function ReferralProgramPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🤝 Referral Program</div>
+            <div class="page-title">🤝 ลูกค้าแนะนำเพื่อน</div>
             <div class="page-subtitle">โปรแกรมแนะนำเพื่อน — ติดตามและจ่ายรางวัล</div>
           </div>
           <div class="page-actions">

@@ -100,7 +100,7 @@ export default async function DealCoachPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🤖 AI Deal Coach</div>
+            <div class="page-title">🤖 AI โค้ชปิดการขาย</div>
             <div class="page-subtitle">แนะนำ Sales Real-time · ${list.length} ดีลที่กำลังดำเนินการ</div>
           </div>
           <div class="page-actions">
