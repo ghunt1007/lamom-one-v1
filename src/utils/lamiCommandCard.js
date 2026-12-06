@@ -348,12 +348,14 @@ export async function loadQuoteAnswer(q) {
   if (!spec) return null
   const [{ listDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
-  const [all, vis] = await Promise.all([
+  const [all, vis, bookings] = await Promise.all([
     listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 500).catch(() => []),
     getVisibilityScope().catch(() => null),
+    listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
   ])
   if (!vis) return null
-  const st = qq.quoteStats({ quotes: all.filter(r => !r.deleted && scopeIncludesRecord(vis, r.salesperson, r)), today: todayBangkok() })
+  // (v1.0.1911) ลูกค้าที่จองแล้ว (ใบจองจาก Sheet) ไม่นับเป็นใบค้าง
+  const st = qq.quoteStats({ quotes: qq.markBooked(all.filter(r => !r.deleted && scopeIncludesRecord(vis, r.salesperson, r)), { bookings }), today: todayBangkok() })
   const status = qq.quotePageQuery(st, spec)
   return { text: qq.quoteBriefText(st, spec), next: qq.quoteFollowUps(st, spec), go: { path: '/crm/quotation' + (status ? '?status=' + status : ''), label: '📄 เปิดหน้าใบเสนอราคา' } }
 }

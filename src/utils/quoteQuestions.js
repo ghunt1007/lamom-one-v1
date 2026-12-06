@@ -127,6 +127,12 @@ export function withoutBooked(quotes = [], { bookings = [], customers = [] } = {
   })
 }
 
+// เหมือน withoutBooked แต่คงใบไว้ (นับรวมทั้งหมดได้) — ใบของลูกค้าที่จองแล้วถือว่าปิดแล้ว (accepted + bookingId 'sheet')
+export function markBooked(quotes = [], opts = {}) {
+  const keep = new Set(withoutBooked(quotes, opts))
+  return (quotes || []).map(q => keep.has(q) || !['draft', 'sent', 'accepted'].includes(q.status) ? q : { ...q, status: 'accepted', bookingId: q.bookingId || 'sheet' })
+}
+
 export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings = null, customers = [] } = {}) {
   if (bookings) quotes = withoutBooked(quotes, { bookings, customers })
   const due = quoteDueToday(quotes, today)
