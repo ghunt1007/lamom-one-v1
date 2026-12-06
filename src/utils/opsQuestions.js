@@ -85,6 +85,10 @@ export function parseOpsSpec(q) {
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
     // (v1.0.1938) "ส่วนลดที่อนุมัติแล้ว / ส่วนลดอนุมัติแล้วยังไม่ออกใบเสนอ" (เดิม LINE เข้าใจเป็นค้นหาลูกค้าชื่อนี้)
+    // (v1.0.1940) "รุ่นไหนขายดี / ยอดขายรายรุ่น / ยอดจองแต่ละรุ่น" → อันดับรุ่นตามใบจอง (เดิม LINE ตอบเป็นยอดของฉัน)
+    if (isTopModelQuestion(z)) return { kind: 'topmodel', period: /ปีนี้/.test(z) ? 'year' : /เดือนก่อน|เดือนที่แล้ว/.test(z) ? 'prevmonth' : /เดือนนี้/.test(z) ? 'month' : '90d' }
+    // (v1.0.1940) "จองวันนี้กี่คัน / จองเมื่อวานใครบ้าง"
+    { const m = z.match(/^(?:ยอด)?(?:ใบ)?จอง(?:ใหม่)?(วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้)(?:มี|ได้)?(?:กี่|ใคร|บ้าง)/); if (m) return { kind: 'bookday', day: m[1] === 'เมื่อวาน' ? 'yesterday' : m[1] === 'วันนี้' ? 'today' : 'week' } }
     // (v1.0.1939) ถามสั้นๆ ที่เคยไม่มีคำตอบ: "ลูกค้าเงียบ" · "ปลุกลีดเก่า / ลีดเก่าที่ควรทัก" · "ลูกค้าที่ยังไม่มีนัด"
     if (z.length <= 30 && /^(?:มี)?(?:ลูกค้า|ลีด)(?:ที่)?เงียบ(?:ๆ|ไป|อยู่)?(?:ใคร)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return { kind: 'stale', silent: true, min: 14 }
     if (z.length <= 40 && /ปลุกลีด|ลีดเก่า(?:ที่)?(?:ควร|ต้อง|น่า)?ทัก|ทักลีดเก่า|ลีดเงียบ(?:เกิน)?30วัน/.test(z)) return { kind: 'wake' }
@@ -804,6 +808,25 @@ export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [
     ...list.slice(0, 10).map(x => `• ${x.name}${x.model ? ` (${x.model})` : ''} · ขับ ${dmy(x.date)}${x.result === 'interested' ? ' · สนใจมาก' : ' · อาจจะ'}${x.staff ? ` · ${x.staff}` : ''}`),
     list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
     `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
+}
+
+export function isTopModelQuestion(z = '') {
+  z = String(z).replace(/\s+/g, '')
+  return z.length <= 40 && /(?:รุ่น|รถ)(?:ไหน|อะไร)(?:ที่)?(?:ขาย|จอง)(?:ได้|ออก)?(?:ดี|เยอะ|มาก|เก่ง)|(?:ยอด(?:ขาย|จอง)|ขาย|จอง)(?:ได้)?(?:ราย|แต่ละ|ทุก)รุ่น|(?:ยอด(?:ขาย|จอง))?รุ่นขายดี/.test(z) && !/ทดลองขับ|ลองขับ|กำไร|สนใจ|เหลือ|สั่ง|ถอน|ส่วนลด/.test(z)
+}
+// (v1.0.1940) อันดับรุ่นตามใบจอง (ไม่นับถอน/ยกเลิก)
+export function topModelAnswer(bookings, { today, period = '90d' }) {
+  const ym = today.slice(0, 7)
+  const pm = (() => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7) })()
+  const span = { '90d': [addDays(today, -90), today], month: [ym + '-01', today], prevmonth: [pm + '-01', pm + '-31'], year: [today.slice(0, 4) + '-01-01', today] }[period] || [addDays(today, -90), today]
+  const label = { '90d': '90 วันล่าสุด', month: 'เดือนนี้', prevmonth: 'เดือนก่อน', year: 'ปีนี้' }[period] || '90 วันล่าสุด'
+  const rows = alive(bookings).filter(b => !CANCEL.test(b.status || '')).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= span[0] && d <= span[1] })
+  if (!rows.length) return { n: 0, text: `ยังไม่มีใบจอง${label}` }
+  const g = {}
+  rows.forEach(b => { const k = carOf(b) || String(b.model || '').trim() || '(ไม่ระบุรุ่น)'; g[k] = (g[k] || 0) + 1 })
+  const list = Object.entries(g).sort((a, b) => b[1] - a[1])
+  const medal = ['🥇', '🥈', '🥉']
+  return { n: rows.length, text: [`🚗 รุ่นที่จองมากสุด ${label} (รวม ${rows.length} คัน)`, ...list.slice(0, 10).map(([k, n], i) => `${medal[i] || '•'} ${k}: ${n} คัน (${Math.round(n / rows.length * 100)}%)`), list.length > 10 ? `… อีก ${list.length - 10} รุ่น` : ''].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1939) ลีดเงียบเกิน 30 วันที่ทักได้ (กติกาเดียวกับหน้า "ปลุกลีดเก่า")
@@ -2307,6 +2330,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  topmodel: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
   wake: { path: '/crm/wake-leads', label: '😴 เปิดหน้าปลุกลีดเก่า' },
   nofu: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   discapproved: { path: '/crm/price-negotiation', label: '💰 เปิดหน้าส่วนลด (มีปุ่มทำใบเสนอ)' },

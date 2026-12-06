@@ -366,6 +366,7 @@ export async function loadQuoteAnswer(q) {
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
   'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
+// (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
@@ -432,6 +433,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'topmodel') {
+    res = oq.topModelAnswer(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today, period: spec.period })
   } else if (spec.kind === 'wake') {
     res = oq.wakeAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { today })
   } else if (spec.kind === 'nofu') {
