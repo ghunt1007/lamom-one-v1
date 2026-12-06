@@ -16,3 +16,16 @@ export function buildQuoteFollowup(q, today, money = baht) {
     dueDate: addDaysTo(today, QUOTE_FOLLOWUP_DAYS), status: 'pending', result: '',
   }
 }
+
+// (v1.0.1935) ลูกค้าไม่เอาเพราะ "ยังไม่พร้อมซื้อ" (30 วัน) / "ติดต่อไม่ได้" (3 วัน) → นัดถามใหม่ (ไม่ผูก sourceQuotationId — ใบนั้นปิดแล้ว)
+export const REJECT_RECALL_DAYS = { 'ยังไม่พร้อมซื้อ': 30, 'ติดต่อไม่ได้': 3 }
+export function buildRejectRecall(q, reason, today) {
+  const days = REJECT_RECALL_DAYS[reason]
+  if (!q || !days || !today) return null
+  return {
+    customerId: q.customerId || '', customerName: q.customerName || 'ลูกค้า', phone: q.phone || '', vehicleModel: q.vehicleLabel || '',
+    salesperson: q.salesperson || '', type: 'call', purpose: days >= 30 ? 'ถามความพร้อมอีกครั้ง' : 'โทรอีกครั้ง (ติดต่อไม่ได้)',
+    note: `ใบเสนอราคาเดิมปิดไป (${reason}) — ${days >= 30 ? 'ถามว่าพร้อมหรือยัง มีโปรใหม่ไหม' : 'ลองโทร/ทัก LINE อีกครั้ง'}`,
+    dueDate: addDaysTo(today, days), status: 'pending', result: '',
+  }
+}
