@@ -39,10 +39,11 @@ export default async function LostDealAnalysisPage(container) {
   // Load real lost deals: 'ถอนจอง' bookings + 'lost' leads
   try {
     // เซลส์เห็นเฉพาะดีลของตัวเอง/ลูกทีม (นโยบายเดียวกับหน้าลูกค้าและใบจอง)
-    const [bookings, leads, visScope] = await Promise.all([
+    const [bookings, leads, visScope, quotes] = await Promise.all([
       listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
       getVisibilityScope().catch(() => null),
+      listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
 
@@ -81,7 +82,26 @@ export default async function LostDealAnalysisPage(container) {
         _source: 'lead',
       }))
 
-    const live = [...fromBookings, ...fromLeads]
+    // (v1.0.1899) ใบเสนอราคาที่ลูกค้าไม่เอา (ปุ่ม ✗ / LINE "ใบเสนอ <ชื่อ> ไม่เอา") — ข้ามลูกค้าที่นับเป็นเสียดีลแล้ว
+    const lostIds = new Set(fromLeads.map(d => d.id))
+    const fromQuotes = (quotes || [])
+      .filter(q => q && !q.deleted && q.status === 'rejected' && !(q.customerId && lostIds.has(q.customerId)) && scopeIncludesRecord(visScope, q.salesperson, q))
+      .map(q => ({
+        id: q.id,
+        custName: q.customerName || '',
+        phone: q.phone || '',
+        interestedIn: q.vehicleLabel || q.model || '',
+        budget: q.finalPrice || 0,
+        lostReason: classifyLostReason(q.rejectReason),
+        lostTo: null,
+        lostDate: String(q.rejectedAt || q.sentDate || q.createdDate || '').slice(0, 10),
+        salesperson: q.salesperson || '',
+        stage: 'quote',
+        note: ['ใบเสนอราคา: ' + (q.rejectReason || ''), q.rejectNote].filter(Boolean).join(' · '),
+        _source: 'quote',
+      }))
+
+    const live = [...fromBookings, ...fromLeads, ...fromQuotes]
     // เดิมต่อข้อมูลตัวอย่างเข้ากับของจริงเสมอทุกครั้งที่มีข้อมูลจริงอย่างน้อย 1 รายการ (ไม่ใช่ fallback
     // เฉพาะตอนไม่มีข้อมูลจริงเลย) ทำให้ดีลปลอมปนกับดีลจริงถาวรตั้งแต่มีข้อมูลจริงรายการแรก
     if (live.length) { deals = live; dealsLive = true }
