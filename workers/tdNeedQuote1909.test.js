@@ -55,3 +55,15 @@ describe('quotes of customers who already booked (Sheet) are dropped (v1.0.1910)
     expect(tdNeedQuote([{ customerName: 'ดี', phone: '0899999999', date: '2026-12-04', result: 'interested', staff: 'x' }], [], '2026-12-06', { bookings: [{ phone: '089-999-9999', bookingDate: '2026-12-05', status: 'รอรถ' }] })).toEqual([])
   })
 })
+
+import { markBooked, quoteStats } from '../src/utils/quoteQuestions.js'
+describe('markBooked keeps totals (v1.0.1911)', () => {
+  it('booked customer quote is closed, not removed', () => {
+    const qs = [{ id: 'a', status: 'sent', customerId: 'c1', createdDate: '2026-12-01', sentDate: '2026-12-01', validUntil: '2026-12-30' }, { id: 'r', status: 'rejected', customerId: 'c1', createdDate: '2026-12-01' }]
+    const m = markBooked(qs, { bookings: [{ customerId: 'c1', bookingDate: '2026-12-02', status: 'รอรถ' }] })
+    expect(m.map(q => q.status)).toEqual(['accepted', 'rejected'])
+    const st = quoteStats({ quotes: m, today: '2026-12-06' })
+    expect(st.total).toBe(2)
+    expect(st.waiting.length + st.toBook.length).toBe(0)
+  })
+})

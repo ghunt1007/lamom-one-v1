@@ -78,7 +78,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1118,7 +1118,9 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (isOwner || me?.name) {
         try {
-          const rows = (await runQuery(env, accessToken, 'quotations', null, null, 3000, null)).filter(r => r && !r.deleted)
+          const bks = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['customerId', 'phone', 'bookingDate', 'createdAt', 'status', 'deleted']).catch(() => [])
+          // (v1.0.1911) ลูกค้าที่จองแล้ว (ใบจองจาก Sheet ไม่ผูกใบเสนอ) ไม่นับเป็นใบค้าง
+          const rows = markBooked((await runQuery(env, accessToken, 'quotations', null, null, 3000, null)).filter(r => r && !r.deleted), { bookings: bks })
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(r => r.salesperson)) : me.name
           const mineRows = seller ? rows.filter(r => normSalesName(r.salesperson) === normSalesName(seller)) : rows
           reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {}) + appPageLine(env, '/crm/quotation', 'เปิดหน้าใบเสนอราคา'))
