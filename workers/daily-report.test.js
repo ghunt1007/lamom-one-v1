@@ -925,7 +925,7 @@ describe('LINE "โทรแล้ว" — บันทึกว่าติด�
   it('parse คำสั่ง', () => {
     expect(parseLineCommand('โทรแล้ว 0812345678')).toEqual({ type: 'touch', q: '0812345678' })
     expect(parseLineCommand('ติดต่อแล้ว สมชาย')).toEqual({ type: 'touch', q: 'สมชาย' })
-    expect(parseLineCommand('โทรแล้ว')).toEqual({ type: 'none' })
+    expect(parseLineCommand('โทรแล้ว')).toEqual({ type: 'barehelp', kw: 'โทรแล้ว' })
   })
   it('ต้องเจอลูกค้ารายเดียว และ patch เฉพาะ field ที่ระบุ', async () => {
     const { pickTouchTarget, customerContactPatch } = await import('./daily-report.js')
@@ -968,7 +968,7 @@ describe('LINE "นัด" — นัดติดตามลูกค้า', (
     const { parseThaiDue } = await import('./daily-report.js')
     expect(parseLineCommand('นัด 0812345678 พรุ่งนี้')).toEqual({ type: 'plan', q: '0812345678', when: 'พรุ่งนี้' })
     expect(parseLineCommand('นัด สมชาย ใจดี 28/10')).toEqual({ type: 'plan', q: 'สมชาย ใจดี', when: '28/10' })
-    expect(parseLineCommand('นัด')).toEqual({ type: 'none' })
+    expect(parseLineCommand('นัด')).toEqual({ type: 'barehelp', kw: 'นัด สมชาย 28' })
     const T = '2026-10-25'
     expect(parseThaiDue('วันนี้', T)).toBe('2026-10-25')
     expect(parseThaiDue('พรุ่งนี้', T)).toBe('2026-10-26')

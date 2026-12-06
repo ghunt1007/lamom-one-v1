@@ -1460,6 +1460,10 @@ async function handleLineWebhook(request, env, cors) {
         // (v1.0.1884) อนุมัติด้วยรหัสใน LINE ได้เฉพาะเจ้าของ (ชื่อที่ลงทะเบียนพิมพ์เองได้ — ปลอมได้) → บอกทางในแอปแทนเงียบ
         reply = `🔒 อนุมัติทาง LINE ได้เฉพาะเจ้าของ — ผู้จัดการ/HR อนุมัติในแอป: ศูนย์สั่งการ › ✅ อนุมัติที่นี่${env.ALLOWED_ORIGIN ? `\n👉 ${env.ALLOWED_ORIGIN}/crm/command` : ''}`
       } else otherMessage = true
+    } else if (cmd.type === 'barehelp') {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if ((owner && owner === userId) || (await readSalesTarget(env, accessToken, userId))?.name) { reply = bareHelpText(cmd.kw) || 'พิมพ์ "คำสั่ง" เพื่อดูคำสั่งทั้งหมดครับ'; replyQuick = ['คำสั่ง'] }
+      else otherMessage = true
     } else if (cmd.type === 'reqhelp') {
       // (v1.0.1837) พิมพ์คำขอไม่ครบรูปแบบ → บอกวิธีพิมพ์ (เฉพาะคนที่ลงทะเบียน)
       if ((await readSalesTarget(env, accessToken, userId))?.name) { reply = REQ_HELP[cmd.what] || REQ_HELP.leave; replyQuick = ['leave', 'ot', 'claim', 'disc', 'cancel'].includes(cmd.what) ? ['คำขอของฉัน', ...(cmd.what === 'leave' ? ['ใบลาของฉัน'] : [])] : [] }
@@ -1764,6 +1768,8 @@ export function parseLineCommand(text) {
   if (tp && /^(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/.test(tp[2])) return { type: 'none' }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
   if (/^(?:ช่วยเหลือ|คำสั่ง|help|\?|เมนู|menu|ช่วยด้วย)$/i.test(t)) return { type: 'help' }
+  // (v1.0.1885) พิมพ์แค่ชื่อคำสั่ง (เช่น "โทรแล้ว" "ด่วน" "ราคา") เคยได้ลิงก์ LAMI → ตอบวิธีพิมพ์จากคู่มือ
+  { const kw = BARE_HELP[t.trim().replace(/\s+/g, '')]; if (kw) return { type: 'barehelp', kw } }
   // (v1.0.1875) "ประวัติ วิภา" / "โน้ตลูกค้า วิภา" / "ข้อมูลลูกค้า วิภา" → ค้นลูกค้า (ผลค้นมีโน้ตล่าสุด)
   { const h = t.match(/^(?:ประวัติ(?:ลูกค้า)?|ดูโน้ต|โน้ตลูกค้า|ข้อมูลลูกค้า|ดูลูกค้า)\s+(.+)$/); if (h && h[1].trim().length >= 2) return { type: 'find', q: h[1].trim().replace(/^คุณ\s*/, '').slice(0, 40) } }
   // เซลส์ดูยอดของตัวเองเดือนนี้ (ส่งมอบ/รายได้/จอง/เป้า)
@@ -3544,6 +3550,13 @@ const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') ||
 // คำสั่ง "โทรแล้ว ..." ต้องเจอลูกค้ารายเดียว — เจอหลายรายให้พิมพ์เจาะจงขึ้น (กันบันทึกผิดคน)
 // (v1.0.1837) ตัดคำลงท้ายสุภาพออกก่อนแยกคำสั่งคำขอ ("ขอลาป่วยครับ วันนี้" = "ขอลาป่วย วันนี้")
 export const politeStrip = t => String(t || '').replace(/(?:นะ)?(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ)(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
+// (v1.0.1885) คำสั่งเปล่า → คำค้นบรรทัดคู่มือ (LINE_HELP_TEXT)
+const BARE_HELP = { 'หา': '• หา ', 'ค้นหา': '• หา ', 'โทรแล้ว': 'โทรแล้ว', 'ติดต่อแล้ว': 'โทรแล้ว', 'นัด': 'นัด สมชาย 28', 'ร้อน': 'ร้อน / อุ่น', 'อุ่น': 'ร้อน / อุ่น', 'เย็น': 'ร้อน / อุ่น',
+  'ด่วน': 'ด่วน', 'รับเรื่อง': 'รับเรื่อง', 'แจ้งฝ่าย': 'แจ้งฝ่าย BK', 'มาแล้ว': 'มาแล้ว สมชาย', 'ราคา': 'ราคา', 'ค่างวด': 'ผ่อน S07', 'ผ่อน': 'ผ่อน S07', 'ใครสนใจ': 'ใครสนใจ', 'จอง': 'ใบจอง', 'ประกาศ': 'ประกาศ' }
+export function bareHelpText(kw, help = LINE_HELP_TEXT) {
+  const lines = String(help).split('\n').filter(l => /^\s*•/.test(l) && l.includes(kw)).slice(0, 3)
+  return lines.length ? ['พิมพ์แบบนี้ครับ:', ...lines].join('\n') : ''
+}
 const REQ_HELP = {
   leave: '🏖 ขอลาทาง LINE พิมพ์แบบนี้:\n• ขอลาป่วย วันนี้ ไม่สบาย\n• ขอลากิจ พรุ่งนี้ ไปธุระ\n• ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว\n(ประเภท: ป่วย/กิจ/พักร้อน/ไม่รับค่าจ้าง · วัน: วันนี้/พรุ่งนี้/มะรืน/วว/ดด)\nดูวันลาคงเหลือ: พิมพ์ "ใบลาของฉัน"',
   ot: '⏱ ขอ OT ทาง LINE พิมพ์แบบนี้:\n• ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ\n• ขอ OT พรุ่งนี้ 3 ชม.\n• ขอ OT 10/12 1.5 ชม.\n(ครั้งละ 0.5–8 ชม.)',
