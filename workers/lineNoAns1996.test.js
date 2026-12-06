@@ -64,3 +64,22 @@ describe('LINE no-answer + timed follow-up (v1.0.1996)', () => {
     expect(f.body.fields.time.stringValue).toBe('14:00')
   })
 })
+
+describe('LINE interest (v1.0.1997)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S05') }]] }
+  it('วิภาสนใจ S07 → PATCH interestedModel + note', async () => {
+    mock(data)
+    const r = await say('วิภาสนใจ S07')
+    expect(r).toMatch(/สนใจ .*S07/)
+    expect(r).toContain('เดิม S05')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(p.url).toContain('updateMask.fieldPaths=interestedModel')
+    expect(p.body.fields.interestedModel.stringValue).toMatch(/S07/)
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/customer_notes'))).toBe(true)
+  })
+  it('unknown model → hint, no write', async () => {
+    mock(data)
+    expect(await say('วิภาสนใจ ZZZ999')).toContain('ไม่พบรุ่น')
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false)
+  })
+})

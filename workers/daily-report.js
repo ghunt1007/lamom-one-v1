@@ -74,6 +74,7 @@ import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './sc
 import { runChatNudge } from './chatNudge.js'
 import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
+import { parseInterest } from './interestCmd.js'
 import { pickWakeLeads } from '../src/utils/wakeLeads.js'
 import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.js'
 import { runApptRemind } from './apptRemind.js'
@@ -805,6 +806,24 @@ async function handleLineWebhook(request, env, cors) {
             const ok = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
             reply = ok ? `✅ บันทึกว่าติดต่อ ${custFullName(t.customer)} แล้วครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
           } else reply = t.reply
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'interest') {
+      // (v1.0.1997) ตั้งรุ่นที่สนใจ — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const [customers, catalog] = await Promise.all([
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
+            lineCatalog(env, accessToken)])
+          const model = findModels(cmd.model, catalog)[0]
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = model ? pickTouchTarget(mine, cmd.q) : null
+          if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
+          else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
+          else reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'noanswer') {
@@ -1843,6 +1862,8 @@ export function parseLineCommand(text) {
   // เซลส์บันทึกว่าโทร/ทักลูกค้าแล้ว: "โทรแล้ว 0812345678" / "ติดต่อแล้ว สมชาย"
   // (v1.0.1996) โทรไม่ติด: "วิภาไม่รับสาย" / "โทรหาวิภาไม่ติด" → บันทึกผลโทร + นัดโทรใหม่พรุ่งนี้
   { const na = parseNoAnswer(t); if (na) return { type: 'noanswer', ...na } }
+  // (v1.0.1997) "วิภาสนใจ S07" → อัปเดตรุ่นที่สนใจ
+  { const it = parseInterest(t); if (it) return { type: 'interest', ...it } }
   const tc = t.match(/^(?:โทรแล้ว|ติดต่อแล้ว|ทักแล้ว|called)\s+(.+)$/i)
   if (tc && tc[1].trim().length >= 2) return { type: 'touch', q: tc[1].trim().slice(0, 40) }
   // เซลส์บันทึกเสียดีล: "เสียดีล 0812345678 ราคา" / "เสียดีล สมชาย ไฟแนนซ์ไม่ผ่าน" (คำแรก = ลูกค้า ที่เหลือ = เหตุผล)
@@ -3686,7 +3707,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• โทรแล้ว สมชาย — บันทึกว่าติดต่อแล้ว · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม',
+  '• โทรแล้ว สมชาย — บันทึกว่าติดต่อแล้ว · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
@@ -3960,6 +3981,25 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
+export async function lineSetInterest(env, accessToken, c, model, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const tip = `\n💡 ต่อเลย: "ออกใบเสนอ ${first} ${model}" · "นัดทดลองขับ ${first} พรุ่งนี้ 10 โมง"`
+  if (String(c.interestedModel || '').trim() === model) return `ℹ️ ${name} สนใจ ${model} อยู่แล้วครับ${tip}`
+  const now = new Date().toISOString()
+  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=interestedModel&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { interestedModel: { stringValue: model }, updatedAt: { timestampValue: now } } }),
+  }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const old = String(c.interestedModel || '').trim()
+  const s = v => ({ stringValue: String(v ?? '') })
+  await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+}
+
 export async function lineNoAnswer(env, accessToken, c, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const now = new Date().toISOString()
