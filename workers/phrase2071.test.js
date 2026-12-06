@@ -40,3 +40,21 @@ describe('v1.0.2073 เล่าผลไฟแนนซ์', () => {
     expect(parseLineCommand('วิภาไฟแนนซ์ผ่านยัง')).toEqual({ type: 'find', q: 'วิภา' })
   })
 })
+
+import { maybePromoQuestion } from '../src/utils/promoQuestions.js'
+import { maybeModelQuestion } from '../src/utils/modelQuestions.js'
+describe('v1.0.2074 ของแถม/โปรรายรุ่น/สีรถ', () => {
+  it('LINE', () => {
+    expect(parseLineCommand('ของแถม S07')).toEqual({ type: 'promo', q: 'S07' })
+    expect(parseLineCommand('S07 แถมอะไรบ้าง')).toEqual({ type: 'promo', q: 'S07' })
+    expect(parseLineCommand('S07 มีโปรไหม')).toEqual({ type: 'promo', q: 'S07' })
+    expect(parseLineCommand('ประกันชั้น 1 ฟรีไหม')).toEqual({ type: 'promo', q: '' })
+    expect(parseLineCommand('S07 มีสีอะไรบ้าง').type).toBe('model')
+    expect(parseLineCommand('วิภามีโปรไหม').type).not.toBe('promo')
+  })
+  it('LAMI', () => {
+    expect(maybePromoQuestion('S07 แถมอะไรบ้าง')).toBe(true)
+    expect(maybePromoQuestion('ดาวน์ 0 ได้ไหม')).toBe(true)
+    expect(maybeModelQuestion('S07 มีสีอะไรบ้าง')).toBe(true)
+  })
+})
