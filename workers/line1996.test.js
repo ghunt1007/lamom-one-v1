@@ -134,3 +134,15 @@ describe('implicit showroom booking + arrive (v1.0.2025)', async () => {
     expect(P('วิภามาดูรถแล้ว')).toMatchObject({ type: 'apptarrive', act: 'arrived', q: 'วิภา' })
   })
 })
+
+describe('hot without follow-up (v1.0.2028)', async () => {
+  const { parseLineCommand: P } = await import('./daily-report.js')
+  const { noFollowupAnswer } = await import('../src/utils/opsQuestions.js')
+  it('routes + filters', () => {
+    expect(P('ลูกค้า hot ที่ยังไม่มีนัด')).toMatchObject({ type: 'ops', kind: 'nofu', spec: { hot: true } })
+    const cs = [{ id: 'a', firstName: 'ร้อน', stage: 'lead', temperature: 'hot' }, { id: 'b', firstName: 'อุ่น', stage: 'lead', temperature: 'warm' }]
+    const r = noFollowupAnswer(cs, [], { today: '2026-12-07', hot: true })
+    expect(r.n).toBe(1); expect(r.text).toContain('HOT')
+    expect(noFollowupAnswer(cs, [], { today: '2026-12-07' }).n).toBe(2)
+  })
+})

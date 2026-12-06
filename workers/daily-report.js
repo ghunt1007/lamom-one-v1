@@ -1940,6 +1940,8 @@ export function parseLineCommand(text) {
   if (tp && /^(?:hot|ร้อน)$/i.test(tp[1]) && /^(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/.test(tp[2])) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (tp && /^(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/.test(tp[2])) return { type: 'none' }
   // (v1.0.1941) "hot ที่ยังไม่ได้โทร" เคยกลายเป็นตั้งสถานะลูกค้าชื่อ "ที่ยังไม่ได้โทร" → รายชื่อ HOT
+  // (v1.0.2028) "ลูกค้า hot ที่ยังไม่มีนัด" → HOT ที่ไม่มีนัดติดตาม
+  if (/^(?:ลูกค้า|ลีด)?\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:มี)?\s*นัด/i.test(t) && !/ใคร|กี่/.test(t.replace(/บ้าง|กี่คน|กี่ราย/g, ''))) return { type: 'ops', kind: 'nofu', spec: { hot: true }, q: t }
   if (tp && /^(?:ที่|ยัง|ไม่|กี่|ใคร)/.test(tp[2])) return /^(?:hot|ร้อน)$/i.test(tp[1]) ? { type: 'ops', kind: 'hotlist', spec: {}, q: t } : { type: 'none' }
   if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }

@@ -97,6 +97,8 @@ export function parseOpsSpec(q) {
     // (v1.0.1939) ถามสั้นๆ ที่เคยไม่มีคำตอบ: "ลูกค้าเงียบ" · "ปลุกลีดเก่า / ลีดเก่าที่ควรทัก" · "ลูกค้าที่ยังไม่มีนัด"
     if (z.length <= 30 && /^(?:มี)?(?:ลูกค้า|ลีด)(?:ที่)?เงียบ(?:ๆ|ไป|อยู่)?(?:ใคร)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return { kind: 'stale', silent: true, min: 14 }
     if (z.length <= 40 && /ปลุกลีด|ลีดเก่า(?:ที่)?(?:ควร|ต้อง|น่า)?ทัก|ทักลีดเก่า|ลีดเงียบ(?:เกิน)?30วัน/.test(z)) return { kind: 'wake' }
+    // (v1.0.2028) "ลูกค้า hot ที่ยังไม่มีนัด" → เฉพาะ HOT
+    if (z.length <= 45 && /^(?:มี)?(?:ลูกค้า|ลีด)?(?:hot|ร้อน)(?:ที่|คนไหน)?(?:ยังไม่(?:ได้)?|ไม่)(?:มี)?นัด(?:ติดตาม)?(?:เลย|ต่อ|ไว้)?(?:บ้าง|กี่คน|กี่ราย)?$/i.test(z)) return { kind: 'nofu', hot: true }
     if (z.length <= 40 && /^(?:มี)?(?:ลูกค้า|ลีด|ใคร)(?:ที่|คนไหน)?(?:ยังไม่(?:ได้)?|ไม่)(?:มี)?นัด(?:ติดตาม)?(?:เลย|ต่อ|ไว้)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return { kind: 'nofu' }
     if (z.length <= 45 && /ส่วนลด/.test(z) && /(?:ที่|ได้|ผ่าน)?อนุมัติแล้ว|ที่อนุมัติ|ได้อนุมัติ|อนุมัติผ่าน/.test(z) && !/^ขอส่วนลด/.test(z) && !/รอ(?:การ)?อนุมัติ/.test(z)) return { kind: 'discapproved' } }
   const o = parseOpsSpecBase(q)
@@ -845,14 +847,14 @@ export function wakeAnswer(customers, { today }) {
 }
 
 // (v1.0.1939) ลีด/Prospect ที่กำลังคุย (ไม่เสียดีล ยังไม่จอง) แต่ไม่มีนัดติดตามค้างเลย — HOT ขึ้นก่อน
-export function noFollowupAnswer(customers, followups, { today }) {
+export function noFollowupAnswer(customers, followups, { today, hot = false }) {
   const has = new Set(alive(followups).filter(f => f.status === 'pending' && f.customerId).map(f => f.customerId))
   const t = { hot: 0, warm: 1, cold: 3 }
-  const list = alive(customers).filter(c => !c.isLost && ['lead', 'pp'].includes(c.stage) && !c.bookingId && !has.has(c.id))
+  const list = alive(customers).filter(c => !c.isLost && ['lead', 'pp'].includes(c.stage) && !c.bookingId && !has.has(c.id) && (!hot || c.temperature === 'hot'))
     .sort((a, b) => (t[a.temperature] ?? 2) - (t[b.temperature] ?? 2) || String(b.lastContactAt || '').localeCompare(String(a.lastContactAt || '')))
-  if (!list.length) return { n: 0, text: '✅ ลูกค้าที่กำลังคุยมีนัดติดตามครบทุกคน' }
+  if (!list.length) return { n: 0, text: hot ? '✅ ลูกค้า HOT 🔥 มีนัดติดตามครบทุกคน' : '✅ ลูกค้าที่กำลังคุยมีนัดติดตามครบทุกคน' }
   const nm = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า'
-  return { n: list.length, text: [`📅 ลูกค้าที่กำลังคุยแต่ยังไม่มีนัดติดตาม ${list.length} ราย`,
+  return { n: list.length, text: [`📅 ลูกค้า${hot ? ' HOT 🔥' : 'ที่กำลังคุย'}แต่ยังไม่มีนัดติดตาม ${list.length} ราย`,
     ...list.slice(0, 10).map(c => `• ${nm(c)}${c.temperature === 'hot' ? ' 🔥' : ''}${c.interestedModel ? ` (${c.interestedModel})` : ''}${c.assignedTo ? ` · ${c.assignedTo}` : ''}`),
     list.length > 10 ? `… อีก ${list.length - 10} ราย` : '',
     `💡 นัดเลย พิมพ์: นัด ${list[0].firstName || nm(list[0])} พรุ่งนี้`].filter(Boolean).join('\n') }
