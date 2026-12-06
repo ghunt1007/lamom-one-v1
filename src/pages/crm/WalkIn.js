@@ -203,6 +203,13 @@ export default async function WalkInPage(container) {
             setTimeout(() => navigate('/crm/quotation'), 0)
             return
           }
+          // (v1.0.1927) ผล "ทดลองขับ" → เปิดฟอร์มนัดทดลองขับ (ใส่ข้อมูลให้แล้ว) บันทึกผลต่อได้เลย
+          if (plan.next === 'td') {
+            const pf = walkInQuotePrefill(w, plan.dup, customerId)
+            try { sessionStorage.setItem('lamom_td_prefill', JSON.stringify({ name: pf.customerName, phone: pf.phone, model: pf.interestedModel, staff: pf.salesperson, customerId: pf.customerId, now: true })) } catch { /* เปิดฟอร์มเปล่า */ }
+            setTimeout(() => navigate('/crm/testdrive?new=1'), 0)
+            return
+          }
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

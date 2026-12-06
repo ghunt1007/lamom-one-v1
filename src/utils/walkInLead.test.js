@@ -16,6 +16,7 @@ describe('walkInPlan (v1.0.1926)', () => {
   it('no phone → nothing to create', () => {
     expect(walkInPlan({ ...w, phone: '' }, []).lead).toBe(null)
     expect(walkInPlan({ ...w, phone: '', outcome: 'leave' }, []).next).toBe(null)
+    expect(walkInPlan({ ...w, outcome: 'test_drive' }, []).next).toBe('td')
   })
   it('unsure model / unassigned not copied', () => {
     expect(walkInPlan({ ...w, interestedIn: 'ยังไม่แน่ใจ', staff: 'ยังไม่ระบุ' }, []).lead).toMatchObject({ interestedModel: '', assignedTo: '' })
