@@ -952,3 +952,10 @@
   .qt-cards { display: block; }
   .qt-table { display: none; }
 }
+
+/* (v1.0.1990) แนะนำลูกค้าเดิมในฟอร์ม (customerPickUi.js) */
+.cp-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cp-h { width: 100%; font-size: 0.72rem; color: var(--text-muted); }
+.cp-i { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; text-align: left; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; font-family: inherit; }
+.cp-i:hover { border-color: var(--primary); }
+.cp-linked { font-size: 0.78rem; color: var(--success); overflow-wrap: anywhere; }

@@ -32,6 +32,8 @@ const FU_STATUS = {
 const PURPOSES = FOLLOWUP_PURPOSES
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
 import { callLink } from '../../utils/callLink.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
+import { uniqueByPhone } from '../../utils/customerPick.js'
 
 const today = addDays(0)
 
@@ -317,12 +319,20 @@ export default async function FollowUpPage(container) {
   }
 
   function openFUForm(existing) {
+    let picker = null
+    setTimeout(() => {
+      const box = document.getElementById('ff-cust-sug'); if (!box) return
+      picker = attachCustomerPicker({ nameEl: document.getElementById('ff-name'), phoneEl: document.getElementById('ff-phone'), box,
+        load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+        onPick: c => { const car = document.getElementById('ff-car'); if (car && !car.value && c.interestedModel) car.value = c.interestedModel } })
+    }, 0)
     openModal({
       title: '+ เพิ่ม Follow-up ใหม่',
       size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="ff-name" placeholder="ชื่อลูกค้า"></div>
         <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="ff-phone" placeholder="08x-xxx-xxxx"></div>
+        <div id="ff-cust-sug" class="cp-box"></div>
         <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="ff-car" placeholder="เช่น DEEPAL S07"></div>
         <div class="input-group"><label class="input-label">ประเภทการติดต่อ</label>
           <select class="input" id="ff-type">${Object.entries(FOLLOWUP_TYPES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
@@ -336,8 +346,10 @@ export default async function FollowUpPage(container) {
       async onConfirm() {
         const name = document.getElementById('ff-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
+        // (v1.0.1990) เลือกลูกค้าเดิม หรือเบอร์ตรงกับลูกค้าคนเดียว → ผูก customerId (นัดขึ้นในประวัติลูกค้า/ปิดอัตโนมัติเมื่อจอง)
+        const cid = picker?.id || uniqueByPhone(picker?.list() || [], document.getElementById('ff-phone')?.value || '')?.id || ''
         try {
-          await createDoc('followups', { customerId: '', customerName: name, phone: document.getElementById('ff-phone')?.value||'', vehicleModel: document.getElementById('ff-car')?.value||'', salesperson: myDisplayName || salespersons[0] || '', type: document.getElementById('ff-type')?.value, purpose: document.getElementById('ff-purpose')?.value, dueDate: document.getElementById('ff-date')?.value||today, status: 'pending', note: document.getElementById('ff-note')?.value||'', result: '', companyId: myEffectiveCompanyId() })
+          await createDoc('followups', { customerId: cid, customerName: name, phone: document.getElementById('ff-phone')?.value||'', vehicleModel: document.getElementById('ff-car')?.value||'', salesperson: myDisplayName || salespersons[0] || '', type: document.getElementById('ff-type')?.value, purpose: document.getElementById('ff-purpose')?.value, dueDate: document.getElementById('ff-date')?.value||today, status: 'pending', note: document.getElementById('ff-note')?.value||'', result: '', companyId: myEffectiveCompanyId() })
           showToast('✅ เพิ่ม Follow-up แล้ว!', 'success')
           tab = 'today'
           await loadData()
