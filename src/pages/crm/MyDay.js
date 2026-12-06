@@ -475,10 +475,10 @@ export default async function MyDayPage(container) {
           `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
           `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>`), 'primary') : ''}
 
-        ${d.appts.length ? section('🏬', 'นัดลูกค้าเข้าโชว์รูมวันนี้', 'ลูกค้ามาถึงแล้วกด 🏪 ที่หน้านัดหมาย', d.appts, a => line(
+        ${d.appts.length ? section('🏬', 'นัดลูกค้าเข้าโชว์รูมวันนี้', 'ลูกค้ามาถึงแล้วกด 🏪 มาแล้ว (ใน LINE พิมพ์: มาแล้ว <ชื่อ>)', d.appts, a => line(
           `${escHtml(a.time || '')} · ${escHtml(a.custName || 'ลูกค้า')}${a.status === 'confirmed' ? ' <span class="badge badge-success" style="font-size:0.62rem">ยืนยันแล้ว</span>' : ''}`,
           `${escHtml(a.purpose || '')}${a.interestedIn ? ` · ${escHtml(a.interestedIn)}` : ''}${ownerTag(a.salesperson)}`,
-          `${callBtn(a.phone)}<button class="btn btn-secondary btn-xs md-appt">📅 นัดหมาย</button>`), 'primary') : ''}
+          `${callBtn(a.phone)}<button class="btn btn-success btn-xs md-arrive" data-id="${escHtml(a.id)}">🏪 มาแล้ว</button><button class="btn btn-secondary btn-xs md-appt">📅 นัดหมาย</button>`), 'primary') : ''}
 
         ${d.lineWaiting?.length ? section('💬', 'ลูกค้าทัก LINE รอตอบ', 'ตอบในแอปได้เลย (นับโควตา LINE OA)', d.lineWaiting, w => line(
           escHtml(w.name),
@@ -634,6 +634,21 @@ export default async function MyDayPage(container) {
     $$('.md-td').forEach(b => b.addEventListener('click', () => navigate('/crm/testdrive')))
     $$('.md-tdres').forEach(b => b.addEventListener('click', () => navigate('/crm/testdrive?result=' + encodeURIComponent(b.dataset.id))))
     $$('.md-appt').forEach(b => b.addEventListener('click', () => navigate('/crm/showroom')))
+    // (v1.0.1873) ลูกค้ามาถึงโชว์รูม → ปิดนัด + บันทึกว่าติดต่อลูกค้าวันนี้ (เบอร์ตรงกับรายชื่อลูกค้า)
+    $$('.md-arrive').forEach(b => b.addEventListener('click', async () => {
+      const a = data.appointments.find(x => x.id === b.dataset.id)
+      if (!a) return
+      b.disabled = true
+      try {
+        const now = new Date().toISOString()
+        await updateDocData('appointments', a.id, { status: 'arrived', arrivedAt: now })
+        a.status = 'arrived'; a.arrivedAt = now
+        const ph = String(a.phone || '').replace(/\D/g, '').slice(-9)
+        const c = ph.length === 9 ? data.customers.find(x => !x.deleted && String(x.phone || '').replace(/\D/g, '').endsWith(ph)) : null
+        if (c && await touchCustomerContact(c.id, now)) c.lastContactAt = now
+        showToast(`🏪 ${a.custName || 'ลูกค้า'} มาถึงแล้ว${c ? ' · บันทึกว่าติดต่อวันนี้' : ''}`, 'success'); render()
+      } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     $$('.md-line').forEach(b => b.addEventListener('click', () => navigate(`/marketing/channels?tab=inbox&open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-plan').forEach(b => b.addEventListener('click', () => {
       const c = data.customers.find(x => x.id === b.dataset.id)
