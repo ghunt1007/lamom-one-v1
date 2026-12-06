@@ -251,3 +251,11 @@ describe('นัดวันส่งมอบ (v1.0.1040)', () => {
     expect(msg).toContain('13/11/2569')
   })
 })
+
+describe('LAMI เปลี่ยนรุ่นเป็น (v1.0.2057)', () => {
+  it('model card', () => {
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'เอ' }]
+    expect(parseLamiCommand('วิภาเปลี่ยนรุ่นเป็น S05', cs, '2026-12-07')[0]).toMatchObject({ kind: 'model', model: 'S05' })
+    expect(parseLamiCommand('วิภาเปลี่ยนเป็นสีขาว', cs, '2026-12-07').some(c => c.kind === 'model')).toBe(false)
+  })
+})
