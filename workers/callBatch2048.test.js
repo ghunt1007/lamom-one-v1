@@ -252,3 +252,13 @@ describe('english shorthand (v1.0.2066)', () => {
     expect(parseLineCommand('call me').type).toBe('none')
   })
 })
+
+describe('trailing emoji/punctuation (v1.0.2068)', () => {
+  it('ignored', () => {
+    expect(parseLineCommand('วิภาไม่รับสาย!!')).toMatchObject({ type: 'noanswer', q: 'วิภา' })
+    expect(parseLineCommand('นัดวิภาพรุ่งนี้ค่ะ 🙏')).toMatchObject({ type: 'plan', q: 'วิภา' })
+    expect(parseLineCommand('งาน 🙏').type).toBe('tasks')
+    expect(parseLineCommand('โทรแล้ว วิภา.')).toMatchObject({ type: 'touch', q: 'วิภา' })
+    expect(parseLineCommand('วิภาไม่รับสาย?').type).toBe('none')
+  })
+})
