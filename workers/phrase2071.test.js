@@ -18,3 +18,18 @@ import { isMonthQuestion } from '../src/utils/monthBrief.js'
 describe('v1.0.2071 LAMI ต้องขายอีกกี่คัน', () => {
   it('= สรุปเดือนนี้', () => { expect(isMonthQuestion('ต้องขายอีกกี่คัน')).toBe(true); expect(isMonthQuestion('ฉันต้องปิดอีกกี่คัน')).toBe(true) })
 })
+
+describe('v1.0.2072 เตือนตัวเองโทรหาลูกค้า = นัดติดตาม', () => {
+  it('รูปแบบต่างๆ', () => {
+    expect(parseLineCommand('พรุ่งนี้โทรหาวิภา')).toEqual({ type: 'plan', q: 'วิภา', when: 'พรุ่งนี้' })
+    expect(parseLineCommand('เตือนฉันโทรวิภาพรุ่งนี้ 10 โมง')).toEqual({ type: 'plan', q: 'วิภา', when: 'พรุ่งนี้', time: '10:00' })
+    expect(parseLineCommand('ต้องโทรตามวิภาเสาร์นี้ บ่าย 2')).toEqual({ type: 'plan', q: 'วิภา', when: 'เสาร์นี้', time: '14:00' })
+    expect(parseLineCommand('นัดโทรวิภาอีก 3 วัน')).toEqual({ type: 'plan', q: 'วิภา', when: '+3' })
+    expect(parseLineCommand('อย่าลืมโทรวิภา')).toEqual({ type: 'plan', q: 'วิภา', when: 'วันนี้' })
+  })
+  it('คำถาม/ผลโทร/คนในบ้าน ไม่นับ', () => {
+    expect(parseLineCommand('พรุ่งนี้ต้องโทรหาใคร').type).toBe('tomorrow')
+    expect(parseLineCommand('พรุ่งนี้โทรหาแม่').type).not.toBe('plan')
+    expect(parseLineCommand('โทรหาวิภาแล้ว').type).not.toBe('plan')
+  })
+})
