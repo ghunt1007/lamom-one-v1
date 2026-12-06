@@ -7,7 +7,7 @@ export function walkInPlan(w = {}, customers = []) {
   const phoneOk = digitsOnly(w.phone).length >= 9
   const model = w.interestedIn && w.interestedIn !== 'ยังไม่แน่ใจ' ? w.interestedIn : ''
   const staff = w.staff && w.staff !== 'ยังไม่ระบุ' ? w.staff : ''
-  const next = w.outcome === 'quotation' ? 'quote' : null
+  const next = w.outcome === 'quotation' ? 'quote' : w.outcome === 'test_drive' ? 'td' : null
   if (!phoneOk) return { lead: null, dup: null, next }
   const lead = buildQuickLead({ name: w.name, contact: w.phone, model, source: 'walk-in', hot: w.interest === 'hot', note: w.notes || '' }, { assignedTo: staff })
   const dup = findDuplicate(lead, customers)

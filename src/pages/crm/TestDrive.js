@@ -367,7 +367,7 @@ export default async function TestDrivePage(container) {
     }).catch(() => {})
   }
 
-  function openNewForm() {
+  function openNewForm(pre = null) {
     const today = todayBangkok()
     const { el, close } = openModal({
       title: '➕ นัดทดลองขับใหม่', size:'md',
@@ -390,6 +390,17 @@ export default async function TestDrivePage(container) {
       footer: `<button class="btn btn-secondary" id="nfc">ยกเลิก</button><button class="btn btn-primary" id="nfs">📅 นัดหมาย</button>`
     })
     el.querySelector('#nfc').addEventListener('click', close)
+    // (v1.0.1927) มาจากหน้า Walk-in (ลูกค้าอยู่ที่โชว์รูม) → ใส่ชื่อ/เบอร์/รุ่น/เซลส์ + เวลาตอนนี้ให้
+    if (pre) {
+      if (pre.name) el.querySelector('#nf-name').value = pre.name
+      if (pre.phone) el.querySelector('#nf-phone').value = pre.phone
+      const k = x => String(x || '').toLowerCase().replace(/\s+/g, '')
+      const opt = pre.model && [...el.querySelectorAll('#nf-vehicle option')].find(o => k(o.value).includes(k(pre.model)) || k(pre.model).includes(k(o.value)))
+      if (opt) el.querySelector('#nf-vehicle').value = opt.value
+      const st = pre.staff && [...el.querySelectorAll('#nf-staff option')].find(o => o.value === pre.staff)
+      if (st) el.querySelector('#nf-staff').value = st.value
+      if (pre.now) { const t = new Date(Date.now() + 7 * 3600e3); el.querySelector('#nf-time').value = t.toISOString().slice(11, 16) }
+    }
     el.querySelector('#nfs').addEventListener('click', async (e) => {
       const name = el.querySelector('#nf-name').value.trim()
       if (!name) return
@@ -411,6 +422,7 @@ export default async function TestDrivePage(container) {
           staff: el.querySelector('#nf-staff').value,
           status: 'scheduled', result: null, notes: '',
           km: 0, duration: 30,
+          ...(pre?.customerId ? { customerId: pre.customerId } : {}),
           companyId: myEffectiveCompanyId(),
         })
         showToast('📅 นัดทดลองขับแล้ว', 'success'); close()
@@ -421,7 +433,12 @@ export default async function TestDrivePage(container) {
 
   await loadData()
   // ?new=1 (คำสั่งจากช่องค้นหารวม) = เปิดฟอร์มเพิ่มใหม่ทันที
-  if (container.__routerGen === myGen && new URLSearchParams(window.location.search).get('new') === '1') { window.history.replaceState({}, '', window.location.pathname); openNewForm() }
+  if (container.__routerGen === myGen && new URLSearchParams(window.location.search).get('new') === '1') {
+    window.history.replaceState({}, '', window.location.pathname)
+    let pre = null
+    try { pre = JSON.parse(sessionStorage.getItem('lamom_td_prefill') || 'null'); sessionStorage.removeItem('lamom_td_prefill') } catch { pre = null }
+    openNewForm(pre)
+  }
   // (v1.0.1868) ?result=<id> (จากงานของฉันวันนี้) → เปิดฟอร์มบันทึกผลของคันนั้นทันที
   const qp = new URLSearchParams(window.location.search), resId = qp.get('result')
   // (v1.0.1882) &r=ผล &s=สถานะ &n=หมายเหตุ (จาก LAMI "ผลทดลองขับ วิภา สนใจมาก") → เลือกไว้ให้ในฟอร์ม
