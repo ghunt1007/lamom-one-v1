@@ -208,7 +208,8 @@ describe('LINE call result in one message (v1.0.2024)', () => {
     mock({ ...base, customers: cust, followups: [] })
     const r = await say('โทรแล้ววิภา')
     expect(r).toContain('บันทึกว่าติดต่อ วิภา ทดสอบ')
-    expect(calls.some(c => c.url.endsWith('/comm_logs'))).toBe(false)
+    expect(calls.find(c => c.url.endsWith('/comm_logs')).body.fields.note.stringValue).toContain('ติดต่อแล้ว')
+    expect(r).toContain('ครั้งหน้าพิมพ์ผลต่อท้ายได้')
   })
   it('ทักแล้ว วิภา ส่งรูปให้ → second word is note', async () => {
     mock({ ...base, customers: cust, followups: [] })
