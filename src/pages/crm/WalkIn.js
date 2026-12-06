@@ -13,6 +13,10 @@ import { callLink } from '../../utils/callLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { carOf } from '../../utils/carLabel.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
+import { walkInPlan, walkInQuotePrefill } from '../../utils/walkInLead.js'
+import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 
 const INTEREST_LEVEL = {
   hot:    { label: 'Hot', color: 'danger', icon: '🔥' },
@@ -126,7 +130,7 @@ export default async function WalkInPage(container) {
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(w.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(w.phone, w.name)} · ${escHtml(w.staff)} · ${timeAgo(w.visitTime)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 สนใจ: ${escHtml(w.interestedIn)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 สนใจ: ${escHtml(w.interestedIn)}${w.customerId ? ' · 👤 อยู่ในรายชื่อลูกค้าแล้ว' : ''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${il?.color}" style="font-size:0.62rem">${il?.icon} ${il?.label}</span>
@@ -151,7 +155,7 @@ export default async function WalkInPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="wi-name"></div>
-          <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="wi-phone"></div>
+          <div class="input-group"><label class="input-label">โทรศัพท์ <span style="font-weight:400;color:var(--text-muted)">(ใส่แล้วเข้ารายชื่อลูกค้า)</span></label><input class="input" id="wi-phone" inputmode="tel"></div>
           <div class="input-group"><label class="input-label">รุ่นที่สนใจ</label>
             <select class="input" id="wi-model">${modelChoices().map(m=>`<option>${escHtml(m)}</option>`).join('')}</select>
           </div>
@@ -172,18 +176,33 @@ export default async function WalkInPage(container) {
       async onConfirm() {
         const name = document.getElementById('wi-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
+        const w = {
+          name,
+          phone: document.getElementById('wi-phone')?.value||'',
+          interestedIn: document.getElementById('wi-model')?.value||'ยังไม่แน่ใจ',
+          interest: document.getElementById('wi-interest')?.value||'warm',
+          staff: document.getElementById('wi-staff')?.value||'',
+          outcome: document.getElementById('wi-outcome')?.value||'leave',
+          visitTime: new Date().toISOString(),
+          notes: document.getElementById('wi-notes')?.value||''
+        }
         try {
-          await createDoc('walk_ins', {
-            name,
-            phone: document.getElementById('wi-phone')?.value||'',
-            interestedIn: document.getElementById('wi-model')?.value||'ยังไม่แน่ใจ',
-            interest: document.getElementById('wi-interest')?.value||'warm',
-            staff: document.getElementById('wi-staff')?.value||'',
-            outcome: document.getElementById('wi-outcome')?.value||'leave',
-            visitTime: new Date().toISOString(),
-            notes: document.getElementById('wi-notes')?.value||''
-          })
-          showToast('✅ บันทึกลูกค้า Walk-In แล้ว!', 'success')
+          // (v1.0.1926) มีเบอร์ → เข้าระบบลูกค้า (Lead + นัดติดตาม) หรือผูกกับลูกค้าเดิม ไม่ให้หลุดจากการตามต่อ
+          let customers = []
+          if (w.phone) { try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] } }
+          const plan = walkInPlan(w, customers)
+          let customerId = plan.dup?.id || '', fu = 0
+          if (plan.lead) {
+            const doc = { ...plan.lead, stageChangedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() }
+            try { customerId = await createDoc('customers', doc); fu = await scheduleLeadFollowups(doc, customerId) } catch { customerId = '' }
+          }
+          await createDoc('walk_ins', { ...w, ...(customerId ? { customerId } : {}), companyId: myEffectiveCompanyId() })
+          showToast(plan.lead && customerId ? `✅ บันทึกแล้ว · เพิ่ม ${name} ในรายชื่อลูกค้า${fu ? ` + นัดติดตาม ${fu} ครั้ง` : ''}` : plan.dup ? `✅ บันทึกแล้ว · ผูกกับลูกค้าเดิม ${[plan.dup.firstName, plan.dup.lastName].filter(Boolean).join(' ')}` : '✅ บันทึกลูกค้า Walk-In แล้ว!', 'success')
+          if (plan.next === 'quote') {
+            try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(walkInQuotePrefill(w, plan.dup, customerId))) } catch { /* เปิดฟอร์มเปล่า */ }
+            setTimeout(() => navigate('/crm/quotation'), 0)
+            return
+          }
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
