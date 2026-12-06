@@ -868,21 +868,7 @@ async function handleLineWebhook(request, env, cors) {
         if (!cmd.q || !cmd.reason) reply = '⚠️ พิมพ์แบบนี้ครับ: เสียดีล 0812345678 ราคา\n(เหตุผลเช่น ราคา / ซื้อคู่แข่ง / ไฟแนนซ์ไม่ผ่าน / ยังไม่พร้อม / ติดต่อไม่ได้)'
         else {
           try {
-            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'stage', 'isLost', 'deleted'])
-            const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
-            const t = pickTouchTarget(mine, cmd.q)
-            if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"เสียดีล 0812345678 ราคา"')
-            else if (t.customer.isLost) reply = `ℹ️ ${custFullName(t.customer)} เป็นเสียดีลอยู่แล้วครับ`
-            else if (!['lead', 'pp'].includes(t.customer.stage)) reply = `⚠️ ${custFullName(t.customer)} จองแล้ว/ส่งมอบแล้ว — ถ้าลูกค้าถอนจอง ให้ทำในหน้าใบจองของแอปครับ`
-            else {
-              const { query, body } = customerLostPatch(cmd.reason, new Date().toISOString())
-              const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(t.customer.id)}?${query}`, {
-                method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-              }).catch(() => null)
-              reply = res?.ok ? `⬛ บันทึก ${custFullName(t.customer)} เป็นเสียดีลแล้ว (${cmd.reason})\nถ้าลูกค้ากลับมา กด "ยกเลิกเสียดีล" ในหน้าลูกค้าได้ครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-              // (v1.0.1982) ปิดใบเสนอที่ยังเปิดอยู่ของลูกค้าคนนี้ด้วย (เหตุผลเดียวกัน) — หน้าใบเสนอ/ยอดปิดได้ ตรงกับความจริง
-              if (res?.ok) { const n = await closeOpenQuotesForLost(env, accessToken, t.customer, cmd.reason).catch(() => 0); if (n) reply += `\n📄 ปิดใบเสนอราคาที่ค้างอยู่ให้ด้วย ${n} ใบ` }
-            }
+            reply = await lineMarkLost(env, accessToken, cmd, isOwner ? '' : me?.name)
           } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
         }
       } else otherMessage = true
@@ -4215,6 +4201,26 @@ export async function lineNoAnswer(env, accessToken, c, staff) {
   return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ${fu?.ok ? `\n📅 นัดโทรใหม่พรุ่งนี้ ${formatThaiDate(due)} ให้แล้ว` : ''}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน`
 }
 
+// (v1.0.2035) เสียดีลจาก LINE (ใช้ทั้ง "เสียดีล X เหตุผล" และ "วิภาไม่สนใจแล้ว" ที่ไม่มีใบเสนอค้าง)
+export async function lineMarkLost(env, accessToken, cmd, myName) {
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'stage', 'isLost', 'deleted'])
+  const mine = !myName ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName))
+  const t = pickTouchTarget(mine, cmd.q)
+  if (!t.customer) return t.reply.replace('"โทรแล้ว 0812345678"', '"เสียดีล 0812345678 ราคา"')
+  if (t.customer.isLost) return `ℹ️ ${custFullName(t.customer)} เป็นเสียดีลอยู่แล้วครับ`
+  if (!['lead', 'pp'].includes(t.customer.stage)) return `⚠️ ${custFullName(t.customer)} จองแล้ว/ส่งมอบแล้ว — ถ้าลูกค้าถอนจอง ให้ทำในหน้าใบจองของแอปครับ`
+  {
+    const { query, body } = customerLostPatch(cmd.reason, new Date().toISOString())
+    const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(t.customer.id)}?${query}`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }).catch(() => null)
+    let reply = res?.ok ? `⬛ บันทึก ${custFullName(t.customer)} เป็นเสียดีลแล้ว (${cmd.reason})\nถ้าลูกค้ากลับมา กด "ยกเลิกเสียดีล" ในหน้าลูกค้าได้ครับ` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+    // (v1.0.1982) ปิดใบเสนอที่ยังเปิดอยู่ของลูกค้าคนนี้ด้วย (เหตุผลเดียวกัน) — หน้าใบเสนอ/ยอดปิดได้ ตรงกับความจริง
+    if (res?.ok) { const n = await closeOpenQuotesForLost(env, accessToken, t.customer, cmd.reason).catch(() => 0); if (n) reply += `\n📄 ปิดใบเสนอราคาที่ค้างอยู่ให้ด้วย ${n} ใบ` }
+    return reply
+  }
+}
+
 export async function closeOpenQuotesForLost(env, accessToken, customer, reason) {
   const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
   const cp = ph(customer.phone)
@@ -4250,6 +4256,8 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
       const all = mine.filter(r => r && !r.deleted && ((qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk))))
       if (all.length && new Set(all.map(r => String(r.customerName || '').trim())).size === 1) return `${quoteStatusLine(all)}\nℹ️ ไม่มีใบที่ยังเปิดอยู่ — ออกใบใหม่พิมพ์: ออกใบเสนอ ${String(all[0].customerName || cmd.q).trim().split(/\s+/)[0]} <รุ่น>`
     }
+    // (v1.0.2035) "วิภาไม่สนใจแล้ว" / "วิภาไม่เอาแล้ว" ไม่มีใบเสนอค้าง = เสียดีลเลย (เหมือน LAMI) · ไม่ใช่ลูกค้าของเรา/หลายคน = ข้อความเดิม
+    if (cmd.nameFirst && cmd.act === 'reject') { const lost = await lineMarkLost(env, accessToken, { q: cmd.q, reason: cmd.note || 'ไม่สนใจแล้ว' }, myName).catch(() => ''); if (lost && !/^🔍/.test(lost)) return lost }
     return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}${cmd.nameFirst ? (cmd.booked ? `\n📌 ใบจองคีย์ใน Google Sheet ตามปกติ ระบบจะซิงก์เข้าแอปเอง (จดไว้ก่อนได้: จด ${cmd.q} โอนจองแล้ว)` : cmd.act === 'reject' ? `\nℹ️ ถ้าลูกค้ายังไม่มีใบเสนอและไม่ซื้อแล้ว พิมพ์: เสียดีล ${cmd.q} <เหตุผล>` : `\nℹ️ ถ้ายังไม่มีใบเสนอ พิมพ์: จด ${cmd.q} <ข้อความ>`) : ''}`
   }
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
