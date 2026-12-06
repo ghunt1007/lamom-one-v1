@@ -196,3 +196,21 @@ describe('follow-up done phrasing (v1.0.2059)', () => {
     expect(parseLineCommand('ตามเรื่องไฟแนนซ์แล้ว').type).not.toBe('find')
   })
 })
+
+describe('call result books test drive (v1.0.2061)', () => {
+  it('one message: log + TD', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), assignedTo: S('เอ'), interestedModel: S('S07') }]] })
+    const r = await say('โทรแล้ว วิภา สนใจ S07 ทดลองขับพรุ่งนี้ 10 โมง', 'SELLER')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/comm_logs'))).toBe(true)
+    const td = calls.find(c => c.method === 'POST' && c.url.endsWith('/test_drives'))
+    expect(td.body.fields.time.stringValue).toBe('10:00')
+    expect(r).toContain('✅ บันทึกผลโทร วิภา ทดสอบ')
+    expect(r).toContain('🚙 นัดทดลองขับแล้ว: วิภา ทดสอบ')
+    expect(r).not.toContain('ยังไม่มีนัดครั้งถัดไป')
+  })
+  it('no date → no TD', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), phone: S('0811111111'), assignedTo: S('เอ') }]] })
+    await say('โทรแล้ว วิภา อยากทดลองขับ', 'SELLER')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/test_drives'))).toBe(false)
+  })
+})
