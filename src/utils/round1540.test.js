@@ -181,3 +181,11 @@ describe('ใบจองที่ยังไม่มีเซลส์/วั
     expect(parseOpsSpec('ใบจองที่ยังไม่มีเซลส์')).toBeNull()
   })
 })
+
+describe('expense summary phrasings (v1.0.1874)', () => {
+  it('routes to expense', () => {
+    expect(parseOpsSpec('สรุปเบิกเดือนนี้')).toEqual({ kind: 'expense', prev: false })
+    expect(parseOpsSpec('ยอดเบิกเดือนที่แล้ว')).toEqual({ kind: 'expense', prev: true })
+    expect(parseOpsSpec('เบิกเดือนนี้เท่าไหร่')).toEqual({ kind: 'expense', prev: false })
+  })
+})

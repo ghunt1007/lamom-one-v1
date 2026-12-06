@@ -1866,6 +1866,8 @@ export function parseLineCommand(text) {
   if (t.length <= 60 && isIncomeQuestion(t) && wantsPrevMonth(t)) return { type: 'incomemonth', ym: prevMonthEnd(todayBangkok()).slice(0, 7), q: t }
   if (t.length <= 60 && isPrevMonthQuestion(t) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ|ถอน/.test(t)) return { type: 'monthpast', end: prevMonthEnd(todayBangkok()), q: t, prev: true }
   if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
+  // (v1.0.1874) "สรุปเบิกเดือนนี้" เคยตกเป็นยอดขายของฉัน → ค่าใช้จ่าย/เบิก (เจ้าของ)
+  if (t.length <= 60 && /เบิก/.test(t) && !/ขอ/.test(t)) { let o = null; try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null } if (o?.kind === 'expense') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   if (t.length <= 60 && currentMonthAsk(t, todayBangkok()) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ/.test(t)) return { type: 'mystats' } // (v1.0.1674) "ยอดพฤศจิกายน"
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้
   if (t.length <= 60) {
