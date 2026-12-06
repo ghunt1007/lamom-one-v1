@@ -78,3 +78,16 @@ describe('phrasing v1.0.2049', () => {
     expect(parseLineCommand('วิภามาเซ็นสัญญาแล้ว')).toMatchObject({ type: 'apptarrive', q: 'วิภา' })
   })
 })
+
+describe('phrasing v1.0.2050', () => {
+  it('customer questions → find card', () => {
+    for (const t of ['วิภาสนใจรุ่นอะไร', 'วิภานัดวันไหน', 'นัดวิภาวันไหน', 'วิภามีนัดไหม', 'วิภาใครดูแล', 'วิภาเป็นลูกค้าใคร', 'วิภาโทรล่าสุดเมื่อไหร่']) expect(parseLineCommand(t)).toEqual({ type: 'find', q: 'วิภา' })
+    for (const t of ['ลูกค้าสนใจรุ่นอะไร', 'นัดวันไหน', 'ส่งมอบวันไหน', 'มีนัดไหม']) expect(parseLineCommand(t).type).not.toBe('find')
+  })
+  it('walk-in lead + ลบนัด', () => {
+    expect(parseLineCommand('walk in วิภา 0812345678 สนใจ S07').type).toBe('addlead')
+    expect(parseLineCommand('ลูกค้าโทรเข้า สมชาย 0899999999 ถามราคา S05').type).toBe('addlead')
+    expect(parseLineCommand('walk in วันนี้').type).not.toBe('addlead')
+    expect(parseLineCommand('ลบนัดวิภา')).toMatchObject({ type: 'apptchange', act: 'cancel', q: 'วิภา' })
+  })
+})
