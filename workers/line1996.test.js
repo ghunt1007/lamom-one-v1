@@ -166,3 +166,16 @@ describe('interest verbs (v1.0.2033)', async () => {
     expect(parseInterest('วิภาอยากได้รถไฟฟ้า')).toBeNull()
   })
 })
+
+describe('dueFromStory / splitNameFirst (v1.0.2034)', async () => {
+  const { dueFromStory, splitNameFirst } = await import('./daily-report.js')
+  it('works', () => {
+    expect(dueFromStory('ขอเวลาคิด 3 วัน', '2026-12-07')).toBe('2026-12-10')
+    expect(dueFromStory('จะมาจองเสาร์นี้', '2026-12-07')).toBe('2026-12-12')
+    expect(dueFromStory('รอเงินเดือน', '2026-12-07')).toBeNull()
+    const cs = [{ id: 'a', firstName: 'วิภา', lastName: 'ทดสอบ' }, { id: 'b', firstName: 'ดี' }]
+    expect(splitNameFirst('วิภา ทดสอบ ขอคุยกับแฟนก่อน', cs)).toMatchObject({ rest: 'ขอคุยกับแฟนก่อน' })
+    expect(splitNameFirst('ดีครับวันนี้', cs)).toBeNull()
+    expect(splitNameFirst('วิภาครับ', cs)).toBeNull()
+  })
+})

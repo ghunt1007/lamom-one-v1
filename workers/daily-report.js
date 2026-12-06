@@ -1729,6 +1729,7 @@ async function handleLineWebhook(request, env, cors) {
         // (v1.0.2006) พิมพ์ชื่อลูกค้าเฉยๆ "วิภา" / "คุณสมชาย ใจดี" → ถ้าตรงลูกค้าของตัวเอง ตอบเหมือน "หา วิภา"
         const bare = await lineBareNameFind(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => '')
         if (bare) reply = bare
+        else if ((reply = await lineNameNote(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '', userId === owner ? 'เจ้าของ' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => ''))) { /* (v1.0.2034) ชื่อ + เรื่องเล่า = จดโน้ต */ }
         else {
           reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
           if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
@@ -4132,6 +4133,68 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
     lines.push(ok ? `📅 นัดครั้งถัดไป ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''}` : '⚠️ ลงนัดถัดไปไม่สำเร็จ — พิมพ์: นัด' + first + ' ' + cmd.when)
   } else if (cmd.when) lines.push(`⚠️ อ่านวันนัด "${cmd.when}" ไม่ออก — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
   else if (!fus.some(f => String(f.dueDate).slice(0, 10) > today)) lines.push(`💡 ยังไม่มีนัดครั้งถัดไป — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
+  return lines.join('\n')
+}
+
+// (v1.0.2034) เซลส์พิมพ์ "ชื่อลูกค้า + เรื่องเล่า" ที่ระบบไม่รู้จัก เช่น "วิภาจะโอนจองพรุ่งนี้" / "วิภาขอเวลาคิด 3 วัน" / "วิภารอเงินเดือน"
+// → จดโน้ตที่ลูกค้าคนนั้น (customer_notes) + มีวันในข้อความ = นัดติดตามวันนั้น (เลื่อนนัดที่ค้างอยู่ถ้ามี) · ชื่อต้องตรงลูกค้าของคนพิมพ์คนเดียว
+export function splitNameFirst(text, customers) {
+  const raw = String(text || '').trim().replace(/^คุณ\s*/, '')
+  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|[?？]/.test(raw)) return null
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const kr = k(raw)
+  let best = null
+  for (const c of customers || []) {
+    if (!c || c.deleted || c.isLost) continue
+    for (const n of [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname]) {
+      const kn = k(n)
+      if (kn.length >= 3 && kr.startsWith(kn) && kr.length - kn.length >= 4 && (!best || kn.length > best.len)) best = { c, len: kn.length, kn }
+    }
+  }
+  if (!best) return null
+  const same = (customers || []).filter(c => c && !c.deleted && !c.isLost && [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname].some(n => k(n) === best.kn))
+  // ตัดชื่อออกจากข้อความเดิม (เว้นวรรคได้)
+  let i = 0, used = 0
+  while (i < raw.length && used < best.len) { if (!/\s/.test(raw[i])) used++; i++ }
+  const rest = raw.slice(i).trim()
+  if (rest.length < 3 || /^(?:ครับ|ค่ะ|คะ|นะ|จ้า|ๆ)/.test(rest)) return null
+  return { c: best.c, rest, many: same.length > 1 ? same.length : 0 }
+}
+export function dueFromStory(rest, today) {
+  const n = String(rest).match(/(?:อีก|ขอเวลา(?:คิด)?|คิด)\s*(\d{1,2})\s*วัน/)
+  if (n) { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n[1])); return d.toISOString().slice(0, 10) }
+  const w = String(rest).match(/(พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)|สัปดาห์หน้า|อาทิตย์หน้า|สิ้นเดือน|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/)
+  return w ? parseThaiDue(w[1].replace(/^วัน/, ''), today) : null
+}
+export async function lineNameNote(env, accessToken, text, myName, staff) {
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+  const mine = myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (customers || [])
+  const hit = splitNameFirst(text, mine)
+  if (!hit) return ''
+  const { c, rest } = hit
+  const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
+  if (hit.many) return `🔍 ชื่อ "${first}" มี ${hit.many} คน — จดให้ถูกคนพิมพ์เบอร์: จด 0812345678 ${rest}`
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const now = new Date().toISOString(), today = todayBangkok()
+  const s = v => ({ stringValue: String(v ?? '') })
+  const name = custFullName(c)
+  const res = await fetch(`${base}/customer_notes`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(rest.slice(0, 300)), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ จดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const lines = [`📝 จดไว้ที่ ${name} แล้วครับ: ${rest.slice(0, 120)}`]
+  const due = dueFromStory(rest, today)
+  if (due && due >= today) {
+    const time = extractThaiTime(rest.replace(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/g, ' '))?.time || ''
+    const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted'], ['status', 'pending']).catch(() => []) || [])
+      .filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
+    const later = fus.find(f => String(f.dueDate).slice(0, 10) >= today)
+    const fNote = s(`ตามผล: ${rest.slice(0, 180)}`)
+    let ok
+    if (later) ok = !!(await fetch(`${base}/followups/${encodeURIComponent(later.id)}?updateMask.fieldPaths=dueDate&updateMask.fieldPaths=note&updateMask.fieldPaths=updatedAt${time ? '&updateMask.fieldPaths=time' : ''}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { dueDate: s(due), note: fNote, updatedAt: { timestampValue: now }, ...(time ? { time: s(time) } : {}) } }) }).catch(() => null))?.ok
+    else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: fNote } }) }).catch(() => null))?.ok
+    if (ok) lines.push(`📅 นัดติดตาม ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''} ให้แล้ว`)
+  }
+  lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   return lines.join('\n')
 }
 
