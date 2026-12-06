@@ -80,7 +80,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, AGREED_NOT_BOOKED } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1760,7 +1760,7 @@ export function parseLineCommand(text) {
     // (v1.0.1941) "ใบจองรอไฟแนนซ์ / ใครรอผลไฟแนนซ์" → คิวไฟแนนซ์ (เหมือน "ใครรอไฟแนนซ์" · เดิมไม่มีคำตอบ)
     if (t.length <= 40 && /^(?:มี)?(?:ใบจอง|ใคร|ลูกค้า|คัน)?(?:ไหน|ที่)?(?:ยัง)?(?:รอ|ค้าง)(?:ผล)?ไฟแนน(?:ซ์|ท์)(?:อยู่)?(?:กี่ใบ|กี่คัน|กี่ราย|ใครบ้าง|บ้าง|อะไรบ้าง)?$/.test(z)) return { type: 'finwait' }
     // (v1.0.1941) "ตกลงแล้วยังไม่จอง" → ใบเสนอที่ลูกค้าตกลงแล้วแต่ยังไม่ทำใบจอง
-    if (AGREED_NOT_BOOKED.test(z)) return { type: 'quote', spec: { focus: 'book' }, q: t }
+    { const qs = t.length <= 40 ? quoteShortAsk(z) : null; if (qs) return { type: 'quote', spec: qs, q: t } }
     if (/^ใคร(?:ยัง)?ไม่ได้รับเรื่อง(?:บ้าง)?$/.test(z)) return { type: 'ccstat', what: 'ccday' }
   }
   if (t.length <= 40 && /^(?:มี)?(?:อะไร|เรื่อง|งาน)?(?:ที่)?(?:รอ|ค้าง)(?:การ)?อนุมัติ(?:อะไร|บ้าง|ไหม|มั้ย|กี่เรื่อง|กี่รายการ|อยู่)*(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'discpending', all: true }

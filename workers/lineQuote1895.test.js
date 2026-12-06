@@ -214,3 +214,11 @@ describe('ใบเสนอ <ชื่อ> ที่ปิดไปแล้ว
     expect(r).toContain('ออกใบเสนอ วิภา <รุ่น>')
   })
 })
+
+describe('v1.0.1976 LINE short quote asks', () => {
+  it('routes', () => {
+    expect(parseLineCommand('ลูกค้าคนไหนตกลงแล้ว')).toMatchObject({ type: 'quote', spec: { focus: 'book' } })
+    expect(parseLineCommand('ใครยังคิดอยู่บ้างครับ')).toMatchObject({ type: 'quote', spec: { focus: 'waiting' } })
+    expect(parseLineCommand('ตกลงแล้วยังไม่จอง')).toMatchObject({ type: 'quote', spec: { focus: 'book' } })
+  })
+})

@@ -20,11 +20,17 @@ export function maybeQuoteQuestion(q) {
 export const AGREED_NOT_BOOKED = /^(?:มี)?(?:ลูกค้า|ใคร)?(?:ที่|คนไหน)?(?:ตกลง|ยอมรับ)(?:ใบเสนอ(?:ราคา)?)?แล้ว(?:แต่)?ยังไม่(?:ได้)?(?:ทำ(?:ใบ)?)?จอง/
 // (v1.0.1971) "ลูกค้าคนไหนตกลงแล้ว / ใครตกลงแล้วบ้าง" (ไม่มีคำว่าใบเสนอ) = ใบที่ลูกค้าตกลงแล้ว
 export const AGREED_WHO = /^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน|ไหน)?(?:ตกลง|ยอมรับ)(?:ใบเสนอ(?:ราคา)?)?แล้ว(?:บ้าง)?(?:ไหม|มั้ย)?$/
-export function parseQuoteSpec(q) {
+// (v1.0.1976) คำถามสั้นที่ไม่มีคำว่าใบเสนอ แต่หมายถึงใบเสนอ — ใช้ร่วมกันทั้ง LAMI และ LINE
+export function quoteShortAsk(q) {
   const flat = String(q || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
   if (AGREED_NOT_BOOKED.test(flat) || AGREED_WHO.test(flat)) return { focus: 'book' }
   // (v1.0.1972) "ใครยังคิดอยู่บ้าง / ลูกค้าที่ขอคิดดูก่อน" = ใบที่ส่งแล้วรอคำตอบ
   if (/^(?:มี)?(?:ลูกค้า|ใคร)(?:ที่|คนไหน)?(?:ยัง|ขอ)คิด(?:อยู่|ดู)?(?:ก่อน)?(?:บ้าง)?(?:ไหม|มั้ย)?$/.test(flat)) return { focus: 'waiting' }
+  return null
+}
+export function parseQuoteSpec(q) {
+  const short = quoteShortAsk(q)
+  if (short) return short
   if (!maybeQuoteQuestion(q)) return null
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
