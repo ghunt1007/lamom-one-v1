@@ -417,7 +417,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const qr = await import('./quoteResultCmd.js')
     const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
     const lbl = q => `${q.customerName || 'ลูกค้า'}${q.vehicleLabel ? ` · ${String(q.vehicleLabel).trim()}` : ''}`
-    const ACT = { accept: '✓ ลูกค้ายอมรับ', reject: '✗ ลูกค้าไม่เอา', extend: '⏳ ต่ออายุ 30 วัน', sent: '📄 เปิดใบ', show: '📄 เปิดใบ' }
+    const ACT = { accept: '✓ ลูกค้ายอมรับ', reject: '✗ ลูกค้าไม่เอา', extend: '⏳ ต่ออายุ 30 วัน', sent: '📄 เปิดใบ', show: '📄 เปิดใบ', think: '📞 ไปหน้าติดตามลูกค้า' }
     if (!hits.length) res = { n: 0, text: `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${spec.q}"` }
     else if (new Set(hits.map(q => String(q.customerName || '').trim())).size > 1) res = { n: hits.length, text: ['พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)', ...hits.slice(0, 5).map(q => '• ' + lbl(q))].join('\n') }
     else {
@@ -425,6 +425,8 @@ export async function loadOpsAnswer(q, customersPromise) {
       if (spec.act === 'show') {
         const { quoteText } = await import('./quoteText.js')
         res = { n: 1, text: `💬 ข้อความใบเสนอราคา ${lbl(q)} (คัดลอกส่งลูกค้าได้)\n\n${quoteText(q, (Array.isArray(q.accessories) ? q.accessories : []).filter(a => a && typeof a === 'object'))}`, go: { path: '/crm/quotation?open=' + encodeURIComponent(q.id), label: ACT.show } }
+      } else if (spec.act === 'think') {
+        res = { n: 1, text: `🤔 ${lbl(q)}\nลูกค้ายังคิดอยู่ — เลื่อนนัดโทรถามผลไป ${spec.days || 3} วันได้ที่หน้าติดตามลูกค้า (ปุ่ม 📅 เลื่อน)\nหรือพิมพ์ใน LINE: ใบเสนอ ${String(q.customerName || spec.q).split(' ')[0]} ยังคิดอยู่ ระบบเลื่อนนัดให้เอง`, go: { path: '/crm/followup', label: ACT.think } }
       } else {
       const qs = new URLSearchParams({ open: q.id, ...(spec.act !== 'sent' ? { act: spec.act } : {}), ...(spec.reason ? { r: spec.reason } : {}), ...(spec.note ? { n: spec.note } : {}) })
       res = { n: 1, text: `📄 ${lbl(q)}\n${ACT[spec.act]}${spec.reason ? ` · เหตุผล: ${spec.reason}` : ''}\nกดปุ่มด้านล่าง — ระบบเปิดใบนั้นและเลือกให้แล้ว${spec.act === 'reject' ? ' (กดยืนยันอีกครั้ง)' : ''}`, go: { path: '/crm/quotation?' + qs.toString(), label: ACT[spec.act] } }

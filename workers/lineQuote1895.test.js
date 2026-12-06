@@ -122,3 +122,32 @@ describe('rejectNextStep (v1.0.1934)', () => {
     expect(rejectNextStep('อื่นๆ', 'วิภา')).toBe('')
   })
 })
+
+import { thinkDays } from '../src/utils/quoteResultCmd.js'
+describe('ใบเสนอ <ชื่อ> ยังคิดอยู่ (v1.0.1948)', () => {
+  it('parses days', () => {
+    expect(parseQuoteResult('ใบเสนอ วิภา ยังคิดอยู่')).toMatchObject({ act: 'think', q: 'วิภา', days: 3 })
+    expect(parseQuoteResult('ใบเสนอ วิภา ขอคิดก่อน 7วัน').days).toBe(7)
+    expect(thinkDays('อาทิตย์หน้า')).toBe(7)
+    expect(thinkDays('2 สัปดาห์')).toBe(14)
+    expect(thinkDays('พรุ่งนี้')).toBe(1)
+    expect(thinkDays('99 วัน')).toBe(30)
+  })
+  it('moves the existing quote follow-up', async () => {
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), createdDate: S('2026-12-01') }]], followups: [['f1', { sourceQuotationId: S('q1'), status: S('pending') }]] })
+    const r = await say('ใบเสนอ วิภา ยังคิดอยู่ รอคุยกับแฟน', 'SELLER')
+    expect(r).toContain('🤔 รับทราบ ลูกค้ายังคิดอยู่')
+    expect(r).toContain('เลื่อนนัดโทรถามผลเป็น')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/followups/f1'))
+    expect(p.body.fields.dueDate.stringValue).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(p.body.fields.note.stringValue).toContain('รอคุยกับแฟน')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/quotations/'))).toBe(false)
+  })
+  it('creates a follow-up when none', async () => {
+    mock({ quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), createdDate: S('2026-12-01') }]] })
+    const r = await say('ใบเสนอ วิภา ยังคิดอยู่ 7วัน', 'SELLER')
+    expect(r).toContain('📞 นัดโทรถามผลเป็น')
+    const f = calls.find(c => c.method === 'POST' && c.url.endsWith('/followups'))
+    expect(f.body.fields.sourceQuotationId.stringValue).toBe('q1')
+  })
+})
