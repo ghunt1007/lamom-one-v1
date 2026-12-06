@@ -54,6 +54,7 @@ import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFro
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
+import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
@@ -671,6 +672,14 @@ async function handleLineWebhook(request, env, cors) {
             reply = res?.ok ? `📝 จดไว้ที่ ${rec.customer} แล้ว: "${rec.text.length > 80 ? rec.text.slice(0, 80) + '…' : rec.text}"\nดูในไทม์ไลน์ลูกค้า · ค้นทีหลังได้ เช่น ถาม LAMI "ลูกค้าที่จดไว้ว่า…"` : '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ'
           }
         } catch { reply = '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'apptarrive') {
+      // (v1.0.1869) ลูกค้ามาถึง/ไม่มาตามนัดโชว์รูม — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineApptArrive(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า นัดหมายโชว์รูม' }
       } else otherMessage = true
     } else if (cmd.type === 'tdresult') {
       // (v1.0.1864) บันทึกผลทดลองขับ 0–7 วันที่แล้ว — เซลส์: ของตัวเอง · เจ้าของ: ทุกคัน
@@ -1711,6 +1720,8 @@ export function parseLineCommand(text) {
   if (f && f[1].trim().length >= 2) return { type: 'find', q: f[1].trim().slice(0, 40) }
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
+  // (v1.0.1869) นัดโชว์รูมวันนี้: "มาแล้ว สมชาย" / "ไม่มา สมชาย"
+  { const a = parseApptArrive(t); if (a) return { type: 'apptarrive', ...a } }
   // (v1.0.1864) บันทึกผลทดลองขับ: "ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง"
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
@@ -3450,6 +3461,7 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย มะรืน 15:00 / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูมที่ยังไม่ถึง',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ',
+  '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดโชว์รูมมาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
   '• ลีดใหม่ สมชาย 0812345678 S07 — 🧲 เพิ่มลูกค้าเองจาก LINE (นัดติดตามให้ 3 ครั้ง · เบอร์ซ้ำจะบอกผู้ดูแลเดิม)',
   '• คำขอของฉัน — 📨 ดูทุกเรื่องที่ขอไป (ลา/OT/เบิก/ส่วนลด) ว่าอนุมัติหรือยัง',
@@ -3535,6 +3547,64 @@ export function pickNoteTarget(customers, words = []) {
     if (n === 2 || words.length <= 2) return { reply: [`พบ ${list.length || 'หลาย'} ราย — ใส่เบอร์แทนชื่อ เช่น "จด 0812345678 ${words.slice(1).join(' ').slice(0, 20)}"`, ...list.slice(0, 5).map(c => `• ${custFullName(c)} · 📱 ${c.phone || '-'}`)].join('\n') }
   }
   return { reply: 'พิมพ์แบบนี้: จด สมชาย ชอบสีขาว รอโบนัส' }
+}
+// (v1.0.1869) "มาแล้ว <ลูกค้า>" / "ลูกค้ามาถึงแล้ว <ลูกค้า>" / "ไม่มา <ลูกค้า>" → { act: 'arrived'|'noshow', q }
+// คำถาม ("ลูกค้าไม่มาตามนัด สัปดาห์นี้ มีใครบ้าง") ไม่ใช่คำสั่ง
+export function parseApptArrive(t = '') {
+  const m = String(t).trim().match(/^(?:ลูกค้า)?(มา(?:ถึง)?แล้ว|ไม่มา(?:ตามนัด)?)\s+(.+)$/)
+  if (!m) return null
+  const q = m[2].replace(/^คุณ\s*/, '').trim()
+  if (q.length < 2 || q.length > 40 || /ใคร|กี่|บ้าง|ไหม|มั้ย|สัปดาห์|อาทิตย์|เดือน|วันนี้|เมื่อวาน|ทำไม|\?/.test(q)) return null
+  return { act: /^ไม่มา/.test(m[1]) ? 'noshow' : 'arrived', q }
+}
+// นัดโชว์รูมที่ยังเปิดอยู่ของลูกค้าคนนั้น: มาแล้ว = วันนี้ · ไม่มา = วันนี้หรือเมื่อวาน
+export function pickOpenShowAppt(rows = [], q = '', today = '', act = 'arrived') {
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const qd = String(q).replace(/\D/g, ''), qk = k(q)
+  const from = act === 'noshow' ? new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10) : today
+  return rows.filter(r => r && !r.deleted && ['scheduled', 'confirmed', '', undefined].includes(r.status))
+    .filter(r => { const d = String(r.date || '').slice(0, 10); return d >= from && d <= today })
+    .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.custName || r.customerName).includes(qk)))
+    .sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`))
+}
+export async function lineApptArrive(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  const rows = await runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'custName', 'customerName', 'phone', 'salesperson', 'purpose', 'interestedIn', 'companyId', 'noshowFollowupAt', 'deleted']).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const hits = pickOpenShowAppt(mine, cmd.q, today, cmd.act)
+  const name = r => r.custName || r.customerName || '-'
+  const label = r => `🏬 ${name(r)} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}${r.purpose ? ` · ${r.purpose}` : ''}`
+  if (!hits.length) return `🔍 ไม่พบนัดโชว์รูม${cmd.act === 'noshow' ? 'วันนี้/เมื่อวาน' : 'วันนี้'}ของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}\nℹ️ ทดลองขับใช้: ผลทดลองขับ ${cmd.q} ${cmd.act === 'noshow' ? 'ไม่มา' : 'สนใจมาก'}`
+  if (hits.length > 1) return [`พบ ${hits.length} นัด — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
+  const r = hits[0]
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const patch = async (col, id, fields) => {
+    const q = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
+    const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    return !!res?.ok
+  }
+  const now = new Date().toISOString()
+  // ลูกค้าในรายชื่อ (เบอร์ตรง 9 หลักท้าย) — มาแล้ว = บันทึกว่าติดต่อวันนี้ · ไม่มา = ผูกนัดโทรกับลูกค้าคนนั้น
+  let cust = null
+  const ph = String(r.phone || '').replace(/\D/g, '').slice(-9)
+  if (ph.length === 9) {
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['phone', 'firstName', 'deleted', 'firstContactAt']).catch(() => [])
+    cust = (cs || []).find(c => !c.deleted && String(c.phone || '').replace(/\D/g, '').endsWith(ph)) || null
+  }
+  if (cmd.act === 'arrived') {
+    if (!await patch('appointments', r.id, { status: 'arrived', arrivedAt: now, arrivedVia: 'line' })) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+    let touched = false
+    if (cust) touched = await patch('customers', cust.id, cust.firstContactAt ? { lastContactAt: now } : { lastContactAt: now, firstContactAt: now })
+    return `🏪 บันทึกแล้ว: ${name(r)} มาถึงโชว์รูม${r.time ? ` (นัด ${r.time})` : ''}${touched ? '\n✅ อัปเดตว่าติดต่อลูกค้าวันนี้แล้ว' : !cust ? `\n🧲 ยังไม่อยู่ในรายชื่อลูกค้า — เพิ่มได้: ลีดใหม่ ${name(r).split(/\s+/)[0]} ${r.phone || '<เบอร์>'}` : ''}`
+  }
+  if (!await patch('appointments', r.id, { status: 'noshow', noshowAt: now, noshowVia: 'line', noshowFollowupAt: now })) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const fu = buildNoShowFollowup(r, { customerId: cust?.id || '', today })
+  let fuOk = false
+  if (fu) {
+    const r2 = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    fuOk = !!r2?.ok
+  }
+  return `👻 บันทึกแล้ว: ${name(r)} ไม่มาตามนัด${fuOk ? '\n📞 เพิ่ม "โทรนัดใหม่" ในงานวันนี้แล้ว' : ''}\n💡 นัดใหม่: นัดโชว์รูม ${name(r).split(/\s+/)[0]} พรุ่งนี้ 14:00`
 }
 // (v1.0.1864) "ผลทดลองขับ <ลูกค้า> <สนใจมาก|อาจจะ|ไม่สนใจ|จองแล้ว|ไม่มา> [หมายเหตุ]" → { q, result, status, note }
 // ผลตรงกับหน้า Test Drive (TD_RESULT) · ไม่มา = status no_show ไม่มีผล

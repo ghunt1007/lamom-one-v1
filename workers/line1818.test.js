@@ -219,3 +219,20 @@ describe('evening test-drive line (v1.0.1865)', () => {
     expect(tdTodayLine([], d, 0)).toBe('  • ทดลองขับวันนี้: 0 ราย')
   })
 })
+
+import { parseApptArrive, pickOpenShowAppt } from './daily-report.js'
+describe('LINE showroom arrived/no-show (v1.0.1869)', () => {
+  it('parses commands, not questions', () => {
+    expect(parseLineCommand('มาแล้ว สมชาย')).toEqual({ type: 'apptarrive', act: 'arrived', q: 'สมชาย' })
+    expect(parseApptArrive('ลูกค้ามาถึงแล้ว คุณวิภา')).toEqual({ act: 'arrived', q: 'วิภา' })
+    expect(parseApptArrive('ไม่มา 0812345678')).toEqual({ act: 'noshow', q: '0812345678' })
+    expect(parseApptArrive('ลูกค้าไม่มาตามนัด สัปดาห์นี้')).toBe(null)
+    expect(parseApptArrive('ไม่มา ใครบ้าง')).toBe(null)
+    expect(parseLineCommand('ลูกค้าไม่มาตามนัดสัปดาห์นี้')?.type).not.toBe('apptarrive')
+  })
+  it('picks today (no-show also yesterday)', () => {
+    const rows = [{ id: 'a', custName: 'สมชาย', date: '2026-12-06', status: 'scheduled' }, { id: 'b', custName: 'สมชาย', date: '2026-12-05', status: 'confirmed' }, { id: 'c', custName: 'สมชาย', date: '2026-12-06', status: 'arrived' }]
+    expect(pickOpenShowAppt(rows, 'สมชาย', '2026-12-06', 'arrived').map(r => r.id)).toEqual(['a'])
+    expect(pickOpenShowAppt(rows, 'สมชาย', '2026-12-06', 'noshow').map(r => r.id)).toEqual(['a', 'b'])
+  })
+})

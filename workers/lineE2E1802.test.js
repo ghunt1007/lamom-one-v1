@@ -254,3 +254,16 @@ describe('LINE ผลทดลองขับ (v1.0.1864)', () => {
     expect(fu.body.fields.salesperson.stringValue).toBe('เอ')
   })
 })
+
+describe('LINE ไม่มา (v1.0.1869)', () => {
+  it('marks no-show and adds call follow-up', async () => {
+    const d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    mock({ appointments: [['a1', { custName: S('วิภา ทดสอบ'), date: S(d), time: S('15:00'), status: S('scheduled'), salesperson: S('เอ'), phone: S('0833333333') }]], customers: [['c1', { firstName: S('วิภา'), phone: S('083-333-3333') }]] })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : ((String(url).includes('/appointments/a1') && opt.method === 'PATCH') || (String(url).endsWith('/followups') && opt.method === 'POST')) ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+    expect(await say('ไม่มา วิภา', 'SELLER')).toContain('📞 เพิ่ม "โทรนัดใหม่"')
+    expect(calls.find(c => c.url.includes('/appointments/a1')).body.fields.status.stringValue).toBe('noshow')
+    const fu = calls.find(c => c.url.endsWith('/followups'))
+    expect(fu.body.fields.customerId.stringValue).toBe('c1')
+  })
+})
