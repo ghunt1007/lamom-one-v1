@@ -185,6 +185,8 @@ export async function loadCustomerBrief(q, customersPromise) {
     // (v1.0.1586) ใบเสนอราคาของลูกค้าคนนี้
     listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => null),
   ])
+  // (v1.0.1928) คำขอส่วนลดของลูกค้าคนนี้ (เฉพาะลีด/Prospect)
+  const negs = !c.isLost && ['lead', 'pp'].includes(c.stage) ? await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => null) : null
   const callHint = logs.length ? customerCallHint(logs) : ''
   const bk = booking && !booking.deleted ? booking : null
   let riskAge = null // (v1.0.1460) ใบจองค้างนาน → เทียบกับประวัติถอนของร้าน (โหลดเฉพาะตอนใบค้าง ≥ 30 วัน)
@@ -205,7 +207,7 @@ export async function loadCustomerBrief(q, customersPromise) {
       if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
     } catch { prepLine = ''; journeyLine = '' }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
