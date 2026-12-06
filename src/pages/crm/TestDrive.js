@@ -61,7 +61,7 @@ export default async function TestDrivePage(container) {
 
   let testdrives = []
   let conv = null
-  let filterStatus = 'all'
+  let filterStatus = new URLSearchParams(window.location.search).get('filter') === 'nores' ? 'nores' : 'all' // (v1.0.1880) ?filter=nores จากศูนย์สั่งการ
   let viewMode = 'list' // list | calendar
   let loading = true
   let legacyCount = 0
@@ -138,7 +138,10 @@ export default async function TestDrivePage(container) {
       return
     }
     const s = getStats()
-    const filtered = filterStatus === 'all' ? testdrives : testdrives.filter(t => (t.status === 'completed' ? 'done' : t.status) === filterStatus)
+    // (v1.0.1880) ตัวกรอง "📝 ยังไม่บันทึกผล" = วันนัดผ่านไปแล้วแต่ยังเป็นนัด/กำลังขับ และไม่มีผล
+    const noRes = t => !t.result && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && String(t.date || '').slice(0, 10) < todayBangkok() && !t.deleted
+    const nNoRes = testdrives.filter(noRes).length
+    const filtered = filterStatus === 'all' ? testdrives : filterStatus === 'nores' ? testdrives.filter(noRes) : testdrives.filter(t => (t.status === 'completed' ? 'done' : t.status) === filterStatus)
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
@@ -193,6 +196,7 @@ export default async function TestDrivePage(container) {
           ${Object.entries(TD_STATUS).map(([k,v]) => [k, v, testdrives.filter(t => (t.status === 'completed' ? 'done' : t.status) === k).length])
             .filter(([k, , n]) => n || filterStatus === k)
             .map(([k, v, n]) => `<button class="btn btn-sm ${filterStatus===k?'btn-primary':'btn-secondary'} fs-btn" data-s="${k}">${v.label} ${n}</button>`).join('')}
+          ${nNoRes || filterStatus === 'nores' ? `<button class="btn btn-sm ${filterStatus==='nores'?'btn-primary':'btn-warning'} fs-btn" data-s="nores" title="วันนัดผ่านไปแล้วแต่ยังไม่บันทึกผล — บันทึกแล้วระบบนัดโทรตามให้">📝 ยังไม่บันทึกผล ${nNoRes}</button>` : ''}
         </div>
 
         <!-- Table -->
