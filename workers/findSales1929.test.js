@@ -56,3 +56,16 @@ describe('LINE หา <ลูกค้า> shows quote + discount', () => {
     expect(r).toContain('💡 ส่วนลดอนุมัติแล้วแต่ยังไม่ออกใบเสนอ — พิมพ์: ออกใบเสนอ วิภา S07')
   })
 })
+
+describe('LINE หา <ลูกค้า> finds quote by phone (v1.0.1955)', () => {
+  it('quote without customerId', async () => {
+    mock({
+      customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), stage: S('pp'), assignedTo: S('เอ') }]],
+      quotations: [['q1', { phone: S('081-111-1111'), status: S('sent'), vehicleLabel: S('S07'), createdDate: S('2026-12-01') }], ['q2', { phone: S('0822222222'), status: S('draft'), vehicleLabel: S('S05'), createdDate: S('2026-12-03') }]],
+      price_negotiations: [],
+    })
+    const r = await say('หา วิภา')
+    expect(r).toContain('🧾 ใบเสนอราคา S07: ส่งแล้ว รอลูกค้าตอบ')
+    expect(r).not.toContain('S05')
+  })
+})
