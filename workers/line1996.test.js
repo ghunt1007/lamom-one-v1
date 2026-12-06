@@ -216,3 +216,12 @@ describe('polite call-done (v1.0.2042)', async () => {
     expect(parseCallDone('โทร แล้ว วิภา')).toMatchObject({ q: 'วิภา' })
   })
 })
+
+describe('quote show no-space (v1.0.2047)', async () => {
+  const { parseLineCommand: P } = await import('./daily-report.js')
+  it('routes', () => {
+    expect(P('ใบเสนอวิภา')).toMatchObject({ type: 'quoteresult', act: 'show', q: 'วิภา' })
+    expect(P('ใบเสนอค้าง').type).toBe('quote')
+    expect(P('ใบเสนอราคา').type).toBe('quote')
+  })
+})
