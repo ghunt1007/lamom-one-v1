@@ -116,6 +116,10 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     .filter(t => (t.date || '').slice(0, 10) === today && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && mine(t.staff, t))
     .forEach(t => out.testDrives.push(t))
   out.testDrives.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+  // (v1.0.1863) ทดลองขับ 1–7 วันที่แล้วที่ยังไม่บันทึกผล (ไม่นับรวมงานค้าง — เป็นงานเอกสาร)
+  out.tdNoResult = alive(testDrives)
+    .filter(t => { const d = (t.date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= today) return false; const ago = daysBetween(d, today); return ago >= 1 && ago <= 7 && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && !t.result && mine(t.staff, t) })
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ที่ลูกค้ายังไม่มา (หน้านัดหมายโชว์รูม · ผู้ดูแล = salesperson)
   alive(appointments)
