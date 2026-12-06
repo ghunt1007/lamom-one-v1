@@ -25,6 +25,7 @@ import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
 import { parseTdResult } from './tdResultCmd.js'
 import { parseQuoteResult, parseQuoteNameOnly } from './quoteResultCmd.js'
+import { parseDiscRequest } from './discountApproval.js'
 import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
 import { isMyLeaveQuestion } from './leaveNotice.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
@@ -83,6 +84,8 @@ export function parseOpsSpec(q) {
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
+  // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
+  { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
