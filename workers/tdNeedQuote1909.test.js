@@ -67,3 +67,20 @@ describe('markBooked keeps totals (v1.0.1911)', () => {
     expect(st.waiting.length + st.toBook.length).toBe(0)
   })
 })
+
+import { buildMyDay } from '../src/utils/myDay.js'
+describe('quote call-back follow-up skipped once the customer booked (v1.0.1917)', () => {
+  const customers = [{ id: 'c1', firstName: 'จอง', stage: 'booking' }, { id: 'c2', firstName: 'ยัง', stage: 'pp' }]
+  const followups = [
+    { id: 'f1', customerId: 'c1', customerName: 'จอง', sourceQuotationId: 'q1', status: 'pending', dueDate: '2026-12-05', salesperson: 'สมชาย' },
+    { id: 'f2', customerId: 'c2', customerName: 'ยัง', sourceQuotationId: 'q2', status: 'pending', dueDate: '2026-12-05', salesperson: 'สมชาย' },
+    { id: 'f3', customerId: 'c1', customerName: 'จอง', status: 'pending', dueDate: '2026-12-05', salesperson: 'สมชาย' },
+  ]
+  it('MyDay', () => {
+    expect(buildMyDay({ customers, followups }, { today: '2026-12-06' }).followups.map(f => f.id)).toEqual(['f2', 'f3'])
+  })
+  it('09:00', () => {
+    const txt = buildMorningSections({ bookings: [], customers, followups, testDrives: [], quotes: [] }, { today: '2026-12-06' }).map(s => s.text).join('\n')
+    expect(txt).toContain('📞 Follow-up วันนี้/เลยกำหนด: 2')
+  })
+})
