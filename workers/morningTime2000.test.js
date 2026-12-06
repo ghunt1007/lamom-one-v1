@@ -29,3 +29,36 @@ describe('tomorrow list follow-up time (v1.0.2015)', () => {
     expect(t.indexOf('09:00 เช้า')).toBeLessThan(t.indexOf('15:00 บ่าย'))
   })
 })
+
+describe('buildWeekText (v1.0.2027)', async () => {
+  const { buildWeekText, parseLineCommand } = await import('./daily-report.js')
+  const data = {
+    followups: [
+      { status: 'pending', dueDate: '2026-12-09', time: '14:00', salesperson: 'บี', customerName: 'วิภา' },
+      { status: 'pending', dueDate: '2026-12-07', salesperson: 'บี', customerName: 'สมชาย' },
+      { status: 'pending', dueDate: '2026-12-01', salesperson: 'บี', customerName: 'เก่า' },
+      { status: 'pending', dueDate: '2026-12-20', salesperson: 'บี', customerName: 'ไกล' },
+      { status: 'pending', dueDate: '2026-12-08', salesperson: 'เอ', customerName: 'คนอื่น' },
+    ],
+    testDrives: [{ date: '2026-12-09', time: '10:00', status: 'scheduled', staff: 'บี', customerName: 'มานี', model: 'S07' }],
+    appointments: [], bookings: [{ deliveryDate: '2026-12-12', status: 'รอส่งมอบ', salesName: 'บี', custName: 'ปิติ', model: 'S05' }],
+  }
+  it('groups by day, sorted by time, only mine', () => {
+    const r = buildWeekText(data, 'บี', '2026-12-07')
+    expect(r).toContain('4 รายการ')
+    expect(r.indexOf('10:00 มานี')).toBeLessThan(r.indexOf('14:00 วิภา'))
+    expect(r).toContain('📍 วันนี้')
+    expect(r).toContain('ส่งมอบ ปิติ')
+    expect(r).not.toContain('คนอื่น')
+    expect(r).not.toContain('ไกล')
+    expect(r).toContain('เลยกำหนดอีก 1')
+  })
+  it('next week = Mon–Sun', () => {
+    expect(buildWeekText(data, 'บี', '2026-12-07', 'nextweek')).toContain('ไกล') // 14–20 Dec
+  })
+  it('routes', () => {
+    expect(parseLineCommand('นัดสัปดาห์นี้')).toEqual({ type: 'week', mode: 'week' })
+    expect(parseLineCommand('สัปดาห์หน้ามีนัดอะไรบ้าง')).toEqual({ type: 'week', mode: 'nextweek' })
+    expect(parseLineCommand('งานพรุ่งนี้').type).toBe('tomorrow')
+  })
+})
