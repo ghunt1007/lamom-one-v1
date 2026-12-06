@@ -87,6 +87,7 @@ import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
+import { isMyDayDoneQuestion, myDayDoneText } from './myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -983,6 +984,23 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(buildTomorrowText(data, me.name, today))
         } catch { reply = '⚠️ ดึงงานพรุ่งนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'mydone') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const today = todayBangkok()
+          const [logs, quotes, drives, notes, customers, followups] = await Promise.all([
+            runQuery(env, accessToken, 'comm_logs', 'createdAt', 'DESCENDING', 1500, ['type', 'note', 'createdBy', 'createdAt', 'customerId', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['createdDate', 'salesperson', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'staff', 'status', 'result', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'customer_notes', 'time', 'DESCENDING', 500, ['time', 'staff', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'createdAt', 'lastContactAt', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'deleted'], ['status', 'pending']).catch(() => []),
+          ])
+          reply = myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name: me.name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate })
+        } catch { reply = '⚠️ ดึงสรุปไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) === userId) reply = '👥 ภาพรวมทีมวันนี้ พิมพ์ "ทีมวันนี้เป็นไง" ครับ'
+      else otherMessage = true
     } else if (cmd.type === 'week') {
       const me = await readSalesTarget(env, accessToken, userId)
       if (me?.name) {
@@ -1953,6 +1971,8 @@ export function parseLineCommand(text) {
   if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|สรุปยอด|สรุปเดือนนี้|ยอดวันนี้|ยอดขาย(?:เดือนนี้)?|ยอดจองเดือนนี้|ค่าคอม(?:ฉัน|ของฉัน|เดือนนี้)?|รายได้(?:ฉัน|ของฉัน|เดือนนี้)?|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
+  // (v1.0.2040) "สรุปวันนี้ของฉัน" / "วันนี้ฉันทำอะไรไปบ้าง" → ผลงานวันนี้ของคนถาม
+  if (t.length <= 40 && isMyDayDoneQuestion(t)) return { type: 'mydone' }
   // (v1.0.2027) "นัดสัปดาห์นี้" / "งาน 7 วันข้างหน้า" / "สัปดาห์หน้ามีนัดอะไรบ้าง" → ตารางนัดรายวัน
   { const a = t.length <= 60 ? parseAheadSpec(t) : null; if (a && a.mode !== 'tomorrow') return { type: 'week', mode: a.mode } }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
@@ -3765,7 +3785,7 @@ export const LINE_HELP_TEXT = [
   '📖 คำสั่งที่ใช้ได้ใน LINE นี้ (พิมพ์สั้นๆ หรือถามเป็นประโยคก็ได้)',
   '',
   '👤 งานของฉัน',
-  '• งาน / วันนี้ — งานค้างตอนนี้ · พรุ่งนี้ — นัด/ส่งมอบ/ทดลองขับพรุ่งนี้ · นัดสัปดาห์นี้ / สัปดาห์หน้ามีนัดอะไร — ตารางรายวัน',
+  '• งาน / วันนี้ — งานค้างตอนนี้ · พรุ่งนี้ — นัด/ส่งมอบ/ทดลองขับพรุ่งนี้ · นัดสัปดาห์นี้ / สัปดาห์หน้ามีนัดอะไร — ตารางรายวัน · สรุปวันนี้ของฉัน — ผลงานวันนี้',
   '• ยอด — ยอดส่งมอบ/รายได้/จองเดือนนี้ (เจ้าของพิมพ์ = ยอดทั้งโชว์รูม)',
   '• ลีด — ลีด 3 วันล่าสุดที่ยังไม่มีใครติดต่อ',
   '• ทดลองขับ / ทดลองขับพรุ่งนี้ / ทดลองขับสัปดาห์นี้',
