@@ -2012,13 +2012,13 @@ async function buildReportText(env, accessToken) {
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
@@ -2049,11 +2049,13 @@ async function buildReportText(env, accessToken) {
 // (v1.0.1842) นับรายการที่ทีมบันทึกผ่านคำสั่ง LINE วันนี้ (via === 'line', createdAt เป็นวันนี้ตามเวลาไทย)
 export function lineUsageCounts({ leads = [], testDrives = [], appointments = [], requests = [] } = {}, today = '') {
   const n = rows => (rows || []).filter(x => x && !x.deleted && x.via === 'line' && toBangkokDate(x.createdAt) === today).length
-  return { leads: n(leads), appts: n(testDrives) + n(appointments), requests: n(requests) }
+  // (v1.0.1879) อัปเดตนัดทาง LINE: ผลทดลองขับ · เริ่มขับ · มาแล้ว/ไม่มา (นับครั้งที่ทำวันนี้)
+  const u = (rows, pairs) => (rows || []).filter(x => x && !x.deleted).reduce((a, x) => a + pairs.filter(([v, at]) => x[v] === 'line' && toBangkokDate(x[at]) === today).length, 0)
+  return { leads: n(leads), appts: n(testDrives) + n(appointments), requests: n(requests), updates: u(testDrives, [['resultVia', 'resultAt'], ['startedVia', 'startedAt']]) + u(appointments, [['arrivedVia', 'arrivedAt'], ['noshowVia', 'noshowAt']]) }
 }
 export function lineUsageText(u) {
   if (!u) return ''
-  const parts = [u.leads && `ลีดใหม่ ${u.leads}`, u.appts && `ลงนัด ${u.appts}`, u.requests && `ยื่นคำขอ ${u.requests}`].filter(Boolean)
+  const parts = [u.leads && `ลีดใหม่ ${u.leads}`, u.appts && `ลงนัด ${u.appts}`, u.updates && `อัปเดตนัด/ผลลองขับ ${u.updates}`, u.requests && `ยื่นคำขอ ${u.requests}`].filter(Boolean)
   return parts.length ? `📱 วันนี้ทีมทำงานผ่าน LINE: ${parts.join(' · ')}` : ''
 }
 
