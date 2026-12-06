@@ -106,6 +106,13 @@ export default async function QuotationBuilderPage(container) {
   const myDisplayName = getState('user')?.displayName || ''
 
   let sheetBooked = new Set()
+  // ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนี้ (ลูกค้าตอบแล้ว ไม่ต้องโทรถามผลอีก) — ปิดไม่ได้ก็ไม่เป็นไร
+  async function closeQuoteFollowups(qid, result) {
+    try {
+      const fus = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', qid]], 'dueDate', 'asc', 20)
+      await Promise.all(fus.filter(f => f.status === 'pending').map(f => updateDocData('followups', f.id, { status: 'done', result })))
+    } catch { /* ไม่เป็นไร */ }
+  }
   async function loadData() {
     loading = true
     try { quotes = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 200)).filter(q => !q.deleted && scopeIncludesRecord(visScope, q.salesperson, q)) } catch (e) { quotes = [] }
@@ -246,7 +253,7 @@ export default async function QuotationBuilderPage(container) {
     container.querySelectorAll('.accept-qt-btn').forEach(b => b.addEventListener('click', async () => {
       const q = quotes.find(x => x.id === b.dataset.id)
       if (!q) return
-      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
+      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); await closeQuoteFollowups(q.id, 'ลูกค้าตกลงตามใบเสนอราคา'); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.book-qt-btn').forEach(b => b.addEventListener('click', () => {
@@ -350,7 +357,7 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-copy')?.addEventListener('click', () => copyText(quoteText(q, accItems), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'))
     el.querySelector('#qt-send')?.addEventListener('click', async () => { el.remove(); await markSent(q) })
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
-      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
+      try { await updateDocData('quotations', q.id, { status: 'accepted', acceptedAt: new Date().toISOString() }); await closeQuoteFollowups(q.id, 'ลูกค้าตกลงตามใบเสนอราคา'); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     // (v1.0.1901) ใกล้หมดอายุ/หมดแล้ว → ต่ออายุ 30 วันจากวันนี้ (เหมือน LINE "ใบเสนอ <ชื่อ> ต่ออายุ")
@@ -371,10 +378,7 @@ export default async function QuotationBuilderPage(container) {
           if (!pick) { showToast('❗ เลือกเหตุผลก่อน', 'warning'); return false }
           try {
             await updateDocData('quotations', q.id, quoteRejectPatch(pick, document.getElementById('qt-rj-note')?.value, todayBangkok()))
-            try {
-              const fus = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', q.id]], 'dueDate', 'asc', 20)
-              await Promise.all(fus.filter(f => f.status === 'pending').map(f => updateDocData('followups', f.id, { status: 'done', result: 'ลูกค้าไม่เอา: ' + pick })))
-            } catch { /* ปิดนัดไม่ได้ก็ไม่เป็นไร */ }
+            await closeQuoteFollowups(q.id, 'ลูกค้าไม่เอา: ' + pick)
             el.remove(); showToast('ปิดใบเสนอราคาแล้ว', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
