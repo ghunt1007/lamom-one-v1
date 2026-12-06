@@ -1141,7 +1141,7 @@ async function handleLineWebhook(request, env, cors) {
           const rows = markBooked((await runQuery(env, accessToken, 'quotations', null, null, 3000, null)).filter(r => r && !r.deleted), { bookings: bks })
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(r => r.salesperson)) : me.name
           const mineRows = seller ? rows.filter(r => normSalesName(r.salesperson) === normSalesName(seller)) : rows
-          reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {}) + appPageLine(env, '/crm/quotation', 'เปิดหน้าใบเสนอราคา'))
+          reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {}) + appPageLine(env, '/crm/quotation' + (cmd.spec?.focus === 'all' || !cmd.spec ? '?status=chase' : ''), 'เปิดหน้าใบเสนอราคา'))
         } catch { reply = '⚠️ ดึงใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'mylink') {
