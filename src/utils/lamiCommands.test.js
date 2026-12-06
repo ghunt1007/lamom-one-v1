@@ -285,3 +285,12 @@ describe('LAMI english shorthand (v1.0.2067)', () => {
     expect(parseLamiCommand('TD วิภา พรุ่งนี้ 10:00', cs, '2026-12-07')[0]?.kind).toBe('td')
   })
 })
+
+describe('LAMI "วิภามีนัดไหม" → brief (v1.0.2069)', () => {
+  it('targets', async () => {
+    const { briefTarget } = await import('./customerBrief.js')
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'เอ' }]
+    expect(briefTarget('วิภามีนัดไหม', cs)?.id).toBe('c1')
+    expect(briefTarget('วันนี้มีนัดไหม', cs)).toBe(null)
+  })
+})
