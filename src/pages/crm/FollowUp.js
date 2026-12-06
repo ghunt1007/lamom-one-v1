@@ -340,7 +340,10 @@ export default async function FollowUpPage(container) {
         <div class="input-group"><label class="input-label">วัตถุประสงค์</label>
           <select class="input" id="ff-purpose">${PURPOSES.map(p=>`<option>${p}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">กำหนดวันที่</label><input type="date" class="input" id="ff-date" value="${__escA(today)}"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 8px">
+          <div class="input-group"><label class="input-label">กำหนดวันที่</label><input type="date" class="input" id="ff-date" value="${__escA(today)}"></div>
+          <div class="input-group"><label class="input-label">เวลา (ถ้ามี)</label><input type="time" class="input" id="ff-time" step="900"></div>
+        </div>
         <div class="input-group"><label class="input-label">หมายเหตุ</label><textarea class="input" id="ff-note" rows="2"></textarea></div>
       </div>`,
       async onConfirm() {
@@ -349,7 +352,7 @@ export default async function FollowUpPage(container) {
         // (v1.0.1990) เลือกลูกค้าเดิม หรือเบอร์ตรงกับลูกค้าคนเดียว → ผูก customerId (นัดขึ้นในประวัติลูกค้า/ปิดอัตโนมัติเมื่อจอง)
         const cid = picker?.id || uniqueByPhone(picker?.list() || [], document.getElementById('ff-phone')?.value || '')?.id || ''
         try {
-          await createDoc('followups', { customerId: cid, customerName: name, phone: document.getElementById('ff-phone')?.value||'', vehicleModel: document.getElementById('ff-car')?.value||'', salesperson: myDisplayName || salespersons[0] || '', type: document.getElementById('ff-type')?.value, purpose: document.getElementById('ff-purpose')?.value, dueDate: document.getElementById('ff-date')?.value||today, status: 'pending', note: document.getElementById('ff-note')?.value||'', result: '', companyId: myEffectiveCompanyId() })
+          await createDoc('followups', { customerId: cid, customerName: name, phone: document.getElementById('ff-phone')?.value||'', vehicleModel: document.getElementById('ff-car')?.value||'', salesperson: myDisplayName || salespersons[0] || '', type: document.getElementById('ff-type')?.value, purpose: document.getElementById('ff-purpose')?.value, dueDate: document.getElementById('ff-date')?.value||today, ...(/^\d{2}:\d{2}$/.test(document.getElementById('ff-time')?.value || '') ? { time: document.getElementById('ff-time').value } : {}), status: 'pending', note: document.getElementById('ff-note')?.value||'', result: '', companyId: myEffectiveCompanyId() })
           showToast('✅ เพิ่ม Follow-up แล้ว!', 'success')
           tab = 'today'
           await loadData()
