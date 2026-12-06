@@ -214,3 +214,12 @@ describe('call result books test drive (v1.0.2061)', () => {
     expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/test_drives'))).toBe(false)
   })
 })
+
+describe('batch books TD (v1.0.2062)', () => {
+  it('books from a batch line', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), assignedTo: S('เอ') }], ['c2', { firstName: S('มานี'), phone: S('0822222222'), assignedTo: S('เอ') }]] })
+    const r = await say('โทรแล้ว วิภา ทดลองขับพรุ่งนี้ 10 โมง\nมานีไม่รับสาย', 'SELLER')
+    expect(r).toContain('🚙 นัดทดลองขับแล้ว: วิภา ทดสอบ')
+    expect(r).toContain('🗂 บันทึก 2/2')
+  })
+})
