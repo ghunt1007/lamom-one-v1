@@ -20,6 +20,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
+import { QUOTE_LOST_REASONS, quoteRejectPatch } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -291,12 +292,12 @@ export default async function QuotationBuilderPage(container) {
     const { el } = openModal({
       title: '📄 ใบเสนอราคา — ' + escHtml(q.customerName || 'ลูกค้า'), // (v1.0.1072) เดิมโชว์ไอดีระบบยาวๆ อ่านไม่ออก
       size: 'lg',
-      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
+      footer: `<button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
       body: `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ลูกค้า</div>
-            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}${q.status === 'rejected' && q.rejectReason ? row('เหตุผล', escHtml(q.rejectReason + (q.rejectNote ? ' · ' + q.rejectNote : ''))) : ''}
             ${q.customerId ? `<button class="btn btn-xs btn-secondary" id="qt-view-customer" style="margin-top:6px">👤 ดูข้อมูลลูกค้า</button>` : ''}
           </div>
           <div>
@@ -342,6 +343,32 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
       try { await updateDocData('quotations', q.id, { status: 'accepted' }); el.remove(); showToast(`✅ ${q.customerName} ยอมรับใบเสนอราคาแล้ว!`, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+    // (v1.0.1894) ลูกค้าไม่เอา → ปิดใบพร้อมเหตุผล (ไม่ขึ้นเตือน "ใบเสนอราคาต้องตาม" อีก) + ปิดนัดโทรตามใบนี้
+    el.querySelector('#qt-reject')?.addEventListener('click', () => {
+      let pick = ''
+      const m = openModal({
+        title: '✗ ลูกค้าไม่เอา — ' + escHtml(q.customerName || 'ลูกค้า'),
+        body: `<div style="font-size:0.85rem;margin-bottom:8px">เหตุผล (ใช้ดูว่าเสียลูกค้าเพราะอะไรบ่อย)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${QUOTE_LOST_REASONS.map(r => `<button type="button" class="btn btn-sm btn-secondary qt-rj" data-r="${escHtml(r)}">${escHtml(r)}</button>`).join('')}</div>
+          <input class="input" id="qt-rj-note" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น ไปออก BYD ที่อื่น" style="width:100%">`,
+        confirmText: '✗ ปิดใบเสนอราคานี้',
+        onConfirm: async () => {
+          if (!pick) { showToast('❗ เลือกเหตุผลก่อน', 'warning'); return false }
+          try {
+            await updateDocData('quotations', q.id, quoteRejectPatch(pick, document.getElementById('qt-rj-note')?.value, todayBangkok()))
+            try {
+              const fus = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', q.id]], 'dueDate', 'asc', 20)
+              await Promise.all(fus.filter(f => f.status === 'pending').map(f => updateDocData('followups', f.id, { status: 'done', result: 'ลูกค้าไม่เอา: ' + pick })))
+            } catch { /* ปิดนัดไม่ได้ก็ไม่เป็นไร */ }
+            el.remove(); showToast('ปิดใบเสนอราคาแล้ว', 'success'); await loadData()
+          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        },
+      })
+      m.el.querySelectorAll('.qt-rj').forEach(b => b.addEventListener('click', () => {
+        pick = b.dataset.r
+        m.el.querySelectorAll('.qt-rj').forEach(x => { x.classList.toggle('btn-primary', x === b); x.classList.toggle('btn-secondary', x !== b) })
+      }))
     })
     el.querySelector('#qt-book')?.addEventListener('click', () => { el.remove(); navigate(q.bookingId ? '/crm/bookings?id=' + encodeURIComponent(q.bookingId) : '/crm/bookings?fromQuote=' + encodeURIComponent(q.id)) })
     el.querySelector('#qt-view-customer')?.addEventListener('click', () => {

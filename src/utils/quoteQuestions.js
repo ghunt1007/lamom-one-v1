@@ -98,6 +98,13 @@ export function quotePageQuery(st, spec = { focus: 'all' }) {
 }
 
 // (v1.0.1075) งานวันนี้: ลูกค้ายอมรับแล้วแต่ยังไม่ทำใบจอง + ใบที่เปิดอยู่และหมดอายุภายใน 3 วัน (ไม่ซ้ำกัน)
+// (v1.0.1894) เหตุผลที่ลูกค้าไม่เอาตามใบเสนอราคา — ใช้ในปุ่ม "ลูกค้าไม่เอา" (ปิดใบ ไม่ให้เตือนตามอีก)
+export const QUOTE_LOST_REASONS = ['ราคาสูงไป', 'ไปซื้อที่อื่น/ยี่ห้ออื่น', 'ไฟแนนซ์ไม่ผ่าน', 'ยังไม่พร้อมซื้อ', 'ติดต่อไม่ได้', 'อื่นๆ']
+export function quoteRejectPatch(reason, note = '', today = '') {
+  const r = String(reason || '').trim() || 'อื่นๆ'
+  const n = String(note || '').trim()
+  return { status: 'rejected', rejectReason: r, rejectNote: n, rejectedAt: today }
+}
 // (v1.0.1893) ใบที่ต้องตามในข้อความ 09:00 ของเซลส์: ตกลงแล้วยังไม่จอง · ใกล้หมดอายุ ≤3 วัน · ส่งแล้วเงียบ ≥5 วัน
 export function quoteFollowItems(quotes = [], today, { quietDays = 5 } = {}) {
   const due = quoteDueToday(quotes, today)
