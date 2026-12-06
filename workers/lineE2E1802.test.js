@@ -287,3 +287,11 @@ describe('LINE มาแล้ว → test drive (v1.0.1878)', () => {
     expect(calls.find(c => c.url.includes('/test_drives/t2')).body.fields.status.stringValue).toBe('in_progress')
   })
 })
+describe('seller สรุป (v1.0.1883)', () => {
+  it('gets a hint instead of silence', async () => {
+    mock({})
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : orig(url, opt)))
+    expect(await say('สรุป', 'SELLER')).toContain('ของคุณพิมพ์')
+  })
+})

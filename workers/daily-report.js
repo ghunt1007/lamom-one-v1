@@ -600,6 +600,10 @@ async function handleLineWebhook(request, env, cors) {
         reply = '✅ ลงทะเบียนรับรายงานประจำวัน LAMOM ONE เรียบร้อยแล้วครับ (พิมพ์ "สรุป" อีกครั้งเพื่อดูรายงานตอนนี้)'
       } else if (owner === userId) {
         try { reply = clipLine(await buildReportText(env, accessToken)) } catch { reply = '⚠️ ดึงรายงานไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) {
+        // (v1.0.1883) เซลส์พิมพ์ "สรุป" เคยเงียบ → บอกคำสั่งของตัวเอง + ปุ่มกด
+        reply = 'ℹ️ รายงานภาพรวมทั้งร้านส่งให้เจ้าของ — ของคุณพิมพ์:\n• ยอด — ยอด/ค่าคอมเดือนนี้\n• งาน — งานค้างวันนี้\n• คำขอของฉัน — ลา/เบิก/ส่วนลดที่ขอไป'
+        replyQuick = ['ยอด', 'งาน', 'คำขอของฉัน']
       } else otherMessage = true
     } else if (cmd.type === 'find' || cmd.type === 'help') {
       // เฉพาะเซลส์ที่ลงทะเบียน/เจ้าของ — ข้อมูลลูกค้าไม่ตอบให้คนนอก
