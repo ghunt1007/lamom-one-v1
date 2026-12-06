@@ -167,6 +167,8 @@ async function bootstrapShell() {
 
   // เจ้าของโปรแกรม: เช็ก Google Sheet ทุกชั่วโมง ถ้ามีแก้ไขเด้งปุ่มซิงก์ (ดู utils/sheetWatch.js)
   import('./utils/sheetWatch.js').then(m => m.initSheetWatch()).catch(() => {})
+  // (v1.0.2016) ⏰ เตือนก่อนนัดของตัวเอง 10 นาที (นัดโทรที่ใส่เวลา / ทดลองขับ / นัดโชว์รูม) ระหว่างเปิดแอป
+  import('./utils/apptAlarm.js').then(m => m.initApptAlarm({ getUser: () => getState('user'), navigate })).catch(() => {})
 
   // แปลคำศัพท์ที่ใช้ซ้ำทั่วระบบ (ปุ่ม/label/สถานะ) อัตโนมัติตามภาษาที่เลือก — ดู autoTranslate.js
   // สำหรับข้อจำกัด (ไม่ใช่การแปลเนื้อหาเฉพาะหน้าแบบ contextual เต็มรูปแบบ)

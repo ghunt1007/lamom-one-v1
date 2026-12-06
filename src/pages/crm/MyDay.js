@@ -44,6 +44,7 @@ import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
+import { stripTitle } from '../../../workers/greetName.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
@@ -427,7 +428,7 @@ export default async function MyDayPage(container) {
     const pct = doneToday + d.total ? Math.round(doneToday / (doneToday + d.total) * 100) : 100
     const stat = (icon, label, value, color) => `<div style="flex:1 1 0;min-width:0;padding:8px;border-radius:12px;background:var(--surface-2)">
       <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</div><div style="font-size:1.35rem;font-weight:800;color:var(--${color});white-space:nowrap"><span style="font-size:0.85rem">${icon}</span> ${value}</div></div>`
-    const hello = me.displayName ? `สวัสดีครับคุณ${escHtml(me.displayName)}` : 'สวัสดีครับ'
+    const hello = me.displayName ? `สวัสดีครับคุณ${escHtml(stripTitle(me.displayName))}` : 'สวัสดีครับ'
     container.innerHTML = `
       <div class="page-content animate-slide">
         <div class="page-header">
