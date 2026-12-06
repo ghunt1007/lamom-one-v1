@@ -55,3 +55,12 @@ describe('v1.0.1974 expired quotes', () => {
     expect(all.match(/หมดอายุแล้ว/g).length).toBe(1)
   })
 })
+
+import { quoteFollowUps } from './quoteQuestions.js'
+describe('v1.0.1975 follow-up chip for expired', () => {
+  it('suggests expired list', () => {
+    const st = quoteStats({ quotes: [{ status: 'sent', customerName: 'วิภา', validUntil: '2026-12-01' }], today: '2026-12-06' })
+    expect(quoteFollowUps(st, { focus: 'all' })).toContain('ใบเสนอที่หมดอายุแล้ว')
+    expect(quoteFollowUps(st, { focus: 'expired' })).not.toContain('ใบเสนอที่หมดอายุแล้ว')
+  })
+})
