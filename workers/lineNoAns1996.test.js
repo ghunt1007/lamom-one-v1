@@ -83,3 +83,17 @@ describe('LINE interest (v1.0.1997)', () => {
     expect(calls.some(c => c.method === 'PATCH')).toBe(false)
   })
 })
+
+import { parseQuoteResult } from '../src/utils/quoteResultCmd.js'
+describe('LINE "วิภาจองแล้ว" (v1.0.1998)', () => {
+  it('parses as accept + booked', () => {
+    expect(parseQuoteResult('วิภาจองแล้ว')).toMatchObject({ act: 'accept', q: 'วิภา', booked: true })
+    expect(parseQuoteResult('วิภาโอนเงินจองแล้ว')).toMatchObject({ act: 'accept', q: 'วิภา', booked: true })
+    expect(parseQuoteResult('สมชายตกลงแล้ว')).toMatchObject({ act: 'accept', q: 'สมชาย' })
+    expect(parseQuoteResult('สมชายตกลงแล้ว').booked).toBeUndefined()
+  })
+  it('no quote → Sheet hint', async () => {
+    mock({ customers: [], quotations: [] })
+    expect(await say('วิภาจองแล้ว')).toContain('Google Sheet')
+  })
+})
