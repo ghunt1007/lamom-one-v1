@@ -37,3 +37,15 @@ export async function closeAutoLeadFollowups(customerId, reason) {
   }
   return n
 }
+
+// (v1.0.1950) ทำใบจองจากใบเสนอราคาแล้ว → ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนั้น (เดิมค้างถ้าใบเสนอไม่ได้ผูกรหัสลูกค้า)
+export async function closeQuoteFollowupsFor(quotationId, result = 'ลูกค้าจองแล้ว') {
+  if (!quotationId) return 0
+  let rows = []
+  try { rows = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', quotationId]], 'dueDate', 'asc', 20) } catch { return 0 }
+  let n = 0
+  for (const f of rows.filter(f => f && !f.deleted && f.status === 'pending')) {
+    try { await updateDocData('followups', f.id, { status: 'done', result }); n++ } catch { /* ข้าม */ }
+  }
+  return n
+}

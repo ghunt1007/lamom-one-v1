@@ -22,7 +22,7 @@ import { getSalesStaff, getColors, getFinanceCompanies, getFinanceStatus, getCam
 import { printBooking, printCancellation } from '../../utils/bookingDocs.js'
 import { openBookingDocs, printBookingForm } from '../../utils/bookingDocsMenu.js'
 import { scheduleAfterSales } from '../../utils/afterSales.js'
-import { closeAutoLeadFollowups } from '../../utils/leadFollowups.js'
+import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
@@ -1442,7 +1442,10 @@ export default async function BookingsPage(container) {
             await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId: id }).catch(() => {})
             closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
           }
-          if (data.quotationId) await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
+          if (data.quotationId) {
+            await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
+            closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
+          }
           m.close()
           showToast(`✅ สร้างใบจอง ${bkNo} สำเร็จ!`, 'success')
           render()
