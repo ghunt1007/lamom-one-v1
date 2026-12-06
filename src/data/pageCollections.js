@@ -24,6 +24,7 @@ export const PAGE_COLLECTIONS = {
   "followups",
   "job_cards",
   "pdi",
+  "price_negotiations",
   "quotations",
   "sales_programs",
   "vehicles"
@@ -52,6 +53,7 @@ export const PAGE_COLLECTIONS = {
   "followups",
   "job_cards",
   "pdi",
+  "price_negotiations",
   "quotations",
   "sales_programs",
   "vehicles"
