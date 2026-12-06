@@ -75,6 +75,13 @@ describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา
     expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/quotations/q1')).body.fields.rejectReason.stringValue).toBe('ไปซื้อที่อื่น/ยี่ห้ออื่น')
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/followups/f1'))).toBe(true)
   })
+  it('not ready → recall follow-up +30d (v1.0.1936)', async () => {
+    mock(data)
+    const r = await say('ใบเสนอ วิภา ไม่เอา ยังไม่พร้อม ปีหน้า', 'SELLER')
+    const post = calls.find(c => c.method === 'POST' && /\/followups$/.test(c.url))
+    expect(post.body.fields.purpose.stringValue).toBe('ถามความพร้อมอีกครั้ง')
+    expect(r).toContain('📅 นัดถามใหม่ให้แล้ว')
+  })
   it('owner sees both → asks to be specific', async () => {
     mock(data)
     expect(await say('ใบเสนอ วิภา ตกลง')).toContain('พบหลายราย')
