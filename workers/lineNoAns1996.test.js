@@ -162,3 +162,21 @@ describe('LINE customer card phrasing (v1.0.2021)', () => {
     expect(await say(t)).toContain('วิภา ทดสอบ')
   })
 })
+
+describe('LINE pay for customer (v1.0.2022)', () => {
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, finance_banks: [] }
+  it('วิภาผ่อนเท่าไหร่ → pay answer with S07', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('บี'), interestedModel: S('S07') }]] })
+    const r = await say('วิภาผ่อนเท่าไหร่ ดาวน์ 30%')
+    expect(r).toContain('วิภา (สนใจ S07)')
+    expect(r).toMatch(/งวด/)
+  })
+  it('no model → hint', async () => {
+    mock({ ...base, customers: [['C1', { firstName: S('วิภา'), assignedTo: S('บี') }]] })
+    expect(await say('ค่างวดวิภา')).toContain('สนใจรุ่นไหน')
+  })
+  it('unknown → not found', async () => {
+    mock({ ...base, customers: [] })
+    expect(await say('ค่างวดมานะ')).toContain('ไม่พบลูกค้า')
+  })
+})
