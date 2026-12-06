@@ -87,6 +87,7 @@ import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
+import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -994,6 +995,14 @@ async function handleLineWebhook(request, env, cors) {
           const { data, today } = await buildMorningData(env, accessToken)
           reply = clipLine(buildTomorrowText(data, me.name, today))
         } catch { reply = '⚠️ ดึงงานพรุ่งนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'week') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      if (me?.name) {
+        try {
+          const { data, today } = await buildMorningData(env, accessToken)
+          reply = clipLine(buildWeekText(data, me.name, today, cmd.mode))
+        } catch { reply = '⚠️ ดึงตารางนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'tasks') {
       // ตอบเฉพาะคนที่ลงทะเบียนเป็นเซลส์แล้ว — คนอื่น (เช่น ลูกค้าพิมพ์คำว่า "งาน") ไม่ตอบ ไม่ให้ข้อมูลภายในหลุด
@@ -1951,6 +1960,8 @@ export function parseLineCommand(text) {
   if (/^(?:ยอด|ยอดฉัน|ยอดของฉัน|ยอดเดือนนี้|สรุปยอด|สรุปเดือนนี้|ยอดวันนี้|ยอดขาย(?:เดือนนี้)?|ยอดจองเดือนนี้|ค่าคอม(?:ฉัน|ของฉัน|เดือนนี้)?|รายได้(?:ฉัน|ของฉัน|เดือนนี้)?|mystats)$/i.test(t.replace(/\s+/g, ''))) return { type: 'mystats' }
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
+  // (v1.0.2027) "นัดสัปดาห์นี้" / "งาน 7 วันข้างหน้า" / "สัปดาห์หน้ามีนัดอะไรบ้าง" → ตารางนัดรายวัน
+  { const a = t.length <= 60 ? parseAheadSpec(t) : null; if (a && a.mode !== 'tomorrow') return { type: 'week', mode: a.mode } }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
   // (v1.0.1702) ศูนย์บัญชาการ: "งานค้างรายฝ่าย" / "งานค้างฝ่ายการเงิน" / "ฝ่ายสต็อกค้างอะไร"
   { const z = t.replace(/\s+/g, '')
@@ -3753,7 +3764,7 @@ export const LINE_HELP_TEXT = [
   '📖 คำสั่งที่ใช้ได้ใน LINE นี้ (พิมพ์สั้นๆ หรือถามเป็นประโยคก็ได้)',
   '',
   '👤 งานของฉัน',
-  '• งาน / วันนี้ — งานค้างตอนนี้ · พรุ่งนี้ — นัด/ส่งมอบ/ทดลองขับพรุ่งนี้',
+  '• งาน / วันนี้ — งานค้างตอนนี้ · พรุ่งนี้ — นัด/ส่งมอบ/ทดลองขับพรุ่งนี้ · นัดสัปดาห์นี้ / สัปดาห์หน้ามีนัดอะไร — ตารางรายวัน',
   '• ยอด — ยอดส่งมอบ/รายได้/จองเดือนนี้ (เจ้าของพิมพ์ = ยอดทั้งโชว์รูม)',
   '• ลีด — ลีด 3 วันล่าสุดที่ยังไม่มีใครติดต่อ',
   '• ทดลองขับ / ทดลองขับพรุ่งนี้ / ทดลองขับสัปดาห์นี้',
@@ -5182,6 +5193,37 @@ export function myQuoteMonthLine(data = {}, name = '', month = '') {
   return `📄 ใบเสนอราคา: ออก ${qs.length} ใบ · ตกลง/จองแล้ว ${won} · ไม่เอา ${lost} · ยังรอ ${qs.length - won - lost}${won + lost ? ` (ปิดได้ ${Math.round(won / (won + lost) * 100)}%)` : ''}`
 }
 // คำสั่ง "พรุ่งนี้" — นัดติดตาม/ส่งมอบ/ทดลองขับของเซลส์คนนี้ในวันพรุ่งนี้ (เทียบชื่อแบบเดียวกับเตือน 9 โมง)
+// (v1.0.2027) ตารางนัด 7 วัน (สัปดาห์นี้ = วันนี้ + 6 วัน · สัปดาห์หน้า = จันทร์–อาทิตย์ถัดไป) แยกรายวัน เรียงตามเวลา
+export function buildWeekText(data, name, today, mode = 'week') {
+  const add = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+  const dowN = ymd => new Date(ymd + 'T00:00:00Z').getUTCDay()
+  const from = mode === 'nextweek' ? add(today, ((8 - dowN(today)) % 7) || 7) : today
+  const to = add(from, 6)
+  const me = normSalesName(name)
+  const isMe = n => normSalesName(n) === me
+  const alive = rows => (rows || []).filter(r => r && !r.deleted)
+  const inR = d => { const x = String(d || '').slice(0, 10); return x >= from && x <= to ? x : '' }
+  const items = [
+    ...alive(data.followups).filter(f => f.status === 'pending' && inR(f.dueDate) && isMe(f.salesperson)).map(f => ({ d: inR(f.dueDate), t: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', ic: '📞', n: f.customerName || 'ลูกค้า' })),
+    ...alive(data.testDrives).filter(x => inR(x.date) && ['scheduled', 'confirmed'].includes(x.status || 'scheduled') && isMe(x.staff)).map(x => ({ d: inR(x.date), t: x.time || '', ic: '🔑', n: `${x.customerName || 'ลูกค้า'}${x.model ? ` (${x.model})` : ''}` })),
+    ...alive(data.appointments).filter(a => inR(a.date) && APPT_OPEN.includes(a.status || 'scheduled') && isMe(a.salesperson)).map(a => ({ d: inR(a.date), t: a.time || '', ic: '🏬', n: `${a.custName || 'ลูกค้า'}${a.interestedIn ? ` (${a.interestedIn})` : ''}` })),
+    ...alive(data.bookings).filter(b => inR(b.deliveryDate) && b.status !== 'ส่งมอบแล้ว' && !CANCELLED_STATUSES.includes(b.status) && isMe(b.salesName)).map(b => ({ d: inR(b.deliveryDate), t: b.deliveryTime || '', ic: '🚗', n: `ส่งมอบ ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''}` })),
+  ].sort((a, b) => a.d.localeCompare(b.d) || String(a.t || '99').localeCompare(String(b.t || '99')))
+  const label = mode === 'nextweek' ? 'สัปดาห์หน้า' : '7 วันนี้'
+  // นัดโทรที่เลยกำหนดมาแล้ว (สัปดาห์นี้เท่านั้น) — เตือนบรรทัดเดียว
+  const overdue = mode === 'nextweek' ? 0 : alive(data.followups).filter(f => f.status === 'pending' && String(f.dueDate || '').slice(0, 10) && String(f.dueDate).slice(0, 10) < today && isMe(f.salesperson)).length
+  if (!items.length) return `📅 ${label} (${formatThaiDate(from)}–${formatThaiDate(to)}) ยังไม่มีนัดของ "${name}" ครับ${overdue ? `\n⚠️ นัดโทรเลยกำหนด ${overdue} ราย — พิมพ์ "งาน"` : ''}\nนัดลูกค้า: นัดวิภา พรุ่งนี้ บ่าย 2`
+  const DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
+  const out = [`📅 ตารางนัด${label}ของคุณ (${formatThaiDate(from)}–${formatThaiDate(to)}) · ${items.length} รายการ`]
+  let cur = '', shown = 0
+  for (const it of items) {
+    if (shown >= 40) { out.push(`…และอีก ${items.length - shown} รายการ (ดูในแอป หน้า ปฏิทินงาน)`); break }
+    if (it.d !== cur) { cur = it.d; const n = items.filter(x => x.d === cur).length; out.push('', `${it.d === today ? '📍 วันนี้' : it.d === add(today, 1) ? 'พรุ่งนี้' : DOW[dowN(it.d)]} ${it.d.slice(8, 10)}/${it.d.slice(5, 7)} · ${n} รายการ`) }
+    out.push(`  ${it.ic} ${it.t ? it.t + ' ' : ''}${it.n}`); shown++
+  }
+  if (overdue) out.push('', `⚠️ นัดโทรเลยกำหนดอีก ${overdue} ราย — พิมพ์ "งาน" ดูรายชื่อ`)
+  return out.join('\n')
+}
 export function buildTomorrowText(data, name, today) {
   const [y, m, d] = today.split('-').map(Number)
   const tmr = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
