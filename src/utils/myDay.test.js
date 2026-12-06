@@ -275,3 +275,10 @@ describe('after-delivery overdue in My Day (v1.0.1621)', () => {
     expect(items.some(i => i.key === 'after:a' && /ส่งมอบใน DMS/.test(i.why))).toBe(true)
   })
 })
+
+describe('MyDay test drives without result (v1.0.1863)', () => {
+  it('lists 1–7 days ago without result', () => {
+    const d = buildMyDay({ testDrives: [{ date: '2026-11-08', status: 'scheduled', staff: 'เอ', customerName: 'ก' }, { date: '2026-11-08', status: 'completed', result: 'x', staff: 'เอ' }, { date: '2026-11-10', status: 'scheduled', staff: 'เอ' }] }, { today: '2026-11-10' })
+    expect(d.tdNoResult.map(t => t.customerName)).toEqual(['ก'])
+  })
+})

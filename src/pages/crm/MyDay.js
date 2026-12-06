@@ -47,7 +47,7 @@ import { cancelRisk } from '../../utils/cancelRisk.js'
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่' }
+const JUMP_LABEL = { '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -466,6 +466,10 @@ export default async function MyDayPage(container) {
           `${escHtml(f.purpose || '')}${f.vehicleModel ? ` · ${escHtml(f.vehicleModel)}` : ''}${ownerTag(f.salesperson)}`,
           `${callBtn(f.phone, f.customerId)}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
 
+        ${(d.tdNoResult || []).length ? section('📝', 'ทดลองขับแล้วยังไม่บันทึกผล', 'บันทึกผลแล้วระบบนัดโทรตามให้ + รู้ว่าขับแล้วจองไหม', d.tdNoResult, t => line(
+          `${escHtml(t.customerName || 'ลูกค้า')}`,
+          `${formatDate(t.date)}${t.model ? ' · ' + escHtml(t.model) : ''}${ownerTag(t.staff)}`,
+          `<button class="btn btn-primary btn-xs md-td">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
           `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}`,
           `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
