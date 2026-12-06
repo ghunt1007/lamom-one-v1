@@ -1013,7 +1013,9 @@ async function handleLineWebhook(request, env, cors) {
             runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'createdAt', 'lastContactAt', 'deleted']).catch(() => []),
             runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'salesperson', 'deleted'], ['status', 'pending']).catch(() => []),
           ])
-          reply = myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name: me.name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate })
+          // (v1.0.2053) สัปดาห์นี้ = ตั้งแต่วันจันทร์
+          const from = cmd.week ? (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) })() : ''
+          reply = myDayDoneText({ logs, quotes, drives, notes, customers, followups }, { name: me.name, today, toDate: toBangkokDate, norm: normSalesName, fmtDate: formatThaiDate, from })
         } catch { reply = '⚠️ ดึงสรุปไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) === userId) reply = '👥 ภาพรวมทีมวันนี้ พิมพ์ "ทีมวันนี้เป็นไง" ครับ'
       else otherMessage = true
@@ -1994,7 +1996,9 @@ export function parseLineCommand(text) {
   // (v1.0.2028) "ลูกค้า hot ที่ยังไม่มีนัด" → HOT ที่ไม่มีนัดติดตาม
   if (/^(?:ลูกค้า|ลีด)?\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:มี)?\s*นัด/i.test(t) && !/ใคร|กี่/.test(t.replace(/บ้าง|กี่คน|กี่ราย/g, ''))) return { type: 'ops', kind: 'nofu', spec: { hot: true }, q: t }
   if (tp && /^(?:ที่|ยัง|ไม่|กี่|ใคร)/.test(tp[2])) return /^(?:hot|ร้อน)$/i.test(tp[1]) ? { type: 'ops', kind: 'hotlist', spec: {}, q: t } : { type: 'none' }
-  if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
+  if (/^ลูกค้า\s*(?:hot|ร้อน)\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก|จอง|ปิด)/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
+  // (v1.0.2053) "วันนี้ได้กี่คัน" / "วันนี้จองได้กี่คัน" → จองวันนี้
+  if (/^วันนี้(?:ทีม|ร้าน|เรา)?(?:จอง|ขาย|ปิด(?:การขาย)?)?ได้(?:กี่คัน|เท่าไหร่|เท่าไร)(?:แล้ว)?$/.test(t.replace(/\s+/g, ''))) return { type: 'ops', kind: 'bookday', spec: { day: 'today' }, q: t }
   if (tp && tp[2].length >= 2) return { type: 'temp', temp: { ร้อน: 'hot', อุ่น: 'warm', เย็น: 'cold' }[tp[1]] || tp[1].toLowerCase(), q: tp[2].slice(0, 40) }
   // (v1.0.2003) ชื่อขึ้นก่อน: "วิภา hot" / "วิภาร้อน" / "0812345678 warm" / "วิภาเป็น hot แล้ว"
   { const nt = t.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เป็น|ปรับเป็น|เปลี่ยนเป็น)?\s*(hot|warm|cold|ร้อน|อุ่น)(?:\s*แล้ว)?$/i)
@@ -2014,7 +2018,7 @@ export function parseLineCommand(text) {
   // เซลส์ดูแผนพรุ่งนี้ของตัวเอง (นัดติดตาม/ส่งมอบ/ทดลองขับ)
   if (/^(?:พรุ่งนี้|งานพรุ่งนี้|นัดพรุ่งนี้|พรุ่งนี้มีอะไร(?:บ้าง)?|tomorrow)$/i.test(t.replace(/\s+/g, ''))) return { type: 'tomorrow' }
   // (v1.0.2040) "สรุปวันนี้ของฉัน" / "วันนี้ฉันทำอะไรไปบ้าง" → ผลงานวันนี้ของคนถาม
-  if (t.length <= 40 && isMyDayDoneQuestion(t)) return { type: 'mydone' }
+  { const md = t.length <= 40 && isMyDayDoneQuestion(t); if (md) return md === 'week' ? { type: 'mydone', week: true } : { type: 'mydone' } }
   // (v1.0.2027) "นัดสัปดาห์นี้" / "งาน 7 วันข้างหน้า" / "สัปดาห์หน้ามีนัดอะไรบ้าง" → ตารางนัดรายวัน
   { const a = t.length <= 60 ? parseAheadSpec(t) : null; if (a && a.mode !== 'tomorrow') return { type: 'week', mode: a.mode } }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
