@@ -15,6 +15,8 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { testDriveApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
 import { escHtml } from '../../utils/escape.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
+import { uniqueByPhone } from '../../utils/customerPick.js'
 import { callLink } from '../../utils/callLink.js'
 import { testDriveConversion } from '../../utils/testDriveConversion.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -384,6 +386,7 @@ export default async function TestDrivePage(container) {
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="nf-name" placeholder="ชื่อ-นามสกุล"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="nf-phone" placeholder="08x-xxx-xxxx"></div>
         </div>
+        <div id="nf-cust-sug" class="cp-box"></div>
         <div class="input-group"><label class="input-label">รถที่ทดลองขับ</label>
           <select class="input" id="nf-vehicle">${tdVehicleOptions()}</select>
         </div>
@@ -398,6 +401,10 @@ export default async function TestDrivePage(container) {
       footer: `<button class="btn btn-secondary" id="nfc">ยกเลิก</button><button class="btn btn-primary" id="nfs">📅 นัดหมาย</button>`
     })
     el.querySelector('#nfc').addEventListener('click', close)
+    // (v1.0.1990) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกนัดกับลูกค้า + เลือกรุ่นที่สนใจให้
+    const picker = pre?.customerId ? null : attachCustomerPicker({ nameEl: el.querySelector('#nf-name'), phoneEl: el.querySelector('#nf-phone'), box: el.querySelector('#nf-cust-sug'),
+      load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+      onPick: c => { const k = x => String(x || '').toLowerCase().replace(/\s+/g, ''); const opt = c.interestedModel && [...el.querySelectorAll('#nf-vehicle option')].find(o => k(o.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(o.value))); if (opt) el.querySelector('#nf-vehicle').value = opt.value } })
     // (v1.0.1927) มาจากหน้า Walk-in (ลูกค้าอยู่ที่โชว์รูม) → ใส่ชื่อ/เบอร์/รุ่น/เซลส์ + เวลาตอนนี้ให้
     if (pre) {
       if (pre.name) el.querySelector('#nf-name').value = pre.name
@@ -421,6 +428,7 @@ export default async function TestDrivePage(container) {
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆจะสร้างนัด Test Drive ซ้ำ 2 รายการ
       const btn = e.currentTarget
       btn.disabled = true
+      const cid = pre?.customerId || picker?.id || uniqueByPhone(picker?.list() || [], el.querySelector('#nf-phone').value)?.id || ''
       try {
         await createDoc('test_drives', {
           customerName: name,
@@ -430,7 +438,7 @@ export default async function TestDrivePage(container) {
           staff: el.querySelector('#nf-staff').value,
           status: 'scheduled', result: null, notes: '',
           km: 0, duration: 30,
-          ...(pre?.customerId ? { customerId: pre.customerId } : {}),
+          ...(cid ? { customerId: cid } : {}),
           companyId: myEffectiveCompanyId(),
         })
         showToast('📅 นัดทดลองขับแล้ว', 'success'); close()

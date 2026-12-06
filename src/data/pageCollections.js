@@ -407,6 +407,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/followup": [
   "bookings",
+  "customers",
   "followups"
  ],
  "/crm/loyalty": [],
