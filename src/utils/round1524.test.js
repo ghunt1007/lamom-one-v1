@@ -111,7 +111,7 @@ describe('v1.0.1531 revive lost customer + model words', () => {
     expect(parseLamiCommand('สมชายกลับมาสนใจไหม', cs, '2026-11-28')).toEqual([])
   })
   it('does not save filler words as a model', () => {
-    expect(parseLamiCommand('วิไลสนใจมาก', cs, '2026-11-28')).toEqual([])
+    expect(parseLamiCommand('วิไลสนใจมาก', cs, '2026-11-28').some(c => c.kind === 'model')).toBe(false) // (v1.0.2064) เป็นการ์ด Hot แทน
     expect(parseLamiCommand('วิไลสนใจมากๆ อยากได้ S07', cs, '2026-11-28')[0]).toMatchObject({ kind: 'model', model: 'S07' })
   })
 })

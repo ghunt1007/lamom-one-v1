@@ -267,3 +267,12 @@ describe('LAMI ตามแล้ว/ปิดนัด (v1.0.2060)', () => {
     expect(parseLamiCommand('นัดวิภาพรุ่งนี้', cs, '2026-12-07')[0]?.kind).toBe('fu')
   })
 })
+
+describe('LAMI temp/phone phrasing (v1.0.2064)', () => {
+  it('cards', () => {
+    const cs = [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'เอ' }]
+    expect(parseLamiCommand('วิภาสนใจมาก', cs, '2026-12-07')[0]).toMatchObject({ kind: 'temp', temp: 'hot' })
+    expect(parseLamiCommand('วิภาไม่ค่อยสนใจ', cs, '2026-12-07')[0]).toMatchObject({ kind: 'temp', temp: 'cold' })
+    expect(parseLamiCommand('เพิ่มเบอร์วิภา 0812345678', cs, '2026-12-07')[0]).toMatchObject({ kind: 'phone', phone: '0812345678' })
+  })
+})
