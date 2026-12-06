@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { parseLineCommand } from './daily-report.js'
+
+describe('v1.0.1978 LINE sales phrasing', () => {
+  it('hot list', () => {
+    expect(parseLineCommand('ลูกค้า hot ของฉัน')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+    expect(parseLineCommand('ลีดร้อนมีใครบ้าง')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+    expect(parseLineCommand('hot ของผม')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+    expect(parseLineCommand('ร้อน สมชาย')).toMatchObject({ type: 'temp', q: 'สมชาย' })
+  })
+  it('summary', () => {
+    expect(parseLineCommand('สรุปยอดวันนี้')).toEqual({ type: 'report' })
+    expect(parseLineCommand('สรุปงานขาย')).toEqual({ type: 'report' })
+    expect(parseLineCommand('สรุปงานขายเดือนนี้')).toMatchObject({ type: 'mystats' })
+  })
+  it('phone lookup', () => {
+    expect(parseLineCommand('เบอร์วิภา')).toEqual({ type: 'find', q: 'วิภา' })
+    expect(parseLineCommand('วิภา เบอร์อะไร')).toEqual({ type: 'find', q: 'วิภา' })
+    expect(parseLineCommand('ขอเบอร์ คุณสมชาย ใจดี')).toEqual({ type: 'find', q: 'สมชาย ใจดี' })
+    expect(parseLineCommand('เบอร์โชว์รูม')).not.toMatchObject({ type: 'find' })
+  })
+  it('not contacted', () => {
+    expect(parseLineCommand('ลูกค้าที่ยังไม่ได้ติดต่อ')).toMatchObject({ type: 'ops', kind: 'newcust', spec: { nofollow: true } })
+    expect(parseLineCommand('ลีดค้างไม่ได้โทร')).toMatchObject({ type: 'ops', kind: 'newcust' })
+  })
+})
