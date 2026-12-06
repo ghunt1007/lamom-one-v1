@@ -170,7 +170,7 @@ export function parseLamiCommand(q, customers = [], today) {
   const tempHit = TEMP.find(([re]) => re.test(s))
   const isTempOnly = !isNote && !isLog && !isBook && tempHit && (/^(?:ปรับ|ตั้ง|เปลี่ยน|ให้)|เป็น\s*(?:hot|warm|cold|ร้อน|อุ่น|เย็น)/i.test(s) || (!WHEN.test(s) && s.replace(/hot|warm|cold/i, '').trim().split(/\s+/).length <= 2))
   const hasWhen = WHEN.test(s)
-  const isFu = !isTd && !isNote && !isLog && !isBook && (/^(?:ช่วย\s*)?(?:นัด|ตาม|ติดต่อ|follow)|นัด(?:ติดตาม|โทร|คุย)|ตามลูกค้า|เตือน(?:ให้)?(?:โทร|ตาม)/i.test(s) || (/^(?:ช่วย\s*)?(?:โทรหา|โทรกลับ|ทักไลน์|ทัก)|นัด|โทรหา|โทรกลับ/.test(s) && hasWhen))
+  const isFu = !isTd && !isNote && !isLog && !isBook && (/^(?:ช่วย\s*)?(?:นัด|ตาม|ติดต่อ|follow)|นัด(?:ติดตาม|โทร|คุย)|ตามลูกค้า|เตือน(?:ให้)?(?:โทร|ตาม)/i.test(s) || (/^(?:ช่วย\s*)?(?:โทรหา|โทรกลับ|ทักไลน์|ทัก)|นัด|โทรหา|โทรกลับ|โทรใหม่|ให้โทร|(?:จะ|ขอ)\s*(?:มา|เข้ามา|แวะ(?:มา)?)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ|เซ็นสัญญา)/.test(s) && hasWhen))
   // "สมชาย hot นัดพรุ่งนี้ 10 โมง" = นัด + ปรับความสนใจ ในคำสั่งเดียว
   const isTemp = !isFu && isTempOnly
   const isCall = !isFu && !isTd && !isNote && !isLog && !isBook && /^(?:โทร|call)\s*(?:หา)?/i.test(s)
@@ -276,7 +276,7 @@ export function parseLamiCommand(q, customers = [], today) {
     else if (isFu) {
       const due = suggestNextDue(s, today)
       if (due.skip) continue
-      const type = /ไลน์|line/i.test(s) ? 'line' : /เข้าโชว์รูม|มาโชว์รูม|นัดพบ|เจอ|มาที่|ไปหา|เยี่ยม/.test(s) ? 'visit' : 'call'
+      const type = /ไลน์|line/i.test(s) ? 'line' : /เข้าโชว์รูม|มาโชว์รูม|นัดพบ|เจอ|มาที่|ไปหา|เยี่ยม|มาดูรถ|มาร้าน|มาเซ็นสัญญา/.test(s) ? 'visit' : 'call'
       const note = s.slice(0, 120)
       out.push({ kind: 'fu', customer: c, dueDate: due.dueDate, time, type, note, ...(tempHit ? { temp: tempHit[1] } : {}),
         label: `📅 นัดติดตาม ${name} · ${dmy(due.dueDate)}${time ? ' ' + time + ' น.' : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
