@@ -1,0 +1,68 @@
+// (v1.0.1898) LINE: "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด 20000] [ดาวน์ 20%] [72 งวด]" → ใบเสนอราคา (ร่าง) ในระบบ
+// ทุกใบที่เสนอลูกค้าถูกบันทึก → เตือนตามผล 09:00 / ตอบผลใน LINE ได้ · ฟังก์ชันล้วน ทดสอบได้
+import { carLabel } from './carLabel.js'
+
+const num = s => Number(String(s).replace(/,/g, ''))
+const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '')
+
+export function parseQuoteCreate(t = '') {
+  const m = String(t).trim().replace(/\s+/g, ' ').match(/^(?:ออก|ทำ|สร้าง|ขอ)\s?ใบ\s?เสนอ(?:ราคา)?\s+(.+)$/)
+  if (!m) return null
+  let rest = ' ' + m[1] + ' '
+  const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
+  const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
+  const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : 0
+  const dp = take(/\sดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%(?=\s)/)
+  const tm = take(/\s(\d{2,3})\s*(?:งวด|เดือน)(?=\s)/)
+  const months = tm ? +tm[1] : null
+  if (months != null && (months < 12 || months > 96)) return null
+  const words = rest.trim().replace(/^คุณ\s*/, '')
+  if (words.split(' ').length < 2) return { bad: true }
+  return { words, discount, downPct: dp ? +dp[1] : null, months }
+}
+
+// แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)
+export function splitNameModel(words = '', catalog = [], findModels) {
+  const tok = String(words).trim().split(/\s+/)
+  for (let i = 1; i < tok.length; i++) {
+    const model = findModels(tok.slice(i).join(' '), catalog)[0]
+    if (model) return { name: tok.slice(0, i).join(' '), model, modelText: tok.slice(i).join(' ') }
+  }
+  return null
+}
+
+// รุ่นย่อยที่พิมพ์มา ไม่งั้นรุ่นเริ่มต้น (ราคาต่ำสุด) — เหมือนคิดค่างวด
+export function pickVariant(catalog = [], model = '', text = '') {
+  const vs = catalog.filter(v => v && String(v.model).trim() === model && Number(v.price) > 0).sort((a, b) => a.price - b.price)
+  const n = norm(text)
+  return vs.find(v => v.variant && norm(v.variant).length >= 3 && n.includes(norm(v.variant))) || vs[0] || null
+}
+
+export const QUOTE_REG_FEE = 2900
+export const QUOTE_DEFAULT_DOWN = 25
+export const QUOTE_DEFAULT_MONTHS = 60
+
+// คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, months, rate, sales = '', today, validUntil }) {
+  const price = Number(v?.price) || 0
+  if (!price) return null
+  if (discount < 0 || discount > price * 0.15) return null
+  const regFee = QUOTE_REG_FEE
+  const finalPrice = price + regFee - discount
+  const pct = downPct ?? QUOTE_DEFAULT_DOWN
+  const term = months ?? QUOTE_DEFAULT_MONTHS
+  const downPayment = Math.round(finalPrice * pct / 100 / 1000) * 1000
+  const loan = finalPrice - downPayment
+  const monthlyPayment = loan > 0 ? Math.round(loan * (1 + rate / 100 * term / 12) / term) : 0
+  const custName = [customer.firstName, customer.lastName].filter(Boolean).join(' ').trim() || String(name).replace(/^คุณ\s*/, '').trim()
+  return {
+    customerId: customer.id || null, customerName: custName, phone: customer.phone || '',
+    vehicleLabel: carLabel(v.brand, v.model, v.variant) || `${v.brand || ''} ${v.model || ''} ${v.variant || ''}`.trim(),
+    brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: '',
+    regFee, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
+    programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
+    salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
+  }
+}
+
+export const QUOTE_CREATE_HELP = '📄 ออกใบเสนอราคาใน LINE:\n• ออกใบเสนอ สมชาย S07\n• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด\n(ไม่บอกดาวน์/งวด = ดาวน์ 25% 60 งวด · ส่วนลดเกิน 15% ให้ขอส่วนลดก่อน)'
