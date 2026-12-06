@@ -14,3 +14,10 @@ describe('test drives without result (v1.0.1867)', () => {
     expect(tdPendingAnswer([], { today: '2026-12-06' }).n).toBe(0)
   })
 })
+
+import { OPS_LINKS } from './opsQuestions.js'
+describe('ops links (v1.0.1881)', () => {
+  it('new kinds have a page button', () => {
+    for (const k of ['tdpending', 'otsum', 'myleave', 'myreq']) expect(OPS_LINKS[k]?.path).toMatch(/^\//)
+  })
+})

@@ -2180,6 +2180,11 @@ export const OPS_LINKS = {
   service: { path: '/service/jobs', label: '🔧 เปิดหน้างานซ่อม' },
   unassigned: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   testdrive: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
+  // (v1.0.1881) ปุ่มเปิดหน้าของคำถามรอบ 6 ธ.ค. (เดิมไม่มีปุ่ม)
+  tdpending: { path: '/crm/testdrive?filter=nores', label: '📝 เปิดรายการที่ยังไม่บันทึกผล' },
+  otsum: { path: '/hr/overtime', label: '⏱ เปิดหน้า OT' },
+  myleave: { path: '/hr/leave', label: '🏖 เปิดหน้าการลา' },
+  myreq: { path: '/crm/my-day', label: '📨 เปิดงานของฉันวันนี้' },
   bookday: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   withdrawn: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   wdcomp: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
