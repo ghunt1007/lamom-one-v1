@@ -3879,13 +3879,18 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
-  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'companyId', 'deleted']).catch(() => [])
+  // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, cmd.act === 'show' ? null : ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
   const hits = pickQuoteForResult(mine, cmd.q)
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
   if (!hits.length) return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''}`
   if (new Set(hits.map(r => String(r.customerName || '').trim())).size > 1) return [`พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
   const r = hits[0]
+  if (cmd.act === 'show') {
+    const acc = (Array.isArray(r.accessories) ? r.accessories : []).filter(a => a && typeof a === 'object')
+    return `${label(r)}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}`
+  }
   if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
   const now = new Date().toISOString()
   const plus30 = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
