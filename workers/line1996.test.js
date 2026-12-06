@@ -157,3 +157,12 @@ describe('appt phrasing (v1.0.2032)', async () => {
     expect(P('ยกเลิกจอง').type).not.toBe('apptchange')
   })
 })
+
+describe('interest verbs (v1.0.2033)', async () => {
+  const { parseInterest } = await import('./interestCmd.js')
+  it('parses', () => {
+    expect(parseInterest('วิภาอยากได้ S07')).toEqual({ q: 'วิภา', model: 'S07' })
+    expect(parseInterest('วิภาเปลี่ยนใจไป S05')).toEqual({ q: 'วิภา', model: 'S05' })
+    expect(parseInterest('วิภาอยากได้รถไฟฟ้า')).toBeNull()
+  })
+})
