@@ -64,7 +64,8 @@ describe('dealer forms', () => {
     expect(printed[1].html).toContain('สำเนา')
     expect(printed[1].html).toContain('TESTVIN0001')
     expect(printed[2].html).toContain('ไฟแนนซ์ไม่ผ่าน')
-    expect(printed[2].html).toMatch(/✓<\/span>DEEPAL S07/)
+    expect(printed[2].html).toMatch(/รุ่นที่สั่งจอง<\/span><span[^>]*>DEEPAL S07</)
+    expect(printed[2].html).not.toContain('รุ่นอื่น')
   })
 })
 
@@ -80,5 +81,38 @@ describe('showroom letterhead', () => {
     const c = F.companyOf({ name: 'บริษัท อื่น จำกัด' })
     expect(c.bankAccount).toBe('')
     expect(c.signerName).toBe('')
+  })
+})
+
+describe('v1.0.2075 ใบคำขอยกเลิกการสั่งจอง', () => {
+  it('splits the title, circles it and keeps the rest of the name', () => {
+    expect(F.splitTitle('นางสาวทดสอบ ใจดี')).toEqual({ title: 'นางสาว', name: 'ทดสอบ ใจดี' })
+    expect(F.splitTitle('น.ส. ทดสอบ')).toEqual({ title: 'นางสาว', name: 'ทดสอบ' })
+    expect(F.splitTitle('นาย ก ข')).toEqual({ title: 'นาย', name: 'ก ข' })
+    expect(F.splitTitle('ทดสอบ')).toEqual({ title: '', name: 'ทดสอบ' })
+    const h = F.withdrawRequestHtml({ custName: 'นาง ทดสอบ', model: 'L07' }, {})
+    expect(h).toMatch(/border-radius:50%[^>]*>นาง<\/span>/)
+    expect(h).toMatch(/>DEEPAL L07</)
+  })
+  it('splits mobile and home phones', () => {
+    expect(F.splitPhones('0812345678, 021234567')).toEqual({ mobile: '0812345678', home: '021234567' })
+    expect(F.splitPhones('', '0912345678')).toEqual({ mobile: '0912345678', home: '' })
+  })
+  it('fills deposit in digits and Thai words, date DD/MM/YYYY, other model', () => {
+    const h = F.withdrawRequestHtml({ custName: 'ทดสอบ', brand: 'BYD', model: 'ATTO 3', bookingDeposit: 5000, bookingDate: '2026-11-02', cancelDate: '2026-12-08', cancelReason: 'ไฟแนนซ์ไม่ผ่าน' }, {})
+    expect(h).toContain('5,000')
+    expect(h).toContain('ห้าพันบาทถ้วน')
+    expect(h).toContain('08/12/2569')
+    expect(h).toContain('02/11/2569')
+    expect(h).toContain('ATTO 3')
+  })
+})
+
+describe('v1.0.2075 เตือนข้อมูลไม่ครบก่อนพิมพ์ใบถอนจอง', () => {
+  it('lists empty fields, none for a complete booking', () => {
+    expect(F.withdrawMissing({ id: 'x' })).toEqual(['ชื่อลูกค้า', 'เลขที่ใบจอง', 'วันที่จอง', 'ที่อยู่ติดต่อ', 'เบอร์โทรศัพท์', 'รุ่นรถ', 'แบบรุ่น', 'สี', 'เงินมัดจำ', 'เหตุผลที่ยกเลิก', 'ที่ปรึกษาการขาย'])
+    expect(F.withdrawMissing(fin, { reason: 'ไฟแนนซ์ไม่ผ่าน' })).toEqual([])
+    expect(F.withdrawMissing(fin)).toEqual(['เหตุผลที่ยกเลิก'])
+    expect(F.withdrawMissing({ ...fin, custName: 'นาย' }, { reason: 'x' })).toEqual(['ชื่อลูกค้า'])
   })
 })
