@@ -332,7 +332,6 @@ export function withdrawModelHit(b) {
 export function withdrawRequestHtml(b, co, info = {}) {
   const s = saleOf(b), t = saleTotals(b, s)
   const hit = withdrawModelHit(b)
-  const box = on => `<span class="cb">${on ? '✓' : ''}</span>`
   const who = splitTitle(b.custName)
   const titles = ['นาย', 'นาง', 'นางสาว'].map(x => x === who.title ? `<span style="border:1.5px solid #1d4ed8;border-radius:50%;padding:0 5px">${x}</span>` : x).join(' / ')
   const ph = splitPhones(b.phone, b.custPhone)
@@ -346,8 +345,7 @@ export function withdrawRequestHtml(b, co, info = {}) {
     <div class="row"><span>ใบสั่งจองรถยนต์ เล่มที่</span>${f(info.bookNo || b.bookNo || '', 34)}<span>เลขที่</span>${f(b.bookingNo, 34)}<span>วันที่</span>${f(thaiDateParts(b.bookingDate).long, 44)}</div>
     <div class="row"><span>สถานที่ติดต่อ</span>${f(addrLine(s) || b.address || info.address || '', 150, 'l')}</div>
     <div class="row"><span>โทรศัพท์ (บ้าน)</span>${f(home, 34)}<span>(ที่ทำงาน)</span>${f(info.workPhone || '', 30)}<span>(มือถือ)</span>${f(ph.mobile, 40)}</div>
-    <div class="row"><span style="margin-right:6mm">รถยนต์ รุ่นที่สั่งจอง</span>${WITHDRAW_MODELS.map(m => `<span style="margin-right:6mm">${box(hit === m)}${m}</span>`).join('')}</div>
-    <div class="row" style="margin-left:42mm">${box(!hit && !!carOf(b))}<span>รุ่นอื่น</span>${f(!hit ? carOf(b) : '', 60, 'l')}</div>
+    <div class="row"><span>รถยนต์ รุ่นที่สั่งจอง</span>${f(hit || carOf(b), 90, 'l')}</div>
     <div class="row"><span>แบบรุ่นที่จอง</span>${f(b.variant, 50)}<span>สีที่จอง</span>${f([b.colorOut, b.colorIn].filter(Boolean).join(' / '), 40)}</div>
     <div class="row"><span>โดยได้ชำระเงินมัดจำไว้ จำนวน</span>${f(dep ? money(dep) : '', 34)}<span>บาท (</span>${f(dep ? bahtText(dep) : '', 80)}<span>)</span></div>
     <div class="row"><span>มีความประสงค์ที่จะยกเลิกสัญญาจองรถยนต์ดังกล่าว และขอเงินที่ชำระมัดจำไว้คืน เนื่องจาก</span>${f(reason, 150, 'l')}</div>

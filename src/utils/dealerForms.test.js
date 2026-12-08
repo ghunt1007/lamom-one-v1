@@ -64,7 +64,8 @@ describe('dealer forms', () => {
     expect(printed[1].html).toContain('สำเนา')
     expect(printed[1].html).toContain('TESTVIN0001')
     expect(printed[2].html).toContain('ไฟแนนซ์ไม่ผ่าน')
-    expect(printed[2].html).toMatch(/✓<\/span>DEEPAL S07/)
+    expect(printed[2].html).toMatch(/รุ่นที่สั่งจอง<\/span><span[^>]*>DEEPAL S07</)
+    expect(printed[2].html).not.toContain('รุ่นอื่น')
   })
 })
 
@@ -91,7 +92,7 @@ describe('v1.0.2075 ใบคำขอยกเลิกการสั่งจ
     expect(F.splitTitle('ทดสอบ')).toEqual({ title: '', name: 'ทดสอบ' })
     const h = F.withdrawRequestHtml({ custName: 'นาง ทดสอบ', model: 'L07' }, {})
     expect(h).toMatch(/border-radius:50%[^>]*>นาง<\/span>/)
-    expect(h).toMatch(/✓<\/span>DEEPAL L07/)
+    expect(h).toMatch(/>DEEPAL L07</)
   })
   it('splits mobile and home phones', () => {
     expect(F.splitPhones('0812345678, 021234567')).toEqual({ mobile: '0812345678', home: '021234567' })
@@ -103,7 +104,6 @@ describe('v1.0.2075 ใบคำขอยกเลิกการสั่งจ
     expect(h).toContain('ห้าพันบาทถ้วน')
     expect(h).toContain('08/12/2569')
     expect(h).toContain('02/11/2569')
-    expect(h).toMatch(/✓<\/span><span>รุ่นอื่น/)
     expect(h).toContain('ATTO 3')
   })
 })
