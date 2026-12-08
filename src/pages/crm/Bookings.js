@@ -19,8 +19,8 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { getSalesStaff, getColors, getFinanceCompanies, getFinanceStatus, getCampaigns, getBookingStatus, getLeadSources } from '../../data/masterData.js'
-import { printBooking, printCancellation } from '../../utils/bookingDocs.js'
-import { openBookingDocs, printBookingForm } from '../../utils/bookingDocsMenu.js'
+import { printBooking } from '../../utils/bookingDocs.js'
+import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../utils/bookingDocsMenu.js'
 import { scheduleAfterSales } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
@@ -1132,6 +1132,7 @@ export default async function BookingsPage(container) {
           <div style="font-size:0.74rem;color:var(--text-muted);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             ${b.rightsOnly ? '🎫 ใบจองนี้เป็นการจองสิทธิ์ (ไม่มีเงินจอง)' : 'ไม่มีเงินจองที่ชำระไว้'} — ไม่ต้องคืนเงิน
           </div>`}
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:10px;cursor:pointer"><input type="checkbox" id="wd-print" checked> 🖨 พิมพ์ใบคำขอยกเลิกการสั่งจองให้ลูกค้าเซ็นทันที</label>
       `,
       footer: '<button class="btn btn-secondary" id="wd-c">ยกเลิก</button><button class="btn btn-danger" id="wd-s">❌ ยืนยันถอนจอง</button>',
     })
@@ -1175,7 +1176,9 @@ export default async function BookingsPage(container) {
             `${b.custName || b.bookingNo} ถอนจอง ${b.bookingNo} · ยอดคืน ${formatCurrency(refundAmount)}${patch.refundDeduct ? ` (หัก ${formatCurrency(patch.refundDeduct)})` : ''} · เหตุผล: ${reason}`,
             '/finance/refund')
         }
+        const wantPrint = el.querySelector('#wd-print')?.checked
         close()
+        if (wantPrint) printWithdrawForm(b, { reason, date: patch.cancelDate })
         showToast(`${refundAmount > 0 ? '❌ ถอนจองแล้ว — เปิดเรื่องคืนเงินให้ฝ่ายการเงินแล้ว' : '❌ ถอนจองแล้ว'}${wb.followup ? ' · นัดเซลส์โทรกลับใน 3 วัน' : ''}`, 'success')
         render()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -1214,7 +1217,7 @@ export default async function BookingsPage(container) {
       }
       if (Object.keys(fix).length) { try { await updateDocData('bookings', b.id, fix); Object.assign(b, fix) } catch {} }
       close()
-      printCancellation(b, { reason, deduct })
+      printWithdrawForm(b, { reason })
     })
   }
 
@@ -1697,7 +1700,8 @@ export default async function BookingsPage(container) {
       if (k === 'finance') return document.getElementById('bk-finance-btn')?.click()
       document.getElementById('bk-edit2')?.click()
     })
-    document.getElementById('bk-print-cancel')?.addEventListener('click', () => openCancelPrintModal(b))
+    // (v1.0.2075) พิมพ์แบบฟอร์มจริงของโชว์รูมทันที — มีเหตุผลแล้วไม่ต้องถามซ้ำ (ยังไม่มีเหตุผลค่อยเปิดช่องกรอก)
+    document.getElementById('bk-print-cancel')?.addEventListener('click', () => (b.cancelReason ? printWithdrawForm(b) : openCancelPrintModal(b)))
     document.getElementById('bk-to-doc')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/documents') })
     document.getElementById('bk-delete2')?.addEventListener('click', () => deleteBooking(b))
     document.getElementById('bk-chance-more')?.addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/analytics/delivery-forecast') })

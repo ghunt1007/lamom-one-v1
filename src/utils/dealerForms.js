@@ -307,25 +307,51 @@ export function commissionSheetHtml(b, co) {
 }
 export const printCommissionSheet = (b, co) => print(commissionSheetHtml(b, co), 'ค่าคอม ' + (b.bookingNo || ''))
 
-// ── 8. ใบคำขอยกเลิกการสั่งจองรถยนต์ ──
+// ── 8. ใบคำขอยกเลิกการสั่งจองรถยนต์ ── (ตามแบบฟอร์มกระดาษของโชว์รูม)
+// (v1.0.2075) แยกคำนำหน้าชื่อออกจากชื่อลูกค้า → วงคำนำหน้าที่ตรงในบรรทัด "นาย / นาง / นางสาว"
+const TITLE_RE = /^(นางสาว|น\.ส\.|นาง|นาย|คุณ)\s*/
+export function splitTitle(name) {
+  const raw = String(name || '').trim()
+  const m = raw.match(TITLE_RE)
+  if (!m) return { title: '', name: raw }
+  const t = m[1] === 'น.ส.' ? 'นางสาว' : m[1] === 'คุณ' ? '' : m[1]
+  return { title: t, name: raw.slice(m[0].length).trim() }
+}
+// เบอร์ในใบจองบางใบมีหลายเบอร์ในช่องเดียว — มือถือ = เบอร์ที่ขึ้นต้น 06/08/09 ที่เหลือใส่ช่องบ้าน
+export function splitPhones(...vals) {
+  const all = vals.flatMap(v => String(v || '').split(/[,/;\s]+(?=0)/)).map(x => x.trim()).filter(Boolean)
+  const uniq = [...new Set(all)]
+  const mobile = uniq.filter(x => /^0[689]/.test(x.replace(/\D/g, '')))
+  const other = uniq.filter(x => !mobile.includes(x))
+  return { mobile: mobile.join(', '), home: other.join(', ') }
+}
+export function withdrawModelHit(b) {
+  const model = carOf(b).toUpperCase().replace(/\s+/g, ' ')
+  return WITHDRAW_MODELS.find(m => model.includes(m.split(' ').pop())) || null
+}
 export function withdrawRequestHtml(b, co, info = {}) {
   const s = saleOf(b), t = saleTotals(b, s)
-  const model = carOf(b).toUpperCase()
-  const hit = WITHDRAW_MODELS.find(m => model.includes(m.split(' ').pop()))
+  const hit = withdrawModelHit(b)
   const box = on => `<span class="cb">${on ? '✓' : ''}</span>`
+  const who = splitTitle(b.custName)
+  const titles = ['นาย', 'นาง', 'นางสาว'].map(x => x === who.title ? `<span style="border:1.5px solid #1d4ed8;border-radius:50%;padding:0 5px">${x}</span>` : x).join(' / ')
+  const ph = splitPhones(b.phone, b.custPhone)
+  const home = s.phoneHome || ph.home
   const approve = (role, wide) => `<td style="vertical-align:top;padding:8px 12px;${wide ? '' : 'width:50%'}" ${wide ? 'colspan="2"' : ''}><u>ความเห็น</u><div class="ln" style="border-bottom:1px dotted #333;height:9mm"></div>${wide ? '' : '<div class="ln" style="border-bottom:1px dotted #333;height:9mm"></div>'}<div style="text-align:center;margin-top:12px">ลงชื่อ.............................................${wide ? role : ''}</div>${wide ? '' : `<div style="text-align:center">(${role})</div>`}</td>`
-  const dep = t.deposit
+  const dep = t.deposit || Number(info.deposit) || 0
+  const reason = info.reason || b.cancelReason || ''
   return doc(`<div class="ttl u" style="margin-top:6mm">ใบคำขอยกเลิกการสั่งจองรถยนต์</div>
-    <div class="row" style="justify-content:flex-end"><span class="lb">วันที่</span>${f(thaiDateParts(info.date || today()).long, 50)}</div>
-    <div class="row"><span>ข้าพเจ้า นาย / นาง / นางสาว</span>${f(b.custName, 120, 'l')}</div>
-    <div class="row"><span>ใบสั่งจองรถยนต์ เล่มที่</span>${f(info.bookNo || '', 34)}<span>เลขที่</span>${f(b.bookingNo, 34)}<span>วันที่</span>${f(thaiDateParts(b.bookingDate).long, 44)}</div>
-    <div class="row"><span>สถานที่ติดต่อ</span>${f(addrLine(s) || b.address, 150, 'l')}</div>
-    <div class="row"><span>โทรศัพท์ (บ้าน)</span>${f(s.phoneHome, 34)}<span>(ที่ทำงาน)</span>${f('', 30)}<span>(มือถือ)</span>${f(b.phone, 40)}</div>
+    <div class="row" style="justify-content:flex-end;width:42%;margin-left:auto"><span class="lb">วันที่</span>${f(thaiDateParts(info.date || b.cancelDate || today()).long, 50)}</div>
+    <div class="row"><span>ข้าพเจ้า ${titles}</span>${f(who.name, 120, 'l')}</div>
+    <div class="row"><span>ใบสั่งจองรถยนต์ เล่มที่</span>${f(info.bookNo || b.bookNo || '', 34)}<span>เลขที่</span>${f(b.bookingNo, 34)}<span>วันที่</span>${f(thaiDateParts(b.bookingDate).long, 44)}</div>
+    <div class="row"><span>สถานที่ติดต่อ</span>${f(addrLine(s) || b.address || info.address || '', 150, 'l')}</div>
+    <div class="row"><span>โทรศัพท์ (บ้าน)</span>${f(home, 34)}<span>(ที่ทำงาน)</span>${f(info.workPhone || '', 30)}<span>(มือถือ)</span>${f(ph.mobile, 40)}</div>
     <div class="row"><span style="margin-right:6mm">รถยนต์ รุ่นที่สั่งจอง</span>${WITHDRAW_MODELS.map(m => `<span style="margin-right:6mm">${box(hit === m)}${m}</span>`).join('')}</div>
-    <div class="row" style="margin-left:42mm">${box(!hit)}<span>รุ่นอื่น</span>${f(!hit ? carOf(b) : '', 60, 'l')}</div>
-    <div class="row"><span>แบบรุ่นที่จอง</span>${f(b.variant, 50)}<span>สีที่จอง</span>${f(b.colorOut, 40)}</div>
+    <div class="row" style="margin-left:42mm">${box(!hit && !!carOf(b))}<span>รุ่นอื่น</span>${f(!hit ? carOf(b) : '', 60, 'l')}</div>
+    <div class="row"><span>แบบรุ่นที่จอง</span>${f(b.variant, 50)}<span>สีที่จอง</span>${f([b.colorOut, b.colorIn].filter(Boolean).join(' / '), 40)}</div>
     <div class="row"><span>โดยได้ชำระเงินมัดจำไว้ จำนวน</span>${f(dep ? money(dep) : '', 34)}<span>บาท (</span>${f(dep ? bahtText(dep) : '', 80)}<span>)</span></div>
-    <div class="row"><span>มีความประสงค์ที่จะยกเลิกสัญญาจองรถยนต์ดังกล่าว และขอเงินที่ชำระมัดจำไว้คืน เนื่องจาก</span>${f(info.reason || b.cancelReason || '', 150, 'l')}</div>
+    <div class="row"><span>มีความประสงค์ที่จะยกเลิกสัญญาจองรถยนต์ดังกล่าว และขอเงินที่ชำระมัดจำไว้คืน เนื่องจาก</span>${f(reason, 150, 'l')}</div>
+    ${reason ? '' : '<div class="row">' + f('', 150) + '</div>'}
     ${sig(['ผู้สั่งจอง', b.custName], ['ที่ปรึกษาการขาย', b.salesName])}
     <table class="t" style="margin-top:14px"><tbody>
       <tr>${approve('เจ้าหน้าที่ไฟแนนซ์')}${approve('ผู้จัดการฝ่ายขาย')}</tr>

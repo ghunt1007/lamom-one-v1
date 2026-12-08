@@ -55,6 +55,12 @@ function askWithdraw(b, co, onChange) {
   })
 }
 
+// (v1.0.2075) พิมพ์ "ใบคำขอยกเลิกการสั่งจองรถยนต์" แบบฟอร์มจริงของโชว์รูมทันที (ปุ่มในใบจองที่ถอนแล้ว / ตอนกดยืนยันถอนจอง)
+export async function printWithdrawForm(b, info = {}) {
+  if (!b) return
+  printWithdrawRequest(b, await companyFor(b), info)
+}
+
 // พิมพ์ฟอร์มเดียวตรงๆ (ใช้กับปุ่ม "ขั้นต่อไป")
 export async function printBookingForm(b, key) {
   const p = BOOKING_PRINTS.find(x => x.key === key)

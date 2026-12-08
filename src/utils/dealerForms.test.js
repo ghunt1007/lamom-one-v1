@@ -82,3 +82,28 @@ describe('showroom letterhead', () => {
     expect(c.signerName).toBe('')
   })
 })
+
+describe('v1.0.2075 ใบคำขอยกเลิกการสั่งจอง', () => {
+  it('splits the title, circles it and keeps the rest of the name', () => {
+    expect(F.splitTitle('นางสาวทดสอบ ใจดี')).toEqual({ title: 'นางสาว', name: 'ทดสอบ ใจดี' })
+    expect(F.splitTitle('น.ส. ทดสอบ')).toEqual({ title: 'นางสาว', name: 'ทดสอบ' })
+    expect(F.splitTitle('นาย ก ข')).toEqual({ title: 'นาย', name: 'ก ข' })
+    expect(F.splitTitle('ทดสอบ')).toEqual({ title: '', name: 'ทดสอบ' })
+    const h = F.withdrawRequestHtml({ custName: 'นาง ทดสอบ', model: 'L07' }, {})
+    expect(h).toMatch(/border-radius:50%[^>]*>นาง<\/span>/)
+    expect(h).toMatch(/✓<\/span>DEEPAL L07/)
+  })
+  it('splits mobile and home phones', () => {
+    expect(F.splitPhones('0812345678, 021234567')).toEqual({ mobile: '0812345678', home: '021234567' })
+    expect(F.splitPhones('', '0912345678')).toEqual({ mobile: '0912345678', home: '' })
+  })
+  it('fills deposit in digits and Thai words, date DD/MM/YYYY, other model', () => {
+    const h = F.withdrawRequestHtml({ custName: 'ทดสอบ', brand: 'BYD', model: 'ATTO 3', bookingDeposit: 5000, bookingDate: '2026-11-02', cancelDate: '2026-12-08', cancelReason: 'ไฟแนนซ์ไม่ผ่าน' }, {})
+    expect(h).toContain('5,000')
+    expect(h).toContain('ห้าพันบาทถ้วน')
+    expect(h).toContain('08/12/2569')
+    expect(h).toContain('02/11/2569')
+    expect(h).toMatch(/✓<\/span><span>รุ่นอื่น/)
+    expect(h).toContain('ATTO 3')
+  })
+})
