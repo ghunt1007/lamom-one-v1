@@ -107,3 +107,12 @@ describe('v1.0.2075 ใบคำขอยกเลิกการสั่งจ
     expect(h).toContain('ATTO 3')
   })
 })
+
+describe('v1.0.2075 เตือนข้อมูลไม่ครบก่อนพิมพ์ใบถอนจอง', () => {
+  it('lists empty fields, none for a complete booking', () => {
+    expect(F.withdrawMissing({ id: 'x' })).toEqual(['ชื่อลูกค้า', 'เลขที่ใบจอง', 'วันที่จอง', 'ที่อยู่ติดต่อ', 'เบอร์โทรศัพท์', 'รุ่นรถ', 'แบบรุ่น', 'สี', 'เงินมัดจำ', 'เหตุผลที่ยกเลิก', 'ที่ปรึกษาการขาย'])
+    expect(F.withdrawMissing(fin, { reason: 'ไฟแนนซ์ไม่ผ่าน' })).toEqual([])
+    expect(F.withdrawMissing(fin)).toEqual(['เหตุผลที่ยกเลิก'])
+    expect(F.withdrawMissing({ ...fin, custName: 'นาย' }, { reason: 'x' })).toEqual(['ชื่อลูกค้า'])
+  })
+})

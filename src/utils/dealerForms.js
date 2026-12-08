@@ -329,6 +329,25 @@ export function withdrawModelHit(b) {
   const model = carOf(b).toUpperCase().replace(/\s+/g, ' ')
   return WITHDRAW_MODELS.find(m => model.includes(m.split(' ').pop())) || null
 }
+// (v1.0.2075) ช่องที่ยังว่างในใบคำขอยกเลิกจอง — เตือนก่อนพิมพ์ (ไม่นับ "เล่มที่" เพราะโปรแกรมไม่มีข้อมูลนี้)
+export function withdrawMissing(b, info = {}) {
+  const s = saleOf(b || {}), t = saleTotals(b || {}, s)
+  const ph = splitPhones(b?.phone, b?.custPhone)
+  const checks = [
+    ['ชื่อลูกค้า', splitTitle(b?.custName).name],
+    ['เลขที่ใบจอง', b?.bookingNo],
+    ['วันที่จอง', b?.bookingDate],
+    ['ที่อยู่ติดต่อ', addrLine(s) || b?.address || info.address],
+    ['เบอร์โทรศัพท์', ph.mobile || ph.home || s.phoneHome],
+    ['รุ่นรถ', carOf(b || {})],
+    ['แบบรุ่น', b?.variant],
+    ['สี', b?.colorOut || b?.colorIn],
+    ['เงินมัดจำ', t.deposit || Number(info.deposit) || 0],
+    ['เหตุผลที่ยกเลิก', info.reason || b?.cancelReason],
+    ['ที่ปรึกษาการขาย', b?.salesName],
+  ]
+  return checks.filter(([, v]) => !String(v ?? '').trim() || v === 0).map(([k]) => k)
+}
 export function withdrawRequestHtml(b, co, info = {}) {
   const s = saleOf(b), t = saleTotals(b, s)
   const hit = withdrawModelHit(b)

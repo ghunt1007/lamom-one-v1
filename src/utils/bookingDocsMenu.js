@@ -7,7 +7,7 @@ import { printBooking } from './bookingDocs.js'
 import { openSaleEditor } from './saleEditor.js'
 import {
   printJobOrder, printContract, printContractAttachment, printExpenseNotice, printDeliveryNote,
-  printRegistrationIntent, printCommissionSheet, printWithdrawRequest,
+  printRegistrationIntent, printCommissionSheet, printWithdrawRequest, withdrawMissing,
 } from './dealerForms.js'
 import { escHtml as esc } from './escape.js'
 
@@ -51,14 +51,25 @@ function askWithdraw(b, co, onChange) {
       try { await updateDocData('bookings', b.id, { cancelReason: reason }); b.cancelReason = reason; onChange?.(b) } catch {}
     }
     close()
-    printWithdrawRequest(b, co, { reason })
+    printWithdrawForm(b, { reason })
   })
 }
 
 // (v1.0.2075) พิมพ์ "ใบคำขอยกเลิกการสั่งจองรถยนต์" แบบฟอร์มจริงของโชว์รูมทันที (ปุ่มในใบจองที่ถอนแล้ว / ตอนกดยืนยันถอนจอง)
+// ข้อมูลไม่ครบ → แจ้งรายการที่ขาดก่อน เลือกพิมพ์ต่อ (เว้นช่องไว้เขียนมือ) หรือกลับไปกรอกก่อน
 export async function printWithdrawForm(b, info = {}) {
-  if (!b) return
+  if (!b) return false
+  const miss = withdrawMissing(b, info)
+  if (miss.length) {
+    const go = await confirmDialog({
+      title: '⚠️ ข้อมูลในใบถอนจองยังไม่ครบ',
+      message: `ช่องที่ยังว่าง ${miss.length} รายการ:<br><b>${miss.map(esc).join('<br>')}</b><br><br>พิมพ์ต่อได้ ช่องที่ว่างจะเว้นไว้ให้เขียนด้วยมือ หรือกลับไปกรอกในใบจองก่อน (✏️ แก้ไข)`,
+      confirmText: '🖨️ พิมพ์ต่อเลย', cancelText: 'กลับไปกรอกก่อน',
+    })
+    if (!go) { showToast('ยังไม่ได้พิมพ์ — กรอกข้อมูลในใบจองแล้วกดพิมพ์อีกครั้ง', 'info'); return false }
+  }
   printWithdrawRequest(b, await companyFor(b), info)
+  return true
 }
 
 // พิมพ์ฟอร์มเดียวตรงๆ (ใช้กับปุ่ม "ขั้นต่อไป")
