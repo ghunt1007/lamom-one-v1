@@ -90,3 +90,29 @@ export function docsProgress(documents, occupation) {
   const have = new Set(Array.isArray(documents) ? documents : [])
   return { need, have: need.filter(d => have.has(d)), missing: need.filter(d => !have.has(d)) }
 }
+
+// (v1.0.2078) เซลส์บอกอาชีพ/รายได้ลูกค้าใน LINE/LAMI → บันทึกลงข้อมูลลูกค้า (ใช้กับเอกสารไฟแนนซ์ + แนะนำธนาคาร)
+// "วิภาเป็นเจ้าของกิจการ" / "วิภาทำงานบริษัท เงินเดือน 30000" / "วิภาอาชีพค้าขาย รายได้ 5 หมื่น" / "วิภาเงินเดือน 25k"
+const OCC_NOT_NAME = /^(?:ลูกค้า|ใคร|คนไหน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่|น้อง|ทุก|คน|ส่วนใหญ่|หลาย|ลีด|เอกสาร|ไฟแนนซ์|ยื่น|ถ้า|สำหรับ)/
+export function parseIncomeAmount(s) {
+  const m = String(s || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k|K|พัน|หมื่น|แสน)?/)
+  if (!m) return 0
+  const mul = { k: 1000, K: 1000, 'พัน': 1000, 'หมื่น': 10000, 'แสน': 100000 }[m[2]] || 1
+  const n = Math.round(Number(m[1]) * mul)
+  return n >= 3000 && n <= 5000000 ? n : 0
+}
+export function parseOccupationCmd(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').trim()
+  if (!s || s.length > 80 || /ใคร|บ้าง|กี่|ไหม|มั้ย|อะไร|ไหน|เท่าไหร่|เท่าไร|ยัง|[?？]|เอกสาร/.test(s)) return null
+  const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?|\d{9,10})\s*(?:เป็น|ทำงาน(?:ที่|เป็น)?|อาชีพ|(?=ทำ(?:อาชีพ|ธุรกิจ|กิจการ|นา|สวน|ไร่|งาน))|(?=เงินเดือน|รายได้))\s*(.{2,60})$/)
+  if (!m || OCC_NOT_NAME.test(m[1])) return null
+  const rest = m[2]
+  const occupation = occupationFromText(rest)
+  const inc = rest.match(/(?:เงินเดือน|รายได้)(?:ต่อเดือน|เดือนละ)?\s*(?:ประมาณ|ราวๆ|ราว)?\s*([\d,.]+\s*(?:k|K|พัน|หมื่น|แสน)?)/)
+  const monthlyIncome = inc ? parseIncomeAmount(inc[1]) : 0
+  // "เงินเดือน" อย่างเดียวไม่ได้แปลว่าพนักงานเอกชน (ข้าราชการก็มีเงินเดือน) → ถ้าข้อความมีแค่เงินเดือน ไม่ตั้งอาชีพ
+  const occOnlyFromSalary = occupation === 'พนักงานบริษัทเอกชน' && !/พนักงาน|มนุษย์เงินเดือน|ลูกจ้าง|บริษัท|เอกชน|โรงงาน/.test(rest)
+  const occ = occOnlyFromSalary ? '' : occupation
+  if (!occ && !monthlyIncome) return null
+  return { q: m[1], occupation: occ, monthlyIncome }
+}

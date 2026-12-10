@@ -63,3 +63,24 @@ describe('LINE finance documents (v1.0.2076–2077)', () => {
     expect(r).not.toContain('☐')
   })
 })
+
+describe('LINE set occupation (v1.0.2078)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]] }
+  it('วิภาทำงานบริษัท เงินเดือน 30000 → PATCH occupation + income', async () => {
+    mock(data)
+    const r = await say('วิภาทำงานบริษัท เงินเดือน 30000')
+    expect(r).toContain('อาชีพ พนักงานบริษัทเอกชน')
+    expect(r).toContain('รายได้ 30,000 บาท/เดือน')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(p.url).toContain('updateMask.fieldPaths=occupation')
+    expect(p.body.fields.monthlyIncome.integerValue).toBe('30000')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/customer_notes'))).toBe(true)
+  })
+  it('วิภาเงินเดือน 25k → income only', async () => {
+    mock(data)
+    await say('วิภาเงินเดือน 25k')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(p.url).not.toContain('fieldPaths=occupation')
+    expect(p.body.fields.monthlyIncome.integerValue).toBe('25000')
+  })
+})
