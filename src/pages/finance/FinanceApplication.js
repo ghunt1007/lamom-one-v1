@@ -3,7 +3,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBanks } from '../../data/masterData.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { OCCUPATIONS, rankFinanceMatches } from '../../utils/financeMatch.js'
 import { recommendFinance, isAiEnabled } from '../../utils/ai.js'
@@ -257,6 +257,8 @@ export default async function FinanceApplicationPage(container) {
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
     const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
     occSel.addEventListener('change', showOccDocs); showOccDocs()
+    // (v1.0.2077) มาจากใบจองที่ผูกลูกค้าไว้ → ใช้อาชีพที่บันทึกในข้อมูลลูกค้า
+    if (prefill?.customerId && !prefill.occupation) readDoc('customers', prefill.customerId).then(c => { if (c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() } }).catch(() => {})
     el.querySelector('#fa-c').addEventListener('click', close)
     el.querySelector('#fa-s').addEventListener('click', async (e) => {
       const custName = el.querySelector('#fa-cust').value.trim()

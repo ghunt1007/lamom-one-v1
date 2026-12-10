@@ -1686,8 +1686,22 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
-        reply = finDocsStaffText(cmd.occupation) + (cmd.occupation ? '' : '\n\n💡 ระบุอาชีพได้ เช่น "เอกสารไฟแนนซ์ เจ้าของกิจการ"')
-          + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(cmd.occupation)}`
+        // (v1.0.2077) "เอกสารไฟแนนซ์ วิภา" → อาชีพจากข้อมูลลูกค้า (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+        let occ = cmd.occupation || '', who = '', head = ''
+        if (cmd.name) {
+          try {
+            const isOwner = owner && owner === userId
+            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'companyId', 'isLost', 'deleted'])
+            const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+            const pk = pickTouchTarget(mine, cmd.name)
+            if (pk.customer) {
+              who = custFullName(pk.customer); occ = pk.customer.occupation || ''
+              head = occ ? `👤 ${who} · อาชีพ ${occ}\n` : `👤 ${who} · ยังไม่ได้บันทึกอาชีพ (แก้ได้ในข้อมูลลูกค้า) — ส่งรายการทั่วไปให้ก่อน\n`
+            } else head = pk.reply + '\n\n'
+          } catch { /* ค้นไม่ได้ก็ส่งรายการทั่วไป */ }
+        }
+        reply = head + finDocsStaffText(occ) + (occ || cmd.name ? '' : '\n\n💡 ระบุอาชีพหรือชื่อลูกค้าได้ เช่น "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "เอกสารไฟแนนซ์ วิภา"')
+          + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(occ, who)}`
       } else otherMessage = true
     } else if (cmd.type === 'promo') {
       // (v1.0.1319) โปรที่ใช้ได้วันนี้ (เฉพาะที่บอกลูกค้าได้ — ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
@@ -3902,6 +3916,7 @@ export const LINE_HELP_TEXT = [
   '',
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · วิภาผ่อนเท่าไหร่ = รุ่นที่ลูกค้าสนใจ · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
+  '• เอกสารไฟแนนซ์ เจ้าของกิจการ / เอกสารไฟแนนซ์ วิภา — เอกสารที่ลูกค้าต้องเตรียม + ข้อความส่งลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
