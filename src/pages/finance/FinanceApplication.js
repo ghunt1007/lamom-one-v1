@@ -13,6 +13,8 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
+import { docsFor, docsProgress, finDocsCustomerText } from '../../utils/finDocList.js'
+import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
   draft:     { label: 'Draft', color: 'primary' },
@@ -188,14 +190,15 @@ export default async function FinanceApplicationPage(container) {
       </div>
       <!-- Documents checklist mini -->
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        ${['บัตรประชาชน','สลิปเงินเดือน','Statement 3 เดือน','ทะเบียนบ้าน'].map(doc => `<span style="font-size:0.7rem;padding:2px 6px;border-radius:99px;background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'var(--surface-3)'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'}">${(a.documents||[]).includes(doc)?'✅':''} ${doc}</span>`).join('')}
+        ${(() => { const pg = docsProgress(a.documents, a.occupation); return `<span style="font-size:0.7rem;font-weight:700;color:${pg.missing.length ? 'var(--warning)' : 'var(--success)'}">📄 ${pg.have.length}/${pg.need.length}</span>` })()}
+        ${docsFor(a.occupation).map(doc => `<span style="font-size:0.7rem;padding:2px 6px;border-radius:99px;background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'var(--surface-3)'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'}">${(a.documents||[]).includes(doc)?'✅':''} ${doc}</span>`).join('')}
       </div>
       <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
         ${['submitted','pending'].includes(a.status) ? `
           <button class="btn btn-xs btn-success app-status-btn" data-id="${a.id}" data-s="approved">✅ อนุมัติ</button>
           <button class="btn btn-xs btn-danger app-status-btn" data-id="${a.id}" data-s="rejected">❌ ไม่อนุมัติ</button>
-          ${a.status === 'draft' ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-s="submitted">📤 ส่งธนาคาร</button>` : ''}
         ` : ''}
+        ${a.status === 'draft' ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-s="submitted">📤 ส่งธนาคาร</button>` : ''}
         <button class="btn btn-xs btn-secondary app-del-btn" data-id="${a.id}" style="margin-left:auto">🗑️ ลบ</button>
       </div>
     </div>`
@@ -213,6 +216,10 @@ export default async function FinanceApplicationPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="fa-cust" placeholder="ชื่อ-นามสกุล" value="${escHtml(prefill?.custName||'')}"></div>
           <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="fa-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone||'')}"></div>
+        </div>
+        <div class="input-group"><label class="input-label">อาชีพลูกค้า (ใช้บอกเอกสารที่ต้องเตรียม)</label>
+          <select class="input" id="fa-occ"><option value="">— ไม่ระบุ —</option>${OCCUPATIONS.map(o => `<option ${prefill?.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          <div id="fa-occ-docs" style="font-size:0.74rem;color:var(--text-muted);margin-top:4px"></div>
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="fa-vehicle" placeholder="เช่น DEEPAL S07" value="${escHtml(prefill?.vehicle||'')}"></div>
@@ -246,6 +253,10 @@ export default async function FinanceApplicationPage(container) {
       const down = +el.querySelector('#fa-down').value || 0
       openFinanceRecommend(custName, price ? Math.round((down / price) * 100) : 0)
     })
+    // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
+    const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
+    const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
+    occSel.addEventListener('change', showOccDocs); showOccDocs()
     el.querySelector('#fa-c').addEventListener('click', close)
     el.querySelector('#fa-s').addEventListener('click', async (e) => {
       const custName = el.querySelector('#fa-cust').value.trim()
@@ -263,7 +274,7 @@ export default async function FinanceApplicationPage(container) {
       try {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents:[], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents:[], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
         showToast('📤 ส่งขอสินเชื่อแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -289,15 +300,31 @@ export default async function FinanceApplicationPage(container) {
           ${a.approvedDate ? `<div><div style="color:var(--text-muted);font-size:0.72rem">อนุมัติวันที่</div><div style="color:var(--success)">${formatDate(a.approvedDate)}</div></div>` : ''}
         </div>
         <div>
-          <div style="font-size:0.8rem;font-weight:600;margin-bottom:8px">เอกสารที่มี</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <div style="font-size:0.8rem;font-weight:600">เอกสารที่มี (${docsProgress(a.documents, a.occupation).have.length}/${docsFor(a.occupation).length})</div>
+            <select class="input" id="fa-d-occ" style="max-width:220px;padding:4px 8px;font-size:0.78rem"><option value="">อาชีพ: ไม่ระบุ</option>${OCCUPATIONS.map(o => `<option ${a.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
-            ${['บัตรประชาชน','สลิปเงินเดือน','Statement 3 เดือน','ทะเบียนบ้าน'].map(doc => `<span style="font-size:0.75rem;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'transparent'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'};cursor:pointer" class="doc-toggle" data-doc="${doc}">${(a.documents||[]).includes(doc)?'✅ ':''} ${doc}</span>`).join('')}
+            ${docsFor(a.occupation).map(doc => `<span style="font-size:0.75rem;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'transparent'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'};cursor:pointer" class="doc-toggle" data-doc="${doc}">${(a.documents||[]).includes(doc)?'✅ ':''} ${doc}</span>`).join('')}
           </div>
         </div>
         ${a.note ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-sm);font-size:0.82rem">📝 ${escHtml(a.note)}</div>` : ''}
+        <button type="button" class="btn btn-secondary btn-sm" id="fa-docs-msg">📋 คัดลอกข้อความขอเอกสารส่งลูกค้า</button>
         <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn2">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
       </div>`,
       footer: ''
+    })
+    // (v1.0.2076) ข้อความขอเอกสาร (เฉพาะที่ยังขาด ถ้าติ๊กไว้บ้างแล้ว)
+    document.getElementById('fa-docs-msg')?.addEventListener('click', () => {
+      const pg = docsProgress(a.documents, a.occupation)
+      let msg = finDocsCustomerText(a.occupation, a.custName)
+      if (pg.have.length && pg.missing.length) msg = `สวัสดีครับคุณ${String(a.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]} ยื่นไฟแนนซ์ยังขาดเอกสารอีก ${pg.missing.length} อย่างครับ\n` + pg.missing.map((d, i) => `${i + 1}. ${d}`).join('\n') + '\n\nถ่ายรูปชัดๆ ส่งทาง LINE นี้ได้เลยครับ 🙏'
+      copyText(msg, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
+    })
+    document.getElementById('fa-d-occ')?.addEventListener('change', async (e) => {
+      a.occupation = e.target.value || null
+      try { await updateDocData('finance_applications', a.id, { occupation: a.occupation }) } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+      document.querySelector('.modal-overlay')?.remove(); openAppDetail(a)
     })
     document.getElementById('fa-recommend-btn2')?.addEventListener('click', () => {
       openFinanceRecommend(a.custName, a.vehiclePrice ? Math.round((a.downPayment / a.vehiclePrice) * 100) : 0)

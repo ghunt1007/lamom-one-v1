@@ -244,7 +244,7 @@ export function openGlobalSearch() {
     try {
       const card = await import('../../utils/lamiCommandCard.js')
       const qb = (await import('../../utils/queryNormalize.js')).normalizeQuery(qRaw) // (v1.0.1519) "booking today" → ตอบทันทีเหมือน LAMI
-      const br = await card.loadTodayBrief(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadAheadBrief(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadMonthBrief(qb) || await card.loadIncomeBrief(qb) || await card.loadTeamBrief(qb) || await card.loadQuoteAnswer(qb) || await card.loadOpsAnswer(qb) || await card.loadCarPick(qb) || await card.loadStockAnswer(qb) || await card.loadPayAnswer(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadPromoAnswer(qb) || await card.loadModelAnswer(qb)
+      const br = await card.loadTodayBrief(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadAheadBrief(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadMonthBrief(qb) || await card.loadIncomeBrief(qb) || await card.loadTeamBrief(qb) || await card.loadQuoteAnswer(qb) || await card.loadOpsAnswer(qb) || await card.loadCarPick(qb) || await card.loadStockAnswer(qb) || await card.loadFinDocsAnswer(qb).catch(() => null) || await card.loadPayAnswer(qb, Promise.resolve(fetched[custIdx] || [])) || await card.loadPromoAnswer(qb) || await card.loadModelAnswer(qb)
       if (br) {
         const lines = br.text.split('\n').filter(Boolean)
         lines.slice(1).reverse().forEach(l => { const m = l.match(/^(\S+)\s+(.*)$/) || [0, '•', l]; results.unshift({ type: 'brief', q: qRaw.trim(), icon: /^\d/.test(m[1]) ? '•' : m[1], group: 'LAMI ตอบ', title: /^\d/.test(m[1]) ? l : m[2], sub: '' }) })

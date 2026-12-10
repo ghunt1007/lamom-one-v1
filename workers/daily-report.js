@@ -92,6 +92,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1680,6 +1681,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(stockQAnswer({ vehicles: rows, spec: { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'findocs') {
+      // (v1.0.2076) เอกสารยื่นไฟแนนซ์ตามอาชีพ — ทีมงานที่ลงทะเบียน/เจ้าของ · กล่องที่ 2 = ข้อความกดค้างคัดลอกส่งลูกค้า
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        reply = finDocsStaffText(cmd.occupation) + (cmd.occupation ? '' : '\n\n💡 ระบุอาชีพได้ เช่น "เอกสารไฟแนนซ์ เจ้าของกิจการ"')
+          + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(cmd.occupation)}`
+      } else otherMessage = true
     } else if (cmd.type === 'promo') {
       // (v1.0.1319) โปรที่ใช้ได้วันนี้ (เฉพาะที่บอกลูกค้าได้ — ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1795,6 +1804,8 @@ export function parseLineCommand(text) {
   if (/\n/.test(raw)) { const b = parseCallBatch(raw); if (b) return b }
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   if (!/\n/.test(t)) { const rp = reminderToPlan(t); if (rp) { const c = parseLineCommand(rp); if (c && c.type === 'plan') return c } }
+  // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
+  { const f = parseFinDocsQuestion(t); if (f) return { type: 'findocs', ...f } }
   // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
   if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
   // (v1.0.1810) "ใครขายดีสุดเดือนนี้" / "ใครปิดการขายได้มากสุด" = อันดับทีม (เดิมตกไปเป็นยอดของตัวเอง)
@@ -2110,7 +2121,7 @@ export function parseLineCommand(text) {
   // (v1.0.1650) "ยังไม่เซ็นสัญญา" → คิวไฟแนนซ์ · "<ชื่อ> เซ็นสัญญายัง" / "<ชื่อ> ไฟแนนซ์" → ค้นลูกค้าคนนั้น (มีบรรทัด 🏦 ไฟแนนซ์)
   if (/^(?:ใคร)?ยังไม่(?:ได้)?(?:เซ็น(?:ต์)?สัญญา|ยื่นไฟแนนซ์|ส่งเคส)(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   { const m = t.match(/^(?:คุณ|ลูกค้า)?\s*(\S{2,30}?)\s*(?:เซ็น(?:ต์)?\s*สัญญา|อนุมัติ|ยื่น\s*(?:เคส|ไฟแนนซ์)|ไฟแนนซ์|ไฟแนนท์)\s*(?:แล้ว)?\s*(?:หรือ|รึ)?\s*(?:ยัง|ผ่าน\s*ยัง|ไปถึงไหน|ถึงไหน)?\s*(?:แล้ว)?\s*(?:ครับ|คะ|ค่ะ)?$/)
-    if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ตาม|เรื่อง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด|ส่วนลด|มีส่วนลด|ใบลา|ใบเบิก|โอที|OT)/.test(m[1]) && !/(?:ผ่าน|ไม่|ยื่น|ได้)$/.test(m[1])) return { type: 'find', q: m[1] } } // (v1.0.2073) "วิภาผ่านไฟแนนซ์แล้ว" = เล่าผล → จดโน้ต ไม่ใช่ค้นชื่อ "วิภาผ่าน"
+    if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ตาม|เรื่อง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด|ส่วนลด|มีส่วนลด|ใบลา|ใบเบิก|โอที|OT)/.test(m[1]) && !/(?:ผ่าน|ไม่|ยื่น|ได้|ส่ง|เอกสาร|ส่งเอกสาร|ยื่นเอกสาร|เตรียมเอกสาร|เข้า)$/.test(m[1])) return { type: 'find', q: m[1] } } // (v1.0.2073) "วิภาผ่านไฟแนนซ์แล้ว" = เล่าผล → จดโน้ต ไม่ใช่ค้นชื่อ "วิภาผ่าน"
   // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
   // (v1.0.1658) ส่งมอบรายเซลส์ แยกปี/เดือน — เช็คจากข้อความดิบก่อน (ไม่ให้ "ส่งมอบรายเซลส์" กลายเป็นรายการเตรียมส่งมอบ)
   // + "ยอดส่งมอบสมชาย" / "สมชายส่งมอบกี่คัน" (ชื่อเซลส์ หาจากใบจองจริงตอนตอบ)

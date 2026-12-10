@@ -994,6 +994,15 @@ export async function loadPromoAnswer(q) {
   return { text: res.text, next: res.next, copy: res.copy || undefined, go: { path: '/crm/programs', label: '🎁 เปิดหน้าแคมเปญ & อัตรา' } }
 }
 
+// (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ปุ่มคัดลอกส่งลูกค้า
+export async function loadFinDocsAnswer(q) {
+  const fd = await import('./finDocList.js')
+  const spec = fd.parseFinDocsQuestion(q)
+  if (!spec) return null
+  const next = spec.occupation ? [] : ['เอกสารไฟแนนซ์ พนักงานบริษัท', 'เอกสารไฟแนนซ์ เจ้าของกิจการ', 'เอกสารไฟแนนซ์ ฟรีแลนซ์']
+  return { text: fd.finDocsStaffText(spec.occupation), next, copy: fd.finDocsCustomerText(spec.occupation), go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
+}
+
 // (v1.0.1068) "ราคา AION V เท่าไหร่ / S07 วิ่งได้กี่กิโล / เทียบ AION V กับ S07" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadModelAnswer(q) {
   const mq = await import('./modelQuestions.js')
