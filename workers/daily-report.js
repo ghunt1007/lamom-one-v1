@@ -92,7 +92,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -840,6 +840,20 @@ async function handleLineWebhook(request, env, cors) {
           if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
           else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
           else reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'setocc') {
+      // (v1.0.2078) อาชีพ/รายได้ลูกค้า — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 เป็นเจ้าของกิจการ"')
+          else reply = await lineSetOccupation(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'noanswer') {
@@ -1974,6 +1988,8 @@ export function parseLineCommand(text) {
   { const ra = parseReassign(t); if (ra) return { type: 'reassign', ...ra } }
   { const na = parseNoAnswer(t); if (na) return { type: 'noanswer', ...na } }
   // (v1.0.1997) "วิภาสนใจ S07" → อัปเดตรุ่นที่สนใจ
+  // (v1.0.2078) "วิภาเป็นเจ้าของกิจการ" / "วิภาทำงานบริษัท เงินเดือน 30000" → บันทึกอาชีพ/รายได้ลูกค้า
+  { const oc = parseOccupationCmd(t); if (oc) return { type: 'setocc', ...oc } }
   { const it = parseInterest(t); if (it) return { type: 'interest', ...it } }
   // (v1.0.2024) ผลโทรในข้อความเดียว: "โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2" / "วิภาไม่ว่าง โทรใหม่พรุ่งนี้" / "คุยกับวิภาแล้ว รอโบนัส"
   { const cd = parseCallDone(t); if (cd) return { type: 'touch', ...cd } }
@@ -3917,6 +3933,7 @@ export const LINE_HELP_TEXT = [
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · วิภาผ่อนเท่าไหร่ = รุ่นที่ลูกค้าสนใจ · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
   '• เอกสารไฟแนนซ์ เจ้าของกิจการ / เอกสารไฟแนนซ์ วิภา — เอกสารที่ลูกค้าต้องเตรียม + ข้อความส่งลูกค้า',
+  '• วิภาเป็นเจ้าของกิจการ / วิภาทำงานบริษัท เงินเดือน 30000 — บันทึกอาชีพ/รายได้ลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
@@ -4213,6 +4230,29 @@ export async function lineSetInterest(env, accessToken, c, model, staff) {
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+}
+
+// (v1.0.2078) บันทึกอาชีพ/รายได้ลูกค้า (แก้เฉพาะ field ที่บอกมา) + โน้ต · ชี้ต่อไปที่เอกสารไฟแนนซ์
+export async function lineSetOccupation(env, accessToken, c, cmd, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const now = new Date().toISOString()
+  const fields = { updatedAt: { timestampValue: now } }
+  if (cmd.occupation) fields.occupation = { stringValue: cmd.occupation }
+  if (cmd.monthlyIncome) fields.monthlyIncome = { integerValue: String(cmd.monthlyIncome) }
+  const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`).join('&')
+  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?${mask}&currentDocument.exists=true`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+  }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const parts = []
+  if (cmd.occupation) parts.push(`อาชีพ ${cmd.occupation}${c.occupation && c.occupation !== cmd.occupation ? ` (เดิม ${c.occupation})` : ''}`)
+  if (cmd.monthlyIncome) parts.push(`รายได้ ${Number(cmd.monthlyIncome).toLocaleString('en-US')} บาท/เดือน`)
+  const s = v => ({ stringValue: String(v ?? '') })
+  await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(parts.join(' · ')), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  return `💼 บันทึก ${name}: ${parts.join(' · ')} แล้วครับ\n💡 ต่อเลย: "เอกสารไฟแนนซ์ ${first}" (เอกสารที่ต้องเตรียม + ข้อความส่งลูกค้า) · "${first}ผ่อนเท่าไหร่"`
 }
 
 // (v1.0.2024) ผลโทร: จดใน comm_logs · ปิดนัดติดตามที่ถึงกำหนดแล้ว (done + ผล) · รุ่นที่สนใจ · นัดครั้งถัดไป (วัน/เวลา)

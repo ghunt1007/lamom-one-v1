@@ -46,3 +46,31 @@ describe('v1.0.2076 เอกสารยื่นไฟแนนซ์ตาม
     expect(p.missing.length).toBe(3)
   })
 })
+
+import { parseOccupationCmd, parseIncomeAmount } from './finDocList.js'
+describe('v1.0.2078 บันทึกอาชีพ/รายได้ลูกค้า', () => {
+  it('amounts', () => {
+    expect(parseIncomeAmount('30000')).toBe(30000)
+    expect(parseIncomeAmount('25k')).toBe(25000)
+    expect(parseIncomeAmount('5 หมื่น')).toBe(50000)
+    expect(parseIncomeAmount('1.5 แสน')).toBe(150000)
+    expect(parseIncomeAmount('12')).toBe(0)
+  })
+  it('commands', () => {
+    expect(parseOccupationCmd('วิภาเป็นเจ้าของกิจการ')).toEqual({ q: 'วิภา', occupation: 'ธุรกิจส่วนตัว/เจ้าของกิจการ', monthlyIncome: 0 })
+    expect(parseOccupationCmd('วิภาทำงานบริษัท เงินเดือน 30000')).toEqual({ q: 'วิภา', occupation: 'พนักงานบริษัทเอกชน', monthlyIncome: 30000 })
+    expect(parseOccupationCmd('วิภาอาชีพค้าขาย รายได้ 5 หมื่น')).toEqual({ q: 'วิภา', occupation: 'ธุรกิจส่วนตัว/เจ้าของกิจการ', monthlyIncome: 50000 })
+    expect(parseOccupationCmd('วิภาเงินเดือน 25k')).toEqual({ q: 'วิภา', occupation: '', monthlyIncome: 25000 })
+    expect(parseOccupationCmd('วิภาเป็นข้าราชการครู')).toEqual({ q: 'วิภา', occupation: 'ราชการ/รัฐวิสาหกิจ', monthlyIncome: 0 })
+    expect(parseOccupationCmd('วิภาทำสวน')).toEqual({ q: 'วิภา', occupation: 'เกษตรกร', monthlyIncome: 0 })
+    expect(parseOccupationCmd('วิภาเป็นฟรีแลนซ์ รายได้เดือนละ 40,000')).toEqual({ q: 'วิภา', occupation: 'ฟรีแลนซ์/อาชีพอิสระ', monthlyIncome: 40000 })
+  })
+  it('not commands', () => {
+    expect(parseOccupationCmd('วิภาเป็นอะไร')).toBeNull()
+    expect(parseOccupationCmd('วิภาเป็นลูกค้า hot')).toBeNull()
+    expect(parseOccupationCmd('ใครเป็นเจ้าของกิจการบ้าง')).toBeNull()
+    expect(parseOccupationCmd('วิภาทำงานเสร็จแล้ว')).toBeNull()
+    expect(parseOccupationCmd('ลูกค้าเป็นเจ้าของกิจการ')).toBeNull()
+    expect(parseOccupationCmd('เอกสารไฟแนนซ์ เจ้าของกิจการ')).toBeNull()
+  })
+})
