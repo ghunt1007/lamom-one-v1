@@ -10,5 +10,6 @@ globalThis.__FIX = {
   bookings, customers, vehicles,
   followups: customers.slice(0, 10).map((c, k) => ({ id: 'f' + k, customerId: c.id, customerName: c.firstName, salesperson: c.assignedTo, dueDate: d(k - 5), status: 'pending', note: 'โทรติดตาม' })),
   test_drives: customers.slice(0, 6).map((c, k) => ({ id: 't' + k, customerName: c.firstName, model: c.interestedModel, date: d(k - 2), time: '10:00', status: 'scheduled', staff: c.assignedTo })),
+  finance_applications: Array.from({ length: 3 }, (_, k) => ({ id: 'fa' + k, custName: 'คุณลูกค้าทดสอบชื่อยาวมาก ' + k, phone: '0830000000', vehicle: models[k], vehiclePrice: 1099000, downPayment: 200000, loanAmount: 899000, tenure: 60, rate: 2.79, monthlyPayment: 17000, bank: 'ธนาคารทดสอบ', status: ['draft', 'submitted', 'approved'][k], occupation: ['', 'ธุรกิจส่วนตัว/เจ้าของกิจการ', 'พนักงานบริษัทเอกชน'][k], documents: ['บัตรประชาชน'], submittedDate: d(-k), companyId: 'c1' })),
   job_cards: Array.from({ length: 8 }, (_, k) => ({ id: 'j' + k, jobNo: 'JC-' + k, status: ['received', 'in_progress', 'done', 'delivered'][k % 4], plate: 'กข ' + k, custName: 'ลูกค้า ' + k, createdAt: d(-k) })),
 }
