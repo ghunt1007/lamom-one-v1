@@ -747,6 +747,7 @@ export default async function BookingsPage(container) {
   }
 
   // ── Table ─────────────────────────────────────────────────────────────────
+  const moreMemo = {}
   function renderTable(filtered) {
     const wrap = document.getElementById('bk-content')
     if (!wrap) return
@@ -796,6 +797,8 @@ export default async function BookingsPage(container) {
       if (!b) return
       await deleteBooking(b)
     }))
+    // (v1.0.2174) มือถือ: การ์ด 20 ใบแรก + ปุ่มดูเพิ่ม (ค้นหา/ตัวกรองยังหาได้ทุกใบ)
+    if (globalThis.document?.documentElement?.dataset?.device === 'mobile') import('../../utils/showMore.js').then(m => m.limitChildren(wrap.querySelector('.bk-cards'), 20, { memo: moreMemo })).catch(() => {})
   }
 
   async function deleteBooking(b) {
