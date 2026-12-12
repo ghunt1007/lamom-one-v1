@@ -80,6 +80,21 @@ export function modelShowCard({ title = '', customerName = '', price = 0, downPc
   }
 }
 
+// (v1.0.2167) เทียบหลายรุ่นในจอเดียว — ราคา + ค่างวดที่ดาวน์/งวดเดียวกัน (ลูกค้าลังเลระหว่าง 2–4 รุ่น)
+export function compareShowCard(cars = [], { downPct = 20, term = 72, rate = 2.79, customerName = '' } = {}) {
+  const list = (cars || []).filter(c => c && Number(c.price) > 0)
+  const pay = c => downOptions(c.price, rate, term, downPct).find(o => o.current)
+  const cheapest = Math.min(...list.map(c => pay(c)?.pay || Infinity))
+  return {
+    title: 'เทียบรุ่น',
+    sub: customerName ? `สำหรับคุณ${String(customerName).replace(/^คุณ\s*/, '')}` : '',
+    big: null,
+    rows: list.map(c => [c.title, baht(c.price)]),
+    table: list.length ? { title: `ผ่อนต่อเดือน (ดาวน์ ${downPct}% · ${term} งวด · ดอกเบี้ย ${rate}%)`, rows: list.map(c => { const o = pay(c); return [`${c.title} (ดาวน์ ${baht(o?.down)})`, baht(o?.pay) + '/ด.', o?.pay === cheapest && list.length > 1 ? 'cur' : ''] }) } : null,
+    note: 'ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์ · โปรเป็นไปตามเงื่อนไขบริษัท',
+  }
+}
+
 export function openShowCustomer(card) {
   document.getElementById('show-cust')?.remove()
   const el = document.createElement('div')

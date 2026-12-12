@@ -414,7 +414,9 @@ export const PAGE_COLLECTIONS = {
  "/dms/stockvalue": [
   "vehicles"
  ],
- "/dms/compare": [],
+ "/dms/compare": [
+  "finance_banks"
+ ],
  "/hr/recruitment": [
   "recruitment_applicants",
   "recruitment_jobs"
