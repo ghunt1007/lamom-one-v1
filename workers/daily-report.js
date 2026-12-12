@@ -76,7 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
-import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust } from '../src/utils/namePhrase.js'
+import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest, parsePrefCmd } from './interestCmd.js'
@@ -1912,6 +1912,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
   // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
   if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
+  if (!/\n/.test(t) && nameFirstDeliveryStory(t)) return { type: 'none' }
   // (v1.0.2090) "ส่งโปรให้วิภา" → โปรรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้า
   if (!/\n/.test(t)) { const pc = parsePromoForCust(t); if (pc) return { type: 'promocust', ...pc } }
   // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
@@ -4573,6 +4574,8 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
   if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด 10000 (ใส่ยอดจริง)`)
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
+  // (v1.0.2093) รับรถ/ส่งมอบ → วันส่งมอบ/สถานะใบจองแก้ที่ Google Sheet
+  else if (/รับรถ|ออกรถ|ส่งมอบ/.test(rest)) lines.push(`📌 อย่าลืมแก้วันส่งมอบ/สถานะในใบจอง (Google Sheet) ด้วยครับ`)
   else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest)) {
     // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอปให้ด้วย (ใบจองยังอยู่ที่ Sheet)
     const fr = finResultFromText(rest)
