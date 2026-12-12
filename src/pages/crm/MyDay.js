@@ -41,7 +41,7 @@ import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsMissingText, pickFinApp } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -51,7 +51,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -510,6 +510,16 @@ export default async function MyDayPage(container) {
           `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
           `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
         ${(() => {
+          // (v1.0.2121) ไฟแนนซ์อนุมัติแล้วแต่ยังไม่มีใบจอง — ดีลที่ใกล้ปิดที่สุด (ผู้ดูแลจากลูกค้าที่ผูก)
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c, { withRejected: true })) || null }
+          let fo = []
+          try { fo = finApprovedNoBooking(finApps, { bookings: data.bookings, customers: data.customers, today }).map(x => ({ ...x, c: ownerOf(x.a) })).filter(x => mine(x.c?.assignedTo || x.a.salesperson || '', x.c || x.a)) } catch { fo = [] }
+          return fo.length ? section('✅', 'ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง', 'โทรแจ้งข่าวดี นัดวันเซ็นสัญญา/ทำใบจอง · กด 📋 ได้ข้อความแจ้งลูกค้า', fo, x => line(
+          `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ผ่านมา ${x.d} วัน</span>`,
+          `${escHtml(x.a.vehicle || '')}${x.a.bank ? (x.a.vehicle ? ' · ' : '') + escHtml(x.a.bank) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+          `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-secondary btn-xs md-fokmsg" data-id="${escHtml(x.a.id)}">📋 ข้อความ</button><button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'success') : '' })()}
+        ${(() => {
           // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
           const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
@@ -650,6 +660,7 @@ export default async function MyDayPage(container) {
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
+    $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-call').forEach(a => a.addEventListener('click', () => {
