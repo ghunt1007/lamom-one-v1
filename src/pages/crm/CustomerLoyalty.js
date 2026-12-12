@@ -324,7 +324,7 @@ export default async function CustomerLoyaltyPage(container) {
       `,
       footer: `<button class="btn btn-primary add-pts-modal">+ เพิ่มคะแนน</button>`
     })
-    setTimeout(() => { document.querySelector('.modal .add-pts-modal')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openAddPoints(m) }) }, 50)
+    setTimeout(() => { document.querySelector('.modal .add-pts-modal')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openAddPoints(m) }) }, 50)
   }
 
   function openAddPoints(m) {

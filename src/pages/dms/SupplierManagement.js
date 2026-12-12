@@ -280,7 +280,7 @@ export default async function SupplierManagementPage(container) {
       `,
       footer: `<button class="btn btn-secondary edit-detail-btn">✏️ แก้ไข</button>`
     })
-    setTimeout(() => { document.querySelector('.modal .edit-detail-btn')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openSupplierForm(s) }) }, 50)
+    setTimeout(() => { document.querySelector('.modal .edit-detail-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openSupplierForm(s) }) }, 50)
   }
 
   function openSupplierForm(s) {

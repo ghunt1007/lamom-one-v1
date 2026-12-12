@@ -281,7 +281,7 @@ export default async function CustomerFeedbackPage(container) {
     })
     setTimeout(() => {
       document.querySelector('.modal .respond-modal-btn')?.addEventListener('click', () => {
-        document.querySelector('.modal-close-btn')?.click()
+        Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         openResponseModal(f)
       })
     }, 50)

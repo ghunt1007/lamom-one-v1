@@ -259,7 +259,7 @@ export default async function RecruitmentPage(container) {
       `,
       footer: `<button class="btn btn-primary add-app-job-btn">+ เพิ่มใบสมัคร</button>`
     })
-    setTimeout(() => { document.querySelector('.modal .add-app-job-btn')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openApplicantForm(j.id) }) }, 50)
+    setTimeout(() => { document.querySelector('.modal .add-app-job-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openApplicantForm(j.id) }) }, 50)
   }
 
   function openApplicantDetail(a) {
@@ -288,7 +288,7 @@ export default async function RecruitmentPage(container) {
     })
     setTimeout(() => {
       document.querySelectorAll('.modal .move-btn').forEach(b => b.addEventListener('click', async () => {
-        document.querySelector('.modal-close-btn')?.click()
+        Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         await moveApplicant(a, b.dataset.status)
       }))
     }, 50)

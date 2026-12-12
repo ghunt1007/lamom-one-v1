@@ -272,7 +272,7 @@ export default async function VehicleInspectionPage(container) {
         const notes = document.getElementById('ins-overall-note')?.value || ''
         try {
           await updateDocData('vehicle_inspections', ins.id, { notes, overallResult: result, status: 'done', items: ins.items })
-          document.querySelector('.modal-close-btn')?.click()
+          Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
           showToast(result === 'pass' ? '✅ ตรวจผ่านแล้ว!' : '❌ บันทึกผลไม่ผ่านแล้ว', result === 'pass' ? 'success' : 'warning')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -289,7 +289,7 @@ export default async function VehicleInspectionPage(container) {
         const notes = document.getElementById('ins-overall-note')?.value || ''
         try {
           await updateDocData('vehicle_inspections', ins.id, { notes, status: 'inprog', items: ins.items })
-          document.querySelector('.modal-close-btn')?.click()
+          Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
           showToast('💾 บันทึกร่างแล้ว', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

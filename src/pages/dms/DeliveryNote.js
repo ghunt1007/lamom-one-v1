@@ -273,8 +273,8 @@ export default async function DeliveryNotePage(container) {
           await printBookingForm({ id: n._fbId, ...b }, 'delivery')
         } catch { showToast('เปิดใบส่งมอบไม่สำเร็จ', 'error') }
       })
-      document.querySelector('.modal .schedule-modal-btn')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openScheduleForm(n) })
-      document.querySelector('.modal .confirm-modal-btn')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openDeliveryConfirm(n) })
+      document.querySelector('.modal .schedule-modal-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openScheduleForm(n) })
+      document.querySelector('.modal .confirm-modal-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openDeliveryConfirm(n) })
     }, 50)
   }
 

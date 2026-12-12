@@ -16,7 +16,7 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
     <div class="modal modal-${size}">
       <div class="modal-header">
         <span class="modal-title">${safeInlineHtml(title)}</span>
-        <button class="modal-close" id="${id}-close">✕</button>
+        <button class="modal-close modal-close-btn" id="${id}-close">✕</button>
       </div>
       <div class="modal-body">${body}</div>
       ${autoFooter ? `<div class="modal-footer">${autoFooter}</div>` : ''}
