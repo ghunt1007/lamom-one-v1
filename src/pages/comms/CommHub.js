@@ -150,7 +150,7 @@ export default async function CommHubPage(container) {
                 <textarea class="input" id="msg-input" rows="2" placeholder="ส่งข้อความไปที่ ${escHtml(activeChannel.name)}..." style="flex:1;resize:none;line-height:1.4"></textarea>
                 <button class="btn btn-primary" id="msg-send" style="flex-shrink:0">ส่ง</button>
               </div>
-              <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">Enter ส่ง • Shift+Enter ขึ้นบรรทัดใหม่</div>
+              <div class="kb-hint" style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">Enter ส่ง • Shift+Enter ขึ้นบรรทัดใหม่</div>
             </div>
           ` : `
             <div style="padding:12px 20px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--text-muted);text-align:center">

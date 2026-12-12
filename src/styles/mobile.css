@@ -152,3 +152,6 @@ html[data-device="mobile"] .wk-js { flex-basis: 52px; min-width: 52px; padding: 
 html[data-device="mobile"] .wk-js-i { width: 20px; height: 20px; font-size: .7rem; }
 html[data-device="mobile"] .wk-js-n { display: none; }
 html[data-device="mobile"] .wk-js-go { width: 100%; min-height: 44px; }
+
+/* (v1.0.2163) คำแนะนำคีย์บอร์ดไม่มีความหมายบนมือถือ */
+html[data-device="mobile"] .kb-hint { display: none !important; }

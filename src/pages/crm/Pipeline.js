@@ -236,7 +236,7 @@ export default async function PipelinePage(container) {
         ${qline ? `<div>${escHtml(qline)}</div>` : ''}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${c.phone ? `<a class="btn btn-secondary btn-sm" href="tel:${escHtml(String(c.phone).replace(/[^\d+]/g, ''))}" style="flex:1;justify-content:center">📞 โทร</a>` : ''}
+        ${c.phone ? `<a class="btn btn-secondary btn-sm" id="qp-tel" href="tel:${escHtml(String(c.phone).replace(/[^\d+]/g, ''))}" style="flex:1;justify-content:center">📞 โทร</a>` : ''}
         ${nextStage ? `<button class="btn btn-primary btn-sm" id="qp-next" style="flex:1;justify-content:center">→ ${nextStage.label}</button>` : ''}
         ${['lead', 'pp'].includes(c.stage) ? `<button class="btn btn-secondary btn-sm" id="qp-quote" style="flex:1;justify-content:center">${qAct.label}</button>` : ''}
         <button class="btn btn-secondary btn-sm" id="qp-detail" style="flex:1;justify-content:center">ดูรายละเอียด</button>
@@ -248,6 +248,7 @@ export default async function PipelinePage(container) {
     function closePopup() { popup.remove(); document.removeEventListener('click', onDocClick) }
     function onDocClick(e) { if (!popup.contains(e.target)) closePopup() }
     popup.querySelector('#qp-close').addEventListener('click', () => closePopup())
+    popup.querySelector('#qp-tel')?.addEventListener('click', () => import('../../utils/callLogger.js').then(m => m.armCallLog(c)).catch(() => {}))
     popup.querySelector('#qp-quote')?.addEventListener('click', () => { closePopup(); qAct.go() })
     popup.querySelector('#qp-detail').addEventListener('click', () => { closePopup(); navigate('/crm/customers?id=' + encodeURIComponent(c.id)) })
     popup.querySelector('#qp-next')?.addEventListener('click', async () => {
