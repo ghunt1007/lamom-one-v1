@@ -92,7 +92,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -2166,6 +2166,8 @@ export function parseLineCommand(text) {
     if (m && !/^(?:line|help|vin|hot|warm|cold)/i.test(m[1]) && !/ประกัน|รับแจ้ง|ป้าย|ตัวถัง|สาย\s*ชาร์จ|allocate|อัลโล|ทะเบียน|dms|ชุดขาย|เช็ค\s*รายการ/i.test(t)) return { type: 'find', q: m[1].replace(/\s+/g, '') } }
   // (v1.0.1650) "ยังไม่เซ็นสัญญา" → คิวไฟแนนซ์ · "<ชื่อ> เซ็นสัญญายัง" / "<ชื่อ> ไฟแนนซ์" → ค้นลูกค้าคนนั้น (มีบรรทัด 🏦 ไฟแนนซ์)
   if (/^(?:ใคร)?ยังไม่(?:ได้)?(?:เซ็น(?:ต์)?สัญญา|ยื่นไฟแนนซ์|ส่งเคส)(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
+  // (v1.0.2082) "วิภาไฟแนนซ์อนุมัติแล้ว" = เล่าผล (จด + อัปเดตใบยื่นไฟแนนซ์) ไม่ใช่ค้นชื่อ "วิภาไฟแนนซ์"
+  if (!finResultFromText(t))
   { const m = t.match(/^(?:คุณ|ลูกค้า)?\s*(\S{2,30}?)\s*(?:เซ็น(?:ต์)?\s*สัญญา|อนุมัติ|ยื่น\s*(?:เคส|ไฟแนนซ์)|ไฟแนนซ์|ไฟแนนท์)\s*(?:แล้ว)?\s*(?:หรือ|รึ)?\s*(?:ยัง|ผ่าน\s*ยัง|ไปถึงไหน|ถึงไหน)?\s*(?:แล้ว)?\s*(?:ครับ|คะ|ค่ะ)?$/)
     if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ตาม|เรื่อง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด|ส่วนลด|มีส่วนลด|ใบลา|ใบเบิก|โอที|OT)/.test(m[1]) && !/(?:ผ่าน|ไม่|ยื่น|ได้|ส่ง|เอกสาร|ส่งเอกสาร|ยื่นเอกสาร|เตรียมเอกสาร|เข้า)$/.test(m[1])) return { type: 'find', q: m[1] } } // (v1.0.2073) "วิภาผ่านไฟแนนซ์แล้ว" = เล่าผล → จดโน้ต ไม่ใช่ค้นชื่อ "วิภาผ่าน"
   // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
@@ -4432,7 +4434,21 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
   if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด 10000 (ใส่ยอดจริง)`)
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
-  else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส/.test(rest)) lines.push(`🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
+  else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest)) {
+    // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอปให้ด้วย (ใบจองยังอยู่ที่ Sheet)
+    const fr = finResultFromText(rest)
+    if (fr) {
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'deleted']).catch(() => [])
+      const app = pickFinApp((apps || []).filter(a => a && a.status !== 'approved'), c)
+      if (app) {
+        const f = { status: s(fr), updatedAt: { timestampValue: now }, ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
+        const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
+        const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
+        if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
+      }
+    }
+    lines.push(`🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
+  }
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   return lines.join('\n')
 }

@@ -97,3 +97,24 @@ describe('09:00 finance docs line (v1.0.2080)', () => {
     expect(text).toContain('เอกสารไฟแนนซ์ยังไม่ครบ 1 ราย')
   })
 })
+
+describe('LINE finance result → finance_applications (v1.0.2082)', () => {
+  const data = {
+    customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]],
+    finance_applications: [['F1', { customerId: S('C1'), custName: S('วิภา ทดสอบ'), status: S('submitted'), bank: S('ธนาคารทดสอบ'), submittedDate: S('2026-12-10') }]],
+  }
+  for (const [txt, st] of [['วิภาผ่านไฟแนนซ์แล้ว', 'approved'], ['วิภาไฟแนนซ์ผ่านแล้ว', 'approved'], ['วิภาไฟแนนซ์อนุมัติแล้ว', 'approved'], ['วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร', 'rejected']]) {
+    it(txt, async () => {
+      mock(data)
+      const r = await say(txt)
+      const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/finance_applications/F1'))
+      expect(p?.body.fields.status.stringValue, r).toBe(st)
+      expect(r).toContain('Google Sheet')
+    })
+  }
+  it('วิภารอผลไฟแนนซ์ → no status change', async () => {
+    mock(data)
+    await say('วิภารอผลไฟแนนซ์อยู่')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/'))).toBe(false)
+  })
+})

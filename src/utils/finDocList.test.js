@@ -138,3 +138,17 @@ describe('v1.0.2081 finDocsGotApply (LAMI)', () => {
     expect(r2.text).toContain('ยังไม่มีใบยื่นไฟแนนซ์')
   })
 })
+
+import { finResultFromText } from './finDocList.js'
+describe('v1.0.2082 finResultFromText', () => {
+  it('reads results', () => {
+    expect(finResultFromText('ผ่านไฟแนนซ์แล้ว')).toBe('approved')
+    expect(finResultFromText('ไฟแนนซ์อนุมัติแล้ว')).toBe('approved')
+    expect(finResultFromText('ไฟแนนซ์ไม่ผ่าน ติดบูโร')).toBe('rejected')
+    expect(finResultFromText('แบงก์ตก')).toBe('rejected')
+    expect(finResultFromText('รอผลไฟแนนซ์')).toBe('')
+    expect(finResultFromText('ไฟแนนซ์ขอผู้ค้ำ')).toBe('')
+    expect(finResultFromText('ไฟแนนซ์ผ่านยัง')).toBe('')
+    expect(finResultFromText('ลูกค้าผ่านมาดูรถแล้ว')).toBe('')
+  })
+})

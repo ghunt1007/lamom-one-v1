@@ -221,3 +221,14 @@ export async function finDocsGotApply({ got, c, apps, save }) {
   lines.push(pg.missing.length ? 'ยังขาด: ' + pg.missing.join(' · ') : '🎉 เอกสารครบแล้ว — ส่งไฟแนนซ์ได้เลย')
   return { text: lines.join('\n'), copy: pg.missing.length ? finDocsMissingText(pg.missing, name) : '', appId: app.id, saved: data }
 }
+
+// (v1.0.2082) เซลส์เล่าผลไฟแนนซ์ใน LINE ("วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร") → สถานะใบยื่นไฟแนนซ์
+// คืน 'approved' | 'rejected' | '' (ยังไม่ชัด เช่น รอผล / ขอผู้ค้ำ / ขอเอกสารเพิ่ม)
+export function finResultFromText(t = '') {
+  const s = String(t).replace(/\s+/g, '')
+  if (!/ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|ธนาคาร|สินเชื่อ|เคส|อนุมัติ|บูโร/.test(s)) return ''
+  if (/รอ(?:ผล|อนุมัติ|แบงก์|แบงค์)|ยังไม่(?:รู้|ทราบ|ออก)|ขอ(?:ผู้)?ค้ำ|ขอเอกสาร|ผ่านไหม|ผ่านมั้ย|ผ่านยัง|[?？]/.test(s)) return ''
+  if (/ไม่ผ่าน|ไม่อนุมัติ|ปฏิเสธ|ตีกลับ|ติดบูโร|ติดเครดิต|(?:ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|เคส)ตก|โดนปัด|ปัดตก/.test(s)) return 'rejected'
+  if (/ผ่านแล้ว|อนุมัติแล้ว|ผ่าน(?:ไฟแนนซ์|ไฟแนน)|(?:ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|เคส)(?:อนุมัติ|ผ่าน)|อนุมัติ(?:ไฟแนนซ์|ไฟแนน)/.test(s)) return 'approved'
+  return ''
+}
