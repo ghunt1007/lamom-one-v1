@@ -64,3 +64,22 @@ describe('LINE ส่งไฟแนนซ์แล้ว → draft becomes subm
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('finance_applications'))).toBe(false)
   })
 })
+
+describe('LINE ไฟแนนซ์ผ่าน/ไม่ผ่าน → customer message bubble (v1.0.2104)', () => {
+  const data = {
+    customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]],
+    finance_applications: [['F1', { customerId: S('C1'), custName: S('วิภา ทดสอบ'), status: S('submitted'), bank: S('ธนาคารทดสอบ'), loanAmount: I(1000000), monthlyPayment: I(19000), tenure: I(60), vehicle: S('DEEPAL S07') }]],
+  }
+  it('ผ่าน', async () => {
+    mock(data)
+    const r = await say('วิภาไฟแนนซ์ผ่านแล้ว')
+    expect(r).toContain('อัปเดตใบยื่นไฟแนนซ์')
+    expect(r).toContain('สวัสดีครับคุณวิภา 🎉 ข่าวดีครับ ไฟแนนซ์ ธนาคารทดสอบอนุมัติแล้วครับ')
+    expect(r).toContain('ค่างวด ฿19,000/เดือน × 60 งวด')
+  })
+  it('ไม่ผ่าน', async () => {
+    mock(data)
+    const r = await say('วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร')
+    expect(r).toContain('รอบนี้ยังไม่ผ่านครับ')
+  })
+})

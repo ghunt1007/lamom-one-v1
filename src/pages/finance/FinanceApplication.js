@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -322,7 +322,8 @@ export default async function FinanceApplicationPage(container) {
           </div>
         </div>
         ${a.note ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-sm);font-size:0.82rem">📝 ${escHtml(a.note)}</div>` : ''}
-        <button type="button" class="btn btn-secondary btn-sm" id="fa-docs-msg">📋 คัดลอกข้อความขอเอกสารส่งลูกค้า</button>
+        ${a.status === 'approved' ? '<button type="button" class="btn btn-success btn-sm" id="fa-result-msg">🎉 คัดลอกข้อความแจ้งลูกค้าว่าอนุมัติแล้ว</button>' : a.status === 'rejected' ? '<button type="button" class="btn btn-secondary btn-sm" id="fa-result-msg">💬 คัดลอกข้อความแจ้งลูกค้า (ไม่ผ่าน + ทางเลือก)</button>' : ''}
+        ${['approved', 'rejected'].includes(a.status) ? '' : '<button type="button" class="btn btn-secondary btn-sm" id="fa-docs-msg">📋 คัดลอกข้อความขอเอกสารส่งลูกค้า</button>'}
         <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn2">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
       </div>`,
       footer: ''
@@ -334,6 +335,8 @@ export default async function FinanceApplicationPage(container) {
       if (pg.have.length && pg.missing.length) msg = finDocsMissingText(pg.missing, a.custName)
       copyText(msg, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
     })
+    // (v1.0.2104) แจ้งผลไฟแนนซ์ลูกค้า
+    document.getElementById('fa-result-msg')?.addEventListener('click', () => copyText(a.status === 'approved' ? finApprovedText(a) : finRejectedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย'))
     document.getElementById('fa-d-occ')?.addEventListener('change', async (e) => {
       a.occupation = e.target.value || null
       try { await updateDocData('finance_applications', a.id, { occupation: a.occupation }) } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
