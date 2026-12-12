@@ -399,3 +399,14 @@ export function isFinOkQuestion(t = '') {
   if (!z || z.length > 50) return false
   return /^(?:มี)?(?:ใคร|ลูกค้า|คน)?(?:ไหน|ที่)?ไฟแนน(?:ซ์|ท์)(?:ผ่าน|อนุมัติ)(?:แล้ว)?(?:แต่)?(?:ยังไม่(?:ได้)?(?:ทำ)?(?:ใบ)?จอง)?(?:กี่คน|กี่ราย|ใครบ้าง|บ้าง)?$/.test(z) || /^(?:ลูกค้า)?(?:ใคร|คนไหน)(?:ผ่าน|ได้)ไฟแนน(?:ซ์|ท์)(?:แล้ว)?(?:บ้าง)?$/.test(z)
 }
+
+// (v1.0.2124) ไฟแนนซ์ไม่ผ่าน → บอกเซลส์ทางไปต่อทันที: ธนาคารอื่นที่ตั้งเรทไว้ (ไม่รวมแบงก์ที่เพิ่งตก) + คำสั่งยื่นใหม่พร้อมดาวน์สูงขึ้น
+export function finRetryHint(first = '', rejectedBank = '', banks = []) {
+  const names = [...new Set((banks || []).filter(b => b && !b.deleted && String(b.name || '').trim()).map(b => String(b.name).trim()))]
+  const others = rejectedBank ? names.filter(n => !matchBankOption(rejectedBank, [n])) : names
+  const who = String(first || '').trim() || '<ชื่อ>'
+  const lines = [`🔁 ทางไปต่อ: ยื่นธนาคารอื่น · เพิ่มดาวน์ · เพิ่มผู้กู้ร่วม/ผู้ค้ำ`]
+  if (others.length) lines.push(`🏦 ธนาคารอื่นในระบบ: ${others.slice(0, 5).join(', ')}${others.length > 5 ? ' …' : ''}`)
+  lines.push(`💡 ยื่นใหม่พิมพ์: "ยื่นไฟแนนซ์ ${who} ${others[0] || '<ธนาคารอื่น>'} ดาวน์ 30%"`)
+  return lines.join('\n')
+}

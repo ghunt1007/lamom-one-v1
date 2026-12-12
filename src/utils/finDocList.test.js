@@ -285,3 +285,16 @@ describe('isFinOkQuestion (v1.0.2122)', () => {
     for (const q of ['วิภาไฟแนนซ์ผ่านแล้ว', 'ใครรอไฟแนนซ์', 'ไฟแนนซ์', '']) expect(isFinOkQuestion(q)).toBe(false)
   })
 })
+
+import { finRetryHint } from './finDocList.js'
+describe('finRetryHint (v1.0.2124)', () => {
+  it('lists other banks, skips the rejected one', () => {
+    const t = finRetryHint('วิภา', 'กสิกร', [{ name: 'KBank Leasing' }, { name: 'กรุงศรี ออโต้' }, { name: 'ทิสโก้' }])
+    expect(t).toContain('ธนาคารอื่นในระบบ: กรุงศรี ออโต้, ทิสโก้')
+    expect(t).not.toContain('KBank')
+    expect(t).toContain('"ยื่นไฟแนนซ์ วิภา กรุงศรี ออโต้ ดาวน์ 30%"')
+  })
+  it('no banks set → generic', () => {
+    expect(finRetryHint('วิภา', '', [])).toContain('<ธนาคารอื่น>')
+  })
+})
