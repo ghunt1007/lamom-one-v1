@@ -176,7 +176,7 @@ export default async function CustomerLoyaltyPage(container) {
         <span style="font-size:0.82rem;color:var(--text-muted);margin-left:auto">${list.length} สมาชิก</span>
       </div>
       <div class="card" style="padding:0;overflow:hidden">
-        <div class="table-wrap"><table class="table">
+        <div class="table-wrap tbl-cards-wrap"><table class="table tbl-cards">
           <thead><tr><th>สมาชิก</th><th>รถ</th><th>คะแนนสะสม</th><th>ระดับ</th><th>เป้าถัดไป</th><th>ยอดซื้อรวม</th><th>กิจกรรมล่าสุด</th><th></th></tr></thead>
           <tbody>
             ${list.map(m => {
@@ -197,11 +197,11 @@ export default async function CustomerLoyaltyPage(container) {
                   <span style="font-size:1rem">${tier.icon}</span>
                   <span style="font-size:0.82rem;font-weight:700;color:${tier.color};margin-left:4px">${tier.label}</span>
                 </td>
-                <td style="font-size:0.78rem;color:var(--text-muted);min-width:150px">
+                <td class="lt-prog" style="font-size:0.78rem;color:var(--text-muted);min-width:150px">
                   ${ntInfo ? `อีก ${toNext.toLocaleString()} คะแนน → ${ntInfo.icon} ${ntInfo.label}` : '<span style="color:var(--primary)">สูงสุดแล้ว 🏆</span>'}
                 </td>
-                <td class="text-right" style="font-size:0.83rem;color:var(--success)">${formatCurrency(m.totalSpend)}</td>
-                <td style="font-size:0.8rem;color:var(--text-muted)">${formatDate(m.lastActivity)}</td>
+                <td class="text-right" style="font-size:0.83rem;color:var(--success)" data-l="ซื้อรวม">${formatCurrency(m.totalSpend)}</td>
+                <td style="font-size:0.8rem;color:var(--text-muted)" data-l="ล่าสุด">${formatDate(m.lastActivity)}</td>
                 <td><button class="btn btn-xs btn-secondary open-member-btn" data-id="${m.id}">ดู</button></td>
               </tr>`
             }).join('')}

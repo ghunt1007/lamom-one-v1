@@ -187,3 +187,6 @@ html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-
   html[data-device="mobile"] .modal { max-width: 640px !important; margin: 0 auto; }
   html[data-device="mobile"] .modal.modal-xl, html[data-device="mobile"] .modal.modal-lg { max-width: 720px !important; }
 }
+
+/* (v1.0.2189) Loyalty: แถบความคืบหน้าเต็มความกว้างการ์ด */
+html[data-device="mobile"] table.tbl-cards td.lt-prog { flex: 1 1 100%; min-width: 0 !important; }

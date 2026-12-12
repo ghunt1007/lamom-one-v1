@@ -126,8 +126,8 @@ export default async function CommissionPage(container) {
     // ย่อเหลือ "รวม" คอลัมน์เดียว ส่วนรายละเอียดเต็มดูได้จากปุ่ม "🖨 สลิป" (รองรับรายการไม่จำกัดจำนวนอยู่แล้ว)
     wrap.innerHTML = `
       <div style="font-weight:600;margin-bottom:10px">📋 รายละเอียดค่าคอม</div>
-      <div class="table-wrap">
-        <table>
+      <div class="table-wrap tbl-cards-wrap">
+        <table class="tbl-cards">
           <thead><tr>
             <th>เดือน</th><th>เซลส์</th><th>รถที่ขาย</th><th>รวม</th><th>สถานะ</th><th></th>
           </tr></thead>
@@ -138,8 +138,8 @@ export default async function CommissionPage(container) {
               <tr>
                 <td style="font-weight:600;color:var(--primary)">${escHtml(c.month)}</td>
                 <td style="font-weight:600">${escHtml(c.salesName)}</td>
-                <td style="text-align:center">${c.carsSold || 0} คัน</td>
-                <td style="font-weight:700;font-size:1rem;color:var(--accent)">${formatCurrency(comm.total)}</td>
+                <td style="text-align:center" data-l="ขาย">${c.carsSold || 0} คัน</td>
+                <td style="font-weight:700;font-size:1rem;color:var(--accent)" data-l="รวม">${formatCurrency(comm.total)}</td>
                 <td>
                   <span class="badge badge-${isPaid ? 'success' : 'warning'}">${isPaid ? '✅ จ่ายแล้ว' : '⏳ รอจ่าย'}</span>
                   ${isPaid ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatDate(c.paidAt)}</div>` : ''}
