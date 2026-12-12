@@ -149,6 +149,7 @@ async function bootstrapShell() {
   askPendingLami()
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
+  import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
   initViewTabs({ navigate, canOpen: canOpenPath })  // หน้าที่รวมกันแล้ว: แท็บสลับมุมมองใต้หัวหน้า
