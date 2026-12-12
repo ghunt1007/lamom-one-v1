@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -665,8 +665,9 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2113) รถเทิร์นของลูกค้า
                 try { const tl = tradeInLine(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']), c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
-                try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']), c1, { withRejected: true }); const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
-                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone']
+                let fa1 = null
+                try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'bookingId', 'deleted']), c1, { withRejected: true }); fa1 = fa; const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
+                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'term']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
                   open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
@@ -676,7 +677,7 @@ async function handleLineWebhook(request, env, cors) {
                 const qs1 = quotesByCustomer([...(qsId || []), ...(qsRecent || [])])(c1)
                 const ng = open1 ? latestNegFor(ng1, c1, todayBangkok()) : null
                 const tip = negQuoteTip(ng, qs1, c1)
-                const extra = [quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : ''].filter(Boolean).join('\n')
+                const extra = [quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : '', finNextTip(c1, fa1, qs1)].filter(Boolean).join('\n')
                 if (extra) reply = clipLine(reply + '\n' + extra)
               }
             } catch {}

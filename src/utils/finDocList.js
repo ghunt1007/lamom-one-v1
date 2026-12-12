@@ -481,3 +481,13 @@ export function quoteNeedsFinApp(q = {}, apps = []) {
   const name = String(q.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)
   return !pickFinApp(apps, { id: q.customerId || '__none', phone: q.phone, firstName: name[0], lastName: name.slice(1).join(' ') }, { withRejected: true })
 }
+
+// (v1.0.2136) LINE "หา วิภา": ขั้นต่อไปด้านไฟแนนซ์ของลูกค้าคนนี้ (1 บรรทัด) · ไม่มีอะไรต้องทำ = ''
+export function finNextTip(c = {}, app = null, quotes = []) {
+  const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
+  const booked = !!c.bookingId || ['booking', 'delivered'].includes(c.stage)
+  if (app?.status === 'approved' && !app.bookingId && !booked) return `💡 ไฟแนนซ์ผ่านแล้ว → โทรนัดเซ็นใบจอง${first !== 'ลูกค้า' ? ' ' + first : ''} (ข้อความแจ้งลูกค้าอยู่ในหน้าไฟแนนซ์)`
+  if (app?.status === 'rejected' && !booked) return `💡 ไฟแนนซ์${app.bank ? ' ' + app.bank + ' ' : ''}ไม่ผ่าน → ลองธนาคารอื่น: "ยื่นไฟแนนซ์ ${first} <ธนาคารอื่น> ดาวน์ 30%"`
+  if (!app && !booked) { const q = (quotes || []).find(x => x && x.status === 'accepted' && quoteFinHint(x)); if (q) return `💡 ตกลงใบเสนอแบบผ่อนแล้ว ยังไม่ยื่นไฟแนนซ์ → พิมพ์: ${quoteFinHint(q)}` }
+  return ''
+}
