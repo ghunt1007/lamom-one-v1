@@ -5,6 +5,7 @@ import './styles/polish.css'
 import './styles/mobile.css'
 
 import { initAuth, logout } from './core/auth.js'
+import { captureShare, takeShared } from './utils/shareTarget.js'
 import { initRouter, navigate } from './core/router.js'
 import { getState, setState, on } from './core/store.js'
 import { applyMode, applyUi, loadUi, clearOldTheme } from './utils/appearance.js'
@@ -36,6 +37,7 @@ import { initMultiWindow } from './utils/multiWindow.js'
 import { initDeviceMode } from './core/deviceMode.js'
 // (v1.0.2146) มือถือ/คอม แยกหน้าตาอัตโนมัติ — ตั้งก่อน render แรก (ไม่กระพริบ)
 initDeviceMode()
+captureShare() // (v1.0.2170) แชร์ข้อความจากแอปอื่นเข้ามา → เก็บไว้เปิดฟอร์มลีดหลังล็อกอิน
 
 initStaleChunkReload()
 
@@ -147,6 +149,7 @@ async function bootstrapShell() {
   BottomNav(app)
   initRouter(main)
   askPendingLami()
+  { const shared = takeShared(); if (shared) setTimeout(() => import('./utils/quickLead.js').then(m => m.openQuickLead({ pasteText: shared })).catch(() => {}), 700) }
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
   import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
