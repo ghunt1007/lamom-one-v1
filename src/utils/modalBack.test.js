@@ -35,3 +35,22 @@ describe('modalBack (v1.0.2171)', () => {
     expect(onRemoved(el('b'), { hist })).toBe(false) // already handled, no extra back
   })
 })
+
+describe('modalBack swap (close one, open another at once)', () => {
+  it('waits for the pending back before pushing the new window', async () => {
+    const m = await import('./modalBack.js')
+    const entries = [{ state: null }]; let i = 0
+    const hist = { get state() { return entries[i].state }, pushState(s) { entries.splice(i + 1); entries.push({ state: s }); i++ }, back() { i-- } }
+    const loc = { href: '/x' }
+    globalThis.history = hist; globalThis.location = loc
+    m.onAdded(el('d'), { mobile: true, hist, loc })
+    expect(m.onRemoved(el('d'), { hist })).toBe(true)          // back queued (skip 1)
+    expect(m.onAdded(el('r'), { mobile: true, hist, loc })).toBe(true)  // deferred
+    expect(entries.length).toBe(2)
+    const doc = { getElementById: id => (id === 'r' ? { remove() {} } : null) }
+    expect(m.consumeModalBack({ isTrusted: true }, doc)).toBe(true)
+    expect(hist.state).toEqual({ __modal: 'r' })
+    expect(m._stack).toContain('r')
+    delete globalThis.history; delete globalThis.location
+  })
+})

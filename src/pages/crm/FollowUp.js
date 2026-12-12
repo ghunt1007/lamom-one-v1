@@ -1,4 +1,5 @@
 import { navigate } from '../../core/router.js'
+import { calButton } from '../../utils/calLink.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatDate, timeAgo, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -302,7 +303,7 @@ export default async function FollowUpPage(container) {
     const tp = FOLLOWUP_TYPES[f.type] || FOLLOWUP_TYPES.call
     const st = FU_STATUS[f.status] || FU_STATUS.pending
     openModal({
-      title: `📞 ${f.id} — Follow-up Detail`,
+      title: `${tp.icon} นัดติดตาม — ${escHtml(f.customerName || 'ลูกค้า')}`,
       size: 'md',
       body: `
         ${rowD('ลูกค้า', escHtml(f.customerName))}${rowD('โทร', callLink(f.phone, f.customerName))}${rowD('รถ', escHtml(f.vehicleModel))}${rowD('เซลส์', escHtml(f.salesperson))}
@@ -313,9 +314,9 @@ export default async function FollowUpPage(container) {
         ${f.note ? rowD('หมายเหตุ', escHtml(f.note)) : ''}
         ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;border-left:3px solid var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
       `,
-      footer: f.status === 'pending' ? `<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
+      footer: f.status === 'pending' ? `${String(f.dueDate || '').slice(0, 10) >= todayBangkok() ? calButton({ title: `${tp.label} ${f.customerName || ''}${f.vehicleModel ? ' · ' + f.vehicleModel : ''}`, date: String(f.dueDate).slice(0, 10), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', minutes: 15, details: [f.purpose, f.phone && 'โทร ' + f.phone].filter(Boolean).join('\n') }, '📅 ลงปฏิทิน') : ''}<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
     })
-    setTimeout(() => { document.querySelector('.modal .fu-modal-done')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openResultForm(f) }) }, 50)
+    setTimeout(() => { document.querySelector('.modal .fu-modal-done')?.addEventListener('click', () => { document.querySelector('.modal .fu-modal-done')?.closest('.modal-overlay')?.remove(); openResultForm(f) }) }, 50)
   }
 
   function openFUForm(existing) {

@@ -578,11 +578,19 @@ const publicRoutes = ['/login']
 let currentCleanup = null
 let renderGen = 0  // increments on every navigate — stale async renders abort
 
+let routerApp = null
+let popBound = false
 export function initRouter(appEl) {
   // (v1.0.965) กดย้อนกลับ/ไปข้างหน้า = ออกจากหน้าเดิม → ปิดหน้าต่างที่ค้างจากหน้าเดิม (เช่น รายละเอียดใบจองที่เปิดจากปฏิทิน)
   // ไม่งั้นกลับมาแล้วยังมีหน้าต่างเก่าบังอยู่ — ทำเฉพาะปุ่มย้อนกลับจริงของเบราว์เซอร์ (isTrusted) — popstate ที่โค้ดยิงเองเพื่อวาดหน้าใหม่ไม่แตะ
   // (v1.0.2171) มือถือ: ย้อนกลับตอนมีหน้าต่างเปิด = ปิดหน้าต่าง (utils/modalBack.js) ไม่ออกจากหน้า
-  window.addEventListener('popstate', e => { if (consumeModalBack(e)) return; if (e.isTrusted) document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); render(appEl) })
+  // (v1.0.2177) initRouter ถูกเรียกหลายครั้ง (หน้า Login → หลังล็อกอิน → ออกจากระบบ) — เดิมเพิ่ม listener ซ้อนทุกครั้ง
+  // ย้อนกลับ 1 ครั้งวาดหน้าซ้ำหลายรอบ และทำให้ปุ่มย้อนกลับปิดหน้าต่างผิด → ใช้ listener เดียว วาดลง app ล่าสุด
+  routerApp = appEl
+  if (!popBound) {
+    popBound = true
+    window.addEventListener('popstate', e => { if (consumeModalBack(e)) return; if (e.isTrusted) document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); render(routerApp) })
+  }
   render(appEl)
 }
 
