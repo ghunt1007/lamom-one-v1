@@ -10,7 +10,7 @@ import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } fro
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { formatDate, timeAgo, formatPhone, formatCurrency, initials, fullName, todayBangkok, toDate } from '../../utils/format.js'
 import { latestNegFor, negLine, negQuoteTip, quotesByCustomer } from '../../utils/customerSalesLines.js'
-import { pickFinApp, finAppLine } from '../../utils/finDocList.js'
+import { pickFinApp, finAppLine, finNextTip } from '../../utils/finDocList.js'
 import { tradeInLine } from '../../utils/tradeInQuote.js'
 import { customerCallHint } from '../../utils/callTimes.js'
 import { openQuickDatePop } from '../../utils/quickDatePop.js'
@@ -1138,6 +1138,7 @@ export default async function CustomersPage(container) {
       <div style="display:flex;flex-direction:column;gap:6px">
         ${fl ? `<button type="button" class="card" id="wk-fin-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(fl)}</button>` : ''}
         ${tl ? `<button type="button" class="card" id="wk-ti-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(tl)}</button>` : ''}
+        ${(t => t ? `<div style="font-size:0.76rem;color:var(--warning);overflow-wrap:anywhere">${escHtml(t)}</div>` : '')(finNextTip(c, fa, []))}
       </div>`
     el.querySelector('#wk-fin-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
     el.querySelector('#wk-ti-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/dms/tradein') })
