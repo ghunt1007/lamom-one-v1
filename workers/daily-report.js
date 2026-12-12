@@ -78,7 +78,7 @@ import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { namePhraseRewrite, parseTradeInCmd } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
-import { parseInterest } from './interestCmd.js'
+import { parseInterest, parsePrefCmd } from './interestCmd.js'
 import { isTeamQuestion, teamStats, teamBriefText } from '../src/utils/teamBrief.js'
 import { pickWakeLeads } from '../src/utils/wakeLeads.js'
 import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.js'
@@ -840,7 +840,11 @@ async function handleLineWebhook(request, env, cors) {
           const t = model ? pickTouchTarget(mine, cmd.q) : null
           if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
           else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
-          else reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
+          else {
+            reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
+            // (v1.0.2084) "วิภาสนใจ S07 สีขาว" → สีด้วย
+            if (cmd.color) reply = reply.split('\n')[0] + '\n' + (await lineSetPref(env, accessToken, t.customer, { color: cmd.color }, me?.name || 'เจ้าของ')).split('\n')[0]
+          }
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'findocsgot') {
@@ -869,6 +873,20 @@ async function handleLineWebhook(request, env, cors) {
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 มีรถเทิร์น ซิตี้ 2018"')
           else reply = await lineTradeInAdd(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'setpref') {
+      // (v1.0.2084) สีที่อยากได้ / งบ — สิทธิ์เดียวกับ "โทรแล้ว"
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedColor', 'budget', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 อยากได้สีขาว"')
+          else reply = await lineSetPref(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'setocc') {
@@ -2026,6 +2044,8 @@ export function parseLineCommand(text) {
   // (v1.0.2078) "วิภาเป็นเจ้าของกิจการ" / "วิภาทำงานบริษัท เงินเดือน 30000" → บันทึกอาชีพ/รายได้ลูกค้า
   { const oc = parseOccupationCmd(t); if (oc) return { type: 'setocc', ...oc } }
   { const it = parseInterest(t); if (it) return { type: 'interest', ...it } }
+  // (v1.0.2084) "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน" → สี/งบในข้อมูลลูกค้า
+  { const pf = parsePrefCmd(t); if (pf) return { type: 'setpref', ...pf } }
   // (v1.0.2024) ผลโทรในข้อความเดียว: "โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2" / "วิภาไม่ว่าง โทรใหม่พรุ่งนี้" / "คุยกับวิภาแล้ว รอโบนัส"
   { const cd = parseCallDone(t); if (cd) return { type: 'touch', ...cd } }
   // เซลส์บันทึกเสียดีล: "เสียดีล 0812345678 ราคา" / "เสียดีล สมชาย ไฟแนนซ์ไม่ผ่าน" (คำแรก = ลูกค้า ที่เหลือ = เหตุผล)
@@ -3986,6 +4006,7 @@ export const LINE_HELP_TEXT = [
   '• เอกสารไฟแนนซ์ เจ้าของกิจการ / เอกสารไฟแนนซ์ วิภา — เอกสารที่ลูกค้าต้องเตรียม + ข้อความส่งลูกค้า',
   '• วิภาได้บัตรประชาชน ทะเบียนบ้านแล้ว / เอกสารวิภาครบแล้ว / วิภาขาดเอกสารอะไร — ติ๊กเอกสารในใบยื่นไฟแนนซ์ + ข้อความตามที่ยังขาด',
   '• วิภามีรถเทิร์น ซิตี้ 2018 ไมล์ 8 หมื่น — เปิดรายการประเมินรถเทิร์น · วิภาขอใบเสนอราคา S07 / วิภาขอทดลองขับพรุ่งนี้ 10 โมง / วิภาเปลี่ยนเบอร์ 081… ก็ได้',
+  '• วิภาอยากได้สีขาว / วิภางบ 8 แสน / วิภาสนใจ S07 สีขาว — บันทึกสี/งบลูกค้า (รถสีนั้นเข้า ลูกค้าขึ้นก่อน)',
   '• วิภาเป็นเจ้าของกิจการ / วิภาทำงานบริษัท เงินเดือน 30000 — บันทึกอาชีพ/รายได้ลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
@@ -4363,6 +4384,25 @@ export async function lineTradeInAdd(env, accessToken, c, cmd, staff) {
   if (!oldCar) lines.push(`💡 บอกรุ่น/ปีเพิ่มได้: "${first}มีรถเทิร์น ซิตี้ 2018 ไมล์ 8 หมื่น"`)
   lines.push('📸 ขอรูปรถจากลูกค้า (หน้า หลัง ข้าง ภายใน เลขไมล์) แล้วกด 🤖 ประเมินจากรูป ในหน้ารถเทิร์น')
   return lines.join('\n') + appPageLine(env, '/dms/tradein', 'หน้ารถเทิร์น')
+}
+
+// (v1.0.2084) สีที่อยากได้ (interestedColor — ใช้จับคู่รถเข้าใหม่) / งบ (budget) + โน้ต
+export async function lineSetPref(env, accessToken, c, cmd, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const s = v => ({ stringValue: String(v ?? '') })
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const now = new Date().toISOString()
+  const fields = { updatedAt: { timestampValue: now } }, parts = []
+  if (cmd.color) { fields.interestedColor = s(cmd.color); parts.push(`สีที่อยากได้ ${cmd.color}${c.interestedColor && c.interestedColor !== cmd.color ? ` (เดิม ${c.interestedColor})` : ''}`) }
+  if (cmd.budget) { fields.budget = { integerValue: String(cmd.budget) }; parts.push(`งบ ${Number(cmd.budget).toLocaleString('en-US')} บาท`) }
+  const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`).join('&')
+  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  await fetch(`${base}/customer_notes`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(parts.join(' · ')), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  const tip = cmd.color ? `💡 รถ${c.interestedModel ? ' ' + c.interestedModel : ''} สี${cmd.color} เข้าเมื่อไหร่ ${first}จะขึ้นก่อนในรายการลีดที่ตรงกับรถเข้าใหม่` : `💡 ต่อเลย: "${first}ผ่อนเท่าไหร่" · "ออกใบเสนอ ${first}"`
+  return `🎨 บันทึก ${name}: ${parts.join(' · ')} แล้วครับ\n${tip}`
 }
 
 // (v1.0.2078) บันทึกอาชีพ/รายได้ลูกค้า (แก้เฉพาะ field ที่บอกมา) + โน้ต · ชี้ต่อไปที่เอกสารไฟแนนซ์

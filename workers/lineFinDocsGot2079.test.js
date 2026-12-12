@@ -140,3 +140,21 @@ describe('LINE trade-in add (v1.0.2083)', () => {
     expect(r).toContain('อัปเดตรายการรถเทิร์น')
   })
 })
+
+describe('LINE color/budget (v1.0.2084)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S07') }]] }
+  it('วิภาอยากได้สีขาว → interestedColor', async () => {
+    mock(data)
+    const r = await say('วิภาอยากได้สีขาว')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(p.body.fields.interestedColor.stringValue).toBe('ขาว')
+    expect(r).toContain('สีที่อยากได้ ขาว')
+  })
+  it('วิภางบ 8 แสน → budget', async () => {
+    mock(data)
+    const r = await say('วิภางบ 8 แสน')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(p.body.fields.budget.integerValue).toBe('800000')
+    expect(r).toContain('งบ 800,000 บาท')
+  })
+})
