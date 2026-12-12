@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { quoteShowCard, loanShowCard, downOptions } from './showCustomer.js'
+import { quoteShowCard, loanShowCard, downOptions, modelShowCard } from './showCustomer.js'
 describe('v1.0.2152 show customer card', () => {
   it('quote: net price, discounts, gifts, no internal fields', () => {
     const c = quoteShowCard({ vehicleLabel: 'DEEPAL S07', color: 'ขาว', customerName: 'คุณวิภา', basePrice: 1249000, regFee: 2900, discount: 30000, tradeIn: 200000, finalPrice: 1021900, downPayment: 250000, monthlyPayment: 15900, term: 60, salesperson: 'X', accessories: [{ name: 'ฟิล์ม', free: true, price: 9000 }, { name: 'ล้อ', price: 20000 }], validUntil: '2026-12-31' }, d => 'D:' + d)
@@ -36,5 +36,13 @@ describe('v1.0.2152 show customer card', () => {
     expect(c.table.rows.find(r => r[2] === 'cur')[0]).toBe('ดาวน์ 20% (฿200,000)')
     expect(quoteShowCard({ finalPrice: 1000000, downPayment: 250000, rate: 2.5, term: 72 }).table.rows.length).toBe(5)
     expect(quoteShowCard({ finalPrice: 1000000 }).table).toBe(null)
+  })
+  it('v1.0.2156 model card from customer calc', () => {
+    const c = modelShowCard({ title: 'S07 Pro', customerName: 'วิภา', price: 1000000, downPct: 0, term: 72, rate: 2.79, promos: ['ฟรีประกันชั้น 1'] })
+    expect(c.sub).toBe('สำหรับคุณวิภา')
+    expect(c.big.value).toBe('฿' + Math.round((1000000 + 1000000 * 0.0279 * 6) / 72).toLocaleString('en-US'))
+    const d = modelShowCard({ price: 1000000, downPct: 20, term: 72, rate: 2.79, promos: ['ฟรีประกันชั้น 1'] })
+    expect(d.big.value).toBe('฿' + Math.round((800000 + 800000 * 0.0279 * 6) / 72).toLocaleString('en-US'))
+    expect(d.gifts).toEqual(['ฟรีประกันชั้น 1'])
   })
 })

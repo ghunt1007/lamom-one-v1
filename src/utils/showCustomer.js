@@ -8,7 +8,7 @@ const baht = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
 export function downOptions(price, rate, term, current = null, downs = [10, 15, 20, 25, 30]) {
   const P = Number(price) || 0, r = Number(rate), n = Number(term)
   if (!P || !(r >= 0) || !n) return []
-  const list = [...new Set([...downs, ...(current != null && current > 0 && current < 100 ? [Math.round(current)] : [])])].sort((a, b) => a - b)
+  const list = [...new Set([...downs, ...(current != null && current >= 0 && current < 100 ? [Math.round(current)] : [])])].sort((a, b) => a - b)
   return list.map(d => {
     const down = Math.round(P * d / 100), loan = P - down
     return { pct: d, down, pay: Math.round((loan + loan * r / 100 * n / 12) / n), current: current != null && Math.round(current) === d }
@@ -55,6 +55,21 @@ export function loanShowCard({ model = '', price = 0, downPct = 0, term = 60, re
   }
 }
 
+// (v1.0.2156) จากหน้าลูกค้า (เครื่องคิดค่างวดในรายละเอียดลูกค้า): รุ่นที่สนใจ + ค่างวด + โปรเดือนนี้ + ตารางดาวน์
+export function modelShowCard({ title = '', customerName = '', price = 0, downPct = 20, term = 72, rate = 0, promos = [] } = {}) {
+  const opts = downOptions(price, rate, term, downPct)
+  const cur = opts.find(o => o.current)
+  return {
+    title: title || 'รถที่สนใจ',
+    sub: customerName ? `สำหรับคุณ${String(customerName).replace(/^คุณ\s*/, '')}` : '',
+    big: cur ? { label: `ผ่อนต่อเดือน (ดาวน์ ${downPct}% · ${term} งวด)`, value: baht(cur.pay) } : null,
+    rows: [['ราคารถ', baht(price)], ...(cur ? [['เงินดาวน์', baht(cur.down)], ['ดอกเบี้ย', `${rate}% ต่อปี`]] : [])],
+    gifts: (promos || []).filter(Boolean).slice(0, 6),
+    table: opts.length ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${term} งวด)`, rows: downRows(opts) } : null,
+    note: 'ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์ · โปรเป็นไปตามเงื่อนไขบริษัท',
+  }
+}
+
 export function openShowCustomer(card) {
   document.getElementById('show-cust')?.remove()
   const el = document.createElement('div')
@@ -68,7 +83,7 @@ export function openShowCustomer(card) {
       ${card.sub ? `<div class="show-cust-s">${escHtml(card.sub)}</div>` : ''}
       ${card.big ? `<div class="show-cust-big"><div>${escHtml(card.big.label)}</div><b>${escHtml(card.big.value)}</b></div>` : ''}
       <div class="show-cust-rows">${card.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>
-      ${card.gifts?.length ? `<div class="show-cust-g">🎁 ของแถม: ${card.gifts.map(escHtml).join(' · ')}</div>` : ''}
+      ${card.gifts?.length ? `<div class="show-cust-g">🎁 ${card.gifts.length > 2 ? 'โปร/ของแถม' : 'ของแถม'}: ${card.gifts.map(escHtml).join(' · ')}</div>` : ''}
       ${card.table?.rows?.length ? `<div class="show-cust-o"><div>${escHtml(card.table.title)}</div>${card.table.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.others?.length ? `<div class="show-cust-o"><div>ไฟแนนซ์อื่น</div>${card.others.map(([k, v]) => `<div class="show-cust-r"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.note ? `<div class="show-cust-n">${escHtml(card.note)}</div>` : ''}
