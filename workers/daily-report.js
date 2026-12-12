@@ -4406,7 +4406,7 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
   const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => [])
   const app = pickFinApp(apps || [], c)
-  if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดได้ที่ใบจอง → 🏦 ยื่นไฟแนนซ์ (ระบบเลือกอาชีพให้จากข้อมูลลูกค้า) แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
+  if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดใบเลย: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์> ดาวน์ 20% 60 งวด" แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   const occ = app.occupation || c.occupation || ''
   const need = docsFor(occ)
   let docs = Array.isArray(app.documents) ? app.documents.slice() : []
