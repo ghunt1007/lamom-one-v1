@@ -1085,7 +1085,16 @@ export async function loadModelAnswer(q) {
     : { path: '/dms/vehicle-db?q=' + encodeURIComponent(res.query), label: '🚗 เปิดข้อมูลรุ่นนี้' }
   // (v1.0.1071) ถามราคารุ่นเดียว → ทำใบเสนอราคารุ่นนี้ได้ในแตะเดียว
   const go2 = spec.mode === 'info' && res.vehicleId ? { path: '/crm/quotation?vehicle=' + encodeURIComponent(res.vehicleId), label: '📄 ทำใบเสนอราคารุ่นนี้' } : undefined
-  return { text: res.text, next: res.next, copy: res.copy || undefined, go, go2 }
+  // (v1.0.2168) เทียบรุ่น → 📺 โชว์ลูกค้า ราคา + ค่างวดทุกรุ่นในจอเดียว
+  let show
+  if (spec.mode === 'compare' && res.ids?.length >= 2) {
+    const cars = res.ids.map(id => vehicles.find(v => v.id === id)).filter(v => v && Number(v.price) > 0)
+    if (cars.length >= 2) {
+      const [{ compareShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
+      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: DEFAULT_RATE })
+    }
+  }
+  return { text: res.text, next: res.next, copy: res.copy || undefined, go, go2, show }
 }
 
 // (v1.0.1056) "ทีมวันนี้เป็นไง / ใครมีนัดค้างเยอะสุด" → null ถ้าไม่ใช่ · คืน { text, next, go }
