@@ -118,7 +118,14 @@ function bindCalc(root, c) {
     const price = Number(sel?.dataset.p) || 0
     const r = flatMonthly(price, $('wk-calc-d').value, $('wk-calc-m').value, $('wk-calc-r').value)
     const txt = `${sel?.textContent.split(' · ')[0] || ''} ราคา ${price.toLocaleString('en-US')} บาท\nดาวน์ ${$('wk-calc-d').value}% (${r.down.toLocaleString('en-US')} บาท) ผ่อน ${$('wk-calc-m').value} งวด\nประมาณเดือนละ ${r.monthly.toLocaleString('en-US')} บาท (ดอกเบี้ย ${$('wk-calc-r').value}% ต่อปี)\n*ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์`
-    $('wk-calc-out').innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><div>ยอดจัด ${r.loan.toLocaleString('en-US')} · <b style="font-size:1rem;color:var(--primary)">≈ ${r.monthly.toLocaleString('en-US')} บาท/เดือน</b></div><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-calc-copy">📋 คัดลอกส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-calc-line')}</span></div>`
+    $('wk-calc-out').innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><div>ยอดจัด ${r.loan.toLocaleString('en-US')} · <b style="font-size:1rem;color:var(--primary)">≈ ${r.monthly.toLocaleString('en-US')} บาท/เดือน</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-xs" id="wk-calc-show" title="หันจอให้ลูกค้าดูค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button><button type="button" class="btn btn-secondary btn-xs" id="wk-calc-copy">📋 คัดลอกส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-calc-line')}</span></div>`
+    // (v1.0.2156) 📺 โชว์ลูกค้า: รุ่นย่อย ราคา ค่างวด ตารางดาวน์ + โปรเดือนนี้ของรุ่นนี้ ตัวใหญ่
+    $('wk-calc-show').addEventListener('click', () => {
+      let promos = []
+      try { promos = JSON.parse(root.querySelector('#wk-promos')?.dataset.lines || '[]') } catch { promos = [] }
+      const title = [c.interestedModel, sel?.textContent.split(' · ')[0]].filter(Boolean).join(' ')
+      import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.modelShowCard({ title, customerName: fullName(c), price, downPct: Number($('wk-calc-d').value), term: Number($('wk-calc-m').value), rate: Number($('wk-calc-r').value), promos })))
+    })
     $('wk-calc-copy').addEventListener('click', async () => {
       await copyText(txt, '📋 คัดลอกแล้ว วางใน LINE ได้เลย', 'คัดลอกไม่สำเร็จ')
     })
