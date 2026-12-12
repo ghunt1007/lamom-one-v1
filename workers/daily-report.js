@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -3070,7 +3070,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['dueDate', 'booked', 'deleted']).catch(() => []),
   ])
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
@@ -3247,7 +3247,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม — แยกตามเซลส์ผู้ออกใบ
   const qBy = new Map()
   alive(data.quotes).forEach(q => { const k = String(q.salesperson || '').trim(); if (!qBy.has(k)) qBy.set(k, []); qBy.get(k).push(q) })
-  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [], followups: alive(data.followups) }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days, ago: q._ago })))
+  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [], followups: alive(data.followups) }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days, ago: q._ago, nofin: q._why === 'book' && quoteNeedsFinApp(q, alive(data.finApps)) })))
 
   // (v1.0.1909) ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน) → ออกใบเสนอวันนี้
   try { tdNeedQuote(alive(data.testDrives), alive(data.quotes), today, { customers: data.customers || [], bookings: alive(data.bookings) }).forEach(x => person(x.staff).tdq.push(x)) } catch (e) { console.error('tdq', e) }
@@ -3311,7 +3311,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา / ยังคิดอยู่`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? 'ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง' : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา / ยังคิดอยู่`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? `ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง${q.nofin ? ' · 🏦 ยังไม่ยื่นไฟแนนซ์' : ''}` : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.disc.length) {
         out.push(`  💰 ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา: ${p.disc.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> (ใส่ส่วนลดให้เอง)`, ...list(p.disc.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ลด ฿${x.discount.toLocaleString('en-US')}`)))

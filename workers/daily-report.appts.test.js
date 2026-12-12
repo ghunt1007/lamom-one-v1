@@ -181,3 +181,14 @@ describe('Monday finance week (v1.0.2130)', () => {
     expect(buildWeeklyReport({ bookings: [], customers: [], weekFinApps: apps }, { today: '2026-12-14' })).toContain('🏦 ไฟแนนซ์: ยื่น 2')
   })
 })
+
+describe('09:00 quote accepted but no finance app (v1.0.2135)', () => {
+  it('flags', async () => {
+    const { buildMorningSections } = await import('./daily-report.js')
+    const today = '2026-12-12'
+    const q = { id: 'q1', status: 'accepted', customerName: 'วิภา ทดสอบ', phone: '0811111111', finalPrice: 1000000, downPayment: 200000, salesperson: 'สมศรี', createdDate: '2026-12-10', validUntil: '2026-12-30' }
+    const base = { bookings: [], customers: [], followups: [], testDrives: [], programs: [], events: [], appointments: [] }
+    expect(buildMorningSections({ ...base, quotes: [q], finApps: [] }, { today }).map(s => s.text).join('\n')).toContain('🏦 ยังไม่ยื่นไฟแนนซ์')
+    expect(buildMorningSections({ ...base, quotes: [q], finApps: [{ phone: '0811111111', status: 'submitted' }] }, { today }).map(s => s.text).join('\n')).not.toContain('ยังไม่ยื่นไฟแนนซ์')
+  })
+})
