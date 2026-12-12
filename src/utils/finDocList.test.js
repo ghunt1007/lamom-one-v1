@@ -74,3 +74,44 @@ describe('v1.0.2078 บันทึกอาชีพ/รายได้ลู�
     expect(parseOccupationCmd('เอกสารไฟแนนซ์ เจ้าของกิจการ')).toBeNull()
   })
 })
+
+import { parseFinDocsGot, matchDocNames, pickFinApp, finDocsPending } from './finDocList.js'
+describe('v1.0.2079 parseFinDocsGot', () => {
+  it('got docs', () => {
+    expect(parseFinDocsGot('วิภาได้บัตรประชาชนแล้ว')).toEqual({ q: 'วิภา', said: 'บัตรประชาชน' })
+    expect(parseFinDocsGot('วิภาส่งสลิป สเตทเม้นแล้ว')).toMatchObject({ q: 'วิภา' })
+    expect(parseFinDocsGot('คุณวิภาส่งทะเบียนบ้านมาแล้ว')).toMatchObject({ q: 'วิภา' })
+  })
+  it('all / ask', () => {
+    expect(parseFinDocsGot('เอกสารวิภาครบแล้ว')).toEqual({ q: 'วิภา', all: true })
+    expect(parseFinDocsGot('วิภาเอกสารครบแล้ว')).toEqual({ q: 'วิภา', all: true })
+    expect(parseFinDocsGot('วิภาขาดเอกสารอะไร')).toEqual({ q: 'วิภา', ask: true })
+    expect(parseFinDocsGot('เอกสารวิภาขาดอะไรบ้าง')).toEqual({ q: 'วิภา', ask: true })
+    expect(parseFinDocsGot('วิภายังขาดอะไรอีก')).toEqual({ q: 'วิภา', ask: true })
+    expect(parseFinDocsGot('เอกสารวิภาครบยัง')).toEqual({ q: 'วิภา', ask: true })
+  })
+  it('not these', () => {
+    expect(parseFinDocsGot('วิภาส่งเอกสารไฟแนนซ์แล้ว')).toBeNull()
+    expect(parseFinDocsGot('วิภาได้รถแล้ว')).toBeNull()
+    expect(parseFinDocsGot('ใครขาดเอกสารบ้าง')).toBeNull()
+    expect(parseFinDocsGot('ลูกค้าได้บัตรแล้ว')).toBeNull()
+    expect(parseFinDocsGot('เอกสารไฟแนนซ์ เจ้าของกิจการ')).toBeNull()
+  })
+  it('matchDocNames', () => {
+    const need = ['บัตรประชาชน', 'ทะเบียนบ้าน', 'หนังสือรับรองบริษัท / ทะเบียนการค้า', 'Statement บัญชีกิจการ 6 เดือน', 'รูปถ่ายร้าน/สถานที่ทำกิจการ']
+    expect(matchDocNames('บัตร ทะเบียนการค้า สเตท รูปร้าน', need)).toEqual(need.filter(d => d !== 'ทะเบียนบ้าน'))
+    expect(matchDocNames('สลิป', need)).toEqual([])
+  })
+  it('pickFinApp + finDocsPending', () => {
+    const c = { id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '080-000-0001' }
+    const apps = [
+      { id: 'a', customerId: 'C1', status: 'rejected', submittedDate: '2026-12-11' },
+      { id: 'b', customerId: 'C1', status: 'submitted', submittedDate: '2026-12-01' },
+      { id: 'c', custName: 'คุณวิภา ทดสอบ', status: 'pending', submittedDate: '2026-12-05' },
+    ]
+    expect(pickFinApp(apps, c).id).toBe('b')
+    expect(pickFinApp(apps.slice(2), c).id).toBe('c')
+    expect(pickFinApp([{ id: 'd', phone: '0800000001', status: 'draft' }], c).id).toBe('d')
+    expect(finDocsPending([{ status: 'submitted', documents: ['บัตรประชาชน'] }, { status: 'approved', documents: [] }])).toHaveLength(1)
+  })
+})

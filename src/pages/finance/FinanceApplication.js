@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -320,7 +320,7 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('fa-docs-msg')?.addEventListener('click', () => {
       const pg = docsProgress(a.documents, a.occupation)
       let msg = finDocsCustomerText(a.occupation, a.custName)
-      if (pg.have.length && pg.missing.length) msg = `สวัสดีครับคุณ${String(a.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]} ยื่นไฟแนนซ์ยังขาดเอกสารอีก ${pg.missing.length} อย่างครับ\n` + pg.missing.map((d, i) => `${i + 1}. ${d}`).join('\n') + '\n\nถ่ายรูปชัดๆ ส่งทาง LINE นี้ได้เลยครับ 🙏'
+      if (pg.have.length && pg.missing.length) msg = finDocsMissingText(pg.missing, a.custName)
       copyText(msg, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
     })
     document.getElementById('fa-d-occ')?.addEventListener('change', async (e) => {

@@ -116,3 +116,79 @@ export function parseOccupationCmd(t = '') {
   if (!occ && !monthlyIncome) return null
   return { q: m[1], occupation: occ, monthlyIncome }
 }
+
+// (v1.0.2079) ข้อความขอเฉพาะเอกสารที่ยังขาด (หน้า ยื่นไฟแนนซ์ + LINE)
+export function finDocsMissingText(missing, name = '') {
+  const who = String(name || '').trim().replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]
+  return `สวัสดีครับ${who ? 'คุณ' + who : ''} ยื่นไฟแนนซ์ยังขาดเอกสารอีก ${missing.length} อย่างครับ\n` + missing.map((d, i) => `${i + 1}. ${d}`).join('\n') + '\n\nถ่ายรูปชัดๆ ส่งทาง LINE นี้ได้เลยครับ 🙏'
+}
+
+// คำที่เซลส์พิมพ์ → ชื่อเอกสารในรายการ (เทียบกับ need ของใบนั้น ใช้คำสั้นๆ ได้ "บัตร" "สลิป" "สเตท")
+const DOC_KEYS = [
+  [/บัตร(?:ประชาชน|ปชช)?|สำเนาบัตร/, /^บัตรประชาชน/],
+  [/ทะเบียนบ้าน|ทบ\.?บ้าน/, /^ทะเบียนบ้าน/],
+  [/สลิป|หนังสือรับรองเงินเดือน|รับรองเงินเดือน/, /สลิปเงินเดือน/],
+  [/statement|สเตท(?:เม้น|เมนท์|เมนต์|เม้นท์)?|สเตทเม้นท์|เดินบัญชี|รายการบัญชี|บุ๊คแบงก์|บุคแบงค์|สมุดบัญชี/i, /^Statement/],
+  [/หนังสือรับรองบริษัท|รับรองบริษัท|ทะเบียนการค้า|ทะเบียนพาณิชย์|ภพ\.?20/, /หนังสือรับรองบริษัท/],
+  [/รูป(?:ถ่าย)?(?:ร้าน|กิจการ|สถานที่)/, /^รูปถ่ายร้าน/],
+  [/50\s*ทวิ|ทวิ\s*50|สัญญาจ้าง|ใบแจ้งหนี้|หลักฐานรายได้/, /^หลักฐานรายได้/],
+  [/ทะเบียนเกษตรกร|เอกสารสิทธิ์|โฉนด|นส\.?\s*3/, /^ทะเบียนเกษตรกร/],
+]
+export function matchDocNames(text, need) {
+  const t = String(text || '')
+  const out = []
+  for (const [said, doc] of DOC_KEYS) {
+    if (!said.test(t)) continue
+    const hit = need.find(d => doc.test(d))
+    if (hit && !out.includes(hit)) out.push(hit)
+  }
+  return out.sort((a, b) => need.indexOf(a) - need.indexOf(b))
+}
+
+// "วิภาได้บัตรประชาชนแล้ว" / "วิภาส่งสลิป สเตทเม้นแล้ว" → { q, said } · "เอกสารวิภาครบแล้ว" → { q, all:true }
+// "วิภาขาดเอกสารอะไร" / "เอกสารวิภาขาดอะไร" / "วิภายังขาดเอกสารอะไรบ้าง" → { q, ask:true }
+const DOC_WORD = /บัตร|ทะเบียนบ้าน|ทบ\.?บ้าน|สลิป|รับรองเงินเดือน|statement|สเตท|เดินบัญชี|บุ๊คแบงก์|บุคแบงค์|สมุดบัญชี|รับรองบริษัท|ทะเบียนการค้า|ทะเบียนพาณิชย์|รูป(?:ถ่าย)?(?:ร้าน|กิจการ)|50\s*ทวิ|สัญญาจ้าง|ทะเบียนเกษตรกร|โฉนด/i
+const GOT_NOT_NAME = /^(?:ลูกค้า|ใคร|คนไหน|ยัง|ผม|ฉัน|หนู|เรา|เขา|เค้า|ได้|ส่ง|เอกสาร|ไฟแนนซ์|ทุกคน)/
+export function parseFinDocsGot(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').trim()
+  if (!s || s.length > 100) return null
+  let m
+  // ถามว่าขาดอะไร
+  if ((m = s.match(/^(?:เอกสาร(?:ไฟแนนซ์)?\s*(?:ของ)?\s*)?(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ยัง)?\s*(?:ขาด|เหลือ)\s*(?:เอกสาร(?:ไฟแนนซ์)?)?\s*(?:อะไร|อีกกี่|กี่อย่าง|ไหม|มั้ย)/))
+    || (m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*เอกสาร(?:ไฟแนนซ์)?\s*(?:ยัง)?\s*(?:ขาด|เหลือ|ครบ(?:ยัง|หรือยัง|ไหม|มั้ย))/))
+    || (m = s.match(/^เอกสาร(?:ไฟแนนซ์)?\s*(?:ของ)?\s*(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ครบ(?:ยัง|หรือยัง|ไหม|มั้ย)|ถึงไหน(?:แล้ว)?)/))) {
+    if (GOT_NOT_NAME.test(m[1]) || /เอกสาร/.test(m[1])) return null
+    return { q: m[1], ask: true }
+  }
+  if (/[?？]|ใคร|ไหม|มั้ย|อะไร|กี่/.test(s)) return null
+  // ครบแล้ว
+  if ((m = s.match(/^(?:เอกสาร(?:ไฟแนนซ์)?\s*(?:ของ)?\s*)?(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ส่ง)?\s*(?:เอกสาร(?:ไฟแนนซ์)?)?\s*ครบแล้ว$/))) {
+    if (GOT_NOT_NAME.test(m[1]) || /เอกสาร/.test(m[1])) return null
+    return { q: m[1], all: true }
+  }
+  // ได้ <เอกสาร> แล้ว
+  if ((m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ส่ง|ได้|ให้)(?:มา)?\s*(.{2,70}?)\s*(?:มา)?แล้ว$/))) {
+    if (GOT_NOT_NAME.test(m[1]) || !DOC_WORD.test(m[2]) || /เอกสารไฟแนนซ์$/.test(m[2].trim())) return null
+    return { q: m[1], said: m[2] }
+  }
+  return null
+}
+
+// เลือกใบยื่นไฟแนนซ์ของลูกค้าคนนี้ (customerId ก่อน แล้วชื่อ) ที่ยังไม่จบ · ล่าสุดก่อน
+export function pickFinApp(apps, c) {
+  const open = (apps || []).filter(a => a && !a.deleted && !['cancelled', 'rejected'].includes(a.status))
+  const full = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
+  const norm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '')
+  const byId = open.filter(a => a.customerId && a.customerId === c.id)
+  const byName = byId.length ? byId : open.filter(a => !a.customerId && full && norm(a.custName) === norm(full))
+  const p9 = String(c.phone || '').replace(/\D/g, '').slice(-9)
+  const list = byName.length ? byName : (p9.length === 9 ? open.filter(a => String(a.phone || '').replace(/\D/g, '').slice(-9) === p9) : [])
+  return list.sort((a, b) => String(b.submittedDate || '').localeCompare(String(a.submittedDate || '')))[0] || null
+}
+
+// ใบที่เอกสารยังไม่ครบ (สำหรับรายงาน 09:00) — เฉพาะที่ยังรอผล (ร่าง/ส่งแล้ว/รออนุมัติ)
+export function finDocsPending(apps) {
+  return (apps || []).filter(a => a && !a.deleted && ['draft', 'submitted', 'pending'].includes(a.status))
+    .map(a => ({ a, pg: docsProgress(a.documents, a.occupation) }))
+    .filter(x => x.pg.missing.length)
+}
