@@ -16,6 +16,16 @@ export function downOptions(price, rate, term, current = null, downs = [10, 15, 
 }
 const downRows = opts => opts.map(o => [`ดาวน์ ${o.pct}% (${baht(o.down)})`, baht(o.pay) + '/ด.', o.current ? 'cur' : ''])
 
+// ใบเสนอราคา: แถวที่ไฮไลต์ = ดาวน์จริงในใบ (ตัวเลขตรงกับใบเป๊ะ) แทนแถว % ที่ใกล้กัน
+function quoteDownOptions(q) {
+  const opts = downOptions(q.finalPrice, q.rate, q.term)
+  const down = Number(q.downPayment) || 0
+  if (!opts.length || !q.monthlyPayment) return opts
+  const pct = Math.round(down * 1000 / q.finalPrice) / 10
+  const mine = { pct, down, pay: Number(q.monthlyPayment), current: true }
+  return [...opts.filter(o => Math.abs(o.pct - pct) >= 1), mine].sort((a, b) => a.pct - b.pct)
+}
+
 // ฟังก์ชันล้วน: ใบเสนอราคา → แถวที่โชว์ลูกค้า
 export function quoteShowCard(q = {}, fmt = d => d) {
   const rows = [['ราคารถ', baht(q.basePrice)]]
@@ -34,7 +44,7 @@ export function quoteShowCard(q = {}, fmt = d => d) {
     big: q.monthlyPayment ? { label: `ผ่อนต่อเดือน${q.term ? ` (${q.term} งวด)` : ''}`, value: baht(q.monthlyPayment) } : null,
     rows,
     gifts: free,
-    table: q.rate != null && q.term && q.finalPrice ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${q.term} งวด)`, rows: downRows(downOptions(q.finalPrice, q.rate, q.term, q.finalPrice ? (Number(q.downPayment) || 0) * 100 / q.finalPrice : null)) } : null,
+    table: q.rate != null && q.term && q.finalPrice ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${q.term} งวด)`, rows: downRows(quoteDownOptions(q)) } : null,
     note: q.validUntil ? 'ราคานี้ใช้ได้ถึง ' + fmt(q.validUntil) : '',
   }
 }
@@ -87,12 +97,26 @@ export function openShowCustomer(card) {
       ${card.table?.rows?.length ? `<div class="show-cust-o"><div>${escHtml(card.table.title)}</div>${card.table.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.others?.length ? `<div class="show-cust-o"><div>ไฟแนนซ์อื่น</div>${card.others.map(([k, v]) => `<div class="show-cust-r"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.note ? `<div class="show-cust-n">${escHtml(card.note)}</div>` : ''}
+      <button type="button" class="show-cust-share">📤 ส่งเป็นรูปให้ลูกค้า (LINE)</button>
     </div>`
   document.body.appendChild(el)
   let lock = null
   try { navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {}) } catch { /* จอดับเองตามปกติ */ }
   const close = () => { el.remove(); try { lock?.release() } catch { /* */ } window.removeEventListener('popstate', close) }
   el.querySelector('.show-cust-x').addEventListener('click', close)
+  // (v1.0.2158) วาดการ์ดเป็นรูป → แชร์เข้า LINE (มือถือ) / ดาวน์โหลด (คอม) · ท้ายรูปมีชื่อร้าน เบอร์ร้าน ชื่อเซลส์
+  el.querySelector('.show-cust-share').addEventListener('click', async e => {
+    const b = e.currentTarget
+    b.disabled = true
+    try {
+      const [{ shareCardImage }, { getOrgInfo }, { getState, showToast }] = await Promise.all([import('./showImage.js'), import('./print.js'), import('../core/store.js')])
+      const org = getOrgInfo()
+      const r = await shareCardImage(card, { shop: org.name || '', shopPhone: org.phone || '', seller: getState('user')?.displayName || '' })
+      if (r === 'downloaded') showToast('🖼️ บันทึกรูปแล้ว — ส่งรูปนี้ใน LINE ได้เลย', 'success')
+    } catch (err) {
+      import('../core/store.js').then(m => m.showToast('สร้างรูปไม่สำเร็จ: ' + (err?.message || ''), 'error'))
+    } finally { b.disabled = false }
+  })
   window.addEventListener('popstate', close)
   return close
 }
