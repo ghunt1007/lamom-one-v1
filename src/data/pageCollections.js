@@ -105,6 +105,7 @@ export const PAGE_COLLECTIONS = {
   "comm_logs",
   "customers",
   "expense_claims",
+  "finance_applications",
   "followups",
   "leave_requests",
   "marketing_events",

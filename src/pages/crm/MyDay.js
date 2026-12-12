@@ -41,6 +41,7 @@ import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
+import { finDocsPending, finDocsMissingText, pickFinApp } from '../../utils/finDocList.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
@@ -49,7 +50,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
+const JUMP_LABEL = { '🗂': 'เอกสารไฟแนนซ์', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -67,6 +68,7 @@ export default async function MyDayPage(container) {
   let programs = []
   let events = []
   let quotes = []
+  let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
   let myReqData = {}
   let readyCars = null // (v1.0.1242) รถว่างในสต็อก — จับคู่กับลูกค้าที่จองรอ
@@ -107,6 +109,7 @@ export default async function MyDayPage(container) {
     // (v1.0.1075) ใบเสนอราคาที่ลูกค้ายอมรับแล้วแต่ยังไม่จอง / ใกล้หมดอายุ → ขึ้นเป็นงานวันนี้
     try { quotes = (await listDocs('quotations', f, 'createdDate', 'desc', 500)).filter(q => !q.deleted) } catch { quotes = [] }
     try { readyCars = await listDocs('vehicles', f, 'arrivedAt', 'desc', 1000) } catch { readyCars = null }
+    try { finApps = (await listDocs('finance_applications', f, 'submittedDate', 'desc', 300)).filter(x => !x.deleted) } catch { finApps = [] }
     try { staff = staffChoices(await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000)) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
@@ -503,6 +506,15 @@ export default async function MyDayPage(container) {
           `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : q._why === 'quiet' ? 'secondary' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._why === 'quiet' ? `ส่งไป ${q._days} วัน ยังเงียบ` : q._why === 'expired' ? `หมดอายุแล้ว ${q._ago} วัน` : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
           `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
           `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
+        ${(() => {
+          // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
+          const fd = finDocsPending(finApps).map(x => ({ ...x, c: ownerOf(x.a) })).filter(x => mine(x.c?.assignedTo || '', x.c || {}))
+          return fd.length ? section('🗂', 'เอกสารไฟแนนซ์ที่ลูกค้ายังไม่ส่ง', 'กด 📋 ได้ข้อความขอเอกสารที่ขาด · ได้แล้วติ๊กในใบยื่นไฟแนนซ์ หรือพิมพ์ LINE "ชื่อ+ได้บัตรประชาชนแล้ว"', fd, x => line(
+          `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">ขาด ${x.pg.missing.length}/${x.pg.need.length}</span>`,
+          `${escHtml(x.pg.missing.slice(0, 3).join(' · '))}${x.pg.missing.length > 3 ? ' …' : ''}${x.a.bank ? ' · ' + escHtml(x.a.bank) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+          `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-secondary btn-xs md-fdmsg" data-id="${escHtml(x.a.id)}">📋 ข้อความ</button><button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'warning') : '' })()}
         ${(() => { const dq = approvedNoQuote((myReqData.discount || []).filter(n => mine(n.sales, n)), quotes, today); return dq.length ? section('💰', 'ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา', 'ส่งราคาที่อนุมัติให้ลูกค้าเร็ว ก่อนลูกค้าไปเทียบที่อื่น', dq, x => line(
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
@@ -623,6 +635,8 @@ export default async function MyDayPage(container) {
       navigate('/crm/quotation')
     }))
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
+    $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
+    $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-call').forEach(a => a.addEventListener('click', () => {
       const c = data.customers.find(x => x.id === a.dataset.cid)
