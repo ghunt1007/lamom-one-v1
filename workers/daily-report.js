@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -2519,6 +2519,8 @@ async function buildReportText(env, accessToken) {
   ])
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted']).catch(() => [])
+  // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
   // (v1.0.1406) วันที่ 1–2: สรุปเดือนที่แล้ว คาดไว้ vs ได้จริง (ต้องใช้ตัวเลขคาดการณ์ที่เก็บไว้)
   const forecastLogs = Number(todayBangkok().slice(8, 10)) <= 2 ? await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 40).catch(() => []) : []
   const followups = [...fuPending, ...fuDone]
@@ -2536,7 +2538,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes }, {
+  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -2973,6 +2975,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
     tdTodayLine(testDrives, today, testDriveToday),
     quoteDayLine(data.quotes, today),
+    finDayLine(data.finApps, today),
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
