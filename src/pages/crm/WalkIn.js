@@ -122,6 +122,7 @@ export default async function WalkInPage(container) {
 
         <!-- Walk-in list -->
         <div style="display:flex;flex-direction:column;gap:8px">
+          ${list.length ? '' : `<div class="empty-state" style="padding:32px 12px"><div class="empty-icon">🚶</div><div class="empty-title">${walkins.length ? 'ไม่มีลูกค้าตามตัวกรองนี้' : 'ยังไม่มีลูกค้าเดินเข้าโชว์รูมที่บันทึกไว้'}</div><div class="empty-desc">ลูกค้าเดินเข้ามา กด "+ บันทึกลูกค้า" ด้านบน</div></div>`}
           ${list.map(w => {
             const il = INTEREST_LEVEL[w.interest]
             const vo = VISIT_OUTCOMES[w.outcome]
