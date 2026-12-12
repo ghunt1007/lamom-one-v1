@@ -97,6 +97,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip } from '../src/utils/finDocList.js'
+import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -678,7 +679,10 @@ async function handleLineWebhook(request, env, cors) {
                 const qs1 = quotesByCustomer([...(qsId || []), ...(qsRecent || [])])(c1)
                 const ng = open1 ? latestNegFor(ng1, c1, todayBangkok()) : null
                 const tip = negQuoteTip(ng, qs1, c1)
-                const extra = [quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : '', finNextTip(c1, fa1, qs1), tiTip1].filter(Boolean).join('\n')
+                // (v1.0.2162) 🧭 เส้นทางการขาย (ลีด/Prospect) — ข้อมูลเดียวกับรายละเอียดลูกค้าในแอป
+                let jt = ''
+                if (open1) { try { const tds = await runQuery(env, accessToken, 'test_drives', null, null, 1000, ['customerId', 'customerName', 'phone', 'status', 'deleted']).catch(() => []); jt = journeyText(c1, { testDrives: tds, quotes: qs1, finApps: fa1 ? [fa1] : [] }) } catch { jt = '' } }
+                const extra = [jt, quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : '', finNextTip(c1, fa1, qs1), tiTip1].filter(Boolean).join('\n')
                 if (extra) reply = clipLine(reply + '\n' + extra)
               }
             } catch {}

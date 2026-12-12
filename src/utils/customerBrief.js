@@ -10,6 +10,8 @@ import { tradeInLine, tradeInTip } from './tradeInQuote.js'
 import { carOf } from './carLabel.js'
 import { bookingFinanceLine } from './financeQueue.js'
 import { latestNegFor, negLine, negQuoteTip } from './customerSalesLines.js'
+import { journeyText } from './salesBoost.js'
+export { journeyText }
 
 const DAY = 86400e3
 const dayNum = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY
@@ -118,6 +120,8 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     else if (!next) tip = 'นัดติดตามครั้งถัดไปไว้ จะได้ไม่หลุด'
     else if (c.temperature === 'hot') tip = 'ลูกค้า HOT — ชวนลองขับหรือเสนอเงื่อนไขปิดการขาย'
   }
+  // (v1.0.2162) เส้นทางการขายบรรทัดเดียว (ลีด/Prospect) — ข้อมูลเดียวกับรายละเอียดลูกค้า
+  if (!c.isLost && ['lead', 'pp'].includes(c.stage || 'lead') && (drives || quotes || finApp)) lines.push(journeyText(c, { testDrives: drives || [], quotes: quotes || [], finApps: finApp ? [finApp] : [] }))
   if (tip) lines.push('💡 ' + tip)
   return lines.join('\n')
 }
@@ -133,3 +137,4 @@ export function briefCommands(c) {
     { kind: 'open', customer: c, label: `👤 เปิดหน้า ${name}`, desc: 'ดูประวัติและแก้ข้อมูล' },
   ]
 }
+
