@@ -1,4 +1,5 @@
 import { carOf } from '../../utils/carLabel.js'
+import { calButton } from '../../utils/calLink.js'
 import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
@@ -269,7 +270,7 @@ export default async function TestDrivePage(container) {
         ${t.duration ? dr('⏱','ระยะเวลา',t.duration+' นาที') : ''}
         ${t.notes ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(t.notes)}</div>` : ''}
       </div>`,
-      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>${t.phone && !['done', 'completed', 'cancelled', 'no_show', 'in_progress'].includes(t.status) && String(t.date || '') >= todayBangkok() ? `<button class="btn btn-success" id="td-confirm">💬 ส่งยืนยันนัด${t.confirmSentAt ? ' (ส่งแล้ว)' : ''}</button>` : ''}`
+      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>${['scheduled', 'confirmed'].includes(t.status) && String(t.date || '') >= todayBangkok() ? calButton({ title: `ทดลองขับ ${t.model || ''} — ${t.customerName || ''}`, date: t.date, time: t.time, details: t.phone ? 'โทร ' + t.phone : '' }, '📅 ลงปฏิทิน') : ''}${t.phone && !['done', 'completed', 'cancelled', 'no_show', 'in_progress'].includes(t.status) && String(t.date || '') >= todayBangkok() ? `<button class="btn btn-success" id="td-confirm">💬 ส่งยืนยันนัด${t.confirmSentAt ? ' (ส่งแล้ว)' : ''}</button>` : ''}`
     })
     // (v1.0.1374) ส่งยืนยันนัดทดลองขับให้ลูกค้า — ผูก LINE = LINE · ไม่ผูก = SMS · นัดพรุ่งนี้ = จด lineRemindFor (ระบบเตือน 17:00 ไม่ส่งซ้ำ)
     document.getElementById('td-confirm')?.addEventListener('click', async e => {

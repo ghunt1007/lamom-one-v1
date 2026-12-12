@@ -9,6 +9,7 @@ import { getSalesStaff } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
+import { calButton } from '../../utils/calLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { findDuplicate } from '../../utils/quickLead.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
@@ -345,6 +346,7 @@ export default async function ShowroomAppointmentPage(container) {
         <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border)">
           ${Object.entries(APPT_STATUS).filter(([k]) => k !== a.status).map(([k,v]) => `<button class="btn btn-xs btn-secondary det-status-btn" data-s="${k}">${v.label}</button>`).join('')}
           ${a.phone && ['scheduled', 'confirmed'].includes(a.status || 'scheduled') && String(a.date || '') >= todayBangkok() ? `<button class="btn btn-xs btn-success" id="sa-confirm-send">💬 ส่งยืนยันนัด${a.confirmSentAt ? ' (ส่งแล้ว)' : ''}</button>` : ''}
+          ${['scheduled', 'confirmed'].includes(a.status || 'scheduled') && String(a.date || '') >= todayBangkok() ? calButton({ title: `นัดโชว์รูม ${a.custName || ''}${a.interestedIn ? ' · ' + a.interestedIn : ''}`, date: a.date, time: a.time, details: [a.purpose && 'เรื่อง ' + a.purpose, a.phone && 'โทร ' + a.phone, a.note].filter(Boolean).join('\n') }).replace('btn-sm', 'btn-xs') : ''}
           <button class="btn btn-xs btn-primary edit-det-btn" style="margin-left:auto">✏️</button>
         </div>
       </div>`, footer: ''
