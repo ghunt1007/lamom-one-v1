@@ -84,6 +84,7 @@ export default async function VehicleComparisonPage(container) {
             <div class="page-subtitle">เปรียบเทียบรถยนต์ทุกรุ่นในฐานข้อมูล (${catalog.length} รุ่น) — สูงสุด ${MAX_SELECT} คัน</div>
           </div>
           <div class="page-actions">
+            ${selected.length >= 2 ? '<button class="btn btn-primary" id="vc-show" title="หันจอให้ลูกค้าดู ราคา + ค่างวดของทุกรุ่นที่เลือก">📺 โชว์ลูกค้า</button>' : ''}
             <button class="btn btn-secondary" id="clear-btn">🗑 ล้างทั้งหมด</button>
             <button class="btn btn-primary" id="add-vehicle-btn" ${selected.length >= MAX_SELECT ? 'disabled' : ''}>+ เพิ่มรถเปรียบเทียบ</button>
           </div>
@@ -106,6 +107,16 @@ export default async function VehicleComparisonPage(container) {
       </div>
     `
 
+    document.getElementById('vc-show')?.addEventListener('click', async () => {
+      const { compareShowCard, openShowCustomer } = await import('../../utils/showCustomer.js')
+      let rate = 2.79
+      try {
+        const { listDocs } = await import('../../core/db.js')
+        const { realRates, DEFAULT_RATE } = await import('../../utils/payQuestions.js')
+        rate = realRates(await listDocs('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate || DEFAULT_RATE
+      } catch { /* ใช้อัตราตั้งต้น */ }
+      openShowCustomer(compareShowCard(cars.map(c => ({ title: [carOf(c), c.variant].filter(Boolean).join(' '), price: c.price })), { downPct: 20, term: 72, rate }))
+    })
     document.getElementById('clear-btn')?.addEventListener('click', () => { selected = []; renderPage() })
     document.getElementById('add-vehicle-btn')?.addEventListener('click', () => {
       if (selected.length >= MAX_SELECT) { showToast(`❗ เลือกได้สูงสุด ${MAX_SELECT} คัน`, 'warning'); return }

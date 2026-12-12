@@ -56,3 +56,15 @@ describe('v1.0.2157 LAMI pay answer → show card args', () => {
     expect(payShowArgs({ price: 900000, downPct: 30, months: 84, real: { 84: { rate: 3.1 } } })).toMatchObject({ downPct: 30, term: 84, rate: 3.1 })
   })
 })
+
+describe('compareShowCard (v1.0.2167)', () => {
+  it('lists price per model and same-terms monthly, cheapest highlighted', async () => {
+    const { compareShowCard } = await import('./showCustomer.js')
+    const c = compareShowCard([{ title: 'A', price: 1000000 }, { title: 'B', price: 800000 }, { title: 'X', price: 0 }], { downPct: 20, term: 72, rate: 3 })
+    expect(c.rows).toEqual([['A', '฿1,000,000'], ['B', '฿800,000']])
+    expect(c.table.rows[1][0]).toBe('B (ดาวน์ ฿160,000)')
+    expect(c.table.rows[1][1]).toBe('฿10,489/ด.')
+    expect(c.table.rows[1][2]).toBe('cur')
+    expect(c.table.rows[0][2]).toBe('')
+  })
+})
