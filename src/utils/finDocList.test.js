@@ -359,3 +359,17 @@ describe('finNextTip (v1.0.2136)', () => {
     expect(finNextTip(c, { status: 'submitted' }, [])).toBe('')
   })
 })
+
+import { finRejectedOpen } from './finDocList.js'
+describe('finRejectedOpen (v1.0.2145)', () => {
+  const today = '2026-12-12'
+  it('recent rejected without a newer application', () => {
+    const apps = [
+      { id: 'a1', custName: 'วิภา', customerId: 'c1', status: 'rejected', submittedDate: '2026-12-01', rejectedDate: '2026-12-10' },
+      { id: 'a2', custName: 'สมชาย', customerId: 'c2', status: 'rejected', submittedDate: '2026-12-01', rejectedDate: '2026-12-09' },
+      { id: 'a3', custName: 'สมชาย', customerId: 'c2', status: 'submitted', submittedDate: '2026-12-11' },
+      { id: 'a4', custName: 'เก่า', status: 'rejected', submittedDate: '2026-10-01', rejectedDate: '2026-10-10' },
+    ]
+    expect(finRejectedOpen(apps, today).map(x => x.a.id)).toEqual(['a1'])
+  })
+})

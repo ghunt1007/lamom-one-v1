@@ -41,7 +41,7 @@ import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -51,7 +51,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -519,6 +519,16 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ผ่านมา ${x.d} วัน</span>`,
           `${escHtml(x.a.vehicle || '')}${x.a.bank ? (x.a.vehicle ? ' · ' : '') + escHtml(x.a.bank) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-secondary btn-xs md-fokmsg" data-id="${escHtml(x.a.id)}">📋 ข้อความ</button><button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'success') : '' })()}
+        ${(() => {
+          // (v1.0.2145) ไฟแนนซ์ไม่ผ่าน 14 วันล่าสุด ยังไม่มีใบยื่นใหม่ → ลองธนาคารอื่น (ปุ่มเปิดหน้าไฟแนนซ์ กด 🔁 ในใบนั้น)
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c, { withRejected: true })) || null }
+          let fr = []
+          try { fr = finRejectedOpen(finApps, today).map(x => ({ ...x, c: ownerOf(x.a) })).filter(x => !(x.c && (x.c.bookingId || x.c.isLost)) && mine(x.c?.assignedTo || x.a.salesperson || '', x.c || x.a)) } catch { fr = [] }
+          return fr.length ? section('🔁', 'ไฟแนนซ์ไม่ผ่าน — ลองธนาคารอื่น', 'เปิดใบยื่นแล้วกด 🔁 ยื่นธนาคารอื่น (ข้อมูล+เอกสารเดิมติดไปให้) · หรือเพิ่มดาวน์/ผู้ค้ำ', fr, x => line(
+          `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-danger" style="font-size:0.62rem">${x.d ? `ไม่ผ่าน ${x.d} วันก่อน` : 'ไม่ผ่านวันนี้'}</span>`,
+          `${escHtml(x.a.bank || '')}${x.a.vehicle ? (x.a.bank ? ' · ' : '') + escHtml(x.a.vehicle) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+          `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'warning') : '' })()}
         ${(() => {
           // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
