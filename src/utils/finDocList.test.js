@@ -323,3 +323,12 @@ describe('finBankRateLines (v1.0.2131)', () => {
     expect(t).toContain('📱 ใบยื่นไฟแนนซ์ในแอป')
   })
 })
+
+describe('finRetryHint with history (v1.0.2133)', () => {
+  it('orders banks by approval rate', () => {
+    const apps = [{ bank: 'ทิสโก้', status: 'approved' }, { bank: 'ทิสโก้', status: 'approved' }, { bank: 'กรุงศรี', status: 'rejected' }, { bank: 'กรุงศรี', status: 'approved' }]
+    const t = finRetryHint('วิภา', 'กสิกร', [{ name: 'KBank' }, { name: 'กรุงศรี ออโต้' }, { name: 'ทิสโก้' }, { name: 'SCB' }], apps)
+    expect(t).toContain('ธนาคารอื่นในระบบ: ทิสโก้ (ผ่าน 100%), กรุงศรี ออโต้ (ผ่าน 50%), SCB')
+    expect(t).toContain('"ยื่นไฟแนนซ์ วิภา ทิสโก้ ดาวน์ 30%"')
+  })
+})
