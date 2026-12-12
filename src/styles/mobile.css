@@ -123,3 +123,7 @@ html[data-device="mobile"] .md-sec-h > span:nth-of-type(3) { display: none; } /*
 
 /* ── (v1.0.2148) ยื่นไฟแนนซ์: ปุ่มกรองสถานะเรียงจากซ้าย (เดิมชิดขวา ปุ่มแรกโดนตัดมองไม่เห็น) ── */
 html[data-device="mobile"] .fa-chips { justify-content: flex-start !important; margin-left: 0 !important; width: 100%; }
+
+/* ── (v1.0.2149) ปุ่มเล็ก (btn-xs เช่น 📞 โทร ✅ เสร็จ ในรายการ) บนมือถือ สูงพอให้นิ้วกดไม่พลาด ── */
+html[data-device="mobile"] .page-content .btn-xs { min-height: 34px; padding: 5px 10px; font-size: 0.78rem; }
+html[data-device="mobile"] .modal .btn-xs { min-height: 32px; padding: 4px 9px; }
