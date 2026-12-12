@@ -850,7 +850,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'leadmodel') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
-    res = oq.leadModelAnswer(customers, { model: spec.model })
+    res = oq.leadModelAnswer(customers, { model: spec.model, color: spec.color })
   } else if (spec.kind === 'mycust' || spec.kind === 'nophone' || spec.kind === 'topscore') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
     if (spec.kind === 'topscore') { const { heuristicScore } = await import('./leadScore.js'); res = oq.topScoreAnswer(customers, { scoreOf: c => heuristicScore(c) }) }
