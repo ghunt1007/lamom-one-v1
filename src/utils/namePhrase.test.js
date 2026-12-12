@@ -32,3 +32,14 @@ describe('v1.0.2083 parseTradeInCmd', () => {
     expect(parseTradeInCmd('วิภามีรถเทิร์นไหม')).toBeNull()
   })
 })
+
+import { parsePrefCmd, parseInterest } from '../../workers/interestCmd.js'
+describe('v1.0.2084 parsePrefCmd', () => {
+  it('parses', () => {
+    expect(parsePrefCmd('วิภาชอบสีดำ')).toEqual({ q: 'วิภา', color: 'ดำ' })
+    expect(parsePrefCmd('วิภางบไม่เกิน 900,000')).toEqual({ q: 'วิภา', budget: 900000 })
+    expect(parsePrefCmd('วิภางบ 50')).toBeNull()
+    expect(parsePrefCmd('ใครอยากได้สีขาว')).toBeNull()
+    expect(parseInterest('วิภาสนใจ AION V สีเทา')).toEqual({ q: 'วิภา', model: 'AION V', color: 'เทา' })
+  })
+})

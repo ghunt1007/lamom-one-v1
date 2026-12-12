@@ -562,7 +562,7 @@ export default async function CustomersPage(container) {
                   ? `<span style="color:var(--warning)">🔕 ไม่รับข่าวสาร</span> <span style="font-size:0.7rem;color:var(--text-muted)">(ข้ามใน SMS/อีเมล/LINE ส่งตามกลุ่ม)</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="yes" title="ลูกค้าแจ้งว่ากลับมารับข่าวสารได้">↩️ ยินยอมอีกครั้ง</button>`
                   : `<span style="color:var(--text-muted)">รับได้</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="no" title="ลูกค้าแจ้งว่าไม่ต้องการรับข่าวสาร/โปรโมชัน (PDPA)">🔕 ลูกค้าขอไม่รับ</button>`)}
                 ${c.email ? detail('📧 Email', (() => { const h = mailHref(c.email, { subject: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))} — ${c.interestedModel ? 'ข้อมูลรถ ' + c.interestedModel : 'จากโชว์รูม'}`, body: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))}\n\n` }); return h ? `<a href="${escHtml(h)}" style="color:var(--primary);overflow-wrap:anywhere" title="เปิดแอปอีเมลพร้อมหัวเรื่อง">${escHtml(c.email)}</a> <a class="btn btn-ghost btn-xs" href="${escHtml(h)}">✉️ ส่งอีเมล</a>` : escHtml(c.email) })()) : ''}
-                ${detail('🚗 สนใจ', escHtml(c.interestedModel || '-') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
+                ${detail('🚗 สนใจ', escHtml(c.interestedModel || '-') + (c.interestedColor ? ` · สี${escHtml(c.interestedColor)}` : '') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
                 ${(() => { const f = c.interestedModel ? modelFacts(c.interestedModel, getVehicles(), 4) : []; return f.length ? `<details style="margin:-2px 0 2px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--primary)">📋 ราคา/สเปครุ่นนี้ (ไว้ตอบลูกค้า)</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${f.map(x => `<div style="padding:6px 8px;border-radius:8px;background:var(--surface-2);line-height:1.45">${escHtml(x)}</div>`).join('')}<div id="wk-promos"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:0.66rem;color:var(--text-muted)">ราคาตั้งจากฐานข้อมูลรถ</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-facts-copy">📋 คัดลอกสเปคส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-facts-line')}</span></div>${calcHtml(c)}</div></details>` : '' })()}
                 ${c.budget ? detail('💰 งบประมาณ', formatCurrency(c.budget)) : ''}
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
@@ -1364,19 +1364,22 @@ export default async function CustomersPage(container) {
           <div class="input-group"><label class="input-label">Email</label><input class="input" id="fe" type="email" value="${escHtml(pre?.email || '')}" placeholder="email@example.com"></div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รถที่สนใจ</label><input class="input" id="fm" list="fm-models" autocomplete="off" value="${escHtml(pre?.interestedModel || '')}" placeholder="เช่น DEEPAL S07"><datalist id="fm-models">${modelSuggestions().map(m => `<option value="${escHtml(m)}">`).join('')}</datalist></div>
+            <div class="input-group"><label class="input-label">สีที่อยากได้</label><input class="input" id="fcol" value="${escHtml(pre?.interestedColor || '')}" placeholder="เช่น ขาว / เทา"></div>
+          </div>
+          <div class="grid-2">
             <div class="input-group"><label class="input-label">งบประมาณ (บาท)</label><input class="input" type="number" id="fb" value="${__escA(pre?.budget || '')}" placeholder="1000000"></div>
-          </div>
-          <div class="grid-2">
             <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fo"><option value="">-</option>${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${pre?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid-2">
             <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fic" value="${__escA(pre?.monthlyIncome || '')}" placeholder="30000"></div>
-          </div>
-          <div class="grid-2">
             <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
+            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
             <div class="input-group"><label class="input-label">ผู้ดูแล</label><select class="input" id="fa">${salesOptionsHtml(getSalesStaff(), existing ? { current: existing.assignedTo || '', blank: true } : { me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>
-            <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:22px;cursor:pointer"><input type="checkbox" id="fvip" ${pre?.vip ? 'checked' : ''}> ⭐ ลูกค้า VIP</label>
+          </div>
+          <div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer"><input type="checkbox" id="fvip" ${pre?.vip ? 'checked' : ''}> ⭐ ลูกค้า VIP</label>
           </div>
           <div class="input-group"><label class="input-label">หมายเหตุ</label><textarea class="input" id="fn" rows="2" placeholder="บันทึกข้อมูลเพิ่มเติม...">${escHtml(pre?.notes || '')}</textarea></div>
         </div>
@@ -1397,6 +1400,7 @@ export default async function CustomersPage(container) {
         lineId: document.getElementById('fl2').value.trim(),
         email: document.getElementById('fe').value.trim(),
         interestedModel: document.getElementById('fm').value.trim(),
+        interestedColor: document.getElementById('fcol').value.trim().replace(/^สี\s*/, ''),
         budget: Number(document.getElementById('fb').value) || 0,
         occupation: document.getElementById('fo').value || '',
         monthlyIncome: Number(document.getElementById('fic').value) || 0,
