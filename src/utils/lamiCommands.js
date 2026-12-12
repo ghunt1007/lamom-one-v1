@@ -9,6 +9,8 @@
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { englishShorthand } from './englishShorthand.js'
+import { parsePrefCmd } from './namePhrase.js'
+import { parseOccupationCmd } from './finDocList.js'
 import { mentionedCustomers } from './aiActions.js'
 import { suggestNextDue } from './nextFollowup.js'
 import { dmy } from './format.js'
@@ -222,11 +224,20 @@ export function parseLamiCommand(q, customers = [], today) {
     const ph = phoneM[1].replace(/[^\d+]/g, '').replace(/^\+66/, '0')
     if (/^0\d{8,9}$/.test(ph)) return hits.slice(0, 1).map(c => ({ kind: 'phone', customer: c, phone: ph, label: `📞 บันทึกเบอร์ ${fullName(c)} → ${ph}`, desc: c.phone ? `เดิม ${c.phone}` : 'ยังไม่มีเบอร์เดิม' }))
   }
+  // (v1.0.2085) "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน" / "วิภาเป็นเจ้าของกิจการ" / "วิภาเงินเดือน 30000" → ข้อมูลลูกค้า (เดิม "สีขาว" กลายเป็นรุ่นที่สนใจ)
+  { const pf = plain ? (parsePrefCmd(s) || parseOccupationCmd(s)) : null
+    if (pf) {
+      const parts = [pf.color && `สีที่อยากได้ ${pf.color}`, pf.budget && `งบ ${Number(pf.budget).toLocaleString('en-US')} บาท`, pf.occupation && `อาชีพ ${pf.occupation}`, pf.monthlyIncome && `รายได้ ${Number(pf.monthlyIncome).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
+      const data = Object.fromEntries(['color', 'budget', 'occupation', 'monthlyIncome'].filter(k => pf[k]).map(k => [k === 'color' ? 'interestedColor' : k, pf[k]]))
+      return hits.slice(0, 1).map(c => ({ kind: 'pref', customer: c, data, label: `🎨 ${fullName(c)}: ${parts.join(' · ')}`, desc: 'บันทึกในข้อมูลลูกค้า' }))
+    }
+  }
   const modelM = plain && !WHEN.test(s) && (s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/) || s.match(/.*เปลี่ยน(?:รุ่น|รถ)?(?:เป็น|ไปเป็น|มาเป็น)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9][A-Za-z0-9ก-๙ .\-]{1,24})$/))
   // (v1.0.1531) "สนใจอีกครั้ง" / "สนใจมาก" ไม่ใช่ชื่อรุ่น
   if (modelM && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
-    const model = modelM[1].trim()
-    return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, label: `🚗 ${fullName(c)} สนใจ ${model}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' }))
+    let model = modelM[1].trim(), color = ''
+    { const cm = model.match(/\s*สี\s*([ก-๙A-Za-z]{2,15})\s*$/); if (cm && cm.index > 0) { color = cm[1]; model = model.slice(0, cm.index).trim() } }
+    return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, ...(color ? { color } : {}), label: `🚗 ${fullName(c)} สนใจ ${model}${color ? ' สี' + color : ''}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' }))
   }
   if (plain && /^(?:ช่วย\s*)?(?:มอบ|ย้าย|โอน|ส่งต่อ|เปลี่ยน\s*(?:คน|เซลส์|ผู้)?\s*ดูแล)|ให้\s*.{2,30}?\s*(?:ดูแล|รับผิดชอบ)/.test(s)) {
     const sq = v => String(v || '').replace(/\s+/g, '').toLowerCase()
@@ -426,10 +437,16 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     c.phone = cmd.phone
     return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว`
   }
+  if (cmd.kind === 'pref') {
+    await db.updateDocData('customers', c.id, cmd.data)
+    Object.assign(c, cmd.data)
+    return `${cmd.label.replace(/^🎨 /, '🎨 บันทึก ')} แล้ว`
+  }
   if (cmd.kind === 'model') {
-    await db.updateDocData('customers', c.id, { interestedModel: cmd.model })
+    await db.updateDocData('customers', c.id, { interestedModel: cmd.model, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
     c.interestedModel = cmd.model
-    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${cmd.model} แล้ว`
+    if (cmd.color) c.interestedColor = cmd.color
+    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
   }
   if (cmd.kind === 'assign') {
     await db.updateDocData('customers', c.id, { assignedTo: cmd.to })

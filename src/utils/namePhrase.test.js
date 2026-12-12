@@ -43,3 +43,14 @@ describe('v1.0.2084 parsePrefCmd', () => {
     expect(parseInterest('วิภาสนใจ AION V สีเทา')).toEqual({ q: 'วิภา', model: 'AION V', color: 'เทา' })
   })
 })
+
+import { parseLamiCommand } from './lamiCommands.js'
+describe('v1.0.2085 LAMI pref commands', () => {
+  const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001' }]
+  it('color/budget/occupation are not models', () => {
+    expect(parseLamiCommand('วิภาอยากได้สีขาว', cs, '2026-12-12')[0]).toMatchObject({ kind: 'pref', data: { interestedColor: 'ขาว' } })
+    expect(parseLamiCommand('วิภางบ 8 แสน', cs, '2026-12-12')[0]).toMatchObject({ kind: 'pref', data: { budget: 800000 } })
+    expect(parseLamiCommand('วิภาเป็นเจ้าของกิจการ', cs, '2026-12-12')[0]).toMatchObject({ kind: 'pref', data: { occupation: 'ธุรกิจส่วนตัว/เจ้าของกิจการ' } })
+    expect(parseLamiCommand('วิภาสนใจ S07 สีขาว', cs, '2026-12-12')[0]).toMatchObject({ kind: 'model', model: 'S07', color: 'ขาว' })
+  })
+})
