@@ -390,7 +390,7 @@ export default async function CustomersPage(container) {
           ${backBadge(c)}
         </td>
         <td class="cc-temp${c.temperature || scoreBar(c) ? '' : ' cc-blank'}">${c.temperature ? `<span class="badge badge-${TEMP[c.temperature]?.badge}" style="font-size:0.68rem">${TEMP[c.temperature]?.label}</span>` : scoreBar(c) ? '' : '<span style="color:var(--text-muted)">-</span>'}${scoreBar(c)}</td>
-        <td class="cc-model${c.interestedModel ? '' : ' cc-blank'}" style="color:var(--text-2)">${escHtml(c.interestedModel || '-')}${(() => { const n = c.interestedModel && !c.isLost && ['lead', 'pp'].includes(c.stage) ? readyByModel.get(modelKey({ model: c.interestedModel })) || 0 : 0
+        <td class="cc-model${c.interestedModel ? '' : ' cc-blank'}" style="color:var(--text-2)">${escHtml(c.interestedModel || '-')}${c.interestedModel && c.interestedColor ? `<span style="color:var(--text-muted);font-size:0.72rem"> · ${escHtml(String(c.interestedColor).replace(/^สี/, ''))}</span>` : ''}${(() => { const n = c.interestedModel && !c.isLost && ['lead', 'pp'].includes(c.stage) ? readyByModel.get(modelKey({ model: c.interestedModel })) || 0 : 0
           return n ? `<div class="cc-ready" title="มีรถรุ่นนี้พร้อมขายในสต็อก — โทรปิดการขายได้เลย" style="font-size:0.66rem;color:var(--success);font-weight:700;white-space:nowrap">🚗 พร้อมขาย ${n} คัน</div>` : '' })()}</td>
         <td class="cc-src${c.source ? '' : ' cc-blank'}" style="color:var(--text-3);font-size:0.8rem">${SOURCE[c.source] || escHtml(c.source) || '-'}</td>
         <td class="cc-urg">${!c.isLost ? `<span class="badge badge-${urgency.badge}" style="font-size:0.65rem">${urgency.label}</span>` : ''}</td>
