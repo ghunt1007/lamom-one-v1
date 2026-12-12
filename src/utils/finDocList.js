@@ -444,3 +444,24 @@ export function finWeekLines(apps, { range, today } = {}) {
     decided.length ? `    ผ่าน (90 วัน): ${Math.round(okAll / decided.length * 100)}% — ${okAll}/${decided.length} ใบที่รู้ผล` : null,
     bankTxt ? `    แยกธนาคาร: ${bankTxt}` : null].filter(x => x != null)
 }
+
+// (v1.0.2131) อัตราผ่านไฟแนนซ์แยกธนาคาร จากใบยื่นในแอป (N วัน) — ต่อท้ายคำตอบ "แบงก์ไหนผ่านง่าย" (LINE/LAMI)
+export function finBankRateLines(apps = [], today = '', days = 180) {
+  const live = (apps || []).filter(a => a && !a.deleted)
+  const d = v => String(v || '').slice(0, 10)
+  const from = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const rows = {}
+  live.forEach(a => {
+    const when = d(a.approvedDate || a.rejectedDate || a.submittedDate)
+    if (!when || (from && when < from) || a.status === 'draft' || a.status === 'cancelled') return
+    const k = String(a.bank || 'ไม่ระบุ').trim() || 'ไม่ระบุ'
+    const r = rows[k] ||= { name: k, n: 0, ok: 0, no: 0, wait: 0 }
+    r.n++; if (a.status === 'approved') r.ok++; else if (a.status === 'rejected') r.no++; else r.wait++
+  })
+  const list = Object.values(rows).sort((a, b) => b.ok - a.ok || b.n - a.n)
+  if (!list.length) return []
+  const pct = r => (r.ok + r.no) ? ` · ผ่าน ${Math.round(r.ok / (r.ok + r.no) * 100)}%` : ''
+  const best = list.filter(r => r.ok + r.no >= 3).sort((a, b) => b.ok / (b.ok + b.no) - a.ok / (a.ok + a.no))[0]
+  return [`📱 ใบยื่นไฟแนนซ์ในแอป ${days} วัน`, ...list.slice(0, 8).map((r, i) => `${i + 1}. ${r.name} — ยื่น ${r.n} · ✅ ${r.ok} · ❌ ${r.no} · ⏳ ${r.wait}${pct(r)}`),
+    ...(best ? [`💡 ในแอป ${best.name} ผ่านง่ายสุด (${Math.round(best.ok / (best.ok + best.no) * 100)}%)`] : [])]
+}

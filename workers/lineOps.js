@@ -13,6 +13,7 @@ import { spendSummary, accountResults } from '../src/utils/socialAccounts.js'
 import { knownPeopleNames } from '../src/utils/bookingDataCheck.js'
 import { eventMetrics } from '../src/utils/marketingEvents.js'
 import { warrantyRows } from '../src/utils/warrantyRows.js'
+import { finBankRateLines } from '../src/utils/finDocList.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
@@ -20,7 +21,8 @@ const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
 export const LINE_OPS = {
   delivered: { cols: B, run: (d, o, today) => oq.deliveredAnswer(d.bookings, { today, period: o.period }) },
   withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev })) },
-  finbank: { cols: B, run: (d, o, today) => oq.finBankAnswer(d.bookings, { today }) },
+  // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
+  finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
   bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day }) },
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
