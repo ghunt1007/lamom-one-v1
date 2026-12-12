@@ -76,7 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine } from '../src/utils/custPref.js'
-import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay } from '../src/utils/namePhrase.js'
+import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest, parsePrefCmd } from './interestCmd.js'
@@ -125,7 +125,7 @@ import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { forecastOverview } from '../src/utils/forecastOverview.js'
 import { deliveryWeekAnswer, deliveryWeekList } from '../src/utils/deliveryWeek.js'
 import { stockLineAnswer } from '../src/utils/stockList.js'
-import { promoLineAnswer } from '../src/utils/promoQuestions.js'
+import { promoLineAnswer, promoAnswer, promoLineSpec } from '../src/utils/promoQuestions.js'
 import { serviceTodayLines, showroomVisitLine, jobsAwaitingPickupLines, serviceJobsAnswer, serviceEveningLines, serviceWeekLines } from '../src/utils/apptFacts.js'
 import { officeDigestLines } from '../src/utils/aiAgents.js'
 import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecast.js'
@@ -891,6 +891,30 @@ async function handleLineWebhook(request, env, cors) {
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 อยากได้สีขาว"')
           else reply = await lineSetPref(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'promocust') {
+      // (v1.0.2090) โปรสำหรับลูกค้าคนนี้ — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply
+          else {
+            const c = t.customer, name = custFullName(c), first = greetFirst(name) || cmd.q
+            const model = String(c.interestedModel || '').trim()
+            if (!model) reply = `🤔 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: "${first}สนใจ S07" แล้วพิมพ์ "ส่งโปรให้${first}" อีกครั้ง\n💡 ดูโปรทั้งหมด: "โปร"`
+            else {
+              const rows = await runQuery(env, accessToken, 'sales_programs', null, null, 1000)
+              const progs = rows.filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
+              const r = promoAnswer({ programs: progs, spec: promoLineSpec(model), today: todayBangkok() })
+              reply = clipLine(`👤 ${name} · สนใจ ${model}\n` + r.text) + (r.copy ? `${MSG_SPLIT}💬 ข้อความส่ง${first} (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}สวัสดีครับคุณ${first} 😊 ${r.copy}` : '')
+            }
+          }
+        } catch { reply = '⚠️ ดึงข้อมูลโปรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'setocc') {
       // (v1.0.2078) อาชีพ/รายได้ลูกค้า — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
@@ -1888,6 +1912,8 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
   // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
   if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
+  // (v1.0.2090) "ส่งโปรให้วิภา" → โปรรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้า
+  if (!/\n/.test(t)) { const pc = parsePromoForCust(t); if (pc) return { type: 'promocust', ...pc } }
   // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
   // (v1.0.2079) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ติ๊กในใบยื่นไฟแนนซ์
   if (!/\n/.test(t)) { const g = parseFinDocsGot(t); if (g) return { type: 'findocsgot', ...g } }
@@ -4012,6 +4038,7 @@ export const LINE_HELP_TEXT = [
   '• วิภาได้บัตรประชาชน ทะเบียนบ้านแล้ว / เอกสารวิภาครบแล้ว / วิภาขาดเอกสารอะไร — ติ๊กเอกสารในใบยื่นไฟแนนซ์ + ข้อความตามที่ยังขาด',
   '• วิภามีรถเทิร์น ซิตี้ 2018 ไมล์ 8 หมื่น — เปิดรายการประเมินรถเทิร์น · วิภาขอใบเสนอราคา S07 / วิภาขอทดลองขับพรุ่งนี้ 10 โมง / วิภาเปลี่ยนเบอร์ 081… ก็ได้',
   '• วิภาอยากได้สีขาว / วิภางบ 8 แสน / วิภาสนใจ S07 สีขาว — บันทึกสี/งบลูกค้า (รถสีนั้นเข้า ลูกค้าขึ้นก่อน)',
+  '• ส่งโปรให้วิภา — โปรของรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้าพร้อมส่ง',
   '• วิภาเป็นเจ้าของกิจการ / วิภาทำงานบริษัท เงินเดือน 30000 — บันทึกอาชีพ/รายได้ลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
