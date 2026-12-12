@@ -3,9 +3,14 @@
 import { openModal } from './modal.js'
 import { escHtml as esc } from './escape.js'
 
-export const WHATS_NEW_ID = '2026-11-16-am'
+export const WHATS_NEW_ID = '2026-12-13-mobile'
 // roles: ถ้าใส่ไว้ = โชว์เฉพาะตำแหน่งนั้น (เจ้าของ/แอดมินเห็นทุกข้อ) · ไม่ใส่ = โชว์ทุกคน
 export const HIGHLIGHTS = [
+  { icon: '📱', title: 'หน้าจอมือถือแบบใหม่ (คอมเหมือนเดิม)', desc: 'เปิดในมือถือได้หน้าตาสำหรับมือถืออัตโนมัติ ตัวใหญ่ ปุ่มใหญ่ แถบล่างมี ➕ สร้างใหม่ และ ☰ เมนู กดย้อนกลับปิดหน้าต่างได้ · ติดตั้งเป็นแอปบนหน้าจอหลักได้ที่ ☰ เมนู → 📲', path: '/crm/my-day' },
+  { icon: '📺', title: 'โชว์ลูกค้า + ส่งเป็นรูปเข้า LINE', desc: 'หันจอให้ลูกค้าดูค่างวดตัวใหญ่ ตารางเปลี่ยนเงินดาวน์ หรือเทียบหลายรุ่น แล้วกดส่งเป็นรูปให้ลูกค้า — มีในใบเสนอราคา หน้าคำนวณค่างวด หน้าเทียบรถ และคำตอบ LAMI', path: '/finance/loan-calc', roles: ['manager', 'sales'] },
+  { icon: '🧭', title: 'เห็นว่าลูกค้าถึงขั้นไหนแล้ว', desc: 'เปิดลูกค้าเห็นเส้นทาง ติดต่อ → ลองขับ → ใบเสนอ → ไฟแนนซ์ → จอง → ส่งมอบ พร้อมปุ่ม ▶ ขั้นถัดไป กดทำได้เลย (ถาม LAMI หรือ LINE "หา ชื่อ" ก็เห็น)', path: '/crm/customers', roles: ['manager', 'sales'] },
+  { icon: '📞', title: 'โทรเสร็จ บันทึกผลแตะเดียว', desc: 'กด 📞 จากรายการลูกค้า Pipeline หรืองานวันนี้ วางสายกลับมาแอปถามผล (สนใจ/ขอคิด/ไม่รับสาย/ไม่สนใจ) บันทึกและนัดครั้งถัดไปให้', path: '/crm/customers', roles: ['manager', 'sales'] },
+  { icon: '📤', title: 'แชร์แชตลูกค้าเข้าแอปเป็นลีด', desc: 'Android ที่ติดตั้งแอปแล้ว: กดค้างข้อความลูกค้าใน LINE → แชร์ → LAMOM ONE ระบบกรอกชื่อ เบอร์ รุ่นให้ · หรือกด 📇 เลือกจากรายชื่อในโทรศัพท์', action: 'quickLead', roles: ['manager', 'sales', 'marketing'] },
   { icon: '📇', title: 'QR นามบัตรของเซลส์แต่ละคน', desc: 'หน้า งานของฉันวันนี้ กด 📇 QR ของฉัน บันทึกรูปไปใส่นามบัตรหรือส่งในแชต ลูกค้าสแกนฝากชื่อ ลีดเข้าชื่อคุณทันทีและแจ้งเตือนทาง LINE', path: '/crm/my-day', roles: ['manager', 'sales'] },
   { icon: '🔳', title: 'QR ที่บูธและที่รถโชว์ ลูกค้าสแกนฝากชื่อเอง', desc: 'พิมพ์ป้าย QR จากตารางออกบูธ หรือหน้า QR ประจำรุ่นรถ ลูกค้าสแกนกรอกชื่อ-เบอร์ ลีดเข้าระบบติดชื่องาน/รุ่น และแจ้งเซลส์ทันที ถ้า 10 นาทียังไม่ติดต่อจะเตือนซ้ำ', path: '/marketing/events', roles: ['manager', 'sales', 'marketing'] },
   { icon: '🤝', title: 'ลิงก์แนะนำเพื่อนใช้ได้จริง', desc: 'สร้างลิงก์ + QR ให้ลูกค้าเก่าส่งต่อเพื่อน เพื่อนสแกนหรือกรอกชื่อ-เบอร์แล้วลีดเข้าระบบทันทีพร้อมรหัสผู้แนะนำ ระบบนับลีด/จอง/ขายได้และค่าคอมให้เอง', path: '/crm/referral-qr', roles: ['manager', 'sales', 'marketing'] },
@@ -15,7 +20,7 @@ export const HIGHLIGHTS = [
   { icon: '🤖', title: 'สั่ง LAMI เป็นประโยคได้', desc: 'พิมพ์เช่น "นัดสมชายพรุ่งนี้ 10 โมง" หรือ "จดว่า สมชาย ขอส่วนลด" แล้วกด ✅ ทำเลย ไม่ต้องเปิดฟอร์ม', path: '/ai/ask' },
   { icon: '🌞', title: 'งานของฉันวันนี้', desc: 'ใครต้องโทร ใครต้องตาม โปรไหนใกล้หมด เรียงให้แล้วในหน้าเดียว กดเบอร์เพื่อโทรได้ทันที', path: '/crm/my-day' },
   { icon: '🔔', title: 'ลีดใหม่เด้งเข้า LINE ทันที', desc: 'ลีดจากฟอร์ม/เว็บ/Facebook แจ้งเซลส์ที่ดูแลทันที ถ้า 30 นาทียังไม่ได้ติดต่อจะเตือนอีกครั้ง', path: '/crm/customers', roles: ['manager', 'sales', 'marketing'] },
-  { icon: '🗗', title: 'เปิดหลายหน้าต่างพร้อมกัน', desc: 'กดปุ่ม 🗗 หรือ Ctrl+คลิกเมนู เพื่อเปิดอีกหน้าคู่กัน เช่น ใบจองคู่กับลูกค้า ข้อมูลอัปเดตตรงกันเอง', path: '/crm/bookings' },
+  { icon: '🗗', title: 'เปิดหลายหน้าต่างพร้อมกัน', desc: 'กดปุ่ม 🗗 หรือ Ctrl+คลิกเมนู เพื่อเปิดอีกหน้าคู่กัน เช่น ใบจองคู่กับลูกค้า ข้อมูลอัปเดตตรงกันเอง', path: '/crm/bookings', desktop: true },
   { icon: '📣', title: 'ตั้งเวลาโพสต์ Facebook / Instagram', desc: 'เขียนโพสต์ล่วงหน้า ระบบโพสต์ให้ตามเวลา และดูผลโฆษณาต่อแคมเปญว่าได้ลีด/ยอดจองเท่าไร', path: '/marketing/channels', roles: ['marketing'] },
   { icon: '🧹', title: 'ใบจองที่ต้องแก้ใน Sheet', desc: 'ปุ่ม 🧹 ในหน้าใบจองชี้ใบที่ข้อมูลขาดจนรายงานนับพลาด เช่น ส่งมอบแล้วไม่มีวันที่ หรือชื่อเซลส์ไม่ตรงกับพนักงาน บอกคอลัมน์ที่ต้องแก้ให้เลย', path: '/crm/bookings', roles: [] },
   { icon: '🚦', title: 'เช็กความพร้อมระบบในหน้าเดียว', desc: 'ดูว่ากุญแจ LINE/Meta/AI ใส่ครบไหม รายงาน LINE ส่งออกจริงไหม โควตา LINE เหลือเท่าไร และสำรองข้อมูลล่าสุดเมื่อไร — ถ้ามีปัญหาจะขึ้นแถบเตือนที่หน้าแรกเอง', path: '/settings/health', roles: [] },
@@ -30,7 +35,8 @@ export function shouldShowWhatsNew(seen, id = WHATS_NEW_ID) { return seen !== id
 
 const KEY = 'lamom.whatsNewSeen'
 export function maybeShowWhatsNew({ navigate, openQuickLead, role, owner } = {}) {
-  const items = highlightsFor(role, owner)
+  const phone = globalThis.document?.documentElement?.dataset?.device === 'mobile'
+  const items = highlightsFor(role, owner).filter(h => !(phone && h.desktop))
   let seen = null
   try { seen = localStorage.getItem(KEY) } catch { return }
   if (!shouldShowWhatsNew(seen)) return
