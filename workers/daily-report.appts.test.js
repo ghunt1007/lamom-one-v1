@@ -192,3 +192,14 @@ describe('09:00 quote accepted but no finance app (v1.0.2135)', () => {
     expect(buildMorningSections({ ...base, quotes: [q], finApps: [{ phone: '0811111111', status: 'submitted' }] }, { today }).map(s => s.text).join('\n')).not.toContain('ยังไม่ยื่นไฟแนนซ์')
   })
 })
+
+describe('09:00 per-seller finance docs (v1.0.2143)', () => {
+  it('goes to owner', async () => {
+    const { buildMorningSections } = await import('./daily-report.js')
+    const data = { bookings: [], customers: [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'สมศรี', stage: 'pp' }], followups: [], testDrives: [], programs: [], events: [], appointments: [],
+      finApps: [{ customerId: 'c1', custName: 'วิภา ทดสอบ', status: 'submitted', submittedDate: '2026-12-10', documents: ['บัตรประชาชน'] }] }
+    const t = buildMorningSections(data, { today: '2026-12-12' }).map(s => s.text).join('\n')
+    expect(t).toContain('📄 เอกสารไฟแนนซ์ยังไม่ครบ: 1 ราย')
+    expect(t).toContain('วิภา ทดสอบ ขาด')
+  })
+})

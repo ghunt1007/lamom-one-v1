@@ -3145,7 +3145,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], disc: [], finok: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], disc: [], finok: [], fdocs: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -3266,6 +3266,16 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       person(c?.assignedTo || a.salesperson).finok.push({ name: String(a.custName || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim(), bank: a.bank || '', days: d })
     })
   } catch (e) { console.error('finok', e) }
+  // (v1.0.2143) เอกสารไฟแนนซ์ที่ลูกค้ายังส่งไม่ครบ → เซลส์ผู้ดูแล (เดิมขึ้นเฉพาะภาพรวมท้ายข้อความ)
+  try {
+    const custs = alive(data.customers)
+    const byId = new Map(custs.map(c => [c.id, c]))
+    finDocsPending(alive(data.finApps)).forEach(({ a, pg }) => {
+      const c = (a.customerId && byId.get(a.customerId)) || custs.find(x => pickFinApp([a], x))
+      if (!c?.assignedTo && !a.salesperson) return
+      person(c?.assignedTo || a.salesperson).fdocs.push({ name: String(a.custName || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim(), missing: pg.missing })
+    })
+  } catch (e) { console.error('fdocs', e) }
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
@@ -3284,7 +3294,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + p.disc.length + p.finok.length }))
+    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + p.disc.length + p.finok.length + p.fdocs.length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -3309,6 +3319,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
         p.appt.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
         out.push(`  🏬 นัดเข้าโชว์รูมวันนี้: ${p.appt.length} ราย · มาถึงแล้วพิมพ์: มาแล้ว <ชื่อ>`, ...list(p.appt.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
       }
+      if (p.fdocs.length) out.push(`  📄 เอกสารไฟแนนซ์ยังไม่ครบ: ${p.fdocs.length} ราย · ได้แล้วพิมพ์: <ชื่อ>ได้บัตรประชาชนแล้ว`, ...list(p.fdocs.map(x => `${x.name} ขาด ${x.missing.slice(0, 2).join(', ')}${x.missing.length > 2 ? ' …' : ''}`)))
       if (p.finok.length) out.push(`  ✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง: ${p.finok.length} ราย · โทรนัดเซ็นจองวันนี้`, ...list(p.finok.map(x => `${x.name}${x.bank ? ` (${x.bank})` : ''} · ผ่านมา ${x.days} วัน`)))
       if (p.quote.length) {
         const QW = { book: 0, expiring: 1, quiet: 2 }
@@ -3369,6 +3380,7 @@ export function focusLines(p, limit = 3) {
   ;(p.appt || []).forEach(a => push(71, `รับลูกค้านัดเข้าโชว์รูม ${a.name}${a.time ? ` เวลา ${a.time}` : ''}`, a.name))
   p.stale.filter(s => !s.hot).forEach(s => push(40 + Math.min(10, s.days), `ทักลูกค้าที่เงียบไป ${s.name} (${s.days} วัน)`, s.name))
   ;(p.promo || []).forEach(x => push(x.left !== null && x.left <= 2 ? 72 : 48, `บอกโปร ${x.name}${x.left === null ? ' (โปรใหม่)' : x.left === 0 ? ' (โปรหมดวันนี้)' : ` (โปรหมดใน ${x.left} วัน)`}`, x.name))
+  ;(p.fdocs || []).forEach(x => push(62, `ตามเอกสารไฟแนนซ์ ${x.name} (ขาด ${x.missing.length} อย่าง)`, x.name))
   ;(p.finok || []).forEach(x => push(93, `นัดเซ็นใบจอง ${x.name} (ไฟแนนซ์${x.bank ? ' ' + x.bank : ''}ผ่านแล้ว)`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))
