@@ -281,3 +281,10 @@ export function finAppLine(app) {
   }
   return parts.filter(Boolean).join(' · ')
 }
+
+// (v1.0.2102) "วิภาส่งไฟแนนซ์แล้ว" / "ยื่นแบงก์แล้ว" / "ส่งเอกสารไฟแนนซ์แล้ว" → ใบยื่นไฟแนนซ์ที่ยังเป็นร่าง = ส่งแล้ว
+export function finSubmitFromText(t = '') {
+  const s = String(t).replace(/\s+/g, '')
+  if (/[?？]|ไหม|มั้ย|ยัง|ไม่|จะ|พรุ่งนี้/.test(s)) return false
+  return /(?:ส่ง|ยื่น)(?:เอกสาร|เคส)?(?:ไฟแนนซ์|ไฟแนน|ไฟแนนท์|แบงก์|แบงค์|ธนาคาร)(?:ไป)?แล้ว/.test(s)
+}
