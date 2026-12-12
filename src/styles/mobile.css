@@ -178,3 +178,6 @@ html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-
 }
 html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer::-webkit-scrollbar { display: none; }
 html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > * { flex: 0 0 auto !important; white-space: nowrap; }
+/* ปุ่มหลัก (ทำใบจอง/ยอมรับ/ส่ง) ขึ้นก่อน มองเห็นทันทีไม่ต้องปัด · ปุ่มลบไว้ท้ายสุด */
+html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > :is(.btn-primary, .btn-success) { order: -1; }
+html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > .btn-danger { order: 9; }
