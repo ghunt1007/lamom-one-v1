@@ -508,3 +508,6 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 .show-cust-o { margin-top: 12px; }
 .show-cust-o > div:first-child { font-size: .9rem; color: #64748B; padding-top: 10px; }
 .show-cust-n { margin-top: 14px; font-size: .9rem; color: #64748B; text-align: center; }
+.show-cust-r.cur { background: #EEF2FF; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+.show-cust-r.cur > span, .show-cust-r.cur > b { color: #2F57D6; font-weight: 800; }
+@media (max-width: 360px) { .show-cust-r { font-size: 1rem; } }

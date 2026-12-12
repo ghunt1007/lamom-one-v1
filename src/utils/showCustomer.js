@@ -4,6 +4,18 @@ import { escHtml } from './escape.js'
 
 const baht = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
 
+// (v1.0.2155) ตารางดาวน์ → ค่างวด (ดอกเบี้ยคงที่ flat แบบเดียวกับหน้าคำนวณค่างวด) — ลูกค้าถามบ่อยสุด "ดาวน์เท่านี้ผ่อนเท่าไหร่"
+export function downOptions(price, rate, term, current = null, downs = [10, 15, 20, 25, 30]) {
+  const P = Number(price) || 0, r = Number(rate), n = Number(term)
+  if (!P || !(r >= 0) || !n) return []
+  const list = [...new Set([...downs, ...(current != null && current > 0 && current < 100 ? [Math.round(current)] : [])])].sort((a, b) => a - b)
+  return list.map(d => {
+    const down = Math.round(P * d / 100), loan = P - down
+    return { pct: d, down, pay: Math.round((loan + loan * r / 100 * n / 12) / n), current: current != null && Math.round(current) === d }
+  })
+}
+const downRows = opts => opts.map(o => [`ดาวน์ ${o.pct}% (${baht(o.down)})`, baht(o.pay) + '/ด.', o.current ? 'cur' : ''])
+
 // ฟังก์ชันล้วน: ใบเสนอราคา → แถวที่โชว์ลูกค้า
 export function quoteShowCard(q = {}, fmt = d => d) {
   const rows = [['ราคารถ', baht(q.basePrice)]]
@@ -22,6 +34,7 @@ export function quoteShowCard(q = {}, fmt = d => d) {
     big: q.monthlyPayment ? { label: `ผ่อนต่อเดือน${q.term ? ` (${q.term} งวด)` : ''}`, value: baht(q.monthlyPayment) } : null,
     rows,
     gifts: free,
+    table: q.rate != null && q.term && q.finalPrice ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${q.term} งวด)`, rows: downRows(downOptions(q.finalPrice, q.rate, q.term, q.finalPrice ? (Number(q.downPayment) || 0) * 100 / q.finalPrice : null)) } : null,
     note: q.validUntil ? 'ราคานี้ใช้ได้ถึง ' + fmt(q.validUntil) : '',
   }
 }
@@ -37,6 +50,7 @@ export function loanShowCard({ model = '', price = 0, downPct = 0, term = 60, re
     rows: [['ราคารถ', baht(price)], [`เงินดาวน์ ${downPct}%`, baht(downAmt)], ['ยอดจัดไฟแนนซ์', baht(price - downAmt)], ...(best ? [['ดอกเบี้ย', `${best.rate}% ต่อปี`]] : [])],
     gifts: [],
     others: results.slice(1, 4).map(r => [r.name, baht(r.pay) + '/ด.']),
+    table: best ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${term} งวด · ${best.name})`, rows: downRows(downOptions(price, best.rate, term, downPct)) } : null,
     note: 'ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์',
   }
 }
@@ -55,6 +69,7 @@ export function openShowCustomer(card) {
       ${card.big ? `<div class="show-cust-big"><div>${escHtml(card.big.label)}</div><b>${escHtml(card.big.value)}</b></div>` : ''}
       <div class="show-cust-rows">${card.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>
       ${card.gifts?.length ? `<div class="show-cust-g">🎁 ของแถม: ${card.gifts.map(escHtml).join(' · ')}</div>` : ''}
+      ${card.table?.rows?.length ? `<div class="show-cust-o"><div>${escHtml(card.table.title)}</div>${card.table.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.others?.length ? `<div class="show-cust-o"><div>ไฟแนนซ์อื่น</div>${card.others.map(([k, v]) => `<div class="show-cust-r"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
       ${card.note ? `<div class="show-cust-n">${escHtml(card.note)}</div>` : ''}
     </div>`
