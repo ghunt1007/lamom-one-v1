@@ -565,6 +565,14 @@ export default async function CustomersPage(container) {
       title: `👤 ${fullName(c)}`,
       size: 'xl',
       body: `
+        ${/* (v1.0.2160) มือถือ: ปุ่มงานขายหลักอยู่บนสุด (เดิมใบเสนอ/ใบจองอยู่ท้ายหน้าต่าง ต้องเลื่อนลง ~1,500px) — คอมซ่อน (อยู่คอลัมน์ขวาแล้ว) */ ''}
+        <div class="wk-quick">
+          ${String(c.phone || '').replace(/[^\d+]/g, '') ? `<a class="wk-q" data-q="tel" href="tel:${String(c.phone).replace(/[^\d+]/g, '')}"><span>📞</span>โทร</a>` : ''}
+          <button type="button" class="wk-q" data-q="wk-quote-btn"><span>📄</span>ใบเสนอ</button>
+          ${!c.bookingId && !c.isLost ? '<button type="button" class="wk-q" data-q="wk-booking-btn"><span>📝</span>จอง</button>' : ''}
+          ${!c.isLost ? '<button type="button" class="wk-q" data-q="wk-td-btn"><span>🚙</span>ลองขับ</button>' : ''}
+          <button type="button" class="wk-q" data-q="note"><span>🗒️</span>บันทึก</button>
+        </div>
         <div class="grid-2" style="gap:24px;align-items:flex-start">
           <div style="display:flex;flex-direction:column;gap:18px">
             <div>
@@ -683,6 +691,13 @@ export default async function CustomersPage(container) {
 
     bindCalc(el, c)
     fillPromos(el, c)
+    // (v1.0.2160) ปุ่มลัดมือถือ → กดปุ่มเดิมในหน้าต่าง (ทำงานเหมือนกดปุ่มจริงทุกอย่าง)
+    el.querySelectorAll('.wk-q[data-q]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.q
+      if (k === 'tel') { el.querySelector('#wk-tel')?.dispatchEvent(new Event('click')); return }
+      if (k === 'note') { const t = el.querySelector('#wk-lami-in'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => t.focus(), 300) } return }
+      el.querySelector('#' + k)?.click()
+    }))
     // ส่งราคา/สเปครุ่นที่สนใจให้ลูกค้าทาง LINE ในคลิกเดียว (ข้อมูลเดียวกับที่โชว์ ไม่มีข้อมูลลูกค้าปน)
     const factsText = () => {
       const lines = modelFacts(c.interestedModel, getVehicles(), 4)

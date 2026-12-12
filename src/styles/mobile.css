@@ -141,3 +141,10 @@ html[data-device="mobile"] #gsearch-esc { display: none; }
 .mm-howto { margin: 0; padding: 4px 18px 8px 40px; font-size: 1rem; line-height: 1.6; }
 .mm-howto li { margin-bottom: 8px; }
 .mm-howto-n { padding: 0 18px 20px; color: var(--text-muted); font-size: .86rem; }
+
+/* ── (v1.0.2160) รายละเอียดลูกค้าบนมือถือ: แถวปุ่มลัด โทร · ใบเสนอ · จอง · ลองขับ · บันทึก ด้านบนสุด ── */
+.wk-quick { display: none; }
+html[data-device="mobile"] .wk-quick { display: flex; gap: 6px; margin: -4px 0 14px; position: sticky; top: -14px; z-index: 3; background: var(--surface); padding: 8px 0; }
+html[data-device="mobile"] .wk-q { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; padding: 6px 2px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); font-family: inherit; font-size: .74rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+html[data-device="mobile"] .wk-q > span { font-size: 1.3rem; line-height: 1.1; }
+html[data-device="mobile"] .wk-q[data-q="tel"] { background: var(--success-dim); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
