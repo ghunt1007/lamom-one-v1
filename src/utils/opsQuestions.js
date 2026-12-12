@@ -4,6 +4,7 @@
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
+import { colorMatch } from './stockLeads.js'
 import { orderNeeds, orderNeedsText, matchReadyCars, matchReadyText, etaForBookings, etaLabel, needsBooking, altColorText } from './orderNeeds.js'
 import { orderForecast, orderForecastText } from './orderForecast.js'
 import { dmy, toDate, ymdBangkok } from './format.js'
@@ -2507,10 +2508,20 @@ export function schedPostsAnswer({ posts = null, broadcasts = [], nowIso = new D
 // (v1.0.1808) ลีดที่สนใจรุ่นที่ถาม — โทรบอกโปร/รถเข้า/ชวนทดลองขับ
 export function leadModelSpec(s) {
   const m = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*สนใจ\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?\d[A-Za-z0-9]*|[A-Za-z]{3,}(?:\s+[A-Za-z0-9]+)?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
-  return m ? { kind: 'leadmodel', model: m[1].trim() } : null
+  if (m) return { kind: 'leadmodel', model: m[1].trim() }
+  // (v1.0.2095) สี: "ใครสนใจ S07 สีขาว" / "ใครอยากได้สีขาว" / "ลูกค้าที่อยากได้ S07 สีเทา"
+  const c = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:สนใจ|อยากได้|ชอบ|เอา)\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?)?\s*สี\s*([ก-๙A-Za-z]{2,15}?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
+  return c ? { kind: 'leadmodel', model: (c[1] || '').trim(), color: c[2] } : null
 }
-export function leadModelAnswer(customers, { model = '' } = {}) {
+export function leadModelAnswer(customers, { model = '', color = '' } = {}) {
   const key = modelKey({ model })
+  if (color) {
+    // (v1.0.2095) ลีดที่อยากได้สีนี้ (+ รุ่น ถ้าระบุ) — สีบันทึกได้จาก LINE "วิภาอยากได้สีขาว"
+    const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && c.interestedColor && colorMatch(color, c.interestedColor) && (!key || modelKey({ model: c.interestedModel }) === key))
+    const what = `${model ? model + ' ' : ''}สี${color}`
+    if (!list.length) return { n: 0, text: `🎨 ยังไม่มีลูกค้าที่บันทึกว่าอยากได้ ${what}\n💡 บันทึกสีได้: "วิภาอยากได้สีขาว"` }
+    return { n: list.length, text: [`🎨 ลูกค้าที่อยากได้ ${what} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.interestedModel ? ' · ' + c.interestedModel : ''}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), '💡 มีรถสีนี้เข้า โทรบอกกลุ่มนี้ก่อน'].join('\n') }
+  }
   if (!key) return { n: 0, text: '🚗 ระบุรุ่นที่ต้องการ เช่น "ใครสนใจ S07 บ้าง"' }
   const rank = c => c.temperature === 'hot' ? 0 : c.temperature === 'warm' ? 1 : 2
   const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && modelKey({ model: c.interestedModel }) === key)

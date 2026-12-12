@@ -92,3 +92,21 @@ describe('v1.0.2094 colorMatch + color-first arrivals', () => {
     expect(newArrivalLeadLine(v, cs.map(c => ({ ...c, assignedTo: 'บี' })), 'บี', today)).toContain('ข🎨')
   })
 })
+
+import { leadModelSpec, leadModelAnswer } from './opsQuestions.js'
+describe('v1.0.2095 leads by wanted color', () => {
+  const cs = [
+    { id: 1, stage: 'pp', interestedModel: 'S07', interestedColor: 'ขาว', firstName: 'วิภา', temperature: 'hot' },
+    { id: 2, stage: 'pp', interestedModel: 'L07', interestedColor: 'ขาวมุก', firstName: 'มานี' },
+    { id: 3, stage: 'pp', interestedModel: 'S07', interestedColor: 'ดำ', firstName: 'ชูใจ' },
+  ]
+  it('spec', () => {
+    expect(leadModelSpec('ใครอยากได้สีขาว')).toEqual({ kind: 'leadmodel', model: '', color: 'ขาว' })
+    expect(leadModelSpec('ใครสนใจ S07 สีขาว')).toEqual({ kind: 'leadmodel', model: 'S07', color: 'ขาว' })
+  })
+  it('answer', () => {
+    expect(leadModelAnswer(cs, { color: 'ขาว' }).n).toBe(2)
+    expect(leadModelAnswer(cs, { model: 'S07', color: 'ขาว' }).n).toBe(1)
+    expect(leadModelAnswer(cs, { color: 'แดง' }).text).toContain('ยังไม่มีลูกค้า')
+  })
+})
