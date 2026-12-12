@@ -500,6 +500,7 @@ export const PAGE_COLLECTIONS = {
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "trade_ins",
   "vehicle_orders",
   "vehicles"
  ],

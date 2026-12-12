@@ -16,6 +16,7 @@ import './quoteCampaigns.css'
 import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { quoteFinHint } from '../../utils/finDocList.js'
+import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -617,7 +618,7 @@ export default async function QuotationBuilderPage(container) {
           <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(DEFAULT_REG_FEE)}"></div>
           <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input type="number" class="input" id="qf-discount" value="${Number(prefill?.discount) > 0 ? Math.round(Number(prefill.discount)) : 0}"></div>
           <div id="qf-appr" style="grid-column:1/-1"></div>
-          <div class="input-group"><label class="input-label">มูลค่าเทิร์นอิน (บาท)</label><input type="number" class="input" id="qf-tradein" value="0"></div>
+          <div class="input-group"><label class="input-label">มูลค่าเทิร์นอิน (บาท)</label><input type="number" class="input" id="qf-tradein" value="0"><div id="qf-ti-hint" style="font-size:0.72rem;color:var(--success);margin-top:3px"></div></div>
           <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="qf-down" placeholder="200000"></div>
           <div class="input-group"><label class="input-label">ระยะผ่อน (เดือน)</label><select class="input" id="qf-term"><option>48</option><option selected>60</option><option>72</option></select></div>
           <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input type="number" class="input" id="qf-rate" value="2.99" step="0.01"></div>
@@ -734,6 +735,21 @@ export default async function QuotationBuilderPage(container) {
       box.querySelector('#qf-appr-use')?.addEventListener('click', () => { document.getElementById('qf-discount').value = a.discount; updateSummary(); showAppr() })
     }
     listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 500).then(rows => { negs = rows; showAppr() }).catch(() => {})
+    // (v1.0.2109) ลูกค้ามีรถเทิร์นที่ประเมินราคาแล้ว → ใส่มูลค่าเทิร์นอิน (สุทธิหลังหักหนี้) ให้เอง
+    let tiRows = null
+    const fillTradeIn = async () => {
+      const inp = document.getElementById('qf-tradein'), hint = document.getElementById('qf-ti-hint')
+      if (!inp || !hint || (Number(inp.value) > 0 && !inp.dataset.auto)) return
+      if (!tiRows) tiRows = await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => [])
+      const ti = tradeInForCustomer(tiRows, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '' })
+      if (!ti) { if (inp.dataset.auto) { inp.value = 0; delete inp.dataset.auto; hint.textContent = ''; updateSummary() } return }
+      inp.value = ti.net; inp.dataset.auto = '1'
+      hint.textContent = `🔄 จากการประเมินรถเทิร์น${ti.car ? ' ' + ti.car : ''}: เสนอ ${formatCurrency(ti.offer)}${ti.loan ? ` − หนี้ค้าง ${formatCurrency(ti.loan)}` : ''}`
+      updateSummary()
+    }
+    document.getElementById('qf-tradein')?.addEventListener('input', e => { delete e.target.dataset.auto; const h = document.getElementById('qf-ti-hint'); if (h) h.textContent = '' })
+    document.getElementById('qf-name')?.addEventListener('change', () => fillTradeIn().catch(() => {}))
+    fillTradeIn().catch(() => {})
     document.getElementById('qf-name')?.addEventListener('change', showAppr)
     {
       const box = document.getElementById('qf-cust-sug')
@@ -751,6 +767,7 @@ export default async function QuotationBuilderPage(container) {
           const c = (custList || []).find(x => x.id === b.dataset.cid); if (!c) return
           customerId = c.id
           document.getElementById('qf-name').value = customerFullName(c)
+          fillTradeIn().catch(() => {})
           if (c.phone) document.getElementById('qf-phone').value = c.phone
           const mv = matchVehicle(c.interestedModel)
           const sel = document.getElementById('qf-vehicle')
