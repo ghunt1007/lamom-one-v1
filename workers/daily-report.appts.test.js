@@ -137,3 +137,14 @@ describe('test drives without a result (v1.0.1862)', () => {
     expect(sec.text).not.toContain('เก่าเกิน')
   })
 })
+
+describe('09:00 finance approved no booking (v1.0.2120)', () => {
+  it('shows line', async () => {
+    const { buildMorningReminder } = await import('./daily-report.js')
+    const today = '2026-12-12'
+    const base = { bookings: [], customers: [], followups: [], testDrives: [], programs: [], events: [], appointments: [] }
+    const t = buildMorningReminder({ ...base, finApps: [{ custName: 'วิภา', status: 'approved', approvedDate: '2026-12-11' }] }, { today })
+    expect(t).toContain('✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง 1 ราย')
+    expect(buildMorningReminder({ ...base, finApps: [] }, { today })).not.toContain('ยังไม่ทำใบจอง')
+  })
+})

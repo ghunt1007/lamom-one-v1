@@ -3,6 +3,7 @@ export const PAGE_COLLECTIONS = {
  "/": [
   "bookings",
   "customers",
+  "finance_applications",
   "job_cards",
   "pdi",
   "price_negotiations",
@@ -17,6 +18,7 @@ export const PAGE_COLLECTIONS = {
  "/help": [],
  "/crm": [
   "customers",
+  "finance_applications",
   "price_negotiations",
   "quotations",
   "test_drives"
