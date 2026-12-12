@@ -1,0 +1,78 @@
+// (v1.0.2193) 📞 โทรไล่ทีละคน — รวมทุกคนที่มีปุ่มโทรในหน้า "งานวันนี้" เป็นคิวเดียว
+// แตะ 📞 โทร → คุยเสร็จกลับมาแอป บันทึกผล (callLogger) → คิวเลื่อนไปคนถัดไปเอง ไม่ต้องเลื่อนหาเองทีละหมวด
+import { openModal } from './modal.js'
+import { armCallLog } from './callLogger.js'
+import { escHtml } from './escape.js'
+import { formatDate } from './format.js'
+
+const digits = p => String(p || '').replace(/\D/g, '')
+
+// entries = [{ cid, why }] ตามลำดับในหน้า → ตัดคนซ้ำ (คนเดียวอยู่หลายหมวด เก็บหมวดแรก = ด่วนสุด)
+// และตัดคนที่ไม่มีเบอร์ / หาไม่เจอ
+export function buildCallQueue(entries, customers) {
+  const byId = new Map((customers || []).map(c => [c.id, c]))
+  const seen = new Set(), out = []
+  for (const e of entries || []) {
+    const c = byId.get(e?.cid)
+    if (!c || seen.has(c.id) || digits(c.phone).length < 9) continue
+    seen.add(c.id)
+    out.push({ c, why: String(e.why || '') })
+  }
+  return out
+}
+
+export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
+
+// queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
+// onOpen(c) = เปิดข้อมูลลูกค้า (ปิดคิวก่อน)
+export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen } = {}) {
+  if (!queue?.length) return
+  let i = 0, called = 0, closed = false
+  const { el, close } = openModal({
+    title: `📞 โทรไล่ทีละคน (${queue.length} คน)`, size: 'sm',
+    body: '<div id="cq-body"></div>',
+    footer: '<button class="btn btn-secondary" id="cq-skip">⏭ ข้าม</button><button class="btn btn-secondary" id="cq-close">ปิด</button>',
+    onClose: () => { closed = true },
+  })
+  const body = el.querySelector('#cq-body')
+  const next = () => { i++; paint() }
+  function paint() {
+    if (closed || !el.isConnected) return
+    const skip = el.querySelector('#cq-skip')
+    if (i >= queue.length) {
+      body.innerHTML = `<div style="text-align:center;padding:18px 6px"><div style="font-size:2.2rem">🎉</div>
+        <div style="font-weight:700;font-size:1.05rem;margin-top:6px">ครบคิวแล้ว</div>
+        <div style="color:var(--text-muted);margin-top:4px">บันทึกผลโทร ${called} จาก ${queue.length} คน</div></div>`
+      if (skip) skip.style.display = 'none'
+      return
+    }
+    const { c, why } = queue[i]
+    const tel = digits(c.phone)
+    const pct = Math.round(i / queue.length * 100)
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);margin-bottom:6px"><span>คนที่ ${i + 1} / ${queue.length}</span><span>โทรแล้ว ${called}</span></div>
+      <div style="height:6px;border-radius:3px;background:var(--surface-2);margin-bottom:14px"><div style="height:100%;width:${pct}%;border-radius:3px;background:var(--success)"></div></div>
+      <div style="font-weight:800;font-size:1.15rem;overflow-wrap:anywhere">${escHtml(custName(c))}</div>
+      ${why ? `<div style="margin-top:4px"><span class="badge badge-warning">${escHtml(why)}</span></div>` : ''}
+      <div style="color:var(--text-muted);margin-top:6px;font-size:0.88rem">${[c.interestedModel ? '🚗 ' + escHtml(c.interestedModel) : '', c.lastContactAt ? 'ติดต่อล่าสุด ' + formatDate(c.lastContactAt) : 'ยังไม่เคยติดต่อ'].filter(Boolean).join(' · ')}</div>
+      ${c.notes ? `<div style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere;max-height:4.5em;overflow:hidden">📝 ${escHtml(String(c.notes).slice(0, 160))}</div>` : ''}
+      <a class="btn btn-primary" id="cq-call" href="tel:${escHtml(tel)}" style="display:flex;justify-content:center;width:100%;margin-top:14px;padding:14px;font-size:1.05rem">📞 โทร ${escHtml(c.phone)}</a>
+      ${onOpen ? '<button type="button" class="btn btn-secondary btn-sm" id="cq-open" style="width:100%;margin-top:8px">👤 ดูข้อมูลลูกค้า</button>' : ''}
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;text-align:center">วางสายแล้วกลับมาที่แอป → เลือกผลการโทร → ขึ้นคนถัดไปให้เอง</div>`
+    body.querySelector('#cq-call').addEventListener('click', () => {
+      let moved = false
+      armCallLog(c, {
+        hasPending: () => hasPending(c),
+        onSaved: r => {
+          onSaved?.(r)
+          // callLogger เรียก onSaved 2 ครั้ง: ผลโทร (มี .log) แล้วนัดถัดไป — เลื่อนคิวครั้งเดียวตอนบันทึกผล
+          if (r?.log !== undefined && !moved) { moved = true; called++; next() }
+        },
+      })
+    })
+    body.querySelector('#cq-open')?.addEventListener('click', () => { close(); onOpen(c) })
+  }
+  el.querySelector('#cq-skip').addEventListener('click', next)
+  el.querySelector('#cq-close').addEventListener('click', close)
+  paint()
+}

@@ -47,6 +47,7 @@ import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
 import { stripTitle } from '../../../workers/greetName.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
@@ -150,6 +151,7 @@ export default async function MyDayPage(container) {
   // (v1.0.2147) มือถือ: หน้านี้ยาวเกือบ 6,000px → หมวดที่ 3 เป็นต้นไปพับเหลือแค่หัว (ชื่อ + จำนวน) แตะหัวเพื่อเปิด
   const secOpen = new Set(), secShut = new Set()
   const isPhone = () => globalThis.document?.documentElement?.dataset?.device === 'mobile'
+  let calls = [], curWhy = '' // (v1.0.2193) ทุกปุ่ม 📞 ในหน้า (ตามลำดับหมวด) → คิว "โทรไล่ทีละคน"
   let jumps = [] // หมวดที่มีงาน → แถบปุ่มกระโดดไปหมวดนั้น (หน้ายาวมากบนมือถือ)
   let cleared = [] // หัวข้อที่ไม่มีงานค้าง — ย่อรวมไว้บรรทัดเดียวท้ายหน้าแทนการ์ดว่างๆ ยาวทั้งหน้า
   function section(icon, title, hint, items, row, color = 'primary') {
@@ -159,13 +161,20 @@ export default async function MyDayPage(container) {
     const id = `md-sec-${jumps.length}`
     const shut = isPhone() && !secOpen.has(title) && (jumps.length >= 2 || secShut.has(title))
     jumps.push({ id, label: `${icon} ${JUMP_LABEL[icon] || title}`, n: items.length, color, title })
+    curWhy = JUMP_LABEL[icon] || title
+    const shownN = open ? 50 : SECTION_PREVIEW
+    // รายการที่ยังพับอยู่ (ดูอีก N) ก็เข้าคิวโทรด้วย — เรียก row เพื่อเก็บปุ่มโทรเท่านั้น ไม่ได้แสดงผล
+    const restHtml = () => { items.slice(shownN, 50).forEach(row) }
+    const html = items.slice(0, shownN).map(row).join('')
+    restHtml()
+    curWhy = ''
     return `<div class="card md-sec${shut ? ' md-shut' : ''}" id="${id}" data-title="${escHtml(title)}" style="padding:0;margin-bottom:14px;overflow:hidden">
       <div class="md-sec-h" style="padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)">
         <span style="font-size:1.1rem">${icon}</span><b>${title}</b>
         <span class="badge badge-${items.length ? color : 'secondary'}">${items.length}</span>
         <span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted);min-width:0;text-align:right;overflow-wrap:anywhere">${hint}</span>
       </div>
-      ${items.slice(0, open ? 50 : SECTION_PREVIEW).map(row).join('')}
+      ${html}
       ${!open && items.length > SECTION_PREVIEW ? `<button type="button" class="md-more" data-key="${escHtml(title)}">ดูอีก ${Math.min(items.length, 50) - SECTION_PREVIEW} รายการ ▾</button>` : ''}
       ${items.length > 50 && open ? `<div style="padding:8px 16px;font-size:0.75rem;color:var(--text-muted)">…และอีก ${items.length - 50} รายการ</div>` : ''}
     </div>`
@@ -174,7 +183,7 @@ export default async function MyDayPage(container) {
       <div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:0.86rem">${main}</div><div style="font-size:0.72rem;color:var(--text-muted)">${sub}</div></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></div>`
   // cid = รหัสลูกค้า → กลับมาที่แอปหลังวางสาย ระบบถามผลการโทรให้บันทึก (utils/callLogger.js)
-  const callBtn = (phone, cid = '') => tel(phone) ? `<a class="btn btn-secondary btn-xs${cid ? ' md-call' : ''}" data-cid="${escHtml(cid)}" href="tel:${escHtml(tel(phone))}">📞 โทร</a>` : ''
+  const callBtn = (phone, cid = '') => (cid && tel(phone) && calls.push({ cid, why: curWhy }), tel(phone)) ? `<a class="btn btn-secondary btn-xs${cid ? ' md-call' : ''}" data-cid="${escHtml(cid)}" href="tel:${escHtml(tel(phone))}">📞 โทร</a>` : ''
   const takeBtns = c => String(c.assignedTo || '').trim() ? '' : `${me.displayName ? `<button class="btn btn-primary btn-xs md-take" data-id="${escHtml(c.id)}">🙋 รับดูแล</button>` : ''}${canPick && staff.length ? `<button class="btn btn-secondary btn-xs md-give" data-id="${escHtml(c.id)}">👉 มอบให้</button>` : ''}`
   // ⏱ Lead ใหม่รอมานานแค่ไหน (ยังไม่ได้ติดต่อ) — เขียว < 15 นาที, เหลือง < 1 ชม., แดง ชั่วโมงขึ้นไป
   const waitTag = c => { const w = leadWait(c); return w ? ` <span class="badge badge-${{ ok: 'success', warn: 'warning', late: 'danger' }[w.level]}" style="font-size:0.62rem">⏱ ${w.label}</span>` : '' }
@@ -318,7 +327,8 @@ export default async function MyDayPage(container) {
   function focusCard(d) {
     const top = topPriorities(d, 3)
     if (!top.length) return ''
-    return `<div class="card" style="padding:0;margin-bottom:14px;overflow:hidden;border:1px solid color-mix(in srgb, var(--primary) 35%, transparent)">
+    curWhy = '🎯 ทำก่อน'
+    const html = `<div class="card" style="padding:0;margin-bottom:14px;overflow:hidden;border:1px solid color-mix(in srgb, var(--primary) 35%, transparent)">
       <div style="padding:14px 16px;background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, transparent), transparent);display:flex;align-items:center;gap:10px">
         <span style="font-size:1.4rem">🎯</span>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:1rem">ทำ ${top.length} อย่างนี้ก่อน</div>
@@ -330,6 +340,8 @@ export default async function MyDayPage(container) {
         <div style="display:flex;gap:6px;flex-wrap:wrap">${callBtn(t.phone, t.customerId)}${t.lineThread ? `<button class="btn btn-success btn-xs md-line" data-id="${escHtml(t.lineThread)}">💬 ตอบ</button>` : ''}${/^(new|stl):/.test(t.key) ? `<button class="btn btn-success btn-xs md-touch" data-id="${escHtml(t.customerId)}" title="คุยกับลูกค้าแล้ว — ระบบจะเลือกงานถัดไปให้">✅ เสร็จ</button>` : ''}${t.key.startsWith('hot:') ? `<button class="btn btn-secondary btn-xs md-plan" data-id="${escHtml(t.customerId)}">📅 นัด</button>` : ''}${t.customerId ? `<button class="btn btn-secondary btn-xs md-ai" data-id="${escHtml(t.customerId)}" title="ให้ AI คิดว่าควรพูดอะไร และร่างข้อความ LINE ให้">🤖 AI ช่วย</button><button class="btn btn-primary btn-xs md-open" data-id="${escHtml(t.customerId)}">เปิดลูกค้า</button>` : t.key.startsWith('inc:') ? `<button class="btn btn-warning btn-xs md-inc" data-id="${escHtml(t.bookingId)}">💰 กรอกรายได้</button>` : t.key.startsWith('uns:') ? `<button class="btn btn-primary btn-xs md-dlv" data-id="${escHtml(t.bookingId || '')}">📅 นัดวันส่งมอบ</button>` : `<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(t.bookingId || '')}">ใบจอง</button>`}</div>
       </div>`).join('')}
     </div>`
+    curWhy = ''
+    return html
   }
 
   // ทีมวันนี้ — เฉพาะหัวหน้า/เจ้าของตอนดู "ทุกคน" กดชื่อเพื่อดูงานของคนนั้น
@@ -428,6 +440,7 @@ export default async function MyDayPage(container) {
     lastDay = d
     cleared = []
     jumps = []
+    calls = []
     // ลูกค้า Hot ที่อยู่ในหมวด "Lead ใหม่วันนี้" / "ไม่ได้ติดตาม" แล้ว ไม่ต้องขึ้นซ้ำอีกหมวด (มีปุ่ม 📅 นัด อยู่แล้ว)
     const listed = new Set([...d.newLeads, ...d.stale].map(c => c.id))
     const hotOnly = d.hotNoPlan.filter(c => !listed.has(c.id))
@@ -463,6 +476,7 @@ export default async function MyDayPage(container) {
           ${stat('📅', 'นัดพรุ่งนี้', d.tomorrow || 0, 'primary')}
         </div>
         <div id="md-jump"></div>
+        <div id="md-callq"></div>
         ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
         ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
         ${deptQueueCard(today)}
@@ -627,6 +641,17 @@ export default async function MyDayPage(container) {
         if (sec?.classList.contains('md-shut')) { sec.classList.remove('md-shut'); secOpen.add(sec.dataset.title); secShut.delete(sec.dataset.title) }
         if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
+    }
+    // (v1.0.2193) 📞 โทรไล่ทีละคน — คิวจากทุกปุ่มโทรในหน้า (ตัดคนซ้ำ) โทร → บันทึกผล → คนถัดไป
+    const cq = buildCallQueue(calls, data.customers)
+    const cqEl = container.querySelector('#md-callq')
+    if (cqEl && cq.length >= 2) {
+      cqEl.innerHTML = `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>`
+      cqEl.querySelector('#md-callq-btn').addEventListener('click', () => openCallQueue(buildCallQueue(calls, data.customers), {
+        hasPending: c => data.followups.some(x => x.customerId === c.id && x.status === 'pending' && !x.deleted),
+        onSaved: nf => { if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
+        onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`),
+      }))
     }
     const $$ = sel => container.querySelectorAll(sel)
     container.querySelector('#md-seller')?.addEventListener('change', e => { seller = e.target.value; render() })
