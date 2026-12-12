@@ -1469,12 +1469,14 @@ export default async function BookingsPage(container) {
   if (!window.__bkSheetToggle) {
     window.__bkSheetToggle = true
     document.addEventListener('toggle', e => {
-      if (e.target?.classList?.contains('bk-sheet-all')) { try { localStorage.setItem('bk-detail-sheet', e.target.open ? '1' : '0') } catch {} }
+      if (e.target?.classList?.contains('bk-sheet-all')) { try { localStorage.setItem(document.documentElement.dataset.device === 'mobile' ? 'bk-detail-sheet-m' : 'bk-detail-sheet', e.target.open ? '1' : '0') } catch {} }
     }, true)
   }
   function sheetAllFields(b) {
-    let open = true
-    try { open = localStorage.getItem('bk-detail-sheet') !== '0' } catch {}
+    // (v1.0.2180) มือถือ: ปิดไว้ก่อน (ยาวเกือบ 2 จอ) จำแยกจากคอม
+    const phone = globalThis.document?.documentElement?.dataset?.device === 'mobile'
+    let open = !phone
+    try { const v = localStorage.getItem(phone ? 'bk-detail-sheet-m' : 'bk-detail-sheet'); open = phone ? v === '1' : v !== '0' } catch {}
     const list = sheetFieldList(b, { canViewNid })
     const filled = list.filter(x => x.v).length
     return `<details class="bk-sheet-all" ${open ? 'open' : ''} style="margin:8px 0 4px;border:1px solid var(--border);border-radius:10px;padding:6px 10px">
