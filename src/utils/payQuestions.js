@@ -114,6 +114,12 @@ export function payAnswer(spec) {
   return lines.join('\n')
 }
 
+// (v1.0.2157) ค่าที่ใช้กับ 📺 โชว์ลูกค้า (showCustomer.modelShowCard)
+export function payShowArgs(spec) {
+  const term = spec.months || 60
+  return { title: spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : '', price: spec.price, downPct: spec.downPct ?? 20, term, rate: rateOf(spec, term) }
+}
+
 // (v1.0.1057) ข้อความสำหรับส่งให้ลูกค้า (LINE/แชต) — ตัวเลขชุดเดียวกับคำตอบ ไม่มีคำแนะนำภายใน
 export function payCustomerText(spec) {
   const body = payAnswer(spec).split('\n').filter(l => !l.startsWith('ℹ️'))
