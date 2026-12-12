@@ -190,3 +190,6 @@ html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-
 
 /* (v1.0.2189) Loyalty: แถบความคืบหน้าเต็มความกว้างการ์ด */
 html[data-device="mobile"] table.tbl-cards td.lt-prog { flex: 1 1 100%; min-width: 0 !important; }
+/* (v1.0.2191) ตารางที่ช่องแรกเป็นแค่ลำดับ (#): บนการ์ดมือถือ ลำดับอยู่หน้าชื่อบรรทัดเดียวกัน ไม่ใช่บรรทัดลอยๆ */
+html[data-device="mobile"] table.tbl-cards.tbl-num1 td:first-child { flex: 0 0 auto; font-size: 0.8rem; }
+html[data-device="mobile"] table.tbl-cards.tbl-num1 td:nth-child(2) { flex: 1 1 0; min-width: 60%; }
