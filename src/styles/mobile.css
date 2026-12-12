@@ -16,7 +16,7 @@ html[data-device="mobile"]:not([data-mode="light"]) { --text-2: #D3DAE7; --text-
 html[data-device="mobile"][data-mode="light"] { --text-3: #3F4B5E; --text-muted: #3D4759; }
 
 /* ── ข้อความเล็กมาก (inline font-size .6–.7rem ในหลายหน้า) ให้ไม่เล็กกว่า ~11.5px ── */
-html[data-device="mobile"] .page-content :is([style*="font-size:0.6rem"], [style*="font-size:.6rem"], [style*="font-size:0.62rem"], [style*="font-size:.62rem"], [style*="font-size:0.64rem"], [style*="font-size:.64rem"], [style*="font-size:0.65rem"], [style*="font-size:.65rem"], [style*="font-size:0.66rem"], [style*="font-size:.66rem"], [style*="font-size:0.68rem"], [style*="font-size:.68rem"]) { font-size: 0.72rem !important; }
+html[data-device="mobile"] :is(.page-content, .modal, .mm-sheet) :is([style*="font-size:0.55rem"], [style*="font-size: 0.55rem"], [style*="font-size:.55rem"], [style*="font-size: .55rem"], [style*="font-size:0.58rem"], [style*="font-size: 0.58rem"], [style*="font-size:.58rem"], [style*="font-size: .58rem"], [style*="font-size:0.6rem"], [style*="font-size: 0.6rem"], [style*="font-size:.6rem"], [style*="font-size: .6rem"], [style*="font-size:0.62rem"], [style*="font-size: 0.62rem"], [style*="font-size:.62rem"], [style*="font-size: .62rem"], [style*="font-size:0.63rem"], [style*="font-size: 0.63rem"], [style*="font-size:.63rem"], [style*="font-size: .63rem"], [style*="font-size:0.64rem"], [style*="font-size: 0.64rem"], [style*="font-size:.64rem"], [style*="font-size: .64rem"], [style*="font-size:0.65rem"], [style*="font-size: 0.65rem"], [style*="font-size:.65rem"], [style*="font-size: .65rem"], [style*="font-size:0.66rem"], [style*="font-size: 0.66rem"], [style*="font-size:.66rem"], [style*="font-size: .66rem"], [style*="font-size:0.67rem"], [style*="font-size: 0.67rem"], [style*="font-size:.67rem"], [style*="font-size: .67rem"], [style*="font-size:0.68rem"], [style*="font-size: 0.68rem"], [style*="font-size:.68rem"], [style*="font-size: .68rem"]) { font-size: 0.72rem !important; }
 
 /* ── แถบบน: ซ่อนปุ่มที่ย้ายไปอยู่ใน ☰ เมนู (ภาษา ธีม เมนูข้าง หน้าต่างใหม่) ── */
 html[data-device="mobile"] :is(#lang-btn, #theme-btn, #mobile-menu-btn, #win-btn) { display: none !important; }
@@ -193,3 +193,5 @@ html[data-device="mobile"] table.tbl-cards td.lt-prog { flex: 1 1 100%; min-widt
 /* (v1.0.2191) ตารางที่ช่องแรกเป็นแค่ลำดับ (#): บนการ์ดมือถือ ลำดับอยู่หน้าชื่อบรรทัดเดียวกัน ไม่ใช่บรรทัดลอยๆ */
 html[data-device="mobile"] table.tbl-cards.tbl-num1 td:first-child { flex: 0 0 auto; font-size: 0.8rem; }
 html[data-device="mobile"] table.tbl-cards.tbl-num1 td:nth-child(2) { flex: 1 1 0; min-width: 60%; }
+/* (v1.0.2192) ตัวหนังสือเล็กที่มาจาก class (แดชบอร์ด / บอร์ดสถานะ / หัว KPI) ไม่เล็กกว่า ~11.5px บนมือถือ */
+html[data-device="mobile"] :is(.sb-st-m, .dash-stage-a, .kpi-grid.kpi-quiet .kpi-title) { font-size: 0.72rem !important; }
