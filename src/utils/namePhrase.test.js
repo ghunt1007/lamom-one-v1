@@ -73,3 +73,20 @@ describe('v1.0.2087 affordLine', () => {
     expect(affordLine({ price: 800000 }, 0)).toBe('')
   })
 })
+
+import { nameFirstVisitNoDay } from './namePhrase.js'
+describe('v1.0.2089 more name-first phrasing', () => {
+  it('rewrites', () => {
+    expect(namePhraseRewrite('มีลูกค้าใหม่ชื่อ สมชาย 0812345678 สนใจ S07')).toBe('ลีดใหม่ สมชาย 0812345678 สนใจ S07')
+    expect(namePhraseRewrite('โทรหาวิภา')).toBe('หา วิภา')
+    expect(namePhraseRewrite('วิภาขอเวลาคิด 1 สัปดาห์')).toBe('วิภาขอคิดดูก่อน 1 สัปดาห์')
+    expect(namePhraseRewrite('วิภาพรุ่งนี้จะพาแฟนมาดูรถ')).toBe('วิภาจะมาดูรถ พรุ่งนี้')
+    expect(namePhraseRewrite('วิภาจะพาแฟนมาดูรถ')).toBeNull()
+  })
+  it('visit without day → note', () => {
+    expect(nameFirstVisitNoDay('วิภาจะมาดูรถ')).toBe(true)
+    expect(nameFirstVisitNoDay('วิภาจะพาแฟนมาดูรถ')).toBe(true)
+    expect(nameFirstVisitNoDay('ใครจะมาดูรถ')).toBe(false)
+    expect(nameFirstVisitNoDay('วิภาจะมาดูรถพรุ่งนี้')).toBe(false)
+  })
+})
