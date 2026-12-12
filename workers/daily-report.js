@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1265,7 +1265,15 @@ async function handleLineWebhook(request, env, cors) {
             const fl = finAppsSummaryLines(myApps, todayBangkok())
             // (v1.0.2120) ผ่านแล้วยังไม่จอง → ขึ้นก่อน (ดีลที่ใกล้ปิดที่สุด)
             const ok = finApprovedNoBookingLines(finApprovedNoBooking(myApps, { bookings: rows, customers: custs, today: todayBangkok() }))
-            if (ok.length) fl.unshift(...ok, '')
+            if (cmd.ok) {
+              // + ใบจองใน Sheet ที่สถานะผ่านไฟแนนซ์ (รอจอง/รอเบิก)
+              const sb = (rows || []).filter(b => b && !b.deleted && mine(b) && /ผ่านไฟแนนซ์|ไฟแนนซ์อนุมัติ/.test(String(b.status || b.finStatus || '')))
+              const sbLine = sb.length ? `📋 ใบจองสถานะผ่านไฟแนนซ์ ${sb.length} ใบ: ${sb.slice(0, 8).map(b => String(b.custName || '').trim().split(/\s+/)[0] || 'ลูกค้า').join(', ')}${sb.length > 8 ? ' …' : ''}` : ''
+              reply = ok.length ? ok.join('\n') + '\n  💡 กด 📋 ในงานของฉันวันนี้ได้ข้อความแจ้งข่าวดีลูกค้า' : '✅ ตอนนี้ไม่มีลูกค้าที่ไฟแนนซ์ผ่านแล้วแต่ยังไม่ทำใบจองครับ'
+              if (sbLine) reply += '\n\n' + sbLine
+              fl.length = 0
+            }
+            if (ok.length && !cmd.ok) fl.unshift(...ok, '')
             if (fl.length) reply = (/^✅ ไม่มีใบจองที่รอไฟแนนซ์/.test(reply) ? '' : reply + '\n\n') + fl.join('\n')
           } catch {}
           reply = clipLine(reply) + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
@@ -2049,6 +2057,8 @@ export function parseLineCommand(text) {
     const m = t.length <= 40 && z.match(/^(?:ฝ่าย)?(การเงิน|ไฟแนนซ์|บัญชี|สต็อก|สต๊อก|ธุรการ|เตรียมส่งมอบ)(?:ยัง)?ค้าง(?:ผูกรถ|อยู่)?(?:กี่ใบ|กี่คัน|กี่เรื่อง|อะไร(?:บ้าง)?|เท่าไหร่)?(?:ครับ|คะ|ค่ะ)?$/)
     if (m) { const d = deptFromText(m[1]); if (d) return { type: 'command', dept: d } }
     if (/^ใบจอง(?:ไหน|ที่)?(?:ยัง)?ไม่ได้คีย์(?:ระบบ|ดีลเลอร์|DMS)?(?:บ้าง)?$/i.test(z)) return { type: 'command', dept: 'admin' }
+    // (v1.0.2122) "ใครไฟแนนซ์ผ่านแล้วบ้าง" / "ไฟแนนซ์ผ่านแล้วยังไม่จอง" → รายชื่อผ่านแล้วยังไม่ทำใบจอง (เดิมตกไปบันทึกโน้ต)
+    if (isFinOkQuestion(t)) return { type: 'finwait', ok: true }
     // (v1.0.1941) "ใบจองรอไฟแนนซ์ / ใครรอผลไฟแนนซ์" → คิวไฟแนนซ์ (เหมือน "ใครรอไฟแนนซ์" · เดิมไม่มีคำตอบ)
     if (t.length <= 40 && /^(?:มี)?(?:ใบจอง|ใคร|ลูกค้า|คัน)?(?:ไหน|ที่)?(?:ยัง)?(?:รอ|ค้าง)(?:ผล)?ไฟแนน(?:ซ์|ท์)(?:อยู่)?(?:กี่ใบ|กี่คัน|กี่ราย|กี่คน|ใครบ้าง|บ้าง|อะไรบ้าง)?$/.test(z)) return { type: 'finwait' }
     // (v1.0.1980) "ลูกค้าที่จองแต่ยังไม่ส่งมอบ" / "จองแล้วยังไม่ได้รับรถ" → ลูกค้ารอรถ

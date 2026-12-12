@@ -277,3 +277,11 @@ describe('finApprovedNoBooking (v1.0.2120)', () => {
     expect(crmSalesAlerts({ bookings, customers, today }).length).toBe(0)
   })
 })
+
+import { isFinOkQuestion } from './finDocList.js'
+describe('isFinOkQuestion (v1.0.2122)', () => {
+  it('questions yes, name-first results no', () => {
+    for (const q of ['ใครไฟแนนซ์ผ่านแล้วบ้าง', 'ไฟแนนซ์ผ่านแล้วยังไม่จอง', 'ลูกค้าที่ไฟแนนซ์อนุมัติแล้ว', 'ใครผ่านไฟแนนซ์แล้วบ้างครับ', 'ไฟแนนซ์ผ่านแล้วแต่ยังไม่ได้ทำใบจองกี่คน']) expect(isFinOkQuestion(q)).toBe(true)
+    for (const q of ['วิภาไฟแนนซ์ผ่านแล้ว', 'ใครรอไฟแนนซ์', 'ไฟแนนซ์', '']) expect(isFinOkQuestion(q)).toBe(false)
+  })
+})
