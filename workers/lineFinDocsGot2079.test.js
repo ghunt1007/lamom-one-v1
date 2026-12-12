@@ -196,3 +196,25 @@ describe('budget fit (v1.0.2092)', () => {
     expect(r).toMatch(/รุ่นที่เข้างบ|เกินงบ/)
   })
 })
+
+describe('LINE open finance application (v1.0.2098)', () => {
+  const cust = ['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('DEEPAL S07'), occupation: S('พนักงานบริษัทเอกชน') }]
+  it('creates finance_applications with computed numbers', async () => {
+    mock({ customers: [cust], finance_banks: [['B1', { name: S('กสิกรไทย'), rates: { mapValue: { fields: { '72': { doubleValue: 2.5 } } } } }]] })
+    const r = await say('ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 25% 72 งวด')
+    const p = calls.find(c => c.method === 'POST' && c.url.endsWith('/finance_applications'))
+    expect(p.body.fields.customerId.stringValue).toBe('C1')
+    expect(p.body.fields.tenure.integerValue).toBe('72')
+    expect(p.body.fields.bank.stringValue).toBe('กสิกรไทย')
+    expect(p.body.fields.rate.doubleValue).toBe(2.5)
+    expect(p.body.fields.occupation.stringValue).toBe('พนักงานบริษัทเอกชน')
+    expect(r).toContain('เปิดใบยื่นไฟแนนซ์ วิภา ทดสอบ แล้ว')
+    expect(r).toContain('สวัสดีครับคุณวิภา')
+  })
+  it('existing open app → no duplicate', async () => {
+    mock({ customers: [cust], finance_applications: [['F1', { customerId: S('C1'), status: S('submitted'), bank: S('X') }]] })
+    const r = await say('ยื่นไฟแนนซ์ วิภา')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/finance_applications'))).toBe(false)
+    expect(r).toContain('มีใบยื่นไฟแนนซ์อยู่แล้ว')
+  })
+})

@@ -76,6 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
+import { flatMonthly } from '../src/utils/installment.js'
 import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
@@ -94,8 +95,8 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText } from '../src/utils/finDocList.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine } from '../src/utils/payQuestions.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd } from '../src/utils/finDocList.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
@@ -915,6 +916,20 @@ async function handleLineWebhook(request, env, cors) {
             }
           }
         } catch { reply = '⚠️ ดึงข้อมูลโปรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'finapply') {
+      // (v1.0.2098) เปิดใบยื่นไฟแนนซ์ — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'occupation', 'monthlyIncome', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply
+          else reply = await lineFinApply(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
+        } catch { reply = '⚠️ เปิดใบยื่นไฟแนนซ์ไม่สำเร็จ ลองใหม่ หรือเปิดในแอปครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'setocc') {
       // (v1.0.2078) อาชีพ/รายได้ลูกค้า — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
@@ -1918,6 +1933,8 @@ export function parseLineCommand(text) {
   // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
   // (v1.0.2079) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ติ๊กในใบยื่นไฟแนนซ์
   if (!/\n/.test(t)) { const g = parseFinDocsGot(t); if (g) return { type: 'findocsgot', ...g } }
+  // (v1.0.2098) "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" → เปิดใบยื่นไฟแนนซ์ในแอป
+  if (!/\n/.test(t)) { const fa = parseFinApplyCmd(t); if (fa) return { type: 'finapply', ...fa } }
   { const f = parseFinDocsQuestion(t); if (f) return { type: 'findocs', ...f } }
   // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
   if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
@@ -4036,6 +4053,7 @@ export const LINE_HELP_TEXT = [
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · วิภาผ่อนเท่าไหร่ = รุ่นที่ลูกค้าสนใจ · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
   '• เอกสารไฟแนนซ์ เจ้าของกิจการ / เอกสารไฟแนนซ์ วิภา — เอกสารที่ลูกค้าต้องเตรียม + ข้อความส่งลูกค้า',
+  '• ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด — เปิดใบยื่นไฟแนนซ์ (รุ่นที่สนใจ + ค่างวด) + รายการเอกสาร',
   '• วิภาได้บัตรประชาชน ทะเบียนบ้านแล้ว / เอกสารวิภาครบแล้ว / วิภาขาดเอกสารอะไร — ติ๊กเอกสารในใบยื่นไฟแนนซ์ + ข้อความตามที่ยังขาด',
   '• วิภามีรถเทิร์น ซิตี้ 2018 ไมล์ 8 หมื่น — เปิดรายการประเมินรถเทิร์น · วิภาขอใบเสนอราคา S07 / วิภาขอทดลองขับพรุ่งนี้ 10 โมง / วิภาเปลี่ยนเบอร์ 081… ก็ได้',
   '• วิภาอยากได้สีขาว / วิภางบ 8 แสน / วิภาสนใจ S07 สีขาว — บันทึกสี/งบลูกค้า (รถสีนั้นเข้า ลูกค้าขึ้นก่อน)',
@@ -4337,6 +4355,48 @@ export async function lineSetInterest(env, accessToken, c, model, staff) {
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+}
+
+// (v1.0.2098) เปิดใบยื่นไฟแนนซ์จาก LINE — รุ่นที่ลูกค้าสนใจ + ราคาแคตตาล็อก + ดาวน์/งวด (ไม่ระบุ = 20% 60 งวด) + เรทของไฟแนนซ์ที่บอก (ไม่มี = ต่ำสุด/ค่าเริ่มต้น)
+// มีใบที่ยังไม่จบอยู่แล้ว = ไม่เปิดซ้ำ บอกสถานะ/เอกสารแทน · ตามด้วยรายการเอกสารตามอาชีพ + ข้อความขอเอกสารส่งลูกค้า
+export async function lineFinApply(env, accessToken, c, cmd, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const [apps, banks, catalog] = await Promise.all([
+    runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => (r || []).filter(b => b && !b.deleted)).catch(() => []),
+    lineCatalog(env, accessToken).catch(() => []),
+  ])
+  const open = pickFinApp(apps || [], c)
+  if (open) return `ℹ️ ${name} มีใบยื่นไฟแนนซ์อยู่แล้ว${open.bank ? ` (${open.bank})` : ''} · สถานะ ${({ draft: 'ร่าง', submitted: 'ส่งแล้ว', pending: 'รออนุมัติ', approved: 'อนุมัติ' })[open.status] || open.status || '-'}\n💡 ดูเอกสาร: "${first}ขาดเอกสารอะไร" · ผลออกแล้ว: "${first}ไฟแนนซ์ผ่านแล้ว"` + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
+  const model = String(c.interestedModel || '').trim()
+  if (!model) return `🤔 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: "${first}สนใจ S07" แล้วพิมพ์ "ยื่นไฟแนนซ์ ${first}" อีกครั้ง`
+  const downPct = cmd.downPct != null ? cmd.downPct : 20, months = cmd.months || 60
+  const spec0 = parsePaySpec(`ผ่อน ${model} ดาวน์ ${downPct}% ${months} งวด`, catalog)
+  if (!spec0) return `🤔 ไม่พบราคารุ่น "${model}" ในแคตตาล็อก — เปิดใบในแอปแทน` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
+  const nk = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const bankRow = cmd.bank ? (banks || []).find(b => nk(b.name) && (nk(b.name).includes(nk(cmd.bank)) || nk(cmd.bank).includes(nk(b.name)))) : null
+  const rate = Number(bankRow?.rates?.[months]) > 0 ? Number(bankRow.rates[months]) : specRate(withRealRates(spec0, banks), months)
+  const price = spec0.price
+  const d = flatMonthly(price, downPct, months, rate)
+  const occ = c.occupation || ''
+  const today = todayBangkok(), now = new Date().toISOString()
+  const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
+  const fields = {
+    custName: s(name), phone: s(c.phone || ''), vehicle: s(spec0.car ? spec0.car.replace(' (รุ่นเริ่มต้น)', '') : model), vehiclePrice: n(price), downPayment: n(d.down), loanAmount: n(d.loan), tenure: n(months),
+    bank: s(bankRow?.name || cmd.bank || ''), monthlyPayment: n(d.monthly), rate: { doubleValue: rate }, occupation: occ ? s(occ) : { nullValue: null },
+    status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: [] } },
+    bookingId: { nullValue: null }, customerId: s(c.id), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now }, via: s('line'),
+  }
+  const res = await fetch(`${base}/finance_applications`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ เปิดใบยื่นไฟแนนซ์ไม่สำเร็จ ลองใหม่ หรือเปิดในแอปครับ'
+  const fmt = x => Number(x).toLocaleString('en-US')
+  const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ดอก ${rate}% → ${fmt(d.monthly)}/เดือน${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
+  const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome)
+  if (aff) lines.push(aff)
+  lines.push('', `📄 เอกสาร${occ ? ` (${occ})` : ' (ยังไม่ระบุอาชีพ — บอกได้: "' + first + 'เป็นพนักงานบริษัท")'}: ${docsFor(occ).join(' · ')}`, `💡 ได้เอกสารแล้วพิมพ์: "${first}ได้บัตรประชาชนแล้ว" · ผลออก: "${first}ไฟแนนซ์ผ่านแล้ว"`)
+  return lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์') + `${MSG_SPLIT}💬 ข้อความขอเอกสาร (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(occ, name)}`
 }
 
 // (v1.0.2079) เอกสารไฟแนนซ์ของลูกค้าคนนี้: ติ๊กที่ได้แล้วในใบยื่นไฟแนนซ์ (finance_applications.documents) / บอกว่ายังขาดอะไร
