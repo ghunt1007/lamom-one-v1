@@ -340,3 +340,22 @@ export function finCardBadge(app, today = '') {
   }
   return null
 }
+
+// (v1.0.2118) LINE "ไฟแนนซ์" / "ใครยื่นไฟแนนซ์บ้าง" → ต่อท้ายด้วยใบยื่นไฟแนนซ์ในแอป (ที่ยังเปิด นานสุดก่อน + ผลล่าสุด 30 วัน)
+export function finAppsSummaryLines(apps = [], today = '', max = 8) {
+  const live = (apps || []).filter(a => a && !a.deleted && a.status !== 'cancelled')
+  if (!live.length) return []
+  const n0 = Date.parse(String(today).slice(0, 10))
+  const recent = d => { const t = Date.parse(String(d || '').slice(0, 10)); return Number.isFinite(t) && Number.isFinite(n0) && n0 - t <= 30 * 86400000 }
+  const open = live.filter(a => ['draft', 'submitted', 'pending'].includes(a.status))
+  const ok = live.filter(a => a.status === 'approved' && recent(a.approvedDate || a.submittedDate)).length
+  const no = live.filter(a => a.status === 'rejected' && recent(a.rejectedDate || a.submittedDate)).length
+  const draft = open.filter(a => a.status === 'draft').length
+  if (!open.length && !ok && !no) return []
+  const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  const head = `📋 ใบยื่นไฟแนนซ์ในแอป: ${[draft && `ร่าง ${draft}`, open.length - draft && `รอผล ${open.length - draft}`, ok && `ผ่าน ${ok}`, no && `ไม่ผ่าน ${no}`].filter(Boolean).join(' · ')}${ok || no ? ' (ผล 30 วัน)' : ''}`
+  const rows = open.map(a => ({ a, w: finWaitDays(a, today), pg: docsProgress(a.documents, a.occupation) }))
+    .sort((x, y) => (y.w ?? -1) - (x.w ?? -1)).slice(0, max)
+    .map(({ a, w, pg }) => `  • ${first(a.custName)}${a.bank ? ' · ' + a.bank : ''} · ${a.status === 'draft' ? 'ร่าง' : `รอผล${w != null ? ` ${w} วัน` : ''}`}${pg.missing.length ? ` · ขาดเอกสาร ${pg.missing.length}` : ''}`)
+  return [head, ...rows, ...(open.length > max ? [`  …อีก ${open.length - max} ใบ`] : [])]
+}

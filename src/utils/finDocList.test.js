@@ -224,3 +224,17 @@ describe('finCardBadge (v1.0.2116)', () => {
     expect(finCardBadge({ status: 'submitted', occupation: 'พนักงานบริษัทเอกชน', documents: all, submittedDate: '2026-12-01' }, '2026-12-12')).toMatchObject({ text: '🏦 รอผล 11 วัน', color: 'danger' })
   })
 })
+
+import { finAppsSummaryLines } from './finDocList.js'
+describe('finAppsSummaryLines (v1.0.2118)', () => {
+  it('summarises', () => {
+    const l = finAppsSummaryLines([
+      { custName: 'วิภา', status: 'submitted', bank: 'ttb', submittedDate: '2026-12-01', occupation: 'พนักงานบริษัทเอกชน', documents: [] },
+      { custName: 'มานี', status: 'approved', approvedDate: '2026-12-10' },
+      { custName: 'เก่า', status: 'approved', approvedDate: '2026-01-01' },
+    ], '2026-12-12')
+    expect(l[0]).toBe('📋 ใบยื่นไฟแนนซ์ในแอป: รอผล 1 · ผ่าน 1 (ผล 30 วัน)')
+    expect(l[1]).toBe('  • วิภา · ttb · รอผล 11 วัน · ขาดเอกสาร 4')
+    expect(finAppsSummaryLines([], '2026-12-12')).toEqual([])
+  })
+})

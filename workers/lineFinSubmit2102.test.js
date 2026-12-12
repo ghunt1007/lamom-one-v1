@@ -111,3 +111,12 @@ describe('docs complete → next-step hint (v1.0.2108)', () => {
     expect(r).toContain('วิภาส่งไฟแนนซ์แล้ว')
   })
 })
+
+describe('LINE ไฟแนนซ์ includes in-app applications (v1.0.2118)', () => {
+  it('owner sees summary', async () => {
+    mock({ bookings: [], finance_applications: [['F1', { customerId: S('C1'), custName: S('วิภา ทดสอบ'), status: S('submitted'), bank: S('ttb'), submittedDate: S('2026-12-01'), documents: A([]) }], ['F2', { custName: S('มานี'), status: S('draft') }]] })
+    const r = await say('ใครยื่นไฟแนนซ์บ้าง')
+    expect(r).toContain('📋 ใบยื่นไฟแนนซ์ในแอป: ร่าง 1 · รอผล 1')
+    expect(r).toContain('• วิภา · ttb · รอผล')
+  })
+})
