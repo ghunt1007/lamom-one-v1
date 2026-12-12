@@ -146,7 +146,17 @@ export async function loadBookingListCommands(q, customersPromise) {
     if (!spec.sellerName) return null
   }
   const res = bq.bookingTargets({ customers, bookings, today: todayBangkok(), spec })
-  return { cmds: bq.bookingListCommands(res.list), intro: bq.bookingListIntro(spec, res) }
+  let intro = bq.bookingListIntro(spec, res)
+  // (v1.0.2122) "ใครไฟแนนซ์ผ่านแล้ว" — + ใบยื่นไฟแนนซ์ในแอปที่ผ่านแล้วแต่ยังไม่มีใบจอง
+  if ((spec.statuses || []).some(x => /ผ่านไฟแนนซ์/.test(x))) {
+    try {
+      const [fd, { listDocs }] = await Promise.all([import('./finDocList.js'), import('../core/db.js')])
+      const apps = (await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])).filter(a => (customers || []).some(c => fd.pickFinApp([a], c, { withRejected: true })))
+      const ok = fd.finApprovedNoBookingLines(fd.finApprovedNoBooking(apps, { bookings, customers, today: todayBangkok() }), 10)
+      if (ok.length) intro = `${intro}\n\n${ok.join('\n')}`
+    } catch {}
+  }
+  return { cmds: bq.bookingListCommands(res.list), intro }
 }
 
 // (v1.0.1597) ใบจองล่าสุด 500 ใบ (ใช้ดูว่าร้านใช้ช่องไหนใน Sheet) — แคช 5 นาที ไม่ให้ถามลูกค้าทีละคนแล้วอ่าน 500 ใบทุกครั้ง
@@ -1023,6 +1033,15 @@ export async function loadPromoAnswer(q) {
 // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ปุ่มคัดลอกส่งลูกค้า
 export async function loadFinDocsAnswer(q, customersPromise) {
   const fd = await import('./finDocList.js')
+  // (v1.0.2122) "ใครไฟแนนซ์ผ่านแล้วบ้าง" → ผ่านแล้วยังไม่ทำใบจอง (เฉพาะลูกค้าที่ผู้ถามเห็น)
+  if (fd.isFinOkQuestion(q)) {
+    const [{ listDocs, listAllDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
+    const f = companyScopeFilters()
+    const [apps, bookings, customers] = await Promise.all([listDocs('finance_applications', f, 'submittedDate', 'desc', 1000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), (customersPromise || visibleCustomersForCommands()).catch(() => [])])
+    const mineApps = (apps || []).filter(a => (customers || []).some(c => fd.pickFinApp([a], c, { withRejected: true })))
+    const ok = fd.finApprovedNoBookingLines(fd.finApprovedNoBooking(mineApps, { bookings, customers, today: todayBangkok() }), 10)
+    return { text: ok.length ? ok.join('\n') : '✅ ตอนนี้ไม่มีลูกค้าที่ไฟแนนซ์ผ่านแล้วแต่ยังไม่ทำใบจองครับ', go: { path: '/crm/my-day', label: '📋 เปิดงานของฉันวันนี้' } }
+  }
   // (v1.0.2081) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ใบยื่นไฟแนนซ์ของลูกค้าคนนั้น (เหมือน LINE)
   const got = fd.parseFinDocsGot(q)
   if (got) {
