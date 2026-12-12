@@ -147,6 +147,9 @@ export default async function MyDayPage(container) {
   }
 
   const expanded = new Set() // หมวดที่กด "ดูอีก" แล้ว — คงเปิดไว้หลังกดปุ่มอื่นที่ทำให้หน้าวาดใหม่
+  // (v1.0.2147) มือถือ: หน้านี้ยาวเกือบ 6,000px → หมวดที่ 3 เป็นต้นไปพับเหลือแค่หัว (ชื่อ + จำนวน) แตะหัวเพื่อเปิด
+  const secOpen = new Set(), secShut = new Set()
+  const isPhone = () => document.documentElement.dataset.device === 'mobile'
   let jumps = [] // หมวดที่มีงาน → แถบปุ่มกระโดดไปหมวดนั้น (หน้ายาวมากบนมือถือ)
   let cleared = [] // หัวข้อที่ไม่มีงานค้าง — ย่อรวมไว้บรรทัดเดียวท้ายหน้าแทนการ์ดว่างๆ ยาวทั้งหน้า
   function section(icon, title, hint, items, row, color = 'primary') {
@@ -154,9 +157,10 @@ export default async function MyDayPage(container) {
     // หน้ายาวเกินไปบนมือถือ — แต่ละหมวดโชว์ 5 รายการแรก (เรียงด่วนสุดก่อนแล้ว) กดดูที่เหลือได้
     const open = expanded.has(title) || items.length <= SECTION_PREVIEW + 1
     const id = `md-sec-${jumps.length}`
-    jumps.push({ id, label: `${icon} ${JUMP_LABEL[icon] || title}`, n: items.length, color })
-    return `<div class="card md-sec" id="${id}" style="padding:0;margin-bottom:14px;overflow:hidden">
-      <div style="padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)">
+    const shut = isPhone() && !secOpen.has(title) && (jumps.length >= 2 || secShut.has(title))
+    jumps.push({ id, label: `${icon} ${JUMP_LABEL[icon] || title}`, n: items.length, color, title })
+    return `<div class="card md-sec${shut ? ' md-shut' : ''}" id="${id}" data-title="${escHtml(title)}" style="padding:0;margin-bottom:14px;overflow:hidden">
+      <div class="md-sec-h" style="padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)">
         <span style="font-size:1.1rem">${icon}</span><b>${title}</b>
         <span class="badge badge-${items.length ? color : 'secondary'}">${items.length}</span>
         <span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted);min-width:0;text-align:right;overflow-wrap:anywhere">${hint}</span>
@@ -619,11 +623,20 @@ export default async function MyDayPage(container) {
       jumpEl.innerHTML = jumps.map(j => `<button type="button" class="btn btn-secondary btn-xs" data-jump="${j.id}" style="border-radius:999px;flex-shrink:0">${escHtml(j.label)} <b style="color:var(--${j.color})">${j.n}</b></button>`).join('')
       jumpEl.addEventListener('click', e => {
         const b = e.target.closest('[data-jump]')
-        if (b) container.querySelector('#' + b.dataset.jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        const sec = b && container.querySelector('#' + b.dataset.jump)
+        if (sec?.classList.contains('md-shut')) { sec.classList.remove('md-shut'); secOpen.add(sec.dataset.title); secShut.delete(sec.dataset.title) }
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
     }
     const $$ = sel => container.querySelectorAll(sel)
     container.querySelector('#md-seller')?.addEventListener('change', e => { seller = e.target.value; render() })
+    // มือถือ: แตะหัวหมวดเพื่อพับ/เปิด (จำไว้ตอนหน้าวาดใหม่)
+    if (isPhone()) $$('.md-sec-h').forEach(h => h.addEventListener('click', e => {
+      if (e.target.closest('a,button,select,input')) return
+      const sec = h.parentElement, t = sec.dataset.title
+      const shut = sec.classList.toggle('md-shut')
+      if (shut) { secOpen.delete(t); secShut.add(t) } else { secOpen.add(t); secShut.delete(t) }
+    }))
     $$('.md-more').forEach(b => b.addEventListener('click', () => { expanded.add(b.dataset.key); const y = window.scrollY; render(); window.scrollTo(0, y) }))
     container.querySelector('#md-programs')?.addEventListener('click', () => navigate('/crm/programs'))
     container.querySelectorAll('.md-ccq').forEach(b => b.addEventListener('click', () => navigate('/crm/command?dept=' + b.dataset.dept)))
