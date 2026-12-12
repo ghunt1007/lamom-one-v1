@@ -192,3 +192,32 @@ export function finDocsPending(apps) {
     .map(a => ({ a, pg: docsProgress(a.documents, a.occupation) }))
     .filter(x => x.pg.missing.length)
 }
+
+// (v1.0.2081) LAMI ในแอป: ติ๊ก/ดูเอกสารของลูกค้าคนนี้ — save(id, data) เขียนจริง (แยกไว้ให้ทดสอบได้)
+export async function finDocsGotApply({ got, c, apps, save }) {
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || got.q
+  const first = String(name).split(/\s+/)[0]
+  const app = pickFinApp(apps, c)
+  if (!app) return { text: `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name}\n💡 เปิดได้ที่ใบจอง → 🏦 ยื่นไฟแนนซ์ หรือหน้า ยื่นไฟแนนซ์ → + ยื่นใหม่ แล้วพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง` }
+  const occ = app.occupation || c.occupation || ''
+  const need = docsFor(occ)
+  let docs = Array.isArray(app.documents) ? app.documents.slice() : []
+  let added = []
+  if (got.all) added = need.filter(d => !docs.includes(d))
+  else if (got.said) {
+    const hit = matchDocNames(got.said, need)
+    if (!hit.length) return { text: `🤔 ไม่แน่ใจว่า "${got.said}" คือเอกสารไหนของ ${name}\nรายการ: ${need.join(' · ')}` }
+    added = hit.filter(d => !docs.includes(d))
+  }
+  const data = {}
+  if (added.length) { docs = [...docs, ...added]; data.documents = docs }
+  if (!app.occupation && c.occupation) data.occupation = c.occupation
+  if (Object.keys(data).length) await save(app.id, data)
+  const pg = docsProgress(docs, occ)
+  const lines = []
+  if (added.length) lines.push(`✅ ติ๊กเอกสาร ${name}: ${added.join(' · ')}`)
+  else if (!got.ask) lines.push(`ℹ️ ${name}: ติ๊กไว้ครบตามที่บอกอยู่แล้ว`)
+  lines.push(`📄 ${name}${app.bank ? ` (${app.bank})` : ''} · เอกสาร ${pg.have.length}/${pg.need.length}${occ ? ` · ${occ}` : ' · ยังไม่ระบุอาชีพ'}`)
+  lines.push(pg.missing.length ? 'ยังขาด: ' + pg.missing.join(' · ') : '🎉 เอกสารครบแล้ว — ส่งไฟแนนซ์ได้เลย')
+  return { text: lines.join('\n'), copy: pg.missing.length ? finDocsMissingText(pg.missing, name) : '', appId: app.id, saved: data }
+}

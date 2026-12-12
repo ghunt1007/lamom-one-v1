@@ -995,8 +995,24 @@ export async function loadPromoAnswer(q) {
 }
 
 // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ปุ่มคัดลอกส่งลูกค้า
-export async function loadFinDocsAnswer(q) {
+export async function loadFinDocsAnswer(q, customersPromise) {
   const fd = await import('./finDocList.js')
+  // (v1.0.2081) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ใบยื่นไฟแนนซ์ของลูกค้าคนนั้น (เหมือน LINE)
+  const got = fd.parseFinDocsGot(q)
+  if (got) {
+    const { matchCustomers, customerFullName } = await import('./customerPick.js')
+    const customers = await (customersPromise || visibleCustomersForCommands()).catch(() => [])
+    const hits = matchCustomers(customers, got.q, 5)
+    if (!hits.length) return null
+    if (hits.length > 1 && customerFullName(hits[0]).split(/\s+/)[0] === customerFullName(hits[1]).split(/\s+/)[0]) {
+      return { text: `👥 มีลูกค้าชื่อ "${got.q}" หลายคน: ${hits.map(customerFullName).join(' · ')}\nพิมพ์ชื่อเต็มอีกครั้ง เช่น "${customerFullName(hits[0])} ขาดเอกสารอะไร"` }
+    }
+    const c = hits[0]
+    const [{ listDocs, updateDocData }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
+    const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => [])
+    const res = await fd.finDocsGotApply({ got, c, apps, save: (id, data) => updateDocData('finance_applications', id, data) })
+    return { text: res.text, copy: res.copy || undefined, go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
+  }
   const spec = fd.parseFinDocsQuestion(q)
   if (!spec) return null
   const next = spec.occupation ? [] : ['เอกสารไฟแนนซ์ พนักงานบริษัท', 'เอกสารไฟแนนซ์ เจ้าของกิจการ', 'เอกสารไฟแนนซ์ ฟรีแลนซ์']

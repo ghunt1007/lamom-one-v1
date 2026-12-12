@@ -115,3 +115,26 @@ describe('v1.0.2079 parseFinDocsGot', () => {
     expect(finDocsPending([{ status: 'submitted', documents: ['บัตรประชาชน'] }, { status: 'approved', documents: [] }])).toHaveLength(1)
   })
 })
+
+import { finDocsGotApply } from './finDocList.js'
+describe('v1.0.2081 finDocsGotApply (LAMI)', () => {
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', occupation: 'พนักงานบริษัทเอกชน' }
+  const apps = [{ id: 'F1', customerId: 'C1', status: 'submitted', documents: ['บัตรประชาชน'], submittedDate: '2026-12-10' }]
+  it('ticks said docs + fills occupation from customer', async () => {
+    const saves = []
+    const r = await finDocsGotApply({ got: { q: 'วิภา', said: 'ทะเบียนบ้าน สเตท' }, c, apps, save: async (id, d) => saves.push([id, d]) })
+    expect(saves[0][0]).toBe('F1')
+    expect(saves[0][1].documents).toEqual(['บัตรประชาชน', 'ทะเบียนบ้าน', 'Statement บัญชีเงินเดือน 3-6 เดือน'])
+    expect(saves[0][1].occupation).toBe('พนักงานบริษัทเอกชน')
+    expect(r.text).toContain('เอกสาร 3/4')
+    expect(r.copy).toContain('ยังขาดเอกสารอีก 1 อย่าง')
+  })
+  it('ask → no doc write besides occupation; none app → hint', async () => {
+    const saves = []
+    const r = await finDocsGotApply({ got: { q: 'วิภา', ask: true }, c: { ...c, occupation: '' }, apps, save: async (id, d) => saves.push(d) })
+    expect(saves).toEqual([])
+    expect(r.text).toContain('ยังไม่ระบุอาชีพ')
+    const r2 = await finDocsGotApply({ got: { q: 'วิภา', ask: true }, c, apps: [], save: async () => {} })
+    expect(r2.text).toContain('ยังไม่มีใบยื่นไฟแนนซ์')
+  })
+})
