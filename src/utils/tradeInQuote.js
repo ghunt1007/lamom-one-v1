@@ -24,3 +24,19 @@ export function tradeInLine(rows = [], c = {}) {
   const baht = v => '฿' + Math.round(v).toLocaleString('en-US')
   return `🔄 รถเทิร์น${car ? ' ' + car : ''} · ${TI_ST[t.status] || t.status || ''}${offer ? ` · เสนอ ${baht(offer)}${loan ? ` (สุทธิ ${baht(Math.max(offer - loan, 0))})` : ''}` : ''}`
 }
+
+// (v1.0.2114) รถเทิร์นที่ยังไม่ได้เสนอราคา (รอประเมิน) เกิน N วัน — 09:00 + งานของฉันวันนี้ · นานสุดก่อน
+export function tradeInsWaiting(rows = [], today = '', minDays = 2) {
+  const n0 = Date.parse(String(today).slice(0, 10))
+  return (rows || []).filter(t => t && !t.deleted && t.status === 'appraisal' && !(Number(t.offerPrice) > 0))
+    .map(t => { const d = Date.parse(String(t.date || '').slice(0, 10)); return { t, days: Number.isFinite(d) && Number.isFinite(n0) ? Math.round((n0 - d) / 86400000) : null } })
+    .filter(x => x.days != null && x.days >= minDays).sort((a, b) => b.days - a.days)
+}
+export function tradeInMorningLines(rows = [], today = '', max = 6) {
+  const list = tradeInsWaiting(rows, today)
+  if (!list.length) return []
+  const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  const car = t => String(t.oldCar || '').replace(/^—$/, '').trim()
+  return [`🔄 รถเทิร์นยังไม่ได้ให้ราคา ${list.length} ราย — ขอรูปรถ/ประเมินให้ลูกค้า`, ...list.slice(0, max).map(({ t, days }) => `  • ${first(t.customer)}${car(t) ? ` (${car(t)})` : ''} · ${days} วัน`),
+    ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ได้ราคาแล้วพิมพ์: "รถเทิร์น${first(list[0].t.customer)} 3 แสน"`]
+}

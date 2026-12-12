@@ -42,6 +42,7 @@ import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
 import { finDocsPending, finDocsMissingText, pickFinApp } from '../../utils/finDocList.js'
+import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
@@ -50,7 +51,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '🗂': 'เอกสารไฟแนนซ์', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
+const JUMP_LABEL = { '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -68,6 +69,7 @@ export default async function MyDayPage(container) {
   let programs = []
   let events = []
   let quotes = []
+  let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
   let myReqData = {}
@@ -110,6 +112,7 @@ export default async function MyDayPage(container) {
     try { quotes = (await listDocs('quotations', f, 'createdDate', 'desc', 500)).filter(q => !q.deleted) } catch { quotes = [] }
     try { readyCars = await listDocs('vehicles', f, 'arrivedAt', 'desc', 1000) } catch { readyCars = null }
     try { finApps = (await listDocs('finance_applications', f, 'submittedDate', 'desc', 300)).filter(x => !x.deleted) } catch { finApps = [] }
+    try { tradeIns = (await listDocs('trade_ins', f, 'date', 'desc', 300)).filter(x => !x.deleted) } catch { tradeIns = [] }
     try { staff = staffChoices(await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000)) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
@@ -515,6 +518,16 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">ขาด ${x.pg.missing.length}/${x.pg.need.length}</span>`,
           `${escHtml(x.pg.missing.slice(0, 3).join(' · '))}${x.pg.missing.length > 3 ? ' …' : ''}${x.a.bank ? ' · ' + escHtml(x.a.bank) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-secondary btn-xs md-fdmsg" data-id="${escHtml(x.a.id)}">📋 ข้อความ</button><button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'warning') : '' })()}
+        ${(() => {
+          // (v1.0.2114) รถเทิร์นที่รอประเมินเกิน 2 วัน (ยังไม่ได้ให้ราคา) — ผู้ดูแลจากลูกค้าที่ผูก
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const nm = v => String(v || '').replace(/\s+/g, '')
+          const ownerOf = t => (t.customerId && byId.get(t.customerId)) || (data.customers || []).find(c => nm([c.firstName, c.lastName].filter(Boolean).join(' ')) === nm(t.customer)) || null
+          const tw = tradeInsWaiting(tradeIns, today).map(x => ({ ...x, c: ownerOf(x.t) })).filter(x => mine(x.c?.assignedTo || '', x.c || {}))
+          return tw.length ? section('🚘', 'รถเทิร์นยังไม่ได้ให้ราคา', 'ขอรูปรถจากลูกค้า แล้วกด 🤖 ประเมินจากรูปในหน้ารถเทิร์น · ได้ราคาแล้วพิมพ์ LINE "รถเทิร์น+ชื่อ 3 แสน"', tw, x => line(
+            `${escHtml(x.t.customer || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">รอ ${x.days} วัน</span>`,
+            `${escHtml(String(x.t.oldCar || '').replace(/^—$/, '') || 'ยังไม่ระบุรุ่น')}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+            `${callBtn(x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-tiopen">🚘 เปิด</button>`), 'warning') : '' })()}
         ${(() => { const dq = approvedNoQuote((myReqData.discount || []).filter(n => mine(n.sales, n)), quotes, today); return dq.length ? section('💰', 'ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา', 'ส่งราคาที่อนุมัติให้ลูกค้าเร็ว ก่อนลูกค้าไปเทียบที่อื่น', dq, x => line(
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
@@ -636,6 +649,7 @@ export default async function MyDayPage(container) {
     }))
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
+    $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-call').forEach(a => a.addEventListener('click', () => {
