@@ -27,12 +27,14 @@ export const PAGE_COLLECTIONS = {
   "complaints",
   "customer_notes",
   "customers",
+  "finance_applications",
   "followups",
   "job_cards",
   "pdi",
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "trade_ins",
   "vehicles"
  ],
  "/crm/pipeline": [
@@ -59,12 +61,14 @@ export const PAGE_COLLECTIONS = {
   "complaints",
   "customer_notes",
   "customers",
+  "finance_applications",
   "followups",
   "job_cards",
   "pdi",
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "trade_ins",
   "vehicles"
  ],
  "/crm/bookings": [
