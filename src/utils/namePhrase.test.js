@@ -136,3 +136,14 @@ describe('parseTradeInPrice (v1.0.2111)', () => {
     expect(parseTradeInPrice('รถวิภา 3 แสน')).toBe(null)
   })
 })
+
+import { parseTradeInResult } from './namePhrase.js'
+describe('parseTradeInResult (v1.0.2115)', () => {
+  it('parses', () => {
+    expect(parseTradeInResult('วิภาตกลงราคาเทิร์น')).toEqual({ q: 'วิภา', result: 'accepted' })
+    expect(parseTradeInResult('เทิร์นวิภาไม่เอา')).toEqual({ q: 'วิภา', result: 'declined' })
+    expect(parseTradeInResult('วิภาไม่เทิร์นแล้ว ขายเอง')).toEqual({ q: 'วิภา', result: 'declined' })
+    expect(parseTradeInResult('วิภาตกลงแล้ว')).toBe(null)
+    expect(parseTradeInResult('วิภาตกลงเทิร์นไหม')).toBe(null)
+  })
+})
