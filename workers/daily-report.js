@@ -78,7 +78,7 @@ import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
 import { tradeInForCustomer } from '../src/utils/tradeInQuote.js'
 import { flatMonthly } from '../src/utils/installment.js'
-import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
+import { namePhraseRewrite, parseTradeInCmd, parseTradeInPrice, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest, parsePrefCmd } from './interestCmd.js'
@@ -880,6 +880,20 @@ async function handleLineWebhook(request, env, cors) {
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 มีรถเทิร์น ซิตี้ 2018"')
           else reply = await lineTradeInAdd(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'tradeinprice') {
+      // (v1.0.2111) ราคารับเทิร์น — สิทธิ์เดียวกับ "โทรแล้ว"
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply
+          else reply = await lineTradeInPrice(env, accessToken, t.customer, cmd, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'setpref') {
@@ -1927,6 +1941,8 @@ export function parseLineCommand(text) {
   // (v1.0.2083) ขึ้นต้นด้วยชื่อลูกค้า: "วิภาขอใบเสนอราคา S07" / "วิภาขอทดลองขับพรุ่งนี้ 10 โมง" / "วิภาเปลี่ยนเบอร์ 081…" → รูปคำสั่งเดิม
   if (!/\n/.test(t)) { const nr = namePhraseRewrite(t); if (nr) { const c = parseLineCommand(nr); if (c && c.type !== 'none') return c } }
   // (v1.0.2083) "วิภามีรถเทิร์น ฮอนด้า ซิตี้ 2018" → เปิดรายการประเมินรถเทิร์น (เดิมไปเป็นรายการรถเทิร์นทั้งร้าน)
+  // (v1.0.2111) "รถเทิร์นวิภา 3 แสน" / "ประเมินรถวิภา 320000" → ราคารับเทิร์น (หักในใบเสนออัตโนมัติ)
+  if (!/\n/.test(t)) { const tp = parseTradeInPrice(t); if (tp) return { type: 'tradeinprice', ...tp } }
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
   // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
   if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
@@ -4073,6 +4089,7 @@ export const LINE_HELP_TEXT = [
   '• ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด — เปิดใบยื่นไฟแนนซ์ (รุ่นที่สนใจ + ค่างวด) + รายการเอกสาร',
   '• วิภาได้บัตรประชาชน ทะเบียนบ้านแล้ว / เอกสารวิภาครบแล้ว / วิภาขาดเอกสารอะไร — ติ๊กเอกสารในใบยื่นไฟแนนซ์ + ข้อความตามที่ยังขาด',
   '• วิภามีรถเทิร์น ซิตี้ 2018 ไมล์ 8 หมื่น — เปิดรายการประเมินรถเทิร์น · วิภาขอใบเสนอราคา S07 / วิภาขอทดลองขับพรุ่งนี้ 10 โมง / วิภาเปลี่ยนเบอร์ 081… ก็ได้',
+  '• รถเทิร์นวิภา 3 แสน (ค้างไฟแนนซ์ 5 หมื่น) — บันทึกราคารับเทิร์น ใบเสนอราคาหักให้เอง',
   '• วิภาอยากได้สีขาว / วิภางบ 8 แสน / วิภาสนใจ S07 สีขาว — บันทึกสี/งบลูกค้า (รถสีนั้นเข้า ลูกค้าขึ้นก่อน)',
   '• ส่งโปรให้วิภา — โปรของรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้าพร้อมส่ง',
   '• วิภาเป็นเจ้าของกิจการ / วิภาทำงานบริษัท เงินเดือน 30000 — บันทึกอาชีพ/รายได้ลูกค้า',
@@ -4464,6 +4481,37 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
 }
 
 // (v1.0.2083) รถเทิร์น: ลูกค้าคนนี้มีรายการที่ยังประเมินอยู่แล้ว = เติมรุ่น/ปี/ไมล์ที่บอกเพิ่ม · ไม่มี = เปิดรายการใหม่ (รอประเมิน) + โน้ต
+// (v1.0.2111) ราคารับเทิร์นของลูกค้า → รายการรถเทิร์นที่ยังเปิด (ไม่ปฏิเสธ/ไม่ขายต่อ) = เสนอราคาแล้ว · ไม่มีรายการ → เปิดใหม่
+export async function lineTradeInPrice(env, accessToken, c, cmd, staff) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+  const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const now = new Date().toISOString(), today = todayBangkok()
+  const rows = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'status', 'offerPrice', 'outstandingLoan', 'date', 'deleted']).catch(() => [])
+  const nm = x => String(x || '').replace(/\s+/g, '')
+  const open = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold', 'received'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  let ok
+  if (open) {
+    const f = { offerPrice: n(cmd.offer), status: s(open.status === 'accepted' ? 'accepted' : 'offered'), updatedAt: { timestampValue: now }, ...(cmd.loan != null ? { outstandingLoan: n(cmd.loan) } : {}), ...(open.customerId ? {} : { customerId: s(c.id) }) }
+    const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
+    ok = (await fetch(`${base}/trade_ins/${encodeURIComponent(open.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
+  } else {
+    ok = (await fetch(`${base}/trade_ins`, { method: 'POST', headers: H, body: JSON.stringify({ fields: {
+      customer: s(name), customerId: s(c.id), oldCar: s('—'), plate: s('—'), mileage: n(0), grade: s('-'), marketPrice: n(0), offerPrice: n(cmd.offer), outstandingLoan: n(cmd.loan || 0),
+      accidentHistory: { booleanValue: false }, status: s('offered'), newCar: s(c.interestedModel || '—'), date: s(today), createdBy: s(staff), via: s('line'), createdAt: { timestampValue: now },
+      companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null))?.ok
+  }
+  if (!ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const loan = cmd.loan != null ? cmd.loan : Number(open?.outstandingLoan) || 0
+  const fmt = v => '฿' + Math.round(v).toLocaleString('en-US')
+  const car = open && open.oldCar && open.oldCar !== '—' ? ` (${open.oldCar})` : ''
+  return [`🔄 บันทึกราคารับเทิร์นของ ${name}${car}: ${fmt(cmd.offer)}${loan ? ` − ค้างไฟแนนซ์ ${fmt(loan)} = สุทธิ ${fmt(Math.max(cmd.offer - loan, 0))}` : ''}`,
+    `📄 ออกใบเสนอราคาจะหักให้เอง: "ออกใบเสนอ ${first}"`, ...(open ? [] : [`💡 บอกรุ่นรถเก่าเพิ่มได้: "${first}มีรถเทิร์น ซิตี้ 2018"`])].join('\n') + appPageLine(env, '/dms/tradein', 'หน้ารถเทิร์น')
+}
+
 export async function lineTradeInAdd(env, accessToken, c, cmd, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
