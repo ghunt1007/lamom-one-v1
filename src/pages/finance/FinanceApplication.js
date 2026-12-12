@@ -3,7 +3,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBanks } from '../../data/masterData.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
+import { listDocs, listAllDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { OCCUPATIONS, rankFinanceMatches } from '../../utils/financeMatch.js'
 import { recommendFinance, isAiEnabled } from '../../utils/ai.js'
@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -60,13 +60,25 @@ export default async function FinanceApplicationPage(container) {
   async function loadData() {
     loading = true
     try { apps = (await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300)).filter(a => !a.deleted) } catch (e) { apps = [] }
+    try { __recalcOk() } catch {}
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
+  // (v1.0.2138) ผ่านแล้วยังไม่ทำใบจอง — ต้องรู้ใบจอง/ลูกค้า (โหลดเบื้องหลัง ชิปขึ้นเมื่อพร้อม)
+  let okNoBook = new Set()
+  let __recalcOk = () => {}
+  Promise.all([listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => [])]).then(([bks, custs]) => {
+    if (container.__routerGen !== myGen) return
+    const calc = () => { okNoBook = new Set(finApprovedNoBooking(apps, { bookings: bks, customers: custs, today: todayBangkok() }).map(x => x.a.id)) }
+    calc(); __recalcOk = calc
+    if (okNoBook.size) renderPage()
+  })
+
   function getFiltered() {
     let list = apps
-    if (statusFilter === 'docs') list = finDocsPending(list).map(x => x.a)
+    if (statusFilter === 'okbook') { __recalcOk(); list = list.filter(a => okNoBook.has(a.id)) }
+    else if (statusFilter === 'docs') list = finDocsPending(list).map(x => x.a)
     else if (statusFilter === 'wait') list = finWaitingLong(list, todayBangkok()).sort((x, y) => String(x.submittedDate || '').localeCompare(String(y.submittedDate || '')))
     else if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter)
     if (search) list = list.filter(a => (a.custName || '').includes(search) || (a.vehicle || '').includes(search))
@@ -117,6 +129,7 @@ export default async function FinanceApplicationPage(container) {
           <div style="display:flex;gap:4px;margin-left:auto">
             <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
             ${Object.entries(APP_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
+            ${okNoBook.size ? `<button class="btn btn-sm ${statusFilter==='okbook'?'btn-primary':'btn-secondary'} sf-btn" data-s="okbook" title="ไฟแนนซ์อนุมัติแล้ว แต่ลูกค้ายังไม่มีใบจอง — โทรนัดเซ็นจอง">✅ ผ่านแล้วยังไม่จอง (${okNoBook.size})</button>` : ''}
             ${(() => { const n = finWaitingLong(apps, todayBangkok()).length; return n ? `<button class="btn btn-sm ${statusFilter==='wait'?'btn-primary':'btn-secondary'} sf-btn" data-s="wait" title="ส่งแล้วแต่ยังไม่มีผลเกิน ${FIN_WAIT_DAYS} วัน — โทรตามแบงก์">⏳ รอผลนาน (${n})</button>` : '' })()}
             ${(() => { const n = finDocsPending(apps).length; return n ? `<button class="btn btn-sm ${statusFilter==='docs'?'btn-primary':'btn-secondary'} sf-btn" data-s="docs" title="ใบที่ยังรอผลแต่เอกสารยังไม่ครบ">📄 เอกสารไม่ครบ (${n})</button>` : '' })()}
           </div>
