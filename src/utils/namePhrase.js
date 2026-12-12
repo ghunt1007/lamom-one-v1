@@ -46,7 +46,7 @@ export function parseTradeInCmd(t = '') {
   const s = String(t).replace(/\s+/g, ' ').trim()
   if (!s || s.length > 100 || /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|เท่าไหร่|เท่าไร|ราคา|ค้าง/.test(s)) return null
   const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี|จะ|อยาก|เอา|ขอ)?\s*(?:รถ(?:เก่า)?\s*(?:มา|จะ|อยาก)?\s*)?(?:เทิร์น|แลก|trade\s*-?\s*in)\s*(?:รถ(?:เก่า)?)?\s*(?:เป็น|คือ|:)?\s*(.*)$/i)
-  if (!m || NOT_NAME.test(m[1]) || /^รถ/.test(m[1])) return null
+  if (!m || NOT_NAME.test(m[1]) || /^รถ/.test(m[1]) || /ไม่$/.test(m[1])) return null
   let rest = m[2].trim()
   const mil = rest.match(/(?:ไมล์|วิ่ง(?:ไป)?(?:แล้ว)?)\s*([\d,.]+)\s*(k|K|พัน|หมื่น|แสน)?\s*(?:กม\.?|กิโล)?/)
   let mileage = 0
@@ -74,6 +74,19 @@ export function parseTradeInPrice(t = '') {
   const offer = tiAmount(m[2])
   if (offer < 10000 || offer > 5000000 || loan < 0 || loan > 5000000) return null
   return { q: m[1], offer, ...(loan ? { loan } : {}) }
+}
+
+// (v1.0.2115) ลูกค้าตอบราคารับเทิร์น: "วิภาตกลงราคาเทิร์น" / "เทิร์นวิภาตกลงแล้ว" / "วิภาไม่เอาราคาเทิร์น" / "วิภาไม่เทิร์นแล้ว ขายเอง" → { q, result: accepted|declined }
+export function parseTradeInResult(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').trim()
+  if (!s || s.length > 80 || /[?？]|ไหม|มั้ย|ยัง|หรือ/.test(s)) return null
+  let m = s.match(/^(?:รถ)?เทิร์น\s*(?:ของ)?\s*(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(ตกลง|โอเค|ok|รับราคา|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ไม่ขาย)/i)
+    || s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(ตกลง|โอเค|ok|รับ|ไม่เอา|ไม่ตกลง|ไม่รับ|ปฏิเสธ)\s*(?:ราคา)?\s*(?:รถ)?เทิร์น/i)
+  let declined
+  if (m) declined = /ไม่|ปฏิเสธ/.test(m[2])
+  else if ((m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*ไม่\s*(?:เทิร์น|ขายรถ(?:เก่า)?(?:ให้)?(?:ร้าน)?)\s*(?:แล้ว)?/))) declined = true
+  if (!m || NOT_NAME.test(m[1]) || /^(?:เทิร์น|รถ|ราคา)|แล้ว$/.test(m[1])) return null
+  return { q: m[1], result: declined ? 'declined' : 'accepted' }
 }
 
 const PREF_NOT_NAME = /^(?:ลูกค้า|ใคร|คนไหน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่|น้อง|โทร|ไม่|ทุก|เบอร์|คน|ส่วนใหญ่|หลาย|ลีด|รุ่น|รถ)|แล้ว$/

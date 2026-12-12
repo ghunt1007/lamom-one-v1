@@ -60,3 +60,24 @@ describe('LINE trade-in price (v1.0.2111)', () => {
     expect(calls.some(c => c.url.includes('/trade_ins') && c.method)).toBe(false)
   })
 })
+
+describe('LINE trade-in result (v1.0.2115)', () => {
+  const cust = [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]]
+  it('accepted', async () => {
+    mock({ customers: cust, trade_ins: [['T1', { customerId: S('C1'), oldCar: S('Honda City'), status: S('offered'), offerPrice: I(300000), outstandingLoan: I(50000), date: S('2026-12-10') }]] })
+    const r = await say('วิภาตกลงราคาเทิร์น')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/trade_ins/T1'))
+    expect(p.body.fields.status.stringValue).toBe('accepted')
+    expect(r).toContain('฿250,000 (สุทธิ)')
+  })
+  it('declined', async () => {
+    mock({ customers: cust, trade_ins: [['T1', { customerId: S('C1'), status: S('offered'), offerPrice: I(300000), date: S('2026-12-10') }]] })
+    const r = await say('วิภาไม่เอาราคาเทิร์น')
+    expect(calls.find(c => c.method === 'PATCH' && c.url.includes('/trade_ins/T1')).body.fields.status.stringValue).toBe('declined')
+    expect(r).toContain('ไม่เอาราคารับเทิร์น')
+  })
+  it('none open', async () => {
+    mock({ customers: cust })
+    expect(await say('วิภาตกลงราคาเทิร์น')).toContain('รถเทิร์นวิภา 3 แสน')
+  })
+})
