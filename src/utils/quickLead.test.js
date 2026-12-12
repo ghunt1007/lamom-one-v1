@@ -64,3 +64,13 @@ describe('buildQuickLead — hot', () => {
     expect(buildQuickLead({ name: 'ก' }).temperature).toBe(null)
   })
 })
+
+describe('pickedContact (v1.0.2164)', () => {
+  it('takes first name and prefers a mobile number, +66 → 0', async () => {
+    const { pickedContact } = await import('./quickLead.js')
+    expect(pickedContact({ name: ['สมชาย ใจดี'], tel: ['02-123-4567', '+66 81 234 5678'] })).toEqual({ name: 'สมชาย ใจดี', contact: '0812345678' })
+    expect(pickedContact({ name: ['ก'], tel: ['021234567'] })).toEqual({ name: 'ก', contact: '021234567' })
+    expect(pickedContact({ name: [], tel: [] })).toEqual({ name: '', contact: '' })
+    expect(pickedContact(null)).toEqual({ name: '', contact: '' })
+  })
+})

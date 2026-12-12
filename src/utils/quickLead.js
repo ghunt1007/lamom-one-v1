@@ -53,6 +53,15 @@ export function buildQuickLead({ name = '', contact = '', model = '', source = '
   return { ...fields, stage: deriveInitialStage(fields), isLost: false, lostReason: '', lostAt: null, bookingId: null, tags: [] }
 }
 
+// (v1.0.2164) 📇 เลือกจากรายชื่อในโทรศัพท์ (Contact Picker — Chrome Android) → { name, contact }
+// เลือกเบอร์มือถือ 9–10 หลักตัวแรก (เบอร์ +66 แปลงเป็น 0) — ไม่มีเบอร์ใช้ได้ก็คืนชื่ออย่างเดียว
+export function pickedContact(c) {
+  const name = String((c?.name || [])[0] || '').trim()
+  const tels = (c?.tel || []).map(t => splitContact(t).phone).filter(Boolean)
+  return { name, contact: tels.find(t => /^0[689]/.test(t)) || tels[0] || '' }
+}
+export const canPickContact = () => typeof navigator !== 'undefined' && !!navigator.contacts?.select && typeof window !== 'undefined' && 'ContactsManager' in window
+
 // หา ลูกค้าที่ซ้ำ: เบอร์ (เทียบเฉพาะตัวเลข) หรือ LINE ID (ไม่สนตัวพิมพ์เล็ก/ใหญ่และ @ นำหน้า)
 export function findDuplicate(lead, customers) {
   const normLine = s => String(s ?? '').trim().toLowerCase().replace(/^@/, '')
@@ -157,6 +166,7 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
           <button type="button" class="btn btn-secondary btn-sm" id="ql-mic" style="margin-top:6px" title="พูดแทนพิมพ์">🎤 พูด</button>
           <span id="ql-fill-msg" style="font-size:0.72rem;color:var(--text-muted);margin-left:6px"></span>
         </details>
+        ${canPickContact() ? '<button type="button" class="btn btn-secondary btn-sm" id="ql-pick" style="align-self:flex-start">📇 เลือกจากรายชื่อในโทรศัพท์</button>' : ''}
         <div class="input-group"><label class="input-label">ชื่อลูกค้า <span class="required">*</span></label><input class="input" id="ql-name" placeholder="เช่น สมชาย ใจดี" autocomplete="off"><span class="input-error" id="ql-name-e"></span></div>
         <div class="input-group"><label class="input-label">เบอร์โทร หรือ LINE ID</label><input class="input" id="ql-contact" placeholder="0812345678 หรือ @lineid" autocomplete="off" inputmode="text"><span class="input-error" id="ql-dup" style="color:var(--warning)"></span></div>
         <div class="input-group"><label class="input-label">รถที่สนใจ</label><input class="input" id="ql-model" placeholder="เช่น DEEPAL S07" autocomplete="off" list="ql-models"><datalist id="ql-models"></datalist></div>
@@ -187,6 +197,15 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
     const a = accounts.find(x => x.id === b.dataset.acc)
     account = account?.id === a?.id ? null : a
     renderAccts()
+  })
+  $('ql-pick')?.addEventListener('click', async () => {
+    try {
+      const [c] = await navigator.contacts.select(['name', 'tel'], { multiple: false })
+      if (!c) return
+      const p = pickedContact(c)
+      if (p.name) $('ql-name').value = p.name
+      if (p.contact) { $('ql-contact').value = p.contact; $('ql-contact').dispatchEvent(new Event('input')) }
+    } catch { showToast('เปิดรายชื่อในเครื่องไม่ได้', 'error') }
   })
   $('ql-contact').addEventListener('input', () => {
     const dup = existing && findDuplicate(splitContact($('ql-contact').value), existing)
