@@ -130,3 +130,7 @@ html[data-device="mobile"] .modal .btn-xs { min-height: 32px; padding: 4px 9px; 
 
 /* ── (v1.0.2152) รายชื่อลูกค้า: ปุ่ม 📞 เด่นและใหญ่ (เดิมวงกลมจางๆ มองไม่เห็นว่ากดโทรได้) ── */
 html[data-device="mobile"] .cust-row .call-btn { min-width: 46px; min-height: 46px; border-radius: 50%; background: var(--success-dim) !important; border: 1px solid color-mix(in srgb, var(--success) 45%, transparent) !important; font-size: 1.15rem; justify-content: center; }
+
+/* ── (v1.0.2153) ปุ่มท้ายหน้าต่าง: ปุ่มจาง (ลบ ฯลฯ) ไม่ยืดเต็ม ปุ่มหลักได้ที่มากกว่า ── */
+html[data-device="mobile"] .modal-footer .btn-ghost { flex: 0 0 auto; }
+html[data-device="mobile"] .modal-footer .btn-primary, html[data-device="mobile"] .modal-footer .btn-success { flex: 2 1 auto; }

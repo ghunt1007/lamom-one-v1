@@ -69,12 +69,15 @@ export function postLoginRoute(brand, path) {
 // ใช้ครั้งแรกที่เปิดแอปในแท็บนั้นเท่านั้น (กดเมนู "ภาพรวม" ทีหลังยังเข้า Dashboard ได้ตามปกติ)
 // เจ้าของ/แอดมิน/ผู้จัดการ และตำแหน่งอื่นอยู่ที่ Dashboard ตามเดิม
 export const ROLE_HOME = { sales: '/crm/my-day', service: '/service/jobs', finance: '/finance', hr: '/hr' }
+// (v1.0.2153) มือถือ: ภาพรวมบริษัทยาว ~8,700px อ่านบนมือถือยาก → เจ้าของ/ผู้จัดการเปิดที่ "งานวันนี้" (มีทีมวันนี้ + งานด่วน)
+// ธุรการไปศูนย์บัญชาการ · ภาพรวมบริษัทยังอยู่ใน ☰ เมนู กดเข้าได้ตามปกติ · คอมเหมือนเดิม
+export const ROLE_HOME_MOBILE = { ...ROLE_HOME, owner: '/crm/my-day', manager: '/crm/my-day', admin: '/crm/command' }
 const ROLE_HOME_KEY = 'lamom_role_home_done'
-export function roleHomeRoute(role, path, canOpen = () => true) {
+export function roleHomeRoute(role, path, canOpen = () => true, { mobile = false } = {}) {
   if (path !== '/') return null
   let done = false
   try { done = sessionStorage.getItem(ROLE_HOME_KEY) === '1'; sessionStorage.setItem(ROLE_HOME_KEY, '1') } catch {}
-  const to = ROLE_HOME[role]
+  const to = (mobile ? ROLE_HOME_MOBILE : ROLE_HOME)[role]
   return !done && to && canOpen(to) ? to : null
 }
 

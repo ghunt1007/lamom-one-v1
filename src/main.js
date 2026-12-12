@@ -111,7 +111,7 @@ async function bootstrapShell() {
     import('./utils/commandSla.js').then(m => m.loadCommandSla()).catch(() => {})])
   // (v1.0.1323) ข้อมูลบริษัทจริงสำหรับหัวเอกสารที่พิมพ์ (ไม่บล็อกการเปิดแอป)
   import('./utils/print.js').then(m => m.prefetchOrgInfo()).catch(() => {})
-  const landing = postLoginRoute(brand, window.location.pathname) || roleHomeRoute(getState('user')?.role, window.location.pathname, canOpenPath)
+  const landing = postLoginRoute(brand, window.location.pathname) || roleHomeRoute(getState('user')?.role, window.location.pathname, canOpenPath, { mobile: document.documentElement.dataset.device === 'mobile' })
   if (landing) window.history.replaceState({}, '', landing)
   app.innerHTML = ''
   app.className = 'app-layout'
