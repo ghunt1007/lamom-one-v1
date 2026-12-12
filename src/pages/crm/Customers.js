@@ -52,6 +52,7 @@ import { openAddFollowup, offerNextFollowup } from '../../utils/addFollowupModal
 import { touchCustomerContact, logLineSent } from '../../utils/customerContact.js'
 import { pushRecentCustomer } from '../../utils/recentCustomers.js'
 import { armCallLog } from '../../utils/callLogger.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { openTestDriveForm, loadUpcomingTestDrive, loadTestDrivesFor, mentionsTestDrive } from '../../utils/testDriveForm.js'
 import { moveFollowupsOnReassign } from '../../utils/leadAssign.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -377,6 +378,13 @@ export default async function CustomersPage(container) {
     if (allEl) allEl.textContent = base.length
     const countEl = document.getElementById('cust-count')
     if (countEl) countEl.textContent = `${filtered.length} / ${base.length} รายการ`
+    // (v1.0.2195) กรองแล้ว (เช่น Hot / ไม่ได้ติดต่อ / ค้นหา) → ปุ่มเดียวโทรไล่ทีละคนตามรายการที่เห็น
+    const cqBtn = document.getElementById('cust-callq')
+    if (cqBtn) {
+      const n = filtered.length < base.length ? buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id })), filtered).length : 0
+      cqBtn.style.display = n >= 2 ? '' : 'none'
+      cqBtn.textContent = `📞 โทรไล่ทีละคน · ${n} คน (ตามที่กรองไว้)`
+    }
   }
 
   function renderTable() {
@@ -1566,6 +1574,7 @@ export default async function CustomersPage(container) {
         </div>
       </div>
 
+      <button type="button" class="btn btn-secondary" id="cust-callq" style="display:none;width:100%;margin-bottom:10px"></button>
       ${ownScopeActive ? `
       <div id="cust-scope-banner" style="padding:8px 14px;background:var(--primary)11;border:1px solid var(--primary)33;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.76rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <span>🔒 ${myTeamNames.size > 1 ? `กำลังแสดงเฉพาะลูกค้าของคุณและทีมที่ดูแล (${myTeamNames.size} คน)` : `กำลังแสดงเฉพาะลูกค้าที่คุณดูแล (ผู้ดูแล = "${escHtml(myDisplayName)}")`}</span>
@@ -1658,6 +1667,11 @@ export default async function CustomersPage(container) {
 
   // ปุ่มเดียว: เปิดฟอร์มสั้น (Lead ด่วน) ก่อน — เดิมมี 2 ปุ่ม "Lead ด่วน" กับ "เพิ่มลูกค้า" ทำงานซ้ำกัน ต้องเลือกเอง
   // อยากกรอกครบกด "📝 กรอกแบบละเอียด" ในฟอร์ม ค่าที่พิมพ์ไว้ตามไปด้วย
+  document.getElementById('cust-callq')?.addEventListener('click', () => {
+    openCallQueue(buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id })), filtered), {
+      onOpen: c => openDetail(c),
+    })
+  })
   document.getElementById('add-cust-btn').addEventListener('click', () => {
     openQuickLead({ onFull: prefill => openForm(null, { prefill }) })
   })
