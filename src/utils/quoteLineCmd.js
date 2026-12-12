@@ -53,12 +53,14 @@ export const QUOTE_DEFAULT_MONTHS = 60
 
 // คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
 // approvedDiscount = ส่วนลดที่ผู้จัดการอนุมัติแล้วให้ลูกค้าคนนี้/รุ่นนี้ (v1.0.1905) → ใช้ได้ถึงยอดนั้นแม้เกิน 15%
-export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0 }) {
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0, tradeIn = 0 }) {
   const price = Number(v?.price) || 0
   if (!price) return null
   if (discount < 0 || discount > Math.max(price * 0.15, Number(approvedDiscount) || 0)) return null
   const regFee = QUOTE_REG_FEE
-  const finalPrice = price + regFee - discount
+  // (v1.0.2110) มูลค่ารถเทิร์นที่ประเมินแล้ว (สุทธิ) หักจากราคา เหมือนฟอร์มในแอป
+  const ti = Number(tradeIn) > 0 && Number(tradeIn) < price ? Math.round(Number(tradeIn)) : 0
+  const finalPrice = price + regFee - discount - ti
   const pct = downPct ?? QUOTE_DEFAULT_DOWN
   const term = months ?? QUOTE_DEFAULT_MONTHS
   if (downAmount && (downAmount < 0 || downAmount >= finalPrice)) return null
@@ -70,7 +72,7 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
     customerId: customer.id || null, customerName: custName, phone: customer.phone || '',
     vehicleLabel: carLabel(v.brand, v.model, v.variant) || `${v.brand || ''} ${v.model || ''} ${v.variant || ''}`.trim(),
     brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: String(customer.interestedColor || '').replace(/^สี\s*/, ''),
-    regFee, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
+    regFee, downPayment, term, rate, accessories: [], discount, tradeIn: ti, finalPrice, monthlyPayment,
     programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
     salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
   }
