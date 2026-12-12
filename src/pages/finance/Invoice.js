@@ -140,7 +140,7 @@ export default async function InvoicePage(container) {
 
         <!-- Table -->
         <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
+          <div class="table-wrap tbl-cards-wrap"><table class="table tbl-cards">
             <thead><tr><th>เลขที่</th><th>ประเภท</th><th>ลูกค้า</th><th>วันที่</th><th>ครบกำหนด</th><th class="text-right">มูลค่า</th><th>สถานะ</th><th></th></tr></thead>
             <tbody>
               ${filtered.map(d => {
@@ -154,8 +154,8 @@ export default async function InvoicePage(container) {
                   <td style="font-family:monospace;font-size:0.8rem">${escHtml(d.no)}</td>
                   <td><span class="badge badge-${dt.color}" style="font-size:0.68rem">${dt.label}</span></td>
                   <td style="font-size:0.85rem">${escHtml(d.custName)}</td>
-                  <td style="font-size:0.8rem">${formatDate(d.date)}</td>
-                  <td style="font-size:0.8rem;color:${isOverdue?'var(--danger)':'inherit'}">${formatDate(d.dueDate)} ${isOverdue?'⚠️':''}</td>
+                  <td style="font-size:0.8rem" data-l="วันที่">${formatDate(d.date)}</td>
+                  <td data-l="ครบกำหนด" style="font-size:0.8rem;color:${isOverdue?'var(--danger)':'inherit'}">${formatDate(d.dueDate)} ${isOverdue?'⚠️':''}</td>
                   <td class="text-right" style="font-weight:700">${formatCurrency(total)}</td>
                   <td><span class="badge badge-${st.color}">${st.label}</span></td>
                   <td>

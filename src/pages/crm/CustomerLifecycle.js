@@ -187,8 +187,8 @@ export default async function CustomerLifecyclePage(container) {
         </div>
 
         <!-- Customer list -->
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
+        <div class="card tbl-cards-wrap" style="overflow-x:auto">
+          <table class="tbl-cards" style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                 <th style="padding:8px 14px;text-align:left">ลูกค้า</th>
@@ -210,10 +210,10 @@ export default async function CustomerLifecyclePage(container) {
                     <div style="font-size:0.68rem;color:var(--text-muted)">🚗 ${escHtml(c.model)}${c.referrals>0?' · 🤝 '+c.referrals+' referral':''}</div>
                   </td>
                   <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ls?.color}" style="font-size:0.6rem">${ls?.icon} ${ls?.label}</span></td>
-                  <td style="padding:8px 10px;text-align:right">${c.purchases} ครั้ง</td>
-                  <td style="padding:8px 10px;text-align:right;font-weight:700">${c.totalValue>0?formatCurrency(c.totalValue):'—'}</td>
+                  <td style="padding:8px 10px;text-align:right" data-l="ซื้อ">${c.purchases} ครั้ง</td>
+                  <td style="padding:8px 10px;text-align:right;font-weight:700" data-l="มูลค่า">${c.totalValue>0?formatCurrency(c.totalValue):'—'}</td>
                   <td style="padding:8px 10px;font-size:0.72rem;color:var(--text-muted)">${timeAgo(c.lastContact)}</td>
-                  <td style="padding:8px 14px;font-size:0.75rem">${escHtml(c.nextAction)}</td>
+                  <td class="lt-prog" style="padding:8px 14px;font-size:0.75rem" data-l="ต่อไป">${escHtml(c.nextAction)}</td>
                   <td style="padding:8px 14px"><button class="btn btn-xs btn-secondary action-btn" data-id="${c.id}">✏️</button></td>
                 </tr>`
               }).join('')}
