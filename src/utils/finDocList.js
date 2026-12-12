@@ -324,3 +324,19 @@ export function finWaitDays(a, today) {
   return Number.isFinite(t) && Number.isFinite(n) ? Math.max(0, Math.round((n - t) / 86400000)) : null
 }
 export const finWaitingLong = (apps, today, min = FIN_WAIT_DAYS) => (apps || []).filter(a => (finWaitDays(a, today) ?? -1) >= min)
+
+// (v1.0.2116) ป้ายไฟแนนซ์บนการ์ดลูกค้า (Pipeline) — null = ไม่มีใบยื่น
+export function finCardBadge(app, today = '') {
+  if (!app) return null
+  const bank = app.bank ? ` ${app.bank}` : ''
+  if (app.status === 'approved') return { text: '🏦 ไฟแนนซ์ผ่าน', color: 'success', title: `ไฟแนนซ์${bank} อนุมัติแล้ว — นัดเซ็นสัญญา` }
+  if (app.status === 'rejected') return { text: '🏦 ไฟแนนซ์ไม่ผ่าน', color: 'danger', title: `ไฟแนนซ์${bank} ไม่ผ่าน — ลองธนาคารอื่น/เพิ่มดาวน์` }
+  if (app.status === 'draft') return { text: '🏦 ร่าง ยังไม่ส่งแบงก์', color: 'warning', title: `ใบยื่นไฟแนนซ์${bank} ยังเป็นร่าง` }
+  if (['submitted', 'pending'].includes(app.status)) {
+    const pg = docsProgress(app.documents, app.occupation)
+    if (pg.missing.length) return { text: `📄 เอกสารขาด ${pg.missing.length}`, color: 'warning', title: `ไฟแนนซ์${bank} รอผล · ขาด ${pg.missing.join(', ')}` }
+    const w = finWaitDays(app, today)
+    return { text: `🏦 รอผล${w != null ? ` ${w} วัน` : ''}`, color: w != null && w >= FIN_WAIT_DAYS ? 'danger' : 'primary', title: `ไฟแนนซ์${bank} ส่งแล้ว รอผล` }
+  }
+  return null
+}
