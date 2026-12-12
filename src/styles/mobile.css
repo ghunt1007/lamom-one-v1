@@ -120,3 +120,6 @@ html[data-device="mobile"] .md-sec.md-shut > .md-sec-h::after { content: '▾'; 
 html[data-device="mobile"] .md-sec.md-shut > :not(.md-sec-h) { display: none !important; }
 html[data-device="mobile"] .md-sec.md-shut > .md-sec-h { border-bottom: none !important; }
 html[data-device="mobile"] .md-sec-h > span:nth-of-type(3) { display: none; } /* คำอธิบายยาวท้ายหัวหมวด ซ่อนบนมือถือ */
+
+/* ── (v1.0.2148) ยื่นไฟแนนซ์: ปุ่มกรองสถานะเรียงจากซ้าย (เดิมชิดขวา ปุ่มแรกโดนตัดมองไม่เห็น) ── */
+html[data-device="mobile"] .fa-chips { justify-content: flex-start !important; margin-left: 0 !important; width: 100%; }
