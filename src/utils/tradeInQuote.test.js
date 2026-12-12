@@ -14,3 +14,12 @@ describe('tradeInForCustomer (v1.0.2109)', () => {
     expect(tradeInForCustomer(rows, { customerId: 'C8' })).toBe(null)
   })
 })
+
+import { tradeInLine } from './tradeInQuote.js'
+describe('tradeInLine (v1.0.2113)', () => {
+  it('formats latest open trade-in', () => {
+    expect(tradeInLine([{ customerId: 'C1', oldCar: 'Honda City', status: 'offered', offerPrice: 300000, outstandingLoan: 50000, date: '2026-12-10' }], { id: 'C1' })).toBe('🔄 รถเทิร์น Honda City · เสนอราคาแล้ว · เสนอ ฿300,000 (สุทธิ ฿250,000)')
+    expect(tradeInLine([{ customer: 'วิภา ทดสอบ', oldCar: '—', status: 'appraisal' }], { id: 'X', firstName: 'วิภา', lastName: 'ทดสอบ' })).toBe('🔄 รถเทิร์น · รอประเมิน')
+    expect(tradeInLine([{ customerId: 'C1', status: 'declined' }], { id: 'C1' })).toBe('')
+  })
+})
