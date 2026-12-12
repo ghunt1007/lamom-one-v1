@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -66,7 +66,8 @@ export default async function FinanceApplicationPage(container) {
 
   function getFiltered() {
     let list = apps
-    if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter)
+    if (statusFilter === 'docs') list = finDocsPending(list).map(x => x.a)
+    else if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter)
     if (search) list = list.filter(a => (a.custName || '').includes(search) || (a.vehicle || '').includes(search))
     return list
   }
@@ -115,6 +116,7 @@ export default async function FinanceApplicationPage(container) {
           <div style="display:flex;gap:4px;margin-left:auto">
             <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
             ${Object.entries(APP_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
+            ${(() => { const n = finDocsPending(apps).length; return n ? `<button class="btn btn-sm ${statusFilter==='docs'?'btn-primary':'btn-secondary'} sf-btn" data-s="docs" title="ใบที่ยังรอผลแต่เอกสารยังไม่ครบ">📄 เอกสารไม่ครบ (${n})</button>` : '' })()}
           </div>
         </div>
 

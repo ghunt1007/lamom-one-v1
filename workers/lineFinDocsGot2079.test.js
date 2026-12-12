@@ -76,3 +76,24 @@ describe('LINE finance docs got / missing (v1.0.2079)', () => {
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('finance_applications'))).toBe(false)
   })
 })
+
+import { finDocsMorningLines, buildMorningReminder } from './daily-report.js'
+describe('09:00 finance docs line (v1.0.2080)', () => {
+  const today = '2026-12-12'
+  const apps = [
+    { custName: 'คุณวิภา ทดสอบ', status: 'submitted', documents: ['บัตรประชาชน'], occupation: 'พนักงานบริษัทเอกชน', submittedDate: '2026-12-09' },
+    { custName: 'มานี ใจดี', status: 'pending', documents: ['บัตรประชาชน', 'สลิปเงินเดือน', 'Statement 3 เดือน', 'ทะเบียนบ้าน'], submittedDate: '2026-12-01' },
+    { custName: 'ชูใจ', status: 'approved', documents: [], submittedDate: '2026-12-01' },
+  ]
+  it('lists only open apps with missing docs', () => {
+    const l = finDocsMorningLines(apps, today)
+    expect(l[0]).toBe('📄 เอกสารไฟแนนซ์ยังไม่ครบ 1 ราย')
+    expect(l[1]).toContain('วิภา ขาด 3 อย่าง')
+    expect(l[1]).toContain('ยื่นมา 3 วัน')
+    expect(finDocsMorningLines([], today)).toEqual([])
+  })
+  it('appears in 09:00 reminder', () => {
+    const text = buildMorningReminder({ bookings: [], customers: [], followups: [], testDrives: [], finApps: apps }, { today })
+    expect(text).toContain('เอกสารไฟแนนซ์ยังไม่ครบ 1 ราย')
+  })
+})
