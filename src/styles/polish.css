@@ -515,3 +515,16 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 .show-cust-o .show-cust-r.cur { padding-left: 16px; padding-right: 16px; }
 .show-cust-share { display: block; width: 100%; margin-top: 18px; min-height: 54px; border: none; border-radius: 14px; background: #06C755; color: #fff; font-family: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
 .show-cust-share:disabled { opacity: .6; }
+
+/* (v1.0.2161) เส้นทางการขายในรายละเอียดลูกค้า (คอม + มือถือ) */
+.wk-journey { display: flex; gap: 4px; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.wk-journey::-webkit-scrollbar { display: none; }
+.wk-js { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); text-align: center; min-width: 64px; }
+.wk-js-i { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .85rem; background: var(--surface-3); }
+.wk-js-l { font-size: .74rem; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.wk-js-n { font-size: .64rem; color: var(--text-muted); white-space: nowrap; }
+.wk-js.done { border-color: color-mix(in srgb, var(--success) 40%, var(--border)); }
+.wk-js.done .wk-js-i { background: var(--success); color: #fff; font-weight: 800; }
+.wk-js.next { border-color: var(--primary); background: var(--primary-dim); }
+.wk-js.next .wk-js-l { color: var(--primary); }
+.wk-js-go { margin: 0 0 14px; }
