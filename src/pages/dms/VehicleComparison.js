@@ -134,7 +134,7 @@ export default async function VehicleComparisonPage(container) {
     return `
       <div style="overflow-x:auto">
         <!-- Header row with car names -->
-        <div style="display:grid;grid-template-columns:200px repeat(${cols},1fr);gap:0;margin-bottom:0">
+        <div class="vc-row" style="--vc-cols:${cols};margin-bottom:0">
           <div style="padding:12px;background:var(--surface-2);border:1px solid var(--border);font-weight:700;font-size:0.82rem">ข้อมูล</div>
           ${cars.map(car => `
             <div style="padding:12px;background:var(--surface);border:1px solid var(--border);text-align:center">
@@ -147,12 +147,12 @@ export default async function VehicleComparisonPage(container) {
 
         ${SPEC_GROUPS.map(group => `
           <!-- Group header -->
-          <div style="display:grid;grid-template-columns:200px repeat(${cols},1fr);gap:0">
+          <div class="vc-row" style="--vc-cols:${cols}">
             <div style="padding:8px 12px;background:var(--primary-dim);border:1px solid var(--border);font-weight:700;font-size:0.8rem;color:var(--primary);grid-column:1/-1">${group.label}</div>
           </div>
           ${group.specs.map(spec => {
             const best = getBest(spec, cars)
-            return `<div style="display:grid;grid-template-columns:200px repeat(${cols},1fr);gap:0">
+            return `<div class="vc-row" style="--vc-cols:${cols}">
               <div style="padding:8px 12px;background:var(--surface-2);border:1px solid var(--border);font-size:0.8rem;color:var(--text-muted);display:flex;align-items:center">${spec.label}</div>
               ${cars.map(car => {
                 const val = car[spec.key]
@@ -170,14 +170,14 @@ export default async function VehicleComparisonPage(container) {
         `).join('')}
 
         <!-- Features comparison -->
-        <div style="display:grid;grid-template-columns:200px repeat(${cols},1fr);gap:0">
+        <div class="vc-row" style="--vc-cols:${cols}">
           <div style="padding:8px 12px;background:var(--primary-dim);border:1px solid var(--border);font-weight:700;font-size:0.8rem;color:var(--primary);grid-column:1/-1">🛠 ฟีเจอร์และความปลอดภัย</div>
         </div>
         ${(() => {
           const allFeatures = [...new Set(cars.flatMap(c => c.features))].sort()
           if (!allFeatures.length) return `<div style="padding:12px;color:var(--text-muted);font-size:0.8rem">ไม่มีข้อมูลฟีเจอร์</div>`
           return allFeatures.map(feat => `
-            <div style="display:grid;grid-template-columns:200px repeat(${cols},1fr);gap:0">
+            <div class="vc-row" style="--vc-cols:${cols}">
               <div style="padding:6px 12px;background:var(--surface-2);border:1px solid var(--border);font-size:0.78rem;color:var(--text-muted);display:flex;align-items:center">${escHtml(feat)}</div>
               ${cars.map(car => `<div style="padding:6px 12px;border:1px solid var(--border);text-align:center;font-size:0.9rem;background:var(--surface)">${car.features.includes(feat) ? '✅' : '❌'}</div>`).join('')}
             </div>

@@ -533,3 +533,13 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 #net-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 9999; padding: 8px 12px calc(8px); padding-top: max(8px, env(safe-area-inset-top)); background: #b45309; color: #fff; font-size: .85rem; font-weight: 600; text-align: center; line-height: 1.4; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
 #net-banner.ok { background: #15803d; }
 #net-banner[hidden] { display: none; }
+
+/* (v1.0.2166) ตารางเทียบรุ่น — เดิม grid inline ถูกกฎมือถือยุบเหลือคอลัมน์เดียว ค่าไม่มีชื่อรุ่นกำกับ */
+.vc-row { display: grid; grid-template-columns: 200px repeat(var(--vc-cols, 2), minmax(0, 1fr)); gap: 0; }
+@media (max-width: 768px) {
+  .vc-row { grid-template-columns: 88px repeat(var(--vc-cols, 2), minmax(66px, 1fr)); }
+  .vc-row > div { padding: 6px 5px !important; font-size: .74rem !important; overflow-wrap: anywhere; }
+  .vc-row > div:first-child { font-size: .7rem !important; }
+  .vc-row > div > div { font-size: .74rem !important; }
+  .vc-row > div > div:last-child { white-space: nowrap; font-size: .78rem !important; }
+}
