@@ -203,3 +203,14 @@ describe('09:00 per-seller finance docs (v1.0.2143)', () => {
     expect(t).toContain('วิภา ทดสอบ ขาด')
   })
 })
+
+describe('09:00 per-seller trade-in waiting (v1.0.2144)', () => {
+  it('goes to owner', async () => {
+    const { buildMorningSections } = await import('./daily-report.js')
+    const data = { bookings: [], customers: [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'สมศรี', stage: 'pp' }], followups: [], testDrives: [], programs: [], events: [], appointments: [],
+      tradeIns: [{ customerId: 'c1', customer: 'วิภา ทดสอบ', oldCar: 'City 2018', status: 'appraisal', date: '2026-12-08' }] }
+    const t = buildMorningSections(data, { today: '2026-12-12' }).map(s => s.text).join('\n')
+    expect(t).toContain('🚘 รถเทิร์นยังไม่ได้ให้ราคา: 1 ราย')
+    expect(t).toContain('วิภา ทดสอบ (City 2018) · รอ 4 วัน')
+  })
+})
