@@ -62,3 +62,14 @@ describe('v1.0.2086 custPrefLine', () => {
     expect(custPrefLine({})).toBe('')
   })
 })
+
+import { affordLine } from './payQuestions.js'
+describe('v1.0.2087 affordLine', () => {
+  it('ok / too high / none', () => {
+    expect(affordLine({ price: 800000, rate: 2.5 }, 50000)).toContain('ผ่อนไหว')
+    const hi = affordLine({ price: 1200000, rate: 2.5 }, 25000)
+    expect(hi).toContain('สูงไป')
+    expect(hi).toMatch(/ลองดาวน์|เกินรายได้มาก/)
+    expect(affordLine({ price: 800000 }, 0)).toBe('')
+  })
+})

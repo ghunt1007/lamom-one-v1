@@ -95,7 +95,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText } from '../src/utils/finDocList.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
@@ -4872,7 +4872,7 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
 export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const [customers, banks, catalog] = await Promise.all([
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'deleted']),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'monthlyIncome', 'deleted']),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken),
   ])
@@ -4884,7 +4884,9 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   if (models.length !== 1) return models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
   const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
   if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
-  return clipLine(`👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
+  // (v1.0.2087) มีรายได้ที่บันทึกไว้ → บอกว่าผ่อนไหวไหม (คนเดียวเท่านั้น)
+  const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome) : ''
+  return clipLine(`👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
 }
 
 export async function lineBareNameFind(env, accessToken, text, myName) {

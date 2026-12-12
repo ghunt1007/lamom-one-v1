@@ -158,3 +158,11 @@ describe('LINE color/budget (v1.0.2084)', () => {
     expect(r).toContain('งบ 800,000 บาท')
   })
 })
+
+describe('LINE pay for customer shows affordability (v1.0.2087)', () => {
+  it('วิภาผ่อนเท่าไหร่ with income', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('DEEPAL S07'), monthlyIncome: I(30000) }]] })
+    const r = await say('วิภาผ่อนเท่าไหร่')
+    expect(r).toContain('รายได้ลูกค้า ฿30,000/เดือน')
+  })
+})
