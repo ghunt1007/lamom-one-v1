@@ -26,3 +26,28 @@ describe('LAMI ยื่นไฟแนนซ์ (v1.0.2100)', () => {
     expect(p.tenure).toBeUndefined()
   })
 })
+
+import { runLamiCommand } from './lamiCommands.js'
+describe('LAMI ผลไฟแนนซ์ (v1.0.2106)', () => {
+  const cs2 = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001' }]
+  it('parse', () => {
+    expect(parseLamiCommand('วิภาไฟแนนซ์ผ่านแล้ว', cs2, '2026-12-12')[0]).toMatchObject({ kind: 'finresult', result: 'approved' })
+    expect(parseLamiCommand('วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร', cs2, '2026-12-12')[0]).toMatchObject({ kind: 'finresult', result: 'rejected' })
+    expect(parseLamiCommand('วิภาส่งไฟแนนซ์แล้ว', cs2, '2026-12-12')[0]).toMatchObject({ kind: 'finresult', result: 'submitted' })
+    expect(parseLamiCommand('วิภาไฟแนนซ์ผ่านไหม', cs2, '2026-12-12').some(c => c.kind === 'finresult')).toBe(false)
+  })
+  it('run updates the open application', async () => {
+    const upd = []
+    const db = { listDocs: async () => [{ id: 'F1', customerId: 'C1', status: 'submitted', bank: 'ttb' }], updateDocData: async (col, id, d) => upd.push([col, id, d]) }
+    const [cmd] = parseLamiCommand('วิภาไฟแนนซ์ผ่านแล้ว', cs2, '2026-12-12')
+    const msg = await runLamiCommand(cmd, { db })
+    expect(upd[0][0]).toBe('finance_applications')
+    expect(upd[0][2].status).toBe('approved')
+    expect(msg).toContain('อนุมัติ')
+  })
+  it('no application → hint', async () => {
+    const db = { listDocs: async () => [], updateDocData: async () => { throw new Error('no') } }
+    const [cmd] = parseLamiCommand('วิภาส่งไฟแนนซ์แล้ว', cs2, '2026-12-12')
+    expect(await runLamiCommand(cmd, { db })).toContain('ยื่นไฟแนนซ์ วิภา')
+  })
+})
