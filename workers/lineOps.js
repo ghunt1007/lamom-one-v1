@@ -31,7 +31,8 @@ export const LINE_OPS = {
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },
   lost: { cols: C, run: (d, o, today) => oq.lostAnswer(d.customers, { today, prev: o.prev, comp: o.comp }) },
   hotbyseller: { cols: C, run: d => oq.hotBySellerAnswer(d.customers) },
-  topscore: { cols: C, run: d => oq.topScoreAnswer(d.customers, { scoreOf: c => heuristicScore(c) }) },
+  // (v1.0.2119) คะแนนรวมงานขายจริง: ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น
+  topscore: { cols: { ...C, finance_applications: null, quotations: null, test_drives: null, trade_ins: null }, run: d => { const sales = { finApps: d.finance_applications, quotes: d.quotations, testDrives: d.test_drives, tradeIns: d.trade_ins }; return oq.topScoreAnswer(d.customers, { scoreOf: c => heuristicScore(c, Date.now(), { sales }) }) } },
   qrleads: { cols: C, run: (d, o, today) => oq.qrLeadsAnswer(d.customers, { today, period: o.period }) },
   back: { cols: C, run: (d, o, today) => oq.backAnswer(d.customers, { today, days: o.days }) },
   unassigned: { cols: { customers: null }, ownerOnly: true, run: d => oq.unassignedAnswer(d.customers) },
