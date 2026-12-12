@@ -75,6 +75,7 @@ import { runChatNudge } from './chatNudge.js'
 import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
+import { custPrefLine } from '../src/utils/custPref.js'
 import { namePhraseRewrite, parseTradeInCmd } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
@@ -638,7 +639,7 @@ async function handleLineWebhook(request, env, cors) {
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
               runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent'])]).catch(() => []),
@@ -656,6 +657,8 @@ async function handleLineWebhook(request, env, cors) {
                 if (nl) reply = clipLine(reply + '\n' + nl)
                 // (v1.0.1929) ใบเสนอราคาล่าสุด + คำขอส่วนลด (ลีด/Prospect) ของลูกค้าคนนี้
                 const c1 = one[0], open1 = !c1.isLost && ['lead', 'pp'].includes(c1.stage)
+                // (v1.0.2086) สี/งบ/อาชีพที่บันทึกไว้
+                { const pl = custPrefLine(c1); if (pl) reply = clipLine(reply + '\n' + pl) }
                 const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),

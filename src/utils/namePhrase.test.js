@@ -54,3 +54,11 @@ describe('v1.0.2085 LAMI pref commands', () => {
     expect(parseLamiCommand('วิภาสนใจ S07 สีขาว', cs, '2026-12-12')[0]).toMatchObject({ kind: 'model', model: 'S07', color: 'ขาว' })
   })
 })
+
+import { custPrefLine } from './customerBrief.js'
+describe('v1.0.2086 custPrefLine', () => {
+  it('formats', () => {
+    expect(custPrefLine({ interestedColor: 'ขาว', budget: 800000, occupation: 'เกษตรกร' })).toBe('🎨 สีขาว · 💰 งบ 800,000 · 💼 เกษตรกร')
+    expect(custPrefLine({})).toBe('')
+  })
+})
