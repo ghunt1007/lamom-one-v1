@@ -9,12 +9,16 @@ import { suggestNextDue } from './nextFollowup.js'
 import { extractThaiTime } from '../../workers/thaiClock.js'
 import { mentionsTestDrive, openTestDriveForm } from './testDriveForm.js'
 import { escHtml } from './escape.js'
+import { gcalLink } from './calLink.js'
 
 // c = ลูกค้า (ต้องมี id) — me = ชื่อผู้กด (ใช้เป็นผู้ติดตามถ้าลูกค้ายังไม่มีผู้ดูแล) — onSaved(followup) หลังบันทึกสำเร็จ
 // dueDate/type/note (ไม่บังคับ) = ค่าเริ่มต้นในฟอร์ม เช่น วัน/ช่องทางที่ AI ผู้ช่วยปิดการขายแนะนำ
 export function openAddFollowup(c, { me = '', onSaved, dueDate: defDate = '', type: defType = '', note: defNote = '', time: defTime = '' } = {}) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
   const defPurpose = c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป'
+  const phone = globalThis.document?.documentElement?.dataset?.device === 'mobile'
+  let calPref = false
+  try { calPref = localStorage.getItem('lamom_fu_cal') === '1' } catch { /* */ }
   openModal({
     title: `➕ นัดติดตาม ${escHtml(name)}`, size: 'sm',
     body: `
@@ -25,6 +29,7 @@ export function openAddFollowup(c, { me = '', onSaved, dueDate: defDate = '', ty
       <div class="input-group"><label class="input-label">เรื่อง</label><select class="input" id="wk-nf-purpose">${FOLLOWUP_PURPOSES.map(p => `<option${p === defPurpose ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
       <div class="input-group"><label class="input-label">ช่องทาง</label><select class="input" id="wk-nf-type">${[['call', '📞 โทร'], ['line', '💚 LINE'], ['visit', '🏠 นัดพบ']].map(([v, l]) => `<option value="${v}"${v === defType ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="wk-nf-note" placeholder="เช่น โทรหลังเที่ยง" value="${escHtml(defNote)}"></div>
+      ${phone ? `<label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer"><input type="checkbox" id="wk-nf-cal"${calPref ? ' checked' : ''}> 📅 ลงปฏิทินมือถือด้วย (มือถือเตือนเองแม้ไม่ได้เปิดแอป)</label>` : ''}
     `,
     async onConfirm() {
       const dueDate = document.getElementById('wk-nf-date')?.value
@@ -33,6 +38,13 @@ export function openAddFollowup(c, { me = '', onSaved, dueDate: defDate = '', ty
         dueDate, purpose: document.getElementById('wk-nf-purpose')?.value, type: document.getElementById('wk-nf-type')?.value,
         note: document.getElementById('wk-nf-note')?.value, me, time: document.getElementById('wk-nf-time')?.value || '',
       })
+      // (v1.0.2182) เปิดปฏิทินก่อนบันทึก (ต้องอยู่ในจังหวะกดปุ่ม ไม่งั้นเบราว์เซอร์บล็อกหน้าต่างใหม่)
+      const wantCal = !!document.getElementById('wk-nf-cal')?.checked
+      if (phone) { try { localStorage.setItem('lamom_fu_cal', wantCal ? '1' : '0') } catch { /* */ } }
+      if (wantCal) {
+        const url = gcalLink({ title: `${f.type === 'line' ? '💚 LINE' : f.type === 'visit' ? '🏠 นัดพบ' : '📞 โทร'} ${name}`, date: dueDate, time: f.time || '', minutes: 15, details: [f.purpose, c.phone && 'โทร ' + c.phone, f.note].filter(Boolean).join('\n') })
+        if (url) window.open(url, '_blank', 'noopener')
+      }
       try {
         const doc = { ...f, companyId: c.companyId ?? myEffectiveCompanyId() }
         const id = await createDoc('followups', doc)
