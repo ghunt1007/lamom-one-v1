@@ -30,8 +30,20 @@ export function shouldAsk(pending, now) {
 
 let pending = null
 let listening = false
+// (v1.0.2194) แบบทั่วไป: กดโทรแล้วกลับมาที่แอป (คุยจริง ≥ 4 วิ) → เรียก fn เช่น เปิดฟอร์มบันทึกผลนัดติดตาม
+let after = null
+export function armAfterCall(fn) {
+  if (typeof fn !== 'function') return
+  after = { fn, at: Date.now() }
+  if (!listening) { document.addEventListener('visibilitychange', onVisible); listening = true }
+}
 function onVisible() {
-  if (document.visibilityState !== 'visible' || !pending) return
+  if (document.visibilityState !== 'visible') return
+  if (after) {
+    const a = after
+    if (shouldAsk(a, Date.now())) { after = null; a.fn() } else if (Date.now() - a.at > MAX_MS) after = null
+  }
+  if (!pending) return
   const p = pending
   if (!shouldAsk(p, Date.now())) { if (Date.now() - p.at > MAX_MS) pending = null; return }
   pending = null

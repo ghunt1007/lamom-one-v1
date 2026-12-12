@@ -32,7 +32,8 @@ const FU_STATUS = {
 
 const PURPOSES = FOLLOWUP_PURPOSES
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
-import { callLink } from '../../utils/callLink.js'
+import { callLink, dialNumber } from '../../utils/callLink.js'
+import { armAfterCall } from '../../utils/callLogger.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
 
@@ -168,6 +169,10 @@ export default async function FollowUpPage(container) {
     document.getElementById('sales-filter')?.addEventListener('change', e => { salespersonFilter = e.target.value; renderPage() })
     document.getElementById('add-fu-btn')?.addEventListener('click', () => openFUForm(null))
     document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(subset.map(f => ({ ID: f.id, ลูกค้า: f.customerName, รถ: f.vehicleModel, เซลส์: f.salesperson, ประเภท: FOLLOWUP_TYPES[f.type]?.label, วัตถุประสงค์: f.purpose, กำหนด: f.dueDate, สถานะ: FU_STATUS[f.status]?.label, ผลลัพธ์: f.result })), 'followup'); showToast('📥 Export แล้ว!', 'success') })
+    // (v1.0.2194) 📞 โทรจากการ์ด → วางสายกลับมาแอป เปิดฟอร์มบันทึกผลนัดนี้ให้เลย
+    document.querySelectorAll('.fu-call-btn').forEach(b => b.addEventListener('click', () => { const f = followups.find(x => x.id === b.dataset.id); if (f) armAfterCall(() => { if (f.status === 'pending') openResultForm(f) }) }))
+    // ป้ายเบอร์สีเขียวในการ์ดก็โทรได้ → ให้เปิดฟอร์มบันทึกผลเหมือนปุ่ม 📞
+    document.querySelectorAll('.fu-call-btn').forEach(b => b.closest('.fu-card')?.querySelector('a.call-pill')?.addEventListener('click', () => { const f = followups.find(x => x.id === b.dataset.id); if (f) armAfterCall(() => { if (f.status === 'pending') openResultForm(f) }) }))
     document.querySelectorAll('.fu-done-btn').forEach(b => b.addEventListener('click', () => { const f = followups.find(x => x.id === b.dataset.id); if (f) openResultForm(f) }))
     document.querySelectorAll('.fu-skip-btn').forEach(b => b.addEventListener('click', async () => {
       const f = followups.find(x => x.id === b.dataset.id)
@@ -223,7 +228,7 @@ export default async function FollowUpPage(container) {
     const isT = isToday(f)
     const borderColor = overdue ? 'var(--danger)' : isT ? 'var(--warning)' : f.status === 'done' ? 'var(--success)' : 'var(--border)'
 
-    return `<div class="card" style="padding:14px 16px;border-left:3px solid ${borderColor}">
+    return `<div class="card fu-card" style="padding:14px 16px;border-left:3px solid ${borderColor}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div class="fu-main" style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
@@ -245,9 +250,10 @@ export default async function FollowUpPage(container) {
         </div>
         <div class="fu-side" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
           <div style="font-size:0.78rem;color:${overdue?'var(--danger)':'var(--text-muted)'}">📅 ${formatDate(f.dueDate)}${f.time ? ' ' + escHtml(f.time) + ' น.' : ''}</div>
-          <div style="display:flex;gap:4px">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
             <button class="btn btn-xs btn-secondary fu-detail-btn" data-id="${f.id}" title="ดูรายละเอียด">👁 ดู</button>
             ${f.status === 'pending' ? `
+              ${dialNumber(f.phone) ? `<a class="btn btn-xs btn-primary fu-call-btn" data-id="${f.id}" href="tel:${escHtml(dialNumber(f.phone))}" title="โทรแล้วกลับมาที่แอป ระบบเปิดฟอร์มบันทึกผลให้">📞 โทร</a>` : ''}
               <button class="btn btn-xs btn-success fu-done-btn" data-id="${f.id}">✓ บันทึกผล</button>
               <button class="btn btn-xs btn-secondary fu-snooze-btn" data-id="${f.id}" title="เลื่อนนัดไปวันอื่น">📅 เลื่อน</button>
               <button class="btn btn-xs btn-secondary fu-skip-btn" data-id="${f.id}" title="ข้ามนัดนี้ (ไม่ต้องติดตามแล้ว)" aria-label="ข้ามนัดนี้">⏭</button>
