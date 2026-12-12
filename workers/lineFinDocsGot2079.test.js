@@ -166,3 +166,19 @@ describe('LINE pay for customer shows affordability (v1.0.2087)', () => {
     expect(r).toContain('รายได้ลูกค้า ฿30,000/เดือน')
   })
 })
+
+describe('LINE promo for a customer (v1.0.2090)', () => {
+  const A2 = vals => ({ arrayValue: { values: vals.map(S) } })
+  const prog = { type: S('showroom'), title: S('ลดส่งท้ายปี'), brand: S('Deepal'), models: A2(['S07']), dateFrom: S('2026-01-01'), dateTo: S('2099-12-31'), amount: I(30000), gift: S('ฟิล์ม'), status: S('active') }
+  it('ส่งโปรให้วิภา → promo of interested model + greeting bubble', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('DEEPAL S07') }]], sales_programs: [['P1', prog]] })
+    const r = await say('ส่งโปรให้วิภา')
+    expect(r).toContain('สนใจ DEEPAL S07')
+    expect(r).toContain('สวัสดีครับคุณวิภา')
+  })
+  it('no interested model → ask to set it', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]], sales_programs: [['P1', prog]] })
+    const r = await say('ส่งโปรให้วิภา')
+    expect(r).toContain('ยังไม่รู้ว่า วิภา ทดสอบ สนใจรุ่นไหน')
+  })
+})
