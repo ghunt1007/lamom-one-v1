@@ -112,3 +112,11 @@ html.mm-lock, html.mm-lock body { overflow: hidden; }
 @media (max-width: 345px) { .mm-create-ic { font-size: 1.35rem; } .mm-create { padding: 8px; gap: 6px; } .mm-tile-tx { font-size: .74rem; } }
 /* มือถือแนวนอน: เมนูเป็น 5 ช่องต่อแถว */
 @media (min-width: 560px) { .mm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .mm-create-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ── (v1.0.2147) งานของฉันวันนี้: หมวดพับได้ แตะหัวเปิด/ปิด ── */
+html[data-device="mobile"] .md-sec-h { cursor: pointer; min-height: 52px; }
+html[data-device="mobile"] .md-sec-h::after { content: '▴'; color: var(--text-muted); margin-left: auto; padding-left: 6px; flex-shrink: 0; }
+html[data-device="mobile"] .md-sec.md-shut > .md-sec-h::after { content: '▾'; }
+html[data-device="mobile"] .md-sec.md-shut > :not(.md-sec-h) { display: none !important; }
+html[data-device="mobile"] .md-sec.md-shut > .md-sec-h { border-bottom: none !important; }
+html[data-device="mobile"] .md-sec-h > span:nth-of-type(3) { display: none; } /* คำอธิบายยาวท้ายหัวหมวด ซ่อนบนมือถือ */
