@@ -470,3 +470,14 @@ export function finBankRateLines(apps = [], today = '', days = 180) {
   return [`📱 ใบยื่นไฟแนนซ์ในแอป ${days} วัน`, ...list.slice(0, 8).map((r, i) => `${i + 1}. ${r.name} — ยื่น ${r.n} · ✅ ${r.ok} · ❌ ${r.no} · ⏳ ${r.wait}${pct(r)}`),
     ...(best ? [`💡 ในแอป ${best.name} ผ่านง่ายสุด (${Math.round(best.ok / (best.ok + best.no) * 100)}%)`] : [])]
 }
+
+// (v1.0.2134) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์จากใบเสนอราคา (หน้าใบเสนอ + งานของฉันวันนี้ใช้ร่วมกัน)
+export function quoteFinPrefill(q = {}) {
+  return { customerId: q.customerId || '', custName: q.customerName || '', phone: q.phone || '', vehicle: String(q.vehicleLabel || '').trim(), vehiclePrice: Number(q.finalPrice) || '', downPayment: Number(q.downPayment) || '', ...(Number(q.term) ? { tenure: Number(q.term) } : {}), ...(q.financeCo ? { bank: q.financeCo } : {}) }
+}
+// ตกลงใบเสนอแบบผ่อนแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ของลูกค้าคนนี้ (นับทุกสถานะยกเว้นยกเลิก)
+export function quoteNeedsFinApp(q = {}, apps = []) {
+  if (!q || q.status !== 'accepted' || !quoteFinHint(q)) return false
+  const name = String(q.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)
+  return !pickFinApp(apps, { id: q.customerId || '__none', phone: q.phone, firstName: name[0], lastName: name.slice(1).join(' ') }, { withRejected: true })
+}

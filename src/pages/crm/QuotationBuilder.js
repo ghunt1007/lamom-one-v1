@@ -15,7 +15,7 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import './quoteCampaigns.css'
 import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
-import { quoteFinHint } from '../../utils/finDocList.js'
+import { quoteFinHint, quoteFinPrefill } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
@@ -404,7 +404,7 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-send')?.addEventListener('click', async () => { el.remove(); await markSent(q) })
     // (v1.0.2103) ลูกค้าตกลงแบบผ่อน → ยื่นไฟแนนซ์ต่อ (ข้อมูลจากใบเสนอราคา ไม่ต้องกรอกซ้ำ)
     el.querySelector('#qt-fin')?.addEventListener('click', () => {
-      try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify({ customerId: q.customerId || '', custName: q.customerName || '', phone: q.phone || '', vehicle: String(q.vehicleLabel || '').trim(), vehiclePrice: Number(q.finalPrice) || '', downPayment: Number(q.downPayment) || '', ...(Number(q.term) ? { tenure: Number(q.term) } : {}), ...(q.financeCo ? { bank: q.financeCo } : {}) })) } catch { /* เปิดฟอร์มเปล่า */ }
+      try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch { /* เปิดฟอร์มเปล่า */ }
       el.remove(); navigate('/finance/application')
     })
     el.querySelector('#qt-accept')?.addEventListener('click', async () => {
