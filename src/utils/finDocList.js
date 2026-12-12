@@ -248,3 +248,20 @@ export function parseFinApplyCmd(t = '') {
   const bank = rest.replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
   return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months }
 }
+
+// (v1.0.2100) ชื่อธนาคารที่พิมพ์ ("กสิกร", "kbank", "กรุงศรี") → ตัวเลือกในรายการธนาคารของฟอร์ม ('KBank Leasing' …)
+const BANK_ALIASES = [
+  ['กสิกร', 'kbank', 'kasikorn', 'k-bank'], ['กรุงศรี', 'krungsri', 'bay', 'อยุธยา'], ['ไทยพาณิชย์', 'scb'],
+  ['ทีทีบี', 'ttb', 'ธนชาต', 'ทหารไทย', 'tmb'], ['ทิสโก้', 'tisco'], ['กรุงไทย', 'ktb'], ['เกียรตินาคิน', 'kkp', 'ภัทร'],
+  ['กรุงเทพ', 'bbl'], ['ออมสิน', 'gsb'], ['แลนด์', 'lh bank', 'lhbank'], ['ไอซีบีซี', 'icbc'], ['ซีไอเอ็มบี', 'cimb'], ['ยูโอบี', 'uob'],
+]
+export function matchBankOption(want, options = []) {
+  const sq = v => String(v || '').toLowerCase().replace(/\s+/g, '').replace(/^(?:ธนาคาร|แบงก์|แบงค์)/, '')
+  const w = sq(want)
+  if (!w) return ''
+  const direct = options.find(o => sq(o).includes(w) || (sq(o).length >= 3 && w.includes(sq(o))))
+  if (direct) return direct
+  const group = BANK_ALIASES.find(g => g.some(a => w.includes(sq(a))))
+  if (!group) return ''
+  return options.find(o => group.some(a => sq(o).includes(sq(a)))) || ''
+}

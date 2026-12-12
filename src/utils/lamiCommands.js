@@ -10,7 +10,8 @@
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { englishShorthand } from './englishShorthand.js'
 import { parsePrefCmd } from './namePhrase.js'
-import { parseOccupationCmd } from './finDocList.js'
+import { parseOccupationCmd, parseFinApplyCmd } from './finDocList.js'
+import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
 import { suggestNextDue } from './nextFollowup.js'
 import { dmy } from './format.js'
@@ -224,6 +225,12 @@ export function parseLamiCommand(q, customers = [], today) {
     const ph = phoneM[1].replace(/[^\d+]/g, '').replace(/^\+66/, '0')
     if (/^0\d{8,9}$/.test(ph)) return hits.slice(0, 1).map(c => ({ kind: 'phone', customer: c, phone: ph, label: `📞 บันทึกเบอร์ ${fullName(c)} → ${ph}`, desc: c.phone ? `เดิม ${c.phone}` : 'ยังไม่มีเบอร์เดิม' }))
   }
+  // (v1.0.2100) "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" → เปิดฟอร์มยื่นไฟแนนซ์ที่กรอกชื่อ/รุ่น/ราคา/ดาวน์/งวด/ธนาคารให้แล้ว
+  { const fa = plain ? parseFinApplyCmd(s) : null
+    if (fa && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'finapply', customer: c, bank: fa.bank, downPct: fa.downPct, months: fa.months,
+      label: `🏦 ยื่นไฟแนนซ์ ${fullName(c)}`,
+      desc: [c.interestedModel && '🚗 ' + c.interestedModel, fa.bank, fa.downPct != null && `ดาวน์ ${fa.downPct}%`, fa.months && `${fa.months} งวด`].filter(Boolean).join(' · ') + (c.interestedModel || fa.bank || fa.downPct != null || fa.months ? ' · ' : '') + 'เปิดฟอร์มที่กรอกให้แล้ว ตรวจแล้วกดส่ง' }))
+  }
   // (v1.0.2085) "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน" / "วิภาเป็นเจ้าของกิจการ" / "วิภาเงินเดือน 30000" → ข้อมูลลูกค้า (เดิม "สีขาว" กลายเป็นรุ่นที่สนใจ)
   { const pf = plain ? (parsePrefCmd(s) || parseOccupationCmd(s)) : null
     if (pf) {
@@ -328,6 +335,7 @@ export function commandHref(cmd) {
   if (cmd?.kind === 'stage') return `/crm/bookings?id=${encodeURIComponent(cmd.customer.bookingId)}&status=${encodeURIComponent(cmd.status)}`
   if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1`
   if (cmd?.kind === 'quote') return '/crm/quotation'
+  if (cmd?.kind === 'finapply') return '/finance/application'
   if (cmd?.kind === 'tradein') return `/dms/tradein?new=1&name=${encodeURIComponent(fullName(cmd.customer))}${cmd.customer?.interestedModel ? '&car=' + encodeURIComponent(cmd.customer.interestedModel) : ''}`
   if (cmd?.kind === 'linechat') return `/marketing/channels?tab=inbox&open=${encodeURIComponent('line_' + String(cmd.customer?.lineUserId || '').replace(/[^A-Za-z0-9-]/g, ''))}`
   if (cmd?.kind === 'open') return `/crm/customers?id=${id}`
@@ -465,4 +473,20 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
   return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}) }
+}
+
+// (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)
+// ราคาจากแคตตาล็อกรุ่นที่ลูกค้าสนใจ ดาวน์ % → บาท (ไม่รู้ราคาก็ส่ง downPct ไป ฟอร์มคิดให้ตอนกรอกราคา)
+export function finApplyPrefill(cmd, vehicles = []) {
+  const c = cmd?.customer || {}
+  const model = String(c.interestedModel || '').trim()
+  const spec = model ? parsePaySpec(`ผ่อน ${model} ดาวน์ ${cmd?.downPct ?? 25}% ${cmd?.months || 60} งวด`, vehicles) : null
+  const price = spec?.price > 0 ? spec.price : 0
+  const pct = cmd?.downPct
+  return {
+    customerId: c.id || '', custName: fullName(c), phone: c.phone || '', occupation: c.occupation || '',
+    vehicle: spec?.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : model,
+    vehiclePrice: price || '', downPayment: price && pct != null ? Math.round(price * pct / 100) : '',
+    ...(pct != null ? { downPct: pct } : {}), ...(cmd?.months ? { tenure: cmd.months } : {}), ...(cmd?.bank ? { bank: cmd.bank } : {}),
+  }
 }

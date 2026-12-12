@@ -152,3 +152,20 @@ describe('v1.0.2082 finResultFromText', () => {
     expect(finResultFromText('ลูกค้าผ่านมาดูรถแล้ว')).toBe('')
   })
 })
+
+import { matchBankOption } from './finDocList.js'
+describe('matchBankOption (v1.0.2100)', () => {
+  const opts = ['ธนาคารกรุงศรี (Krungsri Auto)', 'ธนาคารทิสโก้ (TISCO)', 'ttb (ธนชาต)', 'SCB ไทยพาณิชย์', 'KBank Leasing', 'กรุงไทย (KTB)', 'เกียรตินาคินภัทร (KKP)', 'BAY Auto']
+  it('ชื่อไทย/อังกฤษ → ตัวเลือก', () => {
+    expect(matchBankOption('กสิกร', opts)).toBe('KBank Leasing')
+    expect(matchBankOption('ธนาคารกสิกรไทย', opts)).toBe('KBank Leasing')
+    expect(matchBankOption('กรุงศรี', opts)).toBe('ธนาคารกรุงศรี (Krungsri Auto)')
+    expect(matchBankOption('ทีทีบี', opts)).toBe('ttb (ธนชาต)')
+    expect(matchBankOption('scb', opts)).toBe('SCB ไทยพาณิชย์')
+    expect(matchBankOption('ทิสโก้', opts)).toBe('ธนาคารทิสโก้ (TISCO)')
+  })
+  it('ไม่มีในรายการ → ว่าง', () => {
+    expect(matchBankOption('ออมสิน', opts)).toBe('')
+    expect(matchBankOption('', opts)).toBe('')
+  })
+})

@@ -72,6 +72,7 @@ export function mountCommandCard(slot, cmds, { onDone, multi = false } = {}) {
       location.href = 'tel:' + cmd.phone; return
     }
     const href = commandHref(cmd)
+    if (cmd.kind === 'finapply') { try { const [{ finApplyPrefill }, { getVehicles }] = await Promise.all([import('./lamiCommands.js'), import('../data/vehicleDatabase.js')]); sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(finApplyPrefill(cmd, getVehicles()))) } catch { /* เปิดฟอร์มเปล่า */ } }
     if (cmd.kind === 'quote') { try { const { quotePrefill } = await import('./lamiCommands.js'); sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(quotePrefill(cmd))) } catch { /* เปิดฟอร์มเปล่า */ } }
     if (href) {
       const [{ navigate }, panel] = await Promise.all([import('../core/router.js'), import('./lamiPanel.js')])
