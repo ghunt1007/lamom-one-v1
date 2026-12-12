@@ -4,6 +4,7 @@ import { mentionedCustomers } from './aiActions.js'
 import { pendingFollowupsFor } from './customerFollowups.js'
 import { thaiNumerals, WHEN } from './lamiCommands.js'
 import { dmy } from './format.js'
+import { custPrefLine } from './custPref.js'
 import { carOf } from './carLabel.js'
 import { bookingFinanceLine } from './financeQueue.js'
 import { latestNegFor, negLine, negQuoteTip } from './customerSalesLines.js'
@@ -38,12 +39,17 @@ export function briefTarget(q, customers = []) {
   return mentionedCustomers(s, customers, 1)[0] || null
 }
 
+
+export { custPrefLine }
+
 export function customerBrief({ customer: c, followups = [], booking = null, today, drives = null, callHint = '', riskAge = null, prepLine = '', journeyLine = '', quotes = null, negs = null }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
   const t = dayNum(today)
   const lines = [`👤 ${name} — ${[c.isLost ? '⬛ เสียดีล' : STAGE[c.stage] || c.stage || '', TEMP[c.temperature] || '', c.interestedModel ? '🚗 ' + c.interestedModel : ''].filter(Boolean).join(' · ')}`]
   // (v1.0.1101) เบอร์ + ผู้ดูแล (ถามเจาะได้ทันที)
   lines.push([c.phone ? `☎️ ${c.phone}` : '☎️ ยังไม่มีเบอร์', c.assignedTo ? `👤 ผู้ดูแล ${c.assignedTo}` : '👤 ยังไม่มีผู้ดูแล'].join(' · '))
+  // (v1.0.2086) สิ่งที่ลูกค้าอยากได้ (สี / งบ / อาชีพ / รายได้) — บันทึกได้จาก LINE/LAMI "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน"
+  { const pl = custPrefLine(c); if (pl) lines.push(pl) }
   const last = bkkDate(c.lastContactAt)
   const quiet = last ? t - dayNum(last) : null
   lines.push(last ? `📞 ติดต่อล่าสุด ${dmy(last)} (${quiet <= 0 ? 'วันนี้' : quiet + ' วันก่อน'})` : '📞 ยังไม่เคยบันทึกการติดต่อ')
