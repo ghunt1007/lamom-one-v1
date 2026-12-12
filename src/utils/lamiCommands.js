@@ -495,7 +495,10 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const msg = cmd.result === 'approved' ? fd.finApprovedText({ ...app, ...data }) : fd.finRejectedText({ ...app, ...data })
     let copied = false
     try { await navigator.clipboard.writeText(msg); copied = true } catch { copied = false }
-    return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)`
+    // (v1.0.2126) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่ (เหมือน LINE)
+    let retry = ''
+    if (cmd.result === 'rejected') { const banks = await db.listDocs('finance_banks', [], 'name', 'asc', 50).catch(() => []); retry = '\n' + fd.finRetryHint(first, app.bank || '', banks).replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:') }
+    return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}${retry}\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)`
   }
   if (cmd.kind === 'pref') {
     await db.updateDocData('customers', c.id, cmd.data)
