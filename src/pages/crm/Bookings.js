@@ -351,12 +351,14 @@ export default async function BookingsPage(container) {
   let noLineOnly = false // (v1.0.1236) ใบจองที่ยังไม่ส่งมอบและลูกค้ายังไม่ผูก LINE
   const selectedIds = new Set()
   // (v1.0.954) มุมมอง "แบบ Sheet" (ครบทุกคอลัมน์ แก้ในช่องได้เลย) — จอกว้างเปิดแบบนี้เป็นค่าเริ่มต้น จำค่าที่เลือกไว้
-  let viewMode = (() => { try { return localStorage.getItem('bk-view') || '' } catch { return '' } })() || (isPhoneLayout() || window.innerWidth < 768 ? 'cards' : 'sheet')
+  // (v1.0.2146) มือถือจำมุมมองแยกจากคอม (ค่าเริ่มต้นมือถือ = การ์ด)
+  const VIEW_KEY = document.documentElement.dataset.device === 'mobile' ? 'bk-view-m' : 'bk-view'
+  let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) || '' } catch { return '' } })() || (isPhoneLayout() || window.innerWidth < 768 ? 'cards' : 'sheet')
   let sheetSort = { f: '', dir: 1 }
   let sheetHideEmpty = false
   let sheetDraft = null
   const gridInstance = Math.random().toString(36).slice(2) // ตารางที่เก็บไว้ใช้ได้เฉพาะหน้านี้รอบนี้
-  function setView(v) { viewMode = v; try { localStorage.setItem('bk-view', v) } catch {} ; render() }
+  function setView(v) { viewMode = v; try { localStorage.setItem(VIEW_KEY, v) } catch {} ; render() }
 
   let peopleNames = null
   // (v1.0.1166) รายชื่อพนักงาน/บัญชี ไว้ตรวจว่าชื่อเซลส์ใน Sheet ตรงกับคนในระบบไหม (เฉพาะคนที่เห็นปุ่ม 🧹)

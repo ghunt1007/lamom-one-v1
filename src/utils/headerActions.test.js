@@ -16,4 +16,10 @@ describe('pickOverflow', () => {
     const items = [{ cls: g + ' pa-more' }, { cls: g + ' pa-more' }, { cls: g + ' pa-more' }, { cls: g + ' pa-more-btn' }, { cls: g }, { cls: 'btn btn-primary' }]
     expect(pickOverflow(items, { ownMenu: true })).toEqual([0, 1, 2])
   })
+  it('v1.0.2146 mobile: only primary stays outside, 2+ others grouped', () => {
+    expect(pickOverflow([{ cls: g }, { cls: 'btn btn-warning' }, { cls: 'btn btn-primary' }], { mobile: true })).toEqual([0, 1])
+    expect(pickOverflow([{ cls: g }, { cls: 'btn btn-primary' }], { mobile: true })).toEqual([])
+    const items = [{ cls: g + ' pa-more' }, { cls: g + ' pa-more-btn' }, { cls: g }, { cls: 'btn btn-primary' }]
+    expect(pickOverflow(items, { ownMenu: true, mobile: true })).toEqual([0, 2])
+  })
 })

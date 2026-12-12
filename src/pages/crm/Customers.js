@@ -232,7 +232,9 @@ export default async function CustomersPage(container) {
   let fuStatus = null // โหลดนัดติดตามเฉพาะตอนเลือกตัวกรองนัดครั้งแรก (ไม่ให้ทุกคนเสียเวลาโหลด)
   // (v1.0.963) มุมมอง: 'sheet' = ตารางแบบ Google Sheet แก้ในช่องได้เลย · 'list' = รายการ/การ์ดเดิม (จำไว้ในเครื่อง)
   // ค่าเริ่มต้น: เจ้าของ/แอดมินบนจอคอม = Sheet (คนคีย์ข้อมูล) · เซลส์และมือถือ = รายการ (เรียงตามความด่วน)
-  let viewMode = (() => { try { return localStorage.getItem('cust-view') || '' } catch { return '' } })()
+  // (v1.0.2146) มือถือจำมุมมองแยกจากคอม (เคยกด "แบบ Sheet" บนคอม/มือถือครั้งเดียว ไม่ทำให้อีกเครื่องเปิดตารางกว้าง)
+  const VIEW_KEY = document.documentElement.dataset.device === 'mobile' ? 'cust-view-m' : 'cust-view'
+  let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) || '' } catch { return '' } })()
   const defaultView = () => (!isPhoneLayout() && window.innerWidth >= 768 &&
     (isProgramOwner() || ['owner', 'admin'].includes(getState('role') || getState('user')?.role)) ? 'sheet' : 'list')
   let sheetDraft = null
@@ -454,7 +456,7 @@ export default async function CustomersPage(container) {
   const CUST_COLS = customerColumns({ stage: STAGE, temp: TEMP, source: SOURCE })
   function setView(v) {
     viewMode = v
-    try { localStorage.setItem('cust-view', v) } catch { /* */ }
+    try { localStorage.setItem(VIEW_KEY, v) } catch { /* */ }
     renderTable()
   }
   function renderCustSheet(wrap) {
