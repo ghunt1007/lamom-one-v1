@@ -76,7 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
-import { tradeInForCustomer, tradeInLine } from '../src/utils/tradeInQuote.js'
+import { tradeInForCustomer, tradeInLine, tradeInMorningLines } from '../src/utils/tradeInQuote.js'
 import { flatMonthly } from '../src/utils/installment.js'
 import { namePhraseRewrite, parseTradeInCmd, parseTradeInPrice, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
@@ -3027,6 +3027,8 @@ async function buildMorningData(env, accessToken) {
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'deleted']).catch(() => [])
+  // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
+  const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3035,7 +3037,7 @@ async function buildMorningData(env, accessToken) {
   const today = todayBangkok()
   // (v1.0.1728) ภาพงานค้างรายฝ่ายที่เก็บตอน 18:00 — ใส่ ▲▼ ในบรรทัด 🛰️ ของเจ้าของ
   const ccLogs = await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => [])
-  const data = { bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps }
+  const data = { bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -3357,6 +3359,7 @@ export function buildMorningReminder(data, opts) {
   const finLine = financeQueueLine(data.bookings, today)
   const finDocs = finDocsMorningLines(data.finApps, today)
   const finWait = finWaitMorningLines(data.finApps, today)
+  const tiWait = tradeInMorningLines(data.tradeIns, today)
   const svc = serviceTodayLines(data.serviceAppts, today)
   const pickup = jobsAwaitingPickupLines(data.doneJobs, today)
   const dueLine = serviceDueMorningLine(data.dueReminders, today)
@@ -3383,6 +3386,7 @@ export function buildMorningReminder(data, opts) {
     ...(finLine ? ['', finLine] : []),
     ...(finDocs.length ? ['', ...finDocs] : []),
     ...(finWait.length ? ['', ...finWait] : []),
+    ...(tiWait.length ? ['', ...tiWait] : []),
     ...(cmdLine ? ['', cmdLine] : []),
     ...(pairs.length ? ['', ...pairs] : []),
     ...(noCar.length ? ['', ...noCar] : []),

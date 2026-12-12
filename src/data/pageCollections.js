@@ -115,6 +115,7 @@ export const PAGE_COLLECTIONS = {
   "social_threads",
   "staff",
   "test_drives",
+  "trade_ins",
   "vehicles"
  ],
  "/crm/action-plan": [

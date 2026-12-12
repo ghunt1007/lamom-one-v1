@@ -23,3 +23,17 @@ describe('tradeInLine (v1.0.2113)', () => {
     expect(tradeInLine([{ customerId: 'C1', status: 'declined' }], { id: 'C1' })).toBe('')
   })
 })
+
+import { tradeInMorningLines } from './tradeInQuote.js'
+describe('tradeInMorningLines (v1.0.2114)', () => {
+  it('lists appraisals without a price older than 2 days', () => {
+    const l = tradeInMorningLines([
+      { customer: 'คุณวิภา ทดสอบ', oldCar: 'Honda City', status: 'appraisal', date: '2026-12-05' },
+      { customer: 'มานี', status: 'appraisal', date: '2026-12-11' },
+      { customer: 'ปิติ', status: 'offered', offerPrice: 1, date: '2026-12-01' },
+    ], '2026-12-12')
+    expect(l[0]).toBe('🔄 รถเทิร์นยังไม่ได้ให้ราคา 1 ราย — ขอรูปรถ/ประเมินให้ลูกค้า')
+    expect(l[1]).toBe('  • วิภา (Honda City) · 7 วัน')
+    expect(tradeInMorningLines([], '2026-12-12')).toEqual([])
+  })
+})
