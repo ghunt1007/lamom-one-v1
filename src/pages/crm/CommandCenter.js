@@ -273,6 +273,8 @@ export default async function CommandCenterPage(container) {
       const r = rows.find(x => x.b.id === btn.dataset.id)
       try { if (r && await ackHandoff(r.b)) render(); else btn.disabled = false } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
     }))
+    // (v1.0.2172) มือถือ: แสดง 15 ใบแรก (เรียงด่วน/ค้างนานก่อน) + ปุ่มดูเพิ่ม
+    if (globalThis.document?.documentElement?.dataset?.device === 'mobile') import('../../utils/showMore.js').then(m => m.limitChildren(container.querySelector('.cc-cards'), 15)).catch(() => {})
     container.querySelectorAll('.cc-handoff').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); openHandoff(rows.find(r => r.b.id === btn.dataset.id)) }))
     container.querySelector('#cc-refresh').addEventListener('click', async () => { await load(); render() })
     container.querySelector('#cc-tv')?.addEventListener('click', toggleTv)
