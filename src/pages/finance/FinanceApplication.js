@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -67,6 +67,7 @@ export default async function FinanceApplicationPage(container) {
   function getFiltered() {
     let list = apps
     if (statusFilter === 'docs') list = finDocsPending(list).map(x => x.a)
+    else if (statusFilter === 'wait') list = finWaitingLong(list, todayBangkok()).sort((x, y) => String(x.submittedDate || '').localeCompare(String(y.submittedDate || '')))
     else if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter)
     if (search) list = list.filter(a => (a.custName || '').includes(search) || (a.vehicle || '').includes(search))
     return list
@@ -116,6 +117,7 @@ export default async function FinanceApplicationPage(container) {
           <div style="display:flex;gap:4px;margin-left:auto">
             <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
             ${Object.entries(APP_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
+            ${(() => { const n = finWaitingLong(apps, todayBangkok()).length; return n ? `<button class="btn btn-sm ${statusFilter==='wait'?'btn-primary':'btn-secondary'} sf-btn" data-s="wait" title="ส่งแล้วแต่ยังไม่มีผลเกิน ${FIN_WAIT_DAYS} วัน — โทรตามแบงก์">⏳ รอผลนาน (${n})</button>` : '' })()}
             ${(() => { const n = finDocsPending(apps).length; return n ? `<button class="btn btn-sm ${statusFilter==='docs'?'btn-primary':'btn-secondary'} sf-btn" data-s="docs" title="ใบที่ยังรอผลแต่เอกสารยังไม่ครบ">📄 เอกสารไม่ครบ (${n})</button>` : '' })()}
           </div>
         </div>
@@ -182,7 +184,7 @@ export default async function FinanceApplicationPage(container) {
           <div style="font-weight:700;font-size:0.9rem">${escHtml(a.custName)}</div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${callLink(a.phone, '', { icon: '' })}</div>
         </div>
-        <span class="badge badge-${st.color}">${st.label}</span>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="badge badge-${st.color}">${st.label}</span>${(() => { const w = finWaitDays(a, todayBangkok()); return w != null && w >= FIN_WAIT_DAYS ? `<span style="font-size:0.7rem;font-weight:700;color:var(--warning)">⏳ รอผล ${w} วัน</span>` : '' })()}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px">
         ${metric('🚗 รถ', escHtml(a.vehicle))}

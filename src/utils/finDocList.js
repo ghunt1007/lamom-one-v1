@@ -315,3 +315,12 @@ export function finRejectedText(a = {}) {
   const who = whoOf(a.custName)
   return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} ผลไฟแนนซ์${a.bank ? ' ' + a.bank : ''}รอบนี้ยังไม่ผ่านครับ\nไม่ต้องกังวลครับ ผมยังมีทางเลือกให้ เช่น ยื่นธนาคารอื่น เพิ่มเงินดาวน์ หรือเพิ่มผู้กู้ร่วม/ผู้ค้ำ\nสะดวกคุยรายละเอียดช่วงไหน แจ้งผมได้เลยครับ 🙏`
 }
+
+// (v1.0.2107) ส่งแล้ว/รออนุมัติมากี่วัน (null = ไม่ได้รอผล) — หน้าไฟแนนซ์: ชิป ⏳ รอผลนาน + ป้ายบนการ์ด
+export const FIN_WAIT_DAYS = 5
+export function finWaitDays(a, today) {
+  if (!a || a.deleted || !['submitted', 'pending'].includes(a.status)) return null
+  const t = Date.parse(String(a.submittedDate || '').slice(0, 10)), n = Date.parse(String(today || '').slice(0, 10))
+  return Number.isFinite(t) && Number.isFinite(n) ? Math.max(0, Math.round((n - t) / 86400000)) : null
+}
+export const finWaitingLong = (apps, today, min = FIN_WAIT_DAYS) => (apps || []).filter(a => (finWaitDays(a, today) ?? -1) >= min)
