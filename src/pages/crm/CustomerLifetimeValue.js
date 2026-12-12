@@ -104,8 +104,8 @@ export default async function CustomerLifetimeValuePage(container) {
           </div>
         </div>
 
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:860px">
+        <div class="card tbl-cards-wrap" style="overflow-x:auto">
+          <table class="tbl-cards tbl-num1" style="width:100%;border-collapse:collapse;min-width:860px">
             <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
               <th style="padding:10px 12px">#</th><th>ลูกค้า</th>
               <th style="text-align:center">รถที่ซื้อ</th><th style="text-align:center">งานบริการ</th>
@@ -118,9 +118,9 @@ export default async function CustomerLifetimeValuePage(container) {
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                   <td style="padding:9px 12px;color:var(--text-muted);font-weight:700">${i+1}</td>
                   <td style="font-weight:600">${escHtml(c.name)}</td>
-                  <td style="text-align:center">${c.cars} คัน<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.avgDeal)} เฉลี่ย</div></td>
-                  <td style="text-align:center">${c.services} ครั้ง</td>
-                  <td style="text-align:center">${c.referrals} คน<div style="font-size:0.68rem;color:var(--success)">${formatCurrency(c.referrals*50000)}</div></td>
+                  <td style="text-align:center" data-l="ซื้อ">${c.cars} คัน<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.avgDeal)} เฉลี่ย</div></td>
+                  <td style="text-align:center" data-l="บริการ">${c.services} ครั้ง</td>
+                  <td style="text-align:center" data-l="แนะนำ">${c.referrals} คน<div style="font-size:0.68rem;color:var(--success)">${formatCurrency(c.referrals*50000)}</div></td>
                   <td style="text-align:center">
                     <div style="display:flex;align-items:center;gap:6px;justify-content:center">
                       <div style="width:50px;height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden">
@@ -129,7 +129,7 @@ export default async function CustomerLifetimeValuePage(container) {
                       <span style="font-size:0.72rem;font-weight:700;color:${c.likelihood>70?'var(--success)':'var(--warning)'}">${c.likelihood}%</span>
                     </div>
                   </td>
-                  <td style="text-align:right;font-weight:900;font-size:0.9rem;color:${s.color}">${formatCurrency(c.clv)}</td>
+                  <td data-l="CLV" style="text-align:right;font-weight:900;font-size:0.9rem;color:${s.color}">${formatCurrency(c.clv)}</td>
                   <td style="text-align:center">
                     <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:2px 8px;border-radius:10px">${s.label}</span>
                   </td>
