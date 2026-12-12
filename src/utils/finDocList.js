@@ -175,8 +175,8 @@ export function parseFinDocsGot(t = '') {
 }
 
 // เลือกใบยื่นไฟแนนซ์ของลูกค้าคนนี้ (customerId ก่อน แล้วชื่อ) ที่ยังไม่จบ · ล่าสุดก่อน
-export function pickFinApp(apps, c) {
-  const open = (apps || []).filter(a => a && !a.deleted && !['cancelled', 'rejected'].includes(a.status))
+export function pickFinApp(apps, c, { withRejected = false } = {}) {
+  const open = (apps || []).filter(a => a && !a.deleted && !['cancelled', ...(withRejected ? [] : ['rejected'])].includes(a.status))
   const full = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
   const norm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '')
   const byId = open.filter(a => a.customerId && a.customerId === c.id)
@@ -264,4 +264,20 @@ export function matchBankOption(want, options = []) {
   const group = BANK_ALIASES.find(g => g.some(a => w.includes(sq(a))))
   if (!group) return ''
   return options.find(o => group.some(a => sq(o).includes(sq(a)))) || ''
+}
+
+// (v1.0.2101) บรรทัดสถานะไฟแนนซ์ของลูกค้าคนนี้ (LINE "หา วิภา" + LAMI "วิภาถึงไหนแล้ว")
+// "🏦 ไฟแนนซ์ KBank Leasing · รออนุมัติ · ยื่น 10/12/2026 · เอกสาร 3/5 (ขาด สลิปเงินเดือน, สเตทเมนต์)"
+const FIN_ST = { draft: '📝 ร่าง ยังไม่ส่งธนาคาร', submitted: '📤 ส่งแล้ว รอผล', pending: '⏳ รออนุมัติ', approved: '✅ อนุมัติแล้ว', rejected: '⛔ ไม่ผ่าน' }
+export function finAppLine(app) {
+  if (!app) return ''
+  const d = String(app.submittedDate || '').slice(0, 10)
+  const dmy = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : ''
+  const parts = [`🏦 ไฟแนนซ์${app.bank ? ' ' + app.bank : ''}`, FIN_ST[app.status] || app.status || '']
+  if (dmy) parts.push(`ยื่น ${dmy}`)
+  if (['draft', 'submitted', 'pending'].includes(app.status)) {
+    const pg = docsProgress(app.documents, app.occupation)
+    parts.push(pg.missing.length ? `เอกสาร ${pg.have.length}/${pg.need.length} (ขาด ${pg.missing.slice(0, 2).join(', ')}${pg.missing.length > 2 ? ' …' : ''})` : 'เอกสารครบ')
+  }
+  return parts.filter(Boolean).join(' · ')
 }
