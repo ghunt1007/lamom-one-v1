@@ -108,4 +108,12 @@ describe('roleHomeRoute', () => {
     mem.clear()
     expect(roleHomeRoute('service', '/', () => false)).toBe(null)
   })
+  it('v1.0.2153 mobile: owner/manager land on My Day, admin on command center', () => {
+    mem.clear()
+    expect(roleHomeRoute('owner', '/', () => true, { mobile: true })).toBe('/crm/my-day')
+    mem.clear()
+    expect(roleHomeRoute('admin', '/', () => true, { mobile: true })).toBe('/crm/command')
+    mem.clear()
+    expect(roleHomeRoute('sales', '/', () => true, { mobile: true })).toBe('/crm/my-day')
+  })
 })
