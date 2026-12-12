@@ -238,3 +238,42 @@ describe('finAppsSummaryLines (v1.0.2118)', () => {
     expect(finAppsSummaryLines([], '2026-12-12')).toEqual([])
   })
 })
+
+import { finApprovedNoBooking, finApprovedNoBookingLines } from './finDocList.js'
+import { crmSalesAlerts } from './crmSalesAlerts.js'
+describe('finApprovedNoBooking (v1.0.2120)', () => {
+  const today = '2026-12-12'
+  const apps = [
+    { id: 'a1', custName: 'คุณวิภา ทดสอบ', customerId: 'c1', status: 'approved', approvedDate: '2026-12-10', submittedDate: '2026-12-01', bank: 'KBank', vehicle: 'S07' },
+    { id: 'a2', custName: 'สมชาย ใจดี', phone: '0812223333', status: 'approved', approvedDate: '2026-12-05', submittedDate: '2026-12-01' },
+    { id: 'a3', custName: 'มานี มีนา', customerId: 'c3', status: 'approved', approvedDate: '2026-12-05' },
+    { id: 'a4', custName: 'เก่า มาก', status: 'approved', approvedDate: '2026-09-01' },
+    { id: 'a5', custName: 'ยัง รอ', status: 'submitted', submittedDate: '2026-12-01' },
+    { id: 'a6', custName: 'ผูก แล้ว', status: 'approved', approvedDate: '2026-12-05', bookingId: 'b9' },
+  ]
+  const bookings = [{ custName: 'สมชาย ใจดี', phone: '081-222-3333', bookingDate: '2026-12-08', status: 'จอง' }]
+  const customers = [{ id: 'c1', stage: 'pp' }, { id: 'c3', stage: 'booking' }]
+  it('only approved, recent, not booked', () => {
+    const r = finApprovedNoBooking(apps, { bookings, customers, today })
+    expect(r.map(x => x.a.id)).toEqual(['a1'])
+    expect(r[0].d).toBe(2)
+  })
+  it('cancelled booking does not count', () => {
+    const r = finApprovedNoBooking(apps, { bookings: [{ ...bookings[0], status: 'ถอนจอง' }], customers, today })
+    expect(r.map(x => x.a.id)).toEqual(['a2', 'a1'])
+  })
+  it('old booking (previous car) does not count', () => {
+    const r = finApprovedNoBooking(apps, { bookings: [{ ...bookings[0], bookingDate: '2025-01-01' }], customers, today })
+    expect(r.map(x => x.a.id)).toContain('a2')
+  })
+  it('lines + CRM alert', () => {
+    const r = finApprovedNoBooking(apps, { bookings, customers, today })
+    const t = finApprovedNoBookingLines(r).join('\n')
+    expect(t).toContain('ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง 1 ราย')
+    expect(t).toContain('วิภา (KBank) · S07 · ผ่านมา 2 วัน')
+    expect(finApprovedNoBookingLines([])).toEqual([])
+    const al = crmSalesAlerts({ finApps: apps, bookings, customers, today })
+    expect(al[0].msg).toContain('ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง: 1 ราย (วิภา)')
+    expect(crmSalesAlerts({ bookings, customers, today }).length).toBe(0)
+  })
+})

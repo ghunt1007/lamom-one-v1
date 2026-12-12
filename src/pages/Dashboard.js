@@ -1356,17 +1356,19 @@ export default async function DashboardPage(container) {
       try {
         const [{ crmSalesAlerts }, { getVisibilityScope, scopeIncludesRecord }] = await Promise.all([import('../utils/crmSalesAlerts.js'), import('../core/hierarchy.js')])
         const f = companyScopeFilters()
-        const [vis, quotes, drives, negs] = await Promise.all([
+        const [vis, quotes, drives, negs, finApps] = await Promise.all([
           getVisibilityScope().catch(() => null),
           listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []),
           listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []),
           listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []),
+          listDocs('finance_applications', f, 'submittedDate', 'desc', 1000).catch(() => null),
         ])
         dashSalesAlerts = crmSalesAlerts({
           quotes: quotes.filter(q => q && scopeIncludesRecord(vis, q.salesperson, q)),
           drives: drives.filter(t => t && scopeIncludesRecord(vis, t.staff, t)),
           negs: negs.filter(n => n && scopeIncludesRecord(vis, n.sales, n)),
           bookings: bookings || [], today: todayBangkok(),
+          finApps: finApps ? finApps.filter(a => a && scopeIncludesRecord(vis, a.salesperson, a)) : null,
         }).map(a => ({ icon: a.icon, sev: 'warning', nav: a.nav, text: a.msg, age: null }))
         if (dashSalesAlerts.length) renderAlerts()
       } catch { dashSalesAlerts = [] }

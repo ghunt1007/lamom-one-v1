@@ -359,3 +359,36 @@ export function finAppsSummaryLines(apps = [], today = '', max = 8) {
     .map(({ a, w, pg }) => `  • ${first(a.custName)}${a.bank ? ' · ' + a.bank : ''} · ${a.status === 'draft' ? 'ร่าง' : `รอผล${w != null ? ` ${w} วัน` : ''}`}${pg.missing.length ? ` · ขาดเอกสาร ${pg.missing.length}` : ''}`)
   return [head, ...rows, ...(open.length > max ? [`  …อีก ${open.length - max} ใบ`] : [])]
 }
+
+// (v1.0.2120) ไฟแนนซ์อนุมัติแล้วแต่ลูกค้ายังไม่มีใบจอง — ดีลที่ใกล้ปิดที่สุด หลุดไม่ได้
+// ใบจองที่ไม่ถอน ลงวันตั้งแต่ยื่น−30 วัน จับด้วย customerId / เบอร์ 9 หลัก / ชื่อเต็ม · ลูกค้า stage booking/delivered = จองแล้ว
+// เฉพาะที่อนุมัติภายใน days วัน (ไม่มีวันอนุมัติ ใช้วันยื่น) · คืน [{ a, d }] d = อนุมัติมากี่วัน นานสุดก่อน
+export function finApprovedNoBooking(apps = [], { bookings = [], customers = [], today = '', days = 45 } = {}) {
+  const ph = x => String(x || '').replace(/\D/g, '').slice(-9)
+  const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+  const n0 = Date.parse(today)
+  const ago = d => { const t = Date.parse(String(d || '').slice(0, 10)); return Number.isFinite(t) && Number.isFinite(n0) ? Math.round((n0 - t) / 864e5) : null }
+  const live = (bookings || []).filter(b => b && !b.deleted && !/ถอน|ยกเลิก|cancel/i.test(String(b.status || '')))
+  const custs = new Map((customers || []).filter(c => c && c.id).map(c => [c.id, c]))
+  return (apps || []).filter(a => a && !a.deleted && a.status === 'approved' && !a.bookingId)
+    .map(a => ({ a, d: ago(a.approvedDate || a.submittedDate) }))
+    .filter(({ a, d }) => {
+      if (d == null || d < 0 || d > days) return false
+      const c = a.customerId ? custs.get(a.customerId) : null
+      if (c && (c.bookingId || ['booking', 'delivered'].includes(c.stage))) return false
+      const since = ago(a.submittedDate || a.approvedDate)
+      const ids = new Set([a.customerId].filter(Boolean)), phs = new Set([ph(a.phone), ph(c?.phone)].filter(p => p.length === 9)), name = nm(a.custName)
+      return !live.some(b => {
+        const bd = ago(b.bookingDate || b.createdAt)
+        if (bd != null && since != null && bd > since + 30) return false
+        return (b.customerId && ids.has(b.customerId)) || phs.has(ph(b.phone)) || (name.length >= 4 && nm(b.custName) === name)
+      })
+    }).sort((x, y) => y.d - x.d)
+}
+
+export function finApprovedNoBookingLines(list = [], max = 6) {
+  if (!list.length) return []
+  const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  return [`✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง ${list.length} ราย — โทรนัดเซ็นจองวันนี้`, ...list.slice(0, max).map(({ a, d }) => `  • ${first(a.custName)}${a.bank ? ` (${a.bank})` : ''}${a.vehicle ? ` · ${a.vehicle}` : ''} · ผ่านมา ${d} วัน`),
+    ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : [])]
+}

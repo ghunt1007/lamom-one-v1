@@ -74,8 +74,8 @@ export default async function CrmDashboard(container) {
 
   let customers = [], sales = [], salesAlerts = []
   try {
-    let visScope = null, quotes = [], drives = [], negs = []
-    ;[customers, sales, visScope, quotes, drives, negs] = await Promise.all([
+    let visScope = null, quotes = [], drives = [], negs = [], finApps = null
+    ;[customers, sales, visScope, quotes, drives, negs, finApps] = await Promise.all([
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
       getSalesData().catch(() => []),
       getVisibilityScope().catch(() => null),
@@ -83,6 +83,7 @@ export default async function CrmDashboard(container) {
       listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
       listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
       listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
+      listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => null),
     ])
     // เซลส์เห็นตัวเลขของตัวเอง/ลูกทีม (เดิมเห็นจำนวนลูกค้าและยอดขายรวมของทั้งบริษัท)
     customers = customers.filter(c => !c.deleted && scopeIncludesRecord(visScope, c.assignedTo, c))
@@ -92,6 +93,7 @@ export default async function CrmDashboard(container) {
       drives: (drives || []).filter(t => scopeIncludesRecord(visScope, t.staff, t)),
       negs: (negs || []).filter(n => scopeIncludesRecord(visScope, n.sales, n)),
       customers, today: todayBangkok(),
+      finApps: finApps ? finApps.filter(a => a && scopeIncludesRecord(visScope, a.salesperson, a)) : null,
     })
   } catch {}
 

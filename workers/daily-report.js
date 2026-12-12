@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1251,18 +1251,21 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'submitDate', 'financeCo', 'custName', 'model', 'salesName', 'deleted'])
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'submitDate', 'financeCo', 'custName', 'model', 'salesName', 'customerId', 'phone', 'bookingDate', 'createdAt', 'deleted'])
           const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
           reply = financeWaitAnswer(rows, todayBangkok(), { mine })
           // (v1.0.2118) + ใบยื่นไฟแนนซ์ในแอป (เซลส์: เฉพาะลูกค้าที่ตัวเองดูแล)
           try {
             const [apps, custs] = await Promise.all([
-              runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'documents', 'occupation', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']),
-              isOwner ? [] : runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'deleted']),
+              runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'documents', 'occupation', 'submittedDate', 'approvedDate', 'rejectedDate', 'bookingId', 'vehicle', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'stage', 'bookingId', 'deleted']),
             ])
             const myCusts = isOwner ? null : (custs || []).filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(me.name))
             const myApps = isOwner ? apps : (apps || []).filter(a => myCusts.some(c => pickFinApp([a], c, { withRejected: true })))
             const fl = finAppsSummaryLines(myApps, todayBangkok())
+            // (v1.0.2120) ผ่านแล้วยังไม่จอง → ขึ้นก่อน (ดีลที่ใกล้ปิดที่สุด)
+            const ok = finApprovedNoBookingLines(finApprovedNoBooking(myApps, { bookings: rows, customers: custs, today: todayBangkok() }))
+            if (ok.length) fl.unshift(...ok, '')
             if (fl.length) reply = (/^✅ ไม่มีใบจองที่รอไฟแนนซ์/.test(reply) ? '' : reply + '\n\n') + fl.join('\n')
           } catch {}
           reply = clipLine(reply) + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
@@ -3055,7 +3058,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'deleted']).catch(() => [])
+  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
@@ -3388,6 +3391,7 @@ export function buildMorningReminder(data, opts) {
   const finLine = financeQueueLine(data.bookings, today)
   const finDocs = finDocsMorningLines(data.finApps, today)
   const finWait = finWaitMorningLines(data.finApps, today)
+  const finOk = finApprovedNoBookingLines(finApprovedNoBooking(data.finApps, { bookings: data.bookings, customers: data.customers, today }))
   const tiWait = tradeInMorningLines(data.tradeIns, today)
   const svc = serviceTodayLines(data.serviceAppts, today)
   const pickup = jobsAwaitingPickupLines(data.doneJobs, today)
@@ -3413,6 +3417,7 @@ export function buildMorningReminder(data, opts) {
     '',
     ...(secs.length ? secs.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
     ...(finLine ? ['', finLine] : []),
+    ...(finOk.length ? ['', ...finOk] : []),
     ...(finDocs.length ? ['', ...finDocs] : []),
     ...(finWait.length ? ['', ...finWait] : []),
     ...(tiWait.length ? ['', ...tiWait] : []),
