@@ -92,7 +92,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -841,6 +841,20 @@ async function handleLineWebhook(request, env, cors) {
           else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
           else reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
         } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'findocsgot') {
+      // (v1.0.2079) ติ๊กเอกสารไฟแนนซ์ที่ได้แล้ว / ถามว่าขาดอะไร — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'companyId', 'isLost', 'deleted'])
+          const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
+          const t = pickTouchTarget(mine, cmd.q)
+          if (!t.customer) reply = t.reply
+          else reply = await lineFinDocsGot(env, accessToken, t.customer, cmd)
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'setocc') {
       // (v1.0.2078) อาชีพ/รายได้ลูกค้า — สิทธิ์เดียวกับ "โทรแล้ว" (เซลส์: ลูกค้าของตัวเอง / เจ้าของ: ทุกคน)
@@ -1833,6 +1847,8 @@ export function parseLineCommand(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   if (!/\n/.test(t)) { const rp = reminderToPlan(t); if (rp) { const c = parseLineCommand(rp); if (c && c.type === 'plan') return c } }
   // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
+  // (v1.0.2079) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ติ๊กในใบยื่นไฟแนนซ์
+  if (!/\n/.test(t)) { const g = parseFinDocsGot(t); if (g) return { type: 'findocsgot', ...g } }
   { const f = parseFinDocsQuestion(t); if (f) return { type: 'findocs', ...f } }
   // (v1.0.1812) "ตารางวันนี้" / "ตารางพรุ่งนี้" / "วันนี้ทั้งร้านมีนัดอะไร" = ตารางทั้งร้าน (เจ้าของ) · คนอื่นได้นัดของตัวเองเหมือนเดิม
   if (t.length <= 40 && /^(?:ตาราง(?:งาน|นัด)?(?:ทั้งร้าน|ร้าน)?(?:วันนี้|พรุ่งนี้)|(?:วันนี้|พรุ่งนี้)ทั้งร้าน(?:มี)?(?:นัด)?(?:อะไร)?)(?:มี)?(?:อะไร)?(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(t.replace(/\s+/g, ''))) return { type: 'agenda', day: /พรุ่งนี้/.test(t) ? 'tomorrow' : 'today' }
@@ -3933,6 +3949,7 @@ export const LINE_HELP_TEXT = [
   '🏦 ไฟแนนซ์',
   '• ผ่อน S07 ดาวน์ 20% 60 งวด — คิดค่างวด (เรทจริง) + ข้อความส่งลูกค้า · วิภาผ่อนเท่าไหร่ = รุ่นที่ลูกค้าสนใจ · ราคา S07 / เทียบ AION V กับ S07 — ราคา สเปค',
   '• เอกสารไฟแนนซ์ เจ้าของกิจการ / เอกสารไฟแนนซ์ วิภา — เอกสารที่ลูกค้าต้องเตรียม + ข้อความส่งลูกค้า',
+  '• วิภาได้บัตรประชาชน ทะเบียนบ้านแล้ว / เอกสารวิภาครบแล้ว / วิภาขาดเอกสารอะไร — ติ๊กเอกสารในใบยื่นไฟแนนซ์ + ข้อความตามที่ยังขาด',
   '• วิภาเป็นเจ้าของกิจการ / วิภาทำงานบริษัท เงินเดือน 30000 — บันทึกอาชีพ/รายได้ลูกค้า',
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
@@ -4230,6 +4247,51 @@ export async function lineSetInterest(env, accessToken, c, model, staff) {
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+}
+
+// (v1.0.2079) เอกสารไฟแนนซ์ของลูกค้าคนนี้: ติ๊กที่ได้แล้วในใบยื่นไฟแนนซ์ (finance_applications.documents) / บอกว่ายังขาดอะไร
+export async function lineFinDocsGot(env, accessToken, c, cmd) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const name = custFullName(c)
+  const first = String(c.firstName || name).trim().split(/\s+/)[0]
+  const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => [])
+  const app = pickFinApp(apps || [], c)
+  if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดได้ที่ใบจอง → 🏦 ยื่นไฟแนนซ์ (ระบบเลือกอาชีพให้จากข้อมูลลูกค้า) แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
+  const occ = app.occupation || c.occupation || ''
+  const need = docsFor(occ)
+  let docs = Array.isArray(app.documents) ? app.documents.slice() : []
+  let added = []
+  if (cmd.all) added = need.filter(d => !docs.includes(d))
+  else if (cmd.said) {
+    const hit = matchDocNames(cmd.said, need)
+    if (!hit.length) return `🤔 ไม่แน่ใจว่า "${cmd.said}" คือเอกสารไหนในรายการของ ${name}\nรายการ: ${need.join(' · ')}\nพิมพ์แบบนี้: "${first}ได้บัตรประชาชน ทะเบียนบ้านแล้ว" / "${first}ส่งสลิปแล้ว"`
+    added = hit.filter(d => !docs.includes(d))
+  }
+  const fields = {}
+  if (added.length) {
+    docs = [...docs, ...added]
+    fields.documents = { arrayValue: { values: docs.map(d => ({ stringValue: d })) } }
+  }
+  if (!app.occupation && c.occupation) fields.occupation = { stringValue: c.occupation }
+  if (Object.keys(fields).length) {
+    fields.updatedAt = { timestampValue: new Date().toISOString() }
+    const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`).join('&')
+    const res = await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, {
+      method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+    }).catch(() => null)
+    if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const pg = docsProgress(docs, occ)
+  const lines = []
+  if (added.length) lines.push(`✅ ติ๊กเอกสาร ${name}: ${added.join(' · ')}`)
+  else if (!cmd.ask) lines.push(`ℹ️ ${name}: ติ๊กไว้ครบตามที่บอกอยู่แล้วครับ`)
+  lines.push(`📄 ${name}${app.bank ? ` (${app.bank})` : ''} · เอกสาร ${pg.have.length}/${pg.need.length}${occ ? ` · ${occ}` : ' · ยังไม่ระบุอาชีพ'}`)
+  if (pg.missing.length) lines.push('ยังขาด: ' + pg.missing.map(d => '☐ ' + d).join('  '))
+  else lines.push('🎉 เอกสารครบแล้ว — ส่งไฟแนนซ์ได้เลยครับ')
+  if (!occ) lines.push(`💡 บอกอาชีพให้ได้รายการตรงขึ้น: "${first}เป็นพนักงานบริษัท"`)
+  let out = lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
+  if (pg.missing.length) out += `${MSG_SPLIT}💬 ข้อความตามเอกสารที่ขาด (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsMissingText(pg.missing, name)}`
+  return out
 }
 
 // (v1.0.2078) บันทึกอาชีพ/รายได้ลูกค้า (แก้เฉพาะ field ที่บอกมา) + โน้ต · ชี้ต่อไปที่เอกสารไฟแนนซ์
