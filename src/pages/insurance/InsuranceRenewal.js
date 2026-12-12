@@ -209,7 +209,7 @@ export default async function InsuranceRenewalPage(container) {
     })
     setTimeout(() => {
       document.querySelector('.modal .renew-modal-btn')?.addEventListener('click', () => {
-        document.querySelector('.modal-close-btn')?.click()
+        Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         openRenewModal(p)
       })
     }, 50)

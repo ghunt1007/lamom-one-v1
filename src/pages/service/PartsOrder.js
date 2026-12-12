@@ -194,11 +194,11 @@ export default async function PartsOrderPage(container) {
     })
     setTimeout(() => {
       document.querySelector('.modal .receive-modal-btn')?.addEventListener('click', () => {
-        document.querySelector('.modal-close-btn')?.click()
+        Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         openReceiveModal(o)
       })
       document.querySelector('.modal .approve-modal-btn')?.addEventListener('click', async () => {
-        document.querySelector('.modal-close-btn')?.click()
+        Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         try {
           await updateDocData('parts_orders', o.id, { status: 'approved' })
           showToast(`✅ อนุมัติ ${o.id} แล้ว`, 'success')

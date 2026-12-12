@@ -339,7 +339,7 @@ export default async function WarrantyManagementPage(container) {
       footer: s !== 'expired' ? `<button class="btn btn-primary claim-btn" data-id="${w.id}">📋 ยื่นเคลม</button>` : ''
     })
     setTimeout(() => {
-      document.querySelector('.modal .claim-btn')?.addEventListener('click', () => { document.querySelector('.modal-close-btn')?.click(); openClaimForm(w) })
+      document.querySelector('.modal .claim-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openClaimForm(w) })
     }, 50)
   }
 

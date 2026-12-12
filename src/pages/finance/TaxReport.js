@@ -344,7 +344,7 @@ export default async function TaxReportPage(container) {
           if (filing._custom) await updateDocData('tax_filings', filing.id, { status: newStatus, filedDate: today })
           else await createDoc('tax_filings', { baseId: filing.id, status: newStatus, filedDate: today, companyId: myEffectiveCompanyId() })
           filing.status = newStatus; filing.filedDate = today
-          document.querySelector('.modal-close-btn')?.click()
+          Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
           showToast('✅ บันทึกการยื่นแล้ว!', 'success')
           renderPage()
         } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
