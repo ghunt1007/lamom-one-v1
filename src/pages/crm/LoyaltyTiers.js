@@ -103,8 +103,8 @@ export default async function LoyaltyTiersPage(container) {
         </div>
 
         <!-- Members table -->
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:700px">
+        <div class="card tbl-cards-wrap" style="overflow-x:auto">
+          <table class="tbl-cards" style="width:100%;border-collapse:collapse;min-width:700px">
             <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted)">
               <th style="padding:10px 12px;text-align:left">สมาชิก</th>
               <th style="text-align:center">Tier ปัจจุบัน</th>
@@ -122,8 +122,8 @@ export default async function LoyaltyTiersPage(container) {
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.78rem">
                   <td style="padding:9px 12px;font-weight:700">${escHtml(m.name)}</td>
                   <td style="text-align:center"><span style="font-size:0.8rem">${tier.icon}</span> <span style="font-size:0.72rem;font-weight:700;color:${tier.color}">${escHtml(tier.name)}</span></td>
-                  <td style="text-align:right;font-weight:700">${m.pts.toLocaleString()}</td>
-                  <td style="min-width:180px;padding:0 12px">
+                  <td style="text-align:right;font-weight:700" data-l="คะแนน">${m.pts.toLocaleString()}</td>
+                  <td class="lt-prog" style="min-width:180px;padding:0 12px">
                     <div style="height:6px;background:var(--surface-2);border-radius:3px;margin-bottom:3px">
                       <div style="height:100%;width:${Math.min(pct,100)}%;background:${tier.color};border-radius:3px;transition:width .3s"></div>
                     </div>
