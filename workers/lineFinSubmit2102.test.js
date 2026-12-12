@@ -83,3 +83,20 @@ describe('LINE ไฟแนนซ์ผ่าน/ไม่ผ่าน → custo
     expect(r).toContain('รอบนี้ยังไม่ผ่านครับ')
   })
 })
+
+import { finWaitMorningLines } from './daily-report.js'
+describe('finWaitMorningLines (v1.0.2105)', () => {
+  it('lists waiting > 5 days, longest first', () => {
+    const apps = [
+      { custName: 'คุณวิภา ทดสอบ', status: 'submitted', bank: 'KBank', submittedDate: '2026-12-01' },
+      { custName: 'มานี', status: 'pending', submittedDate: '2026-12-05' },
+      { custName: 'ใหม่', status: 'submitted', submittedDate: '2026-12-10' },
+      { custName: 'ผ่าน', status: 'approved', submittedDate: '2026-11-01' },
+    ]
+    const l = finWaitMorningLines(apps, '2026-12-12')
+    expect(l[0]).toBe('⏳ ไฟแนนซ์รอผลเกิน 5 วัน 2 ราย — โทรตามแบงก์')
+    expect(l[1]).toBe('  • วิภา (KBank) · 11 วัน')
+    expect(l[2]).toBe('  • มานี · 7 วัน')
+    expect(finWaitMorningLines([], '2026-12-12')).toEqual([])
+  })
+})
