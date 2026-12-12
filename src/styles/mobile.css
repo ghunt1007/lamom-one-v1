@@ -155,3 +155,8 @@ html[data-device="mobile"] .wk-js-go { width: 100%; min-height: 44px; }
 
 /* (v1.0.2163) คำแนะนำคีย์บอร์ดไม่มีความหมายบนมือถือ */
 html[data-device="mobile"] .kb-hint { display: none !important; }
+
+/* (v1.0.2179) ลูกค้าที่เปิดล่าสุด ใน ➕ สร้างใหม่ */
+.mm-recent { padding: 0 14px 16px; }
+.mm-recent-l { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.mm-rc { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
