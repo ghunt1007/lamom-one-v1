@@ -422,3 +422,25 @@ export function finDayLine(apps = [], today = '') {
   if (!sub && !ok.length && !no.length) return null
   return `  • 🏦 ไฟแนนซ์วันนี้: ยื่น ${sub} · ผ่าน ${ok.length}${ok.length ? ` (${ok.slice(0, 4).map(a => first(a.custName)).join(', ')}${ok.length > 4 ? ' …' : ''})` : ''} · ไม่ผ่าน ${no.length}`
 }
+
+// (v1.0.2130) สรุปวันจันทร์: ไฟแนนซ์สัปดาห์ที่แล้ว (ยื่น/ผ่าน/ไม่ผ่าน) + อัตราผ่าน 90 วันแยกธนาคาร (ธนาคารละ ≥2 ใบที่รู้ผล)
+export function finWeekLines(apps, { range, today } = {}) {
+  if (!Array.isArray(apps) || !range) return []
+  const live = apps.filter(a => a && !a.deleted)
+  const d = v => String(v || '').slice(0, 10)
+  const inR = (v, r) => { const x = d(v); return !!x && x >= r[0] && x <= r[1] }
+  const sub = live.filter(a => inR(a.submittedDate, range) && a.status !== 'draft').length
+  const ok = live.filter(a => a.status === 'approved' && inR(a.approvedDate, range)).length
+  const no = live.filter(a => a.status === 'rejected' && inR(a.rejectedDate, range)).length
+  const d90 = today ? new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10) : range[0]
+  const r90 = [d90, range[1]]
+  const decided = live.filter(a => (a.status === 'approved' && inR(a.approvedDate || a.submittedDate, r90)) || (a.status === 'rejected' && inR(a.rejectedDate || a.submittedDate, r90)))
+  if (!sub && !ok && !no && !decided.length) return []
+  const byBank = {}
+  decided.forEach(a => { const k = String(a.bank || 'ไม่ระบุ').trim() || 'ไม่ระบุ'; const r = byBank[k] ||= { n: 0, ok: 0 }; r.n++; if (a.status === 'approved') r.ok++ })
+  const bankTxt = Object.entries(byBank).filter(([, r]) => r.n >= 2).sort((x, y) => y[1].ok / y[1].n - x[1].ok / x[1].n || y[1].n - x[1].n).slice(0, 4).map(([k, r]) => `${k} ${Math.round(r.ok / r.n * 100)}% (${r.ok}/${r.n})`).join(' · ')
+  const okAll = decided.filter(a => a.status === 'approved').length
+  return ['', `🏦 ไฟแนนซ์: ยื่น ${sub} · ผ่าน ${ok} · ไม่ผ่าน ${no}`,
+    decided.length ? `    ผ่าน (90 วัน): ${Math.round(okAll / decided.length * 100)}% — ${okAll}/${decided.length} ใบที่รู้ผล` : null,
+    bankTxt ? `    แยกธนาคาร: ${bankTxt}` : null].filter(x => x != null)
+}

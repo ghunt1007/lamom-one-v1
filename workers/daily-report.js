@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -502,7 +502,8 @@ async function runMorningReminder(env, accessToken) {
     ])
     // (v1.0.1923) ใบเสนอราคา 90 วัน (มีผล/เหตุผล) — สรุปผลใบเสนอสัปดาห์ที่แล้ว
     const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted']).catch(() => null)
-    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes }, { today })
+    const weekFinApps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['status', 'bank', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => null)
+    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps }, { today })
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
     weekly = { text: wText, telegram: wt, line: wl }
   }
@@ -3891,6 +3892,7 @@ export function buildWeeklyReport(data, { today }) {
     ...serviceWeekLines(data.jobCards, weeks[0], weeks[1]),
     tdConvWeekLine(data.testDrives, data.bookings, data.customers, today),
     ...quoteWeekLines(data.weekQuotes, { bookings, customers, range: weeks[0], prevRange: weeks[1], today }),
+    ...finWeekLines(data.weekFinApps, { range: weeks[0], today }),
     discountWeekLine(data.bookings, today),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),
