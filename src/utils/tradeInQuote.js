@@ -55,3 +55,16 @@ export function tradeInBadge(rows = [], c = {}) {
   if (Number(t.offerPrice) > 0) return { text: `🚘 เทิร์น ฿${k(net)}`, color: 'primary', title }
   return { text: '🚘 รอประเมินเทิร์น', color: 'warning', title }
 }
+
+// (v1.0.2140) LINE "หา วิภา" / LAMI: ขั้นต่อไปของรถเทิร์น — รอประเมิน→ให้ราคา · เสนอแล้ว→ถามผล (คำสั่ง LINE)
+export function tradeInTip(rows = [], c = {}) {
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ')
+  const nm = v => String(v || '').replace(/\s+/g, '')
+  const t = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold'].includes(r.status) && ((c.id && r.customerId === c.id) || (!r.customerId && name && nm(r.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  if (!t) return ''
+  const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
+  if (t.status === 'appraisal' || !(Number(t.offerPrice) > 0)) return `💡 รถเทิร์นยังไม่ได้ให้ราคา → ได้ราคาแล้วพิมพ์: "รถเทิร์น${first} 3 แสน"`
+  if (t.status === 'offered') return `💡 เสนอราคาเทิร์นแล้ว → ลูกค้าตอบแล้วพิมพ์: "${first}ตกลงราคาเทิร์น" / "${first}ไม่เทิร์นแล้ว"`
+  return ''
+}
