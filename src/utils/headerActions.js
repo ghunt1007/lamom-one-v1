@@ -9,13 +9,15 @@ const hasCls = (cls, c) => (' ' + String(cls).replace(/\s+/g, ' ') + ' ').includ
 export const MIN_TO_GROUP = 3
 
 // เลือกปุ่มที่จะย้ายเข้าเมนู (ฟังก์ชันล้วน ทดสอบได้): items = [{ cls, hidden }]
-export function pickOverflow(items, { ownMenu = false } = {}) {
+// (v1.0.2146) มือถือ: เหลือนอกเมนูแค่ปุ่มหลัก (btn-primary) ปุ่มอื่นทั้งหมด (≥2) เข้า "⋯" → หัวหน้าเหลือแถวเดียว
+export function pickOverflow(items, { ownMenu = false, mobile = false } = {}) {
   const idx = []
+  const keep = mobile ? ['btn-primary', 'pa-more-btn'] : EMPHASIS
   items.forEach((it, i) => {
     if (it.hidden) return
-    if (ownMenu ? hasCls(it.cls, 'pa-more') : !EMPHASIS.some(c => hasCls(it.cls, c))) idx.push(i)
+    if (mobile ? !keep.some(c => hasCls(it.cls, c)) : ownMenu ? hasCls(it.cls, 'pa-more') : !EMPHASIS.some(c => hasCls(it.cls, c))) idx.push(i)
   })
-  return idx.length >= MIN_TO_GROUP ? idx : []
+  return idx.length >= (mobile ? 2 : MIN_TO_GROUP) ? idx : []
 }
 
 function closeAll(except) {
@@ -27,11 +29,12 @@ export function groupHeaderActions(actions) {
   actions.dataset.paAuto = '1'
   const kids = [...actions.children].filter(el => el.matches('button.btn, a.btn'))
   const ownMenu = kids.some(el => el.classList.contains('pa-more-btn'))
-  const pick = pickOverflow(kids.map(el => ({ cls: el.className, hidden: el.hidden || el.style.display === 'none' })), { ownMenu })
+  const mobile = document.documentElement.dataset.device === 'mobile'
+  const pick = pickOverflow(kids.map(el => ({ cls: el.className, hidden: el.hidden || el.style.display === 'none' })), { ownMenu, mobile })
   if (!pick.length) return
   const menu = document.createElement('div')
   menu.className = 'pa-menu'
-  menu.innerHTML = '<button type="button" class="btn btn-ghost btn-sm pa-menu-btn" aria-haspopup="true" aria-expanded="false" title="เมนูเพิ่มเติม">⋯ เพิ่มเติม</button><div class="pa-menu-list" role="menu"></div>'
+  menu.innerHTML = `<button type="button" class="btn btn-ghost btn-sm pa-menu-btn" aria-haspopup="true" aria-expanded="false" title="เมนูเพิ่มเติม">${mobile ? '⋯ เมนูหน้านี้' : '⋯ เพิ่มเติม'}</button><div class="pa-menu-list" role="menu"></div>`
   const list = menu.lastElementChild
   // เมนูอยู่ตำแหน่งปุ่มแรกที่ถูกย้าย (ปุ่มเน้น/ปุ่มหลักยังอยู่ขวาสุดเหมือนเดิม)
   actions.insertBefore(menu, kids[pick[0]])

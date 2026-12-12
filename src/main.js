@@ -2,6 +2,7 @@ import './styles/themes.css'
 import './styles/base.css'
 import './styles/layout.css'
 import './styles/polish.css'
+import './styles/mobile.css'
 
 import { initAuth, logout } from './core/auth.js'
 import { initRouter, navigate } from './core/router.js'
@@ -32,6 +33,9 @@ import { breadcrumbFor } from './utils/breadcrumb.js'
 import { NAV } from './data/navMenu.js'
 import { initFocusGuard } from './utils/keepFocus.js'
 import { initMultiWindow } from './utils/multiWindow.js'
+import { initDeviceMode } from './core/deviceMode.js'
+// (v1.0.2146) มือถือ/คอม แยกหน้าตาอัตโนมัติ — ตั้งก่อน render แรก (ไม่กระพริบ)
+initDeviceMode()
 
 initStaleChunkReload()
 

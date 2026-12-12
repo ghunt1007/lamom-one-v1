@@ -126,7 +126,7 @@ export default async function FinanceApplicationPage(container) {
         <!-- Filters -->
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
           <input class="input" id="fa-search" placeholder="🔍 ค้นหาลูกค้า..." value="${escHtml(search)}" style="width:200px">
-          <div style="display:flex;gap:4px;margin-left:auto">
+          <div style="display:flex;gap:4px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;min-width:0">
             <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
             ${Object.entries(APP_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
             ${okNoBook.size ? `<button class="btn btn-sm ${statusFilter==='okbook'?'btn-primary':'btn-secondary'} sf-btn" data-s="okbook" title="ไฟแนนซ์อนุมัติแล้ว แต่ลูกค้ายังไม่มีใบจอง — โทรนัดเซ็นจอง">✅ ผ่านแล้วยังไม่จอง (${okNoBook.size})</button>` : ''}
