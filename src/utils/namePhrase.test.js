@@ -106,3 +106,22 @@ describe('v1.0.2093 referral / car status / delivery story', () => {
     expect(nameFirstDeliveryStory('ใครรับรถวันนี้')).toBe(false)
   })
 })
+
+describe('ส่งไฟแนนซ์แล้ว rewrite (v1.0.2102)', () => {
+  it('name in middle → name first', () => {
+    expect(namePhraseRewrite('ส่งแบงก์วิภาแล้ว')).toBe('วิภาส่งไฟแนนซ์แล้ว')
+    expect(namePhraseRewrite('ยื่นไฟแนนซ์ของวิภาแล้ว')).toBe('วิภาส่งไฟแนนซ์แล้ว')
+    expect(namePhraseRewrite('ส่งเอกสารไฟแนนซ์คุณวิภาไปแล้ว')).toBe('วิภาส่งไฟแนนซ์แล้ว')
+    expect(namePhraseRewrite('ส่งไฟแนนซ์ไปแล้ว')).toBe(null)
+    expect(namePhraseRewrite('ส่งแบงก์วิภายัง')).toBe(null)
+  })
+})
+import { finSubmitFromText } from './finDocList.js'
+describe('finSubmitFromText', () => {
+  it('detects', () => {
+    expect(finSubmitFromText('ส่งไฟแนนซ์แล้ว')).toBe(true)
+    expect(finSubmitFromText('ยื่นแบงก์แล้ว')).toBe(true)
+    expect(finSubmitFromText('ยังไม่ส่งไฟแนนซ์')).toBe(false)
+    expect(finSubmitFromText('จะส่งแบงก์พรุ่งนี้')).toBe(false)
+  })
+})

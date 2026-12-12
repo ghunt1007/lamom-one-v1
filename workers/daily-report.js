@@ -95,7 +95,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -4608,6 +4608,8 @@ export function dueFromStory(rest, today) {
 export async function lineNameNote(env, accessToken, text, myName, staff) {
   const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
   const mine = myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (customers || [])
+  // (v1.0.2102) "ส่งแบงก์วิภาแล้ว" (ชื่ออยู่กลาง) → "วิภาส่งไฟแนนซ์แล้ว"
+  { const nr = namePhraseRewrite(String(text || '').trim()); if (nr && /ส่งไฟแนนซ์แล้ว$/.test(nr)) text = nr }
   const hit = splitNameFirst(text, mine)
   if (!hit) return ''
   const { c, rest } = hit
@@ -4650,6 +4652,20 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
         const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
         if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
       }
+    }
+    // (v1.0.2102) "วิภาส่งไฟแนนซ์แล้ว" → ใบยื่นไฟแนนซ์ที่ยังเป็นร่าง = ส่งแล้ว (วันที่ยื่น = วันนี้)
+    else if (finSubmitFromText(rest)) {
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'documents', 'occupation', 'deleted']).catch(() => [])
+      const app = pickFinApp((apps || []).filter(a => a && a.status === 'draft'), c)
+      if (app) {
+        const f = { status: s('submitted'), submittedDate: s(today), updatedAt: { timestampValue: now } }
+        const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
+        const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
+        if (ok) {
+          const pg = docsProgress(app.documents, app.occupation)
+          lines.push(`📤 อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ส่งแล้ว รอผล" ในแอปแล้ว${pg.missing.length ? `\n⚠️ เอกสารในแอปยังขาด ${pg.missing.join(', ')} — ได้แล้วพิมพ์ "${first}ได้${pg.missing[0]}แล้ว"` : ''}`)
+        }
+      } else if (!pickFinApp(apps || [], c)) lines.push(`💡 ยังไม่มีใบยื่นไฟแนนซ์ในแอป สร้างได้: "ยื่นไฟแนนซ์ ${first} กสิกร ดาวน์ 20% 60 งวด"`)
     }
     lines.push(`🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
   }
