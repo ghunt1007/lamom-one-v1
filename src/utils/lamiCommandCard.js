@@ -189,6 +189,9 @@ export async function loadCustomerBrief(q, customersPromise) {
     c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
     import('./customerSalesLines.js'),
   ])
+  // (v1.0.2101) ใบยื่นไฟแนนซ์ล่าสุดของลูกค้าคนนี้ (สถานะ + เอกสารที่ยังขาด)
+  let finApp = null
+  try { const fd = await import('./finDocList.js'); finApp = fd.pickFinApp(await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), c, { withRejected: true }) } catch { finApp = null }
   const quotes = quotesById == null && !recentQuotes.length ? null : quotesByCustomer([...(quotesById || []), ...recentQuotes])(c)
   // (v1.0.1928) คำขอส่วนลดของลูกค้าคนนี้ (เฉพาะลีด/Prospect)
   const negs = !c.isLost && ['lead', 'pp'].includes(c.stage) ? await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => null) : null
@@ -212,7 +215,7 @@ export async function loadCustomerBrief(q, customersPromise) {
       if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
     } catch { prepLine = ''; journeyLine = '' }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }

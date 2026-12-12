@@ -169,3 +169,27 @@ describe('matchBankOption (v1.0.2100)', () => {
     expect(matchBankOption('', opts)).toBe('')
   })
 })
+
+import { finAppLine, pickFinApp } from './finDocList.js'
+import { customerBrief } from './customerBrief.js'
+describe('finAppLine (v1.0.2101)', () => {
+  it('รอผล → สถานะ + วันที่ + เอกสาร', () => {
+    const t = finAppLine({ bank: 'KBank Leasing', status: 'submitted', submittedDate: '2026-12-10', documents: ['บัตรประชาชน'] })
+    expect(t).toContain('🏦 ไฟแนนซ์ KBank Leasing · 📤 ส่งแล้ว รอผล · ยื่น 10/12/2026 · เอกสาร 1/')
+    expect(t).toContain('ขาด')
+  })
+  it('อนุมัติ/ไม่ผ่าน ไม่โชว์เอกสาร', () => {
+    expect(finAppLine({ status: 'approved', bank: 'ttb' })).toBe('🏦 ไฟแนนซ์ ttb · ✅ อนุมัติแล้ว')
+    expect(finAppLine({ status: 'rejected' })).toBe('🏦 ไฟแนนซ์ · ⛔ ไม่ผ่าน')
+    expect(finAppLine(null)).toBe('')
+  })
+  it('pickFinApp withRejected', () => {
+    const apps = [{ id: 'a', customerId: 'C1', status: 'rejected', submittedDate: '2026-12-01' }]
+    expect(pickFinApp(apps, { id: 'C1' })).toBe(null)
+    expect(pickFinApp(apps, { id: 'C1' }, { withRejected: true }).id).toBe('a')
+  })
+  it('customerBrief แสดงบรรทัดไฟแนนซ์', () => {
+    const t = customerBrief({ customer: { id: 'C1', firstName: 'วิภา', stage: 'pp' }, today: '2026-12-12', finApp: { status: 'approved', bank: 'ttb' } })
+    expect(t).toContain('✅ อนุมัติแล้ว')
+  })
+})
