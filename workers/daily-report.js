@@ -95,7 +95,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -4611,6 +4611,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   // (v1.0.2102) "ส่งแบงก์วิภาแล้ว" (ชื่ออยู่กลาง) → "วิภาส่งไฟแนนซ์แล้ว"
   { const nr = namePhraseRewrite(String(text || '').trim()); if (nr && /ส่งไฟแนนซ์แล้ว$/.test(nr)) text = nr }
   const hit = splitNameFirst(text, mine)
+  let finBubble = null
   if (!hit) return ''
   const { c, rest } = hit
   const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
@@ -4644,12 +4645,14 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอปให้ด้วย (ใบจองยังอยู่ที่ Sheet)
     const fr = finResultFromText(rest)
     if (fr) {
-      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'deleted']).catch(() => [])
+      finBubble = { custName: [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'deleted']).catch(() => [])
       const app = pickFinApp((apps || []).filter(a => a && a.status !== 'approved'), c)
       if (app) {
         const f = { status: s(fr), updatedAt: { timestampValue: now }, ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
         const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
         const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
+        finBubble = { ...app, custName: app.custName || [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
         if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
       }
     }
@@ -4670,6 +4673,8 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     lines.push(`🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
   }
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
+  // (v1.0.2104) ผลไฟแนนซ์ → ข้อความแจ้งลูกค้า (กล่องแยก กดค้างคัดลอก)
+  if (finBubble) return lines.join('\n') + `${MSG_SPLIT}💬 ข้อความแจ้ง${first} (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finBubble.status === 'approved' ? finApprovedText(finBubble) : finRejectedText(finBubble)}`
   return lines.join('\n')
 }
 
