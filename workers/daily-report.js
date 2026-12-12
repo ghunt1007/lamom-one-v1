@@ -75,7 +75,7 @@ import { runChatNudge } from './chatNudge.js'
 import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
-import { custPrefLine } from '../src/utils/custPref.js'
+import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
 import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay, parsePromoForCust } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
@@ -4434,7 +4434,19 @@ export async function lineSetPref(env, accessToken, c, cmd, staff) {
   if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(parts.join(' · ')), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   const tip = cmd.color ? `💡 รถ${c.interestedModel ? ' ' + c.interestedModel : ''} สี${cmd.color} เข้าเมื่อไหร่ ${first}จะขึ้นก่อนในรายการลีดที่ตรงกับรถเข้าใหม่` : `💡 ต่อเลย: "${first}ผ่อนเท่าไหร่" · "ออกใบเสนอ ${first}"`
-  return `🎨 บันทึก ${name}: ${parts.join(' · ')} แล้วครับ\n${tip}`
+  // (v1.0.2092) งบ → รุ่นที่เข้างบ + เตือนถ้ารุ่นที่สนใจเกินงบ
+  let fit = ''
+  if (cmd.budget) {
+    try {
+      const cat = await lineCatalog(env, accessToken)
+      const ok = modelsInBudget(cat, cmd.budget)
+      const want = c.interestedModel ? findModels(c.interestedModel, cat)[0] : ''
+      const wantPrice = want ? Math.min(...cat.filter(v => `${v.brand || ''} ${v.model || ''}`.trim() === want || v.model === want).map(v => Number(v.price) || Infinity)) : Infinity
+      if (Number.isFinite(wantPrice) && wantPrice > cmd.budget) fit += `\n⚠️ ${c.interestedModel} เริ่ม ${Number(wantPrice).toLocaleString('en-US')} บาท เกินงบ ${Number(wantPrice - cmd.budget).toLocaleString('en-US')} — คุยเรื่องดาวน์/ผ่อน หรือรุ่นที่เข้างบ`
+      if (ok.length) fit += `\n🚗 รุ่นที่เข้างบ: ${ok.map(x => `${x.label} (${Number(x.price).toLocaleString('en-US')})`).join(' · ')}`
+    } catch { /* ไม่มีแคตตาล็อกก็ข้าม */ }
+  }
+  return `🎨 บันทึก ${name}: ${parts.join(' · ')} แล้วครับ${fit}\n${tip}`
 }
 
 // (v1.0.2078) บันทึกอาชีพ/รายได้ลูกค้า (แก้เฉพาะ field ที่บอกมา) + โน้ต · ชี้ต่อไปที่เอกสารไฟแนนซ์
