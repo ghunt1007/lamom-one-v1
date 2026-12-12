@@ -336,7 +336,16 @@ export function openGlobalSearch() {
     if (r.type === 'cmd') {
       const c = r.cmd
       if (c.kind === 'tel') { location.href = 'tel:' + c.phone; return }
-      if (r.href) { navigate(r.href); return }
+      if (r.href) {
+        // (v1.0.2100) ใบเสนอราคา / ยื่นไฟแนนซ์ → ฝากข้อมูลลูกค้าให้ฟอร์มก่อนเปิด (เดิมจาก Ctrl K ฟอร์มว่าง)
+        if (c.kind === 'quote' || c.kind === 'finapply') {
+          Promise.all([import('../../utils/lamiCommands.js'), import('../../data/vehicleDatabase.js')]).then(([lc, vd]) => {
+            try { sessionStorage.setItem(c.kind === 'quote' ? 'lamom_quote_prefill' : 'lamom_finance_prefill', JSON.stringify(c.kind === 'quote' ? lc.quotePrefill(c) : lc.finApplyPrefill(c, vd.getVehicles()))) } catch { /* เปิดฟอร์มเปล่า */ }
+          }).catch(() => {}).finally(() => navigate(r.href))
+          return
+        }
+        navigate(r.href); return
+      }
       if (c.kind === 'td') { import('../../utils/testDriveForm.js').then(m => m.openTestDriveForm(c.customer, { hint: c.hint || '' })); return }
       Promise.all([import('../../utils/lamiCommandCard.js'), import('../../core/store.js')])
         .then(([m, st]) => m.executeCommand(c).then(msg => st.showToast(msg, 'success')).catch(() => st.showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error')))

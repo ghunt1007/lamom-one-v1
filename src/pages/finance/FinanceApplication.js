@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -255,6 +255,15 @@ export default async function FinanceApplicationPage(container) {
       const down = +el.querySelector('#fa-down').value || 0
       openFinanceRecommend(custName, price ? Math.round((down / price) * 100) : 0)
     })
+    // (v1.0.2100) มาจาก LAMI "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" → ตั้งงวด/ธนาคาร/ดาวน์ % ให้
+    if (prefill?.tenure) { const ts = el.querySelector('#fa-tenure'); const v = String(prefill.tenure); if (![...ts.options].some(o => o.value === v)) ts.insertAdjacentHTML('beforeend', `<option value="${__escA(v)}">${escHtml(v)} เดือน</option>`); ts.value = v }
+    if (prefill?.bank) { const bs = el.querySelector('#fa-bank'); const hit = matchBankOption(prefill.bank, [...bs.options].map(o => o.value)); if (hit) bs.value = hit; else { bs.insertAdjacentHTML('beforeend', `<option>${escHtml(prefill.bank)}</option>`); bs.value = prefill.bank } }
+    if (prefill?.downPct != null) {
+      const pr = el.querySelector('#fa-price'), dn = el.querySelector('#fa-down')
+      const syncDown = () => { const p = +pr.value || 0; if (p) { dn.value = Math.round(p * prefill.downPct / 100); dn.dispatchEvent(new Event('input')) } }
+      pr.addEventListener('input', syncDown); if (!dn.value) syncDown()
+    }
+    if (prefill?.vehiclePrice && prefill?.downPayment) el.querySelector('#fa-down').dispatchEvent(new Event('input'))
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
     const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
