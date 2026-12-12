@@ -125,3 +125,14 @@ describe('finSubmitFromText', () => {
     expect(finSubmitFromText('จะส่งแบงก์พรุ่งนี้')).toBe(false)
   })
 })
+
+import { parseTradeInPrice } from './namePhrase.js'
+describe('parseTradeInPrice (v1.0.2111)', () => {
+  it('parses', () => {
+    expect(parseTradeInPrice('รถเทิร์นวิภา 3 แสน')).toEqual({ q: 'วิภา', offer: 300000 })
+    expect(parseTradeInPrice('วิภาเทิร์นได้ 3 แสน')).toEqual({ q: 'วิภา', offer: 300000 })
+    expect(parseTradeInPrice('ราคาเทิร์นวิภา 2.8 แสน ค้างไฟแนนซ์ 5 หมื่น')).toEqual({ q: 'วิภา', offer: 280000, loan: 50000 })
+    expect(parseTradeInPrice('รถเทิร์นวิภาเท่าไหร่')).toBe(null)
+    expect(parseTradeInPrice('รถวิภา 3 แสน')).toBe(null)
+  })
+})
