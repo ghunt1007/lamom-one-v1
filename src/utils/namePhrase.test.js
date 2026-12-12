@@ -90,3 +90,19 @@ describe('v1.0.2089 more name-first phrasing', () => {
     expect(nameFirstVisitNoDay('วิภาจะมาดูรถพรุ่งนี้')).toBe(false)
   })
 })
+
+import { nameFirstDeliveryStory } from './namePhrase.js'
+describe('v1.0.2093 referral / car status / delivery story', () => {
+  it('rewrites', () => {
+    expect(namePhraseRewrite('วิภาแนะนำเพื่อนมา ชื่อสมชาย 0812345678')).toBe('ลีดใหม่ สมชาย 0812345678 แนะนำโดย วิภา')
+    expect(namePhraseRewrite('วิภาแนะนำเพื่อน')).toBeNull()
+    expect(namePhraseRewrite('รถวิภามาถึงยัง')).toBe('หา วิภา')
+    expect(namePhraseRewrite('วิภาได้รถเมื่อไหร่')).toBe('หา วิภา')
+    expect(namePhraseRewrite('ส่งมอบวิภาแล้ว')).toBe('วิภารับรถแล้ว')
+  })
+  it('delivery story → note', () => {
+    expect(nameFirstDeliveryStory('วิภาขอเลื่อนรับรถไปวันที่ 25')).toBe(true)
+    expect(nameFirstDeliveryStory('วิภารับรถแล้ว')).toBe(true)
+    expect(nameFirstDeliveryStory('ใครรับรถวันนี้')).toBe(false)
+  })
+})
