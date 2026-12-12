@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest'
+import { namePhraseRewrite, parseTradeInCmd } from './namePhrase.js'
+describe('v1.0.2083 namePhraseRewrite', () => {
+  it('rewrites', () => {
+    expect(namePhraseRewrite('วิภาขอใบเสนอราคา S07')).toBe('ออกใบเสนอ วิภา S07')
+    expect(namePhraseRewrite('วิภาขอใบเสนอราคา')).toBe('ออกใบเสนอ วิภา')
+    expect(namePhraseRewrite('ใบเสนอราคา วิภา S07')).toBe('ออกใบเสนอ วิภา S07')
+    expect(namePhraseRewrite('วิภาขอทดลองขับพรุ่งนี้ 10 โมง')).toBe('นัดทดลองขับ วิภา พรุ่งนี้ 10 โมง')
+    expect(namePhraseRewrite('วิภาทดลองขับเสาร์นี้ บ่าย 2')).toBe('นัดทดลองขับ วิภา เสาร์นี้ บ่าย 2')
+    expect(namePhraseRewrite('อุมาขอทดลองขับพรุ่งนี้')).toBe('นัดทดลองขับ อุมา พรุ่งนี้')
+    expect(namePhraseRewrite('วิภานัดทดลองขับพรุ่งนี้')).toBeNull()
+    expect(namePhraseRewrite('วิภาเปลี่ยนเบอร์ 081-234-5678')).toBe('เปลี่ยนเบอร์ วิภา 0812345678')
+    expect(namePhraseRewrite('วิภาเบอร์ใหม่ 0812345678')).toBe('เปลี่ยนเบอร์ วิภา 0812345678')
+  })
+  it('leaves others', () => {
+    expect(namePhraseRewrite('วิภาทดลองขับแล้ว สนใจ')).toBeNull()
+    expect(namePhraseRewrite('วิภาทดลองขับ')).toBeNull()
+    expect(namePhraseRewrite('ใครขอใบเสนอราคาบ้าง')).toBeNull()
+    expect(namePhraseRewrite('ลูกค้าขอทดลองขับพรุ่งนี้')).toBeNull()
+    expect(namePhraseRewrite('วิภาทดลองขับพรุ่งนี้ได้ไหม')).toBeNull()
+  })
+})
+describe('v1.0.2083 parseTradeInCmd', () => {
+  it('parses', () => {
+    expect(parseTradeInCmd('วิภามีรถเทิร์น ฮอนด้า ซิตี้ 2018')).toEqual({ q: 'วิภา', car: 'ฮอนด้า ซิตี้', year: 2018, mileage: 0 })
+    expect(parseTradeInCmd('วิภาจะเทิร์นรถ Vios ปี 2558 ไมล์ 8 หมื่น')).toEqual({ q: 'วิภา', car: 'Vios', year: 2015, mileage: 80000 })
+    expect(parseTradeInCmd('วิภามีรถเก่ามาเทิร์น')).toEqual({ q: 'วิภา', car: '', year: 0, mileage: 0 })
+  })
+  it('not list questions', () => {
+    expect(parseTradeInCmd('ใครมีรถเทิร์น')).toBeNull()
+    expect(parseTradeInCmd('รถเทิร์นค้างประเมินกี่คัน')).toBeNull()
+    expect(parseTradeInCmd('วิภามีรถเทิร์นไหม')).toBeNull()
+  })
+})

@@ -118,3 +118,25 @@ describe('LINE finance result → finance_applications (v1.0.2082)', () => {
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/'))).toBe(false)
   })
 })
+
+describe('LINE trade-in add (v1.0.2083)', () => {
+  const data = { customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S07') }]] }
+  it('creates trade_ins appraisal + note', async () => {
+    mock(data)
+    const r = await say('วิภามีรถเทิร์น ฮอนด้า ซิตี้ 2018 ไมล์ 8 หมื่น')
+    const p = calls.find(c => c.method === 'POST' && c.url.endsWith('/trade_ins'))
+    expect(p.body.fields.oldCar.stringValue).toBe('ฮอนด้า ซิตี้ 2018')
+    expect(p.body.fields.mileage.integerValue).toBe('80000')
+    expect(p.body.fields.newCar.stringValue).toBe('S07')
+    expect(p.body.fields.status.stringValue).toBe('appraisal')
+    expect(r).toContain('เปิดรายการรถเทิร์นของ วิภา ทดสอบ')
+  })
+  it('updates open appraisal instead of duplicating', async () => {
+    mock({ ...data, trade_ins: [['T1', { customerId: S('C1'), customer: S('วิภา ทดสอบ'), status: S('appraisal'), oldCar: S('—') }]] })
+    const r = await say('วิภามีรถเทิร์น Vios 2015')
+    expect(calls.some(c => c.method === 'POST' && c.url.endsWith('/trade_ins'))).toBe(false)
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/trade_ins/T1'))
+    expect(p.body.fields.oldCar.stringValue).toBe('Vios 2015')
+    expect(r).toContain('อัปเดตรายการรถเทิร์น')
+  })
+})
