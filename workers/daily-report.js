@@ -96,7 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines } from '../src/utils/finDocList.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
@@ -1253,7 +1253,19 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'submitDate', 'financeCo', 'custName', 'model', 'salesName', 'deleted'])
           const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
-          reply = clipLine(financeWaitAnswer(rows, todayBangkok(), { mine }))
+          reply = financeWaitAnswer(rows, todayBangkok(), { mine })
+          // (v1.0.2118) + ใบยื่นไฟแนนซ์ในแอป (เซลส์: เฉพาะลูกค้าที่ตัวเองดูแล)
+          try {
+            const [apps, custs] = await Promise.all([
+              runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'documents', 'occupation', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']),
+              isOwner ? [] : runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'deleted']),
+            ])
+            const myCusts = isOwner ? null : (custs || []).filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(me.name))
+            const myApps = isOwner ? apps : (apps || []).filter(a => myCusts.some(c => pickFinApp([a], c, { withRejected: true })))
+            const fl = finAppsSummaryLines(myApps, todayBangkok())
+            if (fl.length) reply = (/^✅ ไม่มีใบจองที่รอไฟแนนซ์/.test(reply) ? '' : reply + '\n\n') + fl.join('\n')
+          } catch {}
+          reply = clipLine(reply) + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
         } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'sellerdlv') {
@@ -2237,6 +2249,8 @@ export function parseLineCommand(text) {
   // (v1.0.1623) "ไฟแนนซ์ไม่ผ่าน" / "ผ่อนไม่ผ่าน" / "กู้ไม่ผ่าน" → ใบจองที่ไฟแนนซ์ปฏิเสธ
   if (/^(?:ใคร|ใบจอง|ลูกค้า)?(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน|ผ่อน|กู้|ยื่น(?:ไฟแนนซ์)?)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)(?:บ้าง)?$|^(?:ไม่ผ่านไฟแนนซ์|finfail)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finfail' }
   if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ใครรอไฟแนนซ์|ลูกค้ารอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
+  // (v1.0.2118) "ใบยื่นไฟแนนซ์" / "ใครยื่นไฟแนนซ์บ้าง" / "ไฟแนนซ์รอผล" / "ไฟแนนซ์ค้าง"
+  if (/^(?:ใบ)?(?:ยื่น|สมัคร)?ไฟแนน(?:ซ์|ท์)(?:ที่)?(?:รอผล|ค้าง|ทั้งหมด|ยังไม่ออก(?:ผล)?)?(?:บ้าง)?$|^ใคร(?:ยื่น|ส่ง)ไฟแนน(?:ซ์|ท์)(?:ไป)?(?:แล้ว)?(?:บ้าง)?$|^ใบยื่นไฟแนน(?:ซ์|ท์)/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
   if (/^(?:ส่งมอบ|นัดส่งมอบ|ค้างส่งมอบ|รอส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
   // (v1.0.1394) สถานะใบจองที่ค้าง: "สถานะ" / "สถานะใบจอง" / "ใบจองค้าง" / "ค้างกี่ใบ"
