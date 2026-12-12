@@ -148,3 +148,16 @@ describe('09:00 finance approved no booking (v1.0.2120)', () => {
     expect(buildMorningReminder({ ...base, finApps: [] }, { today })).not.toContain('ยังไม่ทำใบจอง')
   })
 })
+
+describe('09:00 per-seller finance approved (v1.0.2128)', () => {
+  it('goes to the customer owner', async () => {
+    const { buildMorningSections, focusLines } = await import('./daily-report.js')
+    const today = '2026-12-12'
+    const data = { bookings: [], customers: [{ id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', assignedTo: 'สมศรี', stage: 'pp' }], followups: [], testDrives: [], programs: [], events: [], appointments: [],
+      finApps: [{ customerId: 'c1', custName: 'คุณวิภา ทดสอบ', status: 'approved', approvedDate: '2026-12-11', bank: 'KBank' }] }
+    const t = buildMorningSections(data, { today }).map(s => s.text).join('\n')
+    expect(t).toContain('👤 สมศรี')
+    expect(t).toContain('✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง: 1 ราย')
+    expect(t).toContain('วิภา ทดสอบ (KBank) · ผ่านมา 1 วัน')
+  })
+})
