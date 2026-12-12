@@ -182,3 +182,17 @@ describe('LINE promo for a customer (v1.0.2090)', () => {
     expect(r).toContain('ยังไม่รู้ว่า วิภา ทดสอบ สนใจรุ่นไหน')
   })
 })
+
+import { modelsInBudget } from '../src/utils/custPref.js'
+describe('budget fit (v1.0.2092)', () => {
+  it('modelsInBudget picks closest under budget per model', () => {
+    const cat = [{ brand: 'A', model: 'X', variant: 'Std', price: 700000 }, { brand: 'A', model: 'X', variant: 'Top', price: 790000 }, { brand: 'B', model: 'Y', price: 950000 }, { brand: 'C', model: 'Z', price: 500000 }]
+    expect(modelsInBudget(cat, 800000)).toEqual([{ label: 'A X Top', price: 790000 }, { label: 'C Z', price: 500000 }])
+    expect(modelsInBudget(cat, 0)).toEqual([])
+  })
+  it('LINE budget reply lists fitting models or over-budget warning', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('DEEPAL S07') }]] })
+    const r = await say('วิภางบ 8 แสน')
+    expect(r).toMatch(/รุ่นที่เข้างบ|เกินงบ/)
+  })
+})
