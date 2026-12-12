@@ -37,6 +37,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/pipeline": [
   "customers",
+  "finance_applications",
   "followups",
   "quotations"
  ],

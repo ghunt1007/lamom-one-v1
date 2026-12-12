@@ -213,3 +213,14 @@ describe('finWaitDays (v1.0.2107)', () => {
     expect(finWaitingLong([{ status: 'pending', submittedDate: '2026-12-10' }, { status: 'pending', submittedDate: '2026-12-02' }], '2026-12-12')).toHaveLength(1)
   })
 })
+
+import { finCardBadge } from './finDocList.js'
+describe('finCardBadge (v1.0.2116)', () => {
+  it('states', () => {
+    expect(finCardBadge(null)).toBe(null)
+    expect(finCardBadge({ status: 'approved' }).text).toBe('🏦 ไฟแนนซ์ผ่าน')
+    expect(finCardBadge({ status: 'submitted', documents: [] }).text).toBe('📄 เอกสารขาด 4')
+    const all = ['บัตรประชาชน', 'ทะเบียนบ้าน', 'สลิปเงินเดือน หรือหนังสือรับรองเงินเดือน', 'Statement บัญชีเงินเดือน 3-6 เดือน']
+    expect(finCardBadge({ status: 'submitted', occupation: 'พนักงานบริษัทเอกชน', documents: all, submittedDate: '2026-12-01' }, '2026-12-12')).toMatchObject({ text: '🏦 รอผล 11 วัน', color: 'danger' })
+  })
+})

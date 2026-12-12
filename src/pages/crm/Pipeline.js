@@ -10,6 +10,7 @@ import { dealValue } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { escHtml } from '../../utils/escape.js'
 import { quotesByCustomer, quoteCardBadge, quoteStatusLine } from '../../utils/customerSalesLines.js'
+import { finCardBadge, pickFinApp } from '../../utils/finDocList.js'
 
 // Kanban over the unified `customers` collection (stage-based pipeline).
 // Only lead ⇄ pp is a valid drag target here — booking/delivered require the real actions
@@ -29,6 +30,7 @@ export default async function PipelinePage(container) {
   let dragging = null
   // (v1.0.1944) ใบเสนอราคาล่าสุดของแต่ละคน → ป้ายบนการ์ด (ส่งแล้ว N วัน / หมดอายุ / ตกลงรอจอง)
   let quotesOf = () => []
+  let finApps = [] // (v1.0.2116) ใบยื่นไฟแนนซ์ → ป้ายบนการ์ด
   let nextFu = new Map() // (v1.0.2011) customerId → นัดติดตามที่ใกล้สุด { dueDate, time }
   let vehicles = []
   try { vehicles = getVehicles() } catch {}
@@ -131,6 +133,7 @@ export default async function PipelinePage(container) {
           ${quiet != null && quiet >= QUIET_DAYS ? `<span class="badge badge-warning" style="font-size:0.6rem;flex-shrink:0" title="ไม่มีการติดต่อ/อัปเดต">💤 ${quiet} วัน</span>` : ''}
         </div>
         ${['lead', 'pp'].includes(c.stage) ? (b => b ? `<div style="margin-bottom:4px"><span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span></div>` : '')(quoteCardBadge(quotesOf(c), todayBangkok())) : ''}
+        ${(b => b ? `<div style="margin-bottom:4px"><span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span></div>` : '')(finApps.length && c.stage !== 'delivered' ? finCardBadge(pickFinApp(finApps, c, { withRejected: true }), todayBangkok()) : null)}
         <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">${c.interestedModel ? `🚗 ${escHtml(c.interestedModel)}` : '<span style="color:var(--warning)">❔ ยังไม่รู้รุ่นที่สนใจ</span>'}</div>
         <div style="display:flex;align-items:center;justify-content:space-between">
           <span style="font-size:0.78rem;font-weight:600;color:var(--accent)">${c.budget ? '฿' + Number(c.budget).toLocaleString() : val(c) ? `<span title="ราคาตั้งรุ่นที่สนใจ (ลูกค้ายังไม่บอกงบ)" style="color:var(--text-muted);font-weight:500">≈฿${val(c).toLocaleString()}</span>` : ''}${['lead', 'pp'].includes(c.stage) && !c.isLost ? (sc => `<span title="โอกาสปิดการขาย" style="margin-left:${c.budget || val(c) ? 6 : 0}px;font-size:0.68rem;color:${sc >= 80 ? 'var(--danger)' : sc >= 60 ? 'var(--warning)' : 'var(--text-muted)'}">🎯 ${sc}%</span>`)(heuristicScore(c).score) : ''}</span>
@@ -335,6 +338,10 @@ export default async function PipelinePage(container) {
   listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).then(rows => { // (v1.0.2011) เดิมไม่กรองบริษัท → เซลส์ (ไม่ใช่ทั้งกลุ่ม) ถูกกฎสิทธิ์ปฏิเสธ ป้ายใบเสนอไม่ขึ้น
     if (container.__routerGen !== myGen) return
     quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
+  }).catch(() => {})
+  listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 500).then(rows => {
+    if (container.__routerGen !== myGen) return
+    finApps = (rows || []).filter(a => a && !a.deleted); if (finApps.length) safeRenderBoard()
   }).catch(() => {})
   const offCompanyFilter = on('activeCompanyFilter', startWatchCustomers)
 
