@@ -298,3 +298,28 @@ describe('finRetryHint (v1.0.2124)', () => {
     expect(finRetryHint('วิภา', '', [])).toContain('<ธนาคารอื่น>')
   })
 })
+
+import { finBankRateLines } from './finDocList.js'
+import { lineOpsAnswer } from '../../workers/lineOps.js'
+describe('finBankRateLines (v1.0.2131)', () => {
+  const today = '2026-12-12'
+  const apps = [
+    ...[1, 2, 3].map(i => ({ bank: 'KBank', status: 'approved', approvedDate: '2026-12-0' + i })),
+    { bank: 'KBank', status: 'rejected', rejectedDate: '2026-12-05' },
+    { bank: 'ttb', status: 'submitted', submittedDate: '2026-12-10' },
+    { bank: 'ttb', status: 'draft', submittedDate: '2026-12-10' },
+    { bank: 'SCB', status: 'approved', approvedDate: '2025-01-01' },
+  ]
+  it('lines', () => {
+    const t = finBankRateLines(apps, today).join('\n')
+    expect(t).toContain('1. KBank — ยื่น 4 · ✅ 3 · ❌ 1 · ⏳ 0 · ผ่าน 75%')
+    expect(t).toContain('2. ttb — ยื่น 1 · ✅ 0 · ❌ 0 · ⏳ 1')
+    expect(t).not.toContain('SCB')
+    expect(t).toContain('💡 ในแอป KBank ผ่านง่ายสุด (75%)')
+    expect(finBankRateLines([], today)).toEqual([])
+  })
+  it('LINE finbank appends app stats', () => {
+    const t = lineOpsAnswer('finbank', {}, { bookings: [], finance_applications: apps }, today, () => true)
+    expect(t).toContain('📱 ใบยื่นไฟแนนซ์ในแอป')
+  })
+})

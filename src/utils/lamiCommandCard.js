@@ -885,6 +885,10 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'withdrawn' || spec.kind === 'finbank') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev })) : oq.finBankAnswer(bks, { today })
+    if (spec.kind === 'finbank') {
+      // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
+      try { const fd = await import('./finDocList.js'); const x = fd.finBankRateLines(await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => []), today); if (x.length) res = { ...res, n: (res.n || 0) + 1, text: (res.n ? res.text + '\n\n' : '') + x.join('\n') } } catch {}
+    }
   } else if (spec.kind === 'noshow') {
     const [appts, drives] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])])
     res = oq.noShowAnswer(appts.filter(a => mine(a.salesperson, a)), drives.filter(t => mine(t.staff, t)), { today, range: spec.range, cancelled: spec.cancelled })
