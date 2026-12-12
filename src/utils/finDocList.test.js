@@ -204,3 +204,12 @@ describe('quoteFinHint (v1.0.2103)', () => {
     expect(quoteFinHint({ customerName: 'วิภา', finalPrice: 1000000, downPayment: 1000000 })).toBe('')
   })
 })
+
+import { finWaitDays, finWaitingLong } from './finDocList.js'
+describe('finWaitDays (v1.0.2107)', () => {
+  it('counts only waiting apps', () => {
+    expect(finWaitDays({ status: 'submitted', submittedDate: '2026-12-01' }, '2026-12-12')).toBe(11)
+    expect(finWaitDays({ status: 'approved', submittedDate: '2026-12-01' }, '2026-12-12')).toBe(null)
+    expect(finWaitingLong([{ status: 'pending', submittedDate: '2026-12-10' }, { status: 'pending', submittedDate: '2026-12-02' }], '2026-12-12')).toHaveLength(1)
+  })
+})
