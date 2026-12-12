@@ -4812,7 +4812,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
       // (v1.0.2124) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่
       if (fr === 'rejected') {
         const banks = await runQuery(env, accessToken, 'finance_banks', null, null, 50, ['name', 'deleted']).catch(() => [])
-        lines.push(finRetryHint(first, app?.bank || '', banks))
+        lines.push(finRetryHint(first, app?.bank || '', banks, apps))
       }
     }
     // (v1.0.2102) "วิภาส่งไฟแนนซ์แล้ว" → ใบยื่นไฟแนนซ์ที่ยังเป็นร่าง = ส่งแล้ว (วันที่ยื่น = วันนี้)

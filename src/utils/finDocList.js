@@ -401,13 +401,18 @@ export function isFinOkQuestion(t = '') {
 }
 
 // (v1.0.2124) ไฟแนนซ์ไม่ผ่าน → บอกเซลส์ทางไปต่อทันที: ธนาคารอื่นที่ตั้งเรทไว้ (ไม่รวมแบงก์ที่เพิ่งตก) + คำสั่งยื่นใหม่พร้อมดาวน์สูงขึ้น
-export function finRetryHint(first = '', rejectedBank = '', banks = []) {
+export function finRetryHint(first = '', rejectedBank = '', banks = [], apps = null) {
   const names = [...new Set((banks || []).filter(b => b && !b.deleted && String(b.name || '').trim()).map(b => String(b.name).trim()))]
-  const others = rejectedBank ? names.filter(n => !matchBankOption(rejectedBank, [n])) : names
+  let others = rejectedBank ? names.filter(n => !matchBankOption(rejectedBank, [n])) : names
+  // (v1.0.2133) มีประวัติใบยื่นในแอป → เรียงธนาคารที่ผ่านบ่อยสุดก่อน (≥2 ใบที่รู้ผล) พร้อม %
+  const rate = {}
+  if (apps) others.forEach(n => { const done = (apps || []).filter(a => a && !a.deleted && ['approved', 'rejected'].includes(a.status) && matchBankOption(a.bank || '', [n])); if (done.length >= 2) rate[n] = done.filter(a => a.status === 'approved').length / done.length })
+  others = [...others].sort((a, b) => (rate[b] ?? -1) - (rate[a] ?? -1))
+  others = others.map(n => ({ n, label: rate[n] != null ? `${n} (ผ่าน ${Math.round(rate[n] * 100)}%)` : n }))
   const who = String(first || '').trim() || '<ชื่อ>'
   const lines = [`🔁 ทางไปต่อ: ยื่นธนาคารอื่น · เพิ่มดาวน์ · เพิ่มผู้กู้ร่วม/ผู้ค้ำ`]
-  if (others.length) lines.push(`🏦 ธนาคารอื่นในระบบ: ${others.slice(0, 5).join(', ')}${others.length > 5 ? ' …' : ''}`)
-  lines.push(`💡 ยื่นใหม่พิมพ์: "ยื่นไฟแนนซ์ ${who} ${others[0] || '<ธนาคารอื่น>'} ดาวน์ 30%"`)
+  if (others.length) lines.push(`🏦 ธนาคารอื่นในระบบ: ${others.slice(0, 5).map(x => x.label).join(', ')}${others.length > 5 ? ' …' : ''}`)
+  lines.push(`💡 ยื่นใหม่พิมพ์: "ยื่นไฟแนนซ์ ${who} ${others[0]?.n || '<ธนาคารอื่น>'} ดาวน์ 30%"`)
   return lines.join('\n')
 }
 
