@@ -6,7 +6,7 @@ import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, on } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
-import { watchDocs } from '../../core/db.js'
+import { watchDocs, listDocs } from '../../core/db.js'
 import { analyzeCustomer, isAiEnabled } from '../../utils/ai.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { heuristicScore, sourceConversion } from '../../utils/leadScore.js'
@@ -34,6 +34,14 @@ export default async function LeadScoringPage(container) {
   // Real-time: ลูกค้าที่ยังเป็น lead/pp — ไม่มีช่องค้นหาในหน้านี้จึงไม่ต้องกันโฟกัส
   let unsubLeads = () => {}
   let leadConv = null
+  // (v1.0.2119) งานขายจริง (ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น) ปรับคะแนน — โหลดครั้งเดียว ไม่ได้ = คะแนนแบบเดิม
+  let sales = null
+  Promise.all([['finance_applications', 'submittedDate'], ['quotations', 'createdDate'], ['test_drives', 'date'], ['trade_ins', 'date']].map(([col, o]) => listDocs(col, companyScopeFilters(), o, 'desc', 1500).catch(() => null)))
+    .then(([finApps, quotes, testDrives, tradeIns]) => {
+      if (container.__routerGen !== myGen) return
+      sales = { finApps: finApps || undefined, quotes: quotes || undefined, testDrives: testDrives || undefined, tradeIns: tradeIns || undefined }
+      if (leads.length) renderPage()
+    })
   function startWatchLeads() {
     unsubLeads()
     unsubLeads = watchDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500, rows => {
@@ -47,7 +55,7 @@ export default async function LeadScoringPage(container) {
   const offCompanyFilter = on('activeCompanyFilter', startWatchLeads)
 
   function renderPage() {
-    const scored = leads.map(l => ({ ...l, ...heuristicScore(l, Date.now(), { conv: leadConv }) }))
+    const scored = leads.map(l => ({ ...l, ...heuristicScore(l, Date.now(), { conv: leadConv, sales }) }))
     const sorted = [...scored].sort((a, b) => b.score - a.score)
     const hot = scored.filter(l => l.score >= 80).length
     const pipeline = scored.filter(l => l.score >= 60).reduce((a, l) => a + (l.budget || 0), 0)

@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest'
+import { salesSignals } from './salesBoost.js'
+import { heuristicScore } from './leadScore.js'
+
+const c = { id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0811111111', stage: 'pp', temperature: 'warm' }
+const now = Date.now()
+
+describe('salesSignals (v1.0.2119)', () => {
+  it('no ctx = no change', () => {
+    expect(salesSignals(c, {})).toEqual({ adj: 0, signals: [] })
+    expect(heuristicScore(c, now).score).toBe(heuristicScore(c, now, { sales: {} }).score)
+  })
+  it('finance approved + quote accepted + test drive done + trade-in', () => {
+    const r = salesSignals(c, {
+      finApps: [{ customerId: 'c1', status: 'approved', bank: 'KBank' }],
+      quotes: [{ phone: '081-111-1111', status: 'accepted' }],
+      testDrives: [{ customerName: 'วิภา ทดสอบ', status: 'done' }],
+      tradeIns: [{ customerId: 'c1', offerPrice: 300000, status: 'offered', date: '2026-12-01' }],
+    })
+    expect(r.adj).toBe(20 + 15 + 10 + 5)
+    expect(r.signals[0]).toContain('อนุมัติ')
+  })
+  it('rejected finance lowers score', () => {
+    const r = salesSignals(c, { finApps: [{ customerId: 'c1', status: 'rejected' }] })
+    expect(r.adj).toBe(-15)
+  })
+  it('other customers rows ignored', () => {
+    const r = salesSignals(c, { quotes: [{ customerId: 'zz', status: 'accepted' }], testDrives: [{ customerName: 'สมชาย', status: 'done' }] })
+    expect(r.adj).toBe(0)
+  })
+  it('heuristicScore puts sales signals first and raises score', () => {
+    const base = heuristicScore(c, now).score
+    const s = heuristicScore(c, now, { sales: { finApps: [{ customerId: 'c1', status: 'submitted' }] } })
+    expect(s.score).toBe(base + 10)
+    expect(s.signals[0]).toContain('ยื่นไฟแนนซ์')
+  })
+})

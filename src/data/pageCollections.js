@@ -801,7 +801,11 @@ export const PAGE_COLLECTIONS = {
   "debts"
  ],
  "/ai/lead-scoring": [
-  "customers"
+  "customers",
+  "finance_applications",
+  "quotations",
+  "test_drives",
+  "trade_ins"
  ],
  "/analytics/branches": [
   "csat"
