@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { quoteShowCard, loanShowCard } from './showCustomer.js'
+import { quoteShowCard, loanShowCard, downOptions } from './showCustomer.js'
 describe('v1.0.2152 show customer card', () => {
   it('quote: net price, discounts, gifts, no internal fields', () => {
     const c = quoteShowCard({ vehicleLabel: 'DEEPAL S07', color: 'ขาว', customerName: 'คุณวิภา', basePrice: 1249000, regFee: 2900, discount: 30000, tradeIn: 200000, finalPrice: 1021900, downPayment: 250000, monthlyPayment: 15900, term: 60, salesperson: 'X', accessories: [{ name: 'ฟิล์ม', free: true, price: 9000 }, { name: 'ล้อ', price: 20000 }], validUntil: '2026-12-31' }, d => 'D:' + d)
@@ -23,5 +23,18 @@ describe('v1.0.2152 show customer card', () => {
     expect(c.rows[1]).toEqual(['เงินดาวน์ 20%', '฿200,000'])
     expect(c.others.length).toBe(3)
     expect(loanShowCard({ price: 1, results: [] }).big).toBe(null)
+  })
+  it('v1.0.2155 down options table (flat rate), marks current down', () => {
+    const o = downOptions(1000000, 3, 60, 22)
+    expect(o.map(x => x.pct)).toEqual([10, 15, 20, 22, 25, 30])
+    const r20 = o.find(x => x.pct === 20)
+    expect(r20.down).toBe(200000)
+    expect(r20.pay).toBe(Math.round((800000 + 800000 * 0.03 * 5) / 60))
+    expect(o.find(x => x.current).pct).toBe(22)
+    expect(downOptions(0, 3, 60)).toEqual([])
+    const c = loanShowCard({ model: 'S07', price: 1000000, downPct: 20, term: 60, results: [{ name: 'B', rate: 3, pay: 15333 }] })
+    expect(c.table.rows.find(r => r[2] === 'cur')[0]).toBe('ดาวน์ 20% (฿200,000)')
+    expect(quoteShowCard({ finalPrice: 1000000, downPayment: 250000, rate: 2.5, term: 72 }).table.rows.length).toBe(5)
+    expect(quoteShowCard({ finalPrice: 1000000 }).table).toBe(null)
   })
 })
