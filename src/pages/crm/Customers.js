@@ -441,6 +441,11 @@ export default async function CustomersPage(container) {
         if (c) openDetail(c)
       })
     })
+    // (v1.0.2163) ปุ่ม 📞 ในรายการ → วางสายกลับมาแล้วถามผลการโทรเหมือนในหน้ารายละเอียด
+    tbody.querySelectorAll('.call-btn').forEach(a => a.addEventListener('click', () => {
+      const c = customers.find(x => x.id === a.closest('.cust-row')?.dataset.id)
+      if (c) armCallLog(c, { hasPending: () => (pendingFuCount.get(c) || 0) > 0 })
+    }))
     tbody.querySelectorAll('.edit-btn').forEach(btn =>
       btn.addEventListener('click', () => {
         const c = customers.find(x => x.id === btn.dataset.id)
