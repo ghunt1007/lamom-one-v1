@@ -19,3 +19,20 @@ describe('18:00 quote line (v1.0.1897)', () => {
     expect(buildReport({ bookings: [], customers: [], teamTargets: [] }, { today, time: '18:00' })).not.toContain('ใบเสนอราคาวันนี้')
   })
 })
+
+import { finDayLine } from '../src/utils/finDocList.js'
+describe('18:00 finance today (v1.0.2127)', () => {
+  const today = '2026-12-12'
+  it('line', () => {
+    const apps = [
+      { custName: 'คุณวิภา ทดสอบ', status: 'approved', submittedDate: '2026-12-01', approvedDate: today },
+      { custName: 'สมชาย', status: 'submitted', submittedDate: today },
+      { custName: 'มานี', status: 'rejected', submittedDate: '2026-12-02', rejectedDate: today },
+      { custName: 'ร่าง', status: 'draft', submittedDate: today },
+    ]
+    expect(finDayLine(apps, today)).toBe('  • 🏦 ไฟแนนซ์วันนี้: ยื่น 1 · ผ่าน 1 (วิภา) · ไม่ผ่าน 1')
+    expect(finDayLine([], today)).toBe(null)
+    const r = buildReport({ bookings: [], customers: [], followups: [], testDrives: [], finApps: apps }, { today, time: '18:00' })
+    expect(r).toContain('🏦 ไฟแนนซ์วันนี้')
+  })
+})

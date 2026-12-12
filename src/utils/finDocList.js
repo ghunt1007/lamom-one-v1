@@ -410,3 +410,15 @@ export function finRetryHint(first = '', rejectedBank = '', banks = []) {
   lines.push(`💡 ยื่นใหม่พิมพ์: "ยื่นไฟแนนซ์ ${who} ${others[0] || '<ธนาคารอื่น>'} ดาวน์ 30%"`)
   return lines.join('\n')
 }
+
+// (v1.0.2127) รายงาน 18:00: ไฟแนนซ์วันนี้ — ยื่น / ผ่าน (ชื่อ) / ไม่ผ่าน (ใบยื่นในแอป) · ไม่มีอะไร = null
+export function finDayLine(apps = [], today = '') {
+  const live = (apps || []).filter(a => a && !a.deleted)
+  const d = v => String(v || '').slice(0, 10)
+  const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  const sub = live.filter(a => d(a.submittedDate) === today && ['submitted', 'pending', 'approved', 'rejected'].includes(a.status)).length
+  const ok = live.filter(a => a.status === 'approved' && d(a.approvedDate) === today)
+  const no = live.filter(a => a.status === 'rejected' && d(a.rejectedDate) === today)
+  if (!sub && !ok.length && !no.length) return null
+  return `  • 🏦 ไฟแนนซ์วันนี้: ยื่น ${sub} · ผ่าน ${ok.length}${ok.length ? ` (${ok.slice(0, 4).map(a => first(a.custName)).join(', ')}${ok.length > 4 ? ' …' : ''})` : ''} · ไม่ผ่าน ${no.length}`
+}
