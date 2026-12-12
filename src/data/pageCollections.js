@@ -44,7 +44,8 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "finance_applications",
   "followups",
-  "quotations"
+  "quotations",
+  "trade_ins"
  ],
  "/crm/programs": [
   "bookings",

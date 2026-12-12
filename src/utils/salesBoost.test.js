@@ -42,3 +42,15 @@ describe('heuristicScore boost option (v1.0.2123)', () => {
     expect(heuristicScore(c, now, { boost: { adj: 15, signals: ['📄 ตกลงใบเสนอราคาแล้ว'] } }).score).toBe(Math.min(100, base + 15))
   })
 })
+
+import { tradeInBadge } from './tradeInQuote.js'
+describe('tradeInBadge (v1.0.2129)', () => {
+  const c = { id: 'c1', firstName: 'วิภา', lastName: 'ทดสอบ' }
+  it('states', () => {
+    expect(tradeInBadge([], c)).toBe(null)
+    expect(tradeInBadge([{ customerId: 'c1', status: 'appraisal' }], c).text).toBe('🚘 รอประเมินเทิร์น')
+    expect(tradeInBadge([{ customerId: 'c1', status: 'offered', offerPrice: 330000, outstandingLoan: 50000 }], c).text).toBe('🚘 เทิร์น ฿280k')
+    expect(tradeInBadge([{ customer: 'วิภา ทดสอบ', status: 'accepted', offerPrice: 300000 }], c)).toMatchObject({ text: '🚘 เทิร์นตกลง ฿300k', color: 'success' })
+    expect(tradeInBadge([{ customerId: 'c1', status: 'declined', offerPrice: 1 }], c)).toBe(null)
+  })
+})
