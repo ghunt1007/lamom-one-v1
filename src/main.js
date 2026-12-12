@@ -152,6 +152,7 @@ async function bootstrapShell() {
   { const shared = takeShared(); if (shared) setTimeout(() => import('./utils/quickLead.js').then(m => m.openQuickLead({ pasteText: shared })).catch(() => {}), 700) }
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
+  import('./utils/modalBack.js').then(m => m.initModalBack()).catch(() => {}) // (v1.0.2171) ปุ่มย้อนกลับปิดหน้าต่างบนมือถือ
   import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
