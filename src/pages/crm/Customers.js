@@ -10,6 +10,8 @@ import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } fro
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { formatDate, timeAgo, formatPhone, formatCurrency, initials, fullName, todayBangkok, toDate } from '../../utils/format.js'
 import { latestNegFor, negLine, negQuoteTip, quotesByCustomer } from '../../utils/customerSalesLines.js'
+import { pickFinApp, finAppLine } from '../../utils/finDocList.js'
+import { tradeInLine } from '../../utils/tradeInQuote.js'
 import { customerCallHint } from '../../utils/callTimes.js'
 import { openQuickDatePop } from '../../utils/quickDatePop.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
@@ -632,6 +634,8 @@ export default async function CustomersPage(container) {
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
             </div>
 
+            <div id="wk-fin-panel" style="display:none"></div>
+
             <div id="wk-jobcard-panel">
               <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🔧 ประวัติซ่อม/บริการ (Job Card)</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
@@ -812,6 +816,7 @@ export default async function CustomersPage(container) {
     refreshFollowupList(c)
     refreshBookingPanel(c)
     refreshQuotePanel(c)
+    refreshFinTradePanel(c)
     refreshJobCardPanel(c)
     refreshComplaintPanel(c)
   }
@@ -1098,6 +1103,28 @@ export default async function CustomersPage(container) {
     document.getElementById('wk-view-booking')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/bookings?id=' + encodeURIComponent(c.bookingId)) })
     document.getElementById('wk-followup-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/followup') })
     document.getElementById('wk-winback-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/winback') })
+  }
+
+  // (v1.0.2117) ไฟแนนซ์ + รถเทิร์นของลูกค้า (ไม่มีทั้งคู่ = ซ่อน)
+  async function refreshFinTradePanel(c) {
+    const el = document.getElementById('wk-fin-panel')
+    if (!el) return
+    const [apps, tis] = await Promise.all([
+      listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => []),
+      listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+    ])
+    if (!document.getElementById('wk-fin-panel')) return
+    const fa = pickFinApp((apps || []).filter(a => !a.deleted), c, { withRejected: true })
+    const fl = finAppLine(fa), tl = tradeInLine(tis || [], c)
+    if (!fl && !tl) { el.style.display = 'none'; return }
+    el.style.display = ''
+    el.innerHTML = `<div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🏦 ไฟแนนซ์ / รถเทิร์น</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${fl ? `<button type="button" class="card" id="wk-fin-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(fl)}</button>` : ''}
+        ${tl ? `<button type="button" class="card" id="wk-ti-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(tl)}</button>` : ''}
+      </div>`
+    el.querySelector('#wk-fin-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
+    el.querySelector('#wk-ti-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/dms/tradein') })
   }
 
   async function refreshQuotePanel(c) {
