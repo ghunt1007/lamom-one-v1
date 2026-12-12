@@ -54,3 +54,14 @@ describe('tradeInBadge (v1.0.2129)', () => {
     expect(tradeInBadge([{ customerId: 'c1', status: 'declined', offerPrice: 1 }], c)).toBe(null)
   })
 })
+
+import { tradeInTip } from './tradeInQuote.js'
+describe('tradeInTip (v1.0.2140)', () => {
+  const c = { id: 'c1', firstName: 'วิภา' }
+  it('cases', () => {
+    expect(tradeInTip([{ customerId: 'c1', status: 'appraisal' }], c)).toContain('"รถเทิร์นวิภา 3 แสน"')
+    expect(tradeInTip([{ customerId: 'c1', status: 'offered', offerPrice: 300000 }], c)).toContain('"วิภาตกลงราคาเทิร์น"')
+    expect(tradeInTip([{ customerId: 'c1', status: 'accepted', offerPrice: 300000 }], c)).toBe('')
+    expect(tradeInTip([], c)).toBe('')
+  })
+})

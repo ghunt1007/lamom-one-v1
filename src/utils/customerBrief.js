@@ -6,7 +6,7 @@ import { thaiNumerals, WHEN } from './lamiCommands.js'
 import { dmy } from './format.js'
 import { custPrefLine } from './custPref.js'
 import { finAppLine, finNextTip } from './finDocList.js'
-import { tradeInLine } from './tradeInQuote.js'
+import { tradeInLine, tradeInTip } from './tradeInQuote.js'
 import { carOf } from './carLabel.js'
 import { bookingFinanceLine } from './financeQueue.js'
 import { latestNegFor, negLine, negQuoteTip } from './customerSalesLines.js'
@@ -111,6 +111,7 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
   }
   // (v1.0.2137) ขั้นต่อไปด้านไฟแนนซ์ (ผ่านแล้ว→นัดเซ็นจอง · ไม่ผ่าน→ธนาคารอื่น · ตกลงใบเสนอผ่อนแต่ยังไม่ยื่น) — มาก่อนคำแนะนำทั่วไป
   if (!tip && !c.isLost && (finApp || quotes)) { const ft = finNextTip(c, finApp, quotes || []); if (ft) tip = ft.replace(/^💡 /, '') }
+  if (!tip && !c.isLost && tradeInRows) { const tt = tradeInTip(tradeInRows, c); if (tt) tip = tt.replace(/^💡 /, '') } // (v1.0.2140)
   if (!tip && !c.isLost && ['lead', 'pp'].includes(c.stage)) {
     if (next?.late > 0) tip = `นัดเลยกำหนดมา ${next.late} วัน — โทรวันนี้เลย`
     else if (!next && quiet !== null && quiet >= 7) tip = `เงียบมา ${quiet} วันและไม่มีนัด — โทรแล้วนัดครั้งถัดไปไว้`
