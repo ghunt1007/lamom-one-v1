@@ -491,3 +491,15 @@ export function finNextTip(c = {}, app = null, quotes = []) {
   if (!app && !booked) { const q = (quotes || []).find(x => x && x.status === 'accepted' && quoteFinHint(x)); if (q) return `💡 ตกลงใบเสนอแบบผ่อนแล้ว ยังไม่ยื่นไฟแนนซ์ → พิมพ์: ${quoteFinHint(q)}` }
   return ''
 }
+
+// (v1.0.2145) ไฟแนนซ์ไม่ผ่านภายใน N วัน และลูกค้ายังไม่มีใบยื่นใหม่ (ใบที่ยื่นหลังจากนั้น) → ควรลองธนาคารอื่น · [{ a, d }]
+export function finRejectedOpen(apps = [], today = '', days = 14) {
+  const live = (apps || []).filter(a => a && !a.deleted && a.status !== 'cancelled')
+  const n0 = Date.parse(today)
+  const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
+  const nm = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '')
+  const same = (x, y) => (x.customerId && x.customerId === y.customerId) || (p9(x.phone).length === 9 && p9(x.phone) === p9(y.phone)) || (nm(x.custName).length >= 2 && nm(x.custName) === nm(y.custName))
+  return live.filter(a => a.status === 'rejected').map(a => { const t = Date.parse(String(a.rejectedDate || a.submittedDate || '').slice(0, 10)); return { a, d: Number.isFinite(t) && Number.isFinite(n0) ? Math.round((n0 - t) / 864e5) : null } })
+    .filter(({ a, d }) => d != null && d >= 0 && d <= days && !live.some(b => b !== a && b.id !== a.id && same(a, b) && String(b.submittedDate || '') >= String(a.submittedDate || '') && b.status !== 'rejected'))
+    .sort((x, y) => x.d - y.d)
+}
