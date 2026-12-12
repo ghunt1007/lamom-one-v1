@@ -10,6 +10,7 @@ import { getModuleForPath, hasModuleAccess } from '../../core/permissions.js'
 import { buildSimpleNav, readVisits, SIMPLE_LABELS } from '../../utils/navSimple.js'
 import { menuMatches } from '../../utils/menuSearch.js'
 import { escHtml } from '../../utils/escape.js'
+import { isStandalone, canPromptInstall, promptInstall, installHowTo } from '../../core/deviceMode.js'
 
 // ปุ่ม ➕ ตรงกลางแถบล่าง — งานที่เซลส์ "สร้างใหม่" บ่อยสุด กดครั้งเดียวเปิดฟอร์มเลย
 // go: path (เปิดหน้า) · prefill: sessionStorage key ที่หน้านั้นอ่านแล้วเปิดฟอร์มเปล่าทันที · action: ฟังก์ชันพิเศษ
@@ -103,6 +104,7 @@ export function openMobileMenu() {
   const mode = document.documentElement.getAttribute('data-mode') === 'light' ? 'light' : 'dark'
   const lang = getState('language') || 'th'
   const name = u.displayName || u.email || ''
+  const installed = isStandalone()
   const el = openSheet('mm-menu', `
     <div class="mm-sheet" role="dialog" aria-label="เมนู">
       <div class="mm-head">
@@ -120,6 +122,7 @@ export function openMobileMenu() {
           <div class="mm-set">
             <button type="button" class="mm-set-btn" data-set="mode">${mode === 'light' ? '🌙 โหมดมืด' : '☀️ โหมดสว่าง'}</button>
             <button type="button" class="mm-set-btn" data-set="look">🎨 ปรับหน้าตา / ขนาดตัวอักษร</button>
+            ${installed ? '' : '<button type="button" class="mm-set-btn mm-install" data-set="install">📲 ติดตั้งเป็นแอปบนหน้าจอมือถือ</button>'}
             <button type="button" class="mm-set-btn${lang === 'th' ? ' on' : ''}" data-lang="th">🇹🇭 ไทย</button>
             <button type="button" class="mm-set-btn${lang === 'en' ? ' on' : ''}" data-lang="en">🇬🇧 English</button>
             <button type="button" class="mm-set-btn mm-out" data-set="logout">🚪 ออกจากระบบ</button>
@@ -134,6 +137,11 @@ export function openMobileMenu() {
     const s = e.target.closest('[data-set]')
     if (s?.dataset.set === 'mode') { setMode(mode === 'light' ? 'dark' : 'light'); closeSheet('mm-menu') }
     if (s?.dataset.set === 'look') { closeSheet('mm-menu'); import('../ThemeStudio.js').then(m => m.openThemeStudio()) }
+    if (s?.dataset.set === 'install') {
+      closeSheet('mm-menu')
+      if (canPromptInstall()) promptInstall()
+      else openSheet('mm-install', `<div class="mm-sheet mm-sheet-sm" role="dialog"><div class="mm-grab"></div><div class="mm-head"><div class="mm-title">📲 ติดตั้ง LAMOM ONE บนหน้าจอ</div><button type="button" class="mm-close" aria-label="ปิด">✕</button></div><ol class="mm-howto">${installHowTo(navigator.userAgent).map(x => `<li>${escHtml(x)}</li>`).join('')}</ol><div class="mm-howto-n">ติดตั้งแล้วเปิดจากไอคอนบนหน้าจอ เต็มจอเหมือนแอปทั่วไป ไม่มีแถบเบราว์เซอร์</div></div>`)
+    }
     if (s?.dataset.set === 'logout') { closeSheet('mm-menu'); import('../../core/auth.js').then(m => m.logout()).catch(() => navigate('/login')) }
     const l = e.target.closest('[data-lang]')
     if (l) { setLanguage(l.dataset.lang); closeSheet('mm-menu') }
