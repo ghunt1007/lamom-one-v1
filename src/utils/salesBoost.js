@@ -77,3 +77,9 @@ export function salesSteps(c, ctx = {}) {
   const next = c.isLost ? null : steps.find(s => !s.done && !(s.key === 'td' && tdSet)) || null
   return { steps, next }
 }
+
+// (v1.0.2162) "🧭 ✓ติดต่อ → ✓ลองขับ → ○ใบเสนอ → …" (ขั้นต่อไปตัวหนาด้วย ▶)
+export function journeyText(c, ctx) {
+  const j = salesSteps(c, ctx)
+  return '🧭 ' + j.steps.map(s => (s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → ')
+}

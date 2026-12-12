@@ -24,3 +24,10 @@ describe('v1.0.2161 salesSteps', () => {
     expect(salesSteps({ ...c, isLost: true }).next).toBe(null)
   })
 })
+import { journeyText } from './customerBrief.js'
+describe('v1.0.2162 journeyText', () => {
+  it('marks done/next/todo', () => {
+    expect(journeyText({ id: 'c', stage: 'pp', lastContactAt: 'x' }, { testDrives: [], quotes: [{ customerId: 'c', status: 'sent' }], finApps: [] }))
+      .toBe('🧭 ✓ติดต่อ → ▶ลองขับ → ✓ใบเสนอ → ○ไฟแนนซ์ → ○จอง → ○ส่งมอบ')
+  })
+})
