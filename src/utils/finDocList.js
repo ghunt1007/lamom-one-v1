@@ -232,3 +232,19 @@ export function finResultFromText(t = '') {
   if (/ผ่านแล้ว|อนุมัติแล้ว|ผ่าน(?:ไฟแนนซ์|ไฟแนน)|(?:ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|เคส)(?:อนุมัติ|ผ่าน)|อนุมัติ(?:ไฟแนนซ์|ไฟแนน)/.test(s)) return 'approved'
   return ''
 }
+
+// (v1.0.2098) เปิดใบยื่นไฟแนนซ์จาก LINE: "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" / "ยื่นไฟแนนซ์ให้วิภา" → { q, bank, downPct, months }
+const FA_NOT_NAME = /^(?:ต้อง|ใช้|เอกสาร|อะไร|ยังไง|แล้ว|ไม่|ยัง|กี่|ที่ไหน|ไหน|ได้|ให้|ของ|คุณ|ลูกค้า|ใคร|ทุก)/
+export function parseFinApplyCmd(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').trim()
+  if (!s || s.length > 90 || /[?？]|ไหม|มั้ย|อะไร|ยังไง|กี่|ต้องใช้|ใคร|บ้าง/.test(s)) return null
+  const m = s.match(/^ยื่น\s*(?:ไฟแนนซ์|ไฟแนนท์|สินเชื่อ)\s*(?:ให้|ของ|สำหรับ)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(.*)$/)
+  if (!m || FA_NOT_NAME.test(m[1]) || /แล้ว$/.test(m[1])) return null
+  let rest = m[2] || ''
+  const dp = rest.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/); if (dp) rest = rest.replace(dp[0], ' ')
+  const mo = rest.match(/(\d{2,3})\s*(?:งวด|เดือน)/); if (mo) rest = rest.replace(mo[0], ' ')
+  const months = mo ? Number(mo[1]) : null
+  if (months != null && (months < 12 || months > 120)) return null
+  const bank = rest.replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months }
+}

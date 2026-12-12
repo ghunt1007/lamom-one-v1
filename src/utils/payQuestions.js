@@ -175,3 +175,6 @@ export function affordLine(spec, income) {
   return `${head}\n⚠️ ดาวน์ ${down}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — สูงไป` +
     (alt ? `\n💡 ลองดาวน์ ${alt.d}% 84 งวด = ${baht(alt.m)}/เดือน` : '\n💡 เกินรายได้มาก — ลองรุ่นราคาต่ำลง หรือเพิ่มผู้กู้ร่วม/คนค้ำ')
 }
+
+// (v1.0.2098) ดอกเบี้ยที่ใช้คิดของ spec นี้ (สำหรับเปิดใบยื่นไฟแนนซ์จาก LINE)
+export const specRate = (spec, m) => rateOf(spec, m)
