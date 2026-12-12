@@ -161,3 +161,23 @@ describe('09:00 per-seller finance approved (v1.0.2128)', () => {
     expect(t).toContain('วิภา ทดสอบ (KBank) · ผ่านมา 1 วัน')
   })
 })
+
+describe('Monday finance week (v1.0.2130)', () => {
+  it('lines', async () => {
+    const { buildWeeklyReport } = await import('./daily-report.js')
+    const { finWeekLines } = await import('../src/utils/finDocList.js')
+    const apps = [
+      { status: 'approved', bank: 'KBank', submittedDate: '2026-12-02', approvedDate: '2026-12-09' },
+      { status: 'approved', bank: 'KBank', submittedDate: '2026-11-02', approvedDate: '2026-11-09' },
+      { status: 'rejected', bank: 'ttb', submittedDate: '2026-12-08', rejectedDate: '2026-12-10' },
+      { status: 'rejected', bank: 'ttb', submittedDate: '2026-11-08', rejectedDate: '2026-11-10' },
+      { status: 'submitted', bank: 'SCB', submittedDate: '2026-12-11' },
+    ]
+    const l = finWeekLines(apps, { range: ['2026-12-07', '2026-12-13'], today: '2026-12-14' }).join('\n')
+    expect(l).toContain('🏦 ไฟแนนซ์: ยื่น 2 · ผ่าน 1 · ไม่ผ่าน 1')
+    expect(l).toContain('ผ่าน (90 วัน): 50% — 2/4')
+    expect(l).toContain('แยกธนาคาร: KBank 100% (2/2) · ttb 0% (0/2)')
+    expect(finWeekLines(null, { range: ['a', 'b'] })).toEqual([])
+    expect(buildWeeklyReport({ bookings: [], customers: [], weekFinApps: apps }, { today: '2026-12-14' })).toContain('🏦 ไฟแนนซ์: ยื่น 2')
+  })
+})
