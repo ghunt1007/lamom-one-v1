@@ -10,7 +10,7 @@
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { englishShorthand } from './englishShorthand.js'
 import { parsePrefCmd } from './namePhrase.js'
-import { parseOccupationCmd, parseFinApplyCmd } from './finDocList.js'
+import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
 import { suggestNextDue } from './nextFollowup.js'
@@ -270,8 +270,12 @@ export function parseLamiCommand(q, customers = [], today) {
     return hits.map(c => { const model = mm ? mm[0].trim() : (c.interestedModel || '')
       return { kind: 'quote', customer: c, model, discount, label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
+  // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
+  const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
   for (const c of hits) {
     const name = fullName(c)
+    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
+    if (finRes && !(stage && c.bookingId)) { if (isLog) { /* โทรแล้ว + ผลไฟแนนซ์ = บันทึกการติดต่อด้วย */ } else continue }
     if (stage && c.bookingId) out.push({ kind: 'stage', customer: c, status: stage, label: `📝 ${name} → ${stage}`,
       desc: stage === 'ถอนจอง' ? 'เปิดใบจองแล้วถามเหตุผลการถอนจอง' : 'เปิดใบจองแล้วเปลี่ยนสถานะ ลงวันที่ อัปเดตสต็อก/ลูกค้าให้ครบ' })
     // "โทรหาสมชายแล้ว ไฟแนนซ์ผ่าน" = เปลี่ยนสถานะใบจอง + บันทึกการติดต่อ (2 การ์ด)
@@ -444,6 +448,24 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     await db.updateDocData('customers', c.id, { phone: cmd.phone })
     c.phone = cmd.phone
     return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว`
+  }
+  if (cmd.kind === 'finresult') {
+    const fd = await import('./finDocList.js')
+    let filters = []
+    try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+    const apps = await db.listDocs('finance_applications', filters, 'submittedDate', 'desc', 300).catch(() => [])
+    const pool = (apps || []).filter(a => a && (cmd.result === 'submitted' ? a.status === 'draft' : a.status !== 'approved'))
+    const app = fd.pickFinApp(pool, c)
+    const first = String(c.firstName || c.nickname || '').trim()
+    if (!app) return `ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${cmd.result === 'submitted' ? 'ที่เป็นร่าง' : ''}ของ ${fullName(c)} ในแอป — พิมพ์ "ยื่นไฟแนนซ์ ${first}" เพื่อเปิดฟอร์ม`
+    const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
+    const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
+    await db.updateDocData('finance_applications', app.id, data)
+    if (cmd.result === 'submitted') { const pg = fd.docsProgress(app.documents, app.occupation); return `📤 ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ส่งแล้ว รอผล${pg.missing.length ? `\n⚠️ เอกสารยังขาด ${pg.missing.join(', ')}` : ''}` }
+    const msg = cmd.result === 'approved' ? fd.finApprovedText({ ...app, ...data }) : fd.finRejectedText({ ...app, ...data })
+    let copied = false
+    try { await navigator.clipboard.writeText(msg); copied = true } catch { copied = false }
+    return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)`
   }
   if (cmd.kind === 'pref') {
     await db.updateDocData('customers', c.id, cmd.data)
