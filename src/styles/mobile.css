@@ -148,3 +148,7 @@ html[data-device="mobile"] .wk-quick { display: flex; gap: 6px; margin: -4px 0 1
 html[data-device="mobile"] .wk-q { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 58px; padding: 6px 2px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); font-family: inherit; font-size: .74rem; font-weight: 600; text-decoration: none; cursor: pointer; }
 html[data-device="mobile"] .wk-q > span { font-size: 1.3rem; line-height: 1.1; }
 html[data-device="mobile"] .wk-q[data-q="tel"] { background: var(--success-dim); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+html[data-device="mobile"] .wk-js { flex-basis: 52px; min-width: 52px; padding: 4px 2px; }
+html[data-device="mobile"] .wk-js-i { width: 20px; height: 20px; font-size: .7rem; }
+html[data-device="mobile"] .wk-js-n { display: none; }
+html[data-device="mobile"] .wk-js-go { width: 100%; min-height: 44px; }

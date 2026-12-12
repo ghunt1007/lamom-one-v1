@@ -49,3 +49,31 @@ export function salesSignals(c, ctx = {}) {
   }
   return out
 }
+
+// (v1.0.2161) เส้นทางการขายของลูกค้า 1 คน: ติดต่อ → ลองขับ → ใบเสนอ → ไฟแนนซ์ → จอง → ส่งมอบ
+// คืน { steps: [{ key, icon, label, done, note }], next } · next = ขั้นแรกที่ยังไม่ทำ (ไม่นับไฟแนนซ์ถ้าลูกค้าซื้อเงินสด)
+// ใช้ข้อมูลจริงเท่านั้น (ใบเสนอ/ลองขับ/ไฟแนนซ์ จับคู่ด้วย customerId → เบอร์ → ชื่อ เหมือน salesSignals)
+export function salesSteps(c, ctx = {}) {
+  if (!c) return { steps: [], next: null }
+  const stage = c.stage || 'lead'
+  const booked = stage === 'booking' || stage === 'delivered' || !!c.bookingId
+  const delivered = stage === 'delivered'
+  const td = rowsOf(ctx.testDrives, c, 'customerName')
+  const qs = rowsOf(ctx.quotes, c, 'customerName').filter(q => q.status !== 'cancelled')
+  const fin = ctx.finApps ? pickFinApp(ctx.finApps, c, { withRejected: true }) : null
+  const cash = /สด|cash/i.test(String(c.paymentType || c.payment || '')) || qs.some(q => q.status === 'accepted' && /สด|cash/i.test(String(q.paymentType || q.financeCo || '')))
+  const tdDone = td.some(t => ['done', 'completed'].includes(t.status))
+  const tdSet = td.some(t => ['scheduled', 'confirmed'].includes(t.status))
+  const qAcc = qs.some(q => q.status === 'accepted')
+  const FIN_TH = { draft: 'เตรียมยื่น', submitted: 'ยื่นแล้ว รอผล', pending: 'รอผล', approved: 'อนุมัติแล้ว', rejected: 'ไม่ผ่าน' }
+  const steps = [
+    { key: 'contact', icon: '📞', label: 'ติดต่อ', done: !!c.lastContactAt || stage !== 'lead' || booked },
+    { key: 'td', icon: '🚙', label: 'ลองขับ', done: tdDone || booked, note: tdSet && !tdDone ? 'นัดไว้แล้ว' : '' },
+    { key: 'quote', icon: '📄', label: 'ใบเสนอ', done: qs.length > 0 || booked, note: qAcc ? 'ตกลงแล้ว' : qs.length ? 'ส่งแล้ว' : '' },
+    { key: 'fin', icon: '🏦', label: cash ? 'เงินสด' : 'ไฟแนนซ์', done: cash || fin?.status === 'approved' || booked, note: cash ? '' : fin ? FIN_TH[fin.status] || '' : '' },
+    { key: 'book', icon: '📝', label: 'จอง', done: booked },
+    { key: 'deliver', icon: '🎉', label: 'ส่งมอบ', done: delivered },
+  ]
+  const next = c.isLost ? null : steps.find(s => !s.done && !(s.key === 'td' && tdSet)) || null
+  return { steps, next }
+}

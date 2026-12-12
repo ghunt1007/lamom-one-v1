@@ -37,7 +37,7 @@ import { enhanceMics, bindMic, hasSpeechInput } from '../../utils/micInput.js'
 import { matchesSearch, parseSmartQuery } from '../../utils/customerSearch.js'
 import { stockLine } from '../../utils/stockLine.js'
 import { heuristicScore, sourceConversion } from '../../utils/leadScore.js'
-import { salesSignals } from '../../utils/salesBoost.js'
+import { salesSignals, salesSteps } from '../../utils/salesBoost.js'
 import { modelKey } from '../../utils/orderNeeds.js'
 import { OCCUPATIONS } from '../../utils/financeMatch.js'
 import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
@@ -192,6 +192,8 @@ const STAGE = {
   delivered: { label: '✅ ส่งมอบแล้ว',  short: 'ส่งมอบแล้ว', badge: 'success', color: '#10B981' },
 }
 const STAGE_ORDER = ['lead', 'pp', 'booking', 'delivered']
+// (v1.0.2161) ปุ่ม "ขั้นต่อไป" ในรายละเอียดลูกค้า
+const JOURNEY_GO = { contact: 'โทรหาลูกค้า', td: 'นัดทดลองขับ', quote: 'ทำใบเสนอราคา', fin: 'ยื่นไฟแนนซ์', book: 'ทำใบจอง' }
 
 const TEMP = {
   hot:  { label: '🔴 Hot',  badge: 'danger' },
@@ -573,6 +575,12 @@ export default async function CustomersPage(container) {
           ${!c.isLost ? '<button type="button" class="wk-q" data-q="wk-td-btn"><span>🚙</span>ลองขับ</button>' : ''}
           <button type="button" class="wk-q" data-q="note"><span>🗒️</span>บันทึก</button>
         </div>
+        ${(() => { // (v1.0.2161) เส้นทางการขาย: ทำอะไรไปแล้ว ขั้นต่อไปคืออะไร (แตะขั้นต่อไปเพื่อทำเลย)
+          const j = salesSteps(c, salesCtx || {})
+          if (!j.steps.length) return ''
+          return `<div class="wk-journey">${j.steps.map(s => `<div class="wk-js${s.done ? ' done' : ''}${j.next?.key === s.key ? ' next' : ''}"><span class="wk-js-i">${s.done ? '✓' : s.icon}</span><span class="wk-js-l">${s.label}</span>${s.note ? `<span class="wk-js-n">${escHtml(s.note)}</span>` : ''}</div>`).join('')}</div>
+            ${j.next && JOURNEY_GO[j.next.key] ? `<button type="button" class="btn btn-primary btn-sm wk-js-go" data-k="${j.next.key}">➡️ ขั้นต่อไป: ${JOURNEY_GO[j.next.key]}</button>` : ''}`
+        })()}
         <div class="grid-2" style="gap:24px;align-items:flex-start">
           <div style="display:flex;flex-direction:column;gap:18px">
             <div>
@@ -691,6 +699,17 @@ export default async function CustomersPage(container) {
 
     bindCalc(el, c)
     fillPromos(el, c)
+    el.querySelector('.wk-js-go')?.addEventListener('click', e => {
+      const k = e.currentTarget.dataset.k
+      if (k === 'contact') { const t = el.querySelector('#wk-tel2') || el.querySelector('#wk-tel'); if (t) t.click(); else el.querySelector('#wk-touch-btn')?.click(); return }
+      if (k === 'td') { el.querySelector('#wk-td-btn')?.click(); return }
+      if (k === 'quote') { el.querySelector('#wk-quote-btn')?.click(); return }
+      if (k === 'book') { el.querySelector('#wk-booking-btn')?.click(); return }
+      if (k === 'fin') {
+        try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify({ customerId: c.id, custName: fullName(c), phone: c.phone || '', vehicle: c.interestedModel || '', occupation: c.occupation || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+        close(); navigate('/finance/application')
+      }
+    })
     // (v1.0.2160) ปุ่มลัดมือถือ → กดปุ่มเดิมในหน้าต่าง (ทำงานเหมือนกดปุ่มจริงทุกอย่าง)
     el.querySelectorAll('.wk-q[data-q]').forEach(b => b.addEventListener('click', () => {
       const k = b.dataset.q
