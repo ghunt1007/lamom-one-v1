@@ -135,3 +135,9 @@ html[data-device="mobile"] .cust-row .call-btn { min-width: 46px; min-height: 46
 html[data-device="mobile"] .modal-footer .btn-ghost { flex: 0 0 auto; }
 html[data-device="mobile"] .modal-footer .btn-primary, html[data-device="mobile"] .modal-footer .btn-success { flex: 2 1 auto; }
 html[data-device="mobile"] #gsearch-esc { display: none; }
+
+/* (v1.0.2159) ปุ่มติดตั้งแอป + วิธีติดตั้ง */
+.mm-install { grid-column: span 2; border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); font-weight: 700; }
+.mm-howto { margin: 0; padding: 4px 18px 8px 40px; font-size: 1rem; line-height: 1.6; }
+.mm-howto li { margin-bottom: 8px; }
+.mm-howto-n { padding: 0 18px 20px; color: var(--text-muted); font-size: .86rem; }

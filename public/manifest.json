@@ -10,6 +10,18 @@
   "lang": "th",
   "icons": [
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
@@ -22,28 +34,58 @@
       "purpose": "maskable"
     }
   ],
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "shortcuts": [
     {
-      "name": "Dashboard",
-      "short_name": "Home",
-      "description": "ภาพรวมธุรกิจ",
-      "url": "/",
-      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "name": "งานของฉันวันนี้",
+      "short_name": "งานวันนี้",
+      "url": "/crm/my-day",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "ลูกค้า",
-      "short_name": "CRM",
-      "description": "จัดการลูกค้า",
+      "name": "ลูกค้า / Lead",
+      "short_name": "ลูกค้า",
       "url": "/crm/customers",
-      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Job Cards",
-      "short_name": "Service",
-      "description": "งานซ่อม",
-      "url": "/service/jobs",
-      "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "name": "ใบเสนอราคา",
+      "short_name": "ใบเสนอ",
+      "url": "/crm/quotation",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "ถาม LAMI",
+      "short_name": "LAMI",
+      "url": "/ai/ask",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

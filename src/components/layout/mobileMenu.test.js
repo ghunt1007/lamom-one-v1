@@ -33,4 +33,10 @@ describe('v1.0.2146 mobile layout', () => {
     expect(initialOf('golf')).toBe('G')
     expect(initialOf('')).toBe('?')
   })
+  it('v1.0.2159 install how-to by device', async () => {
+    const { installHowTo } = await import('../../core/deviceMode.js')
+    expect(installHowTo('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)')[2]).toContain('หน้าจอโฮม')
+    expect(installHowTo('Mozilla/5.0 (Linux; Android 14)')[2]).toContain('ติดตั้งแอป')
+    expect(installHowTo('Windows NT 10.0').length).toBe(3)
+  })
 })
