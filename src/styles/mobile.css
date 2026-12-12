@@ -181,3 +181,9 @@ html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-
 /* ปุ่มหลัก (ทำใบจอง/ยอมรับ/ส่ง) ขึ้นก่อน มองเห็นทันทีไม่ต้องปัด · ปุ่มลบไว้ท้ายสุด */
 html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > :is(.btn-primary, .btn-success) { order: -1; }
 html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > .btn-danger { order: 9; }
+
+/* (v1.0.2187) แท็บเล็ต/มือถือจอใหญ่ (≥600px) — หน้าต่างแผ่นล่างไม่ยืดเต็มจอกว้าง อ่านง่ายกว่า */
+@media (min-width: 600px) {
+  html[data-device="mobile"] .modal { max-width: 640px !important; margin: 0 auto; }
+  html[data-device="mobile"] .modal.modal-xl, html[data-device="mobile"] .modal.modal-lg { max-width: 720px !important; }
+}
