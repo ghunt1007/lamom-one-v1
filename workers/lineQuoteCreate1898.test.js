@@ -109,3 +109,13 @@ describe('ออกใบเสนอ เมื่อมีใบเดิมเ
     expect(await say('ออกใบเสนอ วิภา S07', 'SELLER')).not.toContain('ใบเสนอเดิม')
   })
 })
+
+describe('LINE quote subtracts appraised trade-in (v1.0.2110)', () => {
+  it('uses net trade-in', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), assignedTo: S('เอ') }]], trade_ins: [['t1', { customerId: S('c1'), oldCar: S('Honda City'), offerPrice: I(300000), outstandingLoan: I(50000), status: S('offered'), date: S('2026-12-10') }]] })
+    const r = await say('ออกใบเสนอ วิภา S07', 'SELLER')
+    const post = calls.find(c => c.method === 'POST' && c.url.includes('/quotations?documentId='))
+    expect(Number(post.body.fields.tradeIn.integerValue ?? post.body.fields.tradeIn.doubleValue)).toBe(250000)
+    expect(r).toContain('− รถเทิร์น Honda City ฿250,000')
+  })
+})
