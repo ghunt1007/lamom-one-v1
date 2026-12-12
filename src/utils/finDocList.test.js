@@ -175,7 +175,7 @@ import { customerBrief } from './customerBrief.js'
 describe('finAppLine (v1.0.2101)', () => {
   it('รอผล → สถานะ + วันที่ + เอกสาร', () => {
     const t = finAppLine({ bank: 'KBank Leasing', status: 'submitted', submittedDate: '2026-12-10', documents: ['บัตรประชาชน'] })
-    expect(t).toContain('🏦 ไฟแนนซ์ KBank Leasing · 📤 ส่งแล้ว รอผล · ยื่น 10/12/2026 · เอกสาร 1/')
+    expect(t).toContain('🏦 ไฟแนนซ์ KBank Leasing · 📤 ส่งแล้ว รอผล · ยื่น 10/12/2569 · เอกสาร 1/')
     expect(t).toContain('ขาด')
   })
   it('อนุมัติ/ไม่ผ่าน ไม่โชว์เอกสาร', () => {

@@ -272,7 +272,7 @@ const FIN_ST = { draft: '📝 ร่าง ยังไม่ส่งธนา�
 export function finAppLine(app) {
   if (!app) return ''
   const d = String(app.submittedDate || '').slice(0, 10)
-  const dmy = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : ''
+  const dmy = /^\d{4}-\d{2}-\d{2}$/.test(d) ? (([y, m, dd]) => `${dd}/${m}/${+y + 543}`)(d.split('-')) : '' // (v1.0.2142) พ.ศ. เหมือนจุดอื่นในแอป/LINE
   const parts = [`🏦 ไฟแนนซ์${app.bank ? ' ' + app.bank : ''}`, FIN_ST[app.status] || app.status || '']
   if (dmy) parts.push(`ยื่น ${dmy}`)
   if (['draft', 'submitted', 'pending'].includes(app.status)) {
