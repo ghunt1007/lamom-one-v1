@@ -247,7 +247,7 @@ export default async function FinanceApplicationPage(container) {
           <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" id="fa-rate" value="2.79" step="0.01"></div>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn" style="align-self:flex-start">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
-        <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="fa-note" placeholder="หมายเหตุ (ถ้ามี)"></div>
+        <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="fa-note" placeholder="หมายเหตุ (ถ้ามี)" value="${escHtml(prefill?.note||'')}"></div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="fa-c">ยกเลิก</button><button class="btn btn-primary" id="fa-s">📤 ส่งขอสินเชื่อ</button>`
     })
@@ -289,7 +289,7 @@ export default async function FinanceApplicationPage(container) {
       try {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents:[], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: Array.isArray(prefill?.documents) ? prefill.documents : [], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
         showToast('📤 ส่งขอสินเชื่อแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -324,9 +324,10 @@ export default async function FinanceApplicationPage(container) {
           </div>
         </div>
         ${a.note ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-sm);font-size:0.82rem">📝 ${escHtml(a.note)}</div>` : ''}
-        ${a.status === 'approved' ? '<button type="button" class="btn btn-success btn-sm" id="fa-result-msg">🎉 คัดลอกข้อความแจ้งลูกค้าว่าอนุมัติแล้ว</button>' : a.status === 'rejected' ? '<button type="button" class="btn btn-secondary btn-sm" id="fa-result-msg">💬 คัดลอกข้อความแจ้งลูกค้า (ไม่ผ่าน + ทางเลือก)</button>' : ''}
-        ${['approved', 'rejected'].includes(a.status) ? '' : '<button type="button" class="btn btn-secondary btn-sm" id="fa-docs-msg">📋 คัดลอกข้อความขอเอกสารส่งลูกค้า</button>'}
-        <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn2">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
+        ${a.status === 'approved' ? '<button type="button" class="btn btn-success btn-sm" id="fa-result-msg" style="white-space:normal;height:auto;line-height:1.35">🎉 คัดลอกข้อความแจ้งลูกค้าว่าอนุมัติแล้ว</button>' : a.status === 'rejected' ? '<button type="button" class="btn btn-secondary btn-sm" id="fa-result-msg" style="white-space:normal;height:auto;line-height:1.35">💬 คัดลอกข้อความแจ้งลูกค้า (ไม่ผ่าน + ทางเลือก)</button>' : ''}
+        ${a.status === 'rejected' ? '<button type="button" class="btn btn-primary btn-sm" id="fa-retry" style="white-space:normal;height:auto;line-height:1.35">🔁 ยื่นธนาคารอื่น (ใช้ข้อมูล+เอกสารเดิม)</button>' : ''}
+        ${['approved', 'rejected'].includes(a.status) ? '' : '<button type="button" class="btn btn-secondary btn-sm" id="fa-docs-msg" style="white-space:normal;height:auto;line-height:1.35">📋 คัดลอกข้อความขอเอกสารส่งลูกค้า</button>'}
+        <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn2" style="white-space:normal;height:auto;line-height:1.35">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
       </div>`,
       footer: ''
     })
@@ -336,6 +337,12 @@ export default async function FinanceApplicationPage(container) {
       let msg = finDocsCustomerText(a.occupation, a.custName)
       if (pg.have.length && pg.missing.length) msg = finDocsMissingText(pg.missing, a.custName)
       copyText(msg, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
+    })
+    // (v1.0.2125) ไม่ผ่าน → เปิดฟอร์มใบใหม่ด้วยข้อมูลเดิม เลือกธนาคารอื่นให้ก่อน (เอกสารที่ได้แล้วติดไปด้วย)
+    document.getElementById('fa-retry')?.addEventListener('click', () => {
+      const other = getBanks().find(b => !matchBankOption(a.bank || '', [b])) || ''
+      document.querySelector('.modal-overlay')?.remove()
+      openAppForm({ customerId: a.customerId || null, bookingId: a.bookingId || null, custName: a.custName, phone: a.phone, occupation: a.occupation, vehicle: a.vehicle, vehiclePrice: a.vehiclePrice, downPayment: a.downPayment, tenure: a.tenure, bank: other, documents: a.documents || [], note: `ยื่นใหม่หลัง ${a.bank || 'ธนาคารเดิม'} ไม่ผ่าน` })
     })
     // (v1.0.2104) แจ้งผลไฟแนนซ์ลูกค้า
     document.getElementById('fa-result-msg')?.addEventListener('click', () => copyText(a.status === 'approved' ? finApprovedText(a) : finRejectedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย'))
