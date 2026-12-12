@@ -51,3 +51,16 @@ describe('LAMI ผลไฟแนนซ์ (v1.0.2106)', () => {
     expect(await runLamiCommand(cmd, { db })).toContain('ยื่นไฟแนนซ์ วิภา')
   })
 })
+
+describe('LAMI ราคารับเทิร์น (v1.0.2112)', () => {
+  const cs3 = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ' }]
+  it('parse + run patches open trade-in', async () => {
+    const [cmd] = parseLamiCommand('รถเทิร์นวิภา 3 แสน ค้างไฟแนนซ์ 5 หมื่น', cs3, '2026-12-12')
+    expect(cmd).toMatchObject({ kind: 'tiprice', offer: 300000, loan: 50000 })
+    const upd = []
+    const db = { listDocs: async () => [{ id: 'T1', customerId: 'C1', status: 'appraisal', date: '2026-12-01' }], updateDocData: async (col, id, d) => upd.push([col, id, d]), createDoc: async () => { throw new Error('no') } }
+    const msg = await runLamiCommand(cmd, { db })
+    expect(upd[0]).toEqual(['trade_ins', 'T1', { offerPrice: 300000, status: 'offered', outstandingLoan: 50000 }])
+    expect(msg).toContain('สุทธิ ฿250,000')
+  })
+})

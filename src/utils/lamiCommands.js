@@ -9,7 +9,7 @@
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { englishShorthand } from './englishShorthand.js'
-import { parsePrefCmd } from './namePhrase.js'
+import { parsePrefCmd, parseTradeInPrice } from './namePhrase.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -256,6 +256,9 @@ export function parseLamiCommand(q, customers = [], today) {
       return targets.map(c => ({ kind: 'assign', customer: c, to: seller, label: `👤 ให้ ${seller} ดูแล ${fullName(c)}`, desc: c.assignedTo ? `เดิม ${c.assignedTo}` : 'ยังไม่มีผู้ดูแล' }))
     }
   }
+  // (v1.0.2112) "รถเทิร์นวิภา 3 แสน" / "วิภาเทิร์นได้ 3 แสน ค้างไฟแนนซ์ 5 หมื่น" → บันทึกราคารับเทิร์น (ใบเสนอหักให้เอง)
+  { const tp = plain && !isQuote ? parseTradeInPrice(s) : null
+    if (tp && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'tiprice', customer: c, offer: tp.offer, loan: tp.loan, label: `🔄 ราคารับเทิร์น ${fullName(c)}: ฿${tp.offer.toLocaleString('en-US')}${tp.loan ? ` − ค้าง ฿${tp.loan.toLocaleString('en-US')}` : ''}`, desc: 'บันทึกในหน้ารถเทิร์น · ใบเสนอราคาที่ออกต่อหักให้เอง' })) }
   // (v1.0.1548) "สมชายมีรถเก่ามาเทิร์น" / "สมชายจะเทิร์นรถ" → เปิดฟอร์มประเมินรถเทิร์น (ใส่ชื่อ + รุ่นที่สนใจให้)
   if (plain && !isLineChat && !isQuote && /เทิร์น|trade\s*-?\s*in|รถเก่า\s*(?:มา)?\s*(?:แลก|ขาย)/i.test(s) && !/กี่|ใคร|บ้าง|ไหม|มั้ย|เท่าไหร่|ราคา/.test(s) && hits.length)
     return hits.slice(0, 1).map(c => ({ kind: 'tradein', customer: c, label: `🔄 ประเมินรถเทิร์น ${fullName(c)}`, desc: 'เปิดฟอร์มประเมินรถเทิร์น ใส่ชื่อลูกค้า' + (c.interestedModel ? ` + รถใหม่ ${c.interestedModel}` : '') + ' ให้แล้ว' }))
@@ -448,6 +451,19 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     await db.updateDocData('customers', c.id, { phone: cmd.phone })
     c.phone = cmd.phone
     return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว`
+  }
+  if (cmd.kind === 'tiprice') {
+    let filters = []
+    try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+    const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).catch(() => [])
+    const nm = x => String(x || '').replace(/\s+/g, '')
+    const open = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold', 'received'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+    const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
+    if (open) await db.updateDocData('trade_ins', open.id, { offerPrice: cmd.offer, status: open.status === 'accepted' ? 'accepted' : 'offered', ...(cmd.loan != null ? { outstandingLoan: cmd.loan } : {}), ...(open.customerId ? {} : { customerId: c.id }) })
+    else await db.createDoc('trade_ins', { customer: fullName(c), customerId: c.id, oldCar: '—', plate: '—', mileage: 0, grade: '-', marketPrice: 0, offerPrice: cmd.offer, outstandingLoan: cmd.loan || 0, accidentHistory: false, status: 'offered', newCar: c.interestedModel || '—', date: day, createdBy: me || '', companyId: c.companyId ?? companyId ?? null })
+    const loan = cmd.loan != null ? cmd.loan : Number(open?.outstandingLoan) || 0
+    return `🔄 บันทึกราคารับเทิร์น ${fullName(c)} ฿${cmd.offer.toLocaleString('en-US')}${loan ? ` (สุทธิ ฿${Math.max(cmd.offer - loan, 0).toLocaleString('en-US')})` : ''} แล้ว — ออกใบเสนอราคาจะหักให้เอง`
   }
   if (cmd.kind === 'finresult') {
     const fd = await import('./finDocList.js')
