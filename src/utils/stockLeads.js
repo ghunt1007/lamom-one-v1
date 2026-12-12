@@ -5,6 +5,16 @@ import { modelKey } from './orderNeeds.js'
 const TEMP_RANK = { hot: 0, warm: 1, cold: 2 }
 const ms = v => { const t = v?.toDate ? v.toDate().getTime() : Date.parse(v || ''); return Number.isFinite(t) ? t : 0 }
 
+// (v1.0.2094) สีรถตรงกับสีที่ลูกค้าอยากได้ไหม — "ขาว" ตรงกับ "ขาวมุก" / "Pearl White" · ไทย↔อังกฤษ
+const COLOR_WORDS = [['ขาว', 'white'], ['ดำ', 'black'], ['เทา', 'grey', 'gray'], ['เงิน', 'silver'], ['แดง', 'red'], ['น้ำเงิน', 'navy', 'blue'], ['ฟ้า', 'sky', 'blue'], ['เขียว', 'green'], ['เหลือง', 'yellow'], ['ส้ม', 'orange'], ['ม่วง', 'purple'], ['น้ำตาล', 'brown'], ['ทอง', 'gold'], ['ชมพู', 'pink']]
+export function colorMatch(carColor, wanted) {
+  const car = String(carColor || '').toLowerCase().replace(/\s+/g, ''), w = String(wanted || '').toLowerCase().replace(/^สี/, '').replace(/\s+/g, '')
+  if (!car || !w) return false
+  if (car.includes(w) || w.includes(car)) return true
+  const group = COLOR_WORDS.find(g => g.some(x => w.includes(x)))
+  return !!group && group.some(x => car.includes(x))
+}
+
 export const isOpenLead = c => !!c && !c.deleted && !c.isLost && ['lead', 'pp'].includes(c.stage)
 
 export function leadsForCar(vehicle, customers = []) {
@@ -12,7 +22,7 @@ export function leadsForCar(vehicle, customers = []) {
   if (!key) return []
   const color = String(vehicle?.color || '').trim().toLowerCase()
   return (customers || []).filter(c => isOpenLead(c) && modelKey({ model: c.interestedModel }) === key)
-    .map(c => ({ c, colorHit: !!color && !!c.interestedColor && String(c.interestedColor).trim().toLowerCase() === color }))
+    .map(c => ({ c, colorHit: !!color && colorMatch(color, c.interestedColor) }))
     .sort((a, b) => Number(b.colorHit) - Number(a.colorHit) || (TEMP_RANK[a.c.temperature] ?? 3) - (TEMP_RANK[b.c.temperature] ?? 3)
       || Math.max(ms(b.c.lastContactAt), ms(b.c.createdAt)) - Math.max(ms(a.c.lastContactAt), ms(a.c.createdAt)))
 }
@@ -38,13 +48,15 @@ export function newArrivalLeadLine(vehicles = [], customers = [], seller = '', t
   if (!fresh.length) return ''
   const mine = (customers || []).filter(c => isOpenLead(c) && norm(c.assignedTo) === me)
   const byModel = new Map()
-  for (const v of fresh) { const k = modelKey(v); if (k) { const e = byModel.get(k) || { label: String(v.model || k).trim(), n: 0 }; e.n++; byModel.set(k, e) } }
+  for (const v of fresh) { const k = modelKey(v); if (k) { const e = byModel.get(k) || { label: String(v.model || k).trim(), n: 0, colors: [] }; e.n++; if (v.color) e.colors.push(String(v.color).trim()); byModel.set(k, e) } }
   const parts = []
   for (const [k, e] of byModel) {
     const leads = mine.filter(c => modelKey({ model: c.interestedModel }) === k)
       .sort((a, b) => (TEMP_RANK[a.temperature] ?? 3) - (TEMP_RANK[b.temperature] ?? 3))
     if (!leads.length) continue
-    const nm = c => `${String(c.firstName || 'ลูกค้า').trim()}${c.temperature === 'hot' ? '🔥' : ''}`
+    const hit = c => !!c.interestedColor && (e.colors || []).some(col => colorMatch(col, c.interestedColor))
+    leads.sort((a, b) => Number(hit(b)) - Number(hit(a)))
+    const nm = c => `${String(c.firstName || 'ลูกค้า').trim()}${c.temperature === 'hot' ? '🔥' : ''}${hit(c) ? '🎨' : ''}`
     parts.push(`${e.label} (เข้า ${e.n} คัน) → ${leads.slice(0, names).map(nm).join(', ')}${leads.length > names ? ` +${leads.length - names}` : ''}`)
   }
   if (!parts.length) return ''
@@ -67,13 +79,16 @@ export function newArrivalLeadRows(vehicles = [], customers = [], today = '', { 
   if (!byModel.size) return []
   return (customers || []).filter(isOpenLead).map(c => {
     const e = byModel.get(modelKey({ model: c.interestedModel }))
-    return e ? { c, model: e.label, n: e.n, colors: [...e.colors] } : null
-  }).filter(Boolean).sort((a, b) => (TEMP_RANK[a.c.temperature] ?? 3) - (TEMP_RANK[b.c.temperature] ?? 3))
+    if (!e) return null
+    const colors = [...e.colors]
+    const colorHit = colors.find(col => colorMatch(col, c.interestedColor)) || ''
+    return { c, model: e.label, n: e.n, colors, colorHit }
+  }).filter(Boolean).sort((a, b) => Number(!!b.colorHit) - Number(!!a.colorHit) || (TEMP_RANK[a.c.temperature] ?? 3) - (TEMP_RANK[b.c.temperature] ?? 3))
 }
 
 // (v1.0.1806) ร่างข้อความบอกลูกค้าว่ารถรุ่นที่สนใจเข้าแล้ว — เซลส์แก้/คัดลอก/กดส่งเอง (ไม่ส่งอัตโนมัติ)
 export function newArrivalMessage(r = {}, seller = '') {
   const name = String(r.c?.firstName || '').trim()
-  const color = (r.colors || []).length ? ` มีสี${r.colors.slice(0, 3).join(' / ')}` : ''
+  const color = r.colorHit ? ` มีสี${r.colorHit} ที่คุณอยากได้ด้วยครับ` : (r.colors || []).length ? ` มีสี${r.colors.slice(0, 3).join(' / ')}` : ''
   return `สวัสดีครับ${name ? 'คุณ' + name : ''} 🙏\n${r.model || 'รถรุ่นที่สนใจ'} ที่เคยสอบถามไว้ เพิ่งเข้าโชว์รูมครับ${color} พร้อมให้ดูคันจริงและทดลองขับ\nสะดวกแวะชมวันไหน แจ้งได้เลยครับ จะเตรียมรถไว้ให้${seller ? `\n— ${seller}` : ''}`
 }
