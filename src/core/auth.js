@@ -116,6 +116,7 @@ export async function logout() {
   // loadUserProfile ของบัญชีถัดไปจะเขียนทับ ซึ่งปกติจะเขียนทับได้เร็วอยู่แล้ว แต่เคลียร์ตรงนี้เพื่อไม่ให้มีช่วง
   // สั้นๆที่ role/บริษัทของบัญชีเก่ายังค้างอยู่ในหน่วยความจำหลัง logout
   setState('role', null)
+  try { localStorage.removeItem('lamom_recent_cust') } catch { /* (v1.0.2179) ลูกค้าที่เปิดล่าสุดของคนก่อน */ }
   setCompanies([])
   setActiveCompanyFilter([])
   navigate('/login')

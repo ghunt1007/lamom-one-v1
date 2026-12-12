@@ -3,6 +3,7 @@
 //   • ช่องค้นหาเมนู (พิมพ์ "จอง" "ไฟแนนซ์" ก็เจอ)
 //   • งานหลักตามตำแหน่ง (ROLE_ESSENTIALS เดียวกับเมนูหลักบนคอม) เป็นปุ่มสี่เหลี่ยมใหญ่ 3 ช่องต่อแถว
 //   • เมนูทั้งหมดพับเป็นกลุ่ม · ตั้งค่า (โหมดมืด/สว่าง ภาษา ปรับหน้าตา ออกจากระบบ) อยู่ล่างสุด
+import { readRecentCustomers } from '../../utils/recentCustomers.js'
 import { getState, setMode, setLanguage } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { NAV } from '../../data/navMenu.js'
@@ -79,6 +80,7 @@ const tile = (i, label) => `<button type="button" class="mm-tile" data-go="${esc
 
 export function openQuickCreate() {
   const items = quickCreateFor()
+  const recent = readRecentCustomers().slice(0, 6)
   const el = openSheet('mm-create', `
     <div class="mm-sheet mm-sheet-sm" role="dialog" aria-label="สร้างใหม่">
       <div class="mm-grab"></div>
@@ -86,7 +88,9 @@ export function openQuickCreate() {
       <div class="mm-create-grid">
         ${items.map((it, i) => `<button type="button" class="mm-create" data-i="${i}"><span class="mm-create-ic">${it.icon}</span><span class="mm-create-tx"><b>${it.label}</b><small>${it.hint}</small></span></button>`).join('')}
       </div>
+      ${recent.length ? `<div class="mm-recent"><div class="mm-sec-t">👥 ลูกค้าที่เปิดล่าสุด</div><div class="mm-recent-l">${recent.map(r => `<button type="button" class="mm-rc" data-id="${escHtml(r.id)}">${escHtml(r.name)}</button>`).join('')}</div></div>` : ''}
     </div>`)
+  el.querySelectorAll('.mm-rc').forEach(b => b.addEventListener('click', () => { closeSheet('mm-create'); navigate('/crm/customers?id=' + encodeURIComponent(b.dataset.id)) }))
   el.querySelectorAll('.mm-create').forEach(b => b.addEventListener('click', () => {
     const it = items[+b.dataset.i]
     closeSheet('mm-create')

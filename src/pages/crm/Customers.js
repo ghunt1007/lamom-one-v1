@@ -50,6 +50,7 @@ import { reasonChipsHtml, bindReasonChips } from '../../utils/lostReason.js'
 import { mailHref } from '../../utils/callLink.js'
 import { openAddFollowup, offerNextFollowup } from '../../utils/addFollowupModal.js'
 import { touchCustomerContact, logLineSent } from '../../utils/customerContact.js'
+import { pushRecentCustomer } from '../../utils/recentCustomers.js'
 import { armCallLog } from '../../utils/callLogger.js'
 import { openTestDriveForm, loadUpcomingTestDrive, loadTestDrivesFor, mentionsTestDrive } from '../../utils/testDriveForm.js'
 import { moveFollowupsOnReassign } from '../../utils/leadAssign.js'
@@ -572,6 +573,7 @@ export default async function CustomersPage(container) {
 
   // ── Detail Workspace — everything about this customer, one place, no page-hopping ──
   async function openDetail(c) {
+    pushRecentCustomer(c) // (v1.0.2179) ➕ บนมือถือโชว์ลูกค้าที่เปิดล่าสุด
     const { el, close } = openModal({
       title: `👤 ${fullName(c)}`,
       size: 'xl',
