@@ -986,6 +986,21 @@ export async function loadCarPick(q) {
 // (v1.0.1069) "โปรเดือนนี้มีอะไรบ้าง / S07 มีโปรอะไร / โปรไหนใกล้หมด" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadPromoAnswer(q) {
   const pq = await import('./promoQuestions.js')
+  // (v1.0.2091) "ส่งโปรให้วิภา" → โปรรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้า (เหมือน LINE)
+  { const { parsePromoForCust } = await import('./namePhrase.js'); const pc = parsePromoForCust(q)
+    if (pc) {
+      const [{ matchCustomers, customerFullName }, { listDocs }, { normalizeProgram }, { todayBangkok }] = await Promise.all([import('./customerPick.js'), import('../core/db.js'), import('./salesPrograms.js'), import('./format.js')])
+      const c = matchCustomers(await visibleCustomersForCommands().catch(() => []), pc.q, 1)[0]
+      if (c) {
+        const name = customerFullName(c), first = String(c.firstName || name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]
+        const model = String(c.interestedModel || '').trim()
+        if (!model) return { text: `🤔 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — พิมพ์ "${first}สนใจ S07" ก่อน แล้วถามใหม่` }
+        const programs = (await listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])).filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
+        const res = pq.promoAnswer({ programs, spec: pq.promoLineSpec(model), today: todayBangkok() })
+        return { text: `👤 ${name} · สนใจ ${model}\n` + res.text, copy: res.copy ? `สวัสดีครับคุณ${first} 😊 ${res.copy}` : undefined, go: { path: '/crm/programs', label: '🎁 เปิดหน้าแคมเปญ & อัตรา' } }
+      }
+    }
+  }
   if (!pq.maybePromoQuestion(q)) return null
   const [{ listDocs }, { getVehicles }, { normalizeProgram }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../data/vehicleDatabase.js'), import('./salesPrograms.js'), import('./format.js')])
   const spec = pq.parsePromoSpec(q, getVehicles())
