@@ -1070,6 +1070,14 @@ export async function loadFinDocsAnswer(q, customersPromise) {
   return { text: fd.finDocsStaffText(spec.occupation), next, copy: fd.finDocsCustomerText(spec.occupation), go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
 }
 
+// (v1.0.2169) อัตรา 72 งวดที่ถูกสุดจากเรทไฟแนนซ์จริง (หน้าคำนวณค่างวด) — ไม่มีใช้ค่าตั้งต้น
+async function showRate72(fallback) {
+  try {
+    const [{ listDocs }, { realRates }] = await Promise.all([import('../core/db.js'), import('./payQuestions.js')])
+    return realRates(await listDocs('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate || fallback
+  } catch { return fallback }
+}
+
 // (v1.0.1068) "ราคา AION V เท่าไหร่ / S07 วิ่งได้กี่กิโล / เทียบ AION V กับ S07" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadModelAnswer(q) {
   const mq = await import('./modelQuestions.js')
@@ -1091,7 +1099,14 @@ export async function loadModelAnswer(q) {
     const cars = res.ids.map(id => vehicles.find(v => v.id === id)).filter(v => v && Number(v.price) > 0)
     if (cars.length >= 2) {
       const [{ compareShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
-      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: DEFAULT_RATE })
+      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE) })
+    }
+  }
+  if (!show && spec.mode === 'info' && res.vehicleId) {
+    const v = vehicles.find(x => x.id === res.vehicleId)
+    if (v && Number(v.price) > 0) {
+      const [{ modelShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
+      show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE) })
     }
   }
   return { text: res.text, next: res.next, copy: res.copy || undefined, go, go2, show }
