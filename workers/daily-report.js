@@ -3007,7 +3007,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'deleted']).catch(() => [])
+  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'deleted']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3310,6 +3310,18 @@ export function finDocsMorningLines(apps, today, max = 6) {
   return [`📄 เอกสารไฟแนนซ์ยังไม่ครบ ${list.length} ราย`, ...rows, ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ได้เอกสารแล้วพิมพ์ใน LINE: "${first(list[0].a.custName)}ได้บัตรประชาชนแล้ว" / "เอกสาร${first(list[0].a.custName)}ครบแล้ว"`]
 }
 
+// (v1.0.2105) 09:00: ใบยื่นไฟแนนซ์ที่ส่งแล้วแต่ยังไม่มีผลเกิน N วัน → โทรตามแบงก์ (นานสุดก่อน)
+export function finWaitMorningLines(apps, today, minDays = 5, max = 6) {
+  const n0 = Date.parse(today)
+  const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  const list = (apps || []).filter(a => a && !a.deleted && ['submitted', 'pending'].includes(a.status))
+    .map(a => { const t = Date.parse(String(a.submittedDate || '').slice(0, 10)); return { a, d: Number.isFinite(t) && Number.isFinite(n0) ? Math.round((n0 - t) / 86400000) : null } })
+    .filter(x => x.d != null && x.d >= minDays).sort((x, y) => y.d - x.d)
+  if (!list.length) return []
+  return [`⏳ ไฟแนนซ์รอผลเกิน ${minDays} วัน ${list.length} ราย — โทรตามแบงก์`, ...list.slice(0, max).map(({ a, d }) => `  • ${first(a.custName)}${a.bank ? ` (${a.bank})` : ''} · ${d} วัน`),
+    ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ผลออกแล้วพิมพ์: "${first(list[0].a.custName)}ไฟแนนซ์ผ่านแล้ว" / "…ไม่ผ่าน"`]
+}
+
 export function financeQueueLine(bookings = [], today) {
   const q = financeQueue(bookings, today)
   if (!q.total) return null
@@ -3325,6 +3337,7 @@ export function buildMorningReminder(data, opts) {
   const sections = buildMorningSections(data, opts).map(s => s.text)
   const finLine = financeQueueLine(data.bookings, today)
   const finDocs = finDocsMorningLines(data.finApps, today)
+  const finWait = finWaitMorningLines(data.finApps, today)
   const svc = serviceTodayLines(data.serviceAppts, today)
   const pickup = jobsAwaitingPickupLines(data.doneJobs, today)
   const dueLine = serviceDueMorningLine(data.dueReminders, today)
@@ -3350,6 +3363,7 @@ export function buildMorningReminder(data, opts) {
     ...(secs.length ? secs.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
     ...(finLine ? ['', finLine] : []),
     ...(finDocs.length ? ['', ...finDocs] : []),
+    ...(finWait.length ? ['', ...finWait] : []),
     ...(cmdLine ? ['', cmdLine] : []),
     ...(pairs.length ? ['', ...pairs] : []),
     ...(noCar.length ? ['', ...noCar] : []),
