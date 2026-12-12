@@ -149,6 +149,7 @@ export default async function LoanCalculatorPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="lc-rates-btn">✏️ ตั้งอัตราดอกเบี้ย</button>
+            <button class="btn btn-secondary" id="lc-show" title="หันจอให้ลูกค้าดูค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button>
             <button class="btn btn-primary" id="send-btn">📤 ส่งให้ลูกค้า</button>
           </div>
         </div>
@@ -211,6 +212,12 @@ export default async function LoanCalculatorPage(container) {
     document.getElementById('lc-down')?.addEventListener('input', e => { downPct = parseInt(e.target.value); renderPage() })
     container.querySelectorAll('.term-btn').forEach(b => b.addEventListener('click', () => { term = parseInt(b.dataset.t); renderPage() }))
     document.getElementById('lc-rates-btn')?.addEventListener('click', openRatesEditor)
+    // (v1.0.2152) 📺 โชว์ลูกค้า — ค่างวดตัวใหญ่ เรียงไฟแนนซ์ที่ถูกสุดก่อน (อัตราตัวอย่างไม่ให้โชว์ เหมือนปุ่มส่ง)
+    document.getElementById('lc-show')?.addEventListener('click', () => {
+      if (dataSource !== 'live') { showToast('ยังเป็นอัตราตัวอย่าง — กด ✏️ ตั้งอัตราดอกเบี้ยจริงก่อนโชว์ตัวเลขให้ลูกค้า', 'warning'); return }
+      if (!results.length) { showToast(`ยังไม่มีอัตรา ${term} งวด — กด ✏️ ตั้งอัตราดอกเบี้ย ก่อน`, 'warning'); return }
+      import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.loanShowCard({ model, price, downPct, term, results })))
+    })
     document.getElementById('send-btn')?.addEventListener('click', () => {
       const price = customPrice ?? models[model]
       const principal = Math.round(price * (1 - downPct / 100))
