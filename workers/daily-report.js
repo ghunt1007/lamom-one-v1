@@ -76,7 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
-import { tradeInForCustomer } from '../src/utils/tradeInQuote.js'
+import { tradeInForCustomer, tradeInLine } from '../src/utils/tradeInQuote.js'
 import { flatMonthly } from '../src/utils/installment.js'
 import { namePhraseRewrite, parseTradeInCmd, parseTradeInPrice, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
@@ -661,6 +661,8 @@ async function handleLineWebhook(request, env, cors) {
                 const c1 = one[0], open1 = !c1.isLost && ['lead', 'pp'].includes(c1.stage)
                 // (v1.0.2086) สี/งบ/อาชีพที่บันทึกไว้
                 { const pl = custPrefLine(c1); if (pl) reply = clipLine(reply + '\n' + pl) }
+                // (v1.0.2113) รถเทิร์นของลูกค้า
+                try { const tl = tradeInLine(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']), c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
                 try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']), c1, { withRejected: true }); const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
                 const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone']

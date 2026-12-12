@@ -10,3 +10,17 @@ export function tradeInForCustomer(rows = [], { customerId = '', name = '' } = {
   const offer = Math.round(Number(t.offerPrice) || 0), loan = Math.round(Number(t.outstandingLoan) || 0)
   return { id: t.id, offer, loan, net: Math.max(offer - loan, 0), car: String(t.oldCar || '').replace(/^—$/, '').trim(), status: t.status }
 }
+
+// (v1.0.2113) บรรทัดรถเทิร์นในสรุปลูกค้า (LINE "หา วิภา" / LAMI "วิภาถึงไหนแล้ว")
+const TI_ST = { appraisal: 'รอประเมิน', offered: 'เสนอราคาแล้ว', accepted: 'ลูกค้าตกลง', received: 'รับรถแล้ว' }
+export function tradeInLine(rows = [], c = {}) {
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ')
+  const nm = v => String(v || '').replace(/\s+/g, '')
+  const t = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold'].includes(r.status) && ((c.id && r.customerId === c.id) || (!r.customerId && name && nm(r.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  if (!t) return ''
+  const car = String(t.oldCar || '').replace(/^—$/, '').trim()
+  const offer = Number(t.offerPrice) || 0, loan = Number(t.outstandingLoan) || 0
+  const baht = v => '฿' + Math.round(v).toLocaleString('en-US')
+  return `🔄 รถเทิร์น${car ? ' ' + car : ''} · ${TI_ST[t.status] || t.status || ''}${offer ? ` · เสนอ ${baht(offer)}${loan ? ` (สุทธิ ${baht(Math.max(offer - loan, 0))})` : ''}` : ''}`
+}
