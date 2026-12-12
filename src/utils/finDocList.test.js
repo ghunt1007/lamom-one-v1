@@ -193,3 +193,14 @@ describe('finAppLine (v1.0.2101)', () => {
     expect(t).toContain('✅ อนุมัติแล้ว')
   })
 })
+
+import { quoteFinHint } from './finDocList.js'
+describe('quoteFinHint (v1.0.2103)', () => {
+  it('ผ่อน → คำสั่ง', () => {
+    expect(quoteFinHint({ customerName: 'คุณวิภา ทดสอบ', finalPrice: 1000000, downPayment: 200000, term: 60, monthlyPayment: 15000 })).toBe('ยื่นไฟแนนซ์ วิภา ดาวน์ 20% 60 งวด')
+  })
+  it('ซื้อสด → ว่าง', () => {
+    expect(quoteFinHint({ customerName: 'วิภา', finalPrice: 1000000, downPayment: 0, monthlyPayment: 0 })).toBe('')
+    expect(quoteFinHint({ customerName: 'วิภา', finalPrice: 1000000, downPayment: 1000000 })).toBe('')
+  })
+})

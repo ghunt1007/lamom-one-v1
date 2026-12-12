@@ -288,3 +288,13 @@ export function finSubmitFromText(t = '') {
   if (/[?？]|ไหม|มั้ย|ยัง|ไม่|จะ|พรุ่งนี้/.test(s)) return false
   return /(?:ส่ง|ยื่น)(?:เอกสาร|เคส)?(?:ไฟแนนซ์|ไฟแนน|ไฟแนนท์|แบงก์|แบงค์|ธนาคาร)(?:ไป)?แล้ว/.test(s)
 }
+
+// (v1.0.2103) ลูกค้าตกลงใบเสนอราคาแบบผ่อน → คำสั่งยื่นไฟแนนซ์พร้อมดาวน์ %/งวดจากใบเสนอ ("" = ซื้อสด/ไม่รู้)
+export function quoteFinHint(q) {
+  const price = Number(q?.finalPrice) || 0, down = Number(q?.downPayment) || 0, term = Number(q?.term) || 0
+  if (!price || !(Number(q?.monthlyPayment) > 0 || (down > 0 && down < price))) return ''
+  const first = String(q?.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  if (!first) return ''
+  const pct = down > 0 ? Math.round(down / price * 100) : null
+  return `ยื่นไฟแนนซ์ ${first}${pct != null && pct < 100 ? ` ดาวน์ ${pct}%` : ''}${term >= 12 && term <= 120 ? ` ${term} งวด` : ''}`
+}
