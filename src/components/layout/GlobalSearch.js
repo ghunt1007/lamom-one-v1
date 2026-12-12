@@ -184,11 +184,11 @@ export function openGlobalSearch() {
     const seenRoutes = new Set()
     const menu = visibleMenu()
     const allowed = new Set(menu.flatMap(g => g.items.map(i => i.path)))
-    matchMenuPages(menu, qRaw, 8).forEach(i => { seenRoutes.add(i.path); results.push({ type: 'page', icon: i.icon, group: tr('grpMenu'), title: navLabel(i), sub: i.group + ' · ' + i.path, route: i.path }) })
+    matchMenuPages(menu, qRaw, 8).forEach(i => { seenRoutes.add(i.path); results.push({ type: 'page', icon: i.icon, group: tr('grpMenu'), title: navLabel(i), sub: i.group, route: i.path }) })
     PAGES.forEach(p => {
       const [label, route, icon] = p
       if (seenRoutes.has(route) || (allowed.size && !allowed.has(route) && route !== '/hr/staff')) return
-      if (matchAll(label)) { seenRoutes.add(route); results.push({ type: 'page', icon, group: tr('grpMenu'), title: pageLabel(p), sub: route, route }) }
+      if (matchAll(label)) { seenRoutes.add(route); results.push({ type: 'page', icon, group: tr('grpMenu'), title: pageLabel(p), sub: '', route }) }
     })
 
     // ข้อมูลในแต่ละ collection — ดึงขนานกันทุก collection พร้อมกัน
@@ -264,7 +264,7 @@ export function openGlobalSearch() {
   function renderEmpty() {
     // ยังไม่พิมพ์: หน้าที่ใช้บ่อย + เมนูหลัก (ชุดเดียวกับเมนูซ้ายแบบเรียบง่าย) และคำแนะนำว่าพิมพ์อะไรได้บ้าง
     const items = buildSimpleNav(visibleMenu(), readVisits()).flatMap(g => g.items).slice(0, 10)
-    resultsCache = items.map(i => ({ type: 'page', icon: i.icon, title: navLabel(i), sub: i.path, route: i.path }))
+    resultsCache = items.map(i => ({ type: 'page', icon: i.icon, title: navLabel(i), sub: i.group || '', route: i.path }))
     resBox.innerHTML =
       '<div style="padding:4px"><div style="font-size:0.72rem;color:var(--text-muted);padding:6px 10px 8px;line-height:1.6">💡 พิมพ์ชื่อ/เบอร์ลูกค้า เลขจอง รุ่นรถ ชื่อเมนู · 🪄 สั่งงานได้ เช่น "นัดสมชายพรุ่งนี้ 10 โมง" หรือ "มานี hot" · พิมพ์ "ชื่อ + เบอร์" เพื่อเพิ่มลูกค้าใหม่ · พิมพ์ "จองใหม่" / "นัดลองขับ" / "นัดติดตาม" เพื่อเปิดฟอร์มทันที · หรือพิมพ์คำถามให้ LAMI ตอบ</div>' +
       '<div style="font-size:0.7rem;color:var(--text-muted);padding:6px 10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">' + tr('goToPage') + '</div>' +

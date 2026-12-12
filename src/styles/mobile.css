@@ -134,3 +134,4 @@ html[data-device="mobile"] .cust-row .call-btn { min-width: 46px; min-height: 46
 /* ── (v1.0.2153) ปุ่มท้ายหน้าต่าง: ปุ่มจาง (ลบ ฯลฯ) ไม่ยืดเต็ม ปุ่มหลักได้ที่มากกว่า ── */
 html[data-device="mobile"] .modal-footer .btn-ghost { flex: 0 0 auto; }
 html[data-device="mobile"] .modal-footer .btn-primary, html[data-device="mobile"] .modal-footer .btn-success { flex: 2 1 auto; }
+html[data-device="mobile"] #gsearch-esc { display: none; }
