@@ -513,3 +513,5 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 @media (max-width: 360px) { .show-cust-r { font-size: 1rem; } }
 .show-cust-o .show-cust-r { font-size: 1rem; padding: 10px 0; }
 .show-cust-o .show-cust-r.cur { padding-left: 16px; padding-right: 16px; }
+.show-cust-share { display: block; width: 100%; margin-top: 18px; min-height: 54px; border: none; border-radius: 14px; background: #06C755; color: #fff; font-family: inherit; font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.show-cust-share:disabled { opacity: .6; }
