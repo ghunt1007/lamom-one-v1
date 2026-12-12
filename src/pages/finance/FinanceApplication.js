@@ -246,6 +246,7 @@ export default async function FinanceApplicationPage(container) {
           </div>
           <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" id="fa-rate" value="2.79" step="0.01"></div>
         </div>
+        <div id="fa-bank-rate" style="font-size:0.74rem;color:var(--text-muted);margin-top:-6px"></div>
         <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn" style="align-self:flex-start">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
         <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="fa-note" placeholder="หมายเหตุ (ถ้ามี)" value="${escHtml(prefill?.note||'')}"></div>
       </div>`,
@@ -266,6 +267,15 @@ export default async function FinanceApplicationPage(container) {
       pr.addEventListener('input', syncDown); if (!dn.value) syncDown()
     }
     if (prefill?.vehiclePrice && prefill?.downPayment) el.querySelector('#fa-down').dispatchEvent(new Event('input'))
+    // (v1.0.2132) อัตราผ่านของธนาคารที่เลือก จากใบยื่นในแอป 180 วัน (≥2 ใบที่รู้ผล)
+    const bankSel = el.querySelector('#fa-bank'), bankRate = el.querySelector('#fa-bank-rate')
+    const showBankRate = () => {
+      const from = new Date(Date.now() - 180 * 864e5 + 7 * 3600e3).toISOString().slice(0, 10)
+      const done = apps.filter(a => a && !a.deleted && ['approved', 'rejected'].includes(a.status) && String(a.approvedDate || a.rejectedDate || a.submittedDate || '').slice(0, 10) >= from && matchBankOption(a.bank || '', [bankSel.value]))
+      const ok = done.filter(a => a.status === 'approved').length
+      bankRate.textContent = done.length >= 2 ? `📊 ${bankSel.value}: ผ่าน ${Math.round(ok / done.length * 100)}% (${ok}/${done.length} ใบใน 180 วัน)` : ''
+    }
+    bankSel.addEventListener('change', showBankRate); showBankRate()
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
     const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
