@@ -347,3 +347,15 @@ describe('quoteNeedsFinApp (v1.0.2134)', () => {
     expect(quoteFinPrefill(q)).toEqual({ customerId: 'c1', custName: 'คุณวิภา ทดสอบ', phone: '0811111111', vehicle: 'S07', vehiclePrice: 1000000, downPayment: 200000, tenure: 60, bank: 'KBank' })
   })
 })
+
+import { finNextTip } from './finDocList.js'
+describe('finNextTip (v1.0.2136)', () => {
+  const c = { id: 'c1', firstName: 'วิภา', stage: 'pp' }
+  it('cases', () => {
+    expect(finNextTip(c, { status: 'approved' }, [])).toContain('นัดเซ็นใบจอง วิภา')
+    expect(finNextTip({ ...c, stage: 'booking' }, { status: 'approved' }, [])).toBe('')
+    expect(finNextTip(c, { status: 'rejected', bank: 'ttb' }, [])).toContain('ไฟแนนซ์ ttb ไม่ผ่าน')
+    expect(finNextTip(c, null, [{ status: 'accepted', customerName: 'วิภา ทดสอบ', finalPrice: 1000000, downPayment: 200000, term: 60 }])).toContain('พิมพ์: ยื่นไฟแนนซ์ วิภา ดาวน์ 20% 60 งวด')
+    expect(finNextTip(c, { status: 'submitted' }, [])).toBe('')
+  })
+})
