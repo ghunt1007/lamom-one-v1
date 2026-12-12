@@ -100,3 +100,14 @@ describe('finWaitMorningLines (v1.0.2105)', () => {
     expect(finWaitMorningLines([], '2026-12-12')).toEqual([])
   })
 })
+
+describe('docs complete → next-step hint (v1.0.2108)', () => {
+  it('draft → send hint', async () => {
+    mock({
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี') }]],
+      finance_applications: [['F1', { customerId: S('C1'), custName: S('วิภา ทดสอบ'), status: S('draft'), documents: A([]) }]],
+    })
+    const r = await say('เอกสารวิภาครบแล้ว')
+    expect(r).toContain('วิภาส่งไฟแนนซ์แล้ว')
+  })
+})

@@ -4453,7 +4453,7 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
   else if (!cmd.ask) lines.push(`ℹ️ ${name}: ติ๊กไว้ครบตามที่บอกอยู่แล้วครับ`)
   lines.push(`📄 ${name}${app.bank ? ` (${app.bank})` : ''} · เอกสาร ${pg.have.length}/${pg.need.length}${occ ? ` · ${occ}` : ' · ยังไม่ระบุอาชีพ'}`)
   if (pg.missing.length) lines.push('ยังขาด: ' + pg.missing.map(d => '☐ ' + d).join('  '))
-  else lines.push('🎉 เอกสารครบแล้ว — ส่งไฟแนนซ์ได้เลยครับ')
+  else lines.push(`🎉 เอกสารครบแล้ว — ส่งไฟแนนซ์ได้เลยครับ${app.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: "${first}ส่งไฟแนนซ์แล้ว" (อัปเดตใบเป็นส่งแล้ว รอผล)` : `\n✅ ผลออกแล้วพิมพ์: "${first}ไฟแนนซ์ผ่านแล้ว" / "…ไม่ผ่าน"`}`)
   if (!occ) lines.push(`💡 บอกอาชีพให้ได้รายการตรงขึ้น: "${first}เป็นพนักงานบริษัท"`)
   let out = lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
   if (pg.missing.length) out += `${MSG_SPLIT}💬 ข้อความตามเอกสารที่ขาด (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsMissingText(pg.missing, name)}`
