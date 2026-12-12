@@ -168,3 +168,13 @@ html[data-device="mobile"] { --topbar-height: calc(56px + env(safe-area-inset-to
   html[data-device="mobile"] { --topbar-height: calc(44px + env(safe-area-inset-top, 0px)); }
 }
 html[data-device="mobile"] .main-wrap { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+/* (v1.0.2185) หน้าต่างที่มีปุ่มเยอะ (≥5 เช่น รายละเอียดใบจอง 10 ปุ่ม) — เดิมปุ่มอยู่ท้ายสุด ต้องเลื่อนยาวกว่าจะเจอ "แก้ไข/เอกสาร"
+   → แถวปุ่มติดขอบล่างตลอด แถวเดียว ปัดซ้าย-ขวาดูปุ่มที่เหลือ */
+html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer {
+  position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-top: 1px solid var(--border);
+  flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start; gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer::-webkit-scrollbar { display: none; }
+html[data-device="mobile"] .modal:has(> .modal-footer > :nth-child(5)) > .modal-footer > * { flex: 0 0 auto !important; white-space: nowrap; }
