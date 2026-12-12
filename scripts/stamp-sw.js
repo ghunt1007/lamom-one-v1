@@ -12,3 +12,7 @@ if (!src.includes('__SW_VERSION__')) {
 }
 writeFileSync(swPath, src.replaceAll('__SW_VERSION__', 'v' + version))
 console.log(`[stamp-sw] CACHE_NAME → lamom-one-v${version}`)
+
+// (v1.0.2188) เวอร์ชันล่าสุดบนเว็บ — แอปที่เปิดค้างไว้ (มือถือที่ติดตั้งแอป) เช็กไฟล์นี้ตอนกลับมาเปิดแอป แล้วอัปเดตตัวเอง
+writeFileSync('dist/version.json', JSON.stringify({ v: version }))
+console.log(`[stamp-sw] dist/version.json → ${version}`)

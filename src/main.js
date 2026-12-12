@@ -154,6 +154,7 @@ async function bootstrapShell() {
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
   import('./utils/modalBack.js').then(m => m.initModalBack()).catch(() => {}) // (v1.0.2171) ปุ่มย้อนกลับปิดหน้าต่างบนมือถือ
   import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
+  import('./utils/appUpdate.js').then(m => m.initAppUpdate()).catch(() => {}) // (v1.0.2188) แอปที่เปิดค้างไว้อัปเดตตัวเองเมื่อมีเวอร์ชันใหม่
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
   initViewTabs({ navigate, canOpen: canOpenPath })  // หน้าที่รวมกันแล้ว: แท็บสลับมุมมองใต้หัวหน้า

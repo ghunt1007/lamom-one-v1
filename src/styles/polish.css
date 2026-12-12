@@ -543,3 +543,6 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
   .vc-row > div > div { font-size: .74rem !important; }
   .vc-row > div > div:last-child { white-space: nowrap; font-size: .78rem !important; }
 }
+
+/* (v1.0.2188) แถบมีเวอร์ชันใหม่ */
+#app-update-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom-nav-h, 0px) + 14px); z-index: 1200; padding: 12px 18px; border-radius: 999px; border: none; background: linear-gradient(135deg, #3B82F6, #10B981); color: #fff; font: inherit; font-weight: 700; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; }
