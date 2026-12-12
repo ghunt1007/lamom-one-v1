@@ -29,7 +29,7 @@ export function groupHeaderActions(actions) {
   actions.dataset.paAuto = '1'
   const kids = [...actions.children].filter(el => el.matches('button.btn, a.btn'))
   const ownMenu = kids.some(el => el.classList.contains('pa-more-btn'))
-  const mobile = document.documentElement.dataset.device === 'mobile'
+  const mobile = globalThis.document?.documentElement?.dataset?.device === 'mobile'
   const pick = pickOverflow(kids.map(el => ({ cls: el.className, hidden: el.hidden || el.style.display === 'none' })), { ownMenu, mobile })
   if (!pick.length) return
   const menu = document.createElement('div')

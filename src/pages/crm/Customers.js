@@ -233,7 +233,7 @@ export default async function CustomersPage(container) {
   // (v1.0.963) มุมมอง: 'sheet' = ตารางแบบ Google Sheet แก้ในช่องได้เลย · 'list' = รายการ/การ์ดเดิม (จำไว้ในเครื่อง)
   // ค่าเริ่มต้น: เจ้าของ/แอดมินบนจอคอม = Sheet (คนคีย์ข้อมูล) · เซลส์และมือถือ = รายการ (เรียงตามความด่วน)
   // (v1.0.2146) มือถือจำมุมมองแยกจากคอม (เคยกด "แบบ Sheet" บนคอม/มือถือครั้งเดียว ไม่ทำให้อีกเครื่องเปิดตารางกว้าง)
-  const VIEW_KEY = document.documentElement.dataset.device === 'mobile' ? 'cust-view-m' : 'cust-view'
+  const VIEW_KEY = globalThis.document?.documentElement?.dataset?.device === 'mobile' ? 'cust-view-m' : 'cust-view'
   let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) || '' } catch { return '' } })()
   const defaultView = () => (!isPhoneLayout() && window.innerWidth >= 768 &&
     (isProgramOwner() || ['owner', 'admin'].includes(getState('role') || getState('user')?.role)) ? 'sheet' : 'list')

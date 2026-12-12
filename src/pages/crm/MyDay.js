@@ -149,7 +149,7 @@ export default async function MyDayPage(container) {
   const expanded = new Set() // หมวดที่กด "ดูอีก" แล้ว — คงเปิดไว้หลังกดปุ่มอื่นที่ทำให้หน้าวาดใหม่
   // (v1.0.2147) มือถือ: หน้านี้ยาวเกือบ 6,000px → หมวดที่ 3 เป็นต้นไปพับเหลือแค่หัว (ชื่อ + จำนวน) แตะหัวเพื่อเปิด
   const secOpen = new Set(), secShut = new Set()
-  const isPhone = () => document.documentElement.dataset.device === 'mobile'
+  const isPhone = () => globalThis.document?.documentElement?.dataset?.device === 'mobile'
   let jumps = [] // หมวดที่มีงาน → แถบปุ่มกระโดดไปหมวดนั้น (หน้ายาวมากบนมือถือ)
   let cleared = [] // หัวข้อที่ไม่มีงานค้าง — ย่อรวมไว้บรรทัดเดียวท้ายหน้าแทนการ์ดว่างๆ ยาวทั้งหน้า
   function section(icon, title, hint, items, row, color = 'primary') {

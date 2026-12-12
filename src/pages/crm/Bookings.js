@@ -352,7 +352,7 @@ export default async function BookingsPage(container) {
   const selectedIds = new Set()
   // (v1.0.954) มุมมอง "แบบ Sheet" (ครบทุกคอลัมน์ แก้ในช่องได้เลย) — จอกว้างเปิดแบบนี้เป็นค่าเริ่มต้น จำค่าที่เลือกไว้
   // (v1.0.2146) มือถือจำมุมมองแยกจากคอม (ค่าเริ่มต้นมือถือ = การ์ด)
-  const VIEW_KEY = document.documentElement.dataset.device === 'mobile' ? 'bk-view-m' : 'bk-view'
+  const VIEW_KEY = globalThis.document?.documentElement?.dataset?.device === 'mobile' ? 'bk-view-m' : 'bk-view'
   let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) || '' } catch { return '' } })() || (isPhoneLayout() || window.innerWidth < 768 ? 'cards' : 'sheet')
   let sheetSort = { f: '', dir: 1 }
   let sheetHideEmpty = false
