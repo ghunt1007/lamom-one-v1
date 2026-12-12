@@ -20,7 +20,7 @@ html[data-device="mobile"] .page-content :is([style*="font-size:0.6rem"], [style
 
 /* ── แถบบน: ซ่อนปุ่มที่ย้ายไปอยู่ใน ☰ เมนู (ภาษา ธีม เมนูข้าง หน้าต่างใหม่) ── */
 html[data-device="mobile"] :is(#lang-btn, #theme-btn, #mobile-menu-btn, #win-btn) { display: none !important; }
-html[data-device="mobile"] .topbar { padding-left: 14px; }
+html[data-device="mobile"] .topbar { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); padding-top: env(safe-area-inset-top, 0px); }
 html[data-device="mobile"] .topbar-breadcrumb { font-size: 1rem; font-weight: 700; }
 html[data-device="mobile"] .topbar-breadcrumb > span:not(.current), html[data-device="mobile"] .topbar-breadcrumb .sep { display: none; }
 html[data-device="mobile"] .topbar-btn { width: 40px; height: 40px; font-size: 1.15rem; }
@@ -160,3 +160,11 @@ html[data-device="mobile"] .kb-hint { display: none !important; }
 .mm-recent { padding: 0 14px 16px; }
 .mm-recent-l { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .mm-rc { min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+
+/* (v1.0.2183) iPhone ที่ติดตั้งแอปบนหน้าจอหลัก (status bar โปร่ง) — แถบบนไม่ให้ทับนาฬิกา/รอยบาก
+   viewport-fit=cover ทำให้ env(safe-area-inset-*) มีค่า · Android/คอม ค่าเป็น 0 ไม่เปลี่ยนอะไร */
+html[data-device="mobile"] { --topbar-height: calc(56px + env(safe-area-inset-top, 0px)); }
+@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape), (max-height: 500px) and (max-width: 768px) {
+  html[data-device="mobile"] { --topbar-height: calc(44px + env(safe-area-inset-top, 0px)); }
+}
+html[data-device="mobile"] .main-wrap { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
