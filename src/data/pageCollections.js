@@ -36,6 +36,7 @@ export const PAGE_COLLECTIONS = {
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "test_drives",
   "trade_ins",
   "vehicles"
  ],
@@ -70,6 +71,7 @@ export const PAGE_COLLECTIONS = {
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "test_drives",
   "trade_ins",
   "vehicles"
  ],

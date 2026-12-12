@@ -6,7 +6,7 @@ import { salesSignals } from './salesBoost.js'
 const STATUS_BASE = { vip: 90, hot: 85, warm: 60, cold: 35, lost: 5 }
 const TEMP_BASE = { hot: 85, warm: 60, cold: 35 }
 
-export function heuristicScore(c, now = Date.now(), { conv = null, sales = null } = {}) {
+export function heuristicScore(c, now = Date.now(), { conv = null, sales = null, boost = null } = {}) {
   const signals = []
   if (c.isLost) return { score: 5, signals: [`เสียดีลแล้ว${c.lostReason ? `: ${c.lostReason}` : ''}`] }
   let score = STATUS_BASE[c.status] ?? TEMP_BASE[c.temperature] ?? 45
@@ -28,7 +28,8 @@ export function heuristicScore(c, now = Date.now(), { conv = null, sales = null 
     }
   }
   // (v1.0.2119) งานขายจริงกับลูกค้าคนนี้ (ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น) — ส่ง sales = { finApps, quotes, testDrives, tradeIns }
-  if (sales) { const b = salesSignals(c, sales); score += b.adj; signals.unshift(...b.signals) }
+  // boost = ผล salesSignals ที่คำนวณไว้แล้ว (หน้าที่เรียกซ้ำบ่อย เช่น เรียงตาราง แคชไว้เอง)
+  { const b = boost || (sales ? salesSignals(c, sales) : null); if (b) { score += b.adj; signals.unshift(...b.signals) } }
   // ความสดของการติดต่อ — ยิ่งเงียบนาน โอกาสยิ่งลด (ลดเป็นขั้น: >21 วัน −10, >45 วัน −25, >90 วัน −40)
   // เดิมลดแค่ 10 คะแนนไม่ว่าจะเงียบนานแค่ไหน และไม่ลดเลยถ้าไม่เคยบันทึกการติดต่อ — Lead "Hot" ที่เงียบมา 3 เดือน
   // จึงยังได้ 95% และดันยอด "คาดว่าปิดได้" ให้สูงเกินจริง · ใช้วันล่าสุดชุดเดียวกับป้าย 💤 (ติดต่อ/แก้ไข/เปลี่ยนขั้น/สร้าง)
