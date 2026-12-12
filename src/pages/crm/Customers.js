@@ -37,6 +37,7 @@ import { enhanceMics, bindMic, hasSpeechInput } from '../../utils/micInput.js'
 import { matchesSearch, parseSmartQuery } from '../../utils/customerSearch.js'
 import { stockLine } from '../../utils/stockLine.js'
 import { heuristicScore, sourceConversion } from '../../utils/leadScore.js'
+import { salesSignals } from '../../utils/salesBoost.js'
 import { modelKey } from '../../utils/orderNeeds.js'
 import { OCCUPATIONS } from '../../utils/financeMatch.js'
 import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
@@ -63,13 +64,17 @@ import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { stripTitle } from '../../../workers/greetName.js'
 
 let readyByModel = new Map() // (v1.0.1425) modelKey → รถพร้อมขายในสต็อก
+// (v1.0.2123) งานขายจริง (ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น) ปรับคะแนนโอกาสปิด — แคชต่อลูกค้า (ตารางเรียงตามคะแนนเรียกซ้ำบ่อย)
+let salesCtx = null
+let boostCache = new WeakMap()
+const boostOf = c => { if (!salesCtx || !c) return null; let b = boostCache.get(c); if (!b) { b = salesSignals(c, salesCtx); boostCache.set(c, b) } return b }
 let leadConv = null // (v1.0.1417) อัตราปิดจริงรายช่องทาง คำนวณใหม่ทุกครั้งที่โหลดลูกค้า
 const pendingFuCount = new WeakMap() // ลูกค้า → จำนวนนัดค้าง (ใช้ตัดสินว่าควรเสนอนัดครั้งถัดไปหลังโทรไหม)
 
 // แถบ "โอกาสปิด" เล็กๆ ใต้อุณหภูมิ — เฉพาะ Lead/Prospect ที่ยังไม่เสียดีล (สูตรใน utils/leadScore.js)
 function scoreBar(c) {
   if (c.isLost || !['lead', 'pp'].includes(c.stage)) return ''
-  const { score, signals } = heuristicScore(c, Date.now(), { conv: leadConv })
+  const { score, signals } = heuristicScore(c, Date.now(), { conv: leadConv, boost: boostOf(c) })
   const color = score >= 80 ? 'var(--danger)' : score >= 60 ? 'var(--warning)' : 'var(--text-muted)'
   return `<div title="โอกาสปิดการขาย ${score}%\n${escHtml(signals.join('\n'))}" style="margin-top:4px;display:flex;align-items:center;gap:4px;font-size:0.62rem;color:var(--text-muted)">
     <div style="width:44px;height:4px;border-radius:2px;background:var(--surface-2);overflow:hidden"><div style="height:100%;width:${score}%;background:${color}"></div></div>${score}%</div>`
@@ -256,6 +261,17 @@ export default async function CustomersPage(container) {
     applyFilter()
   }
 
+  // (v1.0.2123) โหลดงานขายจริงครั้งเดียวต่อการเปิดหน้า → คะแนนโอกาสปิดในตาราง/เรียงตามคะแนน
+  salesCtx = null; boostCache = new WeakMap()
+  ;(async () => {
+    try {
+      const [finApps, quotes, testDrives, tradeIns] = await Promise.all([['finance_applications', 'submittedDate'], ['quotations', 'createdDate'], ['test_drives', 'date'], ['trade_ins', 'date']].map(([col, o]) => listDocs(col, companyScopeFilters(), o, 'desc', 1500).catch(() => undefined)))
+      if (container.__routerGen !== myGen) return
+      salesCtx = { finApps, quotes, testDrives, tradeIns }; boostCache = new WeakMap()
+      applyFilter()
+    } catch { /* ไม่มีสิทธิ์ = คะแนนแบบเดิม */ }
+  })()
+
   // (v1.0.1425) รถพร้อมขายแยกรุ่น (ครั้งเดียวต่อการเปิดหน้า) → ป้าย "🚗 พร้อมขาย N คัน" ข้างรุ่นที่ลูกค้าสนใจ
   ;(async () => {
     try {
@@ -326,7 +342,7 @@ export default async function CustomersPage(container) {
       if (sortMode === 'quiet') return qd(b) - qd(a)
       const newer = (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0) // createdAt เป็น Timestamp — new Date() ตรงๆ ได้ NaN
       if (sortMode === 'new') return newer
-      if (sortMode === 'score') return heuristicScore(b, Date.now(), { conv: leadConv }).score - heuristicScore(a, Date.now(), { conv: leadConv }).score || newer
+      if (sortMode === 'score') return heuristicScore(b, Date.now(), { conv: leadConv, boost: boostOf(b) }).score - heuristicScore(a, Date.now(), { conv: leadConv, boost: boostOf(a) }).score || newer
       const ua = rank[quickUrgency(a)], ub = rank[quickUrgency(b)]
       if (ua !== ub) return ua - ub
       return newer

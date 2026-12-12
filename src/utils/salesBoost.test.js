@@ -35,3 +35,10 @@ describe('salesSignals (v1.0.2119)', () => {
     expect(s.signals[0]).toContain('ยื่นไฟแนนซ์')
   })
 })
+
+describe('heuristicScore boost option (v1.0.2123)', () => {
+  it('uses precomputed boost', () => {
+    const base = heuristicScore(c, now).score
+    expect(heuristicScore(c, now, { boost: { adj: 15, signals: ['📄 ตกลงใบเสนอราคาแล้ว'] } }).score).toBe(Math.min(100, base + 15))
+  })
+})
