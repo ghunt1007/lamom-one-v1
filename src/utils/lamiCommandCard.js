@@ -403,7 +403,9 @@ export async function loadPayAnswer(q, custPromise) {
   try { const { listDocs } = await import('../core/db.js'); banks = await listDocs('finance_banks', [], 'name', 'asc', 50) } catch {}
   const spec = pq.withRealRates(parsed, banks)
   const aff = who?.c ? pq.affordLine(spec, who.c.monthlyIncome) : '' // (v1.0.2087) ผ่อนไหวไหมเทียบรายได้
-  return { text: (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
+  const { modelShowCard } = await import('./showCustomer.js')
+  const show = modelShowCard({ ...pq.payShowArgs(spec), customerName: who?.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : '' }) // (v1.0.2157) 📺
+  return { text: (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), show, next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
 }
 
 // (v1.0.1073) "ใบเสนอราคาค้างอยู่กี่ใบ / ใบไหนใกล้หมดอายุ" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้าใบเสนอราคา

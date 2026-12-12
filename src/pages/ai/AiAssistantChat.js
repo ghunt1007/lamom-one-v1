@@ -279,7 +279,7 @@ export default async function AiAssistantChatPage(container) {
           const l = Array.isArray(m.links) && m.links.length ? m.links : pageLinksFor(messages[i - 1].text)
           return acts.length || l.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${acts.map(a => `<button class="btn btn-primary btn-xs chat-act" data-kind="${a.kind}" data-id="${esc(a.id)}" data-phone="${esc(a.phone || '')}" style="border-radius:999px">${esc(a.label)}</button>`).join('')}${l.map(x => `<button class="btn btn-secondary btn-xs chat-go" data-path="${esc(x.path)}" style="border-radius:999px">${esc(x.label)} →</button>`).join('')}</div>` : ''
         })() : ''}
-        <div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px;${isUser?'text-align:right':''}">${esc(m.time)}${!isUser && m.text !== GREETING && i >= 0 ? ` · <button class="chat-copy" data-i="${i}" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.66rem;padding:0">📋 คัดลอก</button> · <button class="chat-speak" data-i="${i}" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.66rem;padding:0">🔊 ฟัง</button>` : ''}</div>
+        <div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px;${isUser?'text-align:right':''}">${esc(m.time)}${!isUser && m.text !== GREETING && i >= 0 ? ` · ${m.show ? `<button class="chat-show" data-i="${i}" style="background:none;border:none;color:var(--primary);cursor:pointer;font-size:0.66rem;padding:0;font-weight:700">📺 โชว์ลูกค้า</button> · ` : ''}<button class="chat-copy" data-i="${i}" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.66rem;padding:0">📋 คัดลอก</button> · <button class="chat-speak" data-i="${i}" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.66rem;padding:0">🔊 ฟัง</button>` : ''}</div>
       </div>
     </div>`
   }
@@ -415,7 +415,7 @@ export default async function AiAssistantChatPage(container) {
         const tb = await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
         if (tb) {
           pendingCmds = []
-          try { await createDoc('chat_ai_assistant', { role:'ai', text: tb.text, next: tb.next, ...(tb.copy ? { copy: tb.copy } : {}), ...(tb.go ? { links: [tb.go, tb.go2].filter(Boolean).map(g => ({ label: g.label, path: g.path })) } : {}), time:now(), uid }) } catch (e) {} // (v1.0.1055) ถามต่อเป็นปุ่มกดได้ ไม่ต้องพิมพ์เอง
+          try { await createDoc('chat_ai_assistant', { role:'ai', text: tb.text, next: tb.next, ...(tb.copy ? { copy: tb.copy } : {}), ...(tb.show ? { show: tb.show } : {}), ...(tb.go ? { links: [tb.go, tb.go2].filter(Boolean).map(g => ({ label: g.label, path: g.path })) } : {}), time:now(), uid }) } catch (e) {} // (v1.0.1055) ถามต่อเป็นปุ่มกดได้ ไม่ต้องพิมพ์เอง
           waiting = false
           await loadData()
           return
@@ -560,6 +560,7 @@ export default async function AiAssistantChatPage(container) {
         onNoVoice: () => showToast('เครื่องนี้ไม่มีเสียงภาษาไทย', 'warning'),
       })
     }))
+    container.querySelectorAll('.chat-show').forEach(b => b.addEventListener('click', () => { const m = messages[+b.dataset.i]; if (m?.show) import('../../utils/showCustomer.js').then(x => x.openShowCustomer(m.show)) }))
     container.querySelectorAll('.chat-copy').forEach(b => b.addEventListener('click', async () => {
       const m = messages[+b.dataset.i]
       if (!m) return

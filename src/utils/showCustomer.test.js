@@ -46,3 +46,10 @@ describe('v1.0.2152 show customer card', () => {
     expect(d.gifts).toEqual(['ฟรีประกันชั้น 1'])
   })
 })
+import { payShowArgs } from './payQuestions.js'
+describe('v1.0.2157 LAMI pay answer → show card args', () => {
+  it('uses spec months/down, defaults 60 งวด/20%', () => {
+    expect(payShowArgs({ car: 'DEEPAL S07 (รุ่นเริ่มต้น)', price: 1000000, rate: 2.5 })).toEqual({ title: 'DEEPAL S07', price: 1000000, downPct: 20, term: 60, rate: 2.5 })
+    expect(payShowArgs({ price: 900000, downPct: 30, months: 84, real: { 84: { rate: 3.1 } } })).toMatchObject({ downPct: 30, term: 84, rate: 3.1 })
+  })
+})
