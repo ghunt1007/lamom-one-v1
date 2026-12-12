@@ -110,3 +110,11 @@ describe('v1.0.2095 leads by wanted color', () => {
     expect(leadModelAnswer(cs, { color: 'แดง' }).text).toContain('ยังไม่มีลูกค้า')
   })
 })
+
+import { quoteRecordFromLine } from './quoteLineCmd.js'
+describe('v1.0.2096 quote color from customer', () => {
+  it('uses interestedColor', () => {
+    const r = quoteRecordFromLine({ customer: { id: 'C1', firstName: 'วิภา', interestedColor: 'สีขาว' }, name: 'วิภา', v: { brand: 'DEEPAL', model: 'S07', price: 1000000 }, rate: 3, today: '2026-12-12', validUntil: '2027-01-11' })
+    expect(r.color).toBe('ขาว')
+  })
+})

@@ -69,7 +69,7 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
   return {
     customerId: customer.id || null, customerName: custName, phone: customer.phone || '',
     vehicleLabel: carLabel(v.brand, v.model, v.variant) || `${v.brand || ''} ${v.model || ''} ${v.variant || ''}`.trim(),
-    brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: '',
+    brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: String(customer.interestedColor || '').replace(/^สี\s*/, ''),
     regFee, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
     programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
     salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
