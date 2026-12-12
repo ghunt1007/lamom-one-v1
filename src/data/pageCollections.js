@@ -334,6 +334,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/application": [
   "bank_partner_info",
+  "bookings",
   "customers",
   "finance_applications"
  ],
