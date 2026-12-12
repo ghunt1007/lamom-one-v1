@@ -40,3 +40,18 @@ export function tradeInMorningLines(rows = [], today = '', max = 6) {
   return [`🔄 รถเทิร์นยังไม่ได้ให้ราคา ${list.length} ราย — ขอรูปรถ/ประเมินให้ลูกค้า`, ...list.slice(0, max).map(({ t, days }) => `  • ${first(t.customer)}${car(t) ? ` (${car(t)})` : ''} · ${days} วัน`),
     ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ได้ราคาแล้วพิมพ์: "รถเทิร์น${first(list[0].t.customer)} 3 แสน"`]
 }
+
+// (v1.0.2129) ป้ายรถเทิร์นบนการ์ด Pipeline — รอประเมิน / เสนอ ฿xxxk / ตกลง · ไม่มี = null
+export function tradeInBadge(rows = [], c = {}) {
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ')
+  const nm = v => String(v || '').replace(/\s+/g, '')
+  const t = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold'].includes(r.status) && ((c.id && r.customerId === c.id) || (!r.customerId && name && nm(r.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  if (!t) return null
+  const net = Math.max((Number(t.offerPrice) || 0) - (Number(t.outstandingLoan) || 0), 0)
+  const k = v => v >= 1e6 ? `${Math.round(v / 1e5) / 10}M` : `${Math.round(v / 1000)}k`
+  const title = tradeInLine([t], c).replace(/^🔄 /, '')
+  if (['accepted', 'received'].includes(t.status)) return { text: `🚘 เทิร์นตกลง${net ? ' ฿' + k(net) : ''}`, color: 'success', title }
+  if (Number(t.offerPrice) > 0) return { text: `🚘 เทิร์น ฿${k(net)}`, color: 'primary', title }
+  return { text: '🚘 รอประเมินเทิร์น', color: 'warning', title }
+}
