@@ -76,7 +76,7 @@ import { extractThaiTime } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine } from '../src/utils/custPref.js'
-import { namePhraseRewrite, parseTradeInCmd } from '../src/utils/namePhrase.js'
+import { namePhraseRewrite, parseTradeInCmd, nameFirstVisitNoDay } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest, parsePrefCmd } from './interestCmd.js'
@@ -1886,6 +1886,8 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const nr = namePhraseRewrite(t); if (nr) { const c = parseLineCommand(nr); if (c && c.type !== 'none') return c } }
   // (v1.0.2083) "วิภามีรถเทิร์น ฮอนด้า ซิตี้ 2018" → เปิดรายการประเมินรถเทิร์น (เดิมไปเป็นรายการรถเทิร์นทั้งร้าน)
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
+  // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
+  if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
   // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ข้อความส่งลูกค้า
   // (v1.0.2079) "วิภาได้บัตรประชาชนแล้ว" / "เอกสารวิภาครบแล้ว" / "วิภาขาดเอกสารอะไร" → ติ๊กในใบยื่นไฟแนนซ์
   if (!/\n/.test(t)) { const g = parseFinDocsGot(t); if (g) return { type: 'findocsgot', ...g } }
