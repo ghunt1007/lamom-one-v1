@@ -41,7 +41,7 @@ import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -507,8 +507,8 @@ export default async function MyDayPage(container) {
           `${callBtn(b.phone, b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(b.id)}">📝 ใบจอง</button>`), 'warning') : '' })()}
         ${(() => { const qd = quoteFollowItems(quotes.filter(q => mine(q.salesperson, q)), today, { bookings: data.bookings, customers: data.customers, followups: data.followups }); return qd.length ? section('📄', 'ใบเสนอราคาต้องปิด', 'ตกลงแล้ว = ทำใบจอง · ใกล้หมด/เงียบ = โทรถามผล', qd, q => line(
           `${escHtml(q.customerName || 'ลูกค้า')} <span class="badge badge-${q._why === 'book' ? 'success' : q._why === 'quiet' ? 'secondary' : 'warning'}" style="font-size:0.62rem">${q._why === 'book' ? 'ตกลงแล้ว รอใบจอง' : q._why === 'quiet' ? `ส่งไป ${q._days} วัน ยังเงียบ` : q._why === 'expired' ? `หมดอายุแล้ว ${q._ago} วัน` : q._left === 0 ? 'หมดวันนี้' : `หมดใน ${q._left} วัน`}</span>`,
-          `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}`,
-          `${callBtn(q.phone, q.customerId || "")}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
+          `${escHtml(q.vehicleLabel || '')}${ownerTag(q.salesperson)}${q._why === 'book' && quoteNeedsFinApp(q, finApps) ? ' · <span style="color:var(--warning)">🏦 ยังไม่ยื่นไฟแนนซ์</span>' : ''}`,
+          `${callBtn(q.phone, q.customerId || "")}${q._why === 'book' && quoteNeedsFinApp(q, finApps) ? `<button class="btn btn-secondary btn-xs md-qfin" data-id="${escHtml(q.id)}">🏦 ยื่น</button>` : ''}<button class="btn btn-primary btn-xs md-quote" data-id="${escHtml(q.id)}">${q._why === 'book' ? '📝 ทำใบจอง' : '📄 เปิด'}</button>`), 'success') : '' })()}
         ${(() => {
           // (v1.0.2121) ไฟแนนซ์อนุมัติแล้วแต่ยังไม่มีใบจอง — ดีลที่ใกล้ปิดที่สุด (ผู้ดูแลจากลูกค้าที่ผูก)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
@@ -660,6 +660,7 @@ export default async function MyDayPage(container) {
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
+    $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))

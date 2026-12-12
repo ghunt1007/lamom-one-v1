@@ -332,3 +332,18 @@ describe('finRetryHint with history (v1.0.2133)', () => {
     expect(t).toContain('"ยื่นไฟแนนซ์ วิภา ทิสโก้ ดาวน์ 30%"')
   })
 })
+
+import { quoteNeedsFinApp, quoteFinPrefill } from './finDocList.js'
+describe('quoteNeedsFinApp (v1.0.2134)', () => {
+  const q = { id: 'q1', status: 'accepted', customerId: 'c1', customerName: 'คุณวิภา ทดสอบ', phone: '0811111111', finalPrice: 1000000, downPayment: 200000, term: 60, vehicleLabel: 'S07', financeCo: 'KBank' }
+  it('financed accepted quote without app', () => {
+    expect(quoteNeedsFinApp(q, [])).toBe(true)
+    expect(quoteNeedsFinApp(q, [{ customerId: 'c1', status: 'draft' }])).toBe(false)
+    expect(quoteNeedsFinApp(q, [{ phone: '081-111-1111', status: 'rejected' }])).toBe(false)
+    expect(quoteNeedsFinApp({ ...q, downPayment: 0, monthlyPayment: 0 }, [])).toBe(false)
+    expect(quoteNeedsFinApp({ ...q, status: 'sent' }, [])).toBe(false)
+  })
+  it('prefill', () => {
+    expect(quoteFinPrefill(q)).toEqual({ customerId: 'c1', custName: 'คุณวิภา ทดสอบ', phone: '0811111111', vehicle: 'S07', vehiclePrice: 1000000, downPayment: 200000, tenure: 60, bank: 'KBank' })
+  })
+})
