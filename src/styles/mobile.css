@@ -127,3 +127,6 @@ html[data-device="mobile"] .fa-chips { justify-content: flex-start !important; m
 /* ── (v1.0.2149) ปุ่มเล็ก (btn-xs เช่น 📞 โทร ✅ เสร็จ ในรายการ) บนมือถือ สูงพอให้นิ้วกดไม่พลาด ── */
 html[data-device="mobile"] .page-content .btn-xs { min-height: 34px; padding: 5px 10px; font-size: 0.78rem; }
 html[data-device="mobile"] .modal .btn-xs { min-height: 32px; padding: 4px 9px; }
+
+/* ── (v1.0.2152) รายชื่อลูกค้า: ปุ่ม 📞 เด่นและใหญ่ (เดิมวงกลมจางๆ มองไม่เห็นว่ากดโทรได้) ── */
+html[data-device="mobile"] .cust-row .call-btn { min-width: 46px; min-height: 46px; border-radius: 50%; background: var(--success-dim) !important; border: 1px solid color-mix(in srgb, var(--success) 45%, transparent) !important; font-size: 1.15rem; justify-content: center; }

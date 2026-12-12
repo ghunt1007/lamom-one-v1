@@ -1,0 +1,68 @@
+// (v1.0.2152) 📺 โชว์ลูกค้า — หันจอมือถือให้ลูกค้าดูตัวเลขชัดๆ ตัวใหญ่ พื้นสว่าง ไม่มีข้อมูลภายใน (คอม/มาร์จิ้น/ชื่อเซลส์)
+// ใช้ในใบเสนอราคา (รายละเอียดใบ) และหน้าคำนวณค่างวด · แตะ ✕ หรือปุ่มย้อนกลับเพื่อปิด
+import { escHtml } from './escape.js'
+
+const baht = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
+
+// ฟังก์ชันล้วน: ใบเสนอราคา → แถวที่โชว์ลูกค้า
+export function quoteShowCard(q = {}, fmt = d => d) {
+  const rows = [['ราคารถ', baht(q.basePrice)]]
+  if (q.regFee) rows.push(['ค่าจดทะเบียน', baht(q.regFee)])
+  // ไม่มีช่องส่วนลดแต่ราคาสุทธิต่ำกว่า (ส่วนลดรวมไว้ในราคา) → โชว์ส่วนต่างเป็นส่วนลด ลูกค้าจะได้ไม่งงว่าตัวเลขหายไปไหน
+  const gap = (Number(q.basePrice) || 0) + (Number(q.regFee) || 0) - (Number(q.tradeIn) || 0) - (Number(q.finalPrice) || 0)
+  if (q.discount) rows.push(['ส่วนลด', '− ' + baht(q.discount), 'good'])
+  else if (q.finalPrice && gap > 0) rows.push(['ส่วนลด', '− ' + baht(gap), 'good'])
+  if (q.tradeIn) rows.push(['รถเก่าเทิร์น', '− ' + baht(q.tradeIn), 'good'])
+  rows.push(['ราคาสุทธิ', baht(q.finalPrice), 'strong'])
+  if (q.downPayment) rows.push(['เงินดาวน์', baht(q.downPayment)])
+  const free = (Array.isArray(q.accessories) ? q.accessories : []).filter(a => a && a.free && a.name).map(a => a.name)
+  return {
+    title: [q.vehicleLabel, q.color].filter(Boolean).join(' · ') || 'ใบเสนอราคา',
+    sub: q.customerName ? `สำหรับคุณ${String(q.customerName).replace(/^คุณ\s*/, '')}` : '',
+    big: q.monthlyPayment ? { label: `ผ่อนต่อเดือน${q.term ? ` (${q.term} งวด)` : ''}`, value: baht(q.monthlyPayment) } : null,
+    rows,
+    gifts: free,
+    note: q.validUntil ? 'ราคานี้ใช้ได้ถึง ' + fmt(q.validUntil) : '',
+  }
+}
+
+// ฟังก์ชันล้วน: ผลคำนวณค่างวด → การ์ด (bank = ไฟแนนซ์ที่ค่างวดต่ำสุด, others = อีกสูงสุด 3 เจ้า)
+export function loanShowCard({ model = '', price = 0, downPct = 0, term = 60, results = [] } = {}) {
+  const downAmt = Math.round(price * downPct / 100)
+  const best = results[0]
+  return {
+    title: model || 'ค่างวดโดยประมาณ',
+    sub: 'ค่างวดโดยประมาณ',
+    big: best ? { label: `ผ่อนต่อเดือน (${term} งวด)`, value: baht(best.pay) } : null,
+    rows: [['ราคารถ', baht(price)], [`เงินดาวน์ ${downPct}%`, baht(downAmt)], ['ยอดจัดไฟแนนซ์', baht(price - downAmt)], ...(best ? [['ดอกเบี้ย', `${best.rate}% ต่อปี`]] : [])],
+    gifts: [],
+    others: results.slice(1, 4).map(r => [r.name, baht(r.pay) + '/ด.']),
+    note: 'ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์',
+  }
+}
+
+export function openShowCustomer(card) {
+  document.getElementById('show-cust')?.remove()
+  const el = document.createElement('div')
+  el.id = 'show-cust'
+  el.className = 'show-cust'
+  el.setAttribute('role', 'dialog')
+  el.innerHTML = `
+    <button type="button" class="show-cust-x" aria-label="ปิด">✕</button>
+    <div class="show-cust-in">
+      <div class="show-cust-t">${escHtml(card.title)}</div>
+      ${card.sub ? `<div class="show-cust-s">${escHtml(card.sub)}</div>` : ''}
+      ${card.big ? `<div class="show-cust-big"><div>${escHtml(card.big.label)}</div><b>${escHtml(card.big.value)}</b></div>` : ''}
+      <div class="show-cust-rows">${card.rows.map(([k, v, t]) => `<div class="show-cust-r${t ? ' ' + t : ''}"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>
+      ${card.gifts?.length ? `<div class="show-cust-g">🎁 ของแถม: ${card.gifts.map(escHtml).join(' · ')}</div>` : ''}
+      ${card.others?.length ? `<div class="show-cust-o"><div>ไฟแนนซ์อื่น</div>${card.others.map(([k, v]) => `<div class="show-cust-r"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}</div>` : ''}
+      ${card.note ? `<div class="show-cust-n">${escHtml(card.note)}</div>` : ''}
+    </div>`
+  document.body.appendChild(el)
+  let lock = null
+  try { navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {}) } catch { /* จอดับเองตามปกติ */ }
+  const close = () => { el.remove(); try { lock?.release() } catch { /* */ } window.removeEventListener('popstate', close) }
+  el.querySelector('.show-cust-x').addEventListener('click', close)
+  window.addEventListener('popstate', close)
+  return close
+}
