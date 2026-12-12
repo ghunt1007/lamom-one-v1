@@ -1144,7 +1144,7 @@ export default async function CustomersPage(container) {
     `
     el.querySelectorAll('.wk-quote-open').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.id)) }))
     el.querySelector('#wk-neg-quote')?.addEventListener('click', () => {
-      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: ng.model || c.interestedModel || '', discount: Number(ng.discount) || 0, salesperson: ng.sales || c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: ng.model || c.interestedModel || '', interestedColor: c.interestedColor || '', discount: Number(ng.discount) || 0, salesperson: ng.sales || c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
       navigate('/crm/quotation')
     })

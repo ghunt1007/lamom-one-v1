@@ -607,7 +607,7 @@ export default async function QuotationBuilderPage(container) {
             </select>
           </div>
           <div id="qf-stock" style="grid-column:1/-1;font-size:0.76rem;margin-top:-4px"></div>
-          <div class="input-group"><label class="input-label">สี</label><input class="input" id="qf-color" placeholder="Cosmos Black"></div>
+          <div class="input-group"><label class="input-label">สี</label><input class="input" id="qf-color" placeholder="Cosmos Black" value="${escHtml(String(prefill?.interestedColor || '').replace(/^สี\s*/, ''))}"></div>
           <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(DEFAULT_REG_FEE)}"></div>
           <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input type="number" class="input" id="qf-discount" value="${Number(prefill?.discount) > 0 ? Math.round(Number(prefill.discount)) : 0}"></div>
           <div id="qf-appr" style="grid-column:1/-1"></div>
