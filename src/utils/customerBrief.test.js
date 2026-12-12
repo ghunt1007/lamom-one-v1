@@ -109,3 +109,11 @@ describe('finance-status questions (v1.0.1649)', () => {
     expect(briefTarget('มานียื่นไฟแนนซ์แล้วหรือยัง', cs)?.id).toBe('b')
   })
 })
+
+describe('customerBrief finance next step (v1.0.2137)', () => {
+  it('approved app → book tip', async () => {
+    const { customerBrief } = await import('./customerBrief.js')
+    const t = customerBrief({ customer: { id: 'c1', firstName: 'วิภา', stage: 'pp' }, today: '2026-12-12', finApp: { status: 'approved', bank: 'KBank' } })
+    expect(t).toContain('💡 ไฟแนนซ์ผ่านแล้ว → โทรนัดเซ็นใบจอง วิภา')
+  })
+})
