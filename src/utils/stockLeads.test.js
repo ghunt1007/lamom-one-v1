@@ -71,3 +71,24 @@ describe('newArrivalMessage (v1.0.1806)', () => {
     expect(m).toContain('— เอ')
   })
 })
+
+import { colorMatch } from './stockLeads.js'
+describe('v1.0.2094 colorMatch + color-first arrivals', () => {
+  it('matches loosely', () => {
+    expect(colorMatch('ขาวมุก', 'ขาว')).toBe(true)
+    expect(colorMatch('Pearl White', 'สีขาว')).toBe(true)
+    expect(colorMatch('Graphite Grey', 'เทา')).toBe(true)
+    expect(colorMatch('ดำ', 'ขาว')).toBe(false)
+    expect(colorMatch('', 'ขาว')).toBe(false)
+  })
+  it('rows put color hits first + message mentions wanted color', () => {
+    const today = '2026-12-12'
+    const v = [{ model: 'S07', color: 'Pearl White', status: 'available', arrivedAt: '2026-12-11' }]
+    const cs = [{ id: 'a', stage: 'pp', interestedModel: 'S07', temperature: 'hot', firstName: 'ก' }, { id: 'b', stage: 'pp', interestedModel: 'S07', temperature: 'cold', interestedColor: 'ขาว', firstName: 'ข' }]
+    const rows = newArrivalLeadRows(v, cs, today)
+    expect(rows[0].c.id).toBe('b')
+    expect(rows[0].colorHit).toBe('Pearl White')
+    expect(newArrivalMessage(rows[0])).toContain('ที่คุณอยากได้')
+    expect(newArrivalLeadLine(v, cs.map(c => ({ ...c, assignedTo: 'บี' })), 'บี', today)).toContain('ข🎨')
+  })
+})
