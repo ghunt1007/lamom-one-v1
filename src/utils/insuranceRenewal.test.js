@@ -47,3 +47,13 @@ describe('insCallQueue (v1.0.2232)', () => {
     expect(q[3].c.notes).toContain('วิริยะ')
   })
 })
+
+import { insMorningLine } from './insuranceRenewal.js'
+describe('insMorningLine (v1.0.2237)', () => {
+  it('counts expired ≤60d and upcoming ≤30d + link', () => {
+    const ps = [{ expiryDate: '2026-12-01' }, { expiryDate: '2026-12-20' }, { expiryDate: '2027-02-20' }, { expiryDate: '2026-12-20', status: 'cancelled' }, { expiryDate: '2026-01-01' }]
+    expect(insMorningLine(ps, '2026-12-13')).toBe('🛡 ประกันใกล้หมด/หมดยังไม่ต่อ 2 ราย (หมดแล้ว 1) — โทรชวนต่อประกัน')
+    expect(insMorningLine(ps, '2026-12-13', { appUrl: 'https://a.b/' }).split('\n')[1]).toBe('📞 โทรตามทีละคน: https://a.b/insurance/renewal?callq=1')
+    expect(insMorningLine([], '2026-12-13')).toBe('')
+  })
+})

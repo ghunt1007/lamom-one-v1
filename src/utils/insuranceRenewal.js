@@ -44,3 +44,13 @@ export function insCallQueue(policies, today, { lateMax = 60 } = {}) {
       why: d < 0 ? `❗ ประกันหมดแล้ว ${-d} วัน` : d === 0 ? '🔔 ประกันหมดวันนี้' : `⏳ อีก ${d} วันประกันหมด`,
     }))
 }
+
+// (v1.0.2237) บรรทัดรายงาน 09:00 — ประกันหมดแล้ว/ใกล้หมด (ภายใน 30 วัน) ที่ยังไม่ต่อ + ลิงก์คิวโทร · ไม่มี = ''
+export function insMorningLine(policies, today, { ahead = 30, lateMax = 60, appUrl = '' } = {}) {
+  const ds = (policies || []).filter(p => p && !p.deleted && p.status !== 'cancelled').map(p => daysToExpiry(p.expiryDate, today))
+    .filter(d => d != null && d <= ahead && d >= -lateMax)
+  if (!ds.length) return ''
+  const late = ds.filter(d => d < 0).length
+  return `🛡 ประกันใกล้หมด/หมดยังไม่ต่อ ${ds.length} ราย${late ? ` (หมดแล้ว ${late})` : ''} — โทรชวนต่อประกัน`
+    + (appUrl ? `\n📞 โทรตามทีละคน: ${String(appUrl).replace(/\/+$/, '')}/insurance/renewal?callq=1` : '')
+}
