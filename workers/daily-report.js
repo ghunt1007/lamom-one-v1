@@ -96,6 +96,7 @@ import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
+import { afterCallMessage } from '../src/utils/afterCallMsg.js'
 import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
@@ -5015,11 +5016,17 @@ export async function lineNoAnswer(env, accessToken, c, staff) {
   const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted'], ['status', 'pending']).catch(() => [])
   const next = (fus || []).filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate).map(f => String(f.dueDate).slice(0, 10)).sort()[0]
   const name = custFullName(c)
-  if (next) return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ\n📅 มีนัดติดตามอยู่แล้ววันที่ ${formatThaiDate(next)}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน`
+  if (next) return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ\n📅 มีนัดติดตามอยู่แล้ววันที่ ${formatThaiDate(next)}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน` + noAnswerBubble(c, staff)
   const due = parseThaiDue('พรุ่งนี้', todayBangkok())
   const fields = { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now }), note: s('โทรไม่ติด — โทรใหม่ (ลองช่วงเย็น)') }
   const fu = await post('followups', fields)
-  return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ${fu?.ok ? `\n📅 นัดโทรใหม่พรุ่งนี้ ${formatThaiDate(due)} ให้แล้ว` : ''}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน`
+  return `📵 บันทึกว่าโทรหา ${name} ไม่ติดแล้วครับ${fu?.ok ? `\n📅 นัดโทรใหม่พรุ่งนี้ ${formatThaiDate(due)} ให้แล้ว` : ''}\n💡 ลองโทรอีกช่วงเวลา (เย็นหลัง 17:00) หรือทัก LINE สั้นๆ ก่อน` + noAnswerBubble(c, staff)
+}
+// (v1.0.2209) ข้อความทักลูกค้าหลังโทรไม่ติด (กล่องแยก กดค้างคัดลอกส่งต่อได้)
+function noAnswerBubble(c, staff) {
+  const seller = /^เจ้าของ$|@/.test(String(staff || '')) ? '' : String(staff || '').trim().split(/\s+/)[0]
+  const t = afterCallMessage('noanswer', c, { seller })
+  return t ? `${MSG_SPLIT}💬 ข้อความทักลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${t}` : ''
 }
 
 // (v1.0.2035) เสียดีลจาก LINE (ใช้ทั้ง "เสียดีล X เหตุผล" และ "วิภาไม่สนใจแล้ว" ที่ไม่มีใบเสนอค้าง)
