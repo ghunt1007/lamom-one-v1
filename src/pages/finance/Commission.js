@@ -1,4 +1,5 @@
 import { listDocs, createDoc, updateDocData, seedDemoData, getCommissionData, getSalesData } from '../../core/db.js'
+import { monShort } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -136,7 +137,7 @@ export default async function CommissionPage(container) {
             const isPaid = c.status === 'paid'
             return `
               <tr>
-                <td style="font-weight:600;color:var(--primary)">${escHtml(c.month)}</td>
+                <td style="font-weight:600;color:var(--primary);white-space:nowrap">${escHtml(monShort(c.month))}</td>
                 <td style="font-weight:600">${escHtml(c.salesName)}</td>
                 <td style="text-align:center" data-l="ขาย">${c.carsSold || 0} คัน</td>
                 <td style="font-weight:700;font-size:1rem;color:var(--accent)" data-l="รวม">${formatCurrency(comm.total)}</td>
@@ -231,7 +232,7 @@ export default async function CommissionPage(container) {
     wrap.innerHTML = `
       <span style="font-size:0.85rem;color:var(--text-muted)">เดือน:</span>
       <button class="btn btn-sm cf-btn ${monthFilter==='all'?'btn-primary':'btn-secondary'}" data-mf="all">ทั้งหมด</button>
-      ${months.map(m => `<button class="btn btn-sm cf-btn ${monthFilter===m?'btn-primary':'btn-secondary'}" data-mf="${escHtml(m)}">${escHtml(m)}</button>`).join('')}
+      ${months.map(m => `<button class="btn btn-sm cf-btn ${monthFilter===m?'btn-primary':'btn-secondary'}" data-mf="${escHtml(m)}" title="${escHtml(m)}">${escHtml(monShort(m))}</button>`).join('')}
     `
     wrap.querySelectorAll('.cf-btn').forEach(btn => btn.addEventListener('click', () => {
       monthFilter = btn.dataset.mf

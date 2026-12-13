@@ -28,6 +28,11 @@ const JOB_STATUS = {
   delivered:  { label: '🚗 ส่งคืนแล้ว',  badge: 'primary' },
 }
 
+// (v1.0.2333) ข้อมูลที่ย้ายมา/นำเข้าบางส่วนเก็บสถานะเป็นคำอื่น (in_progress, pending, กำลังซ่อม …) → เดิมป้ายโชว์คำอังกฤษดิบ
+// และนับ/กรองไม่เจอ · แปลงตอนอ่านอย่างเดียว (ไม่เขียนกลับ) — กดเลื่อนขั้นเมื่อไรจะบันทึกเป็นคีย์มาตรฐานเอง
+const JOB_STATUS_ALIAS = { in_progress: 'inprogress', 'in-progress': 'inprogress', working: 'inprogress', 'กำลังซ่อม': 'inprogress', pending: 'waiting', open: 'waiting', 'รอรับรถ': 'waiting', 'รออะไหล่': 'waiting_parts', completed: 'done', complete: 'done', closed: 'done', 'เสร็จแล้ว': 'done', 'ส่งคืนแล้ว': 'delivered' }
+export function normJobStatus(s) { return JOB_STATUS[s] ? s : (JOB_STATUS_ALIAS[String(s || '').trim().toLowerCase()] || JOB_STATUS_ALIAS[String(s || '').trim()] || s) }
+
 const JOB_TYPE = {
   warranty: '🛡 ซ่อมรับประกัน',
   service: '🔧 เข้าศูนย์บริการ',
@@ -79,7 +84,7 @@ export default async function JobCardsPage(container) {
     unsubJobs()
     unsubJobs = watchDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500, rows => {
       if (container.__routerGen !== myGen) { unsubJobs(); return }
-      jobs = rows.filter(j => !j.deleted)
+      jobs = rows.filter(j => !j.deleted).map(j => { const st = normJobStatus(j.status); return st === j.status ? j : { ...j, status: st } })
       updateStats(); applyFilter()
     })
   }
