@@ -144,7 +144,7 @@ export default async function InternalMemoPage(container) {
             const readPct = m.totalStaff ? Math.round(m.readBy / m.totalStaff * 100) : 0
             const scopeLabel = m.scope === 'company' ? '🏢 ' + escHtml(companiesList.find(c=>c.id===m.targetCompanyId)?.name || m.targetCompanyId)
               : m.scope === 'department' ? '🏷 แผนก ' + escHtml(m.targetDepartment) : '🌐 ทั้งองค์กร'
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--primary)">
+            return `<div class="card" style="padding:14px;--tone:var(--primary)">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div class="dash-h" style="font-weight:700;font-size:0.88rem"><span class="fx-chip fx-chip-sm">📄</span> ${escHtml(m.subject)} <span style="font-size:0.62rem;color:var(--text-muted);font-weight:400">· ${scopeLabel}</span></div>

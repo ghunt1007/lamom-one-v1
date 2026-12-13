@@ -116,7 +116,7 @@ export default async function InsuranceRenewalPage(container) {
             const it = INS_TYPE[p.type]
             const days = daysUntilExpiry(p)
             const isExpired = days < 0
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 <div style="flex:1 1 200px;min-width:0">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">

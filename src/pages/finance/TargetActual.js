@@ -263,7 +263,7 @@ export default async function TargetActualPage(container) {
         </div>
         </section>
 
-        ${budget.set ? '' : `<div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-left:3px solid var(--warning)">
+        ${budget.set ? '' : `<div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;--tone:var(--warning)">
           <span style="flex:1;min-width:200px;font-size:0.82rem">🎯 ยังไม่ได้ตั้งเป้ายอดขายปีนี้ — ตอนนี้แสดงแค่ยอดจริง</span>
           <button class="btn btn-sm btn-primary" id="ta-set-budget">ตั้งเป้า</button></div>`}
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">

@@ -67,7 +67,7 @@ export default async function TeamMeetingPage(container) {
             const mt = MEETING_TYPES[m.type]
             const actions = m.actions || []
             const openCount = actions.filter(a => !a.done).length
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${mt?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${mt?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${mt?.icon} ${escHtml(m.title)}</div>

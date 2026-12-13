@@ -161,7 +161,7 @@ export default async function ServiceAppointmentPage(container) {
       <div class="appt-card" data-id="${a.id}" style="
         padding:14px 16px;background:var(--surface);border:1px solid var(--border);
         border-radius:var(--radius-md);cursor:pointer;display:flex;align-items:center;gap:16px;
-        ${isToday?'border-left:3px solid var(--primary);':''}
+        ${isToday?'--tone:var(--primary);':''}
       ">
         <!-- Time block -->
         <div style="min-width:54px;text-align:center;flex-shrink:0">

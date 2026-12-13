@@ -112,7 +112,7 @@ export default async function ExpenseApprovalPage(container) {
           ${list.map(e => {
             const cat = EXP_CATS[e.cat]
             const st = EXP_STATUS[e.status]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
                 <div style="display:flex;gap:12px;align-items:center;flex:1">
                   <div style="font-size:1.4rem">${cat?.icon}</div>

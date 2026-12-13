@@ -175,7 +175,7 @@ export default async function ColorMatrixPage(container) {
         </div>
         ${b.id ? `<button class="btn btn-xs btn-secondary cm-open-bk" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>` : ''}
       </div>`
-    return `<div class="card" style="padding:14px 16px;margin-bottom:16px;border-left:4px solid var(--success)">
+    return `<div class="card" style="padding:14px 16px;margin-bottom:16px;--tone:var(--success)">
         <div style="font-weight:900;font-size:0.95rem;margin-bottom:4px">🔑 มีรถว่างตรงกับลูกค้าที่รอ ${pairs.length} คัน</div>
         <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">จับคู่แบบจองก่อนได้ก่อน และรถที่เข้าสต็อกก่อนออกก่อน (รุ่น+สีตรงกัน) · เป็นคำแนะนำ — ใส่เลขตัวถังในใบจอง/Sheet แล้วแจ้งลูกค้าได้เลย</div>
         ${pairs.slice(0, 20).map(line).join('')}

@@ -60,7 +60,7 @@ export default async function BranchSettingsPage(container) {
           <button class="btn btn-sm ${tab==='pdpa'?'btn-primary':'btn-secondary'} tab-btn" data-t="pdpa">🔒 PDPA</button>
         </div>
 
-        ${!canManage && tab !== 'pdpa' ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 แก้ไขสาขา/ข้อมูลบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูข้อมูลได้ตามปกติ</div>` : ''}
+        ${!canManage && tab !== 'pdpa' ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 แก้ไขสาขา/ข้อมูลบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูข้อมูลได้ตามปกติ</div>` : ''}
 
         ${tab === 'branches' ? renderBranches() : tab === 'company' ? renderCompany() : renderPdpa()}
       </div>

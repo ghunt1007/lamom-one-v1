@@ -75,7 +75,7 @@ export default async function PartsRmaPage(container) {
           ${rows.map(r => {
             const cfg = STATUS_CONFIG[r.status] || STATUS_CONFIG.pending
             return `
-            <div class="card rma-card" data-id="${r.id}" style="padding:14px;cursor:pointer;border-left:3px solid ${cfg.bg}">
+            <div class="card rma-card" data-id="${r.id}" style="padding:14px;cursor:pointer;--tone:${cfg.bg}">
               <div style="display:flex;align-items:flex-start;gap:12px">
                 <div style="flex:1">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">

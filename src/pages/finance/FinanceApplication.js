@@ -439,7 +439,7 @@ export default async function FinanceApplicationPage(container) {
       const ranked = rankFinanceMatches(profile, banks).slice(0, 5)
       results.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
-          ${ranked.map((b, i) => `<div class="card" style="padding:10px 12px;border-left:3px solid var(--${b.score >= 70 ? 'success' : b.score >= 40 ? 'warning' : 'danger'})">
+          ${ranked.map((b, i) => `<div class="card" style="padding:10px 12px;--tone:var(--${b.score >= 70 ? 'success' : b.score >= 40 ? 'warning' : 'danger'})">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <div style="font-weight:700;font-size:0.85rem">${i === 0 ? '👑 ' : ''}${escHtml(b.bankName)}</div>
               <span class="badge badge-${b.score >= 70 ? 'success' : b.score >= 40 ? 'warning' : 'danger'}">${b.score} คะแนน</span>

@@ -306,7 +306,7 @@ export default async function SalesBudgetPage(container) {
         '</tr></tfoot>' +
       '</table>' +
     '</div>' +
-    '<div class="card" style="padding:14px 16px;margin-top:12px;border-left:3px solid var(--accent)">' +
+    '<div class="card" style="padding:14px 16px;margin-top:12px;--tone:var(--accent)">' +
       '<div style="font-size:0.82rem;font-weight:700;margin-bottom:6px">💡 สรุปงบแถม</div>' +
       '<div style="font-size:0.8rem;color:var(--text-muted);line-height:1.6">' +
         'งบ FOC/แถมทั้งปี <strong>' + formatCurrency(focBudget.reduce((a,v)=>a+v,0)) + '</strong> · ' +
@@ -379,7 +379,7 @@ export default async function SalesBudgetPage(container) {
 }
 
 function kpi(t, v, c) {
-  return '<div class="card" style="padding:12px 14px;border-left:3px solid var(--' + c + ')">' +
+  return '<div class="card" style="padding:12px 14px;--tone:var(--' + c + ')">' +
     '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:2px">' + t + '</div>' +
     '<div style="font-size:1.0rem;font-weight:800;color:var(--' + c + ')">' + v + '</div></div>'
 }

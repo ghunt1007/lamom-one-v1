@@ -91,7 +91,7 @@ export default async function VehicleAgingPage(container) {
 
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
         ${buckets.map(b => `
-          <div class="card" style="padding:12px 14px;border-left:4px solid ${b.color}">
+          <div class="card" style="padding:12px 14px;--tone:${b.color}">
             <div style="font-size:0.72rem;color:var(--text-muted)">${b.label}</div>
             <div style="font-size:1.5rem;font-weight:900;color:${b.color}">${b.items.length}</div>
             <div style="font-size:0.66rem;color:var(--text-muted)">${formatCurrency(b.items.reduce((s,i)=>s+i.cost,0))}</div>

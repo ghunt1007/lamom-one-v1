@@ -156,7 +156,7 @@ export default async function CompanyDataCleanupPage(container) {
         </div>
         </section>
 
-        <div class="card" style="padding:12px 14px;margin-bottom:16px;border-left:3px solid var(--warning);font-size:0.8rem">
+        <div class="card" style="padding:12px 14px;margin-bottom:16px;--tone:var(--warning);font-size:0.8rem">
           ⚠️ ถ้ายังไม่กด "เติมข้อมูล" ให้ครบก่อนเปิดใช้การกรองตามบริษัทของ collection นั้น พนักงานที่ถูกจำกัดสิทธิ์ตามบริษัทจะเห็นรายการเก่าที่ยังไม่มีบริษัทไม่ครบทันที (เห็นเฉพาะรายการใหม่ที่มี companyId แล้ว) — เจ้าของโปรแกรม/แอดมิน/เจ้าของบริษัท/groupWide ยังเห็นครบเหมือนเดิมเสมอไม่ว่าจะเติมหรือไม่
         </div>
 

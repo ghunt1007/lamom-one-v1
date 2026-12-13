@@ -66,7 +66,7 @@ export default async function SentimentPage(container) {
     const icon = c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😠' : '😐'
     const bg = c.sentiment === 'positive' ? 'var(--success)' : c.sentiment === 'negative' ? 'var(--danger)' : 'var(--warning)'
     const label = c.sentiment === 'positive' ? 'บวก' : c.sentiment === 'negative' ? 'ลบ' : 'กลางๆ'
-    return `<div class="card" style="padding:12px;border-left:3px solid ${bg}">
+    return `<div class="card" style="padding:12px;--tone:${bg}">
       <div style="display:flex;align-items:flex-start;gap:10px">
         <div style="font-size:1.4rem">${icon}</div>
         <div style="flex:1">

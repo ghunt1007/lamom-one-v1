@@ -220,7 +220,7 @@ export default async function QualityCompliancePage(container) {
 
   function findingCard(f, closed = false) {
     const lv = FINDING_LEVELS[f.level] || FINDING_LEVELS.observation
-    return `<div class="card" style="padding:12px 16px;margin-bottom:8px;border-left:3px solid var(--${lv.badge});${closed ? 'opacity:0.6' : ''}">
+    return `<div class="card" style="padding:12px 16px;margin-bottom:8px;--tone:var(--${lv.badge});${closed ? 'opacity:0.6' : ''}">
       <div style="display:flex;gap:8px;align-items:flex-start">
         <div style="flex:1">
           <div style="display:flex;gap:6px;margin-bottom:4px">
@@ -289,7 +289,7 @@ export default async function QualityCompliancePage(container) {
             <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อบกพร่อง (${audit.findings.length})</div>
             ${audit.findings.length ? audit.findings.map(f => {
               const lv = FINDING_LEVELS[f.level]
-              return `<div style="padding:10px;border-left:3px solid var(--${lv?.badge});background:var(--surface-2);margin-bottom:8px;border-radius:0 var(--radius-md) var(--radius-md) 0">
+              return `<div style="padding:10px;--tone:var(--${lv?.badge});background:var(--surface-2);margin-bottom:8px;border-radius:0 var(--radius-md) var(--radius-md) 0">
                 <span class="badge badge-${lv?.badge}" style="font-size:0.68rem">${lv?.label}</span>
                 <div style="font-size:0.85rem;margin-top:4px">${escHtml(f.desc)}</div>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin-top:3px">สถานะ: ${f.status === 'closed' ? '✅ ปิดแล้ว' : '⚠️ ยังเปิดอยู่'}</div>

@@ -280,7 +280,7 @@ export default async function StockValuationPage(container) {
               ${Object.entries(STATUS_MAP).map(([k, v]) => {
                 const cnt = stock.filter(s => s.status === k).length
                 const val = stock.filter(s => s.status === k).reduce((a,s)=>a+s.cost,0)
-                return `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);border-left:3px solid var(--${v.color})">
+                return `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${v.color})">
                   <div style="font-size:0.72rem;color:var(--text-muted)">${v.label}</div>
                   <div style="font-weight:800;font-size:1.1rem;color:var(--${v.color})">${cnt}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${formatCurrency(val)}</div>

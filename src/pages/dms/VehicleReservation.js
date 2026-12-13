@@ -86,7 +86,7 @@ export default async function VehicleReservationPage(container) {
           ${list.map(r => {
             const rs = RESERVATION_STATUS[r.status]
             const isExpiring = r.status !== 'expired' && r.status !== 'cancelled' && r.expiry <= addDays(3)
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${rs?.color})${isExpiring?';background:var(--warning)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${rs?.color})${isExpiring?';background:var(--warning)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone)}</span></div>

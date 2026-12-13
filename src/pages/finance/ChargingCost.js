@@ -117,7 +117,7 @@ export default async function ChargingCostPage(container) {
           ${kpi('💡 ประหยัดได้อีก', formatCurrency(potentialSaving) + '/เดือน', 'secondary')}
         </div>
 
-        <div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
+        <div style="padding:10px 14px;background:var(--surface-2);--tone:var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
           🤖 <strong>LAMI:</strong> เดือนนี้ย้ายไปชาร์จกลางคืนมากขึ้น (Off-Peak ${offpeakPct}%) ค่าไฟ${chg <= 0 ? 'ลด' : 'เพิ่ม'} ${Math.abs(chg)}% — ถ้าย้าย Peak ที่เหลือ ${last.peak} หน่วยไปกลางคืนทั้งหมด จะประหยัดเพิ่ม ${formatCurrency(potentialSaving)}/เดือน
         </div>
 

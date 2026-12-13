@@ -93,7 +93,7 @@ export default async function LeadScoringPage(container) {
             const t = tier(l.score)
             const ai = aiResults[l.id]
             const name = `${l.firstName || ''} ${l.lastName || ''}`.trim() || l.name || 'ไม่ระบุชื่อ'
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${t.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${t.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="display:flex;gap:10px;align-items:center">
                   <div style="width:46px;height:46px;border-radius:50%;background:var(--${t.color})22;border:2px solid var(--${t.color});display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.95rem;color:var(--${t.color})">${ai?.score ?? l.score}</div>

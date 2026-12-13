@@ -50,7 +50,7 @@ export default async function OrgCompaniesPage(container) {
         </div>
         </section>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 เพิ่ม/แก้ไข/ลบบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูรายชื่อได้ตามปกติ</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 เพิ่ม/แก้ไข/ลบบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูรายชื่อได้ตามปกติ</div>` : ''}
 
         ${!companies.length ? `
           <div class="empty-state">

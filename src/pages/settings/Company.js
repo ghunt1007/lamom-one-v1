@@ -64,7 +64,7 @@ export default async function CompanyPage(container) {
           ).join('')}
         </div>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 บันทึกข้อมูลบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูข้อมูลได้ตามปกติ</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 บันทึกข้อมูลบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูข้อมูลได้ตามปกติ</div>` : ''}
 
         <div id="co-body"></div>
       </div>
@@ -114,7 +114,7 @@ export default async function CompanyPage(container) {
             </div>
           </div>
           <!-- Summary card -->
-          <div class="card" style="padding:18px;border-left:3px solid var(--primary)">
+          <div class="card" style="padding:18px;--tone:var(--primary)">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 สรุป</div>
             <div style="font-size:0.84rem;font-weight:700">${escHtml(data.nameTh || data.name || 'ยังไม่ได้ใส่ชื่อบริษัท')}</div>
             <div style="font-size:0.75rem;color:var(--text-muted);margin:3px 0">${escHtml(data.taxId)}</div>

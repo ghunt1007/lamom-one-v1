@@ -90,7 +90,7 @@ export default async function FiveSPage(container) {
             const avg = avgScore(a.scores)
             const color = avg >= 4 ? 'success' : avg >= 3 ? 'warning' : 'danger'
             const isOverdue = a.lastAudit <= addDays(-14)
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(a.name)}</div>

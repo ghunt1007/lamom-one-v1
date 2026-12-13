@@ -55,11 +55,11 @@ export default async function WebhookBuilderPage(container) {
         </div>
         </section>
 
-        <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">
+        <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">
           ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> ปุ่ม "⚡ Test" ยิง Webhook จริงได้แล้ว (ผ่าน Worker ตัวกลาง) แต่ระบบยังไม่มีการยิง Webhook <u>อัตโนมัติ</u> เมื่อเกิด Event จริงในระบบ (เช่น sale.created, lead.converted) — ต้อง hook เข้าทุกจุดที่เขียนข้อมูลทั่วทั้งแอป เป็นงานคนละสเกล ยังไม่ได้ทำในตอนนี้ ใช้ปุ่ม Test เพื่อยืนยันว่าปลายทางพร้อมรับได้ก่อนเชื่อมต่อจริงเท่านั้น
         </div>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 เฉพาะเจ้าของโปรแกรมเท่านั้นที่ดู/จัดการ Webhook ได้ — รายการด้านล่างจึงว่างเปล่าสำหรับคุณ</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 เฉพาะเจ้าของโปรแกรมเท่านั้นที่ดู/จัดการ Webhook ได้ — รายการด้านล่างจึงว่างเปล่าสำหรับคุณ</div>` : ''}
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🔗 Webhooks', webhooks.length, 'var(--primary)')}

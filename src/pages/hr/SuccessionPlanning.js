@@ -69,7 +69,7 @@ export default async function SuccessionPlanningPage(container) {
         </div>
 
         ${criticalGaps.length ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid var(--danger)">
+          <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--danger)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚨 ตำแหน่งที่ยังไม่มีผู้สืบทอด</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${criticalGaps.map(p=>`${escHtml(p.role)} (ปัจจุบัน: ${escHtml(p.current.name)})`).join(' · ')} — ต้องเร่งระบุและพัฒนาผู้สืบทอด</div>
           </div>` : ''}

@@ -78,7 +78,7 @@ export default async function VehicleTransferPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(t => {
             const st = TRANSFER_STATUS[t.status]
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700">${escHtml(t.id)} — ${escHtml(t.vehicleModel)}</div>

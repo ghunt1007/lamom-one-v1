@@ -137,7 +137,7 @@ export default async function DeliveryNotePage(container) {
         </div>
         </section>
 
-        ${todayList.length ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning)">
+        ${todayList.length ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning)">
           <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">📅 ส่งมอบวันนี้ (${todayList.length} คัน)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${todayList.map(n => `<span class="badge badge-warning" style="font-size:0.75rem;white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left">${escHtml(n.deliveryTime)} · ${escHtml(n.customerName)} · ${escHtml(carOf(n))}</span>`).join('')}
@@ -161,7 +161,7 @@ export default async function DeliveryNotePage(container) {
                 const st = DN_STATUS[n.status] || DN_STATUS.pending
                 const isToday = n.deliveryDate === today
                 const isOverdue = n.deliveryDate < today && n.status !== 'done' && n.status !== 'cancelled'
-                return `<tr style="${isToday ? 'border-left:3px solid var(--warning)' : ''}">
+                return `<tr style="${isToday ? '--tone:var(--warning)' : ''}">
                   <td>
                     <div style="font-family:monospace;font-weight:700;font-size:0.82rem">${escHtml(n.id)}</div>
                     ${n._fbId ? '<div style="font-size:0.68rem;color:var(--success);margin-top:2px">🔗 จากใบจอง</div>' : ''}

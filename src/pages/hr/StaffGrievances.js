@@ -165,7 +165,7 @@ export default async function StaffGrievancesPage(container) {
         <div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">หัวข้อ</div><div style="font-weight:600">${escHtml(c.subject)}</div></div>
         ${c.against ? `<div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">เกี่ยวข้องกับ</div><div>${escHtml(c.against)}</div></div>` : ''}
         <div><div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">รายละเอียด</div><div style="white-space:pre-wrap;font-size:0.85rem">${escHtml(c.description)}</div></div>
-        ${c.resolution ? `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);border-left:3px solid var(--success)">
+        ${c.resolution ? `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--success)">
           <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">ผลการดำเนินการ (โดย ${escHtml(c.resolvedBy || '-')})</div>
           <div style="font-size:0.85rem;white-space:pre-wrap">${escHtml(c.resolution)}</div>
         </div>` : ''}

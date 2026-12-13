@@ -296,7 +296,7 @@ export default async function WarrantyManagementPage(container) {
         ${exp.map(w => {
           const days = daysLeft(w.endDate)
           const tp = WARRANTY_TYPES[w.type]
-          return `<div class="card" style="padding:16px;border-left:3px solid var(--warning)">
+          return `<div class="card" style="padding:16px;--tone:var(--warning)">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
               <div>
                 <div style="font-weight:700;font-size:0.92rem">${escHtml(w.customerName)} — ${escHtml(w.vehiclePlate)}</div>

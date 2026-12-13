@@ -95,7 +95,7 @@ export default async function AuditSchedulePage(container) {
             const at = AUDIT_TYPES[a.type]
             const as = AUDIT_STATUS[a.status]
             const isOverdue = a.status === 'overdue'
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${at?.color})${isOverdue?';background:var(--danger)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${at?.color})${isOverdue?';background:var(--danger)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start">
                 <div style="flex:1">
                   <div style="font-weight:700;font-size:0.87rem">${esc(a.name)}</div>

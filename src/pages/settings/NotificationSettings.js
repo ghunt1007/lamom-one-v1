@@ -74,7 +74,7 @@ export default async function NotificationSettingsPage(container) {
         </div>
         </section>
 
-        <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">
+        <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">
           ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> การตั้งค่านี้บันทึกลง <code>user_settings.notifSettings</code> เท่านั้น — จุดที่สร้างการแจ้งเตือนจริงในระบบ (เช่น lead ใหม่, การจอง, คำขอลา) ยังไม่มีการเช็คค่านี้ก่อนส่ง/สร้างแจ้งเตือน ดังนั้นการปิด/เปิด Toggle ที่นี่<u>ยังไม่มีผลกับการแจ้งเตือนจริงในระบบ</u>
         </div>
 

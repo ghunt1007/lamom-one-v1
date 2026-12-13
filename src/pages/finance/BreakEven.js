@@ -80,7 +80,7 @@ export default function BreakEvenPage(container) {
             </div>
 
             <!-- Annual projection -->
-            <div class="card" style="padding:14px;border-left:3px solid var(--accent)">
+            <div class="card" style="padding:14px;--tone:var(--accent)">
               <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📅 ประมาณการรายปี</div>
               <div style="font-size:0.8rem;display:flex;flex-direction:column;gap:5px">
                 <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">คาดยอดขาย/ปี</span><strong>${actualSales*12} คัน</strong></div>

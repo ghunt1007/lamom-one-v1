@@ -107,7 +107,7 @@ export default async function UserManagementPage(container) {
         </div>
         </section>
 
-        <div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--primary);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>💡 <b>ทำที่เดียวจบ:</b> จัดการชื่อ/ตำแหน่ง/บริษัท/สิทธิ์ login พร้อมกันได้ในหน้าเดียวที่ <b>Settings &gt; พนักงาน</b> แล้ว (แผง "🔐 สิทธิ์การเข้าใช้งาน" ในฟอร์มแก้ไขพนักงาน) — หน้านี้ยังใช้ดูรายชื่อบัญชีทั้งหมด/เติม companyIds บัญชีเก่าได้ตามปกติ</span>
           <button class="btn btn-secondary btn-sm" id="goto-staff-btn">👥 ไปหน้าพนักงาน</button>
         </div>
@@ -129,7 +129,7 @@ export default async function UserManagementPage(container) {
             🔒 ระดับสิทธิ์ของคุณสร้างบัญชีไม่ได้ — เฉพาะ <strong>ผู้จัดการขึ้นไป</strong> เท่านั้น
           </div>
         ` : `
-          <div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--primary);border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.78rem">
+          <div style="padding:10px 14px;background:var(--surface-2);--tone:var(--primary);border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.78rem">
             💡 คุณสร้างได้เฉพาะ: ${creatableRoles.map(([k,v]) => v.icon + ' ' + v.label).join(' · ') || '— ไม่มี —'}
           </div>
         `}

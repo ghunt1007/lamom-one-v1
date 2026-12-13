@@ -261,7 +261,7 @@ export default async function CommissionPage(container) {
 }
 
 function summCard(icon, label, value, color) {
-  return `<div class="card" style="padding:14px 16px;border-left:3px solid var(--${color})">
+  return `<div class="card" style="padding:14px 16px;--tone:var(--${color})">
     <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">${icon} ${label}</div>
     <div style="font-size:1.1rem;font-weight:800;color:var(--${color})">${value}</div>
   </div>`

@@ -138,7 +138,7 @@ export default async function FinanceTrackerPage(container) {
         </div>
         </section>
 
-        ${canMigrate && legacyCount > 0 ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        ${canMigrate && legacyCount > 0 ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>🔧 พบข้อมูลเก่า ${legacyCount} รายการที่ยังไม่ถูกย้ายมารวมกับหน้า "ยื่นไฟแนนซ์" (finance_applications) — ข้อมูลเก่าจะยังอยู่ครบ แค่คัดลอกมารวม ไม่ลบทิ้ง</span>
           <button class="btn btn-warning btn-sm" id="migrate-legacy-btn" ${migrating ? 'disabled' : ''}>${migrating ? '⏳ กำลังย้าย...' : '🔧 ย้ายข้อมูลเก่ามารวม'}</button>
         </div>` : ''}
@@ -192,7 +192,7 @@ export default async function FinanceTrackerPage(container) {
     const st = APP_STATUS[a.status]
     const steps = ['preparing','submitted','reviewing','conditional','approved']
     const currentStep = Math.max(steps.indexOf(a.status), 0)
-    return `<div class="card" style="padding:14px;border-left:3px solid var(--${st?.color})">
+    return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
       <div style="display:flex;align-items:flex-start;gap:12px">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">

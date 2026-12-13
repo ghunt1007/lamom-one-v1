@@ -99,7 +99,7 @@ export default async function AiInsightsPage(container) {
           ${list.map(ins => {
             const cat = INSIGHT_CATS[ins.cat]
             const pri = PRIORITY[ins.priority]
-            return `<div class="card" style="padding:14px;border-left:4px solid var(--${cat?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${cat?.color})">
               <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px">
                 <span style="font-size:1.5rem;line-height:1">${cat?.icon}</span>
                 <div style="min-width:0;flex:1">

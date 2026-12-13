@@ -228,7 +228,7 @@ export default async function PromotionEnginePage(container) {
         const m = calcPromoMetrics(p)
         const budgetPct = p.budget > 0 ? Math.min(100, Math.round(m.budgetUsed / p.budget * 100)) : 0
 
-        return '<div class="card" style="padding:14px;border-left:4px solid var(--' + st.color + ')">' +
+        return '<div class="card" style="padding:14px;--tone:var(--' + st.color + ')">' +
           '<div style="display:flex;justify-content:space-between;align-items:start;gap:12px">' +
             '<div style="flex:1">' +
               '<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">' +
@@ -591,7 +591,7 @@ export default async function PromotionEnginePage(container) {
 }
 
 function kpi(t, v, c) {
-  return '<div class="card" style="padding:14px 16px;border-left:3px solid var(--' + c + ')">' +
+  return '<div class="card" style="padding:14px 16px;--tone:var(--' + c + ')">' +
     '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">' + t + '</div>' +
     '<div class="kpi-num" style="font-size:1.2rem;font-weight:800;color:var(--' + c + ')">' + v + '</div></div>'
 }

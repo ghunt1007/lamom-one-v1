@@ -95,7 +95,7 @@ export default async function IncidentReportPage(container) {
             const sv = SEVERITY[i.severity]
             const st = INC_STATUS[i.status]
             const ic = INC_CATS[i.cat]
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${sv?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${sv?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${sv?.icon} ${escHtml(i.title)}</div>

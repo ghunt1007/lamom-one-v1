@@ -75,7 +75,7 @@ export default async function NoClaimPage(container) {
         </div>
 
         ${expiringSoon.length ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid var(--danger)">
+          <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--danger)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--danger);margin-bottom:4px">⚠️ ใกล้ต่ออายุ — ต้องดำเนินการด่วน</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${expiringSoon.map(p=>`${escHtml(p.customer)} (${escHtml(p.plate)}) · ต่อภายใน ${daysUntil(p.renewDate)} วัน`).join(' · ')}</div>
           </div>` : ''}

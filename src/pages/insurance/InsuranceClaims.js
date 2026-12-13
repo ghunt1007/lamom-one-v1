@@ -89,7 +89,7 @@ export default async function InsuranceClaimsPage(container) {
             const cs = CLAIM_STATUS[c.status]
             const ct = CLAIM_TYPES[c.type]
             const next = NEXT_STATUS[c.status]
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${cs?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(c.id)} — ${escHtml(c.customer)}</div>

@@ -54,7 +54,7 @@ export default async function RolesPage(container) {
         </div>
         </section>
 
-        ${!roles.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.82rem">
+        ${!roles.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;--tone:var(--warning);font-size:0.82rem">
           ⚠️ ยังไม่มีการกำหนดสิทธิ์เข้าถึงโมดูลสำหรับตำแหน่งงานใดเลย — ทุกตำแหน่งงานเข้าถึงได้ทุกหน้าจอผ่านการพิมพ์ URL ตรง (ไม่กระทบข้อมูลจริงที่ Firestore Rules ป้องกันอยู่แล้ว)${canManage ? ' กด "🔧 ตั้งค่าสิทธิ์เริ่มต้น" ด้านบนเพื่อเริ่มจำกัดสิทธิ์ตามแผนก' : ' — ติดต่อเจ้าของระบบให้ตั้งค่าสิทธิ์เริ่มต้น'}
         </div>` : ''}
 

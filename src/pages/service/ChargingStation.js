@@ -91,7 +91,7 @@ export default async function ChargingStationPage(container) {
             const st = CHARGER_STATUS[c.status]
             const ct = CHARGER_TYPES[c.type]
             const isCharging = c.status === 'in_use'
-            return `<div class="card" style="padding:14px;border-left:4px solid var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
                   <div style="font-size:1.4rem">${st?.icon}</div>

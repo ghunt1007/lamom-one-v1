@@ -85,7 +85,7 @@ export default async function InstallmentPage(container) {
     const nextStr     = isDone ? 'ปิดบัญชีแล้ว' : 'งวดถัดไป ' + formatDate(p.nextDate)
     const remindBtn   = isOD  ? '<button class="btn btn-xs btn-primary remind-btn" data-id="' + p.id + '" style="font-size:0.68rem">📱 ทวง</button>' : ''
     const payBtn      = !isDone ? '<button class="btn btn-xs btn-secondary pay-btn" data-id="' + p.id + '" style="font-size:0.68rem">💳 บันทึกงวด</button>' : ''
-    return `<div class="card" style="padding:14px;border-left:3px solid ${statusBg}">
+    return `<div class="card" style="padding:14px;--tone:${statusBg}">
       <div style="display:flex;align-items:flex-start;gap:12px">
         <div style="font-size:1.4rem">💳</div>
         <div style="flex:1">

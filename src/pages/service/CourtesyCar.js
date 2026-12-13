@@ -86,7 +86,7 @@ export default async function CourtesyCarPage(container) {
             const pt = PD_TYPE[j.type]
             const next = NEXT[j.status]
             const isFree = j.distance <= 10
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${ps?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ps?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(j.plate)} — ${escHtml(j.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(j.phone, j.customer)}</span></div>

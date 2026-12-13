@@ -83,7 +83,7 @@ export default async function ServiceReminderPage(container) {
           ${list.map(r => {
             const rt = REMINDER_TYPES[r.type]
             const isOverdue = r.dueDate < addDays(0) && !r.booked
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${rt?.color})${isOverdue?';background:var(--danger)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${rt?.color})${isOverdue?';background:var(--danger)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem;overflow-wrap:anywhere">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone, r.customer)}</span></div>

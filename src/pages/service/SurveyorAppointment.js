@@ -62,7 +62,7 @@ export default async function SurveyorAppointmentPage(container) {
         </div>
 
         ${todayAppts.length ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid var(--primary)">
+          <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--primary)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--primary);margin-bottom:6px">📅 นัดวันนี้ (${todayAppts.length} คัน)</div>
             <div style="display:flex;flex-direction:column;gap:4px">
               ${todayAppts.map(a => `<div style="font-size:0.78rem">⏰ ${escHtml(a.time)} · ${escHtml(a.customer)} · ${escHtml(a.model)} (${escHtml(a.plate)}) · ${escHtml(a.insurer)}${a.surveyor ? ` · ช่าง: ${escHtml(a.surveyor)}` : ' · <span style="color:var(--warning)">รอช่าง</span>'}</div>`).join('')}

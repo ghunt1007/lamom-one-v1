@@ -100,7 +100,7 @@ export default async function StockAuditPage(container) {
             ${stock.map(s => {
               const mismatch = s.checked && s.foundLoc && s.foundLoc !== s.systemLoc && s.foundLoc !== 'ไม่พบ!'
               const notFound = s.foundLoc === 'ไม่พบ!'
-              return `<div class="card" style="padding:11px 14px;border-left:3px solid var(--${!s.checked?'border':notFound?'danger':mismatch?'warning':'success'})">
+              return `<div class="card" style="padding:11px 14px;--tone:var(--${!s.checked?'border':notFound?'danger':mismatch?'warning':'success'})">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div style="font-weight:700;font-size:0.83rem">${escHtml(s.model)}</div>

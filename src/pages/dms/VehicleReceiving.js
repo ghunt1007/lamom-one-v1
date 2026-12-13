@@ -116,7 +116,7 @@ export default async function VehicleReceivingPage(container) {
     const isOverdue = v.status === 'transit' && v.eta && v.eta < today
     const checkCount = Object.values(v.checklist).filter(Boolean).length
     const checkTotal = Object.keys(v.checklist).length
-    return `<div class="card" style="padding:14px;border-left:3px solid var(--${st?.color})">
+    return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
       <div style="display:flex;justify-content:space-between;margin-bottom:8px">
         <div>
           <div style="font-weight:700;font-size:0.9rem">${escHtml(carOf(v))}</div>

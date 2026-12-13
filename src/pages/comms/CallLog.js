@@ -94,7 +94,7 @@ export default async function CallLogPage(container) {
           ${list.map(c => {
             const ct = CALL_TYPES[c.type]
             const tp = CALL_TOPICS[c.topic]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${ct?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ct?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
                 <div>
                   <div style="font-weight:700;font-size:0.84rem">${ct?.icon} ${escHtml(c.caller)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(c.phone, c.caller, { icon: '' })}</span></div>

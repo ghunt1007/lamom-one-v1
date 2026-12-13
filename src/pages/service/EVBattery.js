@@ -85,7 +85,7 @@ export default async function EVBatteryPage(container) {
             const bs = BATTERY_STATUS[status]
             const isOverdue = v.nextCheck < addDays(0)
             const degradation = Math.round((1 - v.soh/100) * 100)
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${bs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(v.plate)}</div>

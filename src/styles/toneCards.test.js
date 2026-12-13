@@ -18,6 +18,14 @@ describe('tone cards (no side stripes on sales/analytics pages)', () => {
     })
   }
 
+  // (v1.0.2335) ขยายไปทุกหน้า (การเงิน บริการ HR สต็อก ตั้งค่า …) — เหลือข้อยกเว้นเดียว: แถบข้อความยังไม่อ่านใน CommInbox (ตัวบอกสถานะ ไม่ใช่การ์ด)
+  const allPages = rel => readdirSync(dir(rel), { withFileTypes: true }).flatMap(d => d.isDirectory() ? allPages(rel + d.name + '/') : d.name.endsWith('.js') && !d.name.endsWith('.test.js') ? [rel + d.name] : [])
+  it('no side stripes anywhere else in src/pages', () => {
+    const ALLOW_ALL = { ...ALLOWED, '../pages/comms/CommInbox.js': 4 }
+    const bad = allPages('../pages/').filter(f => (readFileSync(dir(f), 'utf8').match(/border-left: ?[3-6]px solid/g) || []).length > (ALLOW_ALL[f] || 0))
+    expect(bad).toEqual([])
+  })
+
   it('polish.css turns --tone into a full tinted border', () => {
     const css = readFileSync(dir('./polish.css'), 'utf8')
     expect(css).toMatch(/\[style\*="--tone:"\][^{]*\{[^}]*border: 1px solid color-mix\(in srgb, var\(--tone\)/)

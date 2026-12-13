@@ -123,7 +123,7 @@ export default async function MoodSurveyPage(container) {
             <div style="display:flex;flex-direction:column;gap:6px">
               ${todayRows.map(r => {
                 const m = MOODS.find(x=>x.score===r.score)||MOODS[2]
-                return `<div class="card" style="padding:10px 12px;border-left:3px solid ${m.color}">
+                return `<div class="card" style="padding:10px 12px;--tone:${m.color}">
                   <div style="display:flex;align-items:center;gap:10px">
                     <span style="font-size:1.4rem">${m.emoji}</span>
                     <div style="flex:1">
