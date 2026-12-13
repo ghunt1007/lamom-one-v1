@@ -217,7 +217,7 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
     act.innerHTML = '<button type="button" class="btn btn-success btn-sm" id="ql-dup-log">📞 ลูกค้าเดิมติดต่อมา → จดผลคุย</button><button type="button" class="btn btn-secondary btn-sm" id="ql-dup-open">👤 เปิดข้อมูลลูกค้า</button>'
     act.querySelector('#ql-dup-log').addEventListener('click', async () => {
       close()
-      try { const m = await import('./callLogger.js'); m.armCallLog(dup); m.askCallResultNow() } catch { showToast('เปิดฟอร์มจดผลไม่ได้', 'error') }
+      try { const m = await import('./callLogger.js'); m.armCallLog(dup, { incoming: true }); m.askCallResultNow() } catch { showToast('เปิดฟอร์มจดผลไม่ได้', 'error') }
     })
     act.querySelector('#ql-dup-open').addEventListener('click', () => { close(); import('../core/router.js').then(r => r.navigate('/crm/customers?id=' + encodeURIComponent(dup.id))).catch(() => {}) })
   })
