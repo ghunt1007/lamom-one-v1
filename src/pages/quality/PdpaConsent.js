@@ -76,7 +76,8 @@ export default async function PdpaConsentPage(container) {
     const urgentDsr = requests.filter(r => r.status !== 'done' && r.deadline <= addDays(7))
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔒 PDPA Consent</div>
@@ -84,6 +85,7 @@ export default async function PdpaConsentPage(container) {
           </div>
           <button class="btn btn-primary" id="add-consent-btn">➕ เพิ่มลูกค้าในทะเบียน</button>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 ลูกค้าในระบบ', consents.length, 'primary')}

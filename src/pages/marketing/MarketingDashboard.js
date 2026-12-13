@@ -80,7 +80,8 @@ export default async function MarketingDashboard(container) {
   const avgROI = withRoi.length ? Math.round(withRoi.reduce((s, c) => s + roiOf(c), 0) / withRoi.length) : 0
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📣 ภาพรวมการตลาด</div>
@@ -90,6 +91,7 @@ export default async function MarketingDashboard(container) {
           <button class="btn btn-primary btn-sm" data-nav="/marketing/campaigns">➕ Campaign ใหม่</button>
         </div>
       </div>
+      </section>
 
       <!-- KPIs -->
       <div class="kpi-grid" style="margin-bottom:20px">

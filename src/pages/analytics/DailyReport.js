@@ -132,7 +132,8 @@ export default async function DailyReportPage(container) {
     const dayAppointments = allAppointments.filter(a => (a.date || '').slice(0, 10) === viewDate)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 รายงานประจำวัน</div>
@@ -144,6 +145,7 @@ export default async function DailyReportPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก PDF</button>
           </div>
         </div>
+        </section>
 
         <!-- Alerts -->
         ${alerts.map(a => `

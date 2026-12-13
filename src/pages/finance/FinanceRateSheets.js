@@ -68,8 +68,9 @@ export default async function FinanceRateSheetsPage(container) {
     const brands = [...new Set(sheets.map(s => s.brand).filter(Boolean))].sort()
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
         ${movedBannerHtml('/crm/programs', '🎯 โปร ดอกเบี้ย & เงินพิเศษ', 'ดอกเบี้ยไฟแนนซ์แบบตารางดาวน์/งวด ใส่ที่นั่นแล้วใช้คิดค่างวดในใบเสนอราคาและหน้าลูกค้าได้ทันที')}
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📈 ตารางดอกเบี้ยไฟแนนซ์</div>
@@ -80,6 +81,7 @@ export default async function FinanceRateSheetsPage(container) {
             <button class="btn btn-primary" id="upload-btn">📷 อัปโหลดตาราง (AI วิเคราะห์)</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${kpi('📋 ทั้งหมด', sheets.length + ' รายการ', 'primary')}

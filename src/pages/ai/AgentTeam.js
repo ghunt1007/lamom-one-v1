@@ -39,12 +39,14 @@ export default async function AgentTeamPage(container) {
   if (!document.getElementById('at-css')) { const st = document.createElement('style'); st.id = 'at-css'; st.textContent = CSS; document.head.appendChild(st) }
 
   container.innerHTML = `
-    <div class="page-content">
+    <div class="page-content fx-page">
+    <section class="fx-hero fx-compact">
     <div class="page-header at-head">
       <div><h1 class="page-title">🤖 ทีม AI ทำงานให้</h1>
       <p class="page-subtitle">เจ้าหน้าที่ AI ประจำทุกแผนกตรวจงานจากข้อมูลจริงให้เอง — บอกว่าวันนี้ต้องทำอะไร กดไปทำได้ทันที</p></div>
       <div class="page-actions"><button type="button" class="btn btn-secondary btn-sm" id="at-reload">🔄 ตรวจใหม่</button></div>
     </div>
+    </section>
     <div id="at-body"><div class="at-sum">⏳ ทีม AI กำลังตรวจงานทุกแผนก…</div></div>
     </div>`
 
