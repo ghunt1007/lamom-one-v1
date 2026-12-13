@@ -325,7 +325,7 @@ export default async function FollowUpPage(container) {
           }
           showToast('✅ บันทึกผล Follow-up แล้ว!', 'success')
           f.status = 'done'
-          try { onSaved?.() } catch {}
+          try { onSaved?.(result) } catch {}
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

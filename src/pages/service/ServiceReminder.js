@@ -149,7 +149,7 @@ export default async function ServiceReminderPage(container) {
             const apptId = r.apptId || await createDoc('service_appointments', { custName: r.customer || '', phone: r.phone || '', model: r.model || '', plate: r.plate || '', type: r.detail || 'เช็กระยะ', date: bookedDate, time: bookedTime, km: 0, note: 'จากรายการแจ้งเตือนเช็คระยะ', tech: '', status: 'scheduled', companyId: myEffectiveCompanyId() })
             await updateDocData('service_reminders', r.id, { booked: true, contacted: true, bookedDate, bookedTime, apptId })
             showToast(`📅 จองคิว ${formatDate(bookedDate)} ${bookedTime} แล้ว — ขึ้นในหน้านัดเข้าศูนย์ด้วย`, 'success')
-            onDone?.()
+            onDone?.(`จองคิวเข้าศูนย์ ${formatDate(bookedDate)} ${bookedTime}`.trim())
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
@@ -181,7 +181,7 @@ export default async function ServiceReminderPage(container) {
           if (k === 'talk') { await markContacted(r); showToast(`💬 บันทึกว่าคุยกับ ${r.customer} แล้ว`, 'success') }
           else showToast(`📵 ${r.customer} ไม่รับสาย — ไว้โทรใหม่`, 'info')
         } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-        advance()
+        advance(k === 'talk' ? 'คุยแล้ว ยังไม่จองคิว' : 'ไม่รับสาย')
         if (k === 'talk') loadData()
       }))
     }

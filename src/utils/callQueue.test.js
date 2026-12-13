@@ -87,3 +87,9 @@ describe('orderByDone (v1.0.2210)', () => {
   })
 })
 
+describe('queueSummary appointments (v1.0.2229)', () => {
+  it('counts booked service visits', () => {
+    const s = queueSummary([{ name: 'เอ', log: 'จองคิวเข้าศูนย์ 15/12/2569 09:00' }, { name: 'บี', log: 'ไม่รับสาย' }])
+    expect(s.head).toBe('📵 ไม่รับ 1 · 📅 นัดได้ 1')
+  })
+})
