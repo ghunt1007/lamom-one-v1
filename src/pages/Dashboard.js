@@ -318,22 +318,22 @@ export default async function DashboardPage(container) {
       <!-- Intelligence Center: แจ้งเตือนอัจฉริยะ + เป้า vs ผลจริง -->
       <div class="dash-intel" data-sec="intel" style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
-            <span>🚨 เรื่องที่ต้องจัดการ</span>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+            <span><span class="fx-chip fx-chip-sm">🚨</span> เรื่องที่ต้องจัดการ</span>
             <span id="alert-count" class="badge badge-danger" style="display:none"></span>
           </div>
           <div id="alerts-body"><div class="skeleton" style="height:120px;border-radius:var(--radius-md)"></div></div>
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">🎯 เป้า vs ผลจริง — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🎯</span> เป้า vs ผลจริง — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
           <div id="targets-body"><div class="skeleton" style="height:120px;border-radius:var(--radius-md)"></div></div>
         </div>
       </div>
 
       <!-- Operations radar + ring gauges -->
       <div class="card mb-4 dash-radar" data-sec="radar" style="padding:16px">
-        <div style="font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-          <span>🛰 เรดาร์งานค้าง — จุดบนจอ = รายการค้างจริง คลิกเพื่อไปจัดการ</span>
+        <div class="dash-h" style="font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <span><span class="fx-chip fx-chip-sm">🛰</span> เรดาร์งานค้าง — จุดบนจอ = รายการค้างจริง คลิกเพื่อไปจัดการ</span>
           <span id="radar-month" style="font-size:0.72rem;color:var(--primary);font-variant-numeric:tabular-nums;letter-spacing:0.08em"></span>
         </div>
         <div style="display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:center">
@@ -356,7 +356,7 @@ export default async function DashboardPage(container) {
 
       <!-- Other Departments Detail -->
       <div class="card mb-4" data-sec="dept" style="padding:16px" id="dept-detail-card">
-        <div style="font-weight:700;margin-bottom:14px">🏭 แผนกอื่น — รายละเอียดเดือนเดียวกัน</div>
+        <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🏭</span> แผนกอื่น — รายละเอียดเดือนเดียวกัน</div>
         <div id="dept-detail-body" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
           ${[1,2].map(() => `<div class="skeleton" style="height:140px;border-radius:var(--radius-md)"></div>`).join('')}
         </div>
@@ -369,8 +369,8 @@ export default async function DashboardPage(container) {
 
           <!-- Module shortcuts -->
           <div class="card dash-quick" style="padding:16px">
-            <div style="font-weight:700;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
-              ⚡ ทางลัด
+            <div class="dash-h" style="font-weight:700;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+              <span><span class="fx-chip fx-chip-sm">⚡</span> ทางลัด</span>
               <span style="font-size:0.75rem;color:var(--text-muted)">${visibleLinks.length} เมนู</span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px">
@@ -390,8 +390,8 @@ export default async function DashboardPage(container) {
 
           <!-- Recent customers -->
           <div class="card" style="padding:0;overflow:hidden">
-            <div style="padding:14px 16px;font-weight:700;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-              <span>👥 ลูกค้าล่าสุด</span>
+            <div class="dash-h" style="padding:14px 16px;font-weight:700;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+              <span><span class="fx-chip fx-chip-sm">👥</span> ลูกค้าล่าสุด</span>
               <button class="btn btn-ghost btn-sm" data-nav="/crm/customers">ดูทั้งหมด →</button>
             </div>
             <div id="customers-list">
@@ -404,7 +404,7 @@ export default async function DashboardPage(container) {
         <div style="display:flex;flex-direction:column;gap:16px">
           <!-- Today stats -->
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;margin-bottom:14px">📅 วันนี้</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📅</span> วันนี้</div>
             <div id="today-stats" style="display:flex;flex-direction:column;gap:10px">
               ${['📅','🔧','✅','📋'].map(() => `<div class="skeleton" style="height:36px;border-radius:var(--radius-md)"></div>`).join('')}
             </div>
@@ -412,7 +412,7 @@ export default async function DashboardPage(container) {
 
           <!-- Activity Feed -->
           <div class="card" style="padding:0;overflow:hidden">
-            <div style="padding:14px 16px;font-weight:700;border-bottom:1px solid var(--border)">⚡ กิจกรรมล่าสุด</div>
+            <div class="dash-h" style="padding:14px 16px;font-weight:700;border-bottom:1px solid var(--border)"><span class="fx-chip fx-chip-sm">⚡</span> กิจกรรมล่าสุด</div>
             <div id="activity-feed" style="overflow-y:auto;max-height:320px">
               ${[1,2,3,4].map(() => `<div class="skeleton" style="height:48px;margin:8px 16px;border-radius:var(--radius-md)"></div>`).join('')}
             </div>
@@ -439,7 +439,7 @@ export default async function DashboardPage(container) {
           <div id="day-heatmap"></div>
         </div>
         <div class="card" style="padding:20px">
-          <div style="font-weight:700;margin-bottom:12px">🎯 สัดส่วนสถานะ — <span id="donut-month-label" style="color:var(--primary)">...</span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🎯</span> สัดส่วนสถานะ — <span id="donut-month-label" style="color:var(--primary)">...</span></div>
           <div id="status-donut">
             <div class="skeleton" style="width:100%;height:160px;border-radius:var(--radius-md)"></div>
           </div>
@@ -450,12 +450,12 @@ export default async function DashboardPage(container) {
            — เดิมมีแค่ตัวเลขรวมในการ์ด KPI ด้านบน ไม่มีกราฟแนวโน้มรายเดือนแยกให้ดูย้อนหลังเหมือนกราฟยอดจองหลัก -->
       <div data-sec="dlv" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:2px">✅ ยอดส่งมอบรายเดือน <span style="font-size:0.65rem;color:var(--text-muted);font-weight:400">(นับตามวันตัดตัวเลข)</span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:2px"><span class="fx-chip fx-chip-sm">✅</span> ยอดส่งมอบรายเดือน <span style="font-size:0.65rem;color:var(--text-muted);font-weight:400">(นับตามวันตัดตัวเลข)</span></div>
           <div style="font-size:0.66rem;color:var(--text-muted);margin-bottom:8px">คลิกแท่งเพื่อเลือกดูเดือนนั้น</div>
           <div id="delivery-chart"><div class="skeleton" style="width:100%;height:140px;border-radius:var(--radius-md)"></div></div>
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:2px">❌ ยอดถอนจองรายเดือน</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:2px"><span class="fx-chip fx-chip-sm">❌</span> ยอดถอนจองรายเดือน</div>
           <div style="font-size:0.66rem;color:var(--text-muted);margin-bottom:8px">คลิกแท่งเพื่อเลือกดูเดือนนั้น</div>
           <div id="cancel-chart"><div class="skeleton" style="width:100%;height:140px;border-radius:var(--radius-md)"></div></div>
         </div>
@@ -464,16 +464,16 @@ export default async function DashboardPage(container) {
       <!-- Analysis row: forecast + rankings -->
       <div data-sec="analysis" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:10px">🔮 พยากรณ์อนาคต</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🔮</span> พยากรณ์อนาคต</div>
           <div id="forecast-body"><div class="skeleton" style="height:150px;border-radius:var(--radius-md)"></div></div>
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:2px">🏆 รุ่นขายดี — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:2px"><span class="fx-chip fx-chip-sm">🏆</span> รุ่นขายดี — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
           <div style="font-size:0.66rem;color:var(--text-muted);margin-bottom:8px">📝 ยอดจอง · ✅ ยอดตัดตัวเลข/ส่งมอบ</div>
           <div id="top-models"><div class="skeleton" style="height:150px;border-radius:var(--radius-md)"></div></div>
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:10px">🥇 สุดยอดเซลส์ — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🥇</span> สุดยอดเซลส์ — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
           <div id="top-sales"><div class="skeleton" style="height:150px;border-radius:var(--radius-md)"></div></div>
         </div>
       </div>
@@ -481,11 +481,11 @@ export default async function DashboardPage(container) {
       <!-- Funnel + source row -->
       <div data-sec="funnel" style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">📶 ลีด → จอง → ส่งมอบ — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📶</span> ลีด → จอง → ส่งมอบ — <span class="fc-month" style="color:var(--primary);font-size:0.8rem"></span></div>
           <div id="funnel-body"><div class="skeleton" style="height:120px;border-radius:var(--radius-md)"></div></div>
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">🧲 แหล่งที่มาใบจอง</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🧲</span> แหล่งที่มาใบจอง</div>
           <div id="source-body"><div class="skeleton" style="height:120px;border-radius:var(--radius-md)"></div></div>
         </div>
       </div>
@@ -708,14 +708,14 @@ export default async function DashboardPage(container) {
       if (card) card.style.display = jobsInMonth.length || bookingsInMonth.length ? '' : 'none'
       body.innerHTML = `
         <div style="background:var(--surface-2);border-radius:10px;padding:14px;cursor:pointer" data-nav="/service/jobs">
-          <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">🔧 ศูนย์บริการ — Job Card เดือนนี้ (${jobsInMonth.length})</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🔧</span> ศูนย์บริการ — Job Card เดือนนี้ (${jobsInMonth.length})</div>
           ${jobsInMonth.length ? Object.entries(JOB_STATUS_META).filter(([k]) => jobByStatus[k]).map(([k, v]) => `
             <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.78rem">
               <span>${v.label}</span><b style="color:var(--${v.color})">${jobByStatus[k]}</b>
             </div>`).join('') : `<div style="font-size:0.76rem;color:var(--text-muted)">ไม่มี Job Card เดือนนี้</div>`}
         </div>
         <div style="background:var(--surface-2);border-radius:10px;padding:14px;cursor:pointer" data-nav="/crm/bookings">
-          <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">💰 สรุปไฟแนนซ์ — จากใบจองเดือนนี้ (${bookingsInMonth.length})</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">💰</span> สรุปไฟแนนซ์ — จากใบจองเดือนนี้ (${bookingsInMonth.length})</div>
           ${bookingsInMonth.length ? Object.entries(FIN_STATUS_META).filter(([k]) => finByStatus[k]).map(([k, v]) => `
             <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.78rem">
               <span>${v.label}</span><b style="color:var(--${v.color})">${finByStatus[k]}</b>
