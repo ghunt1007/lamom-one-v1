@@ -1,3 +1,4 @@
+import { rememberAfterLogin, takeAfterLogin } from '../utils/afterLogin.js'
 import { setState, getState, showToast } from './store.js'
 import { consumeModalBack } from '../utils/modalBack.js'
 import { trackPageListeners, dropPageListeners } from './pageListeners.js'
@@ -610,11 +611,12 @@ async function render(appEl) {
 
   const user = getState('user')
   if (!user && !publicRoutes.includes(path)) {
+    rememberAfterLogin(path + window.location.search) // (v1.0.2225) เข้าสู่ระบบเสร็จพากลับมาหน้านี้
     navigate('/login')
     return
   }
   if (user && path === '/login') {
-    navigate('/')
+    navigate(takeAfterLogin() || '/')
     return
   }
 
