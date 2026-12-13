@@ -69,7 +69,7 @@ export default async function VoiceCrmPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🎙 Voice-to-CRM</div>
+            <div class="page-title">🎙 พูดบันทึกลูกค้า</div>
             <div class="page-subtitle">อัดเสียงการคุยกับลูกค้า → AI สรุป + สร้าง Follow-up อัตโนมัติ</div>
           </div>
           <div class="page-actions">

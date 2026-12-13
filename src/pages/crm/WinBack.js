@@ -77,7 +77,7 @@ export default async function WinBackPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">💝 Win-Back Campaign</div>
+            <div class="page-title">💝 ดึงลูกค้ากลับ</div>
             <div class="page-subtitle">ดึงลูกค้าที่หายไป 10+ เดือนกลับมา</div>
           </div>
           <div class="page-actions">

@@ -51,7 +51,7 @@ export default async function StockAnalysisPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📦 Stock Analysis</div>
+            <div class="page-title">📦 วิเคราะห์สต็อก</div>
             <div class="page-subtitle">วิเคราะห์สต็อกรถ — เทียบยอดขาย 30 วัน และอายุสต็อก${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

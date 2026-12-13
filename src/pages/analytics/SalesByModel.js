@@ -111,7 +111,7 @@ export default async function SalesByModelPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📊 Sales By Model</div>
+            <div class="page-title">📊 ยอดขายตามรุ่น</div>
             <div class="page-subtitle">ยอดขายแยกตามรุ่นรถ — เปรียบเทียบรายเดือน${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

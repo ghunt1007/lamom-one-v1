@@ -65,7 +65,7 @@ export default async function CustomerJourneyPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🗺️ Customer Journey</div>
+            <div class="page-title">🗺️ เส้นทางลูกค้า</div>
             <div class="page-subtitle">วิเคราะห์เส้นทางลูกค้าตั้งแต่รู้จักจนซื้อ</div>
           </div>
         </div>

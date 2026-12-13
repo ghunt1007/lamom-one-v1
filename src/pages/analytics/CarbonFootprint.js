@@ -69,7 +69,7 @@ export default async function CarbonFootprintPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🌿 Carbon Footprint Tracker</div>
+            <div class="page-title">🌿 คาร์บอนฟุตพริ้นท์</div>
             <div class="page-subtitle">เปรียบ CO₂ รถ EV vs ICE · ติดตาม Carbon Credit · รายงาน ESG${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

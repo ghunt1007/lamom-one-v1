@@ -94,7 +94,7 @@ export default async function ModelProfitabilityPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📊 Model Profitability</div>
+            <div class="page-title">📊 กำไรตามรุ่น</div>
             <div class="page-subtitle">กำไรและ Margin แยกตามรุ่น · ${liveModels.length} รุ่น${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขาย/ต้นทุนจริง</span> <span style="color:var(--text-muted);font-size:0.68rem">(นับเฉพาะคันที่ขายแล้ว)</span>' : ''}</div>
           </div>
           <div class="page-actions">

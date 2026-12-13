@@ -72,7 +72,7 @@ export default async function BranchComparisonPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🏢 Branch Comparison</div>
+            <div class="page-title">🏢 เทียบสาขา</div>
             <div class="page-subtitle">เปรียบเทียบผลงานสาขา — เดือนนี้${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

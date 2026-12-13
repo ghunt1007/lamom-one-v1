@@ -51,7 +51,7 @@ export default async function ActionPlanPage(container) {
     container.innerHTML =
       '<div class="page-content animate-slide">' +
         '<div class="page-header"><div>' +
-          '<div class="page-title">🗂️ Action Plan — แผนปฏิบัติการขาย</div>' +
+          '<div class="page-title">🗂️ แผนงานขาย</div>' +
           '<div class="page-subtitle">กิจกรรมที่ต้องทำเพื่อปิดเป้า · ติดตามความคืบหน้ารายเซลส์</div>' +
         '</div><div class="page-actions"><button class="btn btn-primary" id="ap-add">➕ เพิ่มกิจกรรม</button></div></div>' +
         (!plans.length

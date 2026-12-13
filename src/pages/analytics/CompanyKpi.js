@@ -191,7 +191,7 @@ export default async function CompanyKpiPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🎯 Company KPI Dashboard</div>
+            <div class="page-title">🎯 KPI บริษัท</div>
             <div class="page-subtitle">ภาพรวม KPI ระดับองค์กร — ${realCatCount} จาก ${Object.keys(kpiData).length} หมวดเชื่อมข้อมูลจริงแล้ว (ยอดขาย/CRM) ที่เหลือเป็นเป้าหมายอ้างอิง</div>
           </div>
           <div class="page-actions">

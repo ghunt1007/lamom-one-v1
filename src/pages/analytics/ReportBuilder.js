@@ -165,7 +165,7 @@ export default async function ReportBuilderPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔧 Custom Report Builder</div>
+            <div class="page-title">🔧 สร้างรายงานเอง</div>
             <div class="page-subtitle">สร้าง Report แบบ Drag & Drop ตามต้องการ</div>
           </div>
           <div class="page-actions">
