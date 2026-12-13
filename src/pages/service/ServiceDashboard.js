@@ -152,6 +152,8 @@ export default async function ServiceDashboard(container) {
     const JOB_STATUS_LABEL = {
       waiting: '⏳ รอรับรถ', checkin: '🔑 รับรถแล้ว', diagnosing: '🔍 วินิจฉัย',
       inprogress: '🔧 กำลังซ่อม', waiting_parts: '📦 รออะไหล่', qc: '✅ QC',
+      // (v1.0.2338) สถานะจากข้อมูลนำเข้า (คำอังกฤษ) — แสดงไทยแทนคำดิบ
+      in_progress: '🔧 กำลังซ่อม', 'in-progress': '🔧 กำลังซ่อม', pending: '⏳ รอรับรถ', open: '⏳ รอรับรถ',
     }
     activeEl.innerHTML = active.slice(0, 6).map(j => `
       <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" data-nav="/service/jobs">

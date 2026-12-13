@@ -137,6 +137,7 @@ export default async function DmsDashboard(container) {
       recentEl.innerHTML = `<div style="color:var(--text-muted);font-size:0.82rem;padding:10px 0">ยังไม่มีข้อมูลสต็อก</div>`
       return
     }
+    const STOCK_STATUS_TH = { available: 'พร้อมขาย', reserved: 'ติดจอง', sold: 'ขายแล้ว', pdi: 'รอ PDI', transit: 'กำลังส่ง', demo: 'รถทดลองขับ' } // (v1.0.2338)
     const STATUS_COLOR = { available:'success', reserved:'warning', sold:'primary', pdi:'accent', transit:'warning', demo:'primary' }
     recentEl.innerHTML = recent.map(v => `
       <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" data-nav="/dms/stock">
@@ -145,7 +146,7 @@ export default async function DmsDashboard(container) {
           <span style="font-weight:600;font-size:0.85rem">${escHtml(carOf(v))}</span>
           <span style="font-size:0.75rem;color:var(--text-muted);margin-left:6px">${escHtml(v.color || '')}</span>
         </div>
-        <span class="badge badge-${STATUS_COLOR[v.status] || 'primary'}" style="font-size:0.68rem">${escHtml(v.status)}</span>
+        <span class="badge badge-${STATUS_COLOR[v.status] || 'primary'}" style="font-size:0.68rem">${escHtml(STOCK_STATUS_TH[v.status] || v.status)}</span>
       </div>
     `).join('')
   }

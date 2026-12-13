@@ -12,7 +12,7 @@ import { callLink } from '../../utils/callLink.js'
 const JOB_STATUS = {
   open:    { label: 'รับสมัคร', color: 'success' },
   closed:  { label: 'ปิด', color: 'secondary' },
-  hold:    { label: 'Hold', color: 'warning' },
+  hold:    { label: 'พักไว้ก่อน', color: 'warning' },
   filled:  { label: 'ได้คนแล้ว', color: 'primary' },
 }
 

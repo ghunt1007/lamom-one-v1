@@ -13,7 +13,7 @@ const STATUS_MAP = {
   available: { label: 'พร้อมขาย', color: 'success' },
   reserved:  { label: 'จอง', color: 'warning' },
   transit:   { label: 'ระหว่างขนส่ง', color: 'accent' },
-  hold:      { label: 'Hold', color: 'secondary' },
+  hold:      { label: 'พักไว้ก่อน', color: 'secondary' },
 }
 
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }

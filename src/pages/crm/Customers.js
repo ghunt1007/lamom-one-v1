@@ -206,7 +206,7 @@ const TEMP = {
 
 const SOURCE = {
   facebook: '📘 Facebook', line: '💚 LINE', tiktok: '🎵 TikTok', instagram: '📸 Instagram', 'walk-in': '🚶 Walk-in',
-  referral: '🤝 Referral', google: '🔍 Google', website: '🌐 Website', phone: '📱 โทรเข้า', event: '🎪 บูธ/อีเวนต์', other: '📌 อื่นๆ',
+  referral: '🤝 คนแนะนำ', google: '🔍 Google', website: '🌐 เว็บไซต์', phone: '📱 โทรเข้า', event: '🎪 บูธ/อีเวนต์', other: '📌 อื่นๆ',
 }
 
 const URGENCY = {
@@ -216,7 +216,7 @@ const URGENCY = {
 }
 
 const LOG_ICONS = { call: '📞', line: '💚', email: '📧', visit: '🚶', note: '📝' }
-const LOG_LABELS = { call: 'โทรศัพท์', line: 'LINE', visit: 'เข้าโชว์รูม', email: 'Email', note: 'Note' }
+const LOG_LABELS = { call: 'โทรศัพท์', line: 'LINE', visit: 'เข้าโชว์รูม', email: 'อีเมล', note: 'บันทึก' }
 const NOTE_TYPE_ICONS = { call: '📞', visit: '🤝', chat: '💬', email: '📧', internal: '📌' }
 const NOTE_TYPE_LABELS = { call: 'โทรศัพท์', visit: 'เข้าพบ', chat: 'แชท/LINE', email: 'อีเมล', internal: 'บันทึกภายใน' }
 
@@ -631,7 +631,7 @@ export default async function CustomersPage(container) {
                 ${detail('📣 ข่าวสาร', c.marketingConsent === 'no'
                   ? `<span style="color:var(--warning)">🔕 ไม่รับข่าวสาร</span> <span style="font-size:0.7rem;color:var(--text-muted)">(ข้ามใน SMS/อีเมล/LINE ส่งตามกลุ่ม)</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="yes" title="ลูกค้าแจ้งว่ากลับมารับข่าวสารได้">↩️ ยินยอมอีกครั้ง</button>`
                   : `<span style="color:var(--text-muted)">รับได้</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="no" title="ลูกค้าแจ้งว่าไม่ต้องการรับข่าวสาร/โปรโมชัน (PDPA)">🔕 ลูกค้าขอไม่รับ</button>`)}
-                ${c.email ? detail('📧 Email', (() => { const h = mailHref(c.email, { subject: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))} — ${c.interestedModel ? 'ข้อมูลรถ ' + c.interestedModel : 'จากโชว์รูม'}`, body: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))}\n\n` }); return h ? `<a href="${escHtml(h)}" style="color:var(--primary);overflow-wrap:anywhere" title="เปิดแอปอีเมลพร้อมหัวเรื่อง">${escHtml(c.email)}</a> <a class="btn btn-ghost btn-xs" href="${escHtml(h)}">✉️ ส่งอีเมล</a>` : escHtml(c.email) })()) : ''}
+                ${c.email ? detail('📧 อีเมล', (() => { const h = mailHref(c.email, { subject: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))} — ${c.interestedModel ? 'ข้อมูลรถ ' + c.interestedModel : 'จากโชว์รูม'}`, body: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))}\n\n` }); return h ? `<a href="${escHtml(h)}" style="color:var(--primary);overflow-wrap:anywhere" title="เปิดแอปอีเมลพร้อมหัวเรื่อง">${escHtml(c.email)}</a> <a class="btn btn-ghost btn-xs" href="${escHtml(h)}">✉️ ส่งอีเมล</a>` : escHtml(c.email) })()) : ''}
                 ${detail('🚗 สนใจ', escHtml(c.interestedModel || '-') + (c.interestedColor ? ` · สี${escHtml(c.interestedColor)}` : '') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
                 ${(() => { const f = c.interestedModel ? modelFacts(c.interestedModel, getVehicles(), 4) : []; return f.length ? `<details style="margin:-2px 0 2px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--primary)">📋 ราคา/สเปครุ่นนี้ (ไว้ตอบลูกค้า)</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${f.map(x => `<div style="padding:6px 8px;border-radius:8px;background:var(--surface-2);line-height:1.45">${escHtml(x)}</div>`).join('')}<div id="wk-promos"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:0.66rem;color:var(--text-muted)">ราคาตั้งจากฐานข้อมูลรถ</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-facts-copy">📋 คัดลอกสเปคส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-facts-line')}</span></div>${calcHtml(c)}</div></details>` : '' })()}
                 ${c.budget ? detail('💰 งบประมาณ', formatCurrency(c.budget)) : ''}
@@ -645,7 +645,7 @@ export default async function CustomersPage(container) {
                 ${c.isLost ? detail('❌ เหตุผลเสียดีล', escHtml(c.lostReason || '-')) : ''}
                 ${!c.isLost && c.prevLostReason ? detail('↩️ เคยเสียดีล', escHtml(c.prevLostReason)) : ''}
                 ${(() => { /* ช่องที่ยังว่างรวมเป็นบรรทัดเดียว (เดิมขึ้น "-" ทีละแถว) กดแล้วเปิดแก้ไข */
-                  const miss = [[c.lineId, '💚 LINE'], [c.budget, '💰 งบ'], [c.email, '📧 Email'], [c.occupation, '💼 อาชีพ'], [c.monthlyIncome, '💵 รายได้']].filter(([v]) => !v).map(([, l]) => l)
+                  const miss = [[c.lineId, '💚 LINE'], [c.budget, '💰 งบ'], [c.email, '📧 อีเมล'], [c.occupation, '💼 อาชีพ'], [c.monthlyIncome, '💵 รายได้']].filter(([v]) => !v).map(([, l]) => l)
                   return miss.length ? `<button type="button" id="wk-missing" class="btn btn-ghost btn-xs" style="justify-content:flex-start;text-align:left;white-space:normal;font-weight:400;color:var(--text-muted);border:1px dashed var(--border);padding:6px 10px">ยังไม่ได้กรอก: ${miss.join(' · ')} — กดเพื่อเติม</button>` : '' })()}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
@@ -1503,7 +1503,7 @@ export default async function CustomersPage(container) {
             <div class="input-group"><label class="input-label">LINE ID</label><input class="input" id="fl2" value="${escHtml(pre?.lineId || '')}" placeholder="@lineid"></div>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:-8px">💡 ถ้ายังไม่มีทั้งเบอร์โทรและ LINE ID ระบบจะเก็บเป็นสถานะ "Lead" — เมื่อกรอกอย่างใดอย่างหนึ่งจะขึ้นเป็น "Prospect" อัตโนมัติ</div>
-          <div class="input-group"><label class="input-label">Email</label><input class="input" id="fe" type="email" value="${escHtml(pre?.email || '')}" placeholder="email@example.com"></div>
+          <div class="input-group"><label class="input-label">อีเมล</label><input class="input" id="fe" type="email" value="${escHtml(pre?.email || '')}" placeholder="email@example.com"></div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รถที่สนใจ</label><input class="input" id="fm" list="fm-models" autocomplete="off" value="${escHtml(pre?.interestedModel || '')}" placeholder="เช่น DEEPAL S07"><datalist id="fm-models">${modelSuggestions().map(m => `<option value="${escHtml(m)}">`).join('')}</datalist></div>
             <div class="input-group"><label class="input-label">สีที่อยากได้</label><input class="input" id="fcol" value="${escHtml(pre?.interestedColor || '')}" placeholder="เช่น ขาว / เทา"></div>

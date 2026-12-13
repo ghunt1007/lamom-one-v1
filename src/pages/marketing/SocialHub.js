@@ -22,8 +22,8 @@ const PLATFORMS = {
 }
 
 const POST_STATUS = {
-  draft:     { label: 'Draft', color: 'primary' },
-  scheduled: { label: 'Scheduled', color: 'primary' },
+  draft:     { label: 'ฉบับร่าง', color: 'primary' },
+  scheduled: { label: 'ตั้งเวลาแล้ว', color: 'primary' },
   published: { label: 'เผยแพร่แล้ว', color: 'success' },
   failed:    { label: 'ล้มเหลว', color: 'danger' },
 }

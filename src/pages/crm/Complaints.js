@@ -31,7 +31,7 @@ const STATUS = {
   investigating:{ label: 'กำลังสอบสวน', color: 'primary' },
   resolved:    { label: 'แก้ไขแล้ว', color: 'success' },
   closed:      { label: 'ปิด', color: 'primary' },
-  escalated:   { label: 'Escalate', color: 'danger' },
+  escalated:   { label: 'ส่งต่อผู้จัดการ', color: 'danger' },
 }
 
 export default async function ComplaintsPage(container) {
