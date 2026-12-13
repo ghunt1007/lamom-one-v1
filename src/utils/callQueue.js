@@ -4,6 +4,7 @@ import { openModal } from './modal.js'
 import { armCallLog } from './callLogger.js'
 import { escHtml } from './escape.js'
 import { formatDate } from './format.js'
+import { salesSteps, salesSignals } from './salesBoost.js'
 
 const digits = p => String(p || '').replace(/\D/g, '')
 
@@ -21,11 +22,33 @@ export function buildCallQueue(entries, customers) {
   return out
 }
 
+// (v1.0.2197) คุยอะไรดี — ก่อนโทรเห็นว่าลูกค้าอยู่ขั้นไหน ขั้นต่อไปควรชวนอะไร + งานขายที่เกิดขึ้นจริง
+// ctx = { finApps, quotes, testDrives, tradeIns } (ไม่ส่ง = ไม่แสดง) · pure → ทดสอบได้
+const NEXT_TALK = {
+  contact: 'แนะนำตัว ถามรุ่นที่สนใจ งบ และช่วงที่อยากได้รถ',
+  td: 'ชวนมาทดลองขับ — เสนอวัน/เวลาให้เลือก',
+  quote: 'ส่งใบเสนอราคา + ค่างวดให้ดู',
+  fin: 'ชวนยื่นไฟแนนซ์ ขอเอกสาร',
+  book: 'ปิดการขาย ชวนวางเงินจอง',
+  deliver: 'นัดวันส่งมอบรถ',
+}
+export function callTalk(c, ctx) {
+  if (!c || !ctx) return null
+  const j = salesSteps(c, ctx)
+  const sig = salesSignals(c, ctx).signals
+  if (!j.steps.length) return null
+  return {
+    journey: j.steps.map(s => (s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → '),
+    next: j.next ? { label: j.next.label, talk: NEXT_TALK[j.next.key] || '' } : null,
+    signals: sig,
+  }
+}
+
 export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
 
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
 // onOpen(c) = เปิดข้อมูลลูกค้า (ปิดคิวก่อน)
-export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen } = {}) {
+export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null } = {}) {
   if (!queue?.length) return
   let i = 0, called = 0, closed = false
   const { el, close } = openModal({
@@ -55,6 +78,10 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       <div style="font-weight:800;font-size:1.15rem;overflow-wrap:anywhere">${escHtml(custName(c))}</div>
       ${why ? `<div style="margin-top:4px"><span class="badge badge-warning">${escHtml(why)}</span></div>` : ''}
       <div style="color:var(--text-muted);margin-top:6px;font-size:0.88rem">${[c.interestedModel ? '🚗 ' + escHtml(c.interestedModel) : '', c.lastContactAt ? 'ติดต่อล่าสุด ' + formatDate(c.lastContactAt) : 'ยังไม่เคยติดต่อ'].filter(Boolean).join(' · ')}</div>
+      ${(() => { let t = null; try { t = callTalk(c, ctx) } catch { t = null } return t ? `<div class="cq-talk" style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;border:1px solid var(--border);overflow-wrap:anywhere">
+        <div style="color:var(--text-muted)">🧭 ${escHtml(t.journey)}</div>
+        ${t.next ? `<div style="margin-top:4px;font-weight:700">💬 คุยเรื่อง: ${escHtml(t.next.talk || t.next.label)}</div>` : ''}
+        ${t.signals.length ? `<div style="margin-top:4px;color:var(--text-muted)">${t.signals.map(escHtml).join(' · ')}</div>` : ''}</div>` : '' })()}
       ${c.notes ? `<div style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere;max-height:4.5em;overflow:hidden">📝 ${escHtml(String(c.notes).slice(0, 160))}</div>` : ''}
       <a class="btn btn-primary" id="cq-call" href="tel:${escHtml(tel)}" style="display:flex;justify-content:center;width:100%;margin-top:14px;padding:14px;font-size:1.05rem">📞 โทร ${escHtml(c.phone)}</a>
       ${onOpen ? '<button type="button" class="btn btn-secondary btn-sm" id="cq-open" style="width:100%;margin-top:8px">👤 ดูข้อมูลลูกค้า</button>' : ''}

@@ -651,6 +651,7 @@ export default async function MyDayPage(container) {
         hasPending: c => data.followups.some(x => x.customerId === c.id && x.status === 'pending' && !x.deleted),
         onSaved: nf => { if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
         onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`),
+        ctx: { finApps, quotes, testDrives: data.testDrives || [], tradeIns },
       }))
     }
     const $$ = sel => container.querySelectorAll(sel)
