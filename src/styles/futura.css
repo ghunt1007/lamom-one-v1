@@ -288,3 +288,59 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 
 /* (v1.0.2302) การ์ดลูกค้ามือถือ: ปุ่มโทร/แก้ อยู่บรรทัดเดียวกับเบอร์ ไม่เหลือช่องว่างกลางการ์ด */
 @media (max-width: 1180px) { .cust-table .cc-contact { flex: 1 1 calc(100% - 140px) !important; } .cust-table .cc-act { align-self: center !important; } .cust-table .cc-name > div:first-child { font-size: 1rem; font-weight: 800; } }
+
+/* ══ (v1.0.2305) โครงแอปใหม่ — เมนูข้างกระจกเรืองแสง + แถบบนแบบแถบคำสั่ง ══════════════ */
+.sidebar {
+  background:
+    radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%),
+    radial-gradient(100% 34% at 100% 100%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+    color-mix(in srgb, var(--surface) 86%, var(--bg)) !important;
+  border-right: 1px solid var(--fx-line) !important;
+}
+.sidebar::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 60%, transparent), transparent 35%, transparent 70%, color-mix(in srgb, var(--accent) 45%, transparent)); }
+.sidebar-logo { gap: 12px; border-bottom-color: var(--fx-line) !important; }
+.sidebar-logo-icon { width: 36px; height: 36px; border-radius: 12px; font-size: 1rem;
+  box-shadow: 0 8px 22px -8px var(--primary-glow), inset 0 1px 0 rgba(255,255,255,.28) !important; }
+.sidebar-logo-text { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important; color: var(--text); font-weight: 800; letter-spacing: .04em; }
+.sidebar-find input { border-radius: 12px; background: var(--fx-glass); border-color: var(--fx-line); }
+.sidebar-find input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+.nav-group-label { font-size: .64rem; letter-spacing: .12em; color: color-mix(in srgb, var(--text-muted) 85%, var(--primary)); }
+.nav-group-toggle.has-active { color: var(--primary); }
+.nav-item { margin: 2px 10px; padding: 6px 10px; border: 1px solid transparent; color: var(--text-2, var(--text-3)); }
+.nav-item:not(.active):hover { background: color-mix(in srgb, var(--primary) 9%, transparent); border-color: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--text); }
+.nav-item.active { color: var(--text); font-weight: 700;
+  background: linear-gradient(95deg, color-mix(in srgb, var(--primary) 28%, transparent), color-mix(in srgb, var(--accent) 9%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--primary) 48%, transparent);
+  box-shadow: 0 10px 26px -16px var(--primary-glow), inset 0 1px 0 rgba(255,255,255,.07) !important; }
+.nav-item.active::before { display: none; }
+.nav-item .nav-icon { border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); border: 1px solid color-mix(in srgb, var(--text) 7%, transparent); }
+.nav-item.active .nav-icon { background: var(--grad-primary); border-color: transparent; box-shadow: 0 6px 16px -6px var(--primary-glow); }
+.sidebar.collapsed .nav-item { justify-content: center; padding: 5px; margin: 3px 10px; }
+.sidebar-footer { border-top-color: var(--fx-line) !important; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--primary) 7%, transparent)); }
+.sidebar-footer .user-mini, .sidebar-footer .lami-widget { border-radius: 12px; border: 1px solid transparent; }
+.sidebar-footer .user-mini:hover, .sidebar-footer .lami-widget:hover { background: var(--fx-glass); border-color: var(--fx-line); }
+.user-avatar-mini { background: var(--grad-primary) !important; color: #fff !important; box-shadow: 0 6px 16px -8px var(--primary-glow); }
+.sidebar-toggle { border-radius: 10px; border: 1px solid var(--fx-line); background: var(--fx-glass); }
+[data-mode="light"] .sidebar {
+  background:
+    radial-gradient(130% 42% at 0% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 62%),
+    radial-gradient(100% 34% at 100% 100%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%),
+    var(--surface) !important; }
+[data-mode="light"] .nav-item.active { color: var(--text); box-shadow: 0 10px 24px -18px var(--primary) !important; }
+
+/* แถบบน: กระจกเบลอ + ช่องค้นหาเป็นแถบคำสั่งกว้าง กลางจอ */
+.topbar { background: color-mix(in srgb, var(--surface) 72%, transparent) !important; border-bottom-color: transparent !important;
+  -webkit-backdrop-filter: saturate(160%) blur(16px); backdrop-filter: saturate(160%) blur(16px); }
+.topbar-breadcrumb .current { font-weight: 800; font-size: .9rem; }
+@media (min-width: 1100px) { .topbar-search { width: min(420px, 34vw); } }
+.topbar-search { border-radius: 999px; padding: 8px 14px; background: var(--fx-glass); border-color: var(--fx-line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 6px 20px -16px var(--primary-glow); }
+.topbar-search:hover { border-color: color-mix(in srgb, var(--primary) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.topbar-search-kbd { border-radius: 7px; padding: 2px 7px; background: color-mix(in srgb, var(--primary) 14%, transparent); border-color: color-mix(in srgb, var(--primary) 30%, transparent); color: var(--text-2, var(--text-3)); font-weight: 700; }
+.topbar-btn { border-radius: 12px; border: 1px solid transparent; }
+.topbar-btn:hover { background: var(--fx-glass); border-color: var(--fx-line); }
+#quick-lead-btn { border-radius: 999px; border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--text); }
+#quick-lead-btn:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+@media (prefers-reduced-motion: reduce) { .topbar { transition: none; } }
