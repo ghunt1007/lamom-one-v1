@@ -72,13 +72,13 @@ export default async function FinancialGoalsPage(container) {
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-          <div style="display:flex;gap:4px">
-            <button class="btn btn-xs ${periodFilter==='all'?'btn-primary':'btn-secondary'} pf-btn" data-p="all">ทั้งหมด</button>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button class="btn btn-xs ${periodFilter==='all'?'btn-primary':'btn-secondary'} pf-btn" data-p="all">ทุกช่วง</button>
             ${GOAL_PERIODS.map(p => `<button class="btn btn-xs ${periodFilter===p?'btn-primary':'btn-secondary'} pf-btn" data-p="${p}">${p}</button>`).join('')}
           </div>
-          <div style="display:flex;gap:4px">
-            ${Object.entries(GOAL_CATS).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-primary':'btn-secondary'} cf-btn" data-c="${k}" title="${v.label || k}">${v.icon}</button>`).join('')}
-            <button class="btn btn-xs ${catFilter==='all'?'btn-primary':'btn-secondary'} cf-btn" data-c="all">ทั้งหมด</button>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <button class="btn btn-xs ${catFilter==='all'?'btn-primary':'btn-secondary'} cf-btn" data-c="all">ทุกประเภท</button>
+            ${Object.entries(GOAL_CATS).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-primary':'btn-secondary'} cf-btn" data-c="${k}">${v.icon} ${v.label || k}</button>`).join('')}
           </div>
         </div>
 
@@ -113,12 +113,16 @@ export default async function FinancialGoalsPage(container) {
             </div>`
           }).join('')}
         </div>
+        ${!list.length ? (goals.length
+          ? `<div class="card empty-state" style="padding:32px 20px;text-align:center"><div class="empty-icon">🔎</div><div class="empty-title">ไม่มีเป้าหมายในตัวกรองนี้</div><div class="empty-desc">ลองเลือก "ทุกช่วง" หรือ "ทุกประเภท"</div></div>`
+          : `<div class="card empty-state" style="padding:36px 20px;text-align:center"><div class="empty-icon">🎯</div><div class="empty-title">ยังไม่มีเป้าหมายการเงิน</div><div class="empty-desc" style="margin:6px auto 14px;max-width:380px;line-height:1.6">ตั้งเป้ารายได้ กำไร หรือยอดขายรายเดือน/ไตรมาส แล้วอัปเดตตัวเลขจริงเพื่อดูว่าใกล้ถึงเป้าแค่ไหน</div><button class="btn btn-primary" id="add-goal-empty">+ ตั้งเป้าหมายแรก</button></div>`) : ''}
       </div>
     `
 
     container.querySelectorAll('.pf-btn').forEach(b => b.addEventListener('click', () => { periodFilter = b.dataset.p; renderPage() }))
     container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
     document.getElementById('add-goal-btn')?.addEventListener('click', openAddForm)
+    document.getElementById('add-goal-empty')?.addEventListener('click', openAddForm)
     container.querySelectorAll('.update-btn').forEach(b => b.addEventListener('click', () => {
       const g = goals.find(x => x.id === b.dataset.id); if (g) openUpdateForm(g)
     }))
