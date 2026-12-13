@@ -9,6 +9,9 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
+import { serviceCallQueue } from '../../utils/serviceCallQueue.js'
+import { openCallQueue } from '../../utils/callQueue.js'
+import { armAfterCall } from '../../utils/callLogger.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -73,6 +76,7 @@ export default async function ServiceReminderPage(container) {
           ${Object.entries(REMINDER_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-'+v.color:'btn-secondary'} tf-btn" data-t="${k}">${v.icon} ${v.label}</button>`).join('')}
         </div>
 
+        ${(() => { const n = serviceCallQueue(list, addDays(0)).length; return n >= 2 ? `<button type="button" class="btn btn-primary" id="sr-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${n} คน</button>` : '' })()}
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(r => {
             const rt = REMINDER_TYPES[r.type]
@@ -127,9 +131,8 @@ export default async function ServiceReminderPage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
-    container.querySelectorAll('.book-btn').forEach(b => b.addEventListener('click', () => {
-      const r = reminders.find(x => x.id === b.dataset.id)
-      if (r) openModal({
+    function openBook(r, onDone) {
+      openModal({
         title: '📅 จองคิว: ' + escHtml(r.customer),
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
@@ -146,11 +149,47 @@ export default async function ServiceReminderPage(container) {
             const apptId = r.apptId || await createDoc('service_appointments', { custName: r.customer || '', phone: r.phone || '', model: r.model || '', plate: r.plate || '', type: r.detail || 'เช็กระยะ', date: bookedDate, time: bookedTime, km: 0, note: 'จากรายการแจ้งเตือนเช็คระยะ', tech: '', status: 'scheduled', companyId: myEffectiveCompanyId() })
             await updateDocData('service_reminders', r.id, { booked: true, contacted: true, bookedDate, bookedTime, apptId })
             showToast(`📅 จองคิว ${formatDate(bookedDate)} ${bookedTime} แล้ว — ขึ้นในหน้านัดเข้าศูนย์ด้วย`, 'success')
+            onDone?.()
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
       })
-    }))
+    }
+    container.querySelectorAll('.book-btn').forEach(b => b.addEventListener('click', () => { const r = reminders.find(x => x.id === b.dataset.id); if (r) openBook(r) }))
+    // (v1.0.2227) 📞 โทรไล่ทีละคน — วางสายกลับมา เลือกผล: จองคิว / คุยแล้วยังไม่จอง / ไม่รับสาย แล้วขึ้นคนถัดไป
+    async function markContacted(r) {
+      const contactCount = (Number(r.contactCount) || 0) + 1
+      await updateDocData('service_reminders', r.id, { contacted: true, contactCount, lastContactAt: new Date().toISOString() })
+      r.contacted = true; r.contactCount = contactCount
+    }
+    function openSrResult(r, advance) {
+      const { el, close } = openModal({
+        title: '📞 ผลโทร: ' + escHtml(r.customer), size: 'sm',
+        body: `<div style="display:grid;gap:8px">
+          <button type="button" class="btn btn-success" data-k="book" style="padding:12px">📅 ลูกค้าโอเค → จองคิว</button>
+          <button type="button" class="btn btn-secondary" data-k="talk" style="padding:12px">💬 คุยแล้ว ยังไม่จอง</button>
+          <button type="button" class="btn btn-secondary" data-k="na" style="padding:12px">📵 ไม่รับสาย</button>
+        </div>`,
+        footer: '<button class="btn btn-secondary" id="srr-x">ยังไม่บันทึก</button>',
+      })
+      el.querySelector('#srr-x')?.addEventListener('click', close)
+      el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
+        const k = b.dataset.k
+        close()
+        if (k === 'book') return openBook(r, advance)
+        try {
+          if (k === 'talk') { await markContacted(r); showToast(`💬 บันทึกว่าคุยกับ ${r.customer} แล้ว`, 'success') }
+          else showToast(`📵 ${r.customer} ไม่รับสาย — ไว้โทรใหม่`, 'info')
+        } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+        advance()
+        if (k === 'talk') loadData()
+      }))
+    }
+    document.getElementById('sr-callq')?.addEventListener('click', () => {
+      openCallQueue(serviceCallQueue(list, addDays(0)), {
+        onCall: (e, advance) => { const r = reminders.find(x => x.id === e.c.id); if (r) armAfterCall(() => openSrResult(r, advance)) },
+      })
+    })
     document.getElementById('add-reminder-btn')?.addEventListener('click', () => {
       openModal({
         title: '➕ เพิ่มการแจ้งเตือนเช็คระยะ',
