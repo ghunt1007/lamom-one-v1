@@ -284,3 +284,4 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 /* ── (v1.0.2300) ตารางลูกค้าแบบ Sheet: สถานะ/ความสนใจเป็นป้ายสี ───── */
 .sg-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700; line-height: 1.5; white-space: nowrap;
   color: color-mix(in srgb, var(--c) 80%, var(--text)); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.sg-pill .sg-dot { margin-right: 2px; }
