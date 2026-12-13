@@ -19,6 +19,7 @@ import { escHtml } from '../../utils/escape.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
 import { callLink } from '../../utils/callLink.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { testDriveConversion } from '../../utils/testDriveConversion.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { quotesByCustomer } from '../../utils/customerSalesLines.js'
@@ -126,7 +127,15 @@ export default async function TestDrivePage(container) {
     const MAX = 8
     const list = conv.chase.length ? `<div style="margin-top:${head ? 10 : 0}px;font-weight:600;font-size:0.82rem">📞 ขับแล้วยังไม่จอง ${conv.chase.length} ราย (2–30 วันล่าสุด) — โทรตามก่อนลูกค้าเย็นลง</div>
       <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${conv.chase.slice(0, MAX).map(({ td, days }) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:0.8rem;min-width:0"><span style="min-width:0;overflow-wrap:anywhere"><b>${escHtml(td.customerName || 'ลูกค้า')}</b> · ${escHtml(td.model || '')} · ขับเมื่อ ${days} วันก่อน${td.staff ? ' · 👤 ' + escHtml(td.staff) : ''}</span>${callLink(td.phone, td.customerName, { cid: td.customerId || '' })}</div>`).join('')}${conv.chase.length > MAX ? `<div style="font-size:0.74rem;color:var(--text-muted)">…และอีก ${conv.chase.length - MAX} ราย</div>` : ''}</div>` : ''
-    return head || list ? `<div class="card" id="td-conv" style="padding:12px 14px;margin-bottom:14px">${head}${list}</div>` : ''
+    const nq = tdQueue().length
+    const qbtn = nq >= 2 ? `<button type="button" class="btn btn-primary btn-sm" id="td-callq" style="width:100%;margin-top:10px">📞 โทรไล่ทีละคน · ${nq} คน</button>` : ''
+    return head || list ? `<div class="card" id="td-conv" style="padding:12px 14px;margin-bottom:14px">${head}${list}${qbtn}</div>` : ''
+  }
+
+  // (v1.0.2221) ขับแล้วยังไม่จอง (ผูกลูกค้าแล้ว + มีเบอร์) → คิวโทร
+  function tdQueue() {
+    const seen = new Set()
+    return (conv?.chase || []).filter(({ td }) => td.customerId && String(td.phone || '').replace(/\D/g, '').length >= 9 && !seen.has(td.customerId) && seen.add(td.customerId))
   }
 
   function getStats() {
@@ -244,6 +253,13 @@ export default async function TestDrivePage(container) {
     `
 
     document.getElementById('new-td-btn')?.addEventListener('click', openNewForm)
+    document.getElementById('td-callq')?.addEventListener('click', () => {
+      const rows = tdQueue()
+      const pseudo = rows.map(({ td, days }) => ({ _pseudo: true, id: td.customerId, name: td.customerName || 'ลูกค้า', phone: td.phone, interestedModel: td.model || '', notes: `🚙 ทดลองขับเมื่อ ${days} วันก่อน${td.staff ? ' · ' + td.staff : ''}` }))
+      openCallQueue(buildCallQueue(rows.map(({ td }) => ({ cid: td.customerId, why: '🚙 ขับแล้วยังไม่จอง' })), pseudo), {
+        onOpen: c => navigate('/crm/customers?id=' + encodeURIComponent(c.id)),
+      })
+    })
     document.querySelectorAll('.fs-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
     // (v1.0.1921) ทดลองขับแล้วสนใจ → ทำใบเสนอราคาต่อทันที (ฟอร์มกรอกชื่อ/เบอร์/รุ่นให้ · ส่วนลดที่อนุมัติแล้วมีปุ่มใส่ให้)
     document.querySelectorAll('.td-quote-open').forEach(b => b.addEventListener('click', () => navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.q))))
