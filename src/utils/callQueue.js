@@ -48,7 +48,8 @@ export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ')
 
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
 // onOpen(c) = เปิดข้อมูลลูกค้า (ปิดคิวก่อน)
-export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null } = {}) {
+// (v1.0.2198) onCall(entry, advance) = หน้าที่มีฟอร์มบันทึกผลของตัวเอง (เช่น นัดติดตาม) จัดการเอง แล้วเรียก advance() เมื่อบันทึกผลแล้ว
+export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null } = {}) {
   if (!queue?.length) return
   let i = 0, called = 0, closed = false
   const { el, close } = openModal({
@@ -88,6 +89,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;text-align:center">วางสายแล้วกลับมาที่แอป → เลือกผลการโทร → ขึ้นคนถัดไปให้เอง</div>`
     body.querySelector('#cq-call').addEventListener('click', () => {
       let moved = false
+      if (onCall) { onCall(queue[i], () => { if (!moved) { moved = true; called++; next() } }); return }
       armCallLog(c, {
         hasPending: () => hasPending(c),
         onSaved: r => {
