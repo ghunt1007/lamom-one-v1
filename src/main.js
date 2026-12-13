@@ -221,7 +221,12 @@ initFocusGuard()
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+    // (v1.0.2324) ปิดเฉพาะหน้าต่างบนสุด ผ่านปุ่ม ✕ ของมันเอง (ให้หน้าที่รอคำตอบรู้ว่าถูกยกเลิก — เดิมลบทุกหน้าต่างทิ้งเฉยๆ
+    // กล่องยืนยัน/กล่องถามค่าเลยค้างรอคำตอบตลอด และหน้าต่างซ้อนถูกปิดหมดในครั้งเดียว)
+    const top = [...document.querySelectorAll('.modal-overlay')].pop()
+    if (!top) return
+    const x = top.querySelector('.modal-close-btn')
+    if (x) x.click(); else top.remove()
   }
 })
 
