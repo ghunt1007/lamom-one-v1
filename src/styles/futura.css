@@ -109,3 +109,20 @@
 .fx-page .dash-briefing { border-radius: 18px !important; background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 60%), var(--surface) !important;
   border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important; box-shadow: 0 16px 40px -24px var(--primary-glow); }
 @media (max-width: 640px) { .fx-page .dash-kpi { padding: 12px 12px 8px; border-radius: 14px; } .fx-page .dash-hero-grid { gap: 8px; } .fx-hero .dash-toolbar { margin-top: 12px; } }
+
+/* ── (v1.0.2270) ภาพรวมการขาย ───────────────────────────────────── */
+.fx-kgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 20px; }
+.fx-stat-btn { display: flex; flex-direction: column; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.fx-stat-btn:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--c) 60%, transparent); }
+.fx-stat-btn:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.fx-stat-v.fx-long { font-size: clamp(1.3rem, 1rem + 1vw, 1.9rem); white-space: nowrap; }
+.fx-kgrid > .fx-stat-btn:has(.fx-long) { grid-column: span 2; }
+.fx-h2 { margin: 6px 0 12px; font-size: 1.02rem; font-weight: 800; color: var(--text); }
+.fx-tile { transition: transform .18s ease, box-shadow .18s ease; }
+.fx-tile-i { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 1.4rem; margin-bottom: 10px;
+  background: color-mix(in srgb, var(--tone, var(--primary)) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--primary)) 30%, transparent); }
+@media (max-width: 640px) {
+  .fx-kgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .fx-kgrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-stat-btn, .fx-tile { transition: none; } .fx-stat-btn:hover { transform: none; } }
