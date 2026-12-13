@@ -8,6 +8,7 @@ import { touchCustomerContact } from './customerContact.js'
 import { offerNextFollowup } from './addFollowupModal.js'
 import { escHtml } from './escape.js'
 import { copyText } from './copyText.js'
+import { reasonChipsHtml, bindReasonChips } from './lostReason.js'
 import { getOrgInfo } from './print.js'
 
 export const CALL_OUTCOMES = [
@@ -84,6 +85,9 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
       </div>
       ${['lead', 'pp'].includes(c.stage) && !c.isLost ? `<div id="cl-temp" style="display:none;margin-top:10px;font-size:0.85rem"><div style="color:var(--text-muted);margin-bottom:4px">ความสนใจตอนนี้</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${CALL_TEMPS.map(([k, l]) => `<button type="button" class="btn btn-xs ${c.temperature === k ? 'btn-primary' : 'btn-secondary'} cl-t" data-t="${k}">${l}</button>`).join('')}</div></div>` : ''}
+      ${['lead', 'pp'].includes(c.stage) && !c.isLost ? `<div id="cl-lost" style="display:none;margin-top:10px;font-size:0.85rem">
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cl-lost-on"> ⬛ ปิดเป็นเสียดีลเลย (เลือกเหตุผล)</label>
+        <div id="cl-lost-chips" style="display:none;margin-top:6px">${reasonChipsHtml('cl-lost-chip')}</div></div>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" id="cl-msg" style="display:none;width:100%;margin-top:8px">💬 คัดลอกข้อความส่ง LINE ลูกค้า</button>
       <textarea class="input" id="cl-note" data-mic rows="2" style="margin-top:10px;width:100%;font-size:16px" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น นัดทดลองขับเสาร์นี้"></textarea>`,
     footer: `<button class="btn btn-secondary" id="cl-skip">ข้าม</button><button class="btn btn-primary" id="cl-save" disabled>💾 บันทึก</button>`,
@@ -94,7 +98,11 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
     el.querySelector('#cl-save').disabled = false
     const mb = el.querySelector('#cl-msg'); if (mb) mb.style.display = afterCallMessage(choice, c) ? '' : 'none'
     const tb = el.querySelector('#cl-temp'); if (tb) tb.style.display = choice === 'interested' || choice === 'thinking' ? '' : 'none'
+    const lb = el.querySelector('#cl-lost'); if (lb) lb.style.display = choice === 'notinterested' ? '' : 'none'
   }))
+  // (v1.0.2223) ไม่สนใจ → ติ๊กปิดเป็นเสียดีลพร้อมเหตุผลในขั้นเดียว (เหตุผลเข้าช่องรายละเอียด)
+  el.querySelector('#cl-lost-on')?.addEventListener('change', e => { el.querySelector('#cl-lost-chips').style.display = e.target.checked ? '' : 'none' })
+  if (el.querySelector('#cl-lost')) bindReasonChips(el, 'cl-lost-chip', el.querySelector('#cl-note'))
   // (v1.0.2222) คุยแล้ว → แตะปรับความสนใจ Hot/Warm/Cold ไปพร้อมกัน (ไม่แตะ = คงเดิม)
   let temp = c.temperature || ''
   el.querySelectorAll('.cl-t').forEach(b => b.addEventListener('click', () => {
@@ -111,12 +119,16 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
   el.querySelector('#cl-skip').addEventListener('click', close)
   el.querySelector('#cl-save').addEventListener('click', async () => {
     if (!choice) return
-    const t = callLogText(choice, el.querySelector('#cl-note').value)
+    const t = callLogText(choice, String(el.querySelector('#cl-note').value || '').trim().replace(/\s*[-–—:]$/, ''))
     const me = getState('user') || {}
     el.querySelector('#cl-save').disabled = true
     try {
       await createDoc('comm_logs', { customerId: c.id, type: 'call', note: t.log, createdBy: me.displayName || me.email || me.uid || '', companyId: c.companyId ?? myEffectiveCompanyId() })
       if (t.contacted) { await touchCustomerContact(c.id); c.lastContactAt = new Date().toISOString() }
+      if (choice === 'notinterested' && el.querySelector('#cl-lost-on')?.checked) {
+        const reason = String(el.querySelector('#cl-note').value || '').trim().replace(/\s*[-–—:]$/, '').trim() || 'ไม่สนใจ (โทรคุยแล้ว)'
+        try { await updateDocData('customers', c.id, { isLost: true, lostReason: reason, lostAt: new Date().toISOString() }); c.isLost = true; c.lostReason = reason } catch { /* ผลโทรบันทึกแล้ว */ }
+      }
       if (temp && temp !== (c.temperature || '') && (choice === 'interested' || choice === 'thinking')) { try { await updateDocData('customers', c.id, { temperature: temp }); c.temperature = temp } catch { /* ผลโทรบันทึกแล้ว */ } }
       close(); showToast('✅ บันทึกผลการโทรแล้ว', 'success')
       onSaved?.(t)
