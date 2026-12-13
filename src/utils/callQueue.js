@@ -1,7 +1,7 @@
 // (v1.0.2193) 📞 โทรไล่ทีละคน — รวมทุกคนที่มีปุ่มโทรในหน้า "งานวันนี้" เป็นคิวเดียว
 // แตะ 📞 โทร → คุยเสร็จกลับมาแอป บันทึกผล (callLogger) → คิวเลื่อนไปคนถัดไปเอง ไม่ต้องเลื่อนหาเองทีละหมวด
 import { openModal } from './modal.js'
-import { armCallLog } from './callLogger.js'
+import { armCallLog, afterCallMessage } from './callLogger.js'
 import { escHtml } from './escape.js'
 import { formatDate } from './format.js'
 import { salesSteps, salesSignals } from './salesBoost.js'
@@ -53,6 +53,16 @@ export function lastContactLine(logs, fmt = {}) {
   const icon = l.type === 'line' ? '💬' : l.type === 'call' ? '📞' : '🗒️'
   const when = ts(l.createdAt) && fmt.dmy ? ` · ${fmt.dmy(l.createdAt)}${fmt.hm ? ' ' + fmt.hm(l.createdAt) : ''}` : ''
   return `🕘 ครั้งก่อน ${icon} ${String(l.note).trim().slice(0, 120)}${when}${l.createdBy && !/@/.test(l.createdBy) ? ` (${l.createdBy})` : ''}`
+}
+// (v1.0.2204) โทรไม่ติดกี่ครั้งติดกัน (นับจากล่าสุด หยุดเมื่อเจอการติดต่อแบบอื่น)
+export function noAnswerStreak(logs) {
+  const ts = v => { const t = v?.toDate ? v.toDate().getTime() : Date.parse(v); return Number.isFinite(t) ? t : 0 }
+  let n = 0
+  for (const l of (logs || []).filter(x => x && !x.deleted).sort((a, b) => ts(b.createdAt) - ts(a.createdAt))) {
+    if (l.type === 'call' && /^ไม่รับสาย|โทรไม่ติด/.test(String(l.note || ''))) n++
+    else break
+  }
+  return n
 }
 const lastCache = new Map()
 async function loadLast(cid) {
@@ -111,7 +121,24 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
     { const at = i, box = body.querySelector('.cq-last'), cid = c.customerId || c.id
       if (!/^bk_|^booking/.test(String(cid))) loadLast(cid).then(rows => {
         if (closed || at !== i || !box.isConnected) return
-        import('./format.js').then(({ dmy, hm }) => { box.textContent = lastContactLine(rows, { dmy, hm }) }).catch(() => {})
+        import('./format.js').then(({ dmy, hm }) => {
+          box.textContent = lastContactLine(rows, { dmy, hm })
+          const na = noAnswerStreak(rows)
+          if (na >= 2) {
+            const w = document.createElement('div')
+            w.className = 'cq-na'
+            w.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--warning-dim, rgba(245,165,36,.12));color:var(--text);font-size:0.82rem'
+            w.innerHTML = `📵 ไม่รับสาย ${na} ครั้งติดกัน — ลองทัก LINE/SMS ก่อน แล้วค่อยโทร <button type="button" class="btn btn-secondary btn-xs cq-na-copy" style="margin-top:6px">💬 คัดลอกข้อความ</button>`
+            w.querySelector('.cq-na-copy').addEventListener('click', async () => {
+              const [{ copyText }, { getState }, { getOrgInfo }] = await Promise.all([import('./copyText.js'), import('../core/store.js'), import('./print.js')])
+              const me = getState('user') || {}
+              const seller = /@/.test(me.displayName || '') ? '' : String(me.displayName || '').trim().split(/\s+/)[0]
+              let shop = ''; try { shop = getOrgInfo().name || '' } catch { shop = '' }
+              copyText(afterCallMessage('noanswer', c, { seller, shop }), '📋 คัดลอกแล้ว — วางใน LINE/SMS ส่งลูกค้าได้เลย')
+            })
+            box.after(w)
+          }
+        }).catch(() => {})
       }).catch(() => {}) }
     body.querySelector('#cq-call').addEventListener('click', () => {
       lastCache.delete(c.customerId || c.id)

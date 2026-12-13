@@ -51,3 +51,13 @@ describe('lastContactLine (v1.0.2202)', () => {
     expect(lastContactLine([])).toBe('')
   })
 })
+
+import { noAnswerStreak } from './callQueue.js'
+describe('noAnswerStreak (v1.0.2204)', () => {
+  it('counts consecutive no-answer calls from the newest', () => {
+    const L = (note, day, type = 'call') => ({ type, note, createdAt: `2026-12-${day}T03:00:00Z` })
+    expect(noAnswerStreak([L('ไม่รับสาย', '03'), L('ไม่รับสาย', '05'), L('คุยแล้ว สนใจ', '01'), L('ไม่รับสาย', '04')])).toBe(3)
+    expect(noAnswerStreak([L('ไม่รับสาย', '03'), L('ส่งรูป', '05', 'line')])).toBe(0)
+    expect(noAnswerStreak([])).toBe(0)
+  })
+})
