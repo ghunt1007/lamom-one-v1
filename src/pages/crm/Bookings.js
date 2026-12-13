@@ -1551,13 +1551,14 @@ export default async function BookingsPage(container) {
   function openDetail(b) {
     if (!b) return
     const isCash = b.finStatus === 'ซื้อสด'
-    const sec = (t) => '<div style="font-weight:700;font-size:0.74rem;color:var(--primary);margin:10px 0 4px">' + t + '</div>'
+    // (v1.0.2310) หัวข้อส่วน: ไอคอนในชิปเรืองแสง (อีโมจิตัวแรก) + ตัวหนา
+    const sec = (t) => { const m = String(t).match(/^(\S+)\s(.*)$/); return '<div class="bk-sec" style="font-weight:700;font-size:0.74rem;color:var(--primary);margin:10px 0 4px">' + (m ? '<span class="fx-chip fx-chip-sm">' + m[1] + '</span>' + m[2] : t) + '</div>' }
     openModal({
       title: '📝 ใบจอง ' + escHtml(b.bookingNo), size: 'lg',
-      body: '<div style="font-size:0.82rem">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
-          statusBadge(b.status) +
-          '<span style="font-size:1.25rem;font-weight:800;color:var(--accent)">' + formatCurrency(b.price) + '</span>' +
+      body: '<div class="bk-doc" style="font-size:0.82rem">' +
+        '<div class="bk-doc-hero" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+          '<div style="min-width:0"><div class="bk-doc-name">' + escHtml(b.custName || '-') + '</div><div class="bk-doc-car">' + escHtml(carLabel(detectBrand(b.brand, b.model) || b.brand, b.model, b.variant) || '-') + (b.colorOut ? ' · ' + escHtml(b.colorOut) : '') + '</div><div style="margin-top:6px">' + statusBadge(b.status) + '</div></div>' +
+          '<div class="bk-doc-price"><span>ราคารถ</span><b>' + formatCurrency(b.price) + '</b></div>' +
         '</div>' +
         stageStripHtml(b) +
         ((n) => n ? '<div style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.8rem;line-height:1.5;background:color-mix(in srgb, var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ') 12%, transparent);--tone:var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ')">🧭 <b>ขั้นต่อไป:</b> ' + escHtml(n.text) + ((a) => a && (a.key !== 'finance' || !isCash) ? '<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-next-act" data-act="' + a.key + '">' + escHtml(a.label) + '</button></div>' : '')(bookingNextAction(b, todayBangkok())) + '</div>' : '')(bookingNextStep(b, todayBangkok())) +
