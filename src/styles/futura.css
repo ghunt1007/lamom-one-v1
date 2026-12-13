@@ -243,3 +243,6 @@
 .fx-hero .ch-tabs { margin: 14px 0 0; background: var(--fx-glass); border-color: var(--fx-line); }
 .fx-hero .ch-tabs button.on { background: var(--grad-primary); color: #fff; box-shadow: 0 6px 18px -8px var(--primary-glow); }
 .fx-hero .ch-status:not(:empty) { margin-top: 10px; }
+
+/* (v1.0.2296) หน้าเลื่อนขึ้น (.animate-slide) ก็เล่นแค่ตอนเปิดหน้า ไม่เล่นซ้ำเมื่อข้อมูลอัปเดตแล้ววาดใหม่ */
+:root[data-fx-settled] .page-content.animate-slide { animation: none; }
