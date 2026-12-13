@@ -210,6 +210,16 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
   $('ql-contact').addEventListener('input', () => {
     const dup = existing && findDuplicate(splitContact($('ql-contact').value), existing)
     $('ql-dup').textContent = dup ? `⚠️ เบอร์/LINE นี้มีในระบบแล้ว: ${[dup.firstName, dup.lastName].filter(Boolean).join(' ')}${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''}` : ''
+    // (v1.0.2240) ลูกค้าเดิมโทรมา/ทักมา → จดผลคุยกับลูกค้าคนเดิมได้เลย ไม่ต้องสร้างซ้ำ
+    let act = el.querySelector('#ql-dup-act')
+    if (!dup) { act?.remove(); return }
+    if (!act) { act = document.createElement('div'); act.id = 'ql-dup-act'; act.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px'; $('ql-dup').after(act) }
+    act.innerHTML = '<button type="button" class="btn btn-success btn-sm" id="ql-dup-log">📞 ลูกค้าเดิมติดต่อมา → จดผลคุย</button><button type="button" class="btn btn-secondary btn-sm" id="ql-dup-open">👤 เปิดข้อมูลลูกค้า</button>'
+    act.querySelector('#ql-dup-log').addEventListener('click', async () => {
+      close()
+      try { const m = await import('./callLogger.js'); m.armCallLog(dup); m.askCallResultNow() } catch { showToast('เปิดฟอร์มจดผลไม่ได้', 'error') }
+    })
+    act.querySelector('#ql-dup-open').addEventListener('click', () => { close(); import('../core/router.js').then(r => r.navigate('/crm/customers?id=' + encodeURIComponent(dup.id))).catch(() => {}) })
   })
 
   // 🎤 พูดข้อมูลลูกค้า (Chrome/Android รองรับภาษาไทย) — พูดจบแล้วกรอกให้ทันที; เครื่องที่ไม่รองรับซ่อนปุ่ม
