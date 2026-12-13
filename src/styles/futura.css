@@ -197,3 +197,16 @@
 @keyframes fx-bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 .empty-state .empty-title { font-size: 1.15rem; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .empty-state .empty-icon, .empty-state .empty-state-icon { animation: none; } }
+
+/* ── (v1.0.2282) แถบบน: เส้นไล่สีเรืองแสงใต้แถบ (เหมือนขอบกระจก) ───── */
+.topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 70%, transparent) 30%, color-mix(in srgb, var(--accent) 70%, transparent) 70%, transparent); opacity: .7; }
+
+/* ── (v1.0.2282) การ์ดลูกค้า (จอ ≤1180 / มือถือ): กระจก + แถบซ้ายเรืองแสงตามความสนใจ Hot/Warm/Cold ───── */
+@media (max-width: 1180px) {
+  .cust-table tr.cust-row { --t: var(--fx-line); position: relative; background: var(--fx-glass); border-color: var(--fx-line); border-radius: 16px;
+    box-shadow: inset 3px 0 0 var(--t), 0 10px 26px -20px var(--t); }
+  .cust-table tr.cust-row[data-temp="hot"] { --t: var(--danger); }
+  .cust-table tr.cust-row[data-temp="warm"] { --t: var(--warning); }
+  .cust-table tr.cust-row[data-temp="cold"] { --t: var(--accent); }
+}

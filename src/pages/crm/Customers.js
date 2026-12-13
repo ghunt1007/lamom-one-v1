@@ -414,7 +414,7 @@ export default async function CustomersPage(container) {
       const st = STAGE[c.stage] || { label: c.stage || 'ไม่ระบุ', badge: 'secondary' }
       const urgency = URGENCY[quickUrgency(c)]
       return `
-      <tr class="cust-row ${c.isLost ? 'is-lost' : ''}" data-id="${c.id}">
+      <tr class="cust-row ${c.isLost ? 'is-lost' : ''}" data-id="${c.id}"${TEMP[c.temperature] && !c.isLost ? ` data-temp="${c.temperature}"` : ''}>
         <td class="cc-name">
           <div style="display:flex;align-items:center;gap:10px">
             <div class="avatar avatar-md cust-row-avatar" style="background:${avatarColor(c)};color:#fff">${escHtml(initials(c.firstName, c.lastName))}</div>
