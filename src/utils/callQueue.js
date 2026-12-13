@@ -162,7 +162,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       ${onOpen ? '<button type="button" class="btn btn-secondary btn-sm" id="cq-open" style="width:100%;margin-top:8px">👤 ดูข้อมูลลูกค้า</button>' : ''}
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;text-align:center">วางสายแล้วกลับมาที่แอป → เลือกผลการโทร → ขึ้นคนถัดไปให้เอง</div>`
     { const at = i, box = body.querySelector('.cq-last'), cid = c.customerId || c.id
-      if (!/^bk_|^booking/.test(String(cid))) loadLast(cid).then(rows => {
+      if (!c._noLog && !/^bk_|^booking/.test(String(cid))) loadLast(cid).then(rows => {
         if (closed || at !== i || !box.isConnected) return
         import('./format.js').then(({ dmy, hm }) => {
           // (v1.0.2211) ช่วงเวลาที่ลูกค้าคนนี้เคยรับสาย (callTimes.customerCallHint เดียวกับหน้าลูกค้า)
