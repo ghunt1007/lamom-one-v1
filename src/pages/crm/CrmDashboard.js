@@ -1,6 +1,6 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
-import { formatCurrency, toDate, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, toDate, todayBangkok } from '../../utils/format.js'
 import { crmSalesAlerts } from '../../utils/crmSalesAlerts.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -28,11 +28,13 @@ export default async function CrmDashboard(container) {
   seedDemoData()
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <!-- (v1.0.2270) หน้าตาใหม่: hero + ตัวเลขใหญ่อยู่ในกรอบเดียว (สไตล์ใน futura.css) -->
+      <section class="fx-hero">
       <div class="page-header">
-        <div>
-          <div class="page-title">👥 ภาพรวมการขาย</div>
-          <div class="page-subtitle">บริหารการขายครบวงจร</div>
+        <div class="fx-hero-text">
+          <div class="fx-kicker"><span class="page-title">👥 ภาพรวมการขาย</span><span class="fx-date">${formatDate(todayBangkok())}</span></div>
+          <h1 class="fx-hero-greet">ลูกค้า ดีล และยอดขาย <em style="white-space:nowrap">ในจอเดียว</em></h1>
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary btn-sm" data-nav="/crm/programs">🎯 โปร ดอกเบี้ย & เงินพิเศษ</button>
@@ -41,9 +43,10 @@ export default async function CrmDashboard(container) {
       </div>
 
       <!-- KPI skeleton -->
-      <div class="kpi-grid" id="crm-kpis" style="margin-bottom:20px">
-        ${[...Array(5)].map(() => `<div class="skeleton" style="height:88px;border-radius:var(--radius-lg)"></div>`).join('')}
+      <div class="fx-kgrid" id="crm-kpis">
+        ${[...Array(5)].map(() => `<div class="skeleton" style="height:96px;border-radius:18px"></div>`).join('')}
       </div>
+      </section>
 
       <!-- Alerts: สแกนจากข้อมูลจริง (ลูกค้า/ใบจอง) — ดูรูปแบบเดียวกับ Intelligence Center ใน Dashboard.js -->
       <div id="crm-alerts" style="display:flex;flex-direction:column;gap:7px;margin-bottom:20px">
@@ -52,11 +55,11 @@ export default async function CrmDashboard(container) {
       </div>
 
       <!-- Quick links -->
-      <div class="crm-quick" style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">เมนูหลัก CRM</div>
+      <h2 class="crm-quick fx-h2">🧭 เมนูหลักงานขาย</h2>
       <div class="crm-quick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px">
         ${QUICK_LINKS.map(q => `
-          <div class="card card-lift" data-nav="${q.path}" style="padding:15px 16px;cursor:pointer;--tone:var(--${q.color})">
-            <div style="font-size:1.6rem;margin-bottom:6px">${q.icon}</div>
+          <div class="card card-lift fx-tile" data-nav="${q.path}" style="padding:15px 16px;cursor:pointer;--tone:var(--${q.color})">
+            <div class="fx-tile-i">${q.icon}</div>
             <div style="font-weight:700;font-size:0.86rem">${q.label}</div>
             <div style="font-size:0.71rem;color:var(--text-muted)">${q.sub}</div>
           </div>
@@ -107,7 +110,7 @@ export default async function CrmDashboard(container) {
   if (kpiEl) kpiEl.innerHTML = `
     ${kCard('👥', 'ลูกค้าทั้งหมด', customers.length, 'primary', '/crm/customers')}
     ${kCard('🔥', 'ลูกค้า Hot', hot, 'danger', '/crm/customers')}
-    ${kCard('🧲', 'Lead/Prospect Active', activePipeline, 'accent', '/crm/customers')}
+    ${kCard('🧲', 'Lead ที่กำลังคุย', activePipeline, 'accent', '/crm/customers')}
     ${kCard('📝', 'ใบจอง', sales.length, 'warning', '/crm/bookings')}
     ${kCard('💰', 'ยอดขายรวม', formatCurrency(bookingValue), 'success', '/crm/bookings')}
   `
@@ -150,13 +153,9 @@ function renderAlerts(customers, sales, salesAlerts = []) {
 function kCard(icon, label, value, color, nav) {
   // (v1.0.1297) ยอดเงิน ฿1,700,000 (10 ตัว) ใหญ่ 1.6rem ล้นการ์ดที่จอ 768px — ย่อเมื่อยาวเกิน 7 ตัว และให้ตัวเลขขึ้นบรรทัดใหม่ใต้ไอคอนเมื่อไม่พอ (ไม่ตัดตัวเลข)
   const isLong = typeof value === 'string' && value.length > 7
-  return `
-    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;--tone:var(--${color})">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;margin-bottom:6px;min-width:0;overflow-x:visible">
-        <span style="font-size:1.3rem;flex-shrink:0">${icon}</span>
-        <span style="font-size:${isLong ? '1.1rem' : '1.6rem'};font-weight:800;color:var(--${color});white-space:nowrap">${value}</span>
-      </div>
-      <div style="font-size:0.78rem;color:var(--text-muted)">${label}</div>
-    </div>
-  `
+  // (v1.0.2270) การ์ดกระจกตัวเลขใหญ่ (futura.css) — กดได้ทั้งใบ
+  return `<button type="button" class="fx-stat fx-stat-btn" data-nav="${nav}" style="--c:var(--${color})">
+      <span class="fx-stat-l"><span class="fx-stat-i" aria-hidden="true">${icon}</span>${label}</span>
+      <span class="fx-stat-v${isLong ? ' fx-long' : ''}">${value}</span>
+    </button>`
 }
