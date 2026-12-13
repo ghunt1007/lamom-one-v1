@@ -921,6 +921,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.warrantyAnswer(await loadWarranties().catch(() => []), { today, range: spec.range })
   } else if (spec.kind === 'reminder') {
     res = oq.reminderAnswer(await listDocs('service_reminders', [], 'dueDate', 'asc', 500).catch(() => []), { today, range: spec.range })
+    // (v1.0.2231) มีรถต้องเตือน → ปุ่มเปิดคิวโทรนัดเช็คระยะทีละคน
+    if (res?.n >= 2) res.go = { path: '/service/reminders?callq=1', label: '📞 โทรนัดทีละคน' }
   } else if (spec.kind === 'overdue') {
     const [{ buildWorkItems, KINDS }, { followupWindowFilters }] = await Promise.all([import('./workCalendar.js'), import('./customerFollowups.js')])
     const g = (col, filters, sort) => listDocs(col, filters, sort, 'desc', 1000).catch(() => [])
