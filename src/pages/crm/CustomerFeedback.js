@@ -167,7 +167,7 @@ export default async function CustomerFeedbackPage(container) {
             </div>
           </div>`
         }).join('')}
-        ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">💬</div><div>ไม่พบ Feedback</div></div>` : ''}
+        ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">💬</div><div class="empty-title">ไม่พบ Feedback</div></div>` : ''}
       </div>
     </div>`
   }

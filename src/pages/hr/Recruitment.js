@@ -159,7 +159,7 @@ export default async function RecruitmentPage(container) {
             </div>
           </div>`
         }).join('')}
-        ${!filtered.length ? `<div class="empty-state"><div class="empty-state-icon">📋</div><div>ไม่พบตำแหน่งงาน</div></div>` : ''}
+        ${!filtered.length ? `<div class="empty-state"><div class="empty-state-icon">📋</div><div class="empty-title">ไม่พบตำแหน่งงาน</div></div>` : ''}
       </div>
     `
   }

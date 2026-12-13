@@ -139,7 +139,7 @@ export default async function ReferralProgramPage(container) {
                   ` : ''}
                 </div>`
               }).join('')}
-              ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">🤝</div><div>ไม่พบรายการ</div></div>' : ''}
+              ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">🤝</div><div class="empty-title">ไม่พบรายการ</div></div>' : ''}
             </div>
           </div>
 

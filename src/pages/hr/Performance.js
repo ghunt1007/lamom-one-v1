@@ -148,7 +148,7 @@ export default async function PerformancePage(container) {
               </div>
             </div>`
           }).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📊</div><div>ไม่พบข้อมูลการประเมิน</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📊</div><div class="empty-title">ไม่พบข้อมูลการประเมิน</div></div>` : ''}
         </div>
 
         <!-- Summary table -->

@@ -310,7 +310,7 @@ export default async function WarrantyManagementPage(container) {
             </div>
           </div>`
         }).join('')}
-        ${!exp.length ? `<div class="empty-state"><div class="empty-state-icon">✅</div><div>ไม่มีรับประกันที่ใกล้หมดอายุ</div></div>` : ''}
+        ${!exp.length ? `<div class="empty-state"><div class="empty-state-icon">✅</div><div class="empty-title">ไม่มีรับประกันที่ใกล้หมดอายุ</div></div>` : ''}
       </div>
     `
   }

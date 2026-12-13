@@ -114,7 +114,7 @@ export default async function FinanceTrackerPage(container) {
 
   function renderPage() {
     if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-state-icon">⏳</div><div>กำลังโหลด...</div></div></div>`
+      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-state-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
     const list = filtered()
@@ -158,7 +158,7 @@ export default async function FinanceTrackerPage(container) {
 
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(a => renderAppCard(a)).join('')}
-          ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">🏦</div><div>ไม่พบรายการ</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">🏦</div><div class="empty-title">ไม่พบรายการ</div></div>` : ''}
         </div>
       </div>
     `

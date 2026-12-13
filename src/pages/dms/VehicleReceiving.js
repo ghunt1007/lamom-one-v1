@@ -83,7 +83,7 @@ export default async function VehicleReceivingPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:12px">
           ${list.map(v => renderVehicleCard(v)).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📦</div><div>ไม่พบรายการ</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📦</div><div class="empty-title">ไม่พบรายการ</div></div>` : ''}
         </div>
       </div>
     `

@@ -143,7 +143,7 @@ export default async function InsuranceRenewalPage(container) {
               </div>
             </div>`
           }).join('')}
-          ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">🛡</div><div>ไม่พบกรมธรรม์</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">🛡</div><div class="empty-title">ไม่พบกรมธรรม์</div></div>` : ''}
         </div>
       </div>
     `

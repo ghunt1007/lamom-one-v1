@@ -114,7 +114,7 @@ export default async function VehicleTransferPage(container) {
               </div>
             </div>`
           }).join('')}
-          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">🚛</div><div>ไม่พบรายการโอน</div></div>' : ''}
+          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">🚛</div><div class="empty-title">ไม่พบรายการโอน</div></div>' : ''}
         </div>
       </div>
     `

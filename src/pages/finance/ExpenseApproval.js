@@ -141,7 +141,7 @@ export default async function ExpenseApprovalPage(container) {
               ) : `<button class="btn btn-xs btn-secondary view-btn" data-id="${e.id}" style="margin-top:8px">ดูรายละเอียด</button>`}
             </div>`
           }).join('')}
-          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">💸</div><div>ไม่พบรายการ</div></div>' : ''}
+          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">💸</div><div class="empty-title">ไม่พบรายการ</div></div>' : ''}
         </div>
       </div>
     `
