@@ -72,7 +72,8 @@ export default async function SocialChannelsPage(container) {
   const postDraft = { message: '', imageUrl: '', link: '', pages: new Set(), toIg: false }
 
   container.innerHTML = `
-    <div class="page-content ch-page">
+    <div class="page-content ch-page fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header ch-head">
         <div><h1 class="page-title">🔗 ช่องทางโซเชียล</h1>
           <p class="page-subtitle">แชตลูกค้าจากทุกช่องทางในที่เดียว · โพสต์ลงเพจ · ดูและคุมงบโฆษณา · บัญชีของทีม โชว์รูม และเซลส์</p></div>
@@ -80,6 +81,7 @@ export default async function SocialChannelsPage(container) {
       </div>
       <div class="ch-status" id="ch-status"></div>
       <div class="ch-tabs" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button type="button" data-tab="${k}">${v}</button>`).join('')}</div>
+      </section>
       <div id="ch-body"></div>
     </div>`
   const $ = s => container.querySelector(s)
