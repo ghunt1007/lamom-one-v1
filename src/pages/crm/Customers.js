@@ -53,6 +53,7 @@ import { touchCustomerContact, logLineSent } from '../../utils/customerContact.j
 import { pushRecentCustomer } from '../../utils/recentCustomers.js'
 import { armCallLog } from '../../utils/callLogger.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
+import { callStats } from '../../utils/callStats.js'
 import { openTestDriveForm, loadUpcomingTestDrive, loadTestDrivesFor, mentionsTestDrive } from '../../utils/testDriveForm.js'
 import { moveFollowupsOnReassign } from '../../utils/leadAssign.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -1031,6 +1032,7 @@ export default async function CustomersPage(container) {
         </div>
         <div style="font-size:0.82rem;color:var(--text-2);line-height:1.5">${escHtml(rec.recommendation)}</div>
         ${callHint ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:6px;overflow-wrap:anywhere">${escHtml(callHint)}</div>` : ''}
+        ${(st => st.total ? `<div class="wk-callstat" style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;overflow-wrap:anywhere">📞 โทรแล้ว ${st.total} ครั้ง · คุยได้ ${st.talked}${st.noAnswer ? ` · ไม่รับ ${st.noAnswer}` : ''}${st.interested ? ` · สนใจ ${st.interested}` : ''}</div>` : '')(callStats(commLogs))}
       </div>
       <div id="wk-ai-analysis"></div>
       <details id="wk-ai-reply" style="margin-top:8px">
