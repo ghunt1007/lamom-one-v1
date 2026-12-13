@@ -205,7 +205,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       armCallLog(c, {
         hasPending: () => hasPending(c),
         onSaved: r => {
-          onSaved?.(r)
+          onSaved?.(r, c)
           // callLogger เรียก onSaved 2 ครั้ง: ผลโทร (มี .log) แล้วนัดถัดไป — เลื่อนคิวครั้งเดียวตอนบันทึกผล
           if (r?.log !== undefined && !moved) { moved = true; called++; results.push({ name: custName(c), log: r.log }); next() }
         },
