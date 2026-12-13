@@ -915,7 +915,10 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'walkin') {
     res = oq.walkinAnswer((await listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => [])).filter(w => mine(w.staff, w)), { today, day: spec.day })
   } else if (spec.kind === 'insurance') {
-    res = oq.insuranceAnswer(await listDocs('insurance_renewals', [], 'expiryDate', 'asc', 500).catch(() => []), { today, range: spec.range })
+    const ins = await listDocs('insurance_renewals', [], 'expiryDate', 'asc', 500).catch(() => [])
+    res = oq.insuranceAnswer(ins, { today, range: spec.range })
+    // (v1.0.2233) มีคนต้องโทรตามต่อประกัน → ปุ่มเปิดหน้าต่อประกัน + คิวโทร
+    try { const { insCallQueue } = await import('./insuranceRenewal.js'); if (insCallQueue(ins, today).length >= 2) res.go = { path: '/insurance/renewal?callq=1', label: '📞 โทรตามต่อประกันทีละคน' } } catch { /* ไม่มีปุ่มก็ได้ */ }
   } else if (spec.kind === 'warranty') {
     const { loadWarranties } = await import('../pages/service/WarrantyManagement.js')
     res = oq.warrantyAnswer(await loadWarranties().catch(() => []), { today, range: spec.range })
