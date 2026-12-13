@@ -14,11 +14,11 @@ import { numVal } from '../../utils/numInput.js'
 const DEAL_STAGES = ['เจรจา', 'เสนอราคา', 'รอตัดสินใจ', 'รอไฟแนนซ์', 'ปิดการขาย']
 
 const TIPS = [
-  'ตอบ objection "ราคาสูง" ด้วยการเปรียบ TCO 5 ปี — ลูกค้ามักประหลาดใจ',
-  'ถามคำถามปลายเปิด: "หากทุกอย่างโอเค คุณจะตัดสินใจได้เมื่อไหร่?" — ระบุ timeline',
-  'ดีลที่ค้างนาน >14 วัน ควร escalate ให้ผู้จัดการช่วย',
-  'ลูกค้า Fleet ต้องการ ROI Report — เตรียมตัวเลขประหยัดน้ำมันเทียบ EV',
-  'Follow-up ภายใน 24 ชม. หลัง Test Drive เพิ่ม conversion 40%',
+  'ลูกค้าบอก "ราคาสูง" → เทียบค่าใช้จ่ายรวม 5 ปี (ค่าไฟ/น้ำมัน + ค่าบำรุงรักษา) ให้ดู',
+  'ถามคำถามปลายเปิด: "หากทุกอย่างโอเค คุณจะตัดสินใจได้เมื่อไหร่?" — จะได้รู้กรอบเวลาของลูกค้า',
+  'ดีลที่ค้างนานเกิน 14 วัน ควรขอให้ผู้จัดการช่วยดู',
+  'ลูกค้าองค์กร/ฟลีต อยากเห็นความคุ้มค่า — เตรียมตัวเลขค่าน้ำมันเทียบค่าไฟ EV',
+  'โทรติดตามภายใน 24 ชม. หลังลองขับ ตอนที่ลูกค้ายังจำความรู้สึกตอนขับได้ชัด',
 ]
 
 export default async function DealCoachPage(container) {
@@ -52,7 +52,7 @@ export default async function DealCoachPage(container) {
         '</div>' +
         '<div style="text-align:right">' +
           '<div style="font-size:1rem;font-weight:900;color:'+wc+'">'+d.winPct+'%</div>' +
-          '<div style="font-size:0.62rem;color:var(--text-muted)">Win Rate</div>' +
+          '<div style="font-size:0.62rem;color:var(--text-muted)">โอกาสปิด</div>' +
         '</div>' +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:8px">' +
@@ -72,7 +72,7 @@ export default async function DealCoachPage(container) {
     const compHtml = d.competitors.length ? d.competitors.map(c=>'<span style="font-size:0.7rem;background:var(--surface-2);padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(c)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
     return '<div class="card" style="padding:16px">' +
       '<div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">🤖 AI Coaching — '+escHtml(d.customer)+'</div>' +
-      '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:14px">฿'+d.price.toLocaleString()+' · Win Rate: <span style="color:'+winColor(d.winPct)+';font-weight:700">'+d.winPct+'%</span></div>' +
+      '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:14px">฿'+d.price.toLocaleString()+' · โอกาสปิด: <span style="color:'+winColor(d.winPct)+';font-weight:700">'+d.winPct+'%</span></div>' +
       '<div style="font-size:0.76rem;font-weight:700;margin-bottom:8px;color:var(--primary)">💡 แนะนำขั้นตอนต่อไป</div>' +
       advHtml +
       '<div style="font-size:0.76rem;font-weight:700;margin:12px 0 6px;color:var(--danger)">⚠️ ข้อโต้แย้งของลูกค้า</div>' +
@@ -101,11 +101,11 @@ export default async function DealCoachPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🤖 AI โค้ชปิดการขาย</div>
-            <div class="page-subtitle">แนะนำ Sales Real-time · ${list.length} ดีลที่กำลังดำเนินการ</div>
+            <div class="page-subtitle">คำแนะนำการขายรายดีล · ${list.length} ดีลที่กำลังดำเนินการ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-deal-btn">+ เพิ่มดีล</button>
-            <button class="btn btn-primary" id="train-btn">🎯 Training Mode</button>
+            <button class="btn btn-primary" id="train-btn">🎯 ฝึกตอบข้อโต้แย้ง</button>
           </div>
         </div>
 
@@ -125,8 +125,8 @@ export default async function DealCoachPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('🎯 ดีลทั้งหมด', list.length+' ดีล', 'var(--primary)')}
-          ${sc('🔥 Win Rate สูง (≥80%)', hot+' ดีล', 'var(--success)')}
-          ${sc('📊 Avg Win Rate', avgWin+'%', avgWin>=60?'var(--success)':'var(--warning)')}
+          ${sc('🔥 โอกาสปิดสูง (≥80%)', hot+' ดีล', 'var(--success)')}
+          ${sc('📊 โอกาสปิดเฉลี่ย', avgWin+'%', avgWin>=60?'var(--success)':'var(--warning)')}
           ${sc('⏳ ค้างนานสุด', Math.max(...list.map(d=>d.days), 0)+' วัน', 'var(--danger)')}
         </div>
 
@@ -170,7 +170,7 @@ export default async function DealCoachPage(container) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Stage</label>
               <select id="ad-stage" class="input">${DEAL_STAGES.map(s => `<option>${s}</option>`).join('')}</select></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">Win Rate ประมาณ (%)</label><input id="ad-win" type="number" min="0" max="100" class="input" value="50"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">โอกาสปิดโดยประมาณ (%)</label><input id="ad-win" type="number" min="0" max="100" class="input" value="50"></div>
           </div>
         </div>
       `,
@@ -204,7 +204,7 @@ export default async function DealCoachPage(container) {
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div style="background:var(--surface-2);border-radius:8px;padding:8px 12px;font-size:0.76rem">
             <span style="color:var(--text-muted)">รุ่น: </span><span style="font-weight:700">${escHtml(deal.model)}</span>
-            &nbsp;·&nbsp;<span style="color:var(--text-muted)">Win Rate: </span><span style="font-weight:700;color:${winColor(deal.winPct)}">${deal.winPct}%</span>
+            &nbsp;·&nbsp;<span style="color:var(--text-muted)">โอกาสปิด: </span><span style="font-weight:700;color:${winColor(deal.winPct)}">${deal.winPct}%</span>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">สิ่งที่ทำไป *</label>
             <input id="la-action" class="input" placeholder="โทรหาลูกค้า / ส่งใบเสนอ / นัดประชุม..."></div>
@@ -216,11 +216,11 @@ export default async function DealCoachPage(container) {
                 <option value="negative">❌ ยังลังเล</option>
               </select>
             </div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">อัปเดต Win Rate (%)</label>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">อัปเดตโอกาสปิด (%)</label>
               <input id="la-win" type="number" min="0" max="100" class="input" value="${__escA(deal.winPct)}"></div>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">Action ต่อไป</label>
-            <input id="la-next" class="input" placeholder="นัด Test Drive / ส่งสัญญา..."></div>
+            <input id="la-next" class="input" placeholder="นัดลองขับ / ส่งสัญญา..."></div>
         </div>
       `,
       footer: `
@@ -259,7 +259,7 @@ export default async function DealCoachPage(container) {
       { obj: 'ไม่มีสีที่ต้องการ', response: 'เช็คสต็อกสาขาอื่น / สั่งจองล่วงหน้า 2-4 สัปดาห์ เสนอของแถม (ฟิล์ม / ยางสำรอง) เพื่อชดเชยระหว่างรอ' },
     ]
     openModal({
-      title: '🎯 Training Mode — Objection Handling',
+      title: '🎯 ฝึกตอบข้อโต้แย้งของลูกค้า',
       size: 'lg',
       body: `
         <div style="font-size:0.82rem">
