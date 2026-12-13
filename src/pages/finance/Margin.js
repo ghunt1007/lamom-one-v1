@@ -1,3 +1,4 @@
+import { monShort } from '../../utils/monthShort.js'
 import { carOf } from '../../utils/carLabel.js'
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -157,7 +158,7 @@ export default async function MarginPage(container) {
     const wrap = document.getElementById('month-btns')
     if (!wrap) return
     const months = getMonths()
-    wrap.innerHTML = months.map(m => `<button class="btn btn-sm mf-btn ${m === monthFilter ? 'btn-primary' : 'btn-secondary'}" data-mf="${m}">${m}</button>`).join('')
+    wrap.innerHTML = months.map(m => `<button class="btn btn-sm mf-btn ${m === monthFilter ? 'btn-primary' : 'btn-secondary'}" data-mf="${m}" title="${m}">${monShort(m)}</button>`).join('')
     document.getElementById('month-btns').querySelectorAll('.mf-btn').forEach(btn => btn.addEventListener('click', () => {
       monthFilter = btn.dataset.mf; refreshMonthBtns(); applyFilter()
     }))

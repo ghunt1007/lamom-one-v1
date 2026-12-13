@@ -1,3 +1,4 @@
+import { monFull } from '../../utils/monthShort.js'
 /**
  * Daily Report — รายงานประจำวัน
  * Route: /analytics/daily
@@ -156,7 +157,7 @@ export default async function DailyReportPage(container) {
         <!-- Monthly bar -->
         <div class="card" style="padding:12px 16px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted)">📅 ยอดสะสมเดือน ${month} (${monthUnits} คัน)</div>
+            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted)">📅 ยอดสะสมเดือน ${monFull(month)} (${monthUnits} คัน)</div>
             <div style="font-size:0.8rem;font-weight:800;color:var(--${!monthTarget ? 'text-muted' : monthPct >= 80 ? 'success' : monthPct >= 50 ? 'warning' : 'danger'})">${monthTarget ? monthPct + '%' : '—'}</div>
           </div>
           <div style="background:var(--surface-2);border-radius:4px;height:8px;margin-bottom:6px">
