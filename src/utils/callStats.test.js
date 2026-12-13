@@ -40,3 +40,18 @@ describe('isCallWhoQuestion (v1.0.2208)', () => {
     for (const q of ['โทรหาวิภา', 'วันนี้โทรไปกี่สาย', 'ใครโทรมา']) expect(isCallWhoQuestion(q), q).toBe(false)
   })
 })
+
+import { callStatsPeriod, teamCallLines, isTeamCallQuestion } from './callStats.js'
+describe('call stats periods + team (v1.0.2217)', () => {
+  it('parses periods (Bangkok dates)', () => {
+    expect(callStatsPeriod('เมื่อวานโทรไปกี่สาย', '2026-12-13')).toEqual({ from: '2026-12-12', to: '2026-12-12', label: 'เมื่อวาน' })
+    expect(callStatsPeriod('สัปดาห์นี้โทรกี่สาย', '2026-12-13')).toEqual({ from: '2026-12-07', to: '2026-12-13', label: 'สัปดาห์นี้' }) // 13/12/2026 = อาทิตย์
+    expect(callStatsPeriod('เดือนนี้โทรกี่สาย', '2026-12-13').from).toBe('2026-12-01')
+    expect(callStatsPeriod('โทรกี่สายแล้ว', '2026-12-13').label).toBe('วันนี้')
+  })
+  it('team lines per caller', () => {
+    expect(isTeamCallQuestion('วันนี้ทีมโทรกี่สาย')).toBe(true)
+    expect(teamCallLines([{ type: 'call', note: 'ไม่รับสาย', createdBy: 'บี' }, { type: 'call', note: 'คุยแล้ว สนใจ', createdBy: 'เอ' }, { type: 'call', note: 'ขอคิดดูก่อน', createdBy: 'เอ' }]))
+      .toEqual(['• เอ: 2 สาย · คุยได้ 2 · สนใจ 1', '• บี: 1 สาย · คุยได้ 0'])
+  })
+})

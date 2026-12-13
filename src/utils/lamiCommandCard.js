@@ -1020,10 +1020,16 @@ export async function loadCallStatsAnswer(q, customersPromise) {
   if (!cs.isCallStatsQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { getState }, { todayBangkok }, { bangkokDate }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js'), import('./myDay.js')])
   const me = getState('user') || {}
-  const t0 = todayBangkok()
+  const per = cs.callStatsPeriod(q, todayBangkok())
+  const team = cs.isTeamCallQuestion(q)
   let logs = []
-  try { logs = (await listDocs('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 800)).filter(l => l && l.type === 'call' && bangkokDate(l.createdAt) === t0 && cs.isMyLog(l, me)) } catch { return { text: '📞 ดูบันทึกโทรไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' } }
-  return { text: cs.callStatsAnswer(cs.callStats(logs)), go: { path: '/crm/my-day', label: '📞 เปิดงานวันนี้' } }
+  try { logs = (await listDocs('comm_logs', companyScopeFilters(), 'createdAt', 'desc', per.from === per.to ? 800 : 3000)).filter(l => { if (!l || l.deleted || l.type !== 'call') return false; const d = bangkokDate(l.createdAt); return d >= per.from && d <= per.to && (team || cs.isMyLog(l, me)) }) } catch { return { text: '📞 ดูบันทึกโทรไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' } }
+  // (v1.0.2217) ทีม/ทุกคน → รายคน (เห็นเท่าที่สิทธิ์อ่านได้)
+  if (team) {
+    const lines = cs.teamCallLines(logs)
+    return { text: lines.length ? [`📞 ผลโทรของทีม${per.label} (${logs.length} สาย)`, ...lines].join('\n') : `📞 ${per.label}ยังไม่มีบันทึกผลโทรในทีม`, go: { path: '/crm/my-day', label: '📞 เปิดงานวันนี้' } }
+  }
+  return { text: cs.callStatsAnswer(cs.callStats(logs), per.label), go: { path: '/crm/my-day', label: '📞 เปิดงานวันนี้' } }
 }
 
 // (v1.0.1069) "โปรเดือนนี้มีอะไรบ้าง / S07 มีโปรอะไร / โปรไหนใกล้หมด" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
