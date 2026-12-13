@@ -257,16 +257,16 @@ export default async function FollowUpPage(container) {
     return `<div class="card fu-card" style="padding:14px 16px;--tone:${borderColor}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div class="fu-main" style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span style="font-size:1rem">${tp.icon}</span>
-            <span style="font-weight:700;font-size:0.9rem">${escHtml(f.customerName)}</span>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+            <span class="fx-chip fx-chip-sm" style="--c:var(--${tp.color})">${tp.icon}</span>
+            <span class="fu-name">${escHtml(f.customerName)}</span>
             <span class="badge badge-${tp.color}" style="font-size:0.65rem">${tp.label}</span>
             <span class="badge badge-${st.color}" style="font-size:0.65rem">${st.label}</span>
             ${overdue ? `<span class="badge badge-danger" style="font-size:0.65rem">⚠️ เลย ${Math.max(1, Math.round((Date.parse(today) - Date.parse(String(f.dueDate).slice(0, 10))) / 86400e3))} วัน</span>` : ''}
             ${isT && f.status === 'pending' ? `<span class="badge badge-warning" style="font-size:0.65rem">📅 วันนี้</span>` : ''}
           </div>
           <div style="font-size:0.8rem;color:var(--text-muted)">${[f.vehicleModel ? escHtml(f.vehicleModel) : '', f.salesperson ? '👤 ' + escHtml(f.salesperson) : '', callLink(f.phone, f.customerName)].filter(Boolean).join(' · ')}</div>
-          <div style="font-size:0.82rem;margin-top:4px"><strong>${escHtml(f.purpose)}</strong>${f.note ? ` — ${escHtml(f.note)}` : ''}</div>
+          <div class="fu-purpose"><strong>${escHtml(f.purpose)}</strong>${f.note ? ` — ${escHtml(f.note)}` : ''}</div>
           ${f.result ? `<div style="font-size:0.8rem;margin-top:4px;color:var(--success)">✓ ${escHtml(f.result)}</div>` : ''}
           ${f.sourceQuotationId && f.status === 'pending' ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px" title="ผลของใบเสนอราคา — บันทึกที่ใบเสนอและปิดนัดนี้ให้">
             <button class="btn btn-xs btn-success fu-qt-btn" data-q="${escHtml(f.sourceQuotationId)}" data-act="accept">✅ ลูกค้าตกลง</button>
@@ -275,7 +275,7 @@ export default async function FollowUpPage(container) {
           </div>` : ''}
         </div>
         <div class="fu-side" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">
-          <div style="font-size:0.78rem;color:${overdue?'var(--danger)':'var(--text-muted)'}">📅 ${formatDate(f.dueDate)}${f.time ? ' ' + escHtml(f.time) + ' น.' : ''}</div>
+          <div class="fu-when${overdue ? ' fu-late' : ''}">📅 ${formatDate(f.dueDate)}${f.time ? ' ' + escHtml(f.time) + ' น.' : ''}</div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">
             <button class="btn btn-xs btn-secondary fu-detail-btn" data-id="${f.id}" title="ดูรายละเอียด">👁 ดู</button>
             ${f.status === 'pending' ? `
