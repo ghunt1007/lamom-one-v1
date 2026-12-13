@@ -71,3 +71,18 @@ describe('queueSummary (v1.0.2206)', () => {
     expect(s.text).toContain('1. เอ: คุยแล้ว สนใจ — นัดเสาร์')
   })
 })
+
+import { orderByDone } from './callQueue.js'
+describe('orderByDone (v1.0.2210)', () => {
+  const q = ['a', 'b', 'c'].map(id => ({ c: { id } }))
+  it('moves already-handled people to the end', () => {
+    const r = orderByDone(q, new Set(['a']))
+    expect(r.queue.map(e => e.c.id)).toEqual(['b', 'c', 'a'])
+    expect(r.done).toBe(1)
+  })
+  it('keeps order when everyone or no one was handled', () => {
+    expect(orderByDone(q, new Set(['a', 'b', 'c'])).queue.map(e => e.c.id)).toEqual(['a', 'b', 'c'])
+    expect(orderByDone(q, new Set(['a', 'b', 'c'])).done).toBe(0)
+    expect(orderByDone(q, new Set()).done).toBe(0)
+  })
+})
