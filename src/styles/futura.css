@@ -427,3 +427,9 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .bk-doc .d-row > span:last-child { color: var(--text) !important; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .bk-doc-price { text-align: left; margin-left: 0; } .bk-doc-price b { font-size: 1.35rem; } }
 .fx-empty-act { margin-top: 14px; border-radius: 999px; padding-left: 18px; padding-right: 18px; box-shadow: 0 10px 24px -12px var(--primary-glow); }
+
+/* ══ (v1.0.2312) การ์ดใบเสนอราคา (มือถือ): แบบเอกสาร ราคาสุทธิตัวใหญ่ ค่างวดเป็นป้าย ══ */
+.qt-doc { border-radius: 16px !important; padding: 14px 16px !important; background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 55%), var(--fx-glass) !important; border: 1px solid var(--fx-line) !important; }
+.qt-doc[data-st="accepted"] { border-color: color-mix(in srgb, var(--success) 45%, transparent) !important; }
+.qt-doc .qt-doc-price { flex-basis: 100%; font-size: 1.35rem; font-weight: 800 !important; color: var(--text) !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.qt-doc .qt-doc-mo { padding: 1px 10px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }

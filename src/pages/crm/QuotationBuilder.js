@@ -231,7 +231,7 @@ export default async function QuotationBuilderPage(container) {
         ${statusFilter === 'chase' && chaseQueue(list).length >= 2 ? `<button type="button" class="btn btn-primary" id="qt-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${chaseQueue(list).length} คน</button>` : ''}
         <!-- (v1.0.1943) มือถือ: การ์ดแทนตาราง 9 คอลัมน์ ที่ต้องเลื่อนข้างถึงจะเห็นสถานะ/ปุ่ม -->
         <div class="qt-cards">
-          ${list.map(q => { const st = QT_STATUS[q.status], ex = isExp(q); return `<div class="card" style="padding:10px 12px;margin-bottom:8px">
+          ${list.map(q => { const st = QT_STATUS[q.status], ex = isExp(q); return `<div class="card qt-doc" data-st="${escHtml(q.status || '')}" style="padding:10px 12px;margin-bottom:8px">
             <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
               <div style="min-width:0">
                 <div style="font-weight:600;font-size:0.9rem;overflow-wrap:anywhere">${escHtml(q.customerName)}${q.customerId ? ' <span style="font-size:0.7rem">🔗</span>' : ''}</div>
@@ -240,8 +240,8 @@ export default async function QuotationBuilderPage(container) {
               <span class="badge badge-${st?.color}" style="flex-shrink:0">${st?.label}</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.8rem;margin:6px 0">
-              <span style="font-weight:700;color:var(--success)">${formatCurrency(q.finalPrice)}</span>
-              ${q.monthlyPayment ? `<span>ผ่อน ${formatCurrency(q.monthlyPayment)}/ด.</span>` : ''}
+              <span class="qt-doc-price" style="font-weight:700;color:var(--success)">${formatCurrency(q.finalPrice)}</span>
+              ${q.monthlyPayment ? `<span class="qt-doc-mo">ผ่อน ${formatCurrency(q.monthlyPayment)}/ด.</span>` : ''}
               <span style="color:var(--text-muted)">ออก ${formatDate(q.createdDate)}</span>
               <span style="color:${ex ? 'var(--danger)' : 'var(--text-muted)'}">หมด ${formatDate(q.validUntil)}${quoteHint(q, ex)}</span>
             </div>
