@@ -1675,7 +1675,7 @@ export default async function CustomersPage(container) {
   // ปุ่มเดียว: เปิดฟอร์มสั้น (Lead ด่วน) ก่อน — เดิมมี 2 ปุ่ม "Lead ด่วน" กับ "เพิ่มลูกค้า" ทำงานซ้ำกัน ต้องเลือกเอง
   // อยากกรอกครบกด "📝 กรอกแบบละเอียด" ในฟอร์ม ค่าที่พิมพ์ไว้ตามไปด้วย
   document.getElementById('cust-callq')?.addEventListener('click', () => {
-    openCallQueue(buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id })), filtered), {
+    openCallQueue(buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id, why: [c.temperature === 'hot' ? TEMP.hot?.label : '', STAGE[c.stage]?.label].filter(Boolean).join(' · ') })), filtered), {
       onOpen: c => openDetail(c),
       onNext: c => { openDetail(c); clickNextStep() },
       ctx: salesCtx,
