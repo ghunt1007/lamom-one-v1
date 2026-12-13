@@ -207,3 +207,7 @@ html[data-device="mobile"] .pl-page { height: auto !important; overflow: visible
 html[data-device="mobile"] #pipeline-board { flex: none !important; overflow-y: hidden; }
 html[data-device="mobile"] .pipeline-col { max-height: none !important; }
 html[data-device="mobile"] .pipeline-drop { overflow-y: visible !important; }
+
+/* (v1.0.2261) ตัวอักษรขั้นต่ำบนมือถือ: เดิมดันขึ้นเป็น 0.72rem เฉพาะ ≤0.68rem — ข้อความ 0.7rem (10.5px) หลุดไป
+   (วันที่ในการ์ด Pipeline, คำแนะนำหัวกลุ่มใน งานของฉันวันนี้) อ่านยากบนจอเล็ก → ใช้ขั้นต่ำเดียวกัน */
+html[data-device="mobile"] :is(.page-content, .modal, .mm-sheet) :is([style*="font-size:0.69rem"], [style*="font-size: 0.69rem"], [style*="font-size:.69rem"], [style*="font-size: .69rem"], [style*="font-size:0.7rem"], [style*="font-size: 0.7rem"], [style*="font-size:.7rem"], [style*="font-size: .7rem"]) { font-size: 0.72rem !important; }
