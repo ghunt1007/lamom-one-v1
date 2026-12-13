@@ -77,15 +77,16 @@ async function loadLast(cid) {
 
 // (v1.0.2206) สรุปคิวโทร: results = [{ name, log }] (log = callLogText().log) → { head, text }
 export function queueSummary(results) {
-  const n = { ok: 0, think: 0, na: 0, no: 0 }
+  const n = { ok: 0, think: 0, na: 0, no: 0, appt: 0 }
   for (const r of results || []) {
     const l = String(r.log || '')
     if (/^คุยแล้ว สนใจ/.test(l)) n.ok++
     else if (/^ขอคิด/.test(l)) n.think++
     else if (/^ไม่รับสาย/.test(l)) n.na++
     else if (/^ไม่สนใจ/.test(l)) n.no++
+    else if (/^(จองคิว|นัด)/.test(l)) n.appt++
   }
-  const head = [n.ok && `😊 สนใจ ${n.ok}`, n.think && `🤔 ขอคิด ${n.think}`, n.na && `📵 ไม่รับ ${n.na}`, n.no && `🙅 ไม่สนใจ ${n.no}`].filter(Boolean).join(' · ')
+  const head = [n.ok && `😊 สนใจ ${n.ok}`, n.think && `🤔 ขอคิด ${n.think}`, n.na && `📵 ไม่รับ ${n.na}`, n.no && `🙅 ไม่สนใจ ${n.no}`, n.appt && `📅 นัดได้ ${n.appt}`].filter(Boolean).join(' · ')
   const text = [`📞 สรุปโทร ${(results || []).length} สาย${head ? ' — ' + head : ''}`, ...(results || []).map((r, k) => `${k + 1}. ${r.name}: ${r.log}`)].join('\n')
   return { head, text }
 }
@@ -95,6 +96,7 @@ export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ')
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
 // onOpen(c) = เปิดข้อมูลลูกค้า (ปิดคิวก่อน)
 // (v1.0.2198) onCall(entry, advance) = หน้าที่มีฟอร์มบันทึกผลของตัวเอง (เช่น นัดติดตาม) จัดการเอง แล้วเรียก advance() เมื่อบันทึกผลแล้ว
+// (v1.0.2229) advance('ข้อความผล') → ขึ้นในสรุปท้ายคิวด้วย
 // (v1.0.2205) onNext(c) = ไปทำขั้นต่อไปของลูกค้า (นัดลองขับ/ใบเสนอ/ไฟแนนซ์/ใบจอง) — ปุ่มขึ้นเมื่อรู้ขั้นต่อไป
 const NEXT_GO = { td: '🚙 นัดทดลองขับ', quote: '📄 ทำใบเสนอราคา', fin: '🏦 ยื่นไฟแนนซ์', book: '📝 ทำใบจอง' }
 export function nextGoLabel(talk) { return talk?.next ? NEXT_GO[talk.next.key] || '' : '' }
@@ -201,7 +203,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
     body.querySelector('#cq-call').addEventListener('click', () => {
       lastCache.delete(c.customerId || c.id)
       let moved = false
-      if (onCall) { onCall(queue[i], () => { if (!moved) { moved = true; called++; next() } }); return }
+      if (onCall) { onCall(queue[i], log => { if (!moved) { moved = true; called++; if (typeof log === 'string' && log.trim()) results.push({ name: custName(c), log: log.trim().slice(0, 120) }); next() } }); return }
       armCallLog(c, {
         hasPending: () => hasPending(c),
         onSaved: r => {
