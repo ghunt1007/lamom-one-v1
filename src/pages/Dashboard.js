@@ -907,13 +907,17 @@ export default async function DashboardPage(container) {
         const sel = m === selectedMonth
         bars += `<g data-month="${m}" data-tip="${escHtml(`${ymLabel(m)}|${v} คัน`)}" style="cursor:pointer">
           <rect x="${cx - groupW / 2}" y="${padT}" width="${groupW}" height="${plotH}" fill="transparent"/>
-          <rect x="${x}" y="${yBase - h}" width="${barW}" height="${h}" fill="var(--${color})" opacity="0.88" rx="2"/>
+          <rect x="${x}" y="${yBase - h}" width="${barW}" height="${h}" fill="url(#${elId}-g)" rx="${Math.min(6, barW / 2)}"/>
           ${sel ? `<rect x="${x - 3}" y="${yBase - h - 4}" width="${barW + 6}" height="${h + 4}" fill="none" stroke="var(--primary)" stroke-width="1.3" rx="3"/>` : ''}
           ${v ? `<text x="${cx}" y="${yBase - h - 6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text-3)">${v}</text>` : ''}
         </g>`
         labels += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="8.5" fill="${sel ? 'var(--primary)' : 'var(--text-muted)'}" font-weight="${sel ? '700' : '400'}">${ymLabel(m).split(' ')[0]}</text>`
       })
-      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+      // (v1.0.2307) แท่งไล่สีจากสีหลักลงจาง + เส้นตารางจางๆ 3 เส้น
+      const grid = [0.25, 0.5, 0.75].map(f => `<line x1="${padL}" y1="${padT + plotH * f}" x2="${W - padR}" y2="${padT + plotH * f}" stroke="var(--border)" stroke-width="0.6" stroke-dasharray="2 4" opacity="0.7"/>`).join('')
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" class="fx-chart">
+        <defs><linearGradient id="${elId}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--${color})" stop-opacity="1"/><stop offset="1" stop-color="var(--${color})" stop-opacity="0.28"/></linearGradient></defs>
+        ${grid}
         <line x1="${padL}" y1="${yBase}" x2="${W - padR}" y2="${yBase}" stroke="var(--border)" stroke-width="1"/>
         ${bars}${labels}
         ${counts.some(Boolean) ? '' : `<text x="${W / 2}" y="${padT + plotH / 2}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${emptyText}</text>`}
