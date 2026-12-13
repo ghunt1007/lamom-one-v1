@@ -189,7 +189,7 @@ export default async function ActionPlanPage(container) {
 }
 
 function card(label, value, color) {
-  return '<div class="card" style="padding:16px 18px;border-left:3px solid var(--' + color + ')">' +
+  return '<div class="card" style="padding:16px 18px;--tone:var(--' + color + ')">' +
     '<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">' + label + '</div>' +
     '<div style="font-size:1.3rem;font-weight:800;color:var(--' + color + ')">' + value + '</div></div>'
 }

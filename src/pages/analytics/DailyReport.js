@@ -147,7 +147,7 @@ export default async function DailyReportPage(container) {
 
         <!-- Alerts -->
         ${alerts.map(a => `
-          <div style="padding:9px 14px;background:var(--surface-2);border-left:3px solid var(--${a.type === 'warning' ? 'warning' : a.type === 'success' ? 'success' : 'primary'});border-radius:var(--radius-sm);margin-bottom:8px;font-size:0.8rem">
+          <div style="padding:9px 14px;background:var(--surface-2);--tone:var(--${a.type === 'warning' ? 'warning' : a.type === 'success' ? 'success' : 'primary'});border-radius:var(--radius-sm);margin-bottom:8px;font-size:0.8rem">
             ${a.type === 'warning' ? '⚠️' : a.type === 'success' ? '✅' : 'ℹ️'} ${a.msg}
           </div>`).join('')}
 

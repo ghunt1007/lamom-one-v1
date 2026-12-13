@@ -112,7 +112,7 @@ export default async function DuplicateManagerPage(container) {
             <div style="font-weight:700">ฐานข้อมูลสะอาด — ไม่พบรายการซ้ำ</div>
           </div>
         ` : groups.map(g => `
-          <div class="card" style="padding:14px;margin-bottom:12px;border-left:3px solid var(--${g.confidence >= 90 ? 'danger' : g.confidence >= 80 ? 'warning' : 'secondary'})">
+          <div class="card" style="padding:14px;margin-bottom:12px;--tone:var(--${g.confidence >= 90 ? 'danger' : g.confidence >= 80 ? 'warning' : 'secondary'})">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
               <div style="font-size:0.78rem">
                 <strong>ความมั่นใจ ${g.confidence}%</strong>

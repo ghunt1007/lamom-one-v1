@@ -223,7 +223,7 @@ export default async function WarRoomPage(container) {
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${formatCurrency(stageValue)}</div>
               <div style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto">
                 ${cards.slice(0, 8).map(c => `
-                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;border-left:3px solid var(--${stage.color})">
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:8px 10px;--tone:var(--${stage.color})">
                     <div style="font-weight:600;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml([c.firstName, c.lastName].filter(Boolean).join(' ') || c.custName || '-')}${c.vip ? ' ⭐' : ''}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(c.interestedModel || '-')}</div>
                     <div style="font-size:0.74rem;font-weight:600;color:var(--accent)">${c.budget ? '฿' + Number(c.budget).toLocaleString() : val(c) ? '≈฿' + Number(val(c)).toLocaleString() : '-'}</div>
@@ -246,7 +246,7 @@ export default async function WarRoomPage(container) {
     const maxCount = funnelStages[0].count || 1
     const s = computeSummary()
     return `
-      <div style="margin-bottom:8px;padding:6px 12px;background:var(--surface-2);border-left:3px solid var(--${hasRealSales?'success':'text-muted'});border-radius:var(--radius-sm);font-size:0.78rem;color:var(--${hasRealSales?'success':'text-muted'})">${hasRealSales?'● นับจากข้อมูลจริง (ลูกค้า, ลองขับ, ใบเสนอราคา, ใบจอง)':'● ยังไม่มีข้อมูล'}</div>
+      <div style="margin-bottom:8px;padding:6px 12px;background:var(--surface-2);--tone:var(--${hasRealSales?'success':'text-muted'});border-radius:var(--radius-sm);font-size:0.78rem;color:var(--${hasRealSales?'success':'text-muted'})">${hasRealSales?'● นับจากข้อมูลจริง (ลูกค้า, ลองขับ, ใบเสนอราคา, ใบจอง)':'● ยังไม่มีข้อมูล'}</div>
       <div class="card" style="padding:18px;margin-bottom:14px">
         ${funnelStages.map((st, i) => {
           const widthPct = Math.round(st.count / maxCount * 100)
@@ -275,7 +275,7 @@ export default async function WarRoomPage(container) {
 
   function renderJourneyTab() {
     return `
-      <div style="margin-bottom:8px;padding:6px 12px;background:var(--surface-2);border-left:3px solid var(--${hasRealSales?'success':'text-muted'});border-radius:var(--radius-sm);font-size:0.78rem;color:var(--${hasRealSales?'success':'text-muted'})">${hasRealSales?'● นับจากข้อมูลจริง':'● ยังไม่มีข้อมูล'}</div>
+      <div style="margin-bottom:8px;padding:6px 12px;background:var(--surface-2);--tone:var(--${hasRealSales?'success':'text-muted'});border-radius:var(--radius-sm);font-size:0.78rem;color:var(--${hasRealSales?'success':'text-muted'})">${hasRealSales?'● นับจากข้อมูลจริง':'● ยังไม่มีข้อมูล'}</div>
       <div class="card" style="padding:20px;margin-bottom:14px">
         <div style="display:flex;flex-direction:column;gap:8px">
           ${journeyStages.map((stage, i) => {

@@ -223,7 +223,7 @@ export default async function ExecutiveSummaryPage(container) {
         </div>
 
         <!-- Decisions needed -->
-        <div class="card" style="padding:14px;margin-bottom:14px;border-left:3px solid var(--warning)">
+        <div class="card" style="padding:14px;margin-bottom:14px;--tone:var(--warning)">
           <div style="font-size:0.8rem;font-weight:700;color:var(--warning);margin-bottom:10px">🖊 รอเจ้าของตัดสินใจ (${DECISIONS_NEEDED.length} เรื่อง)${sectionNote}</div>
           ${DECISIONS_NEEDED.length ? DECISIONS_NEEDED.map((d, i) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">

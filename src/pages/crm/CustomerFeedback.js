@@ -140,7 +140,7 @@ export default async function CustomerFeedbackPage(container) {
           const ft = FEEDBACK_TYPES[f.type]
           const scoreColor = f.score / f.maxScore >= 0.8 ? 'success' : f.score / f.maxScore >= 0.6 ? 'warning' : 'danger'
           const stars = f.maxScore === 5 ? '⭐'.repeat(f.score) + '☆'.repeat(5 - f.score) : null
-          return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${ft?.color})">
+          return `<div class="card" style="padding:12px 14px;--tone:var(--${ft?.color})">
             <div style="display:flex;align-items:flex-start;gap:12px">
               <div style="font-size:1.5rem">${ft?.icon}</div>
               <div style="flex:1">
@@ -156,7 +156,7 @@ export default async function CustomerFeedbackPage(container) {
                   <span style="font-size:0.75rem;color:var(--text-muted)">${timeAgo(f.date)}</span>
                 </div>
                 ${f.comment ? `<div style="font-size:0.83rem;color:var(--text-muted);line-height:1.5;margin-bottom:8px">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
-                ${f.responded ? `<div style="font-size:0.78rem;padding:6px 10px;background:var(--surface-2);border-radius:var(--radius-sm);border-left:2px solid var(--success)">💬 ${escHtml(f.response)}</div>` : ''}
+                ${f.responded ? `<div style="font-size:0.78rem;padding:6px 10px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--success)">💬 ${escHtml(f.response)}</div>` : ''}
               </div>
               <div style="display:flex;flex-direction:column;gap:4px">
                 <button class="btn btn-xs btn-secondary open-fb-btn" data-id="${f.id}">ดู</button>
@@ -274,8 +274,8 @@ export default async function CustomerFeedbackPage(container) {
             ${f.maxScore === 5 ? `<div style="font-size:1.2rem;margin:6px 0">` + '⭐'.repeat(Math.max(0, Math.min(5, Number(f.score) || 0))) + '☆'.repeat(5 - Math.max(0, Math.min(5, Number(f.score) || 0))) + `</div>` : ''}
           </div>
         </div>
-        ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;border-left:3px solid var(--${ft?.color})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
-        ${f.responded ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;border-left:3px solid var(--success)"><div style="font-weight:700;margin-bottom:4px">💬 คำตอบ</div>${escHtml(f.response)}</div>` : ''}
+        ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;--tone:var(--${ft?.color})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
+        ${f.responded ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><div style="font-weight:700;margin-bottom:4px">💬 คำตอบ</div>${escHtml(f.response)}</div>` : ''}
       `,
       footer: !f.responded ? `<button class="btn btn-primary respond-modal-btn">💬 ตอบกลับ</button>` : ''
     })

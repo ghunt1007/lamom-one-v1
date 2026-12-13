@@ -122,7 +122,7 @@ export default async function PreDeliveryPage(container) {
       const r = readiness(b)
       const car = carOf(b, true)
       const barColor = b.pdReady ? 'var(--success)' : r.failed ? 'var(--danger)' : 'var(--primary)'
-      return '<div class="card" style="padding:14px 16px;border-left:3px solid ' + (b.pdReady ? 'var(--success)' : 'var(--warning)') + '">' +
+      return '<div class="card" style="padding:14px 16px;--tone:' + (b.pdReady ? 'var(--success)' : 'var(--warning)') + '">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">' +
           '<div style="flex:1;min-width:0">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
@@ -159,7 +159,7 @@ export default async function PreDeliveryPage(container) {
     wrap.innerHTML = '<div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">ปกติของร้าน: ' + esc(norm) + ' · ค้าง = นานกว่าปกติ 1.5 เท่าและเกิน 3 วันขึ้นไป</div>' +
       (r.rows.length ? r.rows.map(x => {
         const b = x.b
-        return '<div class="card" style="padding:12px 14px;border-left:3px solid var(--warning)">' +
+        return '<div class="card" style="padding:12px 14px;--tone:var(--warning)">' +
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:700">' + esc(b.custName || 'ลูกค้า') + '</span>' + (b.bookingNo ? '<span style="font-size:0.75rem;color:var(--text-muted)">' + esc(b.bookingNo) + '</span>' : '') + '<span class="badge badge-warning">' + esc(x.from) + 'แล้ว ' + x.days + ' วัน</span></div>' +
           '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + '</div>' +
           '<div style="font-size:0.8rem;margin-top:6px;color:var(--warning);font-weight:600">ยังไม่' + esc(x.next) + ' — ปกติ ~' + x.usual + ' วัน</div>' +
@@ -210,7 +210,7 @@ export default async function PreDeliveryPage(container) {
         const b = r.b
         const flags = stepFlags(b, steps).map((x, i) => ({ ...x, due: steps[i].due, dueAfter: steps[i].dueAfter }))
         const done = flags.filter(x => x.done).length
-        return '<div class="card" style="padding:12px 14px;border-left:3px solid ' + ((r.late || []).length ? 'var(--danger)' : r.missing.length ? 'var(--warning)' : 'var(--success)') + '">' +
+        return '<div class="card" style="padding:12px 14px;--tone:' + ((r.late || []).length ? 'var(--danger)' : r.missing.length ? 'var(--warning)' : 'var(--success)') + '">' +
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
             '<span style="font-weight:700">' + esc(b.custName || b.customerName || 'ลูกค้า') + '</span>' +
             (b.bookingNo ? '<span style="font-size:0.75rem;color:var(--text-muted)">' + esc(b.bookingNo) + '</span>' : '') +

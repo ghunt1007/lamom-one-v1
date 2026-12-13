@@ -91,7 +91,7 @@ export default async function SalesIncomePage(container) {
     const undatedCard = () => {
       const list = undatedDeliveries(bookings)
       if (!list.length) return ''
-      return `<div class="card" style="padding:12px 16px;margin-top:16px;border-left:3px solid var(--warning);font-size:0.8rem">
+      return `<div class="card" style="padding:12px 16px;margin-top:16px;--tone:var(--warning);font-size:0.8rem">
         <div style="font-weight:700;margin-bottom:4px">⚠️ ส่งมอบแล้ว ${list.length} คัน แต่ไม่มีวันตัดตัวเลข/วันส่งมอบจริง — ยังไม่ถูกนับในยอดของเดือนไหน</div>
         <div style="color:var(--text-2)">${list.slice(0, 10).map(b => `${escHtml(b.custName || 'ลูกค้า')}${b.bookingNo ? ` (${escHtml(b.bookingNo)})` : ''} · ${escHtml(b.salesName || '—')}`).join(' · ')}${list.length > 10 ? ` · …และอีก ${list.length - 10} คัน` : ''}</div>
         <div style="color:var(--text-muted);margin-top:4px">แก้ได้ที่หน้าใบจอง → แก้ไข → ใส่ "วันตัดรถ" หรือ "วันส่งมอบจริง"</div></div>`

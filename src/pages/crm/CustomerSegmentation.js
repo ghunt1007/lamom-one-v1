@@ -189,7 +189,7 @@ export default async function CustomerSegmentationPage(container) {
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px, 100%),1fr));gap:12px">
         ${rfmTiers.map(t => {
           const pct = total ? Math.round(t.count / total * 100) : 0
-          return `<div class="card seg-card" data-id="${t.id}" style="padding:16px;cursor:pointer;border-left:4px solid ${t.color}">
+          return `<div class="card seg-card" data-id="${t.id}" style="padding:16px;cursor:pointer;--tone:${t.color}">
             <div style="display:flex;justify-content:space-between;margin-bottom:10px">
               <div style="font-size:1.8rem">${t.icon}</div>
               <div style="text-align:right">
@@ -333,7 +333,7 @@ export default async function CustomerSegmentationPage(container) {
       title: `${tier.icon} ${tier.label} Segment`,
       size: 'md',
       body: `
-        <div style="padding:14px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:14px;border-left:4px solid ${tier.color}">
+        <div style="padding:14px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:14px;--tone:${tier.color}">
           <div style="font-size:2rem;font-weight:900;color:${tier.color}">${tier.count} คน</div>
           <div style="font-size:0.82rem;color:var(--text-muted)">${tier.desc}</div>
         </div>

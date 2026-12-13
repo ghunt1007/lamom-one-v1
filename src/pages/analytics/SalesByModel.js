@@ -203,7 +203,7 @@ export default async function SalesByModelPage(container) {
           ${sorted.map(m => {
             const units = modelUnits(m, periodIdx)
             const ytd = modelYtd(m)
-            return `<div class="card card-lift" style="padding:14px;border-left:4px solid ${m.color};cursor:pointer" data-model="${escAttr(m.model)}">
+            return `<div class="card card-lift" style="padding:14px;--tone:${m.color};cursor:pointer" data-model="${escAttr(m.model)}">
               <div style="font-size:1.8rem;margin-bottom:6px">${m.icon}</div>
               <div style="font-weight:700;font-size:0.9rem">${escHtml(m.model)}</div>
               <div style="font-size:0.71rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)} · Margin ${m.margin}%</div>

@@ -1028,7 +1028,7 @@ export default async function CustomersPage(container) {
         <span style="font-weight:600;font-size:0.85rem">🧭 คำแนะนำการติดตาม</span>
         <button class="btn btn-primary btn-xs" id="wk-ai-analyze-btn" style="background:linear-gradient(135deg,#8B5CF6,#3B82F6);border:none;box-shadow:0 2px 10px rgba(99,102,241,.35)">✨ AI ช่วยปิดการขาย</button>
       </div>
-      <div class="card" style="padding:12px 14px;border-left:3px solid var(--${u.badge})">
+      <div class="card" style="padding:12px 14px;--tone:var(--${u.badge})">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
           <span class="badge badge-${u.badge}" style="font-size:0.68rem">${u.label}</span>
           ${rec.diagnosedProblem ? `<span style="font-size:0.72rem;color:var(--text-muted)">🔎 ${escHtml(rec.diagnosedProblem)}</span>` : ''}

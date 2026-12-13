@@ -115,7 +115,7 @@ export default async function ReferralProgramPage(container) {
             <div style="display:flex;flex-direction:column;gap:8px">
               ${list.map(r => {
                 const st = REF_STATUS[r.status]
-                return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
+                return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
                   <div style="display:flex;justify-content:space-between;align-items:start">
                     <div style="flex:1">
                       <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">ผู้แนะนำ → ผู้ถูกแนะนำ</div>

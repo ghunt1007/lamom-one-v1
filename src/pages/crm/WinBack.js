@@ -92,7 +92,7 @@ export default async function WinBackPage(container) {
           ${kpi('💰 มูลค่ากู้คืน', formatCurrency(recoveredValue), 'success')}
         </div>
 
-        <div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
+        <div style="padding:10px 14px;background:var(--surface-2);--tone:var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
           🤖 <strong>LAMI:</strong> มูลค่าที่ยังกู้คืนได้ ${formatCurrency(potentialValue)} — ลูกค้าที่หายเพราะ "ไม่พอใจบริการ" ควรให้ผู้จัดการโทรเอง ไม่ใช่ส่งแค่ SMS
         </div>
 
@@ -105,7 +105,7 @@ export default async function WinBackPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(t => {
             const ws = WB_STATUS[t.status]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${ws?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ws?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(t.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(t.phone, t.customer)}</span></div>

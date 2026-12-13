@@ -133,7 +133,7 @@ export default async function VipClubPage(container) {
           ${list.map(v => {
             const vt = VIP_TIERS[v.tier]
             const stale = !v.lastContact || v.lastContact <= addDays(-30)
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${vt?.color})${stale?';background:var(--danger)06':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${vt?.color})${stale?';background:var(--danger)06':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${vt?.icon} ${escHtml(v.name)}</div>

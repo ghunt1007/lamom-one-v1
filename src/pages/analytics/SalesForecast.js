@@ -253,7 +253,7 @@ export default async function SalesForecastPage(container) {
         </div>
 
         <!-- Insight box -->
-        <div class="card" style="padding:14px 16px;margin-top:14px;border-left:3px solid var(--${sc.color})">
+        <div class="card" style="padding:14px 16px;margin-top:14px;--tone:var(--${sc.color})">
           <div style="font-weight:700;font-size:0.85rem;margin-bottom:8px">💡 สรุป — สถานการณ์ ${sc.label}</div>
           <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.6">
             ${(() => {

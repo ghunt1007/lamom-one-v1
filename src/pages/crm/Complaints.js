@@ -133,7 +133,7 @@ export default async function ComplaintsPage(container) {
       <div class="cp-card" data-id="${c.id}" style="
         padding:14px 16px;background:var(--surface);
         border:1px solid ${isOverdue?'var(--danger)':c.priority==='critical'?'var(--danger)':'var(--border)'};
-        border-left:3px solid var(--${pr.color});
+        --tone:var(--${pr.color});
         border-radius:var(--radius-md);cursor:pointer;
       ">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">

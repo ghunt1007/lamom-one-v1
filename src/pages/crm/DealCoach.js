@@ -109,13 +109,13 @@ export default async function DealCoachPage(container) {
           </div>
         </div>
 
-        <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-left:3px solid var(--primary)">
+        <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;--tone:var(--primary)">
           <div style="flex:1;min-width:200px;font-size:0.8rem">🤖 <b>โค้ช AI กับลูกค้าจริงในระบบ</b> — LAMI ดูโอกาสปิด มูลค่า และวันที่ไม่ได้คุยของทุกดีล แล้วบอกว่าควรปิดใครก่อน พูดอะไรดี</div>
           <button class="btn btn-primary btn-sm" id="dc-ask-lami">🎯 ดีลไหนควรปิดก่อน</button>
           <button class="btn btn-secondary btn-sm" id="dc-myday">☀️ งานของฉันวันนี้</button>
         </div>
 
-        ${!DEALS.length ? `<div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
+        ${!DEALS.length ? `<div style="padding:10px 14px;background:var(--surface-2);--tone:var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
           ⚠️ ยังไม่มีดีลที่บันทึกในหน้านี้ — กด "+ เพิ่มดีล" เพื่อบันทึกดีลที่กำลังเจรจา หรือกด "🎯 ดีลไหนควรปิดก่อน" ให้ AI ดูจากลูกค้าจริงได้เลย
         </div>` : ''}
 

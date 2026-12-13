@@ -210,7 +210,7 @@ export default async function ShowroomAppointmentPage(container) {
     const isToday = a.date === todayBangkok()
     return `<div class="appt-card-click" data-id="${a.id}" style="
       padding:12px 16px;background:var(--surface);border:1px solid var(--border);
-      border-left:3px solid var(--${st.color});border-radius:var(--radius-md);cursor:pointer;
+      --tone:var(--${st.color});border-radius:var(--radius-md);cursor:pointer;
     ">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
         <div style="flex:1">
