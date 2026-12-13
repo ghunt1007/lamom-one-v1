@@ -376,10 +376,13 @@ export default async function BookingsPage(container) {
     // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — ถ้าไม่กรองออก ใบจองที่ "ลบ" ไปแล้วจะยังโผล่กลับมา
     // ทุกครั้งที่โหลดหน้านี้ใหม่ (ขัดกับข้อความยืนยันลบที่บอกผู้ใช้ว่า "จะไม่ปรากฏในระบบอีกต่อไป")
     // (v1.0.540) เดิม listDocs(..., 500) ตัดใบจองที่เกิน 500 ใบทิ้งเงียบๆ — ใช้ listAllDocs (ทยอยโหลดทีละ 500) แทน
+    // (v1.0.2330) เลขบัตร (ถ้ามีสิทธิ์) เริ่มโหลดพร้อมใบจอง ไม่ต้องรอกัน — ใบจองหลายร้อยใบ ทยอยโหลดหลายรอบ
+    const nidP = canViewNid ? listAllDocs('booking_national_ids', companyScopeFilters(), 'updatedAt', 'desc', 500) : null
+    nidP?.catch(() => {})
     try { bookings = (await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(b => !b.deleted) } catch (e) {}
     if (canViewNid) {
       try {
-        const nidDocs = await listAllDocs('booking_national_ids', companyScopeFilters(), 'updatedAt', 'desc', 500)
+        const nidDocs = await nidP
         nidMap = Object.fromEntries(nidDocs.map(d => [d.id, d.nid]))
       } catch {}
     }
