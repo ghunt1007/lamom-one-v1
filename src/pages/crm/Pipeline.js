@@ -120,6 +120,7 @@ export default async function PipelinePage(container) {
       const ids = [...board.querySelectorAll(`.pipeline-drop[data-stage="${b.dataset.stage}"] .pipeline-card`)].map(el => ({ cid: el.dataset.id, why: b.closest('.pipeline-col')?.querySelector('span')?.textContent || '' }))
       openCallQueue(buildCallQueue(ids, customers), {
         onOpen: c => navigate('/crm/customers?id=' + encodeURIComponent(c.id)),
+        onNext: c => navigate('/crm/customers?id=' + encodeURIComponent(c.id) + '&next=1'),
         ctx: { quotes: quoteRows, finApps, tradeIns },
       })
     }))

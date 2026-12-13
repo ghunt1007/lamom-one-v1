@@ -580,6 +580,13 @@ export default async function CustomersPage(container) {
   }
 
   // ── Detail Workspace — everything about this customer, one place, no page-hopping ──
+  // รอหน้าต่างลูกค้าวาดเสร็จ แล้วกด "➡️ ขั้นต่อไป" (ลองสูงสุด ~3 วิ)
+  function clickNextStep(tries = 0) {
+    const b = [...document.querySelectorAll('.wk-js-go')].pop()
+    if (b) { if (b.dataset.k !== 'contact') b.click(); return }
+    if (tries < 15) setTimeout(() => clickNextStep(tries + 1), 200)
+  }
+
   async function openDetail(c) {
     pushRecentCustomer(c) // (v1.0.2179) ➕ บนมือถือโชว์ลูกค้าที่เปิดล่าสุด
     const { el, close } = openModal({
@@ -1670,6 +1677,7 @@ export default async function CustomersPage(container) {
   document.getElementById('cust-callq')?.addEventListener('click', () => {
     openCallQueue(buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id })), filtered), {
       onOpen: c => openDetail(c),
+      onNext: c => { openDetail(c); clickNextStep() },
       ctx: salesCtx,
     })
   })
@@ -1780,6 +1788,11 @@ export default async function CustomersPage(container) {
     autoAiOnce = !!c && new URLSearchParams(window.location.search).get('ai') === '1' && isAiEnabled()
     if (c) {
       openDetail(c)
+      // (v1.0.2205) ?next=1 (จากคิวโทร "➡️ ขั้นต่อไป") = กดปุ่มขั้นต่อไปในหน้าต่างลูกค้าให้เลย
+      if (new URLSearchParams(window.location.search).get('next') === '1') {
+        window.history.replaceState({}, '', window.location.pathname + '?id=' + encodeURIComponent(c.id))
+        clickNextStep()
+      }
       // (v1.0.1034) ?book=1 (คำสั่ง LAMI "สมชาย จองแล้ว") = เปิดฟอร์มสร้างใบจองต่อทันที
       if (new URLSearchParams(window.location.search).get('book') === '1' && !c.isLost) {
         window.history.replaceState({}, '', window.location.pathname + '?id=' + encodeURIComponent(c.id)) // รีเฟรชแล้วไม่เปิดฟอร์มจองซ้ำ

@@ -656,6 +656,7 @@ export default async function MyDayPage(container) {
         hasPending: c => data.followups.some(x => x.customerId === c.id && x.status === 'pending' && !x.deleted),
         onSaved: nf => { if (nf?.log !== undefined) myCalls.push({ type: 'call', note: nf.log }); if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
         onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`),
+        onNext: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}&next=1`),
         ctx: { finApps, quotes, testDrives: data.testDrives || [], tradeIns },
       }))
     }
