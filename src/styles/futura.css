@@ -456,3 +456,14 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 :root { --solid-mix: 64%; --danger-solid: color-mix(in srgb, var(--danger) var(--solid-mix), #000); --success-solid: color-mix(in srgb, var(--success) var(--solid-mix), #000); --warning-solid: color-mix(in srgb, var(--warning) var(--solid-mix), #000); }
 /* โหมดสว่างสีสถานะเข้มพออยู่แล้ว ไม่ต้องหรี่ */
 html[data-mode="light"] { --solid-mix: 100%; }
+
+/* ══ (v1.0.2318) Pipeline: กดการ์ดแล้วป๊อปอัปเป็นกระจก · มือถือเป็นแผ่นเลื่อนขึ้นจากล่าง ปุ่มสูง 44px อยู่ใกล้นิ้วโป้ง ══ */
+#lead-quick-popup { background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 60%), var(--surface) !important; border-color: var(--fx-line) !important; box-shadow: 0 24px 60px -20px rgba(0,0,0,.6), 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent) !important; }
+#lead-quick-popup .btn { min-height: 40px; }
+#lead-quick-popup #qp-close { width: 44px; height: 44px; margin: -12px -12px 0 0; border-radius: 12px; }
+@media (max-width: 640px) {
+  #lead-quick-popup { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important; transform: none !important; width: 100% !important; border-radius: 22px 22px 0 0 !important; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)) !important; animation: fxSheetUp .22s ease !important; }
+  #lead-quick-popup .btn { min-height: 46px; flex: 1 1 calc(50% - 4px) !important; font-size: .9rem; }
+}
+@keyframes fxSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #lead-quick-popup { animation: none !important; } }

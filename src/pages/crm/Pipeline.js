@@ -230,6 +230,8 @@ export default async function PipelinePage(container) {
 
     const popup = document.createElement('div')
     popup.id = 'lead-quick-popup'
+    popup.setAttribute('role', 'dialog')
+    popup.setAttribute('aria-label', fullName(c))
     popup.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:400;
       background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-xl);
       padding:20px;width:min(300px,calc(100vw - 24px));box-sizing:border-box;box-shadow:0 12px 48px rgba(0,0,0,0.5);animation:slideDown 150ms ease`
@@ -239,7 +241,7 @@ export default async function PipelinePage(container) {
           <div style="font-weight:700;font-size:1rem">${escHtml(fullName(c))}</div>
           <span class="badge badge-${stage?.color || 'secondary'}" style="margin-top:4px">${stage?.label || escHtml(c.stage)}</span>
         </div>
-        <button style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem" id="qp-close">✕</button>
+        <button type="button" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:1.1rem" id="qp-close" aria-label="ปิด">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;font-size:0.83rem;margin-bottom:14px">
         <div>🚗 ${escHtml(c.interestedModel || '-')}</div>
