@@ -141,17 +141,17 @@ function renderAlerts(customers, sales, salesAlerts = []) {
   alerts.push(...salesAlerts)
   el.innerHTML = alerts.length
     ? alerts.map(a => `
-      <div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
+      <div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
         ${a.icon} ${a.msg}
       </div>`).join('')
-    : `<div style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
+    : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
 }
 
 function kCard(icon, label, value, color, nav) {
   // (v1.0.1297) ยอดเงิน ฿1,700,000 (10 ตัว) ใหญ่ 1.6rem ล้นการ์ดที่จอ 768px — ย่อเมื่อยาวเกิน 7 ตัว และให้ตัวเลขขึ้นบรรทัดใหม่ใต้ไอคอนเมื่อไม่พอ (ไม่ตัดตัวเลข)
   const isLong = typeof value === 'string' && value.length > 7
   return `
-    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;border-left:3px solid var(--${color})">
+    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;--tone:var(--${color})">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;margin-bottom:6px;min-width:0;overflow-x:visible">
         <span style="font-size:1.3rem;flex-shrink:0">${icon}</span>
         <span style="font-size:${isLong ? '1.1rem' : '1.6rem'};font-weight:800;color:var(--${color});white-space:nowrap">${value}</span>

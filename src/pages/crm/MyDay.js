@@ -243,7 +243,7 @@ export default async function MyDayPage(container) {
       has('bonus') ? ['🏆 รางวัลพิเศษที่ทีมได้', bonusTotal, `${e.bonuses.length} รางวัล`] : null,
     ].filter(Boolean)
     if (!tiles.length) return ''
-    return `<div class="card" style="padding:12px 16px;margin-bottom:14px;border-left:3px solid var(--primary)">
+    return `<div class="card" style="padding:12px 16px;margin-bottom:14px;--tone:var(--primary)">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div style="font-weight:800;flex:1 1 200px;min-width:0">💰 ผลตอบแทนจากแคมเปญเดือนนี้ <small style="font-weight:500;color:var(--text-muted)">นับจากใบจองจริง · เห็นเฉพาะผู้จัดการ</small></div><button class="btn btn-secondary btn-xs" id="md-bonus-more">ดูรายละเอียด</button></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px">${tiles.map(([l, v, sub]) => `<div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);min-width:0"><div style="font-size:0.7rem;color:var(--text-muted);line-height:1.3">${l}</div><div style="font-weight:800;font-size:1rem;white-space:nowrap">${baht(v)}</div><div style="font-size:0.7rem;color:var(--text-muted)">${sub}</div></div>`).join('')}</div>
     </div>`
@@ -262,7 +262,7 @@ export default async function MyDayPage(container) {
     if (!rows.length) return ''
     const baht = n => '฿' + Math.round(n || 0).toLocaleString('en-US')
     const total = rows.reduce((a, x) => a + (x.row.earned || 0), 0)
-    return `<div class="card" style="padding:12px 16px;margin-bottom:14px;border-left:3px solid #F5A524">
+    return `<div class="card" style="padding:12px 16px;margin-bottom:14px;--tone:#F5A524">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><div style="font-weight:800;flex:1 1 200px;min-width:0">🏆 เงินรางวัลพิเศษ${who !== me.displayName ? ` · ${escHtml(who)}` : 'ของฉัน'} <span style="white-space:nowrap">เดือนนี้</span>${total ? ` <span style="color:var(--success)">ได้แล้ว ${baht(total)}</span>` : ''}</div><button class="btn btn-secondary btn-xs" id="md-bonus-more">ดูทั้งหมด</button></div>
       ${rows.slice(0, 4).map(({ p, row }) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--border)">
         <div style="flex:1 1 180px;min-width:0;font-size:0.85rem">${escHtml(p.title || 'รางวัลพิเศษ')}</div>
@@ -283,9 +283,9 @@ export default async function MyDayPage(container) {
       const waitAck = r => { const h = lastHandoffFor(r); return h && !h.ackAt ? 1 : 0 }
       const mine = rows.filter(r => r.dept === dept).sort((a, b) => ((b.b.ccUrgent ? 1 : 0) - (a.b.ccUrgent ? 1 : 0)) || (waitAck(b) - waitAck(a)) || (b.current.late - a.current.late) || ((b.stuck || 0) - (a.stuck || 0)))
       const dd = DEPTS[dept]
-      if (!mine.length) return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--success)">${dd.icon} คิวฝ่าย${escHtml(dd.label)}: ไม่มีใบจองค้าง ✅</div>`
+      if (!mine.length) return `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--success)">${dd.icon} คิวฝ่าย${escHtml(dd.label)}: ไม่มีใบจองค้าง ✅</div>`
       const late = mine.filter(r => r.current.late).length
-      return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${late ? 'danger' : 'primary'})">
+      return `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${late ? 'danger' : 'primary'})">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><div style="flex:1 1 200px;min-width:0;font-weight:700">${dd.icon} คิวฝ่าย${escHtml(dd.label)} ${mine.length} ใบ${late ? ` <span style="color:var(--danger)">· ⚠️ เลยกำหนด ${late}</span>` : ''}</div>
           <button class="btn btn-secondary btn-xs md-ccq" data-dept="${dept}">🛰️ ดูทั้งหมด</button></div>
         ${mine.slice(0, 5).map(r => `<div class="md-ccrow" data-id="${escHtml(r.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);display:flex;gap:8px;align-items:flex-start">
@@ -304,7 +304,7 @@ export default async function MyDayPage(container) {
     if (!list.length) return ''
     const wait = list.filter(x => !x.acked).length
     const ago = h => h < 1 ? 'เมื่อสักครู่' : h < 24 ? h + ' ชม.ก่อน' : Math.floor(h / 24) + ' วันก่อน'
-    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${wait ? 'warning' : 'success'})">
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${wait ? 'warning' : 'success'})">
       <div style="font-weight:700;margin-bottom:6px">📣 เรื่องที่ฉันแจ้งฝ่าย ${list.length} เรื่อง${wait ? ` <span style="color:var(--warning)">· ⏳ ยังไม่มีคนรับ ${wait}</span>` : ' · ✋ รับครบแล้ว'}</div>
       ${list.slice(0, 5).map(x => { const d = DEPTS[x.h.dept] || { icon: '📣', label: x.h.dept || '' }; return `<div class="md-ccrow" data-id="${escHtml(x.b.id)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);font-size:0.82rem;overflow-wrap:anywhere">
         ${x.acked ? '✋' : '⏳'} <b>${escHtml(x.b.bookingNo || '-')}</b> ${escHtml(String(x.b.custName || '').trim().split(/\s+/)[0])} → ${d.icon} ${escHtml(d.label)} <span style="color:var(--text-muted);font-size:0.74rem">· แจ้ง ${ago(x.hoursAgo)}</span>
@@ -320,7 +320,7 @@ export default async function MyDayPage(container) {
     if (!list.length) return ''
     const np = list.filter(x => x.pend).length
     const lab = x => x.pend ? `⏳ รออนุมัติ${waitLabel(x.at) && waitLabel(x.at) !== 'เพิ่งยื่น' ? ' · ' + waitLabel(x.at) : ''}` : x.status === 'approved' ? '✅ อนุมัติแล้ว' : x.status === 'paid' ? '💸 จ่ายแล้ว' : '❌ ไม่อนุมัติ'
-    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--${np ? 'warning' : 'success'})">
+    return `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${np ? 'warning' : 'success'})">
       <div style="font-weight:700;margin-bottom:6px">📨 คำขอของฉัน${np ? ` <span style="color:var(--warning)">· รออนุมัติ ${np}</span>` : ' · มีผลแล้ว'}</div>
       ${list.slice(0, 5).map(x => `<div class="md-myreq" data-path="${escHtml(x.path)}" style="cursor:pointer;padding:5px 0;border-top:1px dashed var(--border);font-size:0.82rem;overflow-wrap:anywhere">${x.icon} ${escHtml(x.what)} <span style="font-size:0.74rem;color:var(--${x.pend ? 'warning' : x.status === 'rejected' ? 'danger' : 'success'})">— ${lab(x)}</span></div>`).join('')}
       ${list.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${list.length - 5} เรื่อง</div>` : ''}
@@ -470,7 +470,7 @@ export default async function MyDayPage(container) {
         </div>
 
         ${/* วิธีใช้ LINE ย่อเหลือบรรทัดเดียว กดเปิดดูได้ (เดิมกล่องยาวกินที่ครึ่งจอแรกบนมือถือทุกวัน) */ ''}
-        ${lineRegistered ? `<details class="md-tip" style="margin:-6px 0 10px"><summary>💬 คำสั่งใน LINE OA</summary><div><code>งาน</code> · <code>พรุ่งนี้</code> · <code>ยอด</code> · <code>คาดการณ์ส่งมอบ</code> · <code>สถานะ</code> · <code>หา เบอร์</code> · <code>โทรแล้ว เบอร์</code> · <code>นัด เบอร์ พรุ่งนี้</code> · <code>เสียดีล เบอร์ เหตุผล</code></div></details>` : `<details class="md-tip card mb-4" style="padding:10px 16px;border-left:3px solid var(--success)"><summary>📲 รับงานค้างทาง LINE ทุก 9 โมงเช้า — ดูวิธีตั้งค่า</summary>
+        ${lineRegistered ? `<details class="md-tip" style="margin:-6px 0 10px"><summary>💬 คำสั่งใน LINE OA</summary><div><code>งาน</code> · <code>พรุ่งนี้</code> · <code>ยอด</code> · <code>คาดการณ์ส่งมอบ</code> · <code>สถานะ</code> · <code>หา เบอร์</code> · <code>โทรแล้ว เบอร์</code> · <code>นัด เบอร์ พรุ่งนี้</code> · <code>เสียดีล เบอร์ เหตุผล</code></div></details>` : `<details class="md-tip card mb-4" style="padding:10px 16px;--tone:var(--success)"><summary>📲 รับงานค้างทาง LINE ทุก 9 โมงเช้า — ดูวิธีตั้งค่า</summary>
           <div>ทัก LINE OA ของบริษัท แล้วพิมพ์ <code>ลงทะเบียน ${escHtml(me.displayName)}</code> · หลังจากนั้นพิมพ์ <code>งาน</code> เพื่อดูงานได้ทุกเวลา, <code>โทรแล้ว เบอร์</code> บันทึกการติดต่อ, <code>นัด เบอร์ พรุ่งนี้</code> นัดติดตาม</div></details>`}
         <div class="card" style="padding:12px 10px;margin-bottom:14px;display:flex;gap:6px;align-items:center;overflow-x:visible">
           <div title="ความคืบหน้าวันนี้" style="width:58px;height:58px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--success) ${pct * 3.6}deg, var(--surface-2) 0)">
@@ -482,8 +482,8 @@ export default async function MyDayPage(container) {
         <div id="md-jump"></div>
         <div id="md-callq"></div>
         <div id="md-othercalls"></div>
-        ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
-        ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
+        ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
+        ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:#F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
         ${deptQueueCard(today)}
         ${sentHandoffCard()}
         ${myRequestsCard(today)}

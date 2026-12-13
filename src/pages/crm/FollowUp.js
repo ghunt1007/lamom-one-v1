@@ -253,7 +253,7 @@ export default async function FollowUpPage(container) {
     const isT = isToday(f)
     const borderColor = overdue ? 'var(--danger)' : isT ? 'var(--warning)' : f.status === 'done' ? 'var(--success)' : 'var(--border)'
 
-    return `<div class="card fu-card" style="padding:14px 16px;border-left:3px solid ${borderColor}">
+    return `<div class="card fu-card" style="padding:14px 16px;--tone:${borderColor}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div class="fu-main" style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
@@ -345,7 +345,7 @@ export default async function FollowUpPage(container) {
         ${rowD('กำหนดวันที่', formatDate(f.dueDate) + (/^\d{2}:\d{2}$/.test(f.time || '') ? ' ' + f.time + ' น.' : ''))}
         ${rowD('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}
         ${f.note ? rowD('หมายเหตุ', escHtml(f.note)) : ''}
-        ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;border-left:3px solid var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
+        ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
       `,
       footer: f.status === 'pending' ? `${String(f.dueDate || '').slice(0, 10) >= todayBangkok() ? calButton({ title: `${tp.label} ${f.customerName || ''}${f.vehicleModel ? ' · ' + f.vehicleModel : ''}`, date: String(f.dueDate).slice(0, 10), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', minutes: 15, details: [f.purpose, f.phone && 'โทร ' + f.phone].filter(Boolean).join('\n') }, '📅 ลงปฏิทิน') : ''}<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
     })
