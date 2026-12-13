@@ -31,6 +31,9 @@ const FU_STATUS = {
 }
 
 const PURPOSES = FOLLOWUP_PURPOSES
+// (v1.0.2328) ผลการติดต่อที่พบบ่อย — แตะแทนพิมพ์ · ตัวเลข = ตั้งนัดถัดไปอีกกี่วันให้ (ถ้ายังไม่ได้เลือกวัน)
+const QUICK_RESULTS = [['📵 ไม่รับสาย', 1], ['🤔 ขอคิดดูก่อน', 3], ['🏢 นัดเข้าโชว์รูม', null], ['💬 ส่งรายละเอียดทาง LINE แล้ว', 2], ['✅ ลูกค้าพอใจ', null], ['🙅 ไม่สนใจแล้ว', null]]
+export function defaultNextPurpose(f) { return PURPOSES.includes(f?.purpose) ? f.purpose : PURPOSES[0] }
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
 import { callLink, dialNumber } from '../../utils/callLink.js'
 import { armAfterCall } from '../../utils/callLogger.js'
@@ -304,7 +307,9 @@ export default async function FollowUpPage(container) {
           <span style="color:var(--text-muted)">${escHtml(f.note)}</span>
         </div>
         <div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="fu-result" rows="3" placeholder="บันทึกผลการติดต่อ เช่น ลูกค้าพอใจ รับทราบ นัดหมายครั้งถัดไป..."></textarea></div>
-        <div class="input-group"><label class="input-label">Follow-up ครั้งถัดไป (ถ้ามี)</label><input type="date" class="input" id="fu-next"></div>
+        <div class="fu-qr" role="group" aria-label="ผลที่พบบ่อย แตะเพื่อใส่">${QUICK_RESULTS.map(([t, d]) => `<button type="button" class="fx-pill fu-qr-b" data-t="${escHtml(t)}" data-d="${d ?? ''}">${t}</button>`).join('')}</div>
+        <div class="input-group"><label class="input-label">Follow-up ครั้งถัดไป (ถ้ามี)</label><input type="date" class="input" id="fu-next">
+          <div class="fu-qr" style="margin-top:6px">${[[1, 'พรุ่งนี้'], [3, 'อีก 3 วัน'], [7, 'สัปดาห์หน้า']].map(([d, l]) => `<button type="button" class="fx-pill fu-qd-b" data-d="${d}">${l}</button>`).join('')}</div></div>
         <div class="input-group"><label class="input-label">วัตถุประสงค์ครั้งถัดไป</label>
           <select class="input" id="fu-next-purpose">
             <option value="">— ไม่มี —</option>
@@ -316,7 +321,8 @@ export default async function FollowUpPage(container) {
         const result = document.getElementById('fu-result')?.value?.trim()
         if (!result) { showToast('❗ กรุณากรอกผลการติดต่อ', 'error'); return false }
         const nextDate = document.getElementById('fu-next')?.value
-        const nextPurpose = document.getElementById('fu-next-purpose')?.value
+        // (v1.0.2328) เลือกวันนัดถัดไปแต่ลืมเลือกวัตถุประสงค์ → เดิมไม่สร้างนัดเลย (หายเงียบ) ตอนนี้ใช้วัตถุประสงค์เดิมของนัดนี้
+        const nextPurpose = document.getElementById('fu-next-purpose')?.value || (nextDate ? defaultNextPurpose(f) : '')
         try {
           if (f._source === 'booking') {
             const { _source, id, ...rest } = f
@@ -335,6 +341,15 @@ export default async function FollowUpPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+    // (v1.0.2328) แตะผลที่พบบ่อย = ใส่ข้อความให้ (พิมพ์เพิ่มต่อได้) · บางอันตั้งวันนัดถัดไปให้ด้วย · แตะวัน = ตั้งวันนัดถัดไป
+    const ta = document.getElementById('fu-result'), nx = document.getElementById('fu-next'), pu = document.getElementById('fu-next-purpose')
+    const setNext = d => { if (!nx) return; nx.value = addDays(d); if (pu && !pu.value) pu.value = defaultNextPurpose(f) }
+    document.querySelectorAll('.fu-qr-b').forEach(b => b.addEventListener('click', () => {
+      if (ta) { const cur = ta.value.trim(); ta.value = cur ? (cur.includes(b.dataset.t) ? cur : cur + ' · ' + b.dataset.t) : b.dataset.t; ta.focus() }
+      if (b.dataset.d !== '' && nx && !nx.value) setNext(+b.dataset.d)
+    }))
+    document.querySelectorAll('.fu-qd-b').forEach(b => b.addEventListener('click', () => setNext(+b.dataset.d)))
+    nx?.addEventListener('change', () => { if (nx.value && pu && !pu.value) pu.value = defaultNextPurpose(f) })
   }
 
   function openFUDetail(f) {

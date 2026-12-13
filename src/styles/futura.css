@@ -500,3 +500,9 @@ html[data-mode="light"] { --solid-mix: 100%; }
 html[data-device="mobile"] .sw-hint { display: block; }
 @media (prefers-reduced-motion: reduce) { .sw-card { transition: none; } }
 .sw-list { overflow-x: clip; } /* การ์ดที่ถูกปัดไม่ทำให้ทั้งหน้าเลื่อนออกด้านข้าง */
+
+/* (v1.0.2328) ฟอร์มบันทึกผลติดตาม: ผลที่พบบ่อย/วันนัดถัดไป แตะแทนพิมพ์ */
+.fu-qr { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+.fu-qr .fx-pill { cursor: pointer; font: inherit; font-size: .76rem; font-weight: 600; min-height: 32px; }
+.fu-qr .fx-pill:hover { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); color: var(--text); }
+@media (max-width: 640px) { .fu-qr .fx-pill { min-height: 38px; padding: 6px 12px; } }
