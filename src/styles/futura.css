@@ -183,3 +183,9 @@
 .modal-footer { border-top-color: var(--fx-line); background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
 .modal-close { border-radius: 10px; }
 .modal-close:hover { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+
+/* ── (v1.0.2280) ตารางทั้งแอป: กรอบกระจก หัวตารางมีแถบไล่สี แถวชี้แล้วเรืองแสง ───── */
+.table-wrap { border-color: var(--fx-line); border-radius: 18px; background: var(--fx-glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.table-wrap thead tr { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), color-mix(in srgb, var(--accent) 7%, var(--surface-2))); }
+.table-wrap thead tr th { background: transparent; color: var(--text-2); border-bottom: 1px solid var(--fx-line); }
+.table-wrap tbody tr:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); box-shadow: inset 3px 0 0 var(--primary), inset 0 0 24px -12px var(--primary-glow); }
