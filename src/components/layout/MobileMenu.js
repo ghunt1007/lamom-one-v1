@@ -17,6 +17,8 @@ import { isStandalone, canPromptInstall, promptInstall, installHowTo } from '../
 // go: path (เปิดหน้า) · prefill: sessionStorage key ที่หน้านั้นอ่านแล้วเปิดฟอร์มเปล่าทันที · action: ฟังก์ชันพิเศษ
 export const QUICK_CREATE = [
   { icon: '🧲', label: 'ลีดใหม่', hint: 'ชื่อ + เบอร์ ก็พอ', action: 'lead', path: '/crm/customers' },
+  // (v1.0.2243) ลูกค้าโทรเข้า — พิมพ์เบอร์: ลูกค้าเดิม = จดผลคุย / คนใหม่ = ลีดที่มา 'โทรเข้า'
+  { icon: '📲', label: 'ลูกค้าโทรเข้า', hint: 'จดผลคุย/เพิ่มลีด', action: 'incoming', path: '/crm/customers' },
   { icon: '📄', label: 'ใบเสนอราคา', hint: 'ออกใบใหม่', path: '/crm/quotation', prefill: 'lamom_quote_prefill' },
   { icon: '📝', label: 'จองรถ', hint: 'ใบจองใหม่', path: '/crm/bookings?new=1' },
   { icon: '🏦', label: 'ยื่นไฟแนนซ์', hint: 'ใบสมัครใหม่', path: '/finance/application', prefill: 'lamom_finance_prefill' },
@@ -95,6 +97,7 @@ export function openQuickCreate() {
     const it = items[+b.dataset.i]
     closeSheet('mm-create')
     if (it.action === 'lead') { import('../../utils/quickLead.js').then(m => m.openQuickLead()); return }
+    if (it.action === 'incoming') { import('../../utils/quickLead.js').then(m => m.openQuickLead({ source: 'phone' })); return }
     if (it.prefill) { try { sessionStorage.setItem(it.prefill, '{}') } catch { /* เปิดหน้าเฉยๆ */ } }
     navigate(it.path)
   }))

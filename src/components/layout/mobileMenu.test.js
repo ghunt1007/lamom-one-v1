@@ -19,7 +19,7 @@ describe('v1.0.2146 mobile layout', () => {
     const list = quickCreateFor(p => { seen.push(p); return !p.startsWith('/finance') })
     expect(list.map(i => i.label)).not.toContain('ยื่นไฟแนนซ์')
     expect(list.map(i => i.label)).toContain('ลีดใหม่')
-    expect(QUICK_CREATE.length).toBe(8)
+    expect(QUICK_CREATE.length).toBe(9)
   })
   it('allowedNav removes duplicates and forbidden, searchMenu finds Thai words', () => {
     const nav = [{ group: 'A', items: [{ label: 'จองรถ', path: '/crm/bookings' }, { label: 'ลับ', path: '/x' }] }, { group: 'B', items: [{ label: 'จองรถ 2', path: '/crm/bookings' }] }]
