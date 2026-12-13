@@ -239,7 +239,7 @@ export default async function TestDrivePage(container) {
                   <td>${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>${t.resultVia === 'line' ? ' <span title="บันทึกผลทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱</span>' : ''}` : '<span class="tbl-empty">-</span>'}</td>
                   <td>
                     <div style="display:flex;gap:3px">
-                      <button class="btn btn-ghost btn-sm td-view-btn" data-id="${t.id}">📋</button>
+                      <button class="btn btn-ghost btn-sm td-view-btn" data-id="${t.id}" title="ดูรายละเอียด">📋 ดู</button>
                       ${['scheduled','confirmed','in_progress'].includes(t.status) ? `<button class="btn btn-primary btn-sm td-result-btn" data-id="${t.id}">✅ บันทึกผล</button>` : ''}
                       ${['interested', 'maybe'].includes(t.result) ? (tq => tq ? `<button class="btn btn-secondary btn-sm td-quote-open" data-q="${escHtml(tq.id)}" title="ออกใบเสนอให้ลูกค้าคนนี้แล้ว — เปิดดู">📄 ใบเสนอ: ${escHtml(({ draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ตกลง', rejected: 'ไม่เอา' })[tq.status] || tq.status || '')}</button>` : `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>`)(tdQuote(t)) : ''}
                     </div>
