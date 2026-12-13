@@ -174,7 +174,7 @@ export default async function FollowUpPage(container) {
     // (v1.0.2198) 📞 โทรไล่ทีละคน — นัดวันนี้ + เลยกำหนด (ตามลำดับในหน้า) โทร → วางสาย → ฟอร์มบันทึกผลนัดนี้ → คนถัดไป
     document.getElementById('fu-callq')?.addEventListener('click', () => {
       const fs = fuQueue(subset)
-      const pseudo = fs.map(f => ({ id: f.id, customerId: f._source === 'booking' ? '' : f.customerId, name: f.customerName || 'ลูกค้า', phone: f.phone, interestedModel: f.vehicleModel, notes: [f.purpose, f.note].filter(Boolean).join(' · ') }))
+      const pseudo = fs.map(f => ({ _pseudo: true, id: f.id, customerId: f._source === 'booking' ? '' : f.customerId, name: f.customerName || 'ลูกค้า', phone: f.phone, interestedModel: f.vehicleModel, notes: [f.purpose, f.note].filter(Boolean).join(' · ') }))
       openCallQueue(buildCallQueue(fs.map(f => ({ cid: f.id, why: isOverdue(f) ? '⚠️ เลยกำหนด' : '🔥 นัดวันนี้' })), pseudo), {
         onCall: (e, advance) => {
           const f = followups.find(x => x.id === e.c.id)

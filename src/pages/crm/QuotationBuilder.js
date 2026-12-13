@@ -34,6 +34,7 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { copyText } from '../../utils/copyText.js'
 import { callLink } from '../../utils/callLink.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { approvedDiscountFor } from '../../utils/quoteLineCmd.js'
 import { matchCustomers, uniqueByPhone, customerFullName } from '../../utils/customerPick.js'
@@ -140,6 +141,13 @@ export default async function QuotationBuilderPage(container) {
     if (container.__routerGen === myGen) renderPage()
   }
 
+  // คิวโทรจากใบที่ต้องตาม: ผูกลูกค้าแล้ว + มีเบอร์ · คนละใบ
+  const QUOTE_WHY = { book: '✅ ตกลงแล้ว ยังไม่จอง', expiring: '⏳ ใบใกล้หมดอายุ', quiet: '🤫 ส่งไปนานยังเงียบ', expired: '⌛ เพิ่งหมดอายุ' }
+  function chaseQueue(list) {
+    const seen = new Set()
+    return (list || []).filter(q => q.customerId && String(q.phone || '').replace(/\D/g, '').length >= 9 && !seen.has(q.customerId) && seen.add(q.customerId))
+  }
+
   function filtered() {
     return quotes.filter(q => statusFilter === 'all' || (statusFilter === 'chase' ? chase.has(q.id) : q.status === statusFilter))
       .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
@@ -218,6 +226,7 @@ export default async function QuotationBuilderPage(container) {
           ${Object.entries(QT_STATUS).map(([k,v]) => { const n = quotes.filter(q => q.status === k).length; return n || statusFilter === k ? `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label} (${n})</button>` : '' }).join('')}
         </div>
 
+        ${statusFilter === 'chase' && chaseQueue(list).length >= 2 ? `<button type="button" class="btn btn-primary" id="qt-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${chaseQueue(list).length} คน</button>` : ''}
         <!-- (v1.0.1943) มือถือ: การ์ดแทนตาราง 9 คอลัมน์ ที่ต้องเลื่อนข้างถึงจะเห็นสถานะ/ปุ่ม -->
         <div class="qt-cards">
           ${list.map(q => { const st = QT_STATUS[q.status], ex = isExp(q); return `<div class="card" style="padding:10px 12px;margin-bottom:8px">
@@ -275,6 +284,14 @@ export default async function QuotationBuilderPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    // (v1.0.2220) 🔔 ต้องตาม → 📞 โทรไล่ทีละคน (ใบที่ผูกลูกค้าแล้ว) วางสายเลือกผล → คนถัดไป
+    container.querySelector('#qt-callq')?.addEventListener('click', () => {
+      const qs = chaseQueue(filtered())
+      const pseudo = qs.map(q => ({ _pseudo: true, id: q.customerId, name: q.customerName || 'ลูกค้า', phone: q.phone, interestedModel: q.vehicleLabel || '', notes: `📄 ใบเสนอราคา ${QT_STATUS[q.status]?.label || ''}${q.finalPrice ? ' · ฿' + Number(q.finalPrice).toLocaleString('en-US') : ''}`.trim() }))
+      openCallQueue(buildCallQueue(qs.map(q => ({ cid: q.customerId, why: QUOTE_WHY[chase.get(q.id)] || '🔔 ต้องตาม' })), pseudo), {
+        onOpen: c => navigate('/crm/customers?id=' + encodeURIComponent(c.id)),
+      })
+    })
     document.getElementById('add-qt-btn')?.addEventListener('click', () => openCreateForm())
     document.getElementById('add-qt-empty')?.addEventListener('click', () => openCreateForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
