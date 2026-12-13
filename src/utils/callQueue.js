@@ -150,7 +150,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       <div style="height:6px;border-radius:3px;background:var(--surface-2);margin-bottom:14px"><div style="height:100%;width:${pct}%;border-radius:3px;background:var(--success)"></div></div>
       <div style="font-weight:800;font-size:1.15rem;overflow-wrap:anywhere">${escHtml(custName(c))}</div>
       ${why ? `<div style="margin-top:4px"><span class="badge badge-warning">${escHtml(why)}</span></div>` : ''}
-      <div style="color:var(--text-muted);margin-top:6px;font-size:0.88rem">${[c.interestedModel ? '🚗 ' + escHtml(c.interestedModel) : '', c.lastContactAt ? 'ติดต่อล่าสุด ' + formatDate(c.lastContactAt) : 'ยังไม่เคยติดต่อ'].filter(Boolean).join(' · ')}</div>
+      <div style="color:var(--text-muted);margin-top:6px;font-size:0.88rem">${[c.interestedModel ? '🚗 ' + escHtml(c.interestedModel) : '', c.lastContactAt ? 'ติดต่อล่าสุด ' + formatDate(c.lastContactAt) : c._pseudo ? '' : 'ยังไม่เคยติดต่อ'].filter(Boolean).join(' · ')}</div>
       ${(() => { let t = null; try { t = callTalk(c, ctx) } catch { t = null } const go = onNext ? nextGoLabel(t) : ''; return t ? `<div class="cq-talk" style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;border:1px solid var(--border);overflow-wrap:anywhere">
         <div style="color:var(--text-muted)">🧭 ${escHtml(t.journey)}</div>
         ${t.next ? `<div style="margin-top:4px;font-weight:700">💬 คุยเรื่อง: ${escHtml(t.next.talk || t.next.label)}</div>` : ''}
