@@ -320,7 +320,7 @@ export default async function WarRoomPage(container) {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">📊 สาเหตุที่เสียดีล</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> สาเหตุที่เสียดีล</div>
           ${Object.entries(byReason).sort(([, a], [, b]) => b - a).map(([k, count]) => {
             const r = LOST_REASONS[k]; const pct = Math.round(count / lostDeals.length * 100)
             return `<div style="margin-bottom:8px">
@@ -334,7 +334,7 @@ export default async function WarRoomPage(container) {
           }).join('') || '<div style="color:var(--text-muted);font-size:0.83rem">ไม่มีข้อมูล</div>'}
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">🏁 คู่แข่งที่ชนะ</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🏁</span> คู่แข่งที่ชนะ</div>
           ${Object.entries(byCompetitor).sort(([, a], [, b]) => b - a).length ? Object.entries(byCompetitor).sort(([, a], [, b]) => b - a).map(([comp, count]) => {
             const pct = Math.round(count / lostDeals.length * 100)
             return `<div style="margin-bottom:8px">

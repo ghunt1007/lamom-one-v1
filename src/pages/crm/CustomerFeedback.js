@@ -187,7 +187,7 @@ export default async function CustomerFeedbackPage(container) {
 
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div class="card" style="padding:14px">
-        <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">📊 คะแนนตามแผนก</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> คะแนนตามแผนก</div>
         ${byDept.map(d => {
           const pct = d.avg ? Math.round((+d.avg / 5) * 100) : 0
           return `<div style="margin-bottom:10px">
@@ -202,7 +202,7 @@ export default async function CustomerFeedbackPage(container) {
         }).join('')}
       </div>
       <div class="card" style="padding:14px">
-        <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">💬 ตามประเภท</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">💬</span> ตามประเภท</div>
         ${byType.map(d => `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)">
           <span style="font-size:0.83rem">${d.icon} ${d.label}</span>
           <div style="display:flex;gap:8px;align-items:center">
@@ -212,7 +212,7 @@ export default async function CustomerFeedbackPage(container) {
         </div>`).join('')}
       </div>
       <div class="card" style="padding:14px;grid-column:1/-1">
-        <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">📈 แนวโน้ม (ล่าสุด 30 วัน)</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📈</span> แนวโน้ม (ล่าสุด 30 วัน)</div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">
           ${[['⭐ ดีมาก (5/5)',feedbacks.filter(f=>f.score/f.maxScore===1).length,'success'],
              ['✅ ดี (4/5)',feedbacks.filter(f=>f.score/f.maxScore>=0.8&&f.score/f.maxScore<1).length,'primary'],
@@ -227,7 +227,7 @@ export default async function CustomerFeedbackPage(container) {
 
   function renderSend() {
     return `<div class="card" style="padding:20px;max-width:560px;margin:0 auto">
-      <div style="font-weight:700;font-size:0.9rem;margin-bottom:16px">📤 ส่งแบบสอบถามให้ลูกค้า</div>
+      <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:16px"><span class="fx-chip fx-chip-sm">📤</span> ส่งแบบสอบถามให้ลูกค้า</div>
       <div class="input-group"><label class="input-label">ประเภท Survey</label>
         <select class="input" id="sv-type">
           <option value="csat">CSAT — วัดความพึงพอใจ (หลังส่งมอบ / บริการ)</option>
@@ -277,7 +277,7 @@ export default async function CustomerFeedbackPage(container) {
           </div>
         </div>
         ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;--tone:var(--${ft?.color})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
-        ${f.responded ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><div style="font-weight:700;margin-bottom:4px">💬 คำตอบ</div>${escHtml(f.response)}</div>` : ''}
+        ${f.responded ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">💬</span> คำตอบ</div>${escHtml(f.response)}</div>` : ''}
       `,
       footer: !f.responded ? `<button class="btn btn-primary respond-modal-btn">💬 ตอบกลับ</button>` : ''
     })

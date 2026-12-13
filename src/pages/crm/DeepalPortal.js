@@ -84,7 +84,7 @@ export default async function DeepalPortalPage(container) {
           ใบจองที่ยังไม่มีใน LAMOM: สร้างใหม่ (ยกเว้นใบร่าง/ยกเลิก) · ค่าที่ไม่ตรงกันจะแจ้งให้ตรวจ ไม่แก้ให้เอง</div>`)}
 
         <div class="card" style="padding:16px">
-          <div style="font-weight:800;margin-bottom:8px">📝 ใบจอง DEEPAL ที่ยังไม่ได้คีย์ในเว็บดีลเลอร์ (${notKeyed.length})</div>
+          <div class="dash-h" style="font-weight:800;margin-bottom:8px"><span class="fx-chip fx-chip-sm">📝</span> ใบจอง DEEPAL ที่ยังไม่ได้คีย์ในเว็บดีลเลอร์ (${notKeyed.length})</div>
           ${notKeyed.length ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">กด 🔵 คัดลอก → เปิดเว็บดีลเลอร์ กด New Booking แล้วกรอกตามข้อความ (เรียงตามช่องในฟอร์ม)</div>
           <div style="display:flex;flex-direction:column;gap:6px">${notKeyed.slice(0, 100).map(b => `
             <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;flex-wrap:wrap">

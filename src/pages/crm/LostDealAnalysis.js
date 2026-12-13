@@ -188,7 +188,7 @@ export default async function LostDealAnalysisPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
           <!-- Reason breakdown -->
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;margin-bottom:12px">📊 สาเหตุที่เสียดีล</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> สาเหตุที่เสียดีล</div>
             ${Object.entries(analytics.byReason).sort(([,a],[,b])=>b-a).map(([k, count]) => {
               const r = LOST_REASONS[k]; const pct = Math.round(count / analytics.count * 100)
               return `<div style="margin-bottom:8px">
@@ -204,7 +204,7 @@ export default async function LostDealAnalysisPage(container) {
 
           <!-- Competitor breakdown -->
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;margin-bottom:12px">🏁 คู่แข่งที่ชนะ</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🏁</span> คู่แข่งที่ชนะ</div>
             ${Object.entries(analytics.byCompetitor).sort(([,a],[,b])=>b-a).length ? Object.entries(analytics.byCompetitor).sort(([,a],[,b])=>b-a).map(([comp, count]) => {
               const pct = Math.round(count / analytics.count * 100)
               return `<div style="margin-bottom:8px">
@@ -218,7 +218,7 @@ export default async function LostDealAnalysisPage(container) {
             }).join('') : '<div style="color:var(--text-muted);font-size:0.83rem">ยังไม่มีข้อมูลคู่แข่ง</div>'}
 
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
-              <div style="font-weight:700;font-size:0.82rem;margin-bottom:8px">📊 ดีลที่เสียแยกตามเซลส์</div>
+              <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:8px"><span class="fx-chip fx-chip-sm">📊</span> ดีลที่เสียแยกตามเซลส์</div>
               ${Object.entries(analytics.bySales).sort(([,a],[,b])=>b-a).map(([name, count]) => `
                 <div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:3px 0">
                   <span>${escHtml(name)}</span><span class="badge badge-warning">${count} ดีล</span>
@@ -255,7 +255,7 @@ export default async function LostDealAnalysisPage(container) {
 
         <!-- Insights box -->
         <div style="margin-top:16px;background:var(--primary-dim);border:1px solid var(--primary);border-radius:var(--radius-md);padding:14px 16px">
-          <div style="font-weight:700;color:var(--primary);margin-bottom:8px">💡 ข้อค้นพบและคำแนะนำ</div>
+          <div class="dash-h" style="font-weight:700;color:var(--primary);margin-bottom:8px"><span class="fx-chip fx-chip-sm">💡</span> ข้อค้นพบและคำแนะนำ</div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:0.83rem">
             ${topReason?.[0] === 'price' ? '<div>🎯 เสียดีลเพราะราคาเยอะ — พิจารณา Special Price Package หรือ Bundle Offer ให้มีความน่าสนใจมากขึ้น</div>' : ''}
             ${topReason?.[0] === 'competitor' ? '<div>🏁 แพ้คู่แข่งบ่อย — ควรทำ Competitive Analysis และเตรียม Counter-offer ที่ชัดเจน</div>' : ''}

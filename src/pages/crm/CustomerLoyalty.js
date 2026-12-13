@@ -259,7 +259,7 @@ export default async function CustomerLoyaltyPage(container) {
     return `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:12px">📌 อัตราการสะสมคะแนน</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📌</span> อัตราการสะสมคะแนน</div>
           ${EARN_RATES.map(r => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
             <span style="font-size:1.2rem">${r.icon}</span>
             <div>
@@ -269,7 +269,7 @@ export default async function CustomerLoyaltyPage(container) {
           </div>`).join('')}
         </div>
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:12px">👑 สิทธิพิเศษตาม Tier</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">👑</span> สิทธิพิเศษตาม Tier</div>
           ${Object.entries(TIERS).map(([k,v]) => `<div style="padding:10px;border-radius:var(--radius-sm);margin-bottom:8px;--tone:${v.color};background:var(--surface-2)">
             <div style="display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:3px">
               <span>${v.icon}</span><span style="color:${v.color}">${v.label}</span>

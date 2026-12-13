@@ -98,7 +98,7 @@ export default async function WakeLeadsPage(container) {
           <button class="btn btn-primary" id="wk-send" ${nPick && !busy ? '' : 'disabled'}>${busy ? '⏳ กำลังส่ง…' : `✅ ส่งทั้งหมด (${nPick})`}</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">${line.map(rowCard).join('')}</div>` : ''}
-        ${phone.length ? `<div style="font-weight:700;margin:6px 0 8px">📞 ยังไม่ผูก LINE — โทรหรือทักเอง ${phone.length} คน</div>
+        ${phone.length ? `<div class="dash-h" style="font-weight:700;margin:6px 0 8px"><span class="fx-chip fx-chip-sm">📞</span> ยังไม่ผูก LINE — โทรหรือทักเอง ${phone.length} คน</div>
         ${(() => { const n = phone.filter(r => !sent.has(r.c.id) && r.c.phone).length; return n >= 2 ? `<button type="button" class="btn btn-primary" id="wk-callq" style="width:100%;margin-bottom:8px;padding:12px">📞 โทรไล่ทีละคน · ${n} คน</button>` : '' })()}
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px">โทร หรือกด "📱 SMS + ลิงก์ LINE" (แนบลิงก์ให้ลูกค้าแตะผูก LINE เอง) — ผูกแล้วรอบหน้าส่งได้ในคลิกเดียว</div>
         <div style="display:flex;flex-direction:column;gap:8px">${phone.map(rowCard).join('')}</div>` : ''}
