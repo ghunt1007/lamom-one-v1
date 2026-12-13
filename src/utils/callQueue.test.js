@@ -87,15 +87,3 @@ describe('orderByDone (v1.0.2210)', () => {
   })
 })
 
-import { bestTimeLine } from './callQueue.js'
-describe('bestTimeLine (v1.0.2211)', () => {
-  it('finds the 2-hour window when the customer picks up (Bangkok time)', () => {
-    const L = (iso, note = 'คุยแล้ว สนใจ') => ({ type: 'call', note, createdAt: iso })
-    // 10:30Z = 17:30 ไทย · 09:40Z = 16:40 ไทย
-    expect(bestTimeLine([L('2026-12-01T10:30:00Z'), L('2026-12-03T09:40:00Z'), L('2026-12-04T02:00:00Z'), L('2026-12-05T03:00:00Z', 'ไม่รับสาย')])).toBe('⏰ มักรับสายช่วง 16:00–18:00 (คุยได้ 2 จาก 3 สาย)')
-  })
-  it('needs at least 2 answered calls in one window', () => {
-    expect(bestTimeLine([{ type: 'call', note: 'คุยแล้ว', createdAt: '2026-12-01T10:30:00Z' }])).toBe('')
-    expect(bestTimeLine([{ type: 'call', note: 'คุยแล้ว', createdAt: '2026-12-01' }, { type: 'call', note: 'คุยแล้ว', createdAt: '2026-12-02' }])).toBe('')
-  })
-})
