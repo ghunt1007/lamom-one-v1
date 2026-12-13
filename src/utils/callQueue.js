@@ -64,6 +64,19 @@ export function noAnswerStreak(logs) {
   }
   return n
 }
+// (v1.0.2211) ลูกค้าคนนี้มักรับสายช่วงไหน — จากสายที่คุยได้จริง (≥2 สาย) ชั่วโมงเวลาไทย ช่วงละ 2 ชม.
+export function bestTimeLine(logs) {
+  const hrs = (logs || []).filter(l => l && !l.deleted && l.type === 'call' && String(l.note || '').trim() && !/^ไม่รับสาย|โทรไม่ติด/.test(String(l.note)))
+    .map(l => { const t = l.createdAt?.toDate ? l.createdAt.toDate().getTime() : Date.parse(l.createdAt); return Number.isFinite(t) && /T/.test(String(l.createdAt?.toDate ? 'T' : l.createdAt)) ? new Date(t + 7 * 3600e3).getUTCHours() : null })
+    .filter(h => h != null)
+  if (hrs.length < 2) return ''
+  const cnt = new Map()
+  for (const h of hrs) { const b = h - (h % 2); cnt.set(b, (cnt.get(b) || 0) + 1) }
+  const [b, n] = [...cnt].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0]
+  if (n < 2) return ''
+  const p = v => String(v).padStart(2, '0') + ':00'
+  return `⏰ มักรับสายช่วง ${p(b)}–${p((b + 2) % 24)} (คุยได้ ${n} จาก ${hrs.length} สาย)`
+}
 const lastCache = new Map()
 async function loadLast(cid) {
   if (!cid) return []
@@ -164,7 +177,8 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       if (!/^bk_|^booking/.test(String(cid))) loadLast(cid).then(rows => {
         if (closed || at !== i || !box.isConnected) return
         import('./format.js').then(({ dmy, hm }) => {
-          box.textContent = lastContactLine(rows, { dmy, hm })
+          box.textContent = [lastContactLine(rows, { dmy, hm }), bestTimeLine(rows)].filter(Boolean).join('\n')
+          box.style.whiteSpace = 'pre-line'
           const na = noAnswerStreak(rows)
           if (na >= 2) {
             const w = document.createElement('div')
