@@ -1,6 +1,6 @@
 // "โทรเสร็จแล้วบันทึกผลทันที" — กดปุ่ม 📞 โทร บนมือถือ แอปจะถูกพักไว้ระหว่างคุย พอกลับมาที่แอป
 // ระบบถามผลการโทรด้วยปุ่มเดียว (สนใจ / ขอคิดก่อน / ไม่รับสาย / ไม่สนใจ) แล้วบันทึกลงไทม์ไลน์ลูกค้า + นัดครั้งถัดไปให้
-import { createDoc } from '../core/db.js'
+import { createDoc, updateDocData } from '../core/db.js'
 import { getState, showToast } from '../core/store.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
 import { openModal } from './modal.js'
@@ -16,6 +16,7 @@ export const CALL_OUTCOMES = [
   { k: 'noanswer', label: '📵 ไม่รับสาย', contacted: false, next: 'โทรใหม่พรุ่งนี้' },
   { k: 'notinterested', label: '🙅 ไม่สนใจ', contacted: true, next: 'ไม่สนใจ' },
 ]
+const CALL_TEMPS = [['hot', '🔴 Hot'], ['warm', '🟡 Warm'], ['cold', '🔵 Cold']]
 const MIN_MS = 4000          // กลับมาเร็วกว่านี้ = ยังไม่ได้โทรจริง (กดผิด/ยกเลิก)
 const MAX_MS = 2 * 3600e3    // ทิ้งไว้นานเกินนี้ไม่ถามแล้ว
 
@@ -81,6 +82,8 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
     body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" data-keep>
         ${CALL_OUTCOMES.map(o => `<button type="button" class="btn btn-secondary cl-o" data-k="${o.k}" style="padding:12px 8px">${o.label}</button>`).join('')}
       </div>
+      ${['lead', 'pp'].includes(c.stage) && !c.isLost ? `<div id="cl-temp" style="display:none;margin-top:10px;font-size:0.85rem"><div style="color:var(--text-muted);margin-bottom:4px">ความสนใจตอนนี้</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${CALL_TEMPS.map(([k, l]) => `<button type="button" class="btn btn-xs ${c.temperature === k ? 'btn-primary' : 'btn-secondary'} cl-t" data-t="${k}">${l}</button>`).join('')}</div></div>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" id="cl-msg" style="display:none;width:100%;margin-top:8px">💬 คัดลอกข้อความส่ง LINE ลูกค้า</button>
       <textarea class="input" id="cl-note" data-mic rows="2" style="margin-top:10px;width:100%;font-size:16px" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น นัดทดลองขับเสาร์นี้"></textarea>`,
     footer: `<button class="btn btn-secondary" id="cl-skip">ข้าม</button><button class="btn btn-primary" id="cl-save" disabled>💾 บันทึก</button>`,
@@ -90,6 +93,13 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
     el.querySelectorAll('.cl-o').forEach(x => { x.className = `btn ${x.dataset.k === choice ? 'btn-primary' : 'btn-secondary'} cl-o` })
     el.querySelector('#cl-save').disabled = false
     const mb = el.querySelector('#cl-msg'); if (mb) mb.style.display = afterCallMessage(choice, c) ? '' : 'none'
+    const tb = el.querySelector('#cl-temp'); if (tb) tb.style.display = choice === 'interested' || choice === 'thinking' ? '' : 'none'
+  }))
+  // (v1.0.2222) คุยแล้ว → แตะปรับความสนใจ Hot/Warm/Cold ไปพร้อมกัน (ไม่แตะ = คงเดิม)
+  let temp = c.temperature || ''
+  el.querySelectorAll('.cl-t').forEach(b => b.addEventListener('click', () => {
+    temp = b.dataset.t
+    el.querySelectorAll('.cl-t').forEach(x => { x.className = `btn btn-xs ${x.dataset.t === temp ? 'btn-primary' : 'btn-secondary'} cl-t` })
   }))
   el.querySelector('#cl-msg')?.addEventListener('click', () => {
     const me = getState('user') || {}
@@ -107,6 +117,7 @@ function askOutcome({ customer: c, hasPending, onSaved }) {
     try {
       await createDoc('comm_logs', { customerId: c.id, type: 'call', note: t.log, createdBy: me.displayName || me.email || me.uid || '', companyId: c.companyId ?? myEffectiveCompanyId() })
       if (t.contacted) { await touchCustomerContact(c.id); c.lastContactAt = new Date().toISOString() }
+      if (temp && temp !== (c.temperature || '') && (choice === 'interested' || choice === 'thinking')) { try { await updateDocData('customers', c.id, { temperature: temp }); c.temperature = temp } catch { /* ผลโทรบันทึกแล้ว */ } }
       close(); showToast('✅ บันทึกผลการโทรแล้ว', 'success')
       onSaved?.(t)
       offerNextFollowup(c, t.nextHint, { me: me.displayName || '', hasPending: hasPending(), onSaved })

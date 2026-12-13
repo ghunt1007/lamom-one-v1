@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-vi.mock('../core/db.js', () => ({ createDoc: async () => 'x' }))
+vi.mock('../core/db.js', () => ({ createDoc: async () => 'x', updateDocData: async () => {} }))
 vi.mock('../core/store.js', () => ({ getState: () => ({}), showToast: () => {} }))
 vi.mock('../core/companyScope.js', () => ({ myEffectiveCompanyId: () => null }))
 vi.mock('./modal.js', () => ({ openModal: () => ({}) }))
