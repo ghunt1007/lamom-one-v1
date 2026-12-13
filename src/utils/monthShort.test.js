@@ -8,3 +8,8 @@ describe('monShort', () => {
   })
   it('passes other values through', () => { expect(monShort('Q3')).toBe('Q3'); expect(monShort('')).toBe('') })
 })
+import { monFull } from './monthShort.js'
+describe('monFull', () => {
+  it('formats YYYY-MM as full Thai month + BE year', () => { expect(monFull('2026-12')).toBe('ธันวาคม 2569') })
+  it('passes other values through', () => { expect(monFull('x')).toBe('x') })
+})

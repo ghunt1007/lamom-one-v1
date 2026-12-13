@@ -4,3 +4,9 @@ export function monShort(ym) {
   const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''))
   return m && +m[2] >= 1 && +m[2] <= 12 ? `${MON_TH[+m[2] - 1]} ${String(+m[1] + 543).slice(2)}` : String(ym || '')
 }
+const MON_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+// เต็ม "ธันวาคม 2569" — ใช้ในหัวข้อ/คำอธิบาย
+export function monFull(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''))
+  return m && +m[2] >= 1 && +m[2] <= 12 ? `${MON_FULL[+m[2] - 1]} ${+m[1] + 543}` : String(ym || '')
+}

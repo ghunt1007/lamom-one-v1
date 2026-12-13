@@ -1,3 +1,4 @@
+import { monFull } from '../../utils/monthShort.js'
 /**
  * Monthly Close — ปิดงบประจำเดือน
  * Route: /finance/monthly-close
@@ -65,7 +66,7 @@ export default async function MonthlyClosePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📅 Monthly Close</div>
-            <div class="page-subtitle">ปิดงบประจำเดือน — ${currentMonth}</div>
+            <div class="page-subtitle">ปิดงบประจำเดือน — ${monFull(currentMonth)}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary btn-xs" id="prev-month-btn">◀ เดือนก่อน</button>

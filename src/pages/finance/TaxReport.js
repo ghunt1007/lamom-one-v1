@@ -1,3 +1,4 @@
+import { monShort } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -236,7 +237,7 @@ export default async function TaxReportPage(container) {
               const days = daysUntilDue(f)
               return `<tr>
                 <td><span class="badge badge-${tt?.color}">${tt?.label}</span></td>
-                <td style="font-size:0.83rem">${f.period}</td>
+                <td style="font-size:0.83rem">${escHtml(monShort(f.period))}</td>
                 <td>
                   <div style="font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
                   ${f.status === 'pending' ? `<div style="font-size:0.7rem;color:var(--text-muted)">${overdue ? '❗ เกิน '+Math.abs(days)+' วัน' : days <= 3 ? '⚠️ อีก '+days+' วัน' : 'อีก '+days+' วัน'}</div>` : ''}
@@ -296,7 +297,7 @@ export default async function TaxReportPage(container) {
     const currentMonth = new Date().getMonth()
     return `
       <div class="card" style="padding:14px">
-        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📅</span> ปฏิทินภาษี 2025</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📅</span> ปฏิทินภาษี ${new Date().getFullYear() + 543}</div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
           ${months.map(m => {
             const isPast = m < currentMonth

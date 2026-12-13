@@ -1,3 +1,4 @@
+import { monShort } from '../../utils/monthShort.js'
 /**
  * Team & Department Targets — มอบหมายเป้าหมายรายเดือนต่อทีม/ฝ่าย พร้อมสรุปเป็น KPI
  * Route: /hr/targets
@@ -76,7 +77,7 @@ export default async function TeamTargetsPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📅 เดือน', currentMonth, 'secondary')}
+          ${kpi('📅 เดือน', monShort(currentMonth), 'secondary')}
           ${kpi('📊 KPI เฉลี่ยรวม', overallAch + '%', achToken(overallAch))}
           ${kpi('✅ ทำได้ตามเป้า', onTrack + '/' + monthTargets.length, 'success')}
           ${kpi('⚠️ ต่ำกว่าเป้ามาก', behind, behind>0?'danger':'secondary')}

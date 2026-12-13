@@ -1,3 +1,4 @@
+import { monShort } from '../../utils/monthShort.js'
 // GP & FOC Analysis — วิเคราะห์กำไรขั้นต้น (Gross Profit) และของแถม (Free of Charge)
 // อ่านจากใบจองกลาง (getSalesData) → ตรงกับ Margin/Commission เสมอ
 import { seedDemoData, getSalesData } from '../../core/db.js'
@@ -110,7 +111,7 @@ export default async function GpFocPage(container) {
   function refreshMonths() {
     const wrap = document.getElementById('gpf-months')
     if (!wrap) return
-    wrap.innerHTML = getMonths().map(m => '<button class="btn btn-sm gpf-mf ' + (m === monthFilter ? 'btn-primary' : 'btn-secondary') + '" data-mf="' + m + '">' + m + '</button>').join('')
+    wrap.innerHTML = getMonths().map(m => '<button class="btn btn-sm gpf-mf ' + (m === monthFilter ? 'btn-primary' : 'btn-secondary') + '" data-mf="' + m + '" title="' + m + '">' + monShort(m) + '</button>').join('')
     bindMonths()
   }
   function bindMonths() {
