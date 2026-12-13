@@ -151,6 +151,7 @@ export default async function MyDayPage(container) {
   }
 
   const expanded = new Set() // หมวดที่กด "ดูอีก" แล้ว — คงเปิดไว้หลังกดปุ่มอื่นที่ทำให้หน้าวาดใหม่
+  let otherCallsP = null // (v1.0.2238) จำนวนงานโทรเช็คระยะ/ต่อประกัน — โหลดครั้งเดียวต่อการเปิดหน้า
   // (v1.0.2147) มือถือ: หน้านี้ยาวเกือบ 6,000px → หมวดที่ 3 เป็นต้นไปพับเหลือแค่หัว (ชื่อ + จำนวน) แตะหัวเพื่อเปิด
   const secOpen = new Set(), secShut = new Set()
   const isPhone = () => globalThis.document?.documentElement?.dataset?.device === 'mobile'
@@ -480,6 +481,7 @@ export default async function MyDayPage(container) {
         </div>
         <div id="md-jump"></div>
         <div id="md-callq"></div>
+        <div id="md-othercalls"></div>
         ${(() => { const g = isManagerRole() && nextMonthGap(programs, today); return g ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🎯 <b>${monthLabelTh(g.month)}</b> ยังไม่มีโปร/ดอกเบี้ย · เดือนนี้มี ${g.carry} รายการ ใช้ต่อได้ในปุ่มเดียว</div><button class="btn btn-primary btn-sm" id="md-nextmonth" data-month="${g.month}">📄 ตั้งโปรเดือนหน้า</button></div>` : '' })()}
         ${(() => { const mine_ = events.filter(e => (e.shifts?.[today] || []).some(n => normName(n) === normName(me.displayName || ''))); const all_ = events.filter(e => (e.shifts?.[today] || []).length); const show = mine_.length ? mine_ : (canPick ? all_ : []); return show.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid #F5A524">${show.map(e => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0">🗓 <b>${mine_.length ? 'วันนี้คุณมีเวร' : 'เวรวันนี้'}</b> ${escHtml(e.title || 'งานออกบูธ')}${e.venue ? ` · 📍 ${escHtml(e.venue)}` : ''}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(e.shifts[today].join(', '))}</div></div><button class="btn btn-secondary btn-xs" data-nav-ev="${escHtml(e.id)}">ดูงาน</button></div>`).join('')}</div>` : '' })()}
         ${deptQueueCard(today)}
@@ -644,6 +646,21 @@ export default async function MyDayPage(container) {
         if (sec?.classList.contains('md-shut')) { sec.classList.remove('md-shut'); secOpen.add(sec.dataset.title); secShut.delete(sec.dataset.title) }
         if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
+    }
+    // (v1.0.2238) หัวหน้า/เจ้าของ: งานโทรหลังการขายที่ค้าง (เช็คระยะ/ต่อประกัน) → ปุ่มเปิดคิวในหน้านั้น
+    if (isManagerRole()) {
+      const oc = container.querySelector?.('#md-othercalls')
+      if (typeof oc?.querySelector === 'function') {
+        if (!otherCallsP) otherCallsP = Promise.all([
+          import('../../utils/serviceCallQueue.js').then(m => listDocs('service_reminders', [], 'dueDate', 'asc', 1000).then(r => m.serviceCallQueue(r.filter(x => !x.deleted), today).length)).catch(() => 0),
+          import('../../utils/insuranceRenewal.js').then(m => listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).then(r => m.insCallQueue(r, today).length)).catch(() => 0),
+        ])
+        otherCallsP.then(([sv, ins]) => {
+          if (!oc.isConnected || (!sv && !ins)) return
+          oc.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px">${sv ? `<button type="button" class="btn btn-secondary btn-sm" data-go="/service/reminders?callq=1">🔧 โทรนัดเช็คระยะ · ${sv}</button>` : ''}${ins ? `<button type="button" class="btn btn-secondary btn-sm" data-go="/insurance/renewal?callq=1">🛡 โทรตามต่อประกัน · ${ins}</button>` : ''}</div>`
+          oc.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.go)))
+        })
+      }
     }
     // (v1.0.2193) 📞 โทรไล่ทีละคน — คิวจากทุกปุ่มโทรในหน้า (ตัดคนซ้ำ) โทร → บันทึกผล → คนถัดไป
     const cq = buildCallQueue(calls, data.customers)
