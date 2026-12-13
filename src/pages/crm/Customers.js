@@ -611,10 +611,10 @@ export default async function CustomersPage(container) {
         <div class="grid-2" style="gap:24px;align-items:flex-start">
           <div style="display:flex;flex-direction:column;gap:18px">
             <div>
-              <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
-                <div class="avatar avatar-xl" style="background:${avatarColor(c)};color:#fff;font-size:1.4rem">${escHtml(initials(c.firstName, c.lastName))}</div>
-                <div>
-                  <div style="font-size:1.2rem;font-weight:700">${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
+              <div class="c360-hero" data-temp="${c.isLost ? 'lost' : escHtml(c.temperature || '')}" style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+                <div class="avatar avatar-xl c360-av" style="background:${avatarColor(c)};color:#fff;font-size:1.4rem">${escHtml(initials(c.firstName, c.lastName))}</div>
+                <div style="min-width:0">
+                  <div class="c360-name">${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
                   ${!c.isLost && ['lead', 'pp'].includes(c.stage) ? (sc => `<div title="${escHtml(sc.signals.join('\n'))}" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">🎯 โอกาสปิดการขาย <b style="color:${sc.score >= 80 ? 'var(--danger)' : sc.score >= 60 ? 'var(--warning)' : 'var(--text-2)'}">${sc.score}%</b></div>`)(heuristicScore(c)) : ''}
                   <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
                     <span class="badge badge-${STAGE[c.stage]?.badge || 'secondary'}">${STAGE[c.stage]?.label || escHtml(c.stage)}</span>
@@ -625,7 +625,7 @@ export default async function CustomersPage(container) {
                   </div>
                 </div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="c360-info" style="display:flex;flex-direction:column;gap:8px">
                 ${detail('📱 โทร', c.phone && String(c.phone).replace(/[^\d+]/g, '') ? `<a id="wk-tel" href="tel:${String(c.phone).replace(/[^\d+]/g, '')}" style="color:var(--primary)">${formatPhone(c.phone)}</a>` : (formatPhone(c.phone) || '-'))}
                 ${detail('💚 LINE', (c.lineId || c.lineUserId ? escHtml(c.lineId || 'LINE OA') : '<span style="color:var(--text-muted)">ยังไม่ผูก</span>') + (c.lineUserId ? ' <button class="btn btn-ghost btn-xs" id="wk-line-chat" title="เปิดห้องแชต LINE OA ของลูกค้าคนนี้">💬 แชต LINE</button>' : '') + (c.lineUserId ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(lineLinkState(c).label)}</div>` : ' <button class="btn btn-ghost btn-xs" id="wk-line-link" title="ให้ลูกค้าสแกน QR ครั้งเดียว แล้วระบบส่งแจ้งสถานะรถ/นัดหมายทาง LINE ได้">🔗 ผูก LINE</button>'))}
                 ${detail('📣 ข่าวสาร', c.marketingConsent === 'no'
@@ -664,18 +664,18 @@ export default async function CustomersPage(container) {
             <div id="wk-lami-slot" class="lp-cmdslot"></div>` : ''}
 
             <div id="wk-followup-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🧭 คำแนะนำการติดตาม</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧭</span> คำแนะนำการติดตาม</div>
               <div class="skeleton" style="height:56px;border-radius:10px"></div>
             </div>
 
             <div id="wk-fu-list-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">📅 นัดติดตามที่ค้างอยู่</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">📅</span> นัดติดตามที่ค้างอยู่</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
             </div>
 
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-                <span style="font-weight:600;font-size:0.85rem">📝 ไทม์ไลน์การติดต่อ</span>
+                <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">📝</span> ไทม์ไลน์การติดต่อ</span>
                 <button class="btn btn-secondary btn-xs" id="add-comm-btn">➕ บันทึกการติดต่อ</button>
               </div>
               <div id="wk-timeline" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto">
@@ -693,12 +693,12 @@ export default async function CustomersPage(container) {
             </div>
 
             <div id="wk-booking-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🚗 ใบจองที่เชื่อมโยง</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
               ${c.bookingId ? `<div class="skeleton" style="height:90px;border-radius:10px"></div>` : `<div class="empty-state" style="padding:16px"><div class="empty-icon" style="font-size:1.4rem">📋</div><div class="empty-title" style="font-size:0.82rem">ยังไม่มีใบจอง</div></div>`}
             </div>
 
             <div id="wk-quote-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🧾 ใบเสนอราคาที่เกี่ยวข้อง</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคาที่เกี่ยวข้อง</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
             </div>
 
@@ -707,12 +707,12 @@ export default async function CustomersPage(container) {
             <div id="wk-care-panel" style="display:none"></div>
 
             <div id="wk-jobcard-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🔧 ประวัติซ่อม/บริการ (Job Card)</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🔧</span> ประวัติซ่อม/บริการ (Job Card)</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
             </div>
 
             <div id="wk-complaint-panel">
-              <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">⚠️ ประวัติร้องเรียน</div>
+              <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">⚠️</span> ประวัติร้องเรียน</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
             </div>
             <div id="wk-empty-summary" style="display:none;font-size:0.78rem;color:var(--text-muted);padding:8px 10px;border:1px dashed var(--border);border-radius:10px"></div>
@@ -922,7 +922,7 @@ export default async function CustomersPage(container) {
     if (!document.getElementById('wk-fu-list-panel')) return
     el.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-        <span style="font-weight:600;font-size:0.85rem">📅 นัดติดตามที่ค้างอยู่${list.length ? ` (${list.length})` : ''}</span>
+        <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">📅</span> นัดติดตามที่ค้างอยู่${list.length ? ` (${list.length})` : ''}</span>
         <button class="btn btn-secondary btn-xs" id="wk-fu-add-btn">➕ นัดติดตาม</button>
       </div>
       ${list.length ? `<div style="display:flex;flex-direction:column;gap:6px">${list.map(f => `
@@ -1025,7 +1025,7 @@ export default async function CustomersPage(container) {
     if (!document.getElementById('wk-followup-panel')) return
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span style="font-weight:600;font-size:0.85rem">🧭 คำแนะนำการติดตาม</span>
+        <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧭</span> คำแนะนำการติดตาม</span>
         <button class="btn btn-primary btn-xs" id="wk-ai-analyze-btn" style="background:linear-gradient(135deg,#8B5CF6,#3B82F6);border:none;box-shadow:0 2px 10px rgba(99,102,241,.35)">✨ AI ช่วยปิดการขาย</button>
       </div>
       <div class="card" style="padding:12px 14px;--tone:var(--${u.badge})">
@@ -1153,7 +1153,7 @@ export default async function CustomersPage(container) {
     try { booking = await readDoc('bookings', c.bookingId) } catch {}
     if (!document.getElementById('wk-booking-panel')) return
     if (!booking) {
-      el.innerHTML = `<div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🚗 ใบจองที่เชื่อมโยง</div><div style="font-size:0.8rem;color:var(--text-muted)">⚠️ ไม่พบใบจอง (อาจถูกลบ)</div>`
+      el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div><div style="font-size:0.8rem;color:var(--text-muted)">⚠️ ไม่พบใบจอง (อาจถูกลบ)</div>`
       return
     }
     const diag = getBookingDiagnosis(booking)
@@ -1169,7 +1169,7 @@ export default async function CustomersPage(container) {
     if (!document.getElementById('wk-booking-panel')) return
     const blockerBadge = diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
     el.innerHTML = `
-      <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🚗 ใบจองที่เชื่อมโยง</div>
+      <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
       <div class="card" style="padding:12px 14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <span style="font-weight:700;font-size:0.85rem;color:var(--primary)">${escHtml(booking.bookingNo || '')}</span>
@@ -1208,7 +1208,7 @@ export default async function CustomersPage(container) {
     const fl = finAppLine(fa), tl = tradeInLine(tis || [], c)
     if (!fl && !tl) { el.style.display = 'none'; return }
     el.style.display = ''
-    el.innerHTML = `<div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🏦 ไฟแนนซ์ / รถเทิร์น</div>
+    el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🏦</span> ไฟแนนซ์ / รถเทิร์น</div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${fl ? `<button type="button" class="card" id="wk-fin-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(fl)}</button>` : ''}
         ${tl ? `<button type="button" class="card" id="wk-ti-open" style="padding:8px 12px;text-align:left;cursor:pointer;width:100%;font-size:0.78rem;overflow-wrap:anywhere">${escHtml(tl)}</button>` : ''}
@@ -1247,7 +1247,7 @@ export default async function CustomersPage(container) {
     // (v1.0.1078) เดิมโชว์รหัสเอกสารและไม่มีราคา (อ่านฟิลด์ผิดชื่อ) → วันที่ · รุ่น · สถานะ · ราคาสุทธิ · แตะเปิดใบนั้น
     const QS = { draft: ['ร่าง', 'secondary'], sent: ['ส่งแล้ว', 'primary'], accepted: ['ลูกค้ายอมรับ', 'success'], rejected: ['ลูกค้าปฏิเสธ', 'danger'], expired: ['หมดอายุ', 'secondary'] }
     el.innerHTML = `
-      <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🧾 ใบเสนอราคาที่เกี่ยวข้อง</div>
+      <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคาที่เกี่ยวข้อง</div>
       ${negHtml}
       <div style="display:flex;flex-direction:column;gap:6px">
         ${quotes.map(q => { const st = QS[q.status] || QS.draft; return `
@@ -1279,7 +1279,7 @@ export default async function CustomersPage(container) {
     ])
     const items = careDueItems({ reminders, policies }, c.phone, todayBangkok(), formatDate)
     if (!items.length || !document.getElementById('wk-care-panel')) return
-    el.innerHTML = `<div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🛠 หลังการขาย</div>
+    el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🛠</span> หลังการขาย</div>
       <div style="display:flex;flex-direction:column;gap:6px">${items.map(x => `<a href="#" class="card wk-care-go" data-path="${x.key === 'ins' ? '/insurance/renewal' : '/service/reminders'}" style="padding:8px 12px;font-size:0.8rem;color:${x.warn ? 'var(--warning)' : 'var(--text)'};overflow-wrap:anywhere;text-decoration:none">${escHtml(x.text)}</a>`).join('')}</div>`
     el.style.display = ''
     el.querySelectorAll('.wk-care-go').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate(a.dataset.path) }))
@@ -1302,7 +1302,7 @@ export default async function CustomersPage(container) {
       return
     }
     el.innerHTML = `
-      <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🔧 ประวัติซ่อม/บริการ (Job Card)</div>
+      <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🔧</span> ประวัติซ่อม/บริการ (Job Card)</div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${matched.slice(0, 5).map(j => `
           <div class="card" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
@@ -1336,7 +1336,7 @@ export default async function CustomersPage(container) {
       return
     }
     el.innerHTML = `
-      <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">⚠️ ประวัติร้องเรียน (${matched.length})</div>
+      <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">⚠️</span> ประวัติร้องเรียน (${matched.length})</div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${matched.slice(0, 5).map(x => `
           <div class="card" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center">
@@ -1837,5 +1837,5 @@ function avatarColor(c) {
   return { hot: '#EF4444', warm: '#F59E0B', cold: '#06B6D4' }[c.temperature] || { lead: '#06B6D4', pp: '#5B9BFF', booking: '#F59E0B', delivered: '#10B981' }[c.stage] || '#6B7280'
 }
 function detail(label, value) {
-  return `<div style="display:flex;gap:8px;font-size:0.875rem"><span style="color:var(--text-muted);min-width:100px">${label}</span><span style="color:var(--text-2)">${value}</span></div>`
+  return `<div class="c360-row" style="display:flex;gap:8px;font-size:0.875rem"><span class="c360-k" style="color:var(--text-muted);min-width:100px">${label}</span><span class="c360-v" style="color:var(--text-2)">${value}</span></div>`
 }
