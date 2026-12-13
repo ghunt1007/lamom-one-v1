@@ -189,3 +189,11 @@
 .table-wrap thead tr { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), color-mix(in srgb, var(--accent) 7%, var(--surface-2))); }
 .table-wrap thead tr th { background: transparent; color: var(--text-2); border-bottom: 1px solid var(--fx-line); }
 .table-wrap tbody tr:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); box-shadow: inset 3px 0 0 var(--primary), inset 0 0 24px -12px var(--primary-glow); }
+
+/* ── (v1.0.2281) หน้าว่าง (ยังไม่มีข้อมูล): ไอคอนลอยในวงแหวนเรืองแสง ───── */
+.empty-state .empty-icon, .empty-state .empty-state-icon { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; opacity: 1; font-size: 2.4rem; line-height: 1;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 70%);
+  border: 1px solid var(--fx-line); box-shadow: 0 0 0 8px color-mix(in srgb, var(--primary) 5%, transparent), 0 18px 40px -18px var(--primary-glow); animation: fx-bob 3.2s ease-in-out infinite alternate; }
+@keyframes fx-bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+.empty-state .empty-title { font-size: 1.15rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .empty-state .empty-icon, .empty-state .empty-state-icon { animation: none; } }
