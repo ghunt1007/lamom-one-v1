@@ -77,17 +77,17 @@ export function askCallResultNow() {
 }
 
 // เรียกตอนกดปุ่มโทร — customer = เอกสารลูกค้า (ต้องมี id) — hasPending() = ลูกค้ามีนัดค้างอื่นอยู่แล้วหรือไม่
-export function armCallLog(customer, { hasPending = () => false, onSaved } = {}) {
+export function armCallLog(customer, { hasPending = () => false, onSaved, incoming = false } = {}) {
   if (!customer?.id) return
-  pending = { customer, hasPending, onSaved, at: Date.now() }
+  pending = { customer, hasPending, onSaved, incoming, at: Date.now() }
   if (!listening) { document.addEventListener('visibilitychange', onVisible); listening = true }
 }
 
-function askOutcome({ customer: c, hasPending, onSaved }) {
+function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || c.customerName || 'ลูกค้า'
   let choice = ''
   const { el, close } = openModal({
-    title: `📞 โทรหา ${escHtml(name)} เป็นยังไงบ้าง?`, size: 'sm',
+    title: incoming ? `📲 ${escHtml(name)} ติดต่อมา — คุยแล้วเป็นยังไง?` : `📞 โทรหา ${escHtml(name)} เป็นยังไงบ้าง?`, size: 'sm',
     body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" data-keep>
         ${CALL_OUTCOMES.map(o => `<button type="button" class="btn btn-secondary cl-o" data-k="${o.k}" style="padding:12px 8px">${o.label}</button>`).join('')}
       </div>
