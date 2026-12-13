@@ -10,7 +10,7 @@ export function swipeDecision(dx, dy, min = SWIPE_MIN) {
 
 const isTouch = () => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window)
 
-// root: กล่องที่มีการ์ด · card: selector ของการ์ด · right/left: { btn: selector ปุ่มในการ์ด, label: 'ข้อความที่โผล่ตอนปัด' }
+// root: กล่องที่มีการ์ด · card: selector ของการ์ด · right/left: { btn: selector ปุ่มในการ์ด, label: 'ข้อความที่โผล่ตอนปัด' (ไม่ใส่ = ใช้ข้อความบนปุ่ม) }
 export function attachSwipe(root, card, { right, left } = {}) {
   if (!root || !isTouch()) return
   root.querySelectorAll(card).forEach(el => {
@@ -33,7 +33,7 @@ export function attachSwipe(root, card, { right, left } = {}) {
       const side = dx > 0 ? right : left
       if (!has(side)) { reset(); return }
       el.dataset.sw = dx > 0 ? 'right' : 'left'
-      el.dataset.swLabel = side.label
+      el.dataset.swLabel = side.label || el.querySelector(side.btn)?.textContent.trim() || ''
       el.style.transform = `translateX(${Math.max(-110, Math.min(110, dx * 0.6))}px)`
       el.classList.toggle('sw-ready', !!swipeDecision(dx, dy))
     }, { passive: true })
