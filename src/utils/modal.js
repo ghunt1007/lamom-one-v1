@@ -13,10 +13,10 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
   div.id = id
   div.className = 'modal-overlay'
   div.innerHTML = `
-    <div class="modal modal-${size}">
+    <div class="modal modal-${size}" role="dialog" aria-modal="true" aria-labelledby="${id}-title" tabindex="-1">
       <div class="modal-header">
-        <span class="modal-title">${safeInlineHtml(title)}</span>
-        <button class="modal-close modal-close-btn" id="${id}-close">✕</button>
+        <span class="modal-title" id="${id}-title">${safeInlineHtml(title)}</span>
+        <button class="modal-close modal-close-btn" id="${id}-close" aria-label="ปิด">✕</button>
       </div>
       <div class="modal-body">${body}</div>
       ${autoFooter ? `<div class="modal-footer">${autoFooter}</div>` : ''}
@@ -39,8 +39,20 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
       if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = confirmText }
     }
   })
+  // (v1.0.2323) การเข้าถึง: ย้ายโฟกัสเข้าหน้าต่าง (โปรแกรมอ่านจอ/คีย์บอร์ดเริ่มที่หน้าต่างนี้ — โฟกัสกล่อง ไม่ใช่ช่องกรอก จึงไม่เด้งคีย์บอร์ดมือถือ)
+  // ปิดหน้าต่างแล้วโฟกัสกลับไปที่ปุ่มที่กดเปิด ไม่ว่าจะปิดด้วยวิธีไหน (✕ / Esc / คลิกนอก / โค้ดหน้าเรียก remove)
+  const opener = document.activeElement
   document.body.appendChild(div)
   enhanceMics(div)
+  try { div.querySelector('.modal')?.focus({ preventScroll: true }) } catch { /* เบราว์เซอร์เก่า */ }
+  if (typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver(() => {
+      if (document.body.contains(div)) return
+      mo.disconnect()
+      if (opener && opener !== document.body && document.body.contains(opener) && !document.querySelector('.modal-overlay')) { try { opener.focus({ preventScroll: true }) } catch { /* ข้าม */ } }
+    })
+    mo.observe(document.body, { childList: true })
+  }
   return { id, el: div, close: () => div.remove() }
 }
 
