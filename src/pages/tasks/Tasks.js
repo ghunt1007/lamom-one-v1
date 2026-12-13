@@ -349,7 +349,7 @@ export default async function TasksPage(container) {
       <!-- View Filter -->
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px">
-          <button class="btn btn-sm vf-btn btn-primary" data-vf="active">🔥 Active</button>
+          <button class="btn btn-sm vf-btn btn-primary" data-vf="active">🔥 ยังไม่เสร็จ</button>
           <button class="btn btn-sm vf-btn btn-secondary" data-vf="mine">👤 งานของฉัน</button>
           <button class="btn btn-sm vf-btn btn-secondary" data-vf="all">ทั้งหมด</button>
           <button class="btn btn-sm vf-btn btn-secondary" data-vf="done">✅ เสร็จแล้ว</button>
