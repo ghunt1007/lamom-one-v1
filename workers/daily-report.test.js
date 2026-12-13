@@ -291,6 +291,7 @@ describe('per-salesperson LINE reminders', () => {
     expect(text).toContain('👤 วิชัย ใจดี')
     expect(text).not.toContain('Napa')
     expect(buildPersonalReminder(m[0].section, '2026-10-24', 'https://lamom-one.pages.dev/')).toContain('https://lamom-one.pages.dev/crm/my-day')
+    expect(buildPersonalReminder(m[0].section, '2026-10-24', 'https://lamom-one.pages.dev/')).toContain('📞 โทรไล่ทีละคน: https://lamom-one.pages.dev/crm/my-day?callq=1') // v1.0.2213
   })
 })
 
