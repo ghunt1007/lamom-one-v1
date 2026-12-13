@@ -55,7 +55,7 @@ export default async function CrmDashboard(container) {
       <div class="crm-quick" style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.05em">เมนูหลัก CRM</div>
       <div class="crm-quick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px">
         ${QUICK_LINKS.map(q => `
-          <div class="card card-lift" data-nav="${q.path}" style="padding:15px 16px;cursor:pointer;border-top:3px solid var(--${q.color})">
+          <div class="card card-lift" data-nav="${q.path}" style="padding:15px 16px;cursor:pointer;--tone:var(--${q.color})">
             <div style="font-size:1.6rem;margin-bottom:6px">${q.icon}</div>
             <div style="font-weight:700;font-size:0.86rem">${q.label}</div>
             <div style="font-size:0.71rem;color:var(--text-muted)">${q.sub}</div>
@@ -141,8 +141,8 @@ function renderAlerts(customers, sales, salesAlerts = []) {
   alerts.push(...salesAlerts)
   el.innerHTML = alerts.length
     ? alerts.map(a => `
-      <div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
-        ${a.icon} ${a.msg}
+      <div data-nav="${a.nav}" style="display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
+        <span style="min-width:0">${a.icon} ${a.msg}</span><span aria-hidden="true" style="margin-left:auto;flex:none;color:var(--text-muted);font-size:1rem">›</span>
       </div>`).join('')
     : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
 }
