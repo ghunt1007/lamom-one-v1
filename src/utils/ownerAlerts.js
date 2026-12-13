@@ -62,7 +62,7 @@ export async function mountOwnerAlerts(el, { now = Date.now() } = {}) {
   try { const cp = await listDocs('company_profile', [], 'createdAt', 'asc', 10); company = cp.find(x => !x.deleted) || null } catch { /* อ่านไม่ได้ — ไม่เตือนเรื่องนี้ */ }
   const items = ownerAlertItems({ reports, lastBackupMs, now, publicForm, links, company })
   if (!items.length || !el.isConnected) return
-  el.innerHTML = `<div class="card" role="status" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:12px;border-left:4px solid var(--warning)">
+  el.innerHTML = `<div class="card" role="status" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:12px;--tone:var(--warning)">
     <div style="font-size:1.2rem;line-height:1">⚠️</div>
     <div style="flex:1;min-width:0">
       <div style="font-weight:700;font-size:0.86rem">ระบบมีเรื่องต้องดู ${items.length} ข้อ</div>

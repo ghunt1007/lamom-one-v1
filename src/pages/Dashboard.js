@@ -143,20 +143,19 @@ export default async function DashboardPage(container) {
   const visibleLinks = QUICK_LINKS.filter(l => hasModuleAccess(myRole, getModuleForPath(l.path)?.key, user?.extraGrants))
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
-      <!-- Header -->
+    <div class="page-content animate-slide fx-page">
+      <!-- (v1.0.2269) หน้าตาใหม่: hero ทักทาย + แถบเลือกเดือนอยู่ในกรอบเดียวกัน (สไตล์ใน futura.css) -->
+      <section class="fx-hero dash-fx-hero">
       <div class="page-header">
-        <div>
-          <div class="page-title" id="dash-greeting">${greeting} 👋 ${escHtml(user?.displayName || user?.email?.split('@')[0] || t('welcome'))}</div>
-          <div class="page-subtitle">${formatThaiDate()} · LAMOM ONE</div>
+        <div class="fx-hero-text">
+          <div class="fx-kicker"><span class="page-title">🏢 ภาพรวมบริษัท</span><span class="fx-date">${formatThaiDate()}</span></div>
+          <h1 class="fx-hero-greet" id="dash-greeting">${greeting} 👋 <em>${escHtml(user?.displayName || user?.email?.split('@')[0] || t('welcome'))}</em></h1>
         </div>
         <div class="page-actions">
           ${hasModuleAccess(myRole, getModuleForPath('/crm/my-day')?.key, user?.extraGrants) ? `<button class="btn btn-warning btn-sm" data-nav="/crm/my-day">☀️ งานของฉันวันนี้</button>` : ''}
           <button class="btn btn-secondary btn-sm" data-nav="/analytics">📊 วิเคราะห์</button>
         </div>
       </div>
-
-      <div id="owner-alerts"></div>
 
       <!-- เดือนเดียวคุมทั้งหน้า: ทุกการ์ด/กราฟเปลี่ยนตามเดือนนี้ (เดิมปุ่ม ◀ ▶ ซ่อนอยู่กลางหน้าในการ์ดยอดจอง) -->
       <div class="dash-toolbar">
@@ -172,6 +171,9 @@ export default async function DashboardPage(container) {
         <button class="btn btn-ghost btn-sm" id="dash-custom" title="เลือกการ์ดที่จะแสดงและลำดับ">⚙️ ปรับแต่ง</button>
         <button class="btn btn-ghost btn-sm" id="dash-print" title="พิมพ์หรือบันทึกเป็น PDF">🖨 พิมพ์</button>
       </div>
+      </section>
+
+      <div id="owner-alerts"></div>
 
       <!-- Command HUD strip -->
       <style>
