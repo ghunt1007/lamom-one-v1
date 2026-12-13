@@ -1,3 +1,4 @@
+import { trapTab } from './utils/focusTrap.js'
 import './styles/themes.css'
 import './styles/base.css'
 import './styles/layout.css'
@@ -220,6 +221,7 @@ initMultiWindow({ getState, setState, on, applyMode, applyUi, loadUi })
 initFocusGuard()
 
 document.addEventListener('keydown', (e) => {
+  trapTab(e) // (v1.0.2343) Tab วนในป๊อปอัปบนสุด
   if (e.key === 'Escape') {
     // (v1.0.2324) ปิดเฉพาะหน้าต่างบนสุด ผ่านปุ่ม ✕ ของมันเอง (ให้หน้าที่รอคำตอบรู้ว่าถูกยกเลิก — เดิมลบทุกหน้าต่างทิ้งเฉยๆ
     // กล่องยืนยัน/กล่องถามค่าเลยค้างรอคำตอบตลอด และหน้าต่างซ้อนถูกปิดหมดในครั้งเดียว)
