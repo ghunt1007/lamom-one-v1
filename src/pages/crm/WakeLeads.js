@@ -68,7 +68,7 @@ export default async function WakeLeadsPage(container) {
         </div>
         <div style="flex:none;font-size:0.76rem">${done ? '✔ ส่งแล้ว' : isLine ? '💚 LINE' : callLink(r.c.phone, r.name, { cid: r.c.id || '' })}</div>
       </div>
-      <textarea class="input wk-msg" data-id="${id}" rows="4" data-no-mic style="width:100%;margin-top:6px;font-size:16px" ${done ? 'disabled' : ''}>${escHtml(drafts.get(r.c.id) || '')}</textarea>
+      <textarea class="input wk-msg" data-id="${id}" aria-label="ข้อความทักลูกค้า ${escHtml(r.name)}" rows="4" data-no-mic style="width:100%;margin-top:6px;font-size:16px" ${done ? 'disabled' : ''}>${escHtml(drafts.get(r.c.id) || '')}</textarea>
       ${isLine || done ? '' : `<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-xs wk-copy" data-id="${id}">📋 คัดลอก</button>
         ${smsHref(r.c.phone) ? `<button class="btn btn-secondary btn-xs wk-sms" data-id="${id}" title="เปิดแอป SMS พร้อมข้อความ + ลิงก์ให้ลูกค้าผูก LINE">📱 SMS + ลิงก์ LINE</button>` : ''}
