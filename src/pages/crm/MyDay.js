@@ -85,6 +85,21 @@ export default async function MyDayPage(container) {
   let myCalls = [] // (v1.0.2199) บันทึกโทรของฉันวันนี้
   async function load() {
     const f = companyScopeFilters()
+    // (v1.0.2326) ยิงทุกคำขอพร้อมกันตั้งแต่ต้น (เดิมรอทีละอันต่อกันกว่า 10 รอบ — เน็ตมือถือช้าแล้วเปิดหน้านี้นานมาก)
+    // แต่ละอันยังพลาดแยกกันได้เหมือนเดิม: got() โยน error ของอันนั้นให้ try/catch เดิมของมันจัดการ
+    const P = {
+      logs: listDocs('comm_logs', f, 'createdAt', 'desc', 800).then(v => ({ v }), e => ({ e })),
+      targets: readDoc(SALES_TARGETS_COLLECTION, todayBangkok().slice(0, 7)).then(v => ({ v }), e => ({ e })),
+      programs: listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(v => ({ v }), e => ({ e })),
+      events: listDocs('marketing_events', [], 'startDate', 'desc', 100).then(v => ({ v }), e => ({ e })),
+      quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
+      cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
+      fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      staff: listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(v => ({ v }), e => ({ e })),
+      regs: listDocs('line_sales_targets', [], 'registeredAt', 'desc', 500).then(v => ({ v }), e => ({ e })),
+    }
+    const got = async k => { const r = await P[k]; if (r.e) throw r.e; return r.v }
     const [customers, followups, bookings, testDrives, appointments, lineThreads] = await Promise.all([
       listAllDocs('customers', f, 'createdAt', 'desc').catch(() => null),
       listDocs('followups', [...f, ...followupWindowFilters(todayBangkok())], 'dueDate', 'asc', 2000).catch(() => null),
@@ -98,7 +113,7 @@ export default async function MyDayPage(container) {
     {
       try {
         const t0 = todayBangkok()
-        const logs = await listDocs('comm_logs', f, 'createdAt', 'desc', 800)
+        const logs = await got('logs')
         myCalls = (logs || []).filter(l => l && !l.deleted && l.type === 'call' && bangkokDate(l.createdAt) === t0 && isMyLog(l, me))
         if (canPick) for (const l of logs || []) if (l && !l.deleted && l.type === 'call' && bangkokDate(l.createdAt) === t0) { const k = String(l.createdBy || '').toLowerCase().replace(/\s+/g, ''); if (k) callsToday.set(k, (callsToday.get(k) || 0) + 1) }
       } catch { callsToday = new Map() }
@@ -107,17 +122,17 @@ export default async function MyDayPage(container) {
     // (v1.0.1452) ตัวเลขจริงของร้าน: ลีดที่โทรภายใน 1 ชม. ปิดได้กี่ % เทียบช้ากว่า 24 ชม. (ข้อมูลไม่พอ = ใช้ข้อความเดิม)
     try { const sp = speedImpact(customers || []); speedHint = sp && sp.fast.rate > sp.slow.rate ? `โทรภายใน 1 ชม. ปิดได้ ${Math.round(sp.fast.rate * 100)}% · ช้ากว่า 24 ชม. ${Math.round(sp.slow.rate * 100)}% (ข้อมูลร้าน)` : '' } catch { speedHint = '' }
     data = { customers: customers || [], followups: followups || [], bookings: bookings || [], testDrives: testDrives || [], appointments: appointments || [], lineThreads: lineThreads || [] }
-    try { targets = (await readDoc(SALES_TARGETS_COLLECTION, todayBangkok().slice(0, 7)))?.targets || {} } catch { targets = {} }
+    try { targets = (await got('targets'))?.targets || {} } catch { targets = {} }
     // แคมเปญเดือนนี้ → หา Lead ที่ควรโทรบอกโปร (โหลดไม่ได้ = ไม่แสดงหมวดนี้)
-    try { programs = (await listDocs('sales_programs', [], 'dateFrom', 'desc', 1000)).filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) } catch { programs = [] }
+    try { programs = (await got('programs')).filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) } catch { programs = [] }
     // (v1.0.987) งานออกบูธ/อีเวนต์ที่กำลังจัด → ใครมีเวรวันนี้ ขึ้นเตือนบนหน้านี้
-    try { events = (await listDocs('marketing_events', [], 'startDate', 'desc', 100)).filter(e => !e.deleted && e.status !== 'cancelled') } catch { events = [] }
+    try { events = (await got('events')).filter(e => !e.deleted && e.status !== 'cancelled') } catch { events = [] }
     // (v1.0.1075) ใบเสนอราคาที่ลูกค้ายอมรับแล้วแต่ยังไม่จอง / ใกล้หมดอายุ → ขึ้นเป็นงานวันนี้
-    try { quotes = (await listDocs('quotations', f, 'createdDate', 'desc', 500)).filter(q => !q.deleted) } catch { quotes = [] }
-    try { readyCars = await listDocs('vehicles', f, 'arrivedAt', 'desc', 1000) } catch { readyCars = null }
-    try { finApps = (await listDocs('finance_applications', f, 'submittedDate', 'desc', 300)).filter(x => !x.deleted) } catch { finApps = [] }
-    try { tradeIns = (await listDocs('trade_ins', f, 'date', 'desc', 300)).filter(x => !x.deleted) } catch { tradeIns = [] }
-    try { staff = staffChoices(await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000)) } catch { staff = [] }
+    try { quotes = (await got('quotes')).filter(q => !q.deleted) } catch { quotes = [] }
+    try { readyCars = await got('cars') } catch { readyCars = null }
+    try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
+    try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
+    try { staff = staffChoices(await got('staff')) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
       const [lv, ex, dc] = await Promise.all([
@@ -129,7 +144,7 @@ export default async function MyDayPage(container) {
     } catch { myReqData = {} }
     // ลงทะเบียนรับงานทาง LINE แล้วหรือยัง (ทัก LINE OA พิมพ์ "ลงทะเบียน ชื่อ") — โหลดไม่ได้ = ไม่แสดงคำแนะนำ
     try {
-      const regs = await listDocs('line_sales_targets', [], 'registeredAt', 'desc', 500)
+      const regs = await got('regs')
       lineRegistered = !me.displayName || regs.some(r => lineNameKey(r.name) === lineNameKey(me.displayName)) // เทียบแบบเดียวกับ worker
     } catch { lineRegistered = true }
   }
