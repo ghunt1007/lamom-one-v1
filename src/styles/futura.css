@@ -126,3 +126,14 @@
   .fx-kgrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-stat-btn, .fx-tile { transition: none; } .fx-stat-btn:hover { transform: none; } }
+
+/* ── (v1.0.2271) หัวหน้าแบบกะทัดรัด สำหรับหน้ารายการ (ลูกค้า/Pipeline/ติดตาม/ใบเสนอ/จองรถ) ───── */
+.fx-hero.fx-compact { padding: 18px 22px; }
+.fx-hero.fx-compact .page-title { font-size: clamp(1.3rem, 1rem + 1.1vw, 1.8rem) !important; font-weight: 800; color: var(--text); margin: 0; }
+.fx-hero.fx-compact .page-subtitle { color: var(--text-2); margin-top: 4px; }
+.fx-hero .cust-stats { margin: 16px 0 0 !important; }
+.fx-page .stat-pill.sf-card { background: var(--fx-glass); border-color: var(--fx-line); border-radius: 16px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform .18s ease, box-shadow .18s ease; }
+.fx-page .stat-pill.sf-card:hover { transform: translateY(-2px); }
+@media (min-width: 641px) { .fx-page .cust-stats .stat-pill > div:last-child { font-size: 1.9rem !important; line-height: 1.1; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); } }
+@media (max-width: 640px) { .fx-hero.fx-compact { padding: 14px; } .fx-hero .cust-stats { margin-top: 12px !important; } }
+@media (prefers-reduced-motion: reduce) { .fx-page .stat-pill.sf-card { transition: none; } .fx-page .stat-pill.sf-card:hover { transform: none; } }
