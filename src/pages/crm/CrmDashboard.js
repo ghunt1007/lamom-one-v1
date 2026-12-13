@@ -7,20 +7,20 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 
 const QUICK_LINKS = [
   { icon:'👥', label:'ลูกค้า / Lead', sub:'ลูกค้าทั้งหมด รวม Lead/Prospect', path:'/crm/customers', color:'primary' },
-  { icon:'📋', label:'Pipeline', sub:'Kanban Sales', path:'/crm/pipeline', color:'success' },
+  { icon:'📋', label:'Pipeline ดีล', sub:'ดีลทุกคนเรียงตามขั้นการขาย', path:'/crm/pipeline', color:'success' },
   { icon:'📝', label:'จองรถ', sub:'ใบจองและสัญญา', path:'/crm/bookings', color:'warning' },
-  { icon:'🗂️', label:'Action Plan', sub:'แผนการขายรายวัน', path:'/crm/action-plan', color:'primary' },
-  { icon:'✅', label:'ตรวจรถก่อนส่ง', sub:'Pre-Delivery Inspection', path:'/crm/predelivery', color:'success' },
-  { icon:'🚗', label:'Test Drive', sub:'นัด TD & บันทึก', path:'/crm/testdrive', color:'accent' },
-  { icon:'📞', label:'Follow-up', sub:'ติดตามลูกค้า', path:'/crm/followup', color:'warning' },
-  { icon:'🚶', label:'Walk-In', sub:'ลูกค้าเดินเข้าหน้าร้าน', path:'/crm/walkin', color:'primary' },
-  { icon:'📄', label:'ใบเสนอราคา', sub:'Quotation Builder', path:'/crm/quotation', color:'accent' },
+  { icon:'🗂️', label:'แผนงานขาย', sub:'แผนการขายรายวัน', path:'/crm/action-plan', color:'primary' },
+  { icon:'✅', label:'เตรียมส่งมอบ / ตรวจรถ', sub:'เช็กลิสต์ก่อนส่งรถให้ลูกค้า', path:'/crm/predelivery', color:'success' },
+  { icon:'🚗', label:'ทดลองขับ', sub:'นัดหมายและบันทึกผล', path:'/crm/testdrive', color:'accent' },
+  { icon:'📞', label:'ติดตาม & นัดหมาย', sub:'นัดโทร/ทักลูกค้า', path:'/crm/followup', color:'warning' },
+  { icon:'🚶', label:'ลูกค้าเดินเข้าโชว์รูม', sub:'บันทึกคนเข้าหน้าร้าน', path:'/crm/walkin', color:'primary' },
+  { icon:'📄', label:'ใบเสนอราคา', sub:'ทำและส่งใบเสนอราคา', path:'/crm/quotation', color:'accent' },
   { icon:'📢', label:'ร้องเรียน', sub:'ติดตามข้อร้องเรียน', path:'/crm/complaints', color:'danger' },
-  { icon:'💬', label:'Feedback', sub:'รีวิวและ NPS', path:'/crm/feedback', color:'success' },
-  { icon:'👑', label:'Loyalty', sub:'คะแนนสะสม', path:'/crm/loyalty', color:'warning' },
-  { icon:'📉', label:'Lost Deal', sub:'วิเคราะห์ดีลที่หลุด', path:'/crm/lostdeals', color:'danger' },
-  { icon:'🏪', label:'Showroom Appt', sub:'นัดหมายโชว์รูม', path:'/crm/showroom', color:'primary' },
-  { icon:'🌐', label:'Customer Portal', sub:'พอร์ทัลลูกค้า', path:'/crm/portal', color:'accent' },
+  { icon:'💬', label:'ความเห็นลูกค้า', sub:'รีวิวและ NPS', path:'/crm/feedback', color:'success' },
+  { icon:'👑', label:'สมาชิก & แนะนำเพื่อน', sub:'คะแนนสะสม', path:'/crm/loyalty', color:'warning' },
+  { icon:'📉', label:'ดีลที่หลุด', sub:'ดูสาเหตุที่เสียลูกค้า', path:'/crm/lostdeals', color:'danger' },
+  { icon:'🏪', label:'นัดเข้าโชว์รูม', sub:'นัดลูกค้าเข้ามาดูรถ', path:'/crm/showroom', color:'primary' },
+  { icon:'🌐', label:'พอร์ทัลลูกค้า', sub:'ลูกค้าดูสถานะรถเอง', path:'/crm/portal', color:'accent' },
 ]
 
 export default async function CrmDashboard(container) {
