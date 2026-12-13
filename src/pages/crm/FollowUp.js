@@ -281,7 +281,7 @@ export default async function FollowUpPage(container) {
               ${dialNumber(f.phone) ? `<a class="btn btn-xs btn-primary fu-call-btn" data-id="${f.id}" href="tel:${escHtml(dialNumber(f.phone))}" title="โทรแล้วกลับมาที่แอป ระบบเปิดฟอร์มบันทึกผลให้">📞 โทร</a>` : ''}
               <button class="btn btn-xs btn-success fu-done-btn" data-id="${f.id}">✓ บันทึกผล</button>
               <button class="btn btn-xs btn-secondary fu-snooze-btn" data-id="${f.id}" title="เลื่อนนัดไปวันอื่น">📅 เลื่อน</button>
-              <button class="btn btn-xs btn-secondary fu-skip-btn" data-id="${f.id}" title="ข้ามนัดนี้ (ไม่ต้องติดตามแล้ว)" aria-label="ข้ามนัดนี้">⏭</button>
+              <button class="btn btn-xs btn-secondary fu-skip-btn" data-id="${f.id}" title="ข้ามนัดนี้ (ไม่ต้องติดตามแล้ว)">⏭ ข้าม</button>
             ` : ''}
           </div>
         </div>
