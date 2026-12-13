@@ -656,7 +656,7 @@ export default async function CustomersPage(container) {
             </div>
 
             ${!c.isLost ? `<form id="wk-lami" class="lami-quick" autocomplete="off">
-              <input class="input" id="wk-lami-in" maxlength="200" placeholder="🪄 สั่งเร็ว เช่น พรุ่งนี้ 10 โมง hot" title="ตัวอย่าง: พรุ่งนี้ 10 โมง hot · โทรแล้ว สนใจผ่อน · ไม่รับสาย · จด ชอบสีขาว · ลองขับ เสาร์บ่าย 2" aria-label="สั่งงานลูกค้าคนนี้">
+              <input class="input" id="wk-lami-in" maxlength="200" placeholder="${isPhoneView() ? '🪄 พิมพ์สั่งสั้นๆ' : '🪄 สั่งเร็ว เช่น พรุ่งนี้ 10 โมง hot'}" title="ตัวอย่าง: พรุ่งนี้ 10 โมง hot · โทรแล้ว สนใจผ่อน · ไม่รับสาย · จด ชอบสีขาว · ลองขับ เสาร์บ่าย 2" aria-label="สั่งงานลูกค้าคนนี้">
               ${hasSpeechInput() ? '<button type="button" class="btn btn-secondary btn-sm" id="wk-lami-mic" title="กดแล้วพูด เช่น พรุ่งนี้บ่ายสองโมง">🎤</button>' : ''}
               <button type="submit" class="btn btn-primary btn-sm">ทำ</button>
             </form>
