@@ -52,6 +52,18 @@
       ]
     },
     {
+      "name": "โทรไล่ทีละคน",
+      "short_name": "โทรไล่",
+      "url": "/crm/my-day?callq=1",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "ลูกค้า / Lead",
       "short_name": "ลูกค้า",
       "url": "/crm/customers",
