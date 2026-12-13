@@ -94,6 +94,7 @@ export default async function ServiceReminderPage(container) {
                   ${r.booked ? '<span class="badge badge-success" style="font-size:0.6rem">📅 จองคิวแล้ว</span>'
                     : r.contacted ? `<span class="badge badge-warning" style="font-size:0.6rem">📞 ติดต่อแล้ว${Number(r.contactCount) > 1 ? ` ${Number(r.contactCount)} ครั้ง` : ''}</span>`
                     : '<span class="badge badge-secondary" style="font-size:0.6rem">⏳ รอติดต่อ</span>'}
+                  ${Number(r.noAnswerCount) > 0 && !r.booked ? `<span class="badge badge-danger" style="font-size:0.6rem" title="${Number(r.noAnswerCount) >= 2 ? 'ลองทัก LINE/SMS แทน' : ''}">📵 ไม่รับสาย ${Number(r.noAnswerCount)} ครั้ง</span>` : ''}
                   ${r.lineDueSent && r.lineDueSent === r.dueDate && !r.booked ? '<span class="badge badge-primary" style="font-size:0.6rem" title="ระบบส่งข้อความเตือนทาง LINE ให้ลูกค้าแล้ว">💬 เตือน LINE แล้ว</span>' : ''}
                 </div>
               </div>
@@ -179,10 +180,16 @@ export default async function ServiceReminderPage(container) {
         if (k === 'book') return openBook(r, advance)
         try {
           if (k === 'talk') { await markContacted(r); showToast(`💬 บันทึกว่าคุยกับ ${r.customer} แล้ว`, 'success') }
-          else showToast(`📵 ${r.customer} ไม่รับสาย — ไว้โทรใหม่`, 'info')
+          else {
+            // (v1.0.2236) จำว่าไม่รับสายกี่ครั้ง → การ์ดบอก ให้ลองทัก LINE/SMS แทน
+            const noAnswerCount = (Number(r.noAnswerCount) || 0) + 1
+            await updateDocData('service_reminders', r.id, { noAnswerCount, lastNoAnswerAt: new Date().toISOString() }).catch(() => {})
+            r.noAnswerCount = noAnswerCount
+            showToast(`📵 ${r.customer} ไม่รับสาย${noAnswerCount > 1 ? ` (ครั้งที่ ${noAnswerCount})` : ''} — ไว้โทรใหม่`, 'info')
+          }
         } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
         advance(k === 'talk' ? 'คุยแล้ว ยังไม่จองคิว' : 'ไม่รับสาย')
-        if (k === 'talk') loadData()
+        loadData()
       }))
     }
     document.getElementById('sr-callq')?.addEventListener('click', () => {
