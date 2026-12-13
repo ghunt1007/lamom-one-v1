@@ -144,7 +144,7 @@ export default async function AnalyticsDashboard(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📈 Analytics 360</div>
+            <div class="page-title">📈 ภาพรวมรายงาน</div>
             <div class="page-subtitle">วิเคราะห์ธุรกิจเชิงลึก + พยากรณ์
               ${dataSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">● ยังไม่มียอดขายจริงปีนี้</span>'}
             </div>

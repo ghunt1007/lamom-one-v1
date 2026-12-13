@@ -127,7 +127,7 @@ export default async function EvAdoptionPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔋 EV Adoption Analytics</div>
+            <div class="page-title">🔋 การใช้รถ EV</div>
             <div class="page-subtitle">แนวโน้ม EV ในตลาด vs ยอดขาย LAMOM${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดเราจากข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

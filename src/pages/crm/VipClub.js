@@ -96,7 +96,7 @@ export default async function VipClubPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">👑 VIP Club</div>
+            <div class="page-title">👑 ลูกค้า VIP</div>
             <div class="page-subtitle">ดูแลลูกค้าคนสำคัญ — Platinum / Gold / Silver${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--warning);font-size:0.75rem">● ยังไม่มีลูกค้าเข้าเกณฑ์ VIP จริง</span>'}</div>
           </div>
           <div class="page-actions">

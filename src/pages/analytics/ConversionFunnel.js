@@ -67,7 +67,7 @@ export default async function ConversionFunnelPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔻 Conversion Funnel</div>
+            <div class="page-title">🔻 อัตราปิดการขาย</div>
             <div class="page-subtitle">กรวยการขาย — ลูกค้าถึงส่งมอบ (ทั้งหมด)${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● Funnel จากข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

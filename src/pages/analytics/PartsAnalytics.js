@@ -71,7 +71,7 @@ export default async function PartsAnalyticsPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔩 Parts Analytics</div>
+            <div class="page-title">🔩 วิเคราะห์อะไหล่</div>
             <div class="page-subtitle">วิเคราะห์อะไหล่ — 90 วันล่าสุด${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

@@ -146,7 +146,7 @@ export default async function CustomerLifecyclePage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">🔄 Customer Lifecycle</div>
+            <div class="page-title">🔄 วงจรชีวิตลูกค้า</div>
             <div class="page-subtitle">วงจรชีวิตลูกค้า — ติดตามและพัฒนาความสัมพันธ์${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

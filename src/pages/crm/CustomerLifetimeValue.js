@@ -74,7 +74,7 @@ export default async function CustomerLifetimeValuePage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">💎 Customer Lifetime Value</div>
+            <div class="page-title">💎 มูลค่าลูกค้าตลอดอายุ</div>
             <div class="page-subtitle">วิเคราะห์มูลค่าตลอดชีวิตลูกค้า · จัดลำดับความสำคัญ${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

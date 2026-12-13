@@ -156,7 +156,7 @@ export default async function ReportCenterPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📊 Report Center</div>
+            <div class="page-title">📊 ศูนย์รายงาน</div>
             <div class="page-subtitle">สร้างและ Export รายงาน</div>
           </div>
           <div class="page-actions">

@@ -160,7 +160,7 @@ export default async function OperationsDashboardPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">⚙️ Operations Dashboard</div>
+            <div class="page-title">⚙️ การดำเนินงาน</div>
             <div class="page-subtitle">ภาพรวมการดำเนินงาน — สต็อก / บริการ / ซัพพลาย / HR</div>
           </div>
         </div>

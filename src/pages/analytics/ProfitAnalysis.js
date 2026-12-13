@@ -83,7 +83,7 @@ export default async function ProfitAnalysisPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📈 Profit Analysis</div>
+            <div class="page-title">📈 วิเคราะห์กำไร</div>
             <div class="page-subtitle">วิเคราะห์กำไร-ขาดทุน ปี ${year + 543}
               ${liveMonthly ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริงจากใบจอง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มีข้อมูล</span>'}
               ${costNote}

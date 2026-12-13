@@ -182,7 +182,7 @@ export default async function ExecutiveSummaryPage(container) {
       <div class="page-content animate-slide">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 Executive Summary</div>
+            <div class="page-title">📋 สรุปผู้บริหาร</div>
             <div class="page-subtitle">สรุปผู้บริหารหน้าเดียว — ${s.month}${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">
