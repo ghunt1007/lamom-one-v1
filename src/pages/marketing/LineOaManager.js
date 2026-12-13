@@ -57,7 +57,8 @@ export default async function LineOaManagerPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💚 LINE OA Manager</div>
@@ -67,6 +68,7 @@ export default async function LineOaManagerPage(container) {
             <button class="btn btn-primary" id="new-broadcast-btn">+ Broadcast ใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💚 ผู้ติดตาม', oaInsight?.followers != null ? oaInsight.followers.toLocaleString() : '— ไม่มีข้อมูล', 'success')}

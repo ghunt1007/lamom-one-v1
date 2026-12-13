@@ -39,7 +39,8 @@ export default async function BranchSettingsPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 Multi-Branch Settings</div>
@@ -50,6 +51,7 @@ export default async function BranchSettingsPage(container) {
             ${tab === 'company' && canManage ? `<button class="btn btn-primary" id="edit-company-btn">✏️ แก้ไขข้อมูล</button>` : ''}
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">

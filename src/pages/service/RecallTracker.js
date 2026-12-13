@@ -94,7 +94,8 @@ export default async function RecallTrackerPage(container) {
     if (filterWst !== 'all') rows = rows.filter(v => Object.values(v.status).some(s => s === filterWst))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔔 Recall Tracker (Detail)</div>
@@ -106,6 +107,7 @@ export default async function RecallTrackerPage(container) {
             <button class="btn btn-primary" id="report-btn">📊 รายงาน</button>
           </div>
         </div>
+        </section>
 
         <!-- Recall campaigns -->
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">

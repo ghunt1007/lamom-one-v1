@@ -65,7 +65,8 @@ export default async function BankPartnersPage(container) {
     const bestRate = rated.length ? rated.reduce((a,b)=>a.rate<b.rate?a:b) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Bank Finance Partners</div>
@@ -75,6 +76,7 @@ export default async function BankPartnersPage(container) {
             <button class="btn btn-primary" id="compare-btn" ${rated.length < 2 ? 'disabled title="ต้องมีอย่างน้อย 2 ธนาคารที่ตั้งค่าดอกเบี้ยแล้ว"' : ''}>⚖️ เปรียบเทียบดอกเบี้ย</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🏦 ธนาคาร', bankNames.length+' แห่ง', 'var(--primary)')}

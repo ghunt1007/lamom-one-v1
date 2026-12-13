@@ -71,7 +71,8 @@ export default async function CalendarPage(container) {
   let items = []
 
   container.innerHTML = `
-    <div class="page-content animate-slide wc">
+    <div class="page-content animate-slide wc fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📅 ปฏิทินงาน</div>
@@ -79,6 +80,7 @@ export default async function CalendarPage(container) {
         </div>
         <div class="page-actions"><button class="btn btn-success" id="wc-confirm" style="display:none">💬 ยืนยันนัดพรุ่งนี้</button><button class="btn btn-primary" id="wc-add">➕ เพิ่มนัดหมาย</button></div>
       </div>
+      </section>
       <div class="wc-sum" id="wc-sum"></div>
       <div class="wc-bar">
         <div class="wc-nav">

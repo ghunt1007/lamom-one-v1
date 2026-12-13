@@ -60,7 +60,8 @@ export default async function CourtesyCarPage(container) {
     const totalKm = jobs.reduce((a, j) => a + j.distance * (j.type === 'both' ? 2 : 1), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 Pickup & Delivery</div>
@@ -70,6 +71,7 @@ export default async function CourtesyCarPage(container) {
             <button class="btn btn-primary" id="add-pd-btn">+ นัดรับ-ส่ง</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔄 งานวันนี้', todayJobs, 'primary')}

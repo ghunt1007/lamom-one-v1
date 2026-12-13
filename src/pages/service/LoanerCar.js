@@ -49,7 +49,8 @@ export default async function LoanerCarPage(container) {
     const overdue = activeLoans.filter(l => l.returnDate < todayBangkok()).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚙 Loaner Car</div>
@@ -60,6 +61,7 @@ export default async function LoanerCarPage(container) {
             ${tab === 'loans' ? `<button class="btn btn-primary" id="new-loan-btn">➕ บันทึกยืมรถ</button>` : ''}
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

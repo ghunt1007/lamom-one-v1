@@ -768,7 +768,8 @@ export default async function StaffPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">👥 พนักงาน</div>
@@ -783,6 +784,7 @@ export default async function StaffPage(container) {
           <button class="btn btn-primary" id="add-staff-btn">➕ เพิ่มพนักงาน</button>
         </div>
       </div>
+      </section>
 
       <!-- Filter -->
       <div class="card mb-4" style="padding:12px 16px">

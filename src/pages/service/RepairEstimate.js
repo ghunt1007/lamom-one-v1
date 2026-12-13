@@ -69,7 +69,8 @@ export default async function RepairEstimatePage(container) {
     const grand = beforeVat + vat
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 Repair Estimate</div>
@@ -79,6 +80,7 @@ export default async function RepairEstimatePage(container) {
             <button class="btn btn-primary" id="send-est-btn" ${items.length===0?'disabled':''}>📤 ส่งให้ลูกค้าอนุมัติ</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <!-- Catalog -->

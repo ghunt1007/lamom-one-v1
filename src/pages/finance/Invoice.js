@@ -105,7 +105,8 @@ export default async function InvoicePage(container) {
     const filtered = getFiltered()
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 Invoice & Documents</div>
@@ -118,6 +119,7 @@ export default async function InvoicePage(container) {
             <button class="btn btn-primary" id="new-inv-btn">➕ สร้างเอกสาร</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px">

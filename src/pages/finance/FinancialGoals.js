@@ -51,7 +51,8 @@ export default async function FinancialGoalsPage(container) {
     const atRisk = goals.filter(g => pct(g) < 60).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Financial Goals</div>
@@ -61,6 +62,7 @@ export default async function FinancialGoalsPage(container) {
             <button class="btn btn-primary" id="add-goal-btn">+ ตั้งเป้าหมาย</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🎯 เป้าหมายทั้งหมด', goals.length, 'primary')}

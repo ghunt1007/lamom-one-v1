@@ -47,7 +47,8 @@ export default async function GovBiddingPage(container) {
     const winRate = Math.round(bids.filter(b => b.status === 'won').length / bids.filter(b => ['won','lost'].includes(b.status)).length * 100) || 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏛 Government Bidding</div>
@@ -57,6 +58,7 @@ export default async function GovBiddingPage(container) {
             <button class="btn btn-primary" id="add-bid-btn">+ เพิ่มงานประมูล</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 กำลังติดตาม', active.length + ' งาน', 'primary')}

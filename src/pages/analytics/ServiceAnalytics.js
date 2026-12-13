@@ -67,7 +67,8 @@ export default async function ServiceAnalyticsPage(container) {
     const empty = '<div style="padding:14px;text-align:center;font-size:0.76rem;color:var(--text-muted)">ยังไม่มีใบงานเดือนนี้</div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔧 วิเคราะห์ศูนย์บริการ</div>
@@ -77,6 +78,7 @@ export default async function ServiceAnalyticsPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔧 งานเดือนนี้', jobsNow + ' งาน', 'success')}

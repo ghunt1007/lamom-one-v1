@@ -52,7 +52,8 @@ export default async function KeyManagementPage(container) {
     const longHeld = out.filter(k => new Date(k.since) < new Date(Date.now() - 24 * 3600000))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔑 Key Management</div>
@@ -62,6 +63,7 @@ export default async function KeyManagementPage(container) {
             <button class="btn btn-primary" id="add-key-btn">➕ เพิ่มกุญแจ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔐 ในตู้', keys.filter(k=>k.status==='in_cabinet').length + '/' + keys.length, 'success')}

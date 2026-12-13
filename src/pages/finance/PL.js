@@ -72,7 +72,8 @@ export default async function PLPage(container) {
     const maxRev = Math.max(...data.map(r => r.revenue))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📉 กำไร-ขาดทุน (P&L)</div>
@@ -90,6 +91,7 @@ export default async function PLPage(container) {
             <button class="btn btn-secondary" id="pl-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- Summary KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

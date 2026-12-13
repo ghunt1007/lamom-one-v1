@@ -68,13 +68,15 @@ export default async function InsuranceComparePage(container) {
     const brands = [...new Set(VEHICLES.map(v => v.brand))].sort()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚖️ Insurance Compare</div>
             <div class="page-subtitle">เปรียบเทียบเบี้ยประกันชั้น 1 — ${INSURERS.length} บริษัท (${configured.length} บริษัทตั้งค่าอัตราแล้ว)</div>
           </div>
         </div>
+        </section>
 
         <!-- Vehicle picker -->
         <div class="card" style="padding:12px 14px;margin-bottom:16px">

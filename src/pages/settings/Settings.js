@@ -20,13 +20,15 @@ export default function SettingsPage(container) {
   const user = getState('user')
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">⚙️ ตั้งค่า</div>
           <div class="page-subtitle">การตั้งค่าระบบ LAMOM ONE</div>
         </div>
       </div>
+      </section>
 
       <!-- Quick Nav -->
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:24px">

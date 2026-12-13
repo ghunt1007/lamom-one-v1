@@ -127,7 +127,8 @@ export default async function InstallmentPage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💳 Installment Tracking</div>
@@ -138,6 +139,7 @@ export default async function InstallmentPage(container) {
             <button class="btn btn-primary" id="add-plan-btn">+ สัญญาใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('⚠️ ค้างชำระ', overdue + ' สัญญา', 'var(--danger)')}

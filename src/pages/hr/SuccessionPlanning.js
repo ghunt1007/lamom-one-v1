@@ -47,7 +47,8 @@ export default async function SuccessionPlanningPage(container) {
     const readyNow = plans.reduce((s, p) => s + (p.successors||[]).filter(x => x.readiness === 'ready').length, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Succession Planning</div>
@@ -58,6 +59,7 @@ export default async function SuccessionPlanningPage(container) {
             <button class="btn btn-primary" id="add-btn">➕ เพิ่มตำแหน่ง</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🎭 ตำแหน่งสำคัญ', plans.length, 'var(--primary)')}

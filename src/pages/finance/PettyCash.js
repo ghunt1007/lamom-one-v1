@@ -66,7 +66,8 @@ export default async function PettyCashPage(container) {
     const maxCat = Math.max(...byCat.map(c => c.total), 1)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💵 Petty Cash</div>
@@ -77,6 +78,7 @@ export default async function PettyCashPage(container) {
             <button class="btn btn-primary" id="add-txn-btn">+ ขอเบิกเงิน</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💵 คงเหลือ', formatCurrency(bal), lowBalance ? 'danger' : 'success')}

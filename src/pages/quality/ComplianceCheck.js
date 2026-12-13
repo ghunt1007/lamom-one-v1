@@ -61,7 +61,8 @@ export default async function ComplianceCheckPage(container) {
     const score = items.length ? Math.round((passed + partial * 0.5) / items.length * 100) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">✅ Compliance Check</div>
@@ -71,6 +72,7 @@ export default async function ComplianceCheckPage(container) {
             <button class="btn btn-primary" id="add-check-btn">➕ เพิ่มรายการตรวจ</button>
           </div>
         </div>
+        </section>
 
         <!-- Compliance Score -->
         <div class="card" style="padding:20px;margin-bottom:16px;display:flex;align-items:center;gap:24px">

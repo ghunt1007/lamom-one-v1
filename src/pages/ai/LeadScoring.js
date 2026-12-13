@@ -62,7 +62,8 @@ export default async function LeadScoringPage(container) {
     const avgScore = scored.length ? Math.round(scored.reduce((a, l) => a + l.score, 0) / scored.length) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 AI Lead Scoring</div>
@@ -72,6 +73,7 @@ export default async function LeadScoringPage(container) {
             <button class="btn btn-secondary" id="factors-btn">⚙️ เกณฑ์คะแนน</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔥 ลีดร้อน', hot, hot > 0 ? 'danger' : 'secondary')}

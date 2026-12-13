@@ -84,7 +84,8 @@ export default async function SystemHealthPage(container) {
         : ''
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💟 System Health</div>
@@ -94,6 +95,7 @@ export default async function SystemHealthPage(container) {
             <button class="btn btn-primary" id="refresh-btn">🔄 รีเฟรช</button>
           </div>
         </div>
+        </section>
 
         <!-- Overall status -->
         <div style="padding:14px;border-radius:var(--radius);margin-bottom:16px;background:var(--${allOk?'success':'warning'})11;border:1px solid var(--${allOk?'success':'warning'})33;display:flex;align-items:center;gap:10px">

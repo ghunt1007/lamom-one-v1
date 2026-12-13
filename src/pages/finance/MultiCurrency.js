@@ -90,7 +90,8 @@ export default async function MultiCurrencyPage(container) {
     const latest = latestManualUpdate()
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💱 Multi-Currency Pricing</div>
@@ -100,6 +101,7 @@ export default async function MultiCurrencyPage(container) {
             <button class="btn btn-primary" id="edit-rate-btn">✏️ แก้ไขอัตราแลกเปลี่ยน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px">
           <!-- Left: converter -->

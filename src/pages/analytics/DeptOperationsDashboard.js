@@ -62,13 +62,15 @@ export default async function DeptOperationsDashboardPage(container) {
 
   function render() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏭 ภาพรวมประสิทธิภาพแต่ละแผนก</div>
             <div class="page-subtitle">KPI งานค้าง + จุดคอขวดจากข้อมูลจริง</div>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:20px">
           ${Object.entries(DEPARTMENTS).map(([k, v]) => deptCard(k, v)).join('')}

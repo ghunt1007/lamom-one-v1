@@ -43,7 +43,8 @@ export default async function RescheduleAiPage(container) {
     const dates = [...new Set(APPTS.map(a => a.date))].sort()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 Appointment Rescheduler AI</div>
@@ -54,6 +55,7 @@ export default async function RescheduleAiPage(container) {
             <button class="btn btn-primary" id="ai-run-btn">⚡ AI จัดใหม่ทั้งหมด</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📅 นัดทั้งหมด', APPTS.length, 'var(--primary)')}

@@ -47,13 +47,15 @@ export default async function SalesCoachPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 AI Sales Coach</div>
             <div class="page-subtitle">โค้ชขายอัจฉริยะ — ฝึกทักษะ, Roleplay, Quiz</div>
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div style="display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border)">

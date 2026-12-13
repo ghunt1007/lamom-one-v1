@@ -62,13 +62,15 @@ export default async function CustomerJourneyPage(container) {
     const totalConv = stages[0].count ? Math.round(stages[4].count / stages[0].count * 100 * 10) / 10 : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗺️ เส้นทางลูกค้า</div>
             <div class="page-subtitle">วิเคราะห์เส้นทางลูกค้าตั้งแต่รู้จักจนซื้อ</div>
           </div>
         </div>
+        </section>
 
         ${dataSource === 'live' ? '<div style="margin-bottom:10px;padding:6px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● Funnel อิงข้อมูลจริงจากใบจอง/Leads</div>' : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">

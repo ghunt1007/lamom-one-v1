@@ -68,7 +68,8 @@ export default async function AssetManagementPage(container) {
     const totalDepreciation = totalCost - totalBookValue
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏭 Asset Management</div>
@@ -78,6 +79,7 @@ export default async function AssetManagementPage(container) {
             <button class="btn btn-primary" id="add-asset-btn">+ เพิ่มสินทรัพย์</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🏭 สินทรัพย์ทั้งหมด', assets.length + ' รายการ', 'primary')}

@@ -87,7 +87,8 @@ export default async function PerformancePage(container) {
     const topPerformer = list.sort((a, b) => b.overallScore - a.overallScore)[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Performance Review</div>
@@ -98,6 +99,7 @@ export default async function PerformancePage(container) {
             <button class="btn btn-primary" id="add-review-btn">+ เพิ่มการประเมิน</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 ประเมินแล้ว', list.length + ' คน', 'primary')}

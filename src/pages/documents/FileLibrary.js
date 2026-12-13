@@ -76,7 +76,8 @@ export default async function FileLibraryPage(container) {
     </div>`
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗂️ คลังเอกสาร</div>
@@ -86,6 +87,7 @@ export default async function FileLibraryPage(container) {
             <button class="btn btn-primary" id="fl-upload-btn">⬆️ อัปโหลดไฟล์</button>
           </div>
         </div>
+        </section>
 
         ${!STORAGE_ENABLED ? `<div class="card" style="padding:10px 14px;margin-bottom:14px;background:rgba(245,158,11,.08);border:1px solid var(--warning)">
           <span style="font-size:0.8rem">⚠️ <b>โหมดสาธิต (Demo Mode):</b> ยังไม่ได้ตั้งค่า Cloudflare R2 (VITE_R2_WORKER_URL) — ไฟล์ที่อัปโหลดจะเก็บไว้ชั่วคราวในเบราว์เซอร์เท่านั้น และ<b>จะหายเมื่อรีเฟรชหน้า</b> จนกว่าจะตั้งค่า R2 Worker ให้เรียบร้อย</span>

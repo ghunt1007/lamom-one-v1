@@ -116,7 +116,8 @@ export default async function ReceiptAutoPage(container) {
       </div>`
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 Receipt Automation</div>
@@ -126,6 +127,7 @@ export default async function ReceiptAutoPage(container) {
             ${tab === 'rules' ? '<button class="btn btn-primary" id="add-rule-btn">➕ เพิ่ม Rule</button>' : '<button class="btn btn-primary" id="gen-btn">+ ออกใบเสร็จ</button>'}
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('✅ ส่งแล้ว', sentCount+' รายการ', 'var(--success)')}

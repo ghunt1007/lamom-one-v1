@@ -60,7 +60,8 @@ export default async function ReserveLockPage(container) {
     const expiringSoon = stock.filter(v=>v.expiry && daysLeft(v.expiry)<=3 && v.status!=='sold').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔐 Stock Reservation Lock</div>
@@ -72,6 +73,7 @@ export default async function ReserveLockPage(container) {
             <button class="btn btn-primary" id="lock-btn">+ ล็อคสต็อก</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('✅ ว่าง', avail+' คัน', 'var(--success)')}

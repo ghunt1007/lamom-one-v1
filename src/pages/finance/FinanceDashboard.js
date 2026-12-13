@@ -30,13 +30,15 @@ export default async function FinanceDashboard(container) {
   seedDemoData()
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">💰 ภาพรวมการเงิน</div>
           <div class="page-subtitle">ภาพรวมการเงิน กำไร และค่าคอม</div>
         </div>
       </div>
+      </section>
 
       <!-- (v1.0.1010) งานที่รอการเงินอยู่ — ขึ้นบนสุดเฉพาะเมื่อมีค้าง -->
       <div id="fin-queue"></div>

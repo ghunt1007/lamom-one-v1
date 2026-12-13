@@ -270,7 +270,8 @@ export default async function VendorManagementPage(container) {
       : '<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)"><div style="font-size:2rem">🏭</div><div style="font-size:0.82rem;margin-top:8px">เลือกผู้จัดจำหน่ายเพื่อดูรายละเอียด</div></div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏭 Vendor Management</div>
@@ -280,6 +281,7 @@ export default async function VendorManagementPage(container) {
             <button class="btn btn-primary" id="add-vendor-btn">+ เพิ่มผู้จัดจำหน่าย</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('🏭 ผู้จัดจำหน่ายทั้งหมด', VENDORS.length+' ราย', 'var(--primary)')}

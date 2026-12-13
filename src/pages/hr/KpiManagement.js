@@ -136,7 +136,8 @@ export default async function KpiManagementPage(container) {
     const scores = filtered.map(s => ({ ...s, kpis: kpiData[s.id][period], score: calcScore(kpiData[s.id][period]) })).sort((a, b) => (b.score ?? -1) - (a.score ?? -1))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 KPI Management</div>
@@ -149,6 +150,7 @@ export default async function KpiManagementPage(container) {
             <button class="btn btn-secondary" id="kpi-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- Dept filter -->
         <div style="display:flex;gap:4px;margin-bottom:16px">

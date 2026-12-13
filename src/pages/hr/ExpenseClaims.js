@@ -76,7 +76,8 @@ export default async function ExpenseClaimsPage(container) {
     const filtered = getFiltered()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💳 Expense Claims</div>
@@ -87,6 +88,7 @@ export default async function ExpenseClaimsPage(container) {
             <button class="btn btn-primary" id="new-claim-btn">➕ ยื่นเบิก</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

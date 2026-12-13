@@ -133,7 +133,8 @@ export default async function DocumentStudioPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📄 Document Studio</div>
@@ -144,6 +145,7 @@ export default async function DocumentStudioPage(container) {
           <button class="btn btn-primary" id="doc-new-btn">➕ สร้างเอกสาร</button>
         </div>
       </div>
+      </section>
 
       <!-- Type Filter + Search -->
       <div class="card mb-4" style="padding:14px 20px">

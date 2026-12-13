@@ -60,7 +60,8 @@ export default async function BonusPoolPage(container) {
     const depts = [...new Set(staff.map(s => s.dept))]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎁 Staff Bonus Pool</div>
@@ -72,6 +73,7 @@ export default async function BonusPoolPage(container) {
             <button class="btn btn-primary" id="approve-all-btn">✅ อนุมัติทั้งหมด</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('💰 งบ Bonus รวม', POOL_BUDGET ? formatCurrency(POOL_BUDGET) : '—', 'var(--text)')}

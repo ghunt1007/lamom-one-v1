@@ -72,7 +72,8 @@ export default async function BodyRepairPage(container) {
     ).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 Body & Paint (BP)</div>
@@ -82,6 +83,7 @@ export default async function BodyRepairPage(container) {
             <button class="btn btn-primary" id="new-bp-btn">+ รับงานใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('🔧 งานทั้งหมด', total + ' งาน', 'var(--primary)')}

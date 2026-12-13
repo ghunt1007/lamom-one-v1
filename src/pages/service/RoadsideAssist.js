@@ -55,7 +55,8 @@ export default async function RoadsideAssistPage(container) {
     const avgResponse = respMins.length ? Math.round(respMins.reduce((a, m) => a + m, 0) / respMins.length) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚨 Roadside Assist</div>
@@ -65,6 +66,7 @@ export default async function RoadsideAssistPage(container) {
             <button class="btn btn-danger" id="new-case-btn" style="font-size:0.95rem">🆘 รับแจ้งเหตุใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚨 เคส active', active.length, active.length > 0 ? 'danger' : 'success')}

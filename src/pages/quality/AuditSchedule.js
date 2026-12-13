@@ -58,7 +58,8 @@ export default async function AuditSchedulePage(container) {
     const avgScore = audits.filter(a => a.score).reduce((a, x) => a + x.score, 0) / (audits.filter(a => a.score).length || 1)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔍 Audit Schedule</div>
@@ -68,6 +69,7 @@ export default async function AuditSchedulePage(container) {
             <button class="btn btn-primary" id="add-audit-btn">+ สร้าง Audit</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('✅ เสร็จแล้ว', completed, 'success')}

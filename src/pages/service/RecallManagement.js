@@ -63,7 +63,8 @@ export default async function RecallManagementPage(container) {
     const totalPending = recalls.reduce((a, r) => a + r.pending, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔔 Recall Management</div>
@@ -71,6 +72,7 @@ export default async function RecallManagementPage(container) {
           </div>
           <button class="btn btn-primary" id="new-recall-btn">➕ สร้าง Recall Campaign</button>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 Recall ทั้งหมด', recalls.length, 'primary')}

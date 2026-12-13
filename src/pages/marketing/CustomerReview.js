@@ -59,7 +59,8 @@ export default async function CustomerReviewPage(container) {
     const fiveStars = reviews.filter(r => r.rating === 5).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⭐ Customer Reviews</div>
@@ -70,6 +71,7 @@ export default async function CustomerReviewPage(container) {
             <button class="btn btn-primary" id="request-review-btn">📤 ขอ Review</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⭐ คะแนนเฉลี่ย', avgRating + '/5', parseFloat(avgRating) >= 4 ? 'success' : 'warning')}

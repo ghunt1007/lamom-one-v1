@@ -53,7 +53,8 @@ export default async function TdCertPage(container) {
     const unsigned = certs.filter(c => !c.signed).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Test Drive Certificate</div>
@@ -64,6 +65,7 @@ export default async function TdCertPage(container) {
             <button class="btn btn-primary" id="new-cert-btn">+ สร้างใบใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📋 ทั้งหมด', certs.length+' ใบ', 'var(--primary)')}

@@ -64,7 +64,8 @@ export default async function BillingRunPage(container) {
     const unbilled = unbilledInvoices()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📑 ระบบวางบิล</div>
@@ -74,6 +75,7 @@ export default async function BillingRunPage(container) {
             <button class="btn btn-primary" id="new-run-btn" ${!unbilled.length?'disabled':''}>+ วางบิลใหม่ (${unbilled.length} ใบรอวางบิล)</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📑 รอบวางบิลทั้งหมด', runs.length, 'primary')}

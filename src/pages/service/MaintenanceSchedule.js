@@ -74,7 +74,8 @@ export default async function MaintenanceSchedulePage(container) {
     const totalValue = schedules.reduce((a, s) => a + itemsTotal(s.items), 0)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗓️ ตารางบำรุงรักษาเช็คระยะ</div>
@@ -85,6 +86,7 @@ export default async function MaintenanceSchedulePage(container) {
             <button class="btn btn-primary" id="ms-add-btn">➕ เพิ่มระยะเช็ค</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('📋 ระยะเช็คทั้งหมด', schedules.length, 'primary')}

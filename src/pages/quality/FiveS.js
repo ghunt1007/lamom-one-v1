@@ -52,7 +52,8 @@ export default async function FiveSPage(container) {
     const overdueAudit = areas.filter(a => a.lastAudit <= addDays(-14))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧹 5S Audit</div>
@@ -62,6 +63,7 @@ export default async function FiveSPage(container) {
             <button class="btn btn-primary" id="add-area-btn">➕ เพิ่มพื้นที่ตรวจ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📊 คะแนนเฉลี่ยรวม', overallAvg + '/5', overallAvg >= 4 ? 'success' : overallAvg >= 3 ? 'warning' : 'danger')}

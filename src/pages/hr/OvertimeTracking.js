@@ -93,7 +93,8 @@ export default async function OvertimeTrackingPage(container) {
     const nearLimit = byStaff.filter(s => s.hours / s.limit >= 0.75)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⏱ Overtime Tracking</div>
@@ -104,6 +105,7 @@ export default async function OvertimeTrackingPage(container) {
             ${canManage ? `<button class="btn btn-primary" id="add-ot-btn">+ บันทึก OT</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⏱ OT เดือนนี้', monthHours + ' ชม.', 'primary')}

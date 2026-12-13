@@ -285,7 +285,8 @@ export default async function PdiPage(container) {
 
   // ── Page HTML ─────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">✅ PDI — Pre-Delivery Inspection</div>
@@ -298,6 +299,7 @@ export default async function PdiPage(container) {
           <button class="btn btn-primary" id="add-pdi-btn">➕ เปิด PDI</button>
         </div>
       </div>
+      </section>
 
       <!-- Status Tabs -->
       <div class="chip-scroll" id="pdi-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;overflow-x:auto">

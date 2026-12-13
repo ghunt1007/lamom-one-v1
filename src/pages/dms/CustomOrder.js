@@ -216,7 +216,8 @@ export default async function CustomOrderPage(container) {
     const selected = selectedId ? orders.find(o => o.id === selectedId) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎨 ระบบสั่งแต่งรถ</div>
@@ -226,6 +227,7 @@ export default async function CustomOrderPage(container) {
             <button class="btn btn-primary" id="new-order-btn">+ สร้างคำสั่งแต่งรถ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
           ${kpi('🎨 กำลังดำเนินการ', active, 'primary')}

@@ -162,7 +162,8 @@ export default async function ReportBuilderPage(container) {
       : ''
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔧 สร้างรายงานเอง</div>
@@ -173,6 +174,7 @@ export default async function ReportBuilderPage(container) {
             <button class="btn btn-primary" id="run-btn">▶ สร้างรายงาน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
           <div>

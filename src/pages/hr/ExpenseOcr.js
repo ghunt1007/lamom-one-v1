@@ -55,7 +55,8 @@ export default async function ExpenseOcrPage(container) {
     const totalAmt = RECEIPTS.filter(r=>r.status==='approved').reduce((s,r)=>s+(+r.amount||0),0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 Expense Receipt OCR</div>
@@ -68,6 +69,7 @@ export default async function ExpenseOcrPage(container) {
             ${canApprove ? `<button class="btn btn-primary" id="approve-all-btn">✅ อนุมัติทั้งหมด</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📤 ส่งขออนุมัติ', pending.length+' ใบ', 'var(--warning)')}

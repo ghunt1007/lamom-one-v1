@@ -59,7 +59,8 @@ export default async function ServiceHistoryPage(container) {
     const totalRevenue = records.filter(r => r.status === 'delivered').reduce((a, r) => a + r.totalCost, 0)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔧 ประวัติการซ่อม</div>
@@ -70,6 +71,7 @@ export default async function ServiceHistoryPage(container) {
             <button class="btn btn-primary" id="add-sh-btn">+ บันทึกงานใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔧 ทั้งหมด', total, 'primary')}

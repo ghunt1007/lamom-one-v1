@@ -76,7 +76,8 @@ export default async function StaffLoanPage(container) {
     const outstanding = activeLoans.reduce((a, l) => a + l.amount * (1 - l.paidInstallments / l.installments), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💸 Staff Loan</div>
@@ -86,6 +87,7 @@ export default async function StaffLoanPage(container) {
             <button class="btn btn-primary" id="add-loan-btn">+ ยื่นขอกู้/เบิก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('⏳ รออนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'success')}

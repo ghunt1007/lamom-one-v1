@@ -24,13 +24,15 @@ export default async function IntegrationsPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔗 Integrations & Hooks</div>
             <div class="page-subtitle">ภาพรวมการเชื่อมต่อระบบภายนอกจากข้อมูลจริง — เลือกไปยังหน้าที่ต้องการด้านล่าง</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('🔗 ทั้งหมด', integrations.length, 'primary')}

@@ -55,7 +55,8 @@ export default async function VehicleReservationPage(container) {
     const expiringSoon = reservations.filter(r => r.status !== 'expired' && r.status !== 'cancelled' && r.expiry <= addDays(3)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Vehicle Reservation</div>
@@ -65,6 +66,7 @@ export default async function VehicleReservationPage(container) {
             <button class="btn btn-primary" id="add-res-btn">+ สร้างการจอง</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 จองที่ active', active + ' รายการ', 'primary')}

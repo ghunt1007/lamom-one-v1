@@ -77,7 +77,8 @@ export default async function VehicleComparisonPage(container) {
     const selectedRaw = selected.map(id => getVehicleById(id)).filter(Boolean)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 Vehicle Comparison</div>
@@ -89,6 +90,7 @@ export default async function VehicleComparisonPage(container) {
             <button class="btn btn-primary" id="add-vehicle-btn" ${selected.length >= MAX_SELECT ? 'disabled' : ''}>+ เพิ่มรถเปรียบเทียบ</button>
           </div>
         </div>
+        </section>
 
         <!-- Vehicle Selector -->
         <div class="card" style="padding:14px;margin-bottom:16px">

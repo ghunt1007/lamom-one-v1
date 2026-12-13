@@ -55,7 +55,8 @@ export default async function DataRetentionPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗑 Data Retention Policy</div>
@@ -65,6 +66,7 @@ export default async function DataRetentionPage(container) {
             ${canManage ? '<button class="btn btn-primary" id="add-policy-btn">+ เพิ่มนโยบาย</button>' : ''}
           </div>
         </div>
+        </section>
 
         ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">⚠️ เฉพาะ Owner/Admin เท่านั้นที่ตรวจสอบ/ลบข้อมูลได้จริงในหน้านี้</div>` : ''}
 

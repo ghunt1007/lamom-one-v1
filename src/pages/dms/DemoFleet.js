@@ -46,7 +46,8 @@ export default async function DemoFleetPage(container) {
     const insExpiring = cars.filter(c => c.insuranceExp <= addDays(30))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 Demo Fleet</div>
@@ -56,6 +57,7 @@ export default async function DemoFleetPage(container) {
             <button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถ Demo</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('✅ พร้อมใช้', available + '/' + cars.length, available > 0 ? 'success' : 'danger')}

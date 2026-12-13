@@ -50,7 +50,8 @@ export default async function SocialAnalyticsPage(container) {
     const topPosts = [...pub].sort((a, b) => (b.reach || 0) - (a.reach || 0)).slice(0, 5)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 Social Media Analytics</div>
@@ -61,6 +62,7 @@ export default async function SocialAnalyticsPage(container) {
             <button class="btn btn-primary" id="goto-hub-btn">📱 ไป Social Hub</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
           ${sc('👁 Reach รวม', totalReach.toLocaleString(), 'var(--primary)')}

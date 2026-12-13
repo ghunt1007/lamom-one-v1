@@ -119,7 +119,8 @@ export default async function SeasonalTrendsPage(container) {
     const none = t => '<div style="padding:12px;text-align:center;font-size:0.74rem;color:var(--text-muted)">' + t + '</div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 แนวโน้มยอดขายตามฤดูกาล</div>
@@ -129,6 +130,7 @@ export default async function SeasonalTrendsPage(container) {
             <div style="display:flex;gap:6px;flex-wrap:wrap">${yearBtns}</div>
           </div>
         </div>
+        </section>
 
         ${!availYears.length ? '<div class="card" style="padding:28px;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีใบจอง</div>' : `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px">

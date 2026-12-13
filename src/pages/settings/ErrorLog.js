@@ -44,7 +44,8 @@ export default async function ErrorLogPage(container) {
     const affectedUsers = new Set(logs.map(l => l.userName)).size
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🐞 Error Log</div>
@@ -55,6 +56,7 @@ export default async function ErrorLogPage(container) {
             ${logs.length ? `<button class="btn btn-danger" id="clear-btn">🗑 ล้างทั้งหมด</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🐞 ทั้งหมด', logs.length, logs.length ? 'danger' : 'secondary')}

@@ -35,7 +35,8 @@ export default async function ServiceDashboard(container) {
   seedDemoData()
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🔧 ภาพรวมงานบริการ</div>
@@ -45,6 +46,7 @@ export default async function ServiceDashboard(container) {
           <button class="btn btn-primary btn-sm" data-nav="/service/jobs">+ เปิด Job Card</button>
         </div>
       </div>
+      </section>
 
       <!-- KPI skeleton -->
       <div class="kpi-grid" id="svc-kpis" style="margin-bottom:20px">

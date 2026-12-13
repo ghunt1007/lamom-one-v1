@@ -100,7 +100,8 @@ export default async function ShiftSchedulePage(container) {
     const dateObjs = dates.map(d => new Date(d))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📆 Shift & Schedule</div>
@@ -113,6 +114,7 @@ export default async function ShiftSchedulePage(container) {
             <button class="btn btn-secondary" id="sch-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- Dept filter -->
         <div style="display:flex;gap:4px;margin-bottom:16px;align-items:center;flex-wrap:wrap">

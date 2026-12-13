@@ -74,7 +74,8 @@ export default async function ContentCalendarPage(container) {
     const totalViews = content.filter(c => c.views > 0).reduce((a, c) => a + c.views, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 Content Calendar</div>
@@ -84,6 +85,7 @@ export default async function ContentCalendarPage(container) {
             <button class="btn btn-primary" id="add-content-btn">+ สร้าง Content</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📝 Content ทั้งหมด', content.length, 'primary')}

@@ -81,7 +81,8 @@ export default async function SupplierManagementPage(container) {
     const blacklisted = suppliers.filter(s => s.status === 'blacklist').length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤝 Supplier Management</div>
@@ -92,6 +93,7 @@ export default async function SupplierManagementPage(container) {
             <button class="btn btn-primary" id="add-supplier-btn">+ เพิ่มซัพพลายเออร์</button>
           </div>
         </div>
+        </section>
 
         <!-- KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

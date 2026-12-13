@@ -87,7 +87,8 @@ export default async function MaintenancePage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔧 Equipment Maintenance</div>
@@ -97,6 +98,7 @@ export default async function MaintenancePage(container) {
             <button class="btn btn-primary" id="add-eq-btn">+ เพิ่มอุปกรณ์</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('✅ ปกติ', okCount+' รายการ', 'var(--success)')}

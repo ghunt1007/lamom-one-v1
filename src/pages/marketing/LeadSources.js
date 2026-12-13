@@ -113,7 +113,8 @@ export default async function LeadSourcesPage(container) {
     const topConv = totals.length ? [...totals].sort((a, b) => b.conv - a.conv)[0] : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧲 Lead Source Analytics</div>
@@ -124,6 +125,7 @@ export default async function LeadSourcesPage(container) {
             <button class="btn btn-primary" id="goto-leadgen-btn">🧲 จัดการแคมเปญ</button>
           </div>
         </div>
+        </section>
 
         ${realSection()}
         ${entrySection()}

@@ -48,7 +48,8 @@ export default async function StockAnalysisPage(container) {
     const empty = '<div style="font-size:0.78rem;color:var(--text-muted);padding:10px 0">ยังไม่มีรถในสต็อก — เพิ่มรถได้ที่หน้า สต็อกรถ</div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📦 วิเคราะห์สต็อก</div>
@@ -58,6 +59,7 @@ export default async function StockAnalysisPage(container) {
             <button class="btn btn-primary" id="order-btn">🧮 ดูแผนสั่งรถ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
           ${kpi('🚗 รถในสต็อก', totalStock + ' คัน', 'primary')}

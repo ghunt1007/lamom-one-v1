@@ -75,7 +75,8 @@ export default async function SalesChannelComparisonPage(container) {
     const noChannelSet = staff.length > 0 && staff.every(s => staffChannel[s] === 'showroom') // ยังไม่มีใครถูกตั้งเป็นออนไลน์เลย
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚖️ เปรียบเทียบทีมขาย: หน้าร้าน vs ออนไลน์</div>
@@ -86,6 +87,7 @@ export default async function SalesChannelComparisonPage(container) {
             <a class="btn btn-secondary" href="#" id="scc-setup">⚙️ ตั้งค่าช่องทางพนักงาน</a>
           </div>
         </div>
+        </section>
 
         ${noChannelSet ? `<div class="card mb-4" style="padding:12px 16px;background:rgba(245,158,11,.08);border:1px solid var(--warning)">
           <span style="font-size:0.82rem">⚠️ <b>ยังไม่ได้กำหนดช่องทางให้พนักงานขายคนใดเป็น "ทีมออนไลน์" เลย</b> — ทุกคนถูกจัดเป็น "ทีมหน้าร้าน" โดยค่าเริ่มต้น ไปที่ <b>Master Data → พนักงานขาย</b> เพื่อกดสลับช่องทางของแต่ละคน แล้วข้อมูลเปรียบเทียบด้านล่างจะแยกออกจากกันจริง</span>

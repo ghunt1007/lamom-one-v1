@@ -55,7 +55,8 @@ export default async function DealerLicensePage(container) {
     const expired  = licenses.filter(l => l.status === 'expired')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Dealer License Tracking</div>
@@ -65,6 +66,7 @@ export default async function DealerLicensePage(container) {
             <button class="btn btn-primary" id="add-btn">➕ เพิ่มใบอนุญาต</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📋 ใบอนุญาตทั้งหมด', licenses.length, 'var(--primary)')}

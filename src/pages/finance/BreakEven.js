@@ -54,7 +54,8 @@ export default function BreakEvenPage(container) {
     })
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚖️ Break-even Calculator</div>
@@ -65,6 +66,7 @@ export default function BreakEvenPage(container) {
             <button class="btn btn-primary btn-sm" id="save-btn">💾 บันทึกค่า</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:320px 1fr;gap:14px">
           <!-- Sliders -->

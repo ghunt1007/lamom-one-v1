@@ -73,7 +73,8 @@ export default async function BankReconciliationPage(container) {
     const reconPct = Math.round(txns.filter(t => t.matched).length / txns.length * 100) || 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Bank Reconciliation</div>
@@ -86,6 +87,7 @@ export default async function BankReconciliationPage(container) {
             <button class="btn btn-primary" id="auto-match-btn">🤖 จับคู่อัตโนมัติ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📊 จับคู่แล้ว', reconPct + '%', reconPct === 100 ? 'success' : 'warning')}

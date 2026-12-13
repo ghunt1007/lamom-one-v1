@@ -29,7 +29,8 @@ export default async function DmsDashboard(container) {
   seedDemoData()
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🚗 ภาพรวมโชว์รูม</div>
@@ -39,6 +40,7 @@ export default async function DmsDashboard(container) {
           <button class="btn btn-primary btn-sm" data-nav="/dms/receiving">+ รับรถเข้าสต็อก</button>
         </div>
       </div>
+      </section>
 
       <!-- KPI skeleton -->
       <div class="kpi-grid" id="dms-kpis" style="margin-bottom:20px">

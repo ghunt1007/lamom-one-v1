@@ -50,7 +50,8 @@ export default async function VehicleTransferPage(container) {
     const pending = transfers.filter(t => t.status === 'pending').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚛 Vehicle Transfer</div>
@@ -60,6 +61,7 @@ export default async function VehicleTransferPage(container) {
             <button class="btn btn-primary" id="add-transfer-btn">+ ขอโอนรถ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚛 โอนทั้งหมด', transfers.length, 'primary')}

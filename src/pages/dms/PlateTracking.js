@@ -67,13 +67,15 @@ export default async function PlateTrackingPage(container) {
     const list = filterPlateRows(rows, { view, q })
     const count = { pending: st.pending, late: st.late, done: st.done, all: rows.length }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🪪 ติดตามป้ายทะเบียน</div>
             <div class="page-subtitle">รถที่ส่งมอบแล้วใน 180 วัน · ข้อมูลจากใบจอง กรอกที่นี่แล้วใบจองอัปเดตให้เอง</div>
           </div>
         </div>
+        </section>
         ${failed ? `<div class="card" style="padding:12px 14px;margin-bottom:12px;color:var(--danger)">โหลดใบจองไม่สำเร็จ ลองรีเฟรชอีกครั้ง</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">
           ${kpi('🟥 ยังไม่ได้ป้ายขาว', st.pending + ' คัน', st.pending ? 'warning' : 'success')}

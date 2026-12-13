@@ -41,7 +41,8 @@ export default async function DigitalSignagePage(container) {
     const cur = activeSl[previewSlide % Math.max(activeSl.length,1)]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📺 Digital Signage</div>
@@ -53,6 +54,7 @@ export default async function DigitalSignagePage(container) {
             <button class="btn btn-primary" id="add-slide-btn">+ สร้าง Slide</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:12px 14px;margin-bottom:16px;border-left:3px solid var(--warning);font-size:0.8rem">
           ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> หน้านี้แค่บันทึกข้อมูล Slide/Playlist ลง Firestore (collection <code>signage_slides</code>/<code>signage_screens</code>) เท่านั้น — ระบบนี้ไม่มีแอปจอแสดงผลจริง (kiosk/TV client) กด "Push" แล้วจะ<strong>ไม่มีอะไรปรากฏบนจอทันที</strong> ต้องมีอุปกรณ์/แอปแยกต่างหากที่ดึงข้อมูลจาก Firestore ไปแสดงเองจึงจะใช้งานได้จริง

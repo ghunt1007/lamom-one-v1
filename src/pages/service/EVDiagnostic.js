@@ -55,7 +55,8 @@ export default async function EVDiagnosticPage(container) {
     const normals = scans.filter(s => s.status === 'normal').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ EV Diagnostic</div>
@@ -65,6 +66,7 @@ export default async function EVDiagnosticPage(container) {
             <button class="btn btn-primary" id="new-scan-btn">+ สแกนรถใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📊 สแกนทั้งหมด', scans.length, 'primary')}

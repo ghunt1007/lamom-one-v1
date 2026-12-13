@@ -77,7 +77,8 @@ export default async function LeadGenerationPage(container) {
     const convRate = totalLeads ? (totalClosed / totalLeads * 100).toFixed(1) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧲 Lead Generation</div>
@@ -88,6 +89,7 @@ export default async function LeadGenerationPage(container) {
             <button class="btn btn-primary" id="add-campaign-btn">+ สร้างแคมเปญ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
           ${kpi('💸 ใช้งบ', formatCurrency(totalSpent), 'warning')}

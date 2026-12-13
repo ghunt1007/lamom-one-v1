@@ -41,7 +41,8 @@ export default async function PriceHistoryPage(container) {
     const totalChanges = rows.reduce((s,h)=>s+h.change,0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📈 Price History Log</div>
@@ -52,6 +53,7 @@ export default async function PriceHistoryPage(container) {
             <button class="btn btn-primary" id="add-btn">+ บันทึกราคาใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📋 รายการทั้งหมด', priceHistory.length, 'var(--primary)')}

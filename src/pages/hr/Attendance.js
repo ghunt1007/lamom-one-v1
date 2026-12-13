@@ -134,7 +134,8 @@ export default async function AttendancePage(container) {
     const todayStats = getStats(todayRecs)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🕐 Attendance</div>
@@ -144,6 +145,7 @@ export default async function AttendancePage(container) {
             <button class="btn btn-secondary" id="att-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         ${!activeStaff.length ? `<div class="empty-state" style="padding:40px;text-align:center;color:var(--text-muted)">
           ยังไม่มีข้อมูลพนักงานในระบบ — เพิ่มพนักงานที่หน้า HR &gt; พนักงาน ก่อน

@@ -60,7 +60,8 @@ export default async function MonthlyClosePage(container) {
     const cats = [...new Set(items.map(i => i.category))]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 Monthly Close</div>
@@ -80,6 +81,7 @@ export default async function MonthlyClosePage(container) {
             }
           </div>
         </div>
+        </section>
 
         <!-- Progress bar -->
         <div style="margin-bottom:16px">

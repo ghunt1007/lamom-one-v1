@@ -67,13 +67,15 @@ export default async function SecuritySettingsPage(container) {
     const staleSessions = sessions.filter(s => new Date(s.lastActive) < new Date(Date.now() - 24*3600000))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔐 Security Settings</div>
             <div class="page-subtitle">ความปลอดภัยระบบ — นโยบาย / Sessions / การแจ้งเตือน</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🛡 คะแนนความปลอดภัย', score + '%', score >= 80 ? 'success' : 'warning')}

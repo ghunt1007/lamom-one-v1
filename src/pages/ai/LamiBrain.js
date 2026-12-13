@@ -202,7 +202,8 @@ export default async function LamiBrainPage(container) {
     const highPriority = insights.filter(i => i.priority === 'high').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div style="display:flex;align-items:center;gap:14px">
             <div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--primary),#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:1.6rem">🤖</div>
@@ -212,6 +213,7 @@ export default async function LamiBrainPage(container) {
             </div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💡 Insights วันนี้', totalInsights, 'primary')}

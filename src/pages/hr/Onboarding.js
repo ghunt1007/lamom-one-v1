@@ -60,7 +60,8 @@ export default async function OnboardingPage(container) {
     const pct = totalTasks ? Math.round(doneTasks / totalTasks * 100) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎉 Onboarding</div>
@@ -70,6 +71,7 @@ export default async function OnboardingPage(container) {
             <button class="btn btn-primary" id="add-staff-btn">+ เพิ่มพนักงานใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:240px 1fr;gap:14px">
           <!-- Staff list -->

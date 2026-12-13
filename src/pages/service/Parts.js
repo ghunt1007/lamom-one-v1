@@ -260,7 +260,8 @@ export default async function PartsPage(container) {
 
   // ── Page HTML ─────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🔩 คลังอะไหล่</div>
@@ -276,6 +277,7 @@ export default async function PartsPage(container) {
           <button class="btn btn-primary" id="add-part-btn">➕ เพิ่มอะไหล่</button>
         </div>
       </div>
+      </section>
 
       <!-- Category filter + Search -->
       <div class="card mb-4" style="padding:12px 16px">

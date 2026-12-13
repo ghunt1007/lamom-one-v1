@@ -66,7 +66,8 @@ export default async function CarbonFootprintPage(container) {
     const totalOffset = CERT_OFFSET.reduce((s,c)=>s+c.tons,0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🌿 คาร์บอนฟุตพริ้นท์</div>
@@ -79,6 +80,7 @@ export default async function CarbonFootprintPage(container) {
             <button class="btn btn-primary" id="esg-btn" style="margin-left:8px">📄 ESG Report</button>
           </div>
         </div>
+        </section>
 
         <!-- Hero stats -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">

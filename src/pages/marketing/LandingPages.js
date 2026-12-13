@@ -80,7 +80,8 @@ export default async function LandingPagesPage(container) {
     const totLead = PAGES.reduce((s,p)=>s+p.leads,0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🌐 Landing Pages</div>
@@ -90,6 +91,7 @@ export default async function LandingPagesPage(container) {
             <button class="btn btn-primary" id="new-page-btn">+ สร้างหน้าใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:12px">
           ${sc('🌐 หน้าที่เปิดอยู่', active+' หน้า', 'var(--primary)')}

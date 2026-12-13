@@ -134,7 +134,8 @@ export default async function DailyMissionsPage(container) {
     const tabBtns = [['daily','📅 วันนี้'],['weekly','📆 สัปดาห์นี้'],['special','🏅 พิเศษ']].map(([k,l])=>'<button class="btn btn-sm '+(tab===k?'btn-primary':'btn-secondary')+' tab-btn" data-t="'+k+'">'+l+'</button>').join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Daily Missions</div>
@@ -144,6 +145,7 @@ export default async function DailyMissionsPage(container) {
             ${tab !== 'special' ? '<button class="btn btn-primary" id="add-mission-btn">➕ สร้างภารกิจ</button>' : ''}
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:16px;margin-bottom:14px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">

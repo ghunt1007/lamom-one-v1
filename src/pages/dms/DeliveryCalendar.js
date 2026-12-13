@@ -84,7 +84,8 @@ export default async function DeliveryCalendarPage(container) {
     const notReady = todayList.filter(d => d.status === 'preparing').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎉 ปฏิทินส่งมอบ</div>
@@ -94,6 +95,7 @@ export default async function DeliveryCalendarPage(container) {
             <button class="btn btn-primary" id="add-dlv-btn">+ นัดส่งมอบ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
           ${kpi('⚠️ เลยกำหนด', overdue.length + ' คัน', overdue.length > 0 ? 'danger' : 'success')}

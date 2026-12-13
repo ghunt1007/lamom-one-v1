@@ -141,7 +141,8 @@ export default async function LoanCalculatorPage(container) {
     const best = results[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧮 คำนวณค่างวด</div>
@@ -153,6 +154,7 @@ export default async function LoanCalculatorPage(container) {
             <button class="btn btn-primary" id="send-btn">📤 ส่งให้ลูกค้า</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:1fr 2fr;gap:14px">
           <!-- Inputs -->

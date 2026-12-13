@@ -125,13 +125,15 @@ export default async function GamificationDashboard(container) {
     const todayMoodObj = MOODS.find(m => m.value === todayMoodVal)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎮 Gamification</div>
             <div class="page-subtitle">XP · Level · LAMI Pet · Mood · Leaderboard</div>
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">

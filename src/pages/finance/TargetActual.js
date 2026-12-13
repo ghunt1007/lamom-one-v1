@@ -250,7 +250,8 @@ export default async function TargetActualPage(container) {
     }
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 เป้า vs ยอดจริง</div>
@@ -260,6 +261,7 @@ export default async function TargetActualPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         ${budget.set ? '' : `<div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-left:3px solid var(--warning)">
           <span style="flex:1;min-width:200px;font-size:0.82rem">🎯 ยังไม่ได้ตั้งเป้ายอดขายปีนี้ — ตอนนี้แสดงแค่ยอดจริง</span>

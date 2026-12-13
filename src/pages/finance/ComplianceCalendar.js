@@ -83,7 +83,8 @@ export default async function ComplianceCalendarPage(container) {
     const catBtns = ['all',...CATEGORIES].map(c=>'<button class="btn btn-sm '+(filterCat===c?'btn-primary':'btn-secondary')+' cat-btn" data-c="'+c+'">'+( c==='all'?'ทั้งหมด':c)+'</button>').join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 Compliance Calendar</div>
@@ -93,6 +94,7 @@ export default async function ComplianceCalendarPage(container) {
             <button class="btn btn-primary" id="add-event-btn">+ เพิ่มรายการ</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('⚠️ เกินกำหนด', overdue+' รายการ', 'var(--danger)')}

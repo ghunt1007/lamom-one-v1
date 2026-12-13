@@ -53,13 +53,15 @@ export default async function V8MigrationPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔄 V8 Data Import Tool</div>
             <div class="page-subtitle">นำเข้าข้อมูลจากไฟล์ Export ของ LAMOM CRM V8 → LAMOM ONE V1</div>
           </div>
         </div>
+        </section>
 
         <!-- Stepper -->
         <div style="display:flex;align-items:center;gap:0;margin-bottom:28px;overflow-x:auto">

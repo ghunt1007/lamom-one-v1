@@ -64,7 +64,8 @@ export default async function FleetGpsPage(container) {
     const sel = selectedId ? FLEET.find(f=>f.id===selectedId) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛰 Fleet GPS Tracker</div>
@@ -76,6 +77,7 @@ export default async function FleetGpsPage(container) {
             <button class="btn btn-primary" id="add-vehicle-btn">➕ เพิ่มรถเข้า Fleet</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:8px 14px;margin-bottom:12px;background:var(--surface-2);border:1px dashed var(--border);font-size:0.7rem;color:var(--text-muted)">
           ⚠️ ยังไม่เชื่อมต่ออุปกรณ์ GPS จริง — ตำแหน่ง/ความเร็ว/SOC ที่แสดงเป็นข้อมูลที่บันทึกไว้ในระบบเท่านั้น (กรอกเอง ไม่ใช่สัญญาณ GPS สดจากรถจริง) ใช้ปุ่ม "✏️ อัปเดตตำแหน่งเอง" ที่การ์ดรถด้านล่างเพื่อบันทึกตำแหน่งล่าสุดที่ทราบ

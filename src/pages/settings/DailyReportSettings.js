@@ -16,7 +16,8 @@ export default async function DailyReportSettingsPage(container) {
 
   function render() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📨 รายงานประจำวัน (Telegram/LINE)</div>
@@ -27,6 +28,7 @@ export default async function DailyReportSettingsPage(container) {
             <button class="btn btn-primary" id="test-send-btn">📤 ส่งทดสอบตอนนี้</button>
           </div>
         </div>
+        </section>
 
         <div style="padding:10px 14px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.75rem;color:var(--text-muted);margin-bottom:16px">
           ℹ️ หน้านี้ไว้ทดสอบ/ดูสถานะเท่านั้น — Bot Token/Channel Token/Service Account ต้องตั้งเป็น secret ฝั่ง Cloudflare Worker โดยตรง (ไม่มีช่องกรอกในแอปนี้ เพื่อไม่ให้ credential หลุดมาถึง browser เลย)

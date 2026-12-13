@@ -77,7 +77,8 @@ export default async function ExpenseApprovalPage(container) {
     const approvedAmount = expenses.filter(e => e.status === 'approved' || e.status === 'paid').reduce((a, e) => a + e.amount, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💸 Expense Approval</div>
@@ -87,6 +88,7 @@ export default async function ExpenseApprovalPage(container) {
             <button class="btn btn-primary" id="add-exp-btn">+ ยื่นค่าใช้จ่าย</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 รายการทั้งหมด', expenses.length, 'primary')}

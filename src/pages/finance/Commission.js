@@ -180,7 +180,8 @@ export default async function CommissionPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🏆 ค่าคอมมิชชั่น</div>
@@ -192,6 +193,7 @@ export default async function CommissionPage(container) {
           <button class="btn btn-secondary btn-sm" id="comm-export">📥 ส่งออก</button>
         </div>
       </div>
+      </section>
 
       <!-- Commission Rate Info — ดึงจากกติกาจริงที่ตั้งค่าได้ที่หน้า Commission Rules (v1.0.358) -->
       <div class="card mb-4" style="padding:12px 16px">

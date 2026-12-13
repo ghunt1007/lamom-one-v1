@@ -65,7 +65,8 @@ export default async function WarrantyClaimPage(container) {
     const approveRate = Math.round(claims.filter(c => ['approved','reimbursed'].includes(c.status)).length / claims.filter(c => c.status !== 'submitted' && c.status !== 'draft').length * 100) || 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛡 Warranty Claim</div>
@@ -75,6 +76,7 @@ export default async function WarrantyClaimPage(container) {
             <button class="btn btn-primary" id="add-wc-btn">+ เปิดเคลม</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📤 รอค่ายอนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'success')}

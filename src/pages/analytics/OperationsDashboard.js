@@ -157,13 +157,15 @@ export default async function OperationsDashboardPage(container) {
     const monthKeys = last6MonthKeys()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚙️ การดำเนินงาน</div>
             <div class="page-subtitle">ภาพรวมการดำเนินงาน — สต็อก / บริการ / ซัพพลาย / HR</div>
           </div>
         </div>
+        </section>
 
         <!-- Top KPIs -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">

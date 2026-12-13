@@ -49,7 +49,8 @@ export default async function FleetManagementPage(container) {
     const totalEV = fleets.reduce((a, f) => a + f.evCount, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 Fleet Management</div>
@@ -60,6 +61,7 @@ export default async function FleetManagementPage(container) {
             <button class="btn btn-primary" id="add-fleet-btn">+ เพิ่มลูกค้าองค์กร</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🏢 องค์กร', fleets.length, 'primary')}

@@ -148,14 +148,16 @@ export default async function UserManualPage(container) {
     const totalItems = allSections.reduce((a, s) => a + s.items.length, 0)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
         <div style="max-width:820px;margin:0 auto">
+          <section class="fx-hero fx-compact">
           <div class="page-header">
             <div>
               <div class="page-title">📖 คู่มือการใช้งาน</div>
               <div class="page-subtitle">คำถามที่พบบ่อยและวิธีใช้งานแต่ละโมดูล — รวม ${totalItems} หัวข้อ</div>
             </div>
           </div>
+          </section>
 
           <div style="margin-bottom:16px">
             <input class="input" id="manual-search" placeholder="🔍 ค้นหาคำถาม เช่น 'วางบิล' หรือ 'ปิดงบ'..." value="${esc(search)}" style="width:100%;padding:10px 14px;font-size:0.88rem">

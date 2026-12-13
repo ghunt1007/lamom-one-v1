@@ -44,7 +44,8 @@ export default async function AccessoryShopPage(container) {
     const cartTotal = cart.reduce((a, c) => a + c.price * c.qty, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛍 Accessory Shop</div>
@@ -55,6 +56,7 @@ export default async function AccessoryShopPage(container) {
             <button class="btn btn-primary" id="cart-btn">🛒 ตะกร้า (${cart.length}) ${cartTotal > 0 ? '— ' + formatCurrency(cartTotal) : ''}</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ยอดขาย 30 วัน', formatCurrency(revenue30), 'primary')}

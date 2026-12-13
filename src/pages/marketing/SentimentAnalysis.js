@@ -135,7 +135,8 @@ export default async function SentimentPage(container) {
     }).join('') : '<div style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มีข้อมูล</div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧠 Sentiment Analysis</div>
@@ -145,6 +146,7 @@ export default async function SentimentPage(container) {
             <button class="btn btn-primary" id="analyze-btn">🔄 วิเคราะห์ใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('😊 ความรู้สึกบวก', pos + ' (' + Math.round(pos / total * 100) + '%)', 'var(--success)')}

@@ -91,13 +91,15 @@ export default async function DataExportPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📤 Data Export</div>
             <div class="page-subtitle">ส่งออกข้อมูลจริงจากระบบ — จำนวนเรคคอร์ดคือของจริง ไม่ใช่ตัวเลขจำลอง</div>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:16px;margin-bottom:14px">
           <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">เลือกข้อมูลที่จะ Export</div>

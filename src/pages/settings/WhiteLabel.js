@@ -64,7 +64,8 @@ export default async function WhiteLabelPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎨 White-label Settings</div>
@@ -77,6 +78,7 @@ export default async function WhiteLabelPage(container) {
               : `<button class="btn btn-secondary" id="wl-save" disabled title="เฉพาะเจ้าของโปรแกรมเท่านั้นที่แก้ไขได้">🔒 บันทึก</button>`}
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:20px">

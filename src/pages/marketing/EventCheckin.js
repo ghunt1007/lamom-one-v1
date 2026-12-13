@@ -62,7 +62,8 @@ export default async function EventCheckinPage(container) {
     const when = ev ? (ev.endDate && ev.endDate !== ev.startDate ? `${dmy(ev.startDate)} – ${dmy(ev.endDate)}` : dmy(ev.startDate)) : ''
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div style="min-width:0">
             <div class="page-title">🎪 เช็กอินงานอีเวนต์</div>
@@ -73,6 +74,7 @@ export default async function EventCheckinPage(container) {
             ${ev ? `<button class="btn btn-primary" id="checkin-btn">+ ลงทะเบียนผู้เยี่ยมชม</button>` : `<button class="btn btn-primary" id="go-events">📅 ไปตารางออกบูธ</button>`}
           </div>
         </div>
+        </section>
 
         ${ev ? '' : `<div class="card" style="padding:14px;margin-bottom:16px;font-size:0.8rem;line-height:1.6">ยังไม่มีงานออกบูธ/อีเวนต์ที่จัดอยู่วันนี้ (หรือจบเมื่อวาน) — เพิ่มงานที่หน้า <b>ตารางออกบูธ</b> ก่อน แล้วหน้านี้จะเลือกงานนั้นให้เอง ผู้เยี่ยมชมที่ลงทะเบียนจะนับเป็นของงานนั้น${list.length ? '<br>รายการด้านล่างคือผู้เยี่ยมชมเก่าที่ยังไม่ได้ผูกกับงานไหน' : ''}</div>`}
 

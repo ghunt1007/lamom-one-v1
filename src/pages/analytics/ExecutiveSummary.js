@@ -179,7 +179,8 @@ export default async function ExecutiveSummaryPage(container) {
     const sectionNote = ''
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 สรุปผู้บริหาร</div>
@@ -190,6 +191,7 @@ export default async function ExecutiveSummaryPage(container) {
             <button class="btn btn-primary" id="pdf-btn">📄 ส่งออก PDF</button>
           </div>
         </div>
+        </section>
 
         <!-- Big numbers -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">

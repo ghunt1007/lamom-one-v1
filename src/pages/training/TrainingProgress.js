@@ -54,13 +54,15 @@ export default async function TrainingProgressPage(container) {
     const avgScore = scored.length ? Math.round(scored.reduce((a, c) => a + c.score, 0) / scored.length) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📚 Training Progress</div>
             <div class="page-subtitle">ติดตามความก้าวหน้าการอบรมรายบุคคล — ข้อมูลจากการลงทะเบียนจริง</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 การลงทะเบียนทั้งหมด', allEnrollments.length, 'primary')}

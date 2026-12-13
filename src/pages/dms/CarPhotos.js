@@ -54,13 +54,15 @@ export default async function CarPhotosPage(container) {
     const notPosted = cars.filter(c => c.photos >= 12 && (!c.posted.fb || !c.posted.line || !c.posted.web)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📸 Car Photos</div>
             <div class="page-subtitle">รูปรถสต็อก — มาตรฐาน 12 มุม พร้อมโพสต์ขาย${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--warning);font-size:0.75rem;font-weight:600">⚠️ ข้อมูลตัวอย่าง (ยังไม่มีรถในระบบให้ถ่ายภาพจริง)</span>'}</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📸 ครบ 12 มุม', complete + '/' + cars.length + ' คัน', complete === cars.length ? 'success' : 'warning')}

@@ -126,7 +126,8 @@ export default async function CashFlowPage(container) {
     const maxAmt = Math.max(...flows.map(f => f.amount))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💸 Cash Flow</div>
@@ -140,6 +141,7 @@ export default async function CashFlowPage(container) {
             ${canManage ? `<button class="btn btn-primary" id="new-flow-btn">➕ บันทึกรายการ</button>` : ''}
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

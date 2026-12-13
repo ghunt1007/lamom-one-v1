@@ -81,7 +81,8 @@ export default async function ModelConfigPage(container) {
     const detailPanel = selModelId ? renderDetail(modelsCfg.find(m=>m.id===selModelId)) : '<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)"><div style="font-size:2rem">👈</div><div style="font-size:0.82rem;margin-top:8px">เลือกรุ่นรถเพื่อดู Config</div></div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚙️ Model Configuration</div>
@@ -91,6 +92,7 @@ export default async function ModelConfigPage(container) {
             <button class="btn btn-primary" id="add-model-btn">+ เพิ่มรุ่น</button>
           </div>
         </div>
+        </section>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🚗 รุ่นทั้งหมด', modelsCfg.length+' รุ่น', 'var(--primary)')}
           ${sc('📋 Variants', totalVariants+' variant', 'var(--text-muted)')}

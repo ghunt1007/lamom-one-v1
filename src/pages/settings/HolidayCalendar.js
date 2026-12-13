@@ -47,7 +47,8 @@ export default async function HolidayCalendarPage(container) {
     const closedDays = holidays.filter(h => !h.showroomOpen).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 Holiday Calendar</div>
@@ -57,6 +58,7 @@ export default async function HolidayCalendarPage(container) {
             <button class="btn btn-primary" id="add-holiday-btn">+ เพิ่มวันหยุด</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📅 วันหยุดทั้งปี', holidays.length + ' วัน', 'primary')}

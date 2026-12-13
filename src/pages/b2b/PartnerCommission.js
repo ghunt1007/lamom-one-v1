@@ -53,7 +53,8 @@ export default async function PartnerCommissionPage(container) {
     const paidAmt = items.filter(c => c.status === 'paid' && isMonthBangkok(c.paidAt || c.updatedAt || c.date)).reduce((a, c) => a + commAmt(c), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤝 Partner Commission</div>
@@ -63,6 +64,7 @@ export default async function PartnerCommissionPage(container) {
             <button class="btn btn-primary" id="add-pc-btn">+ บันทึกค่าคอม</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⏳ รอตรวจสอบ', formatCurrency(pendingAmt), pendingAmt > 0 ? 'warning' : 'secondary')}

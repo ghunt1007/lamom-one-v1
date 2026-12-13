@@ -57,7 +57,8 @@ export default async function StockAuditPage(container) {
     const done = checked.length === stock.length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Stock Audit</div>
@@ -68,6 +69,7 @@ export default async function StockAuditPage(container) {
               done ? `<button class="btn btn-success" id="finish-btn">✅ ปิดรอบตรวจนับ</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚗 รถในระบบ', stock.length + ' คัน', 'primary')}

@@ -39,7 +39,8 @@ export default async function DepositManagementPage(container) {
     const refundTotal = deposits.filter(d => d.status === 'refunded').reduce((s, d) => s + d.amount, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💵 Deposit Management</div>
@@ -47,6 +48,7 @@ export default async function DepositManagementPage(container) {
           </div>
           <div class="page-actions"><button class="btn btn-primary" id="add-btn">➕ รับมัดจำ</button></div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
           ${stat('🔒 มัดจำคงเหลือ', formatCurrency(heldTotal), 'var(--primary)', held.length + ' รายการ')}

@@ -53,7 +53,8 @@ export default async function PartnerPortalPage(container) {
     const totalLeads = partners.reduce((a, p) => a + p.totalLeads, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤝 Partner Portal</div>
@@ -63,6 +64,7 @@ export default async function PartnerPortalPage(container) {
             <button class="btn btn-primary" id="add-partner-btn">+ เพิ่มพาร์ทเนอร์</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🤝 พาร์ทเนอร์ทั้งหมด', partners.length, 'primary')}

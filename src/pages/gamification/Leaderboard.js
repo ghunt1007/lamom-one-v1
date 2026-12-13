@@ -62,7 +62,8 @@ export default async function LeaderboardPage(container) {
     const rest = sorted.slice(3)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏆 Leaderboard</div>
@@ -83,6 +84,7 @@ export default async function LeaderboardPage(container) {
             </div>
           </div>
         </div>
+        </section>
 
         <!-- Podium Top 3 -->
         <div style="display:flex;justify-content:center;align-items:flex-end;gap:16px;margin-bottom:24px;padding:20px 0">

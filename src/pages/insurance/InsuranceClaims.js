@@ -57,7 +57,8 @@ export default async function InsuranceClaimsPage(container) {
     const approvalRate = Math.round(claims.filter(c => c.approved > 0).length / claims.filter(c => c.status !== 'reported' && c.status !== 'surveying').length * 100) || 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛡 Insurance Claims</div>
@@ -67,6 +68,7 @@ export default async function InsuranceClaimsPage(container) {
             <button class="btn btn-primary" id="add-claim-btn">+ แจ้งเคลม</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 เคลมทั้งหมด', claims.length, 'primary')}

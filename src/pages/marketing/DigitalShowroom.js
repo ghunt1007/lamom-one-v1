@@ -76,7 +76,8 @@ export default async function DigitalShowroomPage(container) {
     const usedBadges = BADGES.filter(b => CARS.some(c => c.badge === b))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 QR ประจำรุ่นรถ</div>
@@ -84,6 +85,7 @@ export default async function DigitalShowroomPage(container) {
           </div>
           <div class="page-actions">${missing.length ? `<button class="btn btn-success" id="add-sold-btn" title="${esc(missing.map(m => m.model).join(', '))}">⚡ เพิ่มรุ่นที่ขายจริง ${missing.length} รุ่น</button>` : ''}<button class="btn btn-primary" id="add-car-btn">+ เพิ่มรุ่น</button></div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:12px">
           ${sc('🚗 รุ่นที่มี QR', CARS.length + ' รุ่น', 'var(--primary)')}

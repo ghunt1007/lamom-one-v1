@@ -53,7 +53,8 @@ export default async function TrainingCoursePage(container) {
     const upcoming = courses.filter(c => c.startDate >= addDays(0)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎓 หลักสูตรอบรม</div>
@@ -63,6 +64,7 @@ export default async function TrainingCoursePage(container) {
             <button class="btn btn-primary" id="add-course-btn">+ เพิ่มหลักสูตร</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📚 หลักสูตรทั้งหมด', courses.length, 'primary')}
