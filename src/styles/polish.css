@@ -583,3 +583,10 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 }
 /* แท็บเล็ต: ปุ่มโทร/แก้ไข/ลบ 3 ปุ่มอยู่บรรทัดเดียวกับเบอร์ (เดิมเหลือที่ให้แค่ 90px ปุ่มเลยตกไปบรรทัดใหม่) */
 @media (min-width: 641px) and (max-width: 1180px) { .cust-table .cc-contact { flex-basis: calc(100% - 160px) !important; } }
+
+/* (v1.0.2253) ตัวเลขสรุปแบบ "ยังเป็นศูนย์" (kpi-quiet) บนจอแคบ ≤360px: 4 ช่องแบ่งเป็น 2×2
+   เดิม 4 ช่องเรียงแถวเดียว หัวข้อแคบจนคำถูกหักกลางคำ ("Walk- / In วันนี้", "ลี / ดร้อน") */
+@media (max-width: 360px) {
+  #main-content .kpi-grid.kpi-quiet:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #main-content .kpi-grid.kpi-quiet:has(> :nth-child(4):last-child) .kpi-title { overflow-wrap: normal; }
+}
