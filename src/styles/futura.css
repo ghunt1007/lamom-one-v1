@@ -266,3 +266,8 @@
 .md-sec > .md-more { border-top: 1px solid var(--fx-line); }
 html[data-device="mobile"] .fx-page .md-sec > .md-sec-h { flex-wrap: nowrap !important; }
 html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex: 0 1 auto; }
+
+/* ── (v1.0.2298) หัวกล่องใน Dashboard: ไอคอนในชิปเรืองแสง ตัวหนาขึ้น ───── */
+.fx-chip-sm { width: 30px; height: 30px; border-radius: 10px; font-size: .95rem; vertical-align: middle; margin-right: 4px; }
+.fx-page .dash-h { font-size: 1rem; font-weight: 800 !important; letter-spacing: -.005em; }
+.fx-page .dash-h[style*="border-bottom"] { border-bottom-color: var(--fx-line) !important; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 10%, transparent), transparent 65%); }
