@@ -235,3 +235,6 @@
 /* ── (v1.0.2287) การ์ดใบจองบนมือถือ: กระจก โค้งมนขึ้น ───── */
 .page-content .bk-cards > .bk-card:not([style*="background"]) { background: var(--fx-glass); }
 .page-content .bk-cards > .bk-card { border-color: var(--fx-line); border-radius: 16px; }
+
+/* ── (v1.0.2291) ภาพรวมการขาย จอแท็บเล็ต/โน้ตบุ๊กเล็ก: ช่องยอดขายรวมเต็มแถว ไม่เหลือช่องว่างข้างๆ ───── */
+@media (min-width: 641px) and (max-width: 1279px) { .fx-kgrid > .fx-stat-btn:has(.fx-long) { grid-column: 1 / -1; } }
