@@ -199,3 +199,11 @@ html[data-device="mobile"] :is(.sb-st-m, .dash-stage-a, .kpi-grid.kpi-quiet .kpi
 /* (v1.0.2249) ช่องเลือก (select) บนมือถือ: ลดช่องว่างซ้าย/ขวา ให้ตัวหนังสือมีที่มากขึ้น
    เดิมช่องแคบๆ เช่น "🏷️ ทุกแบรนด์" ในหน้าจองรถถูกตัดเหลือ "ทุกแบรนเ" (ลูกศรของเครื่องอยู่ในช่องอยู่แล้ว ไม่ต้องเว้นขวาเยอะ) */
 html[data-device="mobile"] select.input, html[data-device="mobile"] .bk-filters > select { padding-left: 9px; padding-right: 5px; text-overflow: ellipsis; }
+
+/* (v1.0.2260) Pipeline บนมือถือ: เดิมมีกล่องเลื่อนซ้อนกัน 3 ชั้น (หน้า · บอร์ด · คอลัมน์) เห็นการ์ดแค่ ~1.5 ใบ
+   ต้องเลื่อนในคอลัมน์เล็กๆ → ให้คอลัมน์ยาวเต็มตามจำนวนการ์ด แล้วเลื่อนทั้งหน้าลงตามปกติ
+   (ปัดซ้าย-ขวาเปลี่ยนคอลัมน์ / แตะแท็บด้านบนเหมือนเดิม) */
+html[data-device="mobile"] .pl-page { height: auto !important; overflow: visible !important; }
+html[data-device="mobile"] #pipeline-board { flex: none !important; overflow-y: hidden; }
+html[data-device="mobile"] .pipeline-col { max-height: none !important; }
+html[data-device="mobile"] .pipeline-drop { overflow-y: visible !important; }
