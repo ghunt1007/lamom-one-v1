@@ -315,7 +315,7 @@ export default async function StockPage(container) {
         <div style="display:flex;flex-direction:column;gap:6px">${list.map(({ c, colorHit }) => `<div class="card" style="padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <div style="flex:1 1 160px;min-width:0"><a href="/crm/customers?id=${encodeURIComponent(c.id)}" data-link class="stk-lead-go" style="font-weight:700;color:var(--text);text-decoration:none">${escHtml(nameOf(c))}</a>
             <div style="font-size:0.72rem;color:var(--text-muted)">${TEMP[c.temperature] || '—'}${colorHit ? ' · 🎨 สีตรงที่อยากได้' : ''}${String(c.assignedTo || '').trim() ? ` · 👤 ${escHtml(c.assignedTo)}` : ' · ยังไม่มีผู้ดูแล'}</div></div>
-          ${callLink(c.phone, nameOf(c))}</div>`).join('') || '<div style="color:var(--text-muted)">ไม่พบ</div>'}</div>`,
+          ${callLink(c.phone, nameOf(c), { cid: c.id || '' })}</div>`).join('') || '<div style="color:var(--text-muted)">ไม่พบ</div>'}</div>`,
     })
     document.querySelectorAll('.stk-lead-go').forEach(a => a.addEventListener('click', () => close?.()))
   }
