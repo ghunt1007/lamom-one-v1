@@ -704,6 +704,8 @@ export default async function CustomersPage(container) {
 
             <div id="wk-fin-panel" style="display:none"></div>
 
+            <div id="wk-care-panel" style="display:none"></div>
+
             <div id="wk-jobcard-panel">
               <div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🔧 ประวัติซ่อม/บริการ (Job Card)</div>
               <div class="skeleton" style="height:40px;border-radius:10px"></div>
@@ -903,6 +905,7 @@ export default async function CustomersPage(container) {
     refreshBookingPanel(c)
     refreshQuotePanel(c)
     refreshFinTradePanel(c)
+    refreshCarePanel(c)
     refreshJobCardPanel(c)
     refreshComplaintPanel(c)
   }
@@ -1263,6 +1266,23 @@ export default async function CustomersPage(container) {
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
       navigate('/crm/quotation')
     })
+  }
+
+  // (v1.0.2234) เช็คระยะครั้งถัดไป + ประกันหมดเมื่อไหร่ (จับคู่เบอร์) — เซลส์คุยต่อยอดหลังการขายได้ ไม่มีข้อมูล = ซ่อน
+  async function refreshCarePanel(c) {
+    const el = document.getElementById('wk-care-panel')
+    if (!el || !c?.phone) return
+    const [reminders, policies, { careDueItems }] = await Promise.all([
+      listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []),
+      listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).catch(() => []),
+      import('../../utils/careDue.js'),
+    ])
+    const items = careDueItems({ reminders, policies }, c.phone, todayBangkok(), formatDate)
+    if (!items.length || !document.getElementById('wk-care-panel')) return
+    el.innerHTML = `<div style="font-weight:600;margin-bottom:6px;font-size:0.85rem">🛠 หลังการขาย</div>
+      <div style="display:flex;flex-direction:column;gap:6px">${items.map(x => `<a href="#" class="card wk-care-go" data-path="${x.key === 'ins' ? '/insurance/renewal' : '/service/reminders'}" style="padding:8px 12px;font-size:0.8rem;color:${x.warn ? 'var(--warning)' : 'var(--text)'};overflow-wrap:anywhere;text-decoration:none">${escHtml(x.text)}</a>`).join('')}</div>`
+    el.style.display = ''
+    el.querySelectorAll('.wk-care-go').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate(a.dataset.path) }))
   }
 
   // (v1.0.459) ประวัติ Job Card ของลูกค้าคนนี้ — job_cards ยังไม่มี field customerId มาก่อน (พึ่งเพิ่มใหม่)
