@@ -231,3 +231,7 @@
 .toast .toast-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--tc) 16%, transparent); }
 .toast .toast-close { background: none; border: 0; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-family: inherit; flex-shrink: 0; }
 .toast .toast-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+
+/* ── (v1.0.2287) การ์ดใบจองบนมือถือ: กระจก โค้งมนขึ้น ───── */
+.page-content .bk-cards > .bk-card:not([style*="background"]) { background: var(--fx-glass); }
+.page-content .bk-cards > .bk-card { border-color: var(--fx-line); border-radius: 16px; }
