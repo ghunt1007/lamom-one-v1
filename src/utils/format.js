@@ -113,7 +113,9 @@ export function formatPhone(phone) {
 
 export function formatCurrency(num) {
   if (num == null || num === '') return '-'
-  return '฿' + Number(num).toLocaleString('th-TH')
+  const n = Number(num)
+  // ติดลบ: เครื่องหมายลบอยู่หน้า ฿ (−฿4,604,000) ไม่ใช่ ฿-4,604,000
+  return (n < 0 ? '-฿' : '฿') + Math.abs(n).toLocaleString('th-TH')
 }
 
 export function formatNumber(num, decimals) {

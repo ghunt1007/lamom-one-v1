@@ -94,6 +94,7 @@ describe('formatCurrency', () => {
 
   it('formats a number with a baht sign and thousands separators', () => {
     expect(formatCurrency(1234567)).toBe('฿1,234,567')
+    expect(formatCurrency(-4604000)).toBe('-฿4,604,000')
   })
 
   it('treats 0 as a real value, not empty', () => {
