@@ -1,0 +1,97 @@
+/* ═══════════════════════════════════════════════════════════════════
+   futura.css — (v1.0.2268) หน้าตาใหม่ของหน้างานขาย
+   ใช้ธีมเดิมชุดเดียว (น้ำเงิน --primary + เขียวน้ำทะเล --accent, มืด/สว่าง)
+   แค่จัดใหม่ให้ "อ่านเร็ว ดูทันสมัย": หัวหน้าแบบ hero ทักทาย + ตัวเลขใหญ่,
+   การ์ดกระจกเรืองแสงอ่อน, ไล่สีเป็นจุดเน้น, ขยับเบาๆ (ปิดเองถ้าเครื่องตั้งลดการเคลื่อนไหว)
+   ใช้: ใส่ class "fx-page" ที่ .page-content ของหน้านั้น + ใช้ .fx-hero / .fx-stat / .fx-ring
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root { --fx-glass: color-mix(in srgb, var(--surface) 62%, transparent); --fx-line: color-mix(in srgb, var(--primary) 22%, var(--border)); --fx-grid: rgba(255,255,255,.035); }
+[data-mode="light"] { --fx-glass: color-mix(in srgb, var(--surface) 78%, transparent); --fx-grid: rgba(15,23,42,.045); }
+
+/* ── Hero ───────────────────────────────────────────────────────── */
+.fx-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 22px; padding: 22px 24px 20px; margin: 0 0 18px;
+  background:
+    radial-gradient(120% 150% at 0% 0%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 55%),
+    radial-gradient(90% 130% at 100% 100%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+    linear-gradient(160deg, var(--surface), var(--surface-2));
+  border: 1px solid var(--fx-line);
+  box-shadow: 0 24px 60px -30px var(--primary-glow), inset 0 1px 0 rgba(255,255,255,.06); }
+.fx-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--fx-grid) 1px, transparent 1px), linear-gradient(90deg, var(--fx-grid) 1px, transparent 1px);
+  background-size: 28px 28px; -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%); mask-image: linear-gradient(180deg, #000, transparent 85%); }
+.fx-hero::after { content: ''; position: absolute; z-index: -1; pointer-events: none; width: 260px; height: 260px; right: -70px; top: -110px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%); filter: blur(6px); animation: fx-float 9s ease-in-out infinite alternate; }
+
+.fx-hero .page-header { margin: 0; padding: 0; border: 0; background: none; display: flex; gap: 14px 18px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.fx-hero-text { min-width: 0; flex: 1 1 320px; }
+.fx-hero .page-title { font-size: .82rem !important; font-weight: 700; letter-spacing: .01em; color: var(--accent); margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.fx-hero-greet { margin: 0; font-size: clamp(1.45rem, 2.7vw, 2.1rem); line-height: 1.2; font-weight: 800; letter-spacing: -.01em; color: var(--text); overflow-wrap: anywhere; }
+.fx-hero-greet em { font-style: normal; color: color-mix(in srgb, var(--primary) 55%, var(--accent)); }
+.fx-hero-sub { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: .76rem; font-weight: 600; color: var(--text-2);
+  background: var(--fx-glass); border: 1px solid var(--fx-line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); white-space: nowrap; }
+.fx-pill b { color: var(--text); font-variant-numeric: tabular-nums; }
+.fx-hero .page-actions { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.fx-hero .page-actions .btn-secondary, .fx-hero .page-actions select.input { background: var(--fx-glass); border-color: var(--fx-line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 999px; }
+.fx-hero .page-actions select.input { padding-left: 14px; }
+
+/* ── ตัวเลขใหญ่ ─────────────────────────────────────────────────── */
+.fx-stats { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; margin-top: 20px; }
+.fx-ring { --p: 0; position: relative; width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; align-self: center;
+  background: conic-gradient(var(--accent) 0deg, var(--primary) calc(var(--p) * 3.6deg), color-mix(in srgb, var(--text-muted) 16%, transparent) calc(var(--p) * 3.6deg));
+  box-shadow: 0 0 34px -8px var(--primary-glow); }
+.fx-ring-in { width: 80px; height: 80px; border-radius: 50%; background: var(--surface); display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.fx-ring-in b { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fx-ring-in span { font-size: .68rem; color: var(--text-muted); }
+.fx-stat { --c: var(--primary); position: relative; overflow: hidden; min-width: 0; padding: 14px 16px; border-radius: 18px; background: var(--fx-glass);
+  border: 1px solid color-mix(in srgb, var(--c) 32%, var(--border)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.fx-stat::before { content: ''; position: absolute; inset: auto -30% -60% auto; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 28%, transparent), transparent 70%); pointer-events: none; }
+.fx-stat-l { display: flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-stat-i { width: 26px; height: 26px; flex: none; border-radius: 9px; display: grid; place-items: center; font-size: .85rem; background: color-mix(in srgb, var(--c) 18%, transparent); }
+.fx-stat-v { margin-top: 6px; font-size: clamp(1.7rem, 3.2vw, 2.5rem); line-height: 1; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); }
+
+/* ── การ์ดในหน้า: กระจกเรืองแสงอ่อน (การ์ดที่มีสี --tone ใช้ของเดิม) ───── */
+.fx-page .card:not([style*="--tone:"]) { border-radius: 18px; border-color: color-mix(in srgb, var(--primary) 14%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 94%, var(--primary)), var(--surface));
+  box-shadow: 0 14px 34px -22px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.04); }
+[data-mode="light"] .fx-page .card:not([style*="--tone:"]) { box-shadow: 0 10px 28px -20px rgba(30,41,80,.35); }
+.fx-page .md-sec-h { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%); }
+.fx-page .md-sec-h b, .fx-page .md-sec-h strong { font-size: .98rem; }
+
+/* "ทำ 3 อย่างนี้ก่อน" */
+.fx-focus { position: relative; border-radius: 20px !important; border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent), 0 18px 44px -24px var(--primary-glow) !important; }
+.fx-num { width: 32px; height: 32px; border-radius: 11px; flex: none; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--grad-primary);
+  box-shadow: 0 6px 16px -6px var(--primary-glow); font-variant-numeric: tabular-nums; }
+.fx-focus .fx-row { transition: background .18s ease; }
+.fx-focus .fx-row:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+
+/* ── ขยับเบาๆ ตอนเปิดหน้า ───────────────────────────────────────── */
+@keyframes fx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes fx-float { from { transform: translate(0, 0); } to { transform: translate(-30px, 24px); } }
+.fx-page > * { animation: fx-rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.fx-page > *:nth-child(2) { animation-delay: .04s; } .fx-page > *:nth-child(3) { animation-delay: .08s; }
+.fx-page > *:nth-child(4) { animation-delay: .12s; } .fx-page > *:nth-child(5) { animation-delay: .16s; }
+.fx-page > *:nth-child(n+6) { animation-delay: .2s; }
+@media (prefers-reduced-motion: reduce) { .fx-page > *, .fx-hero::after { animation: none !important; } }
+
+/* ── จอแคบ ─────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .fx-hero { padding: 16px 14px 14px; border-radius: 18px; }
+  .fx-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .fx-ringrow { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+  .fx-ring { width: 64px; height: 64px; }
+  .fx-ring-in { width: 50px; height: 50px; } .fx-ring-in b { font-size: 1rem; } .fx-ring-in span { display: none; }
+  .fx-stat { padding: 10px; border-radius: 14px; }
+  .fx-stat-l { font-size: .72rem; gap: 4px; } .fx-stat-i { width: 20px; height: 20px; font-size: .7rem; border-radius: 7px; }
+  .fx-stat-v { font-size: 1.6rem; }
+}
+@media (min-width: 641px) { .fx-ringrow { display: contents; } .fx-ringtxt { display: none; } }
+.fx-ringtxt { min-width: 0; font-size: .8rem; color: var(--text-2); line-height: 1.35; }
+.fx-ringtxt b { display: block; font-size: .95rem; color: var(--text); }
+.fx-kicker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
+.fx-kicker .page-title { margin: 0; }
+.fx-date { font-size: .74rem; font-weight: 600; color: var(--text-muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--fx-line); font-variant-numeric: tabular-nums; }
+@media (max-width: 360px) { .fx-stat-i { display: none; } .fx-stat { padding: 10px 8px; } .fx-stat-v { font-size: 1.45rem; } }

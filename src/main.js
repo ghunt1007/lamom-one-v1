@@ -2,6 +2,7 @@ import './styles/themes.css'
 import './styles/base.css'
 import './styles/layout.css'
 import './styles/polish.css'
+import './styles/futura.css'
 import './styles/mobile.css'
 
 import { initAuth, logout } from './core/auth.js'
