@@ -1249,7 +1249,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || (owner && owner === userId)) {
         try {
           const rows = await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['customer', 'phone', 'plate', 'model', 'dueDate', 'booked', 'lineDueSent', 'deleted'])
-          reply = clipLine(dueListAnswer(rows, todayBangkok()))
+          reply = clipLine(dueListAnswer(rows, todayBangkok(), { appUrl: env.ALLOWED_ORIGIN || '' }))
         } catch { reply = '⚠️ ดึงรายการครบระยะไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'finwait') {

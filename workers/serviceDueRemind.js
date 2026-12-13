@@ -64,7 +64,7 @@ export async function runServiceDue(deps) {
 
 // (v1.0.1291) คำสั่ง LINE "ครบระยะ" สำหรับทีมงาน — รถที่ถึงกำหนดเช็คระยะ (เลยกำหนดไม่เกิน 30 วัน ถึงอีก 7 วัน) และยังไม่ได้นัด
 // เลยกำหนดก่อน แล้วตามวันครบกำหนด · บอกว่าระบบส่ง LINE เตือนลูกค้าไปแล้วหรือยัง (lineDueSent)
-export function dueListAnswer(reminders = [], today, { ahead = SERVICE_DUE_DAYS, overdue = 30, max = 10 } = {}) {
+export function dueListAnswer(reminders = [], today, { ahead = SERVICE_DUE_DAYS, overdue = 30, max = 10, appUrl = '' } = {}) {
   const t = dayNum(today)
   const rows = (reminders || []).filter(r => r && !r.deleted && !r.booked && /^\d{4}-\d{2}-\d{2}$/.test(day(r.dueDate)))
     .map(r => ({ r, left: dayNum(day(r.dueDate)) - t }))
@@ -73,6 +73,8 @@ export function dueListAnswer(reminders = [], today, { ahead = SERVICE_DUE_DAYS,
   if (!rows.length) return `✅ ไม่มีรถครบระยะที่ยังไม่ได้นัด (เลยกำหนด ${overdue} วัน ถึงอีก ${ahead} วัน)`
   const late = rows.filter(x => x.left < 0).length
   const lines = [`🔧 รถครบระยะที่ยังไม่ได้นัด ${rows.length} คัน${late ? ` (เลยกำหนด ${late})` : ''}`]
+  // (v1.0.2231) ลิงก์เปิดคิวโทรนัดในแอป (ไว้บนสุด — ข้อความยาวถูกตัดท้าย)
+  if (appUrl) lines.push(`📞 โทรไล่ทีละคน: ${String(appUrl).replace(/\/+$/, '')}/service/reminders?callq=1`)
   for (const { r, left } of rows.slice(0, max)) {
     const when = left < 0 ? `เลย ${-left} วัน` : left === 0 ? 'วันนี้' : `อีก ${left} วัน`
     const car = [String(r.model || '').trim(), String(r.plate || '').trim()].filter(Boolean).join(' ')
