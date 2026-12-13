@@ -31,3 +31,6 @@ dist-ssr
 # Cloudflare Wrangler
 .wrangler/
 tools/layout-sweep/out-*.json
+
+# graphify knowledge graph (local, rebuild with: graphify update .)
+graphify-out/
