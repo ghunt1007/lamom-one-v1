@@ -37,6 +37,7 @@ import { armAfterCall } from '../../utils/callLogger.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
+import { attachSwipe } from '../../utils/swipeActions.js'
 
 const today = addDays(0)
 
@@ -159,14 +160,17 @@ export default async function FollowUpPage(container) {
 
         ${tab === 'today' && subset.filter(isOverdue).length >= 3 ? `<div class="fu-bulk"><span>⚠️ เลยกำหนด <b>${subset.filter(isOverdue).length}</b> รายการ — ถ้าวันนี้ทำไม่ทัน เลื่อนทีเดียวได้</span><button class="btn btn-sm btn-secondary" id="fu-snooze-all">📅 เลื่อนทั้งหมดไปพรุ่งนี้</button></div>` : ''}
         ${(() => { const n = tab === 'today' ? fuQueue(subset).length : 0; return n >= 2 ? `<button type="button" class="btn btn-primary" id="fu-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${n} คน</button>` : '' })()}
+        ${subset.some(f => f.status === 'pending') ? '<div class="sw-hint">👉 ปัดการ์ดไปขวา = บันทึกผล · 👈 ปัดซ้าย = เลื่อนนัด</div>' : ''}
         <!-- List -->
-        <div style="display:flex;flex-direction:column;gap:8px">
+        <div id="fu-list" style="display:flex;flex-direction:column;gap:8px">
           ${subset.map(f => renderCard(f)).join('')}
           ${!subset.length ? `<div class="empty-state"><div class="empty-state-icon">📞</div><div>ไม่มีรายการ Follow-up</div></div>` : ''}
         </div>
       </div>
     `
 
+    // (v1.0.2325) มือถือ: ปัดการ์ด = กดปุ่มบันทึกผล / เลื่อน ของการ์ดนั้น
+    attachSwipe(document.getElementById('fu-list'), '.fu-card', { right: { btn: '.fu-done-btn', label: '✓ บันทึกผล' }, left: { btn: '.fu-snooze-btn', label: '📅 เลื่อน' } })
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
     document.querySelectorAll('.type-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     document.getElementById('sales-filter')?.addEventListener('change', e => { salespersonFilter = e.target.value; renderPage() })
