@@ -23,3 +23,27 @@ describe('renewalNoticeText', () => {
     expect(renewalNoticeText({ customerName: 'ลูกค้า', expiryDate: '2026-11-01' }, T)).toContain('หมดอายุแล้วเมื่อ 01/11/2569')
   })
 })
+
+import { insCallQueue } from './insuranceRenewal.js'
+describe('insCallQueue (v1.0.2232)', () => {
+  const today = '2026-12-13'
+  const ps = [
+    { id: 'a', customerName: 'ก', phone: '0811111111', expiryDate: '2027-01-10', premium: 18000, insurer: 'วิริยะ' },
+    { id: 'b', customerName: 'ข', phone: '0822222222', expiryDate: '2026-12-01' },
+    { id: 'c', customerName: 'ค', phone: '0833333333', expiryDate: '2026-12-20' },
+    { id: 'd', customerName: 'ง', phone: '', expiryDate: '2026-12-20' },
+    { id: 'e', customerName: 'จ', phone: '0855555555', expiryDate: '2027-06-01' },
+    { id: 'f', customerName: 'ฉ', phone: '0866666666', expiryDate: '2026-12-10' },
+    { id: 'g', customerName: 'ช', phone: '0877777777', expiryDate: '2026-12-20', status: 'cancelled' },
+    { id: 'h', customerName: 'ซ', phone: '0888888888', expiryDate: '2026-08-01' },
+  ]
+  it('expired first (most recent first), then soonest upcoming', () => {
+    expect(insCallQueue(ps, today).map(e => e.c.id)).toEqual(['f', 'b', 'c', 'a'])
+  })
+  it('why + notes', () => {
+    const q = insCallQueue(ps, today)
+    expect(q[0].why).toBe('❗ ประกันหมดแล้ว 3 วัน')
+    expect(q[2].why).toBe('⏳ อีก 7 วันประกันหมด')
+    expect(q[3].c.notes).toContain('วิริยะ')
+  })
+})

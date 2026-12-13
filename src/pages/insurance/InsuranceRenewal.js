@@ -4,7 +4,10 @@
  */
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { renewalStatus, daysToExpiry, renewalNoticeText, RENEW_WARN_DAYS } from '../../utils/insuranceRenewal.js'
+import { renewalStatus, daysToExpiry, renewalNoticeText, RENEW_WARN_DAYS, insCallQueue } from '../../utils/insuranceRenewal.js'
+import { openCallQueue } from '../../utils/callQueue.js'
+import { armAfterCall } from '../../utils/callLogger.js'
+import { callLink } from '../../utils/callLink.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { loadContactPrefs, phoneKey } from '../../utils/marketingOptOut.js'
 import { showToast } from '../../core/store.js'
@@ -99,6 +102,7 @@ export default async function InsuranceRenewalPage(container) {
           ${kpi('💰 เบี้ยรวม (ต่อแล้ว)', formatCurrency(totalPremium), 'primary')}
         </div>
 
+        ${(() => { const n = insCallQueue(policies, today).length; return n >= 2 ? `<button type="button" class="btn btn-primary" id="ins-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรตามต่อประกันทีละคน · ${n} คน</button>` : '' })()}
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
           ${Object.entries(RENEWAL_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
@@ -111,15 +115,16 @@ export default async function InsuranceRenewalPage(container) {
             const days = daysUntilExpiry(p)
             const isExpired = days < 0
             return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
-              <div style="display:flex;align-items:center;gap:12px">
-                <div style="flex:1">
-                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <div style="flex:1 1 200px;min-width:0">
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
                     <span style="font-weight:700;font-size:0.9rem">${escHtml(p.customerName)}</span>
                     <span class="badge badge-${it?.color}">${it?.label}</span>
                     <span class="badge badge-${st?.color}">${st?.label}</span>
                   </div>
                   <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">${escHtml(p.vehicleModel)} · ${escHtml(p.vehiclePlate)} · ${escHtml(p.insurer)}</div>
-                  <div style="display:flex;gap:16px;font-size:0.78rem">
+                  ${p.phone ? `<div style="font-size:0.78rem;margin-bottom:4px">${callLink(p.phone, p.customerName)}${p.insCallAt ? ` <span style="color:var(--text-muted)">· 📞 โทรแล้ว ${Number(p.insCallCount) || 1} ครั้ง ล่าสุด ${formatDate(p.insCallAt)}${p.insCallNote ? ' — ' + escHtml(p.insCallNote) : ''}</span>` : ''}</div>` : ''}
+                  <div style="display:flex;gap:4px 16px;font-size:0.78rem;flex-wrap:wrap">
                     <span>📋 ${escHtml(p.policyNo)}</span>
                     <span>💰 เบี้ย <strong>${formatCurrency(p.premium)}</strong>/ปี</span>
                     <span style="color:${isExpired?'var(--danger)':days<=30?'var(--warning)':'inherit'}">
@@ -128,7 +133,7 @@ export default async function InsuranceRenewalPage(container) {
                     </span>
                   </div>
                 </div>
-                <div style="display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;flex-direction:column;gap:4px;flex:none">
                   <button class="btn btn-xs btn-secondary open-ins-btn" data-id="${p.id}">ดู</button>
                   ${p.phone && (p.status === 'upcoming' || p.status === 'expired') ? `<button class="btn btn-xs btn-primary notice-ins-btn" data-id="${p.id}" title="${p.renewNoticeAt ? 'แจ้งล่าสุด ' + __escA(formatDate(p.renewNoticeAt)) : ''}">💬 แจ้งลูกค้า${p.renewNoticeAt ? ' ✓' : ''}</button>` : ''}
                   ${p.status !== 'renewed' && p.status !== 'cancelled' ? `<button class="btn btn-xs btn-success renew-ins-btn" data-id="${p.id}">✓ ต่อแล้ว</button>` : ''}
@@ -172,6 +177,40 @@ export default async function InsuranceRenewalPage(container) {
       } catch (err) { showToast('❌ ส่งไม่สำเร็จ: ' + (err?.message || err), 'error') }
       finally { b.disabled = false }
     }))
+    // (v1.0.2232) 📞 โทรตามต่อประกันทีละคน — วางสายกลับมา เลือกผล แล้วขึ้นคนถัดไป
+    async function logInsCall(p, note) {
+      const patch = { insCallAt: new Date().toISOString(), insCallCount: (Number(p.insCallCount) || 0) + 1, insCallNote: note }
+      await updateDocData('insurance_renewals', p.id, patch)
+      Object.assign(p, patch)
+    }
+    function openInsResult(p, advance) {
+      const { el, close } = openModal({
+        title: '📞 ผลโทร: ' + escHtml(p.customerName || 'ลูกค้า'), size: 'sm',
+        body: `<div style="display:grid;gap:8px">
+          <button type="button" class="btn btn-success" data-k="renew" style="padding:12px">✅ ลูกค้าต่อประกัน → บันทึก</button>
+          <button type="button" class="btn btn-secondary" data-k="quote" style="padding:12px">📄 ขอใบเสนอเบี้ยก่อน</button>
+          <button type="button" class="btn btn-secondary" data-k="think" style="padding:12px">🤔 ขอคิดดูก่อน</button>
+          <button type="button" class="btn btn-secondary" data-k="other" style="padding:12px">🙅 ทำที่อื่น/ไม่ต่อ</button>
+          <button type="button" class="btn btn-secondary" data-k="na" style="padding:12px">📵 ไม่รับสาย</button>
+        </div>`,
+        footer: '<button class="btn btn-secondary" id="insr-x">ยังไม่บันทึก</button>',
+      })
+      el.querySelector('#insr-x')?.addEventListener('click', close)
+      const NOTE = { quote: 'ขอใบเสนอเบี้ยก่อน', think: 'ขอคิดดูก่อน', other: 'ไม่สนใจ ทำที่อื่น/ไม่ต่อ', na: 'ไม่รับสาย' }
+      el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', async () => {
+        const k = b.dataset.k
+        close()
+        if (k === 'renew') return openRenewModal(p, advance)
+        try { await logInsCall(p, NOTE[k]) } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+        advance(NOTE[k])
+        renderPage()
+      }))
+    }
+    document.getElementById('ins-callq')?.addEventListener('click', () => {
+      openCallQueue(insCallQueue(policies, today), {
+        onCall: (e, advance) => { const p = policies.find(x => x.id === e.c.id); if (p) armAfterCall(() => openInsResult(p, advance)) },
+      })
+    })
     container.querySelectorAll('.renew-ins-btn').forEach(b => b.addEventListener('click', () => {
       const p = policies.find(x => x.id === b.dataset.id)
       if (p) openRenewModal(p)
@@ -215,7 +254,7 @@ export default async function InsuranceRenewalPage(container) {
     }, 50)
   }
 
-  function openRenewModal(p) {
+  function openRenewModal(p, onDone) {
     openModal({
       title: '✓ ต่อประกัน — ' + escHtml(p.customerName),
       size: 'md',
@@ -250,6 +289,7 @@ export default async function InsuranceRenewalPage(container) {
         try {
           await updateDocData('insurance_renewals', p.id, patch)
           showToast(`✅ ต่อประกัน ${p.customerName} เรียบร้อย!`, 'success')
+          try { onDone?.(`ต่อประกันแล้ว ${patch.insurer || ''}`.trim()) } catch {}
           await loadData()
         } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }

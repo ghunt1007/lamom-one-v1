@@ -31,3 +31,16 @@ export function renewalNoticeText(p, today) {
   const when = d == null ? '' : d < 0 ? `หมดอายุแล้วเมื่อ ${dmyTh(String(p.expiryDate).slice(0, 10))}` : `จะหมดอายุวันที่ ${dmyTh(String(p.expiryDate).slice(0, 10))}${d <= 30 ? ` (อีก ${d} วัน)` : ''}`
   return `${n ? `สวัสดีครับคุณ${n}` : 'สวัสดีครับ'} ${kind}${car ? ` ของรถ ${car}` : ''} ${when} ครับ\nถ้าต้องการให้เราเช็กเบี้ยและต่อประกันให้ ตอบกลับข้อความนี้ได้เลยครับ 🛡`
 }
+
+// (v1.0.2232) คิวโทรตามต่อประกัน — ใกล้หมด (ภายใน 60 วัน) หรือหมดไม่เกิน 60 วัน, มีเบอร์ · หมดแล้วก่อน (ใกล้วันหมดสุดก่อน) แล้วใกล้หมดตามวัน
+export function insCallQueue(policies, today, { lateMax = 60 } = {}) {
+  return (policies || [])
+    .filter(p => p && !p.deleted && p.status !== 'cancelled' && String(p.phone || '').replace(/\D/g, '').length >= 9)
+    .map(p => ({ p, d: daysToExpiry(p.expiryDate, today) }))
+    .filter(x => x.d != null && x.d <= RENEW_WARN_DAYS && x.d >= -lateMax)
+    .sort((a, b) => (a.d < 0 ? 0 : 1) - (b.d < 0 ? 0 : 1) || (a.d < 0 ? b.d - a.d : a.d - b.d))
+    .map(({ p, d }) => ({
+      c: { _pseudo: true, _noLog: true, id: p.id, customerId: '', name: p.customerName || 'ลูกค้า', phone: p.phone, interestedModel: [p.vehicleModel, p.vehiclePlate].filter(Boolean).join(' · '), notes: [p.insurer, Number(p.premium) ? 'เบี้ยเดิม ' + Number(p.premium).toLocaleString('th-TH') + ' บาท' : '', p.insCallNote || ''].filter(Boolean).join(' · ') },
+      why: d < 0 ? `❗ ประกันหมดแล้ว ${-d} วัน` : d === 0 ? '🔔 ประกันหมดวันนี้' : `⏳ อีก ${d} วันประกันหมด`,
+    }))
+}
