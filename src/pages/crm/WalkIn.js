@@ -130,7 +130,7 @@ export default async function WalkInPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(w.name)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(w.phone, w.name)} · ${escHtml(w.staff)} · ${timeAgo(w.visitTime)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(w.phone, w.name, { cid: w.customerId || '' })} · ${escHtml(w.staff)} · ${timeAgo(w.visitTime)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 สนใจ: ${escHtml(w.interestedIn)}${w.customerId ? ' · 👤 อยู่ในรายชื่อลูกค้าแล้ว' : ''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">

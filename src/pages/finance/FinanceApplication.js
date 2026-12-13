@@ -195,7 +195,7 @@ export default async function FinanceApplicationPage(container) {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">
         <div>
           <div style="font-weight:700;font-size:0.9rem">${escHtml(a.custName)}</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">${callLink(a.phone, '', { icon: '' })}</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">${callLink(a.phone, a.custName || '', { icon: '', cid: a.customerId || '' })}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="badge badge-${st.color}">${st.label}</span>${(() => { const w = finWaitDays(a, todayBangkok()); return w != null && w >= FIN_WAIT_DAYS ? `<span style="font-size:0.7rem;font-weight:700;color:var(--warning)">⏳ รอผล ${w} วัน</span>` : '' })()}</div>
       </div>

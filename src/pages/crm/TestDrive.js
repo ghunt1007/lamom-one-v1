@@ -265,7 +265,7 @@ export default async function TestDrivePage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:6px">${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>` : ''}<span class="badge badge-${st?.badge}">${st?.label}</span></div>
         ${dr('🚗','รถ',t.model)}${dr('📅','วันที่',t.date+' '+t.time)}
-        ${dr('👤','เซลส์',t.staff)}<div style="font-size:0.83rem;display:flex;gap:6px"><span>📞</span><span style="color:var(--text-muted);min-width:70px">โทร</span><span>${callLink(t.phone, t.customerName, { icon: '' })}</span></div>
+        ${dr('👤','เซลส์',t.staff)}<div style="font-size:0.83rem;display:flex;gap:6px"><span>📞</span><span style="color:var(--text-muted);min-width:70px">โทร</span><span>${callLink(t.phone, t.customerName, { icon: '', cid: t.customerId || '' })}</span></div>
         ${t.km ? dr('📏','ระยะทาง',t.km+' กม.') : ''}
         ${t.duration ? dr('⏱','ระยะเวลา',t.duration+' นาที') : ''}
         ${t.notes ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(t.notes)}</div>` : ''}

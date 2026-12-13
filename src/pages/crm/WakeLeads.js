@@ -65,7 +65,7 @@ export default async function WakeLeadsPage(container) {
           <div style="font-size:0.74rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(r.c.interestedModel || 'ยังไม่ระบุรุ่น')} · เงียบ ${r.days} วัน${r.c.assignedTo ? ` · ${escHtml(r.c.assignedTo)}` : ''}${r.c.temperature === 'hot' ? ' · 🔴 Hot' : ''}</div>
           ${r.promo.length ? `<div style="font-size:0.72rem;color:var(--success);overflow-wrap:anywhere">🎁 ${escHtml(r.promo.slice(0, 2).join(' · '))}</div>` : ''}
         </div>
-        <div style="flex:none;font-size:0.76rem">${done ? '✔ ส่งแล้ว' : isLine ? '💚 LINE' : callLink(r.c.phone, r.name)}</div>
+        <div style="flex:none;font-size:0.76rem">${done ? '✔ ส่งแล้ว' : isLine ? '💚 LINE' : callLink(r.c.phone, r.name, { cid: r.c.id || '' })}</div>
       </div>
       <textarea class="input wk-msg" data-id="${id}" rows="4" data-no-mic style="width:100%;margin-top:6px;font-size:16px" ${done ? 'disabled' : ''}>${escHtml(drafts.get(r.c.id) || '')}</textarea>
       ${isLine || done ? '' : `<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;flex-wrap:wrap">
