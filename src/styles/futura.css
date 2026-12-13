@@ -426,3 +426,4 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .bk-doc .d-row { padding: 6px 4px !important; border-bottom: 1px solid color-mix(in srgb, var(--fx-line) 60%, transparent); }
 .bk-doc .d-row > span:last-child { color: var(--text) !important; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .bk-doc-price { text-align: left; margin-left: 0; } .bk-doc-price b { font-size: 1.35rem; } }
+.fx-empty-act { margin-top: 14px; border-radius: 999px; padding-left: 18px; padding-right: 18px; box-shadow: 0 10px 24px -12px var(--primary-glow); }
