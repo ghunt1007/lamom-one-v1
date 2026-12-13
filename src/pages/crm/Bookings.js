@@ -614,7 +614,8 @@ export default async function BookingsPage(container) {
     const brandOpts = `<option value="">🏷️ ทุกแบรนด์</option>` + [...new Set([...BRANDS, ...detectedBrands])].map(br => `<option value="${escHtml(br)}" ${br === brandFilter ? 'selected' : ''}>${BRAND_ICONS[br] || '🏷️'} ${escHtml(br)}</option>`).join('')
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">ยอดจอง / ยอดขาย${urgentCount > 0 && window._bkUrgentOnly ? ' <span style="font-size:0.7rem;background:rgba(239,68,68,.15);color:var(--danger);border:1px solid rgba(239,68,68,.4);border-radius:6px;padding:1px 7px;vertical-align:middle;font-weight:700">🔥 เฉพาะด่วน</span>' : ''}</div>
@@ -633,6 +634,7 @@ export default async function BookingsPage(container) {
             <button class="btn btn-primary" id="bk-wizard-btn" title="จองทีละขั้น 4 ขั้น · อยากกรอกหน้าเดียวกด 📝 ฟอร์มเต็ม">➕ จองใหม่</button>
           </div>
         </div>
+        </section>
 
         ${ownScopeActive ? `
         <div id="bk-scope-banner" style="padding:8px 14px;background:var(--primary)11;border:1px solid var(--primary)33;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.76rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">

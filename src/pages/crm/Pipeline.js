@@ -276,7 +276,8 @@ export default async function PipelinePage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide pl-page" style="display:flex;flex-direction:column;height:calc(100vh - 56px - var(--bottom-nav-h, 0px));overflow:hidden">
+    <div class="page-content animate-slide pl-page fx-page" style="display:flex;flex-direction:column;height:calc(100vh - 56px - var(--bottom-nav-h, 0px));overflow:hidden">
+      <section class="fx-hero fx-compact">
       <div class="page-header" style="flex-shrink:0">
         <div>
           <div class="page-title">📋 Pipeline ดีล</div>
@@ -288,6 +289,7 @@ export default async function PipelinePage(container) {
           <button class="btn btn-primary" id="pl-add-btn">➕ เพิ่มลูกค้า</button>
         </div>
       </div>
+      </section>
 
       <div id="pl-tabs" class="pl-tabs"></div>
       <!-- Board -->

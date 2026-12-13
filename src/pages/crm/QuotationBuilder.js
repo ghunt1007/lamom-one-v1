@@ -193,7 +193,8 @@ export default async function QuotationBuilderPage(container) {
     const isExp = q => q.validUntil < addDays(0) && !['accepted','rejected'].includes(q.status)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📄 ใบเสนอราคา</div>
@@ -204,6 +205,7 @@ export default async function QuotationBuilderPage(container) {
             <button class="btn btn-primary" id="add-qt-btn">+ สร้างใบเสนอราคา</button>
           </div>
         </div>
+        </section>
 
         ${!quotes.length ? `<div class="card empty-state" style="padding:40px 20px;text-align:center">
           <div class="empty-icon">📄</div>
