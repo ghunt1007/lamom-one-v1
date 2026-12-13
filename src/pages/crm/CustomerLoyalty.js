@@ -141,7 +141,7 @@ export default async function CustomerLoyaltyPage(container) {
         <!-- Tier KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${Object.entries(TIERS).map(([k,v]) => `
-            <div class="kpi-card" style="border-left:3px solid ${v.color}">
+            <div class="kpi-card" style="--tone:${v.color}">
               <div class="kpi-title">${v.icon} ${v.label}</div>
               <div class="kpi-value" style="color:${v.color}">${stats[k]}</div>
               <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${v.benefit.slice(0, 30)}...</div>
@@ -268,7 +268,7 @@ export default async function CustomerLoyaltyPage(container) {
         </div>
         <div class="card" style="padding:16px">
           <div style="font-weight:700;font-size:0.9rem;margin-bottom:12px">👑 สิทธิพิเศษตาม Tier</div>
-          ${Object.entries(TIERS).map(([k,v]) => `<div style="padding:10px;border-radius:var(--radius-sm);margin-bottom:8px;border-left:3px solid ${v.color};background:var(--surface-2)">
+          ${Object.entries(TIERS).map(([k,v]) => `<div style="padding:10px;border-radius:var(--radius-sm);margin-bottom:8px;--tone:${v.color};background:var(--surface-2)">
             <div style="display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:3px">
               <span>${v.icon}</span><span style="color:${v.color}">${v.label}</span>
               <span style="font-size:0.72rem;color:var(--text-muted)">(${v.minPoints.toLocaleString()}+ คะแนน)</span>
@@ -311,7 +311,7 @@ export default async function CustomerLoyaltyPage(container) {
         </div>
 
         <!-- Benefit highlight -->
-        <div style="padding:10px;background:rgba(99,102,241,.1);border-radius:var(--radius-sm);border-left:3px solid ${tier.color};margin-bottom:12px;font-size:0.82rem">
+        <div style="padding:10px;background:rgba(99,102,241,.1);border-radius:var(--radius-sm);--tone:${tier.color};margin-bottom:12px;font-size:0.82rem">
           <strong>สิทธิประโยชน์ปัจจุบัน:</strong> ${tier.benefit}
         </div>
 

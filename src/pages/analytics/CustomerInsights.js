@@ -73,7 +73,7 @@ export default async function CustomerInsightsPage(container) {
           </div>
         </div>
 
-        ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);border-left:3px solid var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: ${liveTotalSales} ธุรกรรมจากใบจอง</div>` : ''}
+        ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: ${liveTotalSales} ธุรกรรมจากใบจอง</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers, 'primary')}
           ${kpi('🧾 ใบจอง', liveTotalSales, 'success')}
@@ -105,7 +105,7 @@ export default async function CustomerInsightsPage(container) {
         <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">🔍 ลูกค้ามาจากช่องทางไหน</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px">
           ${srcData.map(s => `
-            <div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);border-left:3px solid var(--${s.color});min-width:0">
+            <div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${s.color});min-width:0">
               <div style="font-weight:700;font-size:0.85rem;margin-bottom:2px;overflow-wrap:anywhere">${escHtml(s.label)}</div>
               <div style="font-size:1.2rem;font-weight:800;color:var(--${s.color})">${s.count} คัน</div>
               <div style="font-size:0.72rem;color:var(--text-muted)">${s.pct}% · ${formatCurrency(s.revenue)}</div>

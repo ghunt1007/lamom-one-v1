@@ -126,7 +126,7 @@ export default async function WalkInPage(container) {
           ${list.map(w => {
             const il = INTEREST_LEVEL[w.interest]
             const vo = VISIT_OUTCOMES[w.outcome]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${il?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${il?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(w.name)}</div>

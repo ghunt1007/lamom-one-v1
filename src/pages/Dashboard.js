@@ -1427,7 +1427,7 @@ export default async function DashboardPage(container) {
         badge.style.display = total ? '' : 'none'
       }
       el.innerHTML = alerts.length ? alerts.map(a => `
-        <div data-nav="${a.nav}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;background:var(--${a.sev}-dim);border-left:3px solid var(--${a.sev});border-radius:6px;cursor:pointer">
+        <div data-nav="${a.nav}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;background:var(--${a.sev}-dim);--tone:var(--${a.sev});border-radius:6px;cursor:pointer">
           <span style="font-size:1rem;flex-shrink:0">${a.icon}</span>
           <span style="flex:1;font-size:0.78rem;color:var(--text-2)">${a.text}</span>
           ${a.age !== null ? `<span style="font-size:0.7rem;font-weight:800;color:var(--${a.sev});font-variant-numeric:tabular-nums;flex-shrink:0">${a.age} วัน</span>` : `<span style="font-size:0.72rem;color:var(--${a.sev});flex-shrink:0">ดู →</span>`}

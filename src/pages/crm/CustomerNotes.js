@@ -88,7 +88,7 @@ export default async function CustomerNotesPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(n => {
             const nt = NOTE_TYPES[n.type]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${nt?.color})${n.pinned?';background:var(--warning)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${nt?.color})${n.pinned?';background:var(--warning)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
                 <div style="display:flex;gap:8px;align-items:center">
                   <span style="font-size:1rem">${nt?.icon}</span>

@@ -548,7 +548,7 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 #app-update-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bottom-nav-h, 0px) + 14px); z-index: 1200; padding: 12px 18px; border-radius: 999px; border: none; background: linear-gradient(135deg, #3B82F6, #10B981); color: #fff; font: inherit; font-weight: 700; font-size: .9rem; box-shadow: 0 8px 24px rgba(0,0,0,.35); cursor: pointer; white-space: nowrap; }
 
 /* (v1.0.2244) การ์ดเตือน/สถานะ: ทั้งใบมีขอบและพื้นจางสีเดียวกัน แทนขีดสีด้านซ้ายแบบเดิม
-   ใช้ใส่ --tone:<สี> ใน style ของการ์ด (My Day · การจอง · ติดตามลูกค้า · แดชบอร์ด CRM)
+   ใช้ใส่ --tone:<สี> ใน style ของการ์ด (หน้าฝ่ายขาย/CRM · รายงานวิเคราะห์ · ภาพรวมบริษัท)
    พื้นหลังที่เขียนไว้ใน style ของการ์ดเองยังชนะเสมอ (inline) — กฎนี้แค่เติมขอบ/พื้นจางให้ */
 :is(:root, :root[data-mode]) [style*="--tone:"] {
   border: 1px solid var(--border);
@@ -556,6 +556,7 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
   background: var(--surface);
   background: color-mix(in srgb, var(--tone) 7%, var(--surface));
 }
+:where([style*="--tone:"]) { border-radius: var(--radius-md); }
 .card[style*="--tone:"] { box-shadow: var(--shadow-soft); }
 :is(:root, :root[data-mode]) tr[style*="--tone:"] { border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 42%, transparent); }
 

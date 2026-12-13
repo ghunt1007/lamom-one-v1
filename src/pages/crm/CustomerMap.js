@@ -102,7 +102,7 @@ export default async function CustomerMapPage(container) {
           ${sorted.map((a, i) => {
             const pct = Math.round((a[sortBy] ?? 0) / maxV * 100)
             const share = Math.round(a.customers / totalCustomers * 100)
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid ${a.color}">
+            return `<div class="card" style="padding:13px 14px;--tone:${a.color}">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${i===0?'👑 ':''}${escHtml(a.name)}</div>

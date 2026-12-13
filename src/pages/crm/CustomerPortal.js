@@ -350,7 +350,7 @@ export default async function CustomerPortalPage(container) {
     return `<div style="display:flex;flex-direction:column;gap:10px">
       ${c.jobs.map(j => {
         const st = JOB_STATUS[j.status] || { label: j.status || '-', color: 'primary', icon: '❔' }
-        return `<div class="card" style="padding:16px;${ACTIVE_JOB_STATUSES.includes(j.status) ? 'border-left:3px solid var(--warning)' : ''}">
+        return `<div class="card" style="padding:16px;${ACTIVE_JOB_STATUSES.includes(j.status) ? '--tone:var(--warning)' : ''}">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px">
             <div>
               <div style="font-weight:700;font-size:0.9rem">${escHtml(j.jobNo || '-')}</div>

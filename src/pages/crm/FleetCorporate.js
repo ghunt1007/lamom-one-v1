@@ -92,7 +92,7 @@ export default async function FleetCorporatePage(container) {
     const s = ST[d.status]; const val = dealValue(d); const disc = discountAmt(d)
     const nextStage = { prospect: 'proposal', proposal: 'negotiation', negotiation: 'won' }[d.status]
     return `
-      <div class="card" style="padding:14px;border-left:4px solid ${s.color}">
+      <div class="card" style="padding:14px;--tone:${s.color}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
           <div>
             <div style="font-weight:700;font-size:0.9rem">${escHtml(d.company)}

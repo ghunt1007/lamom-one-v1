@@ -81,7 +81,7 @@ export default async function ConversionFunnelPage(container) {
           ${kpi('📊 ปิดการขายรวม', overall + '%', overall >= 8 ? 'success' : 'warning')}
         </div>
 
-        ${worstDrop.idx ? `<div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
+        ${worstDrop.idx ? `<div style="padding:10px 14px;background:var(--surface-2);--tone:var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
           🤖 <strong>จุดรั่วใหญ่สุด:</strong> "${stages[worstDrop.idx-1].stage} → ${stages[worstDrop.idx].stage}" เหลือแค่ ${worstDrop.rate}% — ดูสาเหตุด้านล่าง
         </div>` : ''}
 

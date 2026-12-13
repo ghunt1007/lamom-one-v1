@@ -89,7 +89,7 @@ export default async function ServiceAnalyticsPage(container) {
           let f = null
           try { f = serviceForecast({ reminders, jobs, today }) } catch { f = null }
           if (!f || !f.due) return ''
-          return `<div class="card" id="svc-fc" style="padding:12px 16px;margin-bottom:14px;border-left:3px solid var(--primary)">
+          return `<div class="card" id="svc-fc" style="padding:12px 16px;margin-bottom:14px;--tone:var(--primary)">
             <div style="font-weight:800">🔮 คาดรถเข้าศูนย์เดือนหน้า (${TH_M[Number(f.next.slice(5, 7)) - 1]}) ≈ <span style="color:var(--primary)">${f.expected} คัน</span>${f.revenue != null ? ` · รายได้ ≈ <span style="color:var(--accent)">${formatCurrency(f.revenue)}</span>` : ''}</div>
             <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">ครบกำหนดเช็คระยะเดือนหน้า ${f.due} คัน × นัดเข้าได้จริง ${Math.round(f.rate * 100)}% (จากการเตือน ${f.histN} รายการใน 6 เดือนก่อน)${f.revenue != null ? ` × เฉลี่ยใบงานละ ${formatCurrency(Math.round(f.avg))}` : ''} · <a href="/service/reminders" data-link style="color:var(--primary)">ไปโทรนัดล่วงหน้า →</a></div>
           </div>`

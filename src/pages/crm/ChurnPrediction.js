@@ -161,7 +161,7 @@ export default async function ChurnPredictionPage(container) {
   function churnCard(c) {
     const r = RISK[c.riskKey]; const days = daysSince(c.lastVisit)
     return `
-      <div class="card" style="padding:13px;border-left:4px solid ${r.color}">
+      <div class="card" style="padding:13px;--tone:${r.color}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
           <div>
             <div style="font-weight:700;font-size:0.87rem">${escHtml(c.name)}
