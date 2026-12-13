@@ -1761,6 +1761,8 @@ export default async function CustomersPage(container) {
       },
     })
   })
+  // (v1.0.2250) มือถือ: ช่องค้นหาแคบ คำแนะนำยาวถูกตัดเหลือ "ชื่อ เบอร์ รุ่น เช่" → ใช้คำสั้นที่อ่านจบ (พิมพ์ชื่อ/เบอร์/รุ่น/คำพูดได้เหมือนเดิม · ตัวอย่างยังอยู่ใน title)
+  if (isPhoneView()) document.getElementById('cust-search').placeholder = 'ค้นหาลูกค้า'
   document.getElementById('cust-search').addEventListener('input', e => { search = e.target.value.trim().toLowerCase(); applyFilter() })
   // พูดแทนพิมพ์ในช่องค้นหา (มือถือ) — แทนที่คำค้นเดิม แล้วกรองทันที
   bindMic(document.getElementById('cust-search-mic'), document.getElementById('cust-search'), { replace: true })
