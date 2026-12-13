@@ -57,7 +57,8 @@ export default async function QuotationComparePage(container) {
     const brands = [...new Set(availableToAdd.map(v => v.brand))].sort()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚖️ เทียบใบเสนอราคา</div>
@@ -67,6 +68,7 @@ export default async function QuotationComparePage(container) {
             <button class="btn btn-primary" id="send-btn" ${chosen.length < 2 ? 'disabled' : ''}>📤 ส่งให้ลูกค้า</button>
           </div>
         </div>
+        </section>
 
         <!-- Select models -->
         <div class="card" style="padding:12px 14px;margin-bottom:14px">

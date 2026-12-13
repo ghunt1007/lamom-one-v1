@@ -85,7 +85,8 @@ export default async function ReferralProgramPage(container) {
     const topReferrers = computeTopReferrers()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤝 ลูกค้าแนะนำลูกค้า</div>
@@ -95,6 +96,7 @@ export default async function ReferralProgramPage(container) {
             <button class="btn btn-primary" id="add-ref-btn">+ บันทึกการแนะนำ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🤝 แนะนำทั้งหมด', referrals.length, 'primary')}

@@ -97,7 +97,8 @@ export default async function DealCoachPage(container) {
     const detailPanel = selDealId ? renderDetail(DEALS.find(d=>d.id===selDealId)) : '<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)"><div style="font-size:2rem">🤖</div><div style="font-size:0.82rem;margin-top:8px">เลือก Deal เพื่อดูคำแนะนำ AI</div></div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 AI โค้ชปิดการขาย</div>
@@ -108,6 +109,7 @@ export default async function DealCoachPage(container) {
             <button class="btn btn-primary" id="train-btn">🎯 ฝึกตอบข้อโต้แย้ง</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;--tone:var(--primary)">
           <div style="flex:1;min-width:200px;font-size:0.8rem">🤖 <b>โค้ช AI กับลูกค้าจริงในระบบ</b> — LAMI ดูโอกาสปิด มูลค่า และวันที่ไม่ได้คุยของทุกดีล แล้วบอกว่าควรปิดใครก่อน พูดอะไรดี</div>

@@ -168,7 +168,8 @@ export default async function TestDrivePage(container) {
     const todayTDs = testdrives.filter(t => t.date === today && ['scheduled','confirmed'].includes(t.status))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 ทดลองขับ</div>
@@ -179,6 +180,7 @@ export default async function TestDrivePage(container) {
             <button class="btn btn-primary" id="new-td-btn">➕ นัดทดลองขับ</button>
           </div>
         </div>
+        </section>
 
         ${canMigrate && legacyCount > 0 ? `
         <div class="card" style="padding:10px 14px;margin-bottom:14px;border:1px solid var(--warning);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">

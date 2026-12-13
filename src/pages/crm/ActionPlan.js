@@ -49,11 +49,13 @@ export default async function ActionPlanPage(container) {
     const salesList = [...new Set(plans.map(p => p.salesName).filter(Boolean))]
 
     container.innerHTML =
-      '<div class="page-content animate-slide">' +
+      '<div class="page-content animate-slide fx-page">' +
+        '<section class="fx-hero fx-compact">' +
         '<div class="page-header"><div>' +
           '<div class="page-title">🗂️ แผนงานขาย</div>' +
           '<div class="page-subtitle">กิจกรรมที่ต้องทำเพื่อปิดเป้า · ติดตามความคืบหน้ารายเซลส์</div>' +
         '</div><div class="page-actions"><button class="btn btn-primary" id="ap-add">➕ เพิ่มกิจกรรม</button></div></div>' +
+        '</section>' +
         (!plans.length
           // ยังไม่มีกิจกรรมเลย: การ์ด 0 สี่ใบ + แถวกรองไม่บอกอะไร → แสดงจุดเริ่มต้นจุดเดียวแทน
           ? '<div class="card" style="padding:36px 20px;text-align:center"><div style="font-size:2.4rem;margin-bottom:6px">🗂️</div>' +

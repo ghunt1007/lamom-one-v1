@@ -70,7 +70,8 @@ export default async function LoyaltyTiersPage(container) {
     const counts = TIERS.map(t => ({ ...t, count: liveMembers.filter(m => m.tier === t.name).length }))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏆 ระดับสมาชิก</div>
@@ -80,6 +81,7 @@ export default async function LoyaltyTiersPage(container) {
             <button class="btn btn-primary" id="notify-btn">📢 แจ้ง Upgrade</button>
           </div>
         </div>
+        </section>
 
         <!-- Tier overview -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">

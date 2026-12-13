@@ -87,11 +87,13 @@ export default async function PreDeliveryPage(container) {
     try { slow = journeyStuck(allBookings, today, { keep }) } catch { slow = null }
 
     container.innerHTML =
-      '<div class="page-content animate-slide">' +
+      '<div class="page-content animate-slide fx-page">' +
+        '<section class="fx-hero fx-compact">' +
         '<div class="page-header"><div>' +
           '<div class="page-title">🚗 เตรียมส่งมอบ & ตรวจรถ</div>' +
           '<div class="page-subtitle">รถแต่ละคันถึงขั้นไหน (ตามช่องใน Sheet) + เช็คลิสต์ตรวจรถ ' + flat(buildItems()).length + ' ข้อ/คัน</div>' +
         '</div></div>' +
+        '</section>' +
         '<div class="chip-scroll mb-4" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
           tab('sheet', '🚗 ขั้นตอนเตรียมส่งมอบ ' + prep.incomplete.length + '/' + prep.rows.length) +
           tab('after', '📄 งานทะเบียนค้าง ' + after.rows.length) +

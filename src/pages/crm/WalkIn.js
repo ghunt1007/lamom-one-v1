@@ -81,7 +81,8 @@ export default async function WalkInPage(container) {
     const HOURLY_TRAFFIC = computeHourlyTraffic(walkins)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚶 ลูกค้าเดินเข้าโชว์รูม</div>
@@ -91,6 +92,7 @@ export default async function WalkInPage(container) {
             <button class="btn btn-primary" id="add-walkin-btn">+ บันทึกลูกค้า</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
           ${kpi('🚶 เข้าโชว์รูมวันนี้', walkins.filter(w => w.visitTime && ymdBangkok(w.visitTime) === todayBangkok()).length + ' คน', 'primary')}

@@ -363,13 +363,15 @@ export default async function WarRoomPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 ห้องบัญชาการขาย</div>
             <div class="page-subtitle">ศูนย์บัญชาการขาย — Pipeline, Funnel, Win/Loss, Journey ในหน้าเดียว</div>
           </div>
         </div>
+        </section>
 
         ${renderSummaryStrip()}
 

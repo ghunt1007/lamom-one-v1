@@ -91,7 +91,8 @@ export default async function CsatPage(container) {
     const maxCsat = Math.max(...MONTHLY_CSAT.map(x => x.csat), 1)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⭐ ความพึงพอใจลูกค้า (CSAT / NPS)</div>
@@ -105,6 +106,7 @@ export default async function CsatPage(container) {
             <button class="btn btn-primary" id="send-survey-btn" style="margin-left:8px">📤 ส่งแบบสำรวจ</button>
           </div>
         </div>
+        </section>
 
         <!-- Hero KPIs -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">

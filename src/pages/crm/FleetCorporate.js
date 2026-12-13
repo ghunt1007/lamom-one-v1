@@ -45,7 +45,8 @@ export default async function FleetCorporatePage(container) {
     const totalUnits = DEALS.filter(d => d.status === 'won').reduce((s, d) => s + d.units, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 ลูกค้าองค์กร/ฟลีต</div>
@@ -55,6 +56,7 @@ export default async function FleetCorporatePage(container) {
             <button class="btn btn-primary" id="add-btn">➕ สร้างดีล Fleet</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🔄 Pipeline (ดีลระหว่างทาง)', pipeline.length, 'var(--primary)')}

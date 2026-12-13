@@ -48,13 +48,15 @@ export default async function DeepalPortalPage(container) {
       <div style="font-weight:800;margin-bottom:8px"><span style="display:inline-block;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;background:var(--primary);color:#fff;margin-right:8px">${n}</span>${t}</div>
       <div style="font-size:0.85rem;line-height:1.7">${body}</div></div>`
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔵 เชื่อมเว็บดีลเลอร์ DEEPAL</div>
             <div class="page-subtitle">ซิงก์ใบจองระหว่าง LAMOM One กับ <a href="${PORTAL_URL}" target="_blank" rel="noopener">dealer.infinite-automobile.com</a> — ไม่ต้องเก็บรหัสผ่าน ใช้การล็อกอินเว็บดีลเลอร์ของคุณเอง</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:16px">
           <div class="card" style="padding:12px"><div style="font-size:1.5rem;font-weight:800">${mine.length}</div><div style="font-size:0.78rem;color:var(--text-muted)">ใบจอง DEEPAL ที่ยังเดินอยู่</div></div>

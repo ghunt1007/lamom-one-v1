@@ -71,7 +71,8 @@ export default async function CustomerLifetimeValuePage(container) {
     const platCount = data.filter(c => c.seg === 'platinum').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💎 มูลค่าลูกค้าตลอดอายุ</div>
@@ -82,6 +83,7 @@ export default async function CustomerLifetimeValuePage(container) {
             <button class="btn btn-secondary sort-btn" data-s="likelihood">เรียงตามโอกาสซื้อซ้ำ</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('💰 CLV รวมทั้งหมด', formatCurrency(totalClv), 'var(--primary)')}

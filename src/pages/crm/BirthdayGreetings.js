@@ -88,7 +88,8 @@ export default async function BirthdayGreetingsPage(container) {
     const unsentToday = today.filter(e => !e.sent).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎂 วันเกิด & วันครบรอบลูกค้า</div>
@@ -98,6 +99,7 @@ export default async function BirthdayGreetingsPage(container) {
             ${unsentToday > 0 ? `<button class="btn btn-primary" id="send-all-btn">📤 ส่งทั้งหมดวันนี้ (${unsentToday})</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🎉 วันนี้', today.length + ' ราย', today.length > 0 ? 'warning' : 'secondary')}

@@ -55,7 +55,8 @@ export default async function CustomerNotesPage(container) {
     const pinnedCount = notes.filter(n => n.pinned).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📒 บันทึกลูกค้า</div>
@@ -65,6 +66,7 @@ export default async function CustomerNotesPage(container) {
             <button class="btn btn-primary" id="add-note-btn">+ บันทึกใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📒 บันทึกทั้งหมด', notes.length, 'primary')}
