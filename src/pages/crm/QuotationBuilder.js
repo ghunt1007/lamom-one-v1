@@ -614,6 +614,8 @@ export default async function QuotationBuilderPage(container) {
       const accTotal = paid.reduce((a, i) => a + i.price, 0) + customTotal
       const finalPrice = basePrice + regFee + accTotal - discount - tradeIn
       const vat = Math.round(basePrice * 7 / 107)
+      const mo = (() => { const down = numIn('qf-down'), term = numIn('qf-term', 60), rate = numIn('qf-rate', 2.99), loan = finalPrice - down; return loan > 0 && down > 0 ? { down, term, rate, loan, amt: Math.round(loan * (1 + rate / 100 * term / 12) / term) } : null })()
+      const moHtml = mo ? `<div class="qf-mo" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;padding-top:4px;font-size:0.82rem"><span>ยอดจัด ${formatCurrency(mo.loan)} · ${mo.term} งวด · ${mo.rate}%</span><b>งวดละ ~${formatCurrency(mo.amt)}</b></div>` : ''
       summaryEl.innerHTML = `
         ${row('ราคารถ (รวม VAT แล้ว)', formatCurrency(basePrice))}
         ${row('VAT (7%, รวมในราคารถแล้ว)', `<span style="color:var(--text-muted)">${formatCurrency(vat)}</span>`)}
@@ -622,9 +624,12 @@ export default async function QuotationBuilderPage(container) {
         ${free.length ? row('อุปกรณ์แถมฟรี (' + free.length + ' รายการ)', '฿0') : ''}
         ${row('ส่วนลด', discount ? ('- ' + formatCurrency(discount)) : '-')}
         ${row('เทิร์นอิน', tradeIn ? ('- ' + formatCurrency(tradeIn)) : '-')}
-        <div style="display:flex;justify-content:space-between;padding-top:6px;font-weight:700;font-size:0.9rem"><span>ราคาสุทธิ</span><span style="color:var(--success)">${formatCurrency(finalPrice)}</span></div>
-        ${(() => { const down = numIn('qf-down'), term = numIn('qf-term', 60), rate = numIn('qf-rate', 2.99), loan = finalPrice - down; return loan > 0 && down > 0 ? `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;padding-top:4px;font-size:0.82rem"><span>ยอดจัด ${formatCurrency(loan)} · ${term} งวด · ${rate}%</span><b>งวดละ ~${formatCurrency(Math.round(loan * (1 + rate / 100 * term / 12) / term))}</b></div>` : '' })()}
+        <div class="qf-net" style="display:flex;justify-content:space-between;padding-top:6px;font-weight:700;font-size:0.9rem"><span>ราคาสุทธิ</span><span style="color:var(--success)">${formatCurrency(finalPrice)}</span></div>
+        ${moHtml}
       `
+      // (v1.0.2309) แถบสรุปติดหัวฟอร์ม — เห็นราคาสุทธิ/ค่างวดตลอด ไม่ต้องเลื่อนลงไปดูท้ายฟอร์ม
+      const live = document.getElementById('qf-live')
+      if (live) live.innerHTML = `<div class="qf-live-i"><span>ราคาสุทธิ</span><b>${formatCurrency(finalPrice)}</b></div>${mo ? `<div class="qf-live-i"><span>งวดละ ~ (${mo.term} งวด)</span><b>${formatCurrency(mo.amt)}</b></div>` : '<div class="qf-live-i qf-live-hint"><span>ใส่เงินดาวน์</span><b>เพื่อดูค่างวด</b></div>'}`
       renderPrograms()
     }
 
@@ -632,6 +637,7 @@ export default async function QuotationBuilderPage(container) {
       title: '+ สร้างใบเสนอราคา' + (customerId ? ' (ลิงค์กับลูกค้า)' : ''),
       size: 'lg',
       body: `
+        <div id="qf-live" class="qf-live" aria-live="polite"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="qf-name" placeholder="ชื่อลูกค้า" value="${escHtml(prefill?.customerName || '')}"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="qf-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone || '')}"></div>
@@ -682,8 +688,8 @@ export default async function QuotationBuilderPage(container) {
           <div class="input-group"><label class="input-label">เซลส์</label><select class="input" id="qf-sales">${salesOptionsHtml(getSalesStaff(), { current: prefill?.salesperson || '', me: myDisplayName, isSales: getState('user')?.role === 'sales' })}</select></div>
           <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="qf-notes" placeholder="บันทึก..."></div>
 
-          <div class="input-group" style="grid-column:1/-1;background:var(--bg-2);border-radius:var(--radius-sm);padding:10px">
-            <label class="input-label" style="margin-bottom:6px">สรุปราคา (ประมาณการ)</label>
+          <div class="input-group qf-sum-card" style="grid-column:1/-1;background:var(--bg-2);border-radius:var(--radius-sm);padding:10px">
+            <label class="input-label" style="margin-bottom:6px">🧾 สรุปราคา (ประมาณการ)</label>
             <div id="qf-summary"></div>
           </div>
         </div>
