@@ -97,8 +97,26 @@ export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ')
 // (v1.0.2205) onNext(c) = ไปทำขั้นต่อไปของลูกค้า (นัดลองขับ/ใบเสนอ/ไฟแนนซ์/ใบจอง) — ปุ่มขึ้นเมื่อรู้ขั้นต่อไป
 const NEXT_GO = { td: '🚙 นัดทดลองขับ', quote: '📄 ทำใบเสนอราคา', fin: '🏦 ยื่นไฟแนนซ์', book: '📝 ทำใบจอง' }
 export function nextGoLabel(talk) { return talk?.next ? NEXT_GO[talk.next.key] || '' : '' }
+// (v1.0.2210) จำคนที่โทร/ข้ามไปแล้ววันนี้ (เครื่องนี้) → เปิดคิวใหม่ (เช่น กลับจากทำใบเสนอ) ต่อจากคนที่ยังไม่ได้โทร
+const DONE_KEY = 'lamom_cq_done'
+const bkkDay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+function readDone() {
+  try { const o = JSON.parse(globalThis.localStorage?.getItem(DONE_KEY) || 'null'); return new Set(o?.date === bkkDay() ? o.ids || [] : []) } catch { return new Set() }
+}
+function markDone(id) {
+  try { const d = readDone(); d.add(id); globalThis.localStorage?.setItem(DONE_KEY, JSON.stringify({ date: bkkDay(), ids: [...d].slice(-500) })) } catch { /* ไม่ได้ก็แค่ไม่จำ */ }
+}
+// คนที่ยังไม่ได้โทรขึ้นก่อน (คงลำดับเดิม) คนที่ทำแล้วไปท้ายคิว · คืน { queue, done }
+export function orderByDone(queue, done) {
+  const a = [], b = []
+  for (const e of queue || []) (done?.has(e.c.id) ? b : a).push(e)
+  return { queue: a.length ? [...a, ...b] : [...(queue || [])], done: a.length ? b.length : 0 }
+}
+
 export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null } = {}) {
   if (!queue?.length) return
+  const od = orderByDone(queue, readDone())
+  queue = od.queue
   let i = 0, called = 0, closed = false
   const results = [] // (v1.0.2206) ผลโทรในคิวนี้ → สรุปตอนจบ
   const { el, close } = openModal({
@@ -108,7 +126,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
     onClose: () => { closed = true },
   })
   const body = el.querySelector('#cq-body')
-  const next = () => { i++; paint() }
+  const next = () => { if (queue[i]) markDone(queue[i].c.id); i++; paint() }
   function paint() {
     if (closed || !el.isConnected) return
     const skip = el.querySelector('#cq-skip')
@@ -126,6 +144,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
     const tel = digits(c.phone)
     const pct = Math.round(i / queue.length * 100)
     body.innerHTML = `
+      ${od.done && i === 0 ? `<div class="cq-resume" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">↻ ${od.done} คนที่โทร/ข้ามไปแล้ววันนี้ ย้ายไปท้ายคิว</div>` : ''}
       <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);margin-bottom:6px"><span>คนที่ ${i + 1} / ${queue.length}</span><span>โทรแล้ว ${called}</span></div>
       <div style="height:6px;border-radius:3px;background:var(--surface-2);margin-bottom:14px"><div style="height:100%;width:${pct}%;border-radius:3px;background:var(--success)"></div></div>
       <div style="font-weight:800;font-size:1.15rem;overflow-wrap:anywhere">${escHtml(custName(c))}</div>

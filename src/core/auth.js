@@ -117,6 +117,7 @@ export async function logout() {
   // สั้นๆที่ role/บริษัทของบัญชีเก่ายังค้างอยู่ในหน่วยความจำหลัง logout
   setState('role', null)
   try { localStorage.removeItem('lamom_recent_cust') } catch { /* (v1.0.2179) ลูกค้าที่เปิดล่าสุดของคนก่อน */ }
+  try { localStorage.removeItem('lamom_cq_done') } catch { /* (v1.0.2210) คิวโทรของคนก่อน */ }
   setCompanies([])
   setActiveCompanyFilter([])
   navigate('/login')
