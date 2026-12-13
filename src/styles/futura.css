@@ -139,3 +139,14 @@
 @media (prefers-reduced-motion: reduce) { .fx-page .stat-pill.sf-card { transition: none; } .fx-page .stat-pill.sf-card:hover { transform: none; } }
 .pl-page > .fx-hero { flex-shrink: 0; margin-bottom: 12px; }
 .fx-hero .view-tabs { margin: 14px 0 0; background: var(--fx-glass); border-color: var(--fx-line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* ── (v1.0.2273) โครงแอป: แถบเมนูล่างมือถือแบบกระจก + ปุ่ม ➕ ไล่สีธีม (เดิมม่วง #8B5CF6 นอกธีม) ───── */
+.sidebar-logo-icon { background: var(--grad-primary); }
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
+  .bottom-nav { background: color-mix(in srgb, var(--surface) 76%, transparent); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+    border-top-color: var(--fx-line); box-shadow: 0 -12px 30px -20px var(--primary-glow); }
+  .bottom-nav-plus { background: var(--grad-primary); box-shadow: 0 8px 22px -6px var(--primary-glow), 0 0 0 4px color-mix(in srgb, var(--bg) 70%, transparent); }
+  .bottom-nav-item.active { color: var(--text); }
+  .bottom-nav-item.active .bottom-nav-icon { filter: drop-shadow(0 0 8px var(--primary-glow)); transform: translateY(-1px); }
+  .bottom-nav-item.active::before { width: 26px; margin-left: -13px; }
+}
