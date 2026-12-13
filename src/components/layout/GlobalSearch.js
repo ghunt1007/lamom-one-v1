@@ -318,7 +318,8 @@ export function openGlobalSearch() {
   function highlight() {
     resBox.querySelectorAll('.gsearch-row').forEach(row => {
       const on = Number(row.dataset.idx) === activeIdx
-      row.style.background = on ? 'var(--surface-2)' : 'transparent'
+      row.style.background = on ? 'color-mix(in srgb, var(--primary) 14%, transparent)' : 'transparent'
+      row.style.boxShadow = on ? 'inset 3px 0 0 var(--primary)' : ''
       if (on) row.scrollIntoView({ block: 'nearest' })
     })
   }
