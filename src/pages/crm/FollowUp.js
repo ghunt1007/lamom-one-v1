@@ -137,13 +137,12 @@ export default async function FollowUpPage(container) {
             <button class="btn btn-primary" id="add-fu-btn">+ เพิ่ม Follow-up</button>
           </div>
         </div>
-        </section>
-
         <!-- Tabs -->
-        <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap">
+        <div class="chip-scroll fx-tabs" style="overflow-x:auto;display:flex;gap:6px;flex-wrap:wrap">
           ${[['today', `🔥 วันนี้ ${todayList.length}${overdueList.length ? `<span style="background:var(--danger);color:#fff;border-radius:999px;padding:1px 7px;margin-left:6px;font-size:0.7rem;font-weight:700">เกิน ${overdueList.length}</span>` : ''}`], ['upcoming', `📆 กำลังมา ${upcomingList.length}`], ['all', `📋 ทั้งหมด ${followups.length}`], ['done', `✅ ทำแล้ว ${doneList.length}`]]
             .map(([t, l]) => `<button class="btn btn-sm ${tab === t ? 'btn-primary' : 'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
         </div>
+        </section>
 
         <!-- Sub-filters -->
         <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
