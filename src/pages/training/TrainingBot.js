@@ -103,13 +103,15 @@ export default async function TrainingBotPage(container) {
 
     if(!selTopic) {
       container.innerHTML = `
-        <div class="page-content animate-slide">
+        <div class="page-content animate-slide fx-page">
+          <section class="fx-hero fx-compact">
           <div class="page-header">
             <div>
               <div class="page-title">🤖 TrainingBot AI</div>
               <div class="page-subtitle">สอนพนักงานใหม่อัตโนมัติ · ขับเคลื่อนโดย LEARN AI Officer</div>
             </div>
           </div>
+          </section>
           <div class="card" style="padding:32px;text-align:center;margin-bottom:16px">
             <div style="font-size:3rem;margin-bottom:10px">🤖</div>
             <div style="font-size:1rem;font-weight:700;margin-bottom:6px">สวัสดีครับ! ผม LEARN</div>
@@ -128,7 +130,8 @@ export default async function TrainingBotPage(container) {
     const quickBtns = remaining.map((r,i)=>'<button class="btn btn-sm btn-secondary ask-btn" data-q="'+(qIndex+i)+'">'+r.q+'</button>').join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 TrainingBot AI</div>
@@ -138,6 +141,7 @@ export default async function TrainingBotPage(container) {
             <button class="btn btn-secondary" id="back-topics-btn">← เลือกหัวข้อใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">${topicBtns}</div>
 

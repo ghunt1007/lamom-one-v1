@@ -73,11 +73,13 @@ export default async function EnergyUtilityPage(container) {
     // ตลอด กดปุ่มบันทึกมิเตอร์ครั้งแรกไม่ได้ — แสดงหน้าว่างพร้อมปุ่มบันทึกแทน
     if (!READINGS.length) {
       container.innerHTML = `
-        <div class="page-content animate-slide">
+        <div class="page-content animate-slide fx-page">
+          <section class="fx-hero fx-compact">
           <div class="page-header">
             <div><div class="page-title">⚡ Energy & Utility</div><div class="page-subtitle">ค่าไฟ น้ำ เน็ต</div></div>
             <div class="page-actions"><button class="btn btn-primary" id="add-reading-btn">+ บันทึกมิเตอร์</button></div>
           </div>
+          </section>
           <div class="empty-state"><div class="empty-icon">⚡</div><div class="empty-title">ยังไม่มีการบันทึกค่าไฟ/น้ำ/เน็ต</div><div class="empty-desc">กด "+ บันทึกมิเตอร์" เพื่อเริ่มบันทึกเดือนแรก</div></div>
         </div>`
       document.getElementById('add-reading-btn')?.addEventListener('click', () => openAddModal())
@@ -95,7 +97,8 @@ export default async function EnergyUtilityPage(container) {
     const zoneBars = ZONES.map(z=>zoneBar(z, cur.zone[z], cur.elec)).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Energy & Utility</div>
@@ -105,6 +108,7 @@ export default async function EnergyUtilityPage(container) {
             <button class="btn btn-primary" id="add-reading-btn">+ บันทึกมิเตอร์</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('⚡ ค่าไฟ', '฿'+cur.elec.toLocaleString(), 'var(--warning)')}
