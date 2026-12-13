@@ -846,7 +846,7 @@ export default async function BookingsPage(container) {
   function cardMoreLine(b) {
     const bits = [
       // (v1.0.1065) เบอร์บนการ์ดกดโทรได้เลย ไม่ต้องเปิดรายละเอียดก่อน
-      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}" aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(b.phone)}</a>` : `📞 ${escHtml(b.phone)}`) : '',
+      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(b.phone)}</a>` : `📞 ${escHtml(b.phone)}`) : '',
       Number(b.price) ? `💰 ${escHtml(Number(b.price).toLocaleString('en-US'))}` : '',
       b.financeCo || b.finStatus ? `🏦 ${escHtml([b.financeCo, b.finStatus].filter(Boolean).join(' · '))}` : '',
     ].filter(Boolean)

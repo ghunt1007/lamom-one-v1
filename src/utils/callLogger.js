@@ -35,7 +35,7 @@ export function initCallLinkLogging() {
   if (globalThis.__lamomCallLinkLog || !globalThis.document) return
   globalThis.__lamomCallLinkLog = true
   document.addEventListener('click', e => {
-    const a = e.target?.closest?.('a.call-pill[data-cid]')
+    const a = e.target?.closest?.('a.call-pill[data-cid], a.bk-call[data-cid]')
     if (a?.dataset.cid) armCallLog({ id: a.dataset.cid, name: a.dataset.cname || '' })
   }, true)
 }
