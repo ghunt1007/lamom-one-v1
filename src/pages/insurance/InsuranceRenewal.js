@@ -211,6 +211,11 @@ export default async function InsuranceRenewalPage(container) {
         onCall: (e, advance) => { const p = policies.find(x => x.id === e.c.id); if (p) armAfterCall(() => openInsResult(p, advance)) },
       })
     })
+    // (v1.0.2233) /insurance/renewal?callq=1 (จาก LAMI) → เปิดคิวโทรให้เลยครั้งเดียว
+    if (new URLSearchParams(globalThis.location?.search || '').get('callq') === '1' && document.getElementById('ins-callq')) {
+      globalThis.history?.replaceState(globalThis.history.state, '', globalThis.location.pathname)
+      setTimeout(() => document.getElementById('ins-callq')?.click(), 50)
+    }
     container.querySelectorAll('.renew-ins-btn').forEach(b => b.addEventListener('click', () => {
       const p = policies.find(x => x.id === b.dataset.id)
       if (p) openRenewModal(p)
