@@ -1590,7 +1590,8 @@ export default async function CustomersPage(container) {
 
   // ── Page HTML ─────────────────────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div><div class="page-title">👥 ลูกค้า</div><div class="page-subtitle" id="cust-count">กำลังโหลด...</div></div>
         <div class="page-actions">
@@ -1602,14 +1603,6 @@ export default async function CustomersPage(container) {
           <button class="btn btn-primary" id="add-cust-btn" title="ฟอร์มสั้น กรอกแค่ชื่อกับเบอร์ก็บันทึกได้ · ต้องการกรอกครบทุกช่องกด 📝 กรอกแบบละเอียด ในฟอร์ม">➕ เพิ่มลูกค้า</button>
         </div>
       </div>
-
-      <button type="button" class="btn btn-secondary" id="cust-callq" style="display:none;width:100%;margin-bottom:10px"></button>
-      ${ownScopeActive ? `
-      <div id="cust-scope-banner" style="padding:8px 14px;background:var(--primary)11;border:1px solid var(--primary)33;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.76rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span>🔒 ${myTeamNames.size > 1 ? `กำลังแสดงเฉพาะลูกค้าของคุณและทีมที่ดูแล (${myTeamNames.size} คน)` : `กำลังแสดงเฉพาะลูกค้าที่คุณดูแล (ผู้ดูแล = "${escHtml(myDisplayName)}")`}</span>
-      </div>
-      ` : ''}
-
  <!-- การ์ดตัวเลข = ตัวกรองสถานะ (เดิมมีปุ่มกรองชุดเดียวกันซ้ำอีกแถวในกล่องค้นหา) กดใบเดิมซ้ำ = ทั้งหมด -->
       <div class="cust-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-bottom:16px">
         <div class="card stat-pill sf-card sf-on" data-s="all" role="button" tabindex="0" style="padding:10px 12px;text-align:center;cursor:pointer">
@@ -1627,6 +1620,14 @@ export default async function CustomersPage(container) {
           <div id="stat-lost" style="font-size:1.5rem;font-weight:800;color:var(--text-muted)">0</div>
         </div>
       </div>
+      </section>
+
+      <button type="button" class="btn btn-secondary" id="cust-callq" style="display:none;width:100%;margin-bottom:10px"></button>
+      ${ownScopeActive ? `
+      <div id="cust-scope-banner" style="padding:8px 14px;background:var(--primary)11;border:1px solid var(--primary)33;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.76rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span>🔒 ${myTeamNames.size > 1 ? `กำลังแสดงเฉพาะลูกค้าของคุณและทีมที่ดูแล (${myTeamNames.size} คน)` : `กำลังแสดงเฉพาะลูกค้าที่คุณดูแล (ผู้ดูแล = "${escHtml(myDisplayName)}")`}</span>
+      </div>
+      ` : ''}
 
       <div class="card mb-4" style="padding:14px 20px">
         <div class="cust-filters" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
