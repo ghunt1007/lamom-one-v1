@@ -23,3 +23,18 @@ describe('buildCallQueue', () => {
     expect(custName({})).toBe('ลูกค้า')
   })
 })
+
+import { callTalk } from './callQueue.js'
+describe('callTalk (v1.0.2197)', () => {
+  it('shows journey, next talk point and real sales signals', () => {
+    const c = { id: 'a', firstName: 'ทดสอบ', phone: '0810000001', stage: 'prospect', lastContactAt: '2026-12-01' }
+    const t = callTalk(c, { quotes: [{ customerId: 'a', status: 'sent' }], testDrives: [{ customerId: 'a', status: 'done' }], finApps: [], tradeIns: [] })
+    expect(t.journey).toContain('✓ลองขับ')
+    expect(t.next.label).toBe('ไฟแนนซ์')
+    expect(t.next.talk).toContain('ไฟแนนซ์')
+    expect(t.signals).toContain('🚗 ทดลองขับแล้ว')
+  })
+  it('returns null without context', () => {
+    expect(callTalk({ id: 'a' }, null)).toBe(null)
+  })
+})

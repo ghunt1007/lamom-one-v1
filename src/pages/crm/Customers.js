@@ -1670,6 +1670,7 @@ export default async function CustomersPage(container) {
   document.getElementById('cust-callq')?.addEventListener('click', () => {
     openCallQueue(buildCallQueue(filtered.slice(0, 200).map(c => ({ cid: c.id })), filtered), {
       onOpen: c => openDetail(c),
+      ctx: salesCtx,
     })
   })
   document.getElementById('add-cust-btn').addEventListener('click', () => {
