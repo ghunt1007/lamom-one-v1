@@ -76,18 +76,18 @@ export default async function PipelinePage(container) {
         .sort((a, b) => (['lead', 'pp'].includes(stage.key) ? heuristicScore(b).score - heuristicScore(a).score : 0) || Number(b.temperature === 'hot') - Number(a.temperature === 'hot'))
       const stageValue = cards.reduce((s, c) => s + val(c), 0)
       return `
-        <div class="pipeline-col" data-stage="${stage.key}" style="
+        <div class="pipeline-col" data-stage="${stage.key}" style="--sc:var(--${stage.color});
           min-width:220px; flex:1; max-width:260px;
           background:var(--surface-2); border-radius:var(--radius-lg);
           display:flex; flex-direction:column; max-height:calc(100vh - 240px);
         ">
           <!-- Column Header -->
-          <div style="padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0">
+          <div class="pl-col-h" style="padding:12px 14px;border-bottom:1px solid var(--border);flex-shrink:0">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
               <span style="font-weight:700;font-size:0.875rem;color:var(--${stage.color})">${stage.label}</span>
               <span class="badge badge-${stage.color}">${cards.length}</span>
             </div>
-            <div style="font-size:0.72rem;color:var(--text-muted)">${formatCurrency(stageValue)}${!stage.droppable ? ' · อ่านอย่างเดียว' : ''}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted)"><span class="pl-col-val">${formatCurrency(stageValue)}</span>${!stage.droppable ? ' · อ่านอย่างเดียว' : ''}</div>
             ${(n => n >= 2 ? `<button type="button" class="btn btn-secondary btn-xs pl-callq" data-stage="${stage.key}" style="width:100%;margin-top:6px">📞 โทรไล่ทีละคน · ${n}</button>` : '')(['lead', 'pp'].includes(stage.key) ? buildCallQueue(cards.map(c => ({ cid: c.id })), cards).length : 0)}
           </div>
           <!-- Cards Drop Zone -->
