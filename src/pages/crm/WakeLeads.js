@@ -22,6 +22,7 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { modelMatches, parseBatchNudgeReply } from '../../utils/salesAi.js'
 import { pickWakeLeads, wakeMessage, buildWakePrompt, WAKE_QUIET_DAYS, WAKE_COOLDOWN_DAYS } from '../../utils/wakeLeads.js'
 import { navigate } from '../../core/router.js'
+import { openCallQueue } from '../../utils/callQueue.js'
 
 const SHOW_MAX = 60
 
@@ -96,6 +97,7 @@ export default async function WakeLeadsPage(container) {
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">${line.map(rowCard).join('')}</div>` : ''}
         ${phone.length ? `<div style="font-weight:700;margin:6px 0 8px">📞 ยังไม่ผูก LINE — โทรหรือทักเอง ${phone.length} คน</div>
+        ${(() => { const n = phone.filter(r => !sent.has(r.c.id) && r.c.phone).length; return n >= 2 ? `<button type="button" class="btn btn-primary" id="wk-callq" style="width:100%;margin-bottom:8px;padding:12px">📞 โทรไล่ทีละคน · ${n} คน</button>` : '' })()}
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px">โทร หรือกด "📱 SMS + ลิงก์ LINE" (แนบลิงก์ให้ลูกค้าแตะผูก LINE เอง) — ผูกแล้วรอบหน้าส่งได้ในคลิกเดียว</div>
         <div style="display:flex;flex-direction:column;gap:8px">${phone.map(rowCard).join('')}</div>` : ''}
       </div>`
@@ -126,6 +128,14 @@ export default async function WakeLeadsPage(container) {
       b.disabled = true
       if (await markSent(rows.find(r => r.c.id === b.dataset.id), 'โทร/ทักเอง')) render(); else b.disabled = false
     }))
+    // (v1.0.2228) โทรไล่ทีละคน — บันทึกผลโทรแล้วนับว่าปลุกแล้ว (เว้นรอบตามกติกาเดิม) แล้วขึ้นคนถัดไป
+    container.querySelector('#wk-callq')?.addEventListener('click', () => {
+      const todo = rows.filter(r => r.channel === 'phone' && !sent.has(r.c.id) && r.c.phone)
+      openCallQueue(todo.map(r => ({ c: r.c, why: `😴 เงียบ ${r.days} วัน${r.promo.length ? ' · 🎁 ' + r.promo[0] : ''}` })), {
+        onSaved: (res, c) => { if (res?.log === undefined || !c) return; const r = todo.find(x => x.c.id === c.id); if (r) markSent(r, 'โทร').then(ok => { if (ok) render() }) },
+        onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`),
+      })
+    })
     container.querySelector('#wk-ai')?.addEventListener('click', aiRewrite)
     container.querySelector('#wk-send')?.addEventListener('click', sendAll)
   }
