@@ -604,3 +604,8 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 .wk-js.next .wk-js-i { background: var(--primary-dim); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--primary); }
 .wk-js:not(.done):not(.next) .wk-js-l { color: var(--text-muted); font-weight: 500; }
 html[data-device="mobile"] .wk-js { --wk-dot: 20px; --wk-pad: 4px; }
+
+/* (v1.0.2259) หน้ารายได้รายเซลส์: คำสั่ง LINE เดิมเป็นย่อหน้ายาวก้อนเดียว อ่านยาก → ตารางคำสั่ง ช่องละคำสั่ง */
+.si-cmds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; margin-bottom: 8px; line-height: 1.5; }
+.si-cmds > div { padding: 3px 0; border-bottom: 1px dashed var(--border); min-width: 0; overflow-wrap: anywhere; }
+.si-cmds code { font-weight: 700; color: var(--primary); }
