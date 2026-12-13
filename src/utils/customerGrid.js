@@ -7,13 +7,15 @@ import { quietDays } from './customerFollowups.js'
 // stage/temp/source: { key: label } จากหน้าลูกค้า · lists: { models, sales, occupations }
 export function customerColumns({ stage = {}, temp = {}, source = {} } = {}) {
   const sel = obj => Object.entries(obj).map(([v, l]) => [v, typeof l === 'string' ? l : l.label])
+  // (v1.0.2300) สีป้ายในตาราง = สี badge เดิมของหน้าลูกค้า
+  const tones = obj => Object.fromEntries(Object.entries(obj).filter(([, l]) => l && l.badge).map(([v, l]) => [v, l.badge]))
   return [
     { h: 'ชื่อ', f: 'firstName', t: 'text', w: 130 },
     { h: 'นามสกุล', f: 'lastName', t: 'text', w: 130 },
     { h: 'เบอร์โทร', f: 'phone', t: 'text', w: 112 },
     { h: 'LINE', f: 'lineId', t: 'text', w: 110 },
-    { h: 'สถานะ', f: 'stage', t: 'sel', w: 130, choices: sel(stage) },
-    { h: 'ความสนใจ', f: 'temperature', t: 'sel', w: 100, choices: [['', ''], ...sel(temp)] },
+    { h: 'สถานะ', f: 'stage', t: 'sel', w: 130, tone: tones(stage), choices: sel(stage) },
+    { h: 'ความสนใจ', f: 'temperature', t: 'sel', w: 100, tone: tones(temp), choices: [['', ''], ...sel(temp)] },
     { h: 'รถที่สนใจ', f: 'interestedModel', t: 'list', opts: 'models', w: 150 },
     { h: 'งบประมาณ', f: 'budget', t: 'num' },
     { h: 'ที่มา', f: 'source', t: 'sel', w: 120, choices: [['', ''], ...sel(source)] },

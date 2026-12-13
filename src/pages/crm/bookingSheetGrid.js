@@ -343,6 +343,7 @@ function cellInner(r, c, ctx) {
     const col = ctx.statusColors?.[v] || '#6b7280'
     return `<span class="sg-dot" style="background:${col}"></span>${escHtml(v)}`
   }
+  if (c.t === 'sel' && c.tone?.[v]) return `<span class="sg-pill" style="--c:var(--${c.tone[v]})">${escHtml(displayCell(c, v))}</span>`
   if (c.t === 'yn') return v ? `<span class="sg-yn-${v === 'Y' ? 'Y' : v === 'N' ? 'N' : ''}">${escHtml(v)}</span>` : ''
   return escHtml(displayCell(c, v))
 }
