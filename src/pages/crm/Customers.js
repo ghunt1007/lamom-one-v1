@@ -1026,7 +1026,7 @@ export default async function CustomersPage(container) {
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
         <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧭</span> คำแนะนำการติดตาม</span>
-        <button class="btn btn-primary btn-xs" id="wk-ai-analyze-btn" style="background:linear-gradient(135deg,#8B5CF6,#3B82F6);border:none;box-shadow:0 2px 10px rgba(99,102,241,.35)">✨ AI ช่วยปิดการขาย</button>
+        <button class="btn btn-primary btn-xs fx-ai" id="wk-ai-analyze-btn">✨ AI ช่วยปิดการขาย</button>
       </div>
       <div class="card" style="padding:12px 14px;--tone:var(--${u.badge})">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
