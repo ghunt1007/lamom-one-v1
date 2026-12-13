@@ -123,7 +123,8 @@ export default async function DeliveryNotePage(container) {
     const todayList = notes.filter(n => n.deliveryDate === today && n.status !== 'cancelled')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚗 ใบส่งมอบรถ</div>
@@ -134,6 +135,7 @@ export default async function DeliveryNotePage(container) {
             <button class="btn btn-primary" id="add-dn-btn">+ สร้างใบส่งมอบ</button>
           </div>
         </div>
+        </section>
 
         ${todayList.length ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning)">
           <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">📅 ส่งมอบวันนี้ (${todayList.length} คัน)</div>

@@ -89,13 +89,15 @@ export default async function PageUsagePage(container) {
     const emptyShown = all.filter(i => i.usage.key === 'empty' && !hidden.has(i.path.split('?')[0]) && !NEVER_HIDE.includes(i.path.split('?')[0]))
     const chip = (k, label) => `<button class="btn btn-sm ${filter === k ? 'btn-primary' : 'btn-ghost'}" data-f="${k}">${label}</button>`
     container.innerHTML = `
-      <div class="page-content" style="max-width:1100px">
+      <div class="page-content fx-page" style="max-width:1100px">
+        <section class="fx-hero fx-compact">
         <div class="page-header" style="margin-bottom:12px">
           <h1 class="page-title">📊 หน้าไหนมีข้อมูลจริง</h1>
           <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.6">นับข้อมูลจริงของทุกเมนู ใช้ตัดสินใจว่าจะซ่อนเมนูไหน (อ่านอย่างเดียว ไม่แก้ข้อมูล)<br>
           ${USAGE.own.icon} มีข้อมูลของหน้านั้นเอง · ${USAGE.core.icon} โชว์แค่ลูกค้า/ใบจอง/พนักงานที่มาจากหน้าอื่น · ${USAGE.empty.icon} ว่างเปล่า
           ${oldest ? `<br>"แก้ล่าสุด" ดูย้อนหลังได้ถึง ${esc(fmtDMY(new Date(oldest)))}` : ''}</div>
         </div>
+        </section>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
           ${chip('all', `ทั้งหมด ${all.length}`)}${chip('own', `${USAGE.own.icon} ${tot('own')}`)}${chip('core', `${USAGE.core.icon} ${tot('core')}`)}${chip('empty', `${USAGE.empty.icon} ${tot('empty')}`)}${chip('hidden', `🙈 ซ่อนอยู่ ${hidden.size}`)}
         </div>

@@ -77,7 +77,8 @@ export default async function NotificationCenterPage(container) {
     const types = [...new Set(notifs.map(n => n.type))]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔔 การแจ้งเตือน</div>
@@ -88,6 +89,7 @@ export default async function NotificationCenterPage(container) {
             ${unreadCount > 0 ? `<button class="btn btn-secondary btn-sm" id="mark-all">✅ อ่านทั้งหมด</button>` : ''}
           </div>
         </div>
+        </section>
 
         <!-- Filter bar -->
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap">

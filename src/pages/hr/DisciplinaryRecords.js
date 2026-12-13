@@ -64,7 +64,8 @@ export default async function DisciplinaryRecordsPage(container) {
     const pendingAck = records.filter(r => !r.ack).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚠️ Disciplinary Records</div>
@@ -72,6 +73,7 @@ export default async function DisciplinaryRecordsPage(container) {
           </div>
           <div class="page-actions"><button class="btn btn-primary" id="add-btn">➕ ออกใบเตือน</button></div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
           ${stat('📋 บันทึกทั้งหมด', records.length, 'var(--primary)')}
