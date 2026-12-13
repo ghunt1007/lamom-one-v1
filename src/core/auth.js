@@ -1,3 +1,4 @@
+import { takeAfterLogin } from '../utils/afterLogin.js'
 import { auth, db, getSecondaryAuth, deleteSecondaryApp } from './firebase.js'
 import {
   signInWithEmailAndPassword,
@@ -95,7 +96,7 @@ export async function login(email, password) {
     const profile = getState('user')
     if (profile) { registerSecuritySession(profile); logAudit('login', `เข้าสู่ระบบ (${deviceLabel()})`) }
     showToast('เข้าสู่ระบบสำเร็จ', 'success')
-    navigate('/')
+    navigate(takeAfterLogin() || '/')
   } catch (e) {
     clearPostLogin()
     setState('loading', false)
