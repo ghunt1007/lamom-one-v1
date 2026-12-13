@@ -11,9 +11,9 @@ import { escHtml } from '../../utils/escape.js'
 // เปลี่ยนเป็นปุ่มลิงก์ไปเปิดตัวเลือกจริงแทน ลดจุดที่ต้องดูแลให้ตรงกันเหลือจุดเดียว
 
 const NAV_ITEMS = [
-  { icon:'🏢', label:'ข้อมูลบริษัท', path:'/settings/company' },
-  { icon:'👥', label:'จัดการผู้ใช้', path:'/settings/users-manage' },
-  { icon:'🔐', label:'Role & Permissions', path:'/settings/roles' },
+  { icon:'🏢', label:'ข้อมูลบริษัท', sub:'ชื่อ ที่อยู่ เบอร์โชว์รูม โลโก้', path:'/settings/company', c:'var(--primary)' },
+  { icon:'👥', label:'จัดการผู้ใช้', sub:'เพิ่มพนักงาน ตั้งบทบาท', path:'/settings/users-manage', c:'var(--accent)' },
+  { icon:'🔐', label:'Role & Permissions', sub:'ใครเห็น/แก้เมนูไหนได้', path:'/settings/roles', c:'var(--warning)' },
 ]
 
 export default function SettingsPage(container) {
@@ -31,25 +31,26 @@ export default function SettingsPage(container) {
       </section>
 
       <!-- Quick Nav -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:24px">
+      <div class="st-nav" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin-bottom:24px">
         ${NAV_ITEMS.map(n => `
-          <div class="card card-lift" data-nav="${n.path}" style="padding:14px;cursor:pointer;display:flex;align-items:center;gap:10px">
-            <span style="font-size:1.4rem">${n.icon}</span>
-            <span style="font-weight:600;font-size:0.9rem">${n.label}</span>
-          </div>
+          <button type="button" class="card card-lift st-tile" data-nav="${n.path}" style="--c:${n.c}">
+            <span class="fx-chip">${n.icon}</span>
+            <span style="min-width:0"><b>${n.label}</b><small>${n.sub}</small></span>
+            <span class="st-go" aria-hidden="true">›</span>
+          </button>
         `).join('')}
       </div>
 
       <!-- Appearance -->
       <div class="card mb-4" style="padding:20px">
-        <div style="font-weight:600;margin-bottom:16px">🎨 หน้าตา</div>
+        <div class="dash-h" style="--c:var(--primary);margin-bottom:12px"><span class="fx-chip fx-chip-sm">🎨</span>หน้าตา</div>
         <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:10px">ชุดหน้าตาสำเร็จรูป 1 คลิก · สีธีม + เลือกสีเอง · โหมด มืด/สว่าง/ตามเครื่อง · สไตล์การ์ด · ตัวอักษร · ระยะห่าง</div>
         <button class="btn btn-primary btn-sm" id="open-theme-picker-btn">🎨 ปรับหน้าตาโปรแกรม</button>
       </div>
 
       <!-- Profile -->
       <div class="card mb-4" style="padding:20px">
-        <div style="font-weight:600;margin-bottom:16px">👤 โปรไฟล์ของฉัน</div>
+        <div class="dash-h" style="--c:var(--accent);margin-bottom:12px"><span class="fx-chip fx-chip-sm">👤</span>โปรไฟล์ของฉัน</div>
         <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px">
           <div class="avatar" style="width:56px;height:56px;font-size:1.2rem;background:var(--primary-dim);color:var(--primary)">
             ${(user?.displayName||user?.email||'U').slice(0,2).toUpperCase()}
@@ -65,7 +66,7 @@ export default function SettingsPage(container) {
 
       <!-- System Info -->
       <div class="card" style="padding:20px">
-        <div style="font-weight:600;margin-bottom:12px">ℹ️ ข้อมูลระบบ</div>
+        <div class="dash-h" style="--c:var(--text-muted);margin-bottom:12px"><span class="fx-chip fx-chip-sm">ℹ️</span>ข้อมูลระบบ</div>
         <div style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem">
           <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">ระบบ</span><span>LAMOM ONE V1</span></div>
           <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Tech Stack</span><span>Vite + ES6 + Firebase</span></div>
