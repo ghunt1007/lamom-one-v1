@@ -48,7 +48,7 @@ import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
 import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
-import { callStats, callStatsLine, isMyLog } from '../../utils/callStats.js'
+import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalProgress, CALL_GOAL_OPTIONS } from '../../utils/callStats.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
@@ -648,10 +648,17 @@ export default async function MyDayPage(container) {
     // (v1.0.2193) 📞 โทรไล่ทีละคน — คิวจากทุกปุ่มโทรในหน้า (ตัดคนซ้ำ) โทร → บันทึกผล → คนถัดไป
     const cq = buildCallQueue(calls, data.customers)
     const cqEl = container.querySelector('#md-callq')
-    const csl = callStatsLine(callStats(myCalls))
-    if (cqEl && csl) cqEl.innerHTML = `<div class="md-callstats" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px;overflow-wrap:anywhere">${escHtml(csl)}</div>`
+    const cst = callStats(myCalls)
+    const csl = callStatsLine(cst)
+    // (v1.0.2219) เป้าโทรต่อวัน (ตั้งเองในเครื่อง) + แถบความคืบหน้า
+    const goal = getCallGoal(), gp = callGoalProgress(cst.total, goal)
+    const statsHtml = (csl || cq.length >= 2) ? `<div class="md-callstats" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px;overflow-wrap:anywhere">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 180px;min-width:0">${escHtml(csl || '📊 วันนี้ยังไม่ได้บันทึกผลโทร')}</span>
+        <select class="input md-cgoal" aria-label="เป้าโทรต่อวัน" style="width:auto;flex:none;padding:4px 8px;font-size:0.8rem;min-height:0"><option value="0">🎯 ตั้งเป้าโทร</option>${CALL_GOAL_OPTIONS.map(n => `<option value="${n}"${n === goal ? ' selected' : ''}>🎯 ${n} สาย/วัน</option>`).join('')}</select></div>
+        ${gp ? `<div style="margin-top:6px"><div style="height:6px;border-radius:3px;background:var(--surface-2)"><div style="height:100%;width:${gp.pct}%;border-radius:3px;background:${gp.done ? 'var(--success)' : 'var(--primary)'}"></div></div><div style="margin-top:3px;font-size:0.8rem;${gp.done ? 'color:var(--success);font-weight:700' : ''}">${escHtml(gp.text)}</div></div>` : ''}</div>` : ''
+    if (cqEl) cqEl.innerHTML = statsHtml + (cq.length >= 2 ? `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>` : '')
+    if (typeof cqEl?.querySelector === 'function') cqEl.querySelector('.md-cgoal')?.addEventListener('change', e => { setCallGoal(+e.target.value); render() })
     if (cqEl && cq.length >= 2) {
-      cqEl.innerHTML = (csl ? cqEl.innerHTML : '') + `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>`
       // (v1.0.2208) /crm/my-day?callq=1 (LAMI "วันนี้ต้องโทรใคร" → 📞 เริ่มโทรไล่ทีละคน) = เปิดคิวให้เลยครั้งเดียว
       if (new URLSearchParams(globalThis.location?.search || '').get('callq') === '1') {
         globalThis.history?.replaceState(globalThis.history.state, '', globalThis.location.pathname)
