@@ -433,3 +433,11 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .qt-doc[data-st="accepted"] { border-color: color-mix(in srgb, var(--success) 45%, transparent) !important; }
 .qt-doc .qt-doc-price { flex-basis: 100%; font-size: 1.35rem; font-weight: 800 !important; color: var(--text) !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .qt-doc .qt-doc-mo { padding: 1px 10px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+/* ══ (v1.0.2313) ดูใบเสนอราคา: กล่องยอดเป็นการ์ดเรืองแสง · มือถือยกยอด (สุทธิ/ดาวน์/ผ่อน) ขึ้นบนสุด เห็นทันทีไม่ต้องเลื่อน ══ */
+.qt-view { display: flex; flex-direction: column; }
+.qt-view-tot { border-radius: 16px !important; border: 1px solid var(--fx-line); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%), radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--fx-glass) !important; box-shadow: 0 16px 36px -26px var(--primary-glow); }
+@media (max-width: 640px) {
+  .qt-view-tot { order: -1; margin-bottom: 14px; grid-template-columns: 1fr 1fr !important; gap: 8px !important; padding: 10px !important; }
+  .qt-view-tot > :first-child { grid-column: 1 / -1; }
+}

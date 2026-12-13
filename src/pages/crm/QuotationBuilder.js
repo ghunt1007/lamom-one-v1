@@ -374,7 +374,7 @@ export default async function QuotationBuilderPage(container) {
       title: '📄 ใบเสนอราคา — ' + escHtml(q.customerName || 'ลูกค้า'), // (v1.0.1072) เดิมโชว์ไอดีระบบยาวๆ อ่านไม่ออก
       size: 'lg',
       footer: `<button class="btn btn-secondary" id="qt-show" title="หันจอให้ลูกค้าดูราคา/ค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button><button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-secondary" id="qt-think" title="ลูกค้ายังไม่ตัดสินใจ — เลื่อนนัดโทรถามผลไปอีก 3 วัน">🤔 ยังคิดอยู่</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status === 'accepted' && quoteFinHint(q) ? '<button class="btn btn-secondary" id="qt-fin" title="เปิดฟอร์มยื่นไฟแนนซ์ กรอกชื่อ รุ่น ราคา ดาวน์ งวด จากใบเสนอนี้ให้แล้ว">🏦 ยื่นไฟแนนซ์</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
-      body: `
+      body: `<div class="qt-view">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ลูกค้า</div>
@@ -399,7 +399,7 @@ export default async function QuotationBuilderPage(container) {
           ${freeItems.map(a => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:0.8rem;color:var(--text-muted)"><span>🎁 ${escHtml(a.name)}</span><span><span style="text-decoration:line-through">${formatCurrency(a.price)}</span> <span class="badge badge-success" style="font-size:0.65rem">แถมฟรี</span></span></div>`).join('')}
           <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;margin-top:4px"><span>รวมอุปกรณ์ (เฉพาะรายการซื้อเพิ่ม)</span><span>${formatCurrency(accTotal)}</span></div>
         </div>` : ''}
-        <div style="background:var(--primary-dim);border-radius:var(--radius-sm);padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px">
+        <div class="qt-view-tot" style="background:var(--primary-dim);border-radius:var(--radius-sm);padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px">
           ${kpi('💰 ราคาสุทธิ', formatCurrency(q.finalPrice), 'success')}
           ${kpi('💳 เงินดาวน์', formatCurrency(q.downPayment), 'primary')}
           ${kpi('📅 ผ่อน/เดือน', formatCurrency(q.monthlyPayment), 'warning')}
@@ -415,7 +415,7 @@ export default async function QuotationBuilderPage(container) {
             <span>${formatCurrency(r.finalPrice)} <span class="badge badge-${QT_STATUS[r.status]?.color}" style="font-size:0.65rem">${QT_STATUS[r.status]?.label}</span></span>
           </div>`).join('')}
         </div>` : ''}
-      `
+      </div>`
     })
 
     el.querySelector('#qt-show')?.addEventListener('click', () => import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.quoteShowCard(q, formatDate))))
