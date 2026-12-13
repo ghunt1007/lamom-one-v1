@@ -15,6 +15,7 @@ export const LANGUAGES = [
 const DICT = {
   th: {
     appTagline: 'ระบบปฏิบัติการธุรกิจยานยนต์',
+    loginHeadline: 'ขายรถง่ายขึ้น ครบในจอเดียว', loginF1: '☀️ งานของฉันวันนี้ — รู้ทันทีว่าต้องโทรหาใครก่อน', loginF2: '📋 Pipeline — เห็นทุกดีลตั้งแต่ Lead จนส่งมอบ', loginF3: '🤖 LAMI — ผู้ช่วย AI ถามได้ทุกหน้า',
     email: 'อีเมล', password: 'รหัสผ่าน', passwordAgain: 'รหัสผ่านอีกครั้ง',
     login: 'เข้าสู่ระบบ', loggingIn: 'กำลังเข้าสู่ระบบ...', forgotPassword: 'ลืมรหัสผ่าน?',
     createAccount: 'สร้างบัญชีใหม่', createAccountTitle: 'สร้างบัญชีผู้ใช้ใหม่', creatingAccount: 'กำลังสร้างบัญชี...',
@@ -39,6 +40,7 @@ const DICT = {
   },
   en: {
     appTagline: 'Automotive Business Operating System',
+    loginHeadline: 'Sell cars faster, all in one screen', loginF1: '☀️ My Day — know who to call first', loginF2: '📋 Pipeline — every deal from lead to delivery', loginF3: '🤖 LAMI — your AI assistant on every page',
     email: 'Email', password: 'Password', passwordAgain: 'Password again',
     login: 'Log In', loggingIn: 'Logging in...', forgotPassword: 'Forgot password?',
     createAccount: 'Create account', createAccountTitle: 'Create a new account', creatingAccount: 'Creating account...',
@@ -63,6 +65,7 @@ const DICT = {
   },
   zh: {
     appTagline: '汽车业务运营系统',
+    loginHeadline: '一屏掌握，卖车更轻松', loginF1: '☀️ 今日工作 — 立即知道先联系谁', loginF2: '📋 销售漏斗 — 从线索到交车一目了然', loginF3: '🤖 LAMI — 每个页面都能提问的AI助手',
     email: '电子邮箱', password: '密码', passwordAgain: '再次输入密码',
     login: '登录', loggingIn: '正在登录...', forgotPassword: '忘记密码？',
     createAccount: '创建新账户', createAccountTitle: '创建新用户账户', creatingAccount: '正在创建账户...',
