@@ -26,3 +26,15 @@ export function callStatsLine(s) {
   if (!s?.total) return ''
   return `📊 วันนี้โทรแล้ว ${s.total} สาย · คุยได้ ${s.talked}${s.interested ? ` · สนใจ ${s.interested}` : ''}${s.noAnswer ? ` · ไม่รับ ${s.noAnswer}` : ''}`
 }
+
+// (v1.0.2200) LAMI: "วันนี้โทรไปกี่สาย" / "โทรกี่สายแล้ว" / "ผลโทรวันนี้"
+export function isCallStatsQuestion(q) {
+  const s = String(q || '').replace(/\s+/g, '')
+  return /โทร(ไป|ออก|แล้ว)?(กี่|ได้กี่|เท่าไ)/.test(s) || /(ผล|สรุป|ยอด)(การ)?โทร(วันนี้)?$/.test(s) || /^(วันนี้)?(ฉัน|ผม|หนู|เรา)?โทร(ไป)?(กี่|ได้กี่)/.test(s)
+}
+
+export function callStatsAnswer(s) {
+  if (!s?.total) return '📞 วันนี้ยังไม่มีบันทึกผลโทรของคุณ\nเปิด "งานวันนี้" แล้วกด 📞 โทรไล่ทีละคน — โทร วางสาย เลือกผล แอปนับให้เอง'
+  const rate = Math.round(s.talked / s.total * 100)
+  return [callStatsLine(s), `ติดต่อได้ ${rate}%`, s.noAnswer ? `📵 ไม่รับสาย ${s.noAnswer} คน — แอปตั้งนัดโทรใหม่ให้แล้ว (ถ้าเลือกไว้)` : ''].filter(Boolean).join('\n')
+}
