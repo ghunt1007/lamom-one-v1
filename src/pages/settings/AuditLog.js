@@ -1,3 +1,4 @@
+import { colLabel, labelInText } from '../../utils/collectionLabels.js'
 /**
  * Audit Log — บันทึกการใช้งานระบบ
  * Route: /settings/audit
@@ -15,18 +16,18 @@ import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 
 const ACTION_TYPES = {
-  login:    { label: 'Login', color: 'primary', icon: '🔐' },
-  logout:   { label: 'Logout', color: 'secondary', icon: '🚪' },
+  login:    { label: 'เข้าระบบ', color: 'primary', icon: '🔐' },
+  logout:   { label: 'ออกจากระบบ', color: 'secondary', icon: '🚪' },
   create:   { label: 'สร้าง', color: 'success', icon: '➕' },
   update:   { label: 'แก้ไข', color: 'warning', icon: '✏️' },
   delete:   { label: 'ลบ', color: 'danger', icon: '🗑' },
-  export:   { label: 'Export', color: 'primary', icon: '📥' },
+  export:   { label: 'ส่งออก', color: 'primary', icon: '📥' },
   view:     { label: 'ดู', color: 'secondary', icon: '👁' },
   approve:  { label: 'อนุมัติ', color: 'success', icon: '✅' },
   reject:   { label: 'ปฏิเสธ', color: 'danger', icon: '❌' },
 }
 
-const MODULES = ['CRM', 'DMS', 'Service', 'Finance', 'HR', 'Marketing', 'Analytics', 'Settings', 'System']
+// (v1.0.2337) ตัวกรองข้อมูลสร้างจากบันทึกจริงแล้ว (ดูช่องเลือกด้านล่าง)
 
 export default async function AuditLogPage(container) {
   if (!isProgramOwner()) {
@@ -86,18 +87,18 @@ export default async function AuditLogPage(container) {
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
           <input class="input" id="user-search" placeholder="🔍 ค้นหาผู้ใช้..." style="max-width:180px" value="${__escA(userFilter)}">
           <select class="input" id="action-sel" style="max-width:150px">
-            <option value="all">ทุก Action</option>
+            <option value="all">ทุกการกระทำ</option>
             ${Object.entries(ACTION_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${actionFilter===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
           </select>
           <select class="input" id="module-sel" style="max-width:150px">
-            <option value="all">ทุก Module</option>
-            ${MODULES.map(m => `<option ${moduleFilter===m?'selected':''}>${m}</option>`).join('')}
+            <option value="all">ทุกข้อมูล</option>
+            ${/* (v1.0.2337) เดิมใช้รายการตายตัว CRM/DMS/… แต่บันทึกเก็บชื่อ collection → เลือกแล้วไม่เจออะไรเลย ตอนนี้สร้างจากที่มีจริงในบันทึก */ [...new Set(logs.map(l => l.module).filter(Boolean))].sort((a, b) => colLabel(a).localeCompare(colLabel(b), 'th')).map(m => `<option value="${escHtml(m)}" ${moduleFilter===m?'selected':''}>${escHtml(colLabel(m))}</option>`).join('')}
           </select>
         </div>
 
         <div class="card" style="padding:0;overflow:hidden">
           <div class="table-wrap"><table class="table">
-            <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>ดำเนินการ</th><th>โมดูล</th><th>รายการ</th><th>รายละเอียด</th><th>IP</th></tr></thead>
+            <thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>ดำเนินการ</th><th>ข้อมูล</th><th>รายการ</th><th>รายละเอียด</th><th>IP</th></tr></thead>
             <tbody>
               ${list.map(l => {
                 const at = ACTION_TYPES[l.action] || { color: 'secondary', icon: '•', label: l.action || '-' }
@@ -112,9 +113,9 @@ export default async function AuditLogPage(container) {
                     <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(l.role) || '-'}</div>
                   </td>
                   <td><span class="badge badge-${at.color}">${at.icon} ${escHtml(at.label)}</span></td>
-                  <td><span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(l.module) || '-'}</span></td>
+                  <td><span class="badge badge-secondary" style="font-size:0.68rem" title="${escHtml(l.module || '')}">${escHtml(colLabel(l.module)) || '-'}</span></td>
                   <td style="font-size:0.8rem;color:var(--text-muted)">${escHtml(l.resource) || '-'}</td>
-                  <td style="font-size:0.82rem">${escHtml(l.detail) || '-'}</td>
+                  <td style="font-size:0.82rem">${escHtml(labelInText(l.detail)) || '-'}</td>
                   <td style="font-family:monospace;font-size:0.75rem;color:var(--text-muted)">${escHtml(l.ip) || '-'}</td>
                 </tr>`
               }).join('')}
