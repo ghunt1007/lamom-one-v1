@@ -92,7 +92,7 @@ export default async function SalesIncomePage(container) {
       const list = undatedDeliveries(bookings)
       if (!list.length) return ''
       return `<div class="card" style="padding:12px 16px;margin-top:16px;--tone:var(--warning);font-size:0.8rem">
-        <div style="font-weight:700;margin-bottom:4px">⚠️ ส่งมอบแล้ว ${list.length} คัน แต่ไม่มีวันตัดตัวเลข/วันส่งมอบจริง — ยังไม่ถูกนับในยอดของเดือนไหน</div>
+        <div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">⚠️</span> ส่งมอบแล้ว ${list.length} คัน แต่ไม่มีวันตัดตัวเลข/วันส่งมอบจริง — ยังไม่ถูกนับในยอดของเดือนไหน</div>
         <div style="color:var(--text-2)">${list.slice(0, 10).map(b => `${escHtml(b.custName || 'ลูกค้า')}${b.bookingNo ? ` (${escHtml(b.bookingNo)})` : ''} · ${escHtml(b.salesName || '—')}`).join(' · ')}${list.length > 10 ? ` · …และอีก ${list.length - 10} คัน` : ''}</div>
         <div style="color:var(--text-muted);margin-top:4px">แก้ได้ที่หน้าใบจอง → แก้ไข → ใส่ "วันตัดรถ" หรือ "วันส่งมอบจริง"</div></div>`
     }
@@ -198,7 +198,7 @@ export default async function SalesIncomePage(container) {
         ${speedCard()}
         ${lostCard()}
         <div class="card" style="padding:12px 16px;margin-top:16px;font-size:0.8rem;color:var(--text-2)">
-          <div style="font-weight:700;color:var(--text);margin-bottom:6px">📲 ให้เซลส์รับเตือนงานค้างทาง LINE ของตัวเองทุก 9 โมงเช้า</div>
+          <div class="dash-h" style="font-weight:700;color:var(--text);margin-bottom:6px"><span class="fx-chip fx-chip-sm">📲</span> ให้เซลส์รับเตือนงานค้างทาง LINE ของตัวเองทุก 9 โมงเช้า</div>
           <div style="margin-bottom:8px"><b>เริ่มใช้:</b> ทัก LINE OA ของบริษัท แล้วพิมพ์ <code>ลงทะเบียน ชื่อเซลส์</code> (ชื่อต้องตรงกับชื่อในช่องเซลส์/ผู้ดูแลของแอป เช่น <code>ลงทะเบียน ${escHtml(rows[0]?.name && !rows[0].name.startsWith('(') ? rows[0].name : 'สมชาย')}</code>)</div>
           <div class="si-cmds"><div><code>งาน</code> ดูงานค้างได้ทุกเวลา</div><div><code>พรุ่งนี้</code> งานพรุ่งนี้</div><div><code>ยอด</code> ยอดของตัวเองเดือนนี้</div><div><code>ลีด</code> ลีดที่ยังไม่มีใครติดต่อ</div><div><code>รอรถ</code> ลูกค้ารอรถ</div><div><code>ไฟแนนซ์</code> ใบจองรอไฟแนนซ์</div><div><code>ส่งมอบ</code> นัดส่งมอบ 7 วัน</div><div><code>สต็อก</code> รถพร้อมขายแยกรุ่น/สี</div><div><code>โปร</code> โปรที่ใช้ได้วันนี้</div><div><code>งานซ่อม</code> / <code>ครบระยะ</code> งานศูนย์บริการ</div><div><code>หา 08xxxxxxxx</code> ค้นหาลูกค้า</div><div><code>โทรแล้ว 08xxxxxxxx</code> บันทึกว่าติดต่อแล้ว</div><div><code>นัด 08xxxxxxxx พรุ่งนี้</code> นัดติดตาม</div><div><code>เสียดีล 08xxxxxxxx ราคา</code> บันทึกเสียดีล</div><div><code>ร้อน 08xxxxxxxx</code> ตั้งเป็นลูกค้า Hot</div><div><code>คำสั่ง</code> ดูคำสั่งทั้งหมด</div><div><code>ยกเลิก</code> หยุดรับ</div></div>
           ${lineCard()}

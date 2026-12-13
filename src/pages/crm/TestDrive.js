@@ -194,7 +194,7 @@ export default async function TestDrivePage(container) {
         <!-- Today's schedule -->
         ${todayTDs.length > 0 ? `
           <div class="card" style="padding:16px;margin-bottom:16px;border:1px solid var(--primary)">
-            <div style="font-weight:700;color:var(--primary);margin-bottom:12px">📅 นัดทดลองขับวันนี้ (${todayTDs.length} รายการ)</div>
+            <div class="dash-h" style="font-weight:700;color:var(--primary);margin-bottom:12px"><span class="fx-chip fx-chip-sm">📅</span> นัดทดลองขับวันนี้ (${todayTDs.length} รายการ)</div>
             <div style="display:flex;flex-direction:column;gap:8px">
               ${todayTDs.map(t => `
                 <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--primary-dim);border-radius:var(--radius-md)">

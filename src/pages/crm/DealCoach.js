@@ -71,7 +71,7 @@ export default async function DealCoachPage(container) {
     const objHtml = d.objections.length ? d.objections.map(o=>'<span style="font-size:0.7rem;background:var(--danger);color:#fff;padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(o)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
     const compHtml = d.competitors.length ? d.competitors.map(c=>'<span style="font-size:0.7rem;background:var(--surface-2);padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(c)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
     return '<div class="card" style="padding:16px">' +
-      '<div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">🤖 AI Coaching — '+escHtml(d.customer)+'</div>' +
+      '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🤖</span> AI Coaching — '+escHtml(d.customer)+'</div>' +
       '<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:14px">฿'+d.price.toLocaleString()+' · โอกาสปิด: <span style="color:'+winColor(d.winPct)+';font-weight:700">'+d.winPct+'%</span></div>' +
       '<div style="font-size:0.76rem;font-weight:700;margin-bottom:8px;color:var(--primary)">💡 แนะนำขั้นตอนต่อไป</div>' +
       advHtml +
