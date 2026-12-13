@@ -30,3 +30,17 @@ describe('shouldAsk', () => {
     expect(shouldAsk(null, 60000)).toBe(false)
   })
 })
+
+import { afterCallMessage } from './callLogger.js'
+describe('afterCallMessage (v1.0.2201)', () => {
+  const c = { firstName: 'คุณทดสอบ', lastName: 'หนึ่ง', interestedModel: 'S07' }
+  it('builds a LINE message per call result', () => {
+    const t = afterCallMessage('interested', c, { seller: 'สมชาย', shop: 'ร้านทดสอบ' })
+    expect(t.startsWith('สวัสดีครับคุณทดสอบ ')).toBe(true)
+    expect(t).toContain('S07')
+    expect(t).toContain('— สมชาย · ร้านทดสอบ')
+    expect(afterCallMessage('noanswer', c, { seller: 'สมชาย', shop: 'ร้านทดสอบ' })).toContain('ผมสมชาย จาก ร้านทดสอบ โทรหาเรื่อง S07')
+    expect(afterCallMessage('thinking', {}, {})).toContain('สวัสดีครับ ขอบคุณ')
+    expect(afterCallMessage('notinterested', c)).toBe('')
+  })
+})
