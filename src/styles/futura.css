@@ -159,3 +159,9 @@
 .pipeline-card { background: var(--fx-glass) !important; border-radius: 14px !important; border-color: color-mix(in srgb, var(--sc, var(--primary)) 16%, var(--border)) !important;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .pipeline-card:hover { border-color: color-mix(in srgb, var(--sc, var(--primary)) 55%, var(--border)) !important; box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--sc, var(--primary)) 70%, transparent) !important; }
+
+/* ── (v1.0.2275) แท็บกรองในกรอบหัวหน้า (ติดตามลูกค้า) ───── */
+.fx-hero .fx-tabs { margin-top: 14px; }
+.fx-hero .fx-tabs .btn-secondary { background: var(--fx-glass); border-color: var(--fx-line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.fx-hero .fx-tabs .btn { border-radius: 999px; padding-left: 14px; padding-right: 14px; }
+.fx-hero .fx-tabs .btn-primary { box-shadow: 0 6px 18px -8px var(--primary-glow); }
