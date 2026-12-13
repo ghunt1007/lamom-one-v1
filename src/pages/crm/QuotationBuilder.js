@@ -122,17 +122,21 @@ export default async function QuotationBuilderPage(container) {
   }
   async function loadData() {
     loading = true
+    // (v1.0.2327) ยิงพร้อมกัน 3 อย่าง (เดิมรอทีละอัน) — แต่ละอันพลาดแยกกันได้เหมือนเดิม
+    const bksP = listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000)
+    const fusP = listDocs('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000).catch(() => null)
+    bksP.catch(() => {}) // กัน unhandled rejection ถ้ารายการใบเสนอพลาดก่อนถึงบรรทัดที่รอ
     try { quotes = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 200)).filter(q => !q.deleted && scopeIncludesRecord(visScope, q.salesperson, q)) } catch (e) { quotes = [] }
     // (v1.0.1913) ลูกค้าจองแล้วใน Sheet (ใบจองไม่ได้ผูกใบเสนอ) → ป้าย "ลูกค้าจองแล้ว" ไม่ต้องตามต่อ
     try {
-      const bks = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000)
+      const bks = await bksP
       const open = quotes.filter(q => ['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId)
       const left = new Set(withoutBooked(open, { bookings: bks }))
       sheetBooked = new Set(open.filter(q => !left.has(q)).map(q => q.id))
     } catch (e) { sheetBooked = new Set() }
     // (v1.0.1958) ใบที่ต้องตามวันนี้ (สูตรเดียวกับ 09:00/งานของฉัน) → ชิป "🔔 ต้องตาม"
     try {
-      const fus = await listDocs('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000).catch(() => null)
+      const fus = await fusP
       nextCall = new Map()
       for (const f of fus || []) if (f && !f.deleted && f.status === 'pending' && f.sourceQuotationId) { const d = String(f.dueDate || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!nextCall.has(f.sourceQuotationId) || d < nextCall.get(f.sourceQuotationId))) nextCall.set(f.sourceQuotationId, d) }
       chase = new Map(quoteFollowItems(quotes.filter(q => !sheetBooked.has(q.id)), todayBangkok(), { followups: fus }).map(q => [q.id, q._why]))
