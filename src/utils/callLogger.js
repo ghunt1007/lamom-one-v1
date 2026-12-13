@@ -68,6 +68,14 @@ function onVisible() {
   askOutcome(p)
 }
 
+// (v1.0.2239) ถามผลโทรทันที — กรณีโทรจากมือถืออีกเครื่อง/คอมพิวเตอร์ (ไม่มีการสลับแอป จึงไม่มี visibilitychange)
+// คืน true ถ้ามีอะไรให้ถาม
+export function askCallResultNow() {
+  if (pending) { const p = pending; pending = null; askOutcome(p); return true }
+  if (after) { const a = after; after = null; a.fn(); return true }
+  return false
+}
+
 // เรียกตอนกดปุ่มโทร — customer = เอกสารลูกค้า (ต้องมี id) — hasPending() = ลูกค้ามีนัดค้างอื่นอยู่แล้วหรือไม่
 export function armCallLog(customer, { hasPending = () => false, onSaved } = {}) {
   if (!customer?.id) return

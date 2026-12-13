@@ -1,7 +1,7 @@
 // (v1.0.2193) 📞 โทรไล่ทีละคน — รวมทุกคนที่มีปุ่มโทรในหน้า "งานวันนี้" เป็นคิวเดียว
 // แตะ 📞 โทร → คุยเสร็จกลับมาแอป บันทึกผล (callLogger) → คิวเลื่อนไปคนถัดไปเอง ไม่ต้องเลื่อนหาเองทีละหมวด
 import { openModal } from './modal.js'
-import { armCallLog, afterCallMessage } from './callLogger.js'
+import { armCallLog, afterCallMessage, askCallResultNow } from './callLogger.js'
 import { escHtml } from './escape.js'
 import { formatDate } from './format.js'
 import { salesSteps, salesSignals } from './salesBoost.js'
@@ -116,6 +116,8 @@ export function orderByDone(queue, done) {
   return { queue: a.length ? [...a, ...b] : [...(queue || [])], done: a.length ? b.length : 0 }
 }
 
+function showResultHint() { import('../core/store.js').then(m => m.showToast('กด 📞 โทร ก่อน แล้วค่อยบันทึกผล', 'info')).catch(() => {}) }
+
 export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null } = {}) {
   if (!queue?.length) return
   const od = orderByDone(queue, readDone())
@@ -161,6 +163,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       <div class="cq-last" style="margin-top:6px;font-size:0.82rem;color:var(--text-muted);overflow-wrap:anywhere"></div>
       ${c.notes ? `<div style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere;max-height:4.5em;overflow:hidden">📝 ${escHtml(String(c.notes).slice(0, 160))}</div>` : ''}
       <a class="btn btn-primary" id="cq-call" href="tel:${escHtml(tel)}" style="display:flex;justify-content:center;width:100%;margin-top:14px;padding:14px;font-size:1.05rem">📞 โทร ${escHtml(c.phone)}</a>
+      <button type="button" class="btn btn-success btn-sm" id="cq-result" style="display:none;width:100%;margin-top:8px">📝 คุยจบแล้ว — บันทึกผลโทร</button>
       ${onOpen ? '<button type="button" class="btn btn-secondary btn-sm" id="cq-open" style="width:100%;margin-top:8px">👤 ดูข้อมูลลูกค้า</button>' : ''}
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;text-align:center">วางสายแล้วกลับมาที่แอป → เลือกผลการโทร → ขึ้นคนถัดไปให้เอง</div>`
     { const at = i, box = body.querySelector('.cq-last'), cid = c.customerId || c.id
@@ -200,8 +203,11 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
           }
         }).catch(() => {})
       }).catch(() => {}) }
+    // (v1.0.2239) โทรจากเครื่องอื่น/คอมฯ ไม่มีการสลับแอป → ปุ่มบันทึกผลเอง
+    body.querySelector('#cq-result')?.addEventListener('click', () => { if (!askCallResultNow()) showResultHint() })
     body.querySelector('#cq-call').addEventListener('click', () => {
       lastCache.delete(c.customerId || c.id)
+      { const rb = body.querySelector('#cq-result'); if (rb) setTimeout(() => { if (rb.isConnected) rb.style.display = '' }, 1500) }
       let moved = false
       if (onCall) { onCall(queue[i], log => { if (!moved) { moved = true; called++; if (typeof log === 'string' && log.trim()) results.push({ name: custName(c), log: log.trim().slice(0, 120) }); next() } }); return }
       armCallLog(c, {
