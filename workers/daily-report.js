@@ -3452,7 +3452,7 @@ export function buildMorningReminder(data, opts) {
   const tiWait = tradeInMorningLines(data.tradeIns, today)
   const svc = serviceTodayLines(data.serviceAppts, today)
   const pickup = jobsAwaitingPickupLines(data.doneJobs, today)
-  const dueLine = serviceDueMorningLine(data.dueReminders, today)
+  const dueLine = serviceDueMorningLine(data.dueReminders, today, { appUrl: opts.appUrl || '' })
   const office = officeDigestLines({ today, threads: data.lineThreads, pdis: data.pdis, complaints: data.complaints, leaves: data.leaves }, { appUrl: opts.appUrl || '' })
   const pairs = readyPairLines(data)
   const noCar = noSupplyLines(data, today)

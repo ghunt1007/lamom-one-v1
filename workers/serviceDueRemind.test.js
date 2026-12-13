@@ -79,5 +79,7 @@ describe('09:00 service-due line (v1.0.1292)', () => {
     expect(serviceDueMorningLine(rows, '2026-11-22')).toBe('📅 รถครบระยะยังไม่ได้นัด: 2 คัน (เลยกำหนด 1) — โทรนัดลูกค้า หรือพิมพ์ "ครบระยะ" ใน LINE ดูรายชื่อ')
     expect(serviceDueMorningLine([], '2026-11-22')).toBe('')
     expect(serviceDueMorningLine(undefined, '2026-11-22')).toBe('')
+    // (v1.0.2230) ลิงก์คิวโทร
+    expect(serviceDueMorningLine(rows, '2026-11-22', { appUrl: 'https://app.example/' }).split('\n')[1]).toBe('📞 โทรไล่ทีละคน: https://app.example/service/reminders?callq=1')
   })
 })

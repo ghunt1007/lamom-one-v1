@@ -84,11 +84,13 @@ export function dueListAnswer(reminders = [], today, { ahead = SERVICE_DUE_DAYS,
 }
 
 // (v1.0.1292) บรรทัดในรายงาน 09:00 — จำนวนรถครบระยะที่ยังไม่ได้นัด (ช่วงเดียวกับคำสั่ง "ครบระยะ") · ไม่มี = ''
-export function serviceDueMorningLine(reminders = [], today, { ahead = SERVICE_DUE_DAYS, overdue = 30 } = {}) {
+export function serviceDueMorningLine(reminders = [], today, { ahead = SERVICE_DUE_DAYS, overdue = 30, appUrl = '' } = {}) {
   const t = dayNum(today)
   const left = (reminders || []).filter(r => r && !r.deleted && !r.booked && /^\d{4}-\d{2}-\d{2}$/.test(day(r.dueDate)))
     .map(r => dayNum(day(r.dueDate)) - t).filter(n => n <= ahead && n >= -overdue)
   if (!left.length) return ''
   const late = left.filter(n => n < 0).length
   return `📅 รถครบระยะยังไม่ได้นัด: ${left.length} คัน${late ? ` (เลยกำหนด ${late})` : ''} — โทรนัดลูกค้า หรือพิมพ์ "ครบระยะ" ใน LINE ดูรายชื่อ`
+    // (v1.0.2230) ลิงก์เปิดคิวโทรไล่ทีละคนในแอป
+    + (appUrl ? `\n📞 โทรไล่ทีละคน: ${String(appUrl).replace(/\/+$/, '')}/service/reminders?callq=1` : '')
 }

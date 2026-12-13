@@ -190,6 +190,11 @@ export default async function ServiceReminderPage(container) {
         onCall: (e, advance) => { const r = reminders.find(x => x.id === e.c.id); if (r) armAfterCall(() => openSrResult(r, advance)) },
       })
     })
+    // (v1.0.2230) ลิงก์ /service/reminders?callq=1 (จาก LINE 09:00) → เปิดคิวโทรให้เลยครั้งเดียว
+    if (new URLSearchParams(globalThis.location?.search || '').get('callq') === '1' && document.getElementById('sr-callq')) {
+      globalThis.history?.replaceState(globalThis.history.state, '', globalThis.location.pathname)
+      setTimeout(() => document.getElementById('sr-callq')?.click(), 50)
+    }
     document.getElementById('add-reminder-btn')?.addEventListener('click', () => {
       openModal({
         title: '➕ เพิ่มการแจ้งเตือนเช็คระยะ',
