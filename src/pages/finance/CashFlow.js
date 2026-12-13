@@ -153,7 +153,7 @@ export default async function CashFlowPage(container) {
 
         <!-- Cash Flow Chart (waterfall-style) -->
         <div class="card" style="padding:20px;margin-bottom:16px">
-          <div style="font-weight:700;margin-bottom:14px">📊 กราฟกระแสเงินสด</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> กราฟกระแสเงินสด</div>
           <div style="display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--border);padding-bottom:8px;overflow-x:auto">
             ${flows.slice().sort((a,b)=>String(a.date || '').localeCompare(String(b.date || ''))).map(f => {
               const h = Math.max(4, Math.round(f.amount / maxAmt * 120))
@@ -173,7 +173,7 @@ export default async function CashFlowPage(container) {
         <!-- Category Breakdown -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;color:var(--success);margin-bottom:12px">💰 รายรับตามประเภท</div>
+            <div class="dash-h" style="font-weight:700;color:var(--success);margin-bottom:12px"><span class="fx-chip fx-chip-sm">💰</span> รายรับตามประเภท</div>
             ${Object.entries(CATEGORIES.income).map(([k, v]) => {
               const total = flows.filter(f => f.type === 'income' && f.cat === k).reduce((a, f) => a + f.amount, 0)
               if (!total) return ''
@@ -189,7 +189,7 @@ export default async function CashFlowPage(container) {
             }).join('')}
           </div>
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;color:var(--danger);margin-bottom:12px">💸 รายจ่ายตามประเภท</div>
+            <div class="dash-h" style="font-weight:700;color:var(--danger);margin-bottom:12px"><span class="fx-chip fx-chip-sm">💸</span> รายจ่ายตามประเภท</div>
             ${Object.entries(CATEGORIES.expense).map(([k, v]) => {
               const total = flows.filter(f => f.type === 'expense' && f.cat === k).reduce((a, f) => a + f.amount, 0)
               if (!total) return ''

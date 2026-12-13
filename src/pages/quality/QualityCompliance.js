@@ -205,12 +205,12 @@ export default async function QualityCompliancePage(container) {
     return `
       <div style="display:flex;flex-direction:column;gap:16px">
         <div>
-          <div style="font-weight:700;margin-bottom:10px">⚠️ ข้อบกพร่องค้าง (${open.length})</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อบกพร่องค้าง (${open.length})</div>
           ${open.length ? open.map(f => findingCard(f)).join('') : `<div style="color:var(--text-muted);font-size:0.85rem">🎉 ไม่มีข้อบกพร่องค้าง</div>`}
         </div>
         ${closed.length ? `
           <div>
-            <div style="font-weight:700;margin-bottom:10px;color:var(--text-muted)">✅ แก้แล้ว (${closed.length})</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:10px;color:var(--text-muted)"><span class="fx-chip fx-chip-sm">✅</span> แก้แล้ว (${closed.length})</div>
             ${closed.map(f => findingCard(f, true)).join('')}
           </div>
         ` : ''}
@@ -286,7 +286,7 @@ export default async function QualityCompliancePage(container) {
             ${dr('⭐','คะแนน',audit.score != null ? audit.score + '%' : 'กำลังตรวจ')}
           </div>
           <div>
-            <div style="font-weight:700;margin-bottom:10px">⚠️ ข้อบกพร่อง (${audit.findings.length})</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อบกพร่อง (${audit.findings.length})</div>
             ${audit.findings.length ? audit.findings.map(f => {
               const lv = FINDING_LEVELS[f.level]
               return `<div style="padding:10px;border-left:3px solid var(--${lv?.badge});background:var(--surface-2);margin-bottom:8px;border-radius:0 var(--radius-md) var(--radius-md) 0">

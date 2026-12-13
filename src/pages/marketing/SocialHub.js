@@ -187,7 +187,7 @@ export default async function SocialHubPage(container) {
       <div style="display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start">
         <!-- Editor -->
         <div class="card" style="padding:20px">
-          <div style="font-weight:700;margin-bottom:12px">✍️ เขียน Post</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">✍️</span> เขียน Post</div>
           <div class="input-group">
             <textarea class="input" id="post-content" rows="8" placeholder="เขียนเนื้อหา Post ของคุณที่นี่..." style="font-size:0.9rem;line-height:1.6;resize:vertical" oninput="if(window._updateCC)window._updateCC()"></textarea>
           </div>
@@ -237,7 +237,7 @@ export default async function SocialHubPage(container) {
         <!-- Preview -->
         <div>
           <div class="card" style="padding:16px;margin-bottom:12px">
-            <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">👁 Preview</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">👁</span> Preview</div>
             <div style="background:var(--surface-2);border-radius:var(--radius-md);padding:12px;min-height:80px">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
                 <div style="width:32px;height:32px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:white;font-size:0.85rem;font-weight:700">L</div>
@@ -252,7 +252,7 @@ export default async function SocialHubPage(container) {
 
           <!-- Quick templates -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.82rem;margin-bottom:8px">⚡ เทมเพลตด่วน</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:8px"><span class="fx-chip fx-chip-sm">⚡</span> เทมเพลตด่วน</div>
             ${CONTENT_TEMPLATES.slice(0, 3).map(t => `
               <div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.78rem">${esc(t.name)}</span>
@@ -292,7 +292,7 @@ export default async function SocialHubPage(container) {
       <div style="display:flex;flex-direction:column;gap:16px">
         <!-- Platform breakdown -->
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:14px">📊 ประสิทธิภาพแต่ละ Platform</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> ประสิทธิภาพแต่ละ Platform</div>
           <div style="display:flex;flex-direction:column;gap:10px">
             ${Object.entries(byPlatform).map(([pl, s]) => {
               const plInfo = PLATFORMS[pl]
@@ -310,7 +310,7 @@ export default async function SocialHubPage(container) {
 
         <!-- Top posts -->
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;margin-bottom:12px">🏆 โพสต์ยอดนิยม</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🏆</span> โพสต์ยอดนิยม</div>
           ${[...pub].sort((a,b) => b.reach - a.reach).slice(0,3).map((p, i) => `
             <div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
               <div style="font-size:1.3rem">${['🥇','🥈','🥉'][i]}</div>

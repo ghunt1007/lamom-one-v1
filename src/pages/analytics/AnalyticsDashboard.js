@@ -234,7 +234,7 @@ export default async function AnalyticsDashboard(container) {
       <div style="display:flex;flex-direction:column;gap:16px">
         <!-- Sales chart -->
         <div class="card" style="padding:20px">
-          <div style="font-weight:700;margin-bottom:16px">💰 รายได้รายเดือน ${YEAR}</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:16px"><span class="fx-chip fx-chip-sm">💰</span> รายได้รายเดือน ${YEAR}</div>
           <div style="display:flex;align-items:flex-end;gap:4px;height:180px;border-bottom:1px solid var(--border);padding-bottom:8px">
             ${MONTHLY_DATA.map(d => {
               const h = Math.round(d.sales / maxSales * 160)
@@ -250,7 +250,7 @@ export default async function AnalyticsDashboard(container) {
         <!-- Brand breakdown + funnel -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
           <div class="card" style="padding:20px">
-            <div style="font-weight:700;margin-bottom:14px">🚗 ยอดขายตามยี่ห้อ</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🚗</span> ยอดขายตามยี่ห้อ</div>
             ${BRAND_DATA.length ? BRAND_DATA.map(b => {
               const pct = Math.round(b.units / maxBrandUnits * 100)
               return `<div style="margin-bottom:12px">
@@ -266,7 +266,7 @@ export default async function AnalyticsDashboard(container) {
           </div>
 
           <div class="card" style="padding:20px">
-            <div style="font-weight:700;margin-bottom:14px">🔽 Sales Funnel${FUNNEL ? ' (สถานะปัจจุบัน)' : ''}</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🔽</span> Sales Funnel${FUNNEL ? ' (สถานะปัจจุบัน)' : ''}</div>
             ${funnelSteps.map(f => {
               const pct = Math.round(f.value / maxFunnel * 100)
               return `
@@ -309,7 +309,7 @@ export default async function AnalyticsDashboard(container) {
         </div>
 
         <div class="card" style="padding:20px">
-          <div style="font-weight:700;margin-bottom:16px">📊 Historical + Forecast</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:16px"><span class="fx-chip fx-chip-sm">📊</span> Historical + Forecast</div>
           <div style="display:flex;align-items:flex-end;gap:3px;height:180px;border-bottom:1px solid var(--border);padding-bottom:8px">
             ${allData.map(d => {
               const h = Math.round(d.sales / maxSales * 160)

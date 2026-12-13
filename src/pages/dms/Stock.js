@@ -371,7 +371,7 @@ export default async function StockPage(container) {
             ${dRow('📍','ที่ตั้ง', escHtml(v.location||'-'))}
             ${v.mileage ? dRow('🛣','เลขไมล์',`${v.mileage.toLocaleString()} km`) : ''}
           </div>
-          <div style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:2px 0;border-bottom:1px solid var(--border-subtle);padding-bottom:3px">📅 ไทม์ไลน์รถ</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:2px 0;border-bottom:1px solid var(--border-subtle);padding-bottom:3px"><span class="fx-chip fx-chip-sm">📅</span> ไทม์ไลน์รถ</div>
           <div class="grid-2" style="gap:8px">
             ${dRow('📝','สั่งซื้อ', v.orderDate ? formatDate(v.orderDate) : '-')}
             ${dRow('💳','ตัดฟอร์แพลน', v.floorPlanCutDate ? formatDate(v.floorPlanCutDate) : '-')}
@@ -621,7 +621,7 @@ export default async function StockPage(container) {
             <div class="input-group"><label class="input-label">วันที่รับรถ</label><input class="input" type="date" id="vf-arrived" value="${existing?.arrivedAt||todayBangkok()}"></div>
             <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="vf-mileage" value="${__escA(existing?.mileage||0)}"></div>
           </div>
-          <div style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:6px 0 2px;border-bottom:1px solid var(--border-subtle);padding-bottom:3px">📅 ไทม์ไลน์รถ (ไม่บังคับ)</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:6px 0 2px;border-bottom:1px solid var(--border-subtle);padding-bottom:3px"><span class="fx-chip fx-chip-sm">📅</span> ไทม์ไลน์รถ (ไม่บังคับ)</div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">วันที่สั่งซื้อ</label><input class="input" type="date" id="vf-order" value="${__escA(existing?.orderDate||'')}"></div>
             <div class="input-group"><label class="input-label">วันที่ตัดฟอร์แพลน</label><input class="input" type="date" id="vf-floorplan" value="${__escA(existing?.floorPlanCutDate||'')}"></div>

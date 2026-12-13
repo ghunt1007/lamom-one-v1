@@ -122,7 +122,7 @@ function buildModal(raw) {
     '</div>' +
     (v.ncap ? '<div style="background:var(--surface-2);border-left:4px solid var(--success);padding:8px 12px;border-radius:6px;margin-bottom:8px;font-size:0.74rem"><strong style="color:var(--success)">🏆 ผลทดสอบความปลอดภัย (NCAP):</strong> ' + v.ncap + '</div>' : '') +
     (v.ecoSticker ? '<div style="background:var(--surface-2);border-left:4px solid var(--warning);padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:0.74rem"><strong style="color:var(--warning)">🌱 ECO Sticker:</strong> ' + v.ecoSticker + '</div>' : '') +
-    '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">⚙️ สเปคเครื่องยนต์/ระบบขับเคลื่อน</div>' +
+    '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">⚙️</span> สเปคเครื่องยนต์/ระบบขับเคลื่อน</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-bottom:12px;background:var(--surface-2);border-radius:8px;overflow:hidden">' +
       '<tbody>' +
       specRow('เครื่องยนต์', v.engine) +
@@ -135,7 +135,7 @@ function buildModal(raw) {
       specRow('CO₂ (g/km)', v.co2 === 0 ? '0 (BEV)' : v.co2) +
       '</tbody>' +
     '</table>' +
-    '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">📐 ขนาดตัวรถ</div>' +
+    '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">📐</span> ขนาดตัวรถ</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-bottom:12px;background:var(--surface-2);border-radius:8px;overflow:hidden">' +
       '<tbody>' +
       specRow('ความยาว × กว้าง × สูง', v.length + ' × ' + v.width + ' × ' + v.height + ' mm') +
@@ -148,18 +148,18 @@ function buildModal(raw) {
       specRow('ลากจูงสูงสุด', v.towCapacity ? v.towCapacity.toLocaleString() + ' kg' : '') +
       '</tbody>' +
     '</table>' +
-    '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">🛡 ระบบความปลอดภัย</div>' +
+    '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">🛡</span> ระบบความปลอดภัย</div>' +
     '<div style="background:var(--surface-2);padding:10px;border-radius:8px;margin-bottom:12px">' + safetyRows(v.safety) + '</div>' +
-    '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">🔧 เทคโนโลยี / อุปกรณ์</div>' +
+    '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">🔧</span> เทคโนโลยี / อุปกรณ์</div>' +
     '<div style="background:var(--surface-2);padding:10px;border-radius:8px;margin-bottom:12px">' + techRows(v.tech) + '</div>' +
     (v.adas && v.adas.length
-      ? '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">🤖 ระบบขับขี่อัจฉริยะ (ADAS)</div>' +
+      ? '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">🤖</span> ระบบขับขี่อัจฉริยะ (ADAS)</div>' +
         '<div style="background:var(--surface-2);padding:10px;border-radius:8px;margin-bottom:12px">' + bulletRows(v.adas, '🤖') + '</div>'
       : '') +
-    '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">🎨 สีภายนอก</div>' +
+    '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">🎨</span> สีภายนอก</div>' +
     '<div style="margin-bottom:12px">' + colorDots(v.colors) + '</div>' +
     (v.interiorColors && v.interiorColors.length
-      ? '<div style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)">🪑 สีภายใน</div>' +
+      ? '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">🪑</span> สีภายใน</div>' +
         '<div style="margin-bottom:12px">' + colorDots(v.interiorColors) + '</div>'
       : '') +
     ((v.strengths && v.strengths.length) || (v.weaknesses && v.weaknesses.length)

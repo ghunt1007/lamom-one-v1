@@ -163,7 +163,7 @@ export default async function V8MigrationPage(container) {
     return `
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="card" style="padding:20px">
-          <div style="font-weight:700;margin-bottom:14px">🔍 ตรวจสอบข้อมูลก่อนนำเข้า</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🔍</span> ตรวจสอบข้อมูลก่อนนำเข้า</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px">
             <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md);text-align:center">
               <div style="font-size:1.6rem;font-weight:700;color:var(--primary)">${selected.length}</div>
@@ -187,7 +187,7 @@ export default async function V8MigrationPage(container) {
         </div>
 
         <div class="card" style="padding:16px;background:var(--warning-dim);border:1px solid var(--warning)">
-          <div style="font-weight:700;color:var(--warning);margin-bottom:6px">⚠️ ข้อควรระวัง</div>
+          <div class="dash-h" style="font-weight:700;color:var(--warning);margin-bottom:6px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อควรระวัง</div>
           <ul style="font-size:0.83rem;color:var(--text);padding-left:20px;margin:0;line-height:1.8">
             <li>โหมดนี้คือ "เพิ่มข้อมูลใหม่" (append) เท่านั้น — จะสร้างเอกสารใหม่ ไม่แก้ไข/ลบข้อมูลเดิม</li>
             <li>ชื่อ field ในไฟล์จะถูกเขียนลง Firestore ตรงตามที่มีในไฟล์ — ถ้าชื่อ field ไม่ตรงกับที่ V1 ใช้ ต้องแปลงในไฟล์ก่อนอัปโหลด</li>

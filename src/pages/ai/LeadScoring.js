@@ -83,7 +83,7 @@ export default async function LeadScoringPage(container) {
         </div>
 
         ${leadConv ? `<div class="card" id="ls-conv" style="padding:12px 14px;margin-bottom:14px">
-          <div style="font-weight:800;margin-bottom:6px">📈 ช่องทางไหนปิดได้จริง <small style="font-weight:500;color:var(--text-muted)">ลูกค้าที่เข้ามา 1–12 เดือนก่อน · ร้านเฉลี่ย ${Math.round(leadConv.overall * 100)}% · ใช้ปรับคะแนนให้แล้ว</small></div>
+          <div class="dash-h" style="font-weight:800;margin-bottom:6px"><span class="fx-chip fx-chip-sm">📈</span> ช่องทางไหนปิดได้จริง <small style="font-weight:500;color:var(--text-muted)">ลูกค้าที่เข้ามา 1–12 เดือนก่อน · ร้านเฉลี่ย ${Math.round(leadConv.overall * 100)}% · ใช้ปรับคะแนนให้แล้ว</small></div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">${[...leadConv.bySource.values()].sort((a, b) => b.rate - a.rate).slice(0, 12).map(r => `<div style="padding:6px 10px;border-radius:10px;background:var(--surface-2);min-width:0"><div style="font-size:0.72rem;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(r.label)}">${escHtml(r.label)}</div><div style="font-weight:800;color:var(--${r.rate >= leadConv.overall ? 'success' : 'warning'})">${Math.round(r.rate * 100)}% <small style="font-weight:500;color:var(--text-muted)">${r.won}/${r.n} ราย</small></div></div>`).join('')}</div>
         </div>` : ''}
         ${!sorted.length ? `<div class="empty-state" style="padding:48px"><div class="empty-icon">🧲</div><div class="empty-title">ยังไม่มี Lead ในระบบ</div><div class="empty-desc">Lead ใหม่จากหน้าลูกค้าจะขึ้นที่นี่อัตโนมัติ</div></div>` : ''}

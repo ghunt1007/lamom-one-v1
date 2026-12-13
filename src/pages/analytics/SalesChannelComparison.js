@@ -99,7 +99,7 @@ export default async function SalesChannelComparisonPage(container) {
         </div>
 
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.88rem;margin-bottom:12px">📊 เปรียบเทียบรายละเอียด</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> เปรียบเทียบรายละเอียด</div>
           <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.8rem">
             <thead><tr>
               <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">ตัวชี้วัด</th>
@@ -120,7 +120,7 @@ export default async function SalesChannelComparisonPage(container) {
         </div>
 
         <div class="card mt-4" style="padding:16px">
-          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">🧪 จำลองแผนการขาย (What-if)</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🧪</span> จำลองแผนการขาย (What-if)</div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:14px">ปรับสมมติฐานเพื่อดูผลลัพธ์ที่คาดการณ์ — ไม่กระทบข้อมูลจริง เป็นการคำนวณชั่วคราวเพื่อวางแผนเท่านั้น</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
             ${simPanel('showroom', showroomStats, showroomProj)}

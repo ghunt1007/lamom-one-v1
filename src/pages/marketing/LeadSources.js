@@ -77,7 +77,7 @@ export default async function LeadSourcesPage(container) {
     const { rows, total } = summarizeEntryPoints({ customers, bookings }, periodRange(period, todayBangkok()))
     if (!rows.length) return ''
     return `<div class="card" style="padding:14px;margin-bottom:16px">
-      <div style="font-weight:800;margin-bottom:4px">🔳 ลีดจากลิงก์/QR ของเรา <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">(${total.leads} ราย ในช่วงเดียวกับตารางบน)</span></div>
+      <div class="dash-h" style="font-weight:800;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🔳</span> ลีดจากลิงก์/QR ของเรา <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">(${total.leads} ราย ในช่วงเดียวกับตารางบน)</span></div>
       <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">ดูว่า QR/ลิงก์แบบไหนได้ลูกค้าจริงและปิดเป็นใบจองได้ ก่อนพิมพ์ป้ายเพิ่ม</div>
       <div class="table-wrap"><table>
         <thead><tr><th>ลิงก์/QR</th><th style="text-align:right">ลูกค้าเข้า</th><th style="text-align:right">จอง</th><th style="text-align:right">% จอง</th><th style="text-align:right">ส่งมอบ</th><th style="text-align:right">ยังคุยอยู่</th></tr></thead>

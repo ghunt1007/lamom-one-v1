@@ -115,7 +115,7 @@ export default async function SalesForecastPage(container) {
       // (v1.0.1444) ตัวเลขเงิน (รายได้/ส่วนลด) เฉพาะผู้จัดการ/เจ้าของ — เหมือน LAMI
       const money = !!(vis && (vis.unrestricted || vis.companyOnly))
       hubHtml = forecastHubHtml(forecastCards({ fc, next, bookings, customers: customersForHub, reminders, jobs, today, money }))
-        + '<div style="font-weight:700;font-size:0.92rem;margin:4px 0 10px">💡 ข้อมูลจริงที่ช่วยปิดการขาย <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">คำนวณจากประวัติร้าน ไม่มีชื่อลูกค้า</span></div>'
+        + '<div class="dash-h" style="font-weight:700;font-size:0.92rem;margin:4px 0 10px"><span class="fx-chip fx-chip-sm">💡</span> ข้อมูลจริงที่ช่วยปิดการขาย <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">คำนวณจากประวัติร้าน ไม่มีชื่อลูกค้า</span></div>'
         + forecastHubHtml(insightCards({ testDrives, bookings, customers: customersForHub, logs, jobs, today, money, discount: discountWatch }))
         + readinessHtml(dataReadiness({ customers: customersForHub, bookings, logs, testDrives, jobs, money }))
     } catch { hubHtml = '<div class="fh-why" style="margin-bottom:18px">อ่านข้อมูลไม่สำเร็จ — ลองรีเฟรชหน้าอีกครั้ง</div>' }
@@ -155,10 +155,10 @@ export default async function SalesForecastPage(container) {
         </div>
         </section>
         <style>${FH_CSS}</style>
-        <div style="font-weight:700;font-size:0.92rem;margin-bottom:10px">📌 เดือนนี้และเดือนหน้า <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">กดการ์ดเพื่อดูรายละเอียด</span></div>
+        <div class="dash-h" style="font-weight:700;font-size:0.92rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📌</span> เดือนนี้และเดือนหน้า <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">กดการ์ดเพื่อดูรายละเอียด</span></div>
         <div id="fh-cards">${hubHtml}</div>
 
-        <div style="font-weight:700;font-size:0.92rem;margin:6px 0 4px">📆 ประมาณการทั้งปี ${YEAR + 543} <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">แนวทางคร่าวๆ — เฉลี่ย 3 เดือนล่าสุดที่จบแล้ว × ฤดูกาลตลาดรถทั่วไป (ไม่ใช่ของร้าน)
+        <div class="dash-h" style="font-weight:700;font-size:0.92rem;margin:6px 0 4px"><span class="fx-chip fx-chip-sm">📆</span> ประมาณการทั้งปี ${YEAR + 543} <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">แนวทางคร่าวๆ — เฉลี่ย 3 เดือนล่าสุดที่จบแล้ว × ฤดูกาลตลาดรถทั่วไป (ไม่ใช่ของร้าน)
           ${dataSource === 'live' ? '<span style="color:var(--success);margin-left:6px">● ยอดจริงจากใบจอง</span>' : '· ยังไม่มียอดปีนี้'}</span></div>
         <div style="height:10px"></div>
 
@@ -256,7 +256,7 @@ export default async function SalesForecastPage(container) {
 
         <!-- Insight box -->
         <div class="card" style="padding:14px 16px;margin-top:14px;--tone:var(--${sc.color})">
-          <div style="font-weight:700;font-size:0.85rem;margin-bottom:8px">💡 สรุป — สถานการณ์ ${sc.label}</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:8px"><span class="fx-chip fx-chip-sm">💡</span> สรุป — สถานการณ์ ${sc.label}</div>
           <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.6">
             ${(() => {
               const vsTarget = annualTarget > 0

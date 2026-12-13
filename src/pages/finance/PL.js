@@ -105,7 +105,7 @@ export default async function PLPage(container) {
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
           <!-- Bar Chart -->
           <div class="card" style="padding:20px">
-            <div style="font-weight:700;margin-bottom:16px">📊 รายได้เทียบกำไรขั้นต้น</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:16px"><span class="fx-chip fx-chip-sm">📊</span> รายได้เทียบกำไรขั้นต้น</div>
             <div style="display:flex;align-items:flex-end;gap:${viewMode==='month'?4:12}px;height:180px;border-bottom:1px solid var(--border);padding-bottom:8px">
               ${data.map(r => {
                 const c = calc(r)
@@ -129,7 +129,7 @@ export default async function PLPage(container) {
 
           <!-- OPEX Breakdown -->
           <div class="card" style="padding:20px">
-            <div style="font-weight:700;margin-bottom:4px">💸 แยกค่าใช้จ่ายดำเนินงาน</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">💸</span> แยกค่าใช้จ่ายดำเนินงาน</div>
             <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">จากใบเบิกพนักงานที่อนุมัติแล้ว + เงินสดย่อยที่จ่ายออก (ยังไม่รวมเงินเดือน/ค่าเช่า)</div>
             <div style="font-size:0.88rem;font-weight:700;color:var(--warning);margin-bottom:12px">${formatCurrency(totals.opex)} / ปี</div>
             ${opexCats.length ? opexCats.map(o => `

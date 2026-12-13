@@ -93,7 +93,7 @@ export default async function PlateTrackingPage(container) {
           ${list.length ? list.slice(0, 200).map(card).join('') : `<div class="empty-state" style="padding:36px"><div class="empty-icon">${rows.length ? '🔍' : '🚗'}</div><div class="empty-title">${rows.length ? (view === 'pending' && !q ? 'รถทุกคันได้ป้ายขาวครบแล้ว 👍' : 'ไม่พบรายการ') : 'ยังไม่มีรถที่ส่งมอบใน 180 วัน'}</div><div class="empty-desc">${rows.length ? 'ลองเปลี่ยนตัวกรองหรือคำค้นหา' : 'เมื่อใบจองเปลี่ยนเป็น "ส่งมอบแล้ว" รถจะขึ้นที่นี่ให้ตามทะเบียนเอง'}</div></div>`}
         </div>
         ${legacy.length ? `<div class="card" style="padding:12px 14px;margin-top:16px">
-          <div style="font-weight:700;font-size:0.85rem;margin-bottom:6px">📁 รายการที่บันทึกไว้แบบเดิม (${legacy.length})</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:6px"><span class="fx-chip fx-chip-sm">📁</span> รายการที่บันทึกไว้แบบเดิม (${legacy.length})</div>
           <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">บันทึกไว้ก่อนหน้านี้ ยังไม่ได้ผูกกับใบจอง — กรอกป้ายในใบจองของลูกค้าคนนั้นด้านบนแทนได้เลย</div>
           ${legacy.map(r => `<div style="font-size:0.78rem;padding:4px 0;border-top:1px solid var(--border);overflow-wrap:anywhere">${escHtml(r.customer || '-')} · ${escHtml(r.model || '-')} · ป้ายแดง ${escHtml(r.redPlate || '-')}${r.newPlate ? ' · ทะเบียน ' + escHtml(r.newPlate) : ''} · ส่งมอบ ${formatDate(r.deliveredDate)}</div>`).join('')}
         </div>` : ''}

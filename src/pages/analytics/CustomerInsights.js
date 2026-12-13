@@ -104,7 +104,7 @@ export default async function CustomerInsightsPage(container) {
     const total = srcData.reduce((a, s) => a + s.count, 0)
     return `
       <div class="card" style="padding:14px">
-        <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">🔍 ลูกค้ามาจากช่องทางไหน</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🔍</span> ลูกค้ามาจากช่องทางไหน</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px">
           ${srcData.map(s => `
             <div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${s.color});min-width:0">

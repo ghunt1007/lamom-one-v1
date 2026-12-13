@@ -179,7 +179,7 @@ export default async function OperationsDashboardPage(container) {
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
           <!-- Sales trend -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">📈 ยอดส่งมอบรถรายเดือน <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(6 เดือนล่าสุด — จากใบจองจริง)</span></div>
+            <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📈</span> ยอดส่งมอบรถรายเดือน <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(6 เดือนล่าสุด — จากใบจองจริง)</span></div>
             <div style="display:flex;align-items:flex-end;gap:5px;height:80px;border-bottom:1px solid var(--border);margin-bottom:6px">
               ${monthKeys.map((k, i) => {
                 const s = vehiclesSoldByMonth[i]
@@ -198,7 +198,7 @@ export default async function OperationsDashboardPage(container) {
 
           <!-- Bottlenecks -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">⚠️ จุดติดขัด <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(จริง — รถค้าง&gt;60วัน / ใบจองค้าง&gt;14วัน / PO ล่าช้า)</span></div>
+            <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> จุดติดขัด <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(จริง — รถค้าง&gt;60วัน / ใบจองค้าง&gt;14วัน / PO ล่าช้า)</span></div>
             ${bottlenecks.length ? bottlenecks.map(b => `
               <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
                 <span style="font-size:0.7rem;padding:2px 6px;border-radius:3px;background:var(--${b.impact==='high'?'danger':b.impact==='medium'?'warning':'secondary'}-dim,var(--surface-2));color:var(--${b.impact==='high'?'danger':b.impact==='medium'?'warning':'text-muted'});flex-shrink:0">${b.impact.toUpperCase()}</span>
@@ -215,7 +215,7 @@ export default async function OperationsDashboardPage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
           <!-- Inventory -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.82rem;margin-bottom:10px">📦 สต็อกรถ</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📦</span> สต็อกรถ</div>
             ${healthBar('พร้อมขาย', d.inventory.available, d.inventory.totalVehicles, 'success')}
             ${healthBar('จอง', d.inventory.reserved, d.inventory.totalVehicles, 'warning')}
             ${healthBar('กำลังขนส่ง', d.inventory.inTransit, d.inventory.totalVehicles, 'primary')}
@@ -228,7 +228,7 @@ export default async function OperationsDashboardPage(container) {
 
           <!-- Service -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.82rem;margin-bottom:10px">🔧 ศูนย์บริการ</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🔧</span> ศูนย์บริการ</div>
             ${healthBar('เสร็จแล้ว', d.service.completed, d.service.totalJobs, 'success')}
             ${healthBar('กำลังซ่อม', d.service.inProgress, d.service.totalJobs, 'warning')}
             ${healthBar('รอรับ', d.service.pending, d.service.totalJobs, 'secondary')}
@@ -236,7 +236,7 @@ export default async function OperationsDashboardPage(container) {
 
           <!-- Supply -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.82rem;margin-bottom:10px">🛒 ห่วงโซ่อุปทาน</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🛒</span> ห่วงโซ่อุปทาน</div>
             <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.78rem">
               <span style="color:var(--text-muted)">ซัพพลายเออร์ที่ใช้งานอยู่</span><strong>${d.supply.activeSuppliers}</strong>
             </div>
@@ -254,7 +254,7 @@ export default async function OperationsDashboardPage(container) {
 
           <!-- Workforce -->
           <div class="card" style="padding:14px">
-            <div style="font-weight:700;font-size:0.82rem;margin-bottom:10px">👥 HR</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">👥</span> HR</div>
             ${healthBar('ลงเวลาวันนี้', d.workforce.present, d.workforce.totalStaff, 'success')}
           </div>
         </div>

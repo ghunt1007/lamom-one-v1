@@ -234,7 +234,7 @@ export default async function StockValuationPage(container) {
 
         <!-- By Brand -->
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:14px">📊 มูลค่าสต็อกตามแบรนด์</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> มูลค่าสต็อกตามแบรนด์</div>
           ${Object.entries(byBrand).map(([brand, data]) => {
             const pct = maxCost > 0 ? Math.round(data.cost / maxCost * 100) : 0
             const margin = data.listPrice - data.cost
@@ -257,7 +257,7 @@ export default async function StockValuationPage(container) {
         <!-- Age Analysis -->
         <div>
           <div class="card" style="padding:16px;margin-bottom:16px">
-            <div style="font-weight:700;font-size:0.9rem;margin-bottom:14px">⏳ อายุสต็อก (Stock Age)</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:14px"><span class="fx-chip fx-chip-sm">⏳</span> อายุสต็อก (Stock Age)</div>
             ${Object.entries(buckets).map(([label, count]) => {
               const pct = maxBucket ? Math.round(count / maxBucket * 100) : 0
               const isOld = label === '90+ วัน'
@@ -275,7 +275,7 @@ export default async function StockValuationPage(container) {
 
           <!-- By Status -->
           <div class="card" style="padding:16px">
-            <div style="font-weight:700;font-size:0.9rem;margin-bottom:12px">📋 สถานะสต็อก</div>
+            <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📋</span> สถานะสต็อก</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               ${Object.entries(STATUS_MAP).map(([k, v]) => {
                 const cnt = stock.filter(s => s.status === k).length

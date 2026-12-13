@@ -113,7 +113,7 @@ export default async function SystemHealthPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:16px">
           <div class="card" style="padding:12px 14px;border-left:3px solid var(--${firestoreOk?'success':'danger'})">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <div style="font-weight:700;font-size:0.8rem">🗄 Firestore (วัดจริง)</div>
+              <div class="dash-h" style="font-weight:700;font-size:0.8rem"><span class="fx-chip fx-chip-sm">🗄</span> Firestore (วัดจริง)</div>
               <span style="width:10px;height:10px;border-radius:50%;background:var(--${firestoreOk?'success':'danger'});display:inline-block"></span>
             </div>
             <div style="font-size:0.7rem;color:var(--text-muted)">⚡ ${firestoreLatency}ms ${firestoreLatency > 800 ? '⚠️ ช้ากว่าปกติ' : ''} · วัดตอนโหลดหน้านี้</div>

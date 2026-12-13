@@ -110,7 +110,7 @@ export default async function BackupRestorePage(container) {
         </div>
 
         <div class="card" style="padding:14px;margin-bottom:14px;border-left:3px solid var(--success)">
-          <div style="font-weight:700;margin-bottom:4px">☁️ สำรองอัตโนมัติทุกคืน 03:00 น.</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">☁️</span> สำรองอัตโนมัติทุกคืน 03:00 น.</div>
           <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.6">ระบบเก็บข้อมูลทั้งหมดไว้บนคลาวด์ให้เองทุกคืน เก็บ 30 คืนล่าสุด ไม่ต้องกดอะไร · ถ้าคืนไหนไม่สำเร็จจะแจ้งใน Telegram · ไฟล์ที่ดาวน์โหลดใช้ปุ่ม "กู้คืนจากไฟล์" ได้เลย</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn btn-secondary btn-sm" id="cloud-latest-btn" ${isRunning?'disabled':''}>⬇️ ดาวน์โหลดชุดล่าสุด</button>

@@ -176,7 +176,7 @@ export default async function WhiteLabelPage(container) {
       <div style="display:flex;flex-direction:column;gap:20px">
         <!-- Theme presets -->
         <div>
-          <div style="font-weight:700;font-size:0.88rem;margin-bottom:12px">🎨 ธีมสำเร็จรูป</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🎨</span> ธีมสำเร็จรูป</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
             ${THEMES.map(t => `
               <div class="theme-card" data-tid="${t.id}" style="
@@ -198,7 +198,7 @@ export default async function WhiteLabelPage(container) {
 
         <!-- Custom colors -->
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.88rem;margin-bottom:14px">🖌 กำหนดสีเอง</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🖌</span> กำหนดสีเอง</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
             <div class="input-group">
               <label class="input-label">Primary Color</label>
@@ -232,7 +232,7 @@ export default async function WhiteLabelPage(container) {
     ]
     return `
       <div style="display:flex;flex-direction:column;gap:14px;max-width:560px">
-        <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">📐 ตัวเลือกเลย์เอาต์</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">📐</span> ตัวเลือกเลย์เอาต์</div>
         ${layoutOpts.map(o => `
           <label style="display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer;background:var(--surface)">
             <input type="radio" name="layout-opt" value="${__escA(o.id)}" ${cfg.layoutId===o.id?'checked':''} style="width:16px;height:16px" ${dis}>
@@ -244,7 +244,7 @@ export default async function WhiteLabelPage(container) {
         `).join('')}
 
         <div class="card" style="padding:16px;margin-top:6px">
-          <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">📄 หน้าแรก (Landing Page)</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📄</span> หน้าแรก (Landing Page)</div>
           <div class="input-group">
             <label class="input-label">Default Route หลัง Login</label>
             <select class="input" id="default-route" ${dis}>
@@ -265,7 +265,7 @@ export default async function WhiteLabelPage(container) {
     return `
       <div style="max-width:560px;display:flex;flex-direction:column;gap:12px">
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">⚙️ ตั้งค่าขั้นสูง</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">⚙️</span> ตั้งค่าขั้นสูง</div>
           <div style="font-size:0.72rem;color:var(--warning);margin-bottom:12px">⚠️ ยังไม่รองรับการตั้งค่าเหล่านี้ในเวอร์ชันนี้ (ต้องแก้ไขหน้า Login/Sidebar โดยตรง) — เอาปุ่มที่ไม่ทำงานจริงออกไปก่อน เพื่อไม่ให้เข้าใจผิดว่าตั้งค่าได้</div>
           ${[
             'แสดงหน้า Login แบบ Custom',

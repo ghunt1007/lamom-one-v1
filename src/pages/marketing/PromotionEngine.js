@@ -295,7 +295,7 @@ export default async function PromotionEnginePage(container) {
         (p.budget > 0 ? row('งบประมาณ', formatCurrency(p.budget)) : '') +
         (p.note ? row('หมายเหตุ', esc(p.note)) : '') +
         '<div style="margin-top:14px;padding:12px;background:var(--surface-2);border-radius:var(--radius-sm)">' +
-          '<div style="font-weight:700;font-size:0.82rem;margin-bottom:10px">📈 ผลลัพธ์และ ROI</div>' +
+          '<div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📈</span> ผลลัพธ์และ ROI</div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
             miniKpi('💸 FOC ใช้ไป', formatCurrency(m.budgetUsed), 'warning') +
             miniKpi('🏦 งบคงเหลือ', formatCurrency(m.budgetRemaining), 'muted') +
@@ -372,7 +372,7 @@ export default async function PromotionEnginePage(container) {
       items.forEach(p => { const mk = monthKey(p.startDate); (byMonth[mk] = byMonth[mk] || []).push(p) })
       const months = Object.keys(byMonth).sort().reverse()
       return '<div class="card mb-4" style="padding:14px">' +
-        '<div style="font-weight:800;font-size:0.95rem;margin-bottom:10px;display:flex;align-items:center;gap:6px">🏷️ ' + esc(brand) + '<span class="badge badge-secondary" style="font-size:0.6rem">' + items.length + ' แคมเปญ</span></div>' +
+        '<div class="dash-h" style="font-weight:800;font-size:0.95rem;margin-bottom:10px;display:flex;align-items:center;gap:6px"><span class="fx-chip fx-chip-sm">🏷️</span> ' + esc(brand) + '<span class="badge badge-secondary" style="font-size:0.6rem">' + items.length + ' แคมเปญ</span></div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px">' +
           months.map(mk => {
             const mItems = byMonth[mk]
@@ -420,7 +420,7 @@ export default async function PromotionEnginePage(container) {
     const best = typeStats[0]
 
     return '<div class="card mb-4" style="padding:16px">' +
-        '<div style="font-weight:700;font-size:0.88rem;margin-bottom:10px">🏆 ประเภทแคมเปญที่ ROI ดีที่สุด (จากประวัติ)</div>' +
+        '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🏆</span> ประเภทแคมเปญที่ ROI ดีที่สุด (จากประวัติ)</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">' +
           typeStats.map(s => {
             const pt = PROMO_TYPES[s.type]
@@ -434,7 +434,7 @@ export default async function PromotionEnginePage(container) {
         '</div>' +
       '</div>' +
       '<div class="card mb-4" style="padding:16px">' +
-        '<div style="font-weight:700;font-size:0.88rem;margin-bottom:10px">📆 แนวโน้มงบประมาณ (3 เดือนล่าสุด)</div>' +
+        '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📆</span> แนวโน้มงบประมาณ (3 เดือนล่าสุด)</div>' +
         '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.8rem;margin-bottom:8px">' +
           '<span>💸 เฉลี่ย/เดือน <strong>' + formatCurrency(avgMonthlyBudget) + '</strong></span>' +
           '<span>' + (trend > 0 ? '📈 เพิ่มขึ้น' : trend < 0 ? '📉 ลดลง' : '➖ คงที่') + ' <strong style="color:var(--' + (trend > 0 ? 'warning' : trend < 0 ? 'success' : 'muted') + ')">' + formatCurrency(Math.abs(trend)) + '</strong></span>' +
@@ -453,7 +453,7 @@ export default async function PromotionEnginePage(container) {
         '</div>' +
       '</div>' +
       (best ? '<div class="card" style="padding:16px;background:var(--primary-dim);border:1px solid var(--primary)">' +
-        '<div style="font-weight:700;font-size:0.85rem;color:var(--primary);margin-bottom:6px">💡 คำแนะนำสำหรับเดือนถัดไป</div>' +
+        '<div class="dash-h" style="font-weight:700;font-size:0.85rem;color:var(--primary);margin-bottom:6px"><span class="fx-chip fx-chip-sm">💡</span> คำแนะนำสำหรับเดือนถัดไป</div>' +
         '<div style="font-size:0.8rem">แนะนำใช้แคมเปญประเภท <strong>' + PROMO_TYPES[best.type].icon + ' ' + PROMO_TYPES[best.type].label + '</strong> ' +
           'เพราะให้ ROI เฉลี่ยสูงสุด (' + best.avgRoi + 'x จากประวัติ ' + best.count + ' แคมเปญ) ' +
           'งบประมาณที่แนะนำประมาณ <strong>' + formatCurrency(best.avgBudget) + '</strong> ต่อแคมเปญ' +

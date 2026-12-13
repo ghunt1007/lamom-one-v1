@@ -297,7 +297,7 @@ export default async function ReportCenterPage(container) {
     const maxVal = Math.max(...data.map(d => d.ยอดขาย || 0))
     return `
       <div class="card" style="padding:16px;margin-top:12px">
-        <div style="font-weight:700;margin-bottom:12px">📊 Bar Chart — ยอดขายรายเดือน</div>
+        <div class="dash-h" style="font-weight:700;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> Bar Chart — ยอดขายรายเดือน</div>
         <div style="display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--border);padding-bottom:8px">
           ${data.map(d => {
             const h = Math.max(4, Math.round((d.ยอดขาย||0) / maxVal * 100))
