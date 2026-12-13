@@ -975,8 +975,13 @@ export default async function CustomersPage(container) {
   // ไทม์ไลน์การติดต่อ (comm_logs + customer_notes) ใหม่สุดก่อน — ใช้ทั้งหน้าไทม์ไลน์และ AI ผู้ช่วยปิดการขาย
   async function loadHistory(c) {
     let logs = [], notes = []
-    try { logs = await listDocs('comm_logs', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 30) } catch {}
-    try { notes = await listDocs('customer_notes', [], 'time', 'desc', 300) } catch {}
+    // (v1.0.2327) โหลดสองอย่างพร้อมกัน (เดิมรอทีละอัน)
+    const [lr, nr] = await Promise.allSettled([
+      listDocs('comm_logs', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 30),
+      listDocs('customer_notes', [], 'time', 'desc', 300),
+    ])
+    if (lr.status === 'fulfilled') logs = lr.value || []
+    if (nr.status === 'fulfilled') notes = nr.value || []
     notes = notes.filter(n => n.customer === fullName(c))
     return [
       ...logs.map(l => ({ ts: l.createdAt, icon: LOG_ICONS[l.type] || '📌', label: LOG_LABELS[l.type] || l.type, text: l.note || '' })),
@@ -1007,11 +1012,13 @@ export default async function CustomersPage(container) {
     const el = document.getElementById('wk-followup-panel')
     if (!el) return
     let commLogs = []
+    const vehP = listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500) // (v1.0.2327) เริ่มพร้อมประวัติติดต่อ ไม่ต้องรอกัน
+    vehP.catch(() => {})
     try { commLogs = await listDocs('comm_logs', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 30) } catch {}
     let stockAvailable = null
     let overBudget = false
     try {
-      const vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500)
+      const vehicles = await vehP
       if (c.interestedModel) {
         stockAvailable = isModelInStock(c.interestedModel, vehicles)
         const needle = c.interestedModel.toLowerCase()
