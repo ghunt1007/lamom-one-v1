@@ -12,6 +12,7 @@ import { escHtml } from '../../utils/escape.js'
 import { quotesByCustomer, quoteCardBadge, quoteStatusLine } from '../../utils/customerSalesLines.js'
 import { finCardBadge, pickFinApp } from '../../utils/finDocList.js'
 import { tradeInBadge } from '../../utils/tradeInQuote.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 
 // Kanban over the unified `customers` collection (stage-based pipeline).
 // Only lead ⇄ pp is a valid drag target here — booking/delivered require the real actions
@@ -31,6 +32,7 @@ export default async function PipelinePage(container) {
   let dragging = null
   // (v1.0.1944) ใบเสนอราคาล่าสุดของแต่ละคน → ป้ายบนการ์ด (ส่งแล้ว N วัน / หมดอายุ / ตกลงรอจอง)
   let quotesOf = () => []
+  let quoteRows = [] // (v1.0.2203) ใบเสนอทั้งหมด → คิวโทรรู้ว่าลูกค้าอยู่ขั้นไหน
   let finApps = [] // (v1.0.2116) ใบยื่นไฟแนนซ์ → ป้ายบนการ์ด
   let tradeIns = [] // (v1.0.2129) รถเทิร์น → ป้ายบนการ์ด
   let nextFu = new Map() // (v1.0.2011) customerId → นัดติดตามที่ใกล้สุด { dueDate, time }
@@ -86,6 +88,7 @@ export default async function PipelinePage(container) {
               <span class="badge badge-${stage.color}">${cards.length}</span>
             </div>
             <div style="font-size:0.72rem;color:var(--text-muted)">${formatCurrency(stageValue)}${!stage.droppable ? ' · อ่านอย่างเดียว' : ''}</div>
+            ${(n => n >= 2 ? `<button type="button" class="btn btn-secondary btn-xs pl-callq" data-stage="${stage.key}" style="width:100%;margin-top:6px">📞 โทรไล่ทีละคน · ${n}</button>` : '')(['lead', 'pp'].includes(stage.key) ? buildCallQueue(cards.map(c => ({ cid: c.id })), cards).length : 0)}
           </div>
           <!-- Cards Drop Zone -->
           <div class="pipeline-drop" data-stage="${stage.key}" data-droppable="${stage.droppable}" style="
@@ -111,6 +114,15 @@ export default async function PipelinePage(container) {
 
     bindDragDrop()
     bindCardEvents()
+    // (v1.0.2203) 📞 โทรไล่ทีละคนในคอลัมน์ Lead/Prospect — ลำดับเดียวกับบนบอร์ด (โอกาสปิดสูงสุดก่อน)
+    board.querySelectorAll('.pl-callq').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation()
+      const ids = [...board.querySelectorAll(`.pipeline-drop[data-stage="${b.dataset.stage}"] .pipeline-card`)].map(el => ({ cid: el.dataset.id, why: b.closest('.pipeline-col')?.querySelector('span')?.textContent || '' }))
+      openCallQueue(buildCallQueue(ids, customers), {
+        onOpen: c => navigate('/crm/customers?id=' + encodeURIComponent(c.id)),
+        ctx: { quotes: quoteRows, finApps, tradeIns },
+      })
+    }))
   }
 
   function markTab() {
@@ -340,7 +352,7 @@ export default async function PipelinePage(container) {
   }).catch(() => {})
   listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).then(rows => { // (v1.0.2011) เดิมไม่กรองบริษัท → เซลส์ (ไม่ใช่ทั้งกลุ่ม) ถูกกฎสิทธิ์ปฏิเสธ ป้ายใบเสนอไม่ขึ้น
     if (container.__routerGen !== myGen) return
-    quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
+    quoteRows = (rows || []).filter(q => q && !q.deleted); quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
   }).catch(() => {})
   listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 500).then(rows => {
     if (container.__routerGen !== myGen) return
