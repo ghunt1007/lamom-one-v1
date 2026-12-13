@@ -512,3 +512,9 @@ html[data-device="mobile"] .sw-hint { display: block; }
   .sb-seg button, .wc-views button { min-height: 40px; }
   #dash-fhub { padding: 8px 0; }
 }
+
+/* (v1.0.2334) การ์ดงานที่ต้องทำ: ชื่องานก่อน ป้ายตามหลัง · ปุ่มลงแถวล่างเมื่อจอแคบ (เดิมป้ายเรียงตั้งเบียดปุ่ม) */
+.tk-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.tk-main { flex: 1 1 240px; min-width: 0; }
+.tk-acts { display: flex; gap: 4px; flex-shrink: 0; margin-left: auto; align-items: center; }
+@media (max-width: 640px) { .tk-acts { width: 100%; justify-content: flex-end; } .tk-acts .btn-ghost { min-width: 40px; min-height: 40px; } }

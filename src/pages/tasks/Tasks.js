@@ -1,4 +1,5 @@
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { attachSwipe } from '../../utils/swipeActions.js'
 import { showToast, getState, setState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
@@ -121,6 +122,8 @@ export default async function TasksPage(container) {
     }
 
     wrap.innerHTML = filtered.map(t => taskCard(t)).join('')
+    // (v1.0.2334) มือถือ: ปัดการ์ดไปขวา = ปุ่มขั้นต่อไป (▶ เริ่ม / ✅ เสร็จ)
+    attachSwipe(wrap, '.task-card', { right: { btn: '.task-status-btn' } })
 
     document.querySelectorAll('.task-card').forEach(card => {
       card.addEventListener('click', e => {
@@ -167,29 +170,29 @@ export default async function TasksPage(container) {
     const wasRouted = t.originDept && t.originDept !== t.department
     const nextLabel = { todo:'▶ เริ่ม', inprogress:'✅ เสร็จ' }[t.status]
     return `
-      <div class="card task-card" data-id="${t.id}" style="padding:14px;cursor:pointer;margin-bottom:10px;border-left:3px solid var(--${pr.badge});${isDone?'opacity:0.6':''}">
-        <div style="display:flex;align-items:flex-start;gap:10px">
-          <div style="flex:1">
-            <div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;flex-wrap:wrap">
-              <span class="badge badge-secondary" style="font-size:0.68rem">${dept.icon} ${dept.label}</span>
+      <div class="card task-card" data-id="${t.id}" style="padding:14px;cursor:pointer;margin-bottom:10px;${isDone?'opacity:0.6':''}">
+        <div class="tk-row">
+          <div class="tk-main">
+            <div style="font-weight:700;${isDone?'text-decoration:line-through;color:var(--text-muted)':''}">${escHtml(t.title)}</div>
+            ${t.desc ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">${escHtml(t.desc)}</div>` : ''}
+            <div style="display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap">
+              ${isOverdue ? `<span class="badge badge-danger" style="font-size:0.68rem">⏰ เกินกำหนด</span>` : ''}
               <span class="badge badge-${pr.badge}" style="font-size:0.68rem">${pr.label}</span>
               <span class="badge badge-${st.badge}" style="font-size:0.68rem">${st.label}</span>
-              ${isOverdue ? `<span class="badge badge-danger" style="font-size:0.68rem">⏰ เกินกำหนด</span>` : ''}
+              <span class="badge badge-secondary" style="font-size:0.68rem">${dept.icon} ${dept.label}</span>
               ${wasRouted ? `<span class="badge badge-accent" style="font-size:0.68rem">🔀 ส่งต่อจาก ${DEPARTMENTS[t.originDept]?.icon || ''} ${DEPARTMENTS[t.originDept]?.label || t.originDept}</span>` : ''}
             </div>
-            <div style="font-weight:600;${isDone?'text-decoration:line-through;color:var(--text-muted)':''}">${escHtml(t.title)}</div>
-            ${t.desc ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">${escHtml(t.desc)}</div>` : ''}
-            <div style="display:flex;gap:12px;margin-top:6px;font-size:0.75rem;color:var(--text-muted)">
-              ${t.dueDate ? `<span>📅 ${formatDate(t.dueDate)}</span>` : ''}
+            <div style="display:flex;gap:12px;margin-top:6px;font-size:0.75rem;color:var(--text-muted);flex-wrap:wrap">
+              ${t.dueDate ? `<span>📅 กำหนด ${formatDate(t.dueDate)}</span>` : ''}
               ${t.assignedTo ? `<span>👤 ${escHtml(t.assignedTo)}</span>` : ''}
-              <span>${timeAgo(t.createdAt)}</span>
+              <span>สร้าง ${timeAgo(t.createdAt)}</span>
             </div>
           </div>
-          <div style="display:flex;gap:3px;flex-shrink:0">
+          <div class="tk-acts">
             ${nextLabel && !isDone ? `<button class="btn btn-primary btn-sm task-status-btn" data-id="${t.id}">${nextLabel}</button>` : ''}
-            ${!isDone ? `<button class="btn btn-ghost btn-sm task-route" data-id="${t.id}" title="ส่งต่อแผนกอื่น">🔀</button>` : ''}
-            <button class="btn btn-ghost btn-sm task-edit" data-id="${t.id}">✏️</button>
-            <button class="btn btn-ghost btn-sm task-del" data-id="${t.id}" style="color:var(--danger)">🗑</button>
+            ${!isDone ? `<button class="btn btn-ghost btn-sm task-route" data-id="${t.id}" title="ส่งต่อแผนกอื่น" aria-label="ส่งต่อแผนกอื่น">🔀</button>` : ''}
+            <button class="btn btn-ghost btn-sm task-edit" data-id="${t.id}" title="แก้ไข" aria-label="แก้ไขงาน">✏️</button>
+            <button class="btn btn-ghost btn-sm task-del" data-id="${t.id}" style="color:var(--danger)" title="ลบ" aria-label="ลบงาน">🗑</button>
           </div>
         </div>
       </div>`
