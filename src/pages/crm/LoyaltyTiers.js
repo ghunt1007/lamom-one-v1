@@ -123,7 +123,7 @@ export default async function LoyaltyTiersPage(container) {
                 const ptsToNext = nextTier ? (nextTier.minPts - m.pts).toLocaleString() : '—'
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.78rem">
                   <td style="padding:9px 12px;font-weight:700">${escHtml(m.name)}</td>
-                  <td style="text-align:center"><span style="font-size:0.8rem">${tier.icon}</span> <span style="font-size:0.72rem;font-weight:700;color:${tier.color}">${escHtml(tier.name)}</span></td>
+                  <td style="text-align:center"><span style="font-size:0.8rem">${tier.icon}</span> <span style="font-size:0.72rem;font-weight:700;color:color-mix(in srgb, ${tier.color} 62%, var(--text))">${escHtml(tier.name)}</span></td>
                   <td style="text-align:right;font-weight:700" data-l="คะแนน">${m.pts.toLocaleString()}</td>
                   <td class="lt-prog" style="min-width:180px;padding:0 12px">
                     <div style="height:6px;background:var(--surface-2);border-radius:3px;margin-bottom:3px">

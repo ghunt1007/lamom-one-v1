@@ -20,7 +20,7 @@ import { renderKeepFocus } from '../../utils/keepFocus.js'
 const CATALOG_MANAGE_ROLES = ['owner', 'admin']
 
 const FUEL_LABELS = { Petrol:'เบนซิน', Diesel:'ดีเซล', Hybrid:'ไฮบริด', 'PHEV':'PHEV', BEV:'ไฟฟ้า 100%' }
-const FUEL_COLORS = { Petrol:'var(--text-muted)', Diesel:'var(--warning)', Hybrid:'var(--success)', PHEV:'var(--primary)', BEV:'#00b4d8' }
+const FUEL_COLORS = { Petrol:'var(--text-muted)', Diesel:'var(--warning)', Hybrid:'var(--success)', PHEV:'var(--primary)', BEV:'var(--accent)' }
 const TYPE_ICONS = { sedan:'🚗', suv:'🚙', pickup:'🛻', mpv:'🚌', hatchback:'🚗', roadster:'🏎' }
 
 function fuelBadge(fuel) {
@@ -45,7 +45,7 @@ function carCard(raw) {
   const v = escVeh(raw)
   const icon = TYPE_ICONS[v.bodyType] || '🚗'
   const rangeHtml = v.fuel === 'BEV' || v.fuel === 'PHEV'
-    ? '<div style="font-size:0.64rem;color:#00b4d8">⚡ ' + (v.range > 0 ? v.range + ' km' : 'PHEV ' + v.battery) + '</div>'
+    ? '<div style="font-size:0.64rem;color:color-mix(in srgb, #00b4d8 62%, var(--text))">⚡ ' + (v.range > 0 ? v.range + ' km' : 'PHEV ' + v.battery) + '</div>'
     : '<div style="font-size:0.64rem;color:var(--success)">⛽ ' + (v.fuelEconomy || '-') + '</div>'
   return '<div class="card vehicle-card" data-id="' + v.id + '" style="padding:14px;cursor:pointer;transition:transform .15s;margin-bottom:0">' +
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">' +
@@ -235,7 +235,7 @@ async function aiVerifyVehicle(v) {
 
 function verifiedBadge(v) {
   if (!v._verifiedBy) return ''
-  const c = v._verifiedBy === 'AI' ? '#00b4d8' : 'var(--success)'
+  const c = v._verifiedBy === 'AI' ? 'var(--accent)' : 'var(--success)'
   const icon = v._verifiedBy === 'AI' ? '🤖' : '✅'
   return '<span style="font-size:0.55rem;padding:1px 6px;border-radius:8px;background:' + c + '22;color:' + c + ';font-weight:700;border:1px solid ' + c + '55">' + icon + ' verified</span>'
 }
@@ -301,7 +301,7 @@ export default async function VehicleDatabasePage(container) {
   function statCard(l, v, c) {
     return '<div class="card" style="padding:12px 14px">' +
       '<div style="font-size:0.68rem;color:var(--text-muted)">' + l + '</div>' +
-      '<div style="font-size:1.1rem;font-weight:900;color:' + c + ';margin-top:2px">' + v + '</div>' +
+      '<div style="font-size:1.1rem;font-weight:900;color:color-mix(in srgb, ' + c + ' 62%, var(--text));margin-top:2px">' + v + '</div>' +
     '</div>'
   }
 
@@ -339,7 +339,7 @@ export default async function VehicleDatabasePage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
           ${statCard('🚗 รุ่นทั้งหมด', WV.length + ' รุ่น', 'var(--primary)')}
           ${statCard('🏭 ยี่ห้อ', brandCount + ' ยี่ห้อ', 'var(--warning)')}
-          ${statCard('⚡ รถไฟฟ้า (BEV)', evCount + ' รุ่น', '#00b4d8')}
+          ${statCard('⚡ รถไฟฟ้า (BEV)', evCount + ' รุ่น', 'var(--accent)')}
           ${statCard('✅ ยืนยันข้อมูลแล้ว', WV.filter(v => v._verifiedBy).length + ' รุ่น', 'var(--success)')}
         </div>
 

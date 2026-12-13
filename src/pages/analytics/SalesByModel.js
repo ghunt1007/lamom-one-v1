@@ -182,7 +182,7 @@ export default async function SalesByModelPage(container) {
                   const ytd = modelYtd(m)
                   return `<tr style="border-bottom:1px solid var(--border);cursor:pointer" class="model-row" data-model="${escAttr(m.model)}">
                     <td style="padding:8px 14px;font-size:0.82rem">
-                      <span style="color:${m.color}">${m.icon}</span> ${escHtml(m.model)}
+                      <span style="color:color-mix(in srgb, ${m.color} 62%, var(--text))">${m.icon}</span> ${escHtml(m.model)}
                       <div style="font-size:0.67rem;color:var(--text-muted)">${escHtml(m.type)}</div>
                     </td>
                     ${MONTH_LABELS.map((_, i) => {
@@ -209,7 +209,7 @@ export default async function SalesByModelPage(container) {
               <div style="font-size:1.8rem;margin-bottom:6px">${m.icon}</div>
               <div style="font-weight:700;font-size:0.9rem">${escHtml(m.model)}</div>
               <div style="font-size:0.71rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)} · Margin ${m.margin}%</div>
-              <div style="margin-top:8px;font-size:1.2rem;font-weight:900;color:${m.color}">${units} คัน</div>
+              <div style="margin-top:8px;font-size:1.2rem;font-weight:900;color:color-mix(in srgb, ${m.color} 62%, var(--text))">${units} คัน</div>
               <div style="font-size:0.71rem;color:var(--text-muted)">${formatCurrency(m.price)}/คัน</div>
               <div style="font-size:0.75rem;color:var(--success);margin-top:3px">${formatCurrency(modelRevenue(m, periodIdx))}</div>
               <div style="font-size:0.68rem;color:var(--text-muted);margin-top:4px">YTD: ${ytd.units} คัน · ${formatCurrency(ytd.revenue)}</div>
@@ -262,7 +262,7 @@ export default async function SalesByModelPage(container) {
               <div style="flex:1;height:7px;background:var(--surface-2);border-radius:4px;overflow:hidden">
                 <div style="height:100%;width:${pct}%;background:${m.color};border-radius:4px"></div>
               </div>
-              <div style="width:40px;text-align:right;font-weight:700;color:${m.color}">${v}</div>
+              <div style="width:40px;text-align:right;font-weight:700;color:color-mix(in srgb, ${m.color} 62%, var(--text))">${v}</div>
             </div>`
           }).join('')}
         </div>
