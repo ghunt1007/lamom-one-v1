@@ -467,3 +467,11 @@ html[data-mode="light"] { --solid-mix: 100%; }
 }
 @keyframes fxSheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #lead-quick-popup { animation: none !important; } }
+
+/* ══ (v1.0.2319) มือถือ: ปุ่มที่ใช้บ่อยแต่เล็กเกิน (แท็บมุมมอง · เบอร์โทรบนการ์ดใบจอง · เป้าโทร · ชิปปฏิทิน/เตรียมส่งมอบ · ปุ่มช่วงเวลา) สูงอย่างน้อย 40px กดง่ายด้วยนิ้วโป้ง ══ */
+@media (max-width: 640px) {
+  .view-tab { min-height: 40px; }
+  #main-content a.bk-call, #main-content .md-cgoal, #main-content .wc-chip { min-height: 40px !important; display: inline-flex; align-items: center; }
+  #main-content .pd-chip { min-height: 36px; display: inline-flex !important; align-items: center; }
+  #main-content .seg-btn, #main-content .dash-seg button, #main-content [class*="period"] button { min-height: 40px; }
+}
