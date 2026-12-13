@@ -173,3 +173,13 @@
 .fx-page .kpi-grid:not(.kpi-quiet) .kpi-value { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.2rem); font-weight: 800; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); }
 .fx-page .kpi-grid.kpi-quiet { opacity: .85; }
 .fx-hero .page-header { margin-bottom: 0 !important; }
+
+/* ── (v1.0.2279) หน้าต่างป๊อปอัป (ทุกฟอร์มในแอป): กระจกเรืองแสงโทนธีม ───── */
+.modal-overlay { background: color-mix(in srgb, var(--bg) 62%, rgba(0,0,0,.35)); backdrop-filter: blur(8px) saturate(120%); -webkit-backdrop-filter: blur(8px) saturate(120%); }
+.modal { background: radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 55%), var(--surface);
+  border-color: color-mix(in srgb, var(--primary) 28%, var(--border)); box-shadow: 0 40px 90px -34px var(--primary-glow), 0 30px 80px -24px rgba(0,0,0,.6); }
+.modal-header { border-bottom-color: var(--fx-line); }
+.modal-title { font-size: 1.15rem; font-weight: 800; }
+.modal-footer { border-top-color: var(--fx-line); background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.modal-close { border-radius: 10px; }
+.modal-close:hover { background: color-mix(in srgb, var(--primary) 14%, transparent); }
