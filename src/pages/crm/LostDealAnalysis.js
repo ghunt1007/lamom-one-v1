@@ -142,7 +142,8 @@ export default async function LostDealAnalysisPage(container) {
     const topCompetitor = Object.entries(analytics.byCompetitor).sort(([,a],[,b])=>b-a)[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📉 วิเคราะห์ดีลที่เสีย</div>
@@ -153,6 +154,7 @@ export default async function LostDealAnalysisPage(container) {
             <button class="btn btn-secondary" id="ld-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div style="font-size:0.72rem;color:${dealsLive?'var(--success)':'var(--text-muted)'};margin-bottom:8px">${dealsLive?'● ข้อมูลจริง':'● ยังไม่มีดีลที่เสียจริงในระบบ'}</div>
 

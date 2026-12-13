@@ -82,7 +82,8 @@ export default async function WakeLeadsPage(container) {
     const phone = rows.filter(r => r.channel === 'phone')
     const nPick = line.filter(r => picked.has(r.c.id) && !sent.has(r.c.id)).length
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div style="min-width:0">
             <div class="page-title">😴 ปลุกลีดเก่า</div>
@@ -90,6 +91,7 @@ export default async function WakeLeadsPage(container) {
           </div>
           <div class="page-actions"><button class="btn btn-secondary" id="wk-ai" ${rows.length && !busy ? '' : 'disabled'}>✨ ให้ AI เขียนใหม่ทั้งหมด</button></div>
         </div>
+        </section>
         ${!rows.length ? `<div class="empty-state"><div class="empty-icon">🎉</div><div class="empty-title">ไม่มีลีดเงียบเกิน ${WAKE_QUIET_DAYS} วันที่ต้องทักตอนนี้</div></div>` : ''}
         ${line.length ? `<div class="card" style="padding:12px 14px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1 1 220px;min-width:0"><b>💚 ส่งทาง LINE ได้ ${line.length} คน</b><div style="font-size:0.74rem;color:var(--text-muted)">อ่าน/แก้ข้อความได้ก่อนส่ง · ส่งเป็นรายคน (ใช้โควตา LINE OA คนละ 1 ข้อความ)</div></div>

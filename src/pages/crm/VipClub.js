@@ -93,7 +93,8 @@ export default async function VipClubPage(container) {
     const totalReferrals = vips.reduce((a, v) => a + v.referrals, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👑 ลูกค้า VIP</div>
@@ -103,6 +104,7 @@ export default async function VipClubPage(container) {
             <button class="btn btn-primary" id="add-vip-btn">+ เพิ่ม VIP</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👑 สมาชิก VIP', vips.length + ' ราย', 'primary')}

@@ -73,7 +73,8 @@ export default async function CustomerMapPage(container) {
     const fastest = growable.length ? [...growable].sort((a, b) => b.growth - a.growth)[0] : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗺 แผนที่ลูกค้า</div>
@@ -83,6 +84,7 @@ export default async function CustomerMapPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers.toLocaleString() + ' ราย', 'primary')}

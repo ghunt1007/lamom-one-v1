@@ -89,7 +89,8 @@ export default async function DuplicateManagerPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👥 รวมลูกค้าซ้ำ</div>
@@ -99,6 +100,7 @@ export default async function DuplicateManagerPage(container) {
             <button class="btn btn-primary" id="scan-btn">🔍 สแกนหาซ้ำ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('👥 กลุ่มที่สงสัยซ้ำ', groups.length, groups.length > 0 ? 'warning' : 'success')}

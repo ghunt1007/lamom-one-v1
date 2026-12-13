@@ -60,7 +60,8 @@ export default async function ReferralQrPage(container) {
     const sel = selId ? REFERRERS.find(r=>r.id===selId) : null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔗 ลิงก์แนะนำเพื่อน</div>
@@ -70,6 +71,7 @@ export default async function ReferralQrPage(container) {
             <button class="btn btn-primary" id="new-ref-btn">+ สร้างลิงก์ใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('👥 ผู้แนะนำ', REFERRERS.length+' คน', 'var(--primary)')}

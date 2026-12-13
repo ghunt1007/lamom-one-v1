@@ -78,7 +78,8 @@ export default async function ComplaintsPage(container) {
     const filtered = getFiltered()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📢 ร้องเรียน</div>
@@ -89,6 +90,7 @@ export default async function ComplaintsPage(container) {
             <button class="btn btn-primary" id="new-cp-btn">➕ บันทึกเรื่องร้องเรียน</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

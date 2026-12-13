@@ -143,7 +143,8 @@ export default async function CustomerLifecyclePage(container) {
     const maxFunnelCount = Math.max(1, ...funnel.map(f => f.count))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔄 วงจรชีวิตลูกค้า</div>
@@ -153,6 +154,7 @@ export default async function CustomerLifecyclePage(container) {
             <button class="btn btn-primary" id="add-action-btn">+ Action Plan</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 ลูกค้าทั้งหมด', customers.length + ' ราย', 'primary')}

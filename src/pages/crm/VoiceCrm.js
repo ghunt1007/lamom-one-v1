@@ -66,7 +66,8 @@ export default async function VoiceCrmPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎙 พูดบันทึกลูกค้า</div>
@@ -77,6 +78,7 @@ export default async function VoiceCrmPage(container) {
             <button class="btn btn-secondary" id="import-btn">📁 นำเข้าไฟล์เสียง</button>
           </div>
         </div>
+        </section>
 
         ${recording ? `
           <div class="card" style="padding:16px;margin-bottom:14px;border:2px solid var(--danger);text-align:center">

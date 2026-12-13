@@ -80,7 +80,8 @@ export default async function ChurnPredictionPage(container) {
     const totalAtRisk = customers.filter(c => risk(c.score) !== 'low').reduce((s,c) => s + c.clv, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔮 ทำนายลูกค้าหาย</div>
@@ -90,6 +91,7 @@ export default async function ChurnPredictionPage(container) {
             <button class="btn btn-primary" id="auto-btn">🤖 Auto Retention Campaign</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🔴 เสี่ยงสูง (≥70)', highCount + ' ราย', 'var(--danger)')}

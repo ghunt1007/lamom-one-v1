@@ -124,7 +124,8 @@ export default async function CustomerLoyaltyPage(container) {
     const avgPoints = members.length ? Math.round(totalPoints / members.length) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👑 ความภักดีลูกค้า</div>
@@ -137,6 +138,7 @@ export default async function CustomerLoyaltyPage(container) {
             <button class="btn btn-primary" id="add-pts-btn">+ เพิ่มคะแนน</button>
           </div>
         </div>
+        </section>
 
         <!-- Tier KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

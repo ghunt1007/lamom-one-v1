@@ -179,7 +179,8 @@ export default async function CommandCenterPage(container) {
         <span style="font-size:0.78rem">${label}</span>
         <span style="font-size:1.2rem;font-weight:800">${n}${tr(key)}${late ? ` <span style="font-size:0.72rem;color:${dept === key ? '#fff' : 'var(--danger)'}">⚠️ ${late}</span>` : ''}</span>${spark(key || 'total', dept === key)}</button>`
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛰️ ศูนย์บัญชาการ</div>
@@ -197,6 +198,7 @@ export default async function CommandCenterPage(container) {
             <button class="btn btn-secondary btn-sm" id="cc-copy">📋 คัดลอกสรุปส่ง LINE ${dept ? 'ฝ่ายนี้' : 'ทุกฝ่าย'}</button>
           </div>
         </div>
+        </section>
 
         ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${apprOldest ? `<span style="font-size:0.72rem;color:var(--text-muted)">⏳ ค้างนานสุด ${apprOldest} วัน</span>` : ''}${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}<button class="btn btn-primary btn-sm" id="cc-appr-open" style="padding:2px 12px;font-size:0.76rem;margin-left:auto">✅ อนุมัติที่นี่</button></div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}

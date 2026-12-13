@@ -153,7 +153,8 @@ export default async function SalesIncomePage(container) {
       <div style="font-size:0.75rem;color:var(--text-muted)">${icon} ${label}</div>
       <div class="kpi-num" style="font-size:1.35rem;font-weight:800;color:var(--${color})">${value}</div>${sub ? `<div style="font-size:0.7rem;color:var(--text-muted)">${sub}</div>` : ''}</div>`
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div><div class="page-title">💰 รายได้รายเซลส์</div><div class="page-subtitle">ตัวเลขจากใบจองที่ส่งมอบใน${escHtml(monthLabel(month))}</div></div>
           <div class="page-actions">
@@ -162,6 +163,7 @@ export default async function SalesIncomePage(container) {
             <button class="btn btn-secondary btn-sm" id="si-export">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px">
           ${card('💰', 'รายได้รวม', formatCurrency(total.income), 'accent', `เดือนก่อน ${formatCurrency(prev.total.income)}`)}
           ${ifc ? `<div class="card" id="si-ifc" style="padding:14px 16px" title="${__escA(incomeForecastNote(ifc))}">

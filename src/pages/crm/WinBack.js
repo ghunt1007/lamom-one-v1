@@ -74,7 +74,8 @@ export default async function WinBackPage(container) {
     const recoveredValue = returned.reduce((a, t) => a + t.value, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💝 ดึงลูกค้ากลับ</div>
@@ -84,6 +85,7 @@ export default async function WinBackPage(container) {
             <button class="btn btn-primary" id="scan-btn">🔍 สแกนลูกค้าหาย</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🎯 เป้าหมาย', targets.length + ' ราย', 'primary')}

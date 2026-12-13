@@ -47,7 +47,8 @@ export default async function SalesProgramsPage(container) {
   const visibleTypes = TYPE_ORDER.filter(t => canSeeType(t, isManager))
 
   container.innerHTML = `
-    <div class="page-content animate-slide sp">
+    <div class="page-content animate-slide sp fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🎯 โปร ดอกเบี้ย & เงินพิเศษ</div>
@@ -58,6 +59,7 @@ export default async function SalesProgramsPage(container) {
           <button class="btn btn-primary" id="sp-add">＋ เพิ่มแคมเปญ</button>
         </div>
       </div>
+      </section>
 
       <div class="card sp-finder">
         <div class="sp-finder-h">🔎 ขายรุ่นไหน? <span>ดูว่ารถรุ่นนี้วันนี้ได้อะไรบ้าง</span></div>
