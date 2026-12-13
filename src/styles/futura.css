@@ -396,3 +396,19 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .pipeline-card .pl-name { font-weight: 800 !important; font-size: .88rem !important; }
 .pipeline-card .avatar { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tt, var(--sc, var(--primary))) 40%, transparent); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .pipeline-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important; } .pipeline-card:hover { transform: translateY(-2px); } }
+
+/* ══ (v1.0.2309) สร้างใบเสนอราคา: แถบราคาสุทธิ/ค่างวดติดหัวฟอร์ม + กล่องสรุปแบบใบเสร็จ ══ */
+.qf-live { position: sticky; top: -20px; z-index: 4; display: flex; gap: 10px; margin: -4px 0 14px; padding: 10px 14px; border-radius: 16px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--primary) 22%, var(--surface)), color-mix(in srgb, var(--accent) 14%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent); box-shadow: 0 12px 28px -18px var(--primary-glow); }
+.qf-live:empty { display: none; }
+.qf-live-i { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.qf-live-i span { font-size: .72rem; color: var(--text-2, var(--text-muted)); }
+.qf-live-i b { font-size: 1.3rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.qf-live-i + .qf-live-i { padding-left: 12px; border-left: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); }
+.qf-live-hint b { font-size: .9rem; color: var(--text-muted); font-weight: 600; }
+.qf-sum-card { background: var(--fx-glass) !important; border: 1px dashed color-mix(in srgb, var(--primary) 35%, var(--border)); border-radius: 16px !important; padding: 14px 16px !important; }
+.qf-sum-card .qf-net { margin-top: 6px; padding-top: 10px !important; border-top: 2px solid var(--fx-line); font-size: 1.05rem !important; }
+.qf-sum-card .qf-net span:last-child { font-size: 1.35rem; font-weight: 800; }
+.qf-sum-card .qf-mo b { font-size: 1rem; color: var(--primary); }
+@media (max-width: 640px) { .qf-live { top: -14px; } .qf-live-i b { font-size: 1.1rem; } }
