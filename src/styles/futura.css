@@ -412,3 +412,17 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .qf-sum-card .qf-net span:last-child { font-size: 1.35rem; font-weight: 800; }
 .qf-sum-card .qf-mo b { font-size: 1rem; color: var(--primary); }
 @media (max-width: 640px) { .qf-live { top: -14px; } .qf-live-i b { font-size: 1.1rem; } }
+
+/* ══ (v1.0.2310) รายละเอียดใบจอง: หัวเอกสารเรืองแสง (ชื่อลูกค้า · รุ่น · ราคาใหญ่) · หัวข้อมีชิป · แถวข้อมูลมีเส้นคั่นบาง ══ */
+.bk-doc-hero { gap: 14px; flex-wrap: wrap; padding: 16px 18px; border-radius: 18px; margin-bottom: 12px !important;
+  background: radial-gradient(120% 160% at 100% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%), radial-gradient(100% 140% at 0% 100%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%), var(--fx-glass);
+  border: 1px solid var(--fx-line); box-shadow: 0 16px 36px -26px var(--primary-glow); }
+.bk-doc-name { font-size: 1.3rem; font-weight: 800; color: var(--text); line-height: 1.25; overflow-wrap: anywhere; }
+.bk-doc-car { font-size: .84rem; color: var(--text-2, var(--text-muted)); margin-top: 2px; }
+.bk-doc-price { text-align: right; margin-left: auto; }
+.bk-doc-price span { display: block; font-size: .72rem; color: var(--text-muted); }
+.bk-doc-price b { font-size: 1.6rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent); }
+.bk-doc .bk-sec { display: flex; align-items: center; gap: 6px; font-size: .9rem !important; font-weight: 800 !important; color: var(--text) !important; margin: 16px 0 6px !important; }
+.bk-doc .d-row { padding: 6px 4px !important; border-bottom: 1px solid color-mix(in srgb, var(--fx-line) 60%, transparent); }
+.bk-doc .d-row > span:last-child { color: var(--text) !important; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .bk-doc-price { text-align: left; margin-left: 0; } .bk-doc-price b { font-size: 1.35rem; } }
