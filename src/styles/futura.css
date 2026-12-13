@@ -95,3 +95,17 @@
 .fx-kicker .page-title { margin: 0; }
 .fx-date { font-size: .74rem; font-weight: 600; color: var(--text-muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--fx-line); font-variant-numeric: tabular-nums; }
 @media (max-width: 360px) { .fx-stat-i { display: none; } .fx-stat { padding: 10px 8px; } .fx-stat-v { font-size: 1.45rem; } }
+
+/* ── (v1.0.2269) ภาพรวมบริษัท (Dashboard) ───────────────────────── */
+.fx-hero .dash-toolbar { margin: 16px 0 0; background: var(--fx-glass); border-color: var(--fx-line); border-radius: 16px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.fx-hero .dash-toolbar #pm-label { font-weight: 800; font-size: 1rem; }
+.fx-page .dash-hero-grid { gap: 14px; }
+.fx-page .dash-kpi { border-radius: 18px; padding: 16px 16px 10px; background: var(--fx-glass); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--border));
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.fx-page .dash-kpi::before { inset: auto -30% -55% auto; left: auto; top: auto; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 26%, transparent), transparent 70%); }
+.fx-page .dash-kpi:hover { transform: translateY(-3px); box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--c) 55%, transparent); }
+.fx-page .dash-kpi-val { font-size: clamp(1.4rem, 1rem + 1.2vw, 2.2rem); color: var(--c); text-shadow: 0 0 24px color-mix(in srgb, var(--c) 40%, transparent); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.fx-page .dash-kpi-val small { color: var(--text-muted); text-shadow: none; }
+.fx-page .dash-briefing { border-radius: 18px !important; background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--primary) 20%, transparent), transparent 60%), var(--surface) !important;
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent) !important; box-shadow: 0 16px 40px -24px var(--primary-glow); }
+@media (max-width: 640px) { .fx-page .dash-kpi { padding: 12px 12px 8px; border-radius: 14px; } .fx-page .dash-hero-grid { gap: 8px; } .fx-hero .dash-toolbar { margin-top: 12px; } }
