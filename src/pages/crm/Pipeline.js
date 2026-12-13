@@ -139,16 +139,15 @@ export default async function PipelinePage(container) {
     return `
       <div class="pipeline-card" draggable="${stage.droppable}" data-id="${c.id}"
         style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);
-               padding:10px 12px;cursor:${stage.droppable ? 'grab' : 'pointer'};transition:all 150ms;border-left:3px solid var(--${stage.color})">
+               padding:10px 12px;cursor:${stage.droppable ? 'grab' : 'pointer'};transition:border-color 150ms, box-shadow 150ms, transform 150ms">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
           <div class="avatar avatar-sm" style="background:var(--${stage.color}-dim);color:var(--${stage.color});font-size:0.75rem;flex-shrink:0">${escHtml(initials(c.firstName, c.lastName))}</div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:600;font-size:0.83rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.temperature === 'hot' ? '🔴 ' : ''}${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
+            <div class="pl-name" style="font-weight:600;font-size:0.83rem;line-height:1.35">${c.temperature === 'hot' ? '🔴 ' : ''}${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
           </div>
-          ${quiet != null && quiet >= QUIET_DAYS ? `<span class="badge badge-warning" style="font-size:0.6rem;flex-shrink:0" title="ไม่มีการติดต่อ/อัปเดต">💤 ${quiet} วัน</span>` : ''}
         </div>
         ${['lead', 'pp'].includes(c.stage) ? (b => b ? `<div style="margin-bottom:4px"><span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span></div>` : '')(quoteCardBadge(quotesOf(c), todayBangkok())) : ''}
-        ${((...bs) => { bs = bs.filter(Boolean); return bs.length ? `<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px">${bs.map(b => `<span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span>`).join('')}</div>` : '' })(finApps.length && c.stage !== 'delivered' ? finCardBadge(pickFinApp(finApps, c, { withRejected: true }), todayBangkok()) : null, tradeIns.length && c.stage !== 'delivered' ? tradeInBadge(tradeIns, c) : null)}
+        ${((...bs) => { bs = bs.filter(Boolean); return bs.length ? `<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px">${bs.map(b => `<span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span>`).join('')}</div>` : '' })(quiet != null && quiet >= QUIET_DAYS ? { color: 'warning', title: 'ไม่มีการติดต่อ/อัปเดต', text: `💤 เงียบ ${quiet} วัน` } : null, finApps.length && c.stage !== 'delivered' ? finCardBadge(pickFinApp(finApps, c, { withRejected: true }), todayBangkok()) : null, tradeIns.length && c.stage !== 'delivered' ? tradeInBadge(tradeIns, c) : null)}
         <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">${c.interestedModel ? `🚗 ${escHtml(c.interestedModel)}` : '<span style="color:var(--warning)">❔ ยังไม่รู้รุ่นที่สนใจ</span>'}</div>
         <div style="display:flex;align-items:center;justify-content:space-between">
           <span style="font-size:0.78rem;font-weight:600;color:var(--accent)">${c.budget ? '฿' + Number(c.budget).toLocaleString() : val(c) ? `<span title="ราคาตั้งรุ่นที่สนใจ (ลูกค้ายังไม่บอกงบ)" style="color:var(--text-muted);font-weight:500">≈฿${val(c).toLocaleString()}</span>` : ''}${['lead', 'pp'].includes(c.stage) && !c.isLost ? (sc => `<span title="โอกาสปิดการขาย" style="margin-left:${c.budget || val(c) ? 6 : 0}px;font-size:0.68rem;color:${sc >= 80 ? 'var(--danger)' : sc >= 60 ? 'var(--warning)' : 'var(--text-muted)'}">🎯 ${sc}%</span>`)(heuristicScore(c).score) : ''}</span>
