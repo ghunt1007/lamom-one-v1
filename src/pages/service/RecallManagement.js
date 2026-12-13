@@ -120,7 +120,7 @@ export default async function RecallManagementPage(container) {
           ${selectedRecall ? `
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                <div style="font-weight:700;font-size:0.9rem">🚗 รายการรถใน ${escHtml(selectedRecall.id)}</div>
+                <div class="dash-h" style="font-weight:700;font-size:0.9rem"><span class="fx-chip fx-chip-sm">🚗</span> รายการรถใน ${escHtml(selectedRecall.id)}</div>
                 <button class="btn btn-xs btn-primary" id="add-recall-veh-btn">➕ เพิ่มรถ</button>
               </div>
               <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">${escHtml(selectedRecall.fixDescription)}</div>

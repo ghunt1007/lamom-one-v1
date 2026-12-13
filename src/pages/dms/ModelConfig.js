@@ -58,7 +58,7 @@ export default async function ModelConfigPage(container) {
     const optsHtml = m.options.map(o=>'<div style="display:flex;align-items:center;gap:6px;font-size:0.74rem;padding:5px 0;border-bottom:1px solid var(--border-subtle)"><span>⚙️</span><span>' + escHtml(o) + '</span></div>').join('')
 
     return '<div class="card" style="padding:16px">' +
-      '<div style="font-weight:700;font-size:0.88rem;margin-bottom:12px">🚗 ' + escHtml(m.brand) + ' ' + escHtml(m.model) + '</div>' +
+      '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">🚗</span> ' + escHtml(m.brand) + ' ' + escHtml(m.model) + '</div>' +
       '<div style="font-size:0.76rem;font-weight:700;margin-bottom:8px;color:var(--text-muted)">VARIANTS</div>' +
       variantsHtml +
       '<div style="font-size:0.76rem;font-weight:700;margin:12px 0 8px;color:var(--text-muted)">OPTIONS</div>' +

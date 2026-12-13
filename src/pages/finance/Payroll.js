@@ -174,7 +174,7 @@ export default async function PayrollPage(container) {
 
         <!-- Summary Breakdown -->
         <div class="card" style="padding:20px;margin-bottom:16px">
-          <div style="font-weight:700;margin-bottom:14px">📊 สรุปค่าใช้จ่ายพนักงาน</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> สรุปค่าใช้จ่ายพนักงาน</div>
           <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;text-align:center">
             ${summaryBox('เงินเดือนฐาน', totals.base, 'primary')}
             ${summaryBox('OT', totals.ot, 'accent')}

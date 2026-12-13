@@ -147,7 +147,7 @@ export default async function InternalMemoPage(container) {
             return `<div class="card" style="padding:14px;border-left:3px solid var(--primary)">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.88rem">📄 ${escHtml(m.subject)} <span style="font-size:0.62rem;color:var(--text-muted);font-weight:400">· ${scopeLabel}</span></div>
+                  <div class="dash-h" style="font-weight:700;font-size:0.88rem"><span class="fx-chip fx-chip-sm">📄</span> ${escHtml(m.subject)} <span style="font-size:0.62rem;color:var(--text-muted);font-weight:400">· ${scopeLabel}</span></div>
                   <div style="font-size:0.7rem;color:var(--text-muted)">เลขที่ ${escHtml(m.memoNo)} · เรียน ${escHtml(m.to || '-')} · ✍️ ${escHtml(m.from || m.author)} · ${timeAgo(m.time)}</div>
                 </div>
               </div>

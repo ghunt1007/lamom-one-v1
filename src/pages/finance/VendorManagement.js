@@ -233,7 +233,7 @@ export default async function VendorManagementPage(container) {
 
   function renderDetail(v) {
     return `<div class="card" style="padding:16px">
-      <div style="font-weight:700;font-size:0.9rem;margin-bottom:14px">🏭 ${escHtml(v.name)}</div>
+      <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🏭</span> ${escHtml(v.name)}</div>
       <table style="width:100%;font-size:0.76rem;border-collapse:collapse">
         ${[
           ['📂 หมวดหมู่', v.category],

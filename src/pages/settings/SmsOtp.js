@@ -96,7 +96,7 @@ export default async function SmsOtpPage(container) {
             <div class="card" style="padding:14px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <div>
-                  <div style="font-weight:700;font-size:0.88rem">🔐 เปิดใช้ 2FA (SMS OTP)</div>
+                  <div class="dash-h" style="font-weight:700;font-size:0.88rem"><span class="fx-chip fx-chip-sm">🔐</span> เปิดใช้ 2FA (SMS OTP)</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">ผู้ใช้ทุกคนต้องยืนยัน OTP ตามเงื่อนไขด้านล่าง</div>
                 </div>
                 <label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer">

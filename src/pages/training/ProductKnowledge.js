@@ -68,7 +68,7 @@ export default async function ProductKnowledgePage(container) {
 
     const competitors = p.competitors.map(c=>{
       return '<div style="background:var(--surface-2);border-radius:6px;padding:8px;margin-bottom:6px;font-size:0.74rem">' +
-        '<div style="font-weight:700;margin-bottom:4px">⚔️ ' + c.name + '</div>' +
+        '<div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">⚔️</span> ' + c.name + '</div>' +
         '<div style="color:var(--success);font-size:0.68rem">👍 เหนือกว่าเรา: ' + c.pro + '</div>' +
         '<div style="color:var(--danger);font-size:0.68rem;margin-top:2px">👎 ด้อยกว่าเรา: ' + c.con + '</div>' +
       '</div>'
@@ -76,7 +76,7 @@ export default async function ProductKnowledgePage(container) {
 
     return '<div class="card" style="padding:16px">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">' +
-        '<div style="font-weight:700;font-size:0.9rem">📋 ' + p.brand + ' ' + p.model + '</div>' +
+        '<div class="dash-h" style="font-weight:700;font-size:0.9rem"><span class="fx-chip fx-chip-sm">📋</span> ' + p.brand + ' ' + p.model + '</div>' +
         '<div style="display:flex;gap:6px">' +
           '<button class="btn btn-xs btn-primary" id="quiz-btn-' + p.id + '" style="font-size:0.7rem">🎯 ทำ Quiz</button>' +
           '<button class="btn btn-xs btn-secondary" id="edit-btn-' + p.id + '" style="font-size:0.7rem">✏️ แก้ไข</button>' +

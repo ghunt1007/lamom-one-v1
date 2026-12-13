@@ -339,7 +339,7 @@ export default async function BudgetPlanningPage(container) {
           <!-- Summary card -->
           <div style="display:flex;flex-direction:column;gap:12px">
             <div class="card" style="padding:16px">
-              <div style="font-weight:700;font-size:0.88rem;margin-bottom:12px">📊 สรุป ${MONTHS[m]}</div>
+              <div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📊</span> สรุป ${MONTHS[m]}</div>
               ${summaryRow('💰 รายได้', revB, revA, 'revenue')}
               ${summaryRow('🔧 ต้นทุนขาย', cogsB, cogsA, 'cogs')}
               <div style="border-top:1px solid var(--border);margin:8px 0;padding-top:8px">
@@ -353,7 +353,7 @@ export default async function BudgetPlanningPage(container) {
 
             <!-- Waterfall chart (simple) -->
             <div class="card" style="padding:16px">
-              <div style="font-weight:700;font-size:0.85rem;margin-bottom:10px">📈 ที่มาของกำไร</div>
+              <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📈</span> ที่มาของกำไร</div>
               ${[['รายได้', revA, 'success'],['ต้นทุน', -cogsA, 'warning'],['ค่าใช้จ่าย', -opexA, 'danger'],['Net Profit', npA, npA>=0?'success':'danger']].map(([label, val, color]) => {
                 const maxVal = revA || 1
                 const pct = Math.abs(Math.round(val / maxVal * 100))

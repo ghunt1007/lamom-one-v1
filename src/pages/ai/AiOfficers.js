@@ -217,7 +217,7 @@ export default async function AiOfficersPage(container) {
       <div class="split-pane" style="display:flex;height:calc(100vh - 56px - var(--bottom-nav-h, 0px));overflow:hidden">
         <!-- Officers sidebar -->
         <div class="split-side" style="width:220px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;background:var(--surface-2)">
-          <div style="padding:14px 12px;font-weight:700;font-size:0.85rem;color:var(--text-muted);border-bottom:1px solid var(--border)">🤖 AI Officers</div>
+          <div class="dash-h" style="padding:14px 12px;font-weight:700;font-size:0.85rem;color:var(--text-muted);border-bottom:1px solid var(--border)"><span class="fx-chip fx-chip-sm">🤖</span> AI Officers</div>
           <div id="officers-list" class="split-strip" style="flex:1;overflow-y:auto">
             ${OFFICERS.map(o => officerItem(o)).join('')}
           </div>

@@ -106,7 +106,7 @@ export default async function OrgCompaniesPage(container) {
         <div class="input-group"><label class="input-label">แบรนด์/ธุรกิจ</label><input class="input" id="co-brand" value="${escHtml(c?.brand||'')}" placeholder="เช่น BYD, ศูนย์สี"></div>
         <div class="input-group"><label class="input-label">เลขที่ผู้เสียภาษี</label><input class="input" id="co-tax" value="${escHtml(c?.taxId||'')}"></div>
         <div class="input-group"><label class="input-label">ที่อยู่</label><textarea class="input" id="co-addr" rows="2">${escHtml(c?.address||'')}</textarea></div>
-        <div style="font-weight:700;font-size:0.85rem;margin-top:4px">🖨️ หัวกระดาษเอกสารขาย (สัญญา / Job Order / ใบส่งมอบ ฯลฯ)</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-top:4px"><span class="fx-chip fx-chip-sm">🖨️</span> หัวกระดาษเอกสารขาย (สัญญา / Job Order / ใบส่งมอบ ฯลฯ)</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px">
           ${PRINT_FIELDS.map(([k, l, ph]) => `<div class="input-group" style="margin:0"><label class="input-label">${l}</label><input class="input" data-pf="${k}" value="${escHtml(c?.[k]||'')}" placeholder="${escHtml(ph)}"></div>`).join('')}
         </div>

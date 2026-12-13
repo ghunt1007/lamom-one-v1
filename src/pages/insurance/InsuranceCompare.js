@@ -101,7 +101,7 @@ export default async function InsuranceComparePage(container) {
             if (!r.rc || !r.est) {
               return `<div class="card" style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
                 <div>
-                  <div style="font-weight:700;font-size:0.85rem;margin-bottom:6px">🏢 ${escHtml(r.name)}</div>
+                  <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:6px"><span class="fx-chip fx-chip-sm">🏢</span> ${escHtml(r.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">ยังไม่ได้ตั้งค่าอัตราเบี้ยประกันสำหรับบริษัทนี้</div>
                 </div>
                 <button class="btn btn-xs btn-secondary rc-edit-btn" data-name="${escHtml(r.name)}" style="width:100%">⚙️ ตั้งค่าอัตรา</button>
@@ -111,7 +111,7 @@ export default async function InsuranceComparePage(container) {
             return `<div class="card" style="padding:14px;border:2px solid ${isCheapest ? 'var(--success)' : 'transparent'}">
               ${isCheapest ? '<div style="font-size:0.62rem;font-weight:700;color:var(--success);margin-bottom:6px">👑 ถูกที่สุด</div>' : ''}
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-                <div style="font-weight:700;font-size:0.85rem">🏢 ${escHtml(r.name)}</div>
+                <div class="dash-h" style="font-weight:700;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🏢</span> ${escHtml(r.name)}</div>
                 <button class="btn btn-xs btn-ghost rc-edit-btn" data-name="${escHtml(r.name)}" title="ตั้งค่าอัตรา">⚙️</button>
               </div>
               <div style="font-size:1.3rem;font-weight:900;color:var(--primary);margin-bottom:2px">${formatCurrency(r.est.premium)}</div>

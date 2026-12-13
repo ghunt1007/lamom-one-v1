@@ -296,7 +296,7 @@ export default async function TaxReportPage(container) {
     const currentMonth = new Date().getMonth()
     return `
       <div class="card" style="padding:14px">
-        <div style="font-weight:700;font-size:0.85rem;margin-bottom:12px">📅 ปฏิทินภาษี 2025</div>
+        <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📅</span> ปฏิทินภาษี 2025</div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
           ${months.map(m => {
             const isPast = m < currentMonth

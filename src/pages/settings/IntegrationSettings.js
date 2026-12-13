@@ -83,7 +83,7 @@ export default async function IntegrationSettingsPage(container) {
         </div>
 
         ${!list.length ? `<div class="card" style="padding:18px;line-height:1.7;font-size:0.84rem">
-          <div style="font-weight:700;margin-bottom:6px">🔌 การเชื่อมต่อที่ใช้งานจริงอยู่ที่อื่น</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:6px"><span class="fx-chip fx-chip-sm">🔌</span> การเชื่อมต่อที่ใช้งานจริงอยู่ที่อื่น</div>
           <div style="color:var(--text-muted)">LINE, Facebook/Instagram, AI และ Webhook รับ Lead ตั้งคีย์และดูสถานะได้ที่การ์ด 🔑 ในหน้า "ช่องทางลูกค้า" ส่วนภาพรวมว่าพร้อมใช้งานจริงหรือยังดูได้ที่ "สุขภาพระบบ"</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
             <button class="btn btn-primary btn-sm int-go" data-go="/marketing/channels">🔑 ไปตั้งคีย์</button>

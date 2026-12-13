@@ -91,12 +91,12 @@ export default async function VehicleTransferPage(container) {
               <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:10px">
                 <div style="text-align:center">
                   <div style="font-size:0.7rem;color:var(--text-muted)">ต้นทาง</div>
-                  <div style="font-weight:700;font-size:0.85rem">🏢 ${escHtml(t.fromBranch)}</div>
+                  <div class="dash-h" style="font-weight:700;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🏢</span> ${escHtml(t.fromBranch)}</div>
                 </div>
                 <div style="flex:1;text-align:center;font-size:1.2rem">→</div>
                 <div style="text-align:center">
                   <div style="font-size:0.7rem;color:var(--text-muted)">ปลายทาง</div>
-                  <div style="font-weight:700;font-size:0.85rem">🏢 ${escHtml(t.toBranch)}</div>
+                  <div class="dash-h" style="font-weight:700;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🏢</span> ${escHtml(t.toBranch)}</div>
                 </div>
               </div>
 

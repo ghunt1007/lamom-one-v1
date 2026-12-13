@@ -274,7 +274,7 @@ export default async function GamificationDashboard(container) {
       return `
         <div style="display:flex;flex-direction:column;gap:16px;max-width:600px">
           <div class="card" style="padding:24px;text-align:center">
-            <div style="font-weight:700;font-size:1.1rem;margin-bottom:6px">😊 อารมณ์ของฉันวันนี้</div>
+            <div class="dash-h" style="font-weight:700;font-size:1.1rem;margin-bottom:6px"><span class="fx-chip fx-chip-sm">😊</span> อารมณ์ของฉันวันนี้</div>
             <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:20px">ติดตาม Wellbeing ของทีมทุกวัน</div>
             ${todayMoodObj ? `
               <div style="font-size:3rem;margin-bottom:8px">${todayMoodObj.emoji}</div>

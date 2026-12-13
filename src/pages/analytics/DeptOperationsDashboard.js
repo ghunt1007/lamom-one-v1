@@ -77,7 +77,7 @@ export default async function DeptOperationsDashboardPage(container) {
         </div>
 
         <div class="card mb-4" style="padding:16px">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px">🚧 จุดคอขวดฝ่ายขาย — ใบจองค้างสถานะเกิน ${STUCK_DAYS_THRESHOLD} วัน</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🚧</span> จุดคอขวดฝ่ายขาย — ใบจองค้างสถานะเกิน ${STUCK_DAYS_THRESHOLD} วัน</div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">ตรวจจากสถานะ: ${STUCK_BOOKING_STATUSES.join(', ')}</div>
           ${stuckBookings.length ? stuckBookings.slice(0, 10).map(b => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--surface-2);border-radius:8px;margin-bottom:6px;cursor:pointer" class="stuck-booking-row" data-id="${b.id}">
@@ -88,7 +88,7 @@ export default async function DeptOperationsDashboardPage(container) {
         </div>
 
         <div class="card" style="padding:16px">
-          <div style="font-weight:700;font-size:0.9rem;margin-bottom:4px">🚧 จุดคอขวดศูนย์บริการ — Job Card ค้างเกิน ${STUCK_DAYS_THRESHOLD} วัน</div>
+          <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🚧</span> จุดคอขวดศูนย์บริการ — Job Card ค้างเกิน ${STUCK_DAYS_THRESHOLD} วัน</div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">ตรวจจากสถานะ: รออะไหล่, วินิจฉัย</div>
           ${stuckJobs.length ? stuckJobs.slice(0, 10).map(j => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--surface-2);border-radius:8px;margin-bottom:6px">
