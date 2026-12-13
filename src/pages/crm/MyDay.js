@@ -476,7 +476,7 @@ export default async function MyDayPage(container) {
         </div>
 
         <div class="fx-stats">
-          <div class="fx-ringrow"><div class="fx-ring" style="--p:${pct}" role="img" aria-label="ความคืบหน้าวันนี้ ${pct}%"><div class="fx-ring-in"><b>${pct}%</b><span>คืบหน้าวันนี้</span></div></div>
+          <div class="fx-ringrow"><div class="fx-ring" style="--p:${pct}" role="img" aria-label="ความคืบหน้าวันนี้ ${pct}%"><div class="fx-ring-in"><b>${pct}%</b><span>วันนี้</span></div></div>
             <div class="fx-ringtxt"><b>ความคืบหน้าวันนี้ ${pct}%</b>${d.total ? `ติดต่อแล้ว ${doneToday} จาก ${doneToday + d.total} ราย` : 'เคลียร์งานครบแล้ว'}</div></div>
           ${stat('📋', 'งานค้าง', d.total, d.total ? 'warning' : 'success')}
           ${stat('💪', 'ทำแล้ว', doneToday, 'success')}
