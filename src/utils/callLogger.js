@@ -29,6 +29,17 @@ export function callLogText(outcomeKey, note = '') {
 export { afterCallMessage } from './afterCallMsg.js'
 import { afterCallMessage } from './afterCallMsg.js'
 
+// (v1.0.2215) ลิงก์โทรที่มีรหัสลูกค้า (callLink cid) ทุกหน้า → วางสายกลับมาแอปถามผลให้เอง
+// ฟังแบบ capture เพราะ callLink มี onclick stopPropagation · ติดตั้งครั้งเดียว
+export function initCallLinkLogging() {
+  if (globalThis.__lamomCallLinkLog || !globalThis.document) return
+  globalThis.__lamomCallLinkLog = true
+  document.addEventListener('click', e => {
+    const a = e.target?.closest?.('a.call-pill[data-cid]')
+    if (a?.dataset.cid) armCallLog({ id: a.dataset.cid, name: a.dataset.cname || '' })
+  }, true)
+}
+
 export function shouldAsk(pending, now) {
   return !!pending && now - pending.at >= MIN_MS && now - pending.at <= MAX_MS
 }
