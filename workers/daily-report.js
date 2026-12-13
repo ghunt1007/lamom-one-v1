@@ -38,6 +38,7 @@ import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed } from '../src/utils/publicLinks.js'
+import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
@@ -3090,7 +3091,9 @@ async function buildMorningData(env, accessToken) {
   const today = todayBangkok()
   // (v1.0.1728) ภาพงานค้างรายฝ่ายที่เก็บตอน 18:00 — ใส่ ▲▼ ในบรรทัด 🛰️ ของเจ้าของ
   const ccLogs = await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => [])
-  const data = { bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
+  // (v1.0.2237) ประกันใกล้หมด/หมดแล้ว — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
+  const data = { insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -3453,6 +3456,7 @@ export function buildMorningReminder(data, opts) {
   const svc = serviceTodayLines(data.serviceAppts, today)
   const pickup = jobsAwaitingPickupLines(data.doneJobs, today)
   const dueLine = serviceDueMorningLine(data.dueReminders, today, { appUrl: opts.appUrl || '' })
+  const insLine = insMorningLine(data.insPolicies, today, { appUrl: opts.appUrl || '' })
   const office = officeDigestLines({ today, threads: data.lineThreads, pdis: data.pdis, complaints: data.complaints, leaves: data.leaves }, { appUrl: opts.appUrl || '' })
   const pairs = readyPairLines(data)
   const noCar = noSupplyLines(data, today)
@@ -3487,6 +3491,7 @@ export function buildMorningReminder(data, opts) {
     ...(svc.length ? ['', ...svc] : []),
     ...(pickup.length ? ['', ...pickup] : []),
     ...(dueLine ? ['', dueLine] : []),
+    ...(insLine ? ['', insLine] : []),
     ...(office.length ? ['', ...office] : []),
     '',
     '─────────────────────',
