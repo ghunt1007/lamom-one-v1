@@ -513,8 +513,8 @@ export default async function BookingsPage(container) {
   function rowStyle(b) {
     if (TERMINAL_STATUSES.includes(b.status) || !b.deliveryDate) return ''
     const diff = dayDiff(b.deliveryDate)
-    if (diff < 0) return 'background:rgba(239,68,68,.07);border-left:3px solid rgba(239,68,68,.65);'
-    if (diff <= 3) return 'background:rgba(245,158,11,.07);border-left:3px solid rgba(245,158,11,.65);'
+    if (diff < 0) return 'background:rgba(239,68,68,.07);--tone:rgba(239,68,68,.65);'
+    if (diff <= 3) return 'background:rgba(245,158,11,.07);--tone:rgba(245,158,11,.65);'
     return ''
   }
   // inline = การ์ดมือถือ: ป้ายนับวันต่อท้ายวันที่ในบรรทัดเดียว (ในตารางให้อยู่ใต้วันที่ คอลัมน์ไม่กว้าง)
@@ -1491,7 +1491,7 @@ export default async function BookingsPage(container) {
     const { el, close } = openModal({
       title: '🧹 ใบจองที่ต้องแก้ใน Sheet', size: 'lg',
       body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">แก้ใน Google Sheet แล้วกด 🔄 ซิงก์ Sheet ตามปกติ รายการนี้จะหายไปเอง</div>
-        ${issues.map(g => `<div class="card" style="padding:10px 12px;margin-bottom:8px;border-left:4px solid ${lvl[g.level]}">
+        ${issues.map(g => `<div class="card" style="padding:10px 12px;margin-bottom:8px;--tone:${lvl[g.level]}">
           <div style="font-weight:700;font-size:0.88rem">${escHtml(g.title)} · ${g.rows.length} ใบ</div>
           <div style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 6px">ผลกระทบ: ${escHtml(g.why)} · แก้คอลัมน์ <b>${escHtml(g.col)}</b></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">${g.rows.slice(0, 30).map(b => `<button class="btn btn-ghost btn-xs dq-row" data-id="${escHtml(b.id)}" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(rowLabel(b))}</button>`).join('')}${g.rows.length > 30 ? `<span style="font-size:0.74rem;color:var(--text-muted);align-self:center">…และอีก ${g.rows.length - 30} ใบ</span>` : ''}</div>
@@ -1511,7 +1511,7 @@ export default async function BookingsPage(container) {
     if (!o) return ''
     const t = TIER_META[o.tier] || TIER_META.maybe
     const pct = v => Math.round(v * 100) + '%'
-    return '<div id="bk-chance" style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.78rem;line-height:1.5;background:var(--surface-2);border-left:3px solid var(--' + t.color + ')">' +
+    return '<div id="bk-chance" style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.78rem;line-height:1.5;background:var(--surface-2);--tone:var(--' + t.color + ')">' +
       '<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px">' +
         '<span>🔮 โอกาสส่งมอบเดือนนี้</span><b style="font-size:1rem;color:var(--' + t.color + ');font-variant-numeric:tabular-nums">' + pct(o.p) + '</b>' +
         '<span class="badge badge-' + t.color + '" style="font-size:0.66rem">' + t.dot + ' ' + escHtml(t.label) + '</span>' +
@@ -1558,7 +1558,7 @@ export default async function BookingsPage(container) {
           '<span style="font-size:1.25rem;font-weight:800;color:var(--accent)">' + formatCurrency(b.price) + '</span>' +
         '</div>' +
         stageStripHtml(b) +
-        ((n) => n ? '<div style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.8rem;line-height:1.5;background:color-mix(in srgb, var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ') 12%, transparent);border-left:3px solid var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ')">🧭 <b>ขั้นต่อไป:</b> ' + escHtml(n.text) + ((a) => a && (a.key !== 'finance' || !isCash) ? '<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-next-act" data-act="' + a.key + '">' + escHtml(a.label) + '</button></div>' : '')(bookingNextAction(b, todayBangkok())) + '</div>' : '')(bookingNextStep(b, todayBangkok())) +
+        ((n) => n ? '<div style="margin:6px 0 4px;padding:8px 10px;border-radius:10px;font-size:0.8rem;line-height:1.5;background:color-mix(in srgb, var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ') 12%, transparent);--tone:var(--' + (n.tone === 'info' ? 'primary' : n.tone) + ')">🧭 <b>ขั้นต่อไป:</b> ' + escHtml(n.text) + ((a) => a && (a.key !== 'finance' || !isCash) ? '<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-next-act" data-act="' + a.key + '">' + escHtml(a.label) + '</button></div>' : '')(bookingNextAction(b, todayBangkok())) + '</div>' : '')(bookingNextStep(b, todayBangkok())) +
         chanceBoxHtml(b) +
         sheetAllFields(b) +
         sec('👤 ลูกค้า') +
