@@ -16,9 +16,9 @@ import { openQuickDatePop } from '../../utils/quickDatePop.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const FOLLOWUP_TYPES = {
-  call:     { label: 'โทรศัพท์', icon: '📞', color: 'primary' },
+  call:     { label: 'โทรศัพท์', short: 'โทร', icon: '📞', color: 'primary' },
   line:     { label: 'LINE', icon: '💬', color: 'success' },
-  visit:    { label: 'เยี่ยมบ้าน', icon: '🏠', color: 'warning' },
+  visit:    { label: 'เยี่ยมบ้าน', short: 'เยี่ยม', icon: '🏠', color: 'warning' },
   email:    { label: 'อีเมล', icon: '📧', color: 'accent' },
   sms:      { label: 'SMS', icon: '📱', color: 'secondary' },
 }
@@ -144,10 +144,10 @@ export default async function FollowUpPage(container) {
         </div>
 
         <!-- Sub-filters -->
-        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
-          <div style="display:flex;gap:4px">
+        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
+          <div class="chip-scroll" style="display:flex;gap:4px;flex-wrap:wrap;min-width:0">
             <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} type-btn" data-t="all">ทั้งหมด</button>
-            ${Object.entries(FOLLOWUP_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-primary':'btn-secondary'} type-btn" data-t="${k}" title="${v.label}" aria-label="${v.label}">${v.icon}${typeFilter===k ? ' ' + v.label : ''}</button>`).join('')}
+            ${Object.entries(FOLLOWUP_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-primary':'btn-secondary'} type-btn" data-t="${k}" title="${v.label}">${v.icon} ${v.short || v.label}</button>`).join('')}
           </div>
           <select class="input" id="sales-filter" style="width:170px">
             <option value="all">เซลส์ทั้งหมด</option>
