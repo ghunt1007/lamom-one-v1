@@ -506,3 +506,9 @@ html[data-device="mobile"] .sw-hint { display: block; }
 .fu-qr .fx-pill { cursor: pointer; font: inherit; font-size: .76rem; font-weight: 600; min-height: 32px; }
 .fu-qr .fx-pill:hover { border-color: color-mix(in srgb, var(--primary) 50%, var(--border)); color: var(--text); }
 @media (max-width: 640px) { .fu-qr .fx-pill { min-height: 38px; padding: 6px 12px; } }
+
+/* (v1.0.2329) ปุ่มเล็กที่เหลือบนมือถือ (สแกนรวมในตาราง/การ์ดด้วย): สลับสถานะใบจองหน้าแรก, สลับเดือน/รายการในปฏิทิน, ลิงก์คาดการณ์ */
+@media (max-width: 640px) {
+  .sb-seg button, .wc-views button { min-height: 40px; }
+  #dash-fhub { padding: 8px 0; }
+}
