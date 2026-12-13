@@ -125,7 +125,8 @@ export default async function FollowUpPage(container) {
     else subset = getFiltered(followups)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📞 ติดตามลูกค้า</div>
@@ -136,6 +137,7 @@ export default async function FollowUpPage(container) {
             <button class="btn btn-primary" id="add-fu-btn">+ เพิ่ม Follow-up</button>
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap">

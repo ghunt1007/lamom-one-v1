@@ -137,3 +137,5 @@
 @media (min-width: 641px) { .fx-page .cust-stats .stat-pill > div:last-child { font-size: 1.9rem !important; line-height: 1.1; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); } }
 @media (max-width: 640px) { .fx-hero.fx-compact { padding: 14px; } .fx-hero .cust-stats { margin-top: 12px !important; } }
 @media (prefers-reduced-motion: reduce) { .fx-page .stat-pill.sf-card { transition: none; } .fx-page .stat-pill.sf-card:hover { transform: none; } }
+.pl-page > .fx-hero { flex-shrink: 0; margin-bottom: 12px; }
+.fx-hero .view-tabs { margin: 14px 0 0; background: var(--fx-glass); border-color: var(--fx-line); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
