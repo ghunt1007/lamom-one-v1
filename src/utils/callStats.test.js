@@ -32,3 +32,11 @@ describe('LAMI call stats question (v1.0.2200)', () => {
     expect(callStatsAnswer({ total: 0 })).toContain('ยังไม่มี')
   })
 })
+
+import { isCallWhoQuestion } from './callStats.js'
+describe('isCallWhoQuestion (v1.0.2208)', () => {
+  it('detects who-to-call questions', () => {
+    for (const q of ['วันนี้ต้องโทรใคร', 'ต้องโทรหาใครบ้าง', 'โทรใครก่อนดี', 'เริ่มโทร', 'คิวโทร']) expect(isCallWhoQuestion(q), q).toBe(true)
+    for (const q of ['โทรหาวิภา', 'วันนี้โทรไปกี่สาย', 'ใครโทรมา']) expect(isCallWhoQuestion(q), q).toBe(false)
+  })
+})

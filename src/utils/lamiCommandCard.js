@@ -1010,8 +1010,13 @@ export async function loadCarPick(q) {
 }
 
 // (v1.0.2200) "วันนี้โทรไปกี่สาย" → ผลโทรของฉันวันนี้ จากบันทึกโทรจริง (comm_logs)
-export async function loadCallStatsAnswer(q) {
+export async function loadCallStatsAnswer(q, customersPromise) {
   const cs = await import('./callStats.js')
+  // (v1.0.2208) "วันนี้ต้องโทรใคร" → สรุปงานวันนี้ + ปุ่มเริ่มคิวโทร (เปิดงานวันนี้แล้วเปิดคิวให้เลย)
+  if (cs.isCallWhoQuestion(q)) {
+    const tb = await loadTodayBrief('วันนี้มีงานอะไร', customersPromise).catch(() => null)
+    return { ...(tb || { text: '📞 เปิดงานวันนี้ แล้วโทรไล่ทีละคนตามลำดับที่ระบบเรียงให้' }), go: { path: '/crm/my-day?callq=1', label: '📞 เริ่มโทรไล่ทีละคน' } }
+  }
   if (!cs.isCallStatsQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { getState }, { todayBangkok }, { bangkokDate }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js'), import('./myDay.js')])
   const me = getState('user') || {}
