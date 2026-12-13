@@ -441,3 +441,6 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
   .qt-view-tot { order: -1; margin-bottom: 14px; grid-template-columns: 1fr 1fr !important; gap: 8px !important; padding: 10px !important; }
   .qt-view-tot > :first-child { grid-column: 1 / -1; }
 }
+
+/* ══ (v1.0.2314) ปุ่ม ✨ AI: ใช้สีธีมเดียว (ฟ้า→เขียวน้ำทะเล) + ประกายเรืองแสงแทนม่วง ══ */
+.btn.fx-ai { background: var(--grad-primary) !important; border: 1px solid color-mix(in srgb, #fff 22%, transparent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), 0 10px 24px -10px var(--primary-glow) !important; }
