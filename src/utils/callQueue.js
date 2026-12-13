@@ -44,6 +44,26 @@ export function callTalk(c, ctx) {
   }
 }
 
+// (v1.0.2202) ครั้งก่อนคุยอะไรไว้ — บันทึกติดต่อล่าสุดของลูกค้า (โทร/LINE/จด) ก่อนกดโทร
+// logs = comm_logs ของลูกค้าคนนี้ · คืนข้อความบรรทัดเดียวหรือ ''
+export function lastContactLine(logs, fmt = {}) {
+  const ts = v => { const t = v?.toDate ? v.toDate().getTime() : Date.parse(v); return Number.isFinite(t) ? t : 0 }
+  const l = (logs || []).filter(x => x && !x.deleted && String(x.note || '').trim()).sort((a, b) => ts(b.createdAt) - ts(a.createdAt))[0]
+  if (!l) return ''
+  const icon = l.type === 'line' ? '💬' : l.type === 'call' ? '📞' : '🗒️'
+  const when = ts(l.createdAt) && fmt.dmy ? ` · ${fmt.dmy(l.createdAt)}${fmt.hm ? ' ' + fmt.hm(l.createdAt) : ''}` : ''
+  return `🕘 ครั้งก่อน ${icon} ${String(l.note).trim().slice(0, 120)}${when}${l.createdBy && !/@/.test(l.createdBy) ? ` (${l.createdBy})` : ''}`
+}
+const lastCache = new Map()
+async function loadLast(cid) {
+  if (!cid) return []
+  if (lastCache.has(cid)) return lastCache.get(cid)
+  const [{ listDocs }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
+  const rows = await listDocs('comm_logs', [['customerId', '==', cid], ...companyScopeFilters()], 'createdAt', 'desc', 10).catch(() => [])
+  lastCache.set(cid, rows)
+  return rows
+}
+
 export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
 
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
@@ -83,11 +103,18 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
         <div style="color:var(--text-muted)">🧭 ${escHtml(t.journey)}</div>
         ${t.next ? `<div style="margin-top:4px;font-weight:700">💬 คุยเรื่อง: ${escHtml(t.next.talk || t.next.label)}</div>` : ''}
         ${t.signals.length ? `<div style="margin-top:4px;color:var(--text-muted)">${t.signals.map(escHtml).join(' · ')}</div>` : ''}</div>` : '' })()}
+      <div class="cq-last" style="margin-top:6px;font-size:0.82rem;color:var(--text-muted);overflow-wrap:anywhere"></div>
       ${c.notes ? `<div style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere;max-height:4.5em;overflow:hidden">📝 ${escHtml(String(c.notes).slice(0, 160))}</div>` : ''}
       <a class="btn btn-primary" id="cq-call" href="tel:${escHtml(tel)}" style="display:flex;justify-content:center;width:100%;margin-top:14px;padding:14px;font-size:1.05rem">📞 โทร ${escHtml(c.phone)}</a>
       ${onOpen ? '<button type="button" class="btn btn-secondary btn-sm" id="cq-open" style="width:100%;margin-top:8px">👤 ดูข้อมูลลูกค้า</button>' : ''}
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px;text-align:center">วางสายแล้วกลับมาที่แอป → เลือกผลการโทร → ขึ้นคนถัดไปให้เอง</div>`
+    { const at = i, box = body.querySelector('.cq-last'), cid = c.customerId || c.id
+      if (!/^bk_|^booking/.test(String(cid))) loadLast(cid).then(rows => {
+        if (closed || at !== i || !box.isConnected) return
+        import('./format.js').then(({ dmy, hm }) => { box.textContent = lastContactLine(rows, { dmy, hm }) }).catch(() => {})
+      }).catch(() => {}) }
     body.querySelector('#cq-call').addEventListener('click', () => {
+      lastCache.delete(c.customerId || c.id)
       let moved = false
       if (onCall) { onCall(queue[i], () => { if (!moved) { moved = true; called++; next() } }); return }
       armCallLog(c, {
