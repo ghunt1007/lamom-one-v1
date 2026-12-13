@@ -55,8 +55,10 @@ const CSS = `
 
 export default async function DeliveryForecastPage(container) {
   const myGen = container.__routerGen
-  container.innerHTML = `<div class="page-content animate-slide"><style>${DFC_CSS}${CSS}</style>
+  container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${DFC_CSS}${CSS}</style>
+    <section class="fx-hero fx-compact">
     <div class="page-header"><div><div class="page-title">🚚 คาดการณ์ส่งมอบเดือนนี้</div><div class="page-subtitle">กำลังคำนวณจากใบจองจริง...</div></div></div>
+    </section>
     <div class="skeleton" style="height:260px;border-radius:var(--radius-xl);margin-bottom:16px"></div>
     <div class="skeleton" style="height:220px;border-radius:var(--radius-lg)"></div></div>`
 
@@ -149,7 +151,8 @@ export default async function DeliveryForecastPage(container) {
     const maxM = Math.max(...months.map(m => m.n), fc.best, 1)
     const tabs = [['all', `ลุ้นได้ทั้งหมด (${fc.tiers.sure + fc.tiers.likely + fc.tiers.maybe})`], ['risk', `⚠️ เสี่ยง (${fc.atRisk.length})`],
       ...['sure', 'likely', 'maybe', 'unlikely'].map(k => [k, `${TIER_META[k].dot} ${TIER_META[k].label} (${fc.tiers[k]})`])]
-    container.innerHTML = `<div class="page-content animate-slide"><style>${DFC_CSS}${CSS}</style>
+    container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${DFC_CSS}${CSS}</style>
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🚚 คาดการณ์ส่งมอบเดือนนี้</div>
@@ -160,6 +163,7 @@ export default async function DeliveryForecastPage(container) {
           <button class="btn btn-secondary" data-nav="/crm/bookings">📄 ใบจอง</button>
         </div>
       </div>
+      </section>
 
       ${heroHtml(fc)}
 

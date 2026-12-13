@@ -51,7 +51,8 @@ export default async function FormBuilderPage(container) {
 
   function renderList() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📝 Form Builder</div>
@@ -61,6 +62,7 @@ export default async function FormBuilderPage(container) {
             <button class="btn btn-primary" id="new-form-btn">+ สร้างฟอร์มใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px, 100%),1fr));gap:14px">
           ${forms.map(f => formCard(f)).join('')}
@@ -95,7 +97,8 @@ export default async function FormBuilderPage(container) {
   function renderEditor() {
     const form = forms.find(f => f.id === editingFormId) || { name: 'ฟอร์มใหม่' }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚙ แก้ไขฟอร์ม: ${esc(form.name)}</div>
@@ -107,6 +110,7 @@ export default async function FormBuilderPage(container) {
             <button class="btn btn-primary" id="save-btn">💾 บันทึก</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:220px 1fr;gap:16px">
           <!-- Field palette -->

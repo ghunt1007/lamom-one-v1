@@ -64,7 +64,8 @@ export default async function ChecklistEnginePage(container) {
     ).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">✅ ${esc(cl.name)}</div>
@@ -75,6 +76,7 @@ export default async function ChecklistEnginePage(container) {
             <button class="btn btn-primary" id="save-cl-btn">💾 บันทึกผล</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:14px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
@@ -126,7 +128,8 @@ export default async function ChecklistEnginePage(container) {
     const totalItems = checklists.reduce((s, c) => s + c.items.length, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">✅ Checklist Engine</div>
@@ -136,6 +139,7 @@ export default async function ChecklistEnginePage(container) {
             <button class="btn btn-primary" id="new-cl-btn">+ สร้าง Checklist ใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('📋 Checklist ทั้งหมด', checklists.length + ' ชุด', 'var(--primary)')}

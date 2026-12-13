@@ -71,13 +71,15 @@ export default async function TrainingQuizPage(container) {
     if (activeQuiz) { renderQuiz(); return }
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📝 Training Quiz</div>
             <div class="page-subtitle">แบบทดสอบความรู้ — วัดผลหลังอบรม</div>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px">
           <!-- Quiz sets -->
@@ -151,7 +153,8 @@ export default async function TrainingQuizPage(container) {
     const progress = Math.round((currentQ) / activeQuiz.questions.length * 100)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">${activeQuiz.icon} ${activeQuiz.name}</div>
@@ -161,6 +164,7 @@ export default async function TrainingQuizPage(container) {
             <button class="btn btn-secondary btn-xs" id="exit-btn">✕ ออก</button>
           </div>
         </div>
+        </section>
 
         <div style="background:var(--surface-2);border-radius:4px;height:8px;margin-bottom:20px">
           <div style="width:${progress}%;background:var(--primary);height:8px;border-radius:4px;transition:width .3s"></div>
