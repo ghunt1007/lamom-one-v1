@@ -197,7 +197,7 @@ export default async function PreDeliveryPage(container) {
     const tipOf = (s, late) => s.label + ': ' + (s.done ? 'ทำแล้ว' + (s.val ? ' (' + s.val + ')' : '') + (s.at ? ' ' + formatDate(s.at) : '') : late ? 'เลยกำหนดแล้ว' : 'ยังไม่ทำ') + (s.due != null ? ' · ควรเสร็จ' + dueText(s) : s.dueAfter != null ? ' · ควรเสร็จภายใน ' + s.dueAfter + ' วันหลังส่งมอบ' : '')
     const chip = (s, late) => '<span class="pd-chip" role="button" tabindex="0" data-tip="' + esc(tipOf(s, late)) + '" title="' + esc(tipOf(s, late)) + '" style="cursor:pointer;display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
-        : late ? 'background:var(--danger);color:#fff;font-weight:700'
+        : late ? 'background:var(--danger-solid);color:#fff;font-weight:700'
         : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600') + '">' +
       (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (s.val ? ' ' + esc(s.val) : '') + (s.done && s.at ? ' ' + esc(formatDate(s.at).slice(0, 5)) : '') + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : !s.done && late && s.dueAfter != null ? ' · เกิน ' + s.dueAfter + ' วัน' : '') + '</span>'
     wrap.innerHTML =

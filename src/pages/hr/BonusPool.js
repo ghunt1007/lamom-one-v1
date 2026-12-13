@@ -111,7 +111,7 @@ export default async function BonusPoolPage(container) {
                   <div style="display:flex;align-items:center;gap:8px">
                     <span style="font-weight:700;font-size:0.86rem">${escHtml(s.name)}</span>
                     <span style="font-size:0.68rem;color:var(--text-muted)">${escHtml(s.role)} · ${escHtml(s.dept)}</span>
-                    ${s.paid?`<span style="font-size:0.6rem;background:var(--success);color:#fff;padding:1px 6px;border-radius:8px">✅ จ่ายแล้ว</span>`:''}
+                    ${s.paid?`<span style="font-size:0.6rem;background:var(--success-solid);color:#fff;padding:1px 6px;border-radius:8px">✅ จ่ายแล้ว</span>`:''}
                   </div>
                   <div style="display:flex;gap:12px;margin-top:5px">
                     <div>

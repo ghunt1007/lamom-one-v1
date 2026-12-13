@@ -52,7 +52,7 @@ export default async function DigitalShowroomPage(container) {
         <div style="flex:1 1 160px;min-width:0">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
             <span style="font-weight:700;font-size:0.9rem;overflow-wrap:anywhere">${esc(car.model)}</span>
-            ${car.badge ? `<span style="font-size:0.62rem;background:var(--success);color:#fff;padding:1px 7px;border-radius:8px">${esc(car.badge)}</span>` : ''}
+            ${car.badge ? `<span style="font-size:0.62rem;background:var(--success-solid);color:#fff;padding:1px 7px;border-radius:8px">${esc(car.badge)}</span>` : ''}
             ${car.featured ? '<span style="font-size:0.62rem;background:var(--warning);color:#000;padding:1px 7px;border-radius:8px;font-weight:700">⭐ แนะนำ</span>' : ''}
           </div>
           <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">${dots(car.colors)}</div>

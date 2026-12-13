@@ -42,7 +42,7 @@ export default async function ModelConfigPage(container) {
 
   function renderDetail(m) {
     const variantsHtml = m.variants.map(v=>{
-      const tag = v.active ? '<span style="font-size:0.62rem;background:var(--success);color:#fff;padding:1px 7px;border-radius:8px">มีจำหน่าย</span>' : '<span style="font-size:0.62rem;background:var(--surface-2);padding:1px 7px;border-radius:8px;color:var(--text-muted)">หยุดจำหน่าย</span>'
+      const tag = v.active ? '<span style="font-size:0.62rem;background:var(--success-solid);color:#fff;padding:1px 7px;border-radius:8px">มีจำหน่าย</span>' : '<span style="font-size:0.62rem;background:var(--surface-2);padding:1px 7px;border-radius:8px;color:var(--text-muted)">หยุดจำหน่าย</span>'
       return '<div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-bottom:8px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
           '<span style="font-weight:700;font-size:0.8rem">' + escHtml(v.name) + '</span>' + tag +

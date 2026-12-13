@@ -381,7 +381,7 @@ export class SmartSheet {
     // show via DOM toast directly
     const t = document.createElement('div')
     t.textContent = `📋 วาง ${pasteRows.length} แถวจาก Excel แล้ว`
-    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--success);color:#fff;padding:8px 20px;border-radius:var(--radius-full);font-size:0.875rem;z-index:9999;animation:slideUp 200ms ease'
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--success-solid);color:#fff;padding:8px 20px;border-radius:var(--radius-full);font-size:0.875rem;z-index:9999;animation:slideUp 200ms ease'
     document.body.appendChild(t)
     setTimeout(() => t.remove(), 2500)
   }

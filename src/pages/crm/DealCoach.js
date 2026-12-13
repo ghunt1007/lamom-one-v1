@@ -68,7 +68,7 @@ export default async function DealCoachPage(container) {
   function renderDetail(d) {
     const advHtml = d.advice.map((a,i)=>'<div style="display:flex;gap:8px;margin-bottom:8px;font-size:0.76rem">' +
       '<span style="color:var(--primary);font-weight:700;flex-shrink:0">'+(i+1)+'.</span><span>'+escHtml(a)+'</span></div>').join('')
-    const objHtml = d.objections.length ? d.objections.map(o=>'<span style="font-size:0.7rem;background:var(--danger);color:#fff;padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(o)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
+    const objHtml = d.objections.length ? d.objections.map(o=>'<span style="font-size:0.7rem;background:var(--danger-solid);color:#fff;padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(o)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
     const compHtml = d.competitors.length ? d.competitors.map(c=>'<span style="font-size:0.7rem;background:var(--surface-2);padding:2px 8px;border-radius:8px;margin-right:4px">'+escHtml(c)+'</span>').join('') : '<span style="font-size:0.72rem;color:var(--text-muted)">ไม่มี</span>'
     return '<div class="card" style="padding:16px">' +
       '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:4px"><span class="fx-chip fx-chip-sm">🤖</span> AI Coaching — '+escHtml(d.customer)+'</div>' +
@@ -272,7 +272,7 @@ export default async function DealCoachPage(container) {
             ${OBJECTIONS.map((item, i) => `
               <div class="card" style="padding:12px">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-                  <span style="background:var(--danger);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0">${i+1}</span>
+                  <span style="background:var(--danger-solid);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0">${i+1}</span>
                   <span style="font-weight:700;color:var(--danger)">"${item.obj}"</span>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:4px;padding-left:30px">✅ วิธีตอบ:</div>

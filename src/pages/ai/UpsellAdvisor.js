@@ -220,7 +220,7 @@ export default async function UpsellAdvisorPage(container) {
         </div>
         <div style="text-align:right;flex-shrink:0;margin-left:auto">
           <div style="font-weight:700;color:var(--primary);font-size:0.82rem">${o.price > 0 ? formatCurrency(o.price) : 'ติดต่อเพื่อเสนอราคา'}</div>
-          <span style="font-size:0.62rem;background:${p.color};color:#fff;padding:1px 6px;border-radius:8px">${p.label}</span>
+          <span style="font-size:0.62rem;background:color-mix(in srgb, ${p.color} var(--solid-mix), #000);color:#fff;padding:1px 6px;border-radius:8px">${p.label}</span>
         </div>
         <button class="btn btn-xs btn-primary offer-btn" data-cid="${esc(c.phone || c.name)}" data-oi="${i}" style="font-size:0.72rem;flex-shrink:0" ${c.phone ? '' : 'disabled title="ไม่มีเบอร์โทร"'}>📤 เสนอ</button>
       </div>`

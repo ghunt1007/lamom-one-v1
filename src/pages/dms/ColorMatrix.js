@@ -158,7 +158,7 @@ export default async function ColorMatrixPage(container) {
         <div style="font-size:0.66rem;color:var(--text-muted)">${escHtml(r.displayModel)}</div>
       </div>
       <div style="text-align:right">
-        <div style="font-size:0.62rem;background:${meta.color};color:#fff;padding:1px 8px;border-radius:8px;margin-bottom:2px">${meta.badge}</div>
+        <div style="font-size:0.62rem;background:color-mix(in srgb, ${meta.color} var(--solid-mix), #000);color:#fff;padding:1px 8px;border-radius:8px;margin-bottom:2px">${meta.badge}</div>
         <div style="font-size:0.62rem;color:var(--text-muted)">${detail}</div>
       </div>
     </div>`

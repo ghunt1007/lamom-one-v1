@@ -451,3 +451,8 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 .st-tile small { display: block; font-size: .76rem; color: var(--text-muted); margin-top: 2px; }
 .st-tile .st-go { margin-left: auto; font-size: 1.4rem; color: var(--c); opacity: .7; }
 .st-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ══ (v1.0.2317) พื้นสีสถานะที่มีตัวอักษรขาวทับ: ใช้เฉดเข้มขึ้น (โหมดมืดแดง/เขียว/เหลืองสว่าง ตัวขาวอ่านยาก) ══ */
+:root { --solid-mix: 64%; --danger-solid: color-mix(in srgb, var(--danger) var(--solid-mix), #000); --success-solid: color-mix(in srgb, var(--success) var(--solid-mix), #000); --warning-solid: color-mix(in srgb, var(--warning) var(--solid-mix), #000); }
+/* โหมดสว่างสีสถานะเข้มพออยู่แล้ว ไม่ต้องหรี่ */
+html[data-mode="light"] { --solid-mix: 100%; }
