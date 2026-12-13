@@ -93,7 +93,7 @@ export default async function WalkInPage(container) {
         </div>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
-          ${kpi('🚶 Walk-In วันนี้', walkins.filter(w => w.visitTime && ymdBangkok(w.visitTime) === todayBangkok()).length + ' คน', 'primary')}
+          ${kpi('🚶 เข้าโชว์รูมวันนี้', walkins.filter(w => w.visitTime && ymdBangkok(w.visitTime) === todayBangkok()).length + ' คน', 'primary')}
           ${kpi('🔥 ลีดร้อน', hot, hot > 0 ? 'danger' : 'secondary')}
           ${kpi('🎯 จองแล้ว', booked, 'success')}
           ${kpi('📊 อัตราจอง', convRate + '%', convRate >= 30 ? 'success' : 'warning')}
@@ -101,7 +101,7 @@ export default async function WalkInPage(container) {
 
         <!-- Hourly traffic mini chart -->
         <div class="card" style="padding:14px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 Traffic รายชั่วโมง${walkins.length ? '' : ' <span style="font-weight:400">· ยังไม่มีลูกค้า walk-in บันทึกไว้</span>'}</div>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 ลูกค้าเข้าแต่ละชั่วโมง${walkins.length ? '' : ' <span style="font-weight:400">· ยังไม่มีลูกค้า walk-in บันทึกไว้</span>'}</div>
           <div style="display:flex;gap:4px;align-items:flex-end;height:50px">
             ${HOURLY_TRAFFIC.map((v, i) => {
               const maxV = Math.max(...HOURLY_TRAFFIC, 1)
