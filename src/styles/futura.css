@@ -246,3 +246,23 @@
 
 /* (v1.0.2296) หน้าเลื่อนขึ้น (.animate-slide) ก็เล่นแค่ตอนเปิดหน้า ไม่เล่นซ้ำเมื่อข้อมูลอัปเดตแล้ววาดใหม่ */
 :root[data-fx-settled] .page-content.animate-slide { animation: none; }
+
+/* ── (v1.0.2297) กล่องรายการ (งานของฉันวันนี้ และหน้าอื่นที่ใช้ .fx-chip): ไอคอนอยู่ในชิปเรืองแสง แถวชัดขึ้น ปุ่มกลม ───── */
+.fx-chip { --cc: var(--c, var(--primary)); display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 11px; font-size: 1.05rem; line-height: 1;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--cc) 30%, transparent), transparent 75%), color-mix(in srgb, var(--cc) 9%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--cc) 38%, transparent); box-shadow: 0 8px 18px -10px var(--cc); }
+.fx-chip-lg { width: 42px; height: 42px; border-radius: 13px; font-size: 1.3rem; }
+.fx-page .md-sec { --c: var(--primary); }
+.fx-page .md-sec > .md-sec-h { gap: 10px !important; padding: 12px 16px !important; border-bottom-color: var(--fx-line) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 13%, transparent), transparent 65%); }
+.md-row { border-bottom: 1px solid var(--fx-line); transition: background .15s; }
+.md-row:last-child { border-bottom: 0; }
+.md-row:hover { background: color-mix(in srgb, var(--c, var(--primary)) 6%, transparent); }
+.md-row-t { font-weight: 700; font-size: .9rem; color: var(--text); line-height: 1.35; }
+.md-row-s { font-size: .74rem; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+:is(.md-row-a, .fx-focus .fx-row) .btn-xs { border-radius: 999px; min-height: 30px; padding: 4px 12px; font-weight: 600; }
+:is(.md-row-a, .fx-focus .fx-row) .btn-secondary.btn-xs { background: var(--fx-glass); border-color: var(--fx-line); }
+:is(.md-row-a, .fx-focus .fx-row) .btn-secondary.btn-xs:hover { border-color: color-mix(in srgb, var(--primary) 55%, transparent); color: var(--text); }
+.md-sec > .md-more { border-top: 1px solid var(--fx-line); }
+html[data-device="mobile"] .fx-page .md-sec > .md-sec-h { flex-wrap: nowrap !important; }
+html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex: 0 1 auto; }

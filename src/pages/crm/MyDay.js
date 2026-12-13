@@ -172,9 +172,9 @@ export default async function MyDayPage(container) {
     const html = items.slice(0, shownN).map(row).join('')
     restHtml()
     curWhy = ''
-    return `<div class="card md-sec${shut ? ' md-shut' : ''}" id="${id}" data-title="${escHtml(title)}" style="padding:0;margin-bottom:14px;overflow:hidden">
+    return `<div class="card md-sec${shut ? ' md-shut' : ''}" id="${id}" data-title="${escHtml(title)}" style="padding:0;margin-bottom:14px;overflow:hidden;--c:var(--${color})">
       <div class="md-sec-h" style="padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)">
-        <span style="font-size:1.1rem">${icon}</span><b>${title}</b>
+        <span class="fx-chip">${icon}</span><b>${title}</b>
         <span class="badge badge-${items.length ? color : 'secondary'}">${items.length}</span>
         <span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted);min-width:0;text-align:right;overflow-wrap:anywhere">${hint}</span>
       </div>
@@ -183,9 +183,9 @@ export default async function MyDayPage(container) {
       ${items.length > 50 && open ? `<div style="padding:8px 16px;font-size:0.75rem;color:var(--text-muted)">…และอีก ${items.length - 50} รายการ</div>` : ''}
     </div>`
   }
-  const line = (main, sub, actions) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap">
-      <div style="flex:1;min-width:180px"><div style="font-weight:600;font-size:0.86rem">${main}</div><div style="font-size:0.72rem;color:var(--text-muted)">${sub}</div></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></div>`
+  const line = (main, sub, actions) => `<div class="md-row" style="display:flex;align-items:center;gap:10px;padding:11px 16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:180px"><div class="md-row-t">${main}</div><div class="md-row-s">${sub}</div></div>
+      <div class="md-row-a" style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></div>`
   // cid = รหัสลูกค้า → กลับมาที่แอปหลังวางสาย ระบบถามผลการโทรให้บันทึก (utils/callLogger.js)
   const callBtn = (phone, cid = '') => (cid && tel(phone) && calls.push({ cid, why: curWhy }), tel(phone)) ? `<a class="btn btn-secondary btn-xs${cid ? ' md-call' : ''}" data-cid="${escHtml(cid)}" href="tel:${escHtml(tel(phone))}">📞 โทร</a>` : ''
   const takeBtns = c => String(c.assignedTo || '').trim() ? '' : `${me.displayName ? `<button class="btn btn-primary btn-xs md-take" data-id="${escHtml(c.id)}">🙋 รับดูแล</button>` : ''}${canPick && staff.length ? `<button class="btn btn-secondary btn-xs md-give" data-id="${escHtml(c.id)}">👉 มอบให้</button>` : ''}`
@@ -334,7 +334,7 @@ export default async function MyDayPage(container) {
     curWhy = '🎯 ทำก่อน'
     const html = `<div class="card fx-focus" style="padding:0;margin-bottom:14px;overflow:hidden">
       <div style="padding:14px 16px;background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, transparent), transparent);display:flex;align-items:center;gap:10px">
-        <span style="font-size:1.4rem">🎯</span>
+        <span class="fx-chip fx-chip-lg">🎯</span>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:1rem">ทำ ${top.length} อย่างนี้ก่อน</div>
         <div style="font-size:0.72rem;color:var(--text-muted)">ระบบเลือกจากงานทั้งหมด ${d.total} รายการ ตามโอกาสปิดการขายและความเร่งด่วน</div></div>
       </div>
@@ -358,7 +358,7 @@ export default async function MyDayPage(container) {
     const callsOf = n => { const f = sq(n), w = sq(String(n || '').trim().split(/\s+/)[0]); let c = null; for (const [k, v] of callsToday) if (k === f || k.includes(f) || (w.length >= 2 && k.startsWith(w))) c = (c || 0) + v; return c }
     const showCalls = callsToday.size > 0 && rows.some(r => callsOf(r.name) != null) // ชื่อในบันทึกโทรจับคู่กับเซลส์ได้จริง ถึงจะโชว์ (กันอีเมลแล้วขึ้น 0 ผิดๆ)
     return `<div class="card" style="padding:0;margin-bottom:14px;overflow:hidden">
-      <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px"><span style="font-size:1.1rem">👥</span><b>ทีมวันนี้</b>
+      <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px"><span class="fx-chip">👥</span><b>ทีมวันนี้</b>
         <span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted)">กดชื่อเพื่อดูงานของคนนั้น</span></div>
       ${rows.map(r => `<div class="md-who" data-name="${escHtml(r.name)}" style="display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--border);cursor:pointer;flex-wrap:wrap">
         <div style="width:130px;font-weight:600;font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.name)}</div>
