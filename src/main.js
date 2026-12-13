@@ -24,6 +24,7 @@ import { initErrorMonitor } from './utils/errorMonitor.js'
 import { initAutoI18n } from './i18n/autoTranslate.js'
 import { initStaleChunkReload } from './utils/staleChunk.js'
 import { initKpiQuiet } from './utils/kpiQuiet.js'
+import { initEmptyActions } from './utils/emptyActions.js'
 import { initViewTabs } from './utils/linkedViews.js'
 import { getModuleForPath, hasModuleAccess } from './core/permissions.js'
 import { initChipRows } from './utils/chipRows.js'
@@ -158,6 +159,7 @@ async function bootstrapShell() {
   import('./utils/callLogger.js').then(m => m.initCallLinkLogging()).catch(() => {}) // (v1.0.2215) โทรจากลิงก์ที่รู้รหัสลูกค้า → ถามผลโทร
   import('./utils/appUpdate.js').then(m => m.initAppUpdate()).catch(() => {}) // (v1.0.2188) แอปที่เปิดค้างไว้อัปเดตตัวเองเมื่อมีเวอร์ชันใหม่
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
+  initEmptyActions()   // หน้าว่างมีปุ่ม "+ เพิ่ม/สร้าง" ให้กดได้ทันที
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
   initViewTabs({ navigate, canOpen: canOpenPath })  // หน้าที่รวมกันแล้ว: แท็บสลับมุมมองใต้หัวหน้า
   initIconTitles()     // ปุ่มไอคอนล้วน (✏️ 🗑 ◀ ▶) มีคำอธิบายไทยเวลาชี้
