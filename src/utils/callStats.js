@@ -30,13 +30,35 @@ export function callStatsLine(s) {
 // (v1.0.2200) LAMI: "วันนี้โทรไปกี่สาย" / "โทรกี่สายแล้ว" / "ผลโทรวันนี้"
 export function isCallStatsQuestion(q) {
   const s = String(q || '').replace(/\s+/g, '')
-  return /โทร(ไป|ออก|แล้ว)?(กี่|ได้กี่|เท่าไ)/.test(s) || /(ผล|สรุป|ยอด)(การ)?โทร(วันนี้)?$/.test(s) || /^(วันนี้)?(ฉัน|ผม|หนู|เรา)?โทร(ไป)?(กี่|ได้กี่)/.test(s)
+  return /โทร(ไป|ออก|แล้ว)?(กี่|ได้กี่|เท่าไ)/.test(s) || /ใครโทร(มาก|เยอะ|น้อย)/.test(s) || /(ผล|สรุป|ยอด)(การ)?โทร(วันนี้)?$/.test(s) || /^(วันนี้)?(ฉัน|ผม|หนู|เรา)?โทร(ไป)?(กี่|ได้กี่)/.test(s)
 }
 
-export function callStatsAnswer(s) {
-  if (!s?.total) return '📞 วันนี้ยังไม่มีบันทึกผลโทรของคุณ\nเปิด "งานวันนี้" แล้วกด 📞 โทรไล่ทีละคน — โทร วางสาย เลือกผล แอปนับให้เอง'
+export function callStatsAnswer(s, label = 'วันนี้') {
+  if (!s?.total) return label === 'วันนี้'
+    ? '📞 วันนี้ยังไม่มีบันทึกผลโทรของคุณ\nเปิด "งานวันนี้" แล้วกด 📞 โทรไล่ทีละคน — โทร วางสาย เลือกผล แอปนับให้เอง'
+    : `📞 ${label}ยังไม่มีบันทึกผลโทรของคุณ`
   const rate = Math.round(s.talked / s.total * 100)
-  return [callStatsLine(s), `ติดต่อได้ ${rate}%`, s.noAnswer ? `📵 ไม่รับสาย ${s.noAnswer} คน — แอปตั้งนัดโทรใหม่ให้แล้ว (ถ้าเลือกไว้)` : ''].filter(Boolean).join('\n')
+  return [callStatsLine(s).replace('วันนี้', label), `ติดต่อได้ ${rate}%`, s.noAnswer && label === 'วันนี้' ? `📵 ไม่รับสาย ${s.noAnswer} คน — แอปตั้งนัดโทรใหม่ให้แล้ว (ถ้าเลือกไว้)` : ''].filter(Boolean).join('\n')
+}
+
+// (v1.0.2217) ช่วงเวลาที่ถาม: เมื่อวาน / สัปดาห์นี้ / 7 วัน / เดือนนี้ / (ไม่บอก = วันนี้) · วันที่ 'YYYY-MM-DD' เวลาไทย
+export function callStatsPeriod(q, today) {
+  const s = String(q || '').replace(/\s+/g, '')
+  const d = (n) => { const t = new Date(today + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10) }
+  if (/เมื่อวาน/.test(s)) return { from: d(-1), to: d(-1), label: 'เมื่อวาน' }
+  if (/สัปดาห์นี้|อาทิตย์นี้|วีคนี้/.test(s)) { const wd = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7; return { from: d(-wd), to: today, label: 'สัปดาห์นี้' } }
+  if (/7วัน|เจ็ดวัน/.test(s)) return { from: d(-6), to: today, label: '7 วันนี้' }
+  if (/เดือนนี้/.test(s)) return { from: today.slice(0, 8) + '01', to: today, label: 'เดือนนี้' }
+  return { from: today, to: today, label: 'วันนี้' }
+}
+export const isTeamCallQuestion = q => /ทีม|ทุกคน|แต่ละคน|รายคน|ใครโทร/.test(String(q || ''))
+
+// ทีม: logs → บรรทัดต่อคน เรียงโทรมากสุดก่อน
+export function teamCallLines(logs) {
+  const by = new Map()
+  for (const l of logs || []) { if (!l || l.deleted || l.type !== 'call') continue; const k = String(l.createdBy || '').trim() || 'ไม่ระบุ'; if (!by.has(k)) by.set(k, []); by.get(k).push(l) }
+  return [...by].map(([n, ls]) => ({ n, s: callStats(ls) })).sort((a, b) => b.s.total - a.s.total)
+    .map(({ n, s }) => `• ${/@/.test(n) ? n.split('@')[0] : n}: ${s.total} สาย · คุยได้ ${s.talked}${s.interested ? ` · สนใจ ${s.interested}` : ''}`)
 }
 
 // (v1.0.2208) "วันนี้ต้องโทรใคร" / "โทรใครก่อนดี" / "เริ่มโทร" → งานวันนี้ + ปุ่มเริ่มคิวโทร
