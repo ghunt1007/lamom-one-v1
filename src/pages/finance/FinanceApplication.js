@@ -140,7 +140,9 @@ export default async function FinanceApplicationPage(container) {
         <!-- Cards -->
         <div style="display:flex;flex-direction:column;gap:12px">
           ${filtered.map(a => renderAppCard(a)).join('')}
-          ${!filtered.length ? `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">ไม่มีรายการ</div></div>` : ''}
+          ${!filtered.length ? (search || statusFilter !== 'all'
+            ? `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">ไม่พบรายการที่ตรงกับตัวกรอง</div><div class="empty-desc">ลองล้างคำค้นหรือเลือก "ทั้งหมด"</div></div>`
+            : `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">ยังไม่มีการยื่นไฟแนนซ์</div><div class="empty-desc">ยื่นให้ลูกค้าแล้วติดตามผลอนุมัติจากแต่ละธนาคารได้ที่นี่</div><button class="btn btn-primary" id="new-app-empty" style="margin-top:12px">➕ ยื่นไฟแนนซ์ใหม่</button></div>`) : ''}
         </div>
       </div>
     `)
@@ -148,6 +150,7 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('fa-search')?.addEventListener('input', e => { search = e.target.value; renderPage() })
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('new-app-btn')?.addEventListener('click', () => openAppForm())
+    document.getElementById('new-app-empty')?.addEventListener('click', () => openAppForm()) // (v1.0.2341)
     if (prefillData) { openAppForm(prefillData); prefillData = null }
     document.getElementById('fa-export')?.addEventListener('click', () => exportToExcel(filtered.map(a => ({ ลูกค้า:a.custName, รถ:a.vehicle, วงเงิน:a.loanAmount, งวด:a.tenure, ธนาคาร:a.bank, ผ่อน:a.monthlyPayment, สถานะ:(APP_STATUS[a.status]?.label || a.status || "") })), 'FinanceApps'))
     document.querySelectorAll('.app-card').forEach(card => {
