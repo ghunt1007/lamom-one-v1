@@ -1009,6 +1009,18 @@ export async function loadCarPick(q) {
   return { text: res.text, next: res.next, copy: res.copy || undefined, go: ids.length >= 2 ? { path: '/dms/compare?ids=' + encodeURIComponent(ids.join(',')), label: '⚖️ เทียบรุ่นที่แนะนำ' } : { path: '/dms/vehicle-db', label: '🚗 เปิดฐานข้อมูลรถ' } }
 }
 
+// (v1.0.2200) "วันนี้โทรไปกี่สาย" → ผลโทรของฉันวันนี้ จากบันทึกโทรจริง (comm_logs)
+export async function loadCallStatsAnswer(q) {
+  const cs = await import('./callStats.js')
+  if (!cs.isCallStatsQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { getState }, { todayBangkok }, { bangkokDate }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js'), import('./myDay.js')])
+  const me = getState('user') || {}
+  const t0 = todayBangkok()
+  let logs = []
+  try { logs = (await listDocs('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 800)).filter(l => l && l.type === 'call' && bangkokDate(l.createdAt) === t0 && cs.isMyLog(l, me)) } catch { return { text: '📞 ดูบันทึกโทรไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' } }
+  return { text: cs.callStatsAnswer(cs.callStats(logs)), go: { path: '/crm/my-day', label: '📞 เปิดงานวันนี้' } }
+}
+
 // (v1.0.1069) "โปรเดือนนี้มีอะไรบ้าง / S07 มีโปรอะไร / โปรไหนใกล้หมด" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadPromoAnswer(q) {
   const pq = await import('./promoQuestions.js')

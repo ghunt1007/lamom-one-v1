@@ -20,3 +20,15 @@ describe('callStats (v1.0.2199)', () => {
     expect(isMyLog({ createdBy: '' }, { displayName: '' })).toBe(false)
   })
 })
+
+import { isCallStatsQuestion, callStatsAnswer } from './callStats.js'
+describe('LAMI call stats question (v1.0.2200)', () => {
+  it('detects questions', () => {
+    for (const q of ['วันนี้โทรไปกี่สาย', 'โทรกี่สายแล้ว', 'ผลโทรวันนี้', 'วันนี้ผมโทรได้กี่คน', 'สรุปการโทร']) expect(isCallStatsQuestion(q), q).toBe(true)
+    for (const q of ['โทรหาวิภา', 'เบอร์โทรวิภา', 'วันนี้มีนัดอะไร']) expect(isCallStatsQuestion(q), q).toBe(false)
+  })
+  it('answers', () => {
+    expect(callStatsAnswer({ total: 4, talked: 3, interested: 1, noAnswer: 1 })).toContain('ติดต่อได้ 75%')
+    expect(callStatsAnswer({ total: 0 })).toContain('ยังไม่มี')
+  })
+})
