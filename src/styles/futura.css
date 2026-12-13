@@ -71,7 +71,7 @@
 /* ── ขยับเบาๆ ตอนเปิดหน้า ───────────────────────────────────────── */
 @keyframes fx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes fx-float { from { transform: translate(0, 0); } to { transform: translate(-30px, 24px); } }
-.fx-page > * { animation: fx-rise .45s cubic-bezier(.2,.7,.2,1) both; }
+:root:not([data-fx-settled]) .fx-page > * { animation: fx-rise .45s cubic-bezier(.2,.7,.2,1) both; }
 .fx-page > *:nth-child(2) { animation-delay: .04s; } .fx-page > *:nth-child(3) { animation-delay: .08s; }
 .fx-page > *:nth-child(4) { animation-delay: .12s; } .fx-page > *:nth-child(5) { animation-delay: .16s; }
 .fx-page > *:nth-child(n+6) { animation-delay: .2s; }

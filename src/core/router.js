@@ -608,6 +608,13 @@ async function render(appEl) {
   const gen = ++renderGen
   const path = window.location.pathname
   setState('currentRoute', path)
+  // (v1.0.2295) ลูกเล่นเลื่อนขึ้นของการ์ด (futura.css .fx-page > *) เล่นแค่ตอนเปิดหน้า — ข้อมูลอัปเดตสดแล้ววาดใหม่จะไม่กระพริบซ้ำ
+  const docEl = globalThis.document?.documentElement
+  if (docEl) {
+    docEl.removeAttribute('data-fx-settled')
+    clearTimeout(render._fxT)
+    render._fxT = setTimeout(() => { if (gen === renderGen) docEl.setAttribute('data-fx-settled', '') }, 1500)
+  }
 
   const user = getState('user')
   if (!user && !publicRoutes.includes(path)) {
