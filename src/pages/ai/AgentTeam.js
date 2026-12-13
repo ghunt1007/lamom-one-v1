@@ -20,7 +20,7 @@ const CSS = `
 .at-who b { display:block; font-size:0.95rem; }
 .at-who small { color:var(--text-3); font-size:0.75rem; }
 .at-badge { margin-left:auto; font-size:0.72rem; padding:3px 9px; border-radius:999px; white-space:nowrap; background:var(--surface-2); color:var(--text-3); }
-.at-badge.hot { background:var(--danger, #dc2626); color:#fff; }
+.at-badge.hot { background:var(--danger-solid); color:#fff; }
 .at-badge.ok { color:var(--success); }
 .at-task { border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:var(--surface-2); }
 .at-task-h { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }

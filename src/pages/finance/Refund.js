@@ -134,7 +134,7 @@ export default async function RefundPage(container) {
                   <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
                   ${rs === 'รอคืนเงิน' && !refundDocsSent(b) ? `<button class="btn btn-xs btn-secondary refund-docs-btn" data-id="${b.id}">📄 ส่งเอกสารคืนจองแล้ว</button>` : ''}
                   ${rs === 'คืนเงินแล้ว' && STORAGE_ENABLED && !b.refundSlipUrl ? `<label class="btn btn-xs btn-secondary" style="cursor:pointer">📎 แนบสลิปโอนคืน<input type="file" accept="image/*,application/pdf" class="refund-slip-in" data-id="${b.id}" style="display:none"></label>` : ''}
-                  ${rs === 'รอคืนเงิน' ? `<button class="btn btn-xs btn-primary refund-done-btn" data-id="${b.id}" style="background:var(--success);border-color:var(--success)">💸 โอนคืนลูกค้าแล้ว</button>` : ''}
+                  ${rs === 'รอคืนเงิน' ? `<button class="btn btn-xs btn-primary refund-done-btn" data-id="${b.id}" style="background:var(--success-solid);border-color:var(--success-solid)">💸 โอนคืนลูกค้าแล้ว</button>` : ''}
                   </div>
                 </div>
               </div>
@@ -248,7 +248,7 @@ export default async function RefundPage(container) {
     const actionBtns = r.status === 'pending'
       ? '<button class="btn btn-xs btn-primary approve-btn" data-id="' + r.id + '" style="font-size:0.66rem">✅ อนุมัติ</button><button class="btn btn-xs btn-secondary reject-btn" data-id="' + r.id + '" style="font-size:0.66rem;margin-left:4px">❌ ปฏิเสธ</button>'
       : r.status === 'approved'
-        ? '<button class="btn btn-xs btn-secondary transfer-btn" data-id="' + r.id + '" style="font-size:0.66rem;background:var(--success);color:#fff">💸 โอนเงิน</button>'
+        ? '<button class="btn btn-xs btn-secondary transfer-btn" data-id="' + r.id + '" style="font-size:0.66rem;background:var(--success-solid);color:#fff">💸 โอนเงิน</button>'
         : ''
     return `<div class="card" style="padding:14px">
       <div style="display:flex;align-items:center;gap:12px">

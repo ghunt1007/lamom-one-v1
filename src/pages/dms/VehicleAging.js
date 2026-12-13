@@ -118,7 +118,7 @@ export default async function VehicleAgingPage(container) {
                 <td>${escHtml(r.model)}<div style="font-size:0.7rem;color:var(--text-muted)">สี${escHtml(r.color)}</div></td>
                 <td style="text-align:right">${formatCurrency(r.cost)}</td>
                 <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days} วัน</td>
-                <td style="text-align:center"><span style="font-size:0.66rem;background:${r.b.color};color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
+                <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
                 <td style="text-align:right;color:var(--danger)">${formatCurrency(r.carry)}</td>
                 <td style="text-align:right;padding-right:12px">${r.days>60?`<button class="btn btn-xs btn-secondary promo-btn" data-id="${escHtml(r.id)}" data-vin="${escHtml(r.vin)}" data-model="${escHtml(r.model)}">🎁 จัดโปร</button>`:''}</td>
               </tr>`).join('')}

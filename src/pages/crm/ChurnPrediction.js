@@ -167,7 +167,7 @@ export default async function ChurnPredictionPage(container) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
           <div>
             <div style="font-weight:700;font-size:0.87rem">${escHtml(c.name)}
-              <span style="font-size:0.66rem;background:${r.color};color:#fff;padding:1px 8px;border-radius:10px;margin-left:6px">${r.label}</span>
+              <span style="font-size:0.66rem;background:color-mix(in srgb, ${r.color} var(--solid-mix), #000);color:#fff;padding:1px 8px;border-radius:10px;margin-left:6px">${r.label}</span>
             </div>
             <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(c.model)} · Sales: ${escHtml(c.sales)} · CLV: ${formatCurrency(c.clv)}</div>
           </div>

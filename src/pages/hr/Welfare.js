@@ -40,7 +40,7 @@ export default async function WelfarePage(container) {
             <span style="font-weight:700;font-size:0.86rem">${esc(w.name)}</span>
             <span class="badge badge-${catColor}" style="font-size:0.6rem">${esc(w.category)}</span>
             ${w.active
-              ? '<span style="font-size:0.62rem;background:var(--success);color:#fff;padding:1px 7px;border-radius:8px">เปิดใช้</span>'
+              ? '<span style="font-size:0.62rem;background:var(--success-solid);color:#fff;padding:1px 7px;border-radius:8px">เปิดใช้</span>'
               : '<span style="font-size:0.62rem;background:var(--surface-2);padding:1px 7px;border-radius:8px;color:var(--text-muted)">ปิด</span>'}
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">

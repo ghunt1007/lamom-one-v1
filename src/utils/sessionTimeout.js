@@ -39,7 +39,7 @@ function showWarnToast() {
   warnToast.id = 'session-warn-toast'
   warnToast.style.cssText = `
     position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
-    background:var(--warning);color:#fff;padding:10px 20px;
+    background:var(--warning-solid);color:#fff;padding:10px 20px;
     border-radius:8px;font-size:0.85rem;font-weight:600;z-index:99999;
     box-shadow:0 4px 16px rgba(0,0,0,0.25);display:flex;gap:12px;align-items:center
   `

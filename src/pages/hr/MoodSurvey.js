@@ -106,7 +106,7 @@ export default async function MoodSurveyPage(container) {
             <option value="all">ทุกแผนก</option>
             ${DEPT.map(d=>`<option value="${__escA(d)}" ${filterDept===d?'selected':''}>${d}</option>`).join('')}
           </select>
-          ${low.length>0?`<span style="background:var(--danger);color:#fff;padding:4px 12px;border-radius:10px;font-size:0.74rem;display:flex;align-items:center">⚠️ ${low.length} คนรู้สึกแย่ — ควรพูดคุย</span>`:''}
+          ${low.length>0?`<span style="background:var(--danger-solid);color:#fff;padding:4px 12px;border-radius:10px;font-size:0.74rem;display:flex;align-items:center">⚠️ ${low.length} คนรู้สึกแย่ — ควรพูดคุย</span>`:''}
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">

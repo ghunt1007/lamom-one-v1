@@ -153,7 +153,7 @@ export default async function SmsOtpPage(container) {
                       <div style="font-size:0.68rem;color:var(--text-muted)">${p.price} · ${p.latency} · ${p.coverage}</div>
                     </div>
                     ${p.id===active.id
-                      ? `<span style="font-size:0.62rem;background:var(--success);color:#fff;padding:2px 8px;border-radius:10px">✅ ใช้งาน</span>`
+                      ? `<span style="font-size:0.62rem;background:var(--success-solid);color:#fff;padding:2px 8px;border-radius:10px">✅ ใช้งาน</span>`
                       : canManage ? `<button class="btn btn-xs btn-secondary switch-btn" data-id="${p.id}" style="font-size:0.7rem">ใช้งาน</button>` : ''}
                   </div>`).join('')}
             </div>
