@@ -188,7 +188,7 @@
 .table-wrap { border-color: var(--fx-line); border-radius: 18px; background: var(--fx-glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .table-wrap thead tr { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 12%, var(--surface-2)), color-mix(in srgb, var(--accent) 7%, var(--surface-2))); }
 .table-wrap thead tr th { background: transparent; color: var(--text-2); border-bottom: 1px solid var(--fx-line); }
-.table-wrap tbody tr:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); box-shadow: inset 3px 0 0 var(--primary), inset 0 0 24px -12px var(--primary-glow); }
+.table-wrap tbody tr:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); box-shadow: inset 0 0 24px -12px var(--primary-glow); }
 
 /* ── (v1.0.2281) หน้าว่าง (ยังไม่มีข้อมูล): ไอคอนลอยในวงแหวนเรืองแสง ───── */
 .empty-state .empty-icon, .empty-state .empty-state-icon { position: relative; display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; opacity: 1; font-size: 2.4rem; line-height: 1;
@@ -202,10 +202,10 @@
 .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 70%, transparent) 30%, color-mix(in srgb, var(--accent) 70%, transparent) 70%, transparent); opacity: .7; }
 
-/* ── (v1.0.2282) การ์ดลูกค้า (จอ ≤1180 / มือถือ): กระจก + แถบซ้ายเรืองแสงตามความสนใจ Hot/Warm/Cold ───── */
+/* ── (v1.0.2282) การ์ดลูกค้า (จอ ≤1180 / มือถือ): กระจก + ขอบและพื้นจางตามความสนใจ Hot/Warm/Cold ───── */
 @media (max-width: 1180px) {
-  .cust-table tr.cust-row { --t: var(--fx-line); position: relative; background: var(--fx-glass); border-color: var(--fx-line); border-radius: 16px;
-    box-shadow: inset 3px 0 0 var(--t), 0 10px 26px -20px var(--t); }
+  .cust-table tr.cust-row { --t: var(--fx-line); position: relative; background: linear-gradient(100deg, color-mix(in srgb, var(--t) 10%, transparent), transparent 45%), var(--fx-glass); border-color: color-mix(in srgb, var(--t) 55%, var(--fx-line)); border-radius: 16px;
+    box-shadow: 0 10px 26px -20px var(--t); }
   .cust-table tr.cust-row[data-temp="hot"] { --t: var(--danger); }
   .cust-table tr.cust-row[data-temp="warm"] { --t: var(--warning); }
   .cust-table tr.cust-row[data-temp="cold"] { --t: var(--accent); }
@@ -223,10 +223,10 @@
 .mm-sheet .mm-title { font-weight: 800; }
 @media (max-width: 345px) { .mm-sheet .mm-create-ic { width: 38px; height: 38px; font-size: 1.25rem; } }
 
-/* ── (v1.0.2284) ข้อความเด้ง (toast): กระจกเบลอ แถบซ้ายเรืองแสงตามประเภท ───── */
+/* ── (v1.0.2284) ข้อความเด้ง (toast): กระจกเบลอ ขอบและพื้นจางตามประเภท ───── */
 .toast { --tc: var(--primary); position: relative; overflow: hidden; border-radius: 14px; border-color: color-mix(in srgb, var(--tc) 45%, var(--border));
-  background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 3px 0 0 var(--tc), 0 16px 40px -16px color-mix(in srgb, var(--tc) 55%, transparent), 0 8px 28px rgba(0,0,0,.35); }
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 14%, transparent), transparent 60%), color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 16px 40px -16px color-mix(in srgb, var(--tc) 55%, transparent), 0 8px 28px rgba(0,0,0,.35); }
 .toast.success { --tc: var(--success); } .toast.error { --tc: var(--danger); } .toast.warning { --tc: var(--warning); } .toast.info { --tc: var(--accent); }
 .toast .toast-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--tc) 16%, transparent); }
 .toast .toast-close { background: none; border: 0; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-family: inherit; flex-shrink: 0; }
