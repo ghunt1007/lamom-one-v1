@@ -55,3 +55,12 @@ describe('call stats periods + team (v1.0.2217)', () => {
       .toEqual(['• เอ: 2 สาย · คุยได้ 2 · สนใจ 1', '• บี: 1 สาย · คุยได้ 0'])
   })
 })
+
+import { callGoalProgress } from './callStats.js'
+describe('callGoalProgress (v1.0.2219)', () => {
+  it('shows progress toward the daily call goal', () => {
+    expect(callGoalProgress(5, 20)).toEqual({ pct: 25, done: false, text: '🎯 5/20 สาย · อีก 15' })
+    expect(callGoalProgress(22, 20)).toEqual({ pct: 100, done: true, text: '🎉 ถึงเป้า 20 สายแล้ว' })
+    expect(callGoalProgress(3, 0)).toBe(null)
+  })
+})

@@ -66,3 +66,14 @@ export function isCallWhoQuestion(q) {
   const s = String(q || '').replace(/\s+/g, '')
   return /ต้องโทร(หา)?ใคร|โทร(หา)?ใคร(ก่อน|บ้าง|ดี)|^เริ่มโทร|^คิวโทร|^โทรไล่/.test(s)
 }
+
+// (v1.0.2219) เป้าโทรต่อวันของฉัน (เก็บในเครื่องนี้) → แถบความคืบหน้าในงานวันนี้
+const GOAL_KEY = 'lamom_call_goal'
+export const CALL_GOAL_OPTIONS = [10, 15, 20, 30, 40, 50]
+export function getCallGoal() { try { const n = +globalThis.localStorage?.getItem(GOAL_KEY); return CALL_GOAL_OPTIONS.includes(n) ? n : 0 } catch { return 0 } }
+export function setCallGoal(n) { try { if (CALL_GOAL_OPTIONS.includes(+n)) globalThis.localStorage?.setItem(GOAL_KEY, String(+n)); else globalThis.localStorage?.removeItem(GOAL_KEY) } catch { /* ไม่ได้ก็แค่ไม่จำ */ } }
+export function callGoalProgress(total, goal) {
+  if (!goal) return null
+  const pct = Math.min(100, Math.round((total || 0) / goal * 100))
+  return { pct, done: (total || 0) >= goal, text: (total || 0) >= goal ? `🎉 ถึงเป้า ${goal} สายแล้ว` : `🎯 ${total || 0}/${goal} สาย · อีก ${goal - (total || 0)}` }
+}
