@@ -227,7 +227,16 @@ export async function loadCustomerBrief(q, customersPromise) {
       if (bk.status !== 'ส่งมอบแล้ว') journeyLine = bookingJourneyLine(bk, all)
     } catch { prepLine = ''; journeyLine = '' }
   }
-  return { text: cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  // (v1.0.2235) ลูกค้าที่รับรถแล้ว → เช็คระยะครั้งถัดไป + ประกันหมดเมื่อไหร่ (จับคู่เบอร์)
+  let careText = ''
+  if (c.phone && (c.stage === 'delivered' || bk?.status === 'ส่งมอบแล้ว')) {
+    try {
+      const [{ careDueItems }, { formatDate }, reminders, policies] = await Promise.all([import('./careDue.js'), import('./format.js'),
+        listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []), listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).catch(() => [])])
+      careText = careDueItems({ reminders, policies }, c.phone, today, formatDate).map(x => x.text).join('\n')
+    } catch { careText = '' }
+  }
+  return { text: [cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
