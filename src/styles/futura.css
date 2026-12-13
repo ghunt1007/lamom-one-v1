@@ -238,3 +238,8 @@
 
 /* ── (v1.0.2291) ภาพรวมการขาย จอแท็บเล็ต/โน้ตบุ๊กเล็ก: ช่องยอดขายรวมเต็มแถว ไม่เหลือช่องว่างข้างๆ ───── */
 @media (min-width: 641px) and (max-width: 1279px) { .fx-kgrid > .fx-stat-btn:has(.fx-long) { grid-column: 1 / -1; } }
+
+/* ── (v1.0.2293) แชต & โพสต์โซเชียล: แท็บในกรอบหัวหน้า ปุ่มที่เลือกไล่สีธีม ───── */
+.fx-hero .ch-tabs { margin: 14px 0 0; background: var(--fx-glass); border-color: var(--fx-line); }
+.fx-hero .ch-tabs button.on { background: var(--grad-primary); color: #fff; box-shadow: 0 6px 18px -8px var(--primary-glow); }
+.fx-hero .ch-status:not(:empty) { margin-top: 10px; }
