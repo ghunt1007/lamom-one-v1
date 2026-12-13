@@ -210,3 +210,15 @@
   .cust-table tr.cust-row[data-temp="warm"] { --t: var(--warning); }
   .cust-table tr.cust-row[data-temp="cold"] { --t: var(--accent); }
 }
+
+/* ── (v1.0.2283) แผ่นเมนู/สร้างใหม่ บนมือถือ: พื้นมีแสงเรืองด้านบน ปุ่มกระจก ไอคอนอยู่ในวงเรืองแสง ───── */
+.mm-overlay .mm-sheet { background: radial-gradient(120% 40% at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%), var(--bg);
+  border-top: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); box-shadow: 0 -20px 50px -20px var(--primary-glow), 0 -8px 30px rgba(0,0,0,.35); }
+.mm-overlay .mm-sheet.mm-sheet-sm { background: radial-gradient(120% 50% at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%), var(--surface); }
+.mm-sheet .mm-tile, .mm-sheet .mm-create { background: var(--fx-glass); border-color: var(--fx-line); }
+.mm-sheet .mm-tile-ic, .mm-sheet .mm-create-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 1.45rem;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 72%); border: 1px solid var(--fx-line); }
+.mm-sheet .mm-tile:active, .mm-sheet .mm-create:active { border-color: var(--primary); box-shadow: 0 0 18px -6px var(--primary-glow); }
+.mm-sheet .mm-sec-t { color: var(--accent); letter-spacing: .02em; }
+.mm-sheet .mm-title { font-weight: 800; }
+@media (max-width: 345px) { .mm-sheet .mm-create-ic { width: 38px; height: 38px; font-size: 1.25rem; } }
