@@ -63,7 +63,7 @@ export default async function BadgesPage(container) {
             ${Object.entries(BADGE_CATEGORIES).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-'+v.color:'btn-secondary'} cf-btn" data-c="${k}">${v.label}</button>`).join('')}
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-left:auto">
-            ${Object.entries(BADGE_RARITY).map(([k,v]) => `<button class="btn btn-xs ${rarityFilter===k?'btn-primary':'btn-secondary'} rf-btn" data-r="${k}" style="color:${v.color}">${v.star} ${v.label}</button>`).join('')}
+            ${Object.entries(BADGE_RARITY).map(([k,v]) => `<button class="btn btn-xs ${rarityFilter===k?'btn-primary':'btn-secondary'} rf-btn" data-r="${k}" style="color:color-mix(in srgb, ${v.color} 62%, var(--text))">${v.star} ${v.label}</button>`).join('')}
             <button class="btn btn-xs ${showMineOnly?'btn-success':'btn-secondary'}" id="mine-only-btn">🎖 ของฉัน</button>
           </div>
         </div>
@@ -76,7 +76,7 @@ export default async function BadgesPage(container) {
             return `<div class="card badge-card" data-id="${b.id}" style="padding:16px;text-align:center;cursor:pointer;${!owned?'opacity:0.5;filter:grayscale(0.7)':''}border-top:3px solid ${rar.color}">
               <div style="font-size:2.5rem;margin-bottom:6px">${b.icon}</div>
               <div style="font-weight:700;font-size:0.87rem;margin-bottom:2px">${escHtml(b.name)}</div>
-              <div style="font-size:0.7rem;color:${rar.color};margin-bottom:6px">${rar.star} ${rar.label}</div>
+              <div style="font-size:0.7rem;color:color-mix(in srgb, ${rar.color} 62%, var(--text));margin-bottom:6px">${rar.star} ${rar.label}</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">${b.desc}</div>
               <div style="font-size:0.75rem;font-weight:700;color:var(--warning)">+${b.points} pts</div>
               ${owned ? '<div style="font-size:0.65rem;color:var(--success);margin-top:4px">✅ ปลดล็อกแล้ว</div>' : `<div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px">🔒 ${b.requirement}</div>`}
@@ -105,7 +105,7 @@ export default async function BadgesPage(container) {
       body: `
         <div style="text-align:center;margin-bottom:16px">
           <div style="font-size:4rem;margin-bottom:8px;${!owned?'filter:grayscale(1)':''}">${b.icon}</div>
-          <div style="font-size:0.85rem;color:${rar.color};font-weight:700">${rar.star} ${rar.label}</div>
+          <div style="font-size:0.85rem;color:color-mix(in srgb, ${rar.color} 62%, var(--text));font-weight:700">${rar.star} ${rar.label}</div>
           <span class="badge badge-${cat?.color}" style="margin-top:6px;display:inline-block">${cat?.label}</span>
         </div>
         <div style="font-size:0.88rem;text-align:center;margin-bottom:14px">${b.desc}</div>

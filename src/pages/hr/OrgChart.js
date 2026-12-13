@@ -218,7 +218,7 @@ export default async function OrgChartPage(container) {
       <div class="card co-box" data-ids="${ids}" data-label="${esc(label)}" style="padding:10px 12px;cursor:${people.length?'pointer':'default'};border-top:3px solid ${color};min-width:${opts.minWidth||'128px'};text-align:center;opacity:${people.length?'1':'0.55'}">
         <div style="font-size:1.2rem">${icon}</div>
         <div style="font-weight:700;font-size:0.72rem;margin-top:4px;line-height:1.3">${esc(label)}</div>
-        <div style="font-size:0.68rem;color:${color};margin-top:2px">${people.length ? people.length + ' คน' : 'ยังไม่มีข้อมูล'}</div>
+        <div style="font-size:0.68rem;color:color-mix(in srgb, ${color} 55%, var(--text));margin-top:2px">${people.length ? people.length + ' คน' : 'ยังไม่มีข้อมูล'}</div>
         ${opts.note ? `<div style="font-size:0.6rem;color:var(--text-muted);margin-top:2px">${esc(opts.note)}</div>` : ''}
       </div>
     `
@@ -268,7 +268,7 @@ export default async function OrgChartPage(container) {
       <div style="display:grid;grid-template-columns:repeat(${Math.max(companies.length,1)},1fr);gap:12px;margin-bottom:16px">
         ${companies.length ? companies.map((c, i) => `
           <div class="card" style="padding:10px 14px;text-align:center;border-top:4px solid ${brandColor(i)}">
-            <div style="font-weight:800;font-size:0.85rem;color:${brandColor(i)}">${esc(c.brand || c.name)}</div>
+            <div style="font-weight:800;font-size:0.85rem;color:color-mix(in srgb, ${brandColor(i)} 55%, var(--text))">${esc(c.brand || c.name)}</div>
             <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px">${esc(c.name)}</div>
           </div>`).join('') : `<div class="card" style="padding:14px;text-align:center;color:var(--text-muted);font-size:0.78rem">ยังไม่มีข้อมูลบริษัท — เพิ่มได้ที่ Settings &gt; บริษัทในเครือ</div>`}
       </div>
@@ -283,7 +283,7 @@ export default async function OrgChartPage(container) {
               ${(companies.length ? companies : [null]).map((c, i) => {
                 const floorStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'sales-floor' && staffCompanyIds(s).includes(c.id)) : []
                 return `<div style="text-align:center">
-                  ${c ? `<div style="font-size:0.65rem;font-weight:700;color:${brandColor(i)};margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
+                  ${c ? `<div style="font-size:0.65rem;font-weight:700;color:color-mix(in srgb, ${brandColor(i)} 55%, var(--text));margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
                   ${box('ผู้จัดการทีม+ลูกทีม', '👔', floorStaff, { minWidth: '100%', color: brandColor(i) })}
                 </div>`
               }).join('')}
@@ -297,12 +297,12 @@ export default async function OrgChartPage(container) {
           </div>
         </div>
         <div class="card" style="padding:0;overflow:hidden">
-          <div style="padding:8px 12px;background:#f59e0b;color:white;font-weight:700;font-size:0.8rem">🔧 ฝ่ายเซอร์วิส (แยกแต่ละยี่ห้อ)</div>
+          <div style="padding:8px 12px;background:#d97706;color:white;font-weight:700;font-size:0.8rem">🔧 ฝ่ายเซอร์วิส (แยกแต่ละยี่ห้อ)</div>
           <div style="padding:12px;display:grid;grid-template-columns:repeat(${Math.max(companies.length,1)},1fr);gap:8px">
             ${(companies.length ? companies : [null]).map((c, i) => {
               const svcStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'service' && staffCompanyIds(s).includes(c.id)) : []
               return `<div style="text-align:center">
-                ${c ? `<div style="font-size:0.65rem;font-weight:700;color:${brandColor(i)};margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
+                ${c ? `<div style="font-size:0.65rem;font-weight:700;color:color-mix(in srgb, ${brandColor(i)} 55%, var(--text));margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
                 ${Object.keys(SERVICE_ROLE_LABEL).map(pos => box(SERVICE_ROLE_LABEL[pos], '🔧', svcStaff.filter(s => s.position === pos), { minWidth: '100%', color: brandColor(i) })).join('<div style="height:4px"></div>')}
               </div>`
             }).join('')}

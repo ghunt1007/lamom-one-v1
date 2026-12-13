@@ -30,7 +30,7 @@
 .sm-pipe-s span { font-size: 0.68rem; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sm-pipe-s.s-l { background: #64748B; }
 .sm-pipe-s.s-p { background: #5B7FF5; }
-.sm-pipe-s.s-b { background: #E8A13A; }
+.sm-pipe-s.s-b { background: #C47F17; }
 .sm-pipe-s.s-d { background: #22A06B; }
 .sm-mix { display: flex; height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; margin: 6px 0; }
 .sm-mix i, .sm-dot { background: var(--k); }

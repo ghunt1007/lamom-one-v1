@@ -96,7 +96,7 @@ export default async function CustomerSatisfactionPage(container) {
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📊 การกระจายคะแนน</div>
             ${scoreDist.map(d => `
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-                <div style="width:20px;font-size:0.8rem;text-align:right;color:#f59e0b">★${d.s}</div>
+                <div style="width:20px;font-size:0.8rem;text-align:right;color:color-mix(in srgb, #f59e0b 62%, var(--text))">★${d.s}</div>
                 <div style="flex:1;background:var(--surface-2);border-radius:3px;height:10px">
                   <div style="width:${d.pct}%;background:#f59e0b;height:10px;border-radius:3px"></div>
                 </div>
@@ -115,7 +115,7 @@ export default async function CustomerSatisfactionPage(container) {
                   <div style="background:var(--surface-2);border-radius:3px;height:6px;width:80px">
                     <div style="width:${(m.avg/5*100).toFixed(0)}%;background:#f59e0b;height:6px;border-radius:3px"></div>
                   </div>
-                  <span style="font-size:0.78rem;font-weight:700;color:#f59e0b">${m.count ? m.avg : '—'}</span>
+                  <span style="font-size:0.78rem;font-weight:700;color:color-mix(in srgb, #f59e0b 62%, var(--text))">${m.count ? m.avg : '—'}</span>
                 </div>
               </div>
             `).join('')}
