@@ -10,6 +10,13 @@ export default function LoginPage(container) {
       <div style="position:absolute;top:16px;right:16px;display:flex;gap:4px;z-index:1">
         ${LANGUAGES.map(l => `<button type="button" class="lang-opt-btn" data-lang="${l.id}" style="padding:4px 9px;border-radius:var(--radius-sm);border:1px solid var(--border);background:${l.id===curLang?'var(--primary)':'var(--surface)'};color:${l.id===curLang?'#fff':'var(--text)'};font-size:0.75rem;cursor:pointer">${l.flag} ${l.label}</button>`).join('')}
       </div>
+      <div class="login-shell">
+      <aside class="login-brand" aria-hidden="false">
+        <div class="login-brand-tag"><span class="login-dot"></span>LAMOM ONE</div>
+        <h1 class="login-brand-h">${t('loginHeadline')}</h1>
+        <ul class="login-brand-list">${['loginF1', 'loginF2', 'loginF3'].map(k => `<li>${t(k)}</li>`).join('')}</ul>
+      </aside>
+      <div class="login-col">
       <div class="login-card">
         <div class="login-logo">
           <div class="login-logo-icon">L</div>
@@ -72,6 +79,8 @@ export default function LoginPage(container) {
           </button>
         </form>
       </div>
+      </div>
+      </div>
     </div>
   `
 
@@ -114,6 +123,32 @@ export default function LoginPage(container) {
       }
       .login-logo-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
       .login-form { display: flex; flex-direction: column; gap: 18px; }
+      /* (v1.0.2278) หน้าเข้าสู่ระบบแบบใหม่: แผงแบรนด์ซ้าย + ฟอร์มกระจกขวา (ธีมเดิม น้ำเงิน/เขียวน้ำทะเล) */
+      .login-page { overflow: hidden; isolation: isolate; padding: 64px 20px 32px; box-sizing: border-box; }
+      .login-page::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background-image: linear-gradient(var(--fx-grid) 1px, transparent 1px), linear-gradient(90deg, var(--fx-grid) 1px, transparent 1px);
+        background-size: 34px 34px; -webkit-mask-image: radial-gradient(ellipse at 40% 40%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at 40% 40%, #000 20%, transparent 75%); }
+      .login-page::after { content: ''; position: absolute; z-index: -1; width: 520px; height: 520px; left: -140px; top: -160px; border-radius: 50%; pointer-events: none;
+        background: radial-gradient(circle, color-mix(in srgb, var(--primary) 34%, transparent), transparent 68%); filter: blur(10px); animation: fx-float 12s ease-in-out infinite alternate; }
+      .login-shell { width: 100%; max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 400px); gap: 64px; align-items: center; }
+      .login-brand-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: .8rem; font-weight: 700; letter-spacing: .04em; color: var(--accent);
+        background: var(--fx-glass); border: 1px solid var(--fx-line); }
+      .login-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+      .login-brand-h { margin: 18px 0 22px; font-size: clamp(2rem, 1.2rem + 2.6vw, 3.2rem); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+      .login-brand-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+      .login-brand-list li { padding: 12px 16px; border-radius: 14px; font-size: .95rem; color: var(--text-2); background: var(--fx-glass); border: 1px solid var(--fx-line);
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+      .login-card { max-width: none; background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+        border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); box-shadow: 0 30px 80px -30px var(--primary-glow), 0 24px 60px rgba(0,0,0,.35); }
+      .login-logo-icon { background: var(--grad-primary); }
+      @media (max-width: 900px) {
+        .login-shell { grid-template-columns: minmax(0, 420px); justify-content: center; gap: 22px; }
+        .login-brand { text-align: center; }
+        .login-brand-h { font-size: 1.6rem; margin: 12px 0 0; }
+        .login-brand-list { display: none; }
+        .login-card { padding: 26px 22px; }
+      }
+      @media (prefers-reduced-motion: reduce) { .login-page::after { animation: none; } }
     `
     document.head.appendChild(s)
   }
