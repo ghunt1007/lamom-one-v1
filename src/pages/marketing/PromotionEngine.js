@@ -111,8 +111,9 @@ export default async function PromotionEnginePage(container) {
     const viewTabs = [['list', '📋 รายการ'], ['bulletin', '📅 บอร์ดประกาศ'], ['forecast', '📈 คาดการณ์']]
 
     container.innerHTML =
-      '<div class="page-content animate-slide">' +
+      '<div class="page-content animate-slide fx-page">' +
         movedBannerHtml('/crm/programs', '🎯 โปร ดอกเบี้ย & เงินพิเศษ', 'ส่วนลด ของแถม ดอกเบี้ย และเงินพิเศษเดือนนี้อยู่ที่นั่น (ใช้ในใบเสนอราคา หน้าลูกค้า และ LAMI ด้วย)') +
+        '<section class="fx-hero fx-compact">' +
         '<div class="page-header"><div>' +
           '<div class="page-title">🎪 กิจกรรมส่งเสริมการขาย</div>' +
           '<div class="page-subtitle">จัดการโปรโมชั่น วิเคราะห์ ROI งบประมาณ และคาดการณ์แคมเปญ' +
@@ -123,6 +124,7 @@ export default async function PromotionEnginePage(container) {
           '<button class="btn btn-secondary" id="ai-import-btn">🤖 นำเข้าจากประกาศ AI</button>' +
           '<button class="btn btn-primary" id="add-promo-btn">+ สร้างโปรโมชั่น</button>' +
         '</div></div>' +
+        '</section>' +
 
         // KPI cards
         '<div class="grid-4 mb-6">' +
