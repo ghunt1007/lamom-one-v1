@@ -80,7 +80,8 @@ export default async function ProfitAnalysisPage(container) {
     const maxRevenue = Math.max(1, ...data.map(m => m.revenue))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📈 วิเคราะห์กำไร</div>
@@ -90,6 +91,7 @@ export default async function ProfitAnalysisPage(container) {
             </div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 รายได้รวม', formatCurrency(totalRevenue), 'primary')}

@@ -294,7 +294,8 @@ export default async function InsurancePage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🛡 Insurance</div>
@@ -309,6 +310,7 @@ export default async function InsurancePage(container) {
           <button class="btn btn-primary" id="add-ins-btn">➕ เพิ่มกรมธรรม์</button>
         </div>
       </div>
+      </section>
 
       <!-- Status Pills -->
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">

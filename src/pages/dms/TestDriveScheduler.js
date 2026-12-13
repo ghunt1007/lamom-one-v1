@@ -91,7 +91,8 @@ export default async function TestDriveSchedulerPage(container) {
     const noShow = bookings.filter(b => b.status === 'no_show').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗓 ตารางนัดทดลองขับ</div>
@@ -101,6 +102,7 @@ export default async function TestDriveSchedulerPage(container) {
             <button class="btn btn-primary" id="book-td-btn">+ นัดทดลองขับ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📅 นัดทั้งหมด', bookings.length, 'primary')}

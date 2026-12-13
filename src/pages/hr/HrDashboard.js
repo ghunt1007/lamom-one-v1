@@ -31,7 +31,8 @@ export default async function HrDashboard(container) {
   seedDemoData()
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">👤 ภาพรวมพนักงาน (HR)</div>
@@ -41,6 +42,7 @@ export default async function HrDashboard(container) {
           <button class="btn btn-primary btn-sm" data-nav="/hr/recruitment">+ รับสมัครงาน</button>
         </div>
       </div>
+      </section>
 
       <!-- KPI skeleton -->
       <div class="kpi-grid" id="hr-kpis" style="margin-bottom:20px">

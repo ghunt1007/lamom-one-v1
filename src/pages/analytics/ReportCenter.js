@@ -153,7 +153,8 @@ export default async function ReportCenterPage(container) {
     const filtered = getFiltered()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 ศูนย์รายงาน</div>
@@ -163,6 +164,7 @@ export default async function ReportCenterPage(container) {
             ${activeReport ? `<button class="btn btn-secondary" id="back-btn">← กลับ</button><button class="btn btn-primary" id="export-report-btn">📥 ส่งออก Excel</button>` : ''}
           </div>
         </div>
+        </section>
 
         ${activeReport ? renderReportView() : renderReportList(filtered)}
       </div>

@@ -43,7 +43,8 @@ export default async function ChallengesPage(container) {
     const totalParticipants = new Set(challenges.flatMap(c => (c.participants||[]).map(p => p.name))).size
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Challenges</div>
@@ -53,6 +54,7 @@ export default async function ChallengesPage(container) {
             <button class="btn btn-primary" id="add-ch-btn">+ สร้าง Challenge</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🎯 กำลังแข่ง', active, 'primary')}

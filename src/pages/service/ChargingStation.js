@@ -64,7 +64,8 @@ export default async function ChargingStationPage(container) {
     const totalEnergy = sessions.filter(s => (s.date || '').slice(0, 10) === today).reduce((a, s) => a + (s.energy || 0), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Charging Station</div>
@@ -75,6 +76,7 @@ export default async function ChargingStationPage(container) {
             <button class="btn btn-primary" id="start-session-btn">⚡ เริ่มชาร์จ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔌 ทั้งหมด', chargers.length + ' หัว', 'primary')}

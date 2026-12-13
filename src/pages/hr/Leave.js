@@ -82,7 +82,8 @@ export default async function LeavePage(container) {
     }
     const pending = leaves.filter(l => l.status === 'pending').length
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏖 Leave Management</div>
@@ -94,6 +95,7 @@ export default async function LeavePage(container) {
             <button class="btn btn-primary" id="new-leave-btn">➕ ยื่นลา</button>
           </div>
         </div>
+        </section>
 
         <!-- Quota Summary (รวมทั้งบริษัท จากข้อมูลลาจริงปีนี้ ${staffList.length} คน) -->
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">

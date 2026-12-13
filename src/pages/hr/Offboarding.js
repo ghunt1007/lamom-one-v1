@@ -55,7 +55,8 @@ export default async function OffboardingPage(container) {
     const active = list.filter(x => Object.values(x.tasks||{}).some(v => !v)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👋 Offboarding</div>
@@ -65,6 +66,7 @@ export default async function OffboardingPage(container) {
             <button class="btn btn-primary" id="add-ob-btn">+ บันทึกลาออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('👋 กำลังดำเนินการ', active, active > 0 ? 'warning' : 'success')}

@@ -37,7 +37,8 @@ export default async function OrgCompaniesPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 Manage Companies</div>
@@ -47,6 +48,7 @@ export default async function OrgCompaniesPage(container) {
             ${canManage ? `<button class="btn btn-primary" id="new-co-btn">➕ เพิ่มบริษัท</button>` : ''}
           </div>
         </div>
+        </section>
 
         ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 เพิ่ม/แก้ไข/ลบบริษัทได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูรายชื่อได้ตามปกติ</div>` : ''}
 

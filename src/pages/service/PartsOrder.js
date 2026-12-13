@@ -58,7 +58,8 @@ export default async function PartsOrderPage(container) {
     const overdue = orders.filter(o => ['ordered','partial'].includes(o.status) && o.expectedDate < today).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔩 สั่งอะไหล่</div>
@@ -69,6 +70,7 @@ export default async function PartsOrderPage(container) {
             <button class="btn btn-primary" id="add-po-btn">+ สร้าง PO</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⏳ รออนุมัติ', pending, 'warning')}

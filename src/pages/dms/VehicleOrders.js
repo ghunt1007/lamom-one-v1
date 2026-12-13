@@ -322,7 +322,8 @@ export default async function VehicleOrdersPage(container) {
 
   // ── Page HTML ─────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🛒 คำสั่งซื้อรถ</div>
@@ -337,6 +338,7 @@ export default async function VehicleOrdersPage(container) {
           <button class="btn btn-primary" id="add-order-btn">➕ สั่งรถใหม่</button>
         </div>
       </div>
+      </section>
 
       <!-- Status Pills -->
       <div id="ord-pills" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">

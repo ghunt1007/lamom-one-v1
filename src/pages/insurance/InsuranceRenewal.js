@@ -77,7 +77,8 @@ export default async function InsuranceRenewalPage(container) {
     const totalPremium = policies.filter(p => p.status === 'renewed').reduce((a, p) => a + (Number(p.premium) || 0), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛡 ต่ออายุประกันภัย</div>
@@ -88,6 +89,7 @@ export default async function InsuranceRenewalPage(container) {
             <button class="btn btn-primary" id="add-ins-btn">+ เพิ่มกรมธรรม์</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:10px 14px;margin-bottom:14px;background:var(--surface-2);border:1px dashed var(--border);font-size:0.72rem;color:var(--text-muted)">
           ⚠️ หน้านี้เก็บข้อมูลแยกต่างหาก (collection <code>insurance_renewals</code>) — ไม่ใช่ชุดข้อมูลเดียวกับหน้า

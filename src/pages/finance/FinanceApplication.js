@@ -103,7 +103,8 @@ export default async function FinanceApplicationPage(container) {
     const filtered = getFiltered()
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Finance Application</div>
@@ -114,6 +115,7 @@ export default async function FinanceApplicationPage(container) {
             <button class="btn btn-primary" id="new-app-btn">➕ ยื่นไฟแนนซ์ใหม่</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

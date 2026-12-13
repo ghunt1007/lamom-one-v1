@@ -45,7 +45,8 @@ export default async function ServicePackagePage(container) {
     const topPkg = packages.filter(p => sold(p) > 0).sort((a, b) => sold(b) - sold(a))[0] || null
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📦 Service Packages</div>
@@ -55,6 +56,7 @@ export default async function ServicePackagePage(container) {
             <button class="btn btn-primary" id="add-pkg-btn">+ สร้างแพ็กเกจ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📦 แพ็กเกจทั้งหมด', packages.length, 'primary')}

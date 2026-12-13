@@ -39,13 +39,15 @@ export default async function TrainingDashboard(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎓 Training & Knowledge Hub</div>
             <div class="page-subtitle">ภาพรวมการอบรม-พัฒนาศักยภาพพนักงานจากข้อมูลจริง — เลือกไปยังเนื้อหาที่ต้องการด้านล่าง</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('📚 หลักสูตรทั้งหมด', courses.length, 'primary')}

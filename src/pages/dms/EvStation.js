@@ -301,7 +301,8 @@ export default async function EvStationPage(container) {
     ).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ EV Station Management</div>
@@ -311,6 +312,7 @@ export default async function EvStationPage(container) {
             ${tab === 'batteries' ? '<button class="btn btn-primary" id="add-bat-btn">+ บันทึกผลตรวจแบต</button>' : '<button class="btn btn-primary" id="add-station-btn">+ เพิ่มสถานี</button>'}
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px">
           ${sc('✅ ว่าง', available+' สถานี', 'var(--success)')}

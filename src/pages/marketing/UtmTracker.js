@@ -74,7 +74,8 @@ export default async function UtmTrackerPage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔗 UTM Tracker</div>
@@ -84,6 +85,7 @@ export default async function UtmTrackerPage(container) {
             <button class="btn btn-primary" id="new-utm-btn">+ สร้าง UTM Link</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:12px">
           ${sc('🔗 ลิงก์', UTM_LINKS.length+' ลิงก์', 'var(--primary)')}

@@ -52,7 +52,8 @@ export default async function FleetQuotePage(container) {
     const totalUnits = quotes.reduce((a, q) => a + q.units, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚌 Fleet Quote</div>
@@ -62,6 +63,7 @@ export default async function FleetQuotePage(container) {
             <button class="btn btn-primary" id="create-quote-btn">+ สร้างใบเสนอราคา</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📄 Quotes ทั้งหมด', quotes.length, 'primary')}

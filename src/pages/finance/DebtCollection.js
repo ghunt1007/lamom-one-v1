@@ -48,7 +48,8 @@ export default async function DebtCollectionPage(container) {
     const collected = debts.reduce((a, d) => a + (d.paidMonth === ymNow ? (Number(d.paidThisMonth) || 0) : (d.status === 'paid' && !d.paidMonth && isMonthBangkok(d.updatedAt) ? (Number(d.amount) || 0) : 0)), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💳 Debt Collection</div>
@@ -58,6 +59,7 @@ export default async function DebtCollectionPage(container) {
             <button class="btn btn-primary" id="add-debt-btn">+ บันทึกหนี้</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ค้างชำระรวม', formatCurrency(outstanding), 'danger')}

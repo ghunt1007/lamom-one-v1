@@ -89,7 +89,8 @@ export default async function QualityCompliancePage(container) {
   function renderPage() {
     const s = getStats()
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Quality & Compliance</div>
@@ -99,6 +100,7 @@ export default async function QualityCompliancePage(container) {
             <button class="btn btn-primary" id="new-audit-btn">➕ Audit ใหม่</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px">

@@ -103,7 +103,8 @@ export default async function VehicleInspectionPage(container) {
     const fail = inspections.filter(i => i.overallResult === 'fail').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔍 Vehicle Inspection</div>
@@ -114,6 +115,7 @@ export default async function VehicleInspectionPage(container) {
             <button class="btn btn-primary" id="add-ins-btn">+ สร้างการตรวจ</button>
           </div>
         </div>
+        </section>
 
         <!-- KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

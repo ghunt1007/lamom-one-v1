@@ -48,7 +48,8 @@ export default async function KnowledgeBasePage(container) {
     const totalViews = articles.reduce((a, x) => a + x.views, 0)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📚 Knowledge Base</div>
@@ -58,6 +59,7 @@ export default async function KnowledgeBasePage(container) {
             <button class="btn btn-primary" id="add-kb-btn">+ เขียนบทความ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📚 บทความ', articles.length, 'primary')}

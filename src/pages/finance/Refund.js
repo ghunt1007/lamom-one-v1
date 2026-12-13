@@ -70,7 +70,8 @@ export default async function RefundPage(container) {
     const waitAmount = waitRefund.reduce((s, b) => s + (Number(b.refundAmount) || depositAmt(b)), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💸 คืนเงิน & ยืนยันยอดโอน</div>
@@ -81,6 +82,7 @@ export default async function RefundPage(container) {
             <button class="btn btn-primary" id="new-refund-btn">+ ขอคืนเงินใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('💸 รอคืนเงินจอง (ถอนจอง)', waitRefund.length + ' ราย', waitRefund.length ? 'var(--warning)' : 'var(--success)')}

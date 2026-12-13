@@ -188,7 +188,8 @@ export default async function CompanyKpiPage(container) {
     const realCatCount = Object.values(kpiData).filter(c => c.hasRealData).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 KPI บริษัท</div>
@@ -201,6 +202,7 @@ export default async function CompanyKpiPage(container) {
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- Overall Score -->
         <div style="display:grid;grid-template-columns:280px 1fr;gap:16px;margin-bottom:20px;align-items:start">

@@ -52,7 +52,8 @@ export default async function WashQueuePage(container) {
     const estWait = waiting.reduce((a, q) => a + (WASH_SERVICES[q.service]?.mins || 0), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚿 Wash & Detailing</div>
@@ -62,6 +63,7 @@ export default async function WashQueuePage(container) {
             <button class="btn btn-primary" id="add-queue-btn">+ เพิ่มคิว</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⏳ รอคิว', waiting.length + ' คัน', waiting.length > 3 ? 'danger' : 'primary')}

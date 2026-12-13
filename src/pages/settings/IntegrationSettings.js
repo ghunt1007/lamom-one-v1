@@ -57,13 +57,15 @@ export default async function IntegrationSettingsPage(container) {
     const list = catFilter === 'all' ? integrations : integrations.filter(i => i.cat === catFilter)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔗 Integrations</div>
             <div class="page-subtitle">เชื่อมต่อกับระบบภายนอก — Payment, Messaging, CRM, Accounting</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔗 ทั้งหมด', integrations.length, 'primary')}

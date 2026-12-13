@@ -41,7 +41,8 @@ export default async function SurveyorAppointmentPage(container) {
     const pending = APPTS.filter(a => a.status === 'pending')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔍 Surveyor Appointment</div>
@@ -51,6 +52,7 @@ export default async function SurveyorAppointmentPage(container) {
             <button class="btn btn-primary" id="add-btn">➕ นัดช่างประกัน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📅 นัดวันนี้', todayAppts.length, 'var(--primary)')}

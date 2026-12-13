@@ -91,7 +91,8 @@ export default async function ModelProfitabilityPage(container) {
     const sortBtns = [['totalProfit','💰 กำไรรวม'],['grossPct','📊 Margin %'],['sold','🚗 ยอดขาย']].map(([k,l])=>'<button class="btn btn-sm '+(sortBy===k?'btn-primary':'btn-secondary')+' sort-btn" data-k="'+k+'">'+l+'</button>').join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 กำไรตามรุ่น</div>
@@ -101,6 +102,7 @@ export default async function ModelProfitabilityPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px">
           ${sc('💰 กำไรรวม', totalSold ? '฿'+Math.round(totalProfit/1000000*10)/10+'M' : '-', 'var(--success)')}

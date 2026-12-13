@@ -56,7 +56,8 @@ export default async function EscalationRulesPage(container) {
     const totalTriggered = rules.reduce((s,r)=>s+r.triggered,0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Escalation Rules</div>
@@ -66,6 +67,7 @@ export default async function EscalationRulesPage(container) {
             <button class="btn btn-primary" id="add-rule-btn">+ เพิ่มกฎใหม่</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('📋 กฎทั้งหมด', rules.length+' กฎ', 'var(--primary)')}

@@ -91,7 +91,8 @@ export default async function StockValuationPage(container) {
     })
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📦 Stock Valuation</div>
@@ -105,6 +106,7 @@ export default async function StockValuationPage(container) {
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px">

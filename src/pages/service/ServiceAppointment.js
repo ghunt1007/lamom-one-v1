@@ -85,7 +85,8 @@ export default async function ServiceAppointmentPage(container) {
     const today = todayBangkok()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📅 Service Appointment</div>
@@ -95,6 +96,7 @@ export default async function ServiceAppointmentPage(container) {
             <button class="btn btn-primary" id="new-appt-btn">➕ นัดใหม่</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

@@ -41,7 +41,8 @@ export default async function WebhookBuilderPage(container) {
     const active = webhooks.filter(w => w.active).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔗 Webhook Builder</div>
@@ -52,6 +53,7 @@ export default async function WebhookBuilderPage(container) {
             ${canManage ? '<button class="btn btn-primary" id="new-btn">+ สร้าง Webhook</button>' : ''}
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">
           ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> ปุ่ม "⚡ Test" ยิง Webhook จริงได้แล้ว (ผ่าน Worker ตัวกลาง) แต่ระบบยังไม่มีการยิง Webhook <u>อัตโนมัติ</u> เมื่อเกิด Event จริงในระบบ (เช่น sale.created, lead.converted) — ต้อง hook เข้าทุกจุดที่เขียนข้อมูลทั่วทั้งแอป เป็นงานคนละสเกล ยังไม่ได้ทำในตอนนี้ ใช้ปุ่ม Test เพื่อยืนยันว่าปลายทางพร้อมรับได้ก่อนเชื่อมต่อจริงเท่านั้น

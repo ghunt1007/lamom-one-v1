@@ -46,7 +46,8 @@ export default async function ApiKeysPage(container) {
     const stale = keys.filter(k => k.active && new Date(k.lastUsed) < new Date(Date.now() - 30 * 86400000)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔑 API Keys</div>
@@ -56,6 +57,7 @@ export default async function ApiKeysPage(container) {
             ${canManage ? '<button class="btn btn-primary" id="create-key-btn">+ สร้าง Key ใหม่</button>' : ''}
           </div>
         </div>
+        </section>
 
         ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 เฉพาะเจ้าของโปรแกรมเท่านั้นที่ดู/จัดการ API Keys ได้ — รายการด้านล่างจึงว่างเปล่าสำหรับคุณ</div>` : ''}
 

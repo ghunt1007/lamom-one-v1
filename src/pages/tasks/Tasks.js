@@ -330,7 +330,8 @@ export default async function TasksPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">✅ งานที่ต้องทำ</div>
@@ -340,6 +341,7 @@ export default async function TasksPage(container) {
           <button class="btn btn-primary" id="add-task-btn">➕ งานใหม่</button>
         </div>
       </div>
+      </section>
 
       <!-- View Filter -->
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">

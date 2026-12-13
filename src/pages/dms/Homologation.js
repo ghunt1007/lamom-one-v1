@@ -56,7 +56,8 @@ export default async function HomologationPage(container) {
     const expired  = records.filter(r => daysLeft(r.expDate) < 0).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Homologation Records</div>
@@ -66,6 +67,7 @@ export default async function HomologationPage(container) {
             <button class="btn btn-primary" id="add-btn">+ เพิ่มใบรับรอง</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📋 ใบรับรองทั้งหมด', records.length+' ใบ', 'var(--primary)')}

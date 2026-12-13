@@ -59,7 +59,8 @@ export default async function StaffDocumentsPage(container) {
     const unverified = docs.filter(d => !d.verified).length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📁 Staff Documents</div>
@@ -69,6 +70,7 @@ export default async function StaffDocumentsPage(container) {
             <button class="btn btn-primary" id="upload-btn">+ อัปโหลดเอกสาร</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📁 เอกสารทั้งหมด', docs.length, 'primary')}

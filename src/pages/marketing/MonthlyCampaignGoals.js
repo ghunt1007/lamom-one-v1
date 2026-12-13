@@ -90,7 +90,8 @@ export default async function MonthlyCampaignGoalsPage(container) {
     const pctColor = pct => pct >= 100 ? 'var(--success)' : pct >= 70 ? 'var(--warning)' : 'var(--danger)'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 เป้าหมาย/เงื่อนไขแคมเปญประจำเดือน</div>
@@ -103,6 +104,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
             <button class="btn btn-primary" id="set-goal-btn">${goal ? '✏️ แก้ไขเป้าหมาย' : '+ ตั้งเป้าหมายเดือนนี้'}</button>
           </div>
         </div>
+        </section>
 
         <div style="font-size:0.9rem;font-weight:700;margin-bottom:12px">📅 ${monthLabel(selectedMonth)}</div>
 

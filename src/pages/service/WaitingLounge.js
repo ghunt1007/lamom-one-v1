@@ -48,7 +48,8 @@ export default async function WaitingLoungePage(container) {
     const avgWait = queue.length ? Math.round(queue.reduce((a, q) => a + (Date.now() - (toDate(q.checkin)?.getTime() || Date.now())) / 60000, 0) / queue.length) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛋 Waiting Lounge</div>
@@ -59,6 +60,7 @@ export default async function WaitingLoungePage(container) {
             <button class="btn btn-primary" id="checkin-btn">+ Check-in ลูกค้า</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🛋 นั่งรออยู่', waiting + ' คน', 'primary')}

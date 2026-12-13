@@ -90,7 +90,8 @@ export default async function AnnouncementsPage(container) {
     const unreadIssues = anns.filter(a => a.readBy < a.totalStaff)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📢 Announcements</div>
@@ -100,6 +101,7 @@ export default async function AnnouncementsPage(container) {
             ${isHandler ? `<button class="btn btn-primary" id="add-ann-btn">+ ประกาศใหม่</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📢 ประกาศ active', anns.length, 'primary')}

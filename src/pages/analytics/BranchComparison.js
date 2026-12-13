@@ -69,7 +69,8 @@ export default async function BranchComparisonPage(container) {
     const best = [...liveBranches].sort((a, b) => b[metric] - a[metric])[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 เทียบสาขา</div>
@@ -79,6 +80,7 @@ export default async function BranchComparisonPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🏢 สาขา', liveBranches.length, 'primary')}

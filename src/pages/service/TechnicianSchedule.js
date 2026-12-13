@@ -93,7 +93,8 @@ export default async function TechnicianSchedulePage(container) {
     const isThisWeek = selectedWeekStart === mondayOf(todayBangkok())
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👷 Technician Schedule</div>
@@ -103,6 +104,7 @@ export default async function TechnicianSchedulePage(container) {
             <button class="btn btn-primary" id="assign-job-btn">+ มอบหมายงาน</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👷 ช่างทั้งหมด', techs.length + ' คน', 'primary')}

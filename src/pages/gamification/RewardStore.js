@@ -48,7 +48,8 @@ export default async function RewardStorePage(container) {
     const totalPoints = staffPoints.reduce((a, s) => a + (s.points||0), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎁 Reward Store</div>
@@ -58,6 +59,7 @@ export default async function RewardStorePage(container) {
             <button class="btn btn-primary" id="add-reward-btn">➕ เพิ่มของรางวัล</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🎁 ของรางวัล', rewards.length + ' รายการ', 'primary')}

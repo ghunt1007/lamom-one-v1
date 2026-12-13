@@ -111,7 +111,8 @@ export default async function ProductKnowledgePage(container) {
     const detailPanel = selectedId ? renderDetail(PRODUCTS.find(p=>p.id===selectedId)||PRODUCTS[0]) : '<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)"><div style="font-size:2rem">👈</div><div style="font-size:0.82rem;margin-top:8px">เลือกรุ่นรถเพื่อดูรายละเอียด</div></div>'
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📚 Product Knowledge DB</div>
@@ -121,6 +122,7 @@ export default async function ProductKnowledgePage(container) {
             <button class="btn btn-primary" id="add-prod-btn">+ เพิ่มรุ่น</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📚 รุ่นรถทั้งหมด', PRODUCTS.length+' รุ่น', 'var(--primary)')}

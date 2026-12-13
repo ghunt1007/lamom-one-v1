@@ -62,7 +62,8 @@ export default async function CustomerInsightsPage(container) {
     const repeat = liveDistinctCustomers ? Math.round((liveTotalSales - liveDistinctCustomers) / liveDistinctCustomers * 100) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧠 ข้อมูลเชิงลึกลูกค้า</div>
@@ -72,6 +73,7 @@ export default async function CustomerInsightsPage(container) {
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: ${liveTotalSales} ธุรกรรมจากใบจอง</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">

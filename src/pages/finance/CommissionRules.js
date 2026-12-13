@@ -184,7 +184,8 @@ export default async function CommissionRulesPage(container) {
     const result = calcCommission({ units: sim.units, premiumUnits: sim.premium, overFloor: sim.overFloor, financeTotal: sim.financeTotal, insuranceTotal: sim.insuranceTotal, accessoryTotal: sim.accessoryTotal }, rules)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚙️ Commission Rules</div>
@@ -195,6 +196,7 @@ export default async function CommissionRulesPage(container) {
             <button class="btn btn-primary" id="add-rule-btn">+ เพิ่มกติกา</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⚙️ กติกาทั้งหมด', rules.length, 'primary')}

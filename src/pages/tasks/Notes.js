@@ -171,7 +171,8 @@ export default async function NotesPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🗒️ Notes</div>
@@ -181,6 +182,7 @@ export default async function NotesPage(container) {
           <button class="btn btn-primary" id="add-note-btn">➕ บันทึกใหม่</button>
         </div>
       </div>
+      </section>
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
         <input class="input" id="notes-search" placeholder="🔍 ค้นหาหัวข้อ/เนื้อหา/แท็ก..." style="max-width:280px">

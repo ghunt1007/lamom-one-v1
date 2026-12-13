@@ -142,7 +142,8 @@ export default async function SalesForecastPage(container) {
     const chartMax = Math.max(...allMonths.map(d => d[viewMetric]))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔮 ศูนย์คาดการณ์</div>
@@ -152,6 +153,7 @@ export default async function SalesForecastPage(container) {
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
         </div>
+        </section>
         <style>${FH_CSS}</style>
         <div style="font-weight:700;font-size:0.92rem;margin-bottom:10px">📌 เดือนนี้และเดือนหน้า <span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">กดการ์ดเพื่อดูรายละเอียด</span></div>
         <div id="fh-cards">${hubHtml}</div>

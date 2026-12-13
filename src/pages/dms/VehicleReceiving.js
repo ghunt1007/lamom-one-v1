@@ -55,7 +55,8 @@ export default async function VehicleReceivingPage(container) {
     const overdue = vehicles.filter(v => v.status === 'transit' && v.eta && v.eta < today).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📦 รับรถเข้าสต็อก</div>
@@ -66,6 +67,7 @@ export default async function VehicleReceivingPage(container) {
             <button class="btn btn-primary" id="add-btn">+ บันทึกรับรถ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚚 กำลังขนส่ง', transit, 'primary')}

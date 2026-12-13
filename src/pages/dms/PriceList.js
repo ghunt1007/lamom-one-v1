@@ -57,7 +57,8 @@ export default async function PriceListPage(container) {
     )
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💰 Price List</div>
@@ -68,6 +69,7 @@ export default async function PriceListPage(container) {
             <button class="btn btn-primary" id="add-model-btn">+ เพิ่มรุ่น</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚗 รุ่นรถ', models.length, 'primary')}

@@ -94,7 +94,8 @@ export default async function WarrantyExpiryPage(container) {
     const active   = VEHICLES.filter(v => getLiveStatus(v) === 'active').length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛡 Warranty Expiry Tracker</div>
@@ -104,6 +105,7 @@ export default async function WarrantyExpiryPage(container) {
             <button class="btn btn-primary" id="notify-all-btn" title="คัดลอกชื่อ เบอร์ รุ่น และวันหมดประกัน ของรถที่ใกล้หมด/หมดแล้วและยังไม่ได้แจ้ง ไว้ไล่โทรหรือส่งต่อให้ทีม">📋 คัดลอกรายชื่อที่ต้องแจ้ง</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🚗 ทั้งหมด', VEHICLES.length+' คัน', 'var(--primary)')}

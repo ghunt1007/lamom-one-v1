@@ -54,7 +54,8 @@ export default async function B2BPortalPage(container) {
     const filtered = filterType === 'all' ? partners : partners.filter(p => p.type === filterType)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤝 B2B & Partner Portal</div>
@@ -65,6 +66,7 @@ export default async function B2BPortalPage(container) {
             <button class="btn btn-primary" id="new-partner-btn">➕ พาร์ทเนอร์ใหม่</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

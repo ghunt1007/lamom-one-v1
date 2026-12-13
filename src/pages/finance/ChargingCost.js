@@ -88,7 +88,8 @@ export default async function ChargingCostPage(container) {
     const freeCustomerKwh = curRows.filter(s => s.useType === 'free_customer').reduce((s, x) => s + (x.kwh || 0), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Charging Cost</div>
@@ -98,6 +99,7 @@ export default async function ChargingCostPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⚡ ใช้ไฟเดือนนี้', totalKwh.toLocaleString() + ' หน่วย', 'primary')}

@@ -39,7 +39,8 @@ export default async function SpecialEditionPage(container) {
     const totalRes = editions.reduce((s,e) => s + e.units.filter(u=>u.status==='reserved').length, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⭐ Special Edition Allocation</div>
@@ -49,6 +50,7 @@ export default async function SpecialEditionPage(container) {
             <button class="btn btn-primary" id="add-btn">➕ เพิ่มรุ่นพิเศษ</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📦 Edition ทั้งหมด', editions.length, 'var(--primary)')}

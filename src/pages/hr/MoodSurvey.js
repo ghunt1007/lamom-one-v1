@@ -66,7 +66,8 @@ export default async function MoodSurveyPage(container) {
     })
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">😊 Staff Mood Survey</div>
@@ -77,6 +78,7 @@ export default async function MoodSurveyPage(container) {
             <button class="btn btn-primary" id="fill-btn">✏️ กรอกของฉัน</button>
           </div>
         </div>
+        </section>
 
         <!-- Today mood average -->
         <div style="display:grid;grid-template-columns:auto 1fr;gap:16px;margin-bottom:16px;align-items:center">

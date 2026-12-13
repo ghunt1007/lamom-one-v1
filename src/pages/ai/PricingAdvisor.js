@@ -82,7 +82,8 @@ export default async function PricingAdvisorPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🤖 AI Pricing Advisor</div>
@@ -92,6 +93,7 @@ export default async function PricingAdvisorPage(container) {
             <button class="btn btn-primary" id="apply-all-btn" ${models.length ? '' : 'disabled'}>✅ ใช้ราคา AI ทั้งหมด</button>
           </div>
         </div>
+        </section>
 
         ${!models.length ? `<div class="empty-state"><div class="empty-icon">🚗</div><div class="empty-title">ยังไม่มีรุ่นรถใน Price List</div><div class="empty-desc">เพิ่มรุ่นรถได้ที่หน้า Price List ก่อน</div></div>` : `
         <!-- Model pricing cards -->

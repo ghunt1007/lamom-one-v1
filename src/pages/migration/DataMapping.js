@@ -36,13 +36,15 @@ export default async function DataMappingPage(container) {
   function renderPage() {
     const configured = COLLECTIONS.filter(c => mappings[c.id]?.length).length
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗺️ Data Mapping</div>
             <div class="page-subtitle">ตั้งค่าจับคู่ชื่อ field จาก LAMOM CRM V8 → LAMOM ONE V1 (ใช้เตรียมไฟล์ก่อนนำเข้าที่หน้า V8 Data Import)</div>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:16px;margin-bottom:16px">
           <div style="display:flex;gap:24px;align-items:center">

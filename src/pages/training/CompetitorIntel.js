@@ -33,7 +33,8 @@ export default async function CompetitorIntelPage(container) {
     const mB = MODELS_DATA.find(m => m.model === compareB)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🕵️ Competitor Intelligence</div>
@@ -41,6 +42,7 @@ export default async function CompetitorIntelPage(container) {
           </div>
           <div class="page-actions"><button class="btn btn-primary" id="dl-btn">📥 ส่งให้ทีมขาย</button></div>
         </div>
+        </section>
 
         <!-- Quick Compare -->
         <div class="card" style="padding:14px;margin-bottom:14px">

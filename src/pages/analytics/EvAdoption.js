@@ -124,7 +124,8 @@ export default async function EvAdoptionPage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔋 การใช้รถ EV</div>
@@ -134,6 +135,7 @@ export default async function EvAdoptionPage(container) {
             <button class="btn btn-primary" id="report-btn">📊 ดาวน์โหลด Report</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🏭 ตลาด EV รวม', cur.market.toLocaleString()+' คัน', 'var(--primary)')}

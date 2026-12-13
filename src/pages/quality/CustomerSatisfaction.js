@@ -69,7 +69,8 @@ export default async function CustomerSatisfactionPage(container) {
     }))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⭐ Customer Satisfaction</div>
@@ -80,6 +81,7 @@ export default async function CustomerSatisfactionPage(container) {
             <button class="btn btn-primary" id="request-review-btn">📩 ขอรีวิว</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⭐ คะแนนเฉลี่ย', avgScore + ' / 5', 'warning')}

@@ -79,7 +79,8 @@ export default async function TechKpiPage(container) {
     const totalRevenue = techStats.reduce((s, t) => s + t.revenue, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔧 Technician KPI</div>
@@ -92,6 +93,7 @@ export default async function TechKpiPage(container) {
             <button class="btn btn-secondary" id="bonus-btn" style="margin-left:8px" disabled title="ยังไม่มีข้อมูล CSAT/Come-back ผูกกับช่างรายคนจริง — ปิดปุ่มนี้ไว้ก่อนเพื่อกันอนุมัติโบนัสจริงจากข้อมูลไม่ครบ">🎁 คำนวณ Bonus (ปิดใช้งาน)</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:10px 14px;margin-bottom:14px;background:rgba(245,158,11,.1);border:1px solid var(--warning);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--warning)">
           ⚠️ จำนวนงาน/รายได้เป็นข้อมูลจริงจาก Job Card แล้ว (รายชื่อช่างดึงจากที่กรอกจริงในแต่ละงาน) ส่วน CSAT และ Come-back Rate ยังไม่มีข้อมูลผูกกับช่างรายคนจริงในระบบ (แสดง "ไม่มีข้อมูล") คะแนน KPI ด้านล่างจึงคำนวณจากจำนวนงานอย่างเดียว — ปุ่มอนุมัติ Bonus ปิดไว้จนกว่าจะมีข้อมูล CSAT/Come-back จริงด้วย

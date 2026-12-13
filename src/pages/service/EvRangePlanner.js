@@ -99,7 +99,8 @@ export default async function EvRangePlannerPage(container) {
     const tripCost = calcCost(tripDist)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗺 EV Range Planner</div>
@@ -109,6 +110,7 @@ export default async function EvRangePlannerPage(container) {
             <button class="btn btn-primary" id="share-btn">📤 แชร์แผน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
           <!-- Left: inputs -->

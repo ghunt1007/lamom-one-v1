@@ -67,7 +67,8 @@ export default async function SmsOtpPage(container) {
     const active = PROVIDERS.find(p => p.id === OTP_SETTINGS.activeProviderId) || PROVIDERS[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📱 SMS OTP / 2FA</div>
@@ -78,6 +79,7 @@ export default async function SmsOtpPage(container) {
             ${canManage ? `<button class="btn btn-primary" id="save-btn">💾 บันทึก</button>` : ''}
           </div>
         </div>
+        </section>
 
         ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 บันทึกการตั้งค่า/เปลี่ยน Provider ได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูค่าปัจจุบันได้ตามปกติ</div>` : ''}
 

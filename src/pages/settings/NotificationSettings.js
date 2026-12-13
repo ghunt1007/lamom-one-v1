@@ -61,7 +61,8 @@ export default async function NotificationSettingsPage(container) {
     const enabledCount = Object.values(settings).filter(s => s.inapp || s.email || s.line || s.push).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔔 Notification Settings</div>
@@ -71,6 +72,7 @@ export default async function NotificationSettingsPage(container) {
             <button class="btn btn-success" id="save-settings-btn">💾 บันทึก</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">
           ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> การตั้งค่านี้บันทึกลง <code>user_settings.notifSettings</code> เท่านั้น — จุดที่สร้างการแจ้งเตือนจริงในระบบ (เช่น lead ใหม่, การจอง, คำขอลา) ยังไม่มีการเช็คค่านี้ก่อนส่ง/สร้างแจ้งเตือน ดังนั้นการปิด/เปิด Toggle ที่นี่<u>ยังไม่มีผลกับการแจ้งเตือนจริงในระบบ</u>

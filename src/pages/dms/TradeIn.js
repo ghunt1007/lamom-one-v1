@@ -77,7 +77,8 @@ export default async function TradeInPage(container) {
     const conversionRate = Math.round(items.filter(t => ['accepted','received','sold'].includes(t.status)).length / items.filter(t => t.status !== 'appraisal').length * 100) || 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔄 Trade-In</div>
@@ -87,6 +88,7 @@ export default async function TradeInPage(container) {
             <button class="btn btn-primary" id="add-ti-btn">+ ประเมินรถเทิร์น</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
           ${kpi('🔄 กำลังดำเนินการ', active, 'primary')}

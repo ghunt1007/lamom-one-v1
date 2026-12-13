@@ -94,7 +94,8 @@ export default async function MarginPage(container) {
   }
 
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📊 Margin per Car</div>
@@ -106,6 +107,7 @@ export default async function MarginPage(container) {
           <button class="btn btn-secondary btn-sm" id="margin-export">📥 ส่งออก</button>
         </div>
       </div>
+      </section>
 
       <!-- Summary Cards -->
       <div class="grid-4 mb-6">

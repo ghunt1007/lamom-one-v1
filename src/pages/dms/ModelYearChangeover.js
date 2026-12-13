@@ -46,7 +46,8 @@ export default async function ModelYearChangeoverPage(container) {
     const announced = changeovers.filter(c => c.status === 'announced')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔄 Model Year Changeover</div>
@@ -57,6 +58,7 @@ export default async function ModelYearChangeoverPage(container) {
             <button class="btn btn-primary" id="notify-btn">📣 แจ้งทีมขาย</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🔄 MY เปลี่ยนทั้งหมด', changeovers.length + ' รุ่น', 'var(--primary)')}

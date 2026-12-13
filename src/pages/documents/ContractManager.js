@@ -72,7 +72,8 @@ export default async function ContractManagerPage(container) {
     const totalValue = contracts.filter(c => c.value > 0).reduce((a, c) => a + c.value, 0)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📜 Contract Manager</div>
@@ -82,6 +83,7 @@ export default async function ContractManagerPage(container) {
             <button class="btn btn-primary" id="add-contract-btn">+ สร้างสัญญา</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 สัญญาทั้งหมด', contracts.length, 'primary')}

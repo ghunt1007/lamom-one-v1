@@ -116,7 +116,8 @@ export default async function InternalMemoPage(container) {
     const unreadIssues = memos.filter(m => m.readBy < m.totalStaff)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📄 บันทึกข้อความภายใน (Memo)</div>
@@ -126,6 +127,7 @@ export default async function InternalMemoPage(container) {
             ${isHandler ? `<button class="btn btn-primary" id="add-memo-btn">+ บันทึกใหม่</button>` : ''}
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📄 บันทึกทั้งหมด', memos.length, 'primary')}

@@ -108,7 +108,8 @@ export default async function SalesByModelPage(container) {
     const best = sorted[0]
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 ยอดขายตามรุ่น</div>
@@ -118,6 +119,7 @@ export default async function SalesByModelPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚗 รุ่นรถทั้งหมด', MODELS.length + ' รุ่น', 'primary')}

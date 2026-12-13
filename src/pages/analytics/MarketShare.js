@@ -60,13 +60,15 @@ export default async function MarketSharePage(container) {
     const sum6 = totals.reduce((a, v) => a + v, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 สัดส่วนยอดขายแยกยี่ห้อ</div>
             <div class="page-subtitle">จากใบจองจริงของเรา (ไม่นับที่ถอน/ยกเลิก) · 6 เดือนล่าสุด</div>
           </div>
         </div>
+        </section>
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
           ${MONTHS.map((m, i) => `<button type="button" class="btn btn-xs ${i === selectedMonth ? 'btn-primary' : 'btn-secondary'} mo-btn" data-i="${i}">${m}</button>`).join('')}

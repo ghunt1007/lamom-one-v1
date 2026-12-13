@@ -393,7 +393,8 @@ export default async function JobCardsPage(container) {
 
   // ── Page HTML ─────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🗂️ Job Card</div>
@@ -407,6 +408,7 @@ export default async function JobCardsPage(container) {
           <button class="btn btn-primary" id="add-job-btn">➕ เปิด Job Card</button>
         </div>
       </div>
+      </section>
 
       ${ownScopeActive ? `
       <div id="job-scope-banner" style="padding:8px 14px;background:var(--primary)11;border:1px solid var(--primary)33;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.76rem;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">

@@ -68,7 +68,8 @@ export default async function PartsAnalyticsPage(container) {
     const deadValue = deadStock.reduce((a, p) => a + p.stock * p.cost, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔩 วิเคราะห์อะไหล่</div>
@@ -79,6 +80,7 @@ export default async function PartsAnalyticsPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ยอดขาย 90 วัน', formatCurrency(revenue90), 'primary')}

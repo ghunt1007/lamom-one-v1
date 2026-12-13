@@ -61,7 +61,8 @@ export default async function LegalReferencePage(container) {
     const catOptions = domainFilter === 'all' ? Object.entries(CATEGORIES) : Object.entries(CATEGORIES).filter(([,v]) => v.domain === domainFilter)
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚖️ กฎหมายที่เกี่ยวข้อง</div>
@@ -71,6 +72,7 @@ export default async function LegalReferencePage(container) {
             <button class="btn btn-primary" id="add-law-btn">+ เพิ่มรายการกฎหมาย</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('⚖️ ทั้งหมด', articles.length, 'primary')}

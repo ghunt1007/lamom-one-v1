@@ -43,7 +43,8 @@ export default async function TeamMeetingPage(container) {
     const upcoming = meetings.filter(m => !m.done && m.date >= addDays(0)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">👥 Team Meeting</div>
@@ -53,6 +54,7 @@ export default async function TeamMeetingPage(container) {
             <button class="btn btn-primary" id="add-meeting-btn">+ นัดประชุม</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📅 นัดที่จะถึง', upcoming, 'primary')}

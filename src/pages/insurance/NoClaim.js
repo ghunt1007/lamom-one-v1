@@ -54,7 +54,8 @@ export default async function NoClaimPage(container) {
     const totalSaving = policies.reduce((s, p) => s + (p.basePremium - effectivePremium(p)), 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏅 No-Claim Bonus (NCB)</div>
@@ -64,6 +65,7 @@ export default async function NoClaimPage(container) {
             <button class="btn btn-primary" id="add-btn">➕ เพิ่มกรมธรรม์</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📋 กรมธรรม์ทั้งหมด', policies.length, 'var(--primary)')}

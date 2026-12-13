@@ -64,7 +64,8 @@ export default async function ConversionFunnelPage(container) {
     })
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔻 อัตราปิดการขาย</div>
@@ -74,6 +75,7 @@ export default async function ConversionFunnelPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🧲 Lead ทั้งหมด', stages[0].count, 'primary')}

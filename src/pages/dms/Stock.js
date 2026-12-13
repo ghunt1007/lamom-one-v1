@@ -701,7 +701,8 @@ export default async function StockPage(container) {
 
   // ── Page HTML ─────────────────────
   container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📦 สต็อกรถยนต์</div>
@@ -717,6 +718,7 @@ export default async function StockPage(container) {
           <button class="btn btn-primary" id="add-stock-btn">➕ เพิ่มรถ</button>
         </div>
       </div>
+      </section>
 
       <div id="stock-backfill-banner"></div>
 

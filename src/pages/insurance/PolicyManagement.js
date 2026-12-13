@@ -75,7 +75,8 @@ export default async function PolicyManagementPage(container) {
     ).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 Policy Management</div>
@@ -85,6 +86,7 @@ export default async function PolicyManagementPage(container) {
             <button class="btn btn-primary" id="add-policy-btn">+ เพิ่มกรมธรรม์</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:10px 14px;margin-bottom:14px;background:var(--surface-2);border:1px dashed var(--border);font-size:0.72rem;color:var(--text-muted)">
           ⚠️ หน้านี้เก็บข้อมูลแยกต่างหาก (collection <code>policy_renewals</code>) — ไม่ใช่ชุดข้อมูลเดียวกับหน้า

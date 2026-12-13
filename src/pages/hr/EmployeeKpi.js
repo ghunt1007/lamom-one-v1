@@ -81,7 +81,8 @@ export default async function EmployeeKpiPage(container) {
     const needsAttention = list.filter(e => e.overallScore < 60).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 ประเมินผลงานพนักงานรายบุคคล</div>
@@ -91,6 +92,7 @@ export default async function EmployeeKpiPage(container) {
             <button class="btn btn-primary" id="new-eval-btn">+ ประเมินผลงาน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           ${Object.entries(PERIOD_TYPES).map(([k,v]) => `<button class="btn btn-sm ${periodType===k?'btn-primary':'btn-secondary'} pt-btn" data-p="${k}">${v.icon} ${v.label}</button>`).join('')}

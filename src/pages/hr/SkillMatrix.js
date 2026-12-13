@@ -52,7 +52,8 @@ export default async function SkillMatrixPage(container) {
     const expertCount = staff.flatMap(s => Object.values(s.skills || {})).filter(l => l === 4).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧩 Skill Matrix</div>
@@ -63,6 +64,7 @@ export default async function SkillMatrixPage(container) {
             <button class="btn btn-primary" id="add-skill-btn">+ เพิ่มทักษะ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('👥 พนักงาน', staff.length + ' คน', 'primary')}

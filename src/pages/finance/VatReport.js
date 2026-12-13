@@ -96,7 +96,8 @@ export default async function VatReportPage(container) {
     const purchaseTotal = invoicesIn.reduce((a, i) => a + i.amount, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 VAT Report</div>
@@ -108,6 +109,7 @@ export default async function VatReportPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่ง สรรพากร</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ภาษีขาออก', formatCurrency(vatOut), 'warning')}

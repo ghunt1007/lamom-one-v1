@@ -67,7 +67,8 @@ export default async function AiInsightsPage(container) {
     const highPriority = insights.filter(i => i.priority === 'high').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔮 ข้อสังเกตจาก AI</div>
@@ -77,6 +78,7 @@ export default async function AiInsightsPage(container) {
             <button class="btn btn-primary" id="refresh-insights-btn">🔄 รีเฟรช</button>
           </div>
         </div>
+        </section>
 
         ${failed ? '<div class="card" style="padding:12px 14px;margin-bottom:12px;color:var(--danger)">โหลดข้อมูลไม่สำเร็จ กด 🔄 รีเฟรช อีกครั้ง</div>' : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">

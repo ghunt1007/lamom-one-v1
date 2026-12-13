@@ -50,7 +50,8 @@ export default async function BayManagementPage(container) {
     const util = BAYS.length ? Math.round(busy / BAYS.length * 100) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏗 Bay Management</div>
@@ -62,6 +63,7 @@ export default async function BayManagementPage(container) {
             <button class="btn btn-primary" id="assign-btn" ${free===0||QUEUE.length===0?'disabled':''}>➕ จ่ายงานเข้าช่อง</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${statCard('🟢 ว่าง', free, 'var(--success)')}

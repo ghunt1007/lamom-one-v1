@@ -60,7 +60,8 @@ export default async function TeamTargetsPage(container) {
     })).sort((a,b) => b.avgAch - a.avgAch)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎯 เป้าหมายทีม/ฝ่าย & KPI</div>
@@ -72,6 +73,7 @@ export default async function TeamTargetsPage(container) {
             <button class="btn btn-primary" id="add-target-btn">+ มอบหมายเป้าหมาย</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📅 เดือน', currentMonth, 'secondary')}

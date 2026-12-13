@@ -164,7 +164,8 @@ export default async function TaxReportPage(container) {
     const totalWH = liveInvoices ? liveTotalWH : DEMO_INVOICES.reduce((a, i) => a + i.withheld, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 Tax Report</div>
@@ -175,6 +176,7 @@ export default async function TaxReportPage(container) {
             <button class="btn btn-primary" id="add-filing-btn">+ บันทึกการยื่น</button>
           </div>
         </div>
+        </section>
 
         <!-- KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">

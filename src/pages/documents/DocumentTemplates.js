@@ -45,7 +45,8 @@ export default async function DocumentTemplatesPage(container) {
     const activeCount = templates.filter(t => t.active).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📑 Document Templates</div>
@@ -55,6 +56,7 @@ export default async function DocumentTemplatesPage(container) {
             <button class="btn btn-primary" id="add-tpl-btn">+ สร้าง Template</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📑 เทมเพลต', templates.length + ' แบบ', 'primary')}

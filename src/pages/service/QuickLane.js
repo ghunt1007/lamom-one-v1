@@ -74,7 +74,8 @@ export default async function QuickLanePage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Quick Lane</div>
@@ -84,6 +85,7 @@ export default async function QuickLanePage(container) {
             <button class="btn btn-primary" id="walkin-btn">+ รับคิวใหม่</button>
           </div>
         </div>
+        </section>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('⏳ รอคิว', waiting+' คัน', 'var(--text-muted)')}
           ${sc('🔧 กำลังทำ', inProgress+' คัน', 'var(--warning)')}

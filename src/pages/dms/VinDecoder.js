@@ -68,13 +68,15 @@ export default async function VinDecoderPage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔎 Vehicle Lookup</div>
             <div class="page-subtitle">ค้นหารถจาก VIN / ทะเบียน — ดูประวัติครบในที่เดียว${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--text-muted);font-size:0.75rem">Demo (ยังไม่มีข้อมูลใบจองจริง)</span>'}</div>
           </div>
         </div>
+        </section>
 
         <!-- Search box -->
         <div class="card" style="padding:20px;max-width:560px;margin:0 auto 16px">

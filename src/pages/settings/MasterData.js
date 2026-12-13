@@ -91,7 +91,8 @@ export default async function MasterDataPage(container) {
     const shown = filteredItems()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🗂 Master Data</div>
@@ -102,6 +103,7 @@ export default async function MasterDataPage(container) {
             ${canManage ? `<button class="btn btn-secondary btn-sm" id="md-reset">↩️ รีเซ็ต</button>` : ''}
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div class="chip-scroll" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;overflow-x:auto">${tabs()}</div>

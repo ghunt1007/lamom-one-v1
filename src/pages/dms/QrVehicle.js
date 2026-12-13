@@ -76,7 +76,8 @@ export default async function QrVehiclePage(container) {
       return
     }
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📱 QR Code per Vehicle</div>
@@ -86,6 +87,7 @@ export default async function QrVehiclePage(container) {
             <button class="btn btn-primary" id="print-all-btn">🖨 พิมพ์ QR ทุกคัน</button>
           </div>
         </div>
+        </section>
 
         <!-- Simulate scan -->
         <div class="card" style="padding:14px;margin-bottom:14px;border:2px dashed var(--border)">

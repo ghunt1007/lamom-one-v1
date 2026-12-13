@@ -60,7 +60,8 @@ export default async function AiContentFactoryPage(container) {
     ).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">✨ AI Content Factory</div>
@@ -70,6 +71,7 @@ export default async function AiContentFactoryPage(container) {
             <button class="btn btn-secondary" id="history-btn">📋 ประวัติ Content</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:260px 1fr;gap:14px">
           <div>

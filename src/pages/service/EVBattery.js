@@ -51,7 +51,8 @@ export default async function EVBatteryPage(container) {
     const overdueCheck = vehicles.filter(v => v.nextCheck < addDays(0)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🔋 EV Battery Health</div>
@@ -62,6 +63,7 @@ export default async function EVBatteryPage(container) {
             <button class="btn btn-primary" id="add-check-btn">+ บันทึกตรวจ</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🔋 SOH เฉลี่ย', avgSoh + '%', avgSoh >= 85 ? 'success' : avgSoh >= 75 ? 'warning' : 'danger')}

@@ -69,7 +69,8 @@ export default async function CreditControlPage(container) {
     const badDebtAmount = debtors.filter(d => d.status === 'bad_debt').reduce((a, d) => a + d.used, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Credit Control</div>
@@ -79,6 +80,7 @@ export default async function CreditControlPage(container) {
             <button class="btn btn-primary" id="add-debtor-btn">+ เพิ่มลูกหนี้</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
           ${kpi('💸 ยอดค้างชำระรวม', formatCurrency(totalOutstanding), 'primary')}

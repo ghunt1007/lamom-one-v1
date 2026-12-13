@@ -37,9 +37,11 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 
 export default async function SellerDeliveriesPage(container) {
   const myGen = container.__routerGen
-  container.innerHTML = `<div class="page-content animate-slide"><style>${CSS}</style>
+  container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
+    <section class="fx-hero fx-compact">
     <div class="page-header"><div><div class="page-title">🏁 ส่งมอบรายเซลส์</div>
       <div class="page-subtitle">เซลส์แต่ละคนส่งมอบปีไหน เดือนไหน กี่คัน · แตะเดือนเพื่อดูรายชื่อรถ</div></div></div>
+    </section>
     <div class="sdv-bar"><select class="input" id="sdv-who" aria-label="เซลส์"></select><select class="input" id="sdv-year" aria-label="ปี"></select></div>
     <div id="sdv-body"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังนับยอดส่งมอบ...</div></div></div></div>`
   const $ = s => container.querySelector(s)

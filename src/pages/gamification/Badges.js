@@ -40,13 +40,15 @@ export default async function BadgesPage(container) {
     const myPoints = ALL_BADGES.filter(b => MY_BADGES.includes(b.id)).reduce((a, b) => a + b.points, 0)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏅 Badges</div>
             <div class="page-subtitle">ตราสัญลักษณ์ความสำเร็จ — สะสมและปลดล็อก</div>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🏅 Badges ทั้งหมด', ALL_BADGES.length, 'primary')}

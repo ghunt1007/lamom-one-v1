@@ -55,7 +55,8 @@ export default async function WithholdingTaxPage(container) {
     const thisMonth = certs.filter(c => (c.paymentDate || '').slice(0, 7) === today().slice(0, 7)).length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🧾 หนังสือรับรองหัก ณ ที่จ่าย</div>
@@ -65,6 +66,7 @@ export default async function WithholdingTaxPage(container) {
             <button class="btn btn-primary" id="new-cert-btn">+ ออกหนังสือรับรอง</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🧾 ใบรับรองทั้งหมด', certs.length, 'primary')}

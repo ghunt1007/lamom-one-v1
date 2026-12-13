@@ -124,7 +124,8 @@ export default async function FinanceTrackerPage(container) {
     const rejected = apps.filter(a => a.status === 'rejected').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Finance Tracker</div>
@@ -135,6 +136,7 @@ export default async function FinanceTrackerPage(container) {
             <button class="btn btn-primary" id="add-app-btn">+ ยื่นไฟแนนซ์</button>
           </div>
         </div>
+        </section>
 
         ${canMigrate && legacyCount > 0 ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--warning);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>🔧 พบข้อมูลเก่า ${legacyCount} รายการที่ยังไม่ถูกย้ายมารวมกับหน้า "ยื่นไฟแนนซ์" (finance_applications) — ข้อมูลเก่าจะยังอยู่ครบ แค่คัดลอกมารวม ไม่ลบทิ้ง</span>

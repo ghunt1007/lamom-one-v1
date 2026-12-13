@@ -172,3 +172,4 @@
   background: radial-gradient(circle, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%); pointer-events: none; }
 .fx-page .kpi-grid:not(.kpi-quiet) .kpi-value { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.2rem); font-weight: 800; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); }
 .fx-page .kpi-grid.kpi-quiet { opacity: .85; }
+.fx-hero .page-header { margin-bottom: 0 !important; }

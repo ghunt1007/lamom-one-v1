@@ -318,7 +318,8 @@ export default async function VehicleDatabasePage(container) {
         '</div>'
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🚘 Vehicle Database</div>
@@ -333,6 +334,7 @@ export default async function VehicleDatabasePage(container) {
             <button class="btn btn-secondary" id="data-mgr-btn">💾 ข้อมูล</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">
           ${statCard('🚗 รุ่นทั้งหมด', WV.length + ' รุ่น', 'var(--primary)')}

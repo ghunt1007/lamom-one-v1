@@ -84,7 +84,8 @@ export default async function BackupRestorePage(container) {
     const failCount = backups.filter(b => b.status === 'failed').length
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💾 Backup & Restore</div>
@@ -97,6 +98,7 @@ export default async function BackupRestorePage(container) {
             </button>
           </div>
         </div>
+        </section>
 
         ${isRunning ? `<div class="card" style="padding:12px 16px;margin-bottom:14px;border-left:3px solid var(--primary);font-size:0.82rem">🔄 ${esc(progressText)}</div>` : ''}
 

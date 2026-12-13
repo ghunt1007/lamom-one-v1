@@ -140,7 +140,8 @@ export default async function OrgChartPage(container) {
     const managerIds = new Set(pool.map(s => s.managerId).filter(Boolean))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏛 Org Chart</div>
@@ -155,6 +156,7 @@ export default async function OrgChartPage(container) {
             </div>
           </div>
         </div>
+        </section>
 
         ${!staff.length ? `<div class="empty-state"><div class="empty-icon">🏛</div><div class="empty-title">ยังไม่มีข้อมูลพนักงาน</div></div>` : viewMode === 'company' ? `
         <div style="overflow-x:auto">${renderCompanyView(staff, companiesList)}</div>

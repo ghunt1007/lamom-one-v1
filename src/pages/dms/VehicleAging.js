@@ -78,7 +78,8 @@ export default async function VehicleAgingPage(container) {
     }))
 
     container.innerHTML = `
-    <div class="page-content animate-slide">
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">⏳ Vehicle Aging Report</div>
@@ -86,6 +87,7 @@ export default async function VehicleAgingPage(container) {
         </div>
         <div class="page-actions"><button class="btn btn-primary" id="push-btn">📣 ส่งรายการเร่งขายให้เซลส์</button></div>
       </div>
+      </section>
 
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
         ${buckets.map(b => `

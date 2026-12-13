@@ -81,7 +81,8 @@ export default async function SocialHubPage(container) {
     const s = getOverallStats()
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📱 Social Hub</div>
@@ -91,6 +92,7 @@ export default async function SocialHubPage(container) {
             <button class="btn btn-primary" id="compose-btn">✍️ สร้าง Post</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>💡 โพสต์ลงเพจ Facebook/IG จริงได้แล้วที่หน้า “ช่องทางโซเชียล” (หน้านี้ใช้วางแผนคอนเทนต์)</span>

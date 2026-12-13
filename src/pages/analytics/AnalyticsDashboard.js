@@ -141,7 +141,8 @@ export default async function AnalyticsDashboard(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📈 ภาพรวมรายงาน</div>
@@ -153,6 +154,7 @@ export default async function AnalyticsDashboard(container) {
             <button class="btn btn-secondary" id="a-export">📥 ส่งออกรายงาน</button>
           </div>
         </div>
+        </section>
 
         <!-- KPI -->
         <div class="kpi-grid" style="margin-bottom:16px">

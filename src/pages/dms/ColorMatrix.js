@@ -239,7 +239,8 @@ export default async function ColorMatrixPage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎨 ตารางสีรถ · ต้องสั่งอะไร</div>
@@ -249,6 +250,7 @@ export default async function ColorMatrixPage(container) {
             <button class="btn btn-primary" id="order-btn" ${ordering ? 'disabled' : ''}>${ordering ? '⏳ กำลังทำ...' : '📦 ทำร่างใบสั่งที่ขาด'}</button>
           </div>
         </div>
+        </section>
 
         ${pairsSection()}
         ${needsSection()}

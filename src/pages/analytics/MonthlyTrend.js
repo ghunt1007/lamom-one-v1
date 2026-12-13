@@ -75,7 +75,8 @@ export default async function MonthlyTrendPage(container) {
     const minIdx = past.length ? past.indexOf(Math.min(...past)) : -1
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📈 แนวโน้มรายเดือน</div>
@@ -87,6 +88,7 @@ export default async function MonthlyTrendPage(container) {
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
+        </section>
 
         <!-- Metric picker -->
         <div style="display:flex;gap:4px;margin-bottom:16px;flex-wrap:wrap">

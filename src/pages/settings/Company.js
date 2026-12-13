@@ -47,13 +47,15 @@ export default async function CompanyPage(container) {
 
   function renderPage() {
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏢 ตั้งค่าบริษัท</div>
             <div class="page-subtitle">ข้อมูลบริษัท สาขา และส่วนหัวเอกสาร</div>
           </div>
         </div>
+        </section>
 
         <!-- Tabs -->
         <div style="display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:8px">

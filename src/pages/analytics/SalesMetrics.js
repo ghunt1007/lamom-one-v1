@@ -35,7 +35,8 @@ export default async function SalesMetricsPage(container) {
   let names = []
 
   container.innerHTML = `
-    <div class="page-content animate-slide sm">
+    <div class="page-content animate-slide sm fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">📐 ตัวชี้วัดการขาย</div>
@@ -43,6 +44,7 @@ export default async function SalesMetricsPage(container) {
         </div>
         <div class="page-actions"><button class="btn btn-secondary" id="sm-ask">✨ ให้ LAMI สรุป</button></div>
       </div>
+      </section>
       <div class="sm-bar">
         <div class="sm-seg" role="tablist">${Object.entries(PERIODS).map(([k, l]) => `<button type="button" data-p="${k}">${l}</button>`).join('')}</div>
         <select class="input sm-who" id="sm-who" aria-label="ของใคร" hidden></select>

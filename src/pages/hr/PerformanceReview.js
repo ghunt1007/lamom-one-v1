@@ -78,7 +78,8 @@ export default async function PerformanceReviewPage(container) {
     const avgScore = withMgmt.length ? withMgmt.map(r => +calcScore(r.mgmtScores)).reduce((a, s) => a + s/withMgmt.length, 0) : 0
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📊 Performance Review</div>
@@ -88,6 +89,7 @@ export default async function PerformanceReviewPage(container) {
             <button class="btn btn-primary" id="start-cycle-btn">🔄 เริ่มรอบประเมินใหม่</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('👥 พนักงานทั้งหมด', reviews.length, 'primary')}

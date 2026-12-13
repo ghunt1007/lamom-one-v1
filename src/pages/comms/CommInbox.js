@@ -121,7 +121,8 @@ export default async function CommInboxPage(container) {
     const pending = messages.filter(m => m.status === 'pending').length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">💬 Comm Inbox</div>
@@ -131,6 +132,7 @@ export default async function CommInboxPage(container) {
             <button class="btn btn-primary" id="compose-btn">✏️ เขียนข้อความ</button>
           </div>
         </div>
+        </section>
 
         <div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>💡 แชตจริงจาก LINE OA / Facebook Messenger / Instagram อ่านและตอบได้ที่หน้า “ช่องทางโซเชียล” (หน้านี้ใช้จดบันทึกข้อความ/อีเมล/SMS)</span>

@@ -60,7 +60,8 @@ export default async function FloorPlanFinancePage(container) {
     const dailyInterest = Math.round(active.reduce((a, u) => a + u.principal * (FP_RATE/100) / 365, 0))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🏦 Floor Plan Finance</div>
@@ -71,6 +72,7 @@ export default async function FloorPlanFinancePage(container) {
             <button class="btn btn-primary" id="draw-btn">+ เบิกวงเงิน (รถเข้าใหม่)</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ยอดเบิกคงค้าง', formatCurrency(outstanding), 'warning')}

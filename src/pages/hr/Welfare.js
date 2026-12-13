@@ -80,7 +80,8 @@ export default async function WelfarePage(container) {
     }).join('')
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🎁 Employee Welfare</div>
@@ -90,6 +91,7 @@ export default async function WelfarePage(container) {
             <button class="btn btn-primary" id="add-welfare-btn">➕ เพิ่มสวัสดิการ</button>
           </div>
         </div>
+        </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🎁 สวัสดิการทั้งหมด', totalItems + ' รายการ', 'var(--primary)')}

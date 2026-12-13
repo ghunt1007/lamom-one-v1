@@ -144,7 +144,8 @@ export default async function WarrantyManagementPage(container) {
     const pendingClaims = claims.filter(c => c.status === 'pending').length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">🛡 Warranty Management</div>
@@ -155,6 +156,7 @@ export default async function WarrantyManagementPage(container) {
             <button class="btn btn-primary" id="add-btn">+ เพิ่มรับประกัน</button>
           </div>
         </div>
+        </section>
 
         <!-- KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">

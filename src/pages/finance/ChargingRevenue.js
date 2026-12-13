@@ -81,7 +81,8 @@ export default async function ChargingRevenuePage(container) {
     const maxRev = Math.max(1, ...MONTHLY.map(x => x.revenue))
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">⚡ EV Charging Revenue</div>
@@ -95,6 +96,7 @@ export default async function ChargingRevenuePage(container) {
             <button class="btn btn-primary" id="report-btn">📊 รายงาน</button>
           </div>
         </div>
+        </section>
 
         <!-- Month stats -->
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px">

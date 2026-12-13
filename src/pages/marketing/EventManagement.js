@@ -68,7 +68,8 @@ export default async function EventManagementPage(container) {
   const openId = new URLSearchParams(location.search).get('id')
 
   container.innerHTML = `
-    <div class="page-content animate-slide ev">
+    <div class="page-content animate-slide ev fx-page">
+      <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
           <div class="page-title">🎪 ตารางออกบูธ & อีเวนต์</div>
@@ -79,6 +80,7 @@ export default async function EventManagementPage(container) {
           <button class="btn btn-primary" id="ev-add">＋ เพิ่มงาน</button>
         </div>
       </div>
+      </section>
       <div class="ev-sum" id="ev-sum"></div>
       <div class="ev-tabs" id="ev-tabs" role="tablist"></div>
       <div class="ev-chips chip-scroll" id="ev-chips"></div>

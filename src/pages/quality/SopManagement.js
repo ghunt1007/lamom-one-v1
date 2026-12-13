@@ -65,7 +65,8 @@ export default async function SopManagementPage(container) {
     const pending = sops.filter(s => s.status === 'review').length
 
     renderKeepFocus(container, `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📋 SOP Management</div>
@@ -75,6 +76,7 @@ export default async function SopManagementPage(container) {
             <button class="btn btn-primary" id="add-sop-btn">+ สร้าง SOP</button>
           </div>
         </div>
+        </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 SOP ทั้งหมด', sops.length, 'primary')}

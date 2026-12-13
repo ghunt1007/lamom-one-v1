@@ -63,7 +63,8 @@ export default async function StaffGrievancesPage(container) {
     const filtered = filterStatus === 'all' ? cases : cases.filter(c => c.status === filterStatus)
 
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
             <div class="page-title">📢 เรื่องร้องเรียนภายใน</div>
@@ -74,6 +75,7 @@ export default async function StaffGrievancesPage(container) {
             <button class="btn btn-primary" id="new-case-btn">➕ ยื่นเรื่องร้องเรียน</button>
           </div>
         </div>
+        </section>
 
         <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
           <button class="btn btn-sm ${filterStatus==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
