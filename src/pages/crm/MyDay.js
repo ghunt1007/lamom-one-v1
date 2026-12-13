@@ -332,14 +332,14 @@ export default async function MyDayPage(container) {
     const top = topPriorities(d, 3)
     if (!top.length) return ''
     curWhy = '🎯 ทำก่อน'
-    const html = `<div class="card" style="padding:0;margin-bottom:14px;overflow:hidden;border:1px solid color-mix(in srgb, var(--primary) 35%, transparent)">
+    const html = `<div class="card fx-focus" style="padding:0;margin-bottom:14px;overflow:hidden">
       <div style="padding:14px 16px;background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, transparent), transparent);display:flex;align-items:center;gap:10px">
         <span style="font-size:1.4rem">🎯</span>
         <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:1rem">ทำ ${top.length} อย่างนี้ก่อน</div>
         <div style="font-size:0.72rem;color:var(--text-muted)">ระบบเลือกจากงานทั้งหมด ${d.total} รายการ ตามโอกาสปิดการขายและความเร่งด่วน</div></div>
       </div>
-      ${top.map((t, i) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--border);flex-wrap:wrap">
-        <div style="width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0">${i + 1}</div>
+      ${top.map((t, i) => `<div class="fx-row" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);flex-wrap:wrap">
+        <div class="fx-num">${i + 1}</div>
         <div style="flex:1;min-width:180px"><div style="font-weight:700;font-size:0.88rem">${t.icon} ${escHtml(t.title)}</div><div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(t.why)}</div></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">${callBtn(t.phone, t.customerId)}${t.lineThread ? `<button class="btn btn-success btn-xs md-line" data-id="${escHtml(t.lineThread)}">💬 ตอบ</button>` : ''}${/^(new|stl):/.test(t.key) ? `<button class="btn btn-success btn-xs md-touch" data-id="${escHtml(t.customerId)}" title="คุยกับลูกค้าแล้ว — ระบบจะเลือกงานถัดไปให้">✅ เสร็จ</button>` : ''}${t.key.startsWith('hot:') ? `<button class="btn btn-secondary btn-xs md-plan" data-id="${escHtml(t.customerId)}">📅 นัด</button>` : ''}${t.customerId ? `<button class="btn btn-secondary btn-xs md-ai" data-id="${escHtml(t.customerId)}" title="ให้ AI คิดว่าควรพูดอะไร และร่างข้อความ LINE ให้">🤖 AI ช่วย</button><button class="btn btn-secondary btn-xs md-open" data-id="${escHtml(t.customerId)}">เปิดลูกค้า ›</button>` : t.key.startsWith('inc:') ? `<button class="btn btn-warning btn-xs md-inc" data-id="${escHtml(t.bookingId)}">💰 กรอกรายได้</button>` : t.key.startsWith('uns:') ? `<button class="btn btn-primary btn-xs md-dlv" data-id="${escHtml(t.bookingId || '')}">📅 นัดวันส่งมอบ</button>` : `<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(t.bookingId || '')}">ใบจอง</button>`}</div>
       </div>`).join('')}
@@ -453,13 +453,19 @@ export default async function MyDayPage(container) {
     // ความคืบหน้าวันนี้ = ลูกค้าที่ติดต่อแล้ว เทียบกับ (ติดต่อแล้ว + งานค้าง)
     const doneToday = d.contactedToday || 0
     const pct = doneToday + d.total ? Math.round(doneToday / (doneToday + d.total) * 100) : 100
-    const stat = (icon, label, value, color) => `<div style="flex:1 1 0;min-width:0;padding:8px;border-radius:12px;background:var(--surface-2)">
-      <div style="font-size:0.68rem;color:var(--text-muted);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</div><div style="font-size:1.35rem;font-weight:800;color:var(--${color});white-space:nowrap"><span style="font-size:0.85rem">${icon}</span> ${value}</div></div>`
-    const hello = me.displayName ? `สวัสดีครับคุณ${escHtml(stripTitle(me.displayName))}` : 'สวัสดีครับ'
+    // (v1.0.2268) หน้าตาใหม่: hero ทักทายตามช่วงเวลา + ตัวเลขใหญ่ (สไตล์ใน futura.css)
+    const stat = (icon, label, value, color) => `<div class="fx-stat" style="--c:var(--${color})"><div class="fx-stat-l"><span class="fx-stat-i" aria-hidden="true">${icon}</span>${label}</div><div class="fx-stat-v">${value}</div></div>`
+    const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date())
+    const greet = hr >= 5 && hr < 12 ? 'อรุณสวัสดิ์' : hr >= 12 && hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
+    const hello = me.displayName ? `${greet} <em>คุณ${escHtml(stripTitle(me.displayName))}</em>` : greet
+    const pill = (icon, text) => `<span class="fx-pill">${icon} ${text}</span>`
     container.innerHTML = `
-      <div class="page-content animate-slide">
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero">
         <div class="page-header">
-          <div><div class="page-title">☀️ งานของฉันวันนี้</div><div class="page-subtitle">${hello} · ${formatDate(today)} · ${d.total ? `มีงานค้าง ${d.total} รายการ` : 'ไม่มีงานค้าง 🎉'}${d.testDrives.length + d.appts.length ? ` · วันนี้มีนัดลูกค้า ${d.testDrives.length + d.appts.length} ราย` : ''}${d.tomorrow ? ` · พรุ่งนี้มีนัด ${d.tomorrow} ราย` : ''}${d.contactedToday ? ` · วันนี้ติดต่อแล้ว ${d.contactedToday} ราย 💪` : ''}</div></div>
+          <div class="fx-hero-text"><div class="fx-kicker"><span class="page-title">☀️ งานของฉันวันนี้</span><span class="fx-date">${formatDate(today)}</span></div>
+            <h1 class="fx-hero-greet">${hello}</h1>
+            <div class="fx-hero-sub">${d.total ? pill('📋', `งานค้าง <b>${d.total}</b> รายการ`) : pill('🎉', 'ไม่มีงานค้าง')}${d.testDrives.length + d.appts.length ? pill('🤝', `วันนี้มีนัดลูกค้า <b>${d.testDrives.length + d.appts.length}</b> ราย`) : ''}${d.tomorrow ? pill('📅', `พรุ่งนี้มีนัด <b>${d.tomorrow}</b> ราย`) : ''}${d.contactedToday ? pill('💪', `ติดต่อแล้ว <b>${d.contactedToday}</b> ราย`) : ''}</div></div>
           <div class="page-actions">
             ${canPick ? `<select class="input" id="md-seller" style="width:auto"><option value="all">ทุกคน</option>${sellerNames().map(n => `<option value="${escHtml(n)}" ${n === seller ? 'selected' : ''}>${escHtml(n)}</option>`).join('')}</select>` : ''}
             ${me.uid && me.displayName ? '<button class="btn btn-secondary btn-sm" id="md-card" title="QR ให้ลูกค้าสแกนฝากชื่อ-เบอร์ ลีดเข้าชื่อคุณทันที (พิมพ์ติดนามบัตร/ส่งทาง LINE)">📇 QR ของฉัน</button>' : ''}
@@ -469,16 +475,17 @@ export default async function MyDayPage(container) {
           </div>
         </div>
 
-        ${/* วิธีใช้ LINE ย่อเหลือบรรทัดเดียว กดเปิดดูได้ (เดิมกล่องยาวกินที่ครึ่งจอแรกบนมือถือทุกวัน) */ ''}
-        ${lineRegistered ? `<details class="md-tip" style="margin:-6px 0 10px"><summary>💬 คำสั่งใน LINE OA</summary><div><code>งาน</code> · <code>พรุ่งนี้</code> · <code>ยอด</code> · <code>คาดการณ์ส่งมอบ</code> · <code>สถานะ</code> · <code>หา เบอร์</code> · <code>โทรแล้ว เบอร์</code> · <code>นัด เบอร์ พรุ่งนี้</code> · <code>เสียดีล เบอร์ เหตุผล</code></div></details>` : `<details class="md-tip card mb-4" style="padding:10px 16px;--tone:var(--success)"><summary>📲 รับงานค้างทาง LINE ทุก 9 โมงเช้า — ดูวิธีตั้งค่า</summary>
-          <div>ทัก LINE OA ของบริษัท แล้วพิมพ์ <code>ลงทะเบียน ${escHtml(me.displayName)}</code> · หลังจากนั้นพิมพ์ <code>งาน</code> เพื่อดูงานได้ทุกเวลา, <code>โทรแล้ว เบอร์</code> บันทึกการติดต่อ, <code>นัด เบอร์ พรุ่งนี้</code> นัดติดตาม</div></details>`}
-        <div class="card" style="padding:12px 10px;margin-bottom:14px;display:flex;gap:6px;align-items:center;overflow-x:visible">
-          <div title="ความคืบหน้าวันนี้" style="width:58px;height:58px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--success) ${pct * 3.6}deg, var(--surface-2) 0)">
-            <div style="width:44px;height:44px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.8rem">${pct}%</div></div>
+        <div class="fx-stats">
+          <div class="fx-ringrow"><div class="fx-ring" style="--p:${pct}" role="img" aria-label="ความคืบหน้าวันนี้ ${pct}%"><div class="fx-ring-in"><b>${pct}%</b><span>คืบหน้าวันนี้</span></div></div>
+            <div class="fx-ringtxt"><b>ความคืบหน้าวันนี้ ${pct}%</b>${d.total ? `ติดต่อแล้ว ${doneToday} จาก ${doneToday + d.total} ราย` : 'เคลียร์งานครบแล้ว'}</div></div>
           ${stat('📋', 'งานค้าง', d.total, d.total ? 'warning' : 'success')}
           ${stat('💪', 'ทำแล้ว', doneToday, 'success')}
           ${stat('📅', 'นัดพรุ่งนี้', d.tomorrow || 0, 'primary')}
         </div>
+        </section>
+        ${/* วิธีใช้ LINE ย่อเหลือบรรทัดเดียว กดเปิดดูได้ (เดิมกล่องยาวกินที่ครึ่งจอแรกบนมือถือทุกวัน) */ ''}
+        ${lineRegistered ? `<details class="md-tip" style="margin:-6px 0 10px"><summary>💬 คำสั่งใน LINE OA</summary><div><code>งาน</code> · <code>พรุ่งนี้</code> · <code>ยอด</code> · <code>คาดการณ์ส่งมอบ</code> · <code>สถานะ</code> · <code>หา เบอร์</code> · <code>โทรแล้ว เบอร์</code> · <code>นัด เบอร์ พรุ่งนี้</code> · <code>เสียดีล เบอร์ เหตุผล</code></div></details>` : `<details class="md-tip card mb-4" style="padding:10px 16px;--tone:var(--success)"><summary>📲 รับงานค้างทาง LINE ทุก 9 โมงเช้า — ดูวิธีตั้งค่า</summary>
+          <div>ทัก LINE OA ของบริษัท แล้วพิมพ์ <code>ลงทะเบียน ${escHtml(me.displayName)}</code> · หลังจากนั้นพิมพ์ <code>งาน</code> เพื่อดูงานได้ทุกเวลา, <code>โทรแล้ว เบอร์</code> บันทึกการติดต่อ, <code>นัด เบอร์ พรุ่งนี้</code> นัดติดตาม</div></details>`}
         <div id="md-jump"></div>
         <div id="md-callq"></div>
         <div id="md-othercalls"></div>
