@@ -91,6 +91,12 @@ export function queueSummary(results) {
   return { head, text }
 }
 
+// (v1.0.2241) คนที่ไม่รับสายในคิวรอบนี้ (ตัดคนซ้ำ) → เปิดคิวใหม่โทรซ้ำ
+export function noAnswerRetry(results) {
+  const seen = new Set()
+  return (results || []).filter(r => r?.entry?.c && /^ไม่รับสาย/.test(String(r.log || '')) && !seen.has(r.entry.c.id) && seen.add(r.entry.c.id)).map(r => r.entry)
+}
+
 export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
 
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
@@ -118,9 +124,10 @@ export function orderByDone(queue, done) {
 
 function showResultHint() { import('../core/store.js').then(m => m.showToast('กด 📞 โทร ก่อน แล้วค่อยบันทึกผล', 'info')).catch(() => {}) }
 
-export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null } = {}) {
+export function openCallQueue(queue, opts = {}) {
+  const { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null, fresh = false } = opts
   if (!queue?.length) return
-  const od = orderByDone(queue, readDone())
+  const od = fresh ? { queue, done: 0 } : orderByDone(queue, readDone())
   queue = od.queue
   let i = 0, called = 0, closed = false
   const results = [] // (v1.0.2206) ผลโทรในคิวนี้ → สรุปตอนจบ
@@ -141,6 +148,15 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
         <div style="color:var(--text-muted);margin-top:4px">บันทึกผลโทร ${called} จาก ${queue.length} คน</div>
         ${results.length ? `<div style="margin-top:10px;font-size:0.88rem">${escHtml(queueSummary(results).head)}</div>
         <button type="button" class="btn btn-secondary btn-sm" id="cq-sum" style="margin-top:10px">📋 คัดลอกสรุปส่งหัวหน้า</button>` : ''}</div>`
+      // (v1.0.2241) โทรซ้ำเฉพาะคนที่ไม่รับสายในรอบนี้
+      { const retry = noAnswerRetry(results)
+        if (retry.length) {
+          const rb = document.createElement('button')
+          rb.type = 'button'; rb.className = 'btn btn-primary btn-sm'; rb.id = 'cq-retry'; rb.style.cssText = 'margin-top:8px;width:100%'
+          rb.textContent = `🔁 โทรซ้ำคนที่ไม่รับสาย (${retry.length})`
+          rb.addEventListener('click', () => { close(); openCallQueue(retry, { ...opts, fresh: true }) })
+          body.firstElementChild?.appendChild(rb)
+        } }
       body.querySelector('#cq-sum')?.addEventListener('click', () => import('./copyText.js').then(m => m.copyText(queueSummary(results).text, '📋 คัดลอกสรุปแล้ว — วางใน LINE ได้เลย')).catch(() => {}))
       if (skip) skip.style.display = 'none'
       return
@@ -209,13 +225,13 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       lastCache.delete(c.customerId || c.id)
       { const rb = body.querySelector('#cq-result'); if (rb) setTimeout(() => { if (rb.isConnected) rb.style.display = '' }, 1500) }
       let moved = false
-      if (onCall) { onCall(queue[i], log => { if (!moved) { moved = true; called++; if (typeof log === 'string' && log.trim()) results.push({ name: custName(c), log: log.trim().slice(0, 120) }); next() } }); return }
+      if (onCall) { onCall(queue[i], log => { if (!moved) { moved = true; called++; if (typeof log === 'string' && log.trim()) results.push({ name: custName(c), log: log.trim().slice(0, 120), entry: queue[i] }); next() } }); return }
       armCallLog(c, {
         hasPending: () => hasPending(c),
         onSaved: r => {
           onSaved?.(r, c)
           // callLogger เรียก onSaved 2 ครั้ง: ผลโทร (มี .log) แล้วนัดถัดไป — เลื่อนคิวครั้งเดียวตอนบันทึกผล
-          if (r?.log !== undefined && !moved) { moved = true; called++; results.push({ name: custName(c), log: r.log }); next() }
+          if (r?.log !== undefined && !moved) { moved = true; called++; results.push({ name: custName(c), log: r.log, entry: queue[i] }); next() }
         },
       })
     })

@@ -93,3 +93,10 @@ describe('queueSummary appointments (v1.0.2229)', () => {
     expect(s.head).toBe('📵 ไม่รับ 1 · 📅 นัดได้ 1')
   })
 })
+import { noAnswerRetry } from './callQueue.js'
+describe('noAnswerRetry (v1.0.2241)', () => {
+  it('keeps no-answer entries once', () => {
+    const a = { c: { id: 'a' } }, b = { c: { id: 'b' } }
+    expect(noAnswerRetry([{ log: 'ไม่รับสาย', entry: a }, { log: 'คุยแล้ว สนใจ', entry: b }, { log: 'ไม่รับสาย', entry: a }, { log: 'ไม่รับสาย' }])).toEqual([a])
+  })
+})
