@@ -39,7 +39,7 @@ export function callTalk(c, ctx) {
   if (!j.steps.length) return null
   return {
     journey: j.steps.map(s => (s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → '),
-    next: j.next ? { label: j.next.label, talk: NEXT_TALK[j.next.key] || '' } : null,
+    next: j.next ? { key: j.next.key, label: j.next.label, talk: NEXT_TALK[j.next.key] || '' } : null,
     signals: sig,
   }
 }
@@ -79,7 +79,10 @@ export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ')
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
 // onOpen(c) = เปิดข้อมูลลูกค้า (ปิดคิวก่อน)
 // (v1.0.2198) onCall(entry, advance) = หน้าที่มีฟอร์มบันทึกผลของตัวเอง (เช่น นัดติดตาม) จัดการเอง แล้วเรียก advance() เมื่อบันทึกผลแล้ว
-export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null } = {}) {
+// (v1.0.2205) onNext(c) = ไปทำขั้นต่อไปของลูกค้า (นัดลองขับ/ใบเสนอ/ไฟแนนซ์/ใบจอง) — ปุ่มขึ้นเมื่อรู้ขั้นต่อไป
+const NEXT_GO = { td: '🚙 นัดทดลองขับ', quote: '📄 ทำใบเสนอราคา', fin: '🏦 ยื่นไฟแนนซ์', book: '📝 ทำใบจอง' }
+export function nextGoLabel(talk) { return talk?.next ? NEXT_GO[talk.next.key] || '' : '' }
+export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null } = {}) {
   if (!queue?.length) return
   let i = 0, called = 0, closed = false
   const { el, close } = openModal({
@@ -109,10 +112,11 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       <div style="font-weight:800;font-size:1.15rem;overflow-wrap:anywhere">${escHtml(custName(c))}</div>
       ${why ? `<div style="margin-top:4px"><span class="badge badge-warning">${escHtml(why)}</span></div>` : ''}
       <div style="color:var(--text-muted);margin-top:6px;font-size:0.88rem">${[c.interestedModel ? '🚗 ' + escHtml(c.interestedModel) : '', c.lastContactAt ? 'ติดต่อล่าสุด ' + formatDate(c.lastContactAt) : 'ยังไม่เคยติดต่อ'].filter(Boolean).join(' · ')}</div>
-      ${(() => { let t = null; try { t = callTalk(c, ctx) } catch { t = null } return t ? `<div class="cq-talk" style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;border:1px solid var(--border);overflow-wrap:anywhere">
+      ${(() => { let t = null; try { t = callTalk(c, ctx) } catch { t = null } const go = onNext ? nextGoLabel(t) : ''; return t ? `<div class="cq-talk" style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;border:1px solid var(--border);overflow-wrap:anywhere">
         <div style="color:var(--text-muted)">🧭 ${escHtml(t.journey)}</div>
         ${t.next ? `<div style="margin-top:4px;font-weight:700">💬 คุยเรื่อง: ${escHtml(t.next.talk || t.next.label)}</div>` : ''}
-        ${t.signals.length ? `<div style="margin-top:4px;color:var(--text-muted)">${t.signals.map(escHtml).join(' · ')}</div>` : ''}</div>` : '' })()}
+        ${t.signals.length ? `<div style="margin-top:4px;color:var(--text-muted)">${t.signals.map(escHtml).join(' · ')}</div>` : ''}
+        ${go ? `<button type="button" class="btn btn-secondary btn-xs" id="cq-next" style="margin-top:6px">➡️ ${escHtml(go)}</button>` : ''}</div>` : '' })()}
       <div class="cq-last" style="margin-top:6px;font-size:0.82rem;color:var(--text-muted);overflow-wrap:anywhere"></div>
       ${c.notes ? `<div style="margin-top:8px;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:var(--surface-2);overflow-wrap:anywhere;max-height:4.5em;overflow:hidden">📝 ${escHtml(String(c.notes).slice(0, 160))}</div>` : ''}
       <a class="btn btn-primary" id="cq-call" href="tel:${escHtml(tel)}" style="display:flex;justify-content:center;width:100%;margin-top:14px;padding:14px;font-size:1.05rem">📞 โทร ${escHtml(c.phone)}</a>
@@ -154,6 +158,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
       })
     })
     body.querySelector('#cq-open')?.addEventListener('click', () => { close(); onOpen(c) })
+    body.querySelector('#cq-next')?.addEventListener('click', () => { close(); onNext(c) })
   }
   el.querySelector('#cq-skip').addEventListener('click', next)
   el.querySelector('#cq-close').addEventListener('click', close)
