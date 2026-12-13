@@ -62,7 +62,16 @@ export default async function ChargingCostPage(container) {
     })
 
     if (!sessions.length) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⚡</div><div class="empty-title">ยังไม่มีข้อมูล Session ชาร์จ</div><div style="color:var(--text-muted);font-size:0.8rem;margin-top:6px">เพิ่ม session ได้ที่หน้า Charging Revenue</div></div></div>`
+      // (v1.0.2332) หน้าว่างก็มีหัวหน้าเหมือนทุกหน้า + ปุ่มไปหน้าที่ใช้บันทึกการชาร์จ (เดิมมีแค่ข้อความลอยๆ)
+      container.innerHTML = `<div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact"><div class="page-header"><div>
+          <div class="page-title">⚡ ค่าชาร์จ EV</div>
+          <div class="page-subtitle">ต้นทุนค่าไฟชาร์จ — มิเตอร์ TOU (Peak ${RATE_PEAK} / Off-Peak ${RATE_OFFPEAK} บาท/หน่วย)</div>
+        </div></div></section>
+        <div class="card empty-state" style="padding:36px 20px;text-align:center"><div class="empty-icon">⚡</div><div class="empty-title">ยังไม่มีข้อมูลการชาร์จ</div>
+          <div class="empty-desc" style="margin:6px auto 14px;max-width:380px;line-height:1.6">บันทึกการชาร์จที่หน้ารายได้ค่าชาร์จ แล้วหน้านี้จะคำนวณต้นทุนค่าไฟ Peak / Off-Peak ให้เอง</div>
+          <a class="btn btn-primary" href="/finance/charging-revenue" data-link>⚡ ไปหน้ารายได้ค่าชาร์จ</a></div>
+      </div>`
       return
     }
 
