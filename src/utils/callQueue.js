@@ -174,13 +174,25 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
             const w = document.createElement('div')
             w.className = 'cq-na'
             w.style.cssText = 'margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--warning-dim, rgba(245,165,36,.12));color:var(--text);font-size:0.82rem'
-            w.innerHTML = `📵 ไม่รับสาย ${na} ครั้งติดกัน — ลองทัก LINE/SMS ก่อน แล้วค่อยโทร <button type="button" class="btn btn-secondary btn-xs cq-na-copy" style="margin-top:6px">💬 คัดลอกข้อความ</button>`
+            w.innerHTML = `📵 ไม่รับสาย ${na} ครั้งติดกัน — ลองทัก LINE/SMS ก่อน แล้วค่อยโทร <button type="button" class="btn btn-secondary btn-xs cq-na-copy" style="margin-top:6px">💬 คัดลอกข้อความ</button> <button type="button" class="btn btn-secondary btn-xs cq-na-sent" style="margin-top:6px;display:none">✅ ส่งแล้ว → คนถัดไป</button>`
+            // (v1.0.2214) ส่งข้อความแล้ว → จดในไทม์ไลน์ลูกค้า (type line) แล้วขึ้นคนถัดไป ไม่ต้องโทรซ้ำ
+            w.querySelector('.cq-na-sent').addEventListener('click', async e => {
+              e.currentTarget.disabled = true
+              try {
+                const [{ createDoc }, { getState }, { myEffectiveCompanyId }] = await Promise.all([import('../core/db.js'), import('../core/store.js'), import('../core/companyScope.js')])
+                const me = getState('user') || {}
+                await createDoc('comm_logs', { customerId: c.customerId || c.id, type: 'line', note: 'ทักข้อความแล้ว (โทรไม่ติด)', createdBy: me.displayName || me.email || me.uid || '', companyId: c.companyId ?? myEffectiveCompanyId() })
+                lastCache.delete(c.customerId || c.id)
+              } catch { /* จดไม่ได้ก็ไปต่อ */ }
+              if (at === i && !closed) next()
+            })
             w.querySelector('.cq-na-copy').addEventListener('click', async () => {
               const [{ copyText }, { getState }, { getOrgInfo }] = await Promise.all([import('./copyText.js'), import('../core/store.js'), import('./print.js')])
               const me = getState('user') || {}
               const seller = /@/.test(me.displayName || '') ? '' : String(me.displayName || '').trim().split(/\s+/)[0]
               let shop = ''; try { shop = getOrgInfo().name || '' } catch { shop = '' }
               copyText(afterCallMessage('noanswer', c, { seller, shop }), '📋 คัดลอกแล้ว — วางใน LINE/SMS ส่งลูกค้าได้เลย')
+              const sent = w.querySelector('.cq-na-sent'); if (sent) sent.style.display = ''
             })
             box.after(w)
           }
