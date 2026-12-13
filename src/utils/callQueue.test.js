@@ -38,3 +38,16 @@ describe('callTalk (v1.0.2197)', () => {
     expect(callTalk({ id: 'a' }, null)).toBe(null)
   })
 })
+
+import { lastContactLine } from './callQueue.js'
+describe('lastContactLine (v1.0.2202)', () => {
+  it('shows the newest contact note with date and who', () => {
+    const t = lastContactLine([
+      { type: 'call', note: 'ไม่รับสาย', createdAt: '2026-12-01T03:00:00Z', createdBy: 'บี' },
+      { type: 'line', note: 'ส่งโปรแล้ว', createdAt: '2026-12-05T03:00:00Z', createdBy: 'เอ' },
+      { type: 'call', note: '', createdAt: '2026-12-09T03:00:00Z' },
+    ], { dmy: v => String(v).slice(0, 10) })
+    expect(t).toBe('🕘 ครั้งก่อน 💬 ส่งโปรแล้ว · 2026-12-05 (เอ)')
+    expect(lastContactLine([])).toBe('')
+  })
+})

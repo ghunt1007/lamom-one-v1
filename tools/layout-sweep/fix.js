@@ -14,4 +14,6 @@ globalThis.__FIX = {
   quotations: Array.from({ length: 3 }, (_, k) => ({ id: 'q' + k, customerName: 'คุณลูกค้าทดสอบชื่อยาวมาก ' + k, phone: '0830000000', vehicleLabel: 'DEEPAL S07 Pro', brand: 'DEEPAL', model: 'S07', basePrice: 1299000, finalPrice: 1249000, downPayment: 250000, term: 60, rate: 2.79, monthlyPayment: 19000, status: ['accepted', 'sent', 'draft'][k], createdDate: d(-k), validUntil: d(30 - k), salesperson: 'วิภา' })),
   trade_ins: [{ id: 'ti0', customer: 'คุณลูกค้าทดสอบชื่อยาวมาก 0', oldCar: 'Honda City 2018', offerPrice: 320000, outstandingLoan: 40000, status: 'offered', date: '2026-12-01' }, { id: 'ti1', customer: 'ลูกค้าทดสอบ1 นามสกุลยาวยาว', oldCar: 'Toyota Yaris Ativ 2019 รุ่นท็อปสุด', status: 'appraisal', date: '2026-11-20' }],
   job_cards: Array.from({ length: 8 }, (_, k) => ({ id: 'j' + k, jobNo: 'JC-' + k, status: ['received', 'in_progress', 'done', 'delivered'][k % 4], plate: 'กข ' + k, custName: 'ลูกค้า ' + k, createdAt: d(-k) })),
+  comm_logs: customers.slice(0, 40).map((c, k) => ({ id: 'cl' + k, customerId: c.id, type: k % 2 ? 'line' : 'call', note: k % 2 ? 'ส่งรูปรถ + ค่างวดแล้ว' : 'ไม่รับสาย', createdBy: 'วิภา', createdAt: d(-1) })),
+
 }
