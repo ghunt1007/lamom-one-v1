@@ -137,6 +137,12 @@ export function initViewTabs({ navigate, canOpen = () => true } = {}) {
       if (b && !b.classList.contains('active')) navigate?.(b.dataset.view)
     })
     header.insertAdjacentElement('afterend', div)
+    // (v1.0.2264) แถบแท็บยาวกว่าจอ (มือถือ) → เลื่อนให้แท็บที่เปิดอยู่มาอยู่กลาง ไม่ถูกตัดขอบขวา
+    const act = div.querySelector('.view-tab.active')
+    if (act && div.scrollWidth > div.clientWidth) {
+      const x = act.getBoundingClientRect().left - div.getBoundingClientRect().left + div.scrollLeft
+      div.scrollLeft = Math.max(0, x - (div.clientWidth - act.offsetWidth) / 2)
+    }
   }
   let t = null
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(ensure, 60) })
