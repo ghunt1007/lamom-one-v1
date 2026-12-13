@@ -34,6 +34,7 @@ const PURPOSES = FOLLOWUP_PURPOSES
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
 import { callLink, dialNumber } from '../../utils/callLink.js'
 import { armAfterCall } from '../../utils/callLogger.js'
+import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
 
@@ -156,6 +157,7 @@ export default async function FollowUpPage(container) {
         </div>
 
         ${tab === 'today' && subset.filter(isOverdue).length >= 3 ? `<div class="fu-bulk"><span>⚠️ เลยกำหนด <b>${subset.filter(isOverdue).length}</b> รายการ — ถ้าวันนี้ทำไม่ทัน เลื่อนทีเดียวได้</span><button class="btn btn-sm btn-secondary" id="fu-snooze-all">📅 เลื่อนทั้งหมดไปพรุ่งนี้</button></div>` : ''}
+        ${(() => { const n = tab === 'today' ? fuQueue(subset).length : 0; return n >= 2 ? `<button type="button" class="btn btn-primary" id="fu-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${n} คน</button>` : '' })()}
         <!-- List -->
         <div style="display:flex;flex-direction:column;gap:8px">
           ${subset.map(f => renderCard(f)).join('')}
@@ -169,6 +171,18 @@ export default async function FollowUpPage(container) {
     document.getElementById('sales-filter')?.addEventListener('change', e => { salespersonFilter = e.target.value; renderPage() })
     document.getElementById('add-fu-btn')?.addEventListener('click', () => openFUForm(null))
     document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(subset.map(f => ({ ID: f.id, ลูกค้า: f.customerName, รถ: f.vehicleModel, เซลส์: f.salesperson, ประเภท: FOLLOWUP_TYPES[f.type]?.label, วัตถุประสงค์: f.purpose, กำหนด: f.dueDate, สถานะ: FU_STATUS[f.status]?.label, ผลลัพธ์: f.result })), 'followup'); showToast('📥 Export แล้ว!', 'success') })
+    // (v1.0.2198) 📞 โทรไล่ทีละคน — นัดวันนี้ + เลยกำหนด (ตามลำดับในหน้า) โทร → วางสาย → ฟอร์มบันทึกผลนัดนี้ → คนถัดไป
+    document.getElementById('fu-callq')?.addEventListener('click', () => {
+      const fs = fuQueue(subset)
+      const pseudo = fs.map(f => ({ id: f.id, name: f.customerName || 'ลูกค้า', phone: f.phone, interestedModel: f.vehicleModel, notes: [f.purpose, f.note].filter(Boolean).join(' · ') }))
+      openCallQueue(buildCallQueue(fs.map(f => ({ cid: f.id, why: isOverdue(f) ? '⚠️ เลยกำหนด' : '🔥 นัดวันนี้' })), pseudo), {
+        onCall: (e, advance) => {
+          const f = followups.find(x => x.id === e.c.id)
+          if (f) armAfterCall(() => { if (f.status === 'pending') openResultForm(f, { onSaved: advance }) })
+        },
+        onOpen: c => { const f = followups.find(x => x.id === c.id); if (f) openFUDetail(f) },
+      })
+    })
     // (v1.0.2194) 📞 โทรจากการ์ด → วางสายกลับมาแอป เปิดฟอร์มบันทึกผลนัดนี้ให้เลย
     document.querySelectorAll('.fu-call-btn').forEach(b => b.addEventListener('click', () => { const f = followups.find(x => x.id === b.dataset.id); if (f) armAfterCall(() => { if (f.status === 'pending') openResultForm(f) }) }))
     // ป้ายเบอร์สีเขียวในการ์ดก็โทรได้ → ให้เปิดฟอร์มบันทึกผลเหมือนปุ่ม 📞
@@ -221,6 +235,17 @@ export default async function FollowUpPage(container) {
     } else await updateDocData('followups', f.id, { dueDate: to, note })
   }
 
+  // คิวโทร: นัดที่ยังค้าง มีเบอร์ คนละ 1 นัด
+  function fuQueue(list) {
+    const seen = new Set()
+    return list.filter(f => {
+      if (f.status !== 'pending' || String(f.phone || '').replace(/\D/g, '').length < 9) return false
+      const k = f.customerId || f.phone
+      if (seen.has(k)) return false
+      seen.add(k); return true
+    })
+  }
+
   function renderCard(f) {
     const tp = FOLLOWUP_TYPES[f.type] || FOLLOWUP_TYPES.call
     const st = FU_STATUS[f.status] || FU_STATUS.pending
@@ -264,7 +289,7 @@ export default async function FollowUpPage(container) {
     </div>`
   }
 
-  function openResultForm(f) {
+  function openResultForm(f, { onSaved } = {}) {
     openModal({
       title: '✓ บันทึกผล Follow-up — ' + escHtml(f.customerName),
       size: 'md',
@@ -299,6 +324,8 @@ export default async function FollowUpPage(container) {
             await createDoc('followups', { customerId: f.customerId, customerName: f.customerName, phone: f.phone, vehicleModel: f.vehicleModel, salesperson: f.salesperson, type: f.type, purpose: nextPurpose, dueDate: nextDate, status: 'pending', note: '', result: '', companyId: myEffectiveCompanyId() })
           }
           showToast('✅ บันทึกผล Follow-up แล้ว!', 'success')
+          f.status = 'done'
+          try { onSaved?.() } catch {}
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
