@@ -374,3 +374,16 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
 /* ขั้นต่อไปของลูกค้า = ปุ่มใหญ่เต็มแถว เรืองแสง เห็นทันทีว่าต้องทำอะไร */
 .wk-js-go { display: flex !important; width: 100%; justify-content: center; align-items: center; gap: 8px; min-height: 44px; font-size: .92rem !important; font-weight: 800;
   border-radius: 14px !important; box-shadow: 0 12px 28px -14px var(--primary-glow); }
+
+/* ══ (v1.0.2307) "ทำ 3 อย่างนี้ก่อน" บนคอม: เป็นการ์ดงานถัดไป 3 ใบเรียงกัน ตัวใหญ่ ปุ่มอยู่ล่าง ══ */
+@media (min-width: 1100px) {
+  .fx-focus { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .fx-focus > :first-child { grid-column: 1 / -1; }
+  .fx-focus > .fx-row { flex-direction: column; align-items: stretch !important; gap: 10px !important; padding: 16px 18px !important; border-top: 1px solid var(--fx-line) !important; }
+  .fx-focus > .fx-row + .fx-row { border-left: 1px solid var(--fx-line); }
+  .fx-focus > .fx-row > div:nth-child(2) { min-width: 0 !important; }
+  .fx-focus > .fx-row > div:nth-child(2) > div:first-child { font-size: 1rem !important; line-height: 1.4; }
+  .fx-focus > .fx-row > div:last-child { margin-top: auto; }
+  .fx-focus .fx-num { width: 40px; height: 40px; border-radius: 13px; font-size: 1.1rem; }
+}
+.fx-chart rect[fill^="url"] { filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--primary) 25%, transparent)); }
