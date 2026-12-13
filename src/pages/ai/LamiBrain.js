@@ -276,7 +276,7 @@ export default async function LamiBrainPage(container) {
     return `
       <div style="display:flex;flex-direction:column;gap:10px">
         ${insights.map(ins => `
-          <div class="card" style="padding:14px;border-left:3px solid var(--${pColors[ins.priority]})">
+          <div class="card" style="padding:14px;--tone:var(--${pColors[ins.priority]})">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
               <div style="display:flex;gap:12px;align-items:flex-start">
                 <div style="font-size:1.5rem">${ins.icon}</div>

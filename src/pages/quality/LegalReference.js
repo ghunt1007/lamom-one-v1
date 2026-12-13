@@ -95,7 +95,7 @@ export default async function LegalReferencePage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(a => {
             const dm = DOMAINS[a.domain]; const cat = CATEGORIES[a.category]
-            return `<div class="card law-card" data-id="${a.id}" style="padding:14px;cursor:pointer;border-left:3px solid var(--${dm?.color})">
+            return `<div class="card law-card" data-id="${a.id}" style="padding:14px;cursor:pointer;--tone:var(--${dm?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${esc(a.title)}</div>

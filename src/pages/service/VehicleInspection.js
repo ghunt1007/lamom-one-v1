@@ -170,7 +170,7 @@ export default async function VehicleInspectionPage(container) {
     const total = all.length
     const pct = total ? Math.round(checked / total * 100) : 0
 
-    return `<div class="card" style="padding:14px 16px;border-left:3px solid var(--${tp.color})">
+    return `<div class="card" style="padding:14px 16px;--tone:var(--${tp.color})">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">

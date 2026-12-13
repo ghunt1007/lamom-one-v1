@@ -93,7 +93,7 @@ export default async function IntegrationSettingsPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px, 100%),1fr));gap:12px">
           ${list.map(int => {
             const cat = INTEGRATION_CATS[int.cat]
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${int.status==='connected'?'success':int.status==='error'?'danger':'border'})">
+            return `<div class="card" style="padding:14px;--tone:var(--${int.status==='connected'?'success':int.status==='error'?'danger':'border'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div style="display:flex;gap:10px;align-items:center">
                   <div style="font-size:1.5rem">${escHtml(int.icon)}</div>

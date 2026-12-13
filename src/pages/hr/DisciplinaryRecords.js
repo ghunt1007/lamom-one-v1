@@ -82,7 +82,7 @@ export default async function DisciplinaryRecordsPage(container) {
         </div>
 
         ${watchlist.length ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:4px solid var(--danger)">
+          <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--danger)">
             <div style="font-size:0.78rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚩 พนักงานที่ต้องจับตา (คะแนนสะสม ≥ 4)</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${watchlist.map(([n, s]) => escHtml(n) + ' (' + s + ' แต้ม)').join(' · ')} — พิจารณาเข้าสู่กระบวนการ PIP หรือเลิกจ้างตามขั้นตอน</div>
           </div>` : ''}

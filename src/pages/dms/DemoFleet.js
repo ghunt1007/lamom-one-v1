@@ -76,7 +76,7 @@ export default async function DemoFleetPage(container) {
           ${cars.map(c => {
             const ds = DEMO_STATUS[c.status]
             const socColor = c.soc >= 60 ? 'success' : c.soc >= 30 ? 'warning' : 'danger'
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${ds?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${ds?.color})">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(c.model)}</div>

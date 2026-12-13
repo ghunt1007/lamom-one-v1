@@ -83,7 +83,7 @@ export default async function CarPhotosPage(container) {
           ${cars.map(c => {
             const pct = Math.round(c.photos / 12 * 100)
             const color = pct === 100 ? 'success' : pct >= 50 ? 'warning' : 'danger'
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(c.model)}</div>

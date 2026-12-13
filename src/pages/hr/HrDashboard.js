@@ -112,8 +112,8 @@ export default async function HrDashboard(container) {
     if (endingProbation.length) alerts.push({ type: 'primary', icon: 'ℹ️', nav: '/hr/staff', msg: `พนักงานทดลองงาน ${endingProbation.length} คน ครบ 3 เดือนภายใน 7 วันนี้` })
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
     alertsEl.innerHTML = alerts.length
-      ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
-      : `<div style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
+      ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
+      : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
   }
 
   const active = staff.filter(s => s.status === 'active').length
@@ -145,7 +145,7 @@ export default async function HrDashboard(container) {
 
 function kCard(icon, label, value, color, nav) {
   return `
-    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;border-left:3px solid var(--${color})">
+    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;--tone:var(--${color})">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <span style="font-size:1.3rem">${icon}</span>
         <span style="font-size:${value.length > 10 ? '0.85rem' : '1.4rem'};font-weight:800;color:var(--${color})">${value}</span>

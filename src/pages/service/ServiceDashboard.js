@@ -139,8 +139,8 @@ export default async function ServiceDashboard(container) {
       alerts.push({ type: oldest >= 2 ? 'warning' : 'primary', icon: '🚗', nav: '/service/jobs', msg: `ซ่อมเสร็จรอลูกค้ามารับ ${waitPick.length} คัน${oldest >= 1 ? ` (นานสุด ${oldest} วัน)` : ''}${told ? ` · แจ้ง LINE แล้ว ${told}` : ''} — รับแล้วกด "ส่งคืนแล้ว"` })
     }
     alertsEl.innerHTML = alerts.length
-      ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
-      : `<div style="padding:9px 13px;background:var(--surface-2);border-left:3px solid var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
+      ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
+      : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
   }
 
   const activeEl = document.getElementById('svc-active-jobs')
@@ -169,7 +169,7 @@ export default async function ServiceDashboard(container) {
 function kCard(icon, label, value, color, nav) {
   const isLong = typeof value === 'string' && value.length > 10
   return `
-    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;border-left:3px solid var(--${color})">
+    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;--tone:var(--${color})">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <span style="font-size:1.3rem">${icon}</span>
         <span style="font-size:${isLong ? '0.85rem' : '1.6rem'};font-weight:800;color:var(--${color})">${value}</span>

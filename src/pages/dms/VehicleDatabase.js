@@ -120,8 +120,8 @@ function buildModal(raw) {
       '<div class="card" style="padding:10px;text-align:center"><div style="font-size:0.64rem;color:var(--text-muted)">ราคาสูงสุด</div><div style="font-size:1rem;font-weight:900;color:var(--warning)">฿' + v.priceMax.toLocaleString() + '</div></div>' +
       '<div class="card" style="padding:10px;text-align:center"><div style="font-size:0.64rem;color:var(--text-muted)">ที่นั่ง</div><div style="font-size:1rem;font-weight:900;color:var(--success)">' + v.seats + ' ที่นั่ง</div></div>' +
     '</div>' +
-    (v.ncap ? '<div style="background:var(--surface-2);border-left:4px solid var(--success);padding:8px 12px;border-radius:6px;margin-bottom:8px;font-size:0.74rem"><strong style="color:var(--success)">🏆 ผลทดสอบความปลอดภัย (NCAP):</strong> ' + v.ncap + '</div>' : '') +
-    (v.ecoSticker ? '<div style="background:var(--surface-2);border-left:4px solid var(--warning);padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:0.74rem"><strong style="color:var(--warning)">🌱 ECO Sticker:</strong> ' + v.ecoSticker + '</div>' : '') +
+    (v.ncap ? '<div style="background:var(--surface-2);--tone:var(--success);padding:8px 12px;border-radius:6px;margin-bottom:8px;font-size:0.74rem"><strong style="color:var(--success)">🏆 ผลทดสอบความปลอดภัย (NCAP):</strong> ' + v.ncap + '</div>' : '') +
+    (v.ecoSticker ? '<div style="background:var(--surface-2);--tone:var(--warning);padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:0.74rem"><strong style="color:var(--warning)">🌱 ECO Sticker:</strong> ' + v.ecoSticker + '</div>' : '') +
     '<div class="dash-h" style="font-weight:700;font-size:0.76rem;margin-bottom:6px;color:var(--primary)"><span class="fx-chip fx-chip-sm">⚙️</span> สเปคเครื่องยนต์/ระบบขับเคลื่อน</div>' +
     '<table style="width:100%;border-collapse:collapse;margin-bottom:12px;background:var(--surface-2);border-radius:8px;overflow:hidden">' +
       '<tbody>' +

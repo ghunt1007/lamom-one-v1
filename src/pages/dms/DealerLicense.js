@@ -76,13 +76,13 @@ export default async function DealerLicensePage(container) {
         </div>
 
         ${expired.length > 0 ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid var(--danger)">
+          <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--danger)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚨 หมดอายุแล้ว — ดำเนินการด่วน!</div>
             <div style="font-size:0.78rem">${expired.map(l=>`${escHtml(l.name)} (${escHtml(l.no)})`).join(' · ')}</div>
           </div>` : ''}
 
         ${expiring.length > 0 ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:12px;border-left:4px solid var(--warning)">
+          <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--warning)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--warning);margin-bottom:4px">⚠️ ใกล้หมดอายุ — ควรเริ่มต่ออายุ</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${expiring.map(l=>`${escHtml(l.name)} · เหลือ ${daysLeft(l.expiry)} วัน`).join(' · ')}</div>
           </div>` : ''}

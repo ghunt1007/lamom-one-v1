@@ -76,7 +76,7 @@ export default async function WaitingLoungePage(container) {
             const overdue = waitMins > q.estMins && q.stage !== 'ready'
             const stageIdx = STAGE_ORDER.indexOf(q.stage)
             const next = STAGE_ORDER[stageIdx + 1]
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${q.stage==='ready'?'success':overdue?'danger':'primary'})">
+            return `<div class="card" style="padding:14px;--tone:var(--${q.stage==='ready'?'success':overdue?'danger':'primary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(q.plate)} — ${escHtml(q.customer)}</div>

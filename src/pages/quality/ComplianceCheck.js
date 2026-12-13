@@ -112,7 +112,7 @@ export default async function ComplianceCheckPage(container) {
             const cat = COMPLIANCE_CATS[c.cat]
             const st = CHECK_STATUS[c.status]
             const isOverdue = new Date(c.nextCheck) < new Date()
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div style="display:flex;gap:12px;align-items:center;flex:1">
                   <div style="font-size:1.2rem">${st?.icon}</div>

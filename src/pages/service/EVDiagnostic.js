@@ -83,7 +83,7 @@ export default async function EVDiagnosticPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px, 100%),1fr));gap:14px">
           ${list.map(s => {
             const st = DIAG_STATUS[s.status]
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(s.vehicleModel)}</div>

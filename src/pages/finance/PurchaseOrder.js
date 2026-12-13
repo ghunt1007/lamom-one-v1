@@ -90,7 +90,7 @@ export default async function PurchaseOrderPage(container) {
           ${list.map(o => {
             const st = PO_STATUS[o.status]
             const cat = PO_CATS[o.cat]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="flex:1">
                   <div style="display:flex;gap:8px;align-items:center">

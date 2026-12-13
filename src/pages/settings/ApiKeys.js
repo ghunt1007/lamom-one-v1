@@ -59,7 +59,7 @@ export default async function ApiKeysPage(container) {
         </div>
         </section>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 เฉพาะเจ้าของโปรแกรมเท่านั้นที่ดู/จัดการ API Keys ได้ — รายการด้านล่างจึงว่างเปล่าสำหรับคุณ</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 เฉพาะเจ้าของโปรแกรมเท่านั้นที่ดู/จัดการ API Keys ได้ — รายการด้านล่างจึงว่างเปล่าสำหรับคุณ</div>` : ''}
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('🔑 Keys ใช้งาน', active + '/' + keys.length, 'primary')}
@@ -67,7 +67,7 @@ export default async function ApiKeysPage(container) {
           ${kpi('⚠️ ไม่ได้ใช้ 30+ วัน', stale, stale > 0 ? 'warning' : 'success')}
         </div>
 
-        <div style="padding:10px 14px;background:var(--surface-2);border-left:3px solid var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
+        <div style="padding:10px 14px;background:var(--surface-2);--tone:var(--warning);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.78rem">
           🔒 <strong>ความปลอดภัย:</strong> Key เต็มจะแสดงครั้งเดียวตอนสร้างเท่านั้น — เก็บไว้ในที่ปลอดภัย ห้าม commit ลง git
         </div>
 

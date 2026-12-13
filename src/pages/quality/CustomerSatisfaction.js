@@ -130,7 +130,7 @@ export default async function CustomerSatisfactionPage(container) {
 
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(r => `
-            <div class="card" style="padding:14px;border-left:3px solid ${r.score>=4?'var(--success)':r.score<=2?'var(--danger)':'var(--warning)'}">
+            <div class="card" style="padding:14px;--tone:${r.score>=4?'var(--success)':r.score<=2?'var(--danger)':'var(--warning)'}">
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(r.customer)}</div>

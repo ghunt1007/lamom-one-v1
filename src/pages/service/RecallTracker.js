@@ -116,7 +116,7 @@ export default async function RecallTrackerPage(container) {
             const done = VEHICLES.filter(v=>v.recalls.includes(r.id) && v.status[r.id]==='completed').length
             const total = VEHICLES.filter(v=>v.recalls.includes(r.id)).length
             return `
-              <div class="card" style="padding:14px;border-left:4px solid ${s.color}">
+              <div class="card" style="padding:14px;--tone:${s.color}">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
                   <div style="font-size:0.72rem;font-weight:700;font-family:monospace">${escHtml(r.campaign)}</div>
                   <span style="font-size:0.62rem;background:${s.color};color:#fff;padding:2px 7px;border-radius:8px">${s.label}</span>

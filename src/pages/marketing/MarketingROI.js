@@ -170,7 +170,7 @@ export default async function MarketingROIPage(container) {
         </div>
 
         <!-- AI Insight -->
-        <div style="padding:12px 14px;background:var(--surface-2);border-left:3px solid var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.8rem">
+        <div style="padding:12px 14px;background:var(--surface-2);--tone:var(--primary);border-radius:var(--radius-sm);margin-bottom:14px;font-size:0.8rem">
           🤖 <strong>LAMI วิเคราะห์:</strong>
           ${best ? `${best.icon} <strong>${escHtml(best.name)}</strong> ROI ดีที่สุด (${best.roiPct}%)` : 'ยังไม่ได้ใส่งบการตลาด กด ✏️ แก้ไขงบ เพื่อดู ROI แต่ละช่องทาง'}
           ${worst && worst.id !== best?.id ? ` · ${worst.icon} ${worst.name} ROI ต่ำสุด (${worst.roiPct}%) ควรปรับกลยุทธ์` : ''}
@@ -188,7 +188,7 @@ export default async function MarketingROIPage(container) {
           ${sorted.map((c, i) => {
             const r = c.roiPct ?? 0
             const barColor = c.roiPct === null ? 'var(--text-muted)' : r >= 100 ? 'var(--success)' : r >= 0 ? 'var(--warning)' : 'var(--danger)'
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid ${c.color}">
+            return `<div class="card" style="padding:13px 14px;--tone:${c.color}">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                 <div style="display:flex;gap:8px;align-items:center">
                   ${i === 0 && c.roiPct !== null ? '<span style="font-size:1rem">👑</span>' : ''}

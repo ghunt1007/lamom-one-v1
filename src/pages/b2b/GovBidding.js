@@ -79,7 +79,7 @@ export default async function GovBiddingPage(container) {
             const docsDone = b.docs.filter(Boolean).length
             const daysLeft = Math.ceil((new Date(b.deadline) - new Date()) / 86400000)
             const isUrgent = ['watching','preparing'].includes(b.status) && daysLeft <= 14
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${bs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(b.project)}</div>

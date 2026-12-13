@@ -182,7 +182,7 @@ export default async function MarketingDashboard(container) {
 }
 
 function kCard(icon, label, value, color) {
-  return `<div class="kpi-card" style="border-left:3px solid var(--${color})">
+  return `<div class="kpi-card" style="--tone:var(--${color})">
     <div class="kpi-title">${icon} ${label}</div>
     <div class="kpi-value" style="color:var(--${color})">${value}</div>
   </div>`

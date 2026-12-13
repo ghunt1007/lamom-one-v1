@@ -121,7 +121,7 @@ export default async function AnnouncementsPage(container) {
             const readPct = a.totalStaff > 0 ? Math.min(100, Math.round(a.readBy / a.totalStaff * 100)) : 0
             const scopeLabel = a.scope === 'company' ? '🏢 ' + escHtml(companiesList.find(c=>c.id===a.targetCompanyId)?.name || a.targetCompanyId)
               : a.scope === 'department' ? '🏷 แผนก ' + escHtml(a.targetDepartment) : '🌐 ทั้งองค์กร'
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${at?.color})${a.pinned?';background:var(--warning)06':''}">
+            return `<div class="card" style="padding:14px;--tone:var(--${at?.color})${a.pinned?';background:var(--warning)06':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${a.pinned?'📌 ':''}${escHtml(a.title)} <span style="font-size:0.62rem;color:var(--text-muted);font-weight:400">· ${scopeLabel}</span></div>

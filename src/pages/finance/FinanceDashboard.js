@@ -81,7 +81,7 @@ export default async function FinanceDashboard(container) {
   const q = financeQueue(bookings, todayBangkok())
   const qEl = document.getElementById('fin-queue')
   if (qEl && q.total) {
-    qEl.innerHTML = `<div class="card card-lift" data-nav="/finance/refund" style="padding:14px 16px;margin-bottom:16px;cursor:pointer;border-left:4px solid var(--danger);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    qEl.innerHTML = `<div class="card card-lift" data-nav="/finance/refund" style="padding:14px 16px;margin-bottom:16px;cursor:pointer;--tone:var(--danger);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <div style="font-size:1.6rem">💸</div>
       <div style="flex:1 1 220px;min-width:0">
         <div style="font-weight:800">งานรอการเงิน ${q.total} เรื่อง</div>
@@ -136,7 +136,7 @@ export default async function FinanceDashboard(container) {
 
 function kCard(icon, label, value, color, nav, note = '') {
   return `
-    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;border-left:3px solid var(--${color})">
+    <div class="card card-lift" data-nav="${nav}" style="padding:16px 18px;cursor:pointer;--tone:var(--${color})">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <span style="font-size:1.3rem">${icon}</span>
         <span style="font-size:${value.length > 10 ? '0.85rem' : '1.5rem'};font-weight:800;color:var(--${color})">${value}</span>

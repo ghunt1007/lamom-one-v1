@@ -89,7 +89,7 @@ export default async function RecallManagementPage(container) {
                 const st = RECALL_STATUS[r.status]
                 const progressPct = Math.round(r.fixed / r.totalVehicles * 100)
                 const isSelected = selectedRecall?.id === r.id
-                return `<div class="card recall-card" data-id="${r.id}" style="padding:14px;cursor:pointer;border-left:3px solid var(--${st?.color});${isSelected?'box-shadow:0 0 0 2px var(--primary)':''}">
+                return `<div class="card recall-card" data-id="${r.id}" style="padding:14px;cursor:pointer;--tone:var(--${st?.color});${isSelected?'box-shadow:0 0 0 2px var(--primary)':''}">
                   <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                     <div>
                       <div style="font-weight:700;font-size:0.88rem">${escHtml(r.title)}</div>
@@ -126,7 +126,7 @@ export default async function RecallManagementPage(container) {
               <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">${escHtml(selectedRecall.fixDescription)}</div>
               ${vehicles.filter(v => v.recallId === selectedRecall.id).map(v => {
                 const vs = VEHICLE_STATUS[v.vStatus]
-                return `<div class="card" style="padding:10px;margin-bottom:6px;border-left:3px solid var(--${vs?.color})">
+                return `<div class="card" style="padding:10px;margin-bottom:6px;--tone:var(--${vs?.color})">
                   <div style="display:flex;justify-content:space-between;margin-bottom:4px">
                     <div>
                       <div style="font-weight:600;font-size:0.83rem">${escHtml(v.plate)} — ${escHtml(v.owner)}</div>

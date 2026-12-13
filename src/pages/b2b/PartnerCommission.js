@@ -95,7 +95,7 @@ export default async function PartnerCommissionPage(container) {
           ${list.map(c => {
             const ps = PC_STATUS[c.status]
             const pt = PARTNER_TYPES[c.type]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${ps?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ps?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${pt?.icon} ${escHtml(c.partner)}</div>

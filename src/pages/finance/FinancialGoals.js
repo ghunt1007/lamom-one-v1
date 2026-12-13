@@ -88,7 +88,7 @@ export default async function FinancialGoalsPage(container) {
             const p = pct(g)
             const barColor = p >= 80 ? 'var(--success)' : p >= 60 ? 'var(--warning)' : 'var(--danger)'
             const fmt = g.unit === 'บาท' ? formatCurrency : v => v.toLocaleString() + ' ' + g.unit
-            return `<div class="card" style="padding:16px;border-left:4px solid ${barColor}">
+            return `<div class="card" style="padding:16px;--tone:${barColor}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px">
                 <div>
                   <div style="font-size:1.3rem">${cat?.icon}</div>

@@ -97,7 +97,7 @@ export default async function EventCheckinPage(container) {
         ${list.length ? `<div style="display:flex;flex-direction:column;gap:8px">
           ${[...list].reverse().map(v => {
             const it = INTEREST[v.interest] || INTEREST.browse
-            return `<div class="card" style="padding:11px 14px;border-left:3px solid var(--${it.color});display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            return `<div class="card" style="padding:11px 14px;--tone:var(--${it.color});display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
               <div style="min-width:0;flex:1 1 200px">
                 <div style="font-weight:700;font-size:0.84rem;overflow-wrap:anywhere">${esc(v.name)} ${v.phone ? `<span style="font-size:0.7rem;color:var(--text-muted)">📞 ${esc(v.phone)}</span>` : '<span style="font-size:0.68rem;color:var(--danger)">ไม่มีเบอร์</span>'}</div>
                 <div style="font-size:0.7rem;color:var(--text-muted);overflow-wrap:anywhere">🚗 ${esc(v.model || '-')} · 👤 ${esc(v.staff || '-')} · ${timeAgo(v.time)}${v.gift ? ' · 🎁' : ''}${v.testDrive ? ' · 🚗 TD' : ''}</div>

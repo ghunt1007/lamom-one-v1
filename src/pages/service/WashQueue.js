@@ -94,7 +94,7 @@ export default async function WashQueuePage(container) {
               <div style="display:flex;flex-direction:column;gap:8px">
                 ${items.map(q => {
                   const sv = WASH_SERVICES[q.service]
-                  return `<div class="card" style="padding:10px 12px;border-left:3px solid var(--${qs.color})">
+                  return `<div class="card" style="padding:10px 12px;--tone:var(--${qs.color})">
                     <div style="font-weight:700;font-size:0.83rem">${escHtml(q.plate)}</div>
                     <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(q.model)} · ${escHtml(q.customer)}</div>
                     <div style="font-size:0.7rem;margin-top:3px">${sv?.icon} ${sv?.label} ${q.isFree ? '<span class="badge badge-success" style="font-size:0.55rem">ฟรี</span>' : `<strong>${formatCurrency(sv?.price||0)}</strong>`}</div>

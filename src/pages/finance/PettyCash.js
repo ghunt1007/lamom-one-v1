@@ -117,7 +117,7 @@ export default async function PettyCashPage(container) {
             ${sorted.map(t => {
               const pc = PC_CATS[t.cat] || { icon: '📌', label: escHtml(t.cat || 'อื่นๆ') }
               const isIn = t.type === 'in'
-              return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;border-left:3px solid var(--${isIn?'success':'border'})">
+              return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${isIn?'success':'border'})">
                 <div>
                   <div style="font-size:0.82rem;font-weight:600">${pc?.icon} ${escHtml(t.desc)}</div>
                   <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>

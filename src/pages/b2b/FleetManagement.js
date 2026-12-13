@@ -80,7 +80,7 @@ export default async function FleetManagementPage(container) {
             const fs = FLEET_STATUS[f.status]
             const evPct = f.fleetSize ? Math.round(f.evCount / f.fleetSize * 100) : 0
             const targetPct = f.targetFleet ? Math.round(f.fleetSize / f.targetFleet * 100) : 0
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${fs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(f.company)}</div>

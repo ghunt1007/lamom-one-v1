@@ -102,7 +102,7 @@ export default async function BankReconciliationPage(container) {
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🏦 รายการธนาคาร (Statement)</div>
             <div style="display:flex;flex-direction:column;gap:6px">
               ${txns.map(t => `
-                <div class="card" style="padding:10px 12px;border-left:3px solid var(--${t.matched?'success':'danger'})">
+                <div class="card" style="padding:10px 12px;--tone:var(--${t.matched?'success':'danger'})">
                   <div style="display:flex;justify-content:space-between;align-items:center">
                     <div>
                       <div style="font-size:0.78rem;font-weight:600">${escHtml(t.desc)}</div>
@@ -123,7 +123,7 @@ export default async function BankReconciliationPage(container) {
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📒 บัญชีในระบบ (รอจับคู่)</div>
             <div style="display:flex;flex-direction:column;gap:6px">
               ${unmatchedBooks.map(b => `
-                <div class="card" style="padding:10px 12px;border-left:3px solid var(--warning)">
+                <div class="card" style="padding:10px 12px;--tone:var(--warning)">
                   <div style="display:flex;justify-content:space-between;align-items:center">
                     <div>
                       <div style="font-size:0.78rem;font-weight:600">${escHtml(b.desc)}</div>

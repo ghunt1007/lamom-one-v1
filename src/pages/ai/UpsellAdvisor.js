@@ -212,7 +212,7 @@ export default async function UpsellAdvisorPage(container) {
     const t = OPP_TYPES[o.type]
     const p = PRIORITY[t.priority]
     return `
-      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);border-left:3px solid ${p.color}">
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);--tone:${p.color}">
         <span style="font-size:1.3rem">${t.icon}</span>
         <div style="flex:1 1 150px;min-width:0">
           <div style="font-weight:700;font-size:0.82rem">${t.label}</div>

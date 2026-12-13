@@ -126,7 +126,7 @@ export default async function DeliveryCalendarPage(container) {
             const ds = DLV_STATUS[d.status]
             const prepDone = d.prep.filter(Boolean).length
             const prepPct = Math.round(prepDone / PREP_CHECKLIST.length * 100)
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${ds?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ds?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(d.model)} สี${escHtml(d.color)} <span style="font-size:0.7rem;color:var(--text-muted)">VIN ${escHtml(d.vin)}</span></div>

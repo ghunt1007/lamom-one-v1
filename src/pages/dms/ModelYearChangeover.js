@@ -68,7 +68,7 @@ export default async function ModelYearChangeoverPage(container) {
         </div>
 
         ${announced.length && oldStockTotal > 0 ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:4px solid var(--warning)">
+          <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--warning);margin-bottom:4px">⚠️ สต็อก MY เก่าต้องระบายก่อน MY ใหม่มา</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${announced.map(c=>`${escHtml(c.model)} MY${c.oldYear} เหลือ ${c.oldStockLeft} คัน (ขาย MY${c.oldYear} ถูกกว่าใหม่ ${formatCurrency(c.newPrice-c.oldPrice)})`).join(' · ')}</div>
           </div>` : ''}
@@ -181,7 +181,7 @@ export default async function ModelYearChangeoverPage(container) {
     const s = ST[c.status]
     const diff = c.newPrice - c.oldPrice
     return `
-      <div class="card" style="padding:14px;border-left:4px solid ${s.color}">
+      <div class="card" style="padding:14px;--tone:${s.color}">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
           <div>
             <div style="font-weight:700;font-size:0.92rem">${escHtml(c.model)}

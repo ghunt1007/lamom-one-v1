@@ -68,7 +68,7 @@ export default async function ChallengesPage(container) {
             const isDone = c.status === 'completed'
             const daysLeft = Math.ceil((new Date(c.endDate) - new Date()) / 86400000)
             const sorted = [...(c.participants||[])].sort((a, b) => b.progress - a.progress)
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${ct?.color})${isDone?';opacity:0.7':''}">
+            return `<div class="card" style="padding:14px;--tone:var(--${ct?.color})${isDone?';opacity:0.7':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem">${esc(c.name)}</div>

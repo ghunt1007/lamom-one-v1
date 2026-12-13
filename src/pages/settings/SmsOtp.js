@@ -81,9 +81,9 @@ export default async function SmsOtpPage(container) {
         </div>
         </section>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">🔒 บันทึกการตั้งค่า/เปลี่ยน Provider ได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูค่าปัจจุบันได้ตามปกติ</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">🔒 บันทึกการตั้งค่า/เปลี่ยน Provider ได้เฉพาะเจ้าของโปรแกรมเท่านั้น — ดูค่าปัจจุบันได้ตามปกติ</div>` : ''}
 
-        <div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--danger);font-size:0.8rem;line-height:1.6">
+        <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--danger);font-size:0.8rem;line-height:1.6">
           ⚠️ <strong>ยังไม่มีผลจริง</strong> — ยังไม่ได้เชื่อมผู้ให้บริการ SMS ระบบล็อกอินจึงยังไม่ถาม OTP ใคร
           สวิตช์ในหน้านี้เป็นการตั้งค่าล่วงหน้าเท่านั้น ความปลอดภัยตอนนี้มาจากรหัสผ่าน + ออกจากระบบเองเมื่อไม่ใช้งาน
         </div>

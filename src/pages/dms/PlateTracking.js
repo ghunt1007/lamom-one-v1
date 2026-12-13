@@ -39,7 +39,7 @@ export default async function PlateTrackingPage(container) {
     const b = r.b
     const name = b.custName || b.customerName || 'ลูกค้า'
     const tone = r.white ? 'success' : r.late || r.dupRed ? 'danger' : 'warning'
-    return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${tone})" data-row="${escHtml(b.id)}">
+    return `<div class="card" style="padding:12px 14px;--tone:var(--${tone})" data-row="${escHtml(b.id)}">
       <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap">
         <div style="min-width:0;flex:1 1 200px">
           <div style="font-weight:700;font-size:0.9rem;overflow-wrap:anywhere">${escHtml(name)}${carOf(b) ? ` <span style="font-weight:500;color:var(--text-muted);font-size:0.8rem">· ${escHtml(carOf(b))}</span>` : ''}</div>
@@ -83,8 +83,8 @@ export default async function PlateTrackingPage(container) {
           ${kpi('🟥 ป้ายแดงที่ใช้อยู่', st.redInUse + ' แผ่น', 'secondary')}
           ${kpi('✅ ได้ป้ายขาวแล้ว', st.done + ' คัน', 'success')}
         </div>
-        ${st.dup ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--danger);font-size:0.8rem">⚠️ มีป้ายแดงแผ่นเดียวกันอยู่กับรถ ${st.dup} คัน — ตรวจเลขป้ายให้ถูกก่อนออกรถคันถัดไป</div>` : ''}
-        ${st.late ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--danger);font-size:0.8rem">⚠️ ป้ายแดงใช้ได้ไม่เกิน ${PLATE_LATE_DAYS} วันหลังรับรถ — ตามงานทะเบียน ${st.late} คันนี้ก่อน</div>` : ''}
+        ${st.dup ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--danger);font-size:0.8rem">⚠️ มีป้ายแดงแผ่นเดียวกันอยู่กับรถ ${st.dup} คัน — ตรวจเลขป้ายให้ถูกก่อนออกรถคันถัดไป</div>` : ''}
+        ${st.late ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--danger);font-size:0.8rem">⚠️ ป้ายแดงใช้ได้ไม่เกิน ${PLATE_LATE_DAYS} วันหลังรับรถ — ตามงานทะเบียน ${st.late} คันนี้ก่อน</div>` : ''}
         <div class="chip-scroll" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
           ${VIEWS.map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} pl-view" data-v="${k}">${l} ${count[k]}</button>`).join('')}
         </div>

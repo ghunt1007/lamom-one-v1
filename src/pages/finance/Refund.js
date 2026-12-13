@@ -94,7 +94,7 @@ export default async function RefundPage(container) {
         <!-- Section 1: ยืนยันยอดโอนเข้าจากเซลส์ -->
         <div style="font-size:0.82rem;font-weight:700;color:var(--primary);margin-bottom:8px">🔍 ยืนยันยอดโอนเข้า (เงินจอง/ดาวน์) — เซลส์แจ้งเข้ามา</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">
-          ${verifyQueue.map(b => `<div class="card" style="padding:12px 14px;border-left:3px solid var(--warning)">
+          ${verifyQueue.map(b => `<div class="card" style="padding:12px 14px;--tone:var(--warning)">
             <div style="display:flex;align-items:center;gap:12px">
               <div style="font-size:1.3rem">🔍</div>
               <div style="flex:1">
@@ -118,7 +118,7 @@ export default async function RefundPage(container) {
             const rs = refundStatusOf(b)
             const amt = Number(b.refundAmount) || depositAmt(b)
             const rc = rs === 'คืนเงินแล้ว' ? 'var(--success)' : rs === 'รอคืนเงิน' ? 'var(--warning)' : 'var(--text-muted)'
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid ${rc}">
+            return `<div class="card" style="padding:12px 14px;--tone:${rc}">
               <div style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap">
                 <div style="font-size:1.3rem">❌</div>
                 <div style="flex:1;min-width:190px">

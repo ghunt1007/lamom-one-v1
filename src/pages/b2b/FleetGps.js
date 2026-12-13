@@ -85,7 +85,7 @@ export default async function FleetGpsPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${Object.entries(STATUS_MAP).map(([k,v])=>`
-            <div class="card" style="padding:12px 14px;border-left:4px solid ${v.color}">
+            <div class="card" style="padding:12px 14px;--tone:${v.color}">
               <div style="font-size:1rem">${v.icon}</div>
               <div style="font-size:1.4rem;font-weight:900;color:${v.color}">${FLEET.filter(f=>f.status===k).length}</div>
               <div style="font-size:0.7rem;color:var(--text-muted)">${v.label}</div>

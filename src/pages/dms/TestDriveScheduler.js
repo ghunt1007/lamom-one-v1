@@ -128,7 +128,7 @@ export default async function TestDriveSchedulerPage(container) {
             return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);min-height:52px;align-items:center">
               <div style="min-width:50px;font-size:0.82rem;font-weight:700;color:var(--text-muted)">${slot}</div>
               ${booking ? `
-                <div style="flex:1;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm);border-left:3px solid var(--${st?.color});cursor:pointer" class="td-slot-item" data-id="${escHtml(booking.id)}">
+                <div style="flex:1;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${st?.color});cursor:pointer" class="td-slot-item" data-id="${escHtml(booking.id)}">
                   <div style="display:flex;justify-content:space-between">
                     <div>
                       <div style="font-weight:700;font-size:0.85rem">${escHtml(booking.customerName)}</div>

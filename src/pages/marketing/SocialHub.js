@@ -94,7 +94,7 @@ export default async function SocialHubPage(container) {
         </div>
         </section>
 
-        <div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:3px solid var(--primary);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--primary);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>💡 โพสต์ลงเพจ Facebook/IG จริงได้แล้วที่หน้า “ช่องทางโซเชียล” (หน้านี้ใช้วางแผนคอนเทนต์)</span>
           <button class="btn btn-primary btn-sm" data-go-channels>🔗 เปิดช่องทางโซเชียล</button>
         </div>

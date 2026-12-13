@@ -86,7 +86,7 @@ export default async function KeyManagementPage(container) {
         ${keys.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
           ${keys.map(k => {
             const ks = KEY_STATUS[k.status]
-            return `<div class="card" style="padding:12px 14px;border-left:3px solid var(--${ks?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ks?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.83rem">${escHtml(k.vehicle)}</div>

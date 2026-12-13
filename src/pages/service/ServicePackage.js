@@ -74,7 +74,7 @@ export default async function ServicePackagePage(container) {
           ${list.map(p => {
             const t = PKG_TYPES[p.type]
             return `<div class="card" style="padding:0;overflow:hidden;opacity:${p.active?1:0.6}">
-              <div style="padding:14px;border-left:4px solid var(--${t?.color})">
+              <div style="padding:14px;--tone:var(--${t?.color})">
                 <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                   <div>
                     <div style="font-size:1.2rem">${t?.icon}</div>

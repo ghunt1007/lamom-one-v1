@@ -90,7 +90,7 @@ export default function AboutPage(container) {
         </div>
 
         <!-- Owner -->
-        <div class="card" style="padding:16px;margin-bottom:14px;border-left:3px solid var(--warning)">
+        <div class="card" style="padding:16px;margin-bottom:14px;--tone:var(--warning)">
           <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em">👑 เจ้าของระบบ (ตลอดไป)</div>
           <div style="font-weight:900;font-size:1.05rem">ทวีศักดิ์ สุขสมบัติเสถียร</div>
           <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px">Thaweesak Sooksombatisatian — LAMOM ONE เป็นทรัพย์สินทางปัญญาของเจ้าของแท้จริงตลอดไป</div>

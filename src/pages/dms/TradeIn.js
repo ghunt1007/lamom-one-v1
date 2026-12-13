@@ -108,7 +108,7 @@ export default async function TradeInPage(container) {
           ${list.map(t => {
             const ts = TRADEIN_STATUS[t.status]
             const next = NEXT[t.status]
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${ts?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ts?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(t.oldCar)} <span style="font-size:0.7rem;color:var(--text-muted)">(${escHtml(t.plate)})</span></div>

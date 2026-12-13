@@ -84,7 +84,7 @@ export default async function FleetQuotePage(container) {
             const fs = FLEET_STATUS[q.status]
             const total = calcTotal(q)
             const isExpiringSoon = q.expiry <= addDays(7)
-            return `<div class="card" style="padding:14px;border-left:3px solid var(--${fs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem">${esc(q.company)}</div>

@@ -83,7 +83,7 @@ export default async function TdCertPage(container) {
 
         <div style="display:flex;flex-direction:column;gap:10px">
           ${rows.map(c => `
-            <div class="card cert-row" data-id="${escHtml(c.id)}" style="padding:14px;cursor:pointer;border-left:3px solid ${c.signed?'var(--success)':'var(--warning)'}">
+            <div class="card cert-row" data-id="${escHtml(c.id)}" style="padding:14px;cursor:pointer;--tone:${c.signed?'var(--success)':'var(--warning)'}">
               <div style="display:flex;align-items:flex-start;gap:14px">
                 <div style="flex:1">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">

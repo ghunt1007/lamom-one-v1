@@ -128,7 +128,7 @@ export default async function RescheduleAiPage(container) {
   function apptCard(a) {
     const s = ST[a.status]
     return `
-      <div class="card" style="padding:14px;border-left:4px solid ${s.color}">
+      <div class="card" style="padding:14px;--tone:${s.color}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div style="flex:1">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">

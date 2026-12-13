@@ -115,7 +115,7 @@ export default async function EmployeeKpiPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(e => {
             const rt = RATING_CFG[ratingOf(e.overallScore)]
-            return `<div class="card eval-card" data-id="${e.id}" style="padding:14px;cursor:pointer;border-left:3px solid var(--${rt.color})">
+            return `<div class="card eval-card" data-id="${e.id}" style="padding:14px;cursor:pointer;--tone:var(--${rt.color})">
               <div style="display:flex;justify-content:space-between;align-items:start">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${esc(staffName(e.staffId))}</div>

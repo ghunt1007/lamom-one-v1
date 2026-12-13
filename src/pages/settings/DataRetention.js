@@ -68,7 +68,7 @@ export default async function DataRetentionPage(container) {
         </div>
         </section>
 
-        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--warning);font-size:0.8rem">⚠️ เฉพาะ Owner/Admin เท่านั้นที่ตรวจสอบ/ลบข้อมูลได้จริงในหน้านี้</div>` : ''}
+        ${!canManage ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.8rem">⚠️ เฉพาะ Owner/Admin เท่านั้นที่ตรวจสอบ/ลบข้อมูลได้จริงในหน้านี้</div>` : ''}
 
         <div style="display:flex;flex-direction:column;gap:12px">
           ${policies.length ? policies.map(p => {

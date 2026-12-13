@@ -79,7 +79,7 @@ export default async function KnowledgeBasePage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(a => {
             const kc = KB_CATS[a.cat]
-            return `<div class="card kb-card" data-id="${a.id}" style="padding:14px;cursor:pointer;border-left:3px solid var(--${kc?.color})">
+            return `<div class="card kb-card" data-id="${a.id}" style="padding:14px;cursor:pointer;--tone:var(--${kc?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div style="font-weight:700;font-size:0.88rem">${escHtml(a.title)}</div>
                 <span class="badge badge-${kc?.color}" style="font-size:0.6rem;white-space:nowrap">${kc?.icon} ${kc?.label}</span>

@@ -102,7 +102,7 @@ export default async function SopManagementPage(container) {
           ${list.map(s => {
             const sc = SOP_CATS[s.category]
             const ss = SOP_STATUS[s.status]
-            return `<div class="card" style="padding:14px;cursor:pointer;border-left:3px solid var(--${sc?.color})" data-id="${s.id}">
+            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${sc?.color})" data-id="${s.id}">
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                 <span style="font-size:1.3rem">${sc?.icon}</span>
                 <div style="display:flex;gap:4px">

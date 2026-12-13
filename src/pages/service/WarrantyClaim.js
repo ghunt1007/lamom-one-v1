@@ -94,7 +94,7 @@ export default async function WarrantyClaimPage(container) {
           ${list.map(c => {
             const cs = WC_STATUS[c.status]
             const next = NEXT[c.status]
-            return `<div class="card" style="padding:13px 14px;border-left:3px solid var(--${cs?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(c.plate)} — ${escHtml(c.model)} <span style="font-size:0.68rem;color:var(--text-muted)">VIN ${escHtml(c.vin)}</span></div>
