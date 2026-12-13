@@ -8,12 +8,14 @@ export function dialNumber(phone) {
 }
 
 // คืน HTML: ลิงก์โทร (class call-pill) ถ้าเบอร์โทรได้ ไม่งั้นคืนข้อความเบอร์ธรรมดา (escape แล้ว) / ว่างถ้าไม่มีเบอร์
-export function callLink(phone, name = '', { icon = '📞 ' } = {}) {
+// (v1.0.2215) cid = รหัสลูกค้า → วางสายกลับมาแอปถามผลการโทรให้ (callLogger.initCallLinkLogging)
+export function callLink(phone, name = '', { icon = '📞 ', cid = '' } = {}) {
   const shown = String(phone ?? '').trim()
   if (!shown) return ''
   const n = dialNumber(shown)
   if (!n) return `${icon}${escHtml(shown)}`
-  return `<a class="call-pill" href="tel:${n}" onclick="event.stopPropagation()" aria-label="โทรหา ${escHtml(name || 'ลูกค้า')}">${icon}${escHtml(shown)}</a>`
+  const log = cid ? ` data-cid="${escHtml(cid)}" data-cname="${escHtml(name || '')}"` : ''
+  return `<a class="call-pill" href="tel:${n}"${log} onclick="event.stopPropagation()" aria-label="โทรหา ${escHtml(name || 'ลูกค้า')}">${icon}${escHtml(shown)}</a>`
 }
 
 // (v1.0.1134) อีเมลที่แตะแล้วเปิดแอปอีเมลพร้อมหัวเรื่อง/คำทักทาย — คืน '' ถ้าไม่ใช่อีเมลที่ถูกต้อง

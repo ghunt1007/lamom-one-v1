@@ -235,7 +235,7 @@ export default async function QuotationBuilderPage(container) {
               <span style="color:${ex ? 'var(--danger)' : 'var(--text-muted)'}">หมด ${formatDate(q.validUntil)}${quoteHint(q, ex)}</span>
             </div>
             ${sheetBooked.has(q.id) ? '<div style="margin-bottom:6px"><span class="badge badge-success" style="font-size:0.62rem">📝 ลูกค้าจองแล้ว</span></div>' : ''}
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${q.phone ? `<span style="font-size:0.78rem">${callLink(q.phone, q.customerName)}</span>` : ''}${qtActions(q)}</div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${q.phone ? `<span style="font-size:0.78rem">${callLink(q.phone, q.customerName, { cid: q.customerId || '' })}</span>` : ''}${qtActions(q)}</div>
           </div>` }).join('')}
           ${!list.length ? '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่พบใบเสนอราคา</div>' : ''}
         </div>
@@ -250,7 +250,7 @@ export default async function QuotationBuilderPage(container) {
                   <td style="font-size:0.8rem;white-space:nowrap" title="${escHtml(q.id)}">${formatDate(q.createdDate)}</td>
                   <td>
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.customerName)}${q.customerId ? ' <span title="ลิงค์กับข้อมูลลูกค้า" style="font-size:0.7rem">🔗</span>' : ''}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName)}</div>${sheetBooked.has(q.id) ? '<div><span class="badge badge-success" style="font-size:0.62rem;margin-top:3px" title="พบใบจองของลูกค้าคนนี้ (จากเบอร์/รหัสลูกค้า) หลังวันออกใบเสนอ — ไม่ต้องตามต่อ">📝 ลูกค้าจองแล้ว</span></div>' : ''}
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName, { cid: q.customerId || '' })}</div>${sheetBooked.has(q.id) ? '<div><span class="badge badge-success" style="font-size:0.62rem;margin-top:3px" title="พบใบจองของลูกค้าคนนี้ (จากเบอร์/รหัสลูกค้า) หลังวันออกใบเสนอ — ไม่ต้องตามต่อ">📝 ลูกค้าจองแล้ว</span></div>' : ''}
                   </td>
                   <td>
                     <div style="font-size:0.85rem">${escHtml(q.vehicleLabel)}</div>
@@ -359,7 +359,7 @@ export default async function QuotationBuilderPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ลูกค้า</div>
-            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}${q.status === 'rejected' && q.rejectReason ? row('เหตุผล', escHtml(q.rejectReason + (q.rejectNote ? ' · ' + q.rejectNote : ''))) : ''}
+            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName, { cid: q.customerId || '' }) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}${q.status === 'rejected' && q.rejectReason ? row('เหตุผล', escHtml(q.rejectReason + (q.rejectNote ? ' · ' + q.rejectNote : ''))) : ''}
             ${q.customerId ? `<button class="btn btn-xs btn-secondary" id="qt-view-customer" style="margin-top:6px">👤 ดูข้อมูลลูกค้า</button>` : ''}
           </div>
           <div>
