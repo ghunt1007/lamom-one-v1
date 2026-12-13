@@ -43,7 +43,7 @@
 .wc-chip.on b { background: color-mix(in srgb, var(--k) 22%, transparent); color: var(--text); }
 
 /* รายการ */
-.wc-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-left: 3px solid var(--k); cursor: pointer; min-width: 0; }
+.wc-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; min-width: 0; } /* (v1.0.2322) สีประเภทอยู่ที่วงไอคอนแล้ว ไม่ใช้แถบสีข้างซ้าย */
 .wc-item + .wc-item { border-top: 1px solid var(--border-subtle); }
 .wc-item:hover, .wc-item:focus-visible { background: var(--surface-2); outline: none; }
 .wc-ico { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 0.95rem;
@@ -96,7 +96,7 @@
 .wc-n { display: none; }
 .wc-pills { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wc-pill { font-size: 0.66rem; line-height: 1.35; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--k) 14%, transparent);
-  color: var(--text); border-left: 2px solid var(--k); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  color: var(--text); border: 1px solid color-mix(in srgb, var(--k) 40%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-pill.is-done { opacity: .5; text-decoration: line-through; }
 .wc-pill-more { font-size: 0.64rem; color: var(--text-3); padding-left: 4px; }
 .wc-dots { display: none; }
