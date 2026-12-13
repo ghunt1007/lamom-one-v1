@@ -150,3 +150,12 @@
   .bottom-nav-item.active .bottom-nav-icon { filter: drop-shadow(0 0 8px var(--primary-glow)); transform: translateY(-1px); }
   .bottom-nav-item.active::before { width: 26px; margin-left: -13px; }
 }
+
+/* ── (v1.0.2274) Pipeline: คอลัมน์ไล่สีตามขั้น ยอดเงินรวมตัวใหญ่ การ์ดกระจก ───── */
+.pipeline-col { background: linear-gradient(180deg, color-mix(in srgb, var(--sc, var(--primary)) 12%, var(--surface-2)), var(--surface-2) 150px) !important;
+  border: 1px solid color-mix(in srgb, var(--sc, var(--primary)) 24%, var(--border)); border-radius: 18px !important; }
+.pl-col-h .badge { box-shadow: 0 0 14px -2px color-mix(in srgb, var(--sc, var(--primary)) 55%, transparent); }
+.pl-col-val { display: inline-block; font-size: 1.05rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.pipeline-card { background: var(--fx-glass) !important; border-radius: 14px !important; border-color: color-mix(in srgb, var(--sc, var(--primary)) 16%, var(--border)) !important;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.pipeline-card:hover { border-color: color-mix(in srgb, var(--sc, var(--primary)) 55%, var(--border)) !important; box-shadow: 0 12px 26px -16px color-mix(in srgb, var(--sc, var(--primary)) 70%, transparent) !important; }
