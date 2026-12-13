@@ -1,0 +1,28 @@
+// (v1.0.2199) ผลการโทรของฉันวันนี้ — นับจากบันทึกโทรจริง (comm_logs type call ที่ callLogger บันทึก)
+// ข้อความบันทึก = callLogText().log: "คุยแล้ว สนใจ", "ขอคิดดูก่อน", "ไม่รับสาย", "ไม่สนใจ" (+ " — หมายเหตุ")
+const sq = v => String(v || '').toLowerCase().replace(/\s+/g, '')
+
+export function isMyLog(l, me = {}) {
+  const by = sq(l?.createdBy)
+  if (!by) return false
+  return [me.displayName, me.email, me.uid].some(x => sq(x) && sq(x) === by)
+}
+
+// logs = comm_logs ของวันนี้ (กรองวันมาแล้ว) → { total, talked, interested, noAnswer }
+export function callStats(logs) {
+  const out = { total: 0, talked: 0, interested: 0, noAnswer: 0 }
+  for (const l of logs || []) {
+    if (!l || l.deleted || l.type !== 'call') continue
+    out.total++
+    const n = String(l.note || '')
+    if (/^ไม่รับสาย/.test(n)) out.noAnswer++
+    else out.talked++
+    if (/^คุยแล้ว สนใจ/.test(n)) out.interested++
+  }
+  return out
+}
+
+export function callStatsLine(s) {
+  if (!s?.total) return ''
+  return `📊 วันนี้โทรแล้ว ${s.total} สาย · คุยได้ ${s.talked}${s.interested ? ` · สนใจ ${s.interested}` : ''}${s.noAnswer ? ` · ไม่รับ ${s.noAnswer}` : ''}`
+}

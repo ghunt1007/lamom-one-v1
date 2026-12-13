@@ -48,6 +48,7 @@ import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
 import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
+import { callStats, callStatsLine, isMyLog } from '../../utils/callStats.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
@@ -81,6 +82,7 @@ export default async function MyDayPage(container) {
   const canPick = !!(scope.unrestricted || scope.companyOnly || scope.hasSubordinates)
 
   let callsToday = new Map()
+  let myCalls = [] // (v1.0.2199) บันทึกโทรของฉันวันนี้
   async function load() {
     const f = companyScopeFilters()
     const [customers, followups, bookings, testDrives, appointments, lineThreads] = await Promise.all([
@@ -92,12 +94,13 @@ export default async function MyDayPage(container) {
       listDocs('social_threads', [], 'lastAt', 'desc', 200).catch(() => []),
     ])
     // (v1.0.1467) หัวหน้า/เจ้าของ: นับสายที่บันทึกผลวันนี้รายคน (โชว์ในการ์ดทีมวันนี้)
-    callsToday = new Map()
-    if (canPick) {
+    callsToday = new Map(); myCalls = []
+    {
       try {
         const t0 = todayBangkok()
         const logs = await listDocs('comm_logs', f, 'createdAt', 'desc', 800)
-        for (const l of logs || []) if (l && !l.deleted && l.type === 'call' && bangkokDate(l.createdAt) === t0) { const k = String(l.createdBy || '').toLowerCase().replace(/\s+/g, ''); if (k) callsToday.set(k, (callsToday.get(k) || 0) + 1) }
+        myCalls = (logs || []).filter(l => l && !l.deleted && l.type === 'call' && bangkokDate(l.createdAt) === t0 && isMyLog(l, me))
+        if (canPick) for (const l of logs || []) if (l && !l.deleted && l.type === 'call' && bangkokDate(l.createdAt) === t0) { const k = String(l.createdBy || '').toLowerCase().replace(/\s+/g, ''); if (k) callsToday.set(k, (callsToday.get(k) || 0) + 1) }
       } catch { callsToday = new Map() }
     }
     if (!customers || !followups || !bookings) showToast('โหลดข้อมูลบางส่วนไม่สำเร็จ', 'warning')
@@ -645,11 +648,13 @@ export default async function MyDayPage(container) {
     // (v1.0.2193) 📞 โทรไล่ทีละคน — คิวจากทุกปุ่มโทรในหน้า (ตัดคนซ้ำ) โทร → บันทึกผล → คนถัดไป
     const cq = buildCallQueue(calls, data.customers)
     const cqEl = container.querySelector('#md-callq')
+    const csl = callStatsLine(callStats(myCalls))
+    if (cqEl && csl) cqEl.innerHTML = `<div class="md-callstats" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px;overflow-wrap:anywhere">${escHtml(csl)}</div>`
     if (cqEl && cq.length >= 2) {
-      cqEl.innerHTML = `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>`
+      cqEl.innerHTML = (csl ? cqEl.innerHTML : '') + `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>`
       cqEl.querySelector('#md-callq-btn').addEventListener('click', () => openCallQueue(buildCallQueue(calls, data.customers), {
         hasPending: c => data.followups.some(x => x.customerId === c.id && x.status === 'pending' && !x.deleted),
-        onSaved: nf => { if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
+        onSaved: nf => { if (nf?.log !== undefined) myCalls.push({ type: 'call', note: nf.log }); if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
         onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`),
         ctx: { finApps, quotes, testDrives: data.testDrives || [], tradeIns },
       }))
