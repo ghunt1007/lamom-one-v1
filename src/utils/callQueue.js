@@ -74,6 +74,21 @@ async function loadLast(cid) {
   return rows
 }
 
+// (v1.0.2206) สรุปคิวโทร: results = [{ name, log }] (log = callLogText().log) → { head, text }
+export function queueSummary(results) {
+  const n = { ok: 0, think: 0, na: 0, no: 0 }
+  for (const r of results || []) {
+    const l = String(r.log || '')
+    if (/^คุยแล้ว สนใจ/.test(l)) n.ok++
+    else if (/^ขอคิด/.test(l)) n.think++
+    else if (/^ไม่รับสาย/.test(l)) n.na++
+    else if (/^ไม่สนใจ/.test(l)) n.no++
+  }
+  const head = [n.ok && `😊 สนใจ ${n.ok}`, n.think && `🤔 ขอคิด ${n.think}`, n.na && `📵 ไม่รับ ${n.na}`, n.no && `🙅 ไม่สนใจ ${n.no}`].filter(Boolean).join(' · ')
+  const text = [`📞 สรุปโทร ${(results || []).length} สาย${head ? ' — ' + head : ''}`, ...(results || []).map((r, k) => `${k + 1}. ${r.name}: ${r.log}`)].join('\n')
+  return { head, text }
+}
+
 export const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
 
 // queue = buildCallQueue(...) · hasPending(c) = มีนัดค้างอยู่แล้วไหม · onSaved = ส่งต่อให้หน้าเดิม (เช่น render ใหม่)
@@ -85,6 +100,7 @@ export function nextGoLabel(talk) { return talk?.next ? NEXT_GO[talk.next.key] |
 export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen, ctx = null, onCall = null, onNext = null } = {}) {
   if (!queue?.length) return
   let i = 0, called = 0, closed = false
+  const results = [] // (v1.0.2206) ผลโทรในคิวนี้ → สรุปตอนจบ
   const { el, close } = openModal({
     title: `📞 โทรไล่ทีละคน (${queue.length} คน)`, size: 'sm',
     body: '<div id="cq-body"></div>',
@@ -99,7 +115,10 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
     if (i >= queue.length) {
       body.innerHTML = `<div style="text-align:center;padding:18px 6px"><div style="font-size:2.2rem">🎉</div>
         <div style="font-weight:700;font-size:1.05rem;margin-top:6px">ครบคิวแล้ว</div>
-        <div style="color:var(--text-muted);margin-top:4px">บันทึกผลโทร ${called} จาก ${queue.length} คน</div></div>`
+        <div style="color:var(--text-muted);margin-top:4px">บันทึกผลโทร ${called} จาก ${queue.length} คน</div>
+        ${results.length ? `<div style="margin-top:10px;font-size:0.88rem">${escHtml(queueSummary(results).head)}</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="cq-sum" style="margin-top:10px">📋 คัดลอกสรุปส่งหัวหน้า</button>` : ''}</div>`
+      body.querySelector('#cq-sum')?.addEventListener('click', () => import('./copyText.js').then(m => m.copyText(queueSummary(results).text, '📋 คัดลอกสรุปแล้ว — วางใน LINE ได้เลย')).catch(() => {}))
       if (skip) skip.style.display = 'none'
       return
     }
@@ -153,7 +172,7 @@ export function openCallQueue(queue, { hasPending = () => false, onSaved, onOpen
         onSaved: r => {
           onSaved?.(r)
           // callLogger เรียก onSaved 2 ครั้ง: ผลโทร (มี .log) แล้วนัดถัดไป — เลื่อนคิวครั้งเดียวตอนบันทึกผล
-          if (r?.log !== undefined && !moved) { moved = true; called++; next() }
+          if (r?.log !== undefined && !moved) { moved = true; called++; results.push({ name: custName(c), log: r.log }); next() }
         },
       })
     })

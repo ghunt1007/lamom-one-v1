@@ -61,3 +61,13 @@ describe('noAnswerStreak (v1.0.2204)', () => {
     expect(noAnswerStreak([])).toBe(0)
   })
 })
+
+import { queueSummary } from './callQueue.js'
+describe('queueSummary (v1.0.2206)', () => {
+  it('counts outcomes and lists each call', () => {
+    const s = queueSummary([{ name: 'เอ', log: 'คุยแล้ว สนใจ — นัดเสาร์' }, { name: 'บี', log: 'ไม่รับสาย' }, { name: 'ซี', log: 'ไม่รับสาย' }])
+    expect(s.head).toBe('😊 สนใจ 1 · 📵 ไม่รับ 2')
+    expect(s.text.split('\n')[0]).toBe('📞 สรุปโทร 3 สาย — 😊 สนใจ 1 · 📵 ไม่รับ 2')
+    expect(s.text).toContain('1. เอ: คุยแล้ว สนใจ — นัดเสาร์')
+  })
+})
