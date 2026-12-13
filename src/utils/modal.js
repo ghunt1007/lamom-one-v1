@@ -67,6 +67,7 @@ export function confirmDialog({ title = 'ยืนยัน', message, confirmTe
     const { el, close } = openModal({
       title: safeInlineHtml(title),
       size: 'sm',
+      onClose: () => resolve(false), // (v1.0.2324) ปิดด้วย ✕ / Esc / คลิกนอก = ไม่ยืนยัน (เดิม Promise ค้างไม่มีคำตอบ)
       body: `<p style="color:var(--text-2)">${safeInlineHtml(message)}</p>`,
       footer: `
         <button class="btn btn-secondary" id="modal-cancel">${cancelText}</button>
