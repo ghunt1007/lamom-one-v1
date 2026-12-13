@@ -562,3 +562,10 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 /* ข้อแนะนำแบบกดเปิด (My Day): ลูกศรอยู่ท้ายบรรทัดเสมอ ไม่ตกไปบรรทัดใหม่คนเดียวบนจอแคบ */
 .md-tip > summary { display: flex; align-items: baseline; gap: 6px; }
 .md-tip > summary::after { margin-left: auto; flex: none; }
+
+/* (v1.0.2245) Pipeline: การ์ดลูกค้าไม่มีขีดสีด้านซ้ายแล้ว (สีขั้นอยู่ที่หัวคอลัมน์และวงชื่อย่อ)
+   ชื่อลูกค้าเห็นเต็ม (ขึ้นบรรทัดได้ 2 บรรทัด) — ป้าย "เงียบ X วัน" ย้ายไปแถวป้ายด้านล่าง */
+.pipeline-card { box-shadow: 0 1px 2px rgba(0,0,0,.10); }
+.pipeline-card:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)) !important; box-shadow: var(--shadow-soft); transform: translateY(-1px); }
+.pipeline-card .pl-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .pipeline-card:hover { transform: none; } }
