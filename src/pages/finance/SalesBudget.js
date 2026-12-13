@@ -112,15 +112,17 @@ export default async function SalesBudgetPage(container) {
     const hasData = Object.keys(actualByMonth).length > 0
 
     container.innerHTML =
-      '<div class="page-content animate-slide">' +
+      '<div class="page-content animate-slide fx-page">' +
+        '<section class="fx-hero fx-compact">' +
         '<div class="page-header"><div>' +
-          '<div class="page-title">🎯 งบขาย & งบแถม ' + YEAR + '</div>' +
+          '<div class="page-title">🎯 งบขาย & งบแถม ' + (YEAR + 543) + '</div>' +
           '<div class="page-subtitle">เป้ายอดขาย vs จริง · งบ FOC/โปรโมชั่น vs ใช้ไป รายเดือน</div>' +
         '</div><div class="page-actions">' +
           '<button class="btn ' + (editMode?'btn-warning':'btn-secondary') + '" id="sb-edit">' + (editMode?'✅ บันทึกเป้า':'✏️ แก้ไขเป้า') + '</button>' +
           '<button class="btn btn-secondary" id="sb-reset" style="' + (editMode?'':'display:none') + '">↺ รีเซ็ต</button>' +
           '<button class="btn btn-secondary" id="sb-export">📥 ส่งออก</button>' +
         '</div></div>' +
+        '</section>' +
 
         // KPI Cards
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px">' +
@@ -166,7 +168,7 @@ export default async function SalesBudgetPage(container) {
     container.querySelector('#sb-reset')?.addEventListener('click', async () => {
       // เดิมปุ่ม Reset เขียนทับเป้ายอดขาย+งบแถมทั้งปีทันทีไม่มีการยืนยันเลย ต่างจากปุ่ม Reset อื่นๆในแอป
       // (CommissionRules, MasterData, VehicleDatabase) ที่ยืนยันก่อนเสมอ แก้ให้ยืนยันก่อนเขียนทับ
-      const ok1 = await confirmDialog({ title: '↺ Reset เป้ายอดขาย', message: `ยืนยันรีเซ็ตเป้ายอดขาย+งบแถมทั้งปี ${YEAR} กลับเป็นค่าเริ่มต้น? ตัวเลขที่แก้ไขไว้จะหายทั้งหมด`, confirmText: 'Reset', danger: true })
+      const ok1 = await confirmDialog({ title: '↺ Reset เป้ายอดขาย', message: `ยืนยันรีเซ็ตเป้ายอดขาย+งบแถมทั้งปี ${YEAR + 543} กลับเป็นค่าเริ่มต้น? ตัวเลขที่แก้ไขไว้จะหายทั้งหมด`, confirmText: 'Reset', danger: true })
       if (!ok1) return
       targets = [...DEFAULT_TARGETS]
       focBudget = [...DEFAULT_FOC_BUDGET]
