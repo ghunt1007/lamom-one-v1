@@ -570,3 +570,16 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 .pipeline-card:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)) !important; box-shadow: var(--shadow-soft); transform: translateY(-1px); }
 .pipeline-card .pl-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .pipeline-card:hover { transform: none; } }
+
+/* (v1.0.2248) การ์ดลูกค้า (มือถือ/แท็บเล็ต): จัดเป็น 3 ชั้นชัดเจน — ชื่อ+สถานะ · เบอร์+ปุ่มโทร · รุ่นรถ (บรรทัดของตัวเอง)
+   แล้วตามด้วยแถวป้ายเดียว: ความสนใจ+โอกาสปิด · ความด่วน · ที่มา · อายุลีด (ชิดขวา) — เดิมป้ายกับแถบคะแนนวางสลับกันกระจัดกระจาย */
+@media (max-width: 1180px) {
+  .cust-table .cc-model { flex: 1 1 100%; min-width: 0; padding-top: 6px !important; border-top: 1px dashed var(--border) !important; color: var(--text) !important; font-weight: 600; }
+  .cust-table .cc-model .cc-ready { font-weight: 700; margin-top: 2px; }
+  .cust-table .cc-temp { display: flex !important; align-items: center; gap: 6px; }
+  .cust-table .cc-temp > div { margin-top: 0 !important; }
+  .cust-table tr.cust-row td.cc-src { padding: 2px 8px !important; border-radius: 999px; background: var(--surface-2) !important; color: var(--text-2) !important; }
+  .cust-table .cc-age { line-height: 1.35; }
+}
+/* แท็บเล็ต: ปุ่มโทร/แก้ไข/ลบ 3 ปุ่มอยู่บรรทัดเดียวกับเบอร์ (เดิมเหลือที่ให้แค่ 90px ปุ่มเลยตกไปบรรทัดใหม่) */
+@media (min-width: 641px) and (max-width: 1180px) { .cust-table .cc-contact { flex-basis: calc(100% - 160px) !important; } }
