@@ -195,3 +195,7 @@ html[data-device="mobile"] table.tbl-cards.tbl-num1 td:first-child { flex: 0 0 a
 html[data-device="mobile"] table.tbl-cards.tbl-num1 td:nth-child(2) { flex: 1 1 0; min-width: 60%; }
 /* (v1.0.2192) ตัวหนังสือเล็กที่มาจาก class (แดชบอร์ด / บอร์ดสถานะ / หัว KPI) ไม่เล็กกว่า ~11.5px บนมือถือ */
 html[data-device="mobile"] :is(.sb-st-m, .dash-stage-a, .kpi-grid.kpi-quiet .kpi-title) { font-size: 0.72rem !important; }
+
+/* (v1.0.2249) ช่องเลือก (select) บนมือถือ: ลดช่องว่างซ้าย/ขวา ให้ตัวหนังสือมีที่มากขึ้น
+   เดิมช่องแคบๆ เช่น "🏷️ ทุกแบรนด์" ในหน้าจองรถถูกตัดเหลือ "ทุกแบรนเ" (ลูกศรของเครื่องอยู่ในช่องอยู่แล้ว ไม่ต้องเว้นขวาเยอะ) */
+html[data-device="mobile"] select.input, html[data-device="mobile"] .bk-filters > select { padding-left: 9px; padding-right: 5px; text-overflow: ellipsis; }
