@@ -38,3 +38,9 @@ export function callStatsAnswer(s) {
   const rate = Math.round(s.talked / s.total * 100)
   return [callStatsLine(s), `ติดต่อได้ ${rate}%`, s.noAnswer ? `📵 ไม่รับสาย ${s.noAnswer} คน — แอปตั้งนัดโทรใหม่ให้แล้ว (ถ้าเลือกไว้)` : ''].filter(Boolean).join('\n')
 }
+
+// (v1.0.2208) "วันนี้ต้องโทรใคร" / "โทรใครก่อนดี" / "เริ่มโทร" → งานวันนี้ + ปุ่มเริ่มคิวโทร
+export function isCallWhoQuestion(q) {
+  const s = String(q || '').replace(/\s+/g, '')
+  return /ต้องโทร(หา)?ใคร|โทร(หา)?ใคร(ก่อน|บ้าง|ดี)|^เริ่มโทร|^คิวโทร|^โทรไล่/.test(s)
+}

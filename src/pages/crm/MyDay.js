@@ -652,6 +652,11 @@ export default async function MyDayPage(container) {
     if (cqEl && csl) cqEl.innerHTML = `<div class="md-callstats" style="font-size:0.85rem;color:var(--text-muted);margin:0 0 8px;overflow-wrap:anywhere">${escHtml(csl)}</div>`
     if (cqEl && cq.length >= 2) {
       cqEl.innerHTML = (csl ? cqEl.innerHTML : '') + `<button type="button" class="btn btn-primary" id="md-callq-btn" style="width:100%;margin-bottom:12px;padding:12px;font-size:0.95rem">📞 โทรไล่ทีละคน · ${cq.length} คน</button>`
+      // (v1.0.2208) /crm/my-day?callq=1 (LAMI "วันนี้ต้องโทรใคร" → 📞 เริ่มโทรไล่ทีละคน) = เปิดคิวให้เลยครั้งเดียว
+      if (new URLSearchParams(globalThis.location?.search || '').get('callq') === '1') {
+        globalThis.history?.replaceState(globalThis.history.state, '', globalThis.location.pathname)
+        setTimeout(() => container.querySelector('#md-callq-btn')?.click(), 50)
+      }
       cqEl.querySelector('#md-callq-btn').addEventListener('click', () => openCallQueue(buildCallQueue(calls, data.customers), {
         hasPending: c => data.followups.some(x => x.customerId === c.id && x.status === 'pending' && !x.deleted),
         onSaved: nf => { if (nf?.log !== undefined) myCalls.push({ type: 'call', note: nf.log }); if (nf?.id && nf.dueDate) data.followups.push(nf); render() },
