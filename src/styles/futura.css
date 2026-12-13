@@ -387,3 +387,12 @@ html[data-device="mobile"] .fx-page .md-sec > .md-sec-h > b { min-width: 0; flex
   .fx-focus .fx-num { width: 40px; height: 40px; border-radius: 13px; font-size: 1.1rem; }
 }
 .fx-chart rect[fill^="url"] { filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--primary) 25%, transparent)); }
+
+/* ══ (v1.0.2308) Pipeline: การ์ดลูกค้า Hot/Warm/Cold มีแสงขอบตามความสนใจ · ชื่อเด่น · ยกขึ้นเมื่อชี้ ══ */
+.pipeline-card[data-temp] { --tt: var(--accent); background: linear-gradient(160deg, color-mix(in srgb, var(--tt) 12%, transparent), transparent 55%), var(--fx-glass) !important;
+  border-color: color-mix(in srgb, var(--tt) 34%, var(--border)) !important; }
+.pipeline-card[data-temp="hot"] { --tt: var(--danger); }
+.pipeline-card[data-temp="warm"] { --tt: var(--warning); }
+.pipeline-card .pl-name { font-weight: 800 !important; font-size: .88rem !important; }
+.pipeline-card .avatar { box-shadow: 0 0 0 2px color-mix(in srgb, var(--tt, var(--sc, var(--primary))) 40%, transparent); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .pipeline-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important; } .pipeline-card:hover { transform: translateY(-2px); } }

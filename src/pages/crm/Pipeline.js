@@ -137,7 +137,7 @@ export default async function PipelinePage(container) {
   function cardHTML(c, stage) {
     const quiet = ['lead', 'pp'].includes(c.stage) ? quietDays(c, todayBangkok()) : null
     return `
-      <div class="pipeline-card" draggable="${stage.droppable}" data-id="${c.id}"
+      <div class="pipeline-card" draggable="${stage.droppable}" data-id="${c.id}"${c.temperature && !c.isLost ? ` data-temp="${escHtml(c.temperature)}"` : ''}
         style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);
                padding:10px 12px;cursor:${stage.droppable ? 'grab' : 'pointer'};transition:border-color 150ms, box-shadow 150ms, transform 150ms">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
