@@ -648,8 +648,8 @@ export default async function BookingsPage(container) {
         <div class="card mb-4" style="padding:10px 14px">
           <div class="bk-filters${dateFrom || dateTo ? '' : ' bk-nodate'}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             <div class="bk-view-toggle" role="group" aria-label="มุมมอง" style="flex:0 0 auto;width:auto;display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;flex-shrink:0">
-              <button type="button" class="btn btn-xs ${viewMode === 'sheet' ? 'btn-primary' : 'btn-ghost'}" data-view="sheet" style="border-radius:0" title="ตารางครบทุกคอลัมน์เหมือน Google Sheet แตะช่องเพื่อแก้">📊 แบบ Sheet</button>
-              <button type="button" class="btn btn-xs ${viewMode !== 'sheet' ? 'btn-primary' : 'btn-ghost'}" data-view="cards" style="border-radius:0" title="การ์ด/ตารางย่อ">🗂 การ์ด</button>
+              <button type="button" class="btn btn-xs ${viewMode === 'sheet' ? 'btn-primary' : 'btn-ghost'}" data-view="sheet" style="border-radius:0" title="ตารางครบทุกคอลัมน์เหมือน Google Sheet แตะช่องเพื่อแก้">📊<span class="bkv-t"> แบบ Sheet</span></button>
+              <button type="button" class="btn btn-xs ${viewMode !== 'sheet' ? 'btn-primary' : 'btn-ghost'}" data-view="cards" style="border-radius:0" title="การ์ด/ตารางย่อ">🗂<span class="bkv-t"> การ์ด</span></button>
             </div>
             <select class="input" id="bk-f-seller" style="width:auto;font-size:0.76rem">${sellerOpts}</select>
             <select class="input" id="bk-f-brand" style="width:auto;font-size:0.76rem">${brandOpts}</select>
