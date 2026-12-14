@@ -178,7 +178,8 @@ export function renderSheetGrid(wrap, ctx) {
     const end = Math.min(drawn + CHUNK_ROWS, all.length)
     tbody.insertAdjacentHTML('beforeend', all.slice(drawn, end).map((r, k) => rowHtml(r, drawn + k)).join(''))
     drawn = end
-    if (sw.scrollTop < wantScroll[1]) sw.scrollTop = wantScroll[1]
+    // (v1.0.2404) อ่าน scrollTop บังคับให้เบราว์เซอร์จัดหน้าใหม่ทั้งตารางทุกก้อน — อ่านเฉพาะตอนต้องคืนตำแหน่งเลื่อนจริง
+    if (wantScroll[1] > 0 && sw.scrollTop < wantScroll[1]) sw.scrollTop = wantScroll[1]
     if (drawn < all.length) setTimeout(drawMore, 0)
   }
   if (drawn < all.length) setTimeout(drawMore, 0)
