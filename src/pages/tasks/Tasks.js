@@ -90,6 +90,8 @@ export default async function TasksPage(container) {
     const deptRow = document.getElementById('dept-filter-row')
     if (deptRow) {
       const deptsInUse = Object.keys(DEPARTMENTS).filter(k => tasks.some(t => (t.department || 'general') === k))
+      // (v1.0.2371) ไม่มีงานแยกแผนกเลย → ซ่อนแถวนี้ (เหลือปุ่ม "ทุกแผนก" ปุ่มเดียวไม่มีประโยชน์)
+      deptRow.style.display = deptsInUse.length || deptFilter !== 'all' ? 'flex' : 'none'
       deptRow.innerHTML =
         `<button class="btn btn-sm df-btn ${deptFilter==='all'?'btn-primary':'btn-secondary'}" data-df="all">ทุกแผนก</button>` +
         deptsInUse.map(k => {
@@ -347,7 +349,7 @@ export default async function TasksPage(container) {
       </section>
 
       <!-- View Filter -->
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="tk-filters" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px">
           <button class="btn btn-sm vf-btn btn-primary" data-vf="active">🔥 ยังไม่เสร็จ</button>
           <button class="btn btn-sm vf-btn btn-secondary" data-vf="mine">👤 งานของฉัน</button>
