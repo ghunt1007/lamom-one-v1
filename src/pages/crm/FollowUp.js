@@ -1,4 +1,5 @@
 import { navigate } from '../../core/router.js'
+import { tapToOpen } from '../../utils/tapCard.js'
 import { calButton } from '../../utils/calLink.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatDate, timeAgo, todayBangkok, ymdBangkok } from '../../utils/format.js'
@@ -173,6 +174,7 @@ export default async function FollowUpPage(container) {
     `
 
     // (v1.0.2325) มือถือ: ปัดการ์ด = กดปุ่มบันทึกผล / เลื่อน ของการ์ดนั้น
+    tapToOpen(document.getElementById('fu-list'), '.fu-card', '.fu-detail-btn') // (v1.0.2356) แตะการ์ด = ดูรายละเอียด
     attachSwipe(document.getElementById('fu-list'), '.fu-card', { right: { btn: '.fu-done-btn', label: '✓ บันทึกผล' }, left: { btn: '.fu-snooze-btn', label: '📅 เลื่อน' } })
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
     document.querySelectorAll('.type-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))

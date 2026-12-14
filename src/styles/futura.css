@@ -523,3 +523,7 @@ html[data-device="mobile"] .sw-hint { display: block; }
 @media (max-width: 640px) {
   .filter-pair { margin-left: 0 !important; max-width: none !important; flex-basis: 100% !important; }
 }
+/* (v1.0.2356) การ์ดใบเสนอแตะทั้งใบเพื่อเปิด — ยุบเล็กน้อยตอนแตะ ให้รู้ว่ากดได้ */
+.tap-card { cursor: pointer; transition: transform .12s ease; }
+.tap-card:active:not(:has(button:active, a:active)) { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) { .tap-card { transition: none; } .tap-card:active:not([data-sw]) { transform: none; } }
