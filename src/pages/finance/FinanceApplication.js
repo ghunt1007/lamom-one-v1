@@ -25,6 +25,11 @@ const APP_STATUS = {
   cancelled: { label: 'ยกเลิก', color: 'danger' },
 }
 
+// (v1.0.2378) สถานะที่ไม่รู้จัก/ว่าง (บันทึกจากช่องทางอื่น) ไม่ทำให้หน้าพัง
+function appStatus(s) {
+  return APP_STATUS[s] || { label: s ? escHtml(String(s)) : 'ฉบับร่าง', color: 'secondary' }
+}
+
 // ดอกเบี้ยคงที่ (flat rate) — สูตรเดียวกับที่ใช้ทั่วทั้งระบบ (Bookings.js, LoanCalculator.js)
 // เพื่อให้ยอดผ่อน/เดือนตรงกันไม่ว่าจะคำนวณจากหน้าไหน (เดิมหน้านี้ใช้สูตร reducing-balance
 // ซึ่งให้ตัวเลขต่ำกว่าจริงเมื่อเทียบกับที่ไฟแนนซ์รถยนต์ในไทยคิดจริง)
@@ -192,7 +197,7 @@ export default async function FinanceApplicationPage(container) {
   }
 
   function renderAppCard(a) {
-    const st = APP_STATUS[a.status]
+    const st = appStatus(a.status)
     return `<div class="app-card" data-id="${a.id}" style="
       padding:16px;background:var(--surface);border:1px solid var(--border);
       border-radius:var(--radius-md);cursor:pointer;
@@ -208,7 +213,7 @@ export default async function FinanceApplicationPage(container) {
         ${metric('🚗 รถ', escHtml(a.vehicle))}
         ${metric('💰 วงเงิน', formatCurrency(a.loanAmount))}
         ${metric('🏦 ธนาคาร', escHtml(a.bank))}
-        ${metric('📅 ผ่อน', formatCurrency(a.monthlyPayment) + ' x ' + a.tenure + ' งวด')}
+        ${metric('📅 ผ่อน', a.tenure ? formatCurrency(a.monthlyPayment) + ' x ' + escHtml(String(a.tenure)) + ' งวด' : '-')}
       </div>
       <!-- Documents checklist mini -->
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -324,7 +329,7 @@ export default async function FinanceApplicationPage(container) {
   }
 
   function openAppDetail(a) {
-    const st = APP_STATUS[a.status]
+    const st = appStatus(a.status)
     openModal({
       title: '🏦 ' + escHtml(a.custName) + ' — ' + escHtml(a.bank), size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
