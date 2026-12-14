@@ -20,6 +20,12 @@ export function quoteText(q = {}, accessories = []) {
   paid.forEach(a => lines.push(`• ${a.name} ${baht(a.price)}`))
   if (q.discount) lines.push(`• ส่วนลด -${baht(q.discount)}`)
   if (q.tradeIn) lines.push(`• รถเทิร์น -${baht(q.tradeIn)}`)
+  // (v1.0.2387) ราคาสุทธิไม่ตรงกับรายการ (ลดผ่าน LINE/LAMI โดยไม่แยกช่องส่วนลด) → บอกส่วนต่าง ลูกค้าจะได้ไม่งงว่าหายไปไหน
+  if (Number(q.basePrice) > 0 && Number(q.finalPrice) > 0) {
+    const gap = Math.round(Number(q.basePrice) + (Number(q.regFee) || 0) + paid.reduce((t, a) => t + (Number(a.price) || 0), 0) - (Number(q.discount) || 0) - (Number(q.tradeIn) || 0) - Number(q.finalPrice))
+    if (gap >= 1) lines.push(`• ส่วนลดเพิ่มเติม -${baht(gap)}`)
+    else if (gap <= -1) lines.push(`• ค่าใช้จ่ายอื่น ${baht(-gap)}`)
+  }
   lines.push(`รวมสุทธิ ${baht(q.finalPrice)}`)
   if (free.length) lines.push(`🎁 แถม: ${free.map(a => a.name).join(', ')}`)
   if (q.monthlyPayment > 0 && q.term) {
