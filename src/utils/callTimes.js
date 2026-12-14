@@ -2,11 +2,12 @@
 // นับเฉพาะบันทึกที่ระบบถามผลให้ (ขึ้นต้นด้วย "คุยแล้ว/ขอคิด/ไม่สนใจ" = รับสาย, "ไม่รับสาย" = ไม่รับ) — ข้อความพิมพ์เองไม่นับ
 // ข้อมูลไม่พอ (รวม < 40 สาย หรือช่วงเวลาที่มี ≥ 8 สาย น้อยกว่า 2 ช่วง) = null ไม่เดา
 import { toDate } from './format.js'
+const _F = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' })  // ใช้ซ้ำ (สร้างใหม่ทุกครั้งช้า)
 
 export const CALL_BLOCKS = [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20], [20, 22]]
 const ANSWERED = /^(?:คุยแล้ว|ขอคิด|ไม่สนใจ)/
 const NO_ANSWER = /^ไม่รับสาย/
-const bkkHour = d => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(d))
+const bkkHour = d => Number(_F.format(d))
 
 export function bestCallTimes(logs = [], { now = Date.now(), days = 90, minTotal = 40, minBlock = 8 } = {}) {
   const from = now - days * 86400000

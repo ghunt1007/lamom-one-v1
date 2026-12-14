@@ -2,6 +2,7 @@ import { carOf } from '../../utils/carLabel.js'
 // Unified Customer Workspace — merges the old Customers.js + Leads.js into one page/collection.
 // Route: /crm/customers (also aliased from /crm/leads — see router.js)
 // Collection: `customers` — single source of truth, stage-based pipeline (lead → pp → booking → delivered)
+import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -410,7 +411,10 @@ export default async function CustomersPage(container) {
       const d = quietDays(c, today)
       return d != null && d >= QUIET_DAYS ? `<div style="color:var(--warning);font-size:0.68rem;margin-top:2px">💤 เงียบ ${d} วัน</div>` : ''
     }
-    tbody.innerHTML = filtered.map(c => {
+    // (v1.0.2392) มือถือ: สร้างเฉพาะการ์ดที่แสดงจริง (25 แรก + ที่กดดูเพิ่ม) — เดิมสร้างครบ 400 ใบแล้วซ่อน หน้าค้าง ~1-2 วินาที
+    const limit = isPhoneView() ? Math.max(25, moreMemo.shown || 0) : Infinity
+    const rows = filtered.length > limit ? filtered.slice(0, limit) : filtered
+    tbody.innerHTML = rows.map(c => {
       const st = STAGE[c.stage] || { label: c.stage || 'ไม่ระบุ', badge: 'secondary' }
       const urgency = URGENCY[quickUrgency(c)]
       return `
@@ -454,7 +458,11 @@ export default async function CustomersPage(container) {
       })
     })
     // (v1.0.2174) มือถือ: แสดง 25 รายแรก (เรียงด่วนก่อน) + ปุ่มดูเพิ่ม — ช่องค้นหายังหาได้ทุกคน
-    if (isPhoneView()) import('../../utils/showMore.js').then(m => m.limitChildren(tbody, 25, { memo: moreMemo })).catch(() => {})
+    if (rows.length < filtered.length) {
+      const left = filtered.length - rows.length
+      tbody.insertAdjacentHTML('beforeend', `<tr class="sm-more"><td colspan="99"><button type="button" class="btn btn-secondary sm-more" style="display:block;width:calc(100% - 24px);margin:10px 12px">⬇️ ${moreLabel(left, 25)}</button></td></tr>`)
+      tbody.querySelector('button.sm-more').addEventListener('click', () => { moreMemo.shown = limit + 25; renderTable() })
+    }
     // (v1.0.2163) ปุ่ม 📞 ในรายการ → วางสายกลับมาแล้วถามผลการโทรเหมือนในหน้ารายละเอียด
     tbody.querySelectorAll('.call-btn').forEach(a => a.addEventListener('click', () => {
       const c = customers.find(x => x.id === a.closest('.cust-row')?.dataset.id)

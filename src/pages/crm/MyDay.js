@@ -463,7 +463,9 @@ export default async function MyDayPage(container) {
     // ลูกค้า Hot ที่อยู่ในหมวด "Lead ใหม่วันนี้" / "ไม่ได้ติดตาม" แล้ว ไม่ต้องขึ้นซ้ำอีกหมวด (มีปุ่ม 📅 นัด อยู่แล้ว)
     const listed = new Set([...d.newLeads, ...d.stale].map(c => c.id))
     const hotOnly = d.hotNoPlan.filter(c => !listed.has(c.id))
-    const brandOf = m => modelMatches(m, getVehicles(), 1)[0]?.brand || ''
+    // (v1.0.2392) โหลดรายการรถครั้งเดียว + จำยี่ห้อต่อรุ่น — เดิมเรียง catalog ใหม่ทุกลูกค้า (ลูกค้าเยอะแล้วหน้าค้าง ~1 วินาที)
+    const vehiclesNow = getVehicles(), brandMemo = new Map()
+    const brandOf = m => { if (!brandMemo.has(m)) brandMemo.set(m, modelMatches(m, vehiclesNow, 1)[0]?.brand || ''); return brandMemo.get(m) }
     promoRows = campaignLeads(programs, data.customers, { today, mine, brandOf })
     // ความคืบหน้าวันนี้ = ลูกค้าที่ติดต่อแล้ว เทียบกับ (ติดต่อแล้ว + งานค้าง)
     const doneToday = d.contactedToday || 0

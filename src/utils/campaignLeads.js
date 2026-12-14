@@ -28,11 +28,14 @@ export function customerPrograms(programs, model, { brand = '', today }) {
 // customers → [{ c, name, model, list, lines, reason:'ending'|'new', left, endsOn }] เรียงด่วนสุดก่อน
 export function campaignLeads(programs, customers, { today, mine = () => true, brandOf = () => '' } = {}) {
   const out = []
+  const memo = new Map() // รุ่นเดียวกัน = โปรชุดเดียวกัน ไม่ต้องหาใหม่ทุกลูกค้า
   ;(customers || []).forEach(c => {
     if (!c || c.deleted || c.isLost || c.bookingId || !['lead', 'pp'].includes(c.stage) || !c.interestedModel) return
     if (!mine(c.assignedTo, c)) return
     if (toDateStr(c.lastContactAt) === today) return // วันนี้คุยไปแล้ว ไม่ต้องขึ้นซ้ำ
-    const list = customerPrograms(programs, c.interestedModel, { brand: brandOf(c.interestedModel), today })
+    const key = String(c.interestedModel)
+    if (!memo.has(key)) memo.set(key, customerPrograms(programs, c.interestedModel, { brand: brandOf(c.interestedModel), today }))
+    const list = memo.get(key)
     if (!list.length) return
     const lefts = list.map(p => daysLeft(p, today)).filter(n => n !== null && n >= 0)
     const left = lefts.length ? Math.min(...lefts) : null

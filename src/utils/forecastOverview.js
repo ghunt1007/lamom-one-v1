@@ -12,12 +12,13 @@ import { jobTurnaround } from './jobTurnaround.js'
 import { speedImpact } from './speedImpact.js'
 import { modelFunnel } from './modelFunnel.js'
 import { cancelRisk } from './cancelRisk.js'
+const _F = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' })  // ใช้ซ้ำ (สร้างใหม่ทุกครั้งช้า)
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 export const ymThai = ym => TH_M[Number(ym.slice(5, 7)) - 1] + ' ' + (Number(ym.slice(0, 4)) + 543)
 export const baht = v => '฿' + Math.round(v).toLocaleString('en-US')
 const range = (lo, hi) => hi > lo ? ` (${lo}–${hi})` : ''
-const bkkDate = v => { const d = toDate(v); return d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(d) : '' }
+const bkkDate = v => { const d = toDate(v); return d ? _F.format(d) : '' }
 
 // (v1.0.1439) การ์ดคาดการณ์แต่ละเรื่อง — ใช้ทั้งหน้า /analytics/forecast และคำตอบ LAMI (ตัวเลขชุดเดียวกัน)
 // คืนทุกเรื่องเสมอ: ok=false พร้อม why = ทำไมยังคาดไม่ได้ (หน้าแสดงเป็นการ์ดจาง · LAMI ข้าม)
