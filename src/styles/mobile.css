@@ -211,3 +211,7 @@ html[data-device="mobile"] .pipeline-drop { overflow-y: visible !important; }
 /* (v1.0.2261) ตัวอักษรขั้นต่ำบนมือถือ: เดิมดันขึ้นเป็น 0.72rem เฉพาะ ≤0.68rem — ข้อความ 0.7rem (10.5px) หลุดไป
    (วันที่ในการ์ด Pipeline, คำแนะนำหัวกลุ่มใน งานของฉันวันนี้) อ่านยากบนจอเล็ก → ใช้ขั้นต่ำเดียวกัน */
 html[data-device="mobile"] :is(.page-content, .modal, .mm-sheet) :is([style*="font-size:0.69rem"], [style*="font-size: 0.69rem"], [style*="font-size:.69rem"], [style*="font-size: .69rem"], [style*="font-size:0.7rem"], [style*="font-size: 0.7rem"], [style*="font-size:.7rem"], [style*="font-size: .7rem"]) { font-size: 0.72rem !important; }
+
+/* (v1.0.2344) กันพลาดซ้ำ: บนมือถือเนื้อหาต้องชิดซ้ายเต็มจอเสมอ ไม่ว่าค่าเมนูย่อ (sidebarCollapsed) จากคอมจะเป็นอะไร */
+html[data-device="mobile"] .main-wrap, html[data-device="mobile"] .main-wrap.sidebar-collapsed { margin-left: 0 !important; }
+html[data-device="mobile"] .topbar, html[data-device="mobile"] .topbar.sidebar-collapsed { left: 0 !important; }

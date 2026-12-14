@@ -826,38 +826,44 @@ export default async function BookingsPage(container) {
     const age = riskMap.get(b.id); if (age == null) return ''
     return ` <span title="จองมา ${age} วัน · ช่วงอายุนี้ในอดีตถอนสูงกว่าปกติ" style="display:inline-block;font-size:0.64rem;font-weight:700;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);white-space:nowrap">⚠️ เสี่ยงถอน</span>`
   }
+  // (v1.0.2344) การ์ดใบจองอ่านง่ายบนมือถือ: หัว = ชื่อ + สถานะ · รุ่นรถ · ตาราง 2 ช่อง (จอง/ส่งมอบ/เซลล์/เลขจอง)
+  // · แถวล่าง = ปุ่มโทร + ราคา + ไฟแนนซ์ + โอกาสส่งมอบ — ใช้ class แทน inline flex (กฎ flex-wrap ทั่วไปของจอแคบทำให้เดิมเรียงเบี้ยว)
   function cardRow(b) {
     const br = detectBrand(b.brand, b.model)
+    const ns = bookingNextStep(b, todayBangkok())
+    const chance = chanceChip(b)
+    const cell = (k, v) => `<div class="bkc-cell"><span class="bkc-k">${k}</span><span class="bkc-v">${v}</span></div>`
     return `<div class="bk-row bk-card" data-id="${b.id}" style="${rowStyle(b)}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-        <div style="min-width:0">
-          <div style="font-weight:700;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(b.custName || '—')}${b.rightsOnly ? ' <span style="font-size:0.62rem;color:var(--accent)">🎫 จองสิทธิ์</span>' : ''}</div>
-          <div style="font-size:0.76rem;color:var(--text-2);margin-top:2px">🚗 ${br ? escHtml(br) + ' ' : ''}${escHtml(b.model || '—')}${b.colorOut ? ` · ${escHtml(b.colorOut)}` : ''}</div>
-        </div>
+      <div class="bkc-head">
+        <div class="bkc-name">${escHtml(b.custName || '—')}${b.rightsOnly ? ' <span class="bkc-rights">🎫 จองสิทธิ์</span>' : ''}</div>
         <div class="bk-status-cell" data-id="${b.id}" style="cursor:pointer;flex-shrink:0;text-align:right">${statusBadge(b.status)}<span style="font-size:0.6rem;opacity:.4;margin-left:2px">▼</span></div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:8px;font-size:0.72rem;color:var(--text-muted)">
-        <div>👤 ${escHtml(b.salesName || '—')} · จอง ${formatDate(b.bookingDate)}${b.bookingNo ? ` · <span style="color:var(--primary);white-space:nowrap">${b.ccUrgent ? '🔥' : ''}${escHtml(b.bookingNo)}${b.lastHandoff?.at && !b.lastHandoff.ackAt ? ' ⏳' : ''}</span>` : ''}</div>
-        <div style="text-align:right;white-space:nowrap">${b.deliveryDate ? `ส่งมอบ ${deliveryCell(b, true)}` : ''}${chanceChip(b) ? `<div style="margin-top:3px">${chanceChip(b)}</div>` : ''}</div>
+      <div class="bkc-model">🚗 ${br ? escHtml(br) + ' ' : ''}${escHtml(b.model || '—')}${b.colorOut ? ` · ${escHtml(b.colorOut)}` : ''}</div>
+      <div class="bkc-grid">
+        ${cell('จอง', formatDate(b.bookingDate))}
+        ${cell('ส่งมอบ', b.deliveryDate ? deliveryCell(b, true) : '<span style="opacity:.5">—</span>')}
+        ${cell('เซลล์', escHtml(b.salesName || '—'))}
+        ${cell('เลขจอง', b.bookingNo ? `<span style="color:var(--primary)">${b.ccUrgent ? '🔥' : ''}${escHtml(b.bookingNo)}${b.lastHandoff?.at && !b.lastHandoff.ackAt ? ' ⏳' : ''}</span>` : '—')}
       </div>
-      ${cardMoreLine(b)}
-      ${(n => n && n.tone === 'warning' ? `<div style="margin-top:6px;font-size:0.7rem;line-height:1.45;color:var(--warning)">🧭 ${escHtml(n.text)}</div>` : '')(bookingNextStep(b, todayBangkok()))}
+      ${cardMoreLine(b, chance)}
+      ${ns && ns.tone === 'warning' ? `<div class="bkc-next">🧭 ${escHtml(ns.text)}</div>` : ''}
       ${needsIncome(b) ? `<button class="btn btn-warning btn-xs income-bk" data-id="${b.id}" style="margin-top:8px">💰 กรอกรายได้</button>` : ''}
     </div>`
   }
 
   // (v1.0.960) การ์ดเห็นข้อมูลสำคัญจาก Sheet เพิ่ม: โทร ราคา ไฟแนนซ์/สถานะ + ป้ายช่องที่ติ๊ก Y แล้ว (จองDMS/Allocate/ชุดขาย ฯลฯ)
   // ที่เหลือครบทุกช่อง กดการ์ดดูในหน้ารายละเอียด (หัวข้อ "ครบทุกช่องเหมือน Sheet")
-  function cardMoreLine(b) {
+  function cardMoreLine(b, chance = '') {
     const bits = [
       // (v1.0.1065) เบอร์บนการ์ดกดโทรได้เลย ไม่ต้องเปิดรายละเอียดก่อน
       b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(b.phone)}</a>` : `📞 ${escHtml(b.phone)}`) : '',
       Number(b.price) ? `💰 ${escHtml(Number(b.price).toLocaleString('en-US'))}` : '',
       b.financeCo || b.finStatus ? `🏦 ${escHtml([b.financeCo, b.finStatus].filter(Boolean).join(' · '))}` : '',
+      chance || '',
     ].filter(Boolean)
     const chips = sheetYesChips(b)
     if (!bits.length && !chips.length) return ''
-    return `<div style="margin-top:6px;font-size:0.72rem;color:var(--text-2);display:flex;flex-wrap:wrap;gap:4px 10px;min-width:0">${bits.map(x => `<span style="overflow-wrap:anywhere">${x}</span>`).join('')}</div>` +
+    return (bits.length ? `<div class="bkc-foot">${bits.map(x => `<span>${x}</span>`).join('')}</div>` : '') +
       (chips.length ? `<div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px">${chips.map(h => `<span style="font-size:0.62rem;padding:1px 6px;border-radius:999px;background:color-mix(in srgb, var(--success) 14%, transparent);color:var(--success);white-space:nowrap">✓ ${escHtml(h)}</span>`).join('')}</div>` : '')
   }
 
