@@ -353,3 +353,7 @@ html[data-device="mobile"] .tk-filters > .chip-scroll > .btn { flex: 0 0 auto; w
 
 /* (v1.0.2383) ระหว่างพิมพ์ในช่องของหน้า ซ่อนแถบล่าง (คีย์บอร์ดดันแถบขึ้นมาทับช่องพิมพ์) */
 html[data-device="mobile"][data-typing] .bottom-nav { transform: translateY(140%); opacity: 0; pointer-events: none; transition: transform .18s ease, opacity .18s ease; }
+
+/* (v1.0.2389) แผงแจ้งเตือนบนมือถือ: เต็มความกว้าง ซ้ายขวาเท่ากัน ยาวได้ถึงเหนือแถบล่าง (เดิมกว้าง 340 ชิดขวา ซ้ายเหลือช่องว่าง) */
+html[data-device="mobile"] #notif-panel { left: 10px !important; right: 10px !important; width: auto !important; max-width: none !important; top: calc(var(--topbar-height, 56px) + 6px) !important; max-height: calc(100dvh - var(--topbar-height, 56px) - var(--bottom-nav-h, 84px) - 24px) !important; }
+html[data-device="mobile"] #notif-panel .notif-item { padding: 14px 16px !important; }
