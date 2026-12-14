@@ -144,8 +144,8 @@ export default async function ShowroomAppointmentPage(container) {
           <div style="display:flex;gap:4px">
             ${[['today','📅 วันนี้'],['upcoming','📆 กำลังมา'],['all','📋 ทั้งหมด']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
           </div>
-          ${tab === 'today' ? `<input type="date" class="input" id="view-date" value="${__escA(viewDate)}" style="width:150px">` : ''}
-          <div style="display:flex;gap:4px;margin-left:auto;flex:1 1 260px;max-width:340px;min-width:0">
+          ${tab === 'today' ? `<input type="date" class="input" id="view-date" value="${__escA(viewDate)}" style="width:150px;flex:0 0 auto">` : ''}
+          <div class="filter-pair" style="display:flex;gap:4px;margin-left:auto;flex:1 1 260px;max-width:340px;min-width:0">
             <select class="input" id="sales-sel" style="flex:1 1 150px;min-width:0">
               <option value="all">ทุกเซลส์</option>
               ${salespersonOptions().map(s => `<option value="${escHtml(s)}" ${salesFilter===s?'selected':''}>${escHtml(s)}</option>`).join('')}
