@@ -365,3 +365,8 @@ html[data-device="mobile"] #main-content .kpi-grid.kpi-quiet:has(> :nth-child(4)
 /* (v1.0.2399) iPhone คีย์บอร์ดเปิด: หน้าต่างอยู่ในส่วนที่มองเห็นเหนือคีย์บอร์ด ปุ่ม บันทึก ไม่จม (ตั้งค่าใน BottomNav.watchKeyboard) */
 html[data-device="mobile"][data-kb] .modal-overlay { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
 html[data-device="mobile"][data-kb] .modal { max-height: calc(var(--vv-h, 100dvh) - 8px); }
+
+/* (v1.0.2406) แถวเลื่อนซ้าย-ขวา: ขอบที่ยังมีของซ่อนอยู่จางลง (utils/scrollFade.js) */
+html[data-device="mobile"] [data-fade-r]:not([data-fade-l]) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+html[data-device="mobile"] [data-fade-l]:not([data-fade-r]) { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+html[data-device="mobile"] [data-fade-l][data-fade-r] { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
