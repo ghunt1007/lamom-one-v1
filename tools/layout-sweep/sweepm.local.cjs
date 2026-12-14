@@ -14,7 +14,7 @@ const W = Number(process.argv[2] || 320)
   const chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ viewport: { width: W, height: 800 }, isMobile: true, hasTouch: true })
-    await ctx.addInitScript((MODE) => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-13-mobile'); localStorage.setItem('lamom_sidebar','true'); if (MODE==='light') localStorage.setItem('lamom_mode','light'); if (location.hash!=='x' && window.__MODE) {} } catch {} }, process.env.MODE||'dark')
+    await ctx.addInitScript((MODE) => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-15-phone'); localStorage.setItem('lamom_sidebar','true'); if (MODE==='light') localStorage.setItem('lamom_mode','light'); if (location.hash!=='x' && window.__MODE) {} } catch {} }, process.env.MODE||'dark')
     const p = await ctx.newPage()
     const errs = []
     p.on('pageerror', e => errs.push(e.message))
