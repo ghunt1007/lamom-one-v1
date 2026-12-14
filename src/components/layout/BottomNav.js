@@ -20,6 +20,15 @@ export function bottomItemsFor(role) {
   return BOTTOM_ITEMS.map(it => it.path === '/crm/customers' ? { icon: '🛰️', label: 'ศูนย์', path: '/crm/command' } : it)
 }
 
+// (v1.0.2355) แตะปุ่มของหน้าที่เปิดอยู่ซ้ำ → เลื่อนกลับบนสุดแบบแอปทั่วไป (เดิมไม่เกิดอะไร)
+export function scrollPageTop() {
+  const smooth = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  const opt = { top: 0, behavior: smooth ? 'smooth' : 'auto' }
+  for (const el of [document.getElementById('main-content'), document.querySelector('.main-wrap'), document.scrollingElement]) {
+    if (el && el.scrollTop > 0) el.scrollTo?.(opt)
+  }
+}
+
 export function BottomNav(container) {
   const nav = document.createElement('nav')
   nav.className = 'bottom-nav'
@@ -34,11 +43,12 @@ export function BottomNav(container) {
     nav.style.visibility = items.length < 2 ? 'hidden' : ''
     nav.innerHTML = items.map(({ it, i }) => it.action === 'create'
       ? `<button class="bottom-nav-item bottom-nav-main" data-i="${i}" aria-label="สร้างใหม่ (ลีด ใบเสนอ จอง ไฟแนนซ์)"><span class="bottom-nav-plus" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>${it.label}</span></button>`
-      : `<button class="bottom-nav-item${route === it.path ? ' active' : ''}" data-i="${i}"><span class="bottom-nav-icon">${it.icon}</span><span>${it.label}</span></button>`).join('')
+      : `<button class="bottom-nav-item${route === it.path ? ' active' : ''}" data-i="${i}"${route === it.path ? ' aria-current="page"' : ''}><span class="bottom-nav-icon">${it.icon}</span><span>${it.label}</span></button>`).join('')
     nav.querySelectorAll('.bottom-nav-item').forEach(b => b.addEventListener('click', () => {
       const it = bottomItemsFor(getState('role') || (getState('user') || {}).role)[+b.dataset.i]
       if (it.action === 'create') import('./MobileMenu.js').then(m => m.openQuickCreate())
       else if (it.action === 'menu') import('./MobileMenu.js').then(m => m.openMobileMenu())
+      else if (b.classList.contains('active')) scrollPageTop()
       else navigate(it.path)
     }))
   }
