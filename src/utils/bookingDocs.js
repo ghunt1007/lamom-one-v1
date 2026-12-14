@@ -1,4 +1,5 @@
 // เอกสารใบจอง / ใบถอนจอง — สร้าง HTML แล้วสั่งพิมพ์ผ่าน print.js
+import { prettyPhone } from './callLink.js'
 import { printDocument, docHeader, docFooter, money, bahtText, esc, getOrgInfo } from './print.js'
 import { carOf } from './carLabel.js'
 import { formatDate } from './format.js'
@@ -33,7 +34,7 @@ export function printBooking(b) {
     '<table class="kv"><tbody>' +
       kv('ชื่อ-นามสกุล', b.custName) +
       kv('เลขบัตรประชาชน', b.nid) +
-      kv('โทรศัพท์', b.phone) +
+      kv('โทรศัพท์', prettyPhone(b.phone)) +
       kv('ที่อยู่', [b.address, b.province].filter(Boolean).join(' ')) +
       kv('แหล่งที่มา', b.source) +
     '</tbody></table>' +
@@ -104,7 +105,7 @@ export function printCancellation(b, info = {}) {
     '<table class="kv"><tbody>' +
       kv('ชื่อ-นามสกุล', b.custName) +
       kv('เลขบัตรประชาชน', b.nid) +
-      kv('โทรศัพท์', b.phone) +
+      kv('โทรศัพท์', prettyPhone(b.phone)) +
     '</tbody></table>' +
 
     sec('🚗 รถที่ถอนจอง') +
@@ -171,7 +172,7 @@ export function printAccessoryOrder(b) {
     docHeader('ใบสั่งแต่งรถยนต์', b.bookingNo, '') +
     sec('ข้อมูลลูกค้าและรถ') +
     '<table class="kv"><tbody>' +
-      kv('ชื่อลูกค้า', b.custName) + kv('โทรศัพท์', b.phone) +
+      kv('ชื่อลูกค้า', b.custName) + kv('โทรศัพท์', prettyPhone(b.phone)) +
       kv('รุ่นรถ / สี', carName(b) + (b.colorOut ? ' · ' + b.colorOut : '')) +
       kv('เลขตัวถัง (VIN)', b.vin) + kv('วันนัดส่งมอบ', formatDate(b.deliveryDate)) +
     '</tbody></table>' +
@@ -193,7 +194,7 @@ export function printSaleContract(b) {
   const html = '<div class="doc">' +
     docHeader('สัญญาจะซื้อจะขายรถยนต์', b.bookingNo, '') +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0">สัญญานี้ทำขึ้นระหว่าง <b>' + esc(org.name) + '</b> ซึ่งต่อไปเรียกว่า "ผู้จะขาย" กับ <b>' + blank(b.custName, 60) + '</b> ' +
-      'เลขบัตรประชาชน ' + blank(b.nid, 45) + ' ที่อยู่ ' + blank([b.address, b.province].filter(Boolean).join(' '), 90) + ' โทร ' + blank(b.phone, 30) + ' ซึ่งต่อไปเรียกว่า "ผู้จะซื้อ" ทั้งสองฝ่ายตกลงกันดังนี้</p>' +
+      'เลขบัตรประชาชน ' + blank(b.nid, 45) + ' ที่อยู่ ' + blank([b.address, b.province].filter(Boolean).join(' '), 90) + ' โทร ' + blank(prettyPhone(b.phone), 30) + ' ซึ่งต่อไปเรียกว่า "ผู้จะซื้อ" ทั้งสองฝ่ายตกลงกันดังนี้</p>' +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 1.</b> ผู้จะขายตกลงจะขายและผู้จะซื้อตกลงจะซื้อรถยนต์ ' + blank(carName(b), 60) + ' สี ' + blank(b.colorOut, 25) + ' เลขตัวถัง ' + blank(b.vin, 50) + ' เลขมอเตอร์ ' + blank(b.motorNo || b.engineNo, 40) + '</p>' +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 2.</b> ราคารถ ' + blank(b.price ? money(b.price) : '', 30) + ' บาท (' + esc(b.price ? bahtText(b.price) : '...........................................') + ') ผู้จะซื้อได้ชำระเงินจอง ' + blank(b.bookingDeposit ? money(b.bookingDeposit) : '', 25) + ' บาท และจะชำระเงินดาวน์ ' + blank(b.down ? money(b.down) : '', 25) + ' บาท ' +
       (isCash ? 'ส่วนที่เหลือชำระเป็นเงินสดในวันรับรถ' : 'ส่วนที่เหลือชำระผ่านสถาบันการเงิน ' + blank(b.financeCo, 30) + ' ยอดจัด ' + blank(b.financeAmount ? money(b.financeAmount) : '', 25) + ' บาท ' + blank(b.installments, 10) + ' งวด') + '</p>' +
@@ -215,7 +216,7 @@ export function printRegistrationRequest(b) {
     sec('ผู้ขอจดทะเบียน (เจ้าของรถ)') +
     '<table class="kv"><tbody>' +
       kv('ชื่อ-นามสกุล', b.custName) + kv('เลขบัตรประชาชน', b.nid) +
-      kv('ที่อยู่ตามบัตร', [b.address, b.province].filter(Boolean).join(' ')) + kv('โทรศัพท์', b.phone) +
+      kv('ที่อยู่ตามบัตร', [b.address, b.province].filter(Boolean).join(' ')) + kv('โทรศัพท์', prettyPhone(b.phone)) +
       kv('ผู้ครอบครอง (ไฟแนนซ์)', b.financeCo && b.financeCo !== 'ซื้อสด' ? b.financeCo : '') +
     '</tbody></table>' +
     sec('รายละเอียดรถ') +
