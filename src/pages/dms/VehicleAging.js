@@ -1,3 +1,4 @@
+import { colorLabel } from '../../utils/carLabel.js'
 /**
  * Vehicle Aging Report — รถค้างสต็อก แจ้งเตือนเร่งขาย
  * Route: /dms/aging
@@ -115,7 +116,7 @@ export default async function VehicleAgingPage(container) {
             ${rows.map(r => `
               <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                 <td style="padding:9px 12px;font-family:monospace">${escHtml(r.vin)}</td>
-                <td>${escHtml(r.model)}<div style="font-size:0.7rem;color:var(--text-muted)">สี${escHtml(r.color)}</div></td>
+                <td>${escHtml(r.model)}${colorLabel(r.color) ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(colorLabel(r.color))}</div>` : ''}</td>
                 <td style="text-align:right">${formatCurrency(r.cost)}</td>
                 <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days} วัน</td>
                 <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>

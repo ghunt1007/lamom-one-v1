@@ -104,7 +104,7 @@ export default async function StockAuditPage(container) {
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <div>
                     <div style="font-weight:700;font-size:0.83rem">${escHtml(s.model)}</div>
-                    <div style="font-size:0.68rem;color:var(--text-muted)">VIN ${escHtml(s.vin)} · ระบบ: 📍 ${escHtml(s.systemLoc)}</div>
+                    <div style="font-size:0.68rem;color:var(--text-muted)">${s.vin ? `VIN ${escHtml(s.vin)} · ` : ''}ระบบ: 📍 ${escHtml(s.systemLoc)}</div>
                     ${s.checked ? `<div style="font-size:0.7rem;color:var(--${notFound?'danger':mismatch?'warning':'success'})">
                       ${notFound ? '🚨 ไม่พบรถ!' : mismatch ? `⚠️ พบที่ "${s.foundLoc}" (ระบบว่า ${escHtml(s.systemLoc)}) — อัปเดตระบบแล้ว` : '✅ พบตรงตำแหน่ง'}
                     </div>` : ''}

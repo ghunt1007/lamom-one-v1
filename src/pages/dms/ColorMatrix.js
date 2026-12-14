@@ -13,7 +13,7 @@ import { orderNeeds, matchReadyCars } from '../../utils/orderNeeds.js'
 import { orderForecast, forecastOrderLines, forecastOrderMessage, FORECAST_LEAD_DAYS } from '../../utils/orderForecast.js'
 import { copyText } from '../../utils/copyText.js'
 import { todayBangkok, dmy } from '../../utils/format.js'
-import { carLabel } from '../../utils/carLabel.js'
+import { carLabel, colorLabel } from '../../utils/carLabel.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
 
@@ -82,7 +82,7 @@ export default async function ColorMatrixPage(container) {
     const cover = m => m.coverDays == null ? (m.spare ? `มีว่าง ${m.spare}` : '—') : !m.spare ? 'หมดแล้ว' : m.coverDays >= 365 ? 'เกิน 1 ปี' : `~${m.coverDays} วัน`
     const colorLine = c => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0 6px 28px;font-size:0.72rem;flex-wrap:wrap;border-top:1px dashed var(--border)">
         <div style="width:14px;height:14px;border-radius:50%;background:${colorDot(c.color)};border:1px solid var(--border);flex-shrink:0"></div>
-        <div style="flex:1;min-width:120px;font-weight:700">สี${escHtml(c.color)}</div>
+        <div style="flex:1;min-width:120px;font-weight:700">${escHtml(colorLabel(c.color) || 'ไม่ระบุสี')}</div>
         <div style="color:var(--text-muted)">จอง 90 วัน ${c.sold} · รอ ${c.wait} · มี ${c.have}${c.expected ? ` · คาด +${c.expected}` : ''}</div>
         <div style="font-weight:800;min-width:56px;text-align:right;color:${c.suggest ? 'var(--warning)' : 'var(--success)'}">${c.suggest ? 'สั่ง ' + c.suggest : '✓ พอ'}</div>
       </div>`
@@ -171,7 +171,7 @@ export default async function ColorMatrixPage(container) {
         <div style="width:18px;height:18px;border-radius:50%;background:${colorDot(v.color || '')};border:2px solid var(--border);flex-shrink:0"></div>
         <div style="flex:1;min-width:150px">
           <div style="font-weight:700;font-size:0.82rem;overflow-wrap:anywhere">${escHtml(String(b.custName || '').trim() || 'ลูกค้า')}${b.salesName ? ` <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">· ${escHtml(b.salesName)}</span>` : ''}</div>
-          <div style="font-size:0.68rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(carLabel(v.brand, v.model))} สี${escHtml(v.color || '-')}${v.vin ? ` · ตัวถัง ${escHtml(v.vin)}` : ''}${b.bookingDate ? ` · จอง ${escHtml(dmy(b.bookingDate))}` : ''}</div>
+          <div style="font-size:0.68rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml([carLabel(v.brand, v.model), colorLabel(v.color)].filter(Boolean).join(' '))}${v.vin ? ` · ตัวถัง ${escHtml(v.vin)}` : ''}${b.bookingDate ? ` · จอง ${escHtml(dmy(b.bookingDate))}` : ''}</div>
         </div>
         ${b.id ? `<button class="btn btn-xs btn-secondary cm-open-bk" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>` : ''}
       </div>`
@@ -194,7 +194,7 @@ export default async function ColorMatrixPage(container) {
     const line = r => `<div class="cm-need" style="display:flex;align-items:center;gap:8px;padding:10px 4px;border-top:1px solid var(--border);flex-wrap:wrap">
         <div style="width:20px;height:20px;border-radius:50%;background:${colorDot(r.color)};border:2px solid var(--border);flex-shrink:0"></div>
         <div style="flex:1;min-width:140px">
-          <div style="font-weight:700;font-size:0.82rem">${escHtml(r.car)} · สี${escHtml(r.color)}</div>
+          <div style="font-weight:700;font-size:0.82rem">${escHtml([r.car, colorLabel(r.color)].filter(Boolean).join(' · '))}</div>
           <div style="font-size:0.66rem;color:var(--text-muted);overflow-wrap:anywhere">รอ: ${r.waitNames.map(escHtml).join(', ')}${r.wait > r.waitNames.length ? ` และอีก ${r.wait - r.waitNames.length} คน` : ''}${r.draft ? ` · ร่างใบสั่ง ${r.draft} คัน` : ''}</div>
         </div>
         <div style="display:flex;gap:2px;font-size:0.8rem">

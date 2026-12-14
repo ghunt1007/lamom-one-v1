@@ -16,3 +16,9 @@ export function carLabel(brand, model, variant) {
 
 // ใช้กับเรคคอร์ดที่มี brand/model/variant (ใบจอง รถในสต็อก งานซ่อม ฯลฯ)
 export const carOf = (r, withVariant = false) => r ? carLabel(r.brand, r.model, withVariant ? r.variant : '') : ''
+
+// (v1.0.2394) "สีขาว" จากค่าสี — ไม่มีสีคืน '' (เดิมขึ้น "สี" ลอยๆ) และไม่ซ้ำ "สีสีขาว" ถ้าข้อมูลเขียน "สี" มาแล้ว
+export function colorLabel(c) {
+  const s = String(c ?? '').trim().replace(/^สี\s*/, '')
+  return s && s !== '-' ? 'สี' + s : ''
+}
