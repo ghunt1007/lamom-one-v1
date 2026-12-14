@@ -227,8 +227,8 @@ html[data-device="mobile"] .bottom-nav {
   left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   height: 64px; padding-bottom: 0; border-radius: 22px;
   border: 1px solid color-mix(in srgb, var(--primary) 28%, var(--border));
-  background: var(--surface);
-  -webkit-backdrop-filter: saturate(170%) blur(22px); backdrop-filter: saturate(170%) blur(22px);
+  background: var(--surface); z-index: 150;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: 0 14px 34px -10px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03) inset, 0 -6px 26px -18px var(--primary-glow);
 }
 html[data-device="mobile"][data-mode="light"] .bottom-nav { background: #fff; box-shadow: 0 12px 30px -12px rgba(15,23,42,.35); }
