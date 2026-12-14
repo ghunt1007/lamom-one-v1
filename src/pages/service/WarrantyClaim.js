@@ -94,7 +94,7 @@ export default async function WarrantyClaimPage(container) {
           ${list.map(c => {
             const cs = WC_STATUS[c.status]
             const next = NEXT[c.status]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(c.plate)} — ${escHtml(c.model)} <span style="font-size:0.68rem;color:var(--text-muted)">VIN ${escHtml(c.vin)}</span></div>
@@ -102,12 +102,12 @@ export default async function WarrantyClaimPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">อะไหล่: ${escHtml(c.parts)} · แรง ${c.laborHrs} ชม. · 🛡 ${escHtml(c.warrantyType)} · ส่ง ${timeAgo(c.submitted)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${cs?.color}" style="font-size:0.62rem">${cs?.icon} ${cs?.label}</span>
+                  <span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.62rem">${cs?.icon ?? ''} ${cs?.label ?? '-'}</span>
                   <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(claimValue(c))}</div>
                 </div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color} next-btn" data-id="${c.id}">${WC_STATUS[next]?.icon} → ${WC_STATUS[next]?.label}</button>` : ''}
+                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${WC_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${c.status === 'submitted' ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">❌ ค่ายปฏิเสธ</button>` : ''}
                 <button class="btn btn-xs btn-secondary wc-print-btn" data-id="${c.id}" title="พิมพ์ใบสรุปเคลม">🖨 พิมพ์</button>
               </div>
@@ -124,7 +124,7 @@ export default async function WarrantyClaimPage(container) {
       const status = NEXT[c.status]
       try {
         await updateDocData('warranty_claims', c.id, { status, ...(status === 'reimbursed' ? { reimbursedAt: todayBangkok() } : {}) })
-        showToast(`${WC_STATUS[status]?.icon} ${WC_STATUS[status]?.label}`, 'success')
+        showToast(`${WC_STATUS[status]?.icon ?? ''} ${WC_STATUS[status]?.label ?? '-'}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))

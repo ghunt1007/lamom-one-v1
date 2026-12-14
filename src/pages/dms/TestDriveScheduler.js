@@ -128,13 +128,13 @@ export default async function TestDriveSchedulerPage(container) {
             return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);min-height:52px;align-items:center">
               <div style="min-width:50px;font-size:0.82rem;font-weight:700;color:var(--text-muted)">${slot}</div>
               ${booking ? `
-                <div style="flex:1;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${st?.color});cursor:pointer" class="td-slot-item" data-id="${escHtml(booking.id)}">
+                <div style="flex:1;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--${st?.color ?? 'secondary'});cursor:pointer" class="td-slot-item" data-id="${escHtml(booking.id)}">
                   <div style="display:flex;justify-content:space-between">
                     <div>
                       <div style="font-weight:700;font-size:0.85rem">${escHtml(booking.customerName)}</div>
                       <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(booking.model)} · ${escHtml(booking.staff)}</div>
                     </div>
-                    <span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span>
+                    <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                   </div>
                 </div>
               ` : `<div style="flex:1;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm);border:1px dashed var(--border);color:var(--text-muted);font-size:0.78rem;cursor:pointer" class="empty-slot" data-time="${slot}">+ ว่าง — คลิกเพื่อจอง</div>`}
@@ -169,7 +169,7 @@ export default async function TestDriveSchedulerPage(container) {
                   <td style="padding:8px 14px;text-align:center;font-size:0.8rem">🚗 ${escHtml(b.model)}</td>
                   <td style="padding:8px 14px;text-align:center;font-size:0.78rem">${formatDate(b.date)}<br>${escHtml(b.time)}</td>
                   <td style="padding:8px 14px;text-align:center;font-size:0.78rem">${escHtml(b.staff)}</td>
-                  <td style="padding:8px 14px;text-align:center"><span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span></td>
+                  <td style="padding:8px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                   <td style="padding:8px 14px;text-align:center">${rs ? `<span class="badge badge-${rs.color}" style="font-size:0.62rem">${rs.label}</span>` : '-'}</td>
                   <td style="padding:8px 14px;text-align:center">
                     <div style="display:flex;gap:4px;justify-content:center">
@@ -221,7 +221,7 @@ export default async function TestDriveSchedulerPage(container) {
       title: '🚗 ' + escHtml(b.id) + ' — ' + escHtml(b.customerName),
       size: 'sm',
       body: `
-        <div style="margin-bottom:10px"><span class="badge badge-${st?.color}">${st?.label}</span></div>
+        <div style="margin-bottom:10px"><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></div>
         ${row('รุ่นรถ', escHtml(b.model))}
         ${row('วันที่', formatDate(b.date))}
         ${row('เวลา', escHtml(b.time))}

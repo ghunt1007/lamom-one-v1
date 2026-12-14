@@ -116,13 +116,13 @@ export default async function VehicleReceivingPage(container) {
     const isOverdue = v.status === 'transit' && v.eta && v.eta < today
     const checkCount = Object.values(v.checklist).filter(Boolean).length
     const checkTotal = Object.keys(v.checklist).length
-    return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+    return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
       <div style="display:flex;justify-content:space-between;margin-bottom:8px">
         <div>
           <div style="font-weight:700;font-size:0.9rem">${escHtml(carOf(v))}</div>
           <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(v.variant)} · ${escHtml(v.color)} · ${v.year}</div>
         </div>
-        <span class="badge badge-${st?.color}">${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
       </div>
       <div style="font-family:monospace;font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(v.vin)}</div>
       <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:8px">
@@ -214,7 +214,7 @@ export default async function VehicleReceivingPage(container) {
             ${row('ต้นทุน', `<strong style="color:var(--success)">${formatCurrency(v.cost)}</strong>`)}${row('ซัพพลายเออร์', escHtml(v.supplier))}${row('ETA', v.eta ? formatDate(v.eta) : '-')}${row('ถึงวันที่', v.arrivedDate ? formatDate(v.arrivedDate) : '-')}${row('รับเข้า', v.stockedDate ? formatDate(v.stockedDate) : '-')}
           </div>
         </div>
-        <div style="margin-top:12px">${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}</div>
+        <div style="margin-top:12px">${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}</div>
         <div style="margin-top:12px;font-size:0.78rem;font-weight:700;margin-bottom:8px">✅ เช็กลิสต์ PDI</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
           ${Object.entries(v.checklist).map(([k,val]) => `<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.8rem">

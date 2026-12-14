@@ -83,7 +83,7 @@ export default async function ServiceReminderPage(container) {
           ${list.map(r => {
             const rt = REMINDER_TYPES[r.type]
             const isOverdue = r.dueDate < addDays(0) && !r.booked
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${rt?.color})${isOverdue?';background:var(--danger)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${rt?.color ?? 'secondary'})${isOverdue?';background:var(--danger)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem;overflow-wrap:anywhere">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone, r.customer)}</span></div>
@@ -92,7 +92,7 @@ export default async function ServiceReminderPage(container) {
                   ${r.contacted && !r.booked && String(r.lastContactAt || '').includes('T') ? `<div style="font-size:0.68rem;color:var(--text-muted)">📞 ติดต่อล่าสุด ${formatDateTime(r.lastContactAt)}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${rt?.color}" style="font-size:0.6rem">${rt?.icon} ${rt?.label}</span>
+                  <span class="badge badge-${rt?.color ?? 'secondary'}" style="font-size:0.6rem">${rt?.icon ?? ''} ${rt?.label ?? '-'}</span>
                   ${r.booked ? '<span class="badge badge-success" style="font-size:0.6rem">📅 จองคิวแล้ว</span>'
                     : r.contacted ? `<span class="badge badge-warning" style="font-size:0.6rem">📞 ติดต่อแล้ว${Number(r.contactCount) > 1 ? ` ${Number(r.contactCount)} ครั้ง` : ''}</span>`
                     : '<span class="badge badge-secondary" style="font-size:0.6rem">⏳ รอติดต่อ</span>'}

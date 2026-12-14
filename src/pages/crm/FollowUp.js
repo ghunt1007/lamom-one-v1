@@ -305,7 +305,7 @@ export default async function FollowUpPage(container) {
       size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">
-          <strong>${FOLLOWUP_TYPES[f.type]?.icon} ${f.purpose}</strong><br>
+          <strong>${FOLLOWUP_TYPES[f.type]?.icon ?? ''} ${f.purpose}</strong><br>
           <span style="color:var(--text-muted)">${escHtml(f.note)}</span>
         </div>
         <div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="fu-result" rows="3" placeholder="บันทึกผลการติดต่อ เช่น ลูกค้าพอใจ รับทราบ นัดหมายครั้งถัดไป..."></textarea></div>

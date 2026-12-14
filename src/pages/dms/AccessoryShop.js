@@ -77,7 +77,7 @@ export default async function AccessoryShopPage(container) {
             const marginPct = a.price ? Math.round((a.price - a.cost) / a.price * 100) : 0
             return `<div class="card" style="padding:14px;display:flex;flex-direction:column">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
-                <span class="badge badge-${ac?.color}" style="font-size:0.6rem">${ac?.icon} ${ac?.label}</span>
+                <span class="badge badge-${ac?.color ?? 'secondary'}" style="font-size:0.6rem">${ac?.icon ?? ''} ${ac?.label ?? '-'}</span>
                 <div style="display:flex;gap:4px">
                   ${a.popular ? '<span class="badge badge-danger" style="font-size:0.58rem">🔥 ขายดี</span>' : ''}
                   <button class="btn btn-ghost btn-xs edit-acc-btn" data-id="${a.id}" title="แก้ไข">✏️</button>

@@ -95,15 +95,15 @@ export default async function IncidentReportPage(container) {
             const sv = SEVERITY[i.severity]
             const st = INC_STATUS[i.status]
             const ic = INC_CATS[i.cat]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${sv?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${sv?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.87rem">${sv?.icon} ${escHtml(i.title)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${ic?.icon} ${ic?.label} · รายงานโดย ${escHtml(i.reporter)} · ${timeAgo(i.date)}</div>
+                  <div style="font-weight:700;font-size:0.87rem">${sv?.icon ?? ''} ${escHtml(i.title)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${ic?.icon ?? ''} ${ic?.label ?? '-'} · รายงานโดย ${escHtml(i.reporter)} · ${timeAgo(i.date)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${sv?.color}" style="font-size:0.6rem">${sv?.label}</span>
-                  <span class="badge badge-${st?.color}" style="font-size:0.6rem">${st?.icon} ${st?.label}</span>
+                  <span class="badge badge-${sv?.color ?? 'secondary'}" style="font-size:0.6rem">${sv?.label ?? '-'}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.6rem">${st?.icon ?? ''} ${st?.label ?? '-'}</span>
                 </div>
               </div>
               ${i.rootCause ? `<div style="font-size:0.73rem;margin-bottom:3px"><strong>สาเหตุ:</strong> <span style="color:var(--text-muted)">${escHtml(i.rootCause)}</span></div>` : ''}

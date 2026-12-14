@@ -160,7 +160,7 @@ export default async function SupplierManagementPage(container) {
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(s.name)}</div>
                   <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(s.taxId)}</div>
                 </td>
-                <td><span style="font-size:0.82rem">${cat?.icon} ${cat?.label}</span></td>
+                <td><span style="font-size:0.82rem">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span></td>
                 <td>
                   <div style="font-size:0.82rem">${escHtml(s.contact)}</div>
                   <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(s.phone, '', { icon: '' })}</div>
@@ -232,7 +232,7 @@ export default async function SupplierManagementPage(container) {
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <div>
                 <span style="font-weight:700;font-size:0.88rem">${escHtml(s.shortName)}</span>
-                <span style="font-size:0.78rem;color:var(--text-muted);margin-left:8px">${cat?.icon} ${cat?.label}</span>
+                <span style="font-size:0.78rem;color:var(--text-muted);margin-left:8px">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span>
               </div>
               <div style="display:flex;gap:16px;font-size:0.82rem">
                 <span style="color:var(--text-muted)">${s.totalPO} PO</span>
@@ -260,7 +260,7 @@ export default async function SupplierManagementPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">ข้อมูลบริษัท</div>
-            ${row2('หมวดหมู่', `${cat?.icon} ${cat?.label}`)}
+            ${row2('หมวดหมู่', `${cat?.icon ?? ''} ${cat?.label ?? '-'}`)}
             ${row2('ผู้ติดต่อ', escHtml(s.contact))}
             ${row2('โทร', callLink(s.phone, '', { icon: '' }))}
             ${row2('อีเมล', escHtml(s.email || '-'))}

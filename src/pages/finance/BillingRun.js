@@ -102,7 +102,7 @@ export default async function BillingRunPage(container) {
                   <td style="font-size:0.8rem">${formatDate(r.submittedDate || r.createdAt)}</td>
                   <td style="font-size:0.8rem">${formatDate(r.dueDate)}</td>
                   <td class="text-right" style="font-weight:700">${formatCurrency(r.totalAmount)}</td>
-                  <td><span class="badge badge-${st?.color}">${st?.icon} ${st?.label}</span></td>
+                  <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.icon ?? ''} ${st?.label ?? '-'}</span></td>
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary view-run-btn" data-id="${r.id}">ดู</button>

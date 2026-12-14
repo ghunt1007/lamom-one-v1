@@ -91,7 +91,7 @@ export default async function FinancialGoalsPage(container) {
             return `<div class="card" style="padding:16px;--tone:${barColor}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px">
                 <div>
-                  <div style="font-size:1.3rem">${cat?.icon}</div>
+                  <div style="font-size:1.3rem">${cat?.icon ?? ''}</div>
                   <div style="font-weight:700;font-size:0.87rem;margin-top:4px">${escHtml(g.title)}</div>
                   <div style="font-size:0.7rem;color:var(--text-muted)">${g.period}</div>
                 </div>

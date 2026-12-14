@@ -91,13 +91,13 @@ export default async function LineOaManagerPage(container) {
               const mt = MSG_TYPES[b.type]
               const openRate = b.sent > 0 ? Math.round(b.opened / b.sent * 100) : 0
               const ctr = b.opened > 0 ? Math.round(b.clicked / b.opened * 100) : 0
-              return `<div class="card" style="padding:13px 14px;--tone:var(--${mt?.color})">
+              return `<div class="card" style="padding:13px 14px;--tone:var(--${mt?.color ?? 'secondary'})">
                 <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                   <div>
                     <div style="font-weight:700;font-size:0.87rem">${escHtml(b.name)}</div>
                     <div style="font-size:0.7rem;color:var(--text-muted)">${b.status === 'scheduled' ? '⏰ กำหนดส่ง ' + formatDate(b.time) : 'ส่งแล้ว ' + timeAgo(b.time)}</div>
                   </div>
-                  <span class="badge badge-${mt?.color}" style="font-size:0.62rem">${mt?.icon} ${mt?.label}</span>
+                  <span class="badge badge-${mt?.color ?? 'secondary'}" style="font-size:0.62rem">${mt?.icon ?? ''} ${mt?.label ?? '-'}</span>
                 </div>
                 ${b.message ? `<div style="font-size:0.75rem;color:var(--text-muted);background:var(--surface-2);padding:6px 8px;border-radius:var(--radius-sm);margin-bottom:8px">${escHtml(b.message)}</div>` : ''}
                 ${b.status === 'sent' ? `

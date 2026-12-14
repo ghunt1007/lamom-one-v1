@@ -302,7 +302,7 @@ export default async function UserManagementPage(container) {
         try {
           const result = await createStaffAccount({ name, email, password, role, accessExpiresAt: computeExpiry(expiryDays), companyId, department, position })
           if (!result.ok) { showToast('❗ ' + result.error, 'error'); return false }
-          showToast(`✅ สร้าง ${name} (${ROLES[role]?.label}) แล้ว`, 'success')
+          showToast(`✅ สร้าง ${name} (${ROLES[role]?.label ?? '-'}) แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ'), 'error', 8000) }
       }
@@ -407,7 +407,7 @@ export default async function UserManagementPage(container) {
             const cmResult = await updateCompanyMemberships(uid, companyMemberships)
             if (!cmResult.ok) { showToast('❗ กำหนดสิทธิ์ระดับสำเร็จ แต่บันทึกบริษัท/แผนก/ตำแหน่งไม่สำเร็จ: ' + cmResult.error, 'error', 8000); await loadData(); return }
           }
-          showToast(isPendingUser ? `✅ กำหนดสิทธิ์ ${ROLES[role]?.label} ให้ ${newName} แล้ว` : `✅ บันทึกข้อมูลบัญชี ${newName} แล้ว`, 'success')
+          showToast(isPendingUser ? `✅ กำหนดสิทธิ์ ${ROLES[role]?.label ?? '-'} ให้ ${newName} แล้ว` : `✅ บันทึกข้อมูลบัญชี ${newName} แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ'), 'error', 8000) }
       }

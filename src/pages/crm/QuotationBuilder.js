@@ -242,7 +242,7 @@ export default async function QuotationBuilderPage(container) {
                 <div style="font-weight:600;font-size:0.9rem;overflow-wrap:anywhere">${escHtml(q.customerName)}${q.customerId ? ' <span style="font-size:0.7rem">🔗</span>' : ''}</div>
                 <div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(q.vehicleLabel)}${q.color ? ' · ' + escHtml(q.color) : ''}</div>
               </div>
-              <span class="badge badge-${st?.color}" style="flex-shrink:0">${st?.label}</span>
+              <span class="badge badge-${st?.color ?? 'secondary'}" style="flex-shrink:0">${st?.label ?? '-'}</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.8rem;margin:6px 0">
               <span class="qt-doc-price" style="font-weight:700;color:var(--success)">${formatCurrency(q.finalPrice)}</span>
@@ -276,7 +276,7 @@ export default async function QuotationBuilderPage(container) {
                   <td class="text-right" style="font-size:0.82rem">${formatCurrency(q.downPayment)}</td>
                   <td class="text-right" style="font-size:0.82rem">${formatCurrency(q.monthlyPayment)}</td>
                   <td style="font-size:0.82rem;color:${isExpired?'var(--danger)':'inherit'}">${formatDate(q.validUntil)}${quoteHint(q, isExpired)}</td>
-                  <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
+                  <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                   <td>
                     ${qtActions(q)}
                   </td>
@@ -384,7 +384,7 @@ export default async function QuotationBuilderPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ลูกค้า</div>
-            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName, { cid: q.customerId || '' }) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}${q.status === 'rejected' && q.rejectReason ? row('เหตุผล', escHtml(q.rejectReason + (q.rejectNote ? ' · ' + q.rejectNote : ''))) : ''}
+            ${row('ชื่อ', escHtml(q.customerName))}${row('โทร', callLink(q.phone, q.customerName, { cid: q.customerId || '' }) || '-')}${row('เซลส์', escHtml(q.salesperson))}${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}${q.status === 'rejected' && q.rejectReason ? row('เหตุผล', escHtml(q.rejectReason + (q.rejectNote ? ' · ' + q.rejectNote : ''))) : ''}
             ${q.customerId ? `<button class="btn btn-xs btn-secondary" id="qt-view-customer" style="margin-top:6px">👤 ดูข้อมูลลูกค้า</button>` : ''}
           </div>
           <div>
@@ -422,7 +422,7 @@ export default async function QuotationBuilderPage(container) {
           <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">📄 ใบเสนอราคาอื่นของลูกค้ารายนี้ (${related.length})</div>
           ${related.map(r => `<div class="qt-related-item" data-id="${r.id}" style="display:flex;justify-content:space-between;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:4px;font-size:0.78rem;cursor:pointer">
             <span>${escHtml(r.id)} — ${escHtml(r.vehicleLabel)}</span>
-            <span>${formatCurrency(r.finalPrice)} <span class="badge badge-${QT_STATUS[r.status]?.color}" style="font-size:0.65rem">${QT_STATUS[r.status]?.label}</span></span>
+            <span>${formatCurrency(r.finalPrice)} <span class="badge badge-${QT_STATUS[r.status]?.color ?? 'secondary'}" style="font-size:0.65rem">${QT_STATUS[r.status]?.label ?? '-'}</span></span>
           </div>`).join('')}
         </div>` : ''}
       </div>`

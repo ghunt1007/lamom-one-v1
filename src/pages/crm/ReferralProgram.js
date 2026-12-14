@@ -117,7 +117,7 @@ export default async function ReferralProgramPage(container) {
             <div style="display:flex;flex-direction:column;gap:8px">
               ${list.map(r => {
                 const st = REF_STATUS[r.status]
-                return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
+                return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
                   <div style="display:flex;justify-content:space-between;align-items:start">
                     <div style="flex:1">
                       <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">ผู้แนะนำ → ผู้ถูกแนะนำ</div>
@@ -125,7 +125,7 @@ export default async function ReferralProgramPage(container) {
                       <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.model)} · ${timeAgo(r.submitDate)}</div>
                     </div>
                     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-                      <span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span>
+                      <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                       ${r.reward > 0 ? `<div style="font-weight:700;color:var(--success)">${formatCurrency(r.reward)}</div>` : ''}
                     </div>
                   </div>

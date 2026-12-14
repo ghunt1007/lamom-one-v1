@@ -84,7 +84,7 @@ export default async function FleetQuotePage(container) {
             const fs = FLEET_STATUS[q.status]
             const total = calcTotal(q)
             const isExpiringSoon = q.expiry <= addDays(7)
-            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem">${esc(q.company)}</div>
@@ -92,7 +92,7 @@ export default async function FleetQuotePage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">📅 สร้าง ${formatDate(q.created)} · หมดอายุ ${formatDate(q.expiry)}${isExpiringSoon?' ⚠️':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${fs?.color}" style="font-size:0.63rem">${fs?.icon} ${fs?.label}</span>
+                  <span class="badge badge-${fs?.color ?? 'secondary'}" style="font-size:0.63rem">${fs?.icon ?? ''} ${fs?.label ?? '-'}</span>
                   <div style="font-weight:700;font-size:0.92rem;color:var(--success)">${formatCurrency(total)}</div>
                   <div style="font-size:0.67rem;color:var(--text-muted)">ส่วนลด ${q.discount}%</div>
                 </div>

@@ -114,7 +114,7 @@ export default async function MonthlyClosePage(container) {
                     <td style="padding:8px 14px;font-weight:500">${escHtml(i.name)}</td>
                     <td style="padding:8px 10px;color:var(--text-muted);font-size:0.73rem">${escHtml(i.responsible)}</td>
                     <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--${i.amount>=0?'success':'danger'})">${i.amount>=0?'+':''}${formatCurrency(i.amount)}</td>
-                    <td style="padding:8px 10px;text-align:center"><span class="badge badge-${sm?.color}" style="font-size:0.6rem">${sm?.icon} ${sm?.label}</span></td>
+                    <td style="padding:8px 10px;text-align:center"><span class="badge badge-${sm?.color ?? 'secondary'}" style="font-size:0.6rem">${sm?.icon ?? ''} ${sm?.label ?? '-'}</span></td>
                     <td style="padding:8px 14px;text-align:right;white-space:nowrap">
                       ${!isClosed && i.status !== 'done' ? `<button class="btn btn-xs btn-success mark-done-btn" data-id="${escHtml(i.id)}">✅ เสร็จ</button>` : ''}
                       ${!isClosed ? `<button class="btn btn-xs btn-ghost del-item-btn" data-id="${escHtml(i.id)}" title="ลบ">🗑️</button>` : ''}

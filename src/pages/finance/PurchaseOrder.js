@@ -90,11 +90,11 @@ export default async function PurchaseOrderPage(container) {
           ${list.map(o => {
             const st = PO_STATUS[o.status]
             const cat = PO_CATS[o.cat]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="flex:1">
                   <div style="display:flex;gap:8px;align-items:center">
-                    <span style="font-size:1.1rem">${cat?.icon}</span>
+                    <span style="font-size:1.1rem">${cat?.icon ?? ''}</span>
                     <div>
                       <div style="font-weight:600;font-size:0.87rem">${escHtml(o.title)}</div>
                       <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(o.id)} · ${escHtml(o.supplier)} · ${timeAgo(o.requestDate)}</div>
@@ -102,8 +102,8 @@ export default async function PurchaseOrderPage(container) {
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span style="font-weight:800;font-size:1rem;color:var(--${st?.color})">${formatCurrency(o.amount)}</span>
-                  <span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span>
+                  <span style="font-weight:800;font-size:1rem;color:var(--${st?.color ?? 'secondary'})">${formatCurrency(o.amount)}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                 </div>
               </div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">
@@ -180,8 +180,8 @@ export default async function PurchaseOrderPage(container) {
       size: 'sm',
       body: `
         <div style="display:flex;gap:6px;margin-bottom:12px">
-          <span class="badge badge-${st?.color}">${st?.label}</span>
-          <span class="badge badge-secondary">${cat?.icon} ${cat?.label}</span>
+          <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
+          <span class="badge badge-secondary">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span>
         </div>
         <div style="font-weight:700;margin-bottom:10px">${escHtml(o.title)}</div>
         ${row('ผู้จัดหา', escHtml(o.supplier))}

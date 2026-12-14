@@ -84,7 +84,7 @@ export default async function DebtCollectionPage(container) {
           ${list.map(d => {
             const ds = DEBT_STATUS[d.status]
             const daysOverdue = Math.floor((new Date() - new Date(d.dueDate)) / 86400000)
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ds?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ds?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(d.customer)}</div>
@@ -93,7 +93,7 @@ export default async function DebtCollectionPage(container) {
                   ${d.note ? `<div style="font-size:0.72rem;color:var(--warning);font-style:italic">📌 ${escHtml(d.note)}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ds?.color}" style="font-size:0.62rem">${ds?.icon} ${ds?.label}</span>
+                  <span class="badge badge-${ds?.color ?? 'secondary'}" style="font-size:0.62rem">${ds?.icon ?? ''} ${ds?.label ?? '-'}</span>
                   <div style="font-size:0.92rem;font-weight:700;color:var(--${d.status==='paid'?'success':'danger'})">${formatCurrency(d.amount)}</div>
                 </div>
               </div>

@@ -68,14 +68,14 @@ export default async function ChallengesPage(container) {
             const isDone = c.status === 'completed'
             const daysLeft = Math.ceil((new Date(c.endDate) - new Date()) / 86400000)
             const sorted = [...(c.participants||[])].sort((a, b) => b.progress - a.progress)
-            return `<div class="card" style="padding:14px;--tone:var(--${ct?.color})${isDone?';opacity:0.7':''}">
+            return `<div class="card" style="padding:14px;--tone:var(--${ct?.color ?? 'secondary'})${isDone?';opacity:0.7':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem">${esc(c.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🎁 ${esc(c.reward)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ct?.color}" style="font-size:0.62rem">${ct?.icon} ${ct?.label}</span>
+                  <span class="badge badge-${ct?.color ?? 'secondary'}" style="font-size:0.62rem">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>
                   ${isDone
                     ? `<span class="badge badge-success" style="font-size:0.6rem">✅ จบแล้ว</span>`
                     : `<span style="font-size:0.72rem;color:var(--${daysLeft<=3?'danger':'text-muted'})">⏰ เหลือ ${daysLeft} วัน</span>`

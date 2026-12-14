@@ -192,15 +192,15 @@ export default async function FinanceTrackerPage(container) {
     const st = APP_STATUS[a.status]
     const steps = ['preparing','submitted','reviewing','conditional','approved']
     const currentStep = Math.max(steps.indexOf(a.status), 0)
-    return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+    return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
       <div style="display:flex;align-items:flex-start;gap:12px">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
             <span style="font-weight:700;font-size:0.9rem">${escHtml(a.customerName)}</span>
-            <span class="badge badge-${st?.color}">${st?.label}</span>
+            <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
             ${a.conditions ? `<span class="badge badge-warning" style="font-size:0.65rem">มีเงื่อนไข</span>` : ''}
           </div>
-          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">${escHtml(a.vehicleModel)} · ${escHtml(a.bank)} · ${a.term} เดือน</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">${escHtml([a.vehicleModel, a.bank, a.term ? a.term + ' เดือน' : ''].filter(Boolean).join(' · '))}</div>
           <!-- Progress steps -->
           <div style="display:flex;align-items:center;gap:0;margin-bottom:8px">
             ${steps.map((s, i) => {
@@ -243,7 +243,7 @@ export default async function FinanceTrackerPage(container) {
           </div>
         </div>
         <div style="margin-top:14px">
-          ${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+          ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           ${row('ยื่นวันที่', a.submittedDate ? formatDate(a.submittedDate) : 'ยังไม่ยื่น')}
           ${a.approvedDate ? row('อนุมัติวันที่', formatDate(a.approvedDate)) : ''}
           ${row('เซลส์', escHtml(a.salesperson))}
@@ -281,9 +281,9 @@ export default async function FinanceTrackerPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         try {
           // (v1.0.1006) ถึงเซลส์เจ้าของเคสจริง
-          await notifyTeam({ type: 'finance', title: newStatus === 'approved' ? 'ไฟแนนซ์อนุมัติแล้ว' : `สถานะไฟแนนซ์: ${APP_STATUS[newStatus]?.label}`, body: `${a.customerName} — ${a.vehicleModel} (${a.bank})`, link: '/finance/tracker', uids: [a.createdByUid], names: [a.salesperson] })
+          await notifyTeam({ type: 'finance', title: newStatus === 'approved' ? 'ไฟแนนซ์อนุมัติแล้ว' : `สถานะไฟแนนซ์: ${APP_STATUS[newStatus]?.label ?? '-'}`, body: `${a.customerName} — ${a.vehicleModel} (${a.bank})`, link: '/finance/tracker', uids: [a.createdByUid], names: [a.salesperson] })
         } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
-        showToast(`✅ อัพเดทสถานะ ${a.id} เป็น "${APP_STATUS[newStatus]?.label}" แล้ว`, 'success')
+        showToast(`✅ อัพเดทสถานะ ${a.id} เป็น "${APP_STATUS[newStatus]?.label ?? '-'}" แล้ว`, 'success')
         await loadData()
       }
     })

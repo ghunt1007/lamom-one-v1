@@ -67,14 +67,14 @@ export default async function TeamMeetingPage(container) {
             const mt = MEETING_TYPES[m.type]
             const actions = m.actions || []
             const openCount = actions.filter(a => !a.done).length
-            return `<div class="card" style="padding:14px;--tone:var(--${mt?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${mt?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
-                  <div style="font-weight:700;font-size:0.9rem">${mt?.icon} ${escHtml(m.title)}</div>
+                  <div style="font-weight:700;font-size:0.9rem">${mt?.icon ?? ''} ${escHtml(m.title)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(m.date)} ${escHtml(m.time)} · 👥 ${escHtml(m.attendees)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${mt?.color}" style="font-size:0.6rem">${mt?.label}</span>
+                  <span class="badge badge-${mt?.color ?? 'secondary'}" style="font-size:0.6rem">${mt?.label ?? '-'}</span>
                   ${m.done ? '<span class="badge badge-success" style="font-size:0.6rem">✅ จบแล้ว</span>' : ''}
                 </div>
               </div>

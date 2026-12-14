@@ -141,7 +141,7 @@ export default async function LeadGenerationPage(container) {
                   <div style="font-weight:600;font-size:0.85rem">${esc(c.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${formatDate(c.startDate)} — ${formatDate(c.endDate)}</div>
                 </td>
-                <td><span class="badge badge-${ch?.color}">${ch?.icon} ${ch?.label}</span></td>
+                <td><span class="badge badge-${ch?.color ?? 'secondary'}">${ch?.icon ?? ''} ${ch?.label ?? '-'}</span></td>
                 <td>
                   <div style="font-size:0.78rem">${formatCurrency(c.spent)} / ${formatCurrency(c.budget)}</div>
                   <div style="background:var(--surface-2);border-radius:3px;height:4px;margin-top:3px">
@@ -153,7 +153,7 @@ export default async function LeadGenerationPage(container) {
                 <td class="text-right" style="color:var(--success);font-weight:700">${c.closed}</td>
                 <td class="text-right" style="font-size:0.82rem">${formatCurrency(c.cpl)}</td>
                 <td class="text-right" style="font-size:0.82rem">${formatCurrency(c.cpa)}</td>
-                <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
+                <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                 <td><button class="btn btn-xs btn-secondary open-camp-btn" data-id="${c.id}">ดู</button></td>
               </tr>`
             }).join('')}
@@ -232,8 +232,8 @@ export default async function LeadGenerationPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
-            ${row('ช่องทาง', `<span class="badge badge-${ch?.color}">${ch?.icon} ${ch?.label}</span>`)}
-            ${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+            ${row('ช่องทาง', `<span class="badge badge-${ch?.color ?? 'secondary'}">${ch?.icon ?? ''} ${ch?.label ?? '-'}</span>`)}
+            ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
             ${row('เริ่ม', formatDate(c.startDate))}${row('สิ้นสุด', formatDate(c.endDate))}
             ${row('รุ่นเป้าหมาย', esc(c.targetModel))}
           </div>

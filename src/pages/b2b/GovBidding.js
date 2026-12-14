@@ -79,7 +79,7 @@ export default async function GovBiddingPage(container) {
             const docsDone = b.docs.filter(Boolean).length
             const daysLeft = Math.ceil((new Date(b.deadline) - new Date()) / 86400000)
             const isUrgent = ['watching','preparing'].includes(b.status) && daysLeft <= 14
-            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(b.project)}</div>
@@ -89,7 +89,7 @@ export default async function GovBiddingPage(container) {
                   <div style="font-size:0.72rem;color:var(--${isUrgent?'danger':'text-muted'})">⏰ ปิดรับ ${formatDate(b.deadline)}${isUrgent ? ` (เหลือ ${daysLeft} วัน!)` : ''}</div>
                   ${b.note ? `<div style="font-size:0.72rem;color:var(--warning);font-style:italic">📌 ${escHtml(b.note)}</div>` : ''}
                 </div>
-                <span class="badge badge-${bs?.color}" style="font-size:0.63rem;white-space:nowrap">${bs?.icon} ${bs?.label}</span>
+                <span class="badge badge-${bs?.color ?? 'secondary'}" style="font-size:0.63rem;white-space:nowrap">${bs?.icon ?? ''} ${bs?.label ?? '-'}</span>
               </div>
               ${['preparing','watching'].includes(b.status) ? `
                 <div style="margin-bottom:8px">

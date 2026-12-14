@@ -99,7 +99,7 @@ export default async function IntegrationSettingsPage(container) {
                   <div style="font-size:1.5rem">${escHtml(int.icon)}</div>
                   <div>
                     <div style="font-weight:700;font-size:0.88rem">${escHtml(int.name)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${cat?.icon} ${cat?.label}</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${cat?.icon ?? ''} ${cat?.label ?? '-'}</div>
                   </div>
                 </div>
                 <span class="badge badge-${int.status==='connected'?'success':int.status==='error'?'danger':'secondary'}" style="font-size:0.65rem">

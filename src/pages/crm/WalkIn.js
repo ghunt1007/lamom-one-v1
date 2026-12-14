@@ -128,7 +128,7 @@ export default async function WalkInPage(container) {
           ${list.map(w => {
             const il = INTEREST_LEVEL[w.interest]
             const vo = VISIT_OUTCOMES[w.outcome]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${il?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${il?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(w.name)}</div>
@@ -136,8 +136,8 @@ export default async function WalkInPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 สนใจ: ${escHtml(w.interestedIn)}${w.customerId ? ' · 👤 อยู่ในรายชื่อลูกค้าแล้ว' : ''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${il?.color}" style="font-size:0.62rem">${il?.icon} ${il?.label}</span>
-                  <span class="badge badge-${vo?.color}" style="font-size:0.6rem">${vo?.label}</span>
+                  <span class="badge badge-${il?.color ?? 'secondary'}" style="font-size:0.62rem">${il?.icon ?? ''} ${il?.label ?? '-'}</span>
+                  <span class="badge badge-${vo?.color ?? 'secondary'}" style="font-size:0.6rem">${vo?.label ?? '-'}</span>
                 </div>
               </div>
               ${w.notes ? `<div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(w.notes)}</div>` : ''}

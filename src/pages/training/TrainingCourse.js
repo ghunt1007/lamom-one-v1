@@ -84,10 +84,10 @@ export default async function TrainingCoursePage(container) {
             const enrolled = c.enrolled || []
             const passCount = enrolled.filter(e => e.status === 'completed').length
             const isUpcoming = c.startDate >= addDays(0)
-            return `<div class="card" style="padding:14px;border-top:3px solid var(--${ct?.color})">
+            return `<div class="card" style="padding:14px;border-top:3px solid var(--${ct?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
-                <div style="font-size:1.2rem">${ct?.icon}</div>
-                <span class="badge badge-${ct?.color}">${ct?.label}</span>
+                <div style="font-size:1.2rem">${ct?.icon ?? ''}</div>
+                <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.label ?? '-'}</span>
               </div>
               <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">${escHtml(c.title)}</div>
               <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${c.description||''}</div>
@@ -102,7 +102,7 @@ export default async function TrainingCoursePage(container) {
                 <span style="color:var(--success)">ผ่าน ${passCount} คน</span>
               </div>
               <div style="background:var(--surface-2);border-radius:3px;height:5px;margin-bottom:10px">
-                <div style="width:${Math.round(enrolled.length/c.maxEnroll*100)}%;background:var(--${ct?.color});height:5px;border-radius:3px"></div>
+                <div style="width:${Math.round(enrolled.length/c.maxEnroll*100)}%;background:var(--${ct?.color ?? 'secondary'});height:5px;border-radius:3px"></div>
               </div>
               <div style="display:flex;gap:6px;margin-bottom:6px">
                 <button class="btn btn-xs btn-secondary view-course-btn" data-id="${c.id}" style="flex:1">ดูรายละเอียด</button>
@@ -152,7 +152,7 @@ export default async function TrainingCoursePage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
           <div>
-            ${row('ประเภท', `<span class="badge badge-${ct?.color}">${ct?.icon} ${ct?.label}</span>`)}
+            ${row('ประเภท', `<span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>`)}
             ${row('วิทยากร', c.instructor)}${row('รูปแบบ', c.format)}
             ${row('ระยะเวลา', c.duration)}${row('วันที่', formatDate(c.startDate))}
             ${row('คะแนนผ่าน', c.passScore + '%')}
@@ -165,7 +165,7 @@ export default async function TrainingCoursePage(container) {
                 <span>${e.name} <span style="color:var(--text-muted);font-size:0.7rem">${e.dept}</span></span>
                 <div style="display:flex;gap:6px;align-items:center">
                   ${e.score !== null ? `<span style="font-weight:700;color:var(--${e.score>=c.passScore?'success':'danger'})">${e.score}</span>` : ''}
-                  <span class="badge badge-${es?.color}" style="font-size:0.62rem">${es?.label}</span>
+                  <span class="badge badge-${es?.color ?? 'secondary'}" style="font-size:0.62rem">${es?.label ?? '-'}</span>
                 </div>
               </div>`
             }).join('')}

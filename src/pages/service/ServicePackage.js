@@ -74,15 +74,15 @@ export default async function ServicePackagePage(container) {
           ${list.map(p => {
             const t = PKG_TYPES[p.type]
             return `<div class="card" style="padding:0;overflow:hidden;opacity:${p.active?1:0.6}">
-              <div style="padding:14px;--tone:var(--${t?.color})">
+              <div style="padding:14px;--tone:var(--${t?.color ?? 'secondary'})">
                 <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                   <div>
-                    <div style="font-size:1.2rem">${t?.icon}</div>
+                    <div style="font-size:1.2rem">${t?.icon ?? ''}</div>
                     <div style="font-weight:700;font-size:0.9rem;margin-top:4px">${esc(p.name)}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">⏱ ${p.duration} นาที · ขายแล้ว ${Number(p.soldCount) || 0} ครั้ง</div>
                   </div>
                   <div style="text-align:right">
-                    <div style="font-size:1.2rem;font-weight:900;color:var(--${t?.color})">${formatCurrency(p.price)}</div>
+                    <div style="font-size:1.2rem;font-weight:900;color:var(--${t?.color ?? 'secondary'})">${formatCurrency(p.price)}</div>
                     <span class="badge ${p.active?'badge-success':'badge-secondary'}" style="font-size:0.6rem">${p.active?'ใช้งาน':'ปิดใช้'}</span>
                   </div>
                 </div>
@@ -118,11 +118,11 @@ export default async function ServicePackagePage(container) {
   function openDetail(p) {
     const t = PKG_TYPES[p.type]
     openModal({
-      title: `${t?.icon} ${esc(p.name)}`,
+      title: `${t?.icon ?? ''} ${esc(p.name)}`,
       size: 'sm',
       body: `
         <div style="margin-bottom:10px">
-          <span class="badge badge-${t?.color}">${t?.label}</span>
+          <span class="badge badge-${t?.color ?? 'secondary'}">${t?.label ?? '-'}</span>
           <span class="badge ${p.active?'badge-success':'badge-secondary'}" style="margin-left:6px">${p.active?'ใช้งาน':'ปิดใช้'}</span>
         </div>
         ${row('ราคา', formatCurrency(p.price))}

@@ -99,20 +99,20 @@ export default async function CreditControlPage(container) {
           ${list.map(d => {
             const st = DEBT_STATUS[d.status]
             const utilPct = d.creditLimit ? Math.round(d.used / d.creditLimit * 100) : 0
-            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(d.customer)}</div>
                   <div style="font-size:0.75rem;color:var(--text-muted)">${d.type === 'b2b' ? '🏢 B2B' : d.type === 'gov' ? '🏛 ราชการ' : '👤 รายย่อย'} · ${escHtml(d.contact)} · ${callLink(d.phone, '', { icon: '' })}</div>
                 </div>
                 <div style="text-align:right">
-                  <span class="badge badge-${st?.color}" style="font-size:0.68rem">${st?.label}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.68rem">${st?.label ?? '-'}</span>
                   <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${d.invoices} ใบแจ้งหนี้</div>
                 </div>
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
-                <div><div style="font-size:0.68rem;color:var(--text-muted)">ค้างชำระ</div><div style="font-weight:800;color:var(--${st?.color})">${formatCurrency(d.used)}</div></div>
+                <div><div style="font-size:0.68rem;color:var(--text-muted)">ค้างชำระ</div><div style="font-weight:800;color:var(--${st?.color ?? 'secondary'})">${formatCurrency(d.used)}</div></div>
                 <div><div style="font-size:0.68rem;color:var(--text-muted)">วงเงินเครดิต</div><div style="font-weight:700">${formatCurrency(d.creditLimit)}</div></div>
                 <div><div style="font-size:0.68rem;color:var(--text-muted)">ใช้ไป</div><div style="font-weight:700;color:${utilPct>=90?'var(--danger)':utilPct>=70?'var(--warning)':'var(--text)'}">${utilPct}%</div></div>
               </div>
@@ -172,7 +172,7 @@ export default async function CreditControlPage(container) {
       title: '🏦 ' + escHtml(d.id) + ' — ' + escHtml(d.customer),
       size: 'md',
       body: `
-        <div style="margin-bottom:12px"><span class="badge badge-${st?.color}">${st?.label}</span></div>
+        <div style="margin-bottom:12px"><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></div>
         ${row('ประเภท', d.type === 'b2b' ? '🏢 B2B' : d.type === 'gov' ? '🏛 ราชการ' : '👤 รายย่อย')}
         ${row('ผู้ติดต่อ', escHtml(d.contact) + ' · ' + callLink(d.phone, d.contact, { icon: '' }))}
         ${row('ยอดค้างชำระ', formatCurrency(d.used))}

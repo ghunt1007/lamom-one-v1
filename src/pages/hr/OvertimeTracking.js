@@ -142,7 +142,7 @@ export default async function OvertimeTrackingPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(o => {
             const os = OT_STATUS[o.status]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${os?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${os?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${escHtml(o.staff)}${o.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''} <span style="font-size:0.7rem;color:var(--text-muted)">· ${escHtml(o.dept)}</span></div>
@@ -150,7 +150,7 @@ export default async function OvertimeTrackingPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${os?.color}" style="font-size:0.62rem">${os?.icon} ${os?.label}</span>
+                  <span class="badge badge-${os?.color ?? 'secondary'}" style="font-size:0.62rem">${os?.icon ?? ''} ${os?.label ?? '-'}</span>
                   <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(otPay(o))}</div>
                 </div>
               </div>

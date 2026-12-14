@@ -80,13 +80,13 @@ export default async function FleetManagementPage(container) {
             const fs = FLEET_STATUS[f.status]
             const evPct = f.fleetSize ? Math.round(f.evCount / f.fleetSize * 100) : 0
             const targetPct = f.targetFleet ? Math.round(f.fleetSize / f.targetFleet * 100) : 0
-            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${fs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(f.company)}</div>
                   <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(f.industry)}</div>
                 </div>
-                <span class="badge badge-${fs?.color}">${fs?.label}</span>
+                <span class="badge badge-${fs?.color ?? 'secondary'}">${fs?.label ?? '-'}</span>
               </div>
               <div style="display:flex;gap:12px;font-size:0.78rem;margin-bottom:8px">
                 <span>👤 ${escHtml(f.contact)}</span>
@@ -138,7 +138,7 @@ export default async function FleetManagementPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
-            ${row('อุตสาหกรรม', escHtml(f.industry))}${row('ผู้ติดต่อ', escHtml(f.contact))}${row('โทร', callLink(f.phone, '', { icon: '' }))}${row('Email', escHtml(f.email))}${row('เซลส์', escHtml(f.salesperson))}${row('สถานะ', `<span class="badge badge-${fs?.color}">${fs?.label}</span>`)}
+            ${row('อุตสาหกรรม', escHtml(f.industry))}${row('ผู้ติดต่อ', escHtml(f.contact))}${row('โทร', callLink(f.phone, '', { icon: '' }))}${row('Email', escHtml(f.email))}${row('เซลส์', escHtml(f.salesperson))}${row('สถานะ', `<span class="badge badge-${fs?.color ?? 'secondary'}">${fs?.label ?? '-'}</span>`)}
           </div>
           <div>
             ${row('กองรถปัจจุบัน', f.fleetSize + ' คัน')}${row('EV ในกอง', f.evCount + ' คัน')}${row('เป้าหมายกอง', f.targetFleet + ' คัน')}${row('ส่วนลด', f.discount + '%')}${row('เครดิต', f.creditTerms + ' วัน')}${f.lastOrderDate ? row('สั่งซื้อล่าสุด', formatDate(f.lastOrderDate)) : ''}

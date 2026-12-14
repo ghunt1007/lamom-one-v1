@@ -116,15 +116,15 @@ export default async function InsuranceRenewalPage(container) {
             const it = INS_TYPE[p.type]
             const days = daysUntilExpiry(p)
             const isExpired = days < 0
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 <div style="flex:1 1 200px;min-width:0">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
                     <span style="font-weight:700;font-size:0.9rem">${escHtml(p.customerName)}</span>
-                    <span class="badge badge-${it?.color}">${it?.label}</span>
-                    <span class="badge badge-${st?.color}">${st?.label}</span>
+                    <span class="badge badge-${it?.color ?? 'secondary'}">${it?.label ?? '-'}</span>
+                    <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
                   </div>
-                  <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">${escHtml(p.vehicleModel)} · ${escHtml(p.vehiclePlate)} · ${escHtml(p.insurer)}</div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">${escHtml([p.vehicleModel, p.vehiclePlate, p.insurer].filter(Boolean).join(' · '))}</div>
                   ${p.phone ? `<div style="font-size:0.78rem;margin-bottom:4px">${callLink(p.phone, p.customerName)}${p.insCallAt ? ` <span style="color:var(--text-muted)">· 📞 โทรแล้ว ${Number(p.insCallCount) || 1} ครั้ง ล่าสุด ${formatDate(p.insCallAt)}${p.insCallNote ? ' — ' + escHtml(p.insCallNote) : ''}</span>` : ''}</div>` : ''}
                   <div style="display:flex;gap:4px 16px;font-size:0.78rem;flex-wrap:wrap">
                     <span>📋 ${escHtml(p.policyNo)}</span>
@@ -239,7 +239,7 @@ export default async function InsuranceRenewalPage(container) {
           </div>
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">กรมธรรม์</div>
-            ${row('บริษัท', escHtml(p.insurer))}${row('เลขที่', escHtml(p.policyNo))}${row('ประเภท', `<span class="badge badge-${it?.color}">${it?.label}</span>`)}
+            ${row('บริษัท', escHtml(p.insurer))}${row('เลขที่', escHtml(p.policyNo))}${row('ประเภท', `<span class="badge badge-${it?.color ?? 'secondary'}">${it?.label ?? '-'}</span>`)}
           </div>
         </div>
         <div style="margin-top:14px">
@@ -247,7 +247,7 @@ export default async function InsuranceRenewalPage(container) {
           ${row('ทุนประกัน', formatCurrency(p.coverAmount))}
           ${row('เริ่ม', formatDate(p.startDate))}
           ${row('หมดอายุ', `<span style="color:${days<0?'var(--danger)':days<=30?'var(--warning)':'inherit'}">${formatDate(p.expiryDate)} ${days<0?'(หมดอายุ '+Math.abs(days)+' วันที่แล้ว)':days<=30?'(อีก '+days+' วัน)':''}</span>`)}
-          ${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+          ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
         </div>
         ${p.notes ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📌 ${escHtml(p.notes)}</div>` : ''}
       `,

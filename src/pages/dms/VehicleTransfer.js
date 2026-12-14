@@ -78,13 +78,13 @@ export default async function VehicleTransferPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(t => {
             const st = TRANSFER_STATUS[t.status]
-            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700">${escHtml(t.id)} — ${escHtml(t.vehicleModel)}</div>
                   <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(t.vehiclePlate)} · ${escHtml(t.color)} · VIN: ${escHtml(t.vin)}</div>
                 </div>
-                <span class="badge badge-${st?.color}">${st?.label}</span>
+                <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
               </div>
 
               <!-- Transfer route -->
@@ -174,7 +174,7 @@ export default async function VehicleTransferPage(container) {
       title: `🚛 ${t.id}`,
       size: 'md',
       body: `
-        <div style="margin-bottom:10px"><span class="badge badge-${st?.color}">${st?.label}</span></div>
+        <div style="margin-bottom:10px"><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></div>
         ${row('รถ', t.vehicleModel + ' ' + t.color)}
         ${row('ทะเบียน', t.vehiclePlate)}
         ${row('ต้นทาง', t.fromBranch)}

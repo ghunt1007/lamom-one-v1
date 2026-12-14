@@ -119,7 +119,7 @@ export default async function EmployeeKpiPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${esc(staffName(e.staffId))}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${PERIOD_TYPES[e.periodType]?.icon} ${esc(e.periodValue)} · ผู้ประเมิน: ${esc(e.reviewer)} · ${timeAgo(e.createdAt)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${PERIOD_TYPES[e.periodType]?.icon ?? ''} ${esc(e.periodValue)} · ผู้ประเมิน: ${esc(e.reviewer)} · ${timeAgo(e.createdAt)}</div>
                 </div>
                 <div style="text-align:right">
                   <div style="font-size:1.1rem;font-weight:900;color:var(--${rt.color})">${e.overallScore}</div>

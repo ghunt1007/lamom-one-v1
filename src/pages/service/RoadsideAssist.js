@@ -79,15 +79,15 @@ export default async function RoadsideAssistPage(container) {
           ${cases.map(c => {
             const ct = CASE_TYPES[c.type]
             const cs = CASE_STATUS[c.status]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.87rem">${ct?.icon} ${ct?.label} — ${escHtml(c.plate)} (${escHtml(c.model)})</div>
+                  <div style="font-weight:700;font-size:0.87rem">${ct?.icon ?? ''} ${ct?.label ?? '-'} — ${escHtml(c.plate)} (${escHtml(c.model)})</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(c.customer)} ${callLink(c.phone, c.customer)} · แจ้ง ${timeAgo(c.reported)}</div>
                   <div style="font-size:0.74rem;font-weight:600;color:var(--primary)">📍 ${escHtml(c.location)}</div>
                   ${c.team ? `<div style="font-size:0.72rem;color:var(--text-muted)">🚐 ${escHtml(c.team)}${c.eta > 0 ? ' · ถึงใน ~' + c.eta + ' นาที' : ''}</div>` : ''}
                 </div>
-                <span class="badge badge-${cs?.color}" style="font-size:0.65rem">${cs?.icon} ${cs?.label}</span>
+                <span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.65rem">${cs?.icon ?? ''} ${cs?.label ?? '-'}</span>
               </div>
               <div style="display:flex;gap:6px">
                 ${c.status === 'new' ? `<button class="btn btn-xs btn-warning dispatch-btn" data-id="${c.id}">🚐 ส่งทีม</button>` : ''}

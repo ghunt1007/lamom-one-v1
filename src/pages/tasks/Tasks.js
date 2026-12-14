@@ -142,7 +142,7 @@ export default async function TasksPage(container) {
       try {
         await updateDocData('tasks', t.id, { status: next })
         t.status = next
-        showToast(`→ ${STATUS[next]?.label}`, 'success'); renderBoard()
+        showToast(`→ ${STATUS[next]?.label ?? '-'}`, 'success'); renderBoard()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     }))
     document.querySelectorAll('.task-del').forEach(btn => btn.addEventListener('click', async e => {
@@ -256,9 +256,9 @@ export default async function TasksPage(container) {
         await updateDocData('tasks', t.id, data)
         Object.assign(t, data)
         try {
-          await notifyTeam({ type: 'task', title: 'มีงานถูกส่งต่อมาที่แผนกคุณ', body: `"${t.title}" ถูกส่งต่อมาจาก ${curDept.label} → ${DEPARTMENTS[toDept]?.label}`, link: '/tasks', roles: deptRoles(toDept) })
+          await notifyTeam({ type: 'task', title: 'มีงานถูกส่งต่อมาที่แผนกคุณ', body: `"${t.title}" ถูกส่งต่อมาจาก ${curDept.label} → ${DEPARTMENTS[toDept]?.label ?? '-'}`, link: '/tasks', roles: deptRoles(toDept) })
         } catch {}
-        showToast(`🔀 ส่งต่อไปยัง ${DEPARTMENTS[toDept]?.label} แล้ว`, 'success')
+        showToast(`🔀 ส่งต่อไปยัง ${DEPARTMENTS[toDept]?.label ?? '-'} แล้ว`, 'success')
         close(); renderBoard()
       } catch { showToast('ส่งต่อไม่สำเร็จ', 'error') }
     })

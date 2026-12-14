@@ -276,8 +276,8 @@ export default async function QualityCompliancePage(container) {
       body: `
         <div style="display:flex;flex-direction:column;gap:14px">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <span class="badge badge-${AUDIT_TYPES[audit.type]?.badge}">${AUDIT_TYPES[audit.type]?.label}</span>
-            <span class="badge badge-${st?.badge}">${st?.label}</span>
+            <span class="badge badge-${AUDIT_TYPES[audit.type]?.badge}">${AUDIT_TYPES[audit.type]?.label ?? '-'}</span>
+            <span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span>
           </div>
           <div class="grid-2">
             ${dr('👤','ผู้ตรวจ',escHtml(audit.auditor))}
@@ -290,7 +290,7 @@ export default async function QualityCompliancePage(container) {
             ${audit.findings.length ? audit.findings.map(f => {
               const lv = FINDING_LEVELS[f.level]
               return `<div style="padding:10px;--tone:var(--${lv?.badge});background:var(--surface-2);margin-bottom:8px;border-radius:0 var(--radius-md) var(--radius-md) 0">
-                <span class="badge badge-${lv?.badge}" style="font-size:0.68rem">${lv?.label}</span>
+                <span class="badge badge-${lv?.badge}" style="font-size:0.68rem">${lv?.label ?? '-'}</span>
                 <div style="font-size:0.85rem;margin-top:4px">${escHtml(f.desc)}</div>
                 <div style="font-size:0.75rem;color:var(--text-muted);margin-top:3px">สถานะ: ${f.status === 'closed' ? '✅ ปิดแล้ว' : '⚠️ ยังเปิดอยู่'}</div>
               </div>`

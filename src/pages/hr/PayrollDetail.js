@@ -139,7 +139,7 @@ export default async function PayrollDetailPage(container) {
                     <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '-'}</td>
                     <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">-${formatCurrency(totalDeduct)}</td>
                     <td style="padding:10px 10px;text-align:right;font-weight:900;color:var(--success)">${formatCurrency(net)}</td>
-                    <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span></td>
+                    <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                     <td style="padding:10px 14px;text-align:center">
                       <div style="display:flex;gap:4px;justify-content:center">
                         <button class="btn btn-xs btn-secondary slip-btn" data-id="${s.id}">slip</button>

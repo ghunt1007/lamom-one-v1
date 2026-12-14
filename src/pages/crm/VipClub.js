@@ -135,15 +135,15 @@ export default async function VipClubPage(container) {
           ${list.map(v => {
             const vt = VIP_TIERS[v.tier]
             const stale = !v.lastContact || v.lastContact <= addDays(-30)
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${vt?.color})${stale?';background:var(--danger)06':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${vt?.color ?? 'secondary'})${stale?';background:var(--danger)06':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.87rem">${vt?.icon} ${escHtml(v.name)}</div>
+                  <div style="font-weight:700;font-size:0.87rem">${vt?.icon ?? ''} ${escHtml(v.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${v.cars} คัน · 🤝 แนะนำ ${v.referrals} ราย · 🎂 ${v.birthday} · ใช้สิทธิ์ ${v.perks_used} ครั้ง</div>
                   <div style="font-size:0.72rem;color:var(--${stale?'danger':'text-muted'})">👤 ${escHtml(v.manager)} · ${v.lastContact ? 'ติดต่อล่าสุด ' + timeAgo(v.lastContact) : 'ยังไม่เคยติดต่อ'}${stale?' ⚠️':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${vt?.color}" style="font-size:0.63rem">${vt?.icon} ${vt?.label}</span>
+                  <span class="badge badge-${vt?.color ?? 'secondary'}" style="font-size:0.63rem">${vt?.icon ?? ''} ${vt?.label ?? '-'}</span>
                   <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(v.totalSpend)}</div>
                 </div>
               </div>

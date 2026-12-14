@@ -83,16 +83,16 @@ export default async function PartnerPortalPage(container) {
             const pt = PARTNER_TYPES[p.type]
             const ps = PARTNER_STATUS[p.status]
             const convRate = p.totalLeads > 0 ? Math.round(p.closedDeals / p.totalLeads * 100) : 0
-            return `<div class="card" style="padding:14px;border-top:3px solid var(--${pt?.color})">
+            return `<div class="card" style="padding:14px;border-top:3px solid var(--${pt?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px">
                 <div style="display:flex;gap:10px;align-items:center">
-                  <div style="font-size:1.4rem">${pt?.icon}</div>
+                  <div style="font-size:1.4rem">${pt?.icon ?? ''}</div>
                   <div>
                     <div style="font-weight:700;font-size:0.88rem">${esc(p.name)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${pt?.label}</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${pt?.label ?? '-'}</div>
                   </div>
                 </div>
-                <span class="badge badge-${ps?.color}" style="font-size:0.65rem">${ps?.label}</span>
+                <span class="badge badge-${ps?.color ?? 'secondary'}" style="font-size:0.65rem">${ps?.label ?? '-'}</span>
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
@@ -137,12 +137,12 @@ export default async function PartnerPortalPage(container) {
     const pt = PARTNER_TYPES[p.type]
     const ps = PARTNER_STATUS[p.status]
     openModal({
-      title: `${pt?.icon} ${esc(p.name)}`,
+      title: `${pt?.icon ?? ''} ${esc(p.name)}`,
       size: 'md',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${pt?.color}">${pt?.label}</span>
-          <span class="badge badge-${ps?.color}">${ps?.label}</span>
+          <span class="badge badge-${pt?.color ?? 'secondary'}">${pt?.label ?? '-'}</span>
+          <span class="badge badge-${ps?.color ?? 'secondary'}">${ps?.label ?? '-'}</span>
         </div>
         ${row('ผู้ติดต่อ', esc(p.contact))}
         ${row('Email', esc(p.email))}

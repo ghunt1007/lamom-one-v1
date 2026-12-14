@@ -107,7 +107,7 @@ export default async function WinBackPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(t => {
             const ws = WB_STATUS[t.status]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ws?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ws?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(t.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(t.phone, t.customer)}</span></div>
@@ -116,7 +116,7 @@ export default async function WinBackPage(container) {
                   ${t.attempts > 0 ? `<div style="font-size:0.68rem;color:var(--text-muted)">📞 ติดต่อแล้ว ${t.attempts} ครั้ง</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ws?.color}" style="font-size:0.62rem">${ws?.icon} ${ws?.label}</span>
+                  <span class="badge badge-${ws?.color ?? 'secondary'}" style="font-size:0.62rem">${ws?.icon ?? ''} ${ws?.label ?? '-'}</span>
                   <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted)">LTV ${formatCurrency(t.value)}</div>
                 </div>
               </div>

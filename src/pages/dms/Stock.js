@@ -239,7 +239,7 @@ export default async function StockPage(container) {
   }
 
   function tableRow(v) {
-    const st = STATUS[v.status] || { label: v.status, badge: 'primary' }
+    const st = STATUS[v.status] || { label: v.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const margin = (v.price || 0) - (v.cost || 0)
     return `
       <tr class="stock-row" data-id="${v.id}" style="cursor:pointer">
@@ -267,7 +267,7 @@ export default async function StockPage(container) {
   }
 
   function cardView(v) {
-    const st = STATUS[v.status] || { label: v.status, badge: 'primary' }
+    const st = STATUS[v.status] || { label: v.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const margin = (v.price || 0) - (v.cost || 0)
     return `
       <div class="card card-lift stock-row" data-id="${v.id}" style="cursor:pointer;padding:14px">
@@ -337,7 +337,7 @@ export default async function StockPage(container) {
     document.querySelectorAll('.del-v').forEach(btn => btn.addEventListener('click', async e => {
       e.stopPropagation()
       const v = stock.find(x => x.id === btn.dataset.id)
-      if (!await confirmDialog({ title:'ลบรถ', message:`ลบ ${v?.brand} ${v?.model} สี${v?.color}?`, confirmText:'ลบ', danger:true })) return
+      if (!await confirmDialog({ title:'ลบรถ', message:`ลบ ${v?.brand} ${v?.model} สี${v?.color ?? 'secondary'}?`, confirmText:'ลบ', danger:true })) return
       try {
         await softDelete('vehicles', btn.dataset.id)
         stock = stock.filter(x => x.id !== btn.dataset.id)
@@ -348,7 +348,7 @@ export default async function StockPage(container) {
 
   function openDetail(v) {
     if (!v) return
-    const st = STATUS[v.status] || { label: v.status, badge: 'primary' }
+    const st = STATUS[v.status] || { label: v.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const margin = (v.price || 0) - (v.cost || 0)
     openModal({
       title: '🚗 ' + escHtml(carOf(v)) + ' — ' + escHtml(v.color),
@@ -570,7 +570,7 @@ export default async function StockPage(container) {
         const patch = { status: btn.dataset.st }
         if (v.status === 'transit' && btn.dataset.st !== 'transit' && btn.dataset.st !== 'sold') patch.arrivedAt = todayBangkok()
         await updateDocData('vehicles', v.id, patch)
-        Object.assign(v, patch); showToast(`เปลี่ยนสถานะเป็น ${STATUS[btn.dataset.st]?.label}`, 'success')
+        Object.assign(v, patch); showToast(`เปลี่ยนสถานะเป็น ${STATUS[btn.dataset.st]?.label ?? '-'}`, 'success')
         close(); document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     }))

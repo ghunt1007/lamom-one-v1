@@ -121,7 +121,7 @@ export default async function B2BPortalPage(container) {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
               <div>
                 <div style="font-weight:700;margin-bottom:3px">${escHtml(p.name)}</div>
-                <span class="badge badge-${tp?.badge}">${tp?.label}</span>
+                <span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>
               </div>
               <span class="badge badge-${p.status==='active'?'success':'warning'}">${p.status==='active'?'🟢 Active':'🟡 ดำเนินการ'}</span>
             </div>
@@ -161,7 +161,7 @@ export default async function B2BPortalPage(container) {
               const st = DEAL_STATUS[d.status] || DEAL_STATUS.prospect
               const tp = PARTNER_TYPES[d.partnerType]
               return `<tr>
-                <td><div style="font-size:0.83rem;font-weight:600">${escHtml(d.partnerName)}</div><span class="badge badge-${tp?.badge}" style="font-size:0.65rem">${tp?.label}</span></td>
+                <td><div style="font-size:0.83rem;font-weight:600">${escHtml(d.partnerName)}</div><span class="badge badge-${tp?.badge}" style="font-size:0.65rem">${tp?.label ?? '-'}</span></td>
                 <td style="font-size:0.85rem">${escHtml(d.desc)}</td>
                 <td class="text-right">${d.units} คัน</td>
                 <td class="text-right" style="font-weight:700;color:var(--success)">${formatCurrency(d.value)}</td>
@@ -208,7 +208,7 @@ export default async function B2BPortalPage(container) {
       body: `
         <div style="display:flex;flex-direction:column;gap:14px">
           <div style="display:flex;gap:8px">
-            <span class="badge badge-${tp?.badge}">${tp?.label}</span>
+            <span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>
             <span class="badge badge-${p.status==='active'?'success':'warning'}">${p.status}</span>
           </div>
           <div class="grid-2">

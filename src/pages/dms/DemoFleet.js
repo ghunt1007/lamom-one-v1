@@ -76,13 +76,13 @@ export default async function DemoFleetPage(container) {
           ${cars.map(c => {
             const ds = DEMO_STATUS[c.status]
             const socColor = c.soc >= 60 ? 'success' : c.soc >= 30 ? 'warning' : 'danger'
-            return `<div class="card" style="padding:14px;--tone:var(--${ds?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${ds?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(c.model)}</div>
                   <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(c.plate)} · ${c.mileage.toLocaleString()} km</div>
                 </div>
-                <span class="badge badge-${ds?.color}" style="font-size:0.62rem">${ds?.icon} ${ds?.label}</span>
+                <span class="badge badge-${ds?.color ?? 'secondary'}" style="font-size:0.62rem">${ds?.icon ?? ''} ${ds?.label ?? '-'}</span>
               </div>
 
               <!-- SOC -->

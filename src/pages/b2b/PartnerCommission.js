@@ -95,15 +95,15 @@ export default async function PartnerCommissionPage(container) {
           ${list.map(c => {
             const ps = PC_STATUS[c.status]
             const pt = PARTNER_TYPES[c.type]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ps?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ps?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.85rem">${pt?.icon} ${escHtml(c.partner)}</div>
+                  <div style="font-weight:700;font-size:0.85rem">${pt?.icon ?? ''} ${escHtml(c.partner)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(c.deal)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">มูลค่าดีล ${formatCurrency(c.dealValue)} × ${c.rate}% · ${formatDate(c.date)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ps?.color}" style="font-size:0.62rem">${ps?.icon} ${ps?.label}</span>
+                  <span class="badge badge-${ps?.color ?? 'secondary'}" style="font-size:0.62rem">${ps?.icon ?? ''} ${ps?.label ?? '-'}</span>
                   <div style="font-size:0.9rem;font-weight:700;color:var(--success)">${formatCurrency(commAmt(c))}</div>
                 </div>
               </div>

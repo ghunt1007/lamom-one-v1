@@ -167,7 +167,7 @@ export default async function JobCardsPage(container) {
         const stamp = statusStamp(j, next)
         await updateDocData('job_cards', j.id, { status: next, ...stamp })
         Object.assign(j, stamp); j.status = next
-        showToast(`→ ${JOB_STATUS[next]?.label}`, 'success'); updateStats(); applyFilter()
+        showToast(`→ ${JOB_STATUS[next]?.label ?? '-'}`, 'success'); updateStats(); applyFilter()
         if (next === 'delivered') setNextServiceReminder(j)
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     }))
@@ -189,7 +189,7 @@ export default async function JobCardsPage(container) {
   }
 
   function tableRow(j) {
-    const st = JOB_STATUS[j.status] || { label: j.status, badge: 'primary' }
+    const st = JOB_STATUS[j.status] || { label: j.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const next = getNextStatus(j.status)
     return `
       <tr class="job-row" data-id="${j.id}" style="cursor:pointer">
@@ -236,7 +236,7 @@ export default async function JobCardsPage(container) {
 
   function openDetail(j) {
     if (!j) return
-    const st = JOB_STATUS[j.status] || { label: j.status, badge: 'primary' }
+    const st = JOB_STATUS[j.status] || { label: j.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const next = getNextStatus(j.status)
     const parts = j.parts || []
     openModal({
@@ -268,7 +268,7 @@ export default async function JobCardsPage(container) {
               <span style="font-weight:600">ค่าแรง</span>
               <span style="font-size:1.1rem;font-weight:700;color:var(--accent)">${formatCurrency(j.labor)}</span>
             </div>
-            ${next ? `<button class="btn btn-primary" id="j-advance">→ ${JOB_STATUS[next]?.label}</button>` : ''}
+            ${next ? `<button class="btn btn-primary" id="j-advance">→ ${JOB_STATUS[next]?.label ?? '-'}</button>` : ''}
           </div>
         </div>
       `,
@@ -283,7 +283,7 @@ export default async function JobCardsPage(container) {
       try {
         const stamp = statusStamp(j, next)
         await updateDocData('job_cards', j.id, { status: next, ...stamp })
-        Object.assign(j, stamp); j.status = next; showToast(`→ ${JOB_STATUS[next]?.label}`, 'success')
+        Object.assign(j, stamp); j.status = next; showToast(`→ ${JOB_STATUS[next]?.label ?? '-'}`, 'success')
         document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter()
         if (next === 'delivered') setNextServiceReminder(j)
       } catch { showToast('เกิดข้อผิดพลาด','error') }

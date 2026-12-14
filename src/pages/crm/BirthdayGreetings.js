@@ -120,11 +120,11 @@ export default async function BirthdayGreetingsPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(e => {
             const et = EVENT_TYPES[e.type]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${et?.color});display:flex;justify-content:space-between;align-items:center">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${et?.color ?? 'secondary'});display:flex;justify-content:space-between;align-items:center">
               <div>
-                <div style="font-weight:700;font-size:0.85rem">${et?.icon} ${escHtml(e.customer)}</div>
+                <div style="font-weight:700;font-size:0.85rem">${et?.icon ?? ''} ${escHtml(e.customer)}</div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">
-                  ${et?.label}${e.note ? ' (' + escHtml(e.note) + ')' : ''} · ${formatDate(e.date)} · 🚗 ${escHtml(e.model)}${e.phone ? ' · ' + callLink(e.phone, e.customer) : ''}
+                  ${et?.label ?? '-'}${e.note ? ' (' + escHtml(e.note) + ')' : ''} · ${formatDate(e.date)} · 🚗 ${escHtml(e.model)}${e.phone ? ' · ' + callLink(e.phone, e.customer) : ''}
                 </div>
               </div>
               <div style="display:flex;gap:6px;align-items:center">

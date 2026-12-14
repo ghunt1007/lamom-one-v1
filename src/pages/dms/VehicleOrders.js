@@ -179,7 +179,7 @@ export default async function VehicleOrdersPage(container) {
           </div>
           ${o.notes ? `<div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-md);font-size:0.85rem">📝 ${escHtml(o.notes)}</div>` : ''}
           ${ORDER_LIVE.includes(o.status) ? '<div id="o-waiters" style="font-size:0.83rem;color:var(--text-muted)">👥 กำลังดูลูกค้าที่รอรถจากใบสั่งนี้…</div>' : ''}
-          ${nextSt ? `<button class="btn btn-primary btn-sm" id="o-advance">→ ${STATUS[nextSt]?.label}</button>` : ''}
+          ${nextSt ? `<button class="btn btn-primary btn-sm" id="o-advance">→ ${STATUS[nextSt]?.label ?? '-'}</button>` : ''}
         </div>
       `,
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
@@ -221,7 +221,7 @@ export default async function VehicleOrdersPage(container) {
           document.querySelector('.modal-overlay')?.remove()
           setTimeout(() => navigate('/dms/stock'), 600)
         } else {
-          showToast(`เปลี่ยนสถานะเป็น ${STATUS[nextSt]?.label}`, 'success')
+          showToast(`เปลี่ยนสถานะเป็น ${STATUS[nextSt]?.label ?? '-'}`, 'success')
           document.querySelector('.modal-overlay')?.remove()
         }
         updateStats(); applyFilter()

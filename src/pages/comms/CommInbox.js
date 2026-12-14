@@ -181,7 +181,7 @@ export default async function CommInboxPage(container) {
                   <div style="font-size:0.78rem;font-weight:600;margin-bottom:2px">${escHtml(m.subject)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(m.preview)}</div>
                   <div style="display:flex;gap:4px;margin-top:4px">
-                    <span style="font-size:0.65rem;color:${ch?.color}">${ch?.icon} ${ch?.label}</span>
+                    <span style="font-size:0.65rem;color:${ch?.color ?? 'secondary'}">${ch?.icon ?? ''} ${ch?.label ?? '-'}</span>
                     ${(m.tags||[]).includes('urgent') ? '<span style="font-size:0.65rem;color:var(--danger)">🚨 เร่งด่วน</span>' : ''}
                   </div>
                 </div>`
@@ -232,9 +232,9 @@ export default async function CommInboxPage(container) {
       <div style="display:flex;justify-content:space-between;margin-bottom:12px">
         <div>
           <div style="font-weight:800;font-size:1rem">${escHtml(m.subject)}</div>
-          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${escHtml(m.sender)} · ${ch?.icon} ${ch?.label} · ${timeAgo(m.time)}</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${escHtml(m.sender)} · ${ch?.icon ?? ''} ${ch?.label ?? '-'} · ${timeAgo(m.time)}</div>
         </div>
-        <span class="badge badge-${st?.color}">${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
       </div>
       <div style="padding:16px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.87rem;flex:1;margin-bottom:12px">
         ${escHtml(m.preview)}<br><br>
@@ -274,7 +274,7 @@ export default async function CommInboxPage(container) {
         try {
           await updateDocData('comm_inbox_messages', m.id, { status: 'replied' })
           showToast(sentReal
-            ? `✅ ส่ง${CHANNELS[m.channel]?.label}ถึง ${m.sender} แล้ว`
+            ? `✅ ส่ง${CHANNELS[m.channel]?.label ?? '-'}ถึง ${m.sender} แล้ว`
             : `📝 บันทึกคำตอบแล้ว — ยังไม่มีช่องทางส่งอัตโนมัติสำหรับ${CHANNELS[m.channel]?.label || m.channel} กรุณาส่งให้ ${m.sender} ด้วยตนเอง`,
             'success')
         } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error') }
@@ -332,7 +332,7 @@ export default async function CommInboxPage(container) {
             subject, preview: body,
             time: new Date().toISOString(), status: 'read', tags: ['outbound']
           })
-          showToast(sentReal ? `✅ ส่ง${CHANNELS[channel]?.label}ถึง ${to} แล้ว!` : `📝 บันทึกข้อความแล้ว — ยังไม่มีช่องทางส่งอัตโนมัติสำหรับ${CHANNELS[channel]?.label || channel}`, 'success')
+          showToast(sentReal ? `✅ ส่ง${CHANNELS[channel]?.label ?? '-'}ถึง ${to} แล้ว!` : `📝 บันทึกข้อความแล้ว — ยังไม่มีช่องทางส่งอัตโนมัติสำหรับ${CHANNELS[channel]?.label || channel}`, 'success')
         } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error') }
       }
     })

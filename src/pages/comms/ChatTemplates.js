@@ -79,7 +79,7 @@ export default async function ChatTemplatesPage(container) {
             return `<div class="card" style="padding:14px;display:flex;flex-direction:column">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="font-weight:700;font-size:0.85rem">${escHtml(t.title)}</div>
-                <span class="badge badge-${tc?.color}" style="font-size:0.6rem;white-space:nowrap">${tc?.icon} ${tc?.label}</span>
+                <span class="badge badge-${tc?.color ?? 'secondary'}" style="font-size:0.6rem;white-space:nowrap">${tc?.icon ?? ''} ${tc?.label ?? '-'}</span>
               </div>
               <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.5;flex:1;margin-bottom:10px">${escHtml(t.text)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center">

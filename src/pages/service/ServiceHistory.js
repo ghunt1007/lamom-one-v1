@@ -114,7 +114,7 @@ export default async function ServiceHistoryPage(container) {
                   </td>
                   <td style="font-size:0.82rem">${escHtml(r.technicianName)}</td>
                   <td class="text-right" style="font-size:0.83rem;font-weight:${r.totalCost?700:400};color:${r.totalCost?'var(--success)':'var(--text-muted)'}">${r.totalCost ? formatCurrency(r.totalCost) : '-'}</td>
-                  <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
+                  <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary open-sh-btn" data-id="${r.id}">ดู</button>
@@ -175,7 +175,7 @@ export default async function ServiceHistoryPage(container) {
           </div>
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">งานบริการ</div>
-            ${row('ประเภท', escHtml(SERVICE_TYPES[r.type]||r.type))}${row('ช่าง', escHtml(r.technicianName))}${row('วันที่', formatDate(r.date))}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+            ${row('ประเภท', escHtml(SERVICE_TYPES[r.type]||r.type))}${row('ช่าง', escHtml(r.technicianName))}${row('วันที่', formatDate(r.date))}${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
         </div>
         <div style="font-size:0.78rem;font-weight:700;margin-bottom:8px">รายการบริการ</div>

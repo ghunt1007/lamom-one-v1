@@ -86,7 +86,7 @@ export default async function VehicleReservationPage(container) {
           ${list.map(r => {
             const rs = RESERVATION_STATUS[r.status]
             const isExpiring = r.status !== 'expired' && r.status !== 'cancelled' && r.expiry <= addDays(3)
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${rs?.color})${isExpiring?';background:var(--warning)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${rs?.color ?? 'secondary'})${isExpiring?';background:var(--warning)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone)}</span></div>
@@ -95,7 +95,7 @@ export default async function VehicleReservationPage(container) {
                   <div style="font-size:0.72rem;color:var(--${isExpiring?'danger':'text-muted'})">⏰ หมดอายุ ${formatDate(r.expiry)}${isExpiring?' ⚠️':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${rs?.color}" style="font-size:0.63rem">${rs?.icon} ${rs?.label}</span>
+                  <span class="badge badge-${rs?.color ?? 'secondary'}" style="font-size:0.63rem">${rs?.icon ?? ''} ${rs?.label ?? '-'}</span>
                   ${r.deposit > 0 ? `<span style="font-size:0.78rem;font-weight:700;color:var(--warning)">💰 ${formatCurrency(r.deposit)}</span>` : ''}
                   ${r.stockId ? `<span style="font-size:0.65rem;color:var(--text-muted)">${escHtml(r.stockId)}</span>` : ''}
                 </div>

@@ -108,15 +108,15 @@ export default async function PerformanceReviewPage(container) {
             const st = REVIEW_STATUS[r.status]
             const selfTotal = r.selfScores ? +calcScore(r.selfScores) : null
             const mgmtTotal = r.mgmtScores ? +calcScore(r.mgmtScores) : null
-            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(r.staff)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${r.dept} · ${r.period}</div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center">
-                  ${r.grade ? `<div style="font-size:1.4rem;font-weight:900;color:var(--${st?.color})">${r.grade}</div>` : ''}
-                  <span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span>
+                  ${r.grade ? `<div style="font-size:1.4rem;font-weight:900;color:var(--${st?.color ?? 'secondary'})">${r.grade}</div>` : ''}
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                 </div>
               </div>
               ${mgmtTotal !== null ? `
@@ -212,7 +212,7 @@ export default async function PerformanceReviewPage(container) {
       title: `📊 ${r.staff} — ${r.period}`,
       size: 'md',
       body: `
-        <span class="badge badge-${st?.color}" style="margin-bottom:12px">${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}" style="margin-bottom:12px">${st?.label ?? '-'}</span>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
           ${r.selfScores ? `<div><div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">👤 ประเมินตัวเอง</div>
             ${CRITERIA.map(c => `<div style="display:flex;justify-content:space-between;font-size:0.78rem;padding:4px 0">${c.label} <strong>${r.selfScores[c.key]}/5</strong></div>`).join('')}

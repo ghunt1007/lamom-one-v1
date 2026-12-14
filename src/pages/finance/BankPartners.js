@@ -153,11 +153,11 @@ export default async function BankPartnersPage(container) {
                 <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:0.74rem">
                   <div style="display:flex;justify-content:space-between;align-items:center">
                     <div>
-                      <div style="font-weight:600">${escHtml(a.custName)} · ${escHtml(a.vehicle)}</div>
-                      <div style="font-size:0.66rem;color:var(--text-muted)">${escHtml(a.bank)} · ${formatCurrency(a.loanAmount||0)}</div>
+                      <div style="font-weight:600">${escHtml([a.custName || 'ลูกค้า', a.vehicle].filter(Boolean).join(' · '))}</div>
+                      <div style="font-size:0.66rem;color:var(--text-muted)">${escHtml([a.bank, a.loanAmount ? formatCurrency(a.loanAmount) : ''].filter(Boolean).join(' · '))}</div>
                     </div>
                     <span style="font-size:0.6rem;background:${APP_STATUS_COLOR[a.status]||'var(--text-muted)'};color:#fff;padding:1px 8px;border-radius:8px">
-                      ${APP_STATUS_LABEL[a.status] || a.status}
+                      ${escHtml(APP_STATUS_LABEL[a.status] || a.status || 'ไม่ระบุสถานะ')}
                     </span>
                   </div>
                 </div>`).join('')}

@@ -85,14 +85,14 @@ export default async function EVBatteryPage(container) {
             const bs = BATTERY_STATUS[status]
             const isOverdue = v.nextCheck < addDays(0)
             const degradation = Math.round((1 - v.soh/100) * 100)
-            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(v.plate)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(v.model)} · ${v.year} · ${escHtml(v.owner)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${bs?.color}" style="font-size:0.62rem">${bs?.icon} ${bs?.label}</span>
+                  <span class="badge badge-${bs?.color ?? 'secondary'}" style="font-size:0.62rem">${bs?.icon ?? ''} ${bs?.label ?? '-'}</span>
                   <button class="btn btn-xs btn-secondary del-vehicle-btn" data-id="${v.id}" title="ลบ" style="color:var(--danger)">🗑</button>
                 </div>
               </div>
@@ -101,10 +101,10 @@ export default async function EVBatteryPage(container) {
               <div style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
                   <span style="color:var(--text-muted)">SOH (State of Health)</span>
-                  <strong style="color:var(--${bs?.color})">${v.soh}%</strong>
+                  <strong style="color:var(--${bs?.color ?? 'secondary'})">${v.soh}%</strong>
                 </div>
                 <div style="background:var(--surface-2);border-radius:4px;height:10px">
-                  <div style="width:${v.soh}%;background:var(--${bs?.color});height:10px;border-radius:4px"></div>
+                  <div style="width:${v.soh}%;background:var(--${bs?.color ?? 'secondary'});height:10px;border-radius:4px"></div>
                 </div>
               </div>
 

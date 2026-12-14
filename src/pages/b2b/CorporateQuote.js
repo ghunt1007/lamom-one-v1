@@ -101,7 +101,7 @@ export default async function CorporateQuotePage(container) {
                   <td style="padding:10px 10px;text-align:center;font-size:0.8rem">🚗 ${q.model}<br><span style="font-size:0.72rem">${q.qty} คัน</span></td>
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">${q.discount > 0 ? '-' + q.discount + '%' : '-'}</td>
                   <td style="padding:10px 10px;text-align:right;font-weight:700;font-size:0.85rem;color:var(--success)">${formatCurrency(total)}</td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span></td>
+                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                   <td style="padding:10px 14px;text-align:center;font-size:0.75rem;color:${expired?'var(--danger)':'var(--text-muted)'}">${formatDate(q.validUntil)}${expired?' ⚠️':''}</td>
                   <td style="padding:10px 14px;text-align:center">
                     <div style="display:flex;gap:4px;justify-content:center">
@@ -152,7 +152,7 @@ export default async function CorporateQuotePage(container) {
       title: `📄 ${q.id} — ${escHtml(q.company)}`,
       size: 'sm',
       body: `
-        <span class="badge badge-${st?.color}" style="margin-bottom:12px">${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}" style="margin-bottom:12px">${st?.label ?? '-'}</span>
         ${row('ผู้ติดต่อ', escHtml(q.contact))}
         ${row('รุ่นรถ', '🚗 ' + q.model)}
         ${row('จำนวน', q.qty + ' คัน')}

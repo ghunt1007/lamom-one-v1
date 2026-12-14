@@ -112,14 +112,14 @@ export default async function ComplianceCheckPage(container) {
             const cat = COMPLIANCE_CATS[c.cat]
             const st = CHECK_STATUS[c.status]
             const isOverdue = new Date(c.nextCheck) < new Date()
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div style="display:flex;gap:12px;align-items:center;flex:1">
-                  <div style="font-size:1.2rem">${st?.icon}</div>
+                  <div style="font-size:1.2rem">${st?.icon ?? ''}</div>
                   <div style="flex:1">
                     <div style="font-weight:600;font-size:0.87rem">${escHtml(c.title)}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">
-                      ${cat?.icon} ${cat?.label} · รับผิดชอบ: ${escHtml(c.owner)}
+                      ${cat?.icon ?? ''} ${cat?.label ?? '-'} · รับผิดชอบ: ${escHtml(c.owner)}
                       · ตรวจถัดไป: <span style="color:${isOverdue?'var(--danger)':'inherit'}">${formatDate(c.nextCheck)}${isOverdue?' (เลยกำหนด!)':''}</span>
                     </div>
                     ${c.notes ? `<div style="font-size:0.75rem;color:var(--warning);margin-top:3px">⚠️ ${escHtml(c.notes)}</div>` : ''}
@@ -203,7 +203,7 @@ export default async function ComplianceCheckPage(container) {
       size: 'md',
       body: `
         <div style="font-weight:600;margin-bottom:8px">${escHtml(c.title)}</div>
-        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">${cat?.icon} ${cat?.label}</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">${cat?.icon ?? ''} ${cat?.label ?? '-'}</div>
         <div class="input-group"><label class="input-label">สถานะ</label>
           <select class="input" id="cu-status">
             ${Object.entries(CHECK_STATUS).filter(([k])=>k!=='na').map(([k,v])=>`<option value="${__escA(k)}" ${c.status===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}

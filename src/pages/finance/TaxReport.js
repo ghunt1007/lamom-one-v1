@@ -214,7 +214,7 @@ export default async function TaxReportPage(container) {
         if (f._custom) await updateDocData('tax_filings', f.id, { status: newStatus, filedDate: today })
         else await createDoc('tax_filings', { baseId: f.id, status: newStatus, filedDate: today, companyId: myEffectiveCompanyId() })
         f.status = newStatus; f.filedDate = today
-        showToast(`✅ บันทึกการยื่น ${TAX_TYPES[f.type]?.label} แล้ว`, 'success')
+        showToast(`✅ บันทึกการยื่น ${TAX_TYPES[f.type]?.label ?? '-'} แล้ว`, 'success')
         renderPage()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -236,15 +236,15 @@ export default async function TaxReportPage(container) {
               const overdue = isOverdue(f)
               const days = daysUntilDue(f)
               return `<tr>
-                <td><span class="badge badge-${tt?.color}">${tt?.label}</span></td>
+                <td><span class="badge badge-${tt?.color ?? 'secondary'}">${tt?.label ?? '-'}</span></td>
                 <td style="font-size:0.83rem">${escHtml(monShort(f.period))}</td>
                 <td>
                   <div style="font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
                   ${f.status === 'pending' ? `<div style="font-size:0.7rem;color:var(--text-muted)">${overdue ? '❗ เกิน '+Math.abs(days)+' วัน' : days <= 3 ? '⚠️ อีก '+days+' วัน' : 'อีก '+days+' วัน'}</div>` : ''}
                 </td>
                 <td class="text-right" style="font-size:0.83rem">${formatCurrency(f.taxBase)}</td>
-                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color})">${formatCurrency(f.vatAmount)}</td>
-                <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
+                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color ?? 'secondary'})">${formatCurrency(f.vatAmount)}</td>
+                <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">
                     <button class="btn btn-xs btn-secondary open-filing-btn" data-id="${f.id}">ดู</button>
@@ -321,16 +321,16 @@ export default async function TaxReportPage(container) {
     const tt = TAX_TYPES[f.type]
     const st = FILING_STATUS[f.status]
     openModal({
-      title: `🧾 ${tt?.label} · งวด ${f.period}`,
+      title: `🧾 ${tt?.label ?? '-'} · งวด ${f.period}`,
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <div>
             ${row('งวด', f.period)}${row('ครบกำหนด', formatDate(f.dueDate))}${row('ยื่นวันที่', f.filedDate ? formatDate(f.filedDate) : '-')}
-            ${row('ผู้รับผิดชอบ', f.officer)}${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+            ${row('ผู้รับผิดชอบ', f.officer)}${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
           <div>
-            ${row('ฐานภาษี', formatCurrency(f.taxBase))}${row('ภาษี', `<strong style="color:var(--${tt?.color})">${formatCurrency(f.vatAmount)}</strong>`)}
+            ${row('ฐานภาษี', formatCurrency(f.taxBase))}${row('ภาษี', `<strong style="color:var(--${tt?.color ?? 'secondary'})">${formatCurrency(f.vatAmount)}</strong>`)}
             ${row('ขอคืน', formatCurrency(f.refundable))}
           </div>
         </div>

@@ -100,7 +100,7 @@ export default async function PettyCashPage(container) {
             const pc = PC_CATS[t.cat] || { icon: '📌', label: escHtml(t.cat || 'อื่นๆ') }
             return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
               <div>
-                <div style="font-size:0.8rem;font-weight:600">${pc?.icon} ${escHtml(t.desc)}</div>
+                <div style="font-size:0.8rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
                 <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} · ${formatCurrency(t.amount)}</div>
               </div>
               <div style="display:flex;gap:4px">
@@ -119,7 +119,7 @@ export default async function PettyCashPage(container) {
               const isIn = t.type === 'in'
               return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${isIn?'success':'border'})">
                 <div>
-                  <div style="font-size:0.82rem;font-weight:600">${pc?.icon} ${escHtml(t.desc)}</div>
+                  <div style="font-size:0.82rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
                   <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>
                 </div>
                 <div style="font-weight:700;font-size:0.88rem;color:var(--${isIn?'success':'danger'})">${isIn?'+':'−'}${formatCurrency(t.amount)}</div>
@@ -135,7 +135,7 @@ export default async function PettyCashPage(container) {
               const pct = Math.round(c.total / maxCat * 100)
               return `<div style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
-                  <span>${pc?.icon} ${pc?.label}</span><strong>${formatCurrency(c.total)}</strong>
+                  <span>${pc?.icon ?? ''} ${pc?.label ?? '-'}</span><strong>${formatCurrency(c.total)}</strong>
                 </div>
                 <div style="background:var(--surface-2);border-radius:3px;height:7px">
                   <div style="width:${pct}%;background:var(--warning);height:7px;border-radius:3px"></div>
