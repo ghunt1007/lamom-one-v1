@@ -1,4 +1,5 @@
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
+import { callLink } from '../../utils/callLink.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
 import { carOf, carLabel } from '../../utils/carLabel.js'
@@ -1574,7 +1575,7 @@ export default async function BookingsPage(container) {
         chanceBoxHtml(b) +
         sheetAllFields(b) +
         sec('👤 ลูกค้า') +
-        dRow('ชื่อ', b.custName || '-') + (canViewNid ? dRow('เลขบัตร ปชช.', b.nid || '-') : '') + dRow('โทร', b.phone || '-') + dRow('ที่อยู่', (b.address || '-') + ' ' + (b.province || '')) + dRow('แหล่งที่มา', b.source || '-') +
+        dRow('ชื่อ', b.custName || '-') + (canViewNid ? dRow('เลขบัตร ปชช.', b.nid || '-') : '') + (b.phone ? dRowHtml('โทร', callLink(b.phone, b.custName || '')) : dRow('โทร', '-')) + dRow('ที่อยู่', (b.address || '-') + ' ' + (b.province || '')) + dRow('แหล่งที่มา', b.source || '-') +
         sec('🚗 รถ') +
         dRow('รุ่น', carLabel(detectBrand(b.brand, b.model) || b.brand, b.model, b.variant) || '-') + dRow('สีนอก / ใน', (b.colorOut || '-') + ' / ' + (b.colorIn || '-')) + dRow('เลขตัวถัง (VIN)', b.vin || '-') + dRow('เลขมอเตอร์', b.motorNo || '-') + dRow('เลขแบต', b.batNo || '-') + dRow('เลขเครื่องยนต์', b.engineNo || '-') + dRow('ป้ายแดง / ป้ายขาว', (b.redPlate || '-') + ' / ' + (b.whitePlate || '-')) +
         (needsBooking(b) ? '<div id="bk-eta" style="margin:4px 0 2px;padding:6px 10px;border-radius:8px;background:var(--surface-2);font-size:0.78rem;overflow-wrap:anywhere">⏳ กำลังดูว่ารถจะมาเมื่อไหร่…</div>' : '') +
@@ -2018,6 +2019,10 @@ function collapseEmptyRows(root) {
   })
 }
 
+// (v1.0.2374) แถวที่ค่าเป็น HTML ที่ escape แล้ว (เช่น ลิงก์โทร 📞 0xx-xxx-xxxx แตะโทรได้)
+function dRowHtml(label, html) {
+  return '<div class="d-row" style="font-size:0.82rem;display:flex;gap:6px;padding:2px 0;align-items:center"><span style="color:var(--text-muted);min-width:110px;flex-shrink:0">' + label + '</span><span style="color:var(--text-2)">' + html + '</span></div>'
+}
 function dRow(label, value) {
   // ช่องที่ยังไม่มีข้อมูล ("-", "- / -") แสดงจางลง ให้ข้อมูลจริงเด่นอ่านง่าย
   const empty = /^[\s\-/]*$/.test(String(value ?? ''))
