@@ -24,12 +24,16 @@ import { CANCELLED_STATUSES as CANCELLED } from './bookingStatus.js'
 const UNSCHEDULED_STATUSES = ['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
 
 // วันที่ตามเวลาไทย 'YYYY-MM-DD' ของค่าวันที่ทุกแบบ (Timestamp / ISO / 'YYYY-MM-DD')
+// (v1.0.2405) จำผลไว้ — สรุปทีม (teamToday) เรียก buildMyDay ทีละเซลส์ วนลูกค้าทั้งหมดซ้ำหลายรอบ แปลงวันที่เดิมซ้ำเป็นหมื่นครั้ง
+const _bd = new Map(), _dn = new Map()
+const memo = (m, k, f) => { let v = m.get(k); if (v === undefined) { if (m.size > 20000) m.clear(); v = f(); m.set(k, v) } return v }
 export function bangkokDate(v) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v
-  const d = toDate(v)
-  return d ? new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10) : ''
+  const key = typeof v === 'string' ? v : typeof v?.seconds === 'number' ? 's' + v.seconds : null
+  const calc = () => { const d = toDate(v); return d ? new Date(d.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10) : '' }
+  return key === null ? calc() : memo(_bd, key, calc)
 }
-const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000 }
+const dayNum = s => memo(_dn, s, () => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000 })
 export const daysBetween = (from, to) => dayNum(to) - dayNum(from)
 const custName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
 
