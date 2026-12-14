@@ -2,7 +2,7 @@
 // เดิมปุ่มสุดท้ายถูกตัดครึ่งเฉยๆ หลายคนไม่รู้ว่ามีปุ่มอื่นอีก
 import { isPhoneLayout } from './phoneLayout.js'
 
-export const FADE_SEL = '.chip-scroll, .view-tabs, .cust-stats, .md-jump, .bk-brand-row, .tk-filters, .wk-journey, .split-strip, [style*="overflow-x:auto"], [style*="overflow-x: auto"]'
+export const FADE_SEL = '[data-ml0], .chip-scroll, .view-tabs, .cust-stats, .md-jump, .bk-brand-row, .tk-filters, .wk-journey, .split-strip, [style*="overflow-x:auto"], [style*="overflow-x: auto"]'
 
 // คืน [มีซ่อนทางซ้าย, มีซ่อนทางขวา]
 export function fadeSides(scrollLeft, clientWidth, scrollWidth) {
@@ -23,9 +23,23 @@ function scrollsX(el) {
   const o = getComputedStyle(el).overflowX
   return o === 'auto' || o === 'scroll'
 }
+// (v1.0.2414) กลุ่มปุ่มกรองที่ตั้ง margin-left:auto (ชิดขวาบนจอคอม) พอบนมือถือตกไปขึ้นบรรทัดใหม่
+// จะลอยชิดขวาและปุ่มท้ายล้นจอ → ให้ชิดซ้ายและเป็นแถวปัดซ้าย-ขวาแทน
+export function isWrappedGroup(rect, firstSiblingRect, nButtons) {
+  return nButtons >= 2 && !!firstSiblingRect && rect.top >= firstSiblingRect.bottom - 2
+}
+function fixRightGroups(main) {
+  main.querySelectorAll('[style*="margin-left:auto"], [style*="margin-left: auto"]').forEach(el => {
+    if (el.hasAttribute('data-ml0') || !el.offsetParent || el.closest('.modal-overlay, table')) return
+    const n = el.querySelectorAll(':scope > button, :scope > .btn, :scope > a.btn').length
+    const first = [...el.parentElement.children].find(x => x !== el && x.offsetParent)
+    if (isWrappedGroup(el.getBoundingClientRect(), first?.getBoundingClientRect(), n)) el.setAttribute('data-ml0', '')
+  })
+}
 function scan() {
   if (!isPhoneLayout()) return
   const main = document.getElementById('main-content'); if (!main) return
+  fixRightGroups(main)
   main.querySelectorAll(':is(' + FADE_SEL + '), [data-fade-l], [data-fade-r]').forEach(mark)
   main.querySelectorAll('div, nav').forEach(el => { if (!el.matches(FADE_SEL) && !el.hasAttribute('data-fade-r') && !el.hasAttribute('data-fade-l') && scrollsX(el)) mark(el) })
 }
