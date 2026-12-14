@@ -167,7 +167,7 @@ export default async function FollowUpPage(container) {
         <!-- List -->
         <div id="fu-list" style="display:flex;flex-direction:column;gap:8px">
           ${subset.map(f => renderCard(f)).join('')}
-          ${!subset.length ? `<div class="empty-state"><div class="empty-state-icon">📞</div><div>ไม่มีรายการ Follow-up</div></div>` : ''}
+          ${!subset.length ? `<div class="empty-state"><div class="empty-state-icon">📞</div><div class="empty-title">ไม่มีรายการ Follow-up</div></div>` : ''}
         </div>
       </div>
     `

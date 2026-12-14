@@ -122,7 +122,7 @@ export default async function SopManagementPage(container) {
               </div>
             </div>`
           }).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📋</div><div>ไม่พบ SOP</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📋</div><div class="empty-title">ไม่พบ SOP</div></div>` : ''}
         </div>
       </div>
     `)

@@ -144,7 +144,7 @@ export default async function ContractManagerPage(container) {
               }).join('')}
             </tbody>
           </table>
-          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">📜</div><div>ไม่พบสัญญา</div></div>' : ''}
+          ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-title">ไม่พบสัญญา</div></div>' : ''}
         </div>
       </div>
     `)

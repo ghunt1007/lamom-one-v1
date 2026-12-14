@@ -218,7 +218,7 @@ export default async function PromotionEnginePage(container) {
   }
 
   function renderPromoList(list) {
-    if (!list.length) return '<div class="empty-state"><div class="empty-state-icon">🎪</div><div>ไม่พบโปรโมชั่น</div></div>'
+    if (!list.length) return '<div class="empty-state"><div class="empty-state-icon">🎪</div><div class="empty-title">ไม่พบโปรโมชั่น</div></div>'
     return '<div style="display:flex;flex-direction:column;gap:10px">' +
       list.map(p => {
         const pt = PROMO_TYPES[p.type]
@@ -363,7 +363,7 @@ export default async function PromotionEnginePage(container) {
 
   // ── บอร์ดประกาศ (Bulletin) — จัดกลุ่มตามแบรนด์ → เดือน ──────────────────────
   function renderBulletin(list) {
-    if (!list.length) return '<div class="empty-state"><div class="empty-state-icon">📅</div><div>ไม่พบโปรโมชั่น</div></div>'
+    if (!list.length) return '<div class="empty-state"><div class="empty-state-icon">📅</div><div class="empty-title">ไม่พบโปรโมชั่น</div></div>'
     const byBrand = {}
     list.forEach(p => { const b = p.brand || 'อื่นๆ'; (byBrand[b] = byBrand[b] || []).push(p) })
 
@@ -395,7 +395,7 @@ export default async function PromotionEnginePage(container) {
   // ── คาดการณ์ (Forecast) — สถิติย้อนหลัง + แนวโน้มเดือนถัดไป ───────────────────
   function renderForecast() {
     const ended = promos.filter(p => p.status === 'ended' || p.status === 'active')
-    if (ended.length < 2) return '<div class="empty-state"><div class="empty-state-icon">📈</div><div>ต้องมีประวัติแคมเปญอย่างน้อย 2 รายการเพื่อคาดการณ์</div></div>'
+    if (ended.length < 2) return '<div class="empty-state"><div class="empty-state-icon">📈</div><div class="empty-title">ต้องมีประวัติแคมเปญอย่างน้อย 2 รายการเพื่อคาดการณ์</div></div>'
 
     // ROI เฉลี่ยต่อประเภท
     const byType = {}
