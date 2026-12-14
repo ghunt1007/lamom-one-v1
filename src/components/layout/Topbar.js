@@ -9,6 +9,7 @@ import { breadcrumbFor } from '../../utils/breadcrumb.js'
 import { escHtml } from '../../utils/escape.js'
 import { canUseWindows, openWindowMenu } from '../../utils/multiWindow.js'
 import { getModuleForPath, hasModuleAccess } from '../../core/permissions.js'
+import { showBackFor } from '../../utils/backNav.js'
 
 export async function refreshUnreadCount() {
   try {
@@ -19,13 +20,20 @@ export async function refreshUnreadCount() {
   } catch { /* เงียบไว้ — จุดแจ้งเตือนแค่ไม่อัปเดต ไม่กระทบส่วนอื่น */ }
 }
 
+// (v1.0.2367) มือถือ: ปุ่ม ‹ ย้อนกลับบนแถบบน — หน้าที่เปิดจากเมนู/ลิงก์ (ไม่ใช่ 4 หน้าหลักบนแถบล่าง) กลับหน้าก่อนได้ด้วยนิ้วโป้งข้างเดียว
+// (เดิมต้องใช้ปุ่มย้อนกลับของเครื่อง ซึ่ง iPhone ไม่มี) · โชว์เมื่อเปลี่ยนหน้าในแอปมาแล้วอย่างน้อย 1 ครั้ง
+let routeHops = 0, lastRoute = null
+function countHop(route) { if (lastRoute && route && lastRoute !== route) routeHops++; if (route) lastRoute = route }
+
 export function Topbar(container) {
   let el = null
   const unsubs = []
 
+  if (lastRoute == null) lastRoute = getState('currentRoute') || null
   function render() {
     const collapsed = getState('sidebarCollapsed')
     const route = getState('currentRoute')
+    const back = showBackFor(route, routeHops)
     const lang = getState('language') || 'th'
     const crumbs = breadcrumbFor(NAV, route, lang)
     const curLangInfo = LANGUAGES.find(l => l.id === lang) || LANGUAGES[0]
@@ -33,6 +41,7 @@ export function Topbar(container) {
     const html = `
       <header class="topbar ${collapsed ? 'sidebar-collapsed' : ''}" id="topbar">
         <button class="topbar-btn topbar-menu-btn" id="mobile-menu-btn" title="${t('menu')}">☰</button>
+        ${back ? '<button class="topbar-btn topbar-back-btn" id="topbar-back" aria-label="ย้อนกลับ" title="ย้อนกลับ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' : ''}
         <div class="topbar-breadcrumb">
           <span style="color:var(--text-muted);font-size:0.8rem">LAMOM ONE</span>
           ${crumbs.map((c, i) => `
@@ -80,6 +89,7 @@ export function Topbar(container) {
 
   function bindEvents() {
     document.getElementById('mobile-menu-btn')?.addEventListener('click', toggleMobileMenu)
+    document.getElementById('topbar-back')?.addEventListener('click', () => history.back())
     document.getElementById('global-search')?.addEventListener('click', openSearch)
     document.getElementById('mobile-search-btn')?.addEventListener('click', openSearch)
     document.getElementById('company-filter-btn')?.addEventListener('click', openCompanyFilter)
@@ -103,7 +113,7 @@ export function Topbar(container) {
   render()
   refreshUnreadCount()
   unsubs.push(on('sidebarCollapsed', render))
-  unsubs.push(on('currentRoute', render))
+  unsubs.push(on('currentRoute', () => { countHop(getState('currentRoute')); render() }))
   unsubs.push(on('currentRoute', closeMobileMenu))
   unsubs.push(on('unreadCount', render))
   unsubs.push(on('companies', render))
