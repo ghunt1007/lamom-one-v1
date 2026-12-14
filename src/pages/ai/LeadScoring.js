@@ -2,6 +2,7 @@
  * AI Lead Scoring — จัดอันดับ Lead อัตโนมัติ
  * Route: /ai/lead-scoring
  */
+import { callLink } from '../../utils/callLink.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, on } from '../../core/store.js'
@@ -98,7 +99,7 @@ export default async function LeadScoringPage(container) {
                 <div style="display:flex;gap:10px;align-items:center">
                   <div style="width:46px;height:46px;border-radius:50%;background:var(--${t.color})22;border:2px solid var(--${t.color});display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.95rem;color:var(--${t.color})">${ai?.score ?? l.score}</div>
                   <div>
-                    <div style="font-weight:700;font-size:0.88rem">${i===0?'👑 ':''}${escHtml(name)} <span style="font-size:0.7rem;color:var(--text-muted)">📞 ${escHtml(l.phone || '-')}</span></div>
+                    <div style="font-weight:700;font-size:0.88rem">${i===0?'👑 ':''}${escHtml(name)} <span style="font-size:0.74rem;color:var(--text-muted)">${l.phone ? callLink(l.phone, name) : '📞 -'}</span></div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(l.interestedModel || 'ยังไม่ระบุรุ่น')} · เพิ่มเมื่อ ${timeAgo(l.createdAt)}</div>
                   </div>
                 </div>
