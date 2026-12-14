@@ -1,3 +1,4 @@
+import { tapToOpen } from '../../utils/tapCard.js'
 import { carOf } from '../../utils/carLabel.js'
 import { calButton } from '../../utils/calLink.js'
 import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -266,6 +267,7 @@ export default async function TestDrivePage(container) {
     // (v1.0.1921) ทดลองขับแล้วสนใจ → ทำใบเสนอราคาต่อทันที (ฟอร์มกรอกชื่อ/เบอร์/รุ่นให้ · ส่วนลดที่อนุมัติแล้วมีปุ่มใส่ให้)
     document.querySelectorAll('.td-quote-open').forEach(b => b.addEventListener('click', () => navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.q))))
     document.querySelectorAll('.td-quote-btn').forEach(b => b.addEventListener('click', () => quoteFor(testdrives.find(x => x.id === b.dataset.id))))
+    tapToOpen(document.querySelector('.tbl-cards'), 'tbody tr', '.td-view-btn') // (v1.0.2357) แตะทั้งแถว/การ์ด = ดูรายละเอียด
     document.querySelectorAll('.td-view-btn').forEach(b => {
       b.addEventListener('click', () => { const t = testdrives.find(x => x.id === b.dataset.id); if (t) openDetail(t) })
     })
