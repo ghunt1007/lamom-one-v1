@@ -20,7 +20,9 @@ describe('callLink', () => {
   it('falls back to plain escaped text when not dialable', () => {
     expect(callLink('<b>12')).toBe('📞 &lt;b&gt;12')
     expect(callLink('')).toBe('')
-    expect(callLink('0812345678', '', { icon: '' })).toMatch(/>0812345678<\/a>$/)
+    expect(callLink('0812345678', '', { icon: '' })).toMatch(/>081-234-5678<\/a>$/)
+    expect(callLink('0812345678', '', { icon: '' })).toContain('href="tel:0812345678"')
+    expect(callLink('02 123 4567 ต่อ 5', '', { icon: '' })).toMatch(/>02 123 4567 ต่อ 5<\/a>$/)
   })
 })
 

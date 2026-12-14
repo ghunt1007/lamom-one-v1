@@ -9,8 +9,14 @@ export function dialNumber(phone) {
 
 // คืน HTML: ลิงก์โทร (class call-pill) ถ้าเบอร์โทรได้ ไม่งั้นคืนข้อความเบอร์ธรรมดา (escape แล้ว) / ว่างถ้าไม่มีเบอร์
 // (v1.0.2215) cid = รหัสลูกค้า → วางสายกลับมาแอปถามผลการโทรให้ (callLogger.initCallLinkLogging)
+// (v1.0.2360) เบอร์มือถือไทย 10 หลักที่พิมพ์ติดกัน → โชว์ 0xx-xxx-xxxx อ่าน/ทวนกับลูกค้าง่าย (ลิงก์ tel: เหมือนเดิม)
+export function prettyPhone(s) {
+  const t = String(s ?? '').trim()
+  return /^0\d{9}$/.test(t.replace(/[\s-]/g, '')) && /^[\d\s-]+$/.test(t) ? t.replace(/[\s-]/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3') : t
+}
+
 export function callLink(phone, name = '', { icon = '📞 ', cid = '' } = {}) {
-  const shown = String(phone ?? '').trim()
+  const shown = prettyPhone(phone)
   if (!shown) return ''
   const n = dialNumber(shown)
   if (!n) return `${icon}${escHtml(shown)}`
