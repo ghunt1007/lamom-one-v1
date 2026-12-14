@@ -323,3 +323,10 @@ html[data-device="mobile"] .view-tabs .view-tab { flex: 1 0 auto; white-space: n
 /* (v1.0.2359) งานวันนี้ (มือถือ): ปุ่ม ✨ AI ร่างข้อความทักลูกค้าที่เงียบ เต็มกว้าง ติดหัวหมวด Lead ที่ไม่ได้ติดตาม (เดิมลอยชิดขวาดูหลุดกลุ่ม) */
 html[data-device="mobile"] .md-nudge-row { margin: 4px 0 6px !important; }
 html[data-device="mobile"] .md-nudge-row > .btn { width: 100%; min-height: 44px; justify-content: center; border-radius: 14px; }
+/* (v1.0.2361) ตัวหนังสือเล็กเกิน (<11px) ที่ยังเหลือบนมือถือ: ป้ายในการ์ดใบจอง (จอง/ส่งมอบ/เซลส์/เลขจอง) และบรรทัดย่อยการ์ดตัวเลขหน้าภาพรวม */
+html[data-device="mobile"] .bk-card .bkc-k { font-size: .74rem; }
+html[data-device="mobile"] .dash-kpi-sub { font-size: .74rem; }
+html[data-device="mobile"] .sb-st-c small, html[data-device="mobile"] .sb-gh-t > span,
+html[data-device="mobile"] .sb-gh-n > span, html[data-device="mobile"] .dfc-tile-s, html[data-device="mobile"] .dfc-tile-l, html[data-device="mobile"] .sb-tile-s, html[data-device="mobile"] .dfc-foot > span { font-size: max(.74rem, 1em) !important; }
+html[data-device="mobile"] .sb-gh-x { font-size: .72rem !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+html[data-device="mobile"] .dash-delta { font-size: .7rem !important; }
