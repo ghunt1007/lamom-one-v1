@@ -1,4 +1,5 @@
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
+import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
@@ -762,7 +763,12 @@ export default async function BookingsPage(container) {
     const allSelected = filtered.length > 0 && filtered.every(b => selectedIds.has(b.id))
     // (v1.0.1404) 🔮 โอกาสส่งมอบเดือนนี้ของแต่ละใบที่ยังค้าง — คิดครั้งเดียวต่อการวาด (สูตรเดียวกับหน้าคาดการณ์ส่งมอบ ไม่รวมข้อมูลรถ)
     if (!chanceMap.size) refreshChance()
-    wrap.innerHTML = `<div class="bk-cards">${filtered.map(b => cardRow(b)).join('')}</div>
+    // (v1.0.2397) มือถือ: สร้างการ์ดเฉพาะที่แสดง (20 แรก + ที่กดดูเพิ่ม) — เดิมสร้างครบทุกใบแล้วค่อยซ่อน ใบจองเยอะแล้วหน้าค้าง
+    const phoneDev = globalThis.document?.documentElement?.dataset?.device === 'mobile'
+    const cardLimit = phoneDev ? Math.max(20, moreMemo.shown || 0) : Infinity
+    const cardRows = filtered.length > cardLimit ? filtered.slice(0, cardLimit) : filtered
+    const moreLeft = filtered.length - cardRows.length
+    wrap.innerHTML = `<div class="bk-cards">${cardRows.map(b => cardRow(b)).join('')}${moreLeft > 0 ? `<button type="button" class="btn btn-secondary sm-more" id="bk-more" style="display:block;width:calc(100% - 24px);margin:10px 12px;grid-column:1/-1">⬇️ ${moreLabel(moreLeft, 20)}</button>` : ''}</div>
     <div class="card bk-table-card" style="padding:0;overflow:hidden">
       <div class="table-wrap"><table class="bk-table">
         <thead><tr>
@@ -804,7 +810,7 @@ export default async function BookingsPage(container) {
       await deleteBooking(b)
     }))
     // (v1.0.2174) มือถือ: การ์ด 20 ใบแรก + ปุ่มดูเพิ่ม (ค้นหา/ตัวกรองยังหาได้ทุกใบ)
-    if (globalThis.document?.documentElement?.dataset?.device === 'mobile') import('../../utils/showMore.js').then(m => m.limitChildren(wrap.querySelector('.bk-cards'), 20, { memo: moreMemo })).catch(() => {})
+    document.getElementById('bk-more')?.addEventListener('click', () => { moreMemo.shown = cardLimit + 20; renderTable(filtered) })
   }
 
   async function deleteBooking(b) {
