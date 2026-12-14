@@ -974,3 +974,6 @@
 .cp-i { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; text-align: left; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; font-family: inherit; }
 .cp-i:hover { border-color: var(--primary); }
 .cp-linked { font-size: 0.78rem; color: var(--success); overflow-wrap: anywhere; }
+/* (v1.0.2367) ปุ่ม ‹ ย้อนกลับ บนแถบบน — มือถือเท่านั้น (Topbar.js showBackFor) */
+.topbar-back-btn { display: none; }
+html[data-device="mobile"] .topbar-back-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 40px; height: 40px; margin-right: 2px; border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--primary) 14%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); }

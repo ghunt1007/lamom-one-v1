@@ -46,6 +46,7 @@ export function BottomNav(container) {
       : `<button class="bottom-nav-item${route === it.path ? ' active' : ''}" data-i="${i}"${route === it.path ? ' aria-current="page"' : ''}><span class="bottom-nav-icon">${it.icon}</span><span>${it.label}</span></button>`).join('')
     nav.querySelectorAll('.bottom-nav-item').forEach(b => b.addEventListener('click', () => {
       const it = bottomItemsFor(getState('role') || (getState('user') || {}).role)[+b.dataset.i]
+      try { navigator.vibrate?.(6) } catch { /* เครื่องไม่มีการสั่น */ } // (v1.0.2367) สั่นเบาๆ ตอนแตะ ให้รู้สึกเหมือนแอป (Android)
       if (it.action === 'create') import('./MobileMenu.js').then(m => m.openQuickCreate())
       else if (it.action === 'menu') import('./MobileMenu.js').then(m => m.openMobileMenu())
       else if (b.classList.contains('active')) scrollPageTop()
