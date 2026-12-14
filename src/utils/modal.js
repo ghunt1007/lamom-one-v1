@@ -4,7 +4,7 @@ import { validationToastCount } from '../core/store.js'
 
 // (v1.0.2354) หัวหน้าต่างที่ขึ้นต้นด้วย ➕ (อีโมจิสีเทาหม่น) → ไอคอน + สีขาวบนกล่องไล่สีธีม ดูชัดและทันสมัย
 export function plusTitle(html) {
-  return String(html ?? '').replace(/^(\s*)➕\uFE0F?\s*/, '$1<span class="mt-plus" aria-hidden="true">+</span>')
+  return String(html ?? '').replace(/^(\s*)(?:➕\uFE0F?\s*|\+\s+)/, '$1<span class="mt-plus" aria-hidden="true">+</span>')
 }
 
 export function openModal({ title, body, footer = '', size = 'md', onClose, onConfirm, confirmText = '✅ บันทึก', cancelText = 'ยกเลิก' } = {}) {
