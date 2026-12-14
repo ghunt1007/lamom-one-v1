@@ -92,7 +92,7 @@ export default async function ApiKeysPage(container) {
                     <div style="font-size:0.65rem;color:var(--text-muted)">สร้าง ${formatDate(k.created)}</div>
                   </td>
                   <td style="padding:8px 10px;font-family:monospace;font-size:0.73rem">${k.prefix}••••••••</td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${sc?.color}" style="font-size:0.6rem">${sc?.icon} ${sc?.label}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${sc?.color ?? 'secondary'}" style="font-size:0.6rem">${sc?.icon ?? ''} ${sc?.label ?? '-'}</span></td>
                   <td style="padding:8px 10px;text-align:right">${k.requests30d.toLocaleString()}</td>
                   <td style="padding:8px 10px;font-size:0.72rem;color:var(--text-muted)">${timeAgo(k.lastUsed)}</td>
                   <td style="padding:8px 14px;text-align:right;white-space:nowrap">

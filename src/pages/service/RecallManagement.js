@@ -89,14 +89,14 @@ export default async function RecallManagementPage(container) {
                 const st = RECALL_STATUS[r.status]
                 const progressPct = Math.round(r.fixed / r.totalVehicles * 100)
                 const isSelected = selectedRecall?.id === r.id
-                return `<div class="card recall-card" data-id="${r.id}" style="padding:14px;cursor:pointer;--tone:var(--${st?.color});${isSelected?'box-shadow:0 0 0 2px var(--primary)':''}">
+                return `<div class="card recall-card" data-id="${r.id}" style="padding:14px;cursor:pointer;--tone:var(--${st?.color ?? 'secondary'});${isSelected?'box-shadow:0 0 0 2px var(--primary)':''}">
                   <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                     <div>
                       <div style="font-weight:700;font-size:0.88rem">${escHtml(r.title)}</div>
                       <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.recallNo)} · ${escHtml(carOf(r))}</div>
                     </div>
                     <div style="text-align:right">
-                      <span class="badge badge-${st?.color}" style="font-size:0.65rem">${st?.label}</span>
+                      <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.65rem">${st?.label ?? '-'}</span>
                       <div style="font-size:0.65rem;margin-top:2px;color:${r.severity==='critical'?'var(--danger)':'var(--warning)'}">${r.severity === 'critical' ? '🔴 Critical' : '🟡 High'}</div>
                       <button class="btn btn-xs btn-secondary del-recall-btn" data-id="${r.id}" title="ลบ Recall Campaign นี้" style="margin-top:4px">🗑</button>
                     </div>
@@ -126,13 +126,13 @@ export default async function RecallManagementPage(container) {
               <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">${escHtml(selectedRecall.fixDescription)}</div>
               ${vehicles.filter(v => v.recallId === selectedRecall.id).map(v => {
                 const vs = VEHICLE_STATUS[v.vStatus]
-                return `<div class="card" style="padding:10px;margin-bottom:6px;--tone:var(--${vs?.color})">
+                return `<div class="card" style="padding:10px;margin-bottom:6px;--tone:var(--${vs?.color ?? 'secondary'})">
                   <div style="display:flex;justify-content:space-between;margin-bottom:4px">
                     <div>
                       <div style="font-weight:600;font-size:0.83rem">${escHtml(v.plate)} — ${escHtml(v.owner)}</div>
                       <div style="font-size:0.7rem;color:var(--text-muted)">${callLink(v.phone, v.owner, { icon: '' })}</div>
                     </div>
-                    <span class="badge badge-${vs?.color}" style="font-size:0.62rem">${vs?.label}</span>
+                    <span class="badge badge-${vs?.color ?? 'secondary'}" style="font-size:0.62rem">${vs?.label ?? '-'}</span>
                   </div>
                   ${v.appointDate ? `<div style="font-size:0.72rem;color:var(--text-muted)">นัด: ${formatDate(v.appointDate)}</div>` : ''}
                   <div style="display:flex;gap:4px;margin-top:6px">

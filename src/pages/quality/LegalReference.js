@@ -95,17 +95,17 @@ export default async function LegalReferencePage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(a => {
             const dm = DOMAINS[a.domain]; const cat = CATEGORIES[a.category]
-            return `<div class="card law-card" data-id="${a.id}" style="padding:14px;cursor:pointer;--tone:var(--${dm?.color})">
+            return `<div class="card law-card" data-id="${a.id}" style="padding:14px;cursor:pointer;--tone:var(--${dm?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${esc(a.title)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${esc(a.lawName)}</div>
                 </div>
                 <div style="display:flex;gap:4px;flex-shrink:0">
-                  <span class="badge badge-${dm?.color}" style="font-size:0.6rem">${dm?.icon} ${dm?.label}</span>
+                  <span class="badge badge-${dm?.color ?? 'secondary'}" style="font-size:0.6rem">${dm?.icon ?? ''} ${dm?.label ?? '-'}</span>
                 </div>
               </div>
-              <div style="font-size:0.62rem;color:var(--text-muted);background:var(--surface-2);display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:6px">${cat?.icon} ${cat?.label}</div>
+              <div style="font-size:0.62rem;color:var(--text-muted);background:var(--surface-2);display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:6px">${cat?.icon ?? ''} ${cat?.label ?? '-'}</div>
               <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.5">${esc(a.summary)}</div>
               <div style="font-size:0.66rem;color:var(--text-muted);margin-top:6px">อัปเดตล่าสุด ${timeAgo(a.updatedAt || a.createdAt)}</div>
             </div>`
@@ -127,12 +127,12 @@ export default async function LegalReferencePage(container) {
   function openDetail(a) {
     const dm = DOMAINS[a.domain]; const cat = CATEGORIES[a.category]
     openModal({
-      title: `${dm?.icon} ${a.title}`,
+      title: `${dm?.icon ?? ''} ${a.title}`,
       size: 'lg',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${dm?.color}">${dm?.label}</span>
-          <span class="badge badge-secondary">${cat?.icon} ${cat?.label}</span>
+          <span class="badge badge-${dm?.color ?? 'secondary'}">${dm?.label ?? '-'}</span>
+          <span class="badge badge-secondary">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span>
         </div>
         <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px"><strong>อ้างอิง:</strong> ${esc(a.lawName)}</div>
         <div style="font-size:0.85rem;line-height:1.7;margin-bottom:14px">${esc(a.summary)}</div>

@@ -126,13 +126,13 @@ export default async function DeliveryCalendarPage(container) {
             const ds = DLV_STATUS[d.status]
             const prepDone = d.prep.filter(Boolean).length
             const prepPct = Math.round(prepDone / PREP_CHECKLIST.length * 100)
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${ds?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ds?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml([d.model || 'รถ', colorLabel(d.color)].filter(Boolean).join(' '))}${d.vin ? ` <span style="font-size:0.7rem;color:var(--text-muted)">VIN ${escHtml(d.vin)}</span>` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(d.customer)} ${callLink(d.phone)} · 🗓 ${formatDate(d.date)} ${d.time} · เซลส์: ${escHtml(d.staff)}</div>
                 </div>
-                <span class="badge badge-${ds?.color}" style="font-size:0.63rem">${ds?.icon} ${ds?.label}</span>
+                <span class="badge badge-${ds?.color ?? 'secondary'}" style="font-size:0.63rem">${ds?.icon ?? ''} ${ds?.label ?? '-'}</span>
               </div>
               ${d.status !== 'delivered' ? `
                 <div style="margin-bottom:8px">

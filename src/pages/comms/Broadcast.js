@@ -80,11 +80,11 @@ export default async function BroadcastPage(container) {
             return `<div class="card" style="padding:14px">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
                 <div style="display:flex;gap:10px;align-items:flex-start">
-                  <div style="font-size:1.5rem">${ch?.icon}</div>
+                  <div style="font-size:1.5rem">${ch?.icon ?? ''}</div>
                   <div>
                     <div style="font-weight:700;font-size:0.88rem">${escHtml(b.title)}</div>
                     <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">
-                      ${ch?.label} · ${TARGET_SEGS[b.target] || escHtml(b.target)}
+                      ${ch?.label ?? '-'} · ${TARGET_SEGS[b.target] || escHtml(b.target)}
                       ${b.sentAt ? ' · ส่งเมื่อ ' + timeAgo(b.sentAt) : ''}
                       ${b.scheduledAt && b.status === 'scheduled' ? ' · กำหนดส่ง ' + formatDateTime(b.scheduledAt) + (b.autoSend ? ' (ระบบส่งเอง)' : ' (ต้องกดส่งเอง)') : ''}
                       ${b.sentBy === 'auto' ? ' · ระบบส่งให้ตามเวลา' : ''}
@@ -93,7 +93,7 @@ export default async function BroadcastPage(container) {
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center">
-                  <span class="badge badge-${st?.color}">${st?.label}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
                 </div>
               </div>
 
@@ -248,8 +248,8 @@ export default async function BroadcastPage(container) {
       size: 'md',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${ch?.color}">${ch?.icon} ${ch?.label}</span>
-          <span class="badge badge-${st?.color}">${st?.label}</span>
+          <span class="badge badge-${ch?.color ?? 'secondary'}">${ch?.icon ?? ''} ${ch?.label ?? '-'}</span>
+          <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
         </div>
         ${row('กลุ่มเป้าหมาย', TARGET_SEGS[bc.target] || escHtml(bc.target))}
         ${bc.sentAt ? row('วันที่ส่ง', timeAgo(bc.sentAt)) : ''}

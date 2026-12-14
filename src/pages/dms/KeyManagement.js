@@ -86,13 +86,13 @@ export default async function KeyManagementPage(container) {
         ${keys.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">
           ${keys.map(k => {
             const ks = KEY_STATUS[k.status]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ks?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ks?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.83rem">${escHtml(k.vehicle)}</div>
                   <div style="font-size:0.66rem;color:var(--text-muted)">ช่อง ${escHtml(k.slot)} · VIN ${escHtml(k.vin)}</div>
                 </div>
-                <span class="badge badge-${ks?.color}" style="font-size:0.6rem">${ks?.icon} ${ks?.label}</span>
+                <span class="badge badge-${ks?.color ?? 'secondary'}" style="font-size:0.6rem">${ks?.icon ?? ''} ${ks?.label ?? '-'}</span>
               </div>
               ${k.holder ? `<div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(k.holder)} · ${timeAgo(k.since)}${k.purpose ? '<br>📌 ' + escHtml(k.purpose) : ''}</div>` : `<div style="font-size:0.72rem;color:var(--text-muted)">คืนล่าสุด ${timeAgo(k.since)}</div>`}
               <div style="display:flex;gap:5px;margin-top:8px">

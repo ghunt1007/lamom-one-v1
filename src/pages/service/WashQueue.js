@@ -97,7 +97,7 @@ export default async function WashQueuePage(container) {
                   return `<div class="card" style="padding:10px 12px;--tone:var(--${qs.color})">
                     <div style="font-weight:700;font-size:0.83rem">${escHtml(q.plate)}</div>
                     <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(q.model)} · ${escHtml(q.customer)}</div>
-                    <div style="font-size:0.7rem;margin-top:3px">${sv?.icon} ${sv?.label} ${q.isFree ? '<span class="badge badge-success" style="font-size:0.55rem">ฟรี</span>' : `<strong>${formatCurrency(sv?.price||0)}</strong>`}</div>
+                    <div style="font-size:0.7rem;margin-top:3px">${sv?.icon ?? ''} ${sv?.label ?? '-'} ${q.isFree ? '<span class="badge badge-success" style="font-size:0.55rem">ฟรี</span>' : `<strong>${formatCurrency(sv?.price||0)}</strong>`}</div>
                     ${q.staff ? `<div style="font-size:0.65rem;color:var(--text-muted)">👷 ${escHtml(q.staff)}${q.startTime ? ' · เริ่ม ' + timeAgo(q.startTime) : ''}</div>` : ''}
                     <div style="display:flex;gap:4px;margin-top:6px">
                       ${st === 'waiting' ? `<button class="btn btn-xs btn-warning start-btn" data-id="${q.id}" style="flex:1">🧽 เริ่ม</button>` : ''}

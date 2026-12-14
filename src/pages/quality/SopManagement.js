@@ -102,16 +102,16 @@ export default async function SopManagementPage(container) {
           ${list.map(s => {
             const sc = SOP_CATS[s.category]
             const ss = SOP_STATUS[s.status]
-            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${sc?.color})" data-id="${s.id}">
+            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${sc?.color ?? 'secondary'})" data-id="${s.id}">
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-                <span style="font-size:1.3rem">${sc?.icon}</span>
+                <span style="font-size:1.3rem">${sc?.icon ?? ''}</span>
                 <div style="display:flex;gap:4px">
-                  <span class="badge badge-${ss?.color}" style="font-size:0.65rem">${ss?.label}</span>
+                  <span class="badge badge-${ss?.color ?? 'secondary'}" style="font-size:0.65rem">${ss?.label ?? '-'}</span>
                   <span class="badge badge-secondary" style="font-size:0.65rem">v${s.version}</span>
                 </div>
               </div>
               <div style="font-weight:700;font-size:0.87rem;margin-bottom:4px">${esc(s.title)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${sc?.label} · ${s.owner}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${sc?.label ?? '-'} · ${s.owner}</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${(s.steps||[]).length} ขั้นตอน · อัพเดท ${formatDate(s.updatedDate)}</div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">
                 ${(s.tags||[]).map(t => `<span style="font-size:0.65rem;padding:2px 6px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${t}</span>`).join('')}
@@ -150,8 +150,8 @@ export default async function SopManagementPage(container) {
       size: 'lg',
       body: `
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-          <span class="badge badge-${sc?.color}">${sc?.icon} ${sc?.label}</span>
-          <span class="badge badge-${ss?.color}">${ss?.label}</span>
+          <span class="badge badge-${sc?.color ?? 'secondary'}">${sc?.icon ?? ''} ${sc?.label ?? '-'}</span>
+          <span class="badge badge-${ss?.color ?? 'secondary'}">${ss?.label ?? '-'}</span>
           <span class="badge badge-secondary">v${s.version}</span>
           <span style="font-size:0.78rem;color:var(--text-muted)">เจ้าของ: ${s.owner}</span>
           <span style="font-size:0.78rem;color:var(--text-muted)">รีวิวครั้งถัดไป: ${formatDate(s.reviewDate)}</span>

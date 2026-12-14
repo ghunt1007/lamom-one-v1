@@ -123,13 +123,13 @@ export default async function PerformancePage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:14px;margin-bottom:16px">
           ${list.map(e => {
             const pr = PERF_RATING[e.rating]
-            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${pr?.color})" data-id="${e.id}" onclick="document.querySelector('[data-id=\'${e.id}\']')?.dispatchEvent(new CustomEvent('open-detail', {bubbles:true}))">
+            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${pr?.color ?? 'secondary'})" data-id="${e.id}" onclick="document.querySelector('[data-id=\'${e.id}\']')?.dispatchEvent(new CustomEvent('open-detail', {bubbles:true}))">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(e.name)}</div>
                   <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(e.dept)} · ${escHtml(e.role)}</div>
                 </div>
-                <span class="badge badge-${pr?.color}">${pr?.label}</span>
+                <span class="badge badge-${pr?.color ?? 'secondary'}">${pr?.label ?? '-'}</span>
               </div>
               <!-- Score bars -->
               ${[['KPI', e.kpiScore, 'primary'],['พฤติกรรม', e.behaviorScore, 'success'],['การเข้างาน', e.attendanceScore, 'warning']].map(([l,s,c]) => `
@@ -143,8 +143,8 @@ export default async function PerformancePage(container) {
                 </div>
               `).join('')}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-                <div style="font-size:1.1rem;font-weight:800;color:var(--${pr?.color})">${e.overallScore.toFixed(1)}<span style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">/100</span></div>
-                <div style="font-size:0.75rem">${pr?.icon}</div>
+                <div style="font-size:1.1rem;font-weight:800;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}<span style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">/100</span></div>
+                <div style="font-size:0.75rem">${pr?.icon ?? ''}</div>
               </div>
             </div>`
           }).join('')}
@@ -164,8 +164,8 @@ export default async function PerformancePage(container) {
                   <td class="text-right"><span style="color:${e.kpiScore>=90?'var(--success)':e.kpiScore>=70?'var(--warning)':'var(--danger)'}">${e.kpiScore}</span></td>
                   <td class="text-right">${e.behaviorScore}</td>
                   <td class="text-right">${e.attendanceScore}</td>
-                  <td class="text-right" style="font-weight:800;color:var(--${pr?.color})">${e.overallScore.toFixed(1)}</td>
-                  <td><span class="badge badge-${pr?.color}">${pr?.label}</span></td>
+                  <td class="text-right" style="font-weight:800;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}</td>
+                  <td><span class="badge badge-${pr?.color ?? 'secondary'}">${pr?.label ?? '-'}</span></td>
                   <td class="text-right" style="color:var(--success);font-weight:700">+${e.salary_adjustment}%</td>
                   <td style="white-space:nowrap">
                     <button class="btn btn-xs btn-secondary open-review-btn" data-id="${e.id}">ดู</button>
@@ -218,10 +218,10 @@ export default async function PerformancePage(container) {
             ${row('แผนก', escHtml(e.dept))}${row('ตำแหน่ง', escHtml(e.role))}${row('งวด', escHtml(e.period))}${row('ผู้ประเมิน', escHtml(e.reviewer))}${row('วันที่ประเมิน', formatDate(e.reviewDate))}
           </div>
           <div style="text-align:center;padding:16px;background:var(--surface-2);border-radius:var(--radius)">
-            <div style="font-size:3rem;font-weight:900;color:var(--${pr?.color})">${e.overallScore.toFixed(1)}</div>
+            <div style="font-size:3rem;font-weight:900;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}</div>
             <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">คะแนนรวม / 100</div>
-            <span class="badge badge-${pr?.color}" style="font-size:0.8rem">${pr?.label}</span>
-            <div style="margin-top:8px;font-size:1.2rem">${pr?.icon}</div>
+            <span class="badge badge-${pr?.color ?? 'secondary'}" style="font-size:0.8rem">${pr?.label ?? '-'}</span>
+            <div style="margin-top:8px;font-size:1.2rem">${pr?.icon ?? ''}</div>
           </div>
         </div>
 

@@ -83,7 +83,7 @@ export default async function WaitingLoungePage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">🔧 ${escHtml(q.service)} · รอมา ${waitMins} นาที (ประเมิน ${q.estMins})${overdue?' <span style="color:var(--danger)">⚠️ เกินเวลา</span>':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${q.stage==='ready'?'success':'primary'}" style="font-size:0.65rem">${st?.icon} ${st?.label}</span>
+                  <span class="badge badge-${q.stage==='ready'?'success':'primary'}" style="font-size:0.65rem">${st?.icon ?? ''} ${st?.label ?? '-'}</span>
                   ${q.notified ? '<span style="font-size:0.62rem;color:var(--success)">📱 แจ้งลูกค้าแล้ว</span>' : ''}
                 </div>
               </div>
@@ -157,7 +157,7 @@ export default async function WaitingLoungePage(container) {
             const st = JOB_STAGES[q.stage]
             return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1f2937;font-size:0.85rem">
               <span style="color:white;font-weight:700">${escHtml(q.plate)}</span>
-              <span style="color:${q.stage==='ready'?'#10b981':'#60a5fa'};font-weight:700">${st?.icon} ${st?.label}${q.stage==='ready'?' — เชิญที่เคาน์เตอร์':''}</span>
+              <span style="color:${q.stage==='ready'?'#10b981':'#60a5fa'};font-weight:700">${st?.icon ?? ''} ${st?.label ?? '-'}${q.stage==='ready'?' — เชิญที่เคาน์เตอร์':''}</span>
             </div>`
           }).join('')}
         </div>`,

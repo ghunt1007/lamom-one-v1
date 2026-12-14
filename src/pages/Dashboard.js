@@ -1397,7 +1397,7 @@ export default async function DashboardPage(container) {
         .sort((a, b) => b.age - a.age)
       stuck.slice(0, 4).forEach(b => alerts.push({
         icon: '⏳', sev: b.age >= 30 ? 'danger' : 'warning', nav: '/crm/bookings?id=' + encodeURIComponent(b.id), // เปิดใบจองนั้นเลย
-        text: `ใบจอง ${escHtml(b.custName || b.bookingNo || b.id)} (${escHtml(carOf(b))}) ค้าง "${escHtml(b.status)}"`,
+        text: `ใบจอง ${escHtml(b.custName || b.bookingNo || b.id)}${carOf(b) ? ` (${escHtml(carOf(b))})` : ''} ${b.status ? `ค้าง "${escHtml(b.status)}"` : 'ยังค้างอยู่'}`,
         age: b.age,
       }))
       if (stuck.length > 4) alerts.push({ icon: '⏳', sev: 'warning', nav: '/crm/bookings', text: `ใบจองค้างสถานะเกิน 14 วัน อีก ${stuck.length - 4} รายการ`, age: null })
@@ -1451,7 +1451,7 @@ export default async function DashboardPage(container) {
       openBookings(bookings).filter(b => b.bookingDate && daysSince(b.bookingDate) >= 14).forEach(b => {
         const age = daysSince(b.bookingDate)
         items.push({ nav: '/crm/bookings', sev: age >= 30 ? 'danger' : 'warning', u: Math.min(1, age / 45),
-          label: `📝 ใบจอง ${b.custName || b.bookingNo || b.id} ค้าง "${b.status}" ${age} วัน` })
+          label: `📝 ใบจอง ${b.custName || b.bookingNo || b.id} ${b.status ? `ค้าง "${b.status}"` : 'ค้าง'} ${age} วัน` })
       })
       jobs.filter(j => !['done', 'completed', 'delivered'].includes(j.status) && j.createdAt && daysSince(j.createdAt) >= 7).forEach(j => {
         const age = daysSince(j.createdAt)

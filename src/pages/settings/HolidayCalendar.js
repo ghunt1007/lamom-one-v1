@@ -91,7 +91,7 @@ export default async function HolidayCalendarPage(container) {
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem${isPast?';opacity:0.45':''}${isNext?';background:var(--primary)0d':''}">
                   <td style="padding:8px 14px;font-weight:${isNext?700:400}">${formatDate(h.date)}${isNext?' ⏭':''}</td>
                   <td style="padding:8px 10px">${esc(h.name)}</td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ht?.color}" style="font-size:0.6rem">${ht?.icon} ${ht?.label}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ht?.color ?? 'secondary'}" style="font-size:0.6rem">${ht?.icon ?? ''} ${ht?.label ?? '-'}</span></td>
                   <td style="padding:8px 10px;text-align:center">
                     <button class="btn btn-xs ${h.showroomOpen?'btn-success':'btn-danger'} open-toggle" data-id="${h.id}">${h.showroomOpen?'🟢 เปิด':'🔴 ปิด'}</button>
                   </td>

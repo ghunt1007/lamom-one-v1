@@ -101,7 +101,7 @@ export default async function PartsOrderPage(container) {
                   </td>
                   <td style="font-size:0.82rem">${o.items.length} รายการ</td>
                   <td class="text-right" style="font-size:0.83rem;font-weight:700">${formatCurrency(o.total)}</td>
-                  <td><span class="badge badge-${st?.color}">${st?.label}</span></td>
+                  <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary open-po-btn" data-id="${o.id}">ดู</button>
@@ -161,7 +161,7 @@ export default async function PartsOrderPage(container) {
           <div>
             ${row('ซัพพลายเออร์', o.supplier)}${row('สร้างโดย', o.createdBy)}${row('วันที่สร้าง', formatDate(o.createdDate))}
             ${row('วันที่สั่ง', o.orderDate ? formatDate(o.orderDate) : '-')}${row('กำหนดรับ', o.expectedDate ? formatDate(o.expectedDate) : '-')}
-            ${row('สถานะ', `<span class="badge badge-${st?.color}">${st?.label}</span>`)}
+            ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
           <div>
             ${row('มูลค่ารวม', `<strong style="color:var(--success)">${formatCurrency(o.total)}</strong>`)}

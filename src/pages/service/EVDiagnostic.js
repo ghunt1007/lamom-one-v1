@@ -83,14 +83,14 @@ export default async function EVDiagnosticPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px, 100%),1fr));gap:14px">
           ${list.map(s => {
             const st = DIAG_STATUS[s.status]
-            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(s.vehicleModel)}</div>
                   <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(s.vehiclePlate)} · ${escHtml(s.customerName)}</div>
                 </div>
                 <div style="text-align:right">
-                  <span class="badge badge-${st?.color}">${st?.icon} ${st?.label}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}">${st?.icon ?? ''} ${st?.label ?? '-'}</span>
                   <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${timeAgo(s.scanDate)}</div>
                 </div>
               </div>

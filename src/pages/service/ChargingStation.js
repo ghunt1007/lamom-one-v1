@@ -91,15 +91,15 @@ export default async function ChargingStationPage(container) {
             const st = CHARGER_STATUS[c.status]
             const ct = CHARGER_TYPES[c.type]
             const isCharging = c.status === 'in_use'
-            return `<div class="card" style="padding:14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
-                  <div style="font-size:1.4rem">${st?.icon}</div>
+                  <div style="font-size:1.4rem">${st?.icon ?? ''}</div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(c.name)}</div>
-                  <span class="badge badge-${ct?.color}" style="font-size:0.6rem">${ct?.label}</span>
+                  <span class="badge badge-${ct?.color ?? 'secondary'}" style="font-size:0.6rem">${ct?.label ?? '-'}</span>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${st?.color}" style="font-size:0.65rem">${st?.label}</span>
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.65rem">${st?.label ?? '-'}</span>
                   <button class="btn btn-xs btn-secondary del-charger-btn" data-id="${c.id}" title="ลบ" style="color:var(--danger)">🗑</button>
                 </div>
               </div>
@@ -223,7 +223,7 @@ export default async function ChargingStationPage(container) {
           <div class="input-group"><label class="input-label">หัวชาร์จ</label>
             <select class="input" id="cs-charger">${availableList.map(c => {
               const ct = CHARGER_TYPES[c.type]
-              return `<option value="${__escA(c.id)}" ${charger?.id===c.id?'selected':''}>${escHtml(c.name)} — ${ct?.label}</option>`
+              return `<option value="${__escA(c.id)}" ${charger?.id===c.id?'selected':''}>${escHtml(c.name)} — ${ct?.label ?? '-'}</option>`
             }).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="cs-plate" placeholder="1กข-1234"></div>

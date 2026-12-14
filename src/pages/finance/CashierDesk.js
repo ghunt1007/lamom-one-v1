@@ -132,7 +132,7 @@ export default async function CashierDeskPage(container) {
                     <div style="font-weight:600">${escHtml(p.customer)}</div>
                     <div style="font-size:0.65rem;color:var(--text-muted)">${escHtml(p.ref)} — ${escHtml(p.desc)}</div>
                   </td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${pm?.icon} ${pm?.label}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${pm?.icon ?? ''} ${pm?.label ?? '-'}</span></td>
                   <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--success)">${formatCurrency(p.amount)}</td>
                   <td style="padding:8px 14px;text-align:right;font-size:0.68rem;color:var(--text-muted)">${timeAgo(p.time)}</td>
                   <td style="padding:8px 14px;text-align:right"><button class="btn btn-xs btn-secondary receipt-btn" data-id="${escHtml(p.id)}">🖨 ใบเสร็จ</button></td>

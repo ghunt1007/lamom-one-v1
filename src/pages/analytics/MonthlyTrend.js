@@ -107,7 +107,7 @@ export default async function MonthlyTrendPage(container) {
 
         <!-- Bar chart -->
         <div class="card" style="padding:16px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">📊 ${m?.label} — ${year + 543}${compareYear && prevData ? ' vs ' + (year - 1 + 543) : ''}</div>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">📊 ${m?.label ?? '-'} — ${year + 543}${compareYear && prevData ? ' vs ' + (year - 1 + 543) : ''}</div>
           <div style="display:flex;gap:6px;align-items:flex-end;height:120px">
             ${MONTHS.map((mo, i) => {
               const v = values[i]
@@ -116,14 +116,14 @@ export default async function MonthlyTrendPage(container) {
               const prevH = pv ? Math.round(pv / maxV * 100) : 0
               return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
                 <div style="display:flex;gap:2px;align-items:flex-end;width:100%;height:110px">
-                  <div title="${year + 543}: ${m?.format(v)}" style="flex:1;background:var(--${m?.color});border-radius:3px 3px 0 0;height:${barH/100*110}px;min-height:3px"></div>
-                  ${compareYear && pv !== undefined ? `<div title="${year - 1 + 543}: ${m?.format(pv)}" style="flex:1;background:var(--${m?.color})44;border-radius:3px 3px 0 0;height:${prevH/100*110}px;min-height:2px;border:1px solid var(--${m?.color})"></div>` : ''}
+                  <div title="${year + 543}: ${m?.format(v)}" style="flex:1;background:var(--${m?.color ?? 'secondary'});border-radius:3px 3px 0 0;height:${barH/100*110}px;min-height:3px"></div>
+                  ${compareYear && pv !== undefined ? `<div title="${year - 1 + 543}: ${m?.format(pv)}" style="flex:1;background:var(--${m?.color ?? 'secondary'})44;border-radius:3px 3px 0 0;height:${prevH/100*110}px;min-height:2px;border:1px solid var(--${m?.color ?? 'secondary'})"></div>` : ''}
                 </div>
                 <div style="font-size:0.58rem;color:var(--text-muted)">${mo}</div>
               </div>`
             }).join('')}
           </div>
-          ${compareYear && prevData ? `<div style="display:flex;gap:12px;margin-top:8px;font-size:0.72rem"><span>■ <span style="color:var(--${m?.color})">${year + 543}</span></span><span>□ <span style="color:var(--text-muted)">${year - 1 + 543}</span></span></div>` : ''}
+          ${compareYear && prevData ? `<div style="display:flex;gap:12px;margin-top:8px;font-size:0.72rem"><span>■ <span style="color:var(--${m?.color ?? 'secondary'})">${year + 543}</span></span><span>□ <span style="color:var(--text-muted)">${year - 1 + 543}</span></span></div>` : ''}
         </div>
 
         <!-- Monthly data table -->

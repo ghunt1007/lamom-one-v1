@@ -157,7 +157,7 @@ export default async function SocialHubPage(container) {
           ">
             <!-- Platform icons -->
             <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0;min-width:26px">
-              ${p.platforms.map(pl => `<span title="${PLATFORMS[pl]?.label}">${PLATFORMS[pl]?.icon||'📱'}</span>`).join('')}
+              ${p.platforms.map(pl => `<span title="${PLATFORMS[pl]?.label ?? '-'}">${PLATFORMS[pl]?.icon||'📱'}</span>`).join('')}
             </div>
             <!-- Content preview -->
             <div style="flex:1;min-width:0">
@@ -299,7 +299,7 @@ export default async function SocialHubPage(container) {
               const pct = Math.round(s.reach / totalReach * 100)
               return `<div>
                 <div style="display:flex;justify-content:space-between;font-size:0.83rem;margin-bottom:4px">
-                  <span>${plInfo?.icon} ${plInfo?.label}</span>
+                  <span>${plInfo?.icon ?? ''} ${plInfo?.label ?? '-'}</span>
                   <span>${s.reach.toLocaleString()} reach · ❤️${s.likes} · 🔄${s.shares} · ${s.posts} posts</span>
                 </div>
                 <div style="height:6px;background:var(--surface-3);border-radius:99px"><div style="height:100%;width:${pct}%;background:var(--primary);border-radius:99px"></div></div>
@@ -389,7 +389,7 @@ export default async function SocialHubPage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <span class="badge badge-${st.color}">${st.label}</span>
-          ${p.platforms.map(pl => `<span class="badge badge-primary" style="font-size:0.65rem">${PLATFORMS[pl]?.icon} ${PLATFORMS[pl]?.label}</span>`).join('')}
+          ${p.platforms.map(pl => `<span class="badge badge-primary" style="font-size:0.65rem">${PLATFORMS[pl]?.icon ?? ''} ${PLATFORMS[pl]?.label ?? '-'}</span>`).join('')}
         </div>
         <div style="background:var(--surface-2);padding:14px;border-radius:var(--radius-md);white-space:pre-line;font-size:0.85rem;line-height:1.6">${esc(p.content)}</div>
         ${p.status === 'published' ? `

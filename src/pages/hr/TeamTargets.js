@@ -107,7 +107,7 @@ export default async function TeamTargetsPage(container) {
                   const pct = achievement(t)
                   return `<div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                      <div style="font-size:0.82rem;font-weight:600">${t.team ? '👥 '+esc(t.team)+' — ' : ''}${m?.label}</div>
+                      <div style="font-size:0.82rem;font-weight:600">${t.team ? '👥 '+esc(t.team)+' — ' : ''}${m?.label ?? '-'}</div>
                       <div style="display:flex;align-items:center;gap:8px">
                         <span style="font-size:0.78rem;color:${achColor(pct)};font-weight:700">${pct}%</span>
                         <button class="btn btn-xs btn-secondary update-actual-btn" data-id="${t.id}">📊 อัปเดตผลจริง</button>
@@ -180,7 +180,7 @@ export default async function TeamTargetsPage(container) {
       title: '📊 อัปเดตผลจริง — ' + esc(t.department) + (t.team ? ' / ' + esc(t.team) : ''),
       size: 'sm',
       body: `
-        <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">${m?.label} — เป้าหมาย ${m?.fmt(t.target)}</div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">${m?.label ?? '-'} — เป้าหมาย ${m?.fmt(t.target)}</div>
         <div class="input-group"><label class="input-label">ผลจริงล่าสุด</label><input type="number" class="input" id="ua-actual" value="${__escA(t.actual)}"></div>
       `,
       confirmText: '💾 บันทึก',

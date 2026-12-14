@@ -116,7 +116,7 @@ export default async function AssetManagementPage(container) {
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(a.name)}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(a.location)} · ซื้อ ${formatDate(a.purchaseDate)}</div>
                   </td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${cat?.color}" style="font-size:0.65rem">${cat?.icon} ${cat?.label}</span></td>
+                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${cat?.color ?? 'secondary'}" style="font-size:0.65rem">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span></td>
                   <td style="padding:10px 14px;text-align:right;font-size:0.83rem">${formatCurrency(a.cost)}</td>
                   <td style="padding:10px 14px;text-align:right;font-size:0.83rem;font-weight:700;color:var(--success)">${formatCurrency(Math.round(bv))}</td>
                   <td style="padding:10px 14px;text-align:center">
@@ -155,7 +155,7 @@ export default async function AssetManagementPage(container) {
       title: '🏭 ' + escHtml(a.id) + ' — ' + escHtml(a.name),
       size: 'md',
       body: `
-        <div style="margin-bottom:12px"><span class="badge badge-${cat?.color}">${cat?.icon} ${cat?.label}</span></div>
+        <div style="margin-bottom:12px"><span class="badge badge-${cat?.color ?? 'secondary'}">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span></div>
         ${row('สถานที่', escHtml(a.location))}
         ${row('วันที่ซื้อ', formatDate(a.purchaseDate))}
         ${row('ราคาทุน', formatCurrency(a.cost))}

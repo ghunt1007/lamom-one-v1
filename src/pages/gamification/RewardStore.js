@@ -81,7 +81,7 @@ export default async function RewardStorePage(container) {
                 const out = r.stock === 0
                 return `<div class="card" style="padding:12px;display:flex;flex-direction:column${out?';opacity:0.5':''}">
                   <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-                    <span style="font-size:1.2rem">${rc?.icon}</span>
+                    <span style="font-size:1.2rem">${rc?.icon ?? ''}</span>
                     ${r.popular ? '<span class="badge badge-danger" style="font-size:0.55rem">🔥 ฮิต</span>' : ''}
                   </div>
                   <div style="font-weight:700;font-size:0.8rem;flex:1;margin-bottom:6px">${esc(r.name)}</div>

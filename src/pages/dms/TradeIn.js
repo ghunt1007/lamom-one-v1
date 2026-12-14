@@ -111,7 +111,7 @@ export default async function TradeInPage(container) {
           ${list.map(t => {
             const ts = TRADEIN_STATUS[t.status]
             const next = NEXT[t.status]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${ts?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ts?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(has(t.oldCar) ? t.oldCar : 'รถเทิร์น (ยังไม่ระบุรุ่น)')}${has(t.plate) ? ` <span style="font-size:0.7rem;color:var(--text-muted)">(${escHtml(t.plate)})</span>` : ''}</div>
@@ -121,14 +121,14 @@ export default async function TradeInPage(container) {
                   ${checklistIssues(t).length ? `<div style="font-size:0.68rem;color:var(--warning)">🔍 มีปัญหา: ${checklistIssues(t).join(', ')}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ts?.color}" style="font-size:0.63rem">${ts?.icon} ${ts?.label}</span>
+                  <span class="badge badge-${ts?.color ?? 'secondary'}" style="font-size:0.63rem">${ts?.icon ?? ''} ${ts?.label ?? '-'}</span>
                   ${Number(t.marketPrice) > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>` : ''}
                   <div style="font-size:0.85rem;font-weight:700;color:var(--success)">เสนอ ${formatCurrency(t.offerPrice)}</div>
                   ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
                 </div>
               </div>
               <div style="display:flex;gap:6px">
-                ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color} next-btn" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon} → ${TRADEIN_STATUS[next]?.label}</button>` : ''}
+                ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
                 ${t.status === 'appraisal' ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}
               </div>
@@ -145,7 +145,7 @@ export default async function TradeInPage(container) {
       const newStatus = NEXT[t.status]
       try {
         await updateDocData('trade_ins', t.id, { status: newStatus })
-        showToast(`${TRADEIN_STATUS[newStatus]?.icon} ${TRADEIN_STATUS[newStatus]?.label}`, 'success')
+        showToast(`${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))

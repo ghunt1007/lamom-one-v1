@@ -106,7 +106,7 @@ export default async function BadgesPage(container) {
         <div style="text-align:center;margin-bottom:16px">
           <div style="font-size:4rem;margin-bottom:8px;${!owned?'filter:grayscale(1)':''}">${b.icon}</div>
           <div style="font-size:0.85rem;color:color-mix(in srgb, ${rar.color} 62%, var(--text));font-weight:700">${rar.star} ${rar.label}</div>
-          <span class="badge badge-${cat?.color}" style="margin-top:6px;display:inline-block">${cat?.label}</span>
+          <span class="badge badge-${cat?.color ?? 'secondary'}" style="margin-top:6px;display:inline-block">${cat?.label ?? '-'}</span>
         </div>
         <div style="font-size:0.88rem;text-align:center;margin-bottom:14px">${b.desc}</div>
         ${row('เงื่อนไข', b.requirement)}

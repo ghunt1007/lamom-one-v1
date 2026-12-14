@@ -108,13 +108,13 @@ export default async function PdpaConsentPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
           ${requests.map(r => {
             const rs = DSR_STATUS[r.status]
-            return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${rs?.color})">
+            return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${rs?.color ?? 'secondary'})">
               <div>
                 <div style="font-weight:600;font-size:0.83rem">${escHtml(r.customer)} — ${escHtml(r.type)}</div>
                 <div style="font-size:0.68rem;color:var(--text-muted)">รับเรื่อง ${formatDate(r.received)} · ครบกำหนด ${formatDate(r.deadline)}</div>
               </div>
               <div style="display:flex;gap:6px;align-items:center">
-                <span class="badge badge-${rs?.color}" style="font-size:0.62rem">${rs?.icon} ${rs?.label}</span>
+                <span class="badge badge-${rs?.color ?? 'secondary'}" style="font-size:0.62rem">${rs?.icon ?? ''} ${rs?.label ?? '-'}</span>
                 ${r.status === 'pending' ? `<button class="btn btn-xs btn-primary start-dsr-btn" data-id="${r.id}">🔄 เริ่มทำ</button>` : ''}
                 ${r.status === 'processing' ? `<button class="btn btn-xs btn-success done-dsr-btn" data-id="${r.id}">✅ เสร็จ</button>` : ''}
               </div>

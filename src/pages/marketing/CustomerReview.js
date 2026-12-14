@@ -118,11 +118,11 @@ export default async function CustomerReviewPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${esc(r.author)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${pl?.icon} ${pl?.label} · ${timeAgo(r.time)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${pl?.icon ?? ''} ${pl?.label ?? '-'} · ${timeAgo(r.time)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <div style="font-size:0.8rem">${stars(r.rating)}</div>
-                  <span class="badge badge-${rs?.color}" style="font-size:0.6rem">${rs?.icon} ${rs?.label}</span>
+                  <span class="badge badge-${rs?.color ?? 'secondary'}" style="font-size:0.6rem">${rs?.icon ?? ''} ${rs?.label ?? '-'}</span>
                 </div>
               </div>
               <p style="font-size:0.82rem;margin:0 0 8px">"${esc(r.text)}"</p>

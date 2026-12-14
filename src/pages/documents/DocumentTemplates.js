@@ -77,7 +77,7 @@ export default async function DocumentTemplatesPage(container) {
             return `<div class="card" style="padding:14px${t.active?'':';opacity:0.6'}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="font-weight:700;font-size:0.87rem">${esc(t.name)}</div>
-                <span class="badge badge-${tc?.color}" style="font-size:0.6rem">${tc?.icon} ${tc?.label}</span>
+                <span class="badge badge-${tc?.color ?? 'secondary'}" style="font-size:0.6rem">${tc?.icon ?? ''} ${tc?.label ?? '-'}</span>
               </div>
               <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">
                 📊 ใช้ ${t.usage} ครั้ง · ล่าสุด ${timeAgo(t.lastUsed)}

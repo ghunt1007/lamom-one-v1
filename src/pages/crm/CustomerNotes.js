@@ -90,10 +90,10 @@ export default async function CustomerNotesPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(n => {
             const nt = NOTE_TYPES[n.type]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${nt?.color})${n.pinned?';background:var(--warning)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${nt?.color ?? 'secondary'})${n.pinned?';background:var(--warning)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
                 <div style="display:flex;gap:8px;align-items:center">
-                  <span style="font-size:1rem">${nt?.icon}</span>
+                  <span style="font-size:1rem">${nt?.icon ?? ''}</span>
                   <div>
                     <span style="font-weight:700;font-size:0.83rem">${escHtml(n.customer)}</span>
                     ${n.pinned ? '<span style="font-size:0.7rem;margin-left:6px">📌</span>' : ''}
@@ -103,7 +103,7 @@ export default async function CustomerNotesPage(container) {
               </div>
               <div style="font-size:0.8rem;margin-bottom:6px;line-height:1.5">${escHtml(n.text)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:0.67rem;color:var(--text-muted)">✍️ ${escHtml(n.staff)} · ${nt?.label}</span>
+                <span style="font-size:0.67rem;color:var(--text-muted)">✍️ ${escHtml(n.staff)} · ${nt?.label ?? '-'}</span>
                 <button class="btn btn-xs btn-secondary pin-btn" data-id="${n.id}">${n.pinned?'📌 เลิกปัก':'📌 ปักหมุด'}</button>
               </div>
             </div>`

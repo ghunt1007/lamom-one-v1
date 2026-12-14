@@ -495,7 +495,7 @@ export default async function BookingsPage(container) {
   function needsAction(b) { const n = bookingNextStep(b, todayBangkok()); return !!n && n.tone !== 'info' }
   function getStatusCounts() {
     const counts = {}
-    bookings.filter(b => matchesFilters(b, { ignoreStatus: true })).forEach(b => { counts[b.status] = (counts[b.status] || 0) + 1 })
+    bookings.filter(b => matchesFilters(b, { ignoreStatus: true })).forEach(b => { const k = b.status || ''; counts[k] = (counts[k] || 0) + 1 })
     return counts
   }
 

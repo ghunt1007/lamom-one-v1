@@ -123,14 +123,14 @@ export default async function CertificationPage(container) {
                 return `<tr style="border-bottom:1px solid var(--border)">
                   <td style="padding:10px 14px;font-weight:600;font-size:0.85rem">${escHtml(sc.staff)}</td>
                   <td style="padding:10px 14px;font-size:0.83rem">
-                    <span style="font-size:1.1rem">${cert?.icon}</span> ${cert?.name}
+                    <span style="font-size:1.1rem">${cert?.icon ?? ''}</span> ${cert?.name}
                     <div style="font-size:0.68rem;color:var(--text-muted)">${cert?.issuer} · ${cert?.level}</div>
                   </td>
                   <td style="padding:10px 10px;text-align:center;font-weight:700;color:${sc.score >= 90 ? 'var(--success)' : sc.score >= 80 ? 'var(--primary)' : 'var(--warning)'}">${sc.score !== null ? sc.score + '%' : '-'}</td>
                   <td style="padding:10px 10px;text-align:center;font-size:0.75rem">
                     ${sc.expDate ? `${formatDate(sc.expDate)}<br><span style="color:${daysLeft < 0 ? 'var(--danger)' : daysLeft < 60 ? 'var(--warning)' : 'var(--text-muted)'}">${daysLeft < 0 ? `หมดแล้ว ${Math.abs(daysLeft)} วัน` : `เหลือ ${daysLeft} วัน`}</span>` : '-'}
                   </td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span></td>
+                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                   <td style="padding:10px 14px;text-align:center">
                     ${sc.status === 'expired' ? `<button class="btn btn-xs btn-warning renew-btn" data-id="${escHtml(sc.id)}">🔄 ต่ออายุ</button>` : ''}
                     ${sc.status === 'pending' ? `<button class="btn btn-xs btn-primary exam-btn" data-id="${escHtml(sc.id)}">📝 บันทึกผล</button>` : ''}

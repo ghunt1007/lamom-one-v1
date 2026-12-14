@@ -127,7 +127,7 @@ export default async function TestDrivePage(container) {
       + (conv.byModel.length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${conv.byModel.slice(0, 6).map(m => `<span class="badge" style="font-size:0.72rem">${escHtml(m.model)} ${pct(m.rate)} <span style="opacity:.7">(${m.n})</span></span>`).join('')}</div>` : '') : ''
     const MAX = 8
     const list = conv.chase.length ? `<div style="margin-top:${head ? 10 : 0}px;font-weight:600;font-size:0.82rem">📞 ขับแล้วยังไม่จอง ${conv.chase.length} ราย (2–30 วันล่าสุด) — โทรตามก่อนลูกค้าเย็นลง</div>
-      <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${conv.chase.slice(0, MAX).map(({ td, days }) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:0.8rem;min-width:0"><span style="min-width:0;overflow-wrap:anywhere"><b>${escHtml(td.customerName || 'ลูกค้า')}</b> · ${escHtml(td.model || '')} · ขับเมื่อ ${days} วันก่อน${td.staff ? ' · 👤 ' + escHtml(td.staff) : ''}</span>${callLink(td.phone, td.customerName, { cid: td.customerId || '' })}</div>`).join('')}${conv.chase.length > MAX ? `<div style="font-size:0.74rem;color:var(--text-muted)">…และอีก ${conv.chase.length - MAX} ราย</div>` : ''}</div>` : ''
+      <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${conv.chase.slice(0, MAX).map(({ td, days }) => `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:0.8rem;min-width:0"><span style="min-width:0;overflow-wrap:anywhere"><b>${escHtml(td.customerName || 'ลูกค้า')}</b> · ${td.model ? escHtml(td.model) + ' · ' : ''}ขับเมื่อ ${days} วันก่อน${td.staff ? ' · 👤 ' + escHtml(td.staff) : ''}</span>${callLink(td.phone, td.customerName, { cid: td.customerId || '' })}</div>`).join('')}${conv.chase.length > MAX ? `<div style="font-size:0.74rem;color:var(--text-muted)">…และอีก ${conv.chase.length - MAX} ราย</div>` : ''}</div>` : ''
     const nq = tdQueue().length
     const qbtn = nq >= 2 ? `<button type="button" class="btn btn-primary btn-sm" id="td-callq" style="width:100%;margin-top:10px">📞 โทรไล่ทีละคน · ${nq} คน</button>` : ''
     return head || list ? `<div class="card" id="td-conv" style="padding:12px 14px;margin-bottom:14px">${head}${list}${qbtn}</div>` : ''
@@ -238,7 +238,7 @@ export default async function TestDrivePage(container) {
                   <td style="font-size:0.83rem">${escHtml(t.model)}</td>
                   <td style="font-size:0.82rem;white-space:nowrap">📅 ${t.date ? formatDate(t.date) : '-'} ${escHtml(t.time)}</td>
                   <td style="font-size:0.83rem;color:var(--text-muted)">${escHtml(t.staff)}</td>
-                  <td><span class="badge badge-${st?.badge}">${st?.label}</span></td>
+                  <td><span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span></td>
                   <td>${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>${t.resultVia === 'line' ? ' <span title="บันทึกผลทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱</span>' : ''}` : '<span class="tbl-empty">-</span>'}</td>
                   <td>
                     <div style="display:flex;gap:3px">
@@ -283,7 +283,7 @@ export default async function TestDrivePage(container) {
     openModal({
       title: '🚗 ' + escHtml(t.customerName) + ' — ทดลองขับ', size:'md',
       body: `<div style="display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;gap:6px">${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>` : ''}<span class="badge badge-${st?.badge}">${st?.label}</span></div>
+        <div style="display:flex;gap:6px">${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>` : ''}<span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span></div>
         ${dr('🚗','รถ',t.model)}${dr('📅','วันที่',t.date+' '+t.time)}
         ${dr('👤','เซลส์',t.staff)}<div style="font-size:0.83rem;display:flex;gap:6px"><span>📞</span><span style="color:var(--text-muted);min-width:70px">โทร</span><span>${callLink(t.phone, t.customerName, { icon: '', cid: t.customerId || '' })}</span></div>
         ${t.km ? dr('📏','ระยะทาง',t.km+' กม.') : ''}

@@ -175,7 +175,7 @@ export default async function RecallTrackerPage(container) {
                     <div style="font-size:0.68rem;color:var(--text-muted)">${callLink(v.phone, v.owner, { icon: '' })}</div>
                   </td>
                   <td style="font-size:0.7rem;font-family:monospace;color:var(--text-muted)">${rc?.campaign||'—'}</td>
-                  <td style="text-align:center"><span style="font-size:0.64rem;background:${w?.color};color:#fff;padding:2px 8px;border-radius:10px">${w?.label||wst}</span></td>
+                  <td style="text-align:center"><span style="font-size:0.64rem;background:${w?.color ?? 'secondary'};color:#fff;padding:2px 8px;border-radius:10px">${w?.label||wst}</span></td>
                   <td>
                     <div style="display:flex;gap:5px">
                       ${wst==='pending'?`<button class="btn btn-xs btn-primary notify-btn" data-vin="${escHtml(v.vin)}" style="font-size:0.68rem">📢 แจ้ง</button>`:''}

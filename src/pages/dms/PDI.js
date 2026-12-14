@@ -90,7 +90,7 @@ export default async function PdiPage(container) {
   }
 
   function tableRow(p) {
-    const st = PDI_STATUS[p.status] || { label: p.status, badge: 'primary' }
+    const st = PDI_STATUS[p.status] || { label: p.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const defects = p.defects?.length || 0
     return `
       <tr class="pdi-row" data-id="${p.id}" style="cursor:pointer">

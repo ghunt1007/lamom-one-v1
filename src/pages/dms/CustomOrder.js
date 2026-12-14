@@ -89,7 +89,7 @@ export default async function CustomOrderPage(container) {
           <div style="font-weight:700;font-size:0.85rem">${esc(o.orderNo)}</div>
           <div style="font-size:0.72rem;color:var(--text-muted)">${esc(o.customerName)} · ${esc(o.vehicleModel)}</div>
         </div>
-        <span class="badge badge-${st?.color}" style="font-size:0.6rem;white-space:nowrap">${st?.icon} ${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.6rem;white-space:nowrap">${st?.icon ?? ''} ${st?.label ?? '-'}</span>
       </div>
       <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:0.7rem;color:var(--text-muted)">
         <span>${esc(o.salesName)}</span>
@@ -113,7 +113,7 @@ export default async function CustomOrderPage(container) {
     return docs.map(d => {
       const dt = DOC_TYPES[d.type]
       return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.76rem">
-        <span>${dt?.icon} ${dt?.label} — ${esc(d.docNo)}</span>
+        <span>${dt?.icon ?? ''} ${dt?.label ?? '-'} — ${esc(d.docNo)}</span>
         <span style="color:var(--text-muted)">${timeAgo(d.issuedAt)}</span>
       </div>`
     }).join('')
@@ -130,7 +130,7 @@ export default async function CustomOrderPage(container) {
           <div style="font-weight:700;font-size:0.95rem">${esc(o.orderNo)}</div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${esc(o.customerName)} · ${esc(o.phone)}</div>
         </div>
-        <span class="badge badge-${st?.color}">${st?.icon} ${st?.label}</span>
+        <span class="badge badge-${st?.color ?? 'secondary'}">${st?.icon ?? ''} ${st?.label ?? '-'}</span>
       </div>
 
       <table class="kv" style="width:100%;font-size:0.8rem;margin-bottom:10px">

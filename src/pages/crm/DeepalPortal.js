@@ -88,7 +88,7 @@ export default async function DeepalPortalPage(container) {
           ${notKeyed.length ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">กด 🔵 คัดลอก → เปิดเว็บดีลเลอร์ กด New Booking แล้วกรอกตามข้อความ (เรียงตามช่องในฟอร์ม)</div>
           <div style="display:flex;flex-direction:column;gap:6px">${notKeyed.slice(0, 100).map(b => `
             <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;flex-wrap:wrap">
-              <div style="flex:1;min-width:180px"><b>${escHtml(b.bookingNo || '-')}</b> · ${escHtml(b.custName || '-')}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(b.model || '')} · ${escHtml(b.status || '')}${b.salesName ? ' · ' + escHtml(b.salesName) : ''} · ${formatCurrency(b.price || 0)}</div></div>
+              <div style="flex:1;min-width:180px"><b>${escHtml(b.bookingNo || '-')}</b> · ${escHtml(b.custName || '-')}<div style="font-size:0.76rem;color:var(--text-muted)">${escHtml([b.model, b.status, b.salesName, b.price ? formatCurrency(b.price) : ''].filter(Boolean).join(' · '))}</div></div>
               <button class="btn btn-secondary btn-sm dp-copy-form" data-id="${escHtml(b.id)}">🔵 คัดลอกไปคีย์</button>
             </div>`).join('')}</div>` : '<div style="font-size:0.85rem;color:var(--success)">✅ ใบจอง DEEPAL ทุกใบที่คุณเห็น ผูกกับเว็บดีลเลอร์หรือคีย์แล้ว</div>'}
         </div>

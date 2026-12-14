@@ -99,14 +99,14 @@ export default async function AiInsightsPage(container) {
           ${list.map(ins => {
             const cat = INSIGHT_CATS[ins.cat]
             const pri = PRIORITY[ins.priority]
-            return `<div class="card" style="padding:14px;--tone:var(--${cat?.color})">
+            return `<div class="card" style="padding:14px;--tone:var(--${cat?.color ?? 'secondary'})">
               <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:8px">
-                <span style="font-size:1.5rem;line-height:1">${cat?.icon}</span>
+                <span style="font-size:1.5rem;line-height:1">${cat?.icon ?? ''}</span>
                 <div style="min-width:0;flex:1">
                   <div style="font-weight:700;font-size:0.9rem;overflow-wrap:anywhere">${escHtml(ins.title)}</div>
                   <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
-                    <span class="badge badge-${pri?.color}" style="font-size:0.62rem">ความเร่งด่วน: ${pri?.label}</span>
-                    <span class="badge badge-${cat?.color}" style="font-size:0.62rem">${cat?.label}</span>
+                    <span class="badge badge-${pri?.color ?? 'secondary'}" style="font-size:0.62rem">ความเร่งด่วน: ${pri?.label ?? '-'}</span>
+                    <span class="badge badge-${cat?.color ?? 'secondary'}" style="font-size:0.62rem">${cat?.label ?? '-'}</span>
                   </div>
                 </div>
               </div>

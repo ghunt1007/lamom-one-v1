@@ -142,13 +142,13 @@ export default async function CustomerFeedbackPage(container) {
           const ft = FEEDBACK_TYPES[f.type]
           const scoreColor = f.score / f.maxScore >= 0.8 ? 'success' : f.score / f.maxScore >= 0.6 ? 'warning' : 'danger'
           const stars = f.maxScore === 5 ? '⭐'.repeat(f.score) + '☆'.repeat(5 - f.score) : null
-          return `<div class="card" style="padding:12px 14px;--tone:var(--${ft?.color})">
+          return `<div class="card" style="padding:12px 14px;--tone:var(--${ft?.color ?? 'secondary'})">
             <div style="display:flex;align-items:flex-start;gap:12px">
-              <div style="font-size:1.5rem">${ft?.icon}</div>
+              <div style="font-size:1.5rem">${ft?.icon ?? ''}</div>
               <div style="flex:1">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
                   <span style="font-weight:700;font-size:0.88rem">${escHtml(f.customerName)}</span>
-                  <span class="badge badge-${ft?.color}" style="font-size:0.68rem">${ft?.label}</span>
+                  <span class="badge badge-${ft?.color ?? 'secondary'}" style="font-size:0.68rem">${ft?.label ?? '-'}</span>
                   <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(DEPARTMENTS[f.department]||f.department)}</span>
                   ${!f.responded ? `<span class="badge badge-warning" style="font-size:0.65rem">รอตอบ</span>` : ''}
                 </div>
@@ -266,7 +266,7 @@ export default async function CustomerFeedbackPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
           <div>
-            ${row('ประเภท', `<span class="badge badge-${ft?.color}">${ft?.label}</span>`)}
+            ${row('ประเภท', `<span class="badge badge-${ft?.color ?? 'secondary'}">${ft?.label ?? '-'}</span>`)}
             ${row('แผนก', escHtml(DEPARTMENTS[f.department]||f.department))}
             ${row('เซลส์/ช่าง', escHtml(f.salesperson))}
             ${row('วันที่', formatDate(f.date))}
@@ -276,7 +276,7 @@ export default async function CustomerFeedbackPage(container) {
             ${f.maxScore === 5 ? `<div style="font-size:1.2rem;margin:6px 0">` + '⭐'.repeat(Math.max(0, Math.min(5, Number(f.score) || 0))) + '☆'.repeat(5 - Math.max(0, Math.min(5, Number(f.score) || 0))) + `</div>` : ''}
           </div>
         </div>
-        ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;--tone:var(--${ft?.color})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
+        ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;--tone:var(--${ft?.color ?? 'secondary'})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
         ${f.responded ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">💬</span> คำตอบ</div>${escHtml(f.response)}</div>` : ''}
       `,
       footer: !f.responded ? `<button class="btn btn-primary respond-modal-btn">💬 ตอบกลับ</button>` : ''

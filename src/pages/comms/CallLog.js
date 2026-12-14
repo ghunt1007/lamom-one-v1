@@ -94,14 +94,14 @@ export default async function CallLogPage(container) {
           ${list.map(c => {
             const ct = CALL_TYPES[c.type]
             const tp = CALL_TOPICS[c.topic]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ct?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${ct?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
                 <div>
-                  <div style="font-weight:700;font-size:0.84rem">${ct?.icon} ${escHtml(c.caller)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(c.phone, c.caller, { icon: '' })}</span></div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">${tp?.icon} ${tp?.label} · ${fmtDur(c.duration)} ${c.staff ? '· 👤 ' + escHtml(c.staff) : ''} · ${timeAgo(c.time)}</div>
+                  <div style="font-weight:700;font-size:0.84rem">${ct?.icon ?? ''} ${escHtml(c.caller)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(c.phone, c.caller, { icon: '' })}</span></div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${tp?.icon ?? ''} ${tp?.label ?? '-'} · ${fmtDur(c.duration)} ${c.staff ? '· 👤 ' + escHtml(c.staff) : ''} · ${timeAgo(c.time)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
-                  <span class="badge badge-${ct?.color}" style="font-size:0.6rem">${ct?.label}</span>
+                  <span class="badge badge-${ct?.color ?? 'secondary'}" style="font-size:0.6rem">${ct?.label ?? '-'}</span>
                   ${c.followUp ? (c.followed
                     ? '<span class="badge badge-success" style="font-size:0.58rem">✅ ติดตามแล้ว</span>'
                     : '<span class="badge badge-warning" style="font-size:0.58rem">⏳ รอติดตาม</span>') : ''}

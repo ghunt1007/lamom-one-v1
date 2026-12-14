@@ -89,22 +89,22 @@ export default async function InsuranceClaimsPage(container) {
             const cs = CLAIM_STATUS[c.status]
             const ct = CLAIM_TYPES[c.type]
             const next = NEXT_STATUS[c.status]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(c.id)} — ${escHtml(c.customer)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(c.plate)} · ${escHtml(c.model)} · ${ct?.icon} ${ct?.label}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(c.plate)} · ${escHtml(c.model)} · ${ct?.icon ?? ''} ${ct?.label ?? '-'}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🏢 ${escHtml(c.insurer)} · แจ้ง ${formatDate(c.reported)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${cs?.color}" style="font-size:0.63rem">${cs?.icon} ${cs?.label}</span>
+                  <span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.63rem">${cs?.icon ?? ''} ${cs?.label ?? '-'}</span>
                   ${c.estimate > 0 ? `<div style="font-size:0.72rem;color:var(--text-muted)">ประเมิน ${formatCurrency(c.estimate)}</div>` : ''}
                   ${c.approved > 0 ? `<div style="font-size:0.8rem;font-weight:700;color:var(--success)">อนุมัติ ${formatCurrency(c.approved)}</div>` : ''}
                 </div>
               </div>
               ${c.note ? `<div style="font-size:0.73rem;color:var(--text-muted);font-style:italic;margin-bottom:8px">📌 ${escHtml(c.note)}</div>` : ''}
               <div style="display:flex;gap:6px">
-                ${next ? `<button class="btn btn-xs btn-${CLAIM_STATUS[next]?.color} next-btn" data-id="${c.id}">${CLAIM_STATUS[next]?.icon} → ${CLAIM_STATUS[next]?.label}</button>` : ''}
+                ${next ? `<button class="btn btn-xs btn-${CLAIM_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${c.id}">${CLAIM_STATUS[next]?.icon ?? ''} → ${CLAIM_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${['reported','surveying'].includes(c.status) ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">❌ ปฏิเสธ</button>` : ''}
               </div>
             </div>`
@@ -134,7 +134,7 @@ export default async function InsuranceClaimsPage(container) {
         })
       } else {
         updateDocData('insurance_claims', c.id, { status: next }).then(() => {
-          showToast(`${CLAIM_STATUS[next]?.icon} เปลี่ยนสถานะแล้ว`, 'success'); loadData()
+          showToast(`${CLAIM_STATUS[next]?.icon ?? ''} เปลี่ยนสถานะแล้ว`, 'success'); loadData()
         }).catch(() => showToast('บันทึกไม่สำเร็จ', 'error'))
       }
     }))

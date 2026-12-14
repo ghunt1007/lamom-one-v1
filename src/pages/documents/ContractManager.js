@@ -128,8 +128,8 @@ export default async function ContractManagerPage(container) {
                     <div style="font-size:0.78rem;color:var(--text-muted)">${esc(c.title || '-')}</div>
                   </td>
                   <td style="padding:10px 14px;font-size:0.83rem">${esc(c.party || '-')}</td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${ct?.color}" style="font-size:0.65rem">${ct?.icon} ${ct?.label}</span></td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${cs?.color}" style="font-size:0.65rem">${cs?.label}</span></td>
+                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${ct?.color ?? 'secondary'}" style="font-size:0.65rem">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span></td>
+                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.65rem">${cs?.label ?? '-'}</span></td>
                   <td style="padding:10px 14px;text-align:right;font-size:0.83rem">${c.value > 0 ? formatCurrency(c.value) : '—'}</td>
                   <td style="padding:10px 14px;text-align:center;font-size:0.78rem;color:${daysLeft < 30 ? 'var(--danger)' : daysLeft < 90 ? 'var(--warning)' : 'inherit'}">
                     ${formatDate(c.endDate)}<br><span style="font-size:0.68rem">(${daysLeft > 0 ? daysLeft + ' วัน' : 'หมดแล้ว'})</span>
@@ -173,8 +173,8 @@ export default async function ContractManagerPage(container) {
       size: 'lg',
       body: `
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-          <span class="badge badge-${ct?.color}">${ct?.icon} ${ct?.label}</span>
-          <span class="badge badge-${cs?.color}">${cs?.label}</span>
+          <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>
+          <span class="badge badge-${cs?.color ?? 'secondary'}">${cs?.label ?? '-'}</span>
         </div>
         ${row('คู่สัญญา', esc(c.party || '-'))}
         ${c.value > 0 ? row('มูลค่าสัญญา', formatCurrency(c.value)) : ''}

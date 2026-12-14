@@ -111,7 +111,7 @@ export default async function StaffDocumentsPage(container) {
                     <div>${escHtml(d.name)}</div>
                     <div style="font-size:0.65rem;color:var(--text-muted)">อัปโหลด ${formatDate(d.uploaded)}</div>
                   </td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${dt?.color}" style="font-size:0.6rem">${dt?.icon} ${dt?.label}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${dt?.color ?? 'secondary'}" style="font-size:0.6rem">${dt?.icon ?? ''} ${dt?.label ?? '-'}</span></td>
                   <td style="padding:8px 10px;text-align:center;font-size:0.73rem;color:var(--${es==='expired'?'danger':es==='expiring'?'warning':'text-muted'})">
                     ${d.expiry ? formatDate(d.expiry) + (es==='expired'?' ❗':es==='expiring'?' ⏰':'') : '—'}
                   </td>

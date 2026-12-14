@@ -171,7 +171,7 @@ export default async function CustomerLifecyclePage(container) {
               const ls = LIFECYCLE_STAGES[f.stage]
               const pct = Math.round(f.count / maxFunnelCount * 100)
               return `<div style="display:flex;align-items:center;gap:10px">
-                <div style="width:120px;font-size:0.75rem;text-align:right">${ls?.icon} ${ls?.label}</div>
+                <div style="width:120px;font-size:0.75rem;text-align:right">${ls?.icon ?? ''} ${ls?.label ?? '-'}</div>
                 <div style="flex:1;background:var(--surface-2);border-radius:4px;height:20px;position:relative">
                   <div class="solid-bar" style="width:${pct}%;background:color-mix(in srgb, var(--${ls?.color || "secondary"}) var(--solid-mix), #000);min-width:max-content;padding-right:8px;height:20px;border-radius:4px;display:flex;align-items:center;padding-left:8px">
                     <span style="font-size:0.68rem;font-weight:700;color:white">${f.count} ราย</span>
@@ -211,7 +211,7 @@ export default async function CustomerLifecyclePage(container) {
                     <div style="font-weight:600">${escHtml(c.name)}</div>
                     <div style="font-size:0.68rem;color:var(--text-muted)">🚗 ${escHtml(c.model)}${c.referrals>0?' · 🤝 '+c.referrals+' referral':''}</div>
                   </td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ls?.color}" style="font-size:0.6rem">${ls?.icon} ${ls?.label}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ls?.color ?? 'secondary'}" style="font-size:0.6rem">${ls?.icon ?? ''} ${ls?.label ?? '-'}</span></td>
                   <td style="padding:8px 10px;text-align:right" data-l="ซื้อ">${c.purchases} ครั้ง</td>
                   <td style="padding:8px 10px;text-align:right;font-weight:700" data-l="มูลค่า">${c.totalValue>0?formatCurrency(c.totalValue):'—'}</td>
                   <td style="padding:8px 10px;font-size:0.72rem;color:var(--text-muted)">${timeAgo(c.lastContact)}</td>
@@ -241,7 +241,7 @@ export default async function CustomerLifecyclePage(container) {
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ลูกค้า *</label>
             <select id="ap-cust" class="input">
-              ${customers.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.name)} — ${LIFECYCLE_STAGES[c.stage]?.icon} ${LIFECYCLE_STAGES[c.stage]?.label}</option>`).join('')}
+              ${customers.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.name)} — ${LIFECYCLE_STAGES[c.stage]?.icon ?? ''} ${LIFECYCLE_STAGES[c.stage]?.label ?? '-'}</option>`).join('')}
             </select>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">Action ที่จะทำ *</label>

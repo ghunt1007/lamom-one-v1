@@ -111,14 +111,14 @@ export default async function StaffLoanPage(container) {
             const ls = LOAN_STATUS[l.status]
             const remaining = l.amount * (1 - l.paidInstallments / l.installments)
             const perInstallment = Math.round(l.amount / l.installments)
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${ls?.color})">
+            return `<div class="card" style="padding:13px 14px;--tone:var(--${ls?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(l.staff)} <span style="font-size:0.7rem;color:var(--text-muted)">(เงินเดือน ${formatCurrency(l.salary)})</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon} ${lt?.label} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon ?? ''} ${lt?.label ?? '-'} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ls?.color}" style="font-size:0.62rem">${ls?.icon} ${ls?.label}</span>
+                  <span class="badge badge-${ls?.color ?? 'secondary'}" style="font-size:0.62rem">${ls?.icon ?? ''} ${ls?.label ?? '-'}</span>
                   <div style="font-size:0.88rem;font-weight:700">${formatCurrency(l.amount)}</div>
                 </div>
               </div>

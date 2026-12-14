@@ -110,17 +110,17 @@ export default async function ContentCalendarPage(container) {
             const ct = CONTENT_TYPES[c.type]
             const cs = CONTENT_STATUS[c.status]
             const isPast = new Date(c.publishDate) < new Date()
-            return `<div class="card" style="padding:14px;border-top:3px solid var(--${ct?.color})">
+            return `<div class="card" style="padding:14px;border-top:3px solid var(--${ct?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-                <div style="font-size:1.2rem">${ct?.icon}</div>
-                <span class="badge badge-${cs?.color}" style="font-size:0.65rem">${cs?.label}</span>
+                <div style="font-size:1.2rem">${ct?.icon ?? ''}</div>
+                <span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.65rem">${cs?.label ?? '-'}</span>
               </div>
               <div style="font-weight:700;font-size:0.87rem;margin-bottom:4px">${esc(c.title)}</div>
               <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${esc(c.author)}</div>
 
               <!-- Platforms -->
               <div style="display:flex;gap:4px;margin-bottom:8px">
-                ${c.platforms.map(p => `<span style="font-size:0.75rem;color:${PLATFORMS[p]?.color}">${PLATFORMS[p]?.icon}</span>`).join('')}
+                ${c.platforms.map(p => `<span style="font-size:0.75rem;color:${PLATFORMS[p]?.color ?? 'secondary'}">${PLATFORMS[p]?.icon ?? ''}</span>`).join('')}
               </div>
 
               <!-- Publish date -->
@@ -173,12 +173,12 @@ export default async function ContentCalendarPage(container) {
     const ct = CONTENT_TYPES[c.type]
     const cs = CONTENT_STATUS[c.status]
     openModal({
-      title: `${ct?.icon} ${esc(c.title)}`,
+      title: `${ct?.icon ?? ''} ${esc(c.title)}`,
       size: 'md',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${ct?.color}">${ct?.icon} ${ct?.label}</span>
-          <span class="badge badge-${cs?.color}">${cs?.label}</span>
+          <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>
+          <span class="badge badge-${cs?.color ?? 'secondary'}">${cs?.label ?? '-'}</span>
         </div>
         ${row('ผู้สร้าง', esc(c.author))}
         ${row('วันเผยแพร่', formatDate(c.publishDate))}

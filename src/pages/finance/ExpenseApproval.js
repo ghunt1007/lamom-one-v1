@@ -112,10 +112,10 @@ export default async function ExpenseApprovalPage(container) {
           ${list.map(e => {
             const cat = EXP_CATS[e.cat]
             const st = EXP_STATUS[e.status]
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color})">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
                 <div style="display:flex;gap:12px;align-items:center;flex:1">
-                  <div style="font-size:1.4rem">${cat?.icon}</div>
+                  <div style="font-size:1.4rem">${cat?.icon ?? ''}</div>
                   <div style="flex:1">
                     <div style="font-weight:600;font-size:0.87rem">${escHtml(e.title)}</div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">
@@ -126,8 +126,8 @@ export default async function ExpenseApprovalPage(container) {
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-                  <div style="font-size:1.1rem;font-weight:800;color:var(--${st?.color})">${formatCurrency(e.amount)}</div>
-                  <span class="badge badge-${st?.color}" style="font-size:0.62rem">${st?.label}</span>
+                  <div style="font-size:1.1rem;font-weight:800;color:var(--${st?.color ?? 'secondary'})">${formatCurrency(e.amount)}</div>
+                  <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                 </div>
               </div>
               ${e.status === 'pending' ? (canApprove && e.submittedBy !== currentUserName ? `
@@ -188,8 +188,8 @@ export default async function ExpenseApprovalPage(container) {
       size: 'sm',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${st?.color}">${st?.label}</span>
-          <span class="badge badge-secondary">${cat?.icon} ${cat?.label}</span>
+          <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
+          <span class="badge badge-secondary">${cat?.icon ?? ''} ${cat?.label ?? '-'}</span>
         </div>
         <div style="font-weight:700;margin-bottom:10px">${escHtml(e.title)}</div>
         ${row('จำนวนเงิน', formatCurrency(e.amount))}

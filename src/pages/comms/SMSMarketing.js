@@ -81,7 +81,7 @@ export default async function SMSMarketingPage(container) {
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(c.name)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">👥 ${TARGET_SEGMENTS[c.target] || (c.recipients + ' ราย')} ${c.time ? '· ' + timeAgo(c.time) : ''}</div>
                 </div>
-                <span class="badge badge-${ss?.color}" style="font-size:0.63rem">${ss?.icon} ${ss?.label}</span>
+                <span class="badge badge-${ss?.color ?? 'secondary'}" style="font-size:0.63rem">${ss?.icon ?? ''} ${ss?.label ?? '-'}</span>
               </div>
               <div style="font-size:0.78rem;font-style:italic;color:var(--text-muted);margin-bottom:8px;padding:6px 8px;background:var(--surface-2);border-radius:var(--radius-sm)">"${escHtml(c.message)}"</div>
               ${c.status === 'sent' ? (c.sent == null ? `

@@ -176,7 +176,7 @@ export default async function TechnicianSchedulePage(container) {
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">
                 ${t.skills.map(s => {
                   const sk = TECH_SKILLS[s]
-                  return `<span class="badge badge-${sk?.color}" style="font-size:0.6rem">${sk?.icon} ${sk?.label}</span>`
+                  return `<span class="badge badge-${sk?.color ?? 'secondary'}" style="font-size:0.6rem">${sk?.icon ?? ''} ${sk?.label ?? '-'}</span>`
                 }).join('')}
               </div>
               <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted)">

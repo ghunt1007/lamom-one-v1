@@ -95,7 +95,7 @@ export default async function AuditSchedulePage(container) {
             const at = AUDIT_TYPES[a.type]
             const as = AUDIT_STATUS[a.status]
             const isOverdue = a.status === 'overdue'
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${at?.color})${isOverdue?';background:var(--danger)08':''}">
+            return `<div class="card" style="padding:12px 14px;--tone:var(--${at?.color ?? 'secondary'})${isOverdue?';background:var(--danger)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start">
                 <div style="flex:1">
                   <div style="font-weight:700;font-size:0.87rem">${esc(a.name)}</div>
@@ -105,8 +105,8 @@ export default async function AuditSchedulePage(container) {
                   ${a.completedDate ? `<div style="font-size:0.72rem;color:var(--success)">✅ เสร็จ: ${formatDate(a.completedDate)}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${at?.color}" style="font-size:0.6rem">${at?.icon} ${at?.label}</span>
-                  <span class="badge badge-${as?.color}" style="font-size:0.6rem">${as?.icon} ${as?.label}</span>
+                  <span class="badge badge-${at?.color ?? 'secondary'}" style="font-size:0.6rem">${at?.icon ?? ''} ${at?.label ?? '-'}</span>
+                  <span class="badge badge-${as?.color ?? 'secondary'}" style="font-size:0.6rem">${as?.icon ?? ''} ${as?.label ?? '-'}</span>
                   ${a.score !== null ? `<span style="font-size:0.8rem;font-weight:700;color:var(--${a.score>=85?'success':'warning'})">${a.score}/100</span>` : ''}
                 </div>
               </div>
