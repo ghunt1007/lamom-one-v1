@@ -150,7 +150,7 @@ export default async function FollowUpPage(container) {
 
         <!-- Sub-filters -->
         <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
-          <div class="chip-scroll" style="display:flex;gap:4px;flex-wrap:wrap;min-width:0">
+          <div class="chip-scroll" style="display:flex;gap:4px;flex-wrap:wrap;min-width:0;overflow-x:auto">
             <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} type-btn" data-t="all">ทั้งหมด</button>
             ${Object.entries(FOLLOWUP_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-primary':'btn-secondary'} type-btn" data-t="${k}" title="${v.label}">${v.icon} ${v.short || v.label}</button>`).join('')}
           </div>
