@@ -18,3 +18,12 @@ describe('mobile shell full width', () => {
     expect(css('mobile.css')).toMatch(/html\[data-device="mobile"\] \.main-wrap\.sidebar-collapsed\s*\{\s*margin-left:\s*0 !important/)
   })
 })
+
+// (v1.0.2345) แถบล่างมือถือแบบลอย: ทึบ (ไม่โปร่งจนตัวหนังสือหลังทะลุ) และปุ่ม ➕ เป็น SVG สีขาว
+import { readFileSync as _rf } from 'node:fs'
+describe('mobile floating bottom dock', () => {
+  const css = _rf(new URL('./mobile.css', import.meta.url), 'utf8')
+  const nav = _rf(new URL('../components/layout/BottomNav.js', import.meta.url), 'utf8')
+  it('dock background is solid surface', () => { expect(css).toMatch(/\.bottom-nav \{[^}]*background: var\(--surface\);/) })
+  it('plus button renders a white svg, not the grey emoji', () => { expect(nav).toMatch(/bottom-nav-plus[^`]*<svg[^`]*stroke="#fff"/) })
+})

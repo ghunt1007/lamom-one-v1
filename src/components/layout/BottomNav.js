@@ -33,7 +33,7 @@ export function BottomNav(container) {
     const items = list.map((it, i) => ({ it, i })).filter(x => ok(x.it))
     nav.style.visibility = items.length < 2 ? 'hidden' : ''
     nav.innerHTML = items.map(({ it, i }) => it.action === 'create'
-      ? `<button class="bottom-nav-item bottom-nav-main" data-i="${i}" aria-label="สร้างใหม่ (ลีด ใบเสนอ จอง ไฟแนนซ์)"><span class="bottom-nav-plus">${it.icon}</span><span>${it.label}</span></button>`
+      ? `<button class="bottom-nav-item bottom-nav-main" data-i="${i}" aria-label="สร้างใหม่ (ลีด ใบเสนอ จอง ไฟแนนซ์)"><span class="bottom-nav-plus" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span>${it.label}</span></button>`
       : `<button class="bottom-nav-item${route === it.path ? ' active' : ''}" data-i="${i}"><span class="bottom-nav-icon">${it.icon}</span><span>${it.label}</span></button>`).join('')
     nav.querySelectorAll('.bottom-nav-item').forEach(b => b.addEventListener('click', () => {
       const it = bottomItemsFor(getState('role') || (getState('user') || {}).role)[+b.dataset.i]
