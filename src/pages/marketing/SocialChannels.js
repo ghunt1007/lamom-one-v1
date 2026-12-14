@@ -6,7 +6,7 @@
 import { publicOrigin } from '../../utils/publicLinks.js'
 import './channels.css'
 import { watchDocs, createDoc, updateDocData, softDelete, listDocs } from '../../core/db.js'
-import { showToast } from '../../core/store.js'
+import { showToast, friendlyError } from '../../core/store.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { timeAgo, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -129,7 +129,7 @@ export default async function SocialChannelsPage(container) {
   function renderStatus() {
     const el = $('#ch-status'); if (!el) return
     if (statusLoading && !status) { el.innerHTML = '<span class="ch-pill">⏳ กำลังตรวจการเชื่อมต่อ…</span>'; return }
-    if (statusErr) { el.innerHTML = `<span class="ch-pill bad">⚠️ ตรวจสถานะไม่ได้: ${esc(/failed to fetch|network|load failed/i.test(statusErr) ? 'ต่อเซิร์ฟเวอร์ไม่ได้ (เน็ตหลุดหรือช้า) กด 🔄 ตรวจสถานะ อีกครั้ง' : statusErr)}</span>`; return }
+    if (statusErr) { el.innerHTML = `<span class="ch-pill bad">⚠️ ตรวจสถานะไม่ได้: ${esc(/failed to fetch|network|load failed/i.test(statusErr) ? 'ต่อเซิร์ฟเวอร์ไม่ได้ (เน็ตหลุดหรือช้า) กด 🔄 ตรวจสถานะ อีกครั้ง' : friendlyError(statusErr))}</span>`; return }
     const s = status || {}
     const pages = s.meta?.pages || []
     const pill = (ok, label, extra = '') => `<span class="ch-pill ${ok ? 'ok' : ''}">${ok ? '✅' : '⚪'} ${label}${extra}</span>`
