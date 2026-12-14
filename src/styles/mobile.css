@@ -370,3 +370,7 @@ html[data-device="mobile"][data-kb] .modal { max-height: calc(var(--vv-h, 100dvh
 html[data-device="mobile"] [data-fade-r]:not([data-fade-l]) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 html[data-device="mobile"] [data-fade-l]:not([data-fade-r]) { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
 html[data-device="mobile"] [data-fade-l][data-fade-r] { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+/* (v1.0.2414) กลุ่มปุ่มกรองที่ตกบรรทัด: ชิดซ้าย + ปัดซ้าย-ขวา (utils/scrollFade.js fixRightGroups) */
+html[data-device="mobile"] [data-ml0] { margin-left: 0 !important; flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html[data-device="mobile"] [data-ml0]::-webkit-scrollbar { display: none; }
+html[data-device="mobile"] [data-ml0] > * { flex-shrink: 0; }
