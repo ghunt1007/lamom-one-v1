@@ -320,3 +320,6 @@ html[data-device="mobile"] .view-tabs .view-tab { flex: 1 0 auto; white-space: n
 @media (min-width: 600px) and (min-height: 501px) {
   html[data-device="mobile"] .bottom-nav { left: 50%; right: auto; width: min(560px, calc(100vw - 20px)); transform: translateX(-50%); }
 }
+/* (v1.0.2359) งานวันนี้ (มือถือ): ปุ่ม ✨ AI ร่างข้อความทักลูกค้าที่เงียบ เต็มกว้าง ติดหัวหมวด Lead ที่ไม่ได้ติดตาม (เดิมลอยชิดขวาดูหลุดกลุ่ม) */
+html[data-device="mobile"] .md-nudge-row { margin: 4px 0 6px !important; }
+html[data-device="mobile"] .md-nudge-row > .btn { width: 100%; min-height: 44px; justify-content: center; border-radius: 14px; }
