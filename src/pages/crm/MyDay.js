@@ -1,4 +1,4 @@
-import { carOf } from '../../utils/carLabel.js'
+import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
 // เซลส์เห็นเฉพาะงานตัวเอง/ลูกทีม (getVisibilityScope) — เจ้าของ/ผู้จัดการเลือกดูรายคนได้
@@ -542,7 +542,7 @@ export default async function MyDayPage(container) {
 
         ${(() => { const pr = readyCars ? matchReadyCars({ bookings: data.bookings, vehicles: readyCars }).filter(p => mine(p.booking.salesName, p.booking)) : []; return pr.length ? section('🔑', 'ลูกค้าได้รถแล้ว — โทรแจ้ง', 'รถว่างรุ่น+สีตรงกับที่จอง (จองก่อนได้ก่อน) · ใส่เลขตัวถังในใบจอง', pr, ({ booking: b, vehicle: v }) => line(
           `${escHtml(String(b.custName || '').trim() || 'ลูกค้า')}`,
-          `${escHtml(carOf(v) || v.model || '')} สี${escHtml(v.color || '-')}${v.vin ? ` · ตัวถัง ${escHtml(v.vin)}` : ''}${ownerTag(b.salesName)}`,
+          `${escHtml([carOf(v) || v.model || '', colorLabel(v.color)].filter(Boolean).join(' '))}${v.vin ? ` · ตัวถัง ${escHtml(v.vin)}` : ''}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone, b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(b.id)}">📝 ใบจอง</button>`), 'success') : '' })()}
         ${(() => { let na = []; try { na = readyCars ? newArrivalLeadRows(readyCars, data.customers, today).filter(r => mine(r.c.assignedTo, r.c)) : [] } catch { na = [] } arrivalRows = na; return na.length ? section('🆕', 'รถเข้าใหม่ ตรงรุ่นที่ลูกค้าสนใจ', 'รถเพิ่งเข้าสต็อก 3 วันล่าสุด — โทรบอกก่อนคนอื่นจองไป', na, r => line(
           `${escHtml(String(r.c.firstName || r.c.name || '').trim() || 'ลูกค้า')}${r.c.temperature === 'hot' ? ' 🔥' : ''}${r.colorHit ? ` <span class="badge badge-success" style="font-size:0.62rem">🎨 มีสี${escHtml(r.colorHit)}ที่อยากได้</span>` : ''}`,

@@ -1,3 +1,4 @@
+import { colorLabel } from '../../utils/carLabel.js'
 /**
  * Special Edition Allocation — จัดสรรรุ่นพิเศษ/Limited Edition
  * Route: /dms/special-edition
@@ -80,7 +81,7 @@ export default async function SpecialEditionPage(container) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <div>
             <div style="font-size:0.95rem;font-weight:700">⭐ ${escHtml(e.name)}</div>
-            <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml(e.model)} · สี${escHtml(e.color)} · Launch ${formatDate(e.launch)} · ${formatCurrency(e.price)}/คัน</div>
+            <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml([e.model, colorLabel(e.color)].filter(Boolean).join(' · '))} · Launch ${formatDate(e.launch)} · ${formatCurrency(e.price)}/คัน</div>
           </div>
           <div style="text-align:right">
             <div style="font-size:0.8rem;font-weight:700">${reserved + done}/${e.totalAlloc} คัน จอง/ส่งแล้ว</div>

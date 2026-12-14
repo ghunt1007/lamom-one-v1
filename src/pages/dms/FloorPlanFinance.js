@@ -119,7 +119,7 @@ export default async function FloorPlanFinancePage(container) {
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem${u.status==='paid'?';opacity:0.5':''}${isAging?';background:var(--danger)08':''}">
                   <td style="padding:8px 14px">
                     <div style="font-weight:600">${escHtml(u.model)}</div>
-                    <div style="font-size:0.65rem;color:var(--text-muted)">VIN ${escHtml(u.vin)} · เบิก ${formatDate(u.drawDate)}</div>
+                    <div style="font-size:0.65rem;color:var(--text-muted)">${u.vin ? `VIN ${escHtml(u.vin)} · ` : ''}เบิก ${formatDate(u.drawDate)}</div>
                   </td>
                   <td style="padding:8px 10px;text-align:right">${formatCurrency(u.principal)}</td>
                   <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--${days>120?'danger':days>90?'warning':'text-muted'})">${days}${isAging?' 🔥':''}</td>

@@ -1,4 +1,4 @@
-import { carOf } from '../../utils/carLabel.js'
+import { carOf, colorLabel } from '../../utils/carLabel.js'
 /**
  * QR Code per Vehicle — สแกน QR ดูประวัติ สเปค ราคา ต่อคัน
  * Route: /dms/qr-vehicle
@@ -143,7 +143,7 @@ export default async function QrVehiclePage(container) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
           <div>
             <div style="font-weight:700;font-size:0.88rem">${escHtml(v.model)}</div>
-            <div style="font-size:0.7rem;color:var(--text-muted)">สี${escHtml(v.color)} · MY${v.year}${v.plate ? ' · '+escHtml(v.plate) : ''}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml([colorLabel(v.color), v.year ? 'MY' + v.year : ''].filter(Boolean).join(' · '))}${v.plate ? ' · '+escHtml(v.plate) : ''}</div>
           </div>
           <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:2px 8px;border-radius:10px">${s.label}</span>
         </div>
@@ -169,7 +169,7 @@ export default async function QrVehiclePage(container) {
       body: `
         <div style="display:flex;gap:6px;margin-bottom:10px">
           <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:2px 8px;border-radius:10px">${s.label}</span>
-          <span style="font-size:0.66rem;color:var(--text-muted)">สี${escHtml(v.color)} · MY${v.year}</span>
+          <span style="font-size:0.66rem;color:var(--text-muted)">${escHtml([colorLabel(v.color), v.year ? 'MY' + v.year : ''].filter(Boolean).join(' · '))}</span>
         </div>
         <div style="font-size:1.1rem;font-weight:900;color:var(--primary);margin-bottom:10px">${formatCurrency(v.price)}</div>
 
