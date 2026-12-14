@@ -35,3 +35,12 @@ describe('v1.0.1985 quoteText polish', () => {
     expect(quoteText({ customerName: 'คุณ สมชาย', basePrice: 999000, finalPrice: 999000 })).toContain('เรียนคุณสมชาย')
   })
 })
+
+describe('v1.0.2387 ส่วนต่างราคาสุทธิ', () => {
+  it('ลดโดยไม่แยกช่อง → บอกส่วนลดเพิ่มเติม', () => {
+    expect(quoteText({ basePrice: 1299000, finalPrice: 1249000 })).toContain('ส่วนลดเพิ่มเติม -')
+  })
+  it('ตัวเลขตรง → ไม่เพิ่มบรรทัด', () => {
+    expect(quoteText({ basePrice: 1299000, discount: 50000, finalPrice: 1249000 })).not.toContain('ส่วนลดเพิ่มเติม')
+  })
+})
