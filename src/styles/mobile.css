@@ -286,3 +286,10 @@ html[data-device="mobile"] .md-fx-hero .fx-ring-in b { font-size: .8rem; }
 html[data-device="mobile"] .md-fx-hero .fx-ring-in span { display: none; }
 html[data-device="mobile"] .md-fx-hero .fx-stat { padding: 8px 10px; border-radius: 14px; }
 html[data-device="mobile"] .md-fx-hero .fx-stat-v { font-size: 1.5rem; line-height: 1.15; }
+
+/* (v1.0.2350) ศูนย์บัญชาการ (มือถือ): ช่องค้นหา/กรองอยู่ในกล่องกระจกเดียวกัน ช่องติ๊กเป็นปุ่มแคปซูลกดง่าย */
+html[data-device="mobile"] .cc-filter { padding: 10px; border-radius: 16px; border: 1px solid var(--fx-line, var(--border)); background: var(--fx-glass, var(--surface)); }
+html[data-device="mobile"] .cc-filter #cc-q { flex: 1 1 100% !important; min-width: 0 !important; }
+html[data-device="mobile"] .cc-filter #cc-seller { flex: 1 1 100%; max-width: none !important; }
+html[data-device="mobile"] .cc-filter > label { min-height: 38px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); }
+html[data-device="mobile"] .cc-filter > label:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
