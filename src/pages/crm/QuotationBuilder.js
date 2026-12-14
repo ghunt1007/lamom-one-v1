@@ -389,11 +389,15 @@ export default async function QuotationBuilderPage(container) {
           </div>
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">รถที่เสนอ</div>
-            ${row('รุ่น', escHtml(q.vehicleLabel))}${row('สี', escHtml(q.color))}${row('ราคารถ (รวม VAT)', formatCurrency(q.basePrice))}
+            ${row('รุ่น', escHtml(q.vehicleLabel))}${row('สี', escHtml(q.color || '-'))}${row('ราคารถ (รวม VAT)', formatCurrency(q.basePrice))}
             ${row('VAT (7%, รวมในราคารถแล้ว)', `<span style="color:var(--text-muted)">${formatCurrency(vat)}</span>`)}
             ${row('ค่าจดทะเบียน', formatCurrency(regFee))}
             ${row('ส่วนลด', q.discount ? `<span style="color:var(--success)">- ${formatCurrency(q.discount)}</span>` : '-')}
             ${row('เทิร์นอิน', q.tradeIn ? `<span style="color:var(--success)">- ${formatCurrency(q.tradeIn)}</span>` : '-')}
+            ${(() => { // (v1.0.2388) ราคาสุทธิไม่ตรงกับรายการ (ลดผ่าน LINE/LAMI) → แสดงส่วนต่างเหมือนใบพิมพ์
+              const gap = Math.round((Number(q.basePrice) || 0) + regFee + paidItems.reduce((t, a) => t + (Number(a.price) || 0), 0) - (Number(q.discount) || 0) - (Number(q.tradeIn) || 0) - (Number(q.finalPrice) || 0))
+              return Number(q.basePrice) > 0 && Number(q.finalPrice) > 0 && Math.abs(gap) >= 1 ? row(gap > 0 ? 'ส่วนลดเพิ่มเติม' : 'ค่าใช้จ่ายอื่น', gap > 0 ? `<span style="color:var(--success)">- ${formatCurrency(gap)}</span>` : formatCurrency(-gap)) : ''
+            })()}
           </div>
         </div>
         <div style="font-size:0.7rem;color:var(--text-muted);margin:-8px 0 12px;font-style:italic">
