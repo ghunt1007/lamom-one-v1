@@ -195,9 +195,9 @@ export default async function PreDeliveryPage(container) {
     }
     // (v1.0.1594) แตะชิปบนมือถือ (ไม่มี hover) → บอกกำหนดของขั้นนั้น
     const tipOf = (s, late) => s.label + ': ' + (s.done ? 'ทำแล้ว' + (s.val ? ' (' + s.val + ')' : '') + (s.at ? ' ' + formatDate(s.at) : '') : late ? 'เลยกำหนดแล้ว' : 'ยังไม่ทำ') + (s.due != null ? ' · ควรเสร็จ' + dueText(s) : s.dueAfter != null ? ' · ควรเสร็จภายใน ' + s.dueAfter + ' วันหลังส่งมอบ' : '')
-    const chip = (s, late) => '<span class="pd-chip" role="button" tabindex="0" data-tip="' + esc(tipOf(s, late)) + '" title="' + esc(tipOf(s, late)) + '" style="cursor:pointer;display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
+    const chip = (s, late) => '<span class="pd-chip" role="button" tabindex="0" data-tip="' + esc(tipOf(s, late)) + '" title="' + esc(tipOf(s, late)) + '" style="cursor:pointer;display:inline-flex;align-items:center;min-height:30px;padding:2px 10px;border-radius:999px;font-size:0.72rem;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)'
-        : late ? 'background:var(--danger-solid);color:#fff;font-weight:700'
+        : late ? 'background:color-mix(in srgb,var(--danger) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);font-weight:700' /* (v1.0.2339) เดิมพื้นแดงทึบทุกการ์ด → ดูน่าตกใจทั้งหน้า ใช้แบบจางมีกรอบเหมือนการ์ดสถานะอื่น */
         : 'background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning);font-weight:600') + '">' +
       (s.done ? '✅ ' : late ? '⛔ ' : '⬜ ') + esc(s.label) + (s.val ? ' ' + esc(s.val) : '') + (s.done && s.at ? ' ' + esc(formatDate(s.at).slice(0, 5)) : '') + (!s.done && late && s.due != null ? ' · ' + esc(dueText(s)) : !s.done && late && s.dueAfter != null ? ' · เกิน ' + s.dueAfter + ' วัน' : '') + '</span>'
     wrap.innerHTML =
@@ -220,7 +220,8 @@ export default async function PreDeliveryPage(container) {
           '</div>' +
           '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">' + esc(carOf(b, true)) + ' · ' + whenTxt(r) + (b.salesName ? ' · ' + esc(b.salesName) : '') + (b.status ? ' · ' + esc(b.status) : '') + allocTxt(b) + '</div>' +
           '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">' + flags.map(x => chip(x, (r.late || []).includes(x.label))).join('') + '</div>' +
-          (r.missing.length ? '<div style="font-size:0.78rem;margin-top:6px;color:' + ((r.late || []).length ? 'var(--danger)' : 'var(--warning)') + ';font-weight:600">' + ((r.late || []).length ? '⛔ เลยกำหนด: ' + esc(r.late.join(', ')) + ' · ' : '') + 'ขั้นต่อไป: ' + esc(r.missing[0]) + '</div>' : '') +
+          /* (v1.0.2339) บรรทัดสรุปซ้ำกับป้ายเมื่อมีขั้นเดียว หรือขั้นต่อไป = ขั้นที่เลยกำหนด → ไม่แสดง/ตัดส่วนซ้ำ */
+          (r.missing.length && flags.length > 1 ? '<div style="font-size:0.78rem;margin-top:6px;color:' + ((r.late || []).length ? 'var(--danger)' : 'var(--warning)') + ';font-weight:600">' + ((r.late || []).length ? '⛔ เลยกำหนด: ' + esc(r.late.join(', ')) + ((r.late || []).includes(r.missing[0]) ? '' : ' · ') : '') + ((r.late || []).includes(r.missing[0]) ? '' : 'ขั้นต่อไป: ' + esc(r.missing[0])) + '</div>' : '') +
         '</div>'
       }).join('') : '<div class="empty-state" style="padding:32px"><div class="empty-icon">✅</div><div class="empty-title">' + (lackFilter === '__late' ? 'ไม่มีขั้นที่เลยกำหนด' : lackFilter ? lackFilter + 'ครบทุกคันแล้ว' : 'ไม่มีรถในช่วงนี้') + '</div></div>')
     wrap.querySelectorAll('.pd-lack').forEach(btn => btn.addEventListener('click', () => { lackFilter = btn.dataset.k; renderSteps(wrap) }))
