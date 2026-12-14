@@ -234,6 +234,10 @@ tbody tr:hover { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--p
    ไม่ระบุ) ตามความหมายที่ใช้จริงในทุกหน้าที่เรียก */
 .badge-secondary { background: var(--surface-2); color: var(--text-3); }
 .badge-accent  { background: var(--accent-dim);  color: var(--accent); }
+/* (v1.0.2376) โหมดมืด: ตัวหนังสือแบดจ์น้ำเงิน/ฟ้า/ม่วงสว่างขึ้นให้อ่านชัด (เดิม 3.7:1 บนพื้นเข้ม ตัวเล็กอ่านยาก) */
+html:not([data-mode="light"]) .badge-primary { color: color-mix(in srgb, var(--primary) 65%, #fff); }
+html:not([data-mode="light"]) .badge-info { color: color-mix(in srgb, var(--info) 75%, #fff); }
+html:not([data-mode="light"]) .badge-accent { color: color-mix(in srgb, var(--accent) 75%, #fff); }
 
 /* ── Avatar ── */
 .avatar {
