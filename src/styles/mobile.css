@@ -316,3 +316,7 @@ html[data-device="mobile"] .page-actions > .pa-menu > .pa-menu-btn { width: 40px
 html[data-device="mobile"] .pa-dots { display: block; transform: translateY(-2px); letter-spacing: 0; }
 /* (v1.0.2353) แท็บสลับมุมมอง (มือถือ): ชื่อแท็บไม่ตัดเป็น 2 บรรทัด (เช่น "เทียบใบเสนอ / ราคา") — แบ่งที่กันเต็มแถว ถ้าไม่พอเลื่อนซ้ายขวาได้ */
 html[data-device="mobile"] .view-tabs .view-tab { flex: 1 0 auto; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+/* (v1.0.2358) แท็บเล็ต/จอกว้าง (≥600px): แถบล่างลอยกว้างไม่เกิน 560px อยู่กลางจอ — เดิมยืดเต็มจอ ปุ่มห่างกันจนเอื้อมยาก */
+@media (min-width: 600px) and (min-height: 501px) {
+  html[data-device="mobile"] .bottom-nav { left: 50%; right: auto; width: min(560px, calc(100vw - 20px)); transform: translateX(-50%); }
+}
