@@ -177,7 +177,7 @@ export function docHeader(title, no, dateStr, opts = {}) {
       '<div class="doc-title-box">' +
         '<div class="doc-title">' + esc(title) + '</div>' +
         (no ? '<div class="doc-no">เลขที่ ' + esc(no) + '</div>' : '') +
-        '<div class="doc-date">วันที่พิมพ์ ' + (dateStr || thaiToday()) + '</div>' +
+        '<div class="doc-date">' + (dateStr ? 'วันที่ ' + dateStr : 'วันที่พิมพ์ ' + thaiToday()) + '</div>' +
         (opts.cancelled ? '<div style="margin-top:6px"><span class="badge-cancel">✕ ยกเลิก/ถอนจอง</span></div>' : '') +
       '</div>' +
     '</div>'
