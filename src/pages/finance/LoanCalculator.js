@@ -130,7 +130,7 @@ export default async function LoanCalculatorPage(container) {
     el.querySelector('#lc-rate-add')?.addEventListener('click', () => el.querySelector('#lc-rate-rows').insertAdjacentHTML('beforeend', rowHtml()))
   }
 
-  function renderPage() {
+  function renderPage(partial = false) {
     const price = customPrice ?? models[model]
     const downAmt = Math.round(price * downPct / 100)
     const principal = price - downAmt
@@ -140,7 +140,7 @@ export default async function LoanCalculatorPage(container) {
     })).sort((a, b) => a.pay - b.pay)
     const best = results[0]
 
-    container.innerHTML = `
+    const html = `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
         <div class="page-header">
@@ -169,7 +169,7 @@ export default async function LoanCalculatorPage(container) {
               <input class="input" type="number" id="lc-price" value="${__escA(price)}">
             </div>
             <div class="input-group" style="margin-bottom:10px">
-              <label class="input-label">เงินดาวน์: <strong style="color:var(--primary)">${downPct}%</strong> = ${formatCurrency(downAmt)}</label>
+              <label class="input-label" id="lc-down-l">เงินดาวน์: <strong style="color:var(--primary)">${downPct}%</strong> = ${formatCurrency(downAmt)}</label>
               <input type="range" id="lc-down" min="0" max="50" step="5" value="${__escA(downPct)}" style="width:100%;accent-color:var(--primary)">
             </div>
             <div class="input-group" style="margin-bottom:14px">
@@ -178,7 +178,7 @@ export default async function LoanCalculatorPage(container) {
                 ${[48,60,72,84].map(t => `<button class="btn btn-xs ${term===t?'btn-primary':'btn-secondary'} term-btn" data-t="${t}" style="flex:1 1 64px">${t} งวด</button>`).join('')}
               </div>
             </div>
-            <div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);font-size:0.78rem">
+            <div id="lc-sum" style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);font-size:0.78rem">
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span style="color:var(--text-muted)">ราคารถ</span><strong>${formatCurrency(price)}</strong></div>
               <div style="display:flex;justify-content:space-between;padding:3px 0"><span style="color:var(--text-muted)">เงินดาวน์</span><strong>−${formatCurrency(downAmt)}</strong></div>
               <div style="display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid var(--border)"><span style="color:var(--text-muted)">ยอดจัด</span><strong style="color:var(--primary)">${formatCurrency(principal)}</strong></div>
@@ -186,7 +186,7 @@ export default async function LoanCalculatorPage(container) {
           </div>
 
           <!-- Results -->
-          <div>
+          <div id="lc-res">
             <div style="display:flex;flex-direction:column;gap:10px">
               ${results.map((r, i) => `
                 <div class="card" style="padding:14px;border:2px solid ${i===0?'var(--success)':'transparent'}">
@@ -208,10 +208,20 @@ export default async function LoanCalculatorPage(container) {
         </div>
       </div>
     `
+    // (v1.0.2369) ลากแถบเงินดาวน์: อัปเดตเฉพาะตัวเลข/ผลลัพธ์ ไม่วาดทั้งหน้าใหม่ — เดิมวาดใหม่ทุกขยับ แถบที่นิ้วจับอยู่ถูกแทนที่
+    // จึงลากได้ทีละขั้นแล้วหลุด (มือถือต้องแตะทีละครั้ง) · ปล่อยนิ้วแล้วค่อยวาดทั้งหน้าตามปกติ
+    if (partial && document.getElementById('lc-res')) {
+      const tmp = document.createElement('div')
+      tmp.innerHTML = html
+      for (const id of ['lc-down-l', 'lc-sum', 'lc-res']) { const a = document.getElementById(id), b = tmp.querySelector('#' + id); if (a && b) a.innerHTML = b.innerHTML }
+      return
+    }
+    container.innerHTML = html
 
     document.getElementById('lc-model')?.addEventListener('change', e => { model = e.target.value; customPrice = null; renderPage() })
     document.getElementById('lc-price')?.addEventListener('change', e => { customPrice = parseInt(e.target.value) || models[model]; renderPage() })
-    document.getElementById('lc-down')?.addEventListener('input', e => { downPct = parseInt(e.target.value); renderPage() })
+    document.getElementById('lc-down')?.addEventListener('input', e => { downPct = parseInt(e.target.value); renderPage(true) })
+    document.getElementById('lc-down')?.addEventListener('change', e => { downPct = parseInt(e.target.value); renderPage() })
     container.querySelectorAll('.term-btn').forEach(b => b.addEventListener('click', () => { term = parseInt(b.dataset.t); renderPage() }))
     document.getElementById('lc-rates-btn')?.addEventListener('click', openRatesEditor)
     // (v1.0.2152) 📺 โชว์ลูกค้า — ค่างวดตัวใหญ่ เรียงไฟแนนซ์ที่ถูกสุดก่อน (อัตราตัวอย่างไม่ให้โชว์ เหมือนปุ่มส่ง)

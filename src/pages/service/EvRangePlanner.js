@@ -128,12 +128,12 @@ export default async function EvRangePlannerPage(container) {
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">⚙️ ตั้งค่าการเดินทาง</div>
 
               <div style="margin-bottom:12px">
-                <div style="font-size:0.74rem;margin-bottom:6px">🔋 พลังงานแบตเตอรี่ปัจจุบัน: <b>${socPct}%</b></div>
+                <div style="font-size:0.74rem;margin-bottom:6px">🔋 พลังงานแบตเตอรี่ปัจจุบัน: <b id="soc-l">${socPct}%</b></div>
                 <input type="range" id="soc-slider" min="5" max="100" value="${__escA(socPct)}" style="width:100%">
               </div>
 
               <div style="margin-bottom:12px">
-                <div style="font-size:0.74rem;margin-bottom:6px">📍 ระยะทางปลายทาง: <b>${tripDist} km</b></div>
+                <div style="font-size:0.74rem;margin-bottom:6px">📍 ระยะทางปลายทาง: <b id="dist-l">${tripDist} km</b></div>
                 <input type="range" id="dist-slider" min="10" max="500" value="${__escA(tripDist)}" style="width:100%">
                 <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">
                   ${PRESETS.map(p=>`<button class="btn btn-xs btn-secondary preset-btn" data-dist="${p.dist}" title="${p.elev}">${p.label}</button>`).join('')}
@@ -150,7 +150,7 @@ export default async function EvRangePlannerPage(container) {
               </div>
 
               <div>
-                <div style="font-size:0.74rem;margin-bottom:6px">👥 จำนวนผู้โดยสาร: <b>${passengers} คน</b></div>
+                <div style="font-size:0.74rem;margin-bottom:6px">👥 จำนวนผู้โดยสาร: <b id="pass-l">${passengers} คน</b></div>
                 <input type="range" id="pass-slider" min="1" max="5" value="${__escA(passengers)}" style="width:100%">
               </div>
             </div>
@@ -212,11 +212,13 @@ export default async function EvRangePlannerPage(container) {
       selVehicle = VEHICLES.find(v => v.id === e.target.value) || selVehicle
       render()
     })
-    document.getElementById('soc-slider')?.addEventListener('input', e => { socPct = parseInt(e.target.value); render() })
-    document.getElementById('dist-slider')?.addEventListener('input', e => { tripDist = parseInt(e.target.value); render() })
+    // (v1.0.2369) ระหว่างลากเปลี่ยนแค่ตัวเลข · ปล่อยนิ้วค่อยคำนวณใหม่ (เดิมวาดใหม่ทุกขยับ แถบหลุดจากนิ้ว)
+    const live = (id, lid, fmt, set) => { const el = document.getElementById(id); el?.addEventListener('input', e => { set(parseInt(e.target.value)); const l = document.getElementById(lid); if (l) l.textContent = fmt(parseInt(e.target.value)) }); el?.addEventListener('change', () => render()) }
+    live('soc-slider', 'soc-l', v => v + '%', v => { socPct = v })
+    live('dist-slider', 'dist-l', v => v + ' km', v => { tripDist = v })
     document.getElementById('ac-chk')?.addEventListener('change', e => { acOn = e.target.checked; render() })
     document.getElementById('hwy-chk')?.addEventListener('change', e => { highway = e.target.checked; render() })
-    document.getElementById('pass-slider')?.addEventListener('input', e => { passengers = parseInt(e.target.value); render() })
+    live('pass-slider', 'pass-l', v => v + ' คน', v => { passengers = v })
     document.getElementById('share-btn')?.addEventListener('click', () => {
       const summary = `${selVehicle.model} | SoC ${socPct}% | เที่ยว ${tripDist} km | ${acOn ? 'AC on' : 'AC off'} | ${highway ? 'ทางด่วน' : 'ในเมือง'}`
       navigator.clipboard?.writeText(summary)
