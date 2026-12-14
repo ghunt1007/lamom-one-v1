@@ -98,16 +98,16 @@ export default async function LeavePage(container) {
         </section>
 
         <!-- Quota Summary (รวมทั้งบริษัท จากข้อมูลลาจริงปีนี้ ${staffList.length} คน) -->
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
+        <!-- (v1.0.2415) หัวข้อ "รวมทั้งบริษัท" บอกครั้งเดียว + ยังไม่มีรายชื่อพนักงาน = บอกตรงๆ แทน "เหลือ 0 วัน" -->
+        <div style="font-size:0.78rem;color:var(--text-muted);margin:0 0 8px">วันลาปีนี้ รวมทั้งบริษัท${staffList.length ? ` (${staffList.length} คน)` : ''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin-bottom:20px">
           ${Object.entries(companyQuota()).map(([type, q]) => {
             const t = LEAVE_TYPES[type]
             const pct = q.total > 0 ? Math.round(q.used / q.total * 100) : 0
-            return `<div class="card" style="padding:14px">
-              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:6px">${t.label} (รวมทั้งบริษัท)</div>
-              <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:6px">
-                <span style="font-weight:600">ใช้ไปแล้ว ${q.used} วัน</span>
-                <span style="color:var(--text-muted)">เหลือ ${Math.max(0, q.total - q.used)} วัน</span>
-              </div>
+            return `<div class="card" style="padding:12px">
+              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;white-space:nowrap">${t?.label ?? type}</div>
+              <div style="font-size:1.05rem;font-weight:700">ใช้ ${q.used} วัน</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">${q.total > 0 ? `เหลือ ${Math.max(0, q.total - q.used)} วัน` : 'ยังไม่มีรายชื่อพนักงาน'}</div>
               <div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden">
                 <div style="height:100%;width:${pct}%;background:var(--${pct>=80?'danger':pct>=50?'warning':'success'});border-radius:99px"></div>
               </div>
