@@ -63,6 +63,9 @@ export default async function TradeInPage(container) {
     if (container.__routerGen === myGen) renderPage()
   }
 
+  // (v1.0.2377) รถเทิร์นที่บันทึกผ่าน LAMI/LINE มีแค่ราคา (ไม่มีเลขไมล์/ทะเบียน/เกรด) — เดิมหน้านี้พังทั้งหน้า
+  const has = v => v != null && !/^[\s—\-]*$/.test(String(v))
+
   function renderPage() {
     if (loading) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
@@ -111,15 +114,15 @@ export default async function TradeInPage(container) {
             return `<div class="card" style="padding:13px 14px;--tone:var(--${ts?.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
-                  <div style="font-weight:700;font-size:0.88rem">${escHtml(t.oldCar)} <span style="font-size:0.7rem;color:var(--text-muted)">(${escHtml(t.plate)})</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(t.customer)} · 🛣 ${t.mileage.toLocaleString()} km · เกรด ${escHtml(t.grade)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 เทิร์นเพื่อซื้อ: ${escHtml(t.newCar)} · ${formatDate(t.date)}</div>
+                  <div style="font-weight:700;font-size:0.88rem">${escHtml(has(t.oldCar) ? t.oldCar : 'รถเทิร์น (ยังไม่ระบุรุ่น)')}${has(t.plate) ? ` <span style="font-size:0.7rem;color:var(--text-muted)">(${escHtml(t.plate)})</span>` : ''}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${[has(t.customer) ? '👤 ' + escHtml(t.customer) : '', Number(t.mileage) > 0 ? '🛣 ' + Number(t.mileage).toLocaleString('th-TH') + ' km' : '', has(t.grade) ? 'เกรด ' + escHtml(t.grade) : ''].filter(Boolean).join(' · ')}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${[has(t.newCar) ? '🚗 เทิร์นเพื่อซื้อ: ' + escHtml(t.newCar) : '', t.date ? formatDate(t.date) : ''].filter(Boolean).join(' · ')}</div>
                   ${t.accidentHistory ? `<div style="font-size:0.68rem;color:var(--danger);font-weight:700">⚠️ มีประวัติอุบัติเหตุ</div>` : ''}
                   ${checklistIssues(t).length ? `<div style="font-size:0.68rem;color:var(--warning)">🔍 มีปัญหา: ${checklistIssues(t).join(', ')}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${ts?.color}" style="font-size:0.63rem">${ts?.icon} ${ts?.label}</span>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>
+                  ${Number(t.marketPrice) > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>` : ''}
                   <div style="font-size:0.85rem;font-weight:700;color:var(--success)">เสนอ ${formatCurrency(t.offerPrice)}</div>
                   ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
                 </div>
