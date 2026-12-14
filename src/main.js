@@ -31,6 +31,7 @@ import { initViewTabs } from './utils/linkedViews.js'
 import { getModuleForPath, hasModuleAccess } from './core/permissions.js'
 import { initChipRows } from './utils/chipRows.js'
 import { initScrollFade } from './utils/scrollFade.js'
+import { initZeroSelect } from './utils/zeroSelect.js'
 import { initDateInputs } from './utils/dateInputs.js'
 import { initDateDisplay } from './utils/dateDisplay.js'
 import { initIconTitles } from './utils/iconTitles.js'
@@ -175,6 +176,7 @@ async function bootstrapShell() {
   initDateDisplay()    // วันที่ดิบ YYYY-MM-DD บนจอ → DD/MM/YYYY
   initChipRows()       // มือถือ: แถวปุ่มกรองที่ล้นหลายบรรทัด → เลื่อนแถวเดียว
   initScrollFade()     // มือถือ: ขอบแถวที่ปัดดูต่อได้จางลง
+  initZeroSelect()     // แตะช่องตัวเลขที่เป็น 0 → เลือกไว้ให้พิมพ์ทับ
 
   // ✨ มีอะไรใหม่ — ครั้งเดียวต่อเครื่องหลังอัปเดตใหญ่ (รอให้หน้าแรกโหลดก่อน)
   setTimeout(() => {
