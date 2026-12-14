@@ -2,6 +2,15 @@
 // __SW_VERSION__ ถูกแทนด้วยเวอร์ชันจาก package.json ตอน build (scripts/stamp-sw.js)
 // ทำให้ cache เก่าถูกล้างทุกครั้งที่ deploy เวอร์ชันใหม่ — ไม่สะสม hashed assets เก่าไม่จำกัด
 const CACHE_NAME = 'lamom-one-__SW_VERSION__'
+// (v1.0.2400) ไฟล์ /assets/ (ชื่อมี content-hash) เก็บใน cache แยกที่ไม่ล้างทุก deploy — เดิมล้างทั้งหมดทุกเวอร์ชัน
+// คืนที่อัปเดตหลายรอบ มือถือต้องโหลดทุกหน้าใหม่หมด ทั้งที่ไฟล์ส่วนใหญ่ไม่เปลี่ยน (ชื่อเดิม = เนื้อเดิม) · จำกัดจำนวนไว้กันโต
+const ASSET_CACHE = 'lamom-one-assets'
+const ASSET_MAX = 900
+function putAsset(request, response) {
+  caches.open(ASSET_CACHE).then(cache => cache.put(request, response).then(() => cache.keys()).then(keys => {
+    if (keys.length > ASSET_MAX) return Promise.all(keys.slice(0, keys.length - ASSET_MAX).map(k => cache.delete(k)))
+  })).catch(() => {})
+}
 const STATIC_ASSETS = [
   '/',
 ]
@@ -20,7 +29,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== ASSET_CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   )
 })
@@ -47,10 +56,7 @@ self.addEventListener('fetch', event => {
       caches.match(event.request).then(cached => {
         if (cached) return cached
         return fetch(event.request).then(response => {
-          if (response && response.status === 200) {
-            const clone = response.clone()
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone))
-          }
+          if (response && response.status === 200) putAsset(event.request, response.clone())
           return response
         })
       })
