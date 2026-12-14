@@ -9,3 +9,20 @@ describe('v1.0.1794 bottom nav ตามตำแหน่ง', () => {
     expect(bottomItemsFor('sales')[1].path).toBe('/crm/customers')
   })
 })
+
+import { isTypingTarget } from './BottomNav.js'
+describe('isTypingTarget (ซ่อนแถบล่างตอนพิมพ์)', () => {
+  const el = (tag, attrs = {}) => ({ tagName: tag, readOnly: !!attrs.readOnly, isContentEditable: false, getAttribute: k => attrs[k] ?? null })
+  it('ช่องข้อความ/ค้นหา/textarea = กำลังพิมพ์', () => {
+    expect(isTypingTarget(el('INPUT'))).toBe(true)
+    expect(isTypingTarget(el('INPUT', { type: 'search' }))).toBe(true)
+    expect(isTypingTarget(el('TEXTAREA'))).toBe(true)
+  })
+  it('ปุ่ม/checkbox/วันที่/อ่านอย่างเดียว ไม่นับ', () => {
+    expect(isTypingTarget(el('INPUT', { type: 'checkbox' }))).toBe(false)
+    expect(isTypingTarget(el('INPUT', { type: 'date' }))).toBe(false)
+    expect(isTypingTarget(el('INPUT', { readOnly: true }))).toBe(false)
+    expect(isTypingTarget(el('BUTTON'))).toBe(false)
+    expect(isTypingTarget(null)).toBe(false)
+  })
+})

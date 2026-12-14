@@ -29,7 +29,25 @@ export function scrollPageTop() {
   }
 }
 
+// (v1.0.2383) กำลังพิมพ์ในช่องของหน้า (ค้นหา/แชต LAMI/ฟอร์มในหน้า) → ซ่อนแถบล่างชั่วคราว
+// ในแอป Android (และบางเครื่อง) คีย์บอร์ดดันแถบล่างขึ้นมาทับช่องที่กำลังพิมพ์ · พิมพ์เสร็จ/แตะที่อื่น แถบกลับมาเอง
+const TEXTY = /^(text|search|tel|email|url|number|password|)$/
+export function isTypingTarget(el) {
+  if (!el || !el.tagName) return false
+  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true
+  return el.tagName === 'INPUT' && TEXTY.test((el.getAttribute('type') || '').toLowerCase()) && !el.readOnly
+}
+let typingWatch = false
+function watchTyping() {
+  if (typingWatch || typeof document === 'undefined') return
+  typingWatch = true
+  const root = document.documentElement
+  document.addEventListener('focusin', e => { if (isTypingTarget(e.target) && !e.target.closest?.('.modal-overlay')) root.setAttribute('data-typing', '') }, true)
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isTypingTarget(document.activeElement)) root.removeAttribute('data-typing') }, 120), true)
+}
+
 export function BottomNav(container) {
+  watchTyping()
   const nav = document.createElement('nav')
   nav.className = 'bottom-nav'
   container.appendChild(nav)

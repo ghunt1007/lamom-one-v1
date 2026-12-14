@@ -350,3 +350,6 @@ html[data-device="mobile"] :is(.mm-grab, .mm-head) { touch-action: none; }
 /* (v1.0.2371) งานที่ต้องทำ: แถวตัวกรองแต่ละแถวเป็นแถวเดียวปัดซ้ายขวา ไม่ตกหลายบรรทัด */
 html[data-device="mobile"] .tk-filters > .chip-scroll { flex: 1 1 100%; flex-wrap: nowrap !important; scrollbar-width: none; }
 html[data-device="mobile"] .tk-filters > .chip-scroll > .btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* (v1.0.2383) ระหว่างพิมพ์ในช่องของหน้า ซ่อนแถบล่าง (คีย์บอร์ดดันแถบขึ้นมาทับช่องพิมพ์) */
+html[data-device="mobile"][data-typing] .bottom-nav { transform: translateY(140%); opacity: 0; pointer-events: none; transition: transform .18s ease, opacity .18s ease; }
