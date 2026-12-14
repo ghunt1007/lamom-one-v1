@@ -80,7 +80,7 @@ export default async function SocialChannelsPage(container) {
         <button class="btn btn-secondary btn-sm" id="ch-refresh">🔄 ตรวจสถานะ</button>
       </div>
       <div class="ch-status" id="ch-status"></div>
-      <div class="ch-tabs" role="tablist">${Object.entries(TABS).map(([k, v]) => `<button type="button" data-tab="${k}">${v}</button>`).join('')}</div>
+      <div class="ch-tabs" role="group">${Object.entries(TABS).map(([k, v]) => `<button type="button" data-tab="${k}">${v}</button>`).join('')}</div>
       </section>
       <div id="ch-body"></div>
     </div>`

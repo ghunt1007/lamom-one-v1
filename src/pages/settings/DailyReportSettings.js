@@ -52,7 +52,7 @@ export default async function DailyReportSettingsPage(container) {
             <li>คัดลอก <b>Channel Secret</b> จากแท็บ Basic settings ไว้ด้วย (คนละค่ากับ Access Token — ใช้ตรวจลายเซ็น webhook)</li>
             <li>ตั้ง Webhook URL ในหน้า Messaging API ของ LINE Console เป็นค่านี้ (กด Copy):
               <div style="display:flex;gap:6px;margin-top:6px">
-                <input class="input" value="${escHtml(webhookUrl)}" readonly style="flex:1;font-size:0.76rem;font-family:monospace">
+                <input class="input" aria-label="ลิงก์ webhook" value="${escHtml(webhookUrl)}" readonly style="flex:1;font-size:0.76rem;font-family:monospace">
                 <button class="btn btn-xs btn-secondary" id="copy-webhook-btn">📋 คัดลอก</button>
               </div>
             </li>

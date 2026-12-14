@@ -280,7 +280,7 @@ export default async function DashboardPage(container) {
       <!-- ตัวเลขหลักของเดือน: ใหญ่ อ่านง่าย มี % เทียบเดือนที่เลือก + กราฟเส้นเล็ก 6 เดือน กดแล้วไปหน้านั้น -->
       <div data-sec="hero" id="hero-sec">
         <div class="dash-hero-head">
-          <div class="dash-seg" role="tablist" aria-label="ช่วงเวลา">
+          <div class="dash-seg" role="group" aria-label="ช่วงเวลา">
             <button type="button" data-period="month">เดือน</button><button type="button" data-period="quarter">ไตรมาส</button><button type="button" data-period="year">ปี</button>
           </div>
           <span id="hero-period" class="dash-hero-title"></span>

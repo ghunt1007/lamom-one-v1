@@ -122,7 +122,7 @@ export default async function NotificationSettingsPage(container) {
                   ${Object.keys(NOTIF_CHANNELS).map(ch => `
                     <td style="padding:10px 14px;text-align:center">
                       <label style="cursor:pointer">
-                        <input type="checkbox" class="notif-toggle" data-id="${e.id}" data-ch="${ch}" ${s[ch]?'checked':''}>
+                        <input type="checkbox" class="notif-toggle" aria-label="${e.label} — ${NOTIF_CHANNELS[ch]?.label ?? ch}" data-id="${e.id}" data-ch="${ch}" ${s[ch]?'checked':''}>
                       </label>
                     </td>
                   `).join('')}

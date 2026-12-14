@@ -91,7 +91,7 @@ export default async function CalendarPage(container) {
         </div>
         <div class="wc-tools">
           <select class="input wc-who" id="wc-who" aria-label="ของใคร" hidden></select>
-          <div class="wc-views" role="tablist">
+          <div class="wc-views" role="group" aria-label="มุมมองปฏิทิน">
             <button type="button" data-view="month">📅 เดือน</button>
             <button type="button" data-view="list">📋 รายการ</button>
           </div>

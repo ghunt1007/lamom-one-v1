@@ -82,7 +82,7 @@ export default async function EventManagementPage(container) {
       </div>
       </section>
       <div class="ev-sum" id="ev-sum"></div>
-      <div class="ev-tabs" id="ev-tabs" role="tablist"></div>
+      <div class="ev-tabs" id="ev-tabs" role="group"></div>
       <div class="ev-chips chip-scroll" id="ev-chips"></div>
       <div id="ev-list"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>
     </div>`
