@@ -652,6 +652,9 @@ async function render(appEl) {
     // เปลี่ยนหน้า (ไม่ใช่วาดซ้ำหน้าเดิม) → ค่อยๆ เลื่อนขึ้นจางเข้า 0.25 วิ (CSS .route-enter ใน polish.css)
     if (path !== lastRenderedPath) {
       lastRenderedPath = path
+      // (v1.0.2370) ช่องที่ยังพิมพ์ค้างจากหน้าก่อน (id เดียวกัน เช่น #search-input) ไม่ให้ติดข้ามไปหน้าใหม่พร้อมคำค้นเก่า
+      const act = globalThis.document?.activeElement
+      if (act && act !== appEl && appEl.contains?.(act) && typeof act.blur === 'function') act.blur()
       appEl.classList.remove('route-enter'); void appEl.offsetWidth; appEl.classList.add('route-enter')
       clearTimeout(appEl.__enterT); appEl.__enterT = setTimeout(() => appEl.classList.remove('route-enter'), 450)
     }
