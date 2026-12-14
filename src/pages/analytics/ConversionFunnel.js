@@ -97,7 +97,7 @@ export default async function ConversionFunnelPage(container) {
               <div style="display:flex;align-items:center;gap:10px">
                 <div style="width:130px;font-size:0.74rem;text-align:right">${s.icon} ${s.stage}</div>
                 <div style="flex:1;display:flex;justify-content:center">
-                  <div style="width:${widthPct}%;background:${s.color};border-radius:4px;height:30px;display:flex;align-items:center;justify-content:center;min-width:60px;transition:width .3s">
+                  <div style="width:${widthPct}%;background:color-mix(in srgb, ${s.color} 76%, #000);border-radius:4px;height:30px;display:flex;align-items:center;justify-content:center;min-width:60px;transition:width .3s">
                     <span style="font-size:0.74rem;font-weight:800;color:white">${s.count}</span>
                   </div>
                 </div>

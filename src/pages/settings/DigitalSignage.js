@@ -72,7 +72,7 @@ export default async function DigitalSignagePage(container) {
                 ${cur.price ? `<div style="font-size:1.1rem;font-weight:700;background:rgba(255,255,255,0.2);padding:6px 16px;border-radius:20px">${formatCurrency(cur.price)}</div>` : ''}
                 <div style="position:absolute;bottom:8px;display:flex;gap:4px">
                   ${activeSl.map((_,i)=>`<div style="width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,${i===previewSlide%activeSl.length?'1':'0.4'})"></div>`).join('')}
-                </div>` : '<div style="opacity:0.4">ไม่มี Slide ที่ Active</div>'}
+                </div>` : '<div style="opacity:0.75">ไม่มี Slide ที่ Active</div>'}
             </div>
             <div style="display:flex;gap:6px;margin-top:8px">
               <button class="btn btn-secondary" id="prev-slide-btn" style="flex:1">◀</button>

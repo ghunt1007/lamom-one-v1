@@ -274,7 +274,7 @@ export default async function AnalyticsDashboard(container) {
                 <div style="width:80px;font-size:0.78rem;color:var(--text-muted)">${f.label}</div>
                 <div style="flex:1;background:var(--surface-3);border-radius:99px;height:22px;overflow:hidden;position:relative">
                   <div style="height:100%;width:${pct}%;background:var(--${f.color});opacity:0.7;border-radius:99px"></div>
-                  <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:0.73rem;font-weight:600">${f.value}</span>
+                  <span style="position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:0.73rem;font-weight:700;background:rgba(0,0,0,.6);color:#fff;padding:0 7px;border-radius:99px;line-height:18px">${f.value}</span>
                 </div>
                 <div style="width:36px;font-size:0.73rem;color:var(--text-muted);text-align:right">${pct}%</div>
               </div>

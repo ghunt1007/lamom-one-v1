@@ -145,7 +145,7 @@ export default async function CustomerLoyaltyPage(container) {
           ${Object.entries(TIERS).map(([k,v]) => `
             <div class="kpi-card" style="--tone:${v.color}">
               <div class="kpi-title">${v.icon} ${v.label}</div>
-              <div class="kpi-value" style="color:color-mix(in srgb, ${v.color} 62%, var(--text))">${stats[k]}</div>
+              <div class="kpi-value" style="color:color-mix(in srgb, ${v.color} 50%, var(--text))">${stats[k]}</div>
               <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${v.benefit.slice(0, 30)}...</div>
             </div>
           `).join('')}
@@ -193,11 +193,11 @@ export default async function CustomerLoyaltyPage(container) {
                 </td>
                 <td style="font-size:0.8rem;max-width:150px">${m.vehicles.map(v => escHtml(v)).join(', ')}</td>
                 <td>
-                  <div style="font-weight:800;font-size:1rem;color:color-mix(in srgb, ${tier.color} 62%, var(--text))">${m.points.toLocaleString()}</div>
+                  <div style="font-weight:800;font-size:1rem;color:color-mix(in srgb, ${tier.color} 50%, var(--text))">${m.points.toLocaleString()}</div>
                 </td>
                 <td>
                   <span style="font-size:1rem">${tier.icon}</span>
-                  <span style="font-size:0.82rem;font-weight:700;color:color-mix(in srgb, ${tier.color} 62%, var(--text));margin-left:4px">${tier.label}</span>
+                  <span style="font-size:0.82rem;font-weight:700;color:color-mix(in srgb, ${tier.color} 50%, var(--text));margin-left:4px">${tier.label}</span>
                 </td>
                 <td class="lt-prog" style="font-size:0.78rem;color:var(--text-muted);min-width:150px">
                   ${ntInfo ? `อีก ${toNext.toLocaleString()} คะแนน → ${ntInfo.icon} ${ntInfo.label}` : '<span style="color:var(--primary)">สูงสุดแล้ว 🏆</span>'}
@@ -272,7 +272,7 @@ export default async function CustomerLoyaltyPage(container) {
           <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">👑</span> สิทธิพิเศษตาม Tier</div>
           ${Object.entries(TIERS).map(([k,v]) => `<div style="padding:10px;border-radius:var(--radius-sm);margin-bottom:8px;--tone:${v.color};background:var(--surface-2)">
             <div style="display:flex;align-items:center;gap:6px;font-weight:700;margin-bottom:3px">
-              <span>${v.icon}</span><span style="color:color-mix(in srgb, ${v.color} 62%, var(--text))">${v.label}</span>
+              <span>${v.icon}</span><span style="color:color-mix(in srgb, ${v.color} 50%, var(--text))">${v.label}</span>
               <span style="font-size:0.72rem;color:var(--text-muted)">(${v.minPoints.toLocaleString()}+ คะแนน)</span>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${v.benefit}</div>
@@ -296,7 +296,7 @@ export default async function CustomerLoyaltyPage(container) {
       body: `
         <!-- Tier progress -->
         <div style="padding:16px;background:var(--surface-2);border-radius:var(--radius-md);margin-bottom:16px;text-align:center">
-          <div style="font-size:2.5rem;font-weight:900;color:color-mix(in srgb, ${tier.color} 62%, var(--text))">${m.points.toLocaleString()}</div>
+          <div style="font-size:2.5rem;font-weight:900;color:color-mix(in srgb, ${tier.color} 50%, var(--text))">${m.points.toLocaleString()}</div>
           <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px">คะแนนสะสม</div>
           <div style="height:8px;background:var(--surface);border-radius:4px;overflow:hidden;margin-bottom:6px">
             <div style="height:100%;width:${pct}%;background:${tier.color};border-radius:4px"></div>

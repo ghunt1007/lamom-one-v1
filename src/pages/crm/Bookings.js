@@ -70,7 +70,7 @@ function detectBrand(brand, model) {
 }
 // ตัวหนังสือสีแบรนด์/สถานะ: ผสมกับสีตัวอักษรหลักของธีม 30% — โหมดสว่างเข้มขึ้น โหมดมืดสว่างขึ้น อ่านชัดทั้งสองแบบ
 // (สีสด #10b981 ตรงๆ บนพื้นขาวได้ contrast แค่ ~2.5:1)
-const ink = c => `color-mix(in srgb, ${c} 70%, var(--text))`
+const ink = c => `color-mix(in srgb, ${c} 55%, var(--text))`
 function brandBadge(brand) {
   if (!brand) return ''
   const c = BRAND_COLORS[brand] || 'var(--text-muted)'

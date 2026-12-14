@@ -211,10 +211,10 @@ export default async function CommissionRulesPage(container) {
             ${rules.map(r => {
               const rt = RULE_TYPES[r.type]
               const detail = r.type === 'tiered' && r.tiers ? buildTierDetail(r.tiers) : r.detail
-              return `<div class="card" style="padding:12px 14px${r.active ? '' : ';opacity:0.5'}">
+              return `<div class="card" style="padding:12px 14px${r.active ? '' : ';opacity:0.72'}">
                 <div style="display:flex;justify-content:space-between;align-items:start;gap:8px">
                   <div style="flex:1;min-width:0">
-                    <div style="font-weight:700;font-size:0.85rem">${rt?.icon || '⚙️'} ${escHtml(r.name)}${r.type === 'percent' ? ` <span style="font-size:0.6rem;padding:1px 5px;border-radius:6px;background:var(--surface-2);color:var(--text-muted);font-weight:600">${r.value || 0}% ของ${escHtml(PERCENT_BASES[r.base || 'floor']?.label || '-')}</span>` : ''}</div>
+                    <div style="font-weight:700;font-size:0.85rem">${rt?.icon || '⚙️'} ${escHtml(r.name)}${r.type === 'percent' ? ` <span style="font-size:0.6rem;padding:1px 5px;border-radius:6px;background:var(--surface-2);color:var(--text);font-weight:600">${r.value || 0}% ของ${escHtml(PERCENT_BASES[r.base || 'floor']?.label || '-')}</span>` : ''}</div>
                     <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;line-height:1.4">${detail ? escHtml(detail) : '—'}</div>
                     <div style="font-size:0.67rem;color:var(--text-muted);margin-top:2px">👥 ${escHtml(r.appliesTo)}</div>
                   </div>
