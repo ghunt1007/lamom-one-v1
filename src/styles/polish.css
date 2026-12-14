@@ -613,3 +613,11 @@ html[data-device="mobile"] .wk-js { --wk-dot: 20px; --wk-pad: 4px; }
 /* (v1.0.2354) ไอคอน + ของหัวหน้าต่าง "สร้าง/เพิ่ม" (utils/modal.js plusTitle) */
 .mt-plus { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; margin-right: .4em; vertical-align: -.25em; border-radius: .45em;
   background: var(--grad-primary); color: #fff; font-weight: 800; line-height: 1; box-shadow: 0 4px 12px -4px var(--primary-glow); }
+
+/* (v1.0.2372) ปุ่มโทรในผลค้นหา: เขียวชัด กดง่าย (เดิมปุ่มเทาเล็ก ดูไม่ออกว่าเป็นปุ่มโทร) */
+.gsearch-tel.btn { min-width: 40px; min-height: 40px; border-radius: 12px; border: none !important; color: #fff !important; background: linear-gradient(135deg, #22c55e, #16a34a) !important; box-shadow: 0 4px 12px rgba(34,197,94,.3); }
+/* ปุ่ม ✕ ปิดการค้นหา — มือถือไม่มีปุ่ม Esc ให้กด */
+.gsearch-x { display: none; }
+html[data-device="mobile"] #gsearch-esc { display: none; }
+html[data-device="mobile"] .gsearch-x { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: 0.95rem; cursor: pointer; }
+html[data-device="mobile"] .gsearch-hints { display: none !important; }

@@ -14,6 +14,7 @@ import { isProgramOwner } from '../../core/hierarchy.js'
 import { detectLeadIntent, matchMenuPages } from '../../utils/searchIntent.js'
 import { buildSimpleNav, readVisits } from '../../utils/navSimple.js'
 import { escHtml } from '../../utils/escape.js'
+import { prettyPhone } from '../../utils/callLink.js'
 // (v1.0.354) t เป็นชื่อ parameter ของ SOURCES/tasks item ในไฟล์นี้อยู่แล้ว (เช่น t => t.title) เปลี่ยนชื่อ
 // import เป็น tr กันชนกับ t local variable ในหลายจุดของไฟล์นี้
 
@@ -26,11 +27,11 @@ const SOURCES = [
   { col: 'bookings', icon: '📝', groupKey: 'grpBookings', route: b => '/crm/bookings?id=' + encodeURIComponent(b.id), scoped: true, owner: b => b.salesName,
     text: b => [b.bookingNo, b.custName, b.brand, b.model, b.variant, b.vin, b.phone, b.salesName].join(' '),
     title: b => (b.bookingNo || '') + ' · ' + (b.custName || ''),
-    sub: b => carOf(b, true) + ' · ' + (b.status || '') + ' · ' + formatCurrency(b.price), tel: b => b.phone },
+    sub: b => carOf(b, true) + ' · ' + (b.status || '') + ' · ' + formatCurrency(b.price) + (b.phone ? ' · ' + prettyPhone(b.phone) : ''), tel: b => b.phone },
   { col: 'customers', icon: '👤', groupKey: 'grpCustomers', route: c => '/crm/customers?id=' + encodeURIComponent(c.id), scoped: true, owner: c => c.assignedTo,
     text: c => [c.firstName, c.lastName, c.phone, c.email, c.lineId, c.interestedModel].join(' '),
     title: c => [c.firstName, c.lastName].filter(Boolean).join(' '),
-    sub: c => (c.phone || '') + (c.interestedModel ? ' · สนใจ ' + c.interestedModel : ''), tel: c => c.phone, callLog: true },
+    sub: c => (c.phone ? prettyPhone(c.phone) : '') + (c.interestedModel ? ' · สนใจ ' + c.interestedModel : ''), tel: c => c.phone, callLog: true },
   { col: 'vehicles', icon: '🚗', groupKey: 'grpStock', route: v => '/dms/stock' + (v.vin ? '?q=' + encodeURIComponent(v.vin) : ''), // (v1.0.1053) เปิดหน้าสต็อกที่กรองคันนั้นไว้แล้ว
     text: v => [v.brand, v.model, v.variant, v.color, v.vin, v.status, v.location].join(' '),
     title: v => carOf(v, true),
@@ -102,6 +103,20 @@ function pageLabel(p) {
 
 function norm(s) { return String(s || '').toLowerCase() }
 
+/** รายการข้อมูล (ลูกค้า/ใบจอง ฯลฯ) ที่ชื่อมีคำค้นครบทั้งคำ ขึ้นก่อนเมนู — เมื่อไม่มีเมนูไหนตรงทั้งคำ */
+export function reorderDataFirst(results, q) {
+  const qn = norm(String(q || '').trim())
+  if (qn.length < 2) return results
+  const pages = results.filter(r => r.type === 'page')
+  const data = results.filter(r => r.type === 'data')
+  if (!pages.length || !data.length) return results
+  if (pages.some(r => norm(r.title).includes(qn))) return results
+  if (!data.some(r => norm(r.title).includes(qn))) return results
+  const rest = results.filter(r => r.type !== 'page' && r.type !== 'data')
+  results.splice(0, results.length, ...rest, ...data, ...pages)
+  return results
+}
+
 // เมนูที่ผู้ใช้คนนี้มีสิทธิ์เปิด (กติกาเดียวกับแถบเมนูซ้าย)
 function visibleMenu() {
   const u = getState('user') || {}
@@ -140,6 +155,7 @@ export function openGlobalSearch() {
         '<input type="text" id="gsearch-input" placeholder="' + escAttr(tr('searchAllPlaceholder')) + '" ' +
           'style="border:none;background:transparent;font-size:16px;flex:1;outline:none;color:var(--text);font-family:var(--font-main)" autocomplete="off">' +
         '<span class="topbar-search-kbd" style="cursor:pointer" id="gsearch-esc">Esc</span>' +
+        '<button type="button" class="gsearch-x" id="gsearch-x" aria-label="ปิดการค้นหา">✕</button>' +
       '</div>' +
       '<div id="gsearch-results" style="max-height:62vh;overflow:auto;padding:6px"></div>' +
       '<div class="gsearch-hints" style="padding:6px 14px;border-top:1px solid var(--border);font-size:0.7rem;color:var(--text-muted);display:flex;gap:14px">' +
@@ -153,6 +169,7 @@ export function openGlobalSearch() {
   const input = div.querySelector('#gsearch-input')
   const resBox = div.querySelector('#gsearch-results')
   div.querySelector('#gsearch-esc').addEventListener('click', close)
+  div.querySelector('#gsearch-x')?.addEventListener('click', close)
 
   function close() { div.remove() }
 
@@ -212,6 +229,10 @@ export function openGlobalSearch() {
         }
       })
     })
+
+    // (v1.0.2372) พิมพ์ชื่อลูกค้าเต็มๆ แต่เมนูที่ติดมาด้วยตรงแค่บางคำ (เช่น "ลูกค้าทดสอบ" → เมนู "หลักสูตร & ทดสอบ")
+    // → เอารายชื่อที่ตรงทั้งคำขึ้นก่อนเมนู คนพิมพ์ชื่อคนก็อยากเห็นคนก่อน
+    reorderDataFirst(results, qRaw)
 
     // พิมพ์ "ชื่อ + เบอร์" หรือ "เพิ่มลีด ..." = เพิ่มลูกค้าใหม่ได้ทันที (ถ้าเบอร์นี้ยังไม่มีในระบบ)
     const custIdx = SOURCES.findIndex(s => s.col === 'customers')
