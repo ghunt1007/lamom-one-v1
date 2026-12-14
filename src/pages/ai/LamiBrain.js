@@ -285,7 +285,7 @@ export default async function LamiBrainPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">${timeAgo(ins.time)}</div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px;flex-shrink:0">
+              <div style="display:flex;gap:6px;flex-shrink:0;align-items:center">
                 <span class="badge badge-${pColors[ins.priority]}" style="font-size:0.65rem">${ins.priority === 'high' ? '🔴 สูง' : ins.priority === 'medium' ? '🟡 กลาง' : '🟢 ต่ำ'}</span>
                 <button class="btn btn-xs btn-secondary" data-nav="${ins.nav}">${ins.action}</button>
               </div>
