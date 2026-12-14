@@ -338,4 +338,7 @@ html[data-device="mobile"] .bk-filters > .bk-view-toggle { order: -1; flex: 0 0 
 html[data-device="mobile"] .bk-filters > .bk-view-toggle > .btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 1.05rem; }
 html[data-device="mobile"] .bk-filters .bkv-t { display: none; }
 html[data-device="mobile"] .bk-filters > select { flex: 1 1 30% !important; min-width: 0; }
-html[data-device="mobile"] #bk-search { min-height: 44px; font-size: .95rem !important; }
+html[data-device="mobile"] #bk-search { min-height: 44px; font-size: 1rem !important; }
+html[data-device="mobile"] .bk-filters > select, html[data-device="mobile"] .bk-dates input { font-size: 1rem !important; }
+/* (v1.0.2364) ช่องกรอก/ช่องเลือกในหน้าต่างบนมือถือ ตัวอักษรอย่างน้อย 16px — อ่านง่าย และ iPhone ไม่ซูมหน้าจอเองตอนแตะช่อง */
+html[data-device="mobile"] :is(.modal, .mm-sheet) :is(input.input, select.input, textarea.input, select, textarea) { font-size: 1rem !important; }
