@@ -249,3 +249,40 @@ html[data-device="mobile"] .cust-row .call-btn {
   background: linear-gradient(135deg, #22C55E, #10B981) !important; border: none !important;
   box-shadow: 0 8px 18px -8px rgba(34,197,94,.8); color: #fff;
 }
+
+/* ============================================================
+   (v1.0.2347) หน้าภาพรวมบริษัท (มือถือ): กล่องหัวกะทัดรัด — เดิมกินเกือบทั้งจอแรก มองไม่เห็นตัวเลข
+   ทักทาย + ปุ่มเมนูหน้านี้อยู่แถวเดียว · เลือกเดือน ◀ ▶ + เทียบกับ + ⚙️ อยู่แถวเดียว
+   ============================================================ */
+html[data-device="mobile"] .dash-fx-hero { padding: 12px 12px 10px; margin-bottom: 12px; }
+html[data-device="mobile"] .dash-fx-hero .page-header { flex-wrap: nowrap; align-items: center; gap: 8px; }
+html[data-device="mobile"] .dash-fx-hero .fx-hero-text { flex: 1 1 auto; }
+html[data-device="mobile"] .dash-fx-hero .fx-kicker { gap: 6px; flex-wrap: wrap; }
+html[data-device="mobile"] .dash-fx-hero .fx-date { font-size: .72rem; padding: 2px 8px; }
+html[data-device="mobile"] .dash-fx-hero .fx-hero-greet { font-size: 1.15rem; line-height: 1.3; }
+html[data-device="mobile"] .dash-fx-hero .page-actions { flex: 0 0 auto; }
+html[data-device="mobile"] .dash-fx-hero .dash-toolbar { margin-top: 10px; padding: 6px 8px; gap: 6px 8px; flex-wrap: wrap; align-items: center; }
+html[data-device="mobile"] .dash-fx-hero .dash-month { gap: 2px; flex: 1 1 auto; }
+html[data-device="mobile"] .dash-fx-hero .dash-month .btn { min-height: 38px; min-width: 38px; padding: 4px 6px; }
+html[data-device="mobile"] .dash-fx-hero #pm-label { font-size: 1rem; white-space: nowrap; min-width: 0; padding: 0 4px; }
+html[data-device="mobile"] .dash-fx-hero .dash-compare { order: 3; flex: 1 1 100%; display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
+html[data-device="mobile"] .dash-fx-hero .dash-compare select { flex: 1 1 auto; min-height: 38px; font-size: .85rem; min-width: 0; width: auto; }
+html[data-device="mobile"] .dash-fx-hero .dash-toolbar > div[style*="flex:1"], html[data-device="mobile"] .dash-fx-hero #dash-print, html[data-device="mobile"] .dash-fx-hero .dash-live { display: none !important; }
+html[data-device="mobile"] .dash-fx-hero #dash-custom { min-height: 38px; flex: 0 0 auto; white-space: nowrap; }
+/* ชื่อหน้าในกล่องหัวซ้ำกับแถบบน → ซ่อนบนมือถือ เหลือวันที่ */
+html[data-device="mobile"] .fx-hero .fx-kicker .page-title { display: none; }
+html[data-device="mobile"] .fx-hero .fx-hero-greet { font-size: 1.2rem; line-height: 1.3; }
+
+/* (v1.0.2347) งานของฉันวันนี้ (มือถือ): กล่องหัวสั้นลง ให้ "ทำ 3 อย่างนี้ก่อน" ขึ้นมาใกล้จอแรก */
+html[data-device="mobile"] .md-fx-hero { padding: 12px 12px 12px; }
+html[data-device="mobile"] .md-fx-hero .fx-hero-sub .fx-pill:first-child { display: none; }
+html[data-device="mobile"] .md-fx-hero .fx-hero-sub:empty, html[data-device="mobile"] .md-fx-hero .fx-hero-sub:not(:has(.fx-pill:nth-child(2))) { display: none; }
+html[data-device="mobile"] .md-fx-hero .page-header { gap: 8px; }
+html[data-device="mobile"] .md-fx-hero .fx-stats { margin-top: 10px; gap: 6px; }
+html[data-device="mobile"] .md-fx-hero .fx-ringrow { gap: 10px; }
+html[data-device="mobile"] .md-fx-hero .fx-ring { width: 52px; height: 52px; }
+html[data-device="mobile"] .md-fx-hero .fx-ring-in { width: 40px; height: 40px; }
+html[data-device="mobile"] .md-fx-hero .fx-ring-in b { font-size: .8rem; }
+html[data-device="mobile"] .md-fx-hero .fx-ring-in span { display: none; }
+html[data-device="mobile"] .md-fx-hero .fx-stat { padding: 8px 10px; border-radius: 14px; }
+html[data-device="mobile"] .md-fx-hero .fx-stat-v { font-size: 1.5rem; line-height: 1.15; }

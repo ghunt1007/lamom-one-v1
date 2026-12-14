@@ -27,3 +27,10 @@ describe('mobile floating bottom dock', () => {
   it('dock background is solid surface', () => { expect(css).toMatch(/\.bottom-nav \{[^}]*background: var\(--surface\);/) })
   it('plus button renders a white svg, not the grey emoji', () => { expect(nav).toMatch(/bottom-nav-plus[^`]*<svg[^`]*stroke="#fff"/) })
 })
+
+describe('mobile compact heroes (v1.0.2347)', () => {
+  const css = _rf(new URL('./mobile.css', import.meta.url), 'utf8')
+  const md = _rf(new URL('../pages/crm/MyDay.js', import.meta.url), 'utf8')
+  it('dashboard toolbar wraps compare onto its own row on phones', () => { expect(css).toMatch(/\.dash-fx-hero \.dash-compare \{[^}]*flex: 1 1 100%/) })
+  it('My Day hero has the md-fx-hero hook', () => { expect(md).toContain('fx-hero md-fx-hero') })
+})
