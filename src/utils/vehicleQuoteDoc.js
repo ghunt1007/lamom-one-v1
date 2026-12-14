@@ -17,6 +17,10 @@ export function vehicleQuoteHtml(q = {}, accessories = []) {
   paid.forEach(a => rows.push(line('อุปกรณ์: ' + esc(a.name), m0(a.price))))
   if (q.discount) rows.push(line('ส่วนลด', '-' + m0(q.discount)))
   if (q.tradeIn) rows.push(line('รถเทิร์น', '-' + m0(q.tradeIn)))
+  // (v1.0.2385) ราคาสุทธิไม่ตรงกับรายการข้างบน (เช่น ลดราคาผ่าน LINE/LAMI โดยไม่ได้แยกช่องส่วนลด) → แสดงส่วนต่างให้ลูกค้าเห็นที่มา
+  const listed = (Number(q.basePrice) || 0) + (Number(q.regFee) || 0) + paid.reduce((t, a) => t + (Number(a.price) || 0), 0) - (Number(q.discount) || 0) - (Number(q.tradeIn) || 0)
+  const gap = Math.round(listed - (Number(q.finalPrice) || 0))
+  if (Number(q.finalPrice) > 0 && Math.abs(gap) >= 1) rows.push(gap > 0 ? line('ส่วนลดเพิ่มเติม', '-' + m0(gap)) : line('ค่าใช้จ่ายอื่น', m0(-gap)))
   rows.push(line('ราคาสุทธิ', m0(q.finalPrice), 'total-row'))
   const kv = (a, b) => '<tr><td class="lbl">' + a + '</td><td class="val">' + esc(b == null || b === '' ? '-' : b) + '</td></tr>'
   const fin = q.monthlyPayment > 0 && q.term
