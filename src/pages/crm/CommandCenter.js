@@ -202,7 +202,7 @@ export default async function CommandCenterPage(container) {
 
         ${approvals.length ? `<div id="cc-appr" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px solid var(--warning);font-size:0.8rem"><b style="color:var(--warning)">📥 รออนุมัติ ${approvals.reduce((a, c) => a + c.n, 0)}</b>${apprOldest ? `<span style="font-size:0.72rem;color:var(--text-muted)">⏳ ค้างนานสุด ${apprOldest} วัน</span>` : ''}${approvals.map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 10px;font-size:0.76rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}<button class="btn btn-primary btn-sm" id="cc-appr-open" style="padding:2px 12px;font-size:0.76rem;margin-left:auto">✅ อนุมัติที่นี่</button></div>` : ''}
         ${((miss) => isProgramOwner() && miss.length ? `<div id="cc-setup-hint" style="cursor:pointer;margin:-4px 0 12px;padding:8px 12px;border-radius:10px;border:1px dashed var(--warning);font-size:0.8rem;color:var(--warning);overflow-wrap:anywhere">⚠️ ฝ่าย${miss.map(k => escHtml(DEPTS[k].label)).join(', ')} ยังไม่มีชื่อผู้รับแจ้ง — กดตรงนี้แล้วแตะชื่อพนักงานใส่ (ครั้งเดียว)</div>` : '')(['admin', 'prep', 'registration'].filter(k => !(deptOwners()[k] || []).length))}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="cc-depts" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           ${chip('', '🛰️ ทุกฝ่าย', rows.length, lateAll)}
           ${Object.entries(DEPTS).map(([k, d]) => chip(k, d.icon + ' ' + d.label, counts[k].n, counts[k].late)).join('')}
         </div>

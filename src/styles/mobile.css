@@ -293,3 +293,8 @@ html[data-device="mobile"] .cc-filter #cc-q { flex: 1 1 100% !important; min-wid
 html[data-device="mobile"] .cc-filter #cc-seller { flex: 1 1 100%; max-width: none !important; }
 html[data-device="mobile"] .cc-filter > label { min-height: 38px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); }
 html[data-device="mobile"] .cc-filter > label:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
+/* การ์ดฝ่ายในศูนย์บัญชาการ: 2 คอลัมน์เต็มจอ ไม่โดนตัดขอบขวา */
+html[data-device="mobile"] .cc-depts { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible !important; }
+html[data-device="mobile"] .cc-depts > .cc-dept { min-width: 0 !important; width: 100%; }
+html[data-device="mobile"] .cc-depts > .cc-dept:first-child { grid-column: 1 / -1; }
+html[data-device="mobile"] .cc-depts > .cc-dept > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
