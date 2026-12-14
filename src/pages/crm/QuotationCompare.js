@@ -93,7 +93,7 @@ export default async function QuotationComparePage(container) {
         <!-- Finance settings -->
         <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:160px">
-            <label class="input-label">เงินดาวน์: <strong style="color:var(--primary)">${downPct}%</strong></label>
+            <label class="input-label">เงินดาวน์: <strong style="color:var(--primary)" id="down-slider-l">${downPct}%</strong></label>
             <input type="range" id="down-slider" min="0" max="50" step="5" value="${__escA(downPct)}" style="width:100%;accent-color:var(--primary)">
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap">
@@ -148,7 +148,9 @@ export default async function QuotationComparePage(container) {
       selected = selected.filter(id => id !== b.dataset.id)
       renderPage()
     }))
-    document.getElementById('down-slider')?.addEventListener('input', e => { downPct = parseInt(e.target.value); renderPage() })
+    // (v1.0.2369) ลากแถบ: ระหว่างลากเปลี่ยนแค่ตัวเลข % · ปล่อยนิ้วแล้วค่อยคำนวณทั้งหน้า (เดิมวาดใหม่ทุกขยับ แถบหลุดจากนิ้ว ลากได้ทีละขั้น)
+    document.getElementById('down-slider')?.addEventListener('input', e => { downPct = parseInt(e.target.value); const l = document.getElementById('down-slider-l'); if (l) l.textContent = downPct + '%' })
+    document.getElementById('down-slider')?.addEventListener('change', e => { downPct = parseInt(e.target.value); renderPage() })
     container.querySelectorAll('.term-btn').forEach(b => b.addEventListener('click', () => { term = parseInt(b.dataset.t); renderPage() }))
     document.getElementById('qc-disc')?.addEventListener('change', e => { discount = Math.max(0, parseFloat(e.target.value) || 0); renderPage() })
     document.getElementById('qc-rate')?.addEventListener('change', e => { const r = parseFloat(e.target.value); if (Number.isFinite(r) && r >= 0 && r <= 15) { FLAT_RATE = r; try { localStorage.setItem('qc_rate', String(r)) } catch {} } renderPage() })

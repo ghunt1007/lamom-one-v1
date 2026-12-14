@@ -218,8 +218,9 @@ export default function BreakEvenPage(container) {
       setter(v)
       const lbl = document.getElementById(`be-${id}-lbl`)
       if (lbl) lbl.textContent = FMT[id](v)
-      updateResults()
     })
+    // (v1.0.2369) คำนวณทั้งหน้าตอนปล่อยนิ้ว — เดิมวาดใหม่ทุกขยับ แถบหลุดจากนิ้ว ลากได้ทีละขั้น
+    document.getElementById(`be-${id}`)?.addEventListener('change', () => updateResults())
   }
 
   function updateResults() {
