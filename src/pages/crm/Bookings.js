@@ -11,7 +11,7 @@ import { reasonChipsHtml, bindReasonChips, classifyLostReason } from '../../util
 import { showToast, getState, setState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, isProgramOwner, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
-import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatDate, formatCurrency, formatPhone, todayBangkok } from '../../utils/format.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { bookingDataIssues, issueCount, rowLabel, knownPeopleNames } from '../../utils/bookingDataCheck.js'
@@ -856,8 +856,8 @@ export default async function BookingsPage(container) {
   function cardMoreLine(b, chance = '') {
     const bits = [
       // (v1.0.1065) เบอร์บนการ์ดกดโทรได้เลย ไม่ต้องเปิดรายละเอียดก่อน
-      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(b.phone)}</a>` : `📞 ${escHtml(b.phone)}`) : '',
-      Number(b.price) ? `💰 ${escHtml(Number(b.price).toLocaleString('en-US'))}` : '',
+      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(formatPhone(String(b.phone)))}</a>` : `📞 ${escHtml(b.phone)}`) : '',
+      Number(b.price) ? `💰 ${escHtml(formatCurrency(b.price))}` : '',
       b.financeCo || b.finStatus ? `🏦 ${escHtml([b.financeCo, b.finStatus].filter(Boolean).join(' · '))}` : '',
       chance || '',
     ].filter(Boolean)
