@@ -46,7 +46,7 @@ export default async function SalesMetricsPage(container) {
       </div>
       </section>
       <div class="sm-bar">
-        <div class="sm-seg" role="tablist">${Object.entries(PERIODS).map(([k, l]) => `<button type="button" data-p="${k}">${l}</button>`).join('')}</div>
+        <div class="sm-seg" role="group">${Object.entries(PERIODS).map(([k, l]) => `<button type="button" data-p="${k}">${l}</button>`).join('')}</div>
         <select class="input sm-who" id="sm-who" aria-label="ของใคร" hidden></select>
       </div>
       <div id="sm-body"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังรวบรวมตัวเลข...</div></div></div>

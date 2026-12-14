@@ -90,7 +90,7 @@ export function statusBoardHtml(board, { periodLabel = '', scope = 'open', prev 
   return `<div class="sb">
     <div class="sb-head">
       <div class="sb-title">🗂 สถานะใบจอง <small>${escHtml(periodLabel)}</small></div>
-      <div class="sb-seg" role="tablist" aria-label="ขอบเขตใบจองที่ค้าง">
+      <div class="sb-seg" role="group" aria-label="ขอบเขตใบจองที่ค้าง">
         <button type="button" data-sbscope="open" class="${scope === 'open' ? 'on' : ''}">ค้างทั้งหมด</button>
         <button type="button" data-sbscope="period" class="${scope === 'period' ? 'on' : ''}">เฉพาะที่จองช่วงนี้</button>
       </div>

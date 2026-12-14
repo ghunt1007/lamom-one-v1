@@ -95,7 +95,7 @@ export default async function DeliveryForecastPage(container) {
   function itemRow(i) {
     const meta = TIER_META[i.tier]
     const pct = Math.round(i.p * 100)
-    return `<div class="dfp-row" data-id="${escHtml(i.id)}" role="button" tabindex="0">
+    return `<div class="dfp-row" data-id="${escHtml(i.id)}" role="group" aria-label="${escHtml(i.name)} ${pct}% — กด Enter เปิดใบจอง" tabindex="0">
       <div class="dfp-pct" style="--p:${pct};--c:var(--${meta.color})"><span>${pct}%</span></div>
       <div class="dfp-main">
         <div class="dfp-name">${escHtml(i.name)} · ${escHtml(i.car)}</div>

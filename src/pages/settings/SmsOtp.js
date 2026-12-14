@@ -100,7 +100,7 @@ export default async function SmsOtpPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">ผู้ใช้ทุกคนต้องยืนยัน OTP ตามเงื่อนไขด้านล่าง</div>
                 </div>
                 <label style="position:relative;display:inline-block;width:44px;height:24px;cursor:pointer">
-                  <input type="checkbox" id="2fa-toggle" ${OTP_SETTINGS.enabled2fa?'checked':''} style="opacity:0;width:0;height:0">
+                  <input type="checkbox" id="2fa-toggle" aria-label="เปิดใช้ 2FA (SMS OTP)" ${OTP_SETTINGS.enabled2fa?'checked':''} style="opacity:0;width:0;height:0">
                   <span style="position:absolute;inset:0;background:${OTP_SETTINGS.enabled2fa?'var(--primary)':'var(--surface-2)'};border-radius:12px;transition:.3s"></span>
                   <span style="position:absolute;top:3px;left:${OTP_SETTINGS.enabled2fa?'23':'3'}px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.3s"></span>
                 </label>
@@ -112,10 +112,10 @@ export default async function SmsOtpPage(container) {
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">⚙️ ตั้งค่า OTP</div>
               <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
                 ${cfgRow('ความยาว OTP', `<select class="input" id="otp-len" style="width:80px"><option ${OTP_SETTINGS.otpLength===4?'selected':''}>4</option><option ${OTP_SETTINGS.otpLength===6?'selected':''}>6</option></select> หลัก`)}
-                ${cfgRow('หมดอายุใน', `<input class="input" id="otp-exp" type="number" value="${__escA(OTP_SETTINGS.expireMin)}" style="width:60px"> นาที`)}
-                ${cfgRow('พยายามสูงสุด', `<input class="input" id="otp-max" type="number" value="${__escA(OTP_SETTINGS.maxAttempts)}" style="width:60px"> ครั้ง`)}
-                ${cfgRow('Cooldown', `<input class="input" id="otp-cool" type="number" value="${__escA(OTP_SETTINGS.cooldownMin)}" style="width:60px"> นาที`)}
-                ${cfgRow('ชื่อผู้ส่ง (Sender ID)', `<input class="input" id="otp-sender" value="${__escA(OTP_SETTINGS.senderName)}" style="width:120px">`)}
+                ${cfgRow('หมดอายุใน', `<input class="input" id="otp-exp" aria-label="หมดอายุใน (นาที)" type="number" value="${__escA(OTP_SETTINGS.expireMin)}" style="width:60px"> นาที`)}
+                ${cfgRow('พยายามสูงสุด', `<input class="input" id="otp-max" aria-label="พยายามสูงสุด (ครั้ง)" type="number" value="${__escA(OTP_SETTINGS.maxAttempts)}" style="width:60px"> ครั้ง`)}
+                ${cfgRow('Cooldown', `<input class="input" id="otp-cool" aria-label="Cooldown (นาที)" type="number" value="${__escA(OTP_SETTINGS.cooldownMin)}" style="width:60px"> นาที`)}
+                ${cfgRow('ชื่อผู้ส่ง (Sender ID)', `<input class="input" id="otp-sender" aria-label="ชื่อผู้ส่ง (Sender ID)" value="${__escA(OTP_SETTINGS.senderName)}" style="width:120px">`)}
               </div>
             </div>
 
@@ -198,7 +198,7 @@ export default async function SmsOtpPage(container) {
       openModal({ title:'🧪 ทดสอบส่ง OTP', size:'xs',
         body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เบอร์โทร</label>
-          <input class="input" id="test-phone" placeholder="08x-xxx-xxxx" style="width:100%;margin-top:4px"></div>
+          <input class="input" id="test-phone" aria-label="เบอร์ทดสอบ" placeholder="08x-xxx-xxxx" style="width:100%;margin-top:4px"></div>
           <div style="font-size:0.7rem;color:var(--text-muted)">Provider: ${active?.name || 'ไม่มี'}</div>
           <div style="font-size:0.66rem;color:var(--text-muted)">⚠️ ยังไม่ได้เชื่อมต่อ SMS Provider จริง — นี่คือการทดสอบ UI เท่านั้น ไม่มี SMS ถูกส่งจริง</div>
         </div>`,
