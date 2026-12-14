@@ -46,7 +46,7 @@ export default async function TvDisplayPage(container) {
 #tvd-ov {
   position:fixed;inset:0;z-index:9999;
   background:radial-gradient(ellipse 100% 80% at 50% -10%, #0d2140 0%, #050810 55%, #020306 100%);
-  color:#F4F7FF;font-family:'Inter','Sarabun',sans-serif;
+  color:#F4F7FF;font-family:'Inter','IBM Plex Sans Thai','Sarabun',sans-serif;
   display:flex;flex-direction:column;overflow:hidden;user-select:none;
 }
 #tvd-ov * { box-sizing:border-box; }

@@ -2,7 +2,7 @@
    LAMOM ONE V1 — Base Styles
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap');
+/* (v1.0.2375) ฟอนต์ย้ายไปโหลดใน index.html (<link> + preconnect) — เดิม @import ในนี้ทำให้ต้องรอ CSS ก่อนถึงเริ่มโหลดฟอนต์ หน้าแรกช้าลง ~0.3–0.8 วิ บนมือถือ */
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -87,14 +87,14 @@ a:hover { text-decoration: underline; }
 .btn-success {
   background: var(--success); color: #fff;
   /* ตัวอักษรขาวบนเขียว/ส้มสดอ่านยาก (contrast ~2.2–2.5) — เข้มขึ้นราว 30% ให้อ่านชัด (~4:1) แต่ยังเป็นสีเดิม */
-  background: color-mix(in srgb, var(--success) 70%, #000);
+  background: color-mix(in srgb, var(--success) 62%, #000); /* (v1.0.2375) 70%→62% = 4.7:1 ผ่านเกณฑ์อ่านง่าย (เดิม 3.8) */
 }
 .btn-success:hover { filter: brightness(1.1); box-shadow: 0 0 16px var(--success-dim); }
 
 .btn-warning {
   background: var(--warning); color: #fff;
   /* ตัวอักษรขาวบนเขียว/ส้มสดอ่านยาก (contrast ~2.2–2.5) — เข้มขึ้นราว 30% ให้อ่านชัด (~4:1) แต่ยังเป็นสีเดิม */
-  background: color-mix(in srgb, var(--warning) 70%, #000);
+  background: color-mix(in srgb, var(--warning) 58%, #000); /* (v1.0.2375) 70%→58% = 4.6:1 */
 }
 .btn-warning:hover { filter: brightness(1.1); box-shadow: 0 0 16px var(--warning-dim); }
 /* โหมดสว่าง: --success/--warning เข้มพอให้ตัวหนังสือขาวอ่านชัดอยู่แล้ว (≥4.5:1) ถ้าผสมดำอีก 30% จะกลายเป็นสีน้ำตาลหม่น */
