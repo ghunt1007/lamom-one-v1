@@ -8,7 +8,13 @@ export function isCreateLabel(t) {
 
 export function pickHeroAction(page) {
   const btns = [...(page?.querySelectorAll('.fx-hero .btn-primary') || [])].filter(b => !b.disabled && b.offsetParent !== null && isCreateLabel(b.textContent))
-  return btns.length === 1 ? btns[0] : null
+  if (btns.length === 1) return btns[0]
+  if (btns.length > 1) return null
+  // (v1.0.2379) ปุ่มหลักไม่ใช่ปุ่มสร้าง (เช่น 🛒 ตะกร้า) แต่ปุ่ม "+ เพิ่ม..." ถูกพับไว้ในเมนู ⋯ บนมือถือ
+  // → ใช้ปุ่ม "+ ..." ปุ่มเดียวในหัวหน้า (รวมที่อยู่ในเมนู ⋯) กล่องว่างจะได้มีปุ่มเพิ่มให้กดเลย
+  const plus = [...(page?.querySelectorAll('.fx-hero .page-actions button.btn, .fx-hero .pa-menu-list button.btn') || [])]
+    .filter(b => !b.disabled && !b.classList.contains('pa-menu-btn') && /^(\+|➕)\s*\S/.test(String(b.textContent || '').trim()))
+  return plus.length === 1 ? plus[0] : null
 }
 
 function scan() {
@@ -21,10 +27,12 @@ function scan() {
   if (!hero) return
   empties.forEach(e => {
     e.dataset.fxAct = '1'
+    // ข้อความในกล่องว่างที่บอกให้กด "➕ ..." — ปุ่มจริงใช้ "+" แล้ว (อีโมจิ ➕ ขึ้นสีเทาบนมือถือ) ให้ตรงกับปุ่มที่เห็น
+    e.querySelectorAll('.empty-desc').forEach(d => { if (d.textContent.includes('➕')) d.textContent = d.textContent.replace(/➕\s*/g, '+ ') })
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'btn btn-primary fx-empty-act'
-    b.textContent = hero.textContent.replace(/\s+/g, ' ').trim()
+    b.textContent = hero.textContent.replace(/\s+/g, ' ').replace(/^➕\s*/, '+ ').trim()
     b.addEventListener('click', () => { const h = pickHeroAction(document.querySelector('#main-content .page-content.fx-page')); (h || hero).click() })
     e.appendChild(b)
   })

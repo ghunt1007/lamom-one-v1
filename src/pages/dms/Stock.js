@@ -186,9 +186,8 @@ export default async function StockPage(container) {
     if (totalEl) totalEl.textContent = `${stock.length} คัน`
 
     // Value stats
-    const availableValue = stock.filter(v => v.status === 'available').reduce((s, v) => s + (v.cost || 0), 0)
     const el = document.getElementById('stock-value')
-    if (el) el.textContent = `มูลค่าสต็อก: ${formatCurrency(availableValue)}`
+    if (el) el.textContent = stockValueText(stock.filter(v => v.status === 'available'))
   }
 
   function applyFilter() {
@@ -831,4 +830,15 @@ function colorDot(color = '') {
   const map = { ขาว:'#f5f5f5', น้ำเงิน:'#1976D2', แดง:'#E53935', ดำ:'#212121', เทา:'#9E9E9E', เขียว:'#43A047', เงิน:'#BDBDBD', ทอง:'#FDD835' }
   for (const [k, v] of Object.entries(map)) { if (color.includes(k)) return v }
   return '#6B7280'
+}
+
+// (v1.0.2379) มูลค่าสต็อกพร้อมขาย — เดิมรวมแค่ "ต้นทุน" รถที่ยังไม่ใส่ทุนนับเป็น 0 เลยขึ้น ฿0 ทั้งที่มีรถราคาล้านกว่า
+// ใส่ทุนครบ → มูลค่าตามทุน · ยังไม่ครบ → มูลค่าตามราคาขาย พร้อมบอกว่ากี่คันยังไม่ใส่ทุน · ไม่มีรถพร้อมขาย → บอกตรงๆ
+export function stockValueText(avail) {
+  if (!avail.length) return 'ยังไม่มีรถพร้อมขาย'
+  const noCost = avail.filter(v => !(Number(v.cost) > 0)).length
+  if (!noCost) return `มูลค่าสต็อก (ทุน): ${formatCurrency(avail.reduce((s, v) => s + Number(v.cost), 0))}`
+  const price = avail.reduce((s, v) => s + (Number(v.price) || 0), 0)
+  if (!price) return `พร้อมขาย ${avail.length} คัน · ยังไม่ใส่ราคา`
+  return `มูลค่าพร้อมขาย (ราคาขาย): ${formatCurrency(price)}` + (noCost < avail.length ? ` · ยังไม่ใส่ทุน ${noCost} คัน` : '')
 }
