@@ -331,7 +331,7 @@ export default async function QualityCompliancePage(container) {
     el.querySelector('#afc').addEventListener('click', close)
     el.querySelector('#afs').addEventListener('click', async () => {
       const title = el.querySelector('#af-title').value.trim()
-      if (!title) return
+      if (!title) { showToast('ใส่หัวข้อก่อน', 'warning'); el.querySelector('#af-title').focus(); return }
       const btn = el.querySelector('#afs'); btn.disabled = true
       try {
         await createDoc('compliance_audits', {

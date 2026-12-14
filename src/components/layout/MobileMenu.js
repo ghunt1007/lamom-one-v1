@@ -86,7 +86,7 @@ export function openQuickCreate() {
   const el = openSheet('mm-create', `
     <div class="mm-sheet mm-sheet-sm" role="dialog" aria-label="สร้างใหม่">
       <div class="mm-grab"></div>
-      <div class="mm-head"><div class="mm-title">➕ สร้างใหม่</div><button type="button" class="mm-close" aria-label="ปิด">✕</button></div>
+      <div class="mm-head"><div class="mm-title"><span class="mt-plus" aria-hidden="true">+</span> สร้างใหม่</div><button type="button" class="mm-close" aria-label="ปิด">✕</button></div>
       <div class="mm-create-grid">
         ${items.map((it, i) => `<button type="button" class="mm-create" data-i="${i}"><span class="mm-create-ic">${it.icon}</span><span class="mm-create-tx"><b>${it.label}</b><small>${it.hint}</small></span></button>`).join('')}
       </div>
