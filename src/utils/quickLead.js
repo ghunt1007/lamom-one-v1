@@ -287,7 +287,7 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
     if (!name) { $('ql-name-e').textContent = 'กรุณาใส่ชื่อ'; $('ql-name').focus(); return }
     const lead = buildQuickLead({ name, contact: $('ql-contact').value, model: $('ql-model').value, source, hot: $('ql-hot').checked, note: pastedNote }, { assignedTo: me.displayName || '' })
     const dup = existing && findDuplicate(lead, existing)
-    if (dup && !(await confirmDialog({ title: '⚠️ ลูกค้าซ้ำ', message: `เบอร์/LINE นี้มีอยู่แล้ว: <b>${[dup.firstName, dup.lastName].filter(Boolean).join(' ')}</b>${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''}<br>ยังต้องการเพิ่มเป็นลูกค้าใหม่อีกคนหรือไม่?`, confirmText: 'เพิ่มซ้ำ', cancelText: 'ไม่เพิ่ม' }))) return
+    if (dup && !(await confirmDialog({ title: '⚠️ ลูกค้าซ้ำ', message: `เบอร์/LINE นี้มีอยู่แล้ว: <b>${[dup.firstName, dup.lastName].filter(Boolean).join(' ')}</b>${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''}<br>ยังต้องการเพิ่มเป็นลูกค้าใหม่อีกคนหรือไม่?`, confirmText: 'เพิ่มซ้ำ', cancelText: 'ไม่เพิ่ม', danger: true }))) return
     const btns = [$('ql-save'), $('ql-more')]
     btns.forEach(b => { b.disabled = true })
     try {
