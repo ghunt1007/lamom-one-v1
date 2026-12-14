@@ -20,3 +20,29 @@ export function tapToOpen(root, cardSel, btnSel) {
     })
   })
 }
+
+// (v1.0.2362) ทุกตารางที่มือถือแสดงเป็นการ์ด (table.tbl-cards): ถ้าแถวมีปุ่ม "ดู" → แตะทั้งการ์ดเปิดได้เลย (ทั้งระบบ ไม่ต้องแก้ทีละหน้า)
+export const VIEW_LABEL = /^(?:📋|👁️?|📄|🔍)?\s*ดู(?:ใบ|รายละเอียด|เพิ่มเติม)?$/
+export function isViewLabel(t) { return VIEW_LABEL.test(String(t ?? '').replace(/\s+/g, ' ').trim()) }
+
+function scanRows(root) {
+  root.querySelectorAll?.('table.tbl-cards tbody tr:not([data-tap-on])').forEach(tr => {
+    const btn = [...tr.querySelectorAll('button')].find(b => isViewLabel(b.textContent))
+    tr.dataset.tapOn = '1'
+    if (!btn) return
+    tr.classList.add('tap-card')
+    tr.addEventListener('click', e => {
+      if (!shouldOpen(e.target) || String(globalThis.getSelection?.() || '').length) return
+      btn.click()
+    })
+  })
+}
+
+let rowObs = null
+export function initTapRows() {
+  if (rowObs || globalThis.document?.documentElement?.dataset?.device !== 'mobile') return
+  scanRows(document.body)
+  let pending = false
+  rowObs = new MutationObserver(() => { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; scanRows(document.body) }) })
+  rowObs.observe(document.body, { childList: true, subtree: true })
+}
