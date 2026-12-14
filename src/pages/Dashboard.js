@@ -130,7 +130,7 @@ export default async function DashboardPage(container) {
   const night = hour < 5
   // (v1.0.353) รองรับหลายภาษา — เฉพาะส่วน "เปลือก" ของหน้านี้ (คำทักทาย/ปุ่ม) เท่านั้น เนื้อหา KPI/กราฟ/
   // สถานะต่างๆด้านในยังเป็นภาษาไทยล้วน (เป็นเนื้อหาเชิงลึกของหน้า ไม่ใช่ขอบเขต "เมนู/ส่วนกลาง" ที่ตกลงกันไว้)
-  const greeting = night ? t('greetingEvening') : hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening')
+  const greeting = night ? t('greetingNight') : hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening')
   const briefIcon = night ? '🌙' : hour < 12 ? '🌅' : hour < 17 ? '☀️' : '🌙'
   const briefLabel = night ? 'สรุปวันนี้' : hour < 12 ? 'สรุปเช้านี้' : hour < 17 ? 'สรุประหว่างวัน' : 'สรุปวันนี้'
 

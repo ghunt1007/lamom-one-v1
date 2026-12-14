@@ -199,7 +199,7 @@ export default async function MyDayPage(container) {
     </div>`
   }
   const line = (main, sub, actions) => `<div class="md-row" style="display:flex;align-items:center;gap:10px;padding:11px 16px;flex-wrap:wrap">
-      <div style="flex:1;min-width:180px"><div class="md-row-t">${main}</div><div class="md-row-s">${sub}</div></div>
+      <div style="flex:1;min-width:180px"><div class="md-row-t">${main}</div><div class="md-row-s">${String(sub || '').replace(/^\s*·\s*/, '')}</div></div>
       <div class="md-row-a" style="display:flex;gap:6px;flex-wrap:wrap">${actions}</div></div>`
   // cid = รหัสลูกค้า → กลับมาที่แอปหลังวางสาย ระบบถามผลการโทรให้บันทึก (utils/callLogger.js)
   const callBtn = (phone, cid = '') => (cid && tel(phone) && calls.push({ cid, why: curWhy }), tel(phone)) ? `<a class="btn btn-secondary btn-xs${cid ? ' md-call' : ''}" data-cid="${escHtml(cid)}" href="tel:${escHtml(tel(phone))}">📞 โทร</a>` : ''
@@ -471,7 +471,7 @@ export default async function MyDayPage(container) {
     // (v1.0.2268) หน้าตาใหม่: hero ทักทายตามช่วงเวลา + ตัวเลขใหญ่ (สไตล์ใน futura.css)
     const stat = (icon, label, value, color) => `<div class="fx-stat" style="--c:var(--${color})"><div class="fx-stat-l"><span class="fx-stat-i" aria-hidden="true">${icon}</span>${label}</div><div class="fx-stat-v">${value}</div></div>`
     const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date())
-    const greet = hr >= 5 && hr < 12 ? 'อรุณสวัสดิ์' : hr >= 12 && hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
+    const greet = hr < 5 ? 'สวัสดีตอนดึก' : hr < 12 ? 'อรุณสวัสดิ์' : hr >= 12 && hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
     const hello = me.displayName ? `${greet} <em>คุณ${escHtml(stripTitle(me.displayName))}</em>` : greet
     const pill = (icon, text) => `<span class="fx-pill">${icon} ${text}</span>`
     container.innerHTML = `
