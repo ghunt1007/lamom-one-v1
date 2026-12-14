@@ -314,3 +314,5 @@ html[data-device="mobile"] .fx-hero.fx-compact .page-subtitle { font-size: .8rem
 html[data-device="mobile"] .fx-hero.fx-compact .view-tabs, html[data-device="mobile"] .fx-hero.fx-compact .fx-tabs { margin-top: 10px; }
 html[data-device="mobile"] .page-actions > .pa-menu > .pa-menu-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; justify-content: center; font-size: 1.25rem; line-height: 1; }
 html[data-device="mobile"] .pa-dots { display: block; transform: translateY(-2px); letter-spacing: 0; }
+/* (v1.0.2353) แท็บสลับมุมมอง (มือถือ): ชื่อแท็บไม่ตัดเป็น 2 บรรทัด (เช่น "เทียบใบเสนอ / ราคา") — แบ่งที่กันเต็มแถว ถ้าไม่พอเลื่อนซ้ายขวาได้ */
+html[data-device="mobile"] .view-tabs .view-tab { flex: 1 0 auto; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
