@@ -17,9 +17,17 @@ function mark(el) {
   if (r) el.setAttribute('data-fade-r', ''); else el.removeAttribute('data-fade-r')
 }
 
+// แถวที่เลื่อนข้างได้จริง (overflow-x auto/scroll) และกว้างเกินกรอบ — ไม่ต้องไล่ใส่ชื่อ class ทีละหน้า
+function scrollsX(el) {
+  if (el.scrollWidth <= el.clientWidth + 4 || el.clientWidth < 120) return false
+  const o = getComputedStyle(el).overflowX
+  return o === 'auto' || o === 'scroll'
+}
 function scan() {
   if (!isPhoneLayout()) return
-  document.querySelectorAll('#main-content :is(' + FADE_SEL + ')').forEach(mark)
+  const main = document.getElementById('main-content'); if (!main) return
+  main.querySelectorAll(':is(' + FADE_SEL + '), [data-fade-l], [data-fade-r]').forEach(mark)
+  main.querySelectorAll('div, nav').forEach(el => { if (!el.matches(FADE_SEL) && !el.hasAttribute('data-fade-r') && !el.hasAttribute('data-fade-l') && scrollsX(el)) mark(el) })
 }
 
 let started = false
@@ -28,6 +36,6 @@ export function initScrollFade() {
   started = true
   let t = null
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 300) }).observe(document.body, { childList: true, subtree: true })
-  document.addEventListener('scroll', e => { const el = e.target; if (el && el.nodeType === 1 && (el.hasAttribute('data-fade-l') || el.hasAttribute('data-fade-r') || el.matches?.(FADE_SEL))) mark(el) }, { capture: true, passive: true })
+  document.addEventListener('scroll', e => { const el = e.target; if (el && el.nodeType === 1 && (el.hasAttribute('data-fade-l') || el.hasAttribute('data-fade-r') || el.matches?.(FADE_SEL) || el.closest?.('#main-content'))) mark(el) }, { capture: true, passive: true })
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(scan, 300) })
 }
