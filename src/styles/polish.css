@@ -630,3 +630,6 @@ html:not([data-mode="light"]) :is(.tab-btn.active, .view-tab.active) { backgroun
 /* (v1.0.2382) โหมดสว่าง: แบดจ์แดง/ส้ม ตัวเล็กบนพื้นสีอ่อน ~4.2:1 → เข้มขึ้นนิดให้ผ่าน 4.5:1 */
 [data-mode="light"] :is(.badge-danger, .fu-when.fu-late) { color: color-mix(in srgb, var(--danger) 82%, #000); }
 [data-mode="light"] .badge-warning { color: color-mix(in srgb, var(--warning) 80%, #000); }
+
+/* (v1.0.2392) การ์ดนอกจอไม่ต้องจัดหน้า/วาดจนกว่าจะเลื่อนมาถึง — ลูกค้า 400 คน บอร์ดเคยค้าง ~1 วินาที */
+.pipeline-card { content-visibility: auto; contain-intrinsic-size: auto 120px; }

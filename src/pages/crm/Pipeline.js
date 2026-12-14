@@ -52,9 +52,12 @@ export default async function PipelinePage(container) {
   }
 
   let leadConv = null
-  const heuristicScore = c => baseScore(c, Date.now(), { conv: leadConv })
+  // (v1.0.2392) คำนวณคะแนนครั้งเดียวต่อคนต่อรอบวาด — เดิมเรียกในตัวเรียงลำดับ (n log n ครั้ง) ลูกค้าเยอะแล้วหน่วง
+  let scoreCache = new Map()
+  const heuristicScore = c => { let v = scoreCache.get(c); if (!v) { v = baseScore(c, Date.now(), { conv: leadConv }); scoreCache.set(c, v) } return v }
   function renderBoard() {
     try { leadConv = sourceConversion(customers) } catch { leadConv = null }
+    scoreCache = new Map()
     const board = document.getElementById('pipeline-board')
     if (!board) return
 

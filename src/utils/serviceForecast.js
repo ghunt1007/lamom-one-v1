@@ -2,12 +2,13 @@
 // และรายได้คาด = จำนวนคาด × ยอดเฉลี่ยต่อใบงานเช็คระยะ 3 เดือนก่อน · ข้อมูลไม่พอ (เตือนในอดีต < 10 รายการ) คืน null — ไม่เดา
 import { shiftYm } from './dashStats.js'
 import { toDate } from './format.js'
+const _F = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' })  // ใช้ซ้ำ (สร้างใหม่ทุกครั้งช้า)
 
 // เดือน (เวลาไทย) ของใบงาน: jobDate ถ้ามี ไม่งั้น createdAt — ย้ายมาจากหน้าวิเคราะห์ศูนย์บริการ (ใช้ร่วมกับ LAMI)
 export function jobMonth(j) {
   if (typeof j?.jobDate === 'string' && /^\d{4}-\d{2}/.test(j.jobDate)) return j.jobDate.slice(0, 7)
   const d = toDate(j?.createdAt)
-  return d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' }).format(d).slice(0, 7) : ''
+  return d ? _F.format(d).slice(0, 7) : ''
 }
 // ยอดเงินของใบงาน: total ถ้ามี ไม่งั้น ค่าแรง + อะไหล่
 export function jobAmount(j) {

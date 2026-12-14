@@ -12,13 +12,19 @@ export function toDate(v) {
   return isNaN(d.getTime()) ? null : d
 }
 
+// (v1.0.2392) สร้างตัวจัดรูปแบบวันที่ครั้งเดียวแล้วใช้ซ้ำ — new Intl.DateTimeFormat ทุกครั้งช้ามาก
+// (หน้าลูกค้า 800 รายเสียเวลา ~180ms แค่สร้างตัวนี้ซ้ำๆ)
+let _ymd, _hm
+const BKK_YMD = () => _ymd || (_ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }))
+const BKK_HM = () => _hm || (_hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }))
+
 // วันที่ "วันนี้" ตามเวลาไทย (Asia/Bangkok) จริงๆ ไม่ผูกกับ timezone ของเครื่อง/เบราว์เซอร์ผู้ใช้ — ต่างจาก
 // new Date().toISOString().slice(0,10) ที่คืนวันที่ตาม UTC เสมอ (พบว่าผิดไป 1 วันทุกครั้งที่เวลาไทยยังไม่ถึง
 // 07:00 น. เพราะเที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น. — กระทบข้อมูลลงเวลาเข้างานกะเช้าโดยตรง) ก็ต่างจาก
 // new Date().getFullYear()/getMonth()/getDate() ที่ผูกกับ timezone ที่ตั้งไว้ในเครื่อง (ผิดได้ถ้าเครื่อง/
 // คีออสก์ตั้ง timezone ผิดเป็นโซนอื่น) ฟังก์ชันนี้คำนวณวันที่ตามเวลาไทยจริงเสมอ ไม่ว่าเครื่องจะตั้งอะไรไว้
 export function todayBangkok() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  return BKK_YMD().format(new Date())
 }
 
 // เดือนปัจจุบันตามเวลาไทย 'YYYY-MM' (+offset เดือน เช่น -1 = เดือนก่อน) — คำนวณจากปี/เดือนตรงๆ
@@ -33,7 +39,7 @@ export function monthBangkok(offset = 0, today = todayBangkok()) {
 // ผิด (เช่น VM ที่ default เป็น UTC) ยกเว้นกรณีนาฬิกาเครื่องเดินผิดจริง (ไม่ใช่แค่ timezone) ซึ่งแก้ที่ฝั่ง
 // client ไม่ได้อยู่ดี
 export function nowBangkokTime() {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
+  return BKK_HM().format(new Date())
 }
 
 // แปลงค่าวันที่ (Firestore Timestamp object, ISO string, หรือ Date) ให้เป็น 'YYYY-MM-DD' เสมอ — ใช้แทนการ
@@ -144,7 +150,7 @@ export function addDaysBangkok(n) {
 export function ymdBangkok(v) {
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v
   const d = toDate(v)
-  return d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d) : ''
+  return d ? BKK_YMD().format(d) : ''
 }
 
 // อีกกี่วันถึงวันนั้น (นับเป็น "วัน" ตามปฏิทินไทย: พรุ่งนี้ = 1, วันนี้ = 0, เมื่อวาน = -1) — คืน NaN ถ้าวันที่ผิด
