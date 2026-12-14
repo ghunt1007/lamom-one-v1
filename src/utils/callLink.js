@@ -21,7 +21,7 @@ export function callLink(phone, name = '', { icon = '📞 ', cid = '' } = {}) {
   const n = dialNumber(shown)
   if (!n) return `${icon}${escHtml(shown)}`
   const log = cid ? ` data-cid="${escHtml(cid)}" data-cname="${escHtml(name || '')}"` : ''
-  return `<a class="call-pill" href="tel:${n}"${log} onclick="event.stopPropagation()" aria-label="โทรหา ${escHtml(name || 'ลูกค้า')}">${icon}${escHtml(shown)}</a>`
+  return `<a class="call-pill" href="tel:${n}"${log} onclick="event.stopPropagation()" aria-label="โทร ${escHtml(shown)} (${escHtml(name || 'ลูกค้า')})">${icon}${escHtml(shown)}</a>`
 }
 
 // (v1.0.1134) อีเมลที่แตะแล้วเปิดแอปอีเมลพร้อมหัวเรื่อง/คำทักทาย — คืน '' ถ้าไม่ใช่อีเมลที่ถูกต้อง

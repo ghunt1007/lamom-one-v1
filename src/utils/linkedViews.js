@@ -129,7 +129,8 @@ export function initViewTabs({ navigate, canOpen = () => true } = {}) {
     if (!header) return
     const div = document.createElement('div')
     div.className = 'view-tabs' + ((html.match(/data-view=/g) || []).length > 3 ? ' many' : '')
-    div.setAttribute('role', 'tablist')
+    div.setAttribute('role', 'navigation') // (v1.0.2376) ปุ่มสลับหน้า = เมนูนำทาง (tablist ต้องมี role=tab ในลูก โปรแกรมอ่านหน้าจอสับสน)
+    div.setAttribute('aria-label', 'หน้าที่เกี่ยวข้อง')
     div.dataset.for = window.location.pathname
     div.innerHTML = html
     div.addEventListener('click', e => {

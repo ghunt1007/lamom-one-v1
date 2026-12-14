@@ -857,7 +857,7 @@ export default async function BookingsPage(container) {
   function cardMoreLine(b, chance = '') {
     const bits = [
       // (v1.0.1065) เบอร์บนการ์ดกดโทรได้เลย ไม่ต้องเปิดรายละเอียดก่อน
-      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทรหา ${escHtml(b.custName || 'ลูกค้า')}">📞 ${escHtml(formatPhone(String(b.phone)))}</a>` : `📞 ${escHtml(b.phone)}`) : '',
+      b.phone ? (String(b.phone).replace(/[^\d+]/g, '').length >= 9 ? `<a class="bk-call" href="tel:${String(b.phone).replace(/[^\d+]/g, '')}"${b.customerId ? ` data-cid="${escHtml(b.customerId)}" data-cname="${escHtml(b.custName || '')}"` : ''} aria-label="โทร ${escHtml(formatPhone(String(b.phone)))} (${escHtml(b.custName || 'ลูกค้า')})">📞 ${escHtml(formatPhone(String(b.phone)))}</a>` : `📞 ${escHtml(b.phone)}`) : '',
       Number(b.price) ? `💰 ${escHtml(formatCurrency(b.price))}` : '',
       b.financeCo || b.finStatus ? `🏦 ${escHtml([b.financeCo, b.finStatus].filter(Boolean).join(' · '))}` : '',
       chance || '',
