@@ -213,8 +213,8 @@ export default async function DashboardPage(container) {
         .dash-stage-arrow { align-self:center; color:var(--text-muted); font-size:1.2rem; flex-shrink:0; }
         @media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
           .dash-flowline { flex-direction:column; overflow:visible; gap:6px; }
-          .dash-stage { display:grid; grid-template-columns:auto 1fr auto; align-items:center; column-gap:12px; row-gap:0; padding:10px 12px; border-top-width:1px; border-left:3px solid var(--c); }
-          .dash-stage-n { grid-row:span 2; min-width:34px; text-align:center; }
+          .dash-stage { display:grid; grid-template-columns:auto 1fr auto; align-items:center; column-gap:12px; row-gap:0; padding:10px 12px; border:1px solid color-mix(in srgb, var(--c) 34%, var(--border)); background:linear-gradient(90deg, color-mix(in srgb, var(--c) 13%, transparent), var(--surface-2) 55%); border-radius:14px; }
+          .dash-stage-n { grid-row:span 2; min-width:42px; height:42px; display:grid; place-items:center; border-radius:12px; font-size:1.25rem; background:color-mix(in srgb, var(--c) 18%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
           .dash-stage-v { text-align:right; }
           .dash-stage-a { grid-column:2 / 4; }
           .dash-stage-arrow { display:none; }
