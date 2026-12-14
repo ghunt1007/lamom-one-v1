@@ -621,3 +621,9 @@ html[data-device="mobile"] .wk-js { --wk-dot: 20px; --wk-pad: 4px; }
 html[data-device="mobile"] #gsearch-esc { display: none; }
 html[data-device="mobile"] .gsearch-x { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-size: 0.95rem; cursor: pointer; }
 html[data-device="mobile"] .gsearch-hints { display: none !important; }
+
+/* (v1.0.2381) โหมดมืด: ตัวหนังสือสีน้ำเงินหลัก (color:var(--primary) ที่เขียนไว้ในหน้า ~186 จุด) บนพื้นเข้มได้แค่ ~4:1
+   → สว่างขึ้นให้อ่านชัด (≥7:1) โดยไม่แตะสีพื้นปุ่ม · ไม่โดน background-color/border-color เพราะต้องขึ้นต้นด้วย ; หรือช่องว่าง */
+html:not([data-mode="light"]) :is([style^="color:var(--primary)"], [style^="color: var(--primary)"], [style*=";color:var(--primary)"], [style*="; color:var(--primary)"], [style*="; color: var(--primary)"], [style*=";color: var(--primary)"]) { color: color-mix(in srgb, var(--primary) 68%, #fff) !important; }
+/* ปุ่มแท็บที่เลือกอยู่ (พื้นน้ำเงิน ตัวขาว) เข้มขึ้นนิด ตัวหนังสือขาวอ่านชัด (3.6 → 4.8:1) */
+html:not([data-mode="light"]) :is(.tab-btn.active, .view-tab.active) { background-color: color-mix(in srgb, var(--primary) 85%, #000); }
