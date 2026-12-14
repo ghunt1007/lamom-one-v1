@@ -22,9 +22,9 @@ const PARTNER_TYPES = {
 }
 
 const PARTNER_STATUS = {
-  active:  { label: 'Active', color: 'success' },
+  active:  { label: 'ใช้งานอยู่', color: 'success' },
   pending: { label: 'รออนุมัติ', color: 'warning' },
-  inactive:{ label: 'Inactive', color: 'secondary' },
+  inactive:{ label: 'หยุดใช้งาน', color: 'secondary' },
 }
 
 export default async function PartnerPortalPage(container) {

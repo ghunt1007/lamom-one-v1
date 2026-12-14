@@ -18,7 +18,7 @@ const CAMPAIGN_TYPES = {
 }
 
 const CAMPAIGN_STATUS = {
-  draft:    { label: 'Draft', color: 'primary' },
+  draft:    { label: 'ฉบับร่าง', color: 'primary' },
   planned:  { label: 'วางแผนแล้ว', color: 'primary' },
   active:   { label: 'กำลังดำเนิน', color: 'success' },
   paused:   { label: 'หยุดชั่วคราว', color: 'warning' },

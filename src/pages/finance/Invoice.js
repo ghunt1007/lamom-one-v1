@@ -21,7 +21,7 @@ const DOC_TYPES = {
 }
 
 const DOC_STATUS = {
-  draft:    { label: 'Draft', color: 'primary' },
+  draft:    { label: 'ฉบับร่าง', color: 'primary' },
   sent:     { label: 'ส่งแล้ว', color: 'primary' },
   paid:     { label: 'ชำระแล้ว', color: 'success' },
   overdue:  { label: 'เกินกำหนด', color: 'danger' },

@@ -17,7 +17,7 @@ import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocs
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
-  draft:     { label: 'Draft', color: 'primary' },
+  draft:     { label: 'ฉบับร่าง', color: 'primary' },
   submitted: { label: 'ส่งแล้ว', color: 'primary' },
   pending:   { label: 'รออนุมัติ', color: 'warning' },
   approved:  { label: 'อนุมัติ', color: 'success' },

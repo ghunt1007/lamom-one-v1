@@ -13,8 +13,8 @@ import { callLink } from '../../utils/callLink.js'
 
 const FLEET_STATUS = {
   prospect: { label: 'Prospect', color: 'secondary' },
-  active:   { label: 'Active', color: 'success' },
-  inactive: { label: 'Inactive', color: 'secondary' },
+  active:   { label: 'ใช้งานอยู่', color: 'success' },
+  inactive: { label: 'หยุดใช้งาน', color: 'secondary' },
 }
 
 const INDUSTRIES = ['ขนส่งและโลจิสติกส์','อสังหาริมทรัพย์','ก่อสร้าง','ค้าปลีก','ธนาคาร/การเงิน','ประกันภัย','โรงแรม/ท่องเที่ยว','การแพทย์/สุขภาพ','รัฐบาล/รัฐวิสาหกิจ','อื่นๆ']

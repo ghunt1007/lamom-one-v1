@@ -27,7 +27,7 @@ const CONTRACT_STATUS = {
   draft:    { label: 'ร่าง', color: 'secondary' },
   review:   { label: 'รอรีวิว', color: 'warning' },
   signed:   { label: 'ลงนามแล้ว', color: 'success' },
-  active:   { label: 'Active', color: 'success' },
+  active:   { label: 'มีผลอยู่', color: 'success' },
   expired:  { label: 'หมดอายุ', color: 'danger' },
   cancelled:{ label: 'ยกเลิก', color: 'danger' },
 }

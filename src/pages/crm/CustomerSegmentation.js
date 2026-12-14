@@ -29,7 +29,7 @@ const RFM_TIERS = [
   { id: 'champions',    label: 'Champions', desc: 'ซื้อล่าสุด บ่อย และมูลค่าสูง', color: '#f59e0b', count: 0, avgValue: 0, icon: '👑' },
   { id: 'loyal',        label: 'Loyal',     desc: 'ซื้อบ่อยและมีมูลค่าดี', color: '#10b981', count: 0, avgValue: 0, icon: '⭐' },
   { id: 'potential',    label: 'Potential', desc: 'ซื้อล่าสุดแต่ยังไม่บ่อย', color: '#3b82f6', count: 0, avgValue: 0, icon: '🚀' },
-  { id: 'new',          label: 'New',       desc: 'ลูกค้าใหม่ที่เพิ่งซื้อ', color: '#8b5cf6', count: 0, avgValue: 0, icon: '🆕' },
+  { id: 'new',          label: 'ลูกค้าใหม่', desc: 'ลูกค้าใหม่ที่เพิ่งซื้อ', color: '#8b5cf6', count: 0, avgValue: 0, icon: '🆕' },
   { id: 'at_risk',      label: 'At Risk',   desc: 'เคยดีแต่เงียบไปนาน', color: '#ef4444', count: 0, avgValue: 0, icon: '⚠️' },
   { id: 'lost',         label: 'Lost',      desc: 'ไม่ซื้อมานาน', color: '#94a3b8', count: 0, avgValue: 0, icon: '😴' },
 ]

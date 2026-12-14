@@ -18,6 +18,7 @@ const LABELS = {
   team_meetings: 'ประชุมทีม', tax_filings: 'ยื่นภาษี', referrals: 'ลูกค้าแนะนำ', recall_campaigns: 'แคมเปญเรียกคืน', parts_orders: 'สั่งอะไหล่',
   marketing_campaigns: 'แคมเปญการตลาด', loaner_cars: 'รถสำรอง', insurance_claims: 'เคลมประกันภัย', exchange_rates: 'อัตราแลกเปลี่ยน',
   sales_targets: 'เป้ายอดขาย', quick_lane_jobs: 'งานด่วน Quick Lane', webhooks: 'Webhook',
+  chat_ai_assistant: 'แชต AI', chat_lami_brain: 'ความจำ LAMI', budget_planning: 'วางแผนงบ', ev_trip_charging_points: 'จุดชาร์จ EV', master_data: 'ข้อมูลหลัก',
   staff_points: 'แต้มพนักงาน', gamification_events: 'กิจกรรมสะสมแต้ม', System: 'ระบบ', audit_log: 'ประวัติการใช้งาน',
 }
 export function colLabel(key) { return LABELS[key] || key || '' }
