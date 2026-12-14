@@ -26,3 +26,12 @@ describe('isTypingTarget (ซ่อนแถบล่างตอนพิมพ
     expect(isTypingTarget(null)).toBe(false)
   })
 })
+
+import { keyboardInset } from './BottomNav.js'
+describe('keyboardInset', () => {
+  it('only counts a real keyboard (> 120px)', () => {
+    expect(keyboardInset(844, 844)).toBe(0)
+    expect(keyboardInset(844, 780)).toBe(0) // แถบที่อยู่ของเบราว์เซอร์ ไม่ใช่คีย์บอร์ด
+    expect(keyboardInset(844, 500)).toBe(344)
+  })
+})

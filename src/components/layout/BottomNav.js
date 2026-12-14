@@ -46,8 +46,33 @@ function watchTyping() {
   document.addEventListener('focusout', () => setTimeout(() => { if (!isTypingTarget(document.activeElement)) root.removeAttribute('data-typing') }, 120), true)
 }
 
+// (v1.0.2399) iPhone: คีย์บอร์ดไม่ย่อหน้าเว็บ (Android ย่อให้แล้วด้วย interactive-widget ใน index.html) — หน้าต่างฟอร์ม
+// ที่ขึ้นจากด้านล่างจึงจมใต้คีย์บอร์ด ปุ่ม บันทึก มองไม่เห็น · คีย์บอร์ดเปิด (จอที่มองเห็นเตี้ยกว่าหน้าเว็บ > 120px)
+// → ย่อกรอบหน้าต่างให้พอดีส่วนที่มองเห็น (--vv-top/--vv-h ใน mobile.css)
+export function keyboardInset(innerH, vvH) {
+  const kb = Math.round((innerH || 0) - (vvH || 0))
+  return kb > 120 ? kb : 0
+}
+let kbWatch = false
+function watchKeyboard() {
+  const vv = typeof window !== 'undefined' && window.visualViewport
+  if (kbWatch || !vv) return
+  kbWatch = true
+  const root = document.documentElement
+  const upd = () => {
+    if (keyboardInset(window.innerHeight, vv.height)) {
+      root.style.setProperty('--vv-h', Math.round(vv.height) + 'px')
+      root.style.setProperty('--vv-top', Math.round(vv.offsetTop) + 'px')
+      root.setAttribute('data-kb', '')
+    } else if (root.hasAttribute('data-kb')) root.removeAttribute('data-kb')
+  }
+  vv.addEventListener('resize', upd)
+  vv.addEventListener('scroll', upd)
+}
+
 export function BottomNav(container) {
   watchTyping()
+  watchKeyboard()
   const nav = document.createElement('nav')
   nav.className = 'bottom-nav'
   container.appendChild(nav)
