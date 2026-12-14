@@ -342,3 +342,7 @@ html[data-device="mobile"] #bk-search { min-height: 44px; font-size: 1rem !impor
 html[data-device="mobile"] .bk-filters > select, html[data-device="mobile"] .bk-dates input { font-size: 1rem !important; }
 /* (v1.0.2364) ช่องกรอก/ช่องเลือกในหน้าต่างบนมือถือ ตัวอักษรอย่างน้อย 16px — อ่านง่าย และ iPhone ไม่ซูมหน้าจอเองตอนแตะช่อง */
 html[data-device="mobile"] :is(.modal, .mm-sheet) :is(input.input, select.input, textarea.input, select, textarea) { font-size: 1rem !important; }
+/* (v1.0.2366) แถบจับเล็กๆ บนหัวหน้าต่างมือถือ — บอกว่าปัดลงเพื่อปิดได้ (utils/sheetDrag.js) */
+html[data-device="mobile"] .modal > .modal-header { position: relative; touch-action: none; }
+html[data-device="mobile"] .modal > .modal-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 3px; background: var(--border-light, rgba(255,255,255,.25)); opacity: .9; }
+html[data-device="mobile"] :is(.mm-grab, .mm-head) { touch-action: none; }

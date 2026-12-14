@@ -161,6 +161,7 @@ async function bootstrapShell() {
   import('./utils/callLogger.js').then(m => m.initCallLinkLogging()).catch(() => {}) // (v1.0.2215) โทรจากลิงก์ที่รู้รหัสลูกค้า → ถามผลโทร
   import('./utils/appUpdate.js').then(m => m.initAppUpdate()).catch(() => {}) // (v1.0.2188) แอปที่เปิดค้างไว้อัปเดตตัวเองเมื่อมีเวอร์ชันใหม่
   import('./utils/tapCard.js').then(m => m.initTapRows()).catch(() => {}) // (v1.0.2362) มือถือ: แตะการ์ดในตาราง = กดปุ่ม ดู
+  import('./utils/sheetDrag.js').then(m => m.initSheetDrag()).catch(() => {}) // (v1.0.2366) มือถือ: ปัดหัวหน้าต่างลง = ปิด
   initHeaderActions()   // ปุ่มรองบนหัวหน้าที่เยอะเกิน รวมไว้ใต้ "⋯ เพิ่มเติม"
   initAutoLabels()     // ช่องกรอกที่ไม่มีป้าย ใส่ aria-label จาก placeholder/ป้ายข้างๆ (โปรแกรมอ่านจอ)
   initEmptyActions()   // หน้าว่างมีปุ่ม "+ เพิ่ม/สร้าง" ให้กดได้ทันที
