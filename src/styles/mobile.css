@@ -374,3 +374,7 @@ html[data-device="mobile"] [data-fade-l][data-fade-r] { -webkit-mask-image: line
 html[data-device="mobile"] [data-ml0] { margin-left: 0 !important; flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 html[data-device="mobile"] [data-ml0]::-webkit-scrollbar { display: none; }
 html[data-device="mobile"] [data-ml0] > * { flex-shrink: 0; }
+
+/* (v1.0.2416) ปุ่มเล็กเกินบนมือถือ: ✏️ ในการ์ดลูกค้า (28px) + ชิปช่องทาง (24px) — ขยายพื้นที่กดเป็น ≥40/32px */
+html[data-device="mobile"] #main-content .edit-btn { min-width: 40px; }
+html[data-device="mobile"] #main-content .ch-chip { min-height: 32px; }
