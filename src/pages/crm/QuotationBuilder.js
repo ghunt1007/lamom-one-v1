@@ -8,6 +8,7 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
+import { tapToOpen } from '../../utils/tapCard.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -188,7 +189,7 @@ export default async function QuotationBuilderPage(container) {
     const nLost = quotes.filter(q => q.status === 'rejected' && !q.bookingId && !sheetBooked.has(q.id)).length
     const convRate = nWon + nLost ? Math.round(nWon / (nWon + nLost) * 100) : 0
     const qtActions = q => `<div style="display:flex;gap:4px;flex-wrap:wrap">
-                      <button class="btn btn-xs btn-secondary open-qt-btn" data-id="${q.id}">ดู</button>
+                      <button class="btn btn-xs btn-secondary open-qt-btn" data-id="${q.id}">📄 ดูใบ</button>
                       ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-qt-btn" data-id="${q.id}" title="คัดลอกข้อความใบเสนอราคาไปวางใน LINE แล้วบันทึกว่าส่งแล้ว">📤 ส่ง LINE</button>` : ''}
                       ${q.status === 'sent' ? `<button class="btn btn-xs btn-success accept-qt-btn" data-id="${q.id}">✓ ยอมรับ</button>` : ''}
                       ${q.bookingId ? `<button class="btn btn-xs btn-secondary book-qt-btn" data-id="${q.id}" title="เปิดใบจองของใบเสนอราคานี้">📝 ใบจอง</button>` : q.status !== 'rejected' ? `<button class="btn btn-xs btn-success book-qt-btn" data-id="${q.id}" title="จองจากใบเสนอราคานี้ ไม่ต้องกรอกซ้ำ">📝 จองเลย</button>` : ''}
@@ -311,6 +312,7 @@ export default async function QuotationBuilderPage(container) {
       })), 'quotations')
       showToast('📥 Export แล้ว!', 'success')
     })
+    tapToOpen(container, '.qt-doc', '.open-qt-btn') // (v1.0.2356) แตะทั้งการ์ดเพื่อเปิดใบเสนอ
     container.querySelectorAll('.open-qt-btn').forEach(b => b.addEventListener('click', () => {
       const q = quotes.find(x => x.id === b.dataset.id); if (q) openQuoteDetail(q)
     }))
