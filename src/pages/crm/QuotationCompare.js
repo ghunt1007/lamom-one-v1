@@ -86,7 +86,7 @@ export default async function QuotationComparePage(container) {
                 ${availableToAdd.filter(v => v.brand === b).map(v => `<option value="${__escA(v.id)}">${escHtml(v.model)} ${escHtml(v.variant)} — ${formatCurrency(v.price)}</option>`).join('')}
               </optgroup>`).join('')}
             </select>
-            <button class="btn btn-sm btn-secondary" id="add-veh-btn">➕ เพิ่ม</button>
+            <button class="btn btn-sm btn-secondary" id="add-veh-btn">+ เพิ่ม</button>
           </div>` : `<div style="font-size:0.75rem;color:var(--text-muted)">เปรียบเทียบได้สูงสุด 4 รุ่น — เอาออกก่อนเพื่อเพิ่มรุ่นใหม่</div>`}
         </div>
 

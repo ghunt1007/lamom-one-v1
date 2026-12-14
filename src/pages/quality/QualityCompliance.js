@@ -97,7 +97,7 @@ export default async function QualityCompliancePage(container) {
             <div class="page-subtitle">ตรวจสอบคุณภาพและ PDPA</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="new-audit-btn">➕ Audit ใหม่</button>
+            <button class="btn btn-primary" id="new-audit-btn">+ Audit ใหม่</button>
           </div>
         </div>
         </section>

@@ -56,7 +56,7 @@ export function openSaleEditor(b, { onSaved } = {}) {
         <table class="table" style="font-size:0.8rem;min-width:560px"><thead><tr><th>รายการ</th><th>รายละเอียด</th><th>ทุน</th><th>มูลค่าแถม</th><th>ราคาขาย</th><th>แคมเปญ</th><th></th></tr></thead>
         <tbody>${s.items.map(itemRow).join('')}</tbody></table>
       </div>
-      <button class="btn btn-secondary btn-sm" id="se-add" style="margin-top:6px">➕ เพิ่มแถว</button>
+      <button class="btn btn-secondary btn-sm" id="se-add" style="margin-top:6px">+ เพิ่มแถว</button>
       <div style="font-weight:700;margin:12px 0 6px">💰 ส่วนลด / ค่าใช้จ่าย</div>
       <div style="${grid}">${MONEY.map(([k, l]) => inp(k, l, s[k], 'number')).join('')}</div>
       <div style="${grid};margin-top:8px">${inp('insuranceText', 'ประกันภัย (บริษัท/ชั้น)', s.insuranceText)}</div>

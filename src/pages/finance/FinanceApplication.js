@@ -112,7 +112,7 @@ export default async function FinanceApplicationPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="fa-export">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="new-app-btn">➕ ยื่นไฟแนนซ์ใหม่</button>
+            <button class="btn btn-primary" id="new-app-btn">+ ยื่นไฟแนนซ์ใหม่</button>
           </div>
         </div>
         </section>
@@ -142,7 +142,7 @@ export default async function FinanceApplicationPage(container) {
           ${filtered.map(a => renderAppCard(a)).join('')}
           ${!filtered.length ? (search || statusFilter !== 'all'
             ? `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">ไม่พบรายการที่ตรงกับตัวกรอง</div><div class="empty-desc">ลองล้างคำค้นหรือเลือก "ทั้งหมด"</div></div>`
-            : `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">ยังไม่มีการยื่นไฟแนนซ์</div><div class="empty-desc">ยื่นให้ลูกค้าแล้วติดตามผลอนุมัติจากแต่ละธนาคารได้ที่นี่</div><button class="btn btn-primary" id="new-app-empty" style="margin-top:12px">➕ ยื่นไฟแนนซ์ใหม่</button></div>`) : ''}
+            : `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">ยังไม่มีการยื่นไฟแนนซ์</div><div class="empty-desc">ยื่นให้ลูกค้าแล้วติดตามผลอนุมัติจากแต่ละธนาคารได้ที่นี่</div><button class="btn btn-primary" id="new-app-empty" style="margin-top:12px">+ ยื่นไฟแนนซ์ใหม่</button></div>`) : ''}
         </div>
       </div>
     `)

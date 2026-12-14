@@ -83,7 +83,7 @@ export default async function PdpaConsentPage(container) {
             <div class="page-title">🔒 PDPA Consent</div>
             <div class="page-subtitle">ความยินยอมข้อมูลส่วนบุคคล + คำขอใช้สิทธิ (DSR)</div>
           </div>
-          <button class="btn btn-primary" id="add-consent-btn">➕ เพิ่มลูกค้าในทะเบียน</button>
+          <button class="btn btn-primary" id="add-consent-btn">+ เพิ่มลูกค้าในทะเบียน</button>
         </div>
         </section>
 
@@ -103,7 +103,7 @@ export default async function PdpaConsentPage(container) {
         <!-- DSR Requests -->
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">📨 คำขอใช้สิทธิของเจ้าของข้อมูล (DSR)</div>
-          <button class="btn btn-xs btn-primary" id="add-dsr-btn">➕ บันทึกคำขอ DSR</button>
+          <button class="btn btn-xs btn-primary" id="add-dsr-btn">+ บันทึกคำขอ DSR</button>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
           ${requests.map(r => {

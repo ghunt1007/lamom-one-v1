@@ -69,7 +69,7 @@ export default async function ComplianceCheckPage(container) {
             <div class="page-subtitle">ตรวจสอบการปฏิบัติตามกฎหมายและมาตรฐาน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-check-btn">➕ เพิ่มรายการตรวจ</button>
+            <button class="btn btn-primary" id="add-check-btn">+ เพิ่มรายการตรวจ</button>
           </div>
         </div>
         </section>

@@ -72,7 +72,7 @@ export default async function ChargingStationPage(container) {
             <div class="page-subtitle">สถานีชาร์จ EV — ติดตามสถานะ Real-time</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-charger-btn">➕ เพิ่มหัวชาร์จ</button>
+            <button class="btn btn-secondary" id="add-charger-btn">+ เพิ่มหัวชาร์จ</button>
             <button class="btn btn-primary" id="start-session-btn">⚡ เริ่มชาร์จ</button>
           </div>
         </div>

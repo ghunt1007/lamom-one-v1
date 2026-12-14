@@ -298,3 +298,19 @@ html[data-device="mobile"] .cc-depts { display: grid !important; grid-template-c
 html[data-device="mobile"] .cc-depts > .cc-dept { min-width: 0 !important; width: 100%; }
 html[data-device="mobile"] .cc-depts > .cc-dept:first-child { grid-column: 1 / -1; }
 html[data-device="mobile"] .cc-depts > .cc-dept > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ============================================================
+   (v1.0.2352) หัวหน้าทุกหน้า (มือถือ): ชื่อหน้า + ⋯ + ปุ่มหลัก อยู่แถวเดียว คำอธิบายเต็มกว้างด้านล่าง (ไม่เกิน 2 บรรทัด)
+   เดิมปุ่มตกไปอีกแถว กล่องหัวกินจอแรกเกือบครึ่ง · ปุ่ม ⋯ เป็นปุ่มกลมไอคอนเดียว
+   ============================================================ */
+html[data-device="mobile"] .fx-hero.fx-compact { padding: 12px 14px; margin-bottom: 12px; border-radius: 20px; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header > div:first-child:not(.page-actions) { display: contents; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header > div:first-child > * { grid-column: 1 / -1; min-width: 0; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header > div:first-child > .page-title { grid-column: 1; grid-row: 1; font-size: 1.22rem !important; line-height: 1.3; overflow-wrap: anywhere; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header > .page-actions { grid-column: 2; grid-row: 1; flex-wrap: nowrap; gap: 6px; align-self: center; }
+html[data-device="mobile"] .fx-hero.fx-compact > .page-header > .page-actions > .btn-primary { min-height: 40px; padding: 8px 12px; white-space: nowrap; border-radius: 999px; }
+html[data-device="mobile"] .fx-hero.fx-compact .page-subtitle { font-size: .8rem; line-height: 1.45; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-device="mobile"] .fx-hero.fx-compact .view-tabs, html[data-device="mobile"] .fx-hero.fx-compact .fx-tabs { margin-top: 10px; }
+html[data-device="mobile"] .page-actions > .pa-menu > .pa-menu-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; justify-content: center; font-size: 1.25rem; line-height: 1; }
+html[data-device="mobile"] .pa-dots { display: block; transform: translateY(-2px); letter-spacing: 0; }

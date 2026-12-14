@@ -17,6 +17,8 @@ export function pickOverflow(items, { ownMenu = false, mobile = false } = {}) {
     if (it.hidden) return
     if (mobile ? !keep.some(c => hasCls(it.cls, c)) : ownMenu ? hasCls(it.cls, 'pa-more') : !EMPHASIS.some(c => hasCls(it.cls, c))) idx.push(i)
   })
+  // (v1.0.2352) มือถือ: ถ้ามีปุ่มหลักอยู่แล้ว ปุ่มรองแม้ปุ่มเดียวก็เข้า "⋯" → ชื่อหน้า + ⋯ + ปุ่มหลัก อยู่แถวเดียว
+  if (mobile && idx.length === 1 && items.some(it => !it.hidden && hasCls(it.cls, 'btn-primary'))) return idx
   return idx.length >= (mobile ? 2 : MIN_TO_GROUP) ? idx : []
 }
 
@@ -34,7 +36,7 @@ export function groupHeaderActions(actions) {
   if (!pick.length) return
   const menu = document.createElement('div')
   menu.className = 'pa-menu'
-  menu.innerHTML = `<button type="button" class="btn btn-ghost btn-sm pa-menu-btn" aria-haspopup="true" aria-expanded="false" title="เมนูเพิ่มเติม">${mobile ? '⋯ เมนูหน้านี้' : '⋯ เพิ่มเติม'}</button><div class="pa-menu-list" role="menu"></div>`
+  menu.innerHTML = `<button type="button" class="btn btn-ghost btn-sm pa-menu-btn" aria-haspopup="true" aria-expanded="false" title="เมนูเพิ่มเติม"${mobile ? ' aria-label="เมนูหน้านี้"' : ''}>${mobile ? '<span class="pa-dots" aria-hidden="true">⋯</span>' : '⋯ เพิ่มเติม'}</button><div class="pa-menu-list" role="menu"></div>`
   const list = menu.lastElementChild
   // เมนูอยู่ตำแหน่งปุ่มแรกที่ถูกย้าย (ปุ่มเน้น/ปุ่มหลักยังอยู่ขวาสุดเหมือนเดิม)
   actions.insertBefore(menu, kids[pick[0]])

@@ -46,7 +46,7 @@ export default async function DepositManagementPage(container) {
             <div class="page-title">💵 Deposit Management</div>
             <div class="page-subtitle">บริหารเงินมัดจำ — รับ / ตัดเข้าค่ารถ / คืนเงิน</div>
           </div>
-          <div class="page-actions"><button class="btn btn-primary" id="add-btn">➕ รับมัดจำ</button></div>
+          <div class="page-actions"><button class="btn btn-primary" id="add-btn">+ รับมัดจำ</button></div>
         </div>
         </section>
 

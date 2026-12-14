@@ -57,8 +57,8 @@ export default async function LoanerCarPage(container) {
             <div class="page-subtitle">จัดการรถสำรอง / รถให้ยืม</div>
           </div>
           <div class="page-actions">
-            ${tab === 'fleet' ? `<button class="btn btn-primary" id="add-car-btn">➕ เพิ่มรถสำรอง</button>` : ''}
-            ${tab === 'loans' ? `<button class="btn btn-primary" id="new-loan-btn">➕ บันทึกยืมรถ</button>` : ''}
+            ${tab === 'fleet' ? `<button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถสำรอง</button>` : ''}
+            ${tab === 'loans' ? `<button class="btn btn-primary" id="new-loan-btn">+ บันทึกยืมรถ</button>` : ''}
           </div>
         </div>
         </section>

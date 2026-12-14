@@ -69,7 +69,7 @@ export default async function CashierDeskPage(container) {
             <div class="page-subtitle">จุดรับชำระ — วันนี้</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-bill-btn">➕ เพิ่มบิลรอชำระ</button>
+            <button class="btn btn-secondary" id="add-bill-btn">+ เพิ่มบิลรอชำระ</button>
             <button class="btn btn-secondary" id="close-shift-btn">🔒 ปิดกะ + นับเงิน</button>
             <button class="btn btn-primary" id="new-pay-btn">+ รับชำระ</button>
           </div>

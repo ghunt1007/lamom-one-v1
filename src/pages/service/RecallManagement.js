@@ -70,7 +70,7 @@ export default async function RecallManagementPage(container) {
             <div class="page-title">🔔 Recall Management</div>
             <div class="page-subtitle">จัดการการเรียกคืนและแจ้งเตือนรถ</div>
           </div>
-          <button class="btn btn-primary" id="new-recall-btn">➕ สร้าง Recall Campaign</button>
+          <button class="btn btn-primary" id="new-recall-btn">+ สร้าง Recall Campaign</button>
         </div>
         </section>
 
@@ -121,7 +121,7 @@ export default async function RecallManagementPage(container) {
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
                 <div class="dash-h" style="font-weight:700;font-size:0.9rem"><span class="fx-chip fx-chip-sm">🚗</span> รายการรถใน ${escHtml(selectedRecall.id)}</div>
-                <button class="btn btn-xs btn-primary" id="add-recall-veh-btn">➕ เพิ่มรถ</button>
+                <button class="btn btn-xs btn-primary" id="add-recall-veh-btn">+ เพิ่มรถ</button>
               </div>
               <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">${escHtml(selectedRecall.fixDescription)}</div>
               ${vehicles.filter(v => v.recallId === selectedRecall.id).map(v => {

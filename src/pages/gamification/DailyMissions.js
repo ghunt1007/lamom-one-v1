@@ -142,7 +142,7 @@ export default async function DailyMissionsPage(container) {
             <div class="page-subtitle">ภารกิจและ XP Rewards · สาย Streak ${PLAYER.streak} วัน 🔥</div>
           </div>
           <div class="page-actions">
-            ${tab !== 'special' ? '<button class="btn btn-primary" id="add-mission-btn">➕ สร้างภารกิจ</button>' : ''}
+            ${tab !== 'special' ? '<button class="btn btn-primary" id="add-mission-btn">+ สร้างภารกิจ</button>' : ''}
           </div>
         </div>
         </section>

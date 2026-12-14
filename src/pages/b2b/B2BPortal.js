@@ -63,7 +63,7 @@ export default async function B2BPortalPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="b2b-export">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="new-partner-btn">➕ พาร์ทเนอร์ใหม่</button>
+            <button class="btn btn-primary" id="new-partner-btn">+ พาร์ทเนอร์ใหม่</button>
           </div>
         </div>
         </section>
@@ -232,7 +232,7 @@ export default async function B2BPortalPage(container) {
         </div>
       `,
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
-               <button class="btn btn-primary" id="add-deal-btn">➕ Deal ใหม่</button>`
+               <button class="btn btn-primary" id="add-deal-btn">+ Deal ใหม่</button>`
     })
     document.getElementById('add-deal-btn')?.addEventListener('click', () => {
       document.querySelector('.modal-overlay')?.remove()

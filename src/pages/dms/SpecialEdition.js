@@ -47,7 +47,7 @@ export default async function SpecialEditionPage(container) {
             <div class="page-subtitle">จัดสรรรุ่นพิเศษ/Limited Edition ไม่ให้ซ้อนกัน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-btn">➕ เพิ่มรุ่นพิเศษ</button>
+            <button class="btn btn-primary" id="add-btn">+ เพิ่มรุ่นพิเศษ</button>
           </div>
         </div>
         </section>

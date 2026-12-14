@@ -62,7 +62,7 @@ export default async function NoClaimPage(container) {
             <div class="page-subtitle">ติดตามส่วนลดไม่เคยเคลม · แจ้งลูกค้าก่อนต่ออายุ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-btn">➕ เพิ่มกรมธรรม์</button>
+            <button class="btn btn-primary" id="add-btn">+ เพิ่มกรมธรรม์</button>
           </div>
         </div>
         </section>

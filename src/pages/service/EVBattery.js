@@ -59,7 +59,7 @@ export default async function EVBatteryPage(container) {
             <div class="page-subtitle">ตรวจสอบสุขภาพแบตเตอรี่ — ลูกค้าทั้งหมด</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-vehicle-btn">➕ เพิ่มรถ EV</button>
+            <button class="btn btn-secondary" id="add-vehicle-btn">+ เพิ่มรถ EV</button>
             <button class="btn btn-primary" id="add-check-btn">+ บันทึกตรวจ</button>
           </div>
         </div>

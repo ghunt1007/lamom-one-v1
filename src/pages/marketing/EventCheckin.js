@@ -104,7 +104,7 @@ export default async function EventCheckinPage(container) {
               </div>
               <div style="display:flex;gap:6px;align-items:center">
                 <span class="badge badge-${it.color}" style="font-size:0.65rem">${it.label}</span>
-                ${v.customerId ? `<span class="badge badge-success" style="font-size:0.65rem">✓ เป็นลีดแล้ว</span>` : ev && v.phone ? `<button class="btn btn-secondary btn-xs" data-lead="${esc(v.id)}" title="เพิ่มเป็นลูกค้าลีด ติดป้ายงานนี้">➕ ลีด</button>` : ''}
+                ${v.customerId ? `<span class="badge badge-success" style="font-size:0.65rem">✓ เป็นลีดแล้ว</span>` : ev && v.phone ? `<button class="btn btn-secondary btn-xs" data-lead="${esc(v.id)}" title="เพิ่มเป็นลูกค้าลีด ติดป้ายงานนี้">+ ลีด</button>` : ''}
               </div>
             </div>`
           }).join('')}

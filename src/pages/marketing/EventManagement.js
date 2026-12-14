@@ -173,7 +173,7 @@ export default async function EventManagementPage(container) {
         <div><span>ต่อใบจอง</span><b class="ev-sm">${money(m.costPerBooking)}</b></div>
       </div>` : `<div class="ev-meta">🎯 เป้า ${e.targetLeads || '—'} Lead · ${e.targetBookings || '—'} ใบจอง · งบ ${money(e.budget)}</div>`}
       <div class="ev-acts">
-        ${s === 'ongoing' ? `<button class="btn btn-primary btn-sm" data-lead="${esc(e.id)}">➕ Lead จากงานนี้</button>` : ''}
+        ${s === 'ongoing' ? `<button class="btn btn-primary btn-sm" data-lead="${esc(e.id)}">+ Lead จากงานนี้</button>` : ''}
         <button class="btn btn-ghost btn-sm" data-edit="${esc(e.id)}">✏️ แก้</button>
       </div>
     </div>`
@@ -230,7 +230,7 @@ export default async function EventManagementPage(container) {
         <div id="evd-prep"></div>
         ${e.lessons ? `<div class="ev-h">สิ่งที่ได้เรียนรู้</div><div class="ev-note">${esc(e.lessons)}</div>` : ''}
       </div>`,
-      footer: `<button class="btn btn-ghost" id="evd-del">🗑 ลบ</button><button class="btn btn-secondary" id="evd-sum" title="สรุปผลงานสั้นๆ ไม่มีเบอร์ลูกค้า วางในกลุ่ม LINE ได้เลย">📋 สรุปผล</button><button class="btn btn-secondary" id="evd-edit">✏️ แก้ / ใส่ผล</button>${autoStatus(e, today) === 'ongoing' ? '<button class="btn btn-primary" id="evd-lead">➕ Lead จากงานนี้</button>' : ''}`,
+      footer: `<button class="btn btn-ghost" id="evd-del">🗑 ลบ</button><button class="btn btn-secondary" id="evd-sum" title="สรุปผลงานสั้นๆ ไม่มีเบอร์ลูกค้า วางในกลุ่ม LINE ได้เลย">📋 สรุปผล</button><button class="btn btn-secondary" id="evd-edit">✏️ แก้ / ใส่ผล</button>${autoStatus(e, today) === 'ongoing' ? '<button class="btn btn-primary" id="evd-lead">+ Lead จากงานนี้</button>' : ''}`,
     })
     bindPrep(el, e)
     el.querySelector('#evd-edit').addEventListener('click', () => { close(); openForm(e) })

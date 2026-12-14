@@ -124,7 +124,7 @@ export default async function ReceiptAutoPage(container) {
             <div class="page-subtitle">ออกใบเสร็จอัตโนมัติ · ${RECEIPTS.length} รายการ</div>
           </div>
           <div class="page-actions">
-            ${tab === 'rules' ? '<button class="btn btn-primary" id="add-rule-btn">➕ เพิ่ม Rule</button>' : '<button class="btn btn-primary" id="gen-btn">+ ออกใบเสร็จ</button>'}
+            ${tab === 'rules' ? '<button class="btn btn-primary" id="add-rule-btn">+ เพิ่ม Rule</button>' : '<button class="btn btn-primary" id="gen-btn">+ ออกใบเสร็จ</button>'}
           </div>
         </div>
         </section>

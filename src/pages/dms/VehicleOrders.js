@@ -85,7 +85,7 @@ export default async function VehicleOrdersPage(container) {
 
     if (!filtered.length) {
       wrap.innerHTML = !orders.length
-        ? `<div class="empty-state" style="padding:48px"><div class="empty-icon">🛒</div><div class="empty-title">ยังไม่มีคำสั่งซื้อรถเลย</div><div class="empty-desc">บันทึกรถที่สั่งจากโรงงาน แล้วติดตามตั้งแต่สั่ง → ผลิต → ขนส่ง → ถึงโชว์รูม</div><button class="btn btn-primary" id="add-order-empty" style="margin-top:12px">➕ สั่งรถคันแรก</button></div>`
+        ? `<div class="empty-state" style="padding:48px"><div class="empty-icon">🛒</div><div class="empty-title">ยังไม่มีคำสั่งซื้อรถเลย</div><div class="empty-desc">บันทึกรถที่สั่งจากโรงงาน แล้วติดตามตั้งแต่สั่ง → ผลิต → ขนส่ง → ถึงโชว์รูม</div><button class="btn btn-primary" id="add-order-empty" style="margin-top:12px">+ สั่งรถคันแรก</button></div>`
         : `<div class="empty-state" style="padding:48px"><div class="empty-icon">🛒</div><div class="empty-title">ไม่พบคำสั่งซื้อ</div></div>`
       wrap.querySelector('#add-order-empty')?.addEventListener('click', () => openForm())
       return
@@ -335,7 +335,7 @@ export default async function VehicleOrdersPage(container) {
         <div class="page-actions">
           <button class="btn btn-secondary btn-sm" id="order-import-btn">📂 นำเข้า Excel</button>
           <button class="btn btn-secondary btn-sm" id="order-export-btn">📥 ส่งออก</button>
-          <button class="btn btn-primary" id="add-order-btn">➕ สั่งรถใหม่</button>
+          <button class="btn btn-primary" id="add-order-btn">+ สั่งรถใหม่</button>
         </div>
       </div>
       </section>

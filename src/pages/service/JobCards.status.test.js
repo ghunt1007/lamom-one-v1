@@ -9,6 +9,7 @@ describe('normJobStatus', () => {
     expect(normJobStatus('pending')).toBe('waiting')
     expect(normJobStatus('กำลังซ่อม')).toBe('inprogress')
     expect(normJobStatus('Completed')).toBe('done')
+    expect(normJobStatus('received')).toBe('checkin')
   })
   it('leaves unknown values alone', () => { expect(normJobStatus('xyz')).toBe('xyz') })
 })

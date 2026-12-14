@@ -78,7 +78,7 @@ export default async function CalendarPage(container) {
           <div class="page-title">📅 ปฏิทินงาน</div>
           <div class="page-subtitle">นัดลูกค้า · ส่งมอบ · ตรวจรถ · ไฟแนนซ์ · ตามลูกค้า · งาน — รวมไว้ที่เดียว กดรายการเพื่อจดโน้ต บันทึกการติดตาม หรือนัดต่อ</div>
         </div>
-        <div class="page-actions"><button class="btn btn-success" id="wc-confirm" style="display:none">💬 ยืนยันนัดพรุ่งนี้</button><button class="btn btn-primary" id="wc-add">➕ เพิ่มนัดหมาย</button></div>
+        <div class="page-actions"><button class="btn btn-success" id="wc-confirm" style="display:none">💬 ยืนยันนัดพรุ่งนี้</button><button class="btn btn-primary" id="wc-add">+ เพิ่มนัดหมาย</button></div>
       </div>
       </section>
       <div class="wc-sum" id="wc-sum"></div>

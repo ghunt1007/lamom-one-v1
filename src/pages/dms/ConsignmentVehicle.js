@@ -49,7 +49,7 @@ export default async function ConsignmentVehiclePage(container) {
             <div class="page-title">🤝 รถฝากขาย (Consignment)</div>
             <div class="page-subtitle">รับรถจากผู้ฝากมาขาย รับค่าคอมมิชชั่นเมื่อปิดการขาย</div>
           </div>
-          <div class="page-actions"><button class="btn btn-primary" id="add-btn">➕ รับรถฝากขาย</button></div>
+          <div class="page-actions"><button class="btn btn-primary" id="add-btn">+ รับรถฝากขาย</button></div>
         </div>
         </section>
 

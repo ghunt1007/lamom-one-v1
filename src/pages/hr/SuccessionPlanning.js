@@ -56,7 +56,7 @@ export default async function SuccessionPlanningPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="report-btn">📊 รายงานผู้บริหาร</button>
-            <button class="btn btn-primary" id="add-btn">➕ เพิ่มตำแหน่ง</button>
+            <button class="btn btn-primary" id="add-btn">+ เพิ่มตำแหน่ง</button>
           </div>
         </div>
         </section>
@@ -119,7 +119,7 @@ export default async function SuccessionPlanningPage(container) {
             </div>
           </div>
           <div style="display:flex;gap:6px">
-            <button class="btn btn-xs btn-secondary add-successor-btn" data-id="${p.id}">➕ เพิ่มผู้สืบทอด</button>
+            <button class="btn btn-xs btn-secondary add-successor-btn" data-id="${p.id}">+ เพิ่มผู้สืบทอด</button>
             <button class="btn btn-xs btn-secondary edit-role-btn" data-id="${p.id}">✏️ แก้ไข</button>
             <button class="btn btn-xs btn-danger del-role-btn" data-id="${p.id}">🗑 ลบ</button>
           </div>

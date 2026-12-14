@@ -58,9 +58,9 @@ export default async function BayManagementPage(container) {
             <div class="page-subtitle">บริหารช่องซ่อม ${BAYS.length} ช่อง · จัดคิวงานไม่ให้ล้น</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-bay-btn">➕ เพิ่มช่องซ่อม</button>
-            <button class="btn btn-secondary" id="add-queue-btn">➕ เพิ่มงานเข้าคิว</button>
-            <button class="btn btn-primary" id="assign-btn" ${free===0||QUEUE.length===0?'disabled':''}>➕ จ่ายงานเข้าช่อง</button>
+            <button class="btn btn-secondary" id="add-bay-btn">+ เพิ่มช่องซ่อม</button>
+            <button class="btn btn-secondary" id="add-queue-btn">+ เพิ่มงานเข้าคิว</button>
+            <button class="btn btn-primary" id="assign-btn" ${free===0||QUEUE.length===0?'disabled':''}>+ จ่ายงานเข้าช่อง</button>
           </div>
         </div>
         </section>

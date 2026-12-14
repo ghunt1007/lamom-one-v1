@@ -75,7 +75,7 @@ export class SmartSheet {
     toolbar.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface-2)'
     toolbar.innerHTML = `
       ${!this.readOnly ? `
-        <button class="btn btn-primary btn-sm" id="ss-add">➕ แถวใหม่</button>
+        <button class="btn btn-primary btn-sm" id="ss-add">+ แถวใหม่</button>
         <button class="btn btn-danger btn-sm" id="ss-del-sel" style="display:none">🗑 ลบที่เลือก (<span id="ss-sel-count">0</span>)</button>
         <button class="btn btn-secondary btn-sm" id="ss-save" style="display:none">💾 บันทึก</button>
       ` : ''}

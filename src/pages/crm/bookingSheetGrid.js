@@ -151,7 +151,7 @@ export function renderSheetGrid(wrap, ctx) {
   const tableW = ROWNUM_W + cols.reduce((s, c) => s + colWidth(c), 0)
   root.innerHTML = `
     <div class="sg-bar">
-      <button class="btn btn-primary btn-sm" id="sg-add">➕ เพิ่มแถว</button>
+      <button class="btn btn-primary btn-sm" id="sg-add">+ เพิ่มแถว</button>
       <button class="btn btn-ghost btn-sm" id="sg-empty" title="${emptyCols.length} คอลัมน์ไม่มีข้อมูลเลย">${ctx.hideEmpty ? '👁 โชว์ทุกคอลัมน์' : `🙈 ซ่อนคอลัมน์ว่าง (${emptyCols.length})`}</button>
       <span class="sg-hint">แตะช่องเพื่อแก้ · Enter/↓ = ลงล่าง · Tab = ไปขวา · Esc = ยกเลิก · วางหลายช่องจาก Sheet ได้ (Ctrl+V) · ${escHtml(ctx.hint || 'กด # เพื่อดูใบจองเต็ม')}</span>
     </div>

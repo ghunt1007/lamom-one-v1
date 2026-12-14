@@ -191,7 +191,7 @@ export default async function EvRangePlannerPage(container) {
                   <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted)">⚡ จุดชาร์จแนะนำระหว่างทาง</div>
                   <div style="font-size:0.64rem;color:var(--text-muted)">ข้อมูลที่ทีมงานเพิ่ม/แก้ไขเอง ไม่ใช่สถานะว่าง-ไม่ว่าง real-time</div>
                 </div>
-                <button class="btn btn-xs btn-secondary" id="add-point-btn">➕ เพิ่มจุดชาร์จ</button>
+                <button class="btn btn-xs btn-secondary" id="add-point-btn">+ เพิ่มจุดชาร์จ</button>
               </div>
               ${points.length === 0 ? `<div style="font-size:0.74rem;color:var(--text-muted);padding:8px 0">ยังไม่มีจุดชาร์จในระบบ</div>` : points.map(p=>`
                 <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">

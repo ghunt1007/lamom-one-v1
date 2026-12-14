@@ -54,14 +54,14 @@ export default async function ActionPlanPage(container) {
         '<div class="page-header"><div>' +
           '<div class="page-title">🗂️ แผนงานขาย</div>' +
           '<div class="page-subtitle">กิจกรรมที่ต้องทำเพื่อปิดเป้า · ติดตามความคืบหน้ารายเซลส์</div>' +
-        '</div><div class="page-actions"><button class="btn btn-primary" id="ap-add">➕ เพิ่มกิจกรรม</button></div></div>' +
+        '</div><div class="page-actions"><button class="btn btn-primary" id="ap-add">+ เพิ่มกิจกรรม</button></div></div>' +
         '</section>' +
         (!plans.length
           // ยังไม่มีกิจกรรมเลย: การ์ด 0 สี่ใบ + แถวกรองไม่บอกอะไร → แสดงจุดเริ่มต้นจุดเดียวแทน
           ? '<div class="card empty-state" style="padding:36px 20px;text-align:center"><div class="empty-icon">🗂️</div>' +
               '<div class="empty-title">ยังไม่มีแผนกิจกรรม</div>' +
               '<div class="empty-desc" style="margin:6px auto 14px;max-width:360px;line-height:1.6">จดสิ่งที่ต้องทำเพื่อปิดเป้า เช่น โทรตามลูกค้า Hot · จัดบูธ · นัดทดลองขับ แล้วติดตามว่าใครทำถึงไหน</div>' +
-              '<button class="btn btn-primary" id="ap-add-empty">➕ เพิ่มกิจกรรมแรก</button></div>'
+              '<button class="btn btn-primary" id="ap-add-empty">+ เพิ่มกิจกรรมแรก</button></div>'
           : '<div class="grid-4 mb-6">' +
           card('📋 ทั้งหมด', total + ' รายการ', 'primary') +
           card('🔄 กำลังทำ', doing + ' รายการ', 'accent') +

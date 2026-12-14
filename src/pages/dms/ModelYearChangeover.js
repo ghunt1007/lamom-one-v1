@@ -54,7 +54,7 @@ export default async function ModelYearChangeoverPage(container) {
             <div class="page-subtitle">บริหารการเปลี่ยน MY · ระบายสต็อกเก่า · แจ้งลูกค้าและเซลส์</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-my-btn">➕ เพิ่ม MY Changeover</button>
+            <button class="btn btn-secondary" id="add-my-btn">+ เพิ่ม MY Changeover</button>
             <button class="btn btn-primary" id="notify-btn">📣 แจ้งทีมขาย</button>
           </div>
         </div>

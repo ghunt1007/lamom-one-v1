@@ -74,7 +74,7 @@ export default async function FleetGpsPage(container) {
           <div class="page-actions">
             <button class="btn btn-secondary" id="refresh-btn">🔄 รีเฟรช</button>
             <button class="btn btn-secondary" id="alert-btn">🔔 ตั้ง Alert</button>
-            <button class="btn btn-primary" id="add-vehicle-btn">➕ เพิ่มรถเข้า Fleet</button>
+            <button class="btn btn-primary" id="add-vehicle-btn">+ เพิ่มรถเข้า Fleet</button>
           </div>
         </div>
         </section>

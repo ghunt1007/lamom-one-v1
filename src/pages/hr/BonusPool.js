@@ -68,7 +68,7 @@ export default async function BonusPoolPage(container) {
             <div class="page-subtitle">คำนวณ Bonus ตาม KPI · ${POOL_BUDGET ? 'งบประมาณ ' + formatCurrency(POOL_BUDGET) : 'ยังไม่ได้ตั้งงบ'} · ${staff.length} คน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-staff-btn">➕ เพิ่มพนักงาน</button>
+            <button class="btn btn-secondary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
             <button class="btn btn-secondary" id="budget-btn">⚙️ ตั้งงบ Bonus</button>
             <button class="btn btn-primary" id="approve-all-btn">✅ อนุมัติทั้งหมด</button>
           </div>

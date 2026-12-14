@@ -77,7 +77,7 @@ export default async function CustomerSatisfactionPage(container) {
             <div class="page-subtitle">ความพึงพอใจลูกค้า — ติดตามและตอบรีวิว</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-review-btn">➕ บันทึกรีวิว</button>
+            <button class="btn btn-secondary" id="add-review-btn">+ บันทึกรีวิว</button>
             <button class="btn btn-primary" id="request-review-btn">📩 ขอรีวิว</button>
           </div>
         </div>

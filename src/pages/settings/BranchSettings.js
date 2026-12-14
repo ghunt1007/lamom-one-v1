@@ -47,7 +47,7 @@ export default async function BranchSettingsPage(container) {
             <div class="page-subtitle">จัดการสาขาและบริษัท</div>
           </div>
           <div class="page-actions">
-            ${tab === 'branches' && canManage ? `<button class="btn btn-primary" id="new-branch-btn">➕ เพิ่มสาขา</button>` : ''}
+            ${tab === 'branches' && canManage ? `<button class="btn btn-primary" id="new-branch-btn">+ เพิ่มสาขา</button>` : ''}
             ${tab === 'company' && canManage ? `<button class="btn btn-primary" id="edit-company-btn">✏️ แก้ไขข้อมูล</button>` : ''}
           </div>
         </div>

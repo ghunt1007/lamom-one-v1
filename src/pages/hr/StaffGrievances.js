@@ -72,7 +72,7 @@ export default async function StaffGrievancesPage(container) {
           </div>
           <div class="page-actions">
             ${isHandler && pending > 0 ? `<span class="badge badge-warning">⏳ รอรับเรื่อง ${pending}</span>` : ''}
-            <button class="btn btn-primary" id="new-case-btn">➕ ยื่นเรื่องร้องเรียน</button>
+            <button class="btn btn-primary" id="new-case-btn">+ ยื่นเรื่องร้องเรียน</button>
           </div>
         </div>
         </section>

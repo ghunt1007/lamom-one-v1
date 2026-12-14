@@ -67,7 +67,7 @@ export default async function CustomerReviewPage(container) {
             <div class="page-subtitle">จัดการรีวิวจากทุก Platform</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-review-btn">➕ เพิ่มรีวิว</button>
+            <button class="btn btn-secondary" id="add-review-btn">+ เพิ่มรีวิว</button>
             <button class="btn btn-primary" id="request-review-btn">📤 ขอ Review</button>
           </div>
         </div>

@@ -107,7 +107,7 @@ export default async function LoanCalculatorPage(container) {
       body: `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">ใส่ตามเรทชีตเดือนนี้ · ลบชื่อออก = เอาไฟแนนซ์นั้นออก · ช่องว่าง = ไม่มีเรทงวดนั้น</div>
         <div style="display:grid;grid-template-columns:minmax(110px,1.6fr) repeat(4,minmax(54px,1fr));gap:6px;font-size:0.7rem;color:var(--text-muted);margin-bottom:4px"><span>ไฟแนนซ์</span>${TERMS.map(t => `<span>${t} งวด</span>`).join('')}</div>
         <div id="lc-rate-rows" style="display:flex;flex-direction:column;gap:6px;overflow-x:auto">${(rows.length ? rows : [{}, {}]).map(rowHtml).join('')}</div>
-        <button class="btn btn-ghost btn-sm" id="lc-rate-add" style="margin-top:8px">➕ เพิ่มไฟแนนซ์</button>`,
+        <button class="btn btn-ghost btn-sm" id="lc-rate-add" style="margin-top:8px">+ เพิ่มไฟแนนซ์</button>`,
       confirmText: '💾 บันทึก',
       async onConfirm() {
         const list = [...el.querySelectorAll('.lc-rate-row')].map(r => ({
