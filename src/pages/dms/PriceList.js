@@ -13,7 +13,9 @@ import { kpi } from '../../utils/kpiCard.js'
 import { inStockByModel } from '../../utils/stockAnalysis.js'
 import { modelKey } from '../../utils/orderNeeds.js'
 
-const BRANDS = ['BYD', 'MG', 'Neta']
+// (v1.0.2380) เดิมตายตัว BYD/MG/Neta (ไม่ใช่แบรนด์ที่ร้านขาย) → ปุ่มกรองใช้แบรนด์ของรุ่นที่มีจริง · ฟอร์มเพิ่มรุ่นเลือกได้ทุกแบรนด์ในฐานข้อมูลรถ
+import { BRANDS as ALL_BRANDS } from '../../data/vehicleList.js'
+const brandsOf = models => [...new Set(models.map(m => m.brand).filter(Boolean))].sort()
 const TYPES = { EV: 'EV', PHEV: 'PHEV', HEV: 'HEV' }
 
 export default async function PriceListPage(container) {
@@ -75,14 +77,14 @@ export default async function PriceListPage(container) {
           ${kpi('🚗 รุ่นรถ', models.length, 'primary')}
           ${kpi('✅ ใช้งาน', models.filter(m=>m.active).length, 'success')}
           ${kpi('📦 สต็อกรวม (จริง)', (realStockCount ?? models.reduce((a,m)=>a+m.stock,0)) + ' คัน', 'primary')}
-          ${kpi('💰 ราคาต่ำสุด', models.length ? formatCurrency(Math.min(...models.map(m=>m.promotionPrice||m.basePrice))) : formatCurrency(0), 'warning')}
+          ${kpi('💰 ราคาต่ำสุด', models.length ? formatCurrency(Math.min(...models.map(m=>m.promotionPrice||m.basePrice))) : '-', 'warning')}
         </div>
 
         <!-- Filters -->
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
           <div style="display:flex;gap:4px">
             <button class="btn btn-xs ${brandFilter==='all'?'btn-primary':'btn-secondary'} brand-btn" data-b="all">ทั้งหมด</button>
-            ${BRANDS.map(b => `<button class="btn btn-xs ${brandFilter===b?'btn-primary':'btn-secondary'} brand-btn" data-b="${b}">${b}</button>`).join('')}
+            ${brandsOf(models).length > 1 ? brandsOf(models).map(b => `<button class="btn btn-xs ${brandFilter===b?'btn-primary':'btn-secondary'} brand-btn" data-b="${__escA(b)}">${escHtml(b)}</button>`).join('') : ''}
           </div>
           <div style="display:flex;gap:4px">
             ${Object.keys(TYPES).map(t => `<button class="btn btn-xs ${typeFilter===t?'btn-primary':'btn-secondary'} type-btn" data-t="${t}">${t}</button>`).join('')}
@@ -100,7 +102,7 @@ export default async function PriceListPage(container) {
                   <div>
                     <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)}</div>
                     <div style="font-weight:700;font-size:0.95rem">${escHtml(m.model)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">📦 สต็อก ${m.stock} คัน</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">📦 สต็อก ${Number(m.stock) || 0} คัน</div>
                   </div>
                   <div style="text-align:right">
                     ${hasPromo ? `
@@ -115,11 +117,11 @@ export default async function PriceListPage(container) {
               </div>
               <div style="padding:12px 14px">
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
-                  ${spec('🔋', m.battery + ' kWh', 'แบตเตอรี่')}
-                  ${spec('📏', m.range + ' km', 'ระยะทาง')}
-                  ${spec('⚡', m.power + ' kW', 'กำลัง')}
+                  ${spec('🔋', m.battery ? m.battery + ' kWh' : '-', 'แบตเตอรี่')}
+                  ${spec('📏', m.range ? m.range + ' km' : '-', 'ระยะทาง')}
+                  ${spec('⚡', m.power ? m.power + ' kW' : '-', 'กำลัง')}
                 </div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">สี: ${escHtml(m.colors.join(' · '))}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">สี: ${escHtml((m.colors || []).join(' · ') || '-')}</div>
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-primary detail-btn" data-id="${m.id}" style="flex:1">รายละเอียด</button>
                   <button class="btn btn-xs ${inCompare?'btn-primary':'btn-secondary'} compare-btn" data-id="${m.id}">${inCompare?'✓':'⚖️'}</button>
@@ -128,6 +130,7 @@ export default async function PriceListPage(container) {
               </div>
             </div>`
           }).join('')}
+          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚗</div><div class="empty-title">${models.length ? 'ไม่มีรุ่นที่ตรงกับตัวกรอง' : 'ยังไม่มีรุ่นรถในรายการราคา'}</div><div class="empty-desc">${models.length ? 'ลองเลือก "ทั้งหมด" / "ทุกประเภท"' : 'เพิ่มรุ่นแรกด้วยปุ่ม + เพิ่มรุ่น'}</div></div>` : ''}
         </div>
       </div>
     `
@@ -160,7 +163,7 @@ export default async function PriceListPage(container) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">แบรนด์</label>
               <select id="am-brand" class="input">
-                ${BRANDS.map(b=>`<option value="${__escA(b)}">${b}</option>`).join('')}
+                ${ALL_BRANDS.map(b=>`<option value="${__escA(b)}">${escHtml(b)}</option>`).join('')}
               </select>
             </div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">ประเภท</label>
@@ -206,7 +209,7 @@ export default async function PriceListPage(container) {
       if (!modelName || !basePrice) { showToast('⚠️ กรุณากรอกชื่อรุ่นและราคา', 'warning'); return }
       const promo = parseFloat(document.getElementById('am-promo')?.value) || 0
       const colorsRaw = document.getElementById('am-colors')?.value.trim()
-      const brand = document.getElementById('am-brand')?.value || BRANDS[0]
+      const brand = document.getElementById('am-brand')?.value || ALL_BRANDS[0]
       try {
         await createDoc('vehicle_models', {
           brand,
