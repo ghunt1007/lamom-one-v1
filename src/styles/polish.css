@@ -609,3 +609,7 @@ html[data-device="mobile"] .wk-js { --wk-dot: 20px; --wk-pad: 4px; }
 .si-cmds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; margin-bottom: 8px; line-height: 1.5; }
 .si-cmds > div { padding: 3px 0; border-bottom: 1px dashed var(--border); min-width: 0; overflow-wrap: anywhere; }
 .si-cmds code { font-weight: 700; color: var(--primary); }
+
+/* (v1.0.2354) ไอคอน + ของหัวหน้าต่าง "สร้าง/เพิ่ม" (utils/modal.js plusTitle) */
+.mt-plus { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; margin-right: .4em; vertical-align: -.25em; border-radius: .45em;
+  background: var(--grad-primary); color: #fff; font-weight: 800; line-height: 1; box-shadow: 0 4px 12px -4px var(--primary-glow); }

@@ -13,7 +13,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { getVisibilityScope, isProgramOwner, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { formatDate, formatCurrency, formatPhone, todayBangkok } from '../../utils/format.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { openModal, confirmDialog, plusTitle } from '../../utils/modal.js'
 import { bookingDataIssues, issueCount, rowLabel, knownPeopleNames } from '../../utils/bookingDataCheck.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
@@ -1387,7 +1387,7 @@ export default async function BookingsPage(container) {
     const m = openModal({ title: `➕ จองใหม่ — ขั้นที่ ${step}/4`, size: 'md', body: stepsHtml() + bodyHtml(), footer: footerHtml() })
 
     function rerender() {
-      m.el.querySelector('.modal-title').textContent = `➕ จองใหม่ — ขั้นที่ ${step}/4`
+      m.el.querySelector('.modal-title').innerHTML = plusTitle(`➕ จองใหม่ — ขั้นที่ ${step}/4`)
       m.el.querySelector('.modal-body').innerHTML = stepsHtml() + bodyHtml()
       m.el.querySelector('.modal-footer').innerHTML = footerHtml()
       bind()
