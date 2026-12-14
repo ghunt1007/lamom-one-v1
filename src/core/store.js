@@ -76,7 +76,25 @@ export function toggleSidebar() {
 let validationToasts = 0
 export const isValidationMessage = (message, type) => type === 'error' && /^\s*❗|กรุณา|กรอก|เลือก|ไม่ถูกต้อง|ต้องระบุ|ต้องมี|ไม่ครบ/.test(String(message || ''))
 export function validationToastCount() { return validationToasts }
+// (v1.0.2403) ข้อความ error ภาษาอังกฤษจากระบบ (Firebase/เน็ต/โค้ด) ที่หน้าต่างๆ ต่อท้าย "บันทึกไม่สำเร็จ: ..." → แปลเป็นไทยที่รู้ว่าต้องทำอะไร
+const ERR_TH = [
+  [/missing or insufficient permissions|permission[-_ ]denied/i, 'ไม่มีสิทธิ์ทำรายการนี้ (ให้แอดมินเพิ่มสิทธิ์)'],
+  [/unauthenticated|id ?token|auth\/(user-token-expired|requires-recent-login|invalid-user-token)/i, 'การเข้าสู่ระบบหมดอายุ — ออกจากระบบแล้วเข้าใหม่'],
+  [/failed to fetch|networkerror|network[-_ ]request[-_ ]failed|load failed|\bunavailable\b|client is offline|err_internet/i, 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'],
+  [/deadline[-_ ]exceeded|timed? ?out/i, 'ใช้เวลานานเกินไป ลองใหม่อีกครั้ง'],
+  [/resource[-_ ]exhausted|quota/i, 'ระบบใช้งานเกินโควตาชั่วคราว ลองใหม่ภายหลัง'],
+  [/is not a function|cannot read propert|is not defined|undefined|null/i, 'ระบบขัดข้อง ลองใหม่อีกครั้ง (ถ้ายังไม่ได้ แจ้งแอดมิน)'],
+]
+export function friendlyError(message) {
+  const m = String(message ?? '')
+  const hit = ERR_TH.find(([re]) => re.test(m))
+  if (!hit) return m
+  const i = m.search(/[:：]\s/)
+  const head = i > 0 && /[ก-๙]/.test(m.slice(0, i)) && !hit[0].test(m.slice(0, i)) ? m.slice(0, i) : ''
+  return head ? `${head}: ${hit[1]}` : hit[1]
+}
 export function showToast(message, type = 'success', duration = 4000) {
+  if (type === 'error' && /[a-z]{3}/i.test(String(message || ''))) { const f = friendlyError(message); if (f !== message) { console.warn('[toast error]', message); message = f } }
   if (isValidationMessage(message, type)) validationToasts++
   const id = Date.now()
   const toast = { id, message, type }
