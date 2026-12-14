@@ -88,7 +88,7 @@ export default async function WelfarePage(container) {
             <div class="page-subtitle">สวัสดิการพนักงาน · ${items.length} รายการ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-welfare-btn">➕ เพิ่มสวัสดิการ</button>
+            <button class="btn btn-primary" id="add-welfare-btn">+ เพิ่มสวัสดิการ</button>
           </div>
         </div>
         </section>

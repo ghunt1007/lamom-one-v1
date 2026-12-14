@@ -52,7 +52,7 @@ export default async function AccessoryShopPage(container) {
             <div class="page-subtitle">ขายอุปกรณ์เสริม — Upsell ตอนส่งมอบรถ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-acc-btn">➕ เพิ่มสินค้า</button>
+            <button class="btn btn-secondary" id="add-acc-btn">+ เพิ่มสินค้า</button>
             <button class="btn btn-primary" id="cart-btn">🛒 ตะกร้า (${cart.length}) ${cartTotal > 0 ? '— ' + formatCurrency(cartTotal) : ''}</button>
           </div>
         </div>

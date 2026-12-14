@@ -676,7 +676,7 @@ export default async function CustomersPage(container) {
             <div>
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
                 <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">📝</span> ไทม์ไลน์การติดต่อ</span>
-                <button class="btn btn-secondary btn-xs" id="add-comm-btn">➕ บันทึกการติดต่อ</button>
+                <button class="btn btn-secondary btn-xs" id="add-comm-btn">+ บันทึกการติดต่อ</button>
               </div>
               <div id="wk-timeline" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto">
                 <div class="skeleton" style="height:48px;border-radius:10px"></div>
@@ -923,7 +923,7 @@ export default async function CustomersPage(container) {
     el.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
         <span class="dash-h c360-h" style="font-weight:600;font-size:0.85rem"><span class="fx-chip fx-chip-sm">📅</span> นัดติดตามที่ค้างอยู่${list.length ? ` (${list.length})` : ''}</span>
-        <button class="btn btn-secondary btn-xs" id="wk-fu-add-btn">➕ นัดติดตาม</button>
+        <button class="btn btn-secondary btn-xs" id="wk-fu-add-btn">+ นัดติดตาม</button>
       </div>
       ${list.length ? `<div style="display:flex;flex-direction:column;gap:6px">${list.map(f => `
         <div style="display:flex;align-items:center;gap:8px;background:var(--surface-2);border-radius:var(--radius-md);padding:8px 10px">
@@ -1607,7 +1607,7 @@ export default async function CustomersPage(container) {
           <button class="btn btn-secondary btn-sm pa-more" id="export-cust-btn">📥 ส่งออก</button>
           <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
           ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="sheet-reconcile-btn" title="ทำให้ลูกค้า/ใบจองตรงกับไฟล์ DATA Booking (Google Sheet) ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
-          <button class="btn btn-primary" id="add-cust-btn" title="ฟอร์มสั้น กรอกแค่ชื่อกับเบอร์ก็บันทึกได้ · ต้องการกรอกครบทุกช่องกด 📝 กรอกแบบละเอียด ในฟอร์ม">➕ เพิ่มลูกค้า</button>
+          <button class="btn btn-primary" id="add-cust-btn" title="ฟอร์มสั้น กรอกแค่ชื่อกับเบอร์ก็บันทึกได้ · ต้องการกรอกครบทุกช่องกด 📝 กรอกแบบละเอียด ในฟอร์ม">+ เพิ่มลูกค้า</button>
         </div>
       </div>
  <!-- การ์ดตัวเลข = ตัวกรองสถานะ (เดิมมีปุ่มกรองชุดเดียวกันซ้ำอีกแถวในกล่องค้นหา) กดใบเดิมซ้ำ = ทั้งหมด -->

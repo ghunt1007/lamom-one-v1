@@ -71,7 +71,7 @@ export default async function MonthlyClosePage(container) {
           <div class="page-actions">
             <button class="btn btn-secondary btn-xs" id="prev-month-btn">◀ เดือนก่อน</button>
             <button class="btn btn-secondary btn-xs" id="curr-month-btn">เดือนนี้</button>
-            ${!isClosed ? `<button class="btn btn-secondary" id="add-item-btn">➕ เพิ่มรายการ</button>` : ''}
+            ${!isClosed ? `<button class="btn btn-secondary" id="add-item-btn">+ เพิ่มรายการ</button>` : ''}
             ${!isClosed && !noItemsLoaded && pendingCount === 0
               ? `<button class="btn btn-primary" id="close-btn">🔒 ปิดงบเดือนนี้</button>`
               : isClosed

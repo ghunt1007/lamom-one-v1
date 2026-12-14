@@ -138,7 +138,7 @@ export default async function CashFlowPage(container) {
           <div class="page-actions">
             <button class="btn btn-secondary" id="cf-export">📥 ส่งออก</button>
             ${canManage ? `<button class="btn btn-secondary" id="edit-balance-btn">✏️ ยอดยกมา</button>` : ''}
-            ${canManage ? `<button class="btn btn-primary" id="new-flow-btn">➕ บันทึกรายการ</button>` : ''}
+            ${canManage ? `<button class="btn btn-primary" id="new-flow-btn">+ บันทึกรายการ</button>` : ''}
           </div>
         </div>
         </section>

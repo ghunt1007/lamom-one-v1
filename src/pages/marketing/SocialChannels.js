@@ -226,7 +226,7 @@ export default async function SocialChannelsPage(container) {
         <button type="button" class="btn btn-ghost btn-sm ch-back" id="ch-back">‹ กลับ</button>
         <div class="ch-th-name"><b>${KIND[i.kind].icon} ${esc(i.name)}</b><small>${esc(i.sub)}</small></div>
         ${i.kind === 'line' ? aiPauseBtn(i.id) : ''}
-        ${i.kind === 'line' && linked.get(i.id) ? `<button type="button" class="btn btn-secondary btn-sm" id="ch-cust">👤 ดูลูกค้า</button>` : `<button type="button" class="btn btn-secondary btn-sm" id="ch-lead">➕ เป็น Lead</button>`}
+        ${i.kind === 'line' && linked.get(i.id) ? `<button type="button" class="btn btn-secondary btn-sm" id="ch-cust">👤 ดูลูกค้า</button>` : `<button type="button" class="btn btn-secondary btn-sm" id="ch-lead">+ เป็น Lead</button>`}
       </div>
       <div class="ch-msgs">${msgs.length ? msgs.map(m => `<div class="ch-msg ${m.mine ? 'mine' : ''}"><div>${esc(m.text)}</div><small>${m.at ? esc(timeAgo(m.at)) : ''}${m.by && m.mine ? ` · ${esc(m.by)}` : ''}</small></div>`).join('') : '<div class="ch-empty">ยังไม่มีข้อความ</div>'}</div>
       <div class="ch-reply">
@@ -481,7 +481,7 @@ export default async function SocialChannelsPage(container) {
     const missing = pages.filter(p => !accounts.some(a => a.platform === 'facebook' && String(a.pageId) === p.id))
     return `
       <div class="ch-row" style="margin-bottom:10px">
-        <button class="btn btn-primary btn-sm" id="acc-add">➕ เพิ่มบัญชี</button>
+        <button class="btn btn-primary btn-sm" id="acc-add">+ เพิ่มบัญชี</button>
         ${accounts.length ? '<button class="btn btn-secondary btn-sm" id="acc-spend">💸 ใส่ค่าโฆษณาเดือนนี้</button>' : ''}
         ${missing.length ? `<button class="btn btn-secondary btn-sm" id="acc-import">⬇️ เพิ่มเพจที่เชื่อมแล้ว ${missing.length} เพจ</button>` : ''}
       </div>

@@ -82,7 +82,7 @@ export default async function SalaryScalePage(container) {
             <div class="page-subtitle">โครงสร้างเงินเดือน — Grade และ Market Comparison</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-staff-btn">➕ เพิ่มพนักงาน</button>
+            <button class="btn btn-secondary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
             <button class="btn btn-primary" id="review-btn">📋 ทบทวนเงินเดือน</button>
           </div>
         </div>

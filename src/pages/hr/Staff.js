@@ -508,7 +508,7 @@ export default async function StaffPage(container) {
             <div id="sf-wh-list" style="display:flex;flex-direction:column;gap:8px">
               ${(existing?.workHistory?.length ? existing.workHistory : [{}]).map(w => workHistoryRow(w)).join('')}
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="sf-wh-add" style="margin-top:8px;align-self:flex-start">➕ เพิ่มประวัติการทำงาน</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="sf-wh-add" style="margin-top:8px;align-self:flex-start">+ เพิ่มประวัติการทำงาน</button>
           </div>
           ${(() => {
             // (v1.0.475) พนักงาน 1 คนมีหัวหน้างานได้มากกว่า 1 คน — เปลี่ยนจาก select เดี่ยวเป็น checkbox
@@ -781,7 +781,7 @@ export default async function StaffPage(container) {
         <div class="page-actions">
           ${canRunMigration ? `<button class="btn btn-secondary btn-sm" id="migrate-salary-btn" title="ย้ายเงินเดือนที่ยังฝังอยู่ใน staff doc เก่าไปเก็บที่ collection แยกต่างหาก">🔧 ย้ายข้อมูลเงินเดือน</button>` : ''}
           <button class="btn btn-secondary btn-sm" id="staff-export">📥 ส่งออก</button>
-          <button class="btn btn-primary" id="add-staff-btn">➕ เพิ่มพนักงาน</button>
+          <button class="btn btn-primary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
         </div>
       </div>
       </section>

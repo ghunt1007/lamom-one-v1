@@ -71,7 +71,7 @@ export default async function DisciplinaryRecordsPage(container) {
             <div class="page-title">⚠️ Disciplinary Records</div>
             <div class="page-subtitle">บันทึกตักเตือน / ใบเตือน · เก็บเป็นหลักฐานตามกฎหมายแรงงาน</div>
           </div>
-          <div class="page-actions"><button class="btn btn-primary" id="add-btn">➕ ออกใบเตือน</button></div>
+          <div class="page-actions"><button class="btn btn-primary" id="add-btn">+ ออกใบเตือน</button></div>
         </div>
         </section>
 

@@ -68,7 +68,7 @@ export default async function ReserveLockPage(container) {
             <div class="page-subtitle">ล็อคสต็อกรอโอน · ป้องกันซ้ำซ้อน · ${stock.length} คัน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-stock-btn">➕ เพิ่มรถเข้าระบบ</button>
+            <button class="btn btn-secondary" id="add-stock-btn">+ เพิ่มรถเข้าระบบ</button>
             <button class="btn btn-secondary" id="release-exp-btn">🔓 ปลดล็อคหมดอายุ</button>
             <button class="btn btn-primary" id="lock-btn">+ ล็อคสต็อก</button>
           </div>

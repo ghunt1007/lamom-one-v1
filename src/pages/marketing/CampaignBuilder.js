@@ -78,7 +78,7 @@ export default async function CampaignBuilderPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="camp-export">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="new-camp-btn">➕ แคมเปญใหม่</button>
+            <button class="btn btn-primary" id="new-camp-btn">+ แคมเปญใหม่</button>
           </div>
         </div>
         </section>

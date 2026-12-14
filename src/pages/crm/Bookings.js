@@ -634,7 +634,7 @@ export default async function BookingsPage(container) {
             <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
             ${dataIssueN ? `<button class="btn btn-warning btn-sm" id="bk-datacheck-btn" title="ใบจองที่ข้อมูลไม่ครบ ทำให้รายงาน/ค่าคอมนับพลาด — ดูว่าต้องแก้คอลัมน์ไหนใน Sheet">🧹 ต้องแก้ใน Sheet ${dataIssueN}</button>` : ''}
             ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="bk-sheet-reconcile-btn" title="นำเข้า + ลบส่วนเกิน + แก้ข้อมูล ให้ตรงกับไฟล์ DATA Booking ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
-            <button class="btn btn-primary" id="bk-wizard-btn" title="จองทีละขั้น 4 ขั้น · อยากกรอกหน้าเดียวกด 📝 ฟอร์มเต็ม">➕ จองใหม่</button>
+            <button class="btn btn-primary" id="bk-wizard-btn" title="จองทีละขั้น 4 ขั้น · อยากกรอกหน้าเดียวกด 📝 ฟอร์มเต็ม">+ จองใหม่</button>
           </div>
         </div>
         </section>

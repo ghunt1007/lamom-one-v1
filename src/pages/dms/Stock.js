@@ -715,7 +715,7 @@ export default async function StockPage(container) {
           <button class="btn btn-ghost btn-sm" id="view-toggle-btn">${viewMode === 'table' ? '🃏 แบบการ์ด' : '📋 แบบตาราง'}</button>
           <button class="btn btn-secondary btn-sm" id="stock-import-btn">📂 นำเข้า Excel</button>
           <button class="btn btn-secondary btn-sm" id="stock-export-btn">📥 ส่งออก</button>
-          <button class="btn btn-primary" id="add-stock-btn">➕ เพิ่มรถ</button>
+          <button class="btn btn-primary" id="add-stock-btn">+ เพิ่มรถ</button>
         </div>
       </div>
       </section>

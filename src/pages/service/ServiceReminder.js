@@ -59,7 +59,7 @@ export default async function ServiceReminderPage(container) {
             <div class="page-subtitle">แจ้งเตือนเช็คระยะ — ดึงลูกค้ากลับเข้าศูนย์</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-reminder-btn">➕ เพิ่มการแจ้งเตือน</button>
+            <button class="btn btn-secondary" id="add-reminder-btn">+ เพิ่มการแจ้งเตือน</button>
 
           </div>
         </div>

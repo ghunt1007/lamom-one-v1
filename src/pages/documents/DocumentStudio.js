@@ -142,7 +142,7 @@ export default async function DocumentStudioPage(container) {
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary btn-sm" id="doc-export-btn">📥 Export รายการ</button>
-          <button class="btn btn-primary" id="doc-new-btn">➕ สร้างเอกสาร</button>
+          <button class="btn btn-primary" id="doc-new-btn">+ สร้างเอกสาร</button>
         </div>
       </div>
       </section>

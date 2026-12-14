@@ -88,7 +88,7 @@ export default async function MarketingDashboard(container) {
           <div class="page-subtitle">Campaigns และ Lead Generation</div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary btn-sm" data-nav="/marketing/campaigns">➕ Campaign ใหม่</button>
+          <button class="btn btn-primary btn-sm" data-nav="/marketing/campaigns">+ Campaign ใหม่</button>
         </div>
       </div>
       </section>

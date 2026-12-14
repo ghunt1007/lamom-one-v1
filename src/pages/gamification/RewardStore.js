@@ -56,7 +56,7 @@ export default async function RewardStorePage(container) {
             <div class="page-subtitle">แลกแต้มสะสมเป็นของรางวัล — สร้างแรงจูงใจทีม</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-reward-btn">➕ เพิ่มของรางวัล</button>
+            <button class="btn btn-primary" id="add-reward-btn">+ เพิ่มของรางวัล</button>
           </div>
         </div>
         </section>

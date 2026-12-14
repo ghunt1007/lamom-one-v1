@@ -45,7 +45,7 @@ export default async function OrgCompaniesPage(container) {
             <div class="page-subtitle">จัดการรายชื่อบริษัทในเครือ — ใช้ผูกกับพนักงานที่หน้า User Management (รองรับ 1 คนทำงานหลายบริษัท)</div>
           </div>
           <div class="page-actions">
-            ${canManage ? `<button class="btn btn-primary" id="new-co-btn">➕ เพิ่มบริษัท</button>` : ''}
+            ${canManage ? `<button class="btn btn-primary" id="new-co-btn">+ เพิ่มบริษัท</button>` : ''}
           </div>
         </div>
         </section>

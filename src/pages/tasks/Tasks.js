@@ -341,7 +341,7 @@ export default async function TasksPage(container) {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="tasks-stat"></div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary" id="add-task-btn">➕ งานใหม่</button>
+          <button class="btn btn-primary" id="add-task-btn">+ งานใหม่</button>
         </div>
       </div>
       </section>

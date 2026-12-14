@@ -102,7 +102,7 @@ export default async function RecallTrackerPage(container) {
             <div class="page-subtitle">ติดตามสถานะ Recall ต่อ VIN · ${VEHICLES.length} คัน · ${RECALLS.length} แคมเปญ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-vehicle-btn">➕ เพิ่มรถเข้า Recall</button>
+            <button class="btn btn-secondary" id="add-vehicle-btn">+ เพิ่มรถเข้า Recall</button>
             <button class="btn btn-secondary" id="notify-pending-btn">📢 แจ้งทั้งหมด (Pending)</button>
             <button class="btn btn-primary" id="report-btn">📊 รายงาน</button>
           </div>

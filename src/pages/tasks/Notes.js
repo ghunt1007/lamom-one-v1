@@ -179,7 +179,7 @@ export default async function NotesPage(container) {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="notes-stat"></div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary" id="add-note-btn">➕ บันทึกใหม่</button>
+          <button class="btn btn-primary" id="add-note-btn">+ บันทึกใหม่</button>
         </div>
       </div>
       </section>

@@ -102,7 +102,7 @@ export default async function CsatPage(container) {
             <div style="display:flex;gap:4px">
               ${MONTHLY_CSAT.map((mo,i)=>`<button class="btn btn-xs ${i===selMonth?'btn-primary':'btn-secondary'} mo-btn" data-i="${i}">${mo.month}</button>`).join('')}
             </div>
-            <button class="btn btn-secondary" id="add-csat-btn" style="margin-left:8px">➕ บันทึกผลสำรวจ</button>
+            <button class="btn btn-secondary" id="add-csat-btn" style="margin-left:8px">+ บันทึกผลสำรวจ</button>
             <button class="btn btn-primary" id="send-survey-btn" style="margin-left:8px">📤 ส่งแบบสำรวจ</button>
           </div>
         </div>

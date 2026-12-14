@@ -177,7 +177,7 @@ export default async function TestDrivePage(container) {
           </div>
           <div class="page-actions">
             ${todayTDs.length > 0 ? `<span class="badge badge-primary">📅 วันนี้ ${todayTDs.length} นัด</span>` : ''}
-            <button class="btn btn-primary" id="new-td-btn">➕ นัดทดลองขับ</button>
+            <button class="btn btn-primary" id="new-td-btn">+ นัดทดลองขับ</button>
           </div>
         </div>
         </section>

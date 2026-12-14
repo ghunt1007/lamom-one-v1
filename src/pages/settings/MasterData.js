@@ -79,10 +79,10 @@ export default async function MasterDataPage(container) {
     if (m.type === 'priced') {
       return `<input id="md-name" placeholder="ชื่อรายการ" class="input" style="flex:2;font-size:0.82rem">
               <input id="md-price" type="number" placeholder="ราคา (บาท)" class="input" style="flex:1;font-size:0.82rem">
-              <button class="btn btn-primary btn-sm" id="md-add">➕ เพิ่ม</button>`
+              <button class="btn btn-primary btn-sm" id="md-add">+ เพิ่ม</button>`
     }
     return `<input id="md-name" placeholder="พิมพ์รายการใหม่..." class="input" style="flex:1;font-size:0.82rem">
-            <button class="btn btn-primary btn-sm" id="md-add">➕ เพิ่ม</button>`
+            <button class="btn btn-primary btn-sm" id="md-add">+ เพิ่ม</button>`
   }
 
   function render() {

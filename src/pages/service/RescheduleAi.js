@@ -51,7 +51,7 @@ export default async function RescheduleAiPage(container) {
             <div class="page-subtitle">AI จัดตารางนัดใหม่อัตโนมัติ · ${cancelled} ยกเลิก · ${waitlist} Waitlist รอสล็อต</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-appt-btn">➕ เพิ่มนัด</button>
+            <button class="btn btn-secondary" id="add-appt-btn">+ เพิ่มนัด</button>
             <button class="btn btn-primary" id="ai-run-btn">⚡ AI จัดใหม่ทั้งหมด</button>
           </div>
         </div>

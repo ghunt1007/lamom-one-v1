@@ -63,7 +63,7 @@ export default async function DealerLicensePage(container) {
             <div class="page-subtitle">ติดตามใบอนุญาตทั้งหมด · แจ้งเตือนล่วงหน้าก่อนหมดอายุ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-btn">➕ เพิ่มใบอนุญาต</button>
+            <button class="btn btn-primary" id="add-btn">+ เพิ่มใบอนุญาต</button>
           </div>
         </div>
         </section>

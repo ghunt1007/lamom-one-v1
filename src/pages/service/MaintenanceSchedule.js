@@ -83,7 +83,7 @@ export default async function MaintenanceSchedulePage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="ms-export">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="ms-add-btn">➕ เพิ่มระยะเช็ค</button>
+            <button class="btn btn-primary" id="ms-add-btn">+ เพิ่มระยะเช็ค</button>
           </div>
         </div>
         </section>
@@ -192,7 +192,7 @@ export default async function MaintenanceSchedulePage(container) {
         <div>
           <label class="input-label">รายการเช็ค/เปลี่ยน — ราคาอะไหล่ + ค่าแรง ต่อรายการ *</label>
           <div id="ms-items-wrap" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
-          <button type="button" class="btn btn-secondary btn-sm" id="ms-add-item" style="margin-top:8px">➕ เพิ่มรายการ</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="ms-add-item" style="margin-top:8px">+ เพิ่มรายการ</button>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:16px;padding:8px 0;border-top:1px solid var(--border);font-size:0.85rem">
           <span>รวมค่าอะไหล่: <strong id="ms-sum-part">฿0</strong></span>

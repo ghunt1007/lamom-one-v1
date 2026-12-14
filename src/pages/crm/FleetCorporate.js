@@ -53,7 +53,7 @@ export default async function FleetCorporatePage(container) {
             <div class="page-subtitle">ดีลองค์กร/หน่วยงาน · บริหารราคาพิเศษ เงื่อนไขพิเศษ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-btn">➕ สร้างดีล Fleet</button>
+            <button class="btn btn-primary" id="add-btn">+ สร้างดีล Fleet</button>
           </div>
         </div>
         </section>

@@ -296,7 +296,7 @@ export default async function PdiPage(container) {
         </div>
         <div class="page-actions">
           <button class="btn btn-secondary btn-sm" id="pdi-stock-btn">📦 ไปสต็อก</button>
-          <button class="btn btn-primary" id="add-pdi-btn">➕ เปิด PDI</button>
+          <button class="btn btn-primary" id="add-pdi-btn">+ เปิด PDI</button>
         </div>
       </div>
       </section>

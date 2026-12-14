@@ -60,7 +60,7 @@ export default async function KeyManagementPage(container) {
             <div class="page-subtitle">ตู้กุญแจ — รู้เสมอว่ากุญแจอยู่ไหน ใครถือ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-key-btn">➕ เพิ่มกุญแจ</button>
+            <button class="btn btn-primary" id="add-key-btn">+ เพิ่มกุญแจ</button>
           </div>
         </div>
         </section>

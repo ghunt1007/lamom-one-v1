@@ -93,7 +93,7 @@ export default async function ServiceAppointmentPage(container) {
             <div class="page-subtitle">การนัดหมายงานซ่อม</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="new-appt-btn">➕ นัดใหม่</button>
+            <button class="btn btn-primary" id="new-appt-btn">+ นัดใหม่</button>
           </div>
         </div>
         </section>

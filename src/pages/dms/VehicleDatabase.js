@@ -330,7 +330,7 @@ export default async function VehicleDatabasePage(container) {
               style="padding:6px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:0.78rem;width:220px">
             <button class="btn btn-primary" id="ai-lookup-btn">🤖 ค้นด้วย AI</button>
             ${canManageCatalog ? '<button class="btn btn-secondary" id="ai-batch-btn">✨ ตรวจทั้งหมดด้วย AI</button>' : ''}
-            <button class="btn btn-secondary" id="add-vehicle-btn">➕ เพิ่มรถ</button>
+            <button class="btn btn-secondary" id="add-vehicle-btn">+ เพิ่มรถ</button>
             <button class="btn btn-secondary" id="data-mgr-btn">💾 ข้อมูล</button>
           </div>
         </div>

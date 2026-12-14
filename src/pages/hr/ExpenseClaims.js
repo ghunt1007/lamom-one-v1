@@ -85,7 +85,7 @@ export default async function ExpenseClaimsPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="ex-export">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="new-claim-btn">➕ ยื่นเบิก</button>
+            <button class="btn btn-primary" id="new-claim-btn">+ ยื่นเบิก</button>
           </div>
         </div>
         </section>

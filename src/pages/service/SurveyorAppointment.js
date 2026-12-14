@@ -49,7 +49,7 @@ export default async function SurveyorAppointmentPage(container) {
             <div class="page-subtitle">นัดช่างประกันตรวจความเสียหาย · ติดตามสถานะเคลม</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-btn">➕ นัดช่างประกัน</button>
+            <button class="btn btn-primary" id="add-btn">+ นัดช่างประกัน</button>
           </div>
         </div>
         </section>

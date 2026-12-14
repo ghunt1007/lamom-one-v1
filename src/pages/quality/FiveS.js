@@ -60,7 +60,7 @@ export default async function FiveSPage(container) {
             <div class="page-subtitle">ตรวจ 5ส — สะสาง สะดวก สะอาด สุขลักษณะ สร้างนิสัย</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-area-btn">➕ เพิ่มพื้นที่ตรวจ</button>
+            <button class="btn btn-primary" id="add-area-btn">+ เพิ่มพื้นที่ตรวจ</button>
           </div>
         </div>
         </section>
