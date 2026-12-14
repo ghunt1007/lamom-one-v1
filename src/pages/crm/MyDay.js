@@ -476,7 +476,7 @@ export default async function MyDayPage(container) {
     const pill = (icon, text) => `<span class="fx-pill">${icon} ${text}</span>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero">
+        <section class="fx-hero md-fx-hero">
         <div class="page-header">
           <div class="fx-hero-text"><div class="fx-kicker"><span class="page-title">☀️ งานของฉันวันนี้</span><span class="fx-date">${formatDate(today)}</span></div>
             <h1 class="fx-hero-greet">${hello}</h1>
