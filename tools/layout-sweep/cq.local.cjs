@@ -2,7 +2,7 @@ const { chromium } = require('playwright')
 ;(async () => {
   const b = await chromium.launch()
   const ctx = await b.newContext({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true })
-  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-13-mobile') } catch {} })
+  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-15-phone') } catch {} })
   const p = await ctx.newPage()
   p.on('pageerror', e => console.log('ERR', e.message))
   await p.goto('http://localhost:5198/', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(4000)
