@@ -440,7 +440,7 @@ export default async function TestDrivePage(container) {
     }
     el.querySelector('#nfs').addEventListener('click', async (e) => {
       const name = el.querySelector('#nf-name').value.trim()
-      if (!name) return
+      if (!name) { showToast('ใส่ชื่อลูกค้าก่อน', 'warning'); el.querySelector('#nf-name').focus(); return } // (v1.0.2384) เดิมกดแล้วเงียบ ไม่รู้ว่าทำไมไม่บันทึก
       const date = el.querySelector('#nf-date').value
       const time = el.querySelector('#nf-time').value
       // (v1.0.523) รวมเข้า collection เดียวกับ TestDriveScheduler.js แล้ว — เพิ่มเช็คจองซ้อนเหมือนกัน

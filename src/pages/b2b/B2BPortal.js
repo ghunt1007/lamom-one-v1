@@ -301,7 +301,7 @@ export default async function B2BPortalPage(container) {
     el.querySelector('#pfc').addEventListener('click', close)
     el.querySelector('#pfs').addEventListener('click', async () => {
       const name = el.querySelector('#pf-name').value.trim()
-      if (!name) return
+      if (!name) { showToast('ใส่ชื่อก่อน', 'warning'); el.querySelector('#pf-name').focus(); return }
       const btn = el.querySelector('#pfs'); btn.disabled = true
       try {
         await createDoc('b2b_corporate_partners', {
