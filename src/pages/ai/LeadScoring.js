@@ -97,7 +97,7 @@ export default async function LeadScoringPage(container) {
             return `<div class="card" style="padding:13px 14px;--tone:var(--${t.color})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div style="display:flex;gap:10px;align-items:center">
-                  <div style="width:46px;height:46px;border-radius:50%;background:var(--${t.color})22;border:2px solid var(--${t.color});display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.95rem;color:var(--${t.color})">${ai?.score ?? l.score}</div>
+                  <div style="width:46px;height:46px;border-radius:50%;background:var(--${t.color})22;border:2px solid var(--${t.color});display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.95rem;color:var(--${t.color === 'secondary' ? 'text-2' : t.color})">${ai?.score ?? l.score}</div>
                   <div>
                     <div style="font-weight:700;font-size:0.88rem">${i===0?'👑 ':''}${escHtml(name)} <span style="font-size:0.74rem;color:var(--text-muted)">${l.phone ? callLink(l.phone, name) : '📞 -'}</span></div>
                     <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(l.interestedModel || 'ยังไม่ระบุรุ่น')} · เพิ่มเมื่อ ${timeAgo(l.createdAt)}</div>
@@ -110,7 +110,7 @@ export default async function LeadScoringPage(container) {
               </div>
               ${ai ? `<div style="font-size:0.74rem;color:var(--text-2);background:var(--primary-dim);padding:8px 10px;border-radius:8px;margin-bottom:8px">🤖 ${escHtml(ai.reason || '')}${ai.nextAction ? ' — ' + escHtml(ai.nextAction) : ''}</div>` : ''}
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <div style="font-size:0.73rem;color:var(--${t.color})">แนะนำ: <strong>${escHtml(ai?.nextAction || t.action)}</strong></div>
+                <div style="font-size:0.73rem;color:var(--${t.color === 'secondary' ? 'text-2' : t.color})">แนะนำ: <strong>${escHtml(ai?.nextAction || t.action)}</strong></div>
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-secondary ai-analyze-btn" data-id="${l.id}">🤖 วิเคราะห์เจาะลึก</button>
                   <button class="btn btn-xs btn-primary action-btn" data-id="${l.id}">📞 ดำเนินการ</button>

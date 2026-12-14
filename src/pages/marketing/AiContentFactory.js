@@ -35,7 +35,7 @@ function templateBtn(t, sel) {
 function platformChip(p, sel) {
   const colors = { Facebook:'#1877f2', Instagram:'#e1306c', LINE:'#00b900', TikTok:'#333' }
   const c = colors[p] || 'var(--primary)'
-  return '<span class="plat-chip" data-p="' + p + '" style="cursor:pointer;display:inline-flex;align-items:center;padding:4px 12px;border-radius:8px;font-size:0.72rem;font-weight:600;margin:3px;background:' + (sel ? c : 'var(--surface-2)') + ';color:' + (sel ? '#fff' : 'var(--text-muted)') + ';border:1px solid ' + (sel ? c : 'var(--border)') + '">' + p + '</span>'
+  return '<span class="plat-chip" data-p="' + p + '" style="cursor:pointer;display:inline-flex;align-items:center;padding:4px 12px;border-radius:8px;font-size:0.72rem;font-weight:600;margin:3px;background:' + (sel ? 'color-mix(in srgb, ' + c + ' 80%, #000)' : 'var(--surface-2)') + ';color:' + (sel ? '#fff' : 'var(--text-muted)') + ';border:1px solid ' + (sel ? c : 'var(--border)') + '">' + p + '</span>'
 }
 
 export default async function AiContentFactoryPage(container) {

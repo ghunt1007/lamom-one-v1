@@ -633,3 +633,11 @@ html:not([data-mode="light"]) :is(.tab-btn.active, .view-tab.active) { backgroun
 
 /* (v1.0.2392) การ์ดนอกจอไม่ต้องจัดหน้า/วาดจนกว่าจะเลื่อนมาถึง — ลูกค้า 400 คน บอร์ดเคยค้าง ~1 วินาที */
 .pipeline-card { content-visibility: auto; contain-intrinsic-size: auto 120px; }
+
+/* (v1.0.2393) โหมดมืด: ป้ายเล็กตัวหนังสือขาวบนพื้นสีสด (เขียนสีในหน้าเอง) ทับเงาดำบางๆ ให้ตัวหนังสืออ่านชัดขึ้น
+   ไม่แตะพื้นแบบไล่สี/รูป และไม่แตะรูปโปรไฟล์ (.avatar) */
+html:not([data-mode="light"]) :is(span, small, b, div, label)[style*="color:#fff"]:is([style*="background:var(--"], [style*="background:color-mix"], [style*="background:#"]):not([style*="gradient"]):not([style*="url("]):not(.avatar):not([class*="avatar"]),
+html:not([data-mode="light"]) :is(span, small, b, div, label)[style*="color:white"]:is([style*="background:var(--"], [style*="background:color-mix"], [style*="background:#"]):not([style*="gradient"]):not([style*="url("]):not(.avatar):not([class*="avatar"]) {
+  background-image: linear-gradient(rgba(0, 0, 0, .26), rgba(0, 0, 0, .26)) !important;
+}
+html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-btn.on, .sb-seg button.on, .dash-seg button.on) { background-image: linear-gradient(rgba(0, 0, 0, .26), rgba(0, 0, 0, .26)) !important; }
