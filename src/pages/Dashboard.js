@@ -1358,6 +1358,7 @@ export default async function DashboardPage(container) {
     // ── Intelligence Center: สแกนเรื่องค้าง/ด่วนจากข้อมูลจริง (กดแล้วพาไปหน้านั้น) ──
     // (v1.0.1933) งานขายค้าง (ใบเสนอที่ต้องตาม · ทดลองขับแล้วยังไม่มีใบเสนอ · ส่วนลดอนุมัติแล้วยังไม่ออกใบ) — โหลดแยก ไม่ให้หน้าแรกช้า
     let dashSalesAlerts = []
+    let yearAlerts = []
     ;(async () => {
       try {
         const [{ crmSalesAlerts }, { getVisibilityScope, scopeIncludesRecord }] = await Promise.all([import('../utils/crmSalesAlerts.js'), import('../core/hierarchy.js')])
@@ -1379,6 +1380,19 @@ export default async function DashboardPage(container) {
         if (dashSalesAlerts.length) renderAlerts()
       } catch { dashSalesAlerts = [] }
     })()
+    // (v1.0.2417) ขึ้นปีใหม่: ธ.ค. → เตือนตั้งเป้าปีหน้า · ม.ค.–ก.พ. → เตือนถ้าปีนี้ยังไม่ได้ตั้ง (เฉพาะหัวหน้า/เจ้าของ)
+    ;(async () => {
+      try {
+        if (!isManagerRole()) return
+        const { yearToPlan, hasPlan } = await import('../utils/yearPlan.js')
+        const y = yearToPlan(todayBangkok())
+        if (!y) return
+        const docs = await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 1)
+        if (hasPlan(docs[0])) return
+        yearAlerts = [{ icon: '🎯', sev: 'warning', nav: '/finance/sales-budget?y=' + y, text: `ยังไม่ได้ตั้งเป้าปี ${y + 543} — กดร่างจากยอดจริงปีก่อนได้ในคลิกเดียว`, age: null }]
+        renderAlerts()
+      } catch {}
+    })()
     function renderAlerts() {
       const el = document.getElementById('alerts-body')
       if (!el) return
@@ -1387,7 +1401,7 @@ export default async function DashboardPage(container) {
       // ได้ Invalid Date เงียบๆ (NaN) เทียบกับตัวเลขได้ false เสมอ ทำให้แจ้งเตือนงานค้าง/Lead ค้าง/รถค้างสต็อก
       // ไม่เคยขึ้นเลยแม้จะค้างจริง ใช้ toDate() แทนเพื่อรองรับทั้ง Timestamp/string/Date ให้ถูกต้อง
       const daysSince = d => { const dt = toDate(d); return dt ? Math.floor((now - dt.getTime()) / 86400000) : -Infinity }
-      const alerts = []
+      const alerts = [...yearAlerts] // เป้าปีใหม่ขึ้นบนสุด
 
       // ใบจองค้างสถานะเกิน 14 วัน (ยังไม่ส่งมอบ/ไม่ถอน)
       // ใบที่ตัดตัวเลขแล้ว/ยกเลิก ไม่ใช่งานค้าง (เดิมนับรวม)
@@ -1428,7 +1442,7 @@ export default async function DashboardPage(container) {
       alerts.push(...dashSalesAlerts)
       const badge = document.getElementById('alert-count')
       if (badge) {
-        const total = stuck.length + openJobs7.length + (staleLeads.length ? 1 : 0) + (agingStock.length ? 1 : 0) + dashSalesAlerts.length
+        const total = stuck.length + openJobs7.length + (staleLeads.length ? 1 : 0) + (agingStock.length ? 1 : 0) + yearAlerts.length + dashSalesAlerts.length
         badge.textContent = total + ' เรื่อง'
         badge.style.display = total ? '' : 'none'
       }

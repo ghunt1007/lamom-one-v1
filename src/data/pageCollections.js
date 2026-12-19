@@ -8,6 +8,7 @@ export const PAGE_COLLECTIONS = {
   "pdi",
   "price_negotiations",
   "quotations",
+  "sales_budgets",
   "staff",
   "tasks",
   "team_targets",
