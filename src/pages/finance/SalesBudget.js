@@ -6,13 +6,15 @@
  *   · ช่อง "คัน" ที่หน้าคาดการณ์ส่งมอบ/ตัวชี้วัดใช้ (เดิมไม่มีที่กรอก) · ปุ่มเดียว: ใช้เป้าปีก่อน / ตั้งจากยอดจริงปีก่อน +%
  * เก็บใน Firestore 'sales_budgets' 1 เอกสารต่อปี { year, targets[12], units[12], focBudget[12] }
  */
-import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { getSalesData, listDocs, createDoc, updateDocData, readDoc, setDocData } from '../../core/db.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
-import { actualByMonthOf, copyPlan, planFromActual, hasPlan, sum12 } from '../../utils/yearPlan.js'
+import { actualByMonthOf, copyPlan, planFromActual, hasPlan, sum12, splitMonthly } from '../../utils/yearPlan.js'
+import { SALES_TARGETS_COLLECTION } from '../../utils/salesTargets.js'
+import { confirmDialog } from '../../utils/modal.js'
 
 const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const zeros = () => Array(12).fill(0)
@@ -149,6 +151,24 @@ export default async function SalesBudgetPage(container) {
     <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">ใช้จริง = ช่อง "งบที่ใช้" ในใบจองที่ส่งมอบแล้ว</div>`
   }
 
+  // (v1.0.2444) แบ่งเป้าคันรายเดือนของปีนี้/ปีหน้าให้เซลส์ตามสัดส่วนส่งมอบ 12 เดือนล่าสุด → sales_targets/{YYYY-MM}
+  function splitPlan() {
+    const t = todayBangkok(), y = Number(t.slice(0, 4))
+    if (year < y || !sum12(plan.units)) return null
+    const from = year === y ? Number(t.slice(5, 7)) - 1 : 0
+    const since = `${y - 1}-${t.slice(5, 10)}`
+    const shares = {}
+    for (const r of rows) {
+      if (!r?.delivered || !r.salesName || String(r.date || '') < since) continue
+      shares[r.salesName] = (shares[r.salesName] || 0) + 1
+    }
+    if (!Object.keys(shares).length) return null
+    const months = []
+    for (let i = from; i < 12; i++) months.push({ ym: `${year}-${String(i + 1).padStart(2, '0')}`, split: splitMonthly(plan.units[i], shares) })
+    const perYear = Object.fromEntries(Object.keys(shares).map(n => [n, months.reduce((a, m) => a + (m.split[n] || 0), 0)]))
+    return { months, perYear, shares }
+  }
+
   function personTab() {
     const per = {}
     for (const r of rows) {
@@ -164,7 +184,17 @@ export default async function SalesBudgetPage(container) {
       <thead><tr><th>เซลส์</th><th class="text-right">ส่งมอบ</th><th class="text-right">ยอดเงิน</th><th class="text-right">สัดส่วน</th></tr></thead>
       <tbody>${list.map(([n, v]) => `<tr><td><strong>${esc(n)}</strong></td><td class="text-right">${v.units} คัน</td><td class="text-right">${formatCurrency(v.revenue)}</td><td class="text-right">${Math.round(v.units / tot * 100)}%</td></tr>`).join('')}</tbody>
     </table></div>
-    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">เป้ารายคนตั้งเป็นรายเดือนที่หน้า <a href="/crm/sales-income" data-link>รายได้รายเซลส์</a></div>`
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">เป้ารายคนตั้งเป็นรายเดือนที่หน้า <a href="/crm/sales-income" data-link>รายได้รายเซลส์</a></div>` + splitCard()
+  }
+  function splitCard() {
+    const sp = splitPlan()
+    if (!sp) return ''
+    return `<div class="card" style="padding:14px;margin-top:12px">
+      <div style="font-weight:700;margin-bottom:4px">📋 แบ่งเป้าปี ${be(year)} ให้เซลส์รายเดือนในคลิกเดียว</div>
+      <div style="font-size:0.8rem;color:var(--text-2);margin-bottom:8px">ตามสัดส่วนส่งมอบ 12 เดือนล่าสุด · ${esc(sp.months[0].ym.slice(5))}–12/${be(year)} · เดือนที่ตั้งเป้ารายคนไว้แล้วจะไม่ทับ</div>
+      ${Object.entries(sp.perYear).sort((a, b) => b[1] - a[1]).map(([n, u]) => `<div style="display:flex;justify-content:space-between;font-size:0.84rem;padding:4px 0;border-bottom:1px solid var(--border-subtle)"><span>${esc(n)}</span><b>${u} คัน</b></div>`).join('')}
+      <button class="btn btn-primary" id="sb-split" style="margin-top:10px">📋 ตั้งเป้ารายเดือนให้ทุกคน</button>
+    </div>`
   }
 
   function render() {
@@ -215,6 +245,23 @@ export default async function SalesBudgetPage(container) {
       if (editMode) readInputs()
       year = Number(b.dataset.y); loadPlan()
     }))
+    $('#sb-split')?.addEventListener('click', async e => {
+      const sp = splitPlan(); if (!sp) return
+      if (!(await confirmDialog({ title: '📋 ตั้งเป้ารายคน', message: `ตั้งเป้ารายคน ${sp.months.length} เดือน (${Object.keys(sp.perYear).length} คน)? เดือนที่ตั้งไว้แล้วจะไม่ถูกแก้`, confirmText: '✅ ตั้งเป้า' }).catch(() => false))) return
+      e.target.disabled = true
+      let done = 0, skipped = 0
+      for (const m of sp.months) {
+        try {
+          const cur = await readDoc(SALES_TARGETS_COLLECTION, m.ym).catch(() => null)
+          if (cur?.targets && Object.values(cur.targets).some(v => Number(v) > 0)) { skipped++; continue }
+          await setDocData(SALES_TARGETS_COLLECTION, m.ym, { month: m.ym, targets: Object.fromEntries(Object.entries(m.split).filter(([, v]) => v > 0)) })
+          done++
+        } catch {}
+      }
+      if (!done && !skipped) showToast('❗ บันทึกเป้ารายคนไม่สำเร็จ ลองใหม่อีกครั้ง', 'error')
+      else showToast(`✅ ตั้งเป้ารายคนแล้ว ${done} เดือน${skipped ? ` · ข้าม ${skipped} เดือนที่ตั้งไว้แล้ว` : ''}`, 'success')
+      e.target.disabled = false
+    })
     container.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { if (editMode) readInputs(); tab = b.dataset.t; render() }))
     $('#sb-uplift')?.addEventListener('change', e => { uplift = Math.max(-50, Math.min(200, n0(e.target.value))); render() })
     $('#sb-copy')?.addEventListener('click', () => startDraft(copyPlan(prevDoc, uplift), `ร่างจากเป้าปี ${be(year - 1)} +${uplift}%`))
