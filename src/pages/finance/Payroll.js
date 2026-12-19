@@ -1,3 +1,4 @@
+import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
 import { listDocs, createDoc, updateDocData, seedDemoData, getCommissionData } from '../../core/db.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -86,7 +87,7 @@ export default async function PayrollPage(container) {
         baseList = scopedStaffDocs.map(s => {
           const name = ((s.firstName || '') + ' ' + (s.lastName || '')).trim()
           const base = salaryMap[s.id] != null ? salaryMap[s.id] : (s.salary || 0)
-          const ssf = Math.min(Math.round(base * 0.05), 750)
+          const ssf = ssoEmployee(base, month.slice(0, 4)) // (v1.0.2447) เพดานตามปี — 2569+ สูงสุด 875 (เดิมตายตัว 750)
           const commission = commBySales[name] || 0
           return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, ssf, status: 'pending', commission }
         })
@@ -119,6 +120,12 @@ export default async function PayrollPage(container) {
       else payrollDocIds[s.id] = await createDoc('payroll_records', data)
       return true
     } catch { return false }
+  }
+
+  // (v1.0.2447) รายการที่ยังไม่จ่าย และประกันสังคมยังเป็นค่าตามเพดานเก่า (≤750) ทั้งที่อัตราปีนี้ต่างไป
+  function ssoStale() {
+    const y = selectedMonth.slice(0, 4)
+    return staffList.filter(s => s.status !== 'paid' && Number(s.ssf) === Math.min(Math.round((Number(s.base) || 0) * 0.05), 750) && Number(s.ssf) !== ssoEmployee(s.base, y) && (Number(s.base) || 0) > 15000)
   }
 
   function getFiltered() {
@@ -167,6 +174,9 @@ export default async function PayrollPage(container) {
         </div>
         </section>
 
+        ${ssoStale().length ? `<div class="card" id="pay-sso-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
+          <span style="flex:1;min-width:200px;font-size:0.85rem">⚠️ ประกันสังคม ${ssoStale().length} คนยังคิดเพดานเก่า (สูงสุด 750) · ปี ${+y + 543} เพดานใหม่สูงสุด ${ssoMax(y).toLocaleString('en-US')} บาท/เดือน</span>
+          <button class="btn btn-sm btn-primary" id="pay-sso-fix">ปรับเป็นอัตราใหม่</button></div>` : ''}
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('👥 พนักงาน', `${filtered.length} คน`, 'primary')}
@@ -288,6 +298,13 @@ export default async function PayrollPage(container) {
     })
 
     document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
+    document.getElementById('pay-sso-fix')?.addEventListener('click', async e => {
+      const rows = ssoStale(); e.currentTarget.disabled = true
+      let ok = 0
+      for (const s of rows) { s.ssf = ssoEmployee(s.base, selectedMonth.slice(0, 4)); if (await savePayrollRecord(s)) ok++ }
+      showToast(ok === rows.length ? `✅ ปรับประกันสังคม ${ok} คนแล้ว` : `ปรับได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
+      renderPage()
+    })
 
     document.getElementById('pay-export')?.addEventListener('click', () => {
       exportToExcel(filtered.map(s => ({
@@ -393,7 +410,7 @@ export default async function PayrollPage(container) {
             <div class="input-group"><label class="input-label">เบี้ยเลี้ยง</label><input class="input" id="pf-allow" type="number" value="${__escA(s.allowance)}"></div>
             <div class="input-group"><label class="input-label">หักภาษี</label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
           </div>
-          <div class="input-group"><label class="input-label">ประกันสังคม (5%)</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
+          <div class="input-group"><label class="input-label">ประกันสังคม (5% · สูงสุด ${ssoMax((s.month || selectedMonth || '').slice(0, 4)).toLocaleString('en-US')})</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
           <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md)">
             <div style="display:flex;justify-content:space-between">
               <span>สุทธิ (ประมาณ)</span>
@@ -406,6 +423,7 @@ export default async function PayrollPage(container) {
     })
 
     // Live preview
+    let ssfTouched = false
     const inputs = ['pf-base','pf-ot','pf-allow','pf-ded','pf-ssf']
     inputs.forEach(id => {
       el.querySelector('#'+id)?.addEventListener('input', () => {
@@ -413,6 +431,9 @@ export default async function PayrollPage(container) {
         const o = +el.querySelector('#pf-ot').value || 0
         const a = +el.querySelector('#pf-allow').value || 0
         const d = +el.querySelector('#pf-ded').value || 0
+        // (v1.0.2447) แก้เงินเดือนฐาน → คำนวณประกันสังคมใหม่ให้ (ถ้ายังไม่ได้พิมพ์ช่องประกันสังคมเอง)
+        if (id === 'pf-base' && !ssfTouched) el.querySelector('#pf-ssf').value = ssoEmployee(b, (s.month || selectedMonth || '').slice(0, 4))
+        if (id === 'pf-ssf') ssfTouched = true
         const f = +el.querySelector('#pf-ssf').value || 0
         const n = el.querySelector('#pf-net-preview')
         if (n) n.textContent = formatCurrency(b + o + a - d - f)
