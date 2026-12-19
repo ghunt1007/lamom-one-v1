@@ -2959,7 +2959,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     '─────────────────────',
     '',
     // (v1.0.2419) วันหยุดพรุ่งนี้–3 วันข้างหน้า → เตือนเคลียร์งานธนาคารก่อน
-    ...(() => { try { const h = holidayHeadsUp(data.holidays, today); return h.length ? [...h, ''] : [] } catch { return [] } })(),
+    ...(() => { try { const h = holidayHeadsUp(data.holidays, today, { bookings: data.bookings }); return h.length ? [...h, ''] : [] } catch { return [] } })(),
     '👥 LEADS',
     `  • Lead ใหม่วันนี้: ${newLeadsToday} ราย`,
     srcLine ? `    มาจาก: ${srcLine}` : null,
@@ -3477,7 +3477,7 @@ export function buildMorningReminder(data, opts) {
   const swing = swingMorningLines(data.bookings, today)
   const prep = deliveryPrepMorningLines(data.bookings, today)
   let holLines = []
-  try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true }) } catch {}
+  try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings }) } catch {}
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
