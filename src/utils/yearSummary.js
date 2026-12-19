@@ -1,0 +1,60 @@
+// (v1.0.2428) 🎆 สรุปทั้งปี — ตัวเลขทั้งปีจากใบจองจริง (สูตรเดียวกับหน้าภาพรวม/LAMI: dashStats)
+// ปีที่ยังไม่จบ = ถึงวันนี้ และเทียบช่วงเดียวกันของปีก่อน · ฟังก์ชันล้วน ทดสอบได้
+import { rangeStats, salesBoard, statRows } from './dashStats.js'
+import { modelBoard } from './monthBrief.js'
+
+export const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const ymOf = (y, i) => `${y}-${String(i + 1).padStart(2, '0')}`
+const colorOf = b => String(b.color || '').trim() || 'ไม่ระบุสี'
+
+function addStats(a, b) {
+  return { booked: a.booked + b.booked, active: a.active + b.active, withdrawn: a.withdrawn + b.withdrawn, delivered: a.delivered + b.delivered, value: a.value + b.value, margin: a.margin + b.margin }
+}
+
+// ปีที่ควรเปิดก่อน: ม.ค. = ปีที่แล้ว (เพิ่งจบ) · นอกนั้น = ปีนี้
+export function yearSummaryDefault(today) {
+  const y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7))
+  return m === 1 ? y - 1 : y
+}
+
+export function yearSummary(bookings = [], year, today) {
+  const rows = (bookings || []).filter(b => b && !b.deleted)
+  const nowY = Number(String(today).slice(0, 4)), nowM = Number(String(today).slice(5, 7)) - 1, nowD = Number(String(today).slice(8, 10))
+  const partial = year === nowY
+  const span = year < nowY ? 12 : year === nowY ? nowM + 1 : 0
+  const months = Array.from({ length: span }, (_, i) => ymOf(year, i))
+  const cur = rangeStats(rows, months)
+  // ปีก่อน: ทั้งปี หรือช่วงเดียวกัน (เดือนเต็มก่อนหน้า + เดือนนี้ถึงวันเดียวกัน)
+  const pm = Array.from({ length: span }, (_, i) => ymOf(year - 1, i))
+  const prev = partial
+    ? addStats(rangeStats(rows, pm.slice(0, -1)), rangeStats(rows, pm.slice(-1), nowD))
+    : rangeStats(rows, pm)
+  const perMonth = Array.from({ length: 12 }, (_, i) => i < span ? { i, ...rangeStats(rows, [ymOf(year, i)]) } : { i, future: true, booked: 0, delivered: 0, withdrawn: 0, value: 0 })
+  const best = perMonth.filter(r => !r.future && (r.delivered || r.booked)).sort((a, b) => b.delivered - a.delivered || b.booked - a.booked)[0] || null
+  const deliveredValue = statRows(rows, months, 'delivered').reduce((s, b) => s + (Number(b.price) || 0), 0)
+  const board = salesBoard(rows, months).filter(r => r.delivered || r.booked)
+  return {
+    year, partial, span,
+    ...cur, deliveredValue,
+    prev, hasPrev: !!(prev.booked || prev.delivered),
+    perMonth, best,
+    board,
+    models: modelBoard(rows, months),
+    colors: modelBoard(rows, months, undefined, colorOf),
+  }
+}
+
+const pct = (a, b) => b ? `${a >= b ? '+' : ''}${Math.round((a - b) / b * 100)}%` : ''
+
+// ข้อความสั้นไว้คัดลอกส่งกลุ่ม LINE ทีม
+export function yearSummaryText(s, { shop = '' } = {}) {
+  const be = s.year + 543
+  const L = [`🎆 สรุปปี ${be}${s.partial ? ' (ถึงวันนี้)' : ''}${shop ? ` — ${shop}` : ''}`,
+    `🚗 ส่งมอบ ${s.delivered} คัน${s.hasPrev && s.prev.delivered ? ` (${pct(s.delivered, s.prev.delivered)} จากปี ${be - 1})` : ''}`,
+    `📝 จองใหม่ ${s.booked} ใบ${s.withdrawn ? ` · ถอน ${s.withdrawn}` : ''}`]
+  if (s.best) L.push(`🏅 เดือนที่ขายดีสุด: ${TH_M[s.best.i]} — ส่งมอบ ${s.best.delivered} คัน`)
+  if (s.board.length) L.push('🏆 เซลส์', ...s.board.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`))
+  if (s.models.length) L.push('🚘 รุ่นขายดี', ...s.models.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} — จอง ${r.booked} · ส่งมอบ ${r.delivered}`))
+  L.push(s.partial ? '💪 สู้ต่อจนจบปีครับ' : `🙏 ขอบคุณทีมทุกคนครับ — ปี ${be + 1} ไปด้วยกันต่อ`)
+  return L.join('\n')
+}

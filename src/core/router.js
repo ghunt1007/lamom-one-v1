@@ -135,6 +135,7 @@ const routes = {
   '/analytics/forecast':  () => import('../pages/analytics/SalesForecast.js'),
   '/analytics/delivery-forecast': () => import('../pages/analytics/DeliveryForecast.js'),
   '/analytics/seller-deliveries': () => import('../pages/analytics/SellerDeliveries.js'),
+  '/analytics/year-summary': () => import('../pages/analytics/YearSummary.js'),
   // Finance extras
   '/finance/tax':         () => import('../pages/finance/TaxReport.js'),
   '/finance/withholding-tax': () => import('../pages/finance/WithholdingTax.js'),

@@ -471,6 +471,9 @@ export const PAGE_COLLECTIONS = {
  "/analytics/seller-deliveries": [
   "bookings"
  ],
+ "/analytics/year-summary": [
+  "bookings"
+ ],
  "/finance/tax": [
   "invoices",
   "purchase_orders",
