@@ -39,3 +39,15 @@ describe('yearEndPushLine', () => {
     expect(yearEndPushLine([], [], '2026-12-20')).toBe(null)
   })
 })
+
+import { sellerYearLine } from './yearReview.js'
+describe('sellerYearLine', () => {
+  const dl = (d, n) => ({ bookingDate: d, status: 'ส่งมอบแล้ว', cutDate: d, actualDeliveryDate: d, salesName: n })
+  const rows = [dl('2026-03-01', 'วิภา'), dl('2026-05-01', 'วิภา'), dl('2026-06-01', 'กมล'), { bookingDate: '2026-07-01', salesName: 'อนันต์' }]
+  it('1 Jan only, with rank', () => {
+    expect(sellerYearLine(rows, 'กมล', '2027-01-02')).toBe(null)
+    expect(sellerYearLine(rows, 'กมล', '2027-01-01')).toBe('🎆 ปี 2569 คุณส่งมอบ 1 คัน · จอง 1 ใบ (ส่งมอบอันดับ 2 ของทีม) — ขอบคุณที่ช่วยกันมาทั้งปีครับ ปีนี้ลุยต่อ 💪')
+    expect(sellerYearLine(rows, 'อนันต์', '2027-01-01')).toBe('🎆 ปี 2569 คุณส่งมอบ 0 คัน · จอง 1 ใบ — ขอบคุณที่ช่วยกันมาทั้งปีครับ ปีนี้ลุยต่อ 💪')
+    expect(sellerYearLine(rows, 'ใครไม่รู้', '2027-01-01')).toBe(null)
+  })
+})
