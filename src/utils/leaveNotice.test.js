@@ -122,3 +122,26 @@ describe('onLeaveToday (v1.0.1830)', () => {
     expect(r).toEqual([{ staff: 'เอ', label: 'ลาป่วย', pending: false }, { staff: 'บี', label: 'ลาพักร้อน', pending: true }])
   })
 })
+
+import { leaveDaysInYear as ldy, myLeaveText as mlt } from './leaveNotice.js'
+describe('v1.0.2446 leave days split by year', () => {
+  it('same-year leave = its days; other year = 0', () => {
+    expect(ldy({ from: '2026-12-10', to: '2026-12-11', days: 2 }, 2026)).toBe(2)
+    expect(ldy({ from: '2026-12-10', to: '2026-12-11', days: 2 }, 2027)).toBe(0)
+  })
+  it('a leave over New Year splits days between the years and sums to the days filed', () => {
+    const l = { from: '2026-12-30', to: '2027-01-02', days: 4 }
+    expect([ldy(l, 2026), ldy(l, 2027)]).toEqual([2, 2])
+    const w = { from: '2026-12-30', to: '2027-01-02', days: 3 } // หักวันหยุด 1 วัน
+    expect(ldy(w, 2026) + ldy(w, 2027)).toBe(3)
+  })
+  it('bad dates → 0, missing to = one day', () => {
+    expect(ldy({ from: '' }, 2026)).toBe(0)
+    expect(ldy({ from: '2027-01-05', days: 1 }, 2027)).toBe(1)
+  })
+  it('"ใบลาของฉัน" in January counts the New Year part of a leave filed in December', () => {
+    const t = mlt([{ staff: 'วิภา', type: 'annual', status: 'approved', from: '2026-12-31', to: '2027-01-02', days: 3 }], ['วิภา'], '2027-01-05')
+    expect(t).toContain('ปี 2027')
+    expect(t).toContain('ลาพักร้อน: ใช้ 2/10')
+  })
+})

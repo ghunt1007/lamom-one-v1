@@ -11,6 +11,8 @@ globalThis.__FIX = {
   bookings, customers, vehicles,
   sales_targets: [{ id: '2026-12', month: '2026-12', targets: { 'วิภา': 4, 'กมล': 3, 'สมชาย ใจดีมากมาย': 2 } }],
   stock_audits: [{ id: 'sa1', date: '2026-11-30', total: 15, found: 14, moved: 2, missing: [{ vin: 'VIN3', model: 'BYD Seal' }], rows: [{ vin: 'VIN3', model: 'BYD Seal', systemLoc: 'โชว์รูม', foundLoc: 'ไม่พบ!' }], by: 'ทดสอบ' }],
+  staff: [{ id: 's1', firstName: 'วิภา', lastName: 'ทดสอบ' }, { id: 's2', firstName: 'กมล', lastName: 'ทดสอบยาวมากชื่อ' }, { id: 's3', firstName: 'อนันต์', lastName: '' }],
+  leave_requests: [{ id: 'lv1', staff: 'วิภา ทดสอบ', type: 'annual', status: 'approved', from: '2026-12-30', to: '2027-01-02', days: 4, reason: 'เที่ยว' }, { id: 'lv2', staff: 'กมล ทดสอบยาวมากชื่อ', type: 'sick', status: 'approved', from: '2026-11-10', to: '2026-11-11', days: 2, reason: 'ไม่สบาย' }, { id: 'lv3', staff: 'วิภา ทดสอบ', type: 'personal', status: 'pending', from: d(3), to: d(3), days: 1, reason: 'ธุระ' }],
   sales_budgets: [{ id: 'sb2027', year: 2027, units: [8, 8, 9, 9, 10, 10, 10, 10, 10, 11, 12, 13], targets: [] }],
   payroll_records: ['2026-10', '2026-11', '2026-12'].flatMap((m, i) => [{ id: 'pr' + i + 'a', staffId: 's1', staffName: 'วิภา ทดสอบ', month: m, base: 18000, ot: 1200, allowance: 9500, deduction: 450, ssf: 750, status: i < 2 ? 'paid' : 'pending' }, { id: 'pr' + i + 'b', staffId: 's2', staffName: 'กมล ทดสอบยาวมากชื่อ', month: m, base: 15000, ot: 0, allowance: 4200, deduction: 0, ssf: 750, status: 'paid' }]),
   holidays: [{ id: 'h1', date: '2027-04-13', name: 'วันสงกรานต์', type: 'national', showroomOpen: true }, { id: 'h2', date: d(3), name: 'วันหยุดบริษัททดสอบ', type: 'company', showroomOpen: false }],
