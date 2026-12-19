@@ -472,7 +472,8 @@ export const PAGE_COLLECTIONS = {
   "bookings"
  ],
  "/analytics/year-summary": [
-  "bookings"
+  "bookings",
+  "sales_budgets"
  ],
  "/finance/tax": [
   "invoices",

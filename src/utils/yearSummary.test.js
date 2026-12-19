@@ -44,3 +44,13 @@ describe('yearSummary', () => {
     expect(yearSummaryDefault('2026-12-20')).toBe(2026)
   })
 })
+
+import { yearTargetProgress } from './yearSummary.js'
+describe('yearTargetProgress', () => {
+  it('compares delivered with yearly units plan', () => {
+    const s = { span: 3, delivered: 5 }
+    expect(yearTargetProgress({ units: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] }, s)).toEqual({ total: 24, toDate: 6, done: 5, pct: 21, left: 19, ahead: -1 })
+    expect(yearTargetProgress({ targets: [1e6] }, s)).toBe(null)
+    expect(yearTargetProgress(null, s)).toBe(null)
+  })
+})

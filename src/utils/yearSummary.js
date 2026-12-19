@@ -47,14 +47,24 @@ export function yearSummary(bookings = [], year, today) {
 const pct = (a, b) => b ? `${a >= b ? '+' : ''}${Math.round((a - b) / b * 100)}%` : ''
 
 // ข้อความสั้นไว้คัดลอกส่งกลุ่ม LINE ทีม
-export function yearSummaryText(s, { shop = '' } = {}) {
+export function yearSummaryText(s, { shop = '', tp = null } = {}) {
   const be = s.year + 543
   const L = [`🎆 สรุปปี ${be}${s.partial ? ' (ถึงวันนี้)' : ''}${shop ? ` — ${shop}` : ''}`,
     `🚗 ส่งมอบ ${s.delivered} คัน${s.hasPrev && s.prev.delivered ? ` (${pct(s.delivered, s.prev.delivered)} จากปี ${be - 1})` : ''}`,
     `📝 จองใหม่ ${s.booked} ใบ${s.withdrawn ? ` · ถอน ${s.withdrawn}` : ''}`]
+  if (tp) L.push(`🎯 เป้าปี ${be}: ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' ถึงเป้าแล้ว 🎉' : ` · ขาดอีก ${tp.left} คัน`}`)
   if (s.best) L.push(`🏅 เดือนที่ขายดีสุด: ${TH_M[s.best.i]} — ส่งมอบ ${s.best.delivered} คัน`)
   if (s.board.length) L.push('🏆 เซลส์', ...s.board.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`))
   if (s.models.length) L.push('🚘 รุ่นขายดี', ...s.models.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} — จอง ${r.booked} · ส่งมอบ ${r.delivered}`))
   L.push(s.partial ? '💪 สู้ต่อจนจบปีครับ' : `🙏 ขอบคุณทีมทุกคนครับ — ปี ${be + 1} ไปด้วยกันต่อ`)
   return L.join('\n')
+}
+
+// (v1.0.2430) เทียบเป้าทั้งปี (sales_budgets: units[12] คัน, targets[12] บาท) — ไม่มีเป้าคัน = null
+export function yearTargetProgress(doc, s) {
+  const units = Array.isArray(doc?.units) ? doc.units.map(v => Number(v) || 0) : []
+  const total = units.reduce((a, v) => a + v, 0)
+  if (!total) return null
+  const toDate = units.slice(0, s.span).reduce((a, v) => a + v, 0)
+  return { total, toDate, done: s.delivered, pct: Math.round(s.delivered / total * 100), left: Math.max(0, total - s.delivered), ahead: s.delivered - toDate }
 }
