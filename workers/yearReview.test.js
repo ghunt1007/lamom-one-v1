@@ -24,3 +24,18 @@ describe('yearReview', () => {
     expect(yearReviewText([{ status: 'รอรถ', bookingDate: '2027-01-01' }], '2027-01-01')).toBeNull()
   })
 })
+
+import { yearEndPushLine } from './yearReview.js'
+describe('yearEndPushLine', () => {
+  const dl = d => ({ bookingDate: d, status: 'ส่งมอบแล้ว', cutDate: d, actualDeliveryDate: d, salesName: 'ก' })
+  const rows = [dl('2026-03-01'), dl('2026-11-20'), dl('2025-05-01')]
+  it('only in December', () => { expect(yearEndPushLine(rows, [], '2026-11-30')).toBe(null) })
+  it('with target', () => {
+    expect(yearEndPushLine(rows, [{ year: 2026, units: Array(12).fill(1) }], '2026-12-20')).toBe('🏁 อีก 11 วันปิดปี 2569: ส่งมอบ 2/12 คัน (17%) — ขาดอีก 10 คันถึงเป้าทั้งปี')
+    expect(yearEndPushLine(rows, [{ year: 2026, units: [1, 1] }], '2026-12-31')).toBe('🏁 วันสุดท้ายของปี 2569: ส่งมอบแล้ว 2/2 คัน — ถึงเป้าทั้งปีแล้ว 🎉')
+  })
+  it('without target', () => {
+    expect(yearEndPushLine(rows, [], '2026-12-20')).toBe('🏁 อีก 11 วันปิดปี 2569: ปีนี้ส่งมอบแล้ว 2 คัน (ช่วงเดียวกันปีก่อน 1)')
+    expect(yearEndPushLine([], [], '2026-12-20')).toBe(null)
+  })
+})

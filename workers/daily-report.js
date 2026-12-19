@@ -32,7 +32,7 @@
  */
 
 import { holidayHeadsUp, isHolidayQuestion, holidayListText } from './holidayHeadsUp.js'
-import { yearReviewText } from './yearReview.js'
+import { yearReviewText, yearEndPushLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
@@ -2559,6 +2559,8 @@ async function buildReportText(env, accessToken) {
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
+  // (v1.0.2433) ธ.ค.: เป้าทั้งปีสำหรับบรรทัด "อีก N วันปิดปี"
+  const budgets = todayBangkok().slice(5, 7) === '12' ? await runQuery(env, accessToken, 'sales_budgets', null, null, 50, ['year', 'units', 'deleted']).catch(() => []) : []
   // (v1.0.1406) วันที่ 1–2: สรุปเดือนที่แล้ว คาดไว้ vs ได้จริง (ต้องใช้ตัวเลขคาดการณ์ที่เก็บไว้)
   const forecastLogs = Number(todayBangkok().slice(8, 10)) <= 2 ? await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 40).catch(() => []) : []
   const followups = [...fuPending, ...fuDone]
@@ -2576,7 +2578,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ holidays, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
+  return buildReport({ holidays, budgets, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -2980,6 +2982,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     '',
     // (v1.0.2419) วันหยุดพรุ่งนี้–3 วันข้างหน้า → เตือนเคลียร์งานธนาคารก่อน
     ...(() => { try { const h = holidayHeadsUp(data.holidays, today, { bookings: data.bookings }); return h.length ? [...h, ''] : [] } catch { return [] } })(),
+    ...(() => { try { const l = yearEndPushLine(data.bookings, data.budgets, today); return l ? [l, ''] : [] } catch { return [] } })(),
     '👥 LEADS',
     `  • Lead ใหม่วันนี้: ${newLeadsToday} ราย`,
     srcLine ? `    มาจาก: ${srcLine}` : null,
