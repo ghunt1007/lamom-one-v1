@@ -48,3 +48,12 @@ export function sellerYearLine(bookings = [], name, today) {
   const rank = me.delivered ? s.board.filter(r => r.delivered > me.delivered).length + 1 : 0
   return `🎆 ปี ${y + 543} คุณส่งมอบ ${me.delivered} คัน · จอง ${me.booked} ใบ${rank && s.board.length > 1 ? ` (ส่งมอบอันดับ ${rank} ของทีม)` : ''} — ขอบคุณที่ช่วยกันมาทั้งปีครับ ปีนี้ลุยต่อ 💪`
 }
+
+// (v1.0.2442) 24–31 ธ.ค. — ยังไม่ได้ปิดรอบตรวจนับสต็อกในเดือนนี้ → เตือนในรายงาน 18:00 (บัญชีใช้ปิดงบ)
+export function stockCountLine(audits = [], today) {
+  const t = String(today || '')
+  if (t.slice(5, 7) !== '12' || Number(t.slice(8, 10)) < 24) return null
+  const ym = t.slice(0, 7)
+  if ((audits || []).some(a => a && !a.deleted && String(a.date || '').startsWith(ym))) return null
+  return `📦 ยังไม่ได้ตรวจนับสต็อกสิ้นปี — เมนู ตรวจนับสต็อก เดินเช็กทีละคันแล้วกดปิดรอบก่อน 31/12 (บัญชีใช้ปิดงบ)`
+}

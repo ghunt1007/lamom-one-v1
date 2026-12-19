@@ -51,3 +51,14 @@ describe('sellerYearLine', () => {
     expect(sellerYearLine(rows, 'ใครไม่รู้', '2027-01-01')).toBe(null)
   })
 })
+
+import { stockCountLine } from './yearReview.js'
+describe('stockCountLine', () => {
+  it('24–31 Dec without an audit this month', () => {
+    expect(stockCountLine([], '2026-12-23')).toBe(null)
+    expect(stockCountLine([], '2026-12-24')).toContain('ยังไม่ได้ตรวจนับสต็อกสิ้นปี')
+    expect(stockCountLine([{ date: '2026-12-10' }], '2026-12-28')).toBe(null)
+    expect(stockCountLine([{ date: '2026-11-30' }], '2026-12-28')).toContain('ตรวจนับ')
+    expect(stockCountLine([], '2027-01-05')).toBe(null)
+  })
+})
