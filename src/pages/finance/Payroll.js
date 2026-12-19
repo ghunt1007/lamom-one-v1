@@ -1,3 +1,4 @@
+import { monthlyWithholding } from '../../utils/withholdingTax.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
 import { listDocs, createDoc, updateDocData, seedDemoData, getCommissionData } from '../../core/db.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
@@ -408,7 +409,7 @@ export default async function PayrollPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">เบี้ยเลี้ยง</label><input class="input" id="pf-allow" type="number" value="${__escA(s.allowance)}"></div>
-            <div class="input-group"><label class="input-label">หักภาษี</label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
+            <div class="input-group"><label class="input-label">หักภาษี <button type="button" class="btn btn-xs btn-secondary" id="pf-tax-calc" title="ประมาณการตามวิธีสรรพากร: เงินได้เดือนนี้ × 12 หักค่าใช้จ่าย 50% (≤100,000) ลดหย่อนส่วนตัว 60,000 + ประกันสังคม">🧮 คำนวณให้</button></label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
           </div>
           <div class="input-group"><label class="input-label">ประกันสังคม (5% · สูงสุด ${ssoMax((s.month || selectedMonth || '').slice(0, 4)).toLocaleString('en-US')})</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
           <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md)">
@@ -424,6 +425,14 @@ export default async function PayrollPage(container) {
 
     // Live preview
     let ssfTouched = false
+    // (v1.0.2451) 🧮 ประมาณภาษีหัก ณ ที่จ่ายจากเงินได้เดือนนี้ (ลดหย่อนพื้นฐาน) — บัญชีปรับตัวเลขต่อได้
+    el.querySelector('#pf-tax-calc')?.addEventListener('click', () => {
+      const v = id => +el.querySelector('#' + id).value || 0
+      const tax = monthlyWithholding({ income: v('pf-base') + v('pf-ot') + v('pf-allow'), ssf: v('pf-ssf') })
+      el.querySelector('#pf-ded').value = tax
+      el.querySelector('#pf-ded').dispatchEvent(new Event('input'))
+      showToast(tax ? `🧮 ภาษีประมาณ ${tax.toLocaleString('en-US')} บาท/เดือน (ลดหย่อนพื้นฐาน — มีลดหย่อนอื่นแก้ได้)` : '🧮 เงินได้ระดับนี้ทั้งปียังไม่ถึงเกณฑ์เสียภาษี', 'primary')
+    })
     const inputs = ['pf-base','pf-ot','pf-allow','pf-ded','pf-ssf']
     inputs.forEach(id => {
       el.querySelector('#'+id)?.addEventListener('input', () => {
