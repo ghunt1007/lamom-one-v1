@@ -4,7 +4,7 @@ const routes = (process.env.R || '/crm/my-day /crm/customers /crm/bookings /crm/
 ;(async () => {
   const b = await chromium.launch()
   const ctx = await b.newContext({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
-  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-15-phone') } catch {} })
+  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-20-newyear') } catch {} })
   const p = await ctx.newPage()
   await p.goto('http://localhost:5198/', { waitUntil: 'domcontentloaded' }); await p.waitForTimeout(4000)
   for (const r of routes) {
