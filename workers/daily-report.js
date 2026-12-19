@@ -115,6 +115,7 @@ import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
+import { yearTargetProgress } from '../src/utils/yearSummary.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
@@ -1083,7 +1084,15 @@ async function handleLineWebhook(request, env, cors) {
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const s = periodStats({ bookings: mine, today: todayBangkok(), period: cmd.period, prev: !!cmd.prev })
-          reply = clipLine(periodBriefText(s, { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best }))
+          // (v1.0.2431) ยอดทั้งปีของทั้งโชว์รูม → ต่อท้ายด้วยเป้าทั้งปี (sales_budgets units[12]) ถ้าตั้งไว้
+          let goal = ''
+          if (cmd.period === 'year' && isOwner && !seller) {
+            const y = Number(todayBangkok().slice(0, 4)) - (cmd.prev ? 1 : 0)
+            const docs = await runQuery(env, accessToken, 'sales_budgets', null, null, 50, ['year', 'units', 'deleted']).catch(() => [])
+            const tp = yearTargetProgress(docs.find(d => Number(d.year) === y && !d.deleted), { span: s.perMonth.length, delivered: s.delivered })
+            if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : cmd.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงเดือนนี้ ${tp.toDate})`}`
+          }
+          reply = clipLine(periodBriefText(s, { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best }) + goal)
         } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'mystats') {
