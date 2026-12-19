@@ -17,6 +17,7 @@ const TAX_TYPES = {
   pnd53: { label: 'ภงด.53 (นิติบุคคล)', color: 'secondary', due: 7 },
   pnd51: { label: 'ภงด.51 (กลางปี)', color: 'danger', due: 30 },
   pnd50: { label: 'ภงด.50 (ประจำปี)', color: 'danger', due: 150 },
+  pnd1a: { label: 'ภงด.1ก (เงินเดือนทั้งปี)', color: 'danger', due: 0 },
 }
 
 const FILING_STATUS = {
@@ -60,7 +61,14 @@ export function monthlyFilings(periods) {
   }
   return out
 }
-const DEMO_FILINGS = monthlyFilings([addMonths(-1), thisMonth()])
+// (v1.0.2448) รายการยื่นประจำปี — ม.ค.–ก.พ. ขึ้น ภงด.1ก ของปีที่แล้ว (ครบสิ้น ก.พ.) ให้ติ๊กยื่นได้เหมือนรายเดือน
+export function yearlyFilings(today) {
+  const [y, m] = String(today || '').split('-').map(Number)
+  if (!y || !(m >= 1 && m <= 2)) return []
+  const feb = new Date(Date.UTC(y, 2, 0)).getUTCDate()
+  return [{ id: `auto-pnd1a-${y - 1}`, type: 'pnd1a', period: String(y - 1), dueDate: `${y}-02-${feb}`, filedDate: null, status: 'pending', taxBase: 0, vatAmount: 0, refundable: 0, notes: 'ใช้ไฟล์ Excel จากหน้าเงินเดือน → 📅 สรุปทั้งปี' }]
+}
+const DEMO_FILINGS = [...yearlyFilings(todayBangkok()), ...monthlyFilings([addMonths(-1), thisMonth()])]
 
 const DEMO_INVOICES = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
@@ -237,7 +245,7 @@ export default async function TaxReportPage(container) {
               const days = daysUntilDue(f)
               return `<tr>
                 <td><span class="badge badge-${tt?.color ?? 'secondary'}">${tt?.label ?? '-'}</span></td>
-                <td style="font-size:0.83rem">${escHtml(monShort(f.period))}</td>
+                <td style="font-size:0.83rem">${escHtml(/^\d{4}$/.test(String(f.period)) ? 'ทั้งปี ' + (+f.period + 543) : monShort(f.period))}</td>
                 <td>
                   <div style="font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
                   ${f.status === 'pending' ? `<div style="font-size:0.7rem;color:var(--text-muted)">${overdue ? '❗ เกิน '+Math.abs(days)+' วัน' : days <= 3 ? '⚠️ อีก '+days+' วัน' : 'อีก '+days+' วัน'}</div>` : ''}
@@ -303,17 +311,21 @@ export default async function TaxReportPage(container) {
             const isPast = m < currentMonth
             const isCurrent = m === currentMonth
             const duties = []
-            if (m < 11) duties.push({ label: 'ภพ.30 (VAT)', due: 15, color: 'primary' })
+            // (v1.0.2448) ภพ.30 ยื่นทุกเดือนรวม ธ.ค. (เดิมข้าม ธ.ค.) · ภงด.51 ครึ่งปี (รอบบัญชีปีปฏิทิน) ครบ 31 ส.ค. (เดิมใส่ มิ.ย.)
+            // · เพิ่ม ภงด.1ก (สรุปเงินเดือนทั้งปี) ครบสิ้น ก.พ. · ยื่นออนไลน์ได้เพิ่ม 8 วัน
+            duties.push({ label: 'ภพ.30 (VAT)', due: 15, color: 'primary' })
             duties.push({ label: 'ภงด.1', due: 7, color: 'success' })
             duties.push({ label: 'ภงด.53', due: 7, color: 'secondary' })
-            if (m === 5) duties.push({ label: 'ภงด.51 (กลางปี)', due: 31, color: 'danger' })
+            if (m === 1) duties.push({ label: 'ภงด.1ก (เงินเดือนทั้งปี)', due: 'สิ้นเดือน', color: 'danger', go: '/finance/payroll' })
+            if (m === 7) duties.push({ label: 'ภงด.51 (ครึ่งปี)', due: 31, color: 'danger' })
             if (m === 4) duties.push({ label: 'ภงด.50 (ประจำปี)', due: 31, color: 'danger' })
             return `<div style="padding:10px;background:${isCurrent?'var(--primary-dim)':'var(--surface-2)'};border-radius:var(--radius-sm);border:${isCurrent?'1px solid var(--primary)':'1px solid var(--border)'}">
               <div style="font-weight:700;font-size:0.82rem;margin-bottom:6px;color:${isCurrent?'var(--primary)':isPast?'var(--text-muted)':'inherit'}">${MONTH_TH[m]}${isCurrent?' ← ปัจจุบัน':''}</div>
-              ${duties.map(d => `<div style="font-size:0.72rem;padding:2px 6px;border-radius:3px;background:var(--${d.color}-dim,var(--surface));color:var(--${d.color});margin-bottom:2px">วันที่ ${d.due}: ${d.label}</div>`).join('')}
+              ${duties.map(d => `<div style="font-size:0.72rem;padding:2px 6px;border-radius:3px;background:var(--${d.color}-dim,var(--surface));color:var(--${d.color});margin-bottom:2px">${typeof d.due === 'number' ? 'วันที่ ' + d.due : d.due}: ${d.label}</div>`).join('')}
             </div>`
           }).join('')}
         </div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:8px">วันครบกำหนดแบบยื่นกระดาษ · ยื่นออนไลน์ (e-Filing) ได้ช้ากว่านี้ 8 วัน · ภงด.1ก ใช้ไฟล์ Excel จากหน้าเงินเดือน → 📅 สรุปทั้งปี</div>
       </div>`
   }
 
