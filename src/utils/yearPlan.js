@@ -67,3 +67,20 @@ export function yearToPlan(today) {
 }
 
 export const sum12 = a => (Array.isArray(a) ? a.reduce((s, v) => s + num(v), 0) : 0)
+
+// (v1.0.2444) แบ่งเป้ารายเดือน (คัน) ให้เซลส์ตามสัดส่วน — ปัดแบบเศษมากได้ก่อน ให้ผลรวมเท่าเป้าเดือนนั้นพอดี
+// shares = { ชื่อ: น้ำหนัก } (เช่น ยอดส่งมอบ 12 เดือนล่าสุด) · น้ำหนักทั้งหมด 0 = แบ่งเท่ากัน
+export function splitMonthly(total, shares) {
+  const names = Object.keys(shares || {})
+  const out = Object.fromEntries(names.map(n => [n, 0]))
+  const t = Math.max(0, Math.round(Number(total) || 0))
+  if (!names.length || !t) return out
+  const w = names.map(n => Math.max(0, Number(shares[n]) || 0))
+  const W = w.reduce((a, v) => a + v, 0)
+  const raw = names.map((n, i) => (W ? w[i] / W : 1 / names.length) * t)
+  raw.forEach((v, i) => { out[names[i]] = Math.floor(v) })
+  let left = t - names.reduce((a, n) => a + out[n], 0)
+  const order = raw.map((v, i) => [v - Math.floor(v), w[i], i]).sort((a, b) => b[0] - a[0] || b[1] - a[1] || a[2] - b[2])
+  for (let k = 0; left > 0; k = (k + 1) % order.length, left--) out[names[order[k][2]]]++
+  return out
+}

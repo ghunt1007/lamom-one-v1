@@ -45,3 +45,15 @@ describe('yearPlan', () => {
     expect(yearToPlan('2027-06-01')).toBeNull()
   })
 })
+
+import { splitMonthly } from './yearPlan.js'
+describe('splitMonthly', () => {
+  it('sums exactly to the month total by share', () => {
+    expect(splitMonthly(10, { a: 6, b: 3, c: 1 })).toEqual({ a: 6, b: 3, c: 1 })
+    const r = splitMonthly(7, { a: 1, b: 1, c: 1 })
+    expect(Object.values(r).reduce((x, y) => x + y, 0)).toBe(7)
+    expect(splitMonthly(5, { a: 0, b: 0 })).toEqual({ a: 3, b: 2 })
+    expect(splitMonthly(0, { a: 1 })).toEqual({ a: 0 })
+    expect(splitMonthly(3, {})).toEqual({})
+  })
+})
