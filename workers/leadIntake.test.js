@@ -471,3 +471,34 @@ describe('returning customer alert goes to the existing owner (v1.0.1212)', () =
     expect(seen[0].res.owner).toBe('เซลส์บี')
   })
 })
+
+import { closedDays, __resetClosedCache, handleLeadForm as handleLeadForm2445 } from './leadIntake.js'
+describe('v1.0.2445 showroom closed days on the lead form', () => {
+  const env = { FIREBASE_PROJECT_ID: 'p' }
+  const now = Date.parse('2026-12-29T03:00:00Z') // 29/12 10:00 ไทย
+  const hol = (date, open, extra = {}) => ({ fields: { date: { stringValue: date }, showroomOpen: { booleanValue: open }, name: { stringValue: 'x' }, ...extra } })
+  const docs = [hol('2026-12-31', false), hol('2027-01-01', false), hol('2027-01-01', false), hol('2027-01-02', true), hol('2026-12-20', false), hol('2027-06-01', false), hol('2027-01-03', false, { deleted: { booleanValue: true } })]
+  const fx = () => async url => {
+    if (url.includes('/holidays')) return { ok: true, json: async () => ({ documents: docs }) }
+    if (url.includes('system_integrations/inbox_auto')) return { ok: true, json: async () => ({ fields: { publicForm: { booleanValue: true } } }) }
+    return { ok: true, json: async () => ({}) }
+  }
+  beforeEach(() => { __resetClosedCache(); __resetInboxCache() })
+  it('lists only closed, not deleted, upcoming (≤60 days) dates, deduped and sorted', async () => {
+    expect(await closedDays(env, 't', fx(), now)).toEqual(['2026-12-31', '2027-01-01'])
+  })
+  it('unreadable → [] and not cached', async () => {
+    expect(await closedDays(env, 't', async () => ({ ok: false }), now)).toEqual([])
+    expect(await closedDays(env, 't', fx(), now)).toEqual(['2026-12-31', '2027-01-01'])
+  })
+  it('/lead/info carries the closed dates', async () => {
+    const r = await handleLeadInfo(env, async () => 't', { fetch: fx(), now })
+    expect(r.body.closed).toEqual(['2026-12-31', '2027-01-01'])
+  })
+  it('the form refuses a test drive on a closed day', async () => {
+    const req = body => ({ text: async () => JSON.stringify(body), headers: { get: () => '9.9.9.' + Math.floor(Math.random() * 200) } })
+    const r = await handleLeadForm2445(req({ name: 'สมชาย ทดสอบ', phone: '0812345678', td: true, tdDate: '2027-01-01', tdTime: '10:00' }), env, async () => 't', { fetch: fx(), now })
+    expect(r.status).toBe(400)
+    expect(r.body.error).toContain('โชว์รูมปิดวันที่ 01/01/2027')
+  })
+})

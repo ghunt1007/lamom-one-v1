@@ -74,6 +74,7 @@
               <option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option>
             </select></div>
         </div>
+        <p class="hint" id="td-closed" hidden></p>
         <p class="hint">เจ้าหน้าที่จะโทรยืนยันวันเวลาอีกครั้ง</p>
       </div>
       <label class="chk" for="mkt"><input id="mkt" name="mkt" type="checkbox"><span>รับข่าวสารและโปรโมชันทาง LINE/SMS <small>(ไม่ติ๊กก็ได้ ยกเลิกได้ทุกเมื่อ)</small></span></label>
@@ -125,10 +126,22 @@
   f.tdDate.min = ymd(t0); f.tdDate.max = ymd(t1); f.tdDate.value = ymd(tm)
   if (m0 && !f.model.value) f.model.value = m0
   f.td.addEventListener('change', function () { tdBox.hidden = !f.td.checked })
+  // (v1.0.2445) วันที่โชว์รูมปิด (จาก /lead/info) — เลือกวันนั้นไม่ได้ · ค่าเริ่มต้นตกวันปิดก็เลื่อนไปวันเปิดถัดไปให้เอง
+  var closed = []
+  function dmy(v) { return v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) }
+  function isClosed(v) { return closed.indexOf(v) >= 0 }
+  f.tdDate.addEventListener('change', function () { if (isClosed(f.tdDate.value)) say('โชว์รูมปิดวันที่ ' + dmy(f.tdDate.value) + ' กรุณาเลือกวันอื่น'); else if (msg.textContent.indexOf('โชว์รูมปิด') === 0) say('') })
   // (v1.0.1193) ถามก่อนว่าฟอร์มเปิดรับไหม + ชื่อโชว์รูม/เบอร์ — ปิดอยู่ก็บอกทันที ไม่ต้องกรอกจนจบ · ถามไม่ได้ = ใช้ฟอร์มตามปกติ
   fetch(API + '/lead/info').then(function (r) { return r.ok ? r.json() : null }).then(function (d) {
     if (!d || !d.ok) return
     if (d.models && d.models.length) { var dl = document.getElementById('models'); d.models.slice(0, 30).forEach(function (m) { var o = document.createElement('option'); o.value = String(m).slice(0, 80); dl.appendChild(o) }) }
+    if (d.closed && d.closed.length) {
+      closed = d.closed.filter(function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) }).slice(0, 61)
+      var v = f.tdDate.value, guard = 0
+      while (isClosed(v) && guard++ < 61) { var nd = new Date(v + 'T00:00:00'); nd.setDate(nd.getDate() + 1); v = ymd(nd) }
+      if (v <= f.tdDate.max) f.tdDate.value = v
+      var hint = document.getElementById('td-closed'); if (hint) { hint.textContent = '🔴 โชว์รูมปิด: ' + closed.slice(0, 6).map(dmy).join(', ') + (closed.length > 6 ? ' …' : ''); hint.hidden = false }
+    }
     if (d.shop) { var sh = document.getElementById('shop'); sh.textContent = '🚗 ' + String(d.shop).slice(0, 80); sh.hidden = false }
     if (d.open === false) { document.getElementById('closed').hidden = false; f.hidden = true; var sub = document.querySelector('p.sub'); if (sub) sub.hidden = true; showCall('call-closed', d.tel, '📞 โทรหาโชว์รูม ') }
   }).catch(function () {})
@@ -140,6 +153,7 @@
     if (name.length < 2) { say('กรุณาใส่ชื่อ'); f.name.focus(); return }
     if (!/^0[689]\d{8}$/.test(digits)) { say('กรุณาใส่เบอร์มือถือ 10 หลัก เช่น 0812345678'); f.phone.focus(); return }
     if (f.td.checked && !f.tdDate.value) { say('กรุณาเลือกวันที่สะดวกทดลองขับ'); f.tdDate.focus(); return }
+    if (f.td.checked && isClosed(f.tdDate.value)) { say('โชว์รูมปิดวันที่ ' + dmy(f.tdDate.value) + ' กรุณาเลือกวันอื่น'); f.tdDate.focus(); return }
     say(''); btn.disabled = true; btn.textContent = 'กำลังส่ง…'
     fetch(API + '/lead/form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, phone: digits, model: f.model.value.trim(), note: f.note.value.trim(), website: f.website.value, a: a, ref: ref, ev: ev, s: sl, utm: u, mkt: f.mkt.checked, td: f.td.checked, tdDate: f.td.checked ? f.tdDate.value : '', tdTime: f.td.checked ? f.tdTime.value : '' }) })
       .then(function (r) { return r.json().catch(function () { return {} }).then(function (d) { return { ok: r.ok && d.ok, error: d.error, line: d.line, tel: d.tel } }) })
