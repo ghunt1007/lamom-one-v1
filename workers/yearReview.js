@@ -1,6 +1,7 @@
 // (v1.0.2420) เช้า 1 ม.ค. — ส่งสรุปทั้งปีที่แล้วให้เจ้าของ (LINE + Telegram) ตามหลังรายงาน 09:00
 // ใช้สูตรเดียวกับคำถาม LINE "ยอดปีที่แล้ว" (periodStats/periodBriefText) + เดือนที่ขายดีสุด
 import { periodStats, periodBriefText } from '../src/utils/monthBrief.js'
+import { yearSummary, yearTargetProgress } from '../src/utils/yearSummary.js'
 
 export function isNewYearsDay(today) { return /^\d{4}-01-01$/.test(String(today || '')) }
 
@@ -17,4 +18,21 @@ export function yearReviewText(bookings = [], today) {
     `📊 ดูเต็มพร้อมกราฟในแอป: เมนู สรุปทั้งปี`,
     `🎯 ตั้งเป้าปี ${y}: เมนู เป้าทั้งปี & งบแถม → กดร่างจากยอดจริงปี ${y - 1} ได้ในคลิกเดียว`,
   ].join('\n')
+}
+
+// (v1.0.2433) ธ.ค. — รายงาน 18:00 บอกว่าเหลือกี่วันปิดปี ส่งมอบปีนี้ไปเท่าไหร่ เทียบเป้าทั้งปี (sales_budgets units[12]) ถ้าตั้งไว้
+export function yearEndPushLine(bookings = [], budgets = [], today) {
+  const t = String(today || '')
+  if (t.slice(5, 7) !== '12') return null
+  const y = Number(t.slice(0, 4))
+  const s = yearSummary(bookings, y, t)
+  const left = 31 - Number(t.slice(8, 10))
+  const doc = (budgets || []).find(d => d && !d.deleted && Number(d.year) === y)
+  const tp = yearTargetProgress(doc, s)
+  const head = `🏁 ${left ? `อีก ${left} วันปิดปี ${y + 543}` : `วันสุดท้ายของปี ${y + 543}`}`
+  if (tp) return tp.done >= tp.total
+    ? `${head}: ส่งมอบแล้ว ${tp.done}/${tp.total} คัน — ถึงเป้าทั้งปีแล้ว 🎉`
+    : `${head}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%) — ขาดอีก ${tp.left} คันถึงเป้าทั้งปี`
+  if (!s.delivered && !s.booked) return null
+  return `${head}: ปีนี้ส่งมอบแล้ว ${s.delivered} คัน${s.hasPrev ? ` (ช่วงเดียวกันปีก่อน ${s.prev.delivered})` : ''}`
 }
