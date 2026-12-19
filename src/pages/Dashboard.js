@@ -1,7 +1,7 @@
 import { isManagerRole } from '../utils/managerRole.js'
 import { carOf } from '../utils/carLabel.js'
 import { getState, on } from '../core/store.js'
-import { listDocs, watchDocs, seedDemoData, getSalesData } from '../core/db.js'
+import { listDocs, watchDocs, seedDemoData, getSalesData, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { formatCurrency, timeAgo, todayBangkok, toDateStr, toDate, formatDate } from '../utils/format.js'
 import { jobTurnaround } from '../utils/jobTurnaround.js'
@@ -1387,9 +1387,26 @@ export default async function DashboardPage(container) {
         const { yearToPlan, hasPlan } = await import('../utils/yearPlan.js')
         const y = yearToPlan(todayBangkok())
         if (!y) return
-        const docs = await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 1)
-        if (hasPlan(docs[0])) return
-        yearAlerts = [{ icon: '🎯', sev: 'warning', nav: '/finance/sales-budget?y=' + y, text: `ยังไม่ได้ตั้งเป้าปี ${y + 543} — กดร่างจากยอดจริงปีก่อนได้ในคลิกเดียว`, age: null }]
+        // (v1.0.2452) เช็กลิสต์เริ่มปี: เป้าทั้งปี → แบ่งเป้าเซลส์ ม.ค. → วันหยุดปีใหม่ → ตรวจนับสต็อกสิ้นปี (ขึ้นเฉพาะข้อที่ยังไม่ทำ)
+        const today = todayBangkok(), be = y + 543
+        const [docs, jan, hols, audits] = await Promise.all([
+          listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 1).catch(() => []),
+          readDoc('sales_targets', `${y}-01`).catch(() => undefined),
+          listDocs('holidays', [], 'date', 'asc', 500).catch(() => null),
+          listDocs('stock_audits', [], 'date', 'desc', 5).catch(() => null),
+        ])
+        const out = []
+        const planned = hasPlan(docs[0])
+        if (!planned) out.push({ icon: '🎯', sev: 'warning', nav: '/finance/sales-budget?y=' + y, text: `ยังไม่ได้ตั้งเป้าปี ${be} — กดร่างจากยอดจริงปีก่อนได้ในคลิกเดียว`, age: null })
+        else if (jan === null || (jan && !Object.values(jan.targets || {}).some(v => Number(v) > 0))) out.push({ icon: '👥', sev: 'warning', nav: '/finance/sales-budget?y=' + y, text: `ตั้งเป้าปี ${be} แล้ว แต่ยังไม่ได้แบ่งเป้าให้เซลส์ — แท็บ 👤 แยกเซลส์ กดปุ่มเดียวแบ่งทั้งปี`, age: null })
+        const { missingHolidays } = await import('../data/thaiHolidays.js')
+        const miss = hols ? missingHolidays(y, hols) : []
+        if (hols && miss.length >= 5) out.push({ icon: '🎌', sev: 'warning', nav: '/settings/holidays', text: `ยังไม่ได้ใส่วันหยุดปี ${be} (${miss.length} วัน) — นำเข้าวันหยุดธนาคารได้ในคลิกเดียว`, age: null })
+        const decY = today.slice(5, 7) === '12' ? Number(today.slice(0, 4)) : y - 1
+        const auditWindow = (today.slice(5, 7) === '12' && Number(today.slice(8, 10)) >= 20) || today.slice(5, 7) === '01'
+        if (audits && auditWindow && !audits.some(a => a && !a.deleted && String(a.date || '').startsWith(`${decY}-12`))) out.push({ icon: '📦', sev: 'warning', nav: '/dms/stock-audit', text: `ยังไม่ได้ตรวจนับสต็อกสิ้นปี ${decY + 543} — บัญชีใช้ปิดงบ`, age: null })
+        if (!out.length) return
+        yearAlerts = out
         renderAlerts()
       } catch {}
     })()

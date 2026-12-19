@@ -4,6 +4,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "finance_applications",
+  "holidays",
   "job_cards",
   "pdi",
   "price_negotiations",
