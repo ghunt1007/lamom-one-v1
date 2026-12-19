@@ -1,4 +1,5 @@
-const d = n => new Date(Date.UTC(2026, 10, 26 + n)).toISOString().slice(0, 10)
+const B0 = Date.parse((globalThis.__FIXBASE || '2026-11-26') + 'T00:00:00Z')
+const d = n => new Date(B0 + n * 864e5).toISOString().slice(0, 10)
 const models = ['DEEPAL S07', 'DEEPAL L07', 'AION V', 'JAECOO 6', 'DEEPAL S05']
 const sales = ['สมชาย ใจดีมากมาย', 'วิภา', 'อนันต์', 'กมล']
 const st = ['รอส่งมอบ', 'ได้รถแล้วรอสั่งแต่ง', 'ผ่านไฟแนนซ์รอเบิก', 'ซื้อสดรอเบิกรถ', 'รอรถ', 'ยอดจองคงค้าง', 'รอผลไฟแนนซ์', 'จัดไฟแนนซ์ก่อนจอง', 'ผ่านไฟแนนซ์รอจอง', 'ส่งมอบแล้ว', 'ถอนจอง', 'ตัดตัวเลขรอส่งมอบ']

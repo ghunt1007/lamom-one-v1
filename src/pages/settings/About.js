@@ -157,7 +157,7 @@ export default function AboutPage(container) {
 
         <!-- Footer -->
         <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);padding:12px 0 24px">
-          LAMOM ONE V1 © 2569 — พัฒนาด้วย ❤️ เพื่อธุรกิจยานยนต์ไทย
+          LAMOM ONE V1 © ${new Date().getFullYear() + 543} — พัฒนาด้วย ❤️ เพื่อธุรกิจยานยนต์ไทย
         </div>
       </div>
     </div>

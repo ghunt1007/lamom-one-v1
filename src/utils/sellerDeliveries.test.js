@@ -11,6 +11,9 @@ const B = [
   { salesName: 'เซลส์ บี', status: 'ยกเลิก', deliveryDate: '2026-11-02' },
 ]
 
+// ปีที่แล้ว (พ.ศ.) ตามนาฬิกาจริง — 'ยอดปี X' รับเฉพาะปีนี้/ปีที่แล้ว เทสต์จึงต้องไม่ผูกกับ 2568
+const LAST_BE = new Date(Date.now() + 7 * 36e5).getUTCFullYear() - 1 + 543
+
 describe('sellerDeliveries', () => {
   it('groups delivered cars by seller, year, month and counts missing dates apart', () => {
     const r = sellerDeliveries(B)
@@ -53,7 +56,7 @@ describe('sellerDlvSpec', () => {
   it('leaves forecast, appointments and shop totals alone', () => {
     expect(sellerDlvSpec('เดือนนี้จะส่งมอบได้กี่คัน')).toBeNull()
     expect(sellerDlvSpec('นัดส่งมอบเดือนไหน')).toBeNull()
-    expect(periodSpec('ยอดส่งมอบปี 2568')).toMatchObject({ period: 'year' })
+    expect(periodSpec(`ยอดส่งมอบปี ${LAST_BE}`)).toMatchObject({ period: 'year' })
   })
 })
 
@@ -74,7 +77,7 @@ describe('LINE period questions', () => {
     expect(parseLineCommand('ปีนี้ส่งมอบไปแล้วกี่คัน')).toMatchObject({ type: 'period', period: 'year', prev: false })
     expect(parseLineCommand('ยอดไตรมาสนี้')).toMatchObject({ type: 'period', period: 'quarter' })
     expect(parseLineCommand('ปีที่แล้วขายได้กี่คัน')).toMatchObject({ type: 'period', prev: true })
-    expect(parseLineCommand('ยอดส่งมอบปี 2568')).toMatchObject({ type: 'period' })
+    expect(parseLineCommand(`ยอดส่งมอบปี ${LAST_BE}`)).toMatchObject({ type: 'period' })
     expect(parseLineCommand('เดือนนี้ส่งมอบกี่คัน')).toEqual({ type: 'mystats' })
     expect(parseLineCommand('สมชายส่งมอบปี 2568 กี่คัน')).toMatchObject({ type: 'sellerdlv' })
   })

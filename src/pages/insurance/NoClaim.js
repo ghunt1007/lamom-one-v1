@@ -2,7 +2,7 @@
  * No-Claim Bonus (NCB) Tracking — ติดตามส่วนลดไม่เคยเคลม
  * Route: /insurance/ncb
  */
-import { formatDate, formatCurrency } from '../../utils/format.js'
+import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
@@ -161,7 +161,7 @@ export default async function NoClaimPage(container) {
               <input class="input" id="nc-insurer" placeholder="กรุงเทพประกันภัย" style="width:100%;margin-top:4px"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
               <div><label style="font-size:0.72rem;color:var(--text-muted)">วันต่ออายุ</label>
-                <input class="input" id="nc-renew" type="date" value="2026-12-31" style="width:100%;margin-top:4px"></div>
+                <input class="input" id="nc-renew" type="date" value="${Number(todayBangkok().slice(0, 4)) + 1}${todayBangkok().slice(4)}" style="width:100%;margin-top:4px"></div>
               <div><label style="font-size:0.72rem;color:var(--text-muted)">ปีไม่เคลม (0-5)</label>
                 <input class="input" id="nc-ncb" type="number" min="0" max="5" value="0" style="width:100%;margin-top:4px"></div>
             </div>

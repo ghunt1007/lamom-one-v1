@@ -52,7 +52,7 @@ export default function LoginPage(container) {
         </form>
 
         <div style="text-align:center;margin-top:16px">
-          <span style="font-size:0.8rem;color:var(--text-muted)">LAMOM ONE V1 © 2569 · </span>
+          <span style="font-size:0.8rem;color:var(--text-muted)">LAMOM ONE V1 © ${new Date().getFullYear() + 543} · </span>
           <a href="#" id="show-register" style="font-size:0.8rem;color:var(--primary);text-decoration:none">${t('createAccount')}</a>
         </div>
       </div>

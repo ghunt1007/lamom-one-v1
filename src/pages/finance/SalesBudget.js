@@ -1,386 +1,250 @@
 /**
- * Sales Budget — งบขาย + งบแถม
+ * Sales Budget — เป้าทั้งปี (คัน + ยอดเงิน) + งบแถม
  * Route: /finance/sales-budget
- * เปรียบเทียบเป้ายอดขาย vs จริง, งบโปรโมชั่น vs ใช้ไป รายเดือน
+ * (v1.0.2417) เขียนใหม่: เลือกปีได้ (ปีก่อน/ปีนี้/ปีหน้า) · ตั้งเป้าปีหน้าได้ตั้งแต่ ต.ค. · ยังไม่ตั้ง = บอกตรงๆ
+ *   (เดิมโชว์เป้าตัวอย่าง 9 ล้าน ฯลฯ เหมือนเป้าจริง) · แก้ได้ทุกเดือน (เดิมแก้ได้แค่เดือนที่ผ่านมาแล้ว)
+ *   · ช่อง "คัน" ที่หน้าคาดการณ์ส่งมอบ/ตัวชี้วัดใช้ (เดิมไม่มีที่กรอก) · ปุ่มเดียว: ใช้เป้าปีก่อน / ตั้งจากยอดจริงปีก่อน +%
+ * เก็บใน Firestore 'sales_budgets' 1 เอกสารต่อปี { year, targets[12], units[12], focBudget[12] }
  */
 import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { confirmDialog } from '../../utils/modal.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
+import { actualByMonthOf, copyPlan, planFromActual, hasPlan, sum12 } from '../../utils/yearPlan.js'
 
-const MONTHS_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
-const YEAR = new Date().getFullYear() // เดิม hardcode ปี 2025 ทำให้เลือกปีปัจจุบันไม่ได้เลยเมื่อข้ามปี
+const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const zeros = () => Array(12).fill(0)
+const be = y => y + 543
+// ยอดเงินในการ์ดสรุป: ล้านบาทแบบสั้น (เลขเต็ม 9 หลักล้นการ์ดบนมือถือ)
+const baht = v => (Math.abs(v) >= 1e6 ? '฿' + (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ล้าน' : formatCurrency(v))
+const n0 = v => Number(String(v ?? '').replace(/[,\s฿]/g, '')) || 0
 
-// เป้ายอดขาย default (บาท) รายเดือน — สามารถ edit ได้
-const DEFAULT_TARGETS = [9000000, 8500000, 12000000, 10000000, 13000000, 9000000, 10000000, 11000000, 10000000, 11000000, 13000000, 18000000]
-// งบแถม/FOC default รายเดือน
-const DEFAULT_FOC_BUDGET = [300000, 250000, 400000, 350000, 450000, 300000, 350000, 380000, 350000, 380000, 450000, 600000]
-
-// เก็บใน Firestore collection 'sales_budgets' (1 doc ต่อปี กรองด้วยฟิลด์ year) → sync ข้ามอุปกรณ์จริง
-// เดิมเก็บใน localStorage เครื่องเดียว ทำให้พนักงาน 2 เครื่องเห็นเป้า/งบไม่ตรงกัน (หน้า Target vs Actual
-// และ Daily Report ก็อ่านค่าเดียวกันนี้ ยิ่งกระทบกว้างกว่าหน้านี้หน้าเดียว)
-let _budgetDocId = null
-
-async function loadBudgets() {
+async function loadYear(year) {
   try {
-    const docs = await listDocs('sales_budgets', [['year', '==', YEAR], ...companyScopeFilters()], 'createdAt', 'asc', 1)
-    if (docs.length > 0) {
-      _budgetDocId = docs[0].id
-      return { targets: docs[0].targets || [...DEFAULT_TARGETS], focBudget: docs[0].focBudget || [...DEFAULT_FOC_BUDGET] }
-    }
-  } catch {}
-  return { targets: [...DEFAULT_TARGETS], focBudget: [...DEFAULT_FOC_BUDGET] }
-}
-
-// คืนค่า true/false ให้ผู้เรียกรู้จริงว่าบันทึกสำเร็จหรือไม่
-async function saveBudgets(targets, focBudget) {
-  try {
-    if (_budgetDocId) {
-      await updateDocData('sales_budgets', _budgetDocId, { targets, focBudget })
-    } else {
-      _budgetDocId = await createDoc('sales_budgets', { year: YEAR, targets, focBudget, companyId: myEffectiveCompanyId() })
-    }
-    return true
-  } catch { return false }
+    const docs = await listDocs('sales_budgets', [['year', '==', year], ...companyScopeFilters()], 'createdAt', 'asc', 1)
+    return docs[0] || null
+  } catch { return null }
 }
 
 export default async function SalesBudgetPage(container) {
   const myGen = container.__routerGen
-  let { targets, focBudget } = await loadBudgets()
+  const today = todayBangkok()
+  const thisYear = Number(today.slice(0, 4)), thisMonth = Number(today.slice(5, 7)) - 1
+  // ปีหน้าให้ตั้งล่วงหน้าได้ตั้งแต่ ต.ค.
+  const years = [thisYear - 1, thisYear, ...(thisMonth >= 9 ? [thisYear + 1] : [])]
+  const qy = Number(new URLSearchParams(location.search).get('y'))
+  let year = years.includes(qy) ? qy : thisYear
+  let doc = null, prevDoc = null
+  let plan = { targets: zeros(), units: zeros(), focBudget: zeros() }
+  let rows = []
+  let tab = 'sales'
+  let editMode = false, draftNote = ''
+  let uplift = 10
+
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  try { rows = await getSalesData() } catch { showToast('❗ โหลดยอดขายจริงไม่สำเร็จ', 'error') }
   if (container.__routerGen !== myGen) return
-  let actualByMonth = {}
-  let tab = 'sales'     // 'sales' | 'foc' | 'person'
-  let editMode = false
 
-  // โหลดข้อมูลจริง
-  try {
-    const sales = await getSalesData()
+  async function loadPlan() {
+    ;[doc, prevDoc] = await Promise.all([loadYear(year), loadYear(year - 1)])
     if (container.__routerGen !== myGen) return
-    sales.forEach(s => {
-      // เดิมไม่กรองปี — ยอดขายปีก่อนๆ ถูกรวมเข้าเดือนเดียวกันของปีนี้ด้วย
-      if ((s.date || '').slice(0, 4) !== String(YEAR)) return
-      const mo = parseInt((s.date || '').slice(5, 7)) - 1
-      if (isNaN(mo) || mo < 0 || mo > 11) return
-      if (!actualByMonth[mo]) actualByMonth[mo] = { revenue: 0, units: 0, foc: 0, salesPersons: {} }
-      actualByMonth[mo].revenue += s.salePrice || 0
-      actualByMonth[mo].units++
-      actualByMonth[mo].foc += s.budgetUsed || s.discount || 0
-      const sp = s.salesName || 'ไม่ระบุ'
-      if (!actualByMonth[mo].salesPersons[sp]) actualByMonth[mo].salesPersons[sp] = { revenue: 0, units: 0 }
-      actualByMonth[mo].salesPersons[sp].revenue += s.salePrice || 0
-      actualByMonth[mo].salesPersons[sp].units++
-    })
-    // (v1.0.539) เดิมถ้ายอดขายจริงมีไม่ถึง 2 เดือน จะเอายอดขายปลอม + ชื่อเซลส์สมมติ 2 คนมาแทนที่ข้อมูลจริงทั้งหมด
-    // โดยไม่มีป้ายบอก — เอาออกแล้ว แสดงเฉพาะยอดขายจริงเสมอ (เดือนที่ยังไม่มียอดขายก็เป็น 0 ตามจริง)
-  } catch {
-    if (container.__routerGen !== myGen) return
-    showToast('❗ โหลดยอดขายจริงไม่สำเร็จ', 'error')
+    const a = v => (Array.isArray(v) && v.length === 12 ? v.map(n0) : zeros())
+    plan = { targets: a(doc?.targets), units: a(doc?.units), focBudget: a(doc?.focBudget) }
+    editMode = false; draftNote = ''
+    render()
   }
 
-  function calcTotals() {
-    let totalTarget = 0, totalActual = 0, totalFocBudget = 0, totalFocUsed = 0
-    for (let m = 0; m < 12; m++) {
-      const act = actualByMonth[m]
-      totalTarget += targets[m] || 0
-      totalActual += act ? act.revenue : 0
-      totalFocBudget += focBudget[m] || 0
-      totalFocUsed += act ? (act.foc || 0) : 0
+  const actual = () => actualByMonthOf(rows, year)
+  const isSet = () => hasPlan(doc)
+
+  function suggestionCard() {
+    if (isSet() || editMode) return ''
+    const fromCopy = copyPlan(prevDoc, uplift)
+    const fromActual = planFromActual(actualByMonthOf(rows, year - 1), uplift)
+    return `<div class="card" style="padding:16px;margin-bottom:14px;--tone:var(--primary)">
+      <div style="font-weight:800;font-size:1rem;margin-bottom:4px">🎯 ยังไม่ได้ตั้งเป้าปี ${be(year)}</div>
+      <div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px;line-height:1.6">หน้าภาพรวม ตัวชี้วัด และคาดการณ์ส่งมอบจะขึ้น "ยังไม่ได้ตั้งเป้า" จนกว่าจะตั้ง — กดปุ่มเดียวให้ระบบร่างให้ แล้วแก้ตัวเลขก่อนบันทึกได้</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <label for="sb-uplift" style="font-size:0.84rem">เพิ่มจากปีก่อน</label>
+        <input id="sb-uplift" class="input" inputmode="decimal" style="width:76px;text-align:right" value="${uplift}"> <span style="font-size:0.84rem">%</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${fromCopy ? `<button class="btn btn-primary" id="sb-copy">📋 ใช้เป้าปี ${be(year - 1)} +${uplift}%</button>` : ''}
+        ${fromActual ? `<button class="btn ${fromCopy ? 'btn-secondary' : 'btn-primary'}" id="sb-fromactual">✨ ตั้งจากยอดส่งมอบจริงปี ${be(year - 1)} +${uplift}%</button>` : ''}
+        <button class="btn btn-secondary" id="sb-manual">✏️ กรอกเอง</button>
+      </div>
+      ${!fromCopy && !fromActual ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">ปี ${be(year - 1)} ยังไม่มีเป้าหรือยอดส่งมอบในระบบ จึงร่างให้ไม่ได้ — กรอกเองได้เลย</div>` : ''}
+    </div>`
+  }
+
+  function kpis() {
+    const a = actual()
+    const tU = sum12(plan.units), tR = sum12(plan.targets), aU = sum12(a.units), aR = sum12(a.revenue)
+    const pctU = tU > 0 ? Math.round(aU / tU * 100) : null, pctR = tR > 0 ? Math.round(aR / tR * 100) : null
+    const tone = p => (p == null ? 'text-muted' : p >= 100 ? 'success' : p >= 80 ? 'warning' : 'danger')
+    const card = (t, v, c, sub = '') => `<div class="kpi-card"><div class="kpi-title">${t}</div><div class="kpi-value" style="color:var(--${c})">${v}</div>${sub ? `<div style="font-size:0.74rem;color:var(--text-muted)">${sub}</div>` : ''}</div>`
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px">
+      ${card('🚗 เป้าส่งมอบทั้งปี', tU ? tU.toLocaleString() + ' คัน' : '—', 'primary')}
+      ${card('✅ ส่งมอบแล้ว', aU.toLocaleString() + ' คัน', 'success', pctU != null ? `ทำได้ ${pctU}%` : '')}
+      ${card('🎯 เป้ายอดเงินทั้งปี', tR ? baht(tR) : '—', 'primary')}
+      ${card('💰 ยอดส่งมอบจริง', baht(aR), tone(pctR), pctR != null ? `ทำได้ ${pctR}%` : '')}
+    </div>`
+  }
+
+  const cell = (id, v) => `<input class="input sb-in" id="${id}" inputmode="numeric" aria-label="${id}" style="width:100%;max-width:150px;min-width:64px;text-align:right;padding:4px 6px" value="${v ? Number(v).toLocaleString() : ''}" placeholder="0">`
+
+  function salesTab() {
+    const a = actual()
+    // ตอนแก้: เหลือ 3 คอลัมน์ (เดือน · คัน · ยอดเงิน) ให้พอดีจอมือถือ ไม่ต้องเลื่อนข้าง
+    if (editMode) return `<div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>เดือน</th><th class="text-right">เป้า (คัน)</th><th class="text-right">เป้ายอดเงิน (บาท)</th></tr></thead>
+      <tbody>${MONTHS_TH.map((mo, m) => `<tr><td><strong>${mo}</strong></td><td class="text-right">${cell('u-' + m, plan.units[m])}</td><td class="text-right">${cell('t-' + m, plan.targets[m])}</td></tr>`).join('')}</tbody>
+    </table></div>`
+    const cur = year === thisYear ? thisMonth : -1
+    const body = MONTHS_TH.map((mo, m) => {
+      const tu = plan.units[m], tr = plan.targets[m], au = a.units[m], ar = a.revenue[m]
+      const pct = tu > 0 ? Math.round(au / tu * 100) : tr > 0 ? Math.round(ar / tr * 100) : null
+      const future = year > thisYear || (year === thisYear && m > thisMonth)
+      const badge = pct == null || (future && !au) ? '<span style="color:var(--text-muted)">—</span>' : `<span class="badge badge-${pct >= 100 ? 'success' : pct >= 80 ? 'warning' : 'danger'}">${pct}%</span>`
+      return `<tr style="${m === cur ? 'background:var(--surface-2)' : ''}">
+        <td><strong>${mo}</strong>${m === cur ? ' <span style="font-size:0.68rem;color:var(--primary)">◀ เดือนนี้</span>' : ''}</td>
+        <td class="text-right">${tu ? tu + ' คัน' : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td class="text-right">${au ? au + ' คัน' : future ? '' : '0'}</td>
+        <td class="text-right">${tr ? formatCurrency(tr) : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td class="text-right">${ar ? formatCurrency(ar) : future ? '' : '฿0'}</td>
+        <td class="text-right">${badge}</td></tr>`
+    }).join('')
+    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>เดือน</th><th class="text-right">เป้า (คัน)</th><th class="text-right">ส่งมอบจริง</th><th class="text-right">เป้ายอดเงิน</th><th class="text-right">ยอดจริง</th><th class="text-right">ทำได้</th></tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr style="background:var(--surface-2);font-weight:800"><td>รวม</td><td class="text-right">${sum12(plan.units) || '—'}</td><td class="text-right">${sum12(a.units)}</td><td class="text-right">${sum12(plan.targets) ? formatCurrency(sum12(plan.targets)) : '—'}</td><td class="text-right">${formatCurrency(sum12(a.revenue))}</td><td></td></tr></tfoot>
+    </table></div>
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">ยอดจริง = ใบจองที่ส่งมอบ/ตัดตัวเลขแล้วในเดือนนั้น · เป้า "คัน" ใช้ในหน้าคาดการณ์ส่งมอบ ตัวชี้วัดการขาย และรายงาน LINE</div>`
+  }
+
+  function focTab() {
+    const a = actual()
+    const body = MONTHS_TH.map((mo, m) => {
+      const b = plan.focBudget[m], used = a.foc[m]
+      const pct = b > 0 ? Math.round(used / b * 100) : null
+      return `<tr><td><strong>${mo}</strong></td>
+        <td class="text-right">${editMode ? cell('f-' + m, b) : b ? formatCurrency(b) : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td class="text-right">${used ? formatCurrency(used) : '-'}</td>
+        <td class="text-right">${pct == null ? '—' : `<span class="badge badge-${pct > 100 ? 'danger' : pct >= 80 ? 'warning' : 'success'}">${pct}%</span>`}</td>
+        <td class="text-right">${b ? formatCurrency(b - used) : '—'}</td></tr>`
+    }).join('')
+    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>เดือน</th><th class="text-right">งบแถม</th><th class="text-right">ใช้จริง</th><th class="text-right">%</th><th class="text-right">คงเหลือ</th></tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr style="background:var(--surface-2);font-weight:800"><td>รวม</td><td class="text-right">${formatCurrency(sum12(plan.focBudget))}</td><td class="text-right">${formatCurrency(sum12(a.foc))}</td><td></td><td class="text-right">${formatCurrency(sum12(plan.focBudget) - sum12(a.foc))}</td></tr></tfoot>
+    </table></div>
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">ใช้จริง = ช่อง "งบที่ใช้" ในใบจองที่ส่งมอบแล้ว</div>`
+  }
+
+  function personTab() {
+    const per = {}
+    for (const r of rows) {
+      if (!r?.delivered || String(r.date || '').slice(0, 4) !== String(year)) continue
+      const k = r.salesName || 'ไม่ระบุ'
+      per[k] = per[k] || { units: 0, revenue: 0 }
+      per[k].units++; per[k].revenue += Number(r.salePrice) || 0
     }
-    const pct = totalTarget > 0 ? Math.round(totalActual / totalTarget * 100) : 0
-    const focPct = totalFocBudget > 0 ? Math.round(totalFocUsed / totalFocBudget * 100) : 0
-    return { totalTarget, totalActual, totalFocBudget, totalFocUsed, pct, focPct }
-  }
-
-  function getSalesPersons() {
-    const persons = {}
-    Object.values(actualByMonth).forEach(mo => {
-      if (!mo.salesPersons) return
-      Object.entries(mo.salesPersons).forEach(([name, data]) => {
-        if (!persons[name]) persons[name] = { revenue: 0, units: 0 }
-        persons[name].revenue += data.revenue || 0
-        persons[name].units += data.units || 0
-      })
-    })
-    return persons
+    const list = Object.entries(per).sort((a, b) => b[1].units - a[1].units || b[1].revenue - a[1].revenue)
+    if (!list.length) return `<div class="card"><div class="empty-state"><div class="empty-icon">👤</div><div class="empty-title">ปี ${be(year)} ยังไม่มีรถส่งมอบ</div></div></div>`
+    const tot = list.reduce((s, [, v]) => s + v.units, 0)
+    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+      <thead><tr><th>เซลส์</th><th class="text-right">ส่งมอบ</th><th class="text-right">ยอดเงิน</th><th class="text-right">สัดส่วน</th></tr></thead>
+      <tbody>${list.map(([n, v]) => `<tr><td><strong>${esc(n)}</strong></td><td class="text-right">${v.units} คัน</td><td class="text-right">${formatCurrency(v.revenue)}</td><td class="text-right">${Math.round(v.units / tot * 100)}%</td></tr>`).join('')}</tbody>
+    </table></div>
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:8px;padding:0 4px">เป้ารายคนตั้งเป็นรายเดือนที่หน้า <a href="/crm/sales-income" data-link>รายได้รายเซลส์</a></div>`
   }
 
   function render() {
-    const tot = calcTotals()
-    const hasData = Object.keys(actualByMonth).length > 0
+    container.innerHTML = `<div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header"><div>
+        <div class="page-title">🎯 เป้าทั้งปี & งบแถม</div>
+        <div class="page-subtitle">เป้าส่งมอบ (คัน) + ยอดเงิน รายเดือน เทียบของจริง · งบแถม FOC</div>
+      </div><div class="page-actions">
+        ${editMode ? '<button class="btn btn-success" id="sb-save">✅ บันทึกเป้า</button><button class="btn btn-secondary" id="sb-cancel">ยกเลิก</button>'
+          : `${isSet() ? '<button class="btn btn-secondary" id="sb-edit">✏️ แก้ไขเป้า</button>' : ''}<button class="btn btn-secondary" id="sb-export">📥 ส่งออก</button>`}
+      </div></div></section>
+      <div role="group" aria-label="เลือกปี" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto">
+        ${years.map(y => `<button class="btn btn-sm ${y === year ? 'btn-primary on' : 'btn-secondary'} sb-year" data-y="${y}">ปี ${be(y)}${y === thisYear ? ' (ปีนี้)' : y > thisYear ? ' (ปีหน้า)' : ''}</button>`).join('')}
+      </div>
+      ${draftNote ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;font-size:0.84rem;--tone:var(--warning)">📝 ${esc(draftNote)} — ตรวจตัวเลขแล้วกด ✅ บันทึกเป้า</div>` : ''}
+      ${suggestionCard()}
+      ${kpis()}
+      <div role="group" aria-label="มุมมอง" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto">
+        <button class="btn btn-sm ${tab === 'sales' ? 'btn-primary on' : 'btn-secondary'} sb-tab" data-t="sales">🚗 เป้ารายเดือน</button>
+        <button class="btn btn-sm ${tab === 'foc' ? 'btn-primary on' : 'btn-secondary'} sb-tab" data-t="foc">🎁 งบแถม</button>
+        <button class="btn btn-sm ${tab === 'person' ? 'btn-primary on' : 'btn-secondary'} sb-tab" data-t="person">👤 แยกเซลส์</button>
+      </div>
+      ${tab === 'sales' ? salesTab() : tab === 'foc' ? focTab() : personTab()}
+      ${editMode ? `<div class="card" style="position:sticky;bottom:calc(var(--bottom-nav-h, 0px) + 8px);margin-top:12px;padding:10px;display:flex;gap:8px;z-index:5">
+        <button class="btn btn-success" id="sb-save2" style="flex:1">✅ บันทึกเป้าปี ${be(year)}</button><button class="btn btn-secondary" id="sb-cancel2">ยกเลิก</button></div>` : ''}
+    </div>`
+    bind()
+  }
 
-    container.innerHTML =
-      '<div class="page-content animate-slide fx-page">' +
-        '<section class="fx-hero fx-compact">' +
-        '<div class="page-header"><div>' +
-          '<div class="page-title">🎯 งบขาย & งบแถม ' + (YEAR + 543) + '</div>' +
-          '<div class="page-subtitle">เป้ายอดขาย vs จริง · งบ FOC/โปรโมชั่น vs ใช้ไป รายเดือน</div>' +
-        '</div><div class="page-actions">' +
-          '<button class="btn ' + (editMode?'btn-warning':'btn-secondary') + '" id="sb-edit">' + (editMode?'✅ บันทึกเป้า':'✏️ แก้ไขเป้า') + '</button>' +
-          '<button class="btn btn-secondary" id="sb-reset" style="' + (editMode?'':'display:none') + '">↺ รีเซ็ต</button>' +
-          '<button class="btn btn-secondary" id="sb-export">📥 ส่งออก</button>' +
-        '</div></div>' +
-        '</section>' +
+  function readInputs() {
+    for (let m = 0; m < 12; m++) {
+      const u = container.querySelector('#u-' + m), t = container.querySelector('#t-' + m), f = container.querySelector('#f-' + m)
+      if (u) plan.units[m] = Math.max(0, Math.round(n0(u.value)))
+      if (t) plan.targets[m] = Math.max(0, n0(t.value))
+      if (f) plan.focBudget[m] = Math.max(0, n0(f.value))
+    }
+  }
 
-        // KPI Cards
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px">' +
-          kpi('🎯 เป้ายอดขายรวม', formatCurrency(tot.totalTarget), 'primary') +
-          kpi('💰 ยอดจริงรวม', formatCurrency(tot.totalActual), 'success') +
-          kpi('📈 ทำได้ตามเป้า', tot.pct + '%', tot.pct >= 100 ? 'success' : tot.pct >= 80 ? 'warning' : 'danger') +
-          kpi('💸 งบ FOC รวม', formatCurrency(tot.totalFocBudget), 'accent') +
-          kpi('🎁 FOC ใช้ไป', formatCurrency(tot.totalFocUsed), 'warning') +
-          kpi('📊 FOC%', tot.focPct + '%', tot.focPct <= 100 ? 'success' : 'danger') +
-        '</div>' +
+  function startDraft(p, note) {
+    plan = { targets: [...p.targets], units: [...p.units], focBudget: [...p.focBudget] }
+    editMode = true; draftNote = note; tab = 'sales'
+    render()
+  }
 
-        // Tabs
-        '<div style="display:flex;gap:6px;margin-bottom:16px">' +
-          '<button class="btn btn-sm ' + (tab==='sales'?'btn-primary':'btn-secondary') + '" id="tab-sales">📊 งบขายรายเดือน</button>' +
-          '<button class="btn btn-sm ' + (tab==='foc'?'btn-primary':'btn-secondary') + '" id="tab-foc">🎁 งบแถม FOC</button>' +
-          '<button class="btn btn-sm ' + (tab==='person'?'btn-primary':'btn-secondary') + '" id="tab-person">👤 แยกตามเซลส์</button>' +
-        '</div>' +
-
-        // Tab content
-        '<div id="sb-content">' + renderTabContent(tot, hasData) + '</div>' +
-      '</div>'
-
-    container.querySelector('#tab-sales').addEventListener('click', () => { tab = 'sales'; updateContent() })
-    container.querySelector('#tab-foc').addEventListener('click', () => { tab = 'foc'; updateContent() })
-    container.querySelector('#tab-person').addEventListener('click', () => { tab = 'person'; updateContent() })
-    container.querySelector('#sb-edit').addEventListener('click', async () => {
-      if (editMode) {
-        // บันทึกค่าที่แก้ไข
-        for (let m = 0; m < 12; m++) {
-          const tEl = container.querySelector('#target-' + m)
-          const fEl = container.querySelector('#foc-' + m)
-          if (tEl) targets[m] = parseFloat(tEl.value.replace(/,/g, '')) || targets[m]
-          if (fEl) focBudget[m] = parseFloat(fEl.value.replace(/,/g, '')) || focBudget[m]
-        }
-        const ok = await saveBudgets(targets, focBudget)
-        showToast(ok ? '💾 บันทึกเป้าแล้ว' : 'บันทึกไม่สำเร็จ', ok ? 'success' : 'error')
-        if (ok) editMode = false
-      } else {
-        editMode = true
+  function bind() {
+    const $ = s => container.querySelector(s)
+    container.querySelectorAll('.sb-year').forEach(b => b.addEventListener('click', () => {
+      if (editMode) readInputs()
+      year = Number(b.dataset.y); loadPlan()
+    }))
+    container.querySelectorAll('.sb-tab').forEach(b => b.addEventListener('click', () => { if (editMode) readInputs(); tab = b.dataset.t; render() }))
+    $('#sb-uplift')?.addEventListener('change', e => { uplift = Math.max(-50, Math.min(200, n0(e.target.value))); render() })
+    $('#sb-copy')?.addEventListener('click', () => startDraft(copyPlan(prevDoc, uplift), `ร่างจากเป้าปี ${be(year - 1)} +${uplift}%`))
+    $('#sb-fromactual')?.addEventListener('click', () => {
+      const p = planFromActual(actualByMonthOf(rows, year - 1), uplift)
+      startDraft(p, `ร่างจากยอดส่งมอบจริงปี ${be(year - 1)} +${uplift}%${p.filled ? ` (${p.filled} เดือนที่ไม่มีข้อมูลใช้ค่าเฉลี่ย)` : ''}`)
+    })
+    $('#sb-manual')?.addEventListener('click', () => { editMode = true; draftNote = ''; render() })
+    $('#sb-edit')?.addEventListener('click', () => { editMode = true; render() })
+    $('#sb-cancel')?.addEventListener('click', () => loadPlan())
+    $('#sb-cancel2')?.addEventListener('click', () => loadPlan())
+    $('#sb-save2')?.addEventListener('click', () => $('#sb-save')?.click())
+    container.querySelectorAll('.sb-in').forEach(i => i.addEventListener('focus', () => i.select()))
+    $('#sb-save')?.addEventListener('click', async e => {
+      readInputs()
+      const btn = e.currentTarget; btn.disabled = true
+      const data = { targets: plan.targets, units: plan.units, focBudget: plan.focBudget }
+      try {
+        if (doc?.id) await updateDocData('sales_budgets', doc.id, data)
+        else await createDoc('sales_budgets', { year, ...data, companyId: myEffectiveCompanyId() })
+        showToast(`💾 บันทึกเป้าปี ${be(year)} แล้ว`, 'success')
+        await loadPlan()
+      } catch {
+        btn.disabled = false
+        showToast('บันทึกไม่สำเร็จ — เฉพาะผู้จัดการ/ฝ่ายการเงินตั้งเป้าได้', 'error')
       }
-      render()
     })
-    container.querySelector('#sb-reset')?.addEventListener('click', async () => {
-      // เดิมปุ่ม Reset เขียนทับเป้ายอดขาย+งบแถมทั้งปีทันทีไม่มีการยืนยันเลย ต่างจากปุ่ม Reset อื่นๆในแอป
-      // (CommissionRules, MasterData, VehicleDatabase) ที่ยืนยันก่อนเสมอ แก้ให้ยืนยันก่อนเขียนทับ
-      const ok1 = await confirmDialog({ title: '↺ Reset เป้ายอดขาย', message: `ยืนยันรีเซ็ตเป้ายอดขาย+งบแถมทั้งปี ${YEAR + 543} กลับเป็นค่าเริ่มต้น? ตัวเลขที่แก้ไขไว้จะหายทั้งหมด`, confirmText: 'Reset', danger: true })
-      if (!ok1) return
-      targets = [...DEFAULT_TARGETS]
-      focBudget = [...DEFAULT_FOC_BUDGET]
-      const ok = await saveBudgets(targets, focBudget)
-      showToast(ok ? '↺ Reset เป้าแล้ว' : 'บันทึกไม่สำเร็จ', ok ? 'warning' : 'error')
-      render()
-    })
-    container.querySelector('#sb-export').addEventListener('click', () => {
-      exportToExcel(MONTHS_TH.map((mo, m) => {
-        const act = actualByMonth[m]
-        const revenue = act ? act.revenue : 0
-        const focUsed = act ? (act.foc || 0) : 0
-        return {
-          เดือน: mo + ' ' + YEAR, เป้ายอดขาย: targets[m], ยอดจริง: revenue,
-          'Achievement%': targets[m] > 0 ? Math.round(revenue / targets[m] * 100) + '%' : '-',
-          งบFOC: focBudget[m], FOCจริง: focUsed,
-          'FOC%': focBudget[m] > 0 ? Math.round(focUsed / focBudget[m] * 100) + '%' : '-'
-        }
-      }), 'sales_budget_' + YEAR)
-      showToast('📥 Export แล้ว', 'success')
+    $('#sb-export')?.addEventListener('click', () => {
+      const a = actual()
+      exportToExcel(MONTHS_TH.map((mo, m) => ({
+        เดือน: `${mo} ${be(year)}`, 'เป้า (คัน)': plan.units[m], 'ส่งมอบจริง (คัน)': a.units[m],
+        เป้ายอดเงิน: plan.targets[m], ยอดจริง: a.revenue[m], งบแถม: plan.focBudget[m], แถมใช้จริง: a.foc[m],
+      })), 'sales_budget_' + be(year))
+      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 
-  function updateContent() {
-    const tot = calcTotals()
-    const content = container.querySelector('#sb-content')
-    if (content) content.innerHTML = renderTabContent(tot, true)
-    container.querySelectorAll('[id^="tab-"]').forEach(b => {
-      b.className = 'btn btn-sm ' + (b.id === 'tab-' + tab ? 'btn-primary' : 'btn-secondary')
-    })
-  }
-
-  function renderTabContent(tot, hasData) {
-    if (tab === 'sales') return renderSalesTab(tot)
-    if (tab === 'foc') return renderFocTab(tot)
-    if (tab === 'person') return renderPersonTab(tot)
-    return ''
-  }
-
-  function renderSalesTab(tot) {
-    const currentMonth = new Date().getMonth()
-    return '<div class="card" style="padding:0;overflow:hidden;overflow-x:auto">' +
-      '<table>' +
-        '<thead><tr>' +
-          '<th style="min-width:70px">เดือน</th>' +
-          '<th class="text-right" style="min-width:110px">เป้ายอดขาย</th>' +
-          '<th class="text-right" style="min-width:110px">ยอดจริง</th>' +
-          '<th class="text-right" style="min-width:70px">ทำได้%</th>' +
-          '<th class="text-right" style="min-width:80px">+/- (บาท)</th>' +
-          '<th style="min-width:100px">ความคืบหน้า</th>' +
-        '</tr></thead>' +
-        '<tbody>' +
-          MONTHS_TH.map((mo, m) => {
-            const act = actualByMonth[m]
-            const revenue = act ? act.revenue : 0
-            const target = targets[m] || 0
-            const pct = target > 0 ? Math.round(revenue / target * 100) : 0
-            const diff = revenue - target
-            const hasFuture = m > currentMonth
-            const rowStyle = m === currentMonth ? 'background:var(--surface-2)' : hasFuture ? 'opacity:0.55' : ''
-            const pctColor = pct >= 100 ? 'success' : pct >= 80 ? 'warning' : pct > 0 ? 'danger' : 'muted'
-            return '<tr style="' + rowStyle + '">' +
-              '<td><strong>' + mo + '</strong>' + (m === currentMonth ? ' <span style="font-size:0.65rem;color:var(--primary)">◀ ปัจจุบัน</span>' : '') + '</td>' +
-              '<td class="text-right">' +
-                (editMode && !hasFuture ? '<input type="text" style="width:100px;text-align:right;border:1px solid var(--primary);border-radius:4px;padding:2px 6px;font-size:0.82rem;background:var(--surface)" id="target-' + m + '" value="' + target.toLocaleString() + '">' : formatCurrency(target)) +
-              '</td>' +
-              '<td class="text-right" style="font-weight:600;color:var(--' + (revenue > 0 ? 'success' : 'muted') + ')">' + (revenue > 0 ? formatCurrency(revenue) : '<span style="color:var(--text-muted)">-</span>') + '</td>' +
-              '<td class="text-right"><span class="badge badge-' + pctColor + '" style="font-size:0.7rem">' + (revenue > 0 || !hasFuture ? pct + '%' : '-') + '</span></td>' +
-              '<td class="text-right" style="font-size:0.82rem;color:var(--' + (diff >= 0 ? 'success' : 'danger') + ')">' +
-                (revenue > 0 ? (diff >= 0 ? '+' : '') + formatCurrency(diff) : '-') +
-              '</td>' +
-              '<td>' +
-                (revenue > 0 ? '<div style="background:var(--surface-2);border-radius:3px;height:8px;min-width:80px"><div style="width:' + Math.min(100,pct) + '%;height:8px;background:var(--' + pctColor + ');border-radius:3px"></div></div>' : '<span style="font-size:0.72rem;color:var(--text-muted)">' + (hasFuture ? 'ยังไม่ถึงเดือน' : 'ไม่มีข้อมูล') + '</span>') +
-              '</td>' +
-            '</tr>'
-          }).join('') +
-        '</tbody>' +
-        '<tfoot><tr style="background:var(--surface-2);font-weight:800">' +
-          '<td>รวมทั้งปี</td>' +
-          '<td class="text-right">' + formatCurrency(targets.reduce((a,v) => a+v,0)) + '</td>' +
-          '<td class="text-right" style="color:var(--success)">' + formatCurrency(Object.values(actualByMonth).reduce((a,v) => a+(v.revenue||0),0)) + '</td>' +
-          '<td class="text-right"><span class="badge badge-' + (tot.pct>=100?'success':tot.pct>=80?'warning':'danger') + '">' + tot.pct + '%</span></td>' +
-          '<td class="text-right" style="color:var(--' + (tot.totalActual>=tot.totalTarget?'success':'danger') + ')">' + (tot.totalActual >= tot.totalTarget ? '+' : '') + formatCurrency(tot.totalActual - tot.totalTarget) + '</td>' +
-          '<td></td>' +
-        '</tr></tfoot>' +
-      '</table>' +
-    '</div>'
-  }
-
-  function renderFocTab(tot) {
-    const currentMonth = new Date().getMonth()
-    return '<div class="card" style="padding:0;overflow:hidden;overflow-x:auto">' +
-      '<table>' +
-        '<thead><tr>' +
-          '<th style="min-width:70px">เดือน</th>' +
-          '<th class="text-right" style="min-width:110px">งบ FOC/แถม</th>' +
-          '<th class="text-right" style="min-width:110px">ใช้จริง</th>' +
-          '<th class="text-right" style="min-width:70px">%</th>' +
-          '<th class="text-right" style="min-width:80px">คงเหลือ</th>' +
-          '<th style="min-width:100px">ความคืบหน้า</th>' +
-        '</tr></thead>' +
-        '<tbody>' +
-          MONTHS_TH.map((mo, m) => {
-            const act = actualByMonth[m]
-            const focUsed = act ? (act.foc || 0) : 0
-            const budget = focBudget[m] || 0
-            const pct = budget > 0 ? Math.round(focUsed / budget * 100) : 0
-            const remaining = budget - focUsed
-            const hasFuture = m > currentMonth
-            const rowStyle = m === currentMonth ? 'background:var(--surface-2)' : hasFuture ? 'opacity:0.55' : ''
-            const pctColor = pct > 100 ? 'danger' : pct >= 80 ? 'warning' : focUsed > 0 ? 'success' : 'muted'
-            return '<tr style="' + rowStyle + '">' +
-              '<td><strong>' + mo + '</strong>' + (m === currentMonth ? ' <span style="font-size:0.65rem;color:var(--primary)">◀</span>' : '') + '</td>' +
-              '<td class="text-right">' +
-                (editMode && !hasFuture ? '<input type="text" style="width:100px;text-align:right;border:1px solid var(--primary);border-radius:4px;padding:2px 6px;font-size:0.82rem;background:var(--surface)" id="foc-' + m + '" value="' + budget.toLocaleString() + '">' : formatCurrency(budget)) +
-              '</td>' +
-              '<td class="text-right" style="font-weight:600;color:var(--' + (focUsed > 0 ? 'warning' : 'muted') + ')">' + (focUsed > 0 ? formatCurrency(focUsed) : '-') + '</td>' +
-              '<td class="text-right"><span class="badge badge-' + pctColor + '" style="font-size:0.7rem">' + (focUsed > 0 || !hasFuture ? pct + '%' : '-') + '</span></td>' +
-              '<td class="text-right" style="font-size:0.82rem;color:var(--' + (remaining >= 0 ? 'success' : 'danger') + ')">' +
-                (focUsed > 0 || !hasFuture ? formatCurrency(remaining) : '-') +
-              '</td>' +
-              '<td>' +
-                (focUsed > 0 ? '<div style="background:var(--surface-2);border-radius:3px;height:8px;min-width:80px"><div style="width:' + Math.min(100,pct) + '%;height:8px;background:var(--' + pctColor + ');border-radius:3px"></div></div>' : '<span style="font-size:0.72rem;color:var(--text-muted)">' + (hasFuture ? 'ยังไม่ถึงเดือน' : 'ไม่มีข้อมูล') + '</span>') +
-              '</td>' +
-            '</tr>'
-          }).join('') +
-        '</tbody>' +
-        '<tfoot><tr style="background:var(--surface-2);font-weight:800">' +
-          '<td>รวมทั้งปี</td>' +
-          '<td class="text-right">' + formatCurrency(focBudget.reduce((a,v) => a+v,0)) + '</td>' +
-          '<td class="text-right" style="color:var(--warning)">' + formatCurrency(Object.values(actualByMonth).reduce((a,v) => a+(v.foc||0),0)) + '</td>' +
-          '<td class="text-right"><span class="badge badge-' + (tot.focPct<=100?'success':'danger') + '">' + tot.focPct + '%</span></td>' +
-          '<td class="text-right" style="color:var(--' + (tot.totalFocUsed<=tot.totalFocBudget?'success':'danger') + ')">' + formatCurrency(tot.totalFocBudget - tot.totalFocUsed) + '</td>' +
-          '<td></td>' +
-        '</tr></tfoot>' +
-      '</table>' +
-    '</div>' +
-    '<div class="card" style="padding:14px 16px;margin-top:12px;--tone:var(--accent)">' +
-      '<div style="font-size:0.82rem;font-weight:700;margin-bottom:6px">💡 สรุปงบแถม</div>' +
-      '<div style="font-size:0.8rem;color:var(--text-muted);line-height:1.6">' +
-        'งบ FOC/แถมทั้งปี <strong>' + formatCurrency(focBudget.reduce((a,v)=>a+v,0)) + '</strong> · ' +
-        'ใช้ไปแล้ว <strong>' + formatCurrency(Object.values(actualByMonth).reduce((a,v)=>a+(v.foc||0),0)) + '</strong> · ' +
-        'คิดเป็น <strong>' + tot.focPct + '%</strong> ของงบทั้งปี<br>' +
-        'หมายเหตุ: ค่า FOC คำนวณจาก budgetUsed หรือ discount ในใบจอง' +
-      '</div>' +
-    '</div>'
-  }
-
-  function renderPersonTab(tot) {
-    const persons = getSalesPersons()
-    const entries = Object.entries(persons).sort((a,b) => b[1].revenue - a[1].revenue)
-    const grandTotal = entries.reduce((a,[,v]) => a + v.revenue, 0)
-
-    // สร้างเป้าต่อคนแบบ rough estimate (ยอดรวม / จำนวนคน)
-    const totalTarget = targets.reduce((a,v)=>a+v,0)
-    const perPersonTarget = entries.length > 0 ? Math.round(totalTarget / entries.length) : totalTarget
-
-    return '<div class="card" style="padding:0;overflow:hidden;overflow-x:auto">' +
-      '<table>' +
-        '<thead><tr>' +
-          '<th>เซลส์</th>' +
-          '<th class="text-right">เป้าโดยประมาณ</th>' +
-          '<th class="text-right">ยอดจริง</th>' +
-          '<th class="text-right">ทำได้</th>' +
-          '<th class="text-right">จำนวนคัน</th>' +
-          '<th class="text-right">เฉลี่ย/ดีล</th>' +
-          '<th>สัดส่วน</th>' +
-        '</tr></thead>' +
-        '<tbody>' +
-          (entries.length ? entries.map(([name, data]) => {
-            const pct = perPersonTarget > 0 ? Math.round(data.revenue / perPersonTarget * 100) : 0
-            const sharePct = grandTotal > 0 ? Math.round(data.revenue / grandTotal * 100) : 0
-            const avgDeal = data.units > 0 ? Math.round(data.revenue / data.units) : 0
-            const pctColor = pct >= 100 ? 'success' : pct >= 80 ? 'warning' : 'danger'
-            return '<tr>' +
-              '<td><strong>' + esc(name) + '</strong></td>' +
-              '<td class="text-right" style="color:var(--text-muted)">' + formatCurrency(perPersonTarget) + '</td>' +
-              '<td class="text-right" style="font-weight:700;color:var(--success)">' + formatCurrency(data.revenue) + '</td>' +
-              '<td class="text-right"><span class="badge badge-' + pctColor + '">' + pct + '%</span></td>' +
-              '<td class="text-right">' + data.units + ' คัน</td>' +
-              '<td class="text-right" style="font-size:0.8rem">' + formatCurrency(avgDeal) + '</td>' +
-              '<td style="min-width:120px">' +
-                '<div style="display:flex;align-items:center;gap:6px;font-size:0.75rem">' +
-                  '<div style="background:var(--surface-2);border-radius:3px;height:8px;width:80px"><div style="width:' + sharePct + '%;height:8px;background:var(--primary);border-radius:3px"></div></div>' +
-                  '<span>' + sharePct + '%</span>' +
-                '</div>' +
-              '</td>' +
-            '</tr>'
-          }).join('') : '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่พบข้อมูลเซลส์</td></tr>') +
-        '</tbody>' +
-        (entries.length ? '<tfoot><tr style="background:var(--surface-2);font-weight:800">' +
-          '<td>รวม</td>' +
-          '<td class="text-right">' + formatCurrency(totalTarget) + '</td>' +
-          '<td class="text-right" style="color:var(--success)">' + formatCurrency(grandTotal) + '</td>' +
-          '<td class="text-right"><span class="badge badge-' + (grandTotal>=totalTarget?'success':grandTotal>=totalTarget*0.8?'warning':'danger') + '">' + (totalTarget > 0 ? Math.round(grandTotal/totalTarget*100) : 0) + '%</span></td>' +
-          '<td class="text-right">' + entries.reduce((a,[,v])=>a+v.units,0) + ' คัน</td>' +
-          '<td class="text-right">' + formatCurrency(entries.reduce((a,[,v])=>a+v.units,0) > 0 ? Math.round(grandTotal / entries.reduce((a,[,v])=>a+v.units,0)) : 0) + '</td>' +
-          '<td>100%</td>' +
-        '</tr></tfoot>' : '') +
-      '</table>' +
-    '</div>' +
-    '<div style="font-size:0.72rem;color:var(--text-muted);margin-top:8px;padding:0 4px">' +
-      'หมายเหตุ: เป้าต่อเซลส์คำนวณจากเป้ารวม ÷ จำนวนเซลส์ที่มีข้อมูล' +
-    '</div>'
-  }
-
-  render()
+  await loadPlan()
 }
-
-function kpi(t, v, c) {
-  return '<div class="card" style="padding:12px 14px;--tone:var(--' + c + ')">' +
-    '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:2px">' + t + '</div>' +
-    '<div style="font-size:1.0rem;font-weight:800;color:var(--' + c + ')">' + v + '</div></div>'
-}
-

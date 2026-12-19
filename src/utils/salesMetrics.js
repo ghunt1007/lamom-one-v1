@@ -80,6 +80,8 @@ export function basePriceIndex(vehicles = []) {
 // opts = { today, period:'month'|'prev'|'quarter'|'year', who: ชื่อเซลส์ (normName) หรือ '' = ทุกคน }
 export function computeSalesMetrics(src = {}, { today, period = 'month', who = '', range = null } = {}) {
   const r = range || periodRange(period, today)
+  // คะแนนลีดคิดตาม "วันนี้" ของรายงาน (ไม่ใช่นาฬิกาเครื่อง) — ดูรายงานย้อนหลัง/เทสต์ได้ผลเดิม
+  const nowMs = Math.min(Date.now(), t(today) + DAY - 1)
   const mine = (n) => !who || normName(n) === who
   const bookingsAll = live(src.bookings).filter(b => mine(b.salesName))
   const customersAll = live(src.customers).filter(c => mine(c.assignedTo))
@@ -136,7 +138,7 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
     const bp = bookingPace(valid.map(bookingDay), today)
     const pace = bp?.method === 'history' ? Math.max(booked.length, bp.expected) : booked.length / dayN * dim
     const open = customersAll.filter(c => ['lead', 'pp'].includes(c.stage) && !c.isLost)
-    const pipeUnits = open.reduce((a, c) => a + heuristicScore(c).score / 100, 0)
+    const pipeUnits = open.reduce((a, c) => a + heuristicScore(c, nowMs).score / 100, 0)
     const remainShare = (dim - dayN) / dim
     const units = Math.round(Math.max(booked.length, pace * 0.7 + (booked.length + pipeUnits * remainShare * 0.5) * 0.3))
     const aov = booked.length ? gmv / booked.length : (valid.length ? sum(valid, price) / valid.length : 0)
@@ -257,7 +259,7 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
     units: { booked: booked.length, delivered: delivered.length, cancelled: cancelled.length },
     target, forecast, gmv, grossProfit, revShare, pipeline, conversion, aov, salesCycle, mix, crossSell, upSell, kpi, crm, quota, quoteOutcome,
     lead: { total: pipeline.lead, new: newCust.filter(c => c.stage === 'lead').length },
-    prospect: { total: pipeline.prospect, hot: openCust.filter(c => c.stage === 'pp' && heuristicScore(c).score >= 80).length },
+    prospect: { total: pipeline.prospect, hot: openCust.filter(c => c.stage === 'pp' && heuristicScore(c, nowMs).score >= 80).length },
     churn, ltv, cac,
   }
 }
