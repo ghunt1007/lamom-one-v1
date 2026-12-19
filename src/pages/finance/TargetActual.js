@@ -21,7 +21,11 @@ const ZERO12 = () => Array(12).fill(0)
 // เครื่องเดียวกัน (key ผูกปีตายตัว 'lamom_sales_budget_2025') ทำให้เห็นเป้าคนละชุดกันข้ามเครื่อง/ข้ามปี
 async function loadBudget() {
   const b = await loadSalesBudget(todayBangkok().slice(0, 4))
-  return { revenue: b.targets || ZERO12(), units: b.units || ZERO12(), set: !!b.targets }
+  // (v1.0.2438) ตั้งเป้าเป็น "คัน" อย่างเดียวก็นับว่าตั้งแล้ว (เดิมขึ้น "ยังไม่ได้ตั้งเป้า" ทั้งที่มีเป้าคัน) · money = มีเป้ายอดเงินไหม
+  const sum = a => (Array.isArray(a) ? a : []).reduce((t, v) => t + (Number(v) || 0), 0)
+  const revenue = Array.isArray(b.targets) && b.targets.length ? b.targets.map(v => Number(v) || 0) : ZERO12()
+  const units = Array.isArray(b.units) && b.units.length ? b.units.map(v => Number(v) || 0) : ZERO12()
+  return { revenue, units, set: sum(revenue) > 0 || sum(units) > 0, money: sum(revenue) > 0 }
 }
 
 function pctColor(pct) {
@@ -34,6 +38,8 @@ function pctBadge(pct) {
 }
 
 function pctBar(actual, target, label, mini) {
+  // (v1.0.2438) ไม่มีเป้า (เช่น ตั้งแค่เป้าคัน ไม่ได้ตั้งยอดเงิน) → ไม่โชว์แถบ 0% สีแดง
+  if (!(target > 0)) return `<div style="margin-bottom:${mini ? '6px' : '10px'};font-size:0.72rem;color:var(--text-muted)">${String(label).replace(/\/฿[\d.]+M/, '')} · ยังไม่ได้ตั้งเป้า</div>`
   const pct = target > 0 ? Math.min(Math.round(actual / target * 100), 150) : 0
   const col = pctColor(pct)
   const h = mini ? '6px' : '10px'
@@ -150,7 +156,7 @@ export default async function TargetActualPage(container) {
                       <td style="padding:7px 12px;font-weight:${isSel ? '700' : '400'};color:${isSel ? 'var(--primary)' : ''}">${m.label}${isFuture ? ' <span style="font-size:0.6rem;color:var(--text-muted)">(ยังไม่ถึง)</span>' : ''}</td>
                       <td style="padding:7px 8px;text-align:right">${isFuture ? '—' : m.unitsActual}<span style="color:var(--text-muted)">/${m.unitsTarget}</span></td>
                       <td style="padding:7px 8px;text-align:right">${isFuture ? '' : (m.unitsTarget ? pctBadge(sp) : '—')}</td>
-                      <td style="padding:7px 8px;text-align:right">${isFuture ? '—' : (m.revenueActual/1000000).toFixed(1)}<span style="color:var(--text-muted)">/${(m.revenueTarget/1000000).toFixed(1)}</span></td>
+                      <td style="padding:7px 8px;text-align:right">${isFuture ? '—' : (m.revenueActual/1000000).toFixed(1)}${budget.money ? `<span style="color:var(--text-muted)">/${(m.revenueTarget/1000000).toFixed(1)}</span>` : ''}</td>
                       <td style="padding:7px 8px;text-align:right">${isFuture ? '' : (m.revenueTarget ? pctBadge(rp) : '—')}</td>
                     </tr>`
                   }).join('')}
