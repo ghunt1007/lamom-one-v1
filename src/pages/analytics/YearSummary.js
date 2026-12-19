@@ -8,7 +8,7 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { todayBangkok } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
 import { SHOWROOM_DEFAULT } from '../../utils/showroomDefault.js'
-import { yearSummary, yearSummaryText, yearSummaryDefault, TH_M } from '../../utils/yearSummary.js'
+import { yearSummary, yearSummaryText, yearSummaryDefault, yearTargetProgress, TH_M } from '../../utils/yearSummary.js'
 
 const CSS = `
   .ys-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
@@ -33,6 +33,11 @@ const CSS = `
   .ys-row b { overflow-wrap:anywhere; min-width:0; }
   .ys-row span { color:var(--text-2); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .ys-row > span:only-child { white-space:normal; }
+  .ys-gh { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:0.86rem; margin-bottom:8px; }
+  .ys-gh > span { color:var(--text-2); font-size:0.8rem; }
+  .ys-track { position:relative; height:12px; border-radius:99px; background:var(--surface-2); border:1px solid var(--border-subtle); }
+  .ys-track i { position:absolute; inset:0 auto 0 0; border-radius:99px; background:linear-gradient(90deg, var(--primary), var(--success)); }
+  .ys-track u { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--warning); text-decoration:none; }
   .ys-acts { display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
   @media (max-width: 900px) { .ys-hero { grid-template-columns:repeat(2,minmax(0,1fr)); } .ys-grid { grid-template-columns:1fr; } }
   @media (max-width: 520px) { .ys-bars { grid-template-columns:repeat(6,minmax(0,1fr)); height:auto; row-gap:12px; } .ys-bar { height:90px; } .ys-k b { font-size:1.35rem; } }
@@ -64,15 +69,23 @@ export default async function YearSummaryPage(container) {
   years.sort((a, b) => b - a)
   const shop = [SHOWROOM_DEFAULT.brand, SHOWROOM_DEFAULT.slogan].filter(Boolean).join(' ')
 
-  const render = () => {
+  const budgets = {}
+  const loadBudget = async y => {
+    if (!(y in budgets)) budgets[y] = (await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 5).catch(() => [])).find(d => Number(d.year) === y) || null
+    return budgets[y]
+  }
+  const render = async () => {
+    const budget = await loadBudget(year)
+    if (!alive()) return
     const s = yearSummary(bookings, year, today)
+    const tp = yearTargetProgress(budget, s)
     const be = year + 543
     const chips = `<div class="ys-chips">${years.slice(0, 6).map(y => `<button class="btn btn-xs ${y === year ? 'btn-primary' : 'btn-secondary'} ys-y" data-y="${y}">ปี ${y + 543}${y === nowY ? ' (ปีนี้)' : ''}</button>`).join('')}</div>`
     if (!s.booked && !s.delivered) {
       $('#ys-body').innerHTML = chips + `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">ปี ${be} ยังไม่มีใบจองหรือการส่งมอบ</div>${year === nowY && years.includes(nowY - 1) ? `<button class="btn btn-primary ys-y" data-y="${nowY - 1}" style="margin-top:10px">ดูปี ${be - 1}</button>` : ''}</div>`
       bind(s); return
     }
-    const cmpTxt = (a, b) => !s.hasPrev ? `<span>ปี ${be - 1} ยังไม่มีข้อมูล</span>` : b ? `<span class="${a >= b ? 'ys-up' : 'ys-dn'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%</span> <span>จาก ${b}${s.partial ? ' ช่วงเดียวกัน' : ''}</span>` : `<span>ปี ${be - 1}: 0</span>`
+    const cmpTxt = (a, b) => !s.hasPrev ? `<span>${s.partial ? 'ช่วงเดียวกัน' : ''}ปี ${be - 1} ยังไม่มีข้อมูล</span>` : b ? `<span class="${a >= b ? 'ys-up' : 'ys-dn'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%</span> <span>จาก ${b}${s.partial ? ' ช่วงเดียวกัน' : ''}</span>` : `<span>ปี ${be - 1}: 0</span>`
     const max = Math.max(1, ...s.perMonth.map(r => r.delivered))
     const list = (rows, f, empty) => rows.length ? rows.map(f).join('') : `<div class="ys-row"><span>${empty}</span></div>`
     $('#ys-body').innerHTML = chips + `
@@ -82,9 +95,10 @@ export default async function YearSummaryPage(container) {
         <div class="ys-k"><small>💵 มูลค่ารถที่ส่งมอบ</small><b>${baht(s.deliveredValue)}</b><span>ราคารถตามใบจอง</span></div>
         <div class="ys-k"><small>🏅 เดือนที่ขายดีสุด</small><b>${s.best ? TH_M[s.best.i] : '—'}</b><span>${s.best ? `ส่งมอบ ${s.best.delivered} · จอง ${s.best.booked}` : 'ยังไม่มียอด'}${s.withdrawn ? ` · ทั้งปีถอน ${s.withdrawn}` : ''}</span></div>
       </div>
+      ${tp ? `<div class="ys-card ys-goal"><div class="ys-gh"><b>🎯 เป้าปี ${be}: ส่งมอบ ${tp.done} / ${tp.total} คัน (${tp.pct}%)</b><span>${s.partial ? (tp.ahead >= 0 ? `<span class="ys-up">นำแผน ${tp.ahead} คัน</span>` : `<span class="ys-dn">ตามหลังแผน ${-tp.ahead} คัน</span>`) + ` · แผนถึง${TH_M[s.span - 1]} ${tp.toDate} คัน` : tp.done >= tp.total ? '<span class="ys-up">ถึงเป้าแล้ว 🎉</span>' : `ขาด ${tp.left} คัน`}</span></div><div class="ys-track"><i style="width:${Math.min(100, tp.pct)}%"></i>${s.partial && tp.total ? `<u style="left:${Math.min(100, Math.round(tp.toDate / tp.total * 100))}%" title="แผนถึงเดือนนี้"></u>` : ''}</div></div>` : ''}
       <div class="ys-acts">
         <button class="btn btn-primary" id="ys-copy">📋 คัดลอกสรุปส่งกลุ่มทีม</button>
-        <button class="btn btn-secondary" data-nav="/finance/sales-budget?y=${year + 1}">🎯 ตั้งเป้าปี ${be + 1}</button>
+        ${(() => { const ty = s.partial && Number(today.slice(5, 7)) < 10 ? year : year + 1; return `<button class="btn btn-secondary" data-nav="/finance/sales-budget?y=${ty}">🎯 ${ty === year && tp ? 'ดู/แก้' : 'ตั้ง'}เป้าปี ${ty + 543}</button>` })()}
         <button class="btn btn-secondary" data-nav="/analytics/seller-deliveries">🏁 ส่งมอบรายเซลส์</button>
       </div>
       <div class="ys-card"><h3>📅 ส่งมอบรายเดือน ปี ${be}</h3><div class="ys-bars">${s.perMonth.map(r => `<div class="ys-bar${r.future ? ' fut' : ''}${s.best && r.i === s.best.i ? ' best' : ''}" title="${TH_M[r.i]}: ส่งมอบ ${r.delivered} · จอง ${r.booked}"><em>${r.future || !r.delivered ? '' : r.delivered}</em><i style="height:${r.future ? 3 : Math.max(3, Math.round(r.delivered / max * 100))}%"></i><small>${TH_M[r.i]}</small></div>`).join('')}</div></div>
@@ -93,16 +107,16 @@ export default async function YearSummaryPage(container) {
         <div class="ys-card"><h3>🚘 รุ่นขายดี</h3>${list(s.models, (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
         <div class="ys-card"><h3>🎨 สีขายดี</h3>${s.colors.every(r => r.name === 'ไม่ระบุสี') ? '<div class="ys-row"><span>ใบจองยังไม่ได้ใส่สีรถ — ใส่สีในใบจองแล้วจะจัดอันดับให้</span></div>' : list(s.colors.filter(r => r.name !== 'ไม่ระบุสี'), (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
       </div>`
-    bind(s)
+    bind(s, tp)
   }
-  function bind(s) {
+  function bind(s, tp) {
     container.querySelectorAll('.ys-y').forEach(b => b.addEventListener('click', () => {
       year = Number(b.dataset.y)
       try { history.replaceState(history.state, '', `/analytics/year-summary?y=${year}`) } catch {}
       render()
     }))
     container.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.nav)))
-    $('#ys-copy')?.addEventListener('click', () => copyText(yearSummaryText(s, { shop })))
+    $('#ys-copy')?.addEventListener('click', () => copyText(yearSummaryText(s, { shop, tp })))
   }
   render()
 }
