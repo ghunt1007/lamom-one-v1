@@ -33,6 +33,9 @@ export default async function CustomerMapPage(container) {
 
     const real = bookings.filter(b => !b.deleted && b.status !== 'ถอนจอง')
     const thisYear = new Date().getFullYear()
+    // (v1.0.2426) เทียบช่วงเดียวกันของปีก่อน (1 ม.ค.–วันนี้) — เดิมเทียบทั้งปีก่อน ต้นปีขึ้น -100% ทุกจังหวัด
+    const md = d => (d.getMonth() + 1) * 100 + d.getDate()
+    const todayMd = md(new Date())
     const grouped = {}
     real.forEach(b => {
       const province = (b.province || '').trim() || 'ไม่ระบุจังหวัด'
@@ -40,9 +43,10 @@ export default async function CustomerMapPage(container) {
       const g = grouped[province]
       g.customers++
       g.revenue += b.price || 0
-      const y = (toDate(b.bookingDate) || toDate(b.createdAt))?.getFullYear() // createdAt เป็น Timestamp — new Date() ตรงๆ ได้ NaN
+      const d = toDate(b.bookingDate) || toDate(b.createdAt) // createdAt เป็น Timestamp — new Date() ตรงๆ ได้ NaN
+      const y = d?.getFullYear()
       if (y === thisYear) g.thisYearCount++
-      else if (y === thisYear - 1) g.lastYearCount++
+      else if (y === thisYear - 1 && md(d) <= todayMd) g.lastYearCount++
     })
     areas = Object.entries(grouped).map(([name, g], i) => ({
       name,
@@ -90,7 +94,7 @@ export default async function CustomerMapPage(container) {
           ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers.toLocaleString() + ' ราย', 'primary')}
           ${kpi('💰 มูลค่ารวม', formatCurrency(totalRevenue), 'success')}
           ${kpi('🗺 พื้นที่หลัก', escHtml(sorted[0]?.name || '—'), 'secondary')}
-          ${kpi('🚀 โตเร็วสุด (YoY)', fastest ? escHtml(fastest.name) + ' +' + fastest.growth + '%' : '— ยังไม่มีข้อมูลเทียบปีก่อน', 'warning')}
+          ${kpi('🚀 โตเร็วสุด (YoY)', fastest && fastest.growth > 0 ? escHtml(fastest.name) + ' +' + fastest.growth + '%' : fastest ? '— ยังไม่มีจังหวัดที่โตกว่าช่วงเดียวกันปีก่อน' : '— ยังไม่มีข้อมูลเทียบปีก่อน', 'warning')}
         </div>
 
         <!-- Sort -->
@@ -112,7 +116,7 @@ export default async function CustomerMapPage(container) {
                 </div>
                 <div style="text-align:right">
                   <div style="font-weight:700;font-size:0.88rem">${a.customers} ราย</div>
-                  <div style="font-size:0.68rem;color:var(--${a.growth==null?'text-muted':a.growth>=15?'success':a.growth>=0?'warning':'danger'})">${a.growth==null?'ไม่มีข้อมูลปีก่อน':(a.growth>=0?'+':'')+a.growth+'% YoY'}</div>
+                  <div style="font-size:0.68rem;color:var(--${a.growth==null?'text-muted':a.growth>=15?'success':a.growth>=0?'warning':'danger'})">${a.growth==null?'ไม่มีข้อมูลปีก่อน':(a.growth>=0?'+':'')+a.growth+'% เทียบช่วงเดียวกันปีก่อน'}</div>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:10px">
