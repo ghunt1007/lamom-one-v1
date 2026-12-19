@@ -1,3 +1,4 @@
+import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { monShort } from '../../utils/monthShort.js'
 // GP & FOC Analysis — วิเคราะห์กำไรขั้นต้น (Gross Profit) และของแถม (Free of Charge)
 // อ่านจากใบจองกลาง (getSalesData) → ตรงกับ Margin/Commission เสมอ
@@ -111,12 +112,13 @@ export default async function GpFocPage(container) {
   function refreshMonths() {
     const wrap = document.getElementById('gpf-months')
     if (!wrap) return
-    wrap.innerHTML = getMonths().map(m => '<button class="btn btn-sm gpf-mf ' + (m === monthFilter ? 'btn-primary' : 'btn-secondary') + '" data-mf="' + m + '" title="' + m + '">' + monShort(m) + '</button>').join('')
+    wrap.innerHTML = monthChipValues(getMonths(), monthFilter).map(m => '<button class="btn btn-sm gpf-mf ' + (m === monthFilter ? 'btn-primary' : 'btn-secondary') + '" data-mf="' + m + '" title="' + m + '">' + monthChipLabel(m) + '</button>').join('')
     bindMonths()
   }
   function bindMonths() {
     document.querySelectorAll('.gpf-mf').forEach(btn => btn.onclick = () => {
       monthFilter = btn.dataset.mf
+      refreshMonths() // (v1.0.2454) เลือกปี/เดือน → ปุ่มเดือนแสดงเฉพาะปีนั้น
       document.querySelectorAll('.gpf-mf').forEach(b => b.className = 'btn btn-sm gpf-mf ' + (b.dataset.mf === monthFilter ? 'btn-primary' : 'btn-secondary'))
       applyFilter()
     })
