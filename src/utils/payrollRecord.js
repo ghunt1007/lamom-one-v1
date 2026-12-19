@@ -1,0 +1,20 @@
+// (v1.0.2437) payroll_records มี 2 รูปแบบ: หน้า Payroll (staffName/allowance/deduction/ssf/month, status pending|paid)
+// กับรูปแบบเก่าของหน้า Payroll Detail (name/commission/bonus/tax/sso/deductions) — แปลงเป็นแบบเดียวกัน ไม่ขึ้น ฿NaN
+const n = v => Number(v) || 0
+export function normPayroll(r = {}) {
+  return {
+    ...r,
+    name: String(r.name || r.staffName || '').trim() || '-',
+    dept: r.dept || r.department || '-',
+    month: String(r.month || '').slice(0, 7),
+    base: n(r.base),
+    commission: n(r.commission ?? r.allowance),
+    bonus: n(r.bonus),
+    ot: n(r.ot),
+    tax: n(r.tax ?? r.deduction),
+    sso: n(r.sso ?? r.ssf),
+    deductions: n(r.deductions),
+    status: r.status || 'pending',
+  }
+}
+export const netOf = s => s.base + s.commission + s.bonus + s.ot - s.tax - s.sso - s.deductions
