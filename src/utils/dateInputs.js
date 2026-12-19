@@ -5,6 +5,7 @@
 //     เหมือนเดิมทุกอย่าง (หน้าไหนเคยใช้ได้ ก็ยังใช้ได้)
 //   - พิมพ์ได้เลย (ใส่ / ให้เอง) หรือกดที่ช่องเพื่อเลือกจากปฏิทิน / ตารางเวลา 00–23 น.
 import { getDateEra } from './format.js'
+import { holidayName, holidaysReady, loadHolidays } from './holidayCache.js'
 
 const KINDS = ['date', 'time', 'datetime-local', 'month']
 const PH = { date: 'วว/ดด/ปปปป', time: 'ชช:นน', 'datetime-local': 'วว/ดด/ปปปป ชช:นน', month: 'ดด/ปปปป' }
@@ -198,6 +199,8 @@ function openPicker(inp) {
   popFor = inp
   render(inp)
   place()
+  // วันหยุดยังไม่โหลด → โหลดแล้ววาดใหม่ (ทำเครื่องหมายวันหยุด)
+  if (!holidaysReady()) loadHolidays().then(() => { if (popFor === inp && pop) render(inp) })
   document.addEventListener('pointerdown', outside, true)
   window.addEventListener('resize', closePicker)
   window.addEventListener('scroll', place, true)
@@ -239,8 +242,9 @@ function render(inp) {
       for (let i = 0; i < first; i++) cells.push('<span></span>')
       for (let d = 1; d <= days; d++) {
         const ymd = `${view.y}-${pad(view.m)}-${pad(d)}`
-        const cls = ['dt-d', ymd === curDay && 'on', ymd === today && 'today', (inp.min && ymd < inp.getAttribute('min')) || (inp.max && ymd > inp.getAttribute('max')) ? 'off' : ''].filter(Boolean).join(' ')
-        cells.push(`<button type="button" class="${cls}" data-d="${ymd}">${d}</button>`)
+        const hol = holidayName(ymd)
+        const cls = ['dt-d', ymd === curDay && 'on', ymd === today && 'today', hol && 'hol', (inp.min && ymd < inp.getAttribute('min')) || (inp.max && ymd > inp.getAttribute('max')) ? 'off' : ''].filter(Boolean).join(' ')
+        cells.push(`<button type="button" class="${cls}" data-d="${ymd}"${hol ? ` title="🎌 ${hol.replace(/"/g, '')}" aria-label="${d} ${hol.replace(/"/g, '')}"` : ''}>${d}</button>`)
       }
       html += `<div class="dt-head"><button type="button" class="dt-nav" data-a="pm" aria-label="เดือนก่อน">‹</button><button type="button" class="dt-title" data-a="months">${MONTHS[view.m - 1]} ${yOut(view.y)}</button><button type="button" class="dt-nav" data-a="nm" aria-label="เดือนหน้า">›</button></div>
         <div class="dt-week">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(w => `<span>${w}</span>`).join('')}</div>
@@ -263,8 +267,13 @@ function nowHm() {
 }
 
 function setVal(inp, v, close = true) {
+  const prevDay = String(inp.value || '').slice(0, 10)
   inp.value = v
   fire(inp)
+  // เลือกวันที่ตรงวันหยุด → เตือน (ไม่ห้าม — บางงานทำวันหยุดได้)
+  const day = String(v || '').slice(0, 10)
+  const hol = (inp._dtKind === 'date' || inp._dtKind === 'datetime-local') && day && day !== prevDay ? holidayName(day) : ''
+  if (hol) import('../core/store.js').then(m => m.showToast?.(`🎌 ${toDisplay('date', day)} เป็นวันหยุด: ${hol}`, 'warning')).catch(() => {})
   if (close) closePicker(); else render(inp)
 }
 

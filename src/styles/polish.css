@@ -309,6 +309,8 @@ input.dt-input.dt-bad { border-color: var(--danger) !important; box-shadow: 0 0 
 .dt-d.today { box-shadow: inset 0 0 0 1.5px var(--primary); font-weight: 700; }
 .dt-d.on, .dt-mo.on, .dt-h.on, .dt-m.on { background: var(--grad-primary) !important; color: #fff !important; font-weight: 700; }
 .dt-d.off { opacity: .3; cursor: not-allowed; }
+.dt-d.hol { color: var(--danger); font-weight: 700; position: relative; }
+.dt-d.hol::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--danger); }
 .dt-months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .dt-mo { padding: 10px 0; }
 .dt-mo:hover, .dt-h:hover, .dt-m:hover { background: var(--primary-dim); }

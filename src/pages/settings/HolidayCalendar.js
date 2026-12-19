@@ -9,6 +9,8 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { THAI_HOLIDAYS, missingHolidays } from '../../data/thaiHolidays.js'
+import { invalidateHolidays } from '../../utils/holidayCache.js'
 
 const HOLIDAY_TYPES = {
   national: { label: 'วันหยุดราชการ', color: 'danger', icon: '🇹🇭' },
@@ -16,7 +18,6 @@ const HOLIDAY_TYPES = {
   special:  { label: 'กิจกรรมพิเศษ', color: 'warning', icon: '🎉' },
 }
 
-const YEAR = new Date().getFullYear()
 
 export default async function HolidayCalendarPage(container) {
   const myGen = container.__routerGen
@@ -24,11 +25,15 @@ export default async function HolidayCalendarPage(container) {
 
   let holidays = []
   let typeFilter = 'all'
+  // (v1.0.2418) แยกดูทีละปี (เดิมรวมทุกปีในตารางเดียว นับ "วันหยุดทั้งปี" ปนกัน) · ธ.ค. เห็นปีหน้าด้วย
+  const thisYear = Number(todayBangkok().slice(0, 4))
+  let year = Number(todayBangkok().slice(5, 7)) === 12 && THAI_HOLIDAYS[thisYear + 1] ? thisYear + 1 : thisYear
   let loading = true
 
   async function loadData() {
     loading = true
-    try { holidays = (await listDocs('holidays', [], 'date', 'asc', 200)).filter(h => !h.deleted) } catch (e) { holidays = [] }
+    invalidateHolidays() // ปฏิทินเลือกวันที่ทั้งแอปโหลดวันหยุดใหม่หลังแก้
+    try { holidays = (await listDocs('holidays', [], 'date', 'asc', 500)).filter(h => !h.deleted) } catch (e) { holidays = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -39,12 +44,16 @@ export default async function HolidayCalendarPage(container) {
       return
     }
     const today = todayBangkok()
-    const list = holidays
+    const yearSet = new Set([thisYear, ...(Number(today.slice(5, 7)) >= 10 ? [thisYear + 1] : []), ...holidays.map(h => Number(String(h.date || '').slice(0, 4))).filter(y => y >= thisYear - 1 && y <= thisYear + 1)])
+    const years = [...yearSet].sort()
+    const inYear = holidays.filter(h => String(h.date || '').startsWith(year + '-'))
+    const missing = missingHolidays(year, holidays)
+    const list = inYear
       .filter(h => typeFilter === 'all' || h.type === typeFilter)
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
     const upcoming = holidays.filter(h => h.date >= today).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
     const next = upcoming[0]
-    const closedDays = holidays.filter(h => !h.showroomOpen).length
+    const closedDays = inYear.filter(h => !h.showroomOpen).length
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -52,7 +61,7 @@ export default async function HolidayCalendarPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📅 Holiday Calendar</div>
-            <div class="page-subtitle">ปฏิทินวันหยุด ${YEAR} — โชว์รูม + บริษัท</div>
+            <div class="page-subtitle">ปฏิทินวันหยุด ${year + 543} — โชว์รูม + บริษัท</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-holiday-btn">+ เพิ่มวันหยุด</button>
@@ -61,11 +70,19 @@ export default async function HolidayCalendarPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('📅 วันหยุดทั้งปี', holidays.length + ' วัน', 'primary')}
+          ${kpi('📅 วันหยุดทั้งปี', inYear.length + ' วัน', 'primary')}
           ${kpi('🚪 โชว์รูมปิด', closedDays + ' วัน', 'warning')}
           ${kpi('⏭ วันหยุดถัดไป', next ? esc(next.name) : '—', 'secondary')}
         </div>
 
+        <div role="group" aria-label="เลือกปี" style="display:flex;gap:6px;margin-bottom:10px;overflow-x:auto">
+          ${years.map(y => `<button class="btn btn-sm ${y === year ? 'btn-primary on' : 'btn-secondary'} hy-btn" data-y="${y}">ปี ${y + 543}</button>`).join('')}
+        </div>
+        ${missing.length ? `<div class="card" style="padding:14px 16px;margin-bottom:12px;--tone:var(--primary)">
+          <div style="font-weight:700;margin-bottom:4px">📥 วันหยุดปี ${year + 543} ประกาศแล้ว ${missing.length} วันที่ยังไม่มีในปฏิทิน</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">${esc(THAI_HOLIDAYS[year].source)} (ธนาคาร/ไฟแนนซ์ปิด) · โชว์รูมตั้งเป็น "เปิด" ไว้ก่อน กดสลับเป็นปิดเฉพาะวันที่ปิดจริง</div>
+          <button class="btn btn-primary" id="hy-import">📥 เพิ่มทั้ง ${missing.length} วัน</button>
+        </div>` : ''}
         <!-- Type filter -->
         <div style="display:flex;gap:4px;margin-bottom:12px">
           <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
@@ -99,14 +116,24 @@ export default async function HolidayCalendarPage(container) {
                     ${h.type !== 'national' ? `<button class="btn btn-xs btn-secondary del-btn" data-id="${h.id}">🗑</button>` : ''}
                   </td>
                 </tr>`
-              }).join('')}
+              }).join('') || `<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีวันหยุดปี ${year + 543}${missing.length ? ' — กด 📥 ด้านบนเพื่อเพิ่มวันหยุดที่ประกาศแล้ว' : ' — กด + เพิ่มวันหยุด'}</td></tr>`}
             </tbody>
           </table>
         </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 วันที่โชว์รูม "ปิด" ระบบจะไม่ให้ลูกค้านัดหมาย และแจ้งอัตโนมัติใน Chat / Booking</p>
+        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 วันหยุดขึ้นในปฏิทินงาน และเตือนตอนนัดลูกค้า/นัดส่งมอบตรงวันหยุด</p>
       </div>
     `
 
+    container.querySelectorAll('.hy-btn').forEach(b => b.addEventListener('click', () => { year = Number(b.dataset.y); renderPage() }))
+    document.getElementById('hy-import')?.addEventListener('click', async e => {
+      const btn = e.currentTarget; btn.disabled = true; btn.textContent = '⏳ กำลังเพิ่ม...'
+      let ok = 0
+      for (const h of missingHolidays(year, holidays)) {
+        try { await createDoc('holidays', { name: h.name, date: h.date, type: 'national', showroomOpen: true, source: 'bot-' + (year + 543) }); ok++ } catch {}
+      }
+      showToast(ok ? `✅ เพิ่มวันหยุดปี ${year + 543} แล้ว ${ok} วัน` : 'เพิ่มไม่สำเร็จ', ok ? 'success' : 'error')
+      await loadData()
+    })
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     container.querySelectorAll('.open-toggle').forEach(b => b.addEventListener('click', async () => {
       const h = holidays.find(x => x.id === b.dataset.id)

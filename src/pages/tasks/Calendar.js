@@ -107,6 +107,8 @@ export default async function CalendarPage(container) {
 
   // ── ดึงข้อมูลสด ──
   let unsubs = []
+  let hols = new Map()
+  const holTag = d => (hols.get(d) ? ` <em class="wc-hol">🎌 ${escHtml(hols.get(d))}</em>` : '')
   function startWatch() {
     unsubs.forEach(u => u()); unsubs = []
     const cs = companyScopeFilters()
@@ -122,6 +124,12 @@ export default async function CalendarPage(container) {
     w('tasks', cs, 'dueDate', 'desc', 1000, 'tasks')
     w('calendar_events', [], 'date', 'desc', 1000, 'events')
     w('marketing_events', [], 'startDate', 'desc', 300, 'marketingEvents')
+    // (v1.0.2418) วันหยุด (หน้าปฏิทินวันหยุด) — โชว์บนวัน ไม่ใช่งาน
+    unsubs.push(watchDocs('holidays', [], 'date', 'asc', 500, rows => {
+      if (!alive()) { stop(); return }
+      hols = new Map(rows.filter(h => h && !h.deleted && h.date).map(h => [String(h.date).slice(0, 10), (h.name || 'วันหยุด') + (h.showroomOpen === false ? ' · โชว์รูมปิด' : '')]))
+      schedule()
+    }))
     unsubs.push(watchDocs('work_notes', cs, 'at', 'desc', 3000, rows => {
       if (!alive()) { stop(); return }
       notes = rows.filter(n => !n.deleted)
@@ -234,12 +242,12 @@ export default async function CalendarPage(container) {
 
   function listView(byDate, from) {
     const days = []
-    for (let i = 0; i < LIST_DAYS; i++) { const d = addDaysYmd(from, i); if (byDate[d]?.length) days.push(d) }
+    for (let i = 0; i < LIST_DAYS; i++) { const d = addDaysYmd(from, i); if (byDate[d]?.length || hols.has(d)) days.push(d) }
     if (!days.length) return `<div class="empty-state wc-empty"><div class="empty-icon">🗓️</div><div class="empty-title">ไม่มีงานในช่วงนี้</div><div class="empty-desc">กด › เพื่อดูช่วงถัดไป หรือ ➕ เพิ่มนัดหมาย</div></div>`
     return days.map(d => `
       <section class="wc-day${d === today ? ' is-today' : ''}">
-        <div class="wc-day-h"><span>${dayLabel(d, today)}</span><b>${byDate[d].length}</b><button type="button" class="wc-add-day" data-add="${d}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
-        <div class="card wc-day-list">${byDate[d].map(it => itemRow(it)).join('')}</div>
+        <div class="wc-day-h"><span>${dayLabel(d, today)}${holTag(d)}</span><b>${(byDate[d] || []).length}</b><button type="button" class="wc-add-day" data-add="${d}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
+        ${byDate[d]?.length ? `<div class="card wc-day-list">${byDate[d].map(it => itemRow(it)).join('')}</div>` : ''}
       </section>`).join('')
   }
 
@@ -253,9 +261,9 @@ export default async function CalendarPage(container) {
       const key = ymdOf(viewYear, viewMonth, d)
       const its = byDate[key] || []
       const open = its.filter(it => !it.done)
-      const cls = ['wc-cell', key === today ? 'is-today' : '', key === selected ? 'is-sel' : '', its.some(it => it.overdue) ? 'has-late' : '', its.length ? '' : 'is-empty'].filter(Boolean).join(' ')
+      const cls = ['wc-cell', hols.has(key) ? 'is-hol' : '', key === today ? 'is-today' : '', key === selected ? 'is-sel' : '', its.some(it => it.overdue) ? 'has-late' : '', its.length ? '' : 'is-empty'].filter(Boolean).join(' ')
       cells.push(`<button type="button" class="${cls}" data-date="${key}" aria-label="${d} ${MONTH_NAMES[viewMonth]} ${its.length} รายการ">
-        <span class="wc-dn">${d}</span>
+        <span class="wc-dn"${hols.has(key) ? ` title="🎌 ${escHtml(hols.get(key))}"` : ''}>${d}${hols.has(key) ? ' 🎌' : ''}</span>
         <span class="wc-pills">${its.slice(0, 3).map(it => `<span class="wc-pill k-${it.kind}${it.done ? ' is-done' : ''}">${it.tag ? '✂️' : KINDS[it.kind].icon} ${escHtml(it.title)}</span>`).join('')}${its.length > 3 ? `<span class="wc-pill-more">+${its.length - 3}</span>` : ''}</span>
         <span class="wc-dots">${its.slice(0, 5).map(it => `<i class="k-${it.kind}${it.done ? ' is-done' : ''}"></i>`).join('')}</span>
         ${open.length ? `<span class="wc-n">${open.length}</span>` : ''}
@@ -269,7 +277,7 @@ export default async function CalendarPage(container) {
         <div class="wc-grid">${cells.join('')}</div>
       </div>
       <section class="wc-day${selected === today ? ' is-today' : ''}">
-        <div class="wc-day-h"><span>${dayLabel(selected, today)}</span><b>${dayItems.length}</b><button type="button" class="wc-add-day" data-add="${selected}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
+        <div class="wc-day-h"><span>${dayLabel(selected, today)}${holTag(selected)}</span><b>${dayItems.length}</b><button type="button" class="wc-add-day" data-add="${selected}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
         <div class="card wc-day-list">${dayItems.length ? dayItems.map(it => itemRow(it)).join('') : '<div class="wc-none">ไม่มีงานวันนี้ — กด ＋ เพื่อเพิ่มนัดหมาย</div>'}</div>
       </section>`
   }
