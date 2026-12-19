@@ -53,6 +53,13 @@ export default async function MonthlyTrendPage(container) {
       dataSource = 'live'
     }
   } catch {}
+  // (v1.0.2425) ต้นปีที่ยังไม่มียอดเลย → เปิดปีก่อนให้ก่อน (เดิมขึ้นปีใหม่ทั้งตาราง 0 และ "โต -100%")
+  let autoPrev = false
+  {
+    const cur = liveData[year], prev = liveData[year - 1]
+    const curSum = cur ? cur.sales.reduce((a, v) => a + v, 0) : 0
+    if (!curSum && prev && prev.sales.some(v => v > 0)) { year--; autoPrev = true }
+  }
 
   function renderPage() {
     const EMPTY_YEAR = { sales: Array(12).fill(0), revenue: Array(12).fill(0), service: Array(12).fill(0), gross: Array(12).fill(0) }
@@ -64,12 +71,17 @@ export default async function MonthlyTrendPage(container) {
     const maxV = Math.max(...values, ...(compareYear ? prevValues : []), 1)
     const total = values.reduce((a, v) => a + v, 0)
     const prevTotal = prevValues.reduce((a, v) => a + v, 0)
-    const growth = prevTotal > 0 ? Math.round((total - prevTotal) / prevTotal * 100) : 0
-
     // Best and worst months
-    const maxIdx = values.indexOf(Math.max(...values))
+    const maxIdx = Math.max(...values) > 0 ? values.indexOf(Math.max(...values)) : -1
     // ต่ำสุด: นับเฉพาะเดือนที่ผ่านมาแล้ว (ปีนี้ไม่นับเดือนที่ยังไม่ถึง/เดือนที่ยังไม่จบ)
     const nowY = Number(todayBangkok().slice(0, 4)), nowM = Number(todayBangkok().slice(5, 7)) - 1
+    // (v1.0.2425) ปีนี้: เทียบเฉพาะช่วงเดียวกันของปีก่อน (ม.ค.–เดือนนี้) ไม่ใช่ทั้งปีก่อน — เดิมต้นปีขึ้น "โต -100%"
+    const span = year === nowY ? nowM + 1 : year > nowY ? 0 : 12
+    const ytd = arr => arr.slice(0, span).reduce((a, v) => a + (v || 0), 0)
+    const cmpNow = ytd(values), cmpPrev = ytd(prevValues)
+    const growth = cmpPrev > 0 ? Math.round((cmpNow - cmpPrev) / cmpPrev * 100) : 0
+    const spanNote = span > 0 && span < 12 ? `เทียบ ${MONTHS[0]}${span > 1 ? '–' + MONTHS[span - 1] : ''} ปีก่อน` : ''
+    const future = i => year > nowY || (year === nowY && i > nowM)
     const doneN = year < nowY ? 12 : year === nowY ? nowM : 0
     const past = values.slice(0, doneN)
     const minIdx = past.length ? past.indexOf(Math.min(...past)) : -1
@@ -80,11 +92,11 @@ export default async function MonthlyTrendPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📈 แนวโน้มรายเดือน</div>
-            <div class="page-subtitle">แนวโน้มรายเดือน — เปรียบเทียบปีต่อปี${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
+            <div class="page-subtitle">แนวโน้มรายเดือน — เปรียบเทียบปีต่อปี${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}${autoPrev && year === nowY - 1 ? `<br><span style="font-size:0.75rem">ปี ${nowY + 543} ยังไม่มียอด — แสดงปี ${year + 543} ก่อน</span>` : ''}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary btn-xs" id="prev-yr">◀ ${year-1+543}</button>
-            <button class="btn btn-secondary btn-xs" id="next-yr">${year+1+543} ▶</button>
+            ${year < nowY ? `<button class="btn btn-secondary btn-xs" id="next-yr">${year+1+543} ▶</button>` : ''}
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
           </div>
         </div>
@@ -100,9 +112,9 @@ export default async function MonthlyTrendPage(container) {
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📊 รวมปี ' + (year + 543), m?.format(total) || total, m?.color || 'primary')}
-          ${kpi('📅 สูงสุด', MONTHS[maxIdx], 'success')}
+          ${kpi('📅 สูงสุด', MONTHS[maxIdx] || '—', 'success')}
           ${kpi('📅 ต่ำสุด', MONTHS[minIdx] || '—', 'warning')}
-          ${kpi('📈 โตเทียบปีก่อน', (growth > 0 ? '+' : '') + growth + '%', growth >= 0 ? 'success' : 'danger', prevTotal ? '' : '(ยังไม่มียอดปีก่อน)')}
+          ${kpi('📈 โตเทียบปีก่อน', cmpPrev ? (growth > 0 ? '+' : '') + growth + '%' : '—', !cmpPrev ? 'text-muted' : growth >= 0 ? 'success' : 'danger', cmpPrev ? spanNote : '(ยังไม่มียอดปีก่อน)')}
         </div>
 
         <!-- Bar chart -->
@@ -139,10 +151,10 @@ export default async function MonthlyTrendPage(container) {
             <tbody>
               ${MONTHS.map((mo, i) => {
                 const v = values[i]; const pv = prevValues[i]
-                const chg = pv ? Math.round((v-pv)/pv*100) : null
+                const chg = pv && !future(i) ? Math.round((v-pv)/pv*100) : null
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem${i===maxIdx?';background:var(--success)08':''}">
                   <td style="padding:6px 14px">${mo}</td>
-                  <td style="padding:6px 10px;text-align:right;font-weight:${i===maxIdx?700:400}">${m?.format(v)||v}</td>
+                  <td style="padding:6px 10px;text-align:right;font-weight:${i===maxIdx?700:400}${future(i)?';color:var(--text-muted)':''}">${future(i) && !v ? '—' : (m?.format(v)||v)}</td>
                   ${compareYear && prevData ? `
                     <td style="padding:6px 10px;text-align:right;color:var(--text-muted)">${m?.format(pv)||pv}</td>
                     <td style="padding:6px 10px;text-align:right;color:var(--${chg>=0?'success':'danger'})">${chg!==null?(chg>0?'+':'')+chg+'%':'—'}</td>
@@ -150,11 +162,11 @@ export default async function MonthlyTrendPage(container) {
                 </tr>`
               }).join('')}
               <tr style="background:var(--surface-2);font-weight:700;font-size:0.82rem;border-top:2px solid var(--border)">
-                <td style="padding:8px 14px">รวม</td>
+                <td style="padding:8px 14px">รวม${spanNote && compareYear && prevData ? `<div style="font-size:0.66rem;font-weight:400;color:var(--text-muted)">±% ${spanNote}</div>` : ''}</td>
                 <td style="padding:8px 10px;text-align:right">${m?.format(total)||total}</td>
                 ${compareYear && prevData ? `
                   <td style="padding:8px 10px;text-align:right;color:var(--text-muted)">${m?.format(prevTotal)||prevTotal}</td>
-                  <td style="padding:8px 10px;text-align:right;color:var(--${growth>=0?'success':'danger'})">${growth>0?'+':''}${growth}%</td>
+                  <td style="padding:8px 10px;text-align:right;color:var(--${growth>=0?'success':'danger'})">${cmpPrev ? `${growth>0?'+':''}${growth}%` : '—'}</td>
                 ` : ''}
               </tr>
             </tbody>
