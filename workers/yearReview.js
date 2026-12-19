@@ -10,10 +10,13 @@ export function yearReviewText(bookings = [], today) {
   const s = periodStats({ bookings, today, period: 'year', prev: true })
   if (!s.delivered && !s.booked) return null // ปีที่แล้วยังไม่ได้ใช้ระบบ — ไม่ส่งข้อความว่างๆ
   const y = Number(today.slice(0, 4)) + 543
+  const carry = yearSummary(bookings, Number(today.slice(0, 4)) - 1, today).carry
   return [
     `🎆 สวัสดีปีใหม่ ${y} — สรุปทั้งปี ${y - 1}`,
     '─────────────────────',
     periodBriefText(s, { scope: 'ทั้งโชว์รูม', best: true }),
+    // (v1.0.2449) ใบจองปีที่แล้วที่ยังไม่ส่งมอบ = งานยกมาปีนี้
+    ...(carry.n ? [`📦 ยกมาจากปี ${y - 1}: ใบจองรอส่งมอบ ${carry.n} คัน (${carry.models.slice(0, 3).map(m => `${m.name} ${m.n}`).join(' · ')})`] : []),
     '',
     `📊 ดูเต็มพร้อมกราฟในแอป: เมนู สรุปทั้งปี`,
     `🎯 ตั้งเป้าปี ${y}: เมนู เป้าทั้งปี & งบแถม → กดร่างจากยอดจริงปี ${y - 1} ได้ในคลิกเดียว`,
