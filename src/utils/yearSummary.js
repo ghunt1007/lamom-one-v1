@@ -1,7 +1,8 @@
 // (v1.0.2428) 🎆 สรุปทั้งปี — ตัวเลขทั้งปีจากใบจองจริง (สูตรเดียวกับหน้าภาพรวม/LAMI: dashStats)
 // ปีที่ยังไม่จบ = ถึงวันนี้ และเทียบช่วงเดียวกันของปีก่อน · ฟังก์ชันล้วน ทดสอบได้
-import { rangeStats, salesBoard, statRows } from './dashStats.js'
+import { rangeStats, salesBoard, statRows, openBookings } from './dashStats.js'
 import { modelBoard } from './monthBrief.js'
+import { carOf } from './carLabel.js'
 
 export const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const ymOf = (y, i) => `${y}-${String(i + 1).padStart(2, '0')}`
@@ -33,7 +34,13 @@ export function yearSummary(bookings = [], year, today) {
   const best = perMonth.filter(r => !r.future && (r.delivered || r.booked)).sort((a, b) => b.delivered - a.delivered || b.booked - a.booked)[0] || null
   const deliveredValue = statRows(rows, months, 'delivered').reduce((s, b) => s + (Number(b.price) || 0), 0)
   const board = salesBoard(rows, months).filter(r => r.delivered || r.booked)
+  // (v1.0.2449) ใบจองของปีนี้ที่ยังไม่ส่งมอบ/ไม่ถอน — ปีจบแล้ว = ยอดยกไปปีถัดไป
+  const carryRows = openBookings(rows).filter(b => String(b.bookingDate || '').slice(0, 4) === String(year))
+  const cm = {}
+  carryRows.forEach(b => { const k = carOf(b) || 'ไม่ระบุรุ่น'; cm[k] = (cm[k] || 0) + 1 })
+  const carry = { n: carryRows.length, value: carryRows.reduce((a, b) => a + (Number(b.price) || 0), 0), models: Object.entries(cm).sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })) }
   return {
+    carry,
     year, partial, span,
     ...cur, deliveredValue,
     prev, hasPrev: !!(prev.booked || prev.delivered),
@@ -53,6 +60,7 @@ export function yearSummaryText(s, { shop = '', tp = null } = {}) {
     `🚗 ส่งมอบ ${s.delivered} คัน${s.hasPrev && s.prev.delivered ? ` (${pct(s.delivered, s.prev.delivered)} จากปี ${be - 1})` : ''}`,
     `📝 จองใหม่ ${s.booked} ใบ${s.withdrawn ? ` · ถอน ${s.withdrawn}` : ''}`]
   if (tp) L.push(`🎯 เป้าปี ${be}: ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' ถึงเป้าแล้ว 🎉' : ` · ขาดอีก ${tp.left} คัน`}`)
+  if (s.carry?.n) L.push(`📦 จองปีนี้ยังรอส่งมอบ ${s.carry.n} คัน${s.partial ? '' : ` (ยกไปปี ${be + 1})`}`)
   if (s.best) L.push(`🏅 เดือนที่ขายดีสุด: ${TH_M[s.best.i]} — ส่งมอบ ${s.best.delivered} คัน`)
   if (s.board.length) L.push('🏆 เซลส์', ...s.board.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`))
   if (s.models.length) L.push('🚘 รุ่นขายดี', ...s.models.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} — จอง ${r.booked} · ส่งมอบ ${r.delivered}`))

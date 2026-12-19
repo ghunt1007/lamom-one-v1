@@ -54,3 +54,21 @@ describe('yearTargetProgress', () => {
     expect(yearTargetProgress(null, s)).toBe(null)
   })
 })
+
+describe('v1.0.2449 carry-over bookings', () => {
+  it('counts open bookings booked in that year, by model, and adds a text line', async () => {
+    const { yearSummary: ys, yearSummaryText: yt } = await import('./yearSummary.js')
+    const bk = [
+      { id: 1, bookingDate: '2026-11-03', status: 'รอรถ', model: 'S07', price: 1000000 },
+      { id: 2, bookingDate: '2026-12-10', status: 'รอส่งมอบ', model: 'S07', price: 1000000 },
+      { id: 3, bookingDate: '2026-12-11', status: 'รอรถ', model: 'L07' },
+      { id: 4, bookingDate: '2025-12-11', status: 'รอรถ', model: 'L07' },
+      { id: 5, bookingDate: '2026-05-01', status: 'ส่งมอบแล้ว', cutDate: '2026-06-01', model: 'S07' },
+    ]
+    const s = ys(bk, 2026, '2027-01-02')
+    expect(s.carry.n).toBe(3)
+    expect(s.carry.models[0]).toEqual({ name: 'S07', n: 2 })
+    expect(s.carry.value).toBe(2000000)
+    expect(yt(s)).toContain('📦 จองปีนี้ยังรอส่งมอบ 3 คัน (ยกไปปี 2570)')
+  })
+})
