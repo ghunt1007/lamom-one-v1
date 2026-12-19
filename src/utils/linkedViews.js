@@ -25,7 +25,7 @@ export const LINKED_VIEWS = [
   [{ path: '/analytics/reports', label: '📊 ศูนย์รายงาน' }, { path: '/analytics/report-builder', label: '🔧 สร้างรายงานเอง' }],
   [{ path: '/analytics/ev-adoption', label: '🔋 การใช้รถ EV' }, { path: '/analytics/carbon', label: '🌿 คาร์บอน' }],
   // (2026-11-02) หมวดการเงิน 41 เมนู → 12 เมนู
-  [{ path: '/finance/margin', label: '🚗 กำไรต่อคัน' }, { path: '/finance/gp-foc', label: '🎁 กำไรขั้นต้น & ของแถม' }, { path: '/finance/sales-budget', label: '💼 งบขาย & งบแถม' },
+  [{ path: '/finance/margin', label: '🚗 กำไรต่อคัน' }, { path: '/finance/gp-foc', label: '🎁 กำไรขั้นต้น & ของแถม' }, { path: '/finance/sales-budget', label: '🎯 เป้าทั้งปี & งบแถม' },
     { path: '/finance/target-actual', label: '🎯 เป้า vs จริง' }, { path: '/finance/goals', label: '🏁 เป้าหมาย' }, { path: '/finance/breakeven', label: '⚖️ จุดคุ้มทุน' }],
   [{ path: '/finance/pl', label: '📊 กำไรขาดทุน' }, { path: '/finance/cashflow', label: '💧 กระแสเงินสด' }, { path: '/finance/budget', label: '🗂 งบประมาณ' }, { path: '/finance/monthly-close', label: '📅 ปิดงบรายเดือน' }],
   [{ path: '/finance/tax', label: '🧾 ภาษี' }, { path: '/finance/vat', label: '🧾 VAT' }, { path: '/finance/withholding-tax', label: '📄 หัก ณ ที่จ่าย' }, { path: '/finance/compliance-calendar', label: '📅 ปฏิทินยื่นภาษี' }],

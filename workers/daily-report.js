@@ -32,6 +32,7 @@
  */
 
 import { holidayHeadsUp } from './holidayHeadsUp.js'
+import { yearReviewText } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
@@ -511,6 +512,12 @@ async function runMorningReminder(env, accessToken) {
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
     weekly = { text: wText, telegram: wt, line: wl }
   }
+  // (v1.0.2420) 1 ม.ค.: สรุปทั้งปีที่แล้วให้เจ้าของ อีกข้อความ
+  let yearly = null
+  try {
+    const yText = yearReviewText(data.bookings || [], today)
+    if (yText) { const [yt, yl] = await Promise.all([sendTelegram(env, yText), sendLineTarget(env, accessToken, yText)]); yearly = { text: yText, telegram: yt, line: yl } }
+  } catch {}
   const personal = []
   if (env.LINE_CHANNEL_ACCESS_TOKEN) {
     const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
@@ -551,7 +558,7 @@ async function runMorningReminder(env, accessToken) {
       personal.push({ name: t.name, team, ...r })
     }
   }
-  return { text, telegram, line, personal, weekly }
+  return { text, telegram, line, personal, weekly, yearly }
 }
 
 async function handleTestSend(request, env, cors, morning = false) {

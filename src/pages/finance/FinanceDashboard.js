@@ -10,7 +10,7 @@ const QUICK_LINKS = [
   { icon:'📊', label:'กำไรต่อคัน', sub:'Margin', path:'/finance/margin', color:'success' },
   { icon:'🏆', label:'ค่าคอมเซลส์', sub:'Commission', path:'/finance/commission', color:'accent' },
   { icon:'💎', label:'กำไรรวมและของแถม', sub:'GP & FOC', path:'/finance/gp-foc', color:'primary' },
-  { icon:'🎯', label:'งบขาย & งบแถม', sub:'ตั้งงบประจำปี', path:'/finance/sales-budget', color:'warning' },
+  { icon:'🎯', label:'เป้าทั้งปี & งบแถม', sub:'ตั้งเป้าคัน/ยอดเงินรายเดือน', path:'/finance/sales-budget', color:'warning' },
   { icon:'📈', label:'เปรียบเทียบยอดจริง', sub:'Target vs Actual', path:'/finance/target-actual', color:'success' },
   { icon:'📉', label:'กำไร-ขาดทุน', sub:'P&L', path:'/finance/pl', color:'danger' },
   { icon:'💸', label:'กระแสเงินสด', sub:'Cash Flow', path:'/finance/cashflow', color:'primary' },

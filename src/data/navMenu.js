@@ -146,7 +146,7 @@ export const NAV = [
       { icon: '💰', label: 'ภาพรวมการเงิน', labelEn: 'Finance', path: '/finance' },
       { icon: '📊', label: 'กำไร & เป้าหมาย', labelEn: 'Profit & Targets', path: '/finance/margin' },
       { icon: '💎', label: 'กำไรขั้นต้นและของแถม', labelEn: 'GP & FOC', path: '/finance/gp-foc' },
-      { icon: '🎯', label: 'งบขาย & งบแถม', labelEn: 'Sales & Gift Budget', labelZh: '销售与赠品预算', path: '/finance/sales-budget' },
+      { icon: '🎯', label: 'เป้าทั้งปี & งบแถม', labelEn: 'Yearly Target & Gift Budget', labelZh: '销售与赠品预算', path: '/finance/sales-budget' },
       { icon: '🏆', label: 'ค่าคอมมิชชั่น', labelEn: 'Commission', path: '/finance/commission' },
       { icon: '📉', label: 'งบการเงิน', labelEn: 'Financial Statements', path: '/finance/pl' },
       { icon: '💳', label: 'เงินเดือน', labelEn: 'Payroll', path: '/finance/payroll' },
