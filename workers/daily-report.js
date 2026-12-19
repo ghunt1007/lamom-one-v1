@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { holidayHeadsUp } from './holidayHeadsUp.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
@@ -2530,6 +2531,7 @@ async function buildReportText(env, accessToken) {
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted']).catch(() => [])
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
+  const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
   // (v1.0.1406) วันที่ 1–2: สรุปเดือนที่แล้ว คาดไว้ vs ได้จริง (ต้องใช้ตัวเลขคาดการณ์ที่เก็บไว้)
   const forecastLogs = Number(todayBangkok().slice(8, 10)) <= 2 ? await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 40).catch(() => []) : []
   const followups = [...fuPending, ...fuDone]
@@ -2547,7 +2549,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
+  return buildReport({ holidays, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -2949,6 +2951,8 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     `🗓 ${formatThaiDate(today)}${time ? ` เวลา ${time}` : ''}`,
     '─────────────────────',
     '',
+    // (v1.0.2419) วันหยุดพรุ่งนี้–3 วันข้างหน้า → เตือนเคลียร์งานธนาคารก่อน
+    ...(() => { try { const h = holidayHeadsUp(data.holidays, today); return h.length ? [...h, ''] : [] } catch { return [] } })(),
     '👥 LEADS',
     `  • Lead ใหม่วันนี้: ${newLeadsToday} ราย`,
     srcLine ? `    มาจาก: ${srcLine}` : null,
@@ -3093,7 +3097,9 @@ async function buildMorningData(env, accessToken) {
   const ccLogs = await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => [])
   // (v1.0.2237) ประกันใกล้หมด/หมดแล้ว — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
-  const data = { insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
+  // (v1.0.2419) วันหยุดข้างหน้า (หน้าปฏิทินวันหยุด) — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
+  const data = { holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -3463,6 +3469,8 @@ export function buildMorningReminder(data, opts) {
   const lateOrd = lateOrderLines(data, today)
   const swing = swingMorningLines(data.bookings, today)
   const prep = deliveryPrepMorningLines(data.bookings, today)
+  let holLines = []
+  try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true }) } catch {}
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
@@ -3476,6 +3484,7 @@ export function buildMorningReminder(data, opts) {
     `🗓 ${formatThaiDate(today)}`,
     '─────────────────────',
     '',
+    ...(holLines.length ? [...holLines, ''] : []),
     ...(secs.length ? secs.flatMap((s, i) => i ? ['', s] : [s]) : ['✅ ไม่มีงานค้าง ขอให้ขายดีทั้งวันครับ 🎉']),
     ...(finLine ? ['', finLine] : []),
     ...(finOk.length ? ['', ...finOk] : []),
