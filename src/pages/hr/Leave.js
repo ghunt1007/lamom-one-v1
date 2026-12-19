@@ -8,7 +8,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
-import { leaveNotice } from '../../utils/leaveNotice.js'
+import { leaveNotice, leaveDaysInYear } from '../../utils/leaveNotice.js'
 
 // (v1.0.339) เดิม DEMO_QUOTA ด้านบนหน้าเป็นตัวเลข hardcode ของพนักงานสมมติ ไม่เกี่ยวกับข้อมูลลาจริงเลย
 // (ต่างจากแท็บ "สิทธิ์ลา" ที่คำนวณจากข้อมูลจริงอยู่แล้ว) และ dropdown "พนักงาน" ในฟอร์มยื่นลาเป็นชื่อปลอม
@@ -48,6 +48,9 @@ export default async function LeavePage(container) {
   let leaves = []
   let staffList = []
   let activeTab = 'requests' // requests | quota | calendar
+  // (v1.0.2446) แท็บสิทธิ์ลา: นับเฉพาะปีที่เลือก (เดิมรวมทุกปี — ขึ้นปีใหม่แล้วสิทธิ์ไม่รีเซ็ต) · ปีตามเวลาไทย
+  const curYear = +String(todayBangkok()).slice(0, 4) || new Date().getFullYear()
+  let quotaYear = curYear
   let filterStatus = 'all'
   let loading = true
 
@@ -63,13 +66,13 @@ export default async function LeavePage(container) {
   }
 
   function companyQuota() {
-    const thisYear = new Date().getFullYear()
+    const thisYear = curYear
     const staffCount = staffList.length
     const quota = {}
     ;['sick', 'personal', 'annual'].forEach(type => {
       const used = leaves
-        .filter(l => l.type === type && l.status === 'approved' && (l.from || '').startsWith(String(thisYear)))
-        .reduce((a, l) => a + (l.days || 0), 0)
+        .filter(l => l.type === type && l.status === 'approved')
+        .reduce((a, l) => a + leaveDaysInYear(l, thisYear), 0)
       quota[type] = { used, total: staffCount * LEAVE_TYPES[type].maxDays }
     })
     return quota
@@ -138,6 +141,7 @@ export default async function LeavePage(container) {
     `
 
     document.querySelectorAll('.lv-tab').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
+    document.querySelectorAll('.lv-qy').forEach(b => b.addEventListener('click', () => { quotaYear = +b.dataset.y; renderPage() }))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
     document.getElementById('new-leave-btn')?.addEventListener('click', openLeaveForm)
     document.getElementById('lv-export')?.addEventListener('click', () => {
@@ -188,20 +192,27 @@ export default async function LeavePage(container) {
   }
 
   function renderQuota() {
-    const staffNames = [...new Set(leaves.map(l => l.staff))]
-    return `
+    const y = quotaYear
+    const nm = s => `${s.firstName || ''} ${s.lastName || ''}`.trim()
+    const inYear = leaves.filter(l => l.status === 'approved' && !l.deleted && leaveDaysInYear(l, y) > 0)
+    const staffNames = [...new Set([...staffList.map(nm), ...inYear.map(l => String(l.staff || '').trim())].filter(Boolean))]
+    const types = Object.entries(LEAVE_TYPES).slice(0, 4)
+    const chips = [curYear - 1, curYear].map(yy => `<button class="btn btn-sm ${yy === y ? 'btn-primary' : 'btn-secondary'} lv-qy" data-y="${yy}" aria-pressed="${yy === y}">ปี ${yy + 543}</button>`).join('')
+    const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">${chips}<span style="font-size:0.78rem;color:var(--text-muted)">นับเฉพาะวันลาที่อนุมัติในปี ${y + 543} · ใบที่คร่อมปีแบ่งวันตามปีจริง</span></div>`
+    if (!staffNames.length) return head + `<div class="empty-state"><div class="empty-icon">🏖</div><div class="empty-title">ยังไม่มีรายชื่อพนักงาน</div></div>`
+    return head + `
       <div class="card" style="padding:0;overflow:hidden">
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>พนักงาน</th>${Object.entries(LEAVE_TYPES).slice(0,4).map(([,v]) => `<th class="text-center">${v.label}</th>`).join('')}<th class="text-center">รวมที่ใช้</th></tr></thead>
+          <thead><tr><th>พนักงาน</th>${types.map(([,v]) => `<th class="text-center">${v.label}</th>`).join('')}<th class="text-center">รวมที่ใช้</th></tr></thead>
           <tbody>
             ${staffNames.map(name => {
-              const myLeaves = leaves.filter(l => l.staff === name && l.status === 'approved')
+              const myLeaves = inYear.filter(l => String(l.staff || '').trim() === name)
               const byType = {}
-              Object.keys(LEAVE_TYPES).forEach(t => { byType[t] = myLeaves.filter(l => l.type === t).reduce((a, l) => a + l.days, 0) })
+              Object.keys(LEAVE_TYPES).forEach(t => { byType[t] = myLeaves.filter(l => l.type === t).reduce((a, l) => a + leaveDaysInYear(l, y), 0) })
               const total = Object.values(byType).reduce((a, v) => a + v, 0)
               return `<tr>
                 <td style="font-weight:600">${escHtml(name)}</td>
-                ${Object.entries(LEAVE_TYPES).slice(0,4).map(([k,]) => `<td class="text-center" style="font-size:0.85rem">${byType[k] || 0} วัน</td>`).join('')}
+                ${types.map(([k, v]) => { const u = byType[k] || 0, over = v.maxDays < 999 && u > v.maxDays; return `<td class="text-center" style="font-size:0.85rem${over ? ';color:var(--danger);font-weight:700' : ''}">${u}${v.maxDays < 999 ? `/${v.maxDays}` : ''} วัน</td>` }).join('')}
                 <td class="text-center"><span class="badge badge-primary">${total} วัน</span></td>
               </tr>`
             }).join('')}

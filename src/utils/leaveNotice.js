@@ -77,16 +77,30 @@ export function isMyLeaveQuestion(t = '') {
   if (s.length > 40) return false
   return /^(?:ใบลา|วันลา|การลา)ของ(?:ฉัน|ผม|หนู|เรา)|(?:ฉัน|ผม|หนู)ลา(?:ไป)?(?:กี่|แล้วกี่)วัน|(?:เหลือ|ยังเหลือ)(?:วัน)?ลา(?:ได้)?(?:อีก)?กี่วัน|วันลา(?:ยัง)?เหลือ|สิทธิ์ลา(?:ของ(?:ฉัน|ผม|หนู))?(?:ยัง)?เหลือ|ใบลา(?:ที่)?(?:ฉัน|ผม|หนู)?ขอ(?:ไป)?.{0,4}อนุมัติ(?:หรือ)?ยัง/.test(s)
 }
+// (v1.0.2446) วันลาที่ตกในปี y — ใบลาคร่อมปี (เช่น 30/12–02/01) แบ่งวันตามปีจริง ไม่ยกทั้งใบไปไว้ปีที่เริ่มลา
+// นับเรียงจากวันแรก: วันลาที่ยื่นถูกใช้กับวันปฏิทินต้นใบก่อน ผลรวมทุกปี = จำนวนวันลาที่ยื่นเสมอ
+export function leaveDaysInYear(l, y) {
+  const from = String(l?.from || '').slice(0, 10), to = String(l?.to || l?.from || '').slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return 0
+  const yy = String(y), days = Number(l?.days) || 1
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(to) && to >= from ? to : from
+  if (from.slice(0, 4) === yy && end.slice(0, 4) === yy) return days
+  const a = from > `${yy}-01-01` ? from : `${yy}-01-01`, b = end < `${yy}-12-31` ? end : `${yy}-12-31`
+  if (a > b) return 0
+  const span = Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1
+  const before = Math.max(0, Math.round((Date.parse(a) - Date.parse(from)) / 864e5)) // วันปฏิทินของใบนี้ที่อยู่ก่อนปี y
+  return Math.max(0, Math.min(span, days - Math.min(before, days)))
+}
 export function myLeaveText(rows = [], names = [], today = '') {
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const keys = new Set((names || []).map(k).filter(Boolean))
   if (!keys.size || !today) return ''
   const y = today.slice(0, 4)
-  const mine = (rows || []).filter(l => l && !l.deleted && keys.has(k(l.staff)) && String(l.from || '').slice(0, 4) === y)
+  const mine = (rows || []).filter(l => l && !l.deleted && keys.has(k(l.staff)) && leaveDaysInYear(l, y) > 0)
   const pend = mine.filter(l => l.status === 'pending').sort((a, b) => String(a.from).localeCompare(String(b.from)))
   const ok = mine.filter(l => l.status === 'approved')
   const used = {}
-  for (const l of ok) used[l.type] = (used[l.type] || 0) + (Number(l.days) || 0)
+  for (const l of ok) used[l.type] = (used[l.type] || 0) + leaveDaysInYear(l, y)
   const span = l => l.from && l.to && l.from !== l.to ? `${dmy(l.from)}–${dmy(l.to)}` : dmy(l.from)
   const out = [`🏖 วันลาของคุณ ปี ${y}`]
   for (const t of ['sick', 'personal', 'annual']) out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${LEAVE_MAX[t]} วัน · เหลือ ${Math.max(0, LEAVE_MAX[t] - (used[t] || 0))}`)
