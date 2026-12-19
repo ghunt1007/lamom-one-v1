@@ -5,6 +5,8 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 
 import { exportToExcel } from '../../utils/importExport.js'
+import { payrollYearSummary, payrollYearDefault } from '../../utils/payrollYear.js'
+import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 
@@ -159,6 +161,7 @@ export default async function PayrollPage(container) {
           <div class="page-actions">
             <input type="month" class="input" id="pay-month" value="${__escA(selectedMonth)}" style="width:160px">
             <button class="btn btn-secondary" id="pay-export">📥 ส่งออก</button>
+            <button class="btn btn-secondary" id="pay-year">📅 สรุปทั้งปี</button>
             <button class="btn btn-primary" id="pay-all-btn" ${usingDemoStaff ? 'disabled title="ปิดใช้งาน — กำลังแสดงข้อมูลตัวอย่าง ยังไม่มีพนักงานจริง"' : ''}>✅ จ่ายทั้งหมด</button>
           </div>
         </div>
@@ -284,6 +287,8 @@ export default async function PayrollPage(container) {
       })
     })
 
+    document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
+
     document.getElementById('pay-export')?.addEventListener('click', () => {
       exportToExcel(filtered.map(s => ({
         'รหัส': s.id, 'ชื่อ': s.name, 'ตำแหน่ง': s.position, 'แผนก': s.dept,
@@ -291,6 +296,55 @@ export default async function PayrollPage(container) {
         'หักภาษี': s.deduction, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
       })), `Payroll_${selectedMonth}`)
     })
+  }
+
+  // (v1.0.2427) สรุปเงินเดือนทั้งปีรายคน (ส่งนักบัญชีทำ ภ.ง.ด.1ก / 50 ทวิ) — ม.ค.–ก.พ. เปิดปีก่อนให้เลย
+  async function openYearSummary() {
+    const today = todayBangkok()
+    const thisY = Number(today.slice(0, 4))
+    let year = payrollYearDefault(today)
+    const { el } = openModal({ title: '📅 สรุปเงินเดือนทั้งปี', size: 'lg', body: '<div id="py-body" style="min-height:120px">⏳ กำลังโหลด...</div>' })
+    const cache = {}
+    async function load(y) {
+      if (cache[y]) return cache[y]
+      const months = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`)
+      const recs = await listDocs('payroll_records', [['month', 'in', months]], 'createdAt', 'asc', 1000).catch(() => null)
+      cache[y] = recs ? payrollYearSummary(recs, y) : null
+      return cache[y]
+    }
+    async function paint() {
+      const box = el.querySelector('#py-body'); if (!box) return
+      const sum = await load(year)
+      const chips = [thisY - 1, thisY].map(y => `<button class="btn btn-xs ${y === year ? 'btn-primary' : 'btn-secondary'} py-y" data-y="${y}">ปี ${y + 543}</button>`).join('')
+      const head = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${chips}</div>`
+      if (!sum) { box.innerHTML = head + '<div class="empty-state"><div class="empty-desc">โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง</div></div>'; bind(); return }
+      if (!sum.rows.length) {
+        box.innerHTML = head + `<div class="empty-state" style="padding:24px 10px"><div class="empty-icon">📭</div><div class="empty-title">ปี ${year + 543} ยังไม่มีเงินเดือนที่กดจ่ายแล้ว</div><div class="empty-desc">สรุปนี้รวมจากรอบที่กด "💳 จ่าย" ในหน้านี้${sum.unpaid ? ` · มีรายการยังไม่กดจ่าย ${sum.unpaid} รายการ` : ''}</div></div>`
+        bind(); return
+      }
+      const t = sum.total
+      box.innerHTML = head + `
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:10px">
+          ${kpi('💰 เงินได้ทั้งปี', formatCurrency(t.income), 'primary')}
+          ${kpi('🧾 ภาษีหัก ณ ที่จ่าย', formatCurrency(t.tax), 'danger')}
+          ${kpi('🛡 ประกันสังคม', formatCurrency(t.ssf), 'warning')}
+          ${kpi('✅ จ่ายสุทธิ', formatCurrency(t.net), 'success')}
+        </div>
+        <div class="table-wrapper" style="overflow-x:auto"><table class="table"><thead><tr><th>พนักงาน</th><th class="text-right">เดือน</th><th class="text-right">เงินได้</th><th class="text-right">ภาษีหัก</th><th class="text-right">ปกส.</th><th class="text-right">สุทธิ</th></tr></thead><tbody>
+          ${sum.rows.map(r => `<tr><td>${escHtml(r.name)}</td><td class="text-right">${r.months.length}</td><td class="text-right">${formatCurrency(r.income)}</td><td class="text-right">${r.tax ? formatCurrency(r.tax) : '-'}</td><td class="text-right">${r.ssf ? formatCurrency(r.ssf) : '-'}</td><td class="text-right" style="font-weight:700">${formatCurrency(r.net)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ส่งไฟล์นี้ให้นักบัญชีทำ ภ.ง.ด.1ก และใบ 50 ทวิ ประจำปีของพนักงาน (ต้องยื่น/แจกภายในสิ้น ก.พ.)</div>
+        <button class="btn btn-primary" id="py-export">📥 ส่งออก Excel ปี ${year + 543}</button>`
+      bind()
+      el.querySelector('#py-export')?.addEventListener('click', () => {
+        exportToExcel([
+          ...sum.rows.map(r => ({ 'ชื่อ': r.name, 'จำนวนเดือน': r.months.length, 'เงินเดือนฐาน': r.base, 'OT': r.ot, 'เบี้ยเลี้ยง/คอม': r.allowance, 'เงินได้รวม': r.income, 'ภาษีหัก ณ ที่จ่าย': r.tax, 'ประกันสังคม': r.ssf, 'สุทธิ': r.net })),
+          { 'ชื่อ': 'รวม', 'จำนวนเดือน': '', 'เงินเดือนฐาน': sum.rows.reduce((a, r) => a + r.base, 0), 'OT': sum.rows.reduce((a, r) => a + r.ot, 0), 'เบี้ยเลี้ยง/คอม': sum.rows.reduce((a, r) => a + r.allowance, 0), 'เงินได้รวม': t.income, 'ภาษีหัก ณ ที่จ่าย': t.tax, 'ประกันสังคม': t.ssf, 'สุทธิ': t.net },
+        ], `Payroll_Year_${year}`)
+      })
+    }
+    function bind() { el.querySelectorAll('.py-y').forEach(b => b.addEventListener('click', () => { year = Number(b.dataset.y); paint() })) }
+    paint()
   }
 
   function staffRow(s) {

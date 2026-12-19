@@ -1,0 +1,34 @@
+// (v1.0.2427) สรุปเงินเดือนทั้งปีรายคน จาก payroll_records ที่กด "จ่าย" แล้วในหน้า Payroll
+// ใช้ส่งนักบัญชีทำ ภ.ง.ด.1ก / ใบ 50 ทวิ ประจำปีของพนักงาน — รวมเฉพาะตัวเลขที่บันทึกจริง ไม่คำนวณภาษีเอง
+export function payrollYearSummary(records, year) {
+  const y = String(year)
+  const by = {}
+  let unpaid = 0
+  for (const r of records || []) {
+    const m = String(r?.month || '')
+    if (m.slice(0, 4) !== y || r.deleted) continue
+    if (r.status !== 'paid') { unpaid++; continue }
+    const k = r.staffId || r.staffName || '?'
+    const s = by[k] || (by[k] = { staffId: r.staffId || '', name: r.staffName || '-', months: [], base: 0, ot: 0, allowance: 0, tax: 0, ssf: 0 })
+    if (!s.months.includes(m)) s.months.push(m)
+    s.base += Number(r.base) || 0
+    s.ot += Number(r.ot) || 0
+    s.allowance += Number(r.allowance) || 0
+    s.tax += Number(r.deduction) || 0
+    s.ssf += Number(r.ssf) || 0
+    if (r.staffName) s.name = r.staffName
+  }
+  const rows = Object.values(by).map(s => {
+    s.months.sort()
+    const income = s.base + s.ot + s.allowance
+    return { ...s, income, net: income - s.tax - s.ssf }
+  }).sort((a, b) => b.income - a.income)
+  const total = rows.reduce((t, r) => ({ income: t.income + r.income, tax: t.tax + r.tax, ssf: t.ssf + r.ssf, net: t.net + r.net }), { income: 0, tax: 0, ssf: 0, net: 0 })
+  return { rows, total, unpaid }
+}
+
+// ปีที่ควรเปิดก่อน: ม.ค.–ก.พ. = ปีก่อน (ช่วงยื่น ภ.ง.ด.1ก / แจก 50 ทวิ ภายในสิ้น ก.พ.) · นอกนั้น = ปีนี้
+export function payrollYearDefault(today) {
+  const y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7))
+  return m <= 2 ? y - 1 : y
+}

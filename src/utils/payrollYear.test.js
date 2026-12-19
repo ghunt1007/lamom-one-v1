@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest'
+import { payrollYearSummary, payrollYearDefault } from './payrollYear.js'
+
+describe('payrollYearSummary', () => {
+  const recs = [
+    { staffId: 'a', staffName: 'กมล', month: '2026-01', base: 20000, ot: 1000, allowance: 5000, deduction: 300, ssf: 750, status: 'paid' },
+    { staffId: 'a', staffName: 'กมล', month: '2026-02', base: 20000, ot: 0, allowance: 0, deduction: 200, ssf: 750, status: 'paid' },
+    { staffId: 'a', staffName: 'กมล', month: '2026-03', base: 20000, status: 'pending' },
+    { staffId: 'b', staffName: 'วิภา', month: '2026-02', base: 15000, ssf: 750, status: 'paid' },
+    { staffId: 'b', staffName: 'วิภา', month: '2025-12', base: 15000, ssf: 750, status: 'paid' },
+  ]
+  it('sums paid records of that year per person', () => {
+    const r = payrollYearSummary(recs, 2026)
+    expect(r.rows.map(x => x.name)).toEqual(['กมล', 'วิภา'])
+    expect(r.rows[0]).toMatchObject({ income: 46000, tax: 500, ssf: 1500, net: 44000, months: ['2026-01', '2026-02'] })
+    expect(r.rows[1]).toMatchObject({ income: 15000, months: ['2026-02'] })
+    expect(r.total).toEqual({ income: 61000, tax: 500, ssf: 2250, net: 58250 })
+    expect(r.unpaid).toBe(1)
+  })
+  it('empty when nothing recorded', () => {
+    expect(payrollYearSummary([], 2027)).toEqual({ rows: [], total: { income: 0, tax: 0, ssf: 0, net: 0 }, unpaid: 0 })
+  })
+  it('default year: Jan–Feb → last year', () => {
+    expect(payrollYearDefault('2027-01-05')).toBe(2026)
+    expect(payrollYearDefault('2027-02-28')).toBe(2026)
+    expect(payrollYearDefault('2027-03-01')).toBe(2027)
+    expect(payrollYearDefault('2026-12-20')).toBe(2026)
+  })
+})
