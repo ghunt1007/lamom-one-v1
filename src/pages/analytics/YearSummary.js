@@ -1,6 +1,7 @@
 // (v1.0.2428) 🎆 สรุปทั้งปี — ส่งมอบ/จอง/ถอน ทั้งปี เทียบปีก่อน · เดือนที่ขายดีสุด · อันดับเซลส์ รุ่น สี
 // Route: /analytics/year-summary (?y=YYYY) · ตัวเลขจาก utils/yearSummary.js (สูตรเดียวกับหน้าภาพรวม) · ปุ่มคัดลอกส่งกลุ่มทีม
-import { listDocs } from '../../core/db.js'
+import { listDocs, readDoc } from '../../core/db.js'
+import { targetFor, SALES_TARGETS_COLLECTION } from '../../utils/salesTargets.js'
 import { navigate } from '../../core/router.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -74,11 +75,24 @@ export default async function YearSummaryPage(container) {
     if (!(y in budgets)) budgets[y] = (await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 5).catch(() => [])).find(d => Number(d.year) === y) || null
     return budgets[y]
   }
+  // (v1.0.2440) เป้ารายเซลส์ทั้งปี = ผลรวมเป้ารายเดือน (sales_targets/{YYYY-MM}) ของเดือนที่ผ่านมา/ทั้งปี
+  const sellerGoals = {}
+  const loadSellerGoals = async (y, span) => {
+    const key = `${y}:${span}`
+    if (!(key in sellerGoals)) {
+      const docs = await Promise.all(Array.from({ length: span }, (_, i) => readDoc(SALES_TARGETS_COLLECTION, `${y}-${String(i + 1).padStart(2, '0')}`).catch(() => null)))
+      sellerGoals[key] = docs.filter(d => d?.targets && Object.keys(d.targets).length)
+    }
+    return sellerGoals[key]
+  }
   const render = async () => {
     const budget = await loadBudget(year)
     if (!alive()) return
     const s = yearSummary(bookings, year, today)
     const tp = yearTargetProgress(budget, s)
+    const goalDocs = s.span ? await loadSellerGoals(year, s.span) : []
+    if (!alive()) return
+    const goalOf = name => goalDocs.reduce((t, d) => t + targetFor(d.targets, name), 0)
     const be = year + 543
     const chips = `<div class="ys-chips">${years.slice(0, 6).map(y => `<button class="btn btn-xs ${y === year ? 'btn-primary' : 'btn-secondary'} ys-y" data-y="${y}">ปี ${y + 543}${y === nowY ? ' (ปีนี้)' : ''}</button>`).join('')}</div>`
     if (!s.booked && !s.delivered) {
@@ -103,7 +117,7 @@ export default async function YearSummaryPage(container) {
       </div>
       <div class="ys-card"><h3>📅 ส่งมอบรายเดือน ปี ${be}</h3><div class="ys-bars">${s.perMonth.map(r => `<div class="ys-bar${r.future ? ' fut' : ''}${s.best && r.i === s.best.i ? ' best' : ''}" title="${TH_M[r.i]}: ส่งมอบ ${r.delivered} · จอง ${r.booked}"><em>${r.future || !r.delivered ? '' : r.delivered}</em><i style="height:${r.future ? 3 : Math.max(3, Math.round(r.delivered / max * 100))}%"></i><small>${TH_M[r.i]}</small></div>`).join('')}</div></div>
       <div class="ys-grid">
-        <div class="ys-card"><h3>🏆 เซลส์</h3>${list(s.board.slice(0, 10), (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>ส่งมอบ ${r.delivered} · จอง ${r.booked}</span></div>`, 'ยังไม่มี')}</div>
+        <div class="ys-card"><h3>🏆 เซลส์</h3>${list(s.board.slice(0, 10), (r, i) => { const g = goalOf(r.name); return `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>ส่งมอบ ${r.delivered}${g ? `<span class="${r.delivered >= g ? 'ys-up' : ''}">/${g}</span>` : ''} · จอง ${r.booked}</span></div>` }, 'ยังไม่มี')}${goalDocs.length ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:6px">/เป้า = รวมเป้ารายเดือน ${goalDocs.length} เดือนที่ตั้งไว้${s.partial ? ' (ถึงเดือนนี้)' : ''}</div>` : ''}</div>
         <div class="ys-card"><h3>🚘 รุ่นขายดี</h3>${list(s.models, (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
         <div class="ys-card"><h3>🎨 สีขายดี</h3>${s.colors.every(r => r.name === 'ไม่ระบุสี') ? '<div class="ys-row"><span>ใบจองยังไม่ได้ใส่สีรถ — ใส่สีในใบจองแล้วจะจัดอันดับให้</span></div>' : list(s.colors.filter(r => r.name !== 'ไม่ระบุสี'), (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
       </div>`
