@@ -558,6 +558,25 @@ export async function showroomModels(env, token, fetchImpl, now = Date.now()) {
   return list
 }
 
+// (v1.0.2445) วันที่โชว์รูมปิด (หน้า "วันหยุด" ติ๊ก 🔴 ปิด) ใน 60 วันข้างหน้า — ฟอร์มลูกค้าห้ามเลือกวันนัดทดลองขับวันนั้น · จำไว้ 6 ชม.
+let closedCache = { at: 0, list: [] }
+export function __resetClosedCache() { closedCache = { at: 0, list: [] } }
+export async function closedDays(env, token, fetchImpl, now = Date.now()) {
+  if (closedCache.at && now - closedCache.at < 6 * 3600e3) return closedCache.list
+  if (!token) return []
+  const r = await call(fetchImpl, `${fsBase(env)}/holidays?pageSize=300`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!r?.ok) return []
+  const docs = (await r.json().catch(() => null))?.documents || []
+  const today = new Date(now + 7 * 3600e3).toISOString().slice(0, 10)
+  const max = new Date(now + 7 * 3600e3 + 61 * 864e5).toISOString().slice(0, 10)
+  const list = [...new Set(docs.map(d => d.fields || {})
+    .filter(f => !f.deleted?.booleanValue && f.showroomOpen?.booleanValue === false)
+    .map(f => String(f.date?.stringValue || '').slice(0, 10))
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today && d <= max))].sort()
+  closedCache = { at: now, list }
+  return list
+}
+
 // (v1.0.1193) GET /lead/info — หน้าฟอร์มถามก่อนว่าเปิดรับอยู่ไหม + ชื่อโชว์รูม/เบอร์โทร
 // ฟอร์มปิด → ลูกค้าเห็นทันทีพร้อมปุ่มโทร ไม่ต้องกรอกจนจบแล้วค่อยรู้ · ไม่มีข้อมูลลูกค้าใดๆ ในคำตอบ
 export async function handleLeadInfo(env, getToken, deps = {}) {
@@ -565,9 +584,9 @@ export async function handleLeadInfo(env, getToken, deps = {}) {
   const nowMs = deps.now || Date.now()
   const token = await getToken()
   if (!token) return { status: 503, body: { ok: false } }
-  const [inbox, info, models, line] = await Promise.all([readInboxAuto(env, token, fetchImpl), shopInfo(env, token, fetchImpl, nowMs).catch(() => ({})), showroomModels(env, token, fetchImpl, nowMs).catch(() => []), lineBasicId(env, fetchImpl, nowMs).catch(() => '')])
+  const [inbox, info, models, line, closed] = await Promise.all([readInboxAuto(env, token, fetchImpl), shopInfo(env, token, fetchImpl, nowMs).catch(() => ({})), showroomModels(env, token, fetchImpl, nowMs).catch(() => []), lineBasicId(env, fetchImpl, nowMs).catch(() => ''), closedDays(env, token, fetchImpl, nowMs).catch(() => [])])
   // (v1.0.1230) line = @basicId ของ OA หลัก — แอปใช้สร้าง QR "🔗 ผูก LINE" (เปิดแชต OA พร้อมรหัส)
-  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}) } }
+  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}) } }
 }
 
 export async function handleLeadForm(request, env, getToken, deps = {}) {
@@ -594,6 +613,7 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   if (!token) return { status: 503, body: { ok: false, error: 'ระบบยังไม่พร้อม กรุณาลองใหม่' } }
   const inbox = await readInboxAuto(env, token, fetchImpl)
   if (!inbox.publicForm) { const tel = await shopPhone(env, token, fetchImpl, nowMs).catch(() => ''); return { status: 403, body: { ok: false, error: 'ขณะนี้ยังไม่เปิดรับข้อมูลทางฟอร์ม กรุณาติดต่อพนักงานโดยตรง ขออภัยในความไม่สะดวก', ...(tel ? { tel } : {}) } } }
+  if (td && (await closedDays(env, token, fetchImpl, nowMs).catch(() => [])).includes(td.date)) return { status: 400, body: { ok: false, error: `โชว์รูมปิดวันที่ ${td.label.slice(0, 10)} กรุณาเลือกวันอื่น` } }
   const accId = clip(String(b.a || ''), 60).replace(/[^A-Za-z0-9_-]/g, '')
   const ref = cleanRefCode(b.ref)
   const utm = cleanUtm(b.utm)
