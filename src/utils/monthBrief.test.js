@@ -175,3 +175,11 @@ describe('periodStats same-span compare (v1.0.2432)', () => {
     expect(s.prevLabel).not.toContain('ช่วงเดียวกัน')
   })
 })
+
+import { periodSpec as _spec } from './monthBrief.js'
+describe('periodSpec short year asks (v1.0.2436)', () => {
+  it('สรุปปี / สรุปทั้งปี / เป้าปี → year', () => {
+    for (const q of ['สรุปปี', 'สรุปทั้งปี', 'ยอดทั้งปี', 'เป้าปี', 'เป้าทั้งปี']) expect(_spec(q)?.period).toBe('year')
+    expect(_spec('สรุปปีใหม่')).toBe(null)
+  })
+})
