@@ -1503,6 +1503,34 @@ export default async function DashboardPage(container) {
         </div>`
     }
 
+    // (v1.0.2439) เป้าทั้งปี (หน้าเป้าทั้งปี: units[12]) → แถบบนสุดของการ์ดเป้า: ส่งมอบปีนี้ x/y คัน นำ/ตามหลังแผน
+    let yearBudget // undefined = ยังไม่โหลด · null = ไม่มี
+    async function renderYearGoal() {
+      try {
+        const el = document.getElementById('targets-body')
+        if (!el) return
+        const y = Number(todayBangkok().slice(0, 4))
+        if (yearBudget === undefined) {
+          const { loadSalesBudget } = await import('../utils/salesBudget.js')
+          yearBudget = await loadSalesBudget(y).catch(() => null)
+        }
+        const { yearSummary, yearTargetProgress, TH_M } = await import('../utils/yearSummary.js')
+        const s = yearSummary(bookings, y, todayBangkok())
+        const tp = yearTargetProgress(yearBudget, s)
+        el.querySelector('#year-goal')?.remove()
+        if (!tp) return
+        const tone = tp.ahead >= 0 ? 'success' : 'warning'
+        el.insertAdjacentHTML('afterbegin', `<div id="year-goal" data-nav="/analytics/year-summary" style="cursor:pointer;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle)">
+          <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:3px;gap:8px">
+            <span style="color:var(--text-2)">🎆 เป้าทั้งปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน</span>
+            <b style="color:var(--${tone});font-variant-numeric:tabular-nums">${tp.pct}%</b>
+          </div>
+          <div style="background:var(--surface-2);border-radius:3px;height:8px;overflow:hidden"><div style="width:${Math.min(100, tp.pct)}%;height:100%;background:var(--${tone})"></div></div>
+          <div style="font-size:0.66rem;color:var(--text-muted);margin-top:4px">${tp.done >= tp.total ? 'ถึงเป้าทั้งปีแล้ว 🎉' : tp.ahead >= 0 ? `นำแผน ${tp.ahead} คัน` : `ตามหลังแผน ${-tp.ahead} คัน`} · แผนถึง${TH_M[s.span - 1]} ${tp.toDate} คัน</div>
+        </div>`)
+      } catch {}
+    }
+
     // ── เป้า vs ผลจริง (จากระบบเป้าหมายทีม /hr/targets) ──
     const METRIC_LABEL = { units: 'ยอดขาย (คัน)', revenue: 'รายได้', service: 'งานบริการ', csat: 'ความพึงพอใจ (%)', leads: 'Leads', other: 'อื่นๆ' }
     function renderTargets() {
@@ -1678,7 +1706,7 @@ export default async function DashboardPage(container) {
       renderHero(); renderStatusBoard(); renderDeliveryForecast()
       renderPipeline(); renderDeptDetail(); renderTrendChart(); renderDonut(); renderGauges()
       renderMoM(); renderForecast(); renderTops(); renderFunnel()
-      renderAlerts(); renderTargets(); renderHeatmap(); renderRadar()
+      renderAlerts(); renderTargets(); renderYearGoal(); renderHeatmap(); renderRadar()
       renderDeliveryChart(); renderCancelChart()
       document.querySelectorAll('.fc-month').forEach(s => { s.textContent = ymLabel(selectedMonth) })
     }
