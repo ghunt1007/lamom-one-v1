@@ -158,3 +158,20 @@ describe('v1.0.1636 who delivered/booked most', () => {
     expect(isMonthQuestion('ใครส่งมอบรถเดือนนี้บ้าง')).toBe(false)
   })
 })
+
+import { periodStats as _ps } from './monthBrief.js'
+describe('periodStats same-span compare (v1.0.2432)', () => {
+  const b = (d, extra = {}) => ({ bookingDate: d, salesName: 'ก', ...extra })
+  const rows = [b('2026-01-05'), b('2026-02-20'), b('2026-08-01'), b('2026-12-01'), b('2027-01-03'), b('2027-02-10')]
+  it('this year so far vs same span last year', () => {
+    const s = _ps({ bookings: rows, today: '2027-02-15', period: 'year' })
+    expect(s.booked).toBe(2)
+    expect(s.prevBooked).toBe(1) // 5 ม.ค. 2569 เท่านั้น (20 ก.พ. ยังไม่ถึงวันที่ 15)
+    expect(s.prevLabel).toContain('ช่วงเดียวกัน')
+  })
+  it('last year vs whole year before', () => {
+    const s = _ps({ bookings: rows, today: '2027-02-15', period: 'year', prev: true })
+    expect(s.booked).toBe(4)
+    expect(s.prevLabel).not.toContain('ช่วงเดียวกัน')
+  })
+})

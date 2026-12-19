@@ -236,15 +236,19 @@ export function yoyMonthText(bookings = [], today, { scope = '' } = {}) {
 }
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const sumStats = (a, b) => Object.fromEntries(Object.keys(a).map(k => [k, (a[k] || 0) + (b[k] || 0)]))
 export function periodStats({ bookings = [], today, period, prev = false }) {
   const rows = bookings.filter(b => b && !b.deleted)
   const ym = today.slice(0, 7)
   const anchor = prev ? prevPeriodAnchor(ym, period) : ym
   const months = periodMonths(anchor, period).filter(m => m <= ym)
   const before = periodMonths(prevPeriodAnchor(anchor, period), period)
-  const cur = rangeStats(rows, months), old = rangeStats(rows, before)
+  const cur = rangeStats(rows, months)
+  // (v1.0.2432) ปี/ไตรมาสที่ยังไม่จบ → เทียบช่วงเดียวกันของช่วงก่อน (เดือนเต็มก่อนหน้า + เดือนสุดท้ายถึงวันเดียวกัน) · เดิมเทียบทั้งช่วง ต้นปีดูตกหนัก
+  const same = !prev && months.length < before.length
+  const old = same ? sumStats(rangeStats(rows, before.slice(0, months.length - 1)), rangeStats(rows, [before[months.length - 1]], Number(today.slice(8, 10)))) : rangeStats(rows, before)
   return {
-    label: periodLabel(anchor, period), prevLabel: periodLabel(prevPeriodAnchor(anchor, period), period), partial: !prev,
+    label: periodLabel(anchor, period), prevLabel: (same ? 'ช่วงเดียวกัน' : '') + periodLabel(prevPeriodAnchor(anchor, period), period), partial: !prev,
     delivered: cur.delivered, booked: cur.booked, withdrawn: cur.withdrawn, prevDelivered: old.delivered, prevBooked: old.booked,
     perMonth: months.map(m => ({ m, ...rangeStats(rows, [m]) })),
     board: salesBoard(rows, months).filter(r => r.delivered || r.booked).slice(0, 3),
