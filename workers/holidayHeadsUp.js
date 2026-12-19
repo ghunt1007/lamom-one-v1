@@ -41,3 +41,25 @@ export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = 
     ...(onHol.length ? [`   ⚠️ นัดส่งมอบตรงวันหยุดธนาคาร ${onHol.length} ใบ: ${onHol.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))}${b.status ? ' · ' + b.status : ''})`).join(', ')}${onHol.length > 3 ? ` และอีก ${onHol.length - 3} ใบ` : ''} — เช็กเงินเข้าก่อนวันหยุด`] : []),
   ]
 }
+
+// (v1.0.2424) คำสั่ง LINE "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" / "วันหยุดเดือนหน้า"
+export function isHolidayQuestion(t) {
+  const s = String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|คับ|ค่ะ|คะ|จ้า)$/, '').replace(/[?？]+$/, '')
+  if (!s || s.length > 40) return false
+  return /^(?:มี)?วันหยุด(?:ธนาคาร|ราชการ|ร้าน|โชว์รูม|นักขัตฤกษ์|ยาว)?(?:เดือนนี้|เดือนหน้า|ปีนี้|ปีหน้า|ช่วงนี้|ต่อไป|ถัดไป|ที่จะถึง)?(?:มี)?(?:วันไหน(?:บ้าง)?|อะไร(?:บ้าง)?|บ้าง|ไหม|มั้ย|เมื่อไร|เมื่อไหร่|กี่วัน)?$/.test(s)
+    || /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?)(?:ธนาคาร|แบงก์|แบงค์|ไฟแนนซ์|ร้าน|โชว์รูม)?(?:หยุด|ปิด)(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า|หรือไม่)?$/.test(s)
+    || /^(?:ธนาคาร|แบงก์|แบงค์)(?:หยุด|ปิด)(?:วันไหน|เมื่อไร|เมื่อไหร่|บ้าง)(?:บ้าง)?$/.test(s)
+}
+
+export function holidayListText(holidays = [], today, { days = 60 } = {}) {
+  const until = addDays(today, days)
+  const rows = (holidays || []).filter(h => h && !h.deleted && h.date && String(h.date).slice(0, 10) >= today && String(h.date).slice(0, 10) <= until)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const near = holidayHeadsUp(holidays, today, { includeToday: true, days: 2 })
+  const tom = addDays(today, 1)
+  const tomHol = rows.find(h => String(h.date).slice(0, 10) === tom)
+  const head = tomHol ? `🎌 พรุ่งนี้ ${label(tom)} เป็นวันหยุด (${String(tomHol.name || 'วันหยุด').trim()})${tomHol.type === 'national' ? ' — ธนาคาร/ไฟแนนซ์ปิด' : ''}` : `✅ พรุ่งนี้ ${label(tom)} ไม่ใช่วันหยุดในปฏิทิน`
+  if (!rows.length) return [head, `📅 อีก ${days} วันข้างหน้ายังไม่มีวันหยุดในปฏิทิน (เพิ่มได้ที่เมนู ปฏิทินวันหยุด ในแอป)`].join('\n')
+  return [head, '', `📅 วันหยุด ${days} วันข้างหน้า`, ...rows.slice(0, 15).map(h => `• ${label(String(h.date).slice(0, 10))} ${String(h.name || 'วันหยุด').trim()}${h.type === 'national' ? ' 🏦' : ''}${h.showroomOpen === false ? ' (โชว์รูมปิด)' : ''}`),
+    ...(rows.some(h => h.type === 'national') ? ['🏦 = ธนาคาร/ไฟแนนซ์ปิด'] : []), ...(near.length && !tomHol ? ['', ...near] : [])].join('\n')
+}
