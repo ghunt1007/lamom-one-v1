@@ -17,6 +17,15 @@ describe('holidayHeadsUp', () => {
     const l = holidayHeadsUp(H, '2027-01-02', { includeToday: true })
     expect(l).toEqual(['🎌 วันหยุด: วันนี้ ส. 02/01/2570 ปิดร้านต่อ (โชว์รูมปิด)'])
   })
+  it('lists open bookings delivering on a bank holiday', () => {
+    const bookings = [
+      { custName: 'สมชาย', deliveryDate: '2027-01-01', status: 'ผ่านไฟแนนซ์รอเบิก' },
+      { custName: 'ส่งแล้ว', deliveryDate: '2027-01-01', status: 'ส่งมอบแล้ว' },
+      { custName: 'วันหยุดบริษัท', deliveryDate: '2027-01-02', status: 'รอส่งมอบ' },
+    ]
+    const l = holidayHeadsUp(H, '2026-12-30', { bookings })
+    expect(l[2]).toBe('   ⚠️ นัดส่งมอบตรงวันหยุดธนาคาร 1 ใบ: สมชาย (ศ. 01/01/2570 · ผ่านไฟแนนซ์รอเบิก) — เช็กเงินเข้าก่อนวันหยุด')
+  })
   it('nothing near / deleted ignored / bad input', () => {
     expect(holidayHeadsUp(H, '2027-01-03')).toEqual([])
     expect(holidayHeadsUp(null, '2027-01-03')).toEqual([])

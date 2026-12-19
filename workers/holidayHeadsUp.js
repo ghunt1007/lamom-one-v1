@@ -8,8 +8,11 @@ function label(ymd) {
   return `${DOW[d.getUTCDay()]} ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear() + 543}`
 }
 
+import { isOpenBooking } from '../src/utils/bookingStatus.js'
+
 // holidays = [{ date, name, type, showroomOpen, deleted }] · คืนอาร์เรย์บรรทัด (ว่าง = ไม่มีวันหยุดใกล้ๆ)
-export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = false } = {}) {
+// bookings (ไม่บังคับ) → ใบจองที่ยังไม่ส่งมอบแต่นัดส่งมอบตรงวันหยุดธนาคาร (เงินไฟแนนซ์/โอนเข้าไม่ได้วันนั้น)
+export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = false, bookings = null } = {}) {
   if (!today) return []
   const by = new Map()
   for (const h of holidays || []) {
@@ -30,8 +33,11 @@ export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = 
   }
   if (!rows.length) return []
   const bankSoon = rows.some(r => r.bank && r.d !== today)
+  const bankDays = new Set(rows.filter(r => r.bank).map(r => r.d))
+  const onHol = (bookings || []).filter(b => b && !b.deleted && isOpenBooking(b) && bankDays.has(String(b.deliveryDate || '').slice(0, 10)))
   return [
     `🎌 วันหยุด: ${rows.map(r => r.text).join(' · ')}`,
     ...(bankSoon ? ['   ธนาคาร/ไฟแนนซ์ปิด — เบิกเงิน ยื่นไฟแนนซ์ และส่งมอบที่ต้องรอเงินเข้า เคลียร์ให้จบก่อนวันหยุด'] : []),
+    ...(onHol.length ? [`   ⚠️ นัดส่งมอบตรงวันหยุดธนาคาร ${onHol.length} ใบ: ${onHol.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))}${b.status ? ' · ' + b.status : ''})`).join(', ')}${onHol.length > 3 ? ` และอีก ${onHol.length - 3} ใบ` : ''} — เช็กเงินเข้าก่อนวันหยุด`] : []),
   ]
 }
