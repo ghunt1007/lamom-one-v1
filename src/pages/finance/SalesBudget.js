@@ -86,7 +86,13 @@ export default async function SalesBudgetPage(container) {
     const tone = p => (p == null ? 'text-muted' : p >= 100 ? 'success' : p >= 80 ? 'warning' : 'danger')
     const card = (t, v, c, sub = '') => `<div class="kpi-card"><div class="kpi-title">${t}</div><div class="kpi-value" style="color:var(--${c})">${v}</div>${sub ? `<div style="font-size:0.74rem;color:var(--text-muted)">${sub}</div>` : ''}</div>`
     return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px">
-      ${card('🚗 เป้าส่งมอบทั้งปี', tU ? tU.toLocaleString() + ' คัน' : '—', 'primary')}
+      ${card('🚗 เป้าส่งมอบทั้งปี', tU ? tU.toLocaleString() + ' คัน' : '—', 'primary', (() => {
+        // (v1.0.2443) ปีนี้: แผนสะสมถึงเดือนนี้ เทียบที่ส่งจริง
+        const t = todayBangkok(), y = Number(t.slice(0, 4))
+        if (!tU || year !== y) return ''
+        const m = Number(t.slice(5, 7)), planTo = (plan.units || []).slice(0, m).reduce((x, v) => x + (Number(v) || 0), 0), d = aU - planTo
+        return `แผนถึงเดือนนี้ ${planTo} คัน · ${d >= 0 ? `นำ ${d}` : `ตามหลัง ${-d}`}`
+      })())}
       ${card('✅ ส่งมอบแล้ว', aU.toLocaleString() + ' คัน', 'success', pctU != null ? `ทำได้ ${pctU}%` : '')}
       ${card('🎯 เป้ายอดเงินทั้งปี', tR ? baht(tR) : '—', 'primary')}
       ${card('💰 ยอดส่งมอบจริง', baht(aR), tone(pctR), pctR != null ? `ทำได้ ${pctR}%` : '')}
