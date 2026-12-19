@@ -260,6 +260,7 @@ export const PAGE_COLLECTIONS = {
   "calendar_events",
   "customers",
   "followups",
+  "holidays",
   "marketing_events",
   "service_appointments",
   "tasks",
