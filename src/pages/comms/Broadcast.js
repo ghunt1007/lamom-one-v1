@@ -12,6 +12,9 @@ import { lineMulticast, lineBroadcastAll, lineSchedule, lineUnschedule } from '.
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { festivalTemplates } from '../../utils/festivalTemplates.js'
+import { SHOWROOM_DEFAULT } from '../../utils/showroomDefault.js'
+import { todayBangkok } from '../../utils/format.js'
 
 const BCAST_STATUS = {
   draft:     { label: 'ร่าง', color: 'secondary' },
@@ -264,11 +267,15 @@ export default async function BroadcastPage(container) {
   }
 
   function openCreateForm() {
+    const shop = [SHOWROOM_DEFAULT.brand, SHOWROOM_DEFAULT.slogan].filter(Boolean).join(' ') || 'โชว์รูมของเรา'
+    const FEST = festivalTemplates(todayBangkok(), shop)
     openModal({
       title: '+ สร้าง Broadcast ใหม่',
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div style="grid-column:1/-1"><div class="input-label" style="margin-bottom:6px">✨ ข้อความสำเร็จรูป (กดแล้วแก้ต่อได้)</div>
+            <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto">${FEST.map(t => `<button type="button" class="btn btn-secondary btn-sm bc-tpl" data-k="${__escA(t.key)}">${escHtml(t.label)}</button>`).join('')}</div></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อแคมเปญ *</label><input class="input" id="bc-title" placeholder="ชื่อ Broadcast..."></div>
           <div class="input-group"><label class="input-label">ช่องทาง</label>
             <select class="input" id="bc-channel">${Object.entries(CHANNELS).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
@@ -304,6 +311,13 @@ export default async function BroadcastPage(container) {
       }
     })
 
+    document.querySelectorAll('.bc-tpl').forEach(b => b.addEventListener('click', () => {
+      const t = FEST.find(x => x.key === b.dataset.k)
+      if (!t) return
+      const ti = document.getElementById('bc-title'), mi = document.getElementById('bc-msg')
+      if (ti) ti.value = t.title
+      if (mi) { mi.value = t.message; mi.focus() }
+    }))
     const channelEl = document.getElementById('bc-channel')
     const targetEl = document.getElementById('bc-target')
     const subjectGroup = document.getElementById('bc-subject-group')
