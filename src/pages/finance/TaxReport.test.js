@@ -14,3 +14,12 @@ describe('TaxReport monthlyFilings', () => {
     expect(new Set(ids).size).toBe(8)
   })
 })
+
+import { yearlyFilings } from './TaxReport.js'
+describe('v1.0.2448 yearly filings', () => {
+  it('Jan–Feb shows last year ภงด.1ก due end of Feb (leap year aware)', () => {
+    expect(yearlyFilings('2027-01-05')).toEqual([expect.objectContaining({ id: 'auto-pnd1a-2026', type: 'pnd1a', period: '2026', dueDate: '2027-02-28' })])
+    expect(yearlyFilings('2028-02-10')[0].dueDate).toBe('2028-02-29')
+    expect(yearlyFilings('2027-03-01')).toEqual([])
+  })
+})
