@@ -6,21 +6,24 @@ import { carOf } from '../../utils/carLabel.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, createDoc, seedDemoData } from '../../core/db.js'
+import { exportToExcel } from '../../utils/importExport.js'
+import { getState } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const LOCATIONS = ['โชว์รูม', 'ลานหลัง A', 'ลานหลัง B', 'ศูนย์บริการ', 'อื่นๆ']
 
-const LAST_AUDIT = { date: addDays(-30), result: 'ครบ 100% (ผิดตำแหน่ง 1 คัน)' }
+// (v1.0.2441) รอบตรวจนับล่าสุดมาจากที่บันทึกจริงใน stock_audits (เดิมเป็นข้อความตายตัว "30 วันก่อน ครบ 100%")
+const auditResult = a => `พบ ${a.found}/${a.total} คัน${a.missing?.length ? ` · หาไม่เจอ ${a.missing.length}` : ''}${a.moved ? ` · ย้ายตำแหน่ง ${a.moved}` : ''}`
 
 export default async function StockAuditPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
   let stock = []
+  let audits = []
   let auditStarted = false
   let loading = true
 
@@ -31,6 +34,7 @@ export default async function StockAuditPage(container) {
       // กับรถจริงในระบบ แก้ให้ตรวจนับเทียบกับ 'vehicles' จริง (เขียนโดย Stock.js) — เก็บ checked/foundLoc
       // เป็น field เสริมบนตัวเอกสารรถจริงเลย (ไม่แยก collection) กันไม่ให้ audit หลุดจากสต็อกจริงอีก
       // ไม่รวมรถที่ขายแล้ว/ลบแล้ว เพราะไม่ได้อยู่ในโชว์รูมให้เดินตรวจนับจริง
+      audits = (await listDocs('stock_audits', companyScopeFilters(), 'createdAt', 'desc', 24).catch(() => [])).filter(a => !a.deleted && a.date).sort((a, b) => String(b.date).localeCompare(String(a.date)))
       const docs = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'asc', 300)
       stock = docs.filter(v => !v.deleted && v.status !== 'sold').map(v => ({
         id: v.id,
@@ -79,12 +83,14 @@ export default async function StockAuditPage(container) {
         </div>
 
         ${!auditStarted ? `
+          ${(() => { const t = todayBangkok(), y = t.slice(0, 4); const doneDec = audits.some(a => String(a.date).startsWith(y + '-12')); return t.slice(5, 7) === '12' && !doneDec ? `<div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">🗓 ใกล้สิ้นปี — ตรวจนับรถจริงก่อน 31/12 แล้วกด 📥 ส่งออกผลตรวจนับ ให้บัญชีใช้ปิดงบปี ${Number(y) + 543}</div>` : '' })()}
           <div class="card" style="padding:24px;text-align:center">
             <div style="font-size:2rem;margin-bottom:8px">📋</div>
-            <div style="font-weight:700;margin-bottom:4px">รอบล่าสุด: ${formatDate(LAST_AUDIT.date)}</div>
-            <div style="font-size:0.8rem;color:var(--text-muted)">ผล: ${LAST_AUDIT.result}</div>
+            ${audits[0] ? `<div style="font-weight:700;margin-bottom:4px">รอบล่าสุด: ${formatDate(audits[0].date)}</div>
+            <div style="font-size:0.8rem;color:var(--text-muted)">ผล: ${escHtml(auditResult(audits[0]))}</div>` : `<div style="font-weight:700;margin-bottom:4px">ยังไม่เคยปิดรอบตรวจนับในระบบ</div>`}
             <div style="font-size:0.72rem;color:var(--text-muted);margin-top:10px">💡 เดินตรวจตาม VIN ทีละคัน — ระบุตำแหน่งจริงที่พบ</div>
           </div>
+          ${audits.length ? `<div class="card" style="padding:12px 14px;margin-top:12px"><div style="font-weight:700;font-size:0.85rem;margin-bottom:6px">🗂 รอบที่ผ่านมา</div>${audits.slice(0, 12).map(a => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:0.8rem"><span>${formatDate(a.date)} · ${escHtml(auditResult(a))}${a.by ? ` · ${escHtml(a.by)}` : ''}</span><button class="btn btn-xs btn-secondary audit-xls" data-id="${escHtml(a.id)}">📥 ส่งออก</button></div>`).join('')}</div>` : ''}
         ` : `
           ${missing.length > 0 ? `
             <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
@@ -123,11 +129,23 @@ export default async function StockAuditPage(container) {
       </div>
     `
 
+    container.querySelectorAll('.audit-xls').forEach(b => b.addEventListener('click', () => {
+      const a = audits.find(x => x.id === b.dataset.id); if (!a) return
+      exportToExcel((a.rows || []).map(r => ({ 'รุ่น': r.model, 'VIN': r.vin, 'ตำแหน่งในระบบ': r.systemLoc, 'พบที่': r.foundLoc === 'ไม่พบ!' ? 'ไม่พบ' : r.foundLoc || '-' })), `StockAudit_${a.date}`)
+    }))
     document.getElementById('start-btn')?.addEventListener('click', () => { auditStarted = true; showToast('▶️ เริ่มตรวจนับ — เดินเช็คทีละคัน', 'primary'); renderPage() })
     document.getElementById('finish-btn')?.addEventListener('click', async () => {
       try {
         // ปิดรอบ: รถที่พบตำแหน่งไม่ตรง → อัปเดต location จริงของรถใน 'vehicles' เลย (ไม่ใช่แค่ field ตรวจนับ)
         // ให้สต็อกจริงตรงกับที่เจอจริงหลังตรวจนับเสร็จ แล้วล้าง flag ตรวจนับเพื่อเริ่มรอบถัดไปได้
+        // (v1.0.2441) เก็บผลรอบนี้ไว้ (วันที่ จำนวน คันที่หาไม่เจอ รายการรถ) — ส่งออกให้บัญชีได้ภายหลัง
+        const u = getState('user') || {}
+        await createDoc('stock_audits', {
+          date: todayBangkok(), total: stock.length, found: stock.length - missing.length, moved: mismatched.length,
+          missing: missing.map(s => ({ vin: s.vin, model: s.model })),
+          rows: stock.map(s => ({ vin: s.vin, model: s.model, systemLoc: s.systemLoc, foundLoc: s.foundLoc || '' })),
+          by: u.displayName || u.email || '',
+        }).catch(() => null)
         await Promise.all(stock.map(s => updateDocData('vehicles', s.id, {
           location: (s.foundLoc && s.foundLoc !== 'ไม่พบ!') ? s.foundLoc : s.systemLoc,
           auditChecked: false,
