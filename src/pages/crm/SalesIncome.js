@@ -30,12 +30,19 @@ export default async function SalesIncomePage(container) {
   let bookings = []
   const open = new Set()
   let targets = {}
+  let prevTargets = {}
   const role = getState('role') || getState('user')?.role || 'staff'
   const canSetTarget = ['owner', 'admin', 'manager'].includes(role)
   let monthFollowups = null // null = โหลดไม่ได้ (ไม่แสดงส่วนวินัยการติดตาม)
   let recentCustomers = null // ลูกค้าล่าสุด (ใช้วัดความเร็วติดต่อ Lead ใหม่) — null = โหลดไม่ได้
   async function loadTargets() {
     try { targets = (await readDoc(SALES_TARGETS_COLLECTION, month))?.targets || {} } catch { targets = {} }
+    // (v1.0.2422) เดือนนี้ยังไม่ตั้งเป้ารายคน → เสนอ "ใช้เป้าเดือนก่อน" กดเดียว (ขึ้นเดือน/ปีใหม่เป้าว่างทุกครั้ง)
+    prevTargets = {}
+    if (canSetTarget && !Object.values(targets).some(v => Number(v) > 0)) {
+      const [y, m] = month.split('-').map(Number), pm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+      try { prevTargets = Object.fromEntries(Object.entries((await readDoc(SALES_TARGETS_COLLECTION, pm))?.targets || {}).filter(([, v]) => Number(v) > 0)) } catch { prevTargets = {} }
+    }
     // นัดติดตามที่ครบกำหนดในเดือนที่เลือก (กรองช่วงบน dueDate ใช้ index เดิม companyId+dueDate)
     try {
       const [from, to] = monthRange(month)
@@ -164,6 +171,10 @@ export default async function SalesIncomePage(container) {
           </div>
         </div>
         </section>
+        ${Object.keys(prevTargets).length ? `<div class="card" style="padding:12px 16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;--tone:var(--primary)">
+          <div style="flex:1;min-width:200px"><div style="font-weight:700">🎯 ${escHtml(monthLabel(month))} ยังไม่ได้ตั้งเป้ารายคน</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">เดือนก่อน: ${Object.entries(prevTargets).map(([n, v]) => `${escHtml(n)} ${v}`).join(' · ')} คัน</div></div>
+          <button class="btn btn-primary btn-sm" id="si-copy-prev">📋 ใช้เป้าเดือนก่อน</button></div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px">
           ${card('💰', 'รายได้รวม', formatCurrency(total.income), 'accent', `เดือนก่อน ${formatCurrency(prev.total.income)}`)}
           ${ifc ? `<div class="card" id="si-ifc" style="padding:14px 16px" title="${__escA(incomeForecastNote(ifc))}">
@@ -206,6 +217,14 @@ export default async function SalesIncomePage(container) {
       </div>`
 
     container.querySelector('#si-month').addEventListener('change', async e => { month = e.target.value; open.clear(); await loadTargets(); render() })
+    container.querySelector('#si-copy-prev')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      try {
+        await setDocData(SALES_TARGETS_COLLECTION, month, { month, targets: { ...prevTargets } })
+        targets = { ...prevTargets }; prevTargets = {}
+        showToast('🎯 ใช้เป้าเดือนก่อนแล้ว — แก้รายคนได้ที่ ✏️', 'success'); render()
+      } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
     container.querySelectorAll('.si-target').forEach(btn => btn.addEventListener('click', e => {
       e.stopPropagation()
       const fixed = btn.dataset.n
