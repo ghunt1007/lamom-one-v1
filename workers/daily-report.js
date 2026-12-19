@@ -31,7 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
-import { holidayHeadsUp, isHolidayQuestion, holidayListText } from './holidayHeadsUp.js'
+import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
@@ -5012,10 +5012,11 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
   else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
   else {
     try {
-      const [customers, tds, staff] = await Promise.all([
+      const [customers, tds, staff, hols] = await Promise.all([
         runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
         runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
         runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+        runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []),
       ])
       const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
       const pick = pickTouchTarget(mine, cmd.q)
@@ -5039,6 +5040,8 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
         reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
       }
+      // (v1.0.2450) นัดตรงวันหยุด/โชว์รูมปิด → บอกท้ายคำตอบ
+      if (/^(?:🏬 นัดเข้าโชว์รูมแล้ว|🚙 นัดทดลองขับแล้ว)/.test(reply)) { const hn = holidayNoteFor(hols, due); if (hn) reply += `\n${hn}` }
     } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
   }
   return reply
@@ -5346,7 +5349,9 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
   // (v1.0.1890) + ข้อความยืนยันวันเวลาใหม่ แยกกล่องให้คัดลอกส่งลูกค้า
   const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today)
-  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  // (v1.0.2450) วันใหม่ตรงวันหยุด/โชว์รูมปิด → บอกด้วย
+  const hn = holidayNoteFor(await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []), due)
+  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${hn ? `\n${hn}` : ''}${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {

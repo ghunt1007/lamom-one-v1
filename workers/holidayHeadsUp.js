@@ -63,3 +63,14 @@ export function holidayListText(holidays = [], today, { days = 60 } = {}) {
   return [head, '', `📅 วันหยุด ${days} วันข้างหน้า`, ...rows.slice(0, 15).map(h => `• ${label(String(h.date).slice(0, 10))} ${String(h.name || 'วันหยุด').trim()}${h.type === 'national' ? ' 🏦' : ''}${h.showroomOpen === false ? ' (โชว์รูมปิด)' : ''}`),
     ...(rows.some(h => h.type === 'national') ? ['🏦 = ธนาคาร/ไฟแนนซ์ปิด'] : []), ...(near.length && !tomHol ? ['', ...near] : [])].join('\n')
 }
+
+// (v1.0.2450) นัดผ่าน LINE (ทดลองขับ/เข้าโชว์รูม) ตรงวันหยุดในปฏิทิน → ต่อท้ายคำตอบให้รู้ทันที (ยังบันทึกนัดตามที่สั่ง)
+// โชว์รูมปิด = เตือนให้เลื่อน · วันหยุดราชการ = บอกว่าธนาคาร/ไฟแนนซ์ปิด · ไม่ใช่วันหยุด = null
+export function holidayNoteFor(holidays = [], date) {
+  const d = String(date || '').slice(0, 10)
+  const h = (holidays || []).find(x => x && !x.deleted && String(x.date || '').slice(0, 10) === d)
+  if (!h) return null
+  const name = String(h.name || 'วันหยุด').trim()
+  if (h.showroomOpen === false) return `⚠️ ${label(d)} ตรงกับ${name} — โชว์รูมปิดวันนั้น ควรเลื่อนนัด (พิมพ์ "เลื่อนนัด ชื่อลูกค้า วันใหม่ เวลา")`
+  return `🎌 ${label(d)} ตรงกับ${name}${h.type === 'national' ? ' — ธนาคาร/ไฟแนนซ์ปิด' : ''}`
+}

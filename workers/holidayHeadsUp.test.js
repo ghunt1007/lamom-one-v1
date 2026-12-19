@@ -46,3 +46,18 @@ describe('holiday LINE question', () => {
     expect(holidayListText([], '2027-03-01')).toContain('ยังไม่มีวันหยุดในปฏิทิน')
   })
 })
+
+import { holidayNoteFor } from './holidayHeadsUp.js'
+describe('v1.0.2450 holiday note on LINE appointments', () => {
+  const hs = [{ date: '2027-01-01', name: 'วันขึ้นปีใหม่', type: 'national', showroomOpen: false }, { date: '2027-04-13', name: 'วันสงกรานต์', type: 'national', showroomOpen: true }, { date: '2027-05-01', name: 'x', deleted: true }]
+  it('closed showroom → warn to move', () => {
+    const t = holidayNoteFor(hs, '2027-01-01')
+    expect(t).toContain('⚠️'); expect(t).toContain('วันขึ้นปีใหม่'); expect(t).toContain('โชว์รูมปิด'); expect(t).toContain('เลื่อนนัด')
+  })
+  it('open holiday → banks closed note', () => {
+    expect(holidayNoteFor(hs, '2027-04-13')).toMatch(/^🎌 .*วันสงกรานต์ — ธนาคาร\/ไฟแนนซ์ปิด$/)
+  })
+  it('normal or deleted day → null', () => {
+    expect(holidayNoteFor(hs, '2027-01-04')).toBeNull(); expect(holidayNoteFor(hs, '2027-05-01')).toBeNull(); expect(holidayNoteFor(null, '2027-01-01')).toBeNull()
+  })
+})
