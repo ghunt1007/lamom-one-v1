@@ -10,6 +10,7 @@ globalThis.__FIX = {
   users: [{ id: 'u1', uid: 'u1', email: 'owner@example.com', name: 'เจ้าของ ทดสอบ', displayName: 'เจ้าของ ทดสอบ', role: 'owner', programOwner: true, active: true }],
   bookings, customers, vehicles,
   sales_targets: [{ id: '2026-12', month: '2026-12', targets: { 'วิภา': 4, 'กมล': 3, 'สมชาย ใจดีมากมาย': 2 } }],
+  payroll_records: ['2026-10', '2026-11', '2026-12'].flatMap((m, i) => [{ id: 'pr' + i + 'a', staffId: 's1', staffName: 'วิภา ทดสอบ', month: m, base: 18000, ot: 1200, allowance: 9500, deduction: 450, ssf: 750, status: i < 2 ? 'paid' : 'pending' }, { id: 'pr' + i + 'b', staffId: 's2', staffName: 'กมล ทดสอบยาวมากชื่อ', month: m, base: 15000, ot: 0, allowance: 4200, deduction: 0, ssf: 750, status: 'paid' }]),
   holidays: [{ id: 'h1', date: '2027-04-13', name: 'วันสงกรานต์', type: 'national', showroomOpen: true }, { id: 'h2', date: d(3), name: 'วันหยุดบริษัททดสอบ', type: 'company', showroomOpen: false }],
   followups: customers.slice(0, 10).map((c, k) => ({ id: 'f' + k, customerId: c.id, customerName: c.firstName, phone: c.phone, salesperson: c.assignedTo, dueDate: d(k - 5), status: 'pending', note: 'โทรติดตาม' })),
   test_drives: customers.slice(0, 6).map((c, k) => ({ id: 't' + k, customerId: k < 3 ? c.id : undefined, customerName: c.firstName, model: c.interestedModel, date: d(k - 2), time: '10:00', status: k < 3 ? 'done' : 'scheduled', phone: c.phone, staff: c.assignedTo })),
