@@ -74,11 +74,13 @@ function computeInsights({ leads, vehicleModels, jobCards, complaintsList, sales
   const thisMonthStr = monthBangkok()
   const lastMonthStr = monthBangkok(-1)
   const thisMonthCount = salesRows.filter(s => (s.date || '').startsWith(thisMonthStr)).length
-  const lastMonthCount = salesRows.filter(s => (s.date || '').startsWith(lastMonthStr)).length
+  // (v1.0.2426) เทียบช่วงเดียวกันของเดือนก่อน (วันที่ 1–วันนี้) — เดิมเทียบทั้งเดือนก่อน ต้นเดือนขึ้น -100% ทุกครั้ง
+  const dayNow = Number(todayBangkok().slice(8, 10))
+  const lastMonthCount = salesRows.filter(s => (s.date || '').startsWith(lastMonthStr) && Number(String(s.date).slice(8, 10)) <= dayNow).length
   if (thisMonthCount > 0 || lastMonthCount > 0) {
     const growthTxt = lastMonthCount > 0
-      ? `(${thisMonthCount >= lastMonthCount ? '+' : ''}${Math.round((thisMonthCount - lastMonthCount) / lastMonthCount * 100)}% vs เดือนก่อน)`
-      : '(ยังไม่มีข้อมูลเดือนก่อนเพื่อเทียบ)'
+      ? `(${thisMonthCount >= lastMonthCount ? '+' : ''}${Math.round((thisMonthCount - lastMonthCount) / lastMonthCount * 100)}% เทียบวันที่ 1–${dayNow} เดือนก่อน ${lastMonthCount} คัน)`
+      : `(วันที่ 1–${dayNow} เดือนก่อนยังไม่มียอด)`
     insights.push({ icon: '📈', priority: 'low', time: now.toISOString(), nav: '/analytics/forecast', action: 'ดู Forecast',
       message: `ยอดขายเดือนนี้ (ณ วันนี้): ${thisMonthCount} คัน ${growthTxt}` })
   }
