@@ -48,7 +48,7 @@ export default async function CommissionPage(container) {
   }
 
   function getFiltered() {
-    return comms.filter(c => monthFilter === 'all' || c.month === monthFilter)
+    return comms.filter(c => monthFilter === 'all' || c.month === monthFilter || (monthFilter.startsWith('y:') && String(c.month || '').startsWith(monthFilter.slice(2))))
   }
 
   function renderActiveRules() {
@@ -228,11 +228,16 @@ export default async function CommissionPage(container) {
   function renderMonthFilter() {
     const wrap = document.getElementById('comm-monthfilter')
     if (!wrap) return
-    const months = [...new Set(comms.map(c => c.month))].filter(Boolean).sort().reverse()
+    // (v1.0.2453) ขึ้นปีใหม่: ปุ่ม "ทั้งปี 25xx" (รวมทั้งปี ใช้คิดภาษี/สรุปให้เซลส์) และปุ่มเดือนเฉพาะปีที่เลือก ไม่ยาวเป็นพรืด
+    const months = [...new Set(comms.map(c => c.month))].filter(m => /^\d{4}-\d{2}$/.test(String(m || ''))).sort().reverse()
+    const years = [...new Set(months.map(m => m.slice(0, 4)))]
+    const selY = monthFilter.startsWith('y:') ? monthFilter.slice(2) : monthFilter !== 'all' ? monthFilter.slice(0, 4) : ''
+    const shownMonths = selY ? months.filter(m => m.startsWith(selY)) : months.slice(0, 12)
     wrap.innerHTML = `
       <span style="font-size:0.85rem;color:var(--text-muted)">เดือน:</span>
       <button class="btn btn-sm cf-btn ${monthFilter==='all'?'btn-primary':'btn-secondary'}" data-mf="all">ทั้งหมด</button>
-      ${months.map(m => `<button class="btn btn-sm cf-btn ${monthFilter===m?'btn-primary':'btn-secondary'}" data-mf="${escHtml(m)}" title="${escHtml(m)}">${escHtml(monShort(m))}</button>`).join('')}
+      ${years.length > 1 || selY ? years.map(y => `<button class="btn btn-sm cf-btn ${monthFilter==='y:'+y?'btn-primary':'btn-secondary'}" data-mf="y:${escHtml(y)}">ทั้งปี ${+y + 543}</button>`).join('') : ''}
+      ${shownMonths.map(m => `<button class="btn btn-sm cf-btn ${monthFilter===m?'btn-primary':'btn-secondary'}" data-mf="${escHtml(m)}" title="${escHtml(m)}">${escHtml(monShort(m))}</button>`).join('')}
     `
     wrap.querySelectorAll('.cf-btn').forEach(btn => btn.addEventListener('click', () => {
       monthFilter = btn.dataset.mf
@@ -256,7 +261,7 @@ export default async function CommissionPage(container) {
   if (container.__routerGen === myGen) await loadData()
 
   function getFiltered() {
-    return comms.filter(c => monthFilter === 'all' || c.month === monthFilter)
+    return comms.filter(c => monthFilter === 'all' || c.month === monthFilter || (monthFilter.startsWith('y:') && String(c.month || '').startsWith(monthFilter.slice(2))))
   }
 }
 
