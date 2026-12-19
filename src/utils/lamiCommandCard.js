@@ -1229,3 +1229,12 @@ export async function visibleCustomersForCommands() {
   ])
   return rows.filter(c => !c.deleted && !!vis && (vis.unrestricted || vis.companyOnly || scopeIncludesRecord(vis, c.assignedTo, c)))
 }
+
+// (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุด 60 วัน (สูตรเดียวกับ LINE)
+export async function loadHolidayAnswer(q) {
+  const h = await import('../../workers/holidayHeadsUp.js')
+  if (!h.isHolidayQuestion(q)) return null
+  const [{ listDocs }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('./format.js')])
+  const rows = await listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])
+  return { text: h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { holidayHeadsUp } from './holidayHeadsUp.js'
+import { holidayHeadsUp, isHolidayQuestion, holidayListText } from './holidayHeadsUp.js'
 
 const H = [
   { date: '2027-01-01', name: 'วันขึ้นปีใหม่', type: 'national' },
@@ -30,5 +30,19 @@ describe('holidayHeadsUp', () => {
     expect(holidayHeadsUp(H, '2027-01-03')).toEqual([])
     expect(holidayHeadsUp(null, '2027-01-03')).toEqual([])
     expect(holidayHeadsUp(H, '')).toEqual([])
+  })
+})
+
+describe('holiday LINE question', () => {
+  it('recognises phrasing', () => {
+    for (const q of ['วันหยุด', 'วันหยุดเดือนหน้ามีวันไหนบ้าง', 'พรุ่งนี้ธนาคารหยุดไหม', 'พรุ่งนี้หยุดไหมครับ', 'ธนาคารหยุดวันไหนบ้าง', 'มีวันหยุดยาวไหม', 'วันหยุดปีหน้า']) expect(isHolidayQuestion(q)).toBe(true)
+    for (const q of ['วันหยุดของวิภา', 'ขอลาวันหยุด', 'โปร', 'พรุ่งนี้นัดวิภา']) expect(isHolidayQuestion(q)).toBe(false)
+  })
+  it('lists next 60 days and answers tomorrow', () => {
+    const t = holidayListText(H, '2026-12-31')
+    expect(t.split('\n')[0]).toBe('🎌 พรุ่งนี้ ศ. 01/01/2570 เป็นวันหยุด (วันขึ้นปีใหม่) — ธนาคาร/ไฟแนนซ์ปิด')
+    expect(t).toContain('• พฤ. 31/12/2569 วันสิ้นปี 🏦')
+    expect(t).toContain('• ส. 02/01/2570 ปิดร้านต่อ (โชว์รูมปิด)')
+    expect(holidayListText([], '2027-03-01')).toContain('ยังไม่มีวันหยุดในปฏิทิน')
   })
 })

@@ -31,7 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
-import { holidayHeadsUp } from './holidayHeadsUp.js'
+import { holidayHeadsUp, isHolidayQuestion, holidayListText } from './holidayHeadsUp.js'
 import { yearReviewText } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
@@ -1878,6 +1878,15 @@ async function handleLineWebhook(request, env, cors) {
         reply = head + finDocsStaffText(occ) + (occ || cmd.name ? '' : '\n\n💡 ระบุอาชีพหรือชื่อลูกค้าได้ เช่น "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "เอกสารไฟแนนซ์ วิภา"')
           + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(occ, who)}`
       } else otherMessage = true
+    } else if (cmd.type === 'holiday') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (owner && owner === userId)) {
+        try {
+          const hs = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted'])
+          reply = clipLine(holidayListText(hs, todayBangkok()))
+        } catch { reply = '⚠️ ดึงปฏิทินวันหยุดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'promo') {
       // (v1.0.1319) โปรที่ใช้ได้วันนี้ (เฉพาะที่บอกลูกค้าได้ — ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1987,6 +1996,8 @@ export function parseLineCommand(text) {
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
   const tail = /(?:[\s!…~,]|(?<![ก-๙A-Za-z]\.[ก-๙A-Za-z]{1,3})\.|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u
   const t = raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').replace(tail, '').trim() || raw
+  // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
+  if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
   if (!/\n/.test(t)) { const e = englishShorthand(t); if (e && e !== t) { const c = parseLineCommand(e); if (c && c.type !== 'none') return c } }
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
@@ -4223,6 +4234,7 @@ export const LINE_HELP_TEXT = [
   '• สต็อก (สต็อก S07) — รถพร้อมขาย/กำลังมา · รถค้างสต็อก — คันที่จอดนานเกิน 60 วัน · โปร (โปร S07 / โปรใกล้หมด)',
   '• ใครสนใจ S07 บ้าง — รายชื่อลีดที่สนใจรุ่นนั้น (HOT ก่อน) · รถสีขาวเหลือกี่คัน / สต็อก S07 สีเทา — กรองตามสี',
   '• บูธ / บูธพรุ่งนี้ / บูธครั้งหน้า — งานออกบูธ + ใครเข้าเวร',
+  '• วันหยุด / พรุ่งนี้ธนาคารหยุดไหม — วันหยุดและวันที่ธนาคารปิด 60 วันข้างหน้า',
   '• เข้าศูนย์ / เข้าศูนย์พรุ่งนี้ · งานซ่อม · รออะไหล่ · ครบระยะ — รถถึงกำหนดเช็คระยะ',
   '',
   '👑 เจ้าของ',
