@@ -11,6 +11,7 @@ import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { navigate } from '../../core/router.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 import { stockAgeDays, stockAgeTone } from '../../utils/stockAge.js'
+import { isOldYearStock } from '../../utils/stockYear.js'
 import { bookingForVehicle, modelKey } from '../../utils/orderNeeds.js'
 import { leadsForCar, leadCountByModel } from '../../utils/stockLeads.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -169,6 +170,7 @@ export default async function StockPage(container) {
 
   // รถพร้อมขายที่อยู่ในสต็อก 60 วันขึ้นไป (เกณฑ์เดียวกับป้าย "ในสต็อก N วัน" สีเหลือง/แดง) — ควรเร่งขาย/จัดโปร
   const isAged = v => v.status === 'available' && (stockAgeDays(v.arrivedAt, todayBangkok()) ?? 0) >= 60
+  const isOldYear = v => isOldYearStock(v, todayBangkok())
   function updateStats() {
     const counts = {}
     Object.keys(STATUS).forEach(k => counts[k] = stock.filter(v => v.status === k).length)
@@ -180,6 +182,8 @@ export default async function StockPage(container) {
     })
     const aged = stock.filter(isAged).length, agedCard = document.querySelector('.sf-card[data-sf="aged"]')
     if (agedCard) { agedCard.style.display = aged || statusFilter === 'aged' ? 'flex' : 'none'; agedCard.querySelector('#vstat-aged').textContent = aged }
+    const oldY = stock.filter(isOldYear).length, oldCard = document.querySelector('.sf-card[data-sf="oldyear"]')
+    if (oldCard) { oldCard.style.display = oldY || statusFilter === 'oldyear' ? 'flex' : 'none'; oldCard.querySelector('#vstat-oldyear').textContent = oldY }
     const allEl = document.getElementById('vstat-all')
     if (allEl) allEl.textContent = stock.length
     const totalEl = document.getElementById('stock-total')
@@ -194,7 +198,7 @@ export default async function StockPage(container) {
     // (v1.0.453) การกรองตามบริษัทย้ายเข้า query จริงแล้ว (companyScopeFilters() ใน startWatchStock()) —
     // ไม่ต้องกรองซ้ำที่นี่อีก
     filtered = stock.filter(v => {
-      const ms = statusFilter === 'all' || v.status === statusFilter || (statusFilter === 'aged' && isAged(v))
+      const ms = statusFilter === 'all' || v.status === statusFilter || (statusFilter === 'aged' && isAged(v)) || (statusFilter === 'oldyear' && isOldYear(v))
       const bs = brandFilter === 'all' || v.brand === brandFilter
       // (v1.0.1053) ค้นหลายคำได้ เช่น "s07 ขาว" — ทุกคำต้องเจอ ไม่ต้องเรียงติดกัน
       const hay = `${v.brand} ${v.model} ${v.color} ${v.vin}`.toLowerCase()
@@ -730,6 +734,10 @@ export default async function StockPage(container) {
         <div class="card sf-card" data-sf="aged" title="รถพร้อมขายที่อยู่ในสต็อก 60 วันขึ้นไป — ควรเร่งขาย/จัดโปร" style="padding:8px 14px;cursor:pointer;display:none;align-items:center;gap:8px;flex-shrink:0;transition:all 150ms;border-color:var(--warning)">
           <span id="vstat-aged" style="font-size:1.2rem;font-weight:700;color:var(--warning)">0</span>
           <span style="font-size:0.78rem;color:var(--text-muted)">⏳ ค้าง 60 วัน+</span>
+        </div>
+        <div class="card sf-card" data-sf="oldyear" title="รถพร้อมขายที่ปีรถเก่ากว่าปีนี้ — ขึ้นปีใหม่แล้วขายยากขึ้น ควรจัดโปร/เร่งปล่อย" style="padding:8px 14px;cursor:pointer;display:none;align-items:center;gap:8px;flex-shrink:0;transition:all 150ms;border-color:var(--danger)">
+          <span id="vstat-oldyear" style="font-size:1.2rem;font-weight:700;color:var(--danger)">0</span>
+          <span style="font-size:0.78rem;color:var(--text-muted)">📅 รถปี ${Number(todayBangkok().slice(0, 4)) - 1} ลงไป</span>
         </div>
         ${Object.entries(STATUS).map(([k,v]) => `
           <div class="card sf-card" data-sf="${k}" style="padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;flex-shrink:0;transition:all 150ms">
