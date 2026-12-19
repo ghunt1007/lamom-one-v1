@@ -32,7 +32,7 @@
  */
 
 import { holidayHeadsUp, isHolidayQuestion, holidayListText } from './holidayHeadsUp.js'
-import { yearReviewText, yearEndPushLine } from './yearReview.js'
+import { yearReviewText, yearEndPushLine, sellerYearLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
@@ -554,6 +554,8 @@ async function runMorningReminder(env, accessToken) {
       if (!team) { try { const nl = newArrivalLeadLine(data.vehicles || [], data.customers || [], t.name, today); if (nl) mineCars.push(nl) } catch {} }
       // (v1.0.1902) วันจันทร์: ผลงานสัปดาห์ที่แล้วของคนนี้ (ลีด → ทดลองขับ → ใบเสนอ → จอง) ต่อท้ายข้อความเดิม ไม่ส่งเพิ่ม
       if (!team && isMonday(today)) { try { const wl = sellerWeekLine(data, t.name, today); if (wl) mineCars.push(wl) } catch {} }
+      // (v1.0.2435) 1 ม.ค.: ยอดทั้งปีที่แล้วของคนนี้
+      if (!team) { try { const yl = sellerYearLine(data.bookings || [], t.name, today); if (yl) mineCars.push(yl) } catch {} }
       const body = mineCars.length && !team ? text + '\n\n' + mineCars.join('\n') : text
       const r = await pushLine(env, t.userId, clipLine(deptLines.length ? body + '\n\n' + deptLines.join('\n') : body), { quickTexts: withTdQuick(body, REPORT_QUICK.seller) })
       personal.push({ name: t.name, team, ...r })

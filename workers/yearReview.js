@@ -36,3 +36,15 @@ export function yearEndPushLine(bookings = [], budgets = [], today) {
   if (!s.delivered && !s.booked) return null
   return `${head}: ปีนี้ส่งมอบแล้ว ${s.delivered} คัน${s.hasPrev ? ` (ช่วงเดียวกันปีก่อน ${s.prev.delivered})` : ''}`
 }
+
+// (v1.0.2435) 1 ม.ค. — ต่อท้ายข้อความ 09:00 ของเซลส์แต่ละคน: ปีที่แล้วคุณส่งมอบ/จองเท่าไหร่ (ไม่ส่งข้อความเพิ่ม)
+const squash = v => String(v || '').toLowerCase().replace(/\s+/g, '')
+export function sellerYearLine(bookings = [], name, today) {
+  if (!isNewYearsDay(today) || !name) return null
+  const y = Number(String(today).slice(0, 4)) - 1
+  const s = yearSummary(bookings, y, today)
+  const me = s.board.find(r => squash(r.name) === squash(name))
+  if (!me || (!me.delivered && !me.booked)) return null
+  const rank = me.delivered ? s.board.filter(r => r.delivered > me.delivered).length + 1 : 0
+  return `🎆 ปี ${y + 543} คุณส่งมอบ ${me.delivered} คัน · จอง ${me.booked} ใบ${rank && s.board.length > 1 ? ` (ส่งมอบอันดับ ${rank} ของทีม)` : ''} — ขอบคุณที่ช่วยกันมาทั้งปีครับ ปีนี้ลุยต่อ 💪`
+}
