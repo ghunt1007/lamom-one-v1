@@ -26,7 +26,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, quotesHitByPrice, quotesHitLine,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -81,6 +81,7 @@ const CSS = `
   .dr-rival { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px solid var(--accent, var(--primary)); font-size:0.82rem; line-height:1.55; overflow-wrap:anywhere; }
   .dr-close { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px dashed var(--warning); font-size:0.82rem; line-height:1.55; overflow-wrap:anywhere; }
   .dr-hist h3 { font-size:0.95rem; margin:18px 0 8px; }
+  .dr-rsum { padding:12px; font-size:0.84rem; line-height:1.6; overflow-wrap:anywhere; display:grid; gap:4px; }
   .dr-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
   .dr-row { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--border-subtle); cursor:pointer; min-width:0; }
   .dr-row:last-child { border-bottom:0; }
@@ -130,6 +131,7 @@ export default async function DocReaderPage(container) {
       <div class="dr-paste-row"><input class="input" id="dr-paste-name" placeholder="ตั้งชื่อ (ไม่ใส่ก็ได้)"><button class="btn btn-primary btn-sm" id="dr-paste-go" type="button">✨ ให้ AI อ่าน</button></div>
     </div>
     <div id="dr-list"></div>
+    <div id="dr-rivals" hidden></div>
     <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
   </div>`
   const $ = s => container.querySelector(s)
@@ -564,6 +566,24 @@ export default async function DocReaderPage(container) {
   }
 
   // ── ประวัติ ──
+  // (v1.0.2526) 🥊 สรุปคู่แข่ง 90 วัน (ผู้จัดการ/เจ้าของ) — จากใบเสนอร้านอื่นที่ลูกค้าเอามา
+  async function loadRivalSummary() {
+    if (!isManager) return
+    try {
+      const [docs, custs] = await Promise.all([listDocs(COL, [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300), loadCustomers()])
+      const sm = rivalSummary(docs.filter(d => !d.deleted), custs || [], { today })
+      const box = $('#dr-rivals')
+      if (!sm || !box || !alive()) return
+      const b = n => Number(n || 0).toLocaleString('th-TH')
+      box.hidden = false
+      box.innerHTML = `<div class="dr-hist"><h3>🥊 คู่แข่งที่ลูกค้าเอาใบเสนอมา (90 วัน)</h3><div class="dr-card dr-rsum">
+        <div>ลูกค้า <b>${sm.customers}</b> คน · จองกับเราแล้ว <b>${sm.won}</b> · เสียลูกค้า <b>${sm.lost}</b> · ยังตัดสินใจ <b>${sm.open}</b></div>
+        <div>🏪 ร้านที่เจอบ่อย: ${sm.dealers.map(d => `${esc(d.name)} (${d.n})`).join(' · ')}</div>
+        <div>🚗 รุ่นที่โดนเทียบ: ${sm.models.map(m => `${esc(m.name)} (${m.n}${m.avgDiscount ? ` · ร้านอื่นลดเฉลี่ย ${b(m.avgDiscount)}` : ''})`).join(' · ')}</div>
+        ${sm.open ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-go="/crm/my-day">📋 ดูลูกค้าที่ยังไม่มีใบเสนอเรา (งานวันนี้)</button></div>' : ''}</div></div>`
+      box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    } catch { /* ไม่โชว์การ์ด */ }
+  }
   async function loadHistory() {
     try { history = (await listDocs(COL, companyScopeFilters(), 'createdAt', 'desc', 100)).filter(d => !d.deleted) } catch { history = [] }
     if (alive()) renderHistory()
@@ -624,4 +644,5 @@ export default async function DocReaderPage(container) {
     })
   }
   loadHistory()
+  loadRivalSummary()
 }

@@ -628,3 +628,35 @@ export function rivalGapAmount(rival = {}, { price = 0, discount = 0 } = {}) {
   if (rp > 0 && price > 0) { if (Math.abs(rp - price) / price > 0.3) return 0; return Math.max(0, Math.round((price - discount) - (rp - rd))) }
   return rd > discount ? Math.round(rd - discount) : 0
 }
+
+// (v1.0.2526) 🥊 สรุปคู่แข่ง (ผู้จัดการ): ใบเสนอร้านอื่นที่ลูกค้าเอามา N วัน → ร้านไหนเจอบ่อย ลดเฉลี่ยเท่าไหร่ ลูกค้าจองกับเรากี่คน
+export function rivalSummary(docs = [], customers = [], { today = '', days = 90 } = {}) {
+  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()
+  const rows = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && (!since || day(d) >= since))
+  if (!rows.length) return null
+  const byDealer = new Map(), byModel = new Map(), seen = new Map()
+  for (const d of rows) {
+    const v = d.rival, dealer = String(v.dealer || '').trim() || 'ไม่ระบุร้าน', model = [v.brand, v.model].filter(Boolean).join(' ').trim() || 'ไม่ระบุรุ่น'
+    const a = byDealer.get(dealer) || { name: dealer, n: 0 }; a.n++; byDealer.set(dealer, a)
+    const m = byModel.get(model) || { name: model, n: 0, disc: [] }; m.n++; if (Number(v.discount) > 0) m.disc.push(Number(v.discount)); byModel.set(model, m)
+    const cid = d.savedTo?.customerId || ''
+    const c = (cid && customers.find(x => x && x.id === cid)) || customers.find(x => x && !x.deleted && nm([x.firstName, x.lastName].filter(Boolean).join(' ')) && nm([x.firstName, x.lastName].filter(Boolean).join(' ')) === nm(d.savedTo?.customerName || d.customerName))
+    const key = c?.id || nm(d.savedTo?.customerName || d.customerName) || d.id
+    if (!seen.has(key)) seen.set(key, { c, date: day(d) })
+  }
+  let won = 0, lost = 0, open = 0
+  for (const { c, date } of seen.values()) {
+    const booked = c && (String(c.bookingDate || '').slice(0, 10) >= date || String(c.deliveryDate || '').slice(0, 10) >= date || ['booked', 'delivered'].includes(c.stage))
+    if (booked) won++
+    else if (c && (c.isLost || c.status === 'lost' || c.stage === 'lost')) lost++
+    else open++
+  }
+  const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : 0
+  return {
+    docs: rows.length, customers: seen.size, won, lost, open,
+    dealers: [...byDealer.values()].sort((a, b) => b.n - a.n).slice(0, 5),
+    models: [...byModel.values()].sort((a, b) => b.n - a.n).slice(0, 5).map(m => ({ name: m.name, n: m.n, avgDiscount: avg(m.disc) })),
+  }
+}

@@ -461,3 +461,23 @@ describe('rivalGapAmount (v1.0.2525)', () => {
     expect(rivalGapAmount({ price: 699000 }, { price: 1199000 })).toBe(0)
   })
 })
+
+describe('rivalSummary (v1.0.2526)', () => {
+  it('dealers, models with avg discount, won/lost/open', async () => {
+    const { rivalSummary } = await import('./docReader.js')
+    const R = (dealer, model, discount) => ({ dealer, brand: 'DEEPAL', model, discount })
+    const docs = [
+      { id: '1', category: 'rival_quote', rival: R('X', 'S07', 50000), savedTo: { customerId: 'C1' }, createdAt: '2026-12-01T03:00:00Z' },
+      { id: '2', category: 'rival_quote', rival: R('X', 'S07', 30000), savedTo: { customerId: 'C2' }, createdAt: '2026-12-02T03:00:00Z' },
+      { id: '3', category: 'rival_quote', rival: R('Y', 'S05', 0), customerName: 'ใครสักคน', createdAt: '2026-12-03T03:00:00Z' },
+      { id: '4', category: 'rival_quote', rival: R('X', 'S07', 40000), savedTo: { customerId: 'C1' }, createdAt: '2026-12-05T03:00:00Z' },
+      { id: '5', category: 'rival_quote', rival: R('Z', 'S07', 1), createdAt: '2026-01-01T03:00:00Z' },
+    ]
+    const custs = [{ id: 'C1', firstName: 'ก', bookingDate: '2026-12-10' }, { id: 'C2', firstName: 'ข', isLost: true }]
+    const s = rivalSummary(docs, custs, { today: '2026-12-20' })
+    expect(s).toMatchObject({ docs: 4, customers: 3, won: 1, lost: 1, open: 1 })
+    expect(s.dealers[0]).toEqual({ name: 'X', n: 3 })
+    expect(s.models[0]).toEqual({ name: 'DEEPAL S07', n: 3, avgDiscount: 40000 })
+    expect(rivalSummary([], [], { today: '2026-12-20' })).toBe(null)
+  })
+})
