@@ -19,20 +19,24 @@
   .now { padding:12px 14px; border-radius:12px; background:var(--soft); font-weight:700; font-size:1.05rem; overflow-wrap:anywhere; }
   .now small { display:block; font-weight:400; color:var(--muted); font-size:0.88rem; margin-top:2px; }
   ol { list-style:none; margin:16px 0 0; padding:0; }
-  li { position:relative; padding:0 0 14px 34px; overflow-wrap:anywhere; }
-  li::before { content:""; position:absolute; left:10px; top:22px; bottom:-2px; width:2px; background:var(--line); }
-  li:last-child::before { display:none; }
-  li .dot { position:absolute; left:0; top:2px; width:22px; height:22px; border-radius:50%; border:2px solid var(--line); background:var(--card); display:flex; align-items:center; justify-content:center; font-size:0.75rem; }
-  li.done .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
-  li.next .dot { border-color:var(--pri); }
-  li.next b { color:var(--pri); }
-  li .d { color:var(--muted); font-size:0.88rem; }
+  #steps li { position:relative; padding:0 0 14px 34px; overflow-wrap:anywhere; }
+  #steps li::before { content:""; position:absolute; left:10px; top:22px; bottom:-2px; width:2px; background:var(--line); }
+  #steps li:last-child::before { display:none; }
+  #steps li .dot { position:absolute; left:0; top:2px; width:22px; height:22px; border-radius:50%; border:2px solid var(--line); background:var(--card); display:flex; align-items:center; justify-content:center; font-size:0.75rem; }
+  #steps li.done .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
+  #steps li.next .dot { border-color:var(--pri); }
+  #steps li.next b { color:var(--pri); }
+  .d { color:var(--muted); font-size:0.88rem; }
   .acts { margin-top:14px; display:grid; gap:10px; }
   .acts button, a.call { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; cursor:pointer; text-align:center; text-decoration:none; min-height:48px; }
   .acts button { color:var(--pri-text); background:var(--pri); border:0; }
   .acts button:disabled { opacity:.6; cursor:default; }
   a.call { color:var(--pri); border:2px solid var(--pri); }
-  a.call[hidden], #err[hidden], #wrap[hidden] { display:none; }
+  a.call[hidden], #err[hidden], #wrap[hidden], .docs[hidden] { display:none; }
+  .docs { margin-top:12px; padding:12px 14px; border-radius:12px; border:1.5px dashed var(--pri); overflow-wrap:anywhere; }
+  .docs b { display:block; margin-bottom:4px; }
+  .docs ul { margin:0; padding-left:20px; }
+  .docs b { color:var(--text); }
   .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
   .msg.ok { color:var(--ok); font-weight:600; }
   .msg.bad { color:var(--bad); }
@@ -49,6 +53,7 @@
     <p id="sub" class="sub"></p>
     <div id="now" class="now"></div>
     <ol id="steps"></ol>
+    <div id="docs" class="docs" hidden></div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
     <div id="msg" class="msg" role="status"></div>
     <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
@@ -94,6 +99,14 @@
         if (s.date) { var dd = document.createElement('div'); dd.className = 'd'; dd.textContent = d(s.date); li.appendChild(dd) }
         $('steps').appendChild(li)
       })
+      if (b.docs && b.docs.length) {
+        var dv = $('docs'); dv.hidden = false
+        var h = document.createElement('b'); h.textContent = '📄 เอกสารที่ยังต้องเตรียมให้ไฟแนนซ์'
+        var ul = document.createElement('ul')
+        b.docs.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; ul.appendChild(li) })
+        var nt = document.createElement('div'); nt.className = 'd'; nt.style.marginTop = '4px'; nt.textContent = 'ส่งให้พนักงานขายทาง LINE ได้เลย เอกสารครบ ไฟแนนซ์พิจารณาได้เร็วขึ้น'
+        dv.appendChild(h); dv.appendChild(ul); dv.appendChild(nt)
+      }
       if (r.asked) say('ส่งเรื่องให้พนักงานขายโทรกลับแล้ว รอสักครู่นะคะ/ครับ', true)
       $('ask').addEventListener('click', function () {
         if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }

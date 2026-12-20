@@ -71,7 +71,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
 // deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
-import { publicBooking, bookingShareClosed, trackCallText } from '../src/utils/bookingShare.js'
+import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES } from '../src/utils/bookingShare.js'
 export async function handleTrackView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -82,7 +82,8 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   if (!b || b.shareToken !== t) return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูลการจองนี้ หรือลิงก์ถูกเปลี่ยนแล้ว — สอบถามพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   if (bookingShareClosed(b)) return { status: 410, body: { ok: false, error: 'การจองนี้ถูกยกเลิกแล้ว — สอบถามพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   const rows = deps.journeyRows ? await deps.journeyRows().catch(() => []) : []
-  const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
+  const docs = DOC_STAGES.includes(b.status) && deps.finApps ? trackDocsMissing(b, await deps.finApps().catch(() => [])) : []
+  const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
   return { status: 200, body }
 }

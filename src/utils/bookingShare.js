@@ -4,6 +4,7 @@ import { bookingJourney } from './bookingJourney.js'
 import { isCancelled } from './bookingStatus.js'
 import { greetFirst } from '../../workers/greetName.js'
 import { PUBLIC_ORIGIN } from './publicLinks.js'
+import { pickFinApp, docsProgress } from './finDocList.js'
 
 export const bookingTrackUrl = (token, origin = PUBLIC_ORIGIN) => `${origin}/track.html?t=${encodeURIComponent(token)}`
 
@@ -29,7 +30,7 @@ const ymd = v => { const s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-
 export const bookingShareClosed = b => !b || !!b.deleted || isCancelled(b)
 
 /** ข้อมูลหน้า track.html — b = เอกสาร bookings · bookings = ใบจองทั้งร้าน (ใช้ตัดขั้นที่ร้านไม่เคยกรอก) */
-export function publicBooking(b = {}, { shop = {}, bookings = [] } = {}) {
+export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = {}) {
   const j = bookingJourney(b, bookings.length ? bookings : [b]) || { steps: [], next: '' }
   const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ')
   const delivered = b.status === 'ส่งมอบแล้ว'
@@ -44,7 +45,18 @@ export function publicBooking(b = {}, { shop = {}, bookings = [] } = {}) {
     delivery: !delivered && when ? when : '', deliveredOn: delivered ? (ymd(b.actualDeliveryDate) || when) : '',
     sales: clean(String(b.salesName || '').replace(/^คุณ\s*/, '').split(/\s+/)[0], 30),
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
+    ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),
   }
+}
+
+// (v1.0.2554) ช่วงรอไฟแนนซ์: เอกสารที่ลูกค้ายังต้องเตรียม (จากใบยื่นไฟแนนซ์ที่ยังรอผล) — ไม่ใช่ช่วงนั้น/ไม่มีใบ = []
+export const DOC_STAGES = ['จัดไฟแนนซ์ก่อนจอง', 'ยอดจองคงค้าง', 'รอผลไฟแนนซ์']
+export function trackDocsMissing(b = {}, apps = []) {
+  if (!DOC_STAGES.includes(b.status)) return []
+  const nm = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)
+  const a = pickFinApp(apps, { id: b.customerId || '__none', firstName: nm[0], lastName: nm.slice(1).join(' '), phone: b.phone || b.custPhone || '' })
+  if (!a || !['draft', 'submitted', 'pending'].includes(a.status)) return []
+  return docsProgress(a.documents, a.occupation).missing
 }
 
 export function bookingShareMessage(b = {}, url = '') {

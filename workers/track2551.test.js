@@ -76,3 +76,16 @@ describe('LINE ลิงก์ติดตามรถ (v1.0.2553)', () => {
     expect(await lineTrackLink({ FIREBASE_PROJECT_ID: 'p' }, 't', { q: 'วิภา' }, 'มานะ')).toContain('🔍 ไม่พบใบจอง')
   })
 })
+
+import { trackDocsMissing } from '../src/utils/bookingShare.js'
+describe('track page lists finance docs still needed (v1.0.2554)', () => {
+  const apps = [{ id: 'f1', customerId: 'c1', status: 'submitted', occupation: 'พนักงานบริษัท', documents: ['บัตรประชาชน'], submittedDate: '2026-12-02' }]
+  it('only while waiting on finance', async () => {
+    const m = trackDocsMissing({ ...B, customerId: 'c1', status: 'รอผลไฟแนนซ์' }, apps)
+    expect(m.length).toBeGreaterThan(0); expect(m).not.toContain('บัตรประชาชน')
+    expect(trackDocsMissing({ ...B, customerId: 'c1', status: 'รอรถ' }, apps)).toEqual([])
+    expect(trackDocsMissing({ ...B, customerId: 'c1', status: 'รอผลไฟแนนซ์' }, [{ ...apps[0], status: 'approved' }])).toEqual([])
+    const r = await handleTrackView(new URL('https://w/track/view?t=' + T + '&p=1'), { ...mk({ ...B, customerId: 'c1', status: 'รอผลไฟแนนซ์' }), finApps: async () => apps }, '7.7.7.9')
+    expect(r.body.b.docs).toEqual(m)
+  })
+})

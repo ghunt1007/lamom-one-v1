@@ -345,6 +345,7 @@ function quoteShareDeps(env) {
       const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
       return !!res?.ok
     },
+    finApps: async () => runQuery(env, await tok(), 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'submittedDate', 'deleted']).catch(() => []),
     journeyRows: async () => {
       if (journeyCache.at && Date.now() - journeyCache.at < 6 * 3600e3) return journeyCache.rows
       const rows = await runQuery(env, await tok(), 'bookings', null, null, 2000, ['submitDate', 'approveDate', 'signDate', 'allocateDate', 'cutDate', 'deleted']).catch(() => null)
