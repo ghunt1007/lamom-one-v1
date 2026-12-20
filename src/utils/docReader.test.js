@@ -268,3 +268,30 @@ describe('v1.0.2509 announceNote', async () => {
     expect(announceNote({ category: 'knowledge', title: 'x' })).toBe('')
   })
 })
+
+describe('v1.0.2510 promoLeadsForDoc', async () => {
+  const { promoLeadsForDoc, promoLeadsLine } = await import('./docReader.js')
+  const prog = { id: 'n1', type: 'brand', title: 'ลด S07', brand: 'DEEPAL', models: ['S07'], amount: 30000, dateFrom: '2026-12-19', dateTo: '2026-12-31', status: 'active' }
+  const cs = [
+    { id: 'a', firstName: 'เอ', interestedModel: 'S07', stage: 'lead', assignedTo: 'บี' },
+    { id: 'b', firstName: 'บี', interestedModel: 'S07', isLost: true, lostReason: 'แพงไป', lostAt: '2026-12-01', assignedTo: 'บี' },
+    { id: 'c', firstName: 'ซี', interestedModel: 'L07', stage: 'lead', assignedTo: 'บี' },
+    { id: 'd', firstName: 'ดี', interestedModel: 'S07', stage: 'lead', assignedTo: 'ซี' },
+    { id: 'e', firstName: 'อี', interestedModel: 'AION V', stage: 'lead', assignedTo: 'บี' },
+    { id: 'f', firstName: 'เอฟ', interestedModel: 'รถไม่รู้จัก', stage: 'lead', assignedTo: 'บี' },
+  ]
+  it('finds interested and lost-on-price customers for the new campaign', () => {
+    const rows = promoLeadsForDoc([prog], cs, { today: '2026-12-20', mine: n => n === 'บี' })
+    expect(rows.map(r => r.c.id).sort()).toEqual(['a', 'b'])
+    // โปรไม่ระบุรุ่นของ DEEPAL ไม่ขึ้นกับลูกค้า AION / รุ่นที่ไม่รู้ยี่ห้อ
+    const all = promoLeadsForDoc([{ ...prog, models: [] }], cs, { today: '2026-12-20', mine: n => n === 'บี' })
+    expect(all.map(r => r.c.id).sort()).toEqual(['a', 'b', 'c'])
+    const line = promoLeadsLine(rows)
+    expect(line).toContain('🎯 โปรนี้ช่วยปิดลูกค้าได้ 2 คน')
+    expect(line).toContain('เคยติดเรื่องราคา')
+  })
+  it('drafts / no programs → nothing', () => {
+    expect(promoLeadsForDoc([{ ...prog, status: 'draft' }], cs, { today: '2026-12-20' })).toEqual([])
+    expect(promoLeadsLine([])).toBe('')
+  })
+})

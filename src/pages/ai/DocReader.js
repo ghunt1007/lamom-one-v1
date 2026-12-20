@@ -25,7 +25,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -275,13 +275,14 @@ export default async function DocReaderPage(container) {
     it.saving = true; renderItem(it)
     const saved = { programIds: [], kbId: '', noteId: '', customerId: '', customerName: '', finApp: null, lines: [] }
     try {
+      const newProgs = []
       if (plan.programs) {
         for (const [i, p] of r.programs.entries()) {
           if (!it.pick.has(i)) continue
           const d = { ...p, title: p.title || r.title || 'แคมเปญ', dateFrom: p.dateFrom || r.validFrom || today, dateTo: p.dateTo || r.validTo || '', brand: p.brand || r.brand || '' }
           if (d.type === 'finance' && !d.financeCo) d.financeCo = 'ไม่ระบุ'
           const doc = normalizeProgram({ ...d, status: validateProgram(d) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${it.name} โดย AI` })
-          try { saved.programIds.push(await createDoc('sales_programs', { ...doc, source: 'ai-doc', aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null })) } catch {}
+          try { const pid = await createDoc('sales_programs', { ...doc, source: 'ai-doc', aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null }); saved.programIds.push(pid); newProgs.push({ ...doc, id: pid }) } catch {}
         }
         if (saved.programIds.length) {
           // รอบใหม่มาแทนของเดิมที่ยังใช้อยู่ไหม (เช่น ไฟแนนซ์ออกเรทเดือนใหม่) → เสนอปิดของเดิมแตะเดียว
@@ -292,6 +293,14 @@ export default async function DocReaderPage(container) {
           } catch { saved.close = [] }
         }
         if (saved.programIds.length) saved.lines.push(`🎁 เข้าศูนย์แคมเปญ ${saved.programIds.length} รายการ <a data-go="/crm/programs?month=${esc((r.programs[0]?.dateFrom || today).slice(0, 7))}">เปิดดู</a>`)
+        // (v1.0.2510) ลูกค้าที่โปรนี้ช่วยได้ (สนใจรุ่นนี้ / เคยติดเรื่องราคา) → ทักวันนี้
+        if (newProgs.length) {
+          try {
+            const mineName = String(me || '').replace(/\s+/g, '').toLowerCase()
+            const pl = promoLeadsLine(promoLeadsForDoc(newProgs, await loadCustomers(), { today, mine: n => isManager || String(n || '').replace(/\s+/g, '').toLowerCase() === mineName }))
+            if (pl) saved.lines.push(`${esc(pl)} <a data-go="/crm/my-day">งานวันนี้</a>`)
+          } catch {}
+        }
       }
       if (plan.knowledge) {
         const content = knowledgeContent(r, { fileName: it.name, today })

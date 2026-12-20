@@ -2,6 +2,9 @@ import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore } from './salesPrograms.js'
 import { occupationFromText } from './finDocList.js'
+import { campaignLeads } from './campaignLeads.js'
+import { modelMatches } from './salesAi.js'
+import { VEHICLES } from '../data/vehicleList.js'
 // (v1.0.2505) 📥 โยนเอกสารให้ AI — ฟังก์ชันล้วน (ไม่แตะ db/ไม่เรียก AI) ใช้กับหน้า /ai/doc-reader
 // โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ → แปลงเป็นสิ่งที่ AI อ่านได้ → AI แยกประเภท + สรุป + ดึงข้อมูล
 // → ผู้ใช้แตะ ✅ บันทึก ครั้งเดียว: แคมเปญ/ดอกเบี้ย เข้าศูนย์แคมเปญ (sales_programs) · ความรู้เข้าคลังความรู้ที่ LAMI ใช้ตอบ (kb_articles)
@@ -404,4 +407,21 @@ export function announceNote(res = {}, max = 480) {
   const room = Math.max(0, max - head.length - tail.length - 2)
   const body = (progs.length ? progs.map(x => `• ${x}`).join('\n') : String(res.summary || '')).slice(0, room)
   return [head, body, tail].filter(Boolean).join('\n').slice(0, max)
+}
+
+// (v1.0.2510) โปรที่เพิ่งบันทึกจากเอกสาร ช่วยลูกค้าคนไหนได้บ้าง (สนใจรุ่นนั้นอยู่ / เคยติดเรื่องราคา-ขอรอ) → บรรทัดเดียวบอกเซลส์ให้ทักวันนี้
+// newProgs = โปรแกรมที่บันทึกแล้ว (ฟิลด์แบบ normalizeProgram) · mine(assignedTo) = ลูกค้าของคนที่ดู
+export function promoLeadsForDoc(newProgs = [], customers = [], { today = '', mine = () => true } = {}) {
+  // เพิ่งเข้าระบบ = "โปรใหม่" สำหรับเซลส์ แม้ในเอกสารจะเริ่มมาก่อนหน้า (นับวันเริ่มเป็นวันนี้เฉพาะตอนคำนวณ)
+  const live = (newProgs || []).filter(p => p && p.status !== 'draft' && (!p.dateFrom || p.dateFrom <= today)).map(p => ({ ...p, dateFrom: today }))
+  if (!live.length || !today) return []
+  // ยี่ห้อของรุ่นที่ลูกค้าสนใจ (จากแคตตาล็อก) — ไม่รู้ยี่ห้อ = ไม่จับคู่กับโปรที่ระบุยี่ห้อ (กันโปร DEEPAL ไปขึ้นกับลูกค้า AION)
+  const memo = new Map()
+  const brandOf = m => { if (!memo.has(m)) memo.set(m, modelMatches(m, VEHICLES, 1)[0]?.brand || '?'); return memo.get(m) }
+  return campaignLeads(live, customers, { today, mine, brandOf })
+}
+export function promoLeadsLine(rows = [], max = 5) {
+  if (!rows.length) return ''
+  const names = rows.slice(0, max).map(r => `${r.name} (${r.model}${r.reason === 'lost' ? ` · ${r.lostWhy}` : ''})`)
+  return `🎯 โปรนี้ช่วยปิดลูกค้าได้ ${rows.length} คน: ${names.join(', ')}${rows.length > max ? ' …' : ''} — ทักวันนี้เลย`
 }

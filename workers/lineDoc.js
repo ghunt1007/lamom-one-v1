@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -198,6 +198,7 @@ async function indexKb(env, token, id, title, content, now) {
   } catch { return false }
 }
 
+const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
 const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, memory: d.memory || d.pending?.memory || '' })
 
@@ -374,16 +375,22 @@ export async function lineDocCommand(env, token, cmd, deps) {
       return { text: m.candidates.length ? `🤔 เลือกก่อนว่าเป็นลูกค้าคนไหน\n${r.text.split('\n').filter(l => /^\d+\. /.test(l)).join('\n')}` : `❓ ยังไม่พบลูกค้า ${res.customer.name || ''} ในระบบ — เพิ่มก่อน: "ลีดใหม่ ${res.customer.name || 'ชื่อ'}${res.customer.phone ? ' ' + res.customer.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`, quick: r.quick.filter(q => / \d+$/.test(q.text)).concat(m.candidates.length ? [] : [{ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${cmd.code}` }]) }
     }
   }
+  const newProgs = []
   if (plan.programs) {
     for (const p of res.programs) {
       const x = { ...p, title: p.title || res.title || 'แคมเปญ', dateFrom: p.dateFrom || res.validFrom || today, dateTo: p.dateTo || res.validTo || '', brand: p.brand || res.brand || '' }
       if (x.type === 'finance' && !x.financeCo) x.financeCo = 'ไม่ระบุ'
       const doc = normalizeProgram({ ...x, status: validateProgram(x) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${d.fileName || ''} โดย AI (ส่งทาง LINE โดย ${who.name})` })
       const id = await fsCreate(env, token, 'sales_programs', { ...doc, source: 'ai-doc', aiDocId: d.id, createdByName: who.name, companyId: null }, now)
-      if (id) savedTo.programIds.push(id)
+      if (id) { savedTo.programIds.push(id); newProgs.push({ ...doc, id }) }
     }
     if (savedTo.programIds.length) {
       lines.push(`🎁 เข้าศูนย์แคมเปญ ${savedTo.programIds.length} รายการ`)
+      try {
+        const custs = await runQuery(env, token, 'customers', null, null, 5000, PROMO_CUST_FIELDS)
+        const pl = promoLeadsLine(promoLeadsForDoc(newProgs, custs, { today, mine: who.isOwner ? () => true : n => normSeller(n) === normSeller(who.name) }))
+        if (pl) lines.push(pl)
+      } catch { /* ไม่มีรายชื่อก็ไม่เป็นไร */ }
       if (who.isOwner) {
         try {
           const all = await runQuery(env, token, 'sales_programs', null, null, 2000, ['type', 'title', 'brand', 'models', 'financeCo', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy'])
