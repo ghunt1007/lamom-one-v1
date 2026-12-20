@@ -185,3 +185,28 @@ export function viewedFollowText(q = {}, today = '') {
   }[act] || `เห็นใบเสนอราคา ${car} แล้วใช่ไหมคะ/ครับ อยากให้ปรับตรงไหน ดาวน์ ค่างวด หรือของแถม บอกได้เลยค่ะ/ครับ`
   return [hi, body, act === 'plan' || act === 'visit' ? '' : promo].filter(Boolean).join('\n')
 }
+
+// (v1.0.2562) ลูกค้าลังเลหลายรุ่น: ใบเสนอที่ยังเปิดอยู่ของลูกค้าคนเดียวกัน (รหัสลูกค้า/เบอร์ 9 หลัก) ภายใน 45 วัน
+// → ตารางเทียบในหน้าลิงก์ · ส่งออกเฉพาะรุ่น/ราคาสุทธิ/ดาวน์/ค่างวด (ไม่มีข้อมูลภายใน) · สูงสุด 3 ใบ
+const ph9 = v => String(v || '').replace(/\D/g, '').slice(-9)
+export function compareQuotes(q = {}, others = [], today = '') {
+  if (!q || !q.id) return []
+  const p9 = ph9(q.phone)
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 45 * 864e5).toISOString().slice(0, 10) : ''
+  const seen = new Set()
+  const out = []
+  const rows = (others || []).filter(o => o && o.id && o.id !== q.id && !o.deleted && !o.bookingId && !['rejected', 'cancelled'].includes(o.status) &&
+    ((q.customerId && o.customerId === q.customerId) || (p9.length === 9 && ph9(o.phone) === p9)) &&
+    (!since || String(o.createdDate || '').slice(0, 10) >= since))
+    .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
+  for (const o of rows) {
+    const pq = publicQuote(o, { today })
+    if (!pq.total) continue
+    const key = pq.car + '|' + pq.total + '|' + (pq.monthly || 0)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ car: pq.car, color: pq.color, total: pq.total, ...(pq.monthly ? { down: pq.down, monthly: pq.monthly, term: pq.term } : {}), expired: pq.expired, ...(validShareToken(o.shareToken) ? { link: quoteShareUrl(o.shareToken) } : {}) })
+    if (out.length >= 3) break
+  }
+  return out
+}

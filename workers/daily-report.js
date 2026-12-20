@@ -331,6 +331,8 @@ function quoteShareDeps(env) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   return {
     today: todayBangkok(),
+    // (v1.0.2562) ใบเสนออื่นของลูกค้าคนเดียวกัน (รหัสลูกค้า หรือเบอร์ตรงตัว)
+    customerQuotes: async q => { const token = await tok(); const by = q.customerId ? ['customerId', q.customerId] : q.phone ? ['phone', q.phone] : null; if (!by) return []; return (await runQuery(env, token, 'quotations', null, null, 30, null, by).catch(() => [])) || [] },
     findByToken: async t => { const token = await tok(); const rows = await runQuery(env, token, 'quotations', null, null, 3, null, ['shareToken', t]); return (rows || []).find(r => r && r.shareToken === t) || null },
     patch: async (id, data) => {
       const token = await tok()

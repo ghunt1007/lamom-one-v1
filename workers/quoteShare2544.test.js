@@ -75,3 +75,13 @@ describe('follow-up text box in seller LINE (v1.0.2561)', () => {
     expect(d.notifySeller.mock.calls[0][1].split('\n\u2063\n')[2]).toContain('ได้รับเรื่องให้โทรกลับ')
   })
 })
+
+describe('compare on quote page (v1.0.2562)', () => {
+  it('adds compare list when same customer has other open quotes', async () => {
+    const d = mk({ ...Q, customerId: 'c1', createdDate: '2026-12-20' }, { customerQuotes: async () => [{ id: 'q2', customerId: 'c1', vehicleLabel: 'DEEPAL S05', finalPrice: 899000, createdDate: '2026-12-19' }] })
+    const r = await handleQuoteView(new URL('https://w/quote/view?t=' + T), d, '9.9.3.1')
+    expect(r.body.compare).toEqual([expect.objectContaining({ car: 'DEEPAL S05', total: 899000 })])
+    const none = await handleQuoteView(new URL('https://w/quote/view?t=' + T), mk(Q, { customerQuotes: async () => { throw new Error('x') } }), '9.9.3.2')
+    expect(none.status).toBe(200); expect(none.body.compare).toBeUndefined()
+  })
+})

@@ -26,6 +26,13 @@
   tr.total td { border-bottom:0; font-weight:800; font-size:1.15rem; padding-top:10px; }
   .box { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); }
   .box b { font-size:1.05rem; }
+  .cmp ul { list-style:none; margin:8px 0 0; padding:0; }
+  .cmp li { padding:8px 0; border-top:1px solid var(--line, #e5e7eb); overflow-wrap:anywhere; }
+  .cmp li:first-child { border-top:0; }
+  .cmp .c1 { font-weight:700; }
+  .cmp .c2 { font-size:0.9rem; }
+  .cmp .c3 { font-size:0.85rem; color:var(--muted); }
+  .cmp a { display:inline-block; margin-top:4px; min-height:32px; line-height:32px; font-weight:600; }
   .calc { margin-top:10px; padding:10px 12px; border:1.5px solid var(--line); border-radius:12px; }
   .calc[hidden] { display:none; }
   .calc summary { cursor:pointer; font-weight:700; color:var(--pri); min-height:32px; }
@@ -86,6 +93,7 @@
       <p class="hint">ใช้ดอกเบี้ยเท่าในใบเสนอ ตัวเลขจริงขึ้นกับไฟแนนซ์ — พนักงานขายจะเช็กแล้วส่งใบใหม่ให้</p>
     </details>
     <div id="gift" class="gift" hidden></div>
+    <div id="cmp" class="box cmp" hidden><b>🔀 เทียบกับรุ่นอื่นที่เสนอไว้</b><ul id="cmpList"></ul></div>
     <div id="valid" class="valid" hidden></div>
     <div id="acts" class="acts" hidden></div>
     <div id="visit" class="visit" hidden>
@@ -178,6 +186,24 @@
         var calc = function () { var dn = Number(cd.value), n = Number(ct.value), loan = q.total - dn; var m = Math.round(loan * (1 + q.rate / 100 * n / 12) / n); $('cOut').textContent = '≈ ' + baht(m) + ' บาท/เดือน × ' + n + ' งวด'; return m }
         cd.addEventListener('change', calc); ct.addEventListener('change', calc); calc()
         $('cSend').addEventListener('click', function () { reply('plan', [$('cSend')], { down: Number(cd.value), term: Number(ct.value) }) })
+      }
+      // (v1.0.2562) ใบเสนอรุ่นอื่นของลูกค้าคนเดียวกัน — เทียบราคาสุทธิ/ค่างวดกับใบนี้
+      if (Array.isArray(r.compare) && r.compare.length) {
+        var ul = $('cmpList')
+        r.compare.slice(0, 3).forEach(function (c) {
+          var li = document.createElement('li')
+          var a1 = document.createElement('div'); a1.className = 'c1'; a1.textContent = String(c.car || 'รุ่นอื่น') + (c.color ? ' สี' + c.color : '')
+          var a2 = document.createElement('div'); a2.className = 'c2'; a2.textContent = 'ราคาสุทธิ ' + baht(c.total) + ' บาท' + (c.monthly > 0 ? ' · ผ่อน ' + baht(c.monthly) + '/เดือน × ' + c.term + ' งวด' : '')
+          li.appendChild(a1); li.appendChild(a2)
+          var diff = []
+          if (q.total > 0 && c.total > 0 && c.total !== q.total) diff.push((c.total < q.total ? 'ถูกกว่าใบนี้ ' : 'แพงกว่าใบนี้ ') + baht(Math.abs(c.total - q.total)) + ' บาท')
+          if (q.monthly > 0 && c.monthly > 0 && c.monthly !== q.monthly) diff.push('ค่างวด' + (c.monthly < q.monthly ? 'น้อยกว่า ' : 'มากกว่า ') + baht(Math.abs(c.monthly - q.monthly)) + '/เดือน')
+          if (c.expired) diff.push('ราคาหมดอายุแล้ว')
+          if (diff.length) { var a3 = document.createElement('div'); a3.className = 'c3'; a3.textContent = diff.join(' · '); li.appendChild(a3) }
+          if (/^https:\/\/[a-z0-9.-]+\/quote\.html\?t=[A-Za-z0-9]{16,40}$/.test(c.link || '')) { var a = document.createElement('a'); a.href = c.link; a.textContent = 'ดูใบนี้ ›'; li.appendChild(a) }
+          ul.appendChild(li)
+        })
+        $('cmp').hidden = false
       }
       if (q.free && q.free.length) { $('gift').textContent = '🎁 ของแถม: ' + q.free.join(', '); $('gift').hidden = false }
       if (q.validThru) {
