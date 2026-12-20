@@ -54,7 +54,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
-import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, mapLink } from './quoteShare.js'
+import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
@@ -203,6 +203,9 @@ export default {
       // (v1.0.2551) ลิงก์ติดตามรถของลูกค้า (public/track.html)
       if (request.method === 'GET' && url.pathname === '/track/view') { const r = await handleTrackView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/track/reply') { const r = await handleTrackReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ (public/td.html)
+      if (request.method === 'GET' && url.pathname === '/td/view') { const r = await handleTdView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/td/reply') { const r = await handleTdReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/quote/reply') { const r = await handleQuoteReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/lead/form') { const r = await handleLeadForm(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (url.pathname === '/meta/webhook') {
@@ -360,6 +363,14 @@ function quoteShareDeps(env) {
       const token = await tok()
       const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
       const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    // (v1.0.2616) นัดทดลองขับจากรหัสลิงก์
+    findTd: async t => { const token = await tok(); const rows = await runQuery(env, token, 'test_drives', null, null, 3, null, ['shareToken', t]); return (rows || []).find(r => r && r.shareToken === t) || null },
+    patchTd: async (id, data) => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/test_drives/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
       return !!res?.ok
     },
     finApps: async () => runQuery(env, await tok(), 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'submittedDate', 'deleted']).catch(() => []),

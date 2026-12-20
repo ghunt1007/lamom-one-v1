@@ -16,6 +16,8 @@ import { copyText } from '../../utils/copyText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { testDriveApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
+import { tdShareUrl, tdLinkLine, tdReplyBadge } from '../../utils/tdShare.js'
+import { newShareToken } from '../../utils/quoteShare.js'
 import { escHtml } from '../../utils/escape.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
@@ -236,6 +238,7 @@ export default async function TestDrivePage(container) {
                   <td>
                     <div style="font-weight:600">${escHtml(t.customerName)}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(t.phone, t.customerName, { cid: t.customerId || '' })}</div>
+                    ${(rb => rb ? `<div class="td-reply" style="font-size:0.72rem;font-weight:600;color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'var(--text-muted)' : 'var(--warning-text,#b45309)'};overflow-wrap:anywhere">${escHtml(rb)}</div>` : '')(tdReplyBadge(t, todayBangkok()))}
                   </td>
                   <td style="font-size:0.83rem">${escHtml(t.model)}</td>
                   <td style="font-size:0.82rem;white-space:nowrap">📅 ${t.date ? formatDate(t.date) : '-'} ${escHtml(t.time)}</td>
@@ -302,12 +305,14 @@ export default async function TestDrivePage(container) {
       let prefs = null
       try { prefs = await loadContactPrefs() } catch { prefs = null }
       const via = lineUidFor(t.phone, prefs) ? 'LINE' : 'SMS'
-      const text = testDriveApptText(t, today)
+      // (v1.0.2616) แนบลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อนเอง (เซลส์ได้แจ้งเตือน LINE ทันที)
+      const tok = t.shareToken || newShareToken()
+      const text = testDriveApptText(t, today) + tdLinkLine(tdShareUrl(tok))
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดทดลองขับ', message: `ส่งทาง ${via} ถึง ${t.customerName || t.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
         const used = await sendToCustomer(t.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(t.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
         if (String(t.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(t.date).slice(0, 10)
         await updateDocData('test_drives', t.id, patch).catch(() => {})
         Object.assign(t, patch)
