@@ -96,7 +96,7 @@ import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.
 import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
-import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
+import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE, orderNeeds as orderNeedsRows } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
@@ -331,6 +331,7 @@ function leadDeps(env) {
 // (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
 let journeyCache = { at: 0, rows: [] }
 let shopRatingCache = { at: 0, v: null }
+let stockRowsCache = { at: 0, rows: [] }
 async function shopRatingFor(env, tok) {
   if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
   const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
@@ -418,6 +419,18 @@ function quoteShareDeps(env) {
       fields.createdAt = { timestampValue: now }; fields.updatedAt = { timestampValue: now }
       const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
       return !!res?.ok
+    },
+    // (v1.0.2609) ตารางรถว่าง/กำลังมา เทียบลูกค้าจองรอ (จำ 30 นาที)
+    stockRows: async () => {
+      if (stockRowsCache.at && Date.now() - stockRowsCache.at < 1800e3) return stockRowsCache.rows
+      const token = await tok()
+      const [bookings, vehicles, orders] = await Promise.all([
+        runQuery(env, token, 'bookings', null, null, 5000, ['status', 'vin', 'colorOut', 'color', 'brand', 'model', 'custName', 'deleted']),
+        runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'vin', 'color', 'brand', 'model', 'deleted']),
+        runQuery(env, token, 'vehicle_orders', null, null, 1000, ['status', 'color', 'brand', 'model', 'qty', 'deleted']).catch(() => []),
+      ])
+      stockRowsCache = { at: Date.now(), rows: orderNeedsRows({ bookings, vehicles, orders }) }
+      return stockRowsCache.rows
     },
     // (v1.0.2602) คะแนนรวมร้าน (จำ 6 ชม.)
     shopRating: () => shopRatingFor(env, tok),

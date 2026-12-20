@@ -80,6 +80,8 @@
   .rating { margin:0 0 6px; color:var(--muted); font-size:0.85rem; font-weight:600; }
   #ask textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; margin-top:6px; }
   #ask label { font-weight:600; font-size:0.95rem; }
+  .stock { margin:12px 0 0; padding:10px 12px; border-radius:12px; background:var(--soft); font-weight:700; overflow-wrap:anywhere; }
+  .stock.ok { color:var(--ok); }
 </style>
 </head>
 <body>
@@ -181,6 +183,8 @@
       carName = q.car || ''; shopName = q.shop || ''; shopTel = q.tel || ''
       $('err').hidden = true; $('wrap').hidden = false
       if (q.shop) { $('shop').textContent = q.shop; $('shop').hidden = false }
+      // (v1.0.2609) มีรถพร้อมส่งไหม
+      if (r.stock && r.stock.text) { var sk = document.createElement('p'); sk.id = 'stock'; sk.className = 'stock' + (r.stock.ready ? ' ok' : ''); sk.textContent = String(r.stock.text).slice(0, 120); var vl = $('valid'); vl.parentNode.insertBefore(sk, vl) }
       // (v1.0.2602) คะแนนจากลูกค้าที่รับรถแล้ว
       if (r.rating && r.rating.n >= 5 && r.rating.avg >= 1 && r.rating.avg <= 5) { var rt = document.createElement('p'); rt.id = 'rating'; rt.className = 'rating'; rt.textContent = '⭐ ' + Number(r.rating.avg).toFixed(1) + '/5 จากลูกค้าที่รับรถแล้ว ' + Number(r.rating.n).toLocaleString('th-TH') + ' คน'; $('shop').parentNode.insertBefore(rt, $('shop').nextSibling) }
       document.title = 'ใบเสนอราคา ' + q.car

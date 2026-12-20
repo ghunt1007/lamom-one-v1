@@ -1,6 +1,8 @@
 // (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ — ลูกค้าเปิดดูในมือถือได้ (public/quote.html) + เซลส์รู้ทันทีเมื่อลูกค้าเปิด
 // ฟังก์ชันล้วน ใช้ทั้งแอปและ worker (workers/quoteShare.js) · ข้อมูลที่ส่งออกไปหน้าเว็บสาธารณะ = เฉพาะตัวเลขที่ลูกค้าควรเห็น
 // (ไม่มีเบอร์ / นามสกุล / โน้ตภายใน / ชื่อบริษัทไฟแนนซ์ภายใน ฯลฯ — เหมือน quoteText)
+import { stockForModel } from './orderNeeds.js'
+import { colorMatch } from './stockLeads.js'
 import { quoteValidThru } from './quoteQuestions.js'
 import { carLabel } from './carLabel.js'
 import { greetFirst } from '../../workers/greetName.js'
@@ -243,4 +245,23 @@ export function quoteLinkLift(quotes = [], today = '', { days = 30, min = 5 } = 
   if (a.length < min || b.length < min) return null
   const pa = Math.round(a.filter(won).length / a.length * 100), pb = Math.round(b.filter(won).length / b.length * 100)
   return { withLink: { n: a.length, pct: pa }, without: { n: b.length, pct: pb }, text: `📈 ${days} วัน: ใบที่ส่งลิงก์ ปิดได้ ${pa}% (${a.length} ใบ) · ไม่ส่งลิงก์ ${pb}% (${b.length} ใบ)${pa > pb ? ' — ส่งลิงก์ทุกใบได้ผลกว่า' : ''}` }
+}
+
+// (v1.0.2609) หน้าใบเสนอ: รถรุ่น/สีนี้มีพร้อมส่งไหม (หลังหักลูกค้าที่จองรอไว้แล้ว) — ไม่บอกจำนวน ไม่บอก "หมด"
+// rows = orderNeeds({ bookings, vehicles, orders }) · คืน { text } หรือ null
+export function quoteStock(q = {}, rows = []) {
+  const rec = { brand: q.brand, model: String(q.model || '').replace(/\s*\(\d{4}\)\s*$/, '') }
+  const list = stockForModel(rows, rec)
+  if (!list.length) return null
+  const want = String(q.color || '').trim()
+  if (want) {
+    const hit = list.filter(r => colorMatch(r.color, want))
+    if (hit.some(r => r.free > 0)) return { text: `✅ มีรถพร้อมส่ง สี${want.replace(/^สี/, '')}`, ready: true }
+    const other = list.filter(r => r.free > 0 && !colorMatch(r.color, want) && r.color !== 'ไม่ระบุสี').map(r => r.color.replace(/^สี/, '')).slice(0, 3)
+    if (hit.some(r => r.coming > 0)) return { text: `🚢 รถสี${want.replace(/^สี/, '')}กำลังมา${other.length ? ` · สีที่พร้อมส่งตอนนี้: ${other.join(', ')}` : ''}`, ready: false }
+    return other.length ? { text: `✅ สีที่พร้อมส่งตอนนี้: ${other.join(', ')}`, ready: true } : null
+  }
+  const free = list.filter(r => r.free > 0 && r.color !== 'ไม่ระบุสี').map(r => r.color.replace(/^สี/, '')).slice(0, 4)
+  if (free.length) return { text: `✅ มีรถพร้อมส่ง สี${free.join(', ')}`, ready: true }
+  return list.some(r => r.free > 0) ? { text: '✅ มีรถพร้อมส่ง', ready: true } : null
 }
