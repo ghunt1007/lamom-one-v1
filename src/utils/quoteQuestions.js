@@ -204,7 +204,22 @@ export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings =
   const quiet = st.waiting.filter(q => q._days != null && q._days >= quietDays && !seen.has(q.id || q)).map(q => ({ ...q, _why: 'quiet' }))
   // (v1.0.1942) เพิ่งหมดอายุ (≤7 วัน) ยังไม่รู้ผล → เตือนต่ออายุ/ถามผล (เดิมหลุดจากทุกรายการเงียบๆ)
   const expired = st.expired.map(q => ({ ...q, _ago: dayDiff(String(q.validUntil || '').slice(0, 10), today) })).filter(q => q._ago != null && q._ago >= 1 && q._ago <= 7).map(q => ({ ...q, _why: 'expired' }))
-  return [...due, ...quiet, ...expired]
+  return onePerCustomer([...due, ...quiet, ...expired])
+}
+// (v1.0.2475) ลูกค้าคนเดียวมีหลายใบที่ต้องตาม (ออกใบใหม่แทนใบเก่า/หลายรุ่น) → เตือนครั้งเดียว ใช้เหตุผลที่ด่วนสุด (ใบใหม่สุดถ้าเท่ากัน)
+const WHY_RANK = { book: 0, expiring: 1, promo: 2, quiet: 3, expired: 4 }
+function onePerCustomer(items) {
+  const key = q => q.customerId ? 'id:' + q.customerId : String(q.phone || '').replace(/\D/g, '').length >= 9 ? 'ph:' + String(q.phone).replace(/\D/g, '').slice(-9) : q.customerName ? 'nm:' + String(q.customerName).replace(/^คุณ\s*/, '').trim().toLowerCase() : 'q:' + (q.id || Math.random())
+  const best = new Map()
+  for (const q of items) {
+    const k = key(q), cur = best.get(k)
+    if (!cur) { best.set(k, { q, n: 1 }); continue }
+    cur.n++
+    const r = WHY_RANK[q._why] ?? 9, rc = WHY_RANK[cur.q._why] ?? 9
+    if (r < rc || (r === rc && String(q.createdDate || '') > String(cur.q.createdDate || ''))) cur.q = q
+  }
+  const keep = new Set([...best.values()].map(x => x.q))
+  return items.filter(q => keep.has(q)).map(q => { const n = best.get(key(q)).n; return n > 1 ? { ...q, _more: n - 1 } : q })
 }
 export function quoteDueToday(quotes = [], today, days = 3) {
   const st = quoteStats({ quotes, today })
