@@ -1256,6 +1256,19 @@ export default async function CustomersPage(container) {
         ${ngTip ? `<button type="button" class="btn btn-primary btn-xs" id="wk-neg-quote">📄 ทำใบเสนอพร้อมส่วนลดนี้</button>` : ''}
       </div>` : ''
     if (!quotes.length && !ng) {
+      // (v1.0.2504) ลูกค้า Hot ที่ยังไม่มีใบเสนอราคา → ชวนทำใบเลย (กรอกชื่อ/เบอร์/รุ่นให้)
+      if (negOn && c.temperature === 'hot') {
+        el.style.display = ''
+        el.innerHTML = `<div class="card" style="padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+          <div style="font-size:0.82rem;min-width:0;flex:1 1 180px">🔥 ลูกค้า Hot แต่ยังไม่มีใบเสนอราคา — ส่งตัวเลขให้ก่อนคู่แข่ง</div>
+          <button type="button" class="btn btn-primary btn-xs" id="wk-hot-quote">📄 ทำใบเสนอ</button></div>`
+        el.querySelector('#wk-hot-quote')?.addEventListener('click', () => {
+          try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', interestedColor: c.interestedColor || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+          document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+          navigate('/crm/quotation')
+        })
+        return
+      }
       markPanelEmpty(el, '🧾 ใบเสนอราคา')
       return
     }
