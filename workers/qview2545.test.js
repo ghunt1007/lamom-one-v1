@@ -36,3 +36,14 @@ describe('viewed quotes to chase (v1.0.2545)', () => {
     expect(quoteStatusLine([quotes[3]])).not.toContain('👀')
   })
 })
+
+import { quoteCardBadge } from '../src/utils/customerSalesLines.js'
+describe('pipeline card badge from quote link (v1.0.2548)', () => {
+  it('reply / fresh view beat status badge', () => {
+    expect(quoteCardBadge([quotes[1]], '2026-12-21').text).toBe('🙋 อยากจอง')
+    expect(quoteCardBadge([quotes[0]], '2026-12-21').text).toBe('👀 เพิ่งเปิดใบเสนอ')
+    expect(quoteCardBadge([quotes[2]], '2026-12-21').text).toMatch(/^📄 ส่งแล้ว/)
+    expect(quoteCardBadge([quotes[3]], '2026-12-21')).toBe(null)
+    expect(quoteCardBadge([quotes[4]], '2026-12-21').text).toBe('✗ ไม่เอา')
+  })
+})
