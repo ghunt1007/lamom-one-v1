@@ -3108,7 +3108,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted', 'customerId', 'phone']).catch(() => []),
     runQuery(env, accessToken, 'service_appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_threads', 'lastAt', 'DESCENDING', 300, ['platform', 'userId', 'unread', 'lastDirection', 'lastText', 'deleted', 'needsHuman', 'aiPaused', 'name', 'channelName']).catch(() => []),
     // (v1.0.1133) งานแผนกหลังบ้านให้ทีม AI สรุปท้ายข้อความเจ้าของ
@@ -3351,7 +3351,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
     .filter(a => (a.date || '').slice(0, 10) === today && APPT_OPEN.includes(a.status || 'scheduled'))
-    .forEach(a => person(a.salesperson).appt.push({ name: a.custName || 'ลูกค้า', model: a.interestedIn, time: a.time }))
+    .forEach(a => person(a.salesperson).appt.push({ name: a.custName || 'ลูกค้า', model: a.interestedIn, time: a.time, noQ: !hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, alive(data.quotes), today) }))
 
   // (v1.0.1027) ลูกค้าทัก LINE OA มายังไม่มีใครตอบ → เตือนเซลส์ผู้ดูแล (จับจาก lineUserId)
   const byLine = new Map(alive(data.customers).filter(c => c.lineUserId && !c.isLost).map(c => [c.lineUserId, c]))
@@ -3389,7 +3389,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.appt.length) {
         p.appt.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🏬 นัดเข้าโชว์รูมวันนี้: ${p.appt.length} ราย · มาถึงแล้วพิมพ์: มาแล้ว <ชื่อ>`, ...list(p.appt.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
+        out.push(`  🏬 นัดเข้าโชว์รูมวันนี้: ${p.appt.length} ราย · มาถึงแล้วพิมพ์: มาแล้ว <ชื่อ>`, ...list(p.appt.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}`)))
+        if (p.appt.some(t => t.noQ)) out.push(`    📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา — พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`)
       }
       if (p.tiw.length) out.push(`  🚘 รถเทิร์นยังไม่ได้ให้ราคา: ${p.tiw.length} ราย · ได้ราคาแล้วพิมพ์: รถเทิร์น<ชื่อ> 3 แสน`, ...list(p.tiw.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · รอ ${x.days} วัน`)))
       if (p.fdocs.length) out.push(`  📄 เอกสารไฟแนนซ์ยังไม่ครบ: ${p.fdocs.length} ราย · ได้แล้วพิมพ์: <ชื่อ>ได้บัตรประชาชนแล้ว`, ...list(p.fdocs.map(x => `${x.name} ขาด ${x.missing.slice(0, 2).join(', ')}${x.missing.length > 2 ? ' …' : ''}`)))

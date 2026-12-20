@@ -18,3 +18,14 @@ describe('09:00: today test drives without a quote (v1.0.2487)', () => {
     expect(sec.text).not.toContain('เตรียมใบเสนอ')
   })
 })
+
+describe('09:00: today showroom visits without a quote (v1.0.2489)', () => {
+  it('marks visits with no quote', () => {
+    const appointments = [{ custName: 'ปิติ', interestedIn: 'L07', date: today, time: '11:00', status: 'scheduled', salesperson: 'สมชาย', phone: '0822222222' }]
+    const [sec] = buildMorningSections({ ...base, appointments, testDrives: [], quotes: [] }, { today })
+    expect(sec.text).toContain('11:00 · ปิติ (L07) · ยังไม่มีใบเสนอ')
+    expect(sec.text).toContain('📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา')
+    const [s2] = buildMorningSections({ ...base, appointments, testDrives: [], quotes: [{ phone: '082-222-2222', createdDate: '2026-12-19' }] }, { today })
+    expect(s2.text).not.toContain('ยังไม่มีใบเสนอ')
+  })
+})
