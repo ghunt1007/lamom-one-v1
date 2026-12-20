@@ -141,3 +141,22 @@ describe('plate status after delivery (v1.0.2564)', () => {
     expect(publicBooking(B).plate).toBeUndefined()
   })
 })
+
+describe('customer picks delivery date (v1.0.2569)', () => {
+  const R = { ...B, status: 'รอส่งมอบ', deliveryDate: '' }
+  const req = body => new Request('https://w/track/reply', { method: 'POST', body: JSON.stringify({ t: T, ...body }) })
+  it('view offers picker only when car ready and no date', async () => {
+    expect((await handleTrackView(new URL('https://w/track/view?t=' + T), mk(R), '7.7.10.1')).body.b.pick).toBe(true)
+    expect((await handleTrackView(new URL('https://w/track/view?t=' + T), mk({ ...R, deliveryDate: '2026-12-28' }), '7.7.10.2')).body.b.pick).toBeUndefined()
+    expect((await handleTrackView(new URL('https://w/track/view?t=' + T), mk(B), '7.7.10.3')).body.b.pick).toBeUndefined()
+  })
+  it('saves wish + tells seller, never sets deliveryDate', async () => {
+    const d = { ...mk(R), closedDays: async () => ['2026-12-25'] }
+    const r = await handleTrackReply(req({ act: 'delivery', date: '2026-12-24', time: '14:00' }), d, '7.7.10.4')
+    expect(r.body).toMatchObject({ ok: true, when: '24/12/2026 14:00' })
+    expect(d.patchBooking).toHaveBeenCalledWith('b1', { deliveryWish: { date: '2026-12-24', time: '14:00', at: expect.any(String) } })
+    expect(d.notifySeller.mock.calls[0][1]).toContain('เลือกวันรับรถ')
+    expect((await handleTrackReply(req({ act: 'delivery', date: '2026-12-25', time: '14:00' }), d, '7.7.10.5')).status).toBe(400)
+    expect((await handleTrackReply(req({ act: 'delivery', date: '2026-12-24', time: '14:00' }), mk(B), '7.7.10.6')).status).toBe(400)
+  })
+})

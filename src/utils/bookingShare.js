@@ -42,6 +42,15 @@ export function plateStatus(b = {}) {
   return { text: filledV(b.registration) ? 'จดทะเบียนแล้ว รอป้ายทะเบียนจากขนส่ง' : 'กำลังดำเนินการจดทะเบียน', ...(by ? { by } : {}) }
 }
 
+// (v1.0.2569) รถพร้อมแล้วแต่ยังไม่นัดวันรับ → ลูกค้าเลือกวันเวลาที่สะดวกจากหน้าติดตามได้ (เซลส์ยืนยันอีกที ไม่ตั้งวันส่งมอบเอง)
+export const PICK_DELIVERY = ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
+export const canPickDelivery = b => !!b && PICK_DELIVERY.includes(b.status) && !ymd(b.deliveryDate)
+export function deliveryWishText(b = {}, w = {}) {
+  const who = clean(b.custName, 60) || 'ลูกค้า'
+  const car = clean([b.brand, b.model].filter(Boolean).join(' '), 60) || 'รถ'
+  return [`📅 ${who} เลือกวันรับรถ ${car}: ${w.label || ''}`.trim(), '💡 เช็กรถ/เอกสาร/ไฟแนนซ์ แล้วโทรยืนยัน — ตกลงแล้วใส่วันส่งมอบในใบจอง', (b.phone || b.custPhone) ? `📞 ${b.phone || b.custPhone}` : ''].filter(Boolean).join('\n')
+}
+
 /** ข้อมูลหน้า track.html — b = เอกสาร bookings · bookings = ใบจองทั้งร้าน (ใช้ตัดขั้นที่ร้านไม่เคยกรอก) */
 export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = {}) {
   const j = bookingJourney(b, bookings.length ? bookings : [b]) || { steps: [], next: '' }
@@ -60,6 +69,7 @@ export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = 
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
     ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),
     ...(delivered && plateStatus(b) ? { plate: plateStatus(b) } : {}),
+    ...(canPickDelivery(b) ? { pick: true, ...(b.deliveryWish?.date ? { wish: `${b.deliveryWish.date} ${b.deliveryWish.time || ''}`.trim() } : {}) } : {}),
   }
 }
 

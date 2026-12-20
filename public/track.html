@@ -52,6 +52,15 @@
   .plate[hidden] { display:none; }
   .plate.ready { border:2px solid var(--ok); }
   .plate small { display:block; margin-top:4px; color:var(--muted); font-size:0.85rem; }
+  .pick { margin-top:14px; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; }
+  .pick[hidden] { display:none; }
+  .pick .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .pick .row2 > div { min-width:0; }
+  @media (max-width:360px) { .pick .row2 { grid-template-columns:1fr; } }
+  .pick label { display:block; font-weight:600; font-size:0.9rem; margin:0 0 4px; }
+  .pick input, .pick select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .pick .hint { margin:8px 0 0; color:var(--muted); font-size:0.85rem; }
+  .pick .hint.bad { color:var(--bad); }
   .refer { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft, #eef3ff); }
   .refer[hidden] { display:none; }
   .refer p { margin:4px 0 10px; font-size:0.9rem; }
@@ -68,6 +77,15 @@
     <div id="now" class="now"></div>
     <ol id="steps"></ol>
     <div id="docs" class="docs" hidden></div>
+    <div id="pick" class="pick" hidden>
+      <b>📅 รถพร้อมแล้ว — เลือกวันเวลาที่สะดวกรับรถ</b>
+      <div class="row2">
+        <div><label for="pDate">วันที่</label><input id="pDate" type="date"></div>
+        <div><label for="pTime">เวลา</label><select id="pTime"><option>09:00</option><option selected>10:00</option><option>11:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option></select></div>
+      </div>
+      <p id="pHint" class="hint">พนักงานขายจะโทรยืนยันวันเวลา และเตรียมเอกสารให้พร้อม</p>
+      <div class="acts"><button type="button" id="pSend">📅 ส่งวันที่สะดวกรับรถ</button></div>
+    </div>
     <div id="plate" class="plate" hidden></div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
     <div id="msg" class="msg" role="status"></div>
@@ -134,6 +152,28 @@
           .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
           .then(function () { bt.disabled = false })
       })
+      // (v1.0.2569) รถพร้อมแล้วยังไม่นัด → ลูกค้าเลือกวันเวลารับรถ (วันนี้+1 ถึง 60 วัน · วันโชว์รูมปิดเลือกไม่ได้)
+      if (b.pick) {
+        $('pick').hidden = false
+        var closed = Array.isArray(r.closed) ? r.closed : []
+        var ymd = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2) }
+        var t0 = new Date(), pd = $('pDate'), nx = new Date(t0.getTime() + 864e5)
+        pd.min = ymd(t0); pd.max = ymd(new Date(t0.getTime() + 60 * 864e5))
+        for (var k = 0; k < 60 && closed.indexOf(ymd(nx)) >= 0; k++) nx = new Date(nx.getTime() + 864e5)
+        pd.value = ymd(nx)
+        var pchk = function () { var bad = closed.indexOf(pd.value) >= 0; $('pHint').textContent = bad ? 'โชว์รูมปิดวันที่ ' + d(pd.value) + ' เลือกวันอื่นได้เลย' : 'พนักงานขายจะโทรยืนยันวันเวลา และเตรียมเอกสารให้พร้อม'; $('pHint').className = 'hint' + (bad ? ' bad' : ''); $('pSend').disabled = bad }
+        pd.addEventListener('change', pchk); pchk()
+        if (b.wish) say('คุณเลือกรับรถ ' + d(b.wish) + ' ' + b.wish.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
+        $('pSend').addEventListener('click', function () {
+          if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+          var bt = this; bt.disabled = true
+          fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'delivery', date: pd.value, time: $('pTime').value }) })
+            .then(function (x) { return x.json().catch(function () { return {} }) })
+            .then(function (x) { if (x && x.ok) say('✅ ส่งวันรับรถ ' + d(pd.value) + ' ' + $('pTime').value + ' ให้พนักงานขายแล้ว จะโทรยืนยันค่ะ/ครับ', true); else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+            .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+            .then(function () { pchk() })
+        })
+      }
       // (v1.0.2564) หลังรับรถ: ป้ายทะเบียนถึงไหนแล้ว
       if (b.plate && b.plate.text) {
         var pl = $('plate'); pl.hidden = false; pl.className = 'plate' + (b.plate.ready ? ' ready' : '')

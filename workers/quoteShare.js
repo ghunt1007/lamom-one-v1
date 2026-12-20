@@ -86,7 +86,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
 // deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
-import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES } from '../src/utils/bookingShare.js'
+import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText } from '../src/utils/bookingShare.js'
 export async function handleTrackView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -99,6 +99,7 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   const rows = deps.journeyRows ? await deps.journeyRows().catch(() => []) : []
   const docs = DOC_STAGES.includes(b.status) && deps.finApps ? trackDocsMissing(b, await deps.finApps().catch(() => [])) : []
   const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
+  if (body.b.pick && deps.closedDays) { const cd = await deps.closedDays().catch(() => []); if (cd?.length) body.closed = cd }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
   if (url.searchParams.get('p') !== '1' && deps.lineInvite) { try { const line = await deps.lineInvite('bookings', b); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
   // (v1.0.2563) รับรถแล้ว → ลิงก์แนะนำเพื่อนของลูกค้าคนนี้ (ลีดที่เข้ามาติดรหัสผู้แนะนำ ร้านจ่ายค่าแนะนำตามหน้า QR แนะนำเพื่อน)
@@ -116,6 +117,20 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
   if (!rateOk('tr:' + ip, nowMs, 10)) return { status: 429, body: { ok: false, error: 'กดถี่เกินไป ลองใหม่อีกสักครู่' } }
   const b = await deps.findBooking(t).catch(() => null)
   if (!b || b.shareToken !== t || bookingShareClosed(b)) return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูลการจองนี้' } }
+  // (v1.0.2569) ลูกค้าเลือกวันรับรถ (เฉพาะรถพร้อมแล้วแต่ยังไม่นัด) → เก็บเป็น deliveryWish + แจ้งเซลส์ (ไม่ตั้งวันส่งมอบเอง)
+  if (b0.act === 'delivery') {
+    if (!canPickDelivery(b)) return { status: 400, body: { ok: false, error: 'ตอนนี้ยังเลือกวันรับรถไม่ได้ — สอบถามพนักงานขายได้เลย' } }
+    const td = cleanTestDrive({ td: true, tdDate: b0.date, tdTime: b0.time }, nowMs)
+    if (!td || td.error) return { status: 400, body: { ok: false, error: (td && td.error ? td.error.replace('ทดลองขับ', 'รับรถ') : 'เลือกวันเวลาไม่ถูกต้อง') } }
+    if (deps.closedDays && (await deps.closedDays().catch(() => [])).includes(td.date)) return { status: 400, body: { ok: false, error: `โชว์รูมปิดวันที่ ${td.label.slice(0, 10)} กรุณาเลือกวันอื่น` } }
+    if (b.deliveryWish?.date === td.date && b.deliveryWish?.time === td.time) return { status: 200, body: { ok: true, when: td.label } }
+    const ok = await deps.patchBooking(b.id, { deliveryWish: { date: td.date, time: td.time, at: new Date(nowMs).toISOString() } }).catch(() => false)
+    if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    const text = deliveryWishText(b, td)
+    if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text) } catch { /* ignore */ } }
+    if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `📅 ${b.custName || 'ลูกค้า'} เลือกวันรับรถ ${td.label}`, text, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
+    return { status: 200, body: { ok: true, when: td.label } }
+  }
   const last = Date.parse(b.trackCallAt || '')
   if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }
   const ok = await deps.patchBooking(b.id, { trackCallAt: new Date(nowMs).toISOString() }).catch(() => false)
