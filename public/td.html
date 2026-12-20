@@ -61,6 +61,10 @@
       <button type="button" id="mv" class="sec">📅 ขอเลื่อนวัน</button>
       <button type="button" id="cb" class="sec">📞 ให้พนักงานขายโทรกลับ</button>
     </div>
+    <div id="after" class="acts" hidden>
+      <button type="button" id="aq">📄 ขอใบเสนอราคา</button>
+      <button type="button" id="acb" class="sec">📞 ให้พนักงานขายโทรกลับ</button>
+    </div>
     <div id="pick" class="pick" hidden>
       <b>📅 เลือกวันเวลาใหม่ที่สะดวก</b>
       <div class="row2">
@@ -114,7 +118,7 @@
       var show = v.kind === 'showroom'
       if (show) { document.title = 'นัดเข้าโชว์รูมของคุณ'; $('bring').querySelector('ul').innerHTML = '<li>บัตรประชาชน (ถ้าอยากคำนวณค่างวด/ยื่นไฟแนนซ์)</li><li>ใบขับขี่ (ถ้าอยากลองขับ)</li>' }
       $('title').textContent = (v.first ? 'คุณ' + v.first + ' ' : '') + (show ? 'นัดเข้าโชว์รูม' + (v.model ? ' · ' + v.model : '') : 'นัดทดลองขับ ' + (v.model || ''))
-      $('sub').textContent = 'ยืนยันนัด หรือขอเลื่อนได้ในหน้านี้ — พนักงานขายจะเห็นทันที'
+      $('sub').textContent = v.open ? 'ยืนยันนัด หรือขอเลื่อนได้ในหน้านี้ — พนักงานขายจะเห็นทันที' : v.askQuote ? 'อยากได้ใบเสนอราคา กดขอได้เลย — พนักงานขายจะเห็นทันที' : ''
       var w = $('when')
       w.innerHTML = ''
       w.appendChild(document.createTextNode('📅 ' + (v.dateTh || '-') + ' '))
@@ -126,6 +130,21 @@
       tel($('call'), v.shop && v.shop.tel)
       if (/^https:\/\/[^\s<>"']+\/quote\.html\?t=[A-Za-z0-9]{16,40}$/.test(r.quote || '')) { var qa = $('quote'); qa.href = r.quote; qa.hidden = false }
       if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
+      // (v1.0.2623) ขับ/มาแล้ว → ขอใบเสนอราคาได้ในแตะเดียว
+      if (v.askQuote) {
+        $('after').hidden = false
+        if (v.quoteAsked) { $('aq').textContent = '✔ ขอใบเสนอแล้ว'; $('aq').disabled = true }
+        $('aq').addEventListener('click', function () {
+          var bt = this; bt.disabled = true
+          var p = send({ act: 'quote' }, function () { say('✅ แจ้งพนักงานขายแล้ว จะส่งใบเสนอราคาให้เร็วที่สุดค่ะ/ครับ', true); bt.textContent = '✔ ขอใบเสนอแล้ว' })
+          if (!p) bt.disabled = false; else p.then(function () { if (bt.textContent !== '✔ ขอใบเสนอแล้ว') bt.disabled = false })
+        })
+        $('acb').addEventListener('click', function () {
+          var bt = this; bt.disabled = true
+          var p = send({ act: 'call' }, function () { say('✅ แจ้งพนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', true) })
+          if (p) p.then(function () { bt.disabled = false }); else bt.disabled = false
+        })
+      }
       if (!v.open) return
       $('acts').hidden = false; $('bring').hidden = false
       if (v.confirmed) $('ok').textContent = '✔ ยืนยันแล้ว'

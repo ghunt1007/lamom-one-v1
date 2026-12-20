@@ -41,6 +41,16 @@ export function tdCanReply(t, today) {
   return !!d && (!today || d >= today)
 }
 
+/** (v1.0.2623) ขับ/มาโชว์รูมแล้วไม่เกิน 14 วัน → ลูกค้ากด "ขอใบเสนอราคา" ได้ */
+export function tdCanAskQuote(t, today) {
+  if (tdShareClosed(t)) return false
+  if (!['done', 'completed', 'arrived'].includes(String(t.status || ''))) return false
+  const d = ymd(t.date)
+  if (!d || !today) return !!d
+  const age = (Date.parse(today + 'T00:00:00Z') - Date.parse(d + 'T00:00:00Z')) / 864e5
+  return age >= 0 && age <= 14
+}
+
 /** ข้อมูลหน้า td.html */
 export function publicTd(t = {}, { shop = {}, today = '' } = {}) {
   const d = ymd(t.date)
@@ -54,6 +64,7 @@ export function publicTd(t = {}, { shop = {}, today = '' } = {}) {
     past: !!d && !!today && d < today,
     done: ['done', 'completed', 'in_progress', 'arrived'].includes(String(t.status || '')),
     confirmed: !!t.custConfirmedAt,
+    ...(tdCanAskQuote(t, today) ? { askQuote: true, ...(t.quoteAskAt ? { quoteAsked: true } : {}) } : {}),
   }
   const w = pendingWish(t)
   if (w) out.wish = { date: ymd(w.date), dateTh: dmyTh(ymd(w.date)), time: hhmm(w.time) }
@@ -70,6 +81,7 @@ export function tdReplyText(t = {}, act, wish) {
   const head = `${isShow(t) ? '🏬' : '🚗'} ${who(t)} (${KIND(t)}${clean(t.model, 40) ? ' ' + clean(t.model, 40) : ''} ${when(t)})`
   if (act === 'confirm') return `${head}\n✅ กดยืนยันในลิงก์ว่า "มาตามนัด" แล้ว — ${isShow(t) ? 'เตรียมต้อนรับได้เลย' : 'เตรียมรถให้พร้อมเลย'}`
   if (act === 'move') return `${head}\n📅 ขอเลื่อนเป็น ${wish?.date ? `${dmyTh(ymd(wish.date))}${hhmm(wish.time) ? ' ' + hhmm(wish.time) + ' น.' : ''}` : '-'} — กด ✅ ตกลงเลื่อน หรือพิมพ์ "เลื่อนนัด" ใน LINE${phoneLine(t)}`
+  if (act === 'quote') return `${head}\n📄 ${isShow(t) ? 'มาโชว์รูมแล้ว' : 'ทดลองขับแล้ว'} กด "ขอใบเสนอราคา" ในลิงก์ — ออกใบเสนอให้เลย (แตะปุ่มด้านล่าง)${phoneLine(t)}`
   return `${head}\n📞 กด "ให้โทรกลับ" ในลิงก์นัด — โทรหาลูกค้าเลย${phoneLine(t)}`
 }
 
@@ -79,6 +91,7 @@ export function tdReplyQuick(t = {}, act, wish) {
   if (!first || act === 'confirm') return []
   const q = []
   if (act === 'move' && wish && ymd(wish.date)) q.push({ label: '✅ ตกลงเลื่อน', text: `เลื่อนนัด${isShow(t) ? 'โชว์รูม' : 'ทดลองขับ'} ${first} ${ymd(wish.date).slice(8, 10)}/${ymd(wish.date).slice(5, 7)}${hhmm(wish.time) ? ' ' + hhmm(wish.time) : ''}` })
+  if (act === 'quote') q.push({ label: '📄 ออกใบเสนอ', text: `ออกใบเสนอ ${first}${clean(t.model, 30) && !isShow(t) ? ' ' + clean(t.model, 30) : ''}`.slice(0, 120) })
   q.push({ label: '✅ โทรแล้ว', text: `โทรแล้ว ${first}` })
   return q
 }

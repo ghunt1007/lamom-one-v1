@@ -391,7 +391,7 @@ export default async function TestDrivePage(container) {
   function offerThanks(t) {
     const { el, close } = openModal({
       title: '💌 ส่งข้อความขอบคุณ ' + escHtml(t.customerName), size: 'sm',
-      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result, tdPromo(t)))}</textarea>`,
+      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result, tdPromo(t)) + (['interested', 'maybe'].includes(t.result) && t.shareToken ? `\n\n📄 อยากได้ใบเสนอราคา กดขอได้ที่ลิงก์นี้ 👉 ${tdShareUrl(t.shareToken)}` : ''))}</textarea>`,
       footer: `<button class="btn btn-secondary" id="tdt-skip">ไม่ต้อง</button>${['interested', 'maybe'].includes(t.result) ? '<button class="btn btn-secondary" id="tdt-quote">📄 ทำใบเสนอต่อ</button>' : ''}<button class="btn btn-primary" id="tdt-copy">📋 คัดลอกไปส่ง</button>`,
     })
     el.querySelector('#tdt-skip').addEventListener('click', close)

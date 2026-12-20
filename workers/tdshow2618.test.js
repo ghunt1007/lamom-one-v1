@@ -86,3 +86,25 @@ describe('td page links to the open quote (v1.0.2622)', () => {
     expect(v2.body.quote).toBeUndefined()
   })
 })
+
+import { tdCanAskQuote } from '../src/utils/tdShare.js'
+describe('after the visit: ask for a quote (v1.0.2623)', () => {
+  it('done within 14 days can ask; seller gets 📄 ออกใบเสนอ button', async () => {
+    const td0 = { id: 't5', shareToken: T, customerName: 'คุณวิภา สุขใจ', phone: '0812345678', model: 'DEEPAL S07', staff: 'สมศรี', date: plus(-2), time: '10:00', status: 'done', _col: 'test_drives' }
+    expect(tdCanAskQuote(td0, today)).toBe(true)
+    expect(tdCanAskQuote({ ...td0, date: plus(-20) }, today)).toBe(false)
+    expect(tdCanAskQuote({ ...td0, status: 'scheduled' }, today)).toBe(false)
+    expect(publicTd(td0, { today })).toMatchObject({ askQuote: true, done: true, open: false })
+    const d = { findTd: async () => td0, patchTd: vi.fn(async () => true), notifySeller: vi.fn(async () => true), notifyApp: vi.fn(async () => true), today, now: Date.now() }
+    const r = await handleTdReply(new Request('https://w/td/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'quote' }) }), d, '9.9.8.1')
+    expect(r.body.ok).toBe(true)
+    expect(d.patchTd.mock.calls[0][1].quoteAskAt).toBeTruthy()
+    expect(d.notifySeller.mock.calls[0][2][0]).toEqual({ label: '📄 ออกใบเสนอ', text: 'ออกใบเสนอ วิภา DEEPAL S07' })
+    const c = await handleTdReply(new Request('https://w/td/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'call' }) }), d, '9.9.8.2')
+    expect(c.body.ok).toBe(true)
+    const bad = await handleTdReply(new Request('https://w/td/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'confirm' }) }), d, '9.9.8.3')
+    expect(bad.status).toBe(400)
+    const no = await handleTdReply(new Request('https://w/td/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'quote' }) }), { ...d, findTd: async () => ({ ...td0, status: 'scheduled', date: plus(1) }) }, '9.9.8.4')
+    expect(no.status).toBe(400)
+  })
+})

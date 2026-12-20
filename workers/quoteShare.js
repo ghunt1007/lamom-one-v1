@@ -201,7 +201,7 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
 // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ — GET /td/view?t= · POST /td/reply { t, act: confirm|move|call, date, time }
 // (v1.0.2618) นัดเข้าโชว์รูมใช้ร่วม: findTd คืน { ...นัด, _col: 'appointments', kind: 'showroom' }
 // deps: findTd(t), patchTd(id, data, col), shop(), notifySeller(name, text, quick), notifyApp(name, title, body, link), closedDays()
-import { publicTd, tdShareClosed, tdCanReply, tdReplyText, tdReplyQuick } from '../src/utils/tdShare.js'
+import { publicTd, tdShareClosed, tdCanReply, tdCanAskQuote, tdReplyText, tdReplyQuick } from '../src/utils/tdShare.js'
 export async function handleTdView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -233,12 +233,23 @@ export async function handleTdReply(request, deps = {}, ip = '') {
   let b0 = {}
   try { b0 = JSON.parse(raw) || {} } catch { return { status: 400, body: { ok: false } } }
   const t = String(b0.t || '')
-  if (!validShareToken(t) || !['confirm', 'move', 'call'].includes(b0.act)) return { status: 400, body: { ok: false, error: 'ส่งข้อมูลไม่ถูกต้อง' } }
+  if (!validShareToken(t) || !['confirm', 'move', 'call', 'quote'].includes(b0.act)) return { status: 400, body: { ok: false, error: 'ส่งข้อมูลไม่ถูกต้อง' } }
   if (!rateOk('dr:' + ip, nowMs, 10)) return { status: 429, body: { ok: false, error: 'กดถี่เกินไป ลองใหม่อีกสักครู่' } }
   const td = await deps.findTd(t).catch(() => null)
   if (!td || td.shareToken !== t || tdShareClosed(td)) return { status: 404, body: { ok: false, error: 'ไม่พบนัดนี้' } }
-  if (!tdCanReply(td, deps.today || '')) return { status: 400, body: { ok: false, error: 'นัดนี้ผ่านไปแล้ว — สอบถามพนักงานขายได้เลย' } }
   const iso = new Date(nowMs).toISOString()
+  // (v1.0.2623) หลังขับ/มาโชว์รูม: ลูกค้าขอใบเสนอราคา → เซลส์ได้ปุ่ม 📄 ออกใบเสนอ (ครั้งเดียวต่อ 1 ชม.)
+  if (b0.act === 'quote') {
+    if (!tdCanAskQuote(td, deps.today || '')) return { status: 400, body: { ok: false, error: 'ตอนนี้ขอใบเสนอผ่านลิงก์นี้ไม่ได้ — สอบถามพนักงานขายได้เลย' } }
+    const lq = Date.parse(td.quoteAskAt || '')
+    if (Number.isFinite(lq) && nowMs - lq < 3600e3) return { status: 200, body: { ok: true } }
+    const okQ = await deps.patchTd(td.id, { quoteAskAt: iso }, td._col || 'test_drives').catch(() => false)
+    if (!okQ) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    if (deps.notifySeller) { try { await deps.notifySeller(td.staff, tdReplyText(td, 'quote'), tdReplyQuick(td, 'quote')) } catch { /* ignore */ } }
+    if (deps.notifyApp) { try { await deps.notifyApp(td.staff, `📄 ${td.customerName || 'ลูกค้า'} ขอใบเสนอราคา`, tdReplyText(td, 'quote'), '/crm/quotation') } catch { /* ignore */ } }
+    return { status: 200, body: { ok: true } }
+  }
+  if (!tdCanReply(td, deps.today || '') && !(b0.act === 'call' && tdCanAskQuote(td, deps.today || ''))) return { status: 400, body: { ok: false, error: 'นัดนี้ผ่านไปแล้ว — สอบถามพนักงานขายได้เลย' } }
   let patch = null, wish = null
   if (b0.act === 'confirm') {
     if (td.custConfirmedAt) return { status: 200, body: { ok: true } }
