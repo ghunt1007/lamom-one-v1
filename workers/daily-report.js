@@ -407,13 +407,13 @@ function quoteShareDeps(env) {
       const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
       return !!res?.ok
     },
-    notifySeller: async (sales, text) => {
+    notifySeller: async (sales, text, quick = []) => {
       if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
       const token = await tok()
       const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const to = salesLineId(targets || [], sales) || env.LINE_TARGET_ID || await readLineTarget(env, token)
       if (!to) return false
-      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: String(text).split(MSG_SPLIT).flatMap(x => splitLineText(x)).filter(x => x.trim()).slice(0, 5).map(t => ({ type: 'text', text: t })) }) }).catch(() => null)
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: lineMessages(text, { quickItems: quick }) }) }).catch(() => null) // (v1.0.2586) ปุ่มตอบด่วนท้ายข้อความ
       return !!res?.ok
     },
   }

@@ -168,3 +168,11 @@ describe('delivery time for calendar (v1.0.2574)', () => {
     expect(publicBooking({ ...B, status: 'ส่งมอบแล้ว', deliveryDate: '2026-12-28', deliveryTime: '14:00' }).deliveryAt).toBeUndefined()
   })
 })
+
+describe('quick reply for seller (v1.0.2586)', () => {
+  it('delivery wish push offers one-tap confirm', async () => {
+    const d = mk({ ...B, status: 'รอส่งมอบ', deliveryDate: '' })
+    await handleTrackReply(new Request('https://w/track/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'delivery', date: '2026-12-24', time: '14:00' }) }), d, '7.7.11.1')
+    expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '✅ ตกลงวันนี้', text: 'ตกลงวันรับรถ วิภา' }])
+  })
+})

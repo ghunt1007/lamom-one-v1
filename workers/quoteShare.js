@@ -79,7 +79,9 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
-  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || '')) } catch { /* ignore */ } }
+  const qName = String(q.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim()
+  const qQuick = qName ? [{ label: '📄 ดูใบเสนอนี้', text: `ส่งใบเสนอ ${qName}` }] : []
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || ''), qQuick) } catch { /* ignore */ } }
   if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}), ...(plan ? { monthly: plan.monthly } : {}) } }
 }
@@ -127,7 +129,8 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
     const ok = await deps.patchBooking(b.id, { deliveryWish: { date: td.date, time: td.time, at: new Date(nowMs).toISOString() } }).catch(() => false)
     if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
     const text = deliveryWishText(b, td)
-    if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text) } catch { /* ignore */ } }
+    const first = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || String(b.bookingNo || '')
+    if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text, first ? [{ label: '✅ ตกลงวันนี้', text: `ตกลงวันรับรถ ${first}` }] : []) } catch { /* ignore */ } }
     if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `📅 ${b.custName || 'ลูกค้า'} เลือกวันรับรถ ${td.label}`, text, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
     return { status: 200, body: { ok: true, when: td.label } }
   }

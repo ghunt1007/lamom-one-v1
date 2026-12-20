@@ -36,7 +36,7 @@ describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
     const r = await handleQuoteReply(req({ t: T, act: 'book' }), d, '2.2.2.1')
     expect(r.status).toBe(200)
     expect(d.patch).toHaveBeenCalledWith('q1', { shareReply: { act: 'book', at: expect.any(String) } })
-    expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('อยากจอง'))
+    expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('อยากจอง'), expect.any(Array))
     expect(d.notifyApp).toHaveBeenCalledWith('สมชาย', '🙋 คุณวิภา ทดสอบ กด "อยากจอง" ในใบเสนอราคา', expect.any(String), 'q1')
     const d2 = mk({ ...Q, shareReply: { act: 'book', at: '2026-12-21T02:30:00Z' } })
     expect((await handleQuoteReply(req({ t: T, act: 'book' }), d2, '2.2.2.2')).status).toBe(200)
@@ -94,5 +94,13 @@ describe('renew request on expired quote (v1.0.2568)', () => {
     const txt = d.notifySeller.mock.calls[0][1]
     expect(txt).toContain('ขอราคาล่าสุด'); expect(txt).toContain('ต่ออายุหรือออกใบใหม่')
     expect(txt.split('\n\u2063\n')[2]).toContain('ส่งใบเสนอใหม่ให้')
+  })
+})
+
+describe('quote reply quick (v1.0.2586)', () => {
+  it('seller gets show-quote quick reply', async () => {
+    const d = mk()
+    await handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'book' }) }), d, '9.9.5.1')
+    expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '📄 ดูใบเสนอนี้', text: 'ส่งใบเสนอ วิภา ทดสอบ' }])
   })
 })
