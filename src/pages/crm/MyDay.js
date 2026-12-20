@@ -1,3 +1,4 @@
+import { tdReplyBadge, apptAsTd } from '../../utils/tdShare.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
@@ -213,6 +214,8 @@ export default async function MyDayPage(container) {
   // ⏱ Lead ใหม่รอมานานแค่ไหน (ยังไม่ได้ติดต่อ) — เขียว < 15 นาที, เหลือง < 1 ชม., แดง ชั่วโมงขึ้นไป
   const waitTag = c => { const w = leadWait(c); return w ? ` <span class="badge badge-${{ ok: 'success', warn: 'warning', late: 'danger' }[w.level]}" style="font-size:0.62rem">⏱ ${w.label}</span>` : '' }
   const ownerTag = n => seller === 'all' && canPick ? ` · 👤 ${escHtml((n || '').trim() || UNASSIGNED)}` : ''
+  // (v1.0.2620) ลูกค้าตอบอะไรในลิงก์นัด (ยืนยัน/ขอเลื่อน/ให้โทร/เปิดดู)
+  const mdReply = t => { const rb = tdReplyBadge(t, todayBangkok()); return rb ? ` · <b class="md-reply" style="color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'inherit' : 'var(--warning-text,#b45309)'}">${escHtml(rb)}</b>` : '' }
 
   // เป้าส่งมอบเดือนนี้ของคนที่เลือก (ตัวเอง ถ้าดูทุกคน) — ตั้งเป้าได้ที่หน้ารายได้รายเซลส์
   function goalCard(today) {
@@ -533,12 +536,12 @@ export default async function MyDayPage(container) {
           `<button class="btn btn-primary btn-xs md-tdres" data-id="${escHtml(t.id)}">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
           `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
-          `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
+          `${escHtml(t.model || '')}${ownerTag(t.staff)}${mdReply(t)}`,
           `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>${hasRecentQuote(t, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(t.customerId || '')}" data-name="${escHtml(t.customerName || '')}" data-model="${escHtml(t.model || '')}" data-sales="${escHtml(t.staff || '')}" data-phone="${escHtml(t.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
         ${d.appts.length ? section('🏬', 'นัดลูกค้าเข้าโชว์รูมวันนี้', 'ลูกค้ามาถึงแล้วกด 🏪 มาแล้ว (ใน LINE พิมพ์: มาแล้ว <ชื่อ>)', d.appts, a => line(
           `${escHtml(a.time || '')} · ${escHtml(a.custName || 'ลูกค้า')}${a.status === 'confirmed' ? ' <span class="badge badge-success" style="font-size:0.62rem">ยืนยันแล้ว</span>' : ''}${hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
-          `${escHtml(a.purpose || '')}${a.interestedIn ? ` · ${escHtml(a.interestedIn)}` : ''}${ownerTag(a.salesperson)}`,
+          `${escHtml(a.purpose || '')}${a.interestedIn ? ` · ${escHtml(a.interestedIn)}` : ''}${ownerTag(a.salesperson)}${mdReply(apptAsTd(a))}`,
           `${callBtn(a.phone)}<button class="btn btn-success btn-xs md-arrive" data-id="${escHtml(a.id)}">🏪 มาแล้ว</button><button class="btn btn-secondary btn-xs md-appt">📅 นัดหมาย</button>${hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(a.customerId || '')}" data-name="${escHtml(a.custName || '')}" data-model="${escHtml(a.interestedIn || '')}" data-sales="${escHtml(a.salesperson || '')}" data-phone="${escHtml(a.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
         ${d.lineWaiting?.length ? section('💬', 'ลูกค้าทัก LINE รอตอบ', 'ตอบในแอปได้เลย (นับโควตา LINE OA)', d.lineWaiting, w => line(
