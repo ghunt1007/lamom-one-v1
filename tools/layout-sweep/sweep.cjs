@@ -14,7 +14,7 @@ const W = Number(process.argv[2] || 320)
   const chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ viewport: { width: W, height: 800 } })
-    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-20-newyear') } catch {} })
+    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-20-docreader') } catch {} })
     const p = await ctx.newPage()
     const errs = []
     p.on('pageerror', e => errs.push(e.message))

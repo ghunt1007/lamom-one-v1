@@ -30,7 +30,7 @@ export const BACKUP_EXCLUDED_COLLECTIONS = ['audit_log', 'error_log', 'system_ba
 // createDoc/updateDocData/setDocData/softDelete/listAllDocs ทั่ว src/ ทั้งโปรเจกต์ (ไม่ใช่เดา/พิมพ์มือ)
 // ⚠️ ถ้าเพิ่ม collection ใหม่ในอนาคต ต้องมาเพิ่มชื่อในลิสต์นี้ด้วย ไม่งั้น backup จะไม่ครอบคลุม collection นั้น
 export const ALL_COLLECTIONS = [
-  'accessories', 'action_plans', 'ai_officer_chats', 'announcements_hr', 'api_keys', 'appointments',
+  'accessories', 'action_plans', 'ai_documents', 'ai_officer_chats', 'announcements_hr', 'api_keys', 'appointments',
   'assets', 'attendance', 'auto_receipts', 'auto_send_rules', 'b2b_corporate_partners', 'b2b_partners',
   'bank_partner_info', 'bank_transactions', 'billing_runs', 'body_repair_jobs', 'bonus_pool_staff',
   'booking_national_ids', 'bookings', 'branches', 'broadcasts', 'budget_planning', 'calendar_events',

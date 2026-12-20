@@ -987,6 +987,14 @@ export const PAGE_COLLECTIONS = {
   "test_drives",
   "vehicles"
  ],
+ "/ai/doc-reader": [
+  "ai_documents",
+  "customer_notes",
+  "customers",
+  "finance_applications",
+  "kb_articles",
+  "sales_programs"
+ ],
  "/finance/bank-recon": [
   "bank_transactions",
   "invoices",

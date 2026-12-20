@@ -52,7 +52,7 @@ export const SIMPLE_LABELS = {
   '/dms/color-matrix': 'ต้องสั่งรถ (รุ่น/สี)',
   '/crm/testdrive': 'ทดลองขับ', '/crm/pipeline': 'Pipeline ดีล', '/dms/delivery-calendar': 'ปฏิทินส่งมอบ',
   '/finance/loan-calc': 'คำนวณค่างวด', '/finance/commission': 'ค่าคอมมิชชั่น', '/ai/ask': 'ถาม LAMI (AI)',
-  '/tasks': 'งานที่ต้องทำ', '/calendar': 'ปฏิทินงาน', '/crm/programs': 'โปร ดอกเบี้ย & เงินพิเศษ', '/marketing/events': 'ออกบูธ & อีเวนต์', '/marketing/channels': 'แชต & โพสต์ลงเพจ', '/analytics/sales-metrics': 'ตัวชี้วัดการขาย', '/analytics/delivery-forecast': 'คาดการณ์ส่งมอบ', '/analytics/seller-deliveries': 'ส่งมอบรายเซลส์', '/analytics/year-summary': 'สรุปทั้งปี', '/analytics/forecast': 'ศูนย์คาดการณ์', '/notifications': 'การแจ้งเตือน', '/settings/daily-report': 'รายงานส่ง LINE',
+  '/tasks': 'งานที่ต้องทำ', '/ai/doc-reader': 'โยนเอกสารให้ AI', '/calendar': 'ปฏิทินงาน', '/crm/programs': 'โปร ดอกเบี้ย & เงินพิเศษ', '/marketing/events': 'ออกบูธ & อีเวนต์', '/marketing/channels': 'แชต & โพสต์ลงเพจ', '/analytics/sales-metrics': 'ตัวชี้วัดการขาย', '/analytics/delivery-forecast': 'คาดการณ์ส่งมอบ', '/analytics/seller-deliveries': 'ส่งมอบรายเซลส์', '/analytics/year-summary': 'สรุปทั้งปี', '/analytics/forecast': 'ศูนย์คาดการณ์', '/notifications': 'การแจ้งเตือน', '/settings/daily-report': 'รายงานส่ง LINE',
   '/crm/command': 'ศูนย์บัญชาการ (งานค้างทุกฝ่าย)', '/crm/deepal-portal': 'เชื่อมเว็บ DEEPAL', '/crm/warroom': 'ห้องบัญชาการขาย', '/finance/pl': 'กำไร-ขาดทุน', '/finance/margin': 'กำไร & เป้าหมาย', '/settings/page-usage': 'ซ่อนเมนูที่ไม่ใช้', '/ai/team': 'ทีม AI ทำงานให้', '/settings/backup': 'สำรองข้อมูล',
 }
 

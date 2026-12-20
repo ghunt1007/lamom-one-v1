@@ -1,0 +1,404 @@
+// (v1.0.2505) 📥 โยนเอกสารให้ AI — Route: /ai/doc-reader
+// โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ (หลายไฟล์พร้อมกันได้) → AI อ่าน ทำความเข้าใจ สรุป แยกประเภท
+// แล้วเก็บให้เอง: แคมเปญ/ดอกเบี้ย → ศูนย์แคมเปญ (sales_programs) · ความรู้ → คลังความรู้ (kb_articles ที่ LAMI ค้นตอบ)
+// · เอกสารลูกค้า → บันทึกแฟ้มลูกค้า (customer_notes) + ติ๊กเอกสารไฟแนนซ์ (finance_applications) · ประวัติทุกไฟล์ → ai_documents
+// ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
+// ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
+import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { showToast } from '../../core/store.js'
+import { navigate } from '../../core/router.js'
+import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { escHtml as esc } from '../../utils/escape.js'
+import { todayBangkok, formatDateTime, formatDate } from '../../utils/format.js'
+import { copyText } from '../../utils/copyText.js'
+import { myName } from '../../utils/myName.js'
+import { confirmDialog } from '../../utils/modal.js'
+import { readDocumentAi, aiErrorText } from '../../utils/ai.js'
+import { imageToJpegBase64 } from '../../utils/idCardScan.js'
+import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES } from '../../utils/salesPrograms.js'
+import { customerFullName } from '../../utils/customerPick.js'
+import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
+import {
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
+  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
+} from '../../utils/docReader.js'
+
+const COL = 'ai_documents'
+const AUTO_KEY = 'lamom.docReader.auto'
+const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
+const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
+const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.pptx,.txt,.md,.json,.tsv'
+
+const CSS = `
+  .dr-drop { border:2px dashed var(--border); border-radius:var(--radius-lg); background:var(--surface); padding:28px 16px; text-align:center; cursor:pointer; transition:border-color .15s, background .15s; }
+  .dr-drop:hover, .dr-drop:focus-visible, .dr-drop.over { border-color:var(--primary); background:color-mix(in srgb, var(--primary) 7%, var(--surface)); outline:none; }
+  .dr-drop .dr-big { font-size:2.4rem; line-height:1; }
+  .dr-drop b { display:block; font-size:1.05rem; margin:8px 0 4px; }
+  .dr-drop small { color:var(--text-2); font-size:0.8rem; display:block; overflow-wrap:anywhere; }
+  .dr-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
+  .dr-tools label { display:flex; gap:6px; align-items:center; font-size:0.84rem; cursor:pointer; }
+  .dr-paste { margin:0 0 14px; }
+  .dr-paste textarea { width:100%; min-height:90px; }
+  .dr-paste-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .dr-paste-row input { flex:1 1 200px; min-width:0; }
+  .dr-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:14px; margin-bottom:12px; min-width:0; }
+  .dr-head { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+  .dr-name { font-weight:700; overflow-wrap:anywhere; min-width:0; flex:1 1 220px; }
+  .dr-name small { display:block; font-weight:400; color:var(--text-muted); font-size:0.74rem; }
+  .dr-state { font-size:0.8rem; color:var(--text-2); white-space:nowrap; }
+  .dr-meta { font-size:0.8rem; color:var(--text-2); margin-bottom:6px; overflow-wrap:anywhere; }
+  .dr-badge { display:inline-flex; gap:4px; align-items:center; padding:3px 10px; border-radius:99px; font-size:0.78rem; font-weight:700; background:color-mix(in srgb, var(--primary) 14%, transparent); color:var(--text); margin:10px 0 6px; }
+  .dr-title { font-size:1rem; font-weight:800; margin:2px 0 6px; overflow-wrap:anywhere; }
+  .dr-sum { font-size:0.88rem; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-kp { margin:8px 0 0; padding-left:18px; font-size:0.84rem; line-height:1.55; }
+  .dr-kp li { overflow-wrap:anywhere; }
+  .dr-save { margin-top:12px; padding:10px 12px; border-radius:var(--radius-md); background:var(--surface-2); border:1px solid var(--border-subtle); }
+  .dr-save h4 { margin:0 0 6px; font-size:0.84rem; }
+  .dr-opt { display:flex; gap:8px; align-items:flex-start; font-size:0.84rem; padding:5px 0; cursor:pointer; }
+  .dr-opt input { margin-top:3px; flex:0 0 auto; }
+  .dr-opt span { min-width:0; overflow-wrap:anywhere; }
+  .dr-progs { margin:2px 0 4px 24px; display:grid; gap:4px; }
+  .dr-progs label { display:flex; gap:6px; align-items:flex-start; font-size:0.78rem; color:var(--text-2); cursor:pointer; }
+  .dr-progs label span { min-width:0; overflow-wrap:anywhere; }
+  .dr-cust { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 0 24px; }
+  .dr-cust select { flex:1 1 220px; min-width:0; }
+  .dr-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .dr-done { margin-top:10px; font-size:0.84rem; color:var(--success); line-height:1.6; overflow-wrap:anywhere; }
+  .dr-done a { cursor:pointer; text-decoration:underline; }
+  .dr-err { margin-top:10px; font-size:0.84rem; color:var(--danger); overflow-wrap:anywhere; }
+  .dr-warn { font-size:0.76rem; color:var(--warning); }
+  .dr-hist h3 { font-size:0.95rem; margin:18px 0 8px; }
+  .dr-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .dr-row { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--border-subtle); cursor:pointer; min-width:0; }
+  .dr-row:last-child { border-bottom:0; }
+  .dr-row .ic { font-size:1.3rem; flex:0 0 auto; }
+  .dr-row .tx { min-width:0; flex:1; }
+  .dr-row .tx b { display:block; font-size:0.88rem; overflow-wrap:anywhere; }
+  .dr-row .tx small { display:block; color:var(--text-muted); font-size:0.74rem; overflow-wrap:anywhere; }
+  .dr-row .more { display:none; font-size:0.82rem; line-height:1.55; margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dr-row.open .more { display:block; }
+  @media (max-width: 520px) { .dr-drop { padding:22px 12px; } .dr-progs, .dr-cust { margin-left:0; } }
+`
+
+export default async function DocReaderPage(container) {
+  const myGen = container.__routerGen
+  const alive = () => container.__routerGen === myGen && container.isConnected
+  const today = todayBangkok()
+  const isManager = isManagerRole()
+  const me = myName()
+  let auto = lsGet(AUTO_KEY, '1') === '1'
+  let items = [] // { id, name, kind, status: wait|read|done|error, res, plan, err, saved, hist, cust }
+  let seq = 0
+  let running = false
+  let customers = null
+  let finApps = null
+  let history = []
+  let histCat = 'all'
+
+  container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
+    <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">📥 โยนเอกสารให้ AI</div>
+      <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า ประกาศ ใช้ต่อได้ทันที</div></div></div></section>
+    <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
+      <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx) · CSV · Word (.docx) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
+    </div>
+    <div class="dr-tools">
+      <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
+      <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
+    </div>
+    <div class="dr-paste" id="dr-paste" hidden>
+      <textarea class="input" id="dr-paste-text" placeholder="วางข้อความประกาศ/ตารางที่ก๊อปจาก LINE หรืออีเมล"></textarea>
+      <div class="dr-paste-row"><input class="input" id="dr-paste-name" placeholder="ตั้งชื่อ (ไม่ใส่ก็ได้)"><button class="btn btn-primary btn-sm" id="dr-paste-go" type="button">✨ ให้ AI อ่าน</button></div>
+    </div>
+    <div id="dr-list"></div>
+    <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
+  </div>`
+  const $ = s => container.querySelector(s)
+
+  // ── รับไฟล์ ──
+  const drop = $('#dr-drop'), input = $('#dr-file')
+  drop.addEventListener('click', e => { if (e.target !== input) input.click() })
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click() } })
+  input.addEventListener('change', () => { addFiles([...input.files]); input.value = '' })
+  ;['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over') }))
+  ;['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over') }))
+  drop.addEventListener('drop', e => addFiles([...(e.dataTransfer?.files || [])]))
+  const onPaste = e => {
+    if (!alive()) { document.removeEventListener('paste', onPaste); return }
+    if (e.target?.closest?.('textarea, input')) return
+    const files = [...(e.clipboardData?.files || [])]
+    if (files.length) { e.preventDefault(); addFiles(files.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `รูปที่วาง-${Date.now()}-${i + 1}.png`, { type: f.type || 'image/png' }))) }
+  }
+  document.addEventListener('paste', onPaste)
+  $('#dr-auto').addEventListener('change', e => { auto = e.target.checked; lsSet(AUTO_KEY, auto ? '1' : '0') })
+  $('#dr-paste-btn').addEventListener('click', () => { const p = $('#dr-paste'); p.hidden = !p.hidden; if (!p.hidden) $('#dr-paste-text').focus() })
+  $('#dr-paste-go').addEventListener('click', () => {
+    const text = $('#dr-paste-text').value.trim()
+    if (text.length < 10) { showToast('❗ วางข้อความก่อน (อย่างน้อยสักประโยค)', 'error'); return }
+    items.unshift({ id: ++seq, name: $('#dr-paste-name').value.trim() || `ข้อความที่วาง ${formatDateTime(new Date())}`, kind: 'paste', text: text.slice(0, MAX_TEXT_CHARS), status: 'wait' })
+    $('#dr-paste-text').value = ''; $('#dr-paste-name').value = ''
+    renderList(); pump()
+  })
+
+  function addFiles(files) {
+    if (!files.length) return
+    for (const f of files.slice(0, 20)) items.unshift({ id: ++seq, name: f.name || 'ไฟล์', kind: fileKind(f), file: f, status: 'wait' })
+    if (files.length > 20) showToast('รับครั้งละ 20 ไฟล์ — ที่เหลือโยนเข้ามาใหม่อีกรอบนะครับ', 'info')
+    renderList(); pump()
+  }
+
+  // ── แปลงไฟล์ → สิ่งที่ AI อ่านได้ ──
+  async function prepare(it) {
+    const bad = unsupportedReason(it.kind)
+    if (bad) throw new Error(bad)
+    if (it.kind === 'paste') return { text: it.text }
+    const f = it.file
+    if (it.kind === 'image') {
+      if (/heic|heif/i.test(f.type + f.name)) {
+        if (f.size > MAX_INLINE_BYTES) throw new Error('รูปใหญ่เกิน 7MB')
+        return { file: { mimeType: f.type || 'image/heic', data: await toBase64(f) } }
+      }
+      return { file: { mimeType: 'image/jpeg', data: await imageToJpegBase64(f, 2200, 0.85) } }
+    }
+    if (it.kind === 'pdf') {
+      if (f.size > MAX_INLINE_BYTES) throw new Error(`PDF ใหญ่เกิน 7MB (ไฟล์นี้ ${(f.size / 1048576).toFixed(1)}MB) — แยกเฉพาะหน้าที่ต้องการ หรือถ่ายรูปหน้าสำคัญโยนเข้ามาแทน`)
+      return { file: { mimeType: 'application/pdf', data: await toBase64(f) } }
+    }
+    if (it.kind === 'excel') {
+      const mod = await import('exceljs'); const ExcelJS = mod.default || mod
+      const wb = new ExcelJS.Workbook()
+      await wb.xlsx.load(await f.arrayBuffer())
+      const sheets = wb.worksheets.map(ws => { const rows = []; ws.eachRow({ includeEmpty: false }, r => { rows.push((r.values || []).slice(1)) }); return { name: ws.name, rows } })
+      const text = sheetsToText(sheets)
+      if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
+      return { text }
+    }
+    if (it.kind === 'word') return { text: needText((await docxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
+    if (it.kind === 'pptx') return { text: needText((await pptxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
+    return { text: needText((await f.text()).slice(0, MAX_TEXT_CHARS)) }
+  }
+  const needText = t => { if (!String(t).trim()) throw new Error('ไฟล์นี้ไม่มีตัวหนังสือ — ถ้าเป็นรูปสแกน ลองส่งเป็นรูปหรือ PDF แทน'); return t }
+  const toBase64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f) })
+
+  // ── คิวอ่านทีละไฟล์ ──
+  async function pump() {
+    if (running) return
+    running = true
+    try {
+      let it
+      while (alive() && (it = items.slice().reverse().find(x => x.status === 'wait'))) {
+        it.status = 'read'; renderItem(it)
+        try {
+          const input_ = await prepare(it)
+          const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint: hintFromName(it.name) }) })
+          it.res = parseDocReply(raw)
+          it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
+          it.plan = defaultSavePlan(it.res)
+          it.pick = new Set(it.res.programs.map((_, i) => i))
+          if (it.res.category === 'customer_doc') await matchCustomer(it)
+          it.status = 'done'
+          await recordHistory(it)
+          if (auto && alive()) await saveItem(it, { auto: true })
+        } catch (err) {
+          it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
+        }
+        if (alive()) renderItem(it)
+      }
+    } finally { running = false }
+  }
+
+  async function loadCustomers() {
+    if (!customers) customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])
+    return customers
+  }
+  async function matchCustomer(it) {
+    const m = pickCustomerForDoc(await loadCustomers(), it.res.customer)
+    it.cust = m
+    it.custId = m.best?.id || ''
+    // ไม่มั่นใจว่าใคร → ไม่บันทึกแฟ้มลูกค้าเอง ให้เลือกก่อน
+    if (!m.sure) it.plan.customer = false
+  }
+
+  async function recordHistory(it) {
+    const r = it.res
+    try {
+      it.histId = await createDoc(COL, {
+        fileName: it.name, kind: it.kind, category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
+        brand: r.brand, models: r.models, validFrom: r.validFrom, validTo: r.validTo,
+        memory: r.category === 'customer_doc' ? '' : r.memory, customerName: r.customer?.name || '',
+        status: 'read', savedTo: {}, byName: me, companyId: myEffectiveCompanyId() || null,
+      })
+    } catch { it.histId = '' }
+  }
+
+  // ── บันทึก (แตะเดียว) ──
+  async function saveItem(it, { auto: isAuto = false } = {}) {
+    if (it.saving || it.saved) return
+    const r = it.res, plan = it.plan
+    it.saving = true; renderItem(it)
+    const saved = { programIds: [], kbId: '', noteId: '', customerId: '', customerName: '', finApp: null, lines: [] }
+    try {
+      if (plan.programs) {
+        for (const [i, p] of r.programs.entries()) {
+          if (!it.pick.has(i)) continue
+          const d = { ...p, title: p.title || r.title || 'แคมเปญ', dateFrom: p.dateFrom || r.validFrom || today, dateTo: p.dateTo || r.validTo || '', brand: p.brand || r.brand || '' }
+          if (d.type === 'finance' && !d.financeCo) d.financeCo = 'ไม่ระบุ'
+          const doc = normalizeProgram({ ...d, status: validateProgram(d) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${it.name} โดย AI` })
+          try { saved.programIds.push(await createDoc('sales_programs', { ...doc, source: 'ai-doc', aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null })) } catch {}
+        }
+        if (saved.programIds.length) saved.lines.push(`🎁 เข้าศูนย์แคมเปญ ${saved.programIds.length} รายการ <a data-go="/crm/programs?month=${esc((r.programs[0]?.dateFrom || today).slice(0, 7))}">เปิดดู</a>`)
+      }
+      if (plan.knowledge) {
+        const content = knowledgeContent(r, { fileName: it.name, today })
+        try {
+          saved.kbId = await createDoc('kb_articles', { title: `${DOC_CATEGORIES[r.category].icon} ${r.title}`, cat: 'ai-doc', author: me ? `${me} (AI อ่านเอกสาร)` : 'AI อ่านเอกสาร', views: 0, helpful: 0, updated: new Date().toISOString(), content, excerpt: (r.summary || content).slice(0, 120), aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null })
+          saved.lines.push('🧠 LAMI จำไว้แล้ว — ถามได้เลย <a data-go="/ai/ask">ถาม LAMI</a>')
+        } catch {}
+      }
+      if (plan.customer && it.custId) {
+        const c = (customers || []).find(x => x.id === it.custId)
+        if (c) {
+          const name = customerFullName(c)
+          saved.customerId = c.id; saved.customerName = name
+          try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch {}
+          const patch = {}
+          const occ = occupationFromText(r.customer?.occupation || '')
+          if (!c.occupation && occ) patch.occupation = occ
+          if (!c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
+          if (Object.keys(patch).length) { try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch } catch {} }
+          const said = finDocSaid(r.customer)
+          if (said) {
+            if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
+            const before = {}
+            try {
+              const res = await finDocsGotApply({ got: { q: name, said }, c, apps: finApps, save: async (id, data) => { const a = finApps.find(x => x.id === id); before.id = id; before.documents = a?.documents || []; await updateDocData('finance_applications', id, data); if (a) Object.assign(a, data) } })
+              if (res.saved?.documents) { saved.finApp = before; saved.lines.push(`🏦 ${esc(res.text.split('\n')[0].replace(/^✅\s*/, ''))}`) }
+            } catch {}
+          }
+          saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
+        }
+      }
+      if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
+      it.saved = saved
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId } }).catch(() => {})
+      if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
+    } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
+  }
+
+  async function undoItem(it) {
+    const s = it.saved
+    if (!s) return
+    const ok = await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: 'เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่เพิ่งบันทึกจากไฟล์นี้ออก?', confirmText: 'ยกเลิกการบันทึก', danger: true })
+    if (!ok) return
+    for (const id of s.programIds) await softDelete('sales_programs', id).catch(() => {})
+    if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
+    if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
+    if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
+    if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
+    if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {} }).catch(() => {})
+    it.saved = null
+    showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
+    renderItem(it); loadHistory()
+  }
+
+  // ── แสดงผล ──
+  function renderList() {
+    const list = $('#dr-list')
+    if (!list) return
+    list.innerHTML = items.map(it => `<div class="dr-card" id="dr-it-${it.id}"></div>`).join('')
+    items.forEach(renderItem)
+  }
+
+  function renderItem(it) {
+    const el = $(`#dr-it-${it.id}`)
+    if (!el) return
+    const state = { wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    let body = ''
+    if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+    if (it.status === 'done') {
+      const r = it.res, cat = DOC_CATEGORIES[r.category]
+      const kp = r.keyPoints.length ? `<ul class="dr-kp">${r.keyPoints.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''
+      const meta = [r.brand || r.models ? `🚗 ${esc([r.brand, r.models].filter(Boolean).join(' '))}` : '', r.validFrom || r.validTo ? `📅 ${esc(formatDate(r.validFrom))} – ${esc(formatDate(r.validTo))}` : ''].filter(Boolean).join(' · ')
+      body = `<div class="dr-badge">${cat.icon} ${esc(cat.label)}</div>
+        <div class="dr-title">${esc(r.title)}</div>
+        ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
+        <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>` : saveBox(it)}
+        <div class="dr-acts">
+          ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
+          <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
+          ${it.saved ? '' : '<button class="btn btn-ghost btn-sm" data-act="retry">🔄 อ่านใหม่</button>'}
+          <button class="btn btn-ghost btn-sm" data-act="remove">✕</button>
+        </div>`
+    }
+    el.innerHTML = `<div class="dr-head"><div class="dr-name">${esc(it.name)}<small>${esc(KIND_LABEL[it.kind] || 'ไฟล์')}</small></div><div class="dr-state">${state}</div></div>${body}`
+    el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(it, b.dataset.act)))
+    el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
+    el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
+    el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
+  }
+
+  function saveBox(it) {
+    const r = it.res, plan = it.plan
+    const opts = []
+    if (r.programs.length) {
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="programs" ${plan.programs ? 'checked' : ''}><span>🎁 เพิ่มเข้าศูนย์แคมเปญ ${r.programs.length} รายการ (เซลส์เห็นในใบเสนอราคา/LAMI/LINE)</span></label>
+        <div class="dr-progs">${r.programs.map((p, i) => { const w = validateProgram({ ...p, title: p.title || r.title, dateFrom: p.dateFrom || r.validFrom || today, financeCo: p.financeCo || 'x' }); return `<label><input type="checkbox" data-pi="${i}" ${it.pick.has(i) ? 'checked' : ''}><span>${PROGRAM_TYPES[p.type]?.icon || ''} ${esc(programLine({ ...p, title: p.title || r.title }))}${w ? ` <em class="dr-warn">(${esc(w)} — บันทึกเป็นร่าง)</em>` : ''}</span></label>` }).join('')}</div>`)
+    } else if (r.category === 'campaign' || r.category === 'finance_rate') {
+      opts.push('<div class="dr-warn">AI ไม่พบรายการแคมเปญที่แยกบันทึกได้ — เก็บเป็นความรู้ให้ LAMI แทน</div>')
+    }
+    if (r.category !== 'customer_doc' && r.category !== 'receipt') {
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="knowledge" ${plan.knowledge ? 'checked' : ''}><span>🧠 ให้ LAMI จำไว้ (คลังความรู้) — ถาม LAMI เรื่องนี้ได้ทีหลัง</span></label>`)
+    }
+    if (r.category === 'customer_doc') {
+      const c = r.customer || {}
+      const cands = it.cust?.candidates || []
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
+        <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
+        ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก' : 'ไม่พบลูกค้าชื่อนี้ในระบบ — เพิ่มลูกค้าก่อน แล้วอ่านใหม่'}</div>`}`)
+    }
+    return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
+  }
+
+  function act(it, a) {
+    if (a === 'save') saveItem(it)
+    else if (a === 'undo') undoItem(it)
+    else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
+    else if (a === 'retry') { Object.assign(it, { status: 'wait', res: null, err: '', saved: null }); renderItem(it); pump() }
+    else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
+  }
+
+  // ── ประวัติ ──
+  async function loadHistory() {
+    try { history = (await listDocs(COL, companyScopeFilters(), 'createdAt', 'desc', 100)).filter(d => !d.deleted) } catch { history = [] }
+    if (alive()) renderHistory()
+  }
+  function renderHistory() {
+    const cats = ['all', ...Object.keys(DOC_CATEGORIES).filter(k => history.some(h => h.category === k))]
+    $('#dr-chips').innerHTML = cats.length > 2 ? cats.map(k => `<button class="btn btn-sm ${k === histCat ? 'btn-primary' : 'btn-secondary'}" data-cat="${k}">${k === 'all' ? 'ทั้งหมด' : `${DOC_CATEGORIES[k].icon} ${esc(DOC_CATEGORIES[k].label)}`}</button>`).join('') : ''
+    $('#dr-chips').querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { histCat = b.dataset.cat; renderHistory() }))
+    const rows = history.filter(h => histCat === 'all' || h.category === histCat)
+    const box = $('#dr-hist')
+    if (!rows.length) { box.innerHTML = '<div class="empty-desc">ยังไม่มี — โยนไฟล์แรกเข้ามาด้านบนได้เลย</div>'; return }
+    box.innerHTML = rows.map(h => {
+      const cat = DOC_CATEGORIES[h.category] || DOC_CATEGORIES.other
+      const to = h.savedTo || {}
+      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : 'ยังไม่ได้บันทึก')
+      const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
+      return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
+        <small>${esc(formatDateTime(h.createdAt))} · ${esc(h.byName || '')} · ${esc(h.fileName || '')}</small><small>${esc(where)}</small>
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}</div></div></div>`
+    }).join('')
+    box.querySelectorAll('.dr-row').forEach(r => {
+      const tog = () => r.classList.toggle('open')
+      r.addEventListener('click', e => { if (e.target.closest('[data-go]')) return; tog() })
+      r.addEventListener('keydown', e => { if (e.key === 'Enter') tog() })
+    })
+    box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+  }
+
+  loadHistory()
+}

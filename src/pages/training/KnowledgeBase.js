@@ -19,6 +19,8 @@ const KB_CATS = {
   service: { label: 'งานช่าง', color: 'warning', icon: '🔧' },
   system:  { label: 'ใช้งานระบบ', color: 'secondary', icon: '💻' },
   policy:  { label: 'นโยบาย/HR', color: 'danger', icon: '📜' },
+  // (v1.0.2505) บทความที่หน้า 📥 โยนเอกสารให้ AI สร้างให้ (LAMI ใช้ตอบ)
+  'ai-doc': { label: 'AI อ่านจากเอกสาร', color: 'primary', icon: '📥' },
 }
 
 export default async function KnowledgeBasePage(container) {
