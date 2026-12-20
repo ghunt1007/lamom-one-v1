@@ -3605,6 +3605,9 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.deliver.length) {
         p.deliver.sort((a, b) => a.inDays - b.inDays || String(a.time || '').localeCompare(String(b.time || '')))
         out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}${d.miss?.length ? ` · ⛔ ยังขาด ${d.miss.join(', ')}` : ''}`)))
+        // (v1.0.2595) นัดพรุ่งนี้ → บอกคำสั่งส่งข้อความยืนยันนัด + สิ่งที่ต้องเตรียมให้ลูกค้า
+        const tmr = p.deliver.find(d => d.inDays === 1)
+        if (tmr) out.push(`    💬 ยืนยันนัดกับลูกค้า พิมพ์: ข้อความนัดรับรถ ${String(tmr.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || 'ชื่อลูกค้า'}`)
       }
       if (p.unsched.length) {
         out.push(`  📆 รถพร้อมส่งแต่ยังไม่นัดวันส่งมอบ: ${p.unsched.length} คัน`, ...list(p.unsched.map(d => `${d.name}${d.model ? ` (${d.model})` : ''}${d.missed ? ' · เลยวันนัดแล้ว' : ''}`)))

@@ -664,6 +664,7 @@ describe('upcoming deliveries in the 09:00 reminder and 18:00 report', () => {
     expect(sec.text.split('\n')[1]).toContain('นัดส่งมอบวันนี้/พรุ่งนี้: 2 คัน')
     expect(sec.text).toContain('วันนี้ 14:00 · ก (Seal)')
     expect(sec.text).toContain('พรุ่งนี้ · ข')
+    expect(sec.text).toContain('💬 ยืนยันนัดกับลูกค้า พิมพ์: ข้อความนัดรับรถ ข') // v1.0.2595
     expect(sec.text).not.toContain('· ค')
     expect(sec.text).not.toContain('· ง')
   })
