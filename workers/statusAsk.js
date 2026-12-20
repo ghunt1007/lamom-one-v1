@@ -8,6 +8,7 @@ import { isCancelled } from '../src/utils/bookingStatus.js'
 // ยังไม่ได้รับรถ = ไม่ถอน และยังไม่ "ส่งมอบแล้ว" (ตัดตัวเลขรอส่งมอบ นับเป็นยอดขายแต่ลูกค้ายังรอรับรถ — ต้องตอบได้)
 const isOpenBooking = b => !isCancelled(b) && b?.status !== 'ส่งมอบแล้ว'
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
+import { bookingTrackUrl } from '../src/utils/bookingShare.js'
 import { greetFirst } from './greetName.js'
 
 export const STATUS_ASK_RE = /(?:รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:มา|ถึง|เข้า)(?:ถึง)?(?:โชว์รูม)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|ได้รถ(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|สถานะ(?:รถ|การจอง|ใบจอง)|เช็ค?สถานะ|รับรถ(?:ได้)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:มา|ถึง|เข้า)(?:โชว์รูม)?(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี)|ได้รถ(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี))/
@@ -79,13 +80,15 @@ export function statusAskReply({ mine = [], all = [], vehicles = [], orders = []
   const eta = open.some(needsBooking) ? etaForBookings({ bookings: all.length ? all : open, vehicles, orders, today }) : new Map()
   const parts = open.slice(0, 2).map(b => {
     const base = customerStatusMessage(b, b.status) || `${greetFirst(b.custName) ? `สวัสดีครับคุณ${greetFirst(b.custName)}` : 'สวัสดีครับ'} ใบจอง${[b.brand, b.model].filter(Boolean).join(' ') || 'รถ'}ของคุณอยู่ในสถานะ "${b.status || 'กำลังดำเนินการ'}" ครับ`
-    if (!needsBooking(b)) return base
+    // (v1.0.2558) มีลิงก์ติดตามรถแล้ว → แนบให้ ลูกค้าเปิดดูขั้นต่อไปเองได้
+    const track = b.shareToken ? `\n📦 ดูความคืบหน้ารถได้ตลอด: ${bookingTrackUrl(b.shareToken)}` : ''
+    if (!needsBooking(b)) return base + track
     const e = eta.get(b.id)
     const when = e?.date && e.date >= today ? dmy(e.date) : ''
     const line = e?.kind === 'ready' ? '🚗 ตอนนี้มีรถรุ่น/สีที่จองพร้อมแล้ว เซลส์จะติดต่อนัดวันรับรถเร็วๆ นี้ครับ'
       : (e?.kind === 'transit' || e?.kind === 'order') && when ? `🚚 รถคาดว่าจะถึงโชว์รูมประมาณ ${when} (เป็นวันประมาณการ อาจเลื่อนได้เล็กน้อย)`
         : '🚚 ทีมงานกำลังจัดสรรรถรุ่น/สีที่จองให้ เมื่อทราบวันรถเข้า เซลส์จะรีบแจ้งทันทีครับ'
-    return `${base}\n${line}`
+    return `${base}\n${line}${track}`
   })
   return [...parts, 'สอบถามเพิ่มเติมพิมพ์มาได้เลย ทีมงานจะตอบกลับครับ 🙏'].join('\n\n').slice(0, 4800)
 }
@@ -104,7 +107,7 @@ export async function handleStatusAsk(deps) {
   if (isDueAsk(deps.text) && !isStatusAsk(deps.text)) return handleDueAsk(deps, q)
   if (isJobAsk(deps.text) && !isStatusAsk(deps.text)) return handleJobAsk(deps, q)
   if (!isStatusAsk(deps.text)) return false
-  const BK = ['status', 'custName', 'salesName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'customerId', 'lineUserId', 'deleted']
+  const BK = ['status', 'custName', 'salesName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'customerId', 'lineUserId', 'deleted', 'shareToken']
   const [byLine, custs] = await Promise.all([
     q('bookings', BK, ['lineUserId', deps.userId]),
     q('customers', ['bookingId', 'lineUserId', 'deleted'], ['lineUserId', deps.userId]),

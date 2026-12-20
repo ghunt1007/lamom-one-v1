@@ -89,3 +89,11 @@ describe('track page lists finance docs still needed (v1.0.2554)', () => {
     expect(r.body.b.docs).toEqual(m)
   })
 })
+
+import { statusAskReply } from './statusAsk.js'
+describe('LINE OA "รถถึงไหนแล้ว" answer carries the track link (v1.0.2558)', () => {
+  it('only when the booking already has one', () => {
+    expect(statusAskReply({ mine: [{ ...B, status: 'ตัดตัวเลขรอส่งมอบ' }], today: '2026-12-21' })).toContain('track.html?t=' + T)
+    expect(statusAskReply({ mine: [{ ...B, status: 'ตัดตัวเลขรอส่งมอบ', shareToken: '' }], today: '2026-12-21' })).not.toContain('track.html')
+  })
+})
