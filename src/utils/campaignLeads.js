@@ -2,10 +2,14 @@
 // ให้เซลส์มีเหตุผลโทรหาลูกค้า: โปรจะหมดใน 7 วัน หรือโปรใหม่เพิ่งเริ่ม (3 วันแรก) · ฟังก์ชันล้วน เทสได้
 import { programsForCar, carSummary, CUSTOMER_TYPES, daysLeft } from './salesPrograms.js'
 import { toDateStr } from './format.js'
+import { classifyLostReason } from './lostReason.js'
 import { greetFirst } from '../../workers/greetName.js'
 
 export const ENDING_DAYS = 7
 export const NEW_DAYS = 3
+// (v1.0.2473) ลูกค้าที่เสียดีลเพราะราคา/ยังไม่พร้อม/ไฟแนนซ์ ใน 180 วัน + มีแคมเปญใหม่ที่เริ่มหลังวันเสียดีล → โอกาสกลับมา
+export const LOST_REVIVE = { price: 'เคยติดเรื่องราคา', timing: 'เคยบอกขอรอก่อน', finance: 'เคยติดไฟแนนซ์' }
+const LOST_MAX_DAYS = 180
 const dayNum = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5
 const nameOf = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || 'ลูกค้า'
 
@@ -30,13 +34,28 @@ export function campaignLeads(programs, customers, { today, mine = () => true, b
   const out = []
   const memo = new Map() // รุ่นเดียวกัน = โปรชุดเดียวกัน ไม่ต้องหาใหม่ทุกลูกค้า
   ;(customers || []).forEach(c => {
-    if (!c || c.deleted || c.isLost || c.bookingId || !['lead', 'pp'].includes(c.stage) || !c.interestedModel) return
+    if (!c || c.deleted || c.bookingId || !c.interestedModel) return
+    let lostWhy = '', lostOn = ''
+    if (c.isLost) {
+      lostWhy = LOST_REVIVE[classifyLostReason(c.lostReason)] || ''
+      lostOn = toDateStr(c.lostAt)
+      if (!lostWhy || !/^\d{4}-\d{2}-\d{2}$/.test(lostOn) || dayNum(today) - dayNum(lostOn) > LOST_MAX_DAYS) return
+    } else if (!['lead', 'pp'].includes(c.stage)) return
     if (!mine(c.assignedTo, c)) return
     if (toDateStr(c.lastContactAt) === today) return // วันนี้คุยไปแล้ว ไม่ต้องขึ้นซ้ำ
     const key = String(c.interestedModel)
     if (!memo.has(key)) memo.set(key, customerPrograms(programs, c.interestedModel, { brand: brandOf(c.interestedModel), today }))
     const list = memo.get(key)
     if (!list.length) return
+    if (c.isLost) {
+      const newer = list.filter(p => p.dateFrom && p.dateFrom > lostOn).map(p => p.dateFrom).sort()
+      if (!newer.length || (toDateStr(c.lastContactAt) || '') >= newer[0]) return // ยังไม่มีโปรใหม่หลังเสียดีล หรือทักไปแล้ว
+      const lines = promoLines(list)
+      if (!lines.length) return
+      const lf = list.map(p => daysLeft(p, today)).filter(n => n !== null && n >= 0)
+      out.push({ c, name: nameOf(c), model: c.interestedModel, list, lines, reason: 'lost', lostWhy, left: lf.length ? Math.min(...lf) : null })
+      return
+    }
     const lefts = list.map(p => daysLeft(p, today)).filter(n => n !== null && n >= 0)
     const left = lefts.length ? Math.min(...lefts) : null
     const fresh = list.some(p => p.dateFrom && dayNum(today) - dayNum(p.dateFrom) < NEW_DAYS)
@@ -46,7 +65,7 @@ export function campaignLeads(programs, customers, { today, mine = () => true, b
     if (!lines.length) return
     out.push({ c, name: nameOf(c), model: c.interestedModel, list, lines, reason, left })
   })
-  return out.sort((a, b) => (a.reason === 'ending' ? a.left : 99) - (b.reason === 'ending' ? b.left : 99) || a.name.localeCompare(b.name, 'th'))
+  return out.sort((a, b) => (a.reason === 'ending' ? a.left : a.reason === 'lost' ? 50 : 99) - (b.reason === 'ending' ? b.left : b.reason === 'lost' ? 50 : 99) || a.name.localeCompare(b.name, 'th'))
 }
 
 // ข้อความทักลูกค้า (แก้ได้ก่อนส่ง) — ไม่มีข้อมูลภายใน

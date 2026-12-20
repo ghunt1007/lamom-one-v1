@@ -33,3 +33,20 @@ describe('campaignLeads', () => {
     expect(promoLines([])).toEqual([])
   })
 })
+
+// (v1.0.2473) เสียดีลเพราะราคา + โปรใหม่
+import { campaignLeads as _cl } from './campaignLeads.js'
+describe('lost-on-price customers revive with a newer campaign', () => {
+  const prog = { id: 'p1', type: 'showroom', title: 'ลดปีใหม่', amount: 30000, brand: 'DEEPAL', models: ['S07'], dateFrom: '2027-01-02', dateTo: '2027-01-31' }
+  const base = { id: 'c1', firstName: 'วิภา', interestedModel: 'S07', isLost: true, lostReason: 'ราคาสูงไป', lostAt: '2026-12-10', stage: 'lead' }
+  it('includes lost-on-price customer when a campaign started after losing', () => {
+    const r = _cl([prog], [base], { today: '2027-01-05' })
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ reason: 'lost', lostWhy: 'เคยติดเรื่องราคา' })
+  })
+  it('skips other reasons, old campaigns, or already contacted', () => {
+    expect(_cl([prog], [{ ...base, lostReason: 'ซื้อคู่แข่ง' }], { today: '2027-01-05' })).toHaveLength(0)
+    expect(_cl([{ ...prog, dateFrom: '2026-12-01' }], [base], { today: '2027-01-05' })).toHaveLength(0)
+    expect(_cl([prog], [{ ...base, lastContactAt: '2027-01-03' }], { today: '2027-01-05' })).toHaveLength(0)
+  })
+})

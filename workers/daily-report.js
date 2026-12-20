@@ -3225,7 +3225,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // 🎁 Lead ที่สนใจรุ่นซึ่งโปรจะหมดใน 7 วัน/โปรเพิ่งเริ่ม → โทรบอกโปร (เกณฑ์เดียวกับหน้า "งานของฉันวันนี้")
   try {
     const progs = (data.programs || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
-    if (progs.length) campaignLeads(progs, alive(data.customers), { today }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null }))
+    if (progs.length) campaignLeads(progs, alive(data.customers), { today }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null, lost: r.reason === 'lost' ? r.lostWhy : '' }))
   } catch (e) { console.error('promo leads', e) }
   // นัดติดตาม Lead อัตโนมัติ (autoLead) ของลูกค้าที่จองไปแล้ว/เสียดีลแล้ว ไม่ต้องเตือนต่อ
   const custById = new Map((data.customers || []).map(c => [c.id, c]))
@@ -3410,7 +3410,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.promo.length) {
         p.promo.sort((a, b) => (a.left ?? 99) - (b.left ?? 99))
-        out.push(`  🎁 บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่): ${p.promo.length} ราย`, ...list(p.promo.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ${x.left === null ? 'โปรใหม่' : x.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${x.left} วัน`}`)))
+        out.push(`  🎁 บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่): ${p.promo.length} ราย`, ...list(p.promo.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ${x.lost ? `🔁 ${x.lost} — มีโปรใหม่ ลองทักอีกครั้ง` : x.left === null ? 'โปรใหม่' : x.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${x.left} วัน`}`)))
       }
       if (p.fu.length) out.push(`  📞 Follow-up วันนี้/เลยกำหนด: ${p.fu.length} ราย`, ...list(p.fu.map(f => `${f.time ? f.time + ' ' : ''}${f.name}${f.late ? ' ⚠️ เลยกำหนด' : ''}${f.note ? ` — ${f.note}` : ''}`)))
       if (p.income.length) out.push(`  💰 ส่งมอบแล้วยังไม่กรอกรายได้: ${p.income.length} คัน`, ...list(p.income.map(i => `${i.name}${i.model ? ` (${i.model})` : ''}`)))
