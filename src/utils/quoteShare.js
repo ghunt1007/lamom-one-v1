@@ -165,3 +165,23 @@ export function quoteLinkWeekLine(quotes = [], nowMs = Date.now(), days = 7) {
   const booked = sent.filter(q => q.bookingId || q.status === 'accepted').length
   return `🔗 ลิงก์ใบเสนอ 7 วัน: ส่ง ${sent.length} ใบ · ลูกค้าเปิดดู ${opened} (${Math.round(opened / sent.length * 100)}%)${said ? ` · กด ${said}` : ''}${booked ? ` · ตกลง/จองแล้ว ${booked}` : ''}`
 }
+
+// (v1.0.2560) ข้อความทักลูกค้าที่เปิดดู/กดตอบใบเสนอ — เซลส์กดคัดลอกแล้ววางใน LINE ลูกค้า (ไม่ส่งเอง)
+const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+export function viewedFollowText(q = {}, today = '') {
+  const first = greetFirst(q.customerName)
+  const hi = first ? `คุณ${first}ค่ะ/ครับ` : 'สวัสดีค่ะ/ครับ'
+  const car = clean(q.vehicleLabel, 60) || 'รถ'
+  const act = q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? q.shareReply.act : ''
+  const until = String(q.promoUntil || '').slice(0, 10)
+  const promo = until && (!today || until >= today) ? `โปรในใบเสนอนี้ถึง ${dmy(until)} นะคะ/ครับ` : ''
+  const when = q.shareReply?.date ? `${dmy(q.shareReply.date)}${q.shareReply.time ? ` ${q.shareReply.time} น.` : ''}` : ''
+  const body = {
+    book: `ขอบคุณที่สนใจจอง ${car} นะคะ/ครับ สะดวกให้โทรคุยรายละเอียดการจองช่วงไหนดีคะ/ครับ`,
+    visit: `รับนัดดูรถ/ทดลองขับ ${car}${when ? ` วันที่ ${when}` : ''} แล้วนะคะ/ครับ จะเตรียมรถไว้รอเลย ถ้าเปลี่ยนเวลาทักมาได้ค่ะ/ครับ`,
+    call: `ได้รับเรื่องให้โทรกลับเรื่อง ${car} แล้วค่ะ/ครับ สะดวกรับสายช่วงไหนดีคะ/ครับ`,
+    think: `ไม่เป็นไรเลยค่ะ/ครับ ถ้าติดตรงไหน ราคา ค่างวด หรืออยากลองขับก่อน ทักมาได้ตลอดนะคะ/ครับ`,
+    plan: `ได้รับดาวน์/งวดที่อยากได้แล้วค่ะ/ครับ เดี๋ยวทำใบเสนอ ${car} ใหม่ตามนี้ส่งให้นะคะ/ครับ`,
+  }[act] || `เห็นใบเสนอราคา ${car} แล้วใช่ไหมคะ/ครับ อยากให้ปรับตรงไหน ดาวน์ ค่างวด หรือของแถม บอกได้เลยค่ะ/ครับ`
+  return [hi, body, act === 'plan' || act === 'visit' ? '' : promo].filter(Boolean).join('\n')
+}
