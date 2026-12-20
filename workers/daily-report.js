@@ -56,6 +56,7 @@ import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
+import { shopRating } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
@@ -328,6 +329,7 @@ function leadDeps(env) {
 }
 // (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
 let journeyCache = { at: 0, rows: [] }
+let shopRatingCache = { at: 0, v: null }
 function quoteShareDeps(env) {
   const tok = () => getFirestoreAccessToken(env)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -408,6 +410,14 @@ function quoteShareDeps(env) {
       fields.createdAt = { timestampValue: now }; fields.updatedAt = { timestampValue: now }
       const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
       return !!res?.ok
+    },
+    // (v1.0.2602) คะแนนรวมร้าน (จำ 6 ชม.)
+    shopRating: async () => {
+      if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
+      const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
+      if (!rows) return null
+      shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
+      return shopRatingCache.v
     },
     // (v1.0.2588) คะแนนจากหน้าติดตามรถ → csat
     addCsat: async (f, iso) => {

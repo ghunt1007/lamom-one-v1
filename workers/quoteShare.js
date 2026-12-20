@@ -30,6 +30,8 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   if (quoteShareClosed(q)) return { status: 410, body: { ok: false, error: 'ใบเสนอราคานี้ยกเลิกแล้ว — สอบถามราคาล่าสุดกับพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   const closed = deps.closedDays ? await deps.closedDays().catch(() => []) : []
   const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act, ...(q.shareReply.date ? { replyWhen: `${q.shareReply.date} ${q.shareReply.time || ''}`.trim() } : {}) } : {}), ...(closed?.length ? { closed } : {}) }
+  // (v1.0.2602) คะแนนรวมจากลูกค้าที่รับรถแล้ว (≥5 คน) → ความน่าเชื่อถือในหน้าใบเสนอ
+  if (deps.shopRating) { try { const sr = await deps.shopRating(); if (sr && sr.n >= 5 && sr.avg >= 1 && sr.avg <= 5) body.rating = { avg: sr.avg, n: sr.n } } catch { /* ไม่มีก็ได้ */ } }
   // (v1.0.2562) ใบเสนอรุ่นอื่นของลูกค้าคนเดียวกัน → ตารางเทียบ
   if (deps.customerQuotes) { try { const cmp = compareQuotes(q, await deps.customerQuotes(q), deps.today || ''); if (cmp.length) body.compare = cmp } catch { /* ไม่มีตารางเทียบก็ได้ */ } }
   // พนักงานกด "ดูตัวอย่าง" จากในแอป (?p=1) → ไม่นับ ไม่แจ้ง

@@ -77,6 +77,7 @@
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
   /* (v1.0.2584) พิมพ์/บันทึก PDF: เอาเฉพาะใบเสนอ ไม่เอาปุ่ม */
   @media print { body { background:#fff; color:#000; } main { border:0; margin:0; max-width:none; } .acts, .visit, #calc, #msg, .cal, a.line, .line-note, a.call, .fine { display:none !important; } }
+  .rating { margin:0 0 6px; color:var(--muted); font-size:0.85rem; font-weight:600; }
 </style>
 </head>
 <body>
@@ -173,6 +174,8 @@
       carName = q.car || ''; shopName = q.shop || ''; shopTel = q.tel || ''
       $('err').hidden = true; $('wrap').hidden = false
       if (q.shop) { $('shop').textContent = q.shop; $('shop').hidden = false }
+      // (v1.0.2602) คะแนนจากลูกค้าที่รับรถแล้ว
+      if (r.rating && r.rating.n >= 5 && r.rating.avg >= 1 && r.rating.avg <= 5) { var rt = document.createElement('p'); rt.id = 'rating'; rt.className = 'rating'; rt.textContent = '⭐ ' + Number(r.rating.avg).toFixed(1) + '/5 จากลูกค้าที่รับรถแล้ว ' + Number(r.rating.n).toLocaleString('th-TH') + ' คน'; $('shop').parentNode.insertBefore(rt, $('shop').nextSibling) }
       document.title = 'ใบเสนอราคา ' + q.car
       $('title').textContent = 'ใบเสนอราคา ' + q.car + (q.color ? ' สี' + q.color : '')
       $('sub').textContent = [q.name ? 'เรียนคุณ' + q.name : '', q.no ? 'เลขที่ ' + q.no : '', q.date ? 'วันที่ ' + d(q.date) : '', q.sales ? 'พนักงานขาย ' + q.sales : ''].filter(Boolean).join(' · ')
