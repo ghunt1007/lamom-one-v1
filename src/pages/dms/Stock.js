@@ -826,6 +826,8 @@ export default async function StockPage(container) {
     document.querySelectorAll('.sf-card').forEach(c => c.classList.toggle('sf-on', c.dataset.sf === statusFilter))
     applyFilter()
   }))
+  // (v1.0.2458) เปิดมาพร้อมตัวกรอง (/dms/stock?f=oldyear|aged|available…) จาก LAMI
+  { const f0 = new URLSearchParams(location.search).get('f'); if (f0 && document.querySelector(`.sf-card[data-sf="${CSS.escape(f0)}"]`)) { statusFilter = f0; document.querySelectorAll('.sf-card').forEach(c => c.classList.toggle('sf-on', c.dataset.sf === statusFilter)); applyFilter() } }
 
   return function cleanupStock() { unsubStock(); offCompanyFilter() }
 }
