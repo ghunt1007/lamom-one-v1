@@ -38,7 +38,7 @@ import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { quoteFollowItems, tdNeedQuote } from '../../utils/quoteQuestions.js'
+import { quoteFollowItems, tdNeedQuote, hotNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
@@ -54,7 +54,7 @@ import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalPr
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -604,6 +604,10 @@ export default async function MyDayPage(container) {
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
           `<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.customerId || '')}" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-sales="${escHtml(x.staff || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
+        ${(() => { const tqIds = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }).map(x => x.customerId); const hq = hotNeedQuote((data.customers || []).filter(c => mine(c.assignedTo, c)), quotes, today, { bookings: data.bookings, skip: tqIds }); return hq.length ? section('🔥', 'ลูกค้า Hot ยังไม่มีใบเสนอราคา', 'ลูกค้าพร้อมซื้อแต่ยังไม่เห็นตัวเลข — ส่งใบเสนอให้ก่อนคู่แข่ง', hq, x => line(
+          `${escHtml(String(x.c.firstName || x.c.name || '').trim() || 'ลูกค้า')} 🔥`,
+          `${escHtml(x.c.interestedModel || 'ยังไม่ระบุรุ่น')}${x.since ? ' · ล่าสุด ' + formatDate(x.since) : ''}${ownerTag(x.c.assignedTo)}`,
+          `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c.id)}" data-name="${escHtml(String(x.c.firstName || x.c.name || ''))}" data-model="${escHtml(x.c.interestedModel || '')}" data-sales="${escHtml(x.c.assignedTo || '')}">📄 ออกใบเสนอ</button>`), 'danger') : '' })()}
         ${promoRows.length ? section('🎁', 'บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่)', 'กด 💬 ได้ข้อความพร้อมส่ง', promoRows, r => line(
           `${escHtml(r.name)} <span class="badge badge-${r.reason === 'ending' ? 'danger' : r.reason === 'lost' ? 'warning' : 'success'}" style="font-size:0.62rem">${r.reason === 'ending' ? (r.left === 0 ? 'หมดวันนี้' : `หมดใน ${r.left} วัน`) : r.reason === 'lost' ? `🔁 ${r.lostWhy} — มีโปรใหม่` : 'โปรใหม่'}</span>`,
           `${escHtml(r.model)} · ${escHtml(r.lines.join(' · '))}${ownerTag(r.c.assignedTo)}`,
