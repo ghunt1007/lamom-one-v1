@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -1601,6 +1602,8 @@ export function csatAnswer(rows, { today, prev = false, low = false }) {
   } else lines.push(`⭐ ${word}ยังไม่มีผลสำรวจ — แสดงคะแนนต่ำใน 90 วันล่าสุด`)
   if (lows.length) lines.push(`⚠️ ให้คะแนนต่ำ ${lows.length} คน`, ...lows.slice(0, MAX).map(r => `• ${r.customer || r.customerName || 'ลูกค้า'}${r.model ? ' · ' + r.model : ''} · ${Number(r.csat) > 0 ? '⭐' + r.csat + '/5' : ''}${typeof r.nps === 'number' ? ' NPS ' + r.nps : ''}${r.comment ? ` · "${String(r.comment).replace(/\s+/g, ' ').slice(0, 60)}"` : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), '💡 โทรขอโทษและถามว่าแก้อะไรได้ภายใน 24 ชม. — เปลี่ยนคนไม่พอใจเป็นคนบอกต่อได้')
   else if (list.length) lines.push('✅ ไม่มีลูกค้าให้คะแนนต่ำ')
+  // (v1.0.2600) ตามพนักงานขาย (ผลที่มีชื่อเซลส์ เช่น จากหน้าติดตามรถ) — ช่วงเดือนที่ถาม
+  { const bs = csatBySeller(list); if (bs.length >= 1) lines.push(`👤 ตามเซลส์: ${bs.slice(0, 6).map(x => `${String(x.name).split(/\s+/)[0]} ${x.avg.toFixed(1)} (${x.n})`).join(' · ')}`) }
   return { n: list.length, text: lines.filter(Boolean).join('\n') }
 }
 

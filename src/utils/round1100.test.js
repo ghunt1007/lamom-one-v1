@@ -39,3 +39,11 @@ describe('v1.0.1100 short help', () => {
     expect(isFullHelp('LAMI ทำอะไรได้บ้าง')).toBe(false)
   })
 })
+
+import { csatAnswer as __csat2600 } from './opsQuestions.js'
+describe('csat answer per seller (v1.0.2600)', () => {
+  it('adds seller line', () => {
+    const t = __csat2600([{ date: '2026-12-20', csat: 5, salesName: 'วิภา ใจดี' }, { date: '2026-12-19', csat: 3, salesName: 'กมล' }], { today: '2026-12-21' }).text
+    expect(t).toContain('👤 ตามเซลส์: วิภา 5.0 (1) · กมล 3.0 (1)')
+  })
+})
