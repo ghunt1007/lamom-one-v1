@@ -118,6 +118,8 @@ export function quoteBriefText(st, spec = { focus: 'all' }) {
   if (!st.total) return '📄 ยังไม่มีใบเสนอราคาเลย — ถาม LAMI ราคารุ่นที่ลูกค้าสนใจ แล้วกด "📄 ทำใบเสนอราคารุ่นนี้" ได้ทันที'
   sec('book', '✅ ลูกค้ายอมรับแล้ว แต่ยังไม่ทำใบจอง', st.toBook, q => `${who(q)} — กด "📝 จองเลย" ไม่ต้องกรอกซ้ำ`, '✅ ใบที่ลูกค้ายอมรับ ทำใบจองครบแล้ว')
   sec('expiring', '⏳ ใกล้หมดอายุใน 7 วัน', st.expiring, q => `${who(q)} — ${q._left === 0 ? 'หมดวันนี้' : `เหลือ ${q._left} วัน`} (ถึง ${dmy(q.validUntil)})`, '⏳ ไม่มีใบเสนอราคาที่ใกล้หมดอายุใน 7 วัน')
+  // (v1.0.2471) แคมเปญในใบจะหมดใน 7 วัน — ใช้เป็นเหตุผลให้ลูกค้าตัดสินใจ
+  if (f === 'all' && st._today) sec('promo', '🎯 แคมเปญในใบจะหมดใน 7 วัน', [...st.unsent, ...st.waiting].map(q => ({ ...q, _pl: quotePromoLeft(q, st._today) })).filter(q => q._pl != null && q._pl >= 0 && q._pl <= 7).sort((a, b) => a._pl - b._pl), q => `${who(q)} — ${q._pl === 0 ? 'หมดวันนี้' : `อีก ${q._pl} วัน`} (ถึง ${dmy(String(q.promoUntil).slice(0, 10))}) ชวนจองก่อน`, '')
   sec('waiting', '📞 ส่งแล้ว รอคำตอบ', st.waiting, q => `${who(q)}${q._days != null && q._days > 0 ? ` — ส่งไป ${q._days} วัน` : ''}`, '📞 ไม่มีใบที่ส่งแล้วรอคำตอบ')
   if (f === 'expired') sec('expired', '⌛ หมดอายุแล้ว (ลูกค้ายังไม่ตอบ)', st.expired.map(q => ({ ...q, _ago: dayDiff(String(q.validUntil || '').slice(0, 10), st._today || '') })), q => `${who(q)}${q._ago > 0 ? ` — หมดไป ${q._ago} วัน` : ''} · พิมพ์ "ใบเสนอ ${q.customerName || 'ชื่อ'} ต่ออายุ" หรือ "ไม่เอา"`, '⌛ ไม่มีใบเสนอราคาที่หมดอายุค้างอยู่')
   sec('unsent', '📝 ทำไว้แต่ยังไม่ได้ส่ง', st.unsent, q => `${who(q)} — กด "📤 ส่ง LINE"`, '📝 ส่งครบทุกใบแล้ว ไม่มีใบค้างส่ง')
