@@ -2,6 +2,7 @@
 // ไม่ต้องล็อกอิน: รหัสสุ่ม 22 ตัวในลิงก์คือกุญแจ · ส่งออกเฉพาะ publicQuote() (ไม่มีเบอร์/นามสกุล/โน้ตภายใน)
 // deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
+import { cleanTestDrive } from './leadIntake.js'
 import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES } from '../src/utils/quoteShare.js'
 
 const hits = new Map() // ต่อ IP กันยิงถี่ (ต่อ isolate)
@@ -23,7 +24,8 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   if (!q || q.shareToken !== t) return { status: 404, body: { ok: false, error: 'ไม่พบใบเสนอราคานี้ หรือลิงก์ถูกเปลี่ยนแล้ว — ขอลิงก์ใหม่จากพนักงานขายได้เลย' } }
   const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
   if (quoteShareClosed(q)) return { status: 410, body: { ok: false, error: 'ใบเสนอราคานี้ยกเลิกแล้ว — สอบถามราคาล่าสุดกับพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
-  const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act } : {}) }
+  const closed = deps.closedDays ? await deps.closedDays().catch(() => []) : []
+  const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act, ...(q.shareReply.date ? { replyWhen: `${q.shareReply.date} ${q.shareReply.time || ''}`.trim() } : {}) } : {}), ...(closed?.length ? { closed } : {}) }
   // พนักงานกด "ดูตัวอย่าง" จากในแอป (?p=1) → ไม่นับ ไม่แจ้ง
   if (url.searchParams.get('p') === '1') return { status: 200, body }
   const iso = new Date(nowMs).toISOString()
@@ -46,12 +48,21 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   if (!rateOk('r:' + ip, nowMs, 10)) return { status: 429, body: { ok: false, error: 'กดถี่เกินไป ลองใหม่อีกสักครู่' } }
   const q = await deps.findByToken(t).catch(() => null)
   if (!q || q.shareToken !== t || quoteShareClosed(q)) return { status: 404, body: { ok: false, error: 'ไม่พบใบเสนอราคานี้' } }
-  // ปุ่มเดิมซ้ำภายใน 1 ชม. → ตอบสำเร็จแต่ไม่แจ้งซ้ำ
+  // (v1.0.2547) ขอนัดดูรถ/ทดลองขับ เลือกวันเวลาได้เลย (กติกาเดียวกับฟอร์มลีด: วันนี้–60 วัน, 08:00–19:00, วันโชว์รูมปิดเลือกไม่ได้)
+  let td = null
+  if (act === 'visit' && (b.date || b.time)) {
+    td = cleanTestDrive({ td: true, tdDate: b.date, tdTime: b.time }, nowMs)
+    if (td?.error) return { status: 400, body: { ok: false, error: td.error } }
+    if (deps.closedDays && (await deps.closedDays().catch(() => [])).includes(td.date)) return { status: 400, body: { ok: false, error: `โชว์รูมปิดวันที่ ${td.label.slice(0, 10)} กรุณาเลือกวันอื่น` } }
+  }
+  // ปุ่มเดิม (วันเวลาเดิม) ซ้ำภายใน 1 ชม. → ตอบสำเร็จแต่ไม่แจ้งซ้ำ
   const last = Date.parse(q.shareReply?.at || '')
-  if (q.shareReply?.act === act && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
+  if (q.shareReply?.act === act && String(q.shareReply?.date || '') === String(td?.date || '') && String(q.shareReply?.time || '') === String(td?.time || '') && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
   const iso = new Date(nowMs).toISOString()
-  const ok = await deps.patch(q.id, { shareReply: { act, at: iso } }).catch(() => false)
+  const ok = await deps.patch(q.id, { shareReply: { act, at: iso, ...(td ? { date: td.date, time: td.time } : {}) } }).catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
-  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act)) } catch { /* ignore */ } }
-  return { status: 200, body: { ok: true, act } }
+  let booked = false
+  if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '')) } catch { /* ignore */ } }
+  return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}) } }
 }

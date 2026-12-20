@@ -53,7 +53,7 @@ import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthM
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
-import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo } from './leadIntake.js'
+import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
 import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
@@ -333,6 +333,15 @@ function quoteShareDeps(env) {
       return !!res?.ok
     },
     shop: async () => shopInfo(env, await tok(), fetch),
+    closedDays: async () => closedDays(env, await tok(), fetch),
+    // (v1.0.2547) ลูกค้าเลือกวันนัดจากหน้าใบเสนอ → ลงนัดทดลองขับ (สถานะ scheduled เหมือนฟอร์มลีด) ให้เซลส์เจ้าของใบ
+    createVisit: async (q, td) => {
+      const token = await tok(), now = new Date().toISOString()
+      const fields = Object.fromEntries(Object.entries({ customerName: String(q.customerName || '').trim(), phone: String(q.phone || ''), model: String(q.vehicleLabel || '').trim(), date: td.date, time: td.time, staff: String(q.salesperson || ''), status: 'scheduled', result: null, notes: 'ลูกค้าขอนัดเองจากลิงก์ใบเสนอราคา — โทรยืนยันวันเวลาและรถก่อน', km: 0, duration: 30, companyId: q.companyId || null, customerId: String(q.customerId || ''), source: 'quote-link', sourceQuotationId: q.id }).map(([k, v]) => [k, toFsValue(v)]))
+      fields.createdAt = { timestampValue: now }; fields.updatedAt = { timestampValue: now }
+      const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+      return !!res?.ok
+    },
     notifySeller: async (sales, text) => {
       if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
       const token = await tok()

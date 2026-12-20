@@ -32,7 +32,16 @@
   .acts button.sec { color:var(--pri); background:transparent; border:2px solid var(--pri); }
   .acts button:disabled { opacity:.6; cursor:default; }
   a.call { color:var(--pri); border:2px solid var(--pri); margin-top:10px; }
-  a.call[hidden], .acts[hidden], #err[hidden], #wrap[hidden] { display:none; }
+  a.call[hidden], .acts[hidden], #err[hidden], #wrap[hidden], .visit[hidden] { display:none; }
+  .visit { margin-top:10px; padding:12px; border:1.5px solid var(--line); border-radius:12px; }
+  .visit .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .visit .row2 > div { min-width:0; }
+  @media (max-width:360px) { .visit .row2 { grid-template-columns:1fr; } }
+  .visit label { display:block; font-weight:600; font-size:0.9rem; margin:0 0 4px; }
+  .visit input, .visit select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .visit .hint { margin:8px 0 0; color:var(--muted); font-size:0.85rem; }
+  .visit .hint.bad { color:var(--bad); }
+  .visit button.link { background:none; border:0; color:var(--pri); text-decoration:underline; font-weight:600; min-height:auto; padding:6px 0 0; }
   .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
   .msg.ok { color:var(--ok); font-weight:600; }
   .msg.bad { color:var(--bad); }
@@ -53,6 +62,15 @@
     <div id="gift" class="gift" hidden></div>
     <div id="valid" class="valid" hidden></div>
     <div id="acts" class="acts" hidden></div>
+    <div id="visit" class="visit" hidden>
+      <div class="row2">
+        <div><label for="vDate">วันที่สะดวก</label><input id="vDate" type="date"></div>
+        <div><label for="vTime">เวลา</label><select id="vTime"><option>09:00</option><option selected>10:00</option><option>11:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option></select></div>
+      </div>
+      <p id="vHint" class="hint">พนักงานขายจะโทรยืนยันวันเวลาและเตรียมรถให้</p>
+      <div class="acts" style="margin-top:10px"><button type="button" class="pri" id="vSend">📅 ส่งวันนัด</button></div>
+      <button type="button" class="link" id="vAny">ยังไม่แน่ใจวัน ให้พนักงานโทรนัด</button>
+    </div>
     <div id="msg" class="msg" role="status"></div>
     <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
     <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
@@ -84,12 +102,13 @@
   var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน' }
   var DONE = { book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ' }
   function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad') }
-  function reply(act, btns) {
+  function reply(act, btns, extra) {
     if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือนใน LINE)', true); return }
     btns.forEach(function (b) { b.disabled = true })
-    fetch(API + '/quote/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: act }) })
+    var body = { t: t, act: act }; if (extra) { body.date = extra.date; body.time = extra.time }
+    fetch(API + '/quote/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {} }) })
-      .then(function (r) { if (r && r.ok) say('✅ ' + DONE[act], true); else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
       .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
       .then(function () { btns.forEach(function (b) { b.disabled = false }) })
   }
@@ -131,10 +150,22 @@
         var btns = []
         ;['book', 'visit', 'call', 'think'].forEach(function (k, i) {
           var bt = document.createElement('button'); bt.type = 'button'; bt.className = i === 0 ? 'pri' : 'sec'; bt.textContent = LABELS[k]; bt.dataset.act = k
-          bt.addEventListener('click', function () { reply(k, btns) })
+          bt.addEventListener('click', function () { if (k === 'visit') { $('visit').hidden = !$('visit').hidden; if (!$('visit').hidden) $('vDate').focus(); return } reply(k, btns) })
           btns.push(bt); acts.appendChild(bt)
         })
         if (r.replied && DONE[r.replied]) say('คุณกด "' + LABELS[r.replied].replace(/^\S+\s/, '') + '" ไว้แล้ว — พนักงานขายได้รับเรื่องแล้วค่ะ/ครับ', true)
+        // (v1.0.2547) ขอนัดดูรถ: เลือกวันเวลาได้เลย (วันนี้–60 วัน · วันโชว์รูมปิดเลือกไม่ได้)
+        var closed = Array.isArray(r.closed) ? r.closed : []
+        function ymd(x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2) }
+        var t0 = new Date(), vd = $('vDate'), next = new Date(t0.getTime() + 864e5)
+        vd.min = ymd(t0); vd.max = ymd(new Date(t0.getTime() + 60 * 864e5))
+        for (var i = 0; i < 60 && closed.indexOf(ymd(next)) >= 0; i++) next = new Date(next.getTime() + 864e5)
+        vd.value = ymd(next)
+        function chk() { var bad = closed.indexOf(vd.value) >= 0; $('vHint').textContent = bad ? 'โชว์รูมปิดวันที่ ' + d(vd.value) + ' เลือกวันอื่นได้เลย' : 'พนักงานขายจะโทรยืนยันวันเวลาและเตรียมรถให้'; $('vHint').className = 'hint' + (bad ? ' bad' : ''); $('vSend').disabled = bad }
+        vd.addEventListener('change', chk); chk()
+        $('vSend').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')]), { date: vd.value, time: $('vTime').value }) })
+        $('vAny').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')])) })
+        if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
       }
       tel($('call'), q.tel)
     })
