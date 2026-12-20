@@ -62,3 +62,19 @@ describe('stockCountLine', () => {
     expect(stockCountLine([], '2027-01-05')).toBe(null)
   })
 })
+
+import { oldYearStockLine } from './yearReview.js'
+describe('v1.0.2456 old model-year stock line (1–15 Jan)', () => {
+  const vs = [{ status: 'available', brand: 'DEEPAL', model: 'S07', year: 2026 }, { status: 'available', brand: 'DEEPAL', model: 'S07', year: 2569 }, { status: 'available', brand: 'AION', model: 'V', year: 2027 }, { status: 'sold', brand: 'X', model: 'Y', year: 2025 }, { status: 'available', brand: 'Z', model: 'Q' }]
+  it('lists available cars older than this year', () => {
+    const t = oldYearStockLine(vs, '2027-01-02')
+    expect(t).toContain('รถปี 2569 ยังพร้อมขาย 2 คัน')
+    expect(t).toContain('DEEPAL S07 2')
+  })
+  it('only 1–15 Jan, and nothing old → null', () => {
+    expect(oldYearStockLine(vs, '2027-01-16')).toBeNull()
+    expect(oldYearStockLine(vs, '2026-12-30')).toBeNull()
+    expect(oldYearStockLine(vs.slice(2), '2027-01-02')).toBeNull()
+    expect(oldYearStockLine(null, '2027-01-02')).toBeNull()
+  })
+})

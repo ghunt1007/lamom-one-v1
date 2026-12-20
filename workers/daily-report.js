@@ -32,7 +32,7 @@
  */
 
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
-import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine } from './yearReview.js'
+import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
 import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineThreadId } from './social.js'
@@ -3106,7 +3106,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'complaints', 'createdAt', 'DESCENDING', 300, ['status', 'priority', 'subject', 'assignedTo', 'createdAt', 'customerName', 'custName', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'leave_requests', 'from', 'DESCENDING', 300, ['status', 'from', 'to', 'staff', 'type', 'deleted']).catch(() => []),
     // (v1.0.1239) รถว่าง — จับคู่กับลูกค้าที่จองรอ (อ่านไม่ได้ = null ไม่ใส่บรรทัด)
-    runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'deleted'], ['status', 'available']).catch(() => null),
+    runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'year', 'deleted'], ['status', 'available']).catch(() => null),
     // (v1.0.1246) รถกำลังขนส่ง + ใบสั่งรถ — ใช้หาลูกค้าที่จองรอแต่ยังไม่มีรถรองรับเลย (อ่านไม่ได้ = ไม่ใส่บรรทัดนั้น)
     runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'eta', 'expectedDate', 'deleted'], ['status', 'transit']).catch(() => null),
     runQuery(env, accessToken, 'vehicle_orders', null, null, 2000, ['status', 'brand', 'model', 'color', 'qty', 'expectedDate', 'orderNo', 'deleted']).catch(() => null),
@@ -3505,6 +3505,8 @@ export function buildMorningReminder(data, opts) {
   const prep = deliveryPrepMorningLines(data.bookings, today)
   let holLines = []
   try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings }) } catch {}
+  // (v1.0.2456) 1–15 ม.ค.: รถปีเก่าที่ยังพร้อมขาย (ปีรถ < ปีนี้) — เร่งระบายก่อนลูกค้าต่อราคา
+  try { const oy = oldYearStockLine(data.vehicles, today); if (oy) holLines = [...holLines, oy] } catch {}
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
