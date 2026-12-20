@@ -443,7 +443,13 @@ export default async function QuotationBuilderPage(container) {
 
     el.querySelector('#qt-show')?.addEventListener('click', () => import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.quoteShowCard(q, formatDate))))
     el.querySelector('#qt-print')?.addEventListener('click', () => printVehicleQuote(q, accItems))
-    el.querySelector('#qt-copy')?.addEventListener('click', () => copyText(quoteText(q, accItems), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'))
+    // (v1.0.2578) คัดลอกส่งลูกค้า = แนบลิงก์ใบเสนอออนไลน์ท้ายข้อความด้วย (รู้ได้ว่าลูกค้าเปิดดู) — ใบที่ลูกค้าไม่เอาแล้วไม่แนบ
+    el.querySelector('#qt-copy')?.addEventListener('click', async () => {
+      const withLink = q.status !== 'rejected' && !q.deleted
+      const tok = withLink ? (q.shareToken || newShareToken()) : ''
+      await copyText(quoteText(q, accItems) + (tok ? `\n\n🔗 เปิดดูใบเสนอในมือถือ / กดจอง-นัดดูรถได้ที่: ${quoteShareUrl(tok)}` : ''), '📋 คัดลอกแล้ว (แนบลิงก์ให้แล้ว) วางใน LINE ส่งลูกค้าได้เลย')
+      if (tok && !q.shareToken) { try { await updateDocData('quotations', q.id, { shareToken: tok, shareAt: new Date().toISOString() }); q.shareToken = tok } catch { /* ข้อความยังใช้ได้ แต่ลิงก์จะเปิดไม่เจอ */ showToast('บันทึกลิงก์ไม่สำเร็จ — กด 🔗 ลิงก์ให้ลูกค้า อีกครั้ง', 'warning') } }
+    })
     // (v1.0.2557) ลูกค้าปรับดาวน์/งวดในลิงก์ → ทำใบใหม่ (ข้อมูลเดิม + ดาวน์/งวดที่ลูกค้าเลือก)
     el.querySelector('#qt-vmsg')?.addEventListener('click', () => copyText(viewedFollowText(q, todayBangkok()), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย'))
     el.querySelector('#qt-replan')?.addEventListener('click', () => {
