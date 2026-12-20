@@ -73,5 +73,5 @@ export function oldYearStockLine(vehicles, today) {
   old.forEach(v => { const k = carOf(v) || 'ไม่ระบุรุ่น'; by[k] = (by[k] || 0) + 1 })
   const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(' · ')
   const yrs = [...new Set(old.map(v => carYearCE(v) + 543))].sort().join('/')
-  return `📅 ขึ้นปี ${Number(t.slice(0, 4)) + 543} แล้ว — รถปี ${yrs} ยังพร้อมขาย ${old.length} คัน (${top}) · เร่งระบาย/ตั้งโปรก่อนลูกค้าต่อราคา (แอป: สต็อกรถ → 📅 รถปีเก่า)`
+  return `📅 ขึ้นปี ${Number(t.slice(0, 4)) + 543} แล้ว — รถปี ${yrs} ยังพร้อมขาย ${old.length} คัน (${top}) · เร่งระบาย/ตั้งโปรก่อนลูกค้าต่อราคา (พิมพ์ "รถปีเก่า" ดูรายคัน · แอป: สต็อกรถ → 📅 รถปีเก่า)`
 }
