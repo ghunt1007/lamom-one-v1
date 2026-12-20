@@ -307,4 +307,21 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const r = await send({ type: 'text', text: 'เอกสารล่าสุด' }, 'U_B')
     expect(r.text).toContain('📥 เอกสารที่ AI อ่านล่าสุด 1 รายการ')
   })
+
+  it('rival quote photo → compare with our promo + ask-discount button for sure customer', async () => {
+    mock({
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี') }]],
+      sales_programs: [['P1', { type: S('brand'), title: S('ลด S07'), brand: S('DEEPAL'), models: { arrayValue: { values: [S('S07')] } }, amount: { integerValue: '30000' }, dateFrom: S('2026-01-01'), dateTo: S('2099-12-31'), status: S('active') }]],
+    }, { sellers: { U_B: 'บี' } })
+    aiText = JSON.stringify({ category: 'rival_quote', title: 'ใบเสนอราคา ร้าน X', summary: 'ลด 50,000', rival: { dealer: 'ร้าน X', brand: 'DEEPAL', model: 'S07', discount: 50000 }, customer: { name: 'วิภา สุขใจ', phone: '0899998888' } })
+    const r = await send({ type: 'image', id: 'm7' }, 'U_B')
+    expect(r.text).toContain('🥊 ร้าน X · DEEPAL S07 · ลด 50,000 บาท')
+    expect(r.text).toContain('💪 โปรเราวันนี้: ส่วนลด 30,000 บาท')
+    expect(r.text).toContain('ร้านอื่นลดมากกว่าเรา 20,000 บาท')
+    expect(r.quick.map(q => q.label)).toEqual(['✅ บันทึก', '🙏 ขอส่วนลดเพิ่ม'])
+    expect(r.quick[1].text).toBe('ขอส่วนลด วิภา 20000')
+    const ad = posted('ai_documents')[0].body.fields
+    expect(ad.pending.mapValue.fields.rival.mapValue.fields.discount.integerValue).toBe('50000')
+    expect(ad.memory.stringValue).toBe('')
+  })
 })

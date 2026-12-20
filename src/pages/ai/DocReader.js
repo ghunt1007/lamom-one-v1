@@ -25,7 +25,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -76,6 +76,7 @@ const CSS = `
   .dr-forced[hidden] { display:none; }
   .dr-forced b { overflow-wrap:anywhere; }
   .dr-prev { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); background:var(--surface-2); font-size:0.84rem; line-height:1.55; overflow-wrap:anywhere; }
+  .dr-rival { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px solid var(--accent, var(--primary)); font-size:0.82rem; line-height:1.55; overflow-wrap:anywhere; }
   .dr-close { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px dashed var(--warning); font-size:0.82rem; line-height:1.55; overflow-wrap:anywhere; }
   .dr-hist h3 { font-size:0.95rem; margin:18px 0 8px; }
   .dr-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
@@ -213,11 +214,17 @@ export default async function DocReaderPage(container) {
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
           it.plan = defaultSavePlan(it.res)
           it.pick = new Set(it.res.programs.map((_, i) => i))
-          if (it.res.category === 'customer_doc') await matchCustomer(it)
+          if (it.res.category === 'rival_quote') {
+            // ลูกค้าเอาใบร้านอื่นมาต่อรอง → เทียบกับโปรเราที่ใช้ได้วันนี้ทันที
+            if (!it.res.customer && forcedCust) it.res.customer = { name: customerFullName(forcedCust), phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }
+            if (it.res.customer) it.plan.customer = true
+            try { it.cmp = rivalCompare(it.res.rival, (await listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500)).filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: it.res.customer?.name || '' }) } catch { it.cmp = null }
+          }
+          if (['customer_doc', 'rival_quote'].includes(it.res.category) && it.res.customer) await matchCustomer(it)
           it.status = 'done'
           await recordHistory(it)
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
-          if (auto && alive() && !(it.res.category === 'customer_doc' && !it.plan.customer)) await saveItem(it, { auto: true })
+          if (auto && alive() && !(['customer_doc', 'rival_quote'].includes(it.res.category) && !it.plan.customer)) await saveItem(it, { auto: true })
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
@@ -262,7 +269,7 @@ export default async function DocReaderPage(container) {
       it.histId = await createDoc(COL, {
         fileName: it.name, kind: it.kind, hash: it.hash || '', category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
         brand: r.brand, models: r.models, validFrom: r.validFrom, validTo: r.validTo,
-        memory: r.category === 'customer_doc' ? '' : r.memory, customerName: r.customer?.name || '',
+        memory: ['customer_doc', 'rival_quote'].includes(r.category) ? '' : r.memory, customerName: r.customer?.name || '',
         status: 'read', savedTo: {}, byName: me, companyId: myEffectiveCompanyId() || null,
       })
     } catch { it.histId = '' }
@@ -320,7 +327,7 @@ export default async function DocReaderPage(container) {
           if (!c.occupation && occ) patch.occupation = occ
           if (!c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
           if (Object.keys(patch).length) { try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch } catch {} }
-          const said = finDocSaid(r.customer)
+          const said = r.category === 'customer_doc' ? finDocSaid(r.customer) : ''
           if (said) {
             if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
             const before = {}
@@ -406,6 +413,7 @@ export default async function DocReaderPage(container) {
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
+        ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}</div>` : ''}
         ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
@@ -438,13 +446,13 @@ export default async function DocReaderPage(container) {
     } else if (r.category === 'campaign' || r.category === 'finance_rate') {
       opts.push('<div class="dr-warn">AI ไม่พบรายการแคมเปญที่แยกบันทึกได้ — เก็บเป็นความรู้ให้ LAMI แทน</div>')
     }
-    if (r.category !== 'customer_doc' && r.category !== 'receipt') {
+    if (!['customer_doc', 'receipt', 'rival_quote'].includes(r.category)) {
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="knowledge" ${plan.knowledge ? 'checked' : ''}><span>🧠 ให้ LAMI จำไว้ (คลังความรู้) — ถาม LAMI เรื่องนี้ได้ทีหลัง</span></label>`)
     }
-    if (r.category === 'customer_doc') {
+    if (['customer_doc', 'rival_quote'].includes(r.category) && r.customer) {
       const c = r.customer || {}
       const cands = it.cust?.candidates || []
-      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
         <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)

@@ -1,6 +1,6 @@
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
-import { supersededBy, dayBefore } from './salesPrograms.js'
+import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES } from './salesPrograms.js'
 import { occupationFromText } from './finDocList.js'
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
@@ -17,12 +17,13 @@ export const DOC_CATEGORIES = {
   customer_doc: { icon: '🪪', label: 'เอกสารลูกค้า', to: 'แฟ้มลูกค้า + เอกสารไฟแนนซ์' },
   price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI' },
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
+  rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -169,6 +170,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส ใบจอง/สัญญา)
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
+- "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
 
@@ -186,6 +188,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
 {"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด"}
+5) ถ้า category เป็น rival_quote ให้ใส่ rival:
+{"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
+และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -216,7 +221,7 @@ export function parseDocReply(text) {
     ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
     : []
   let customer = null
-  if (category === 'customer_doc' && raw.customer && typeof raw.customer === 'object') {
+  if (['customer_doc', 'rival_quote'].includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
     const c = raw.customer
     customer = {
       name: str(c.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, ''),
@@ -227,6 +232,12 @@ export function parseDocReply(text) {
       employer: str(c.employer),
       province: str(c.province),
     }
+  }
+  let rival = null
+  if (category === 'rival_quote') {
+    const v = raw.rival && typeof raw.rival === 'object' ? raw.rival : {}
+    rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
+      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo) }
   }
   const out = {
     category,
@@ -239,9 +250,10 @@ export function parseDocReply(text) {
     validTo: ymd(raw.validTo),
     programs,
     customer,
+    rival,
     memory: str(raw.memory).slice(0, 3000),
   }
-  if (category === 'customer_doc') { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
+  if (category === 'customer_doc' || category === 'rival_quote') { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
   return out
 }
 
@@ -268,6 +280,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.summary) bits.push(r.summary)
   const extra = [c.occupation && `อาชีพ ${c.occupation}`, c.employer && `ที่ทำงาน ${c.employer}`, c.income && `รายได้ ${Math.round(c.income).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
   if (extra.length) bits.push(extra.join(' · '))
+  if (r.rival) bits.push(rivalLine(r.rival))
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
 }
@@ -277,7 +290,7 @@ export function defaultSavePlan(r = {}) {
   return {
     programs: PROGRAM_CATEGORIES.includes(r.category) && (r.programs || []).length > 0,
     knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
-    customer: r.category === 'customer_doc' && !!r.customer,
+    customer: ['customer_doc', 'rival_quote'].includes(r.category) && !!r.customer,
   }
 }
 
@@ -424,4 +437,30 @@ export function promoLeadsLine(rows = [], max = 5) {
   if (!rows.length) return ''
   const names = rows.slice(0, max).map(r => `${r.name} (${r.model}${r.reason === 'lost' ? ` · ${r.lostWhy}` : ''})`)
   return `🎯 โปรนี้ช่วยปิดลูกค้าได้ ${rows.length} คน: ${names.join(', ')}${rows.length > max ? ' …' : ''} — ทักวันนี้เลย`
+}
+
+// (v1.0.2511) 🥊 ใบเสนอราคาร้านอื่น — สรุปข้อเสนอคู่แข่งบรรทัดเดียว + เทียบกับโปรของเราที่ใช้ได้วันนี้
+const baht = n => `${Math.round(n).toLocaleString('en-US')} บาท`
+export function rivalLine(v = {}) {
+  const car = [v.brand, v.model].filter(Boolean).join(' ')
+  const bits = [v.dealer ? `🥊 ${v.dealer}` : '🥊 ร้านอื่น', car, v.price > 0 ? `ราคา ${baht(v.price)}` : '', v.discount > 0 ? `ลด ${baht(v.discount)}` : '',
+    v.gifts?.length ? `แถม ${v.gifts.join(', ')}` : '', v.rate > 0 || v.months > 0 ? `ดอกเบี้ย ${v.rate || '-'}% ${v.months || '-'} งวด${v.downPct > 0 ? ` ดาวน์ ${v.downPct}%` : v.down > 0 ? ` ดาวน์ ${baht(v.down)}` : ''}` : '',
+    v.monthly > 0 ? `งวดละ ${baht(v.monthly)}` : '', v.validTo ? `ถึง ${dmy(v.validTo)}` : '']
+  return bits.filter(Boolean).join(' · ')
+}
+// programs = sales_programs ทั้งหมด (normalizeProgram แล้ว) · คืน { lines, ours, gap } — gap > 0 = คู่แข่งลดมากกว่าเรา
+export function rivalCompare(v = {}, programs = [], { today = '', name = '' } = {}) {
+  if (!v || !(v.model || v.brand)) return { lines: [], ours: null, gap: 0 }
+  const brand = v.brand || modelMatches(`${v.brand} ${v.model}`, VEHICLES, 1)[0]?.brand || ''
+  const list = programsForCar(programs || [], { brand, model: v.model || '', date: today, isManager: false }).filter(p => CUSTOMER_TYPES.includes(p.type))
+  const ours = carSummary(list)
+  const lines = []
+  if (!list.length) { lines.push('ℹ️ ตอนนี้เรายังไม่มีโปรที่ใช้กับรุ่นนี้ในศูนย์แคมเปญ'); return { lines, ours, gap: v.discount || 0 } }
+  const gap = (v.discount || 0) - (ours.customerCash || 0)
+  lines.push(`💪 โปรเราวันนี้: ${[ours.customerCash ? `ส่วนลด ${baht(ours.customerCash)}` : '', ours.bestRate ? `ดอกเบี้ย ${ours.bestRate.rate}% ${ours.bestRate.months} งวด ดาวน์ ${ours.bestRate.down}%${ours.bestRate.financeCo ? ` (${ours.bestRate.financeCo})` : ''}` : '', ...[...new Set(ours.gifts)].map(g => `แถม ${g}`)].filter(Boolean).join(' · ') || 'มีโปร (ดูในศูนย์แคมเปญ)'}`)
+  if (v.discount > 0 && gap > 0) lines.push(`⚠️ ร้านอื่นลดมากกว่าเรา ${baht(gap)} — ขอส่วนลดเพิ่มจากผู้จัดการได้ (LINE: "ขอส่วนลด ${String(name || '').trim().split(/\s+/)[0] || '<ชื่อลูกค้า>'} ${Math.round(gap)}")`)
+  else if (v.discount > 0) lines.push(`✅ ส่วนลดเงินสดเราเท่าหรือมากกว่า${gap < 0 ? ` (มากกว่า ${baht(-gap)})` : ''}`)
+  if (v.rate > 0 && ours.bestRate && ours.bestRate.rate < v.rate) lines.push(`✅ ดอกเบี้ยเราต่ำกว่า (${ours.bestRate.rate}% กับ ${v.rate}%)`)
+  else if (v.rate > 0 && ours.bestRate && ours.bestRate.rate > v.rate) lines.push(`⚠️ ดอกเบี้ยร้านอื่นต่ำกว่า (${v.rate}% กับ ${ours.bestRate.rate}%) — เทียบค่างวดรวมให้ลูกค้าดู หรือหาเรทไฟแนนซ์อื่น`)
+  return { lines, ours, gap }
 }

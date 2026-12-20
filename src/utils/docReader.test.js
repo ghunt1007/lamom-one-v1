@@ -295,3 +295,30 @@ describe('v1.0.2510 promoLeadsForDoc', async () => {
     expect(promoLeadsLine([])).toBe('')
   })
 })
+
+describe('v1.0.2511 rival quote', async () => {
+  const { parseDocReply, rivalLine, rivalCompare, defaultSavePlan, customerNoteText } = await import('./docReader.js')
+  const raw = JSON.stringify({ category: 'rival_quote', title: 'ใบเสนอราคา ร้าน X', summary: 'ลูกค้าได้ราคา', rival: { dealer: 'โชว์รูม X', brand: 'DEEPAL', model: 'S07', price: '1,199,000', discount: 50000, gifts: 'ฟิล์ม, ประกันชั้น 1', rate: 2.49, months: 60, downPct: 25 }, customer: { name: 'คุณวิภา สุขใจ', phone: '089-999-8888', docTypes: ['ใบเสนอราคาร้านอื่น'] } })
+  it('parses rival + customer, never into knowledge', () => {
+    const r = parseDocReply(raw)
+    expect(r.rival).toMatchObject({ dealer: 'โชว์รูม X', price: 1199000, discount: 50000, gifts: ['ฟิล์ม', 'ประกันชั้น 1'], rate: 2.49 })
+    expect(r.customer.name).toBe('วิภา สุขใจ')
+    expect(defaultSavePlan(r)).toEqual({ programs: false, knowledge: false, customer: true })
+    expect(rivalLine(r.rival)).toContain('🥊 โชว์รูม X · DEEPAL S07 · ราคา 1,199,000 บาท · ลด 50,000 บาท')
+    expect(customerNoteText(r, 'q.jpg')).toContain('🥊 โชว์รูม X')
+  })
+  it('compares with our campaigns for that car', () => {
+    const r = parseDocReply(raw)
+    const progs = [
+      { id: '1', type: 'brand', title: 'ลด S07', brand: 'DEEPAL', models: ['S07'], amount: 30000, dateFrom: '2026-12-01', dateTo: '2026-12-31', status: 'active' },
+      { id: '2', type: 'finance', title: 'SCB', brand: 'DEEPAL', models: [], financeCo: 'SCB', rates: [{ down: 25, months: 60, rate: 1.99 }], dateFrom: '2026-12-01', dateTo: '2026-12-31', status: 'active' },
+      { id: '3', type: 'brand', title: 'AION', brand: 'AION', models: [], amount: 90000, dateFrom: '2026-12-01', dateTo: '2026-12-31', status: 'active' },
+    ]
+    const c = rivalCompare(r.rival, progs, { today: '2026-12-20' })
+    expect(c.gap).toBe(20000)
+    expect(c.lines[0]).toContain('ส่วนลด 30,000 บาท')
+    expect(c.lines.join('\n')).toContain('ร้านอื่นลดมากกว่าเรา 20,000 บาท')
+    expect(c.lines.join('\n')).toContain('ดอกเบี้ยเราต่ำกว่า (1.99% กับ 2.49%)')
+    expect(rivalCompare(r.rival, [], { today: '2026-12-20' }).lines[0]).toContain('ยังไม่มีโปร')
+  })
+})
