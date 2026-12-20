@@ -98,6 +98,12 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
       const st = q0.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองได้เลย' : q0.status === 'sent' ? `ส่งแล้ว${sd ? ' ' + dmy(sd) + (t - dayNum(sd) > 0 ? ` (${t - dayNum(sd)} วันก่อน)` : '') : ''} · รอลูกค้าตอบ` : q0.status === 'draft' ? 'ร่างไว้ ยังไม่ได้ส่ง' : q0.status === 'rejected' ? `❌ ลูกค้าไม่เอา${q0.rejectReason ? ' (' + q0.rejectReason + ')' : ''}` : (q0.status || '')
       lines.push(`🧾 ใบเสนอราคา${q0.vehicleLabel ? ' ' + q0.vehicleLabel : ''}: ${st}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`)
       if (!tip && q0.status === 'draft') tip = 'ใบเสนอราคายังเป็นร่าง — ส่งให้ลูกค้าทาง LINE ได้เลย'
+      // (v1.0.2476) แคมเปญในใบยังไม่หมด → บอกวันหมด · เหลือ ≤7 วันเป็นเหตุผลให้ลูกค้าตัดสินใจ
+      if (['draft', 'sent'].includes(q0.status) && isDate(q0.promoUntil) && String(q0.promoUntil).slice(0, 10) >= today) {
+        const pl = dayNum(String(q0.promoUntil).slice(0, 10)) - t
+        lines.push(`🎯 แคมเปญในใบนี้ถึง ${dmy(String(q0.promoUntil).slice(0, 10))}${pl <= 7 ? (pl === 0 ? ' (วันสุดท้าย)' : ` (อีก ${pl} วัน)`) : ''}`)
+        if (!tip && pl <= 7) tip = `แคมเปญในใบเสนอจะหมด${pl === 0 ? 'วันนี้' : `ในอีก ${pl} วัน`} — โทรชวนจองก่อนโปรหมด`
+      }
       // (v1.0.1918) ใบที่ยังเปิดแต่หมดอายุแล้ว → บอกให้ต่ออายุ (คำสั่งเดียวกับ LINE)
       if (!tip && ['draft', 'sent', 'accepted'].includes(q0.status) && !q0.bookingId && isDate(q0.validUntil) && String(q0.validUntil).slice(0, 10) < today) tip = `ใบเสนอราคาหมดอายุแล้ว (${dmy(String(q0.validUntil).slice(0, 10))}) — ต่ออายุ: ใบเสนอ ${c.firstName || ''} ต่ออายุ`.replace(/\s+ต่ออายุ$/, ' ต่ออายุ')
     } else {
