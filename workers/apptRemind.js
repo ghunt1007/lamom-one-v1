@@ -22,7 +22,7 @@ const first = greetFirst
 
 export const REMIND_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'deliveryDate', 'deliveryTime', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'lineRemindFor', 'deleted', 'financeCo', 'financeAmount', 'shareToken']
 export const REMIND_TD_FIELDS = ['date', 'time', 'status', 'customerId', 'customerName', 'phone', 'model', 'lineRemindFor', 'deleted', 'shareToken']
-export const REMIND_APPT_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'purpose', 'interestedIn', 'lineRemindFor', 'deleted']
+export const REMIND_APPT_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'purpose', 'interestedIn', 'lineRemindFor', 'deleted', 'shareToken']
 export const REMIND_SVC_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'model', 'plate', 'type', 'lineRemindFor', 'deleted']
 export const REMIND_CUSTOMER_FIELDS = ['firstName', 'phone', 'bookingId', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'deleted']
 
@@ -33,7 +33,7 @@ export function remindText(kind, { name = '', date = '', time = '', what = '', b
     : kind === 'testdrive' ? `ขอเตือนนัดทดลองขับ${what ? ` ${what}` : ''} ${when} ครับ`
       : kind === 'service' ? `ขอเตือนนัดเข้าศูนย์บริการ${what ? ` (${what})` : ''} ${when} ครับ 🔧`
       : `ขอเตือนนัดเข้าโชว์รูม ${when}${what ? ` (${what})` : ''} ครับ`
-  return `${hi} ${body}${bring.length ? `\n\nสิ่งที่ต้องเตรียมมา:\n${bring.join('\n')}` : ''}${link ? `\n\n${kind === 'testdrive' ? '✅ กดยืนยัน หรือขอเลื่อนนัดได้ที่' : '📦 ดูรายละเอียดรถของคุณ'}: ${link}` : ''}${/^https:\/\/www\.google\.com\/maps\//.test(map) ? `\n📍 แผนที่โชว์รูม: ${map}` : ''}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
+  return `${hi} ${body}${bring.length ? `\n\nสิ่งที่ต้องเตรียมมา:\n${bring.join('\n')}` : ''}${link ? `\n\n${kind === 'testdrive' || kind === 'showroom' ? '✅ กดยืนยัน หรือขอเลื่อนนัดได้ที่' : '📦 ดูรายละเอียดรถของคุณ'}: ${link}` : ''}${/^https:\/\/www\.google\.com\/maps\//.test(map) ? `\n📍 แผนที่โชว์รูม: ${map}` : ''}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
 }
 
 /**
@@ -77,7 +77,9 @@ export function pickApptReminders({ bookings = [], testDrives = [], appointments
     if (!a || a.deleted || !a.id || DONE_APPT.includes(a.status) || day(a.date) !== tomorrow || a.lineRemindFor === tomorrow) continue
     const c = byPhone.get(digits(a.phone)) || null
     if (!c || !ok(c.lineUserId, c)) continue
-    push('appointments', a, c.lineUserId, remindText('showroom', { name: first(c.firstName || a.custName), date: tomorrow, time: hhmm(a.time), what: String(a.purpose || a.interestedIn || '').trim(), map }))
+    const hasA = /^[A-Za-z0-9]{16,40}$/.test(String(a.shareToken || '')) // (v1.0.2618) + ลิงก์ยืนยัน/ขอเลื่อน
+    const tokA = hasA ? a.shareToken : (mkToken ? mkToken() : '')
+    push('appointments', a, c.lineUserId, remindText('showroom', { name: first(c.firstName || a.custName), date: tomorrow, time: hhmm(a.time), what: String(a.purpose || a.interestedIn || '').trim(), map, link: tokA ? tdShareUrl(tokA) : '' }), tokA && !hasA ? { shareToken: tokA } : null)
   }
   // (v1.0.1254) นัดเข้าศูนย์บริการ (service_appointments) — จับคู่ลูกค้าด้วยเบอร์
   for (const a of serviceAppts) {

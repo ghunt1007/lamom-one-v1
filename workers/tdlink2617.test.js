@@ -10,8 +10,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('test-drive link command (v1.0.2617)', () => {
   it('parses without stealing other commands', () => {
-    expect(parseTdLinkCmd('ลิงก์นัดทดลองขับ วิภา')).toEqual({ q: 'วิภา' })
-    expect(parseTdLinkCmd('ข้อความนัดทดลองขับ คุณวิภา')).toEqual({ q: 'วิภา' })
+    expect(parseTdLinkCmd('ลิงก์นัดทดลองขับ วิภา')).toEqual({ q: 'วิภา', kind: 'td' })
+    expect(parseTdLinkCmd('ข้อความนัดทดลองขับ คุณวิภา')).toEqual({ q: 'วิภา', kind: 'td' })
+    expect(parseTdLinkCmd('ลิงก์นัดโชว์รูม วิภา')).toEqual({ q: 'วิภา', kind: 'showroom' })
+    expect(parseTdLinkCmd('ข้อความนัดเข้าโชว์รูม วิภา')).toEqual({ q: 'วิภา', kind: 'showroom' })
     expect(parseTdLinkCmd('ลิงก์นัด 0812345678')).toEqual({ q: '0812345678' })
     expect(parseLineCommand('ลิงก์นัดทดลองขับ วิภา')).toMatchObject({ type: 'tdlink', q: 'วิภา' })
     expect(parseLineCommand('ข้อความนัดรับรถ วิภา').type).toBe('dlvmsg')

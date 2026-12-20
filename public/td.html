@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>นัดทดลองขับของคุณ</title>
+<title>นัดของคุณ</title>
 <link rel="icon" href="/favicon.svg">
-<meta property="og:title" content="🚗 นัดทดลองขับของคุณ">
+<meta property="og:title" content="🚗 นัดของคุณที่โชว์รูม">
 <meta property="og:description" content="แตะเพื่อยืนยันนัด ขอเลื่อนวัน หรือให้พนักงานขายโทรกลับ">
 <meta property="og:type" content="website">
 <!-- (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ — ข้อมูลจาก GET /td/view?t= (workers/quoteShare.js handleTdView) -->
@@ -110,14 +110,16 @@
       var v = r.d
       $('err').hidden = true; $('wrap').hidden = false
       if (v.shop && v.shop.name) { $('shop').textContent = v.shop.name; $('shop').hidden = false }
-      $('title').textContent = (v.first ? 'คุณ' + v.first + ' ' : '') + 'นัดทดลองขับ ' + (v.model || '')
+      var show = v.kind === 'showroom'
+      if (show) { document.title = 'นัดเข้าโชว์รูมของคุณ'; $('bring').querySelector('ul').innerHTML = '<li>บัตรประชาชน (ถ้าอยากคำนวณค่างวด/ยื่นไฟแนนซ์)</li><li>ใบขับขี่ (ถ้าอยากลองขับ)</li>' }
+      $('title').textContent = (v.first ? 'คุณ' + v.first + ' ' : '') + (show ? 'นัดเข้าโชว์รูม' + (v.model ? ' · ' + v.model : '') : 'นัดทดลองขับ ' + (v.model || ''))
       $('sub').textContent = 'ยืนยันนัด หรือขอเลื่อนได้ในหน้านี้ — พนักงานขายจะเห็นทันที'
       var w = $('when')
       w.innerHTML = ''
       w.appendChild(document.createTextNode('📅 ' + (v.dateTh || '-') + ' '))
       if (v.time) { var tm = document.createElement('span'); tm.style.whiteSpace = 'nowrap'; tm.textContent = 'เวลา ' + v.time + ' น.'; w.appendChild(tm) }
       var sm = document.createElement('small')
-      sm.textContent = v.done ? 'ทดลองขับเรียบร้อยแล้ว ขอบคุณค่ะ/ครับ' : v.past ? 'นัดนี้ผ่านไปแล้ว — อยากนัดใหม่ โทรหาเราได้เลย' : v.confirmed ? '✅ คุณยืนยันมาตามนัดแล้ว' : v.wish ? 'คุณขอเลื่อนเป็น ' + v.wish.dateTh + (v.wish.time ? ' ' + v.wish.time + ' น.' : '') + ' — รอพนักงานขายโทรยืนยัน' : 'รถเตรียมไว้ให้แล้ว'
+      sm.textContent = v.done ? (show ? 'ขอบคุณที่แวะมาค่ะ/ครับ' : 'ทดลองขับเรียบร้อยแล้ว ขอบคุณค่ะ/ครับ') : v.past ? 'นัดนี้ผ่านไปแล้ว — อยากนัดใหม่ โทรหาเราได้เลย' : v.confirmed ? '✅ คุณยืนยันมาตามนัดแล้ว' : v.wish ? 'คุณขอเลื่อนเป็น ' + v.wish.dateTh + (v.wish.time ? ' ' + v.wish.time + ' น.' : '') + ' — รอพนักงานขายโทรยืนยัน' : (show ? 'พนักงานขายรอต้อนรับ' : 'รถเตรียมไว้ให้แล้ว')
       w.appendChild(sm)
       if (v.confirmed) w.className = 'when ok'
       tel($('call'), v.shop && v.shop.tel)
@@ -132,7 +134,7 @@
         var stz = new Date(Date.parse(v.date + 'T' + v.time + ':00+07:00'))
         var stu = stz.getUTCFullYear() + pad(stz.getUTCMonth() + 1) + pad(stz.getUTCDate()) + 'T' + pad(stz.getUTCHours()) + pad(stz.getUTCMinutes()) + '00Z'
         var cal = $('cal'); cal.hidden = false
-        cal.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('ทดลองขับ ' + (v.model || '') + (v.shop && v.shop.name ? ' · ' + v.shop.name : '')) + '&dates=' + stu + '/' + et + '&details=' + encodeURIComponent('นำใบขับขี่ตัวจริงมาด้วย' + (v.shop && v.shop.tel ? ' · โทร ' + v.shop.tel : '') + '\n' + location.href)
+        cal.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent((show ? 'นัดโชว์รูม ' : 'ทดลองขับ ') + (v.model || '') + (v.shop && v.shop.name ? ' · ' + v.shop.name : '')) + '&dates=' + stu + '/' + et + '&details=' + encodeURIComponent((show ? '' : 'นำใบขับขี่ตัวจริงมาด้วย') + (v.shop && v.shop.tel ? ' · โทร ' + v.shop.tel : '') + '\n' + location.href)
       }
       $('ok').addEventListener('click', function () {
         var bt = this; bt.disabled = true

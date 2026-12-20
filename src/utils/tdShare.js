@@ -10,8 +10,15 @@ const clean = (s, n = 80) => String(s == null ? '' : s).replace(/[<>\u0000-\u001
 const ymd = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''
 const hhmm = v => /^\d{1,2}:\d{2}/.test(String(v || '')) ? String(v).slice(0, 5).padStart(5, '0') : ''
 const dmyTh = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
-export const TD_CLOSED = ['cancelled', 'no_show', 'deleted']
+export const TD_CLOSED = ['cancelled', 'no_show', 'noshow', 'deleted']
 export const TD_OPEN = ['scheduled', 'confirmed', '']
+
+// (v1.0.2618) นัดเข้าโชว์รูม (appointments: custName/salesperson/purpose/interestedIn) ใช้ลิงก์เดียวกัน → แปลงเป็นรูปเดียวกับ test_drives
+export function apptAsTd(a = {}) {
+  return { ...a, kind: 'showroom', customerName: a.customerName || a.custName || '', staff: a.staff || a.salesperson || '', model: a.model || a.interestedIn || a.purpose || '' }
+}
+const isShow = t => t?.kind === 'showroom'
+const KIND = t => isShow(t) ? 'นัดเข้าโชว์รูม' : 'ทดลองขับ'
 
 /** คำขอเลื่อนที่ยังไม่ได้ทำ (ร้านเลื่อนวันตามที่ขอแล้ว = ไม่ค้าง) */
 export function pendingWish(t = {}) {
@@ -39,12 +46,13 @@ export function publicTd(t = {}, { shop = {}, today = '' } = {}) {
   const d = ymd(t.date)
   const out = {
     first: clean(greetFirst(t.customerName || ''), 30),
-    model: clean(t.model, 60) || 'รถยนต์',
+    model: clean(t.model, 60) || (isShow(t) ? '' : 'รถยนต์'),
+    ...(isShow(t) ? { kind: 'showroom' } : {}),
     date: d, dateTh: dmyTh(d), time: hhmm(t.time),
     shop: { name: clean(shop.name, 80), tel: clean(shop.tel || shop.phone, 20) },
     open: tdCanReply(t, today),
     past: !!d && !!today && d < today,
-    done: ['done', 'completed', 'in_progress'].includes(String(t.status || '')),
+    done: ['done', 'completed', 'in_progress', 'arrived'].includes(String(t.status || '')),
     confirmed: !!t.custConfirmedAt,
   }
   const w = pendingWish(t)
@@ -59,9 +67,9 @@ const phoneLine = t => { const ph = String(t.phone || '').trim(); return ph ? `\
 
 /** ข้อความแจ้งเซลส์ทาง LINE — act: confirm | move | call · wish = { date, time } */
 export function tdReplyText(t = {}, act, wish) {
-  const head = `🚗 ${who(t)} (ทดลองขับ ${clean(t.model, 40) || '-'} ${when(t)})`
-  if (act === 'confirm') return `${head}\n✅ กดยืนยันในลิงก์ว่า "มาตามนัด" แล้ว — เตรียมรถให้พร้อมเลย`
-  if (act === 'move') return `${head}\n📅 ขอเลื่อนเป็น ${wish?.date ? `${dmyTh(ymd(wish.date))}${hhmm(wish.time) ? ' ' + hhmm(wish.time) + ' น.' : ''}` : '-'} — ตอบตกลงแล้วแก้วันในหน้าทดลองขับ หรือพิมพ์ "เลื่อนนัด" ใน LINE${phoneLine(t)}`
+  const head = `${isShow(t) ? '🏬' : '🚗'} ${who(t)} (${KIND(t)}${clean(t.model, 40) ? ' ' + clean(t.model, 40) : ''} ${when(t)})`
+  if (act === 'confirm') return `${head}\n✅ กดยืนยันในลิงก์ว่า "มาตามนัด" แล้ว — ${isShow(t) ? 'เตรียมต้อนรับได้เลย' : 'เตรียมรถให้พร้อมเลย'}`
+  if (act === 'move') return `${head}\n📅 ขอเลื่อนเป็น ${wish?.date ? `${dmyTh(ymd(wish.date))}${hhmm(wish.time) ? ' ' + hhmm(wish.time) + ' น.' : ''}` : '-'} — กด ✅ ตกลงเลื่อน หรือพิมพ์ "เลื่อนนัด" ใน LINE${phoneLine(t)}`
   return `${head}\n📞 กด "ให้โทรกลับ" ในลิงก์นัด — โทรหาลูกค้าเลย${phoneLine(t)}`
 }
 
@@ -70,7 +78,7 @@ export function tdReplyQuick(t = {}, act, wish) {
   const first = greetFirst(t.customerName || '')
   if (!first || act === 'confirm') return []
   const q = []
-  if (act === 'move' && wish && ymd(wish.date)) q.push({ label: '✅ ตกลงเลื่อน', text: `เลื่อนนัดทดลองขับ ${first} ${ymd(wish.date).slice(8, 10)}/${ymd(wish.date).slice(5, 7)}${hhmm(wish.time) ? ' ' + hhmm(wish.time) : ''}` })
+  if (act === 'move' && wish && ymd(wish.date)) q.push({ label: '✅ ตกลงเลื่อน', text: `เลื่อนนัด${isShow(t) ? 'โชว์รูม' : 'ทดลองขับ'} ${first} ${ymd(wish.date).slice(8, 10)}/${ymd(wish.date).slice(5, 7)}${hhmm(wish.time) ? ' ' + hhmm(wish.time) : ''}` })
   q.push({ label: '✅ โทรแล้ว', text: `โทรแล้ว ${first}` })
   return q
 }
@@ -89,10 +97,13 @@ export function tdReplyBadge(t = {}, today = '') {
   return ''
 }
 
-// (v1.0.2617) LINE เซลส์: "ลิงก์นัดทดลองขับ วิภา" / "ข้อความนัดทดลองขับ วิภา" / "ลิงก์นัด วิภา" → { q }
+// (v1.0.2617) LINE เซลส์: "ลิงก์นัดทดลองขับ วิภา" / "ข้อความนัดทดลองขับ วิภา" / "ลิงก์นัด วิภา" → { q, kind? }
+// (v1.0.2618) + "ลิงก์นัดโชว์รูม วิภา" → kind 'showroom'
 export function parseTdLinkCmd(t = '') {
-  const m = String(t).trim().match(/^(?:ส่ง|ขอ)?\s*(?:(?:ลิงก์|ลิงค์|ลิ้งก์|ลิ้งค์|ลิ้ง|link)\s*(?:ยืนยัน)?\s*นัด\s*(?:ทดลองขับ|ทดขับ|td)?|ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*(?:ทดลองขับ|ทดขับ))\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/i)
-  return m ? { q: m[1].trim() } : null
+  const m = String(t).trim().match(/^(?:ส่ง|ขอ)?\s*(?:(?:ลิงก์|ลิงค์|ลิ้งก์|ลิ้งค์|ลิ้ง|link)\s*(?:ยืนยัน)?\s*นัด\s*(ทดลองขับ|ทดขับ|td|(?:เข้า)?โชว์รูม)?|ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*(ทดลองขับ|ทดขับ|(?:เข้า)?โชว์รูม))\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/i)
+  if (!m) return null
+  const k = m[1] || m[2] || ''
+  return { q: m[3].trim(), ...(k ? { kind: /โชว์รูม/.test(k) ? 'showroom' : 'td' } : {}) }
 }
 
 /** นัดทดลองขับที่ยังมาไม่ถึงของลูกค้าคนนี้ (ชื่อบางส่วน หรือเบอร์ ≥ 9 หลัก) — เรียงวันใกล้สุดก่อน */

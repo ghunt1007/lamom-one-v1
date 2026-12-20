@@ -1,0 +1,50 @@
+// (v1.0.2618) ลิงก์ยืนยันนัดใช้กับนัดเข้าโชว์รูมด้วย
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { handleTdView, handleTdReply } from './quoteShare.js'
+import { lineTdLink } from './daily-report.js'
+import { apptAsTd, publicTd, tdReplyText, tdReplyQuick } from '../src/utils/tdShare.js'
+import { pickApptReminders } from './apptRemind.js'
+
+const T = 'ABCDEFGHJKLMNPQRSTUVWX'
+const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+const plus = n => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+const A = { id: 'a1', shareToken: T, custName: 'คุณนภา ดีใจ', phone: '0899999999', date: plus(1), time: '13:00', salesperson: 'วิชัย', purpose: 'ดูรถ', interestedIn: 'AION V', status: 'scheduled' }
+const fsDoc = (col, id, f) => ({ document: { name: `p/${col}/${id}`, fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { stringValue: String(v) }])) } })
+afterEach(() => vi.unstubAllGlobals())
+
+describe('showroom appointment link (v1.0.2618)', () => {
+  it('normalises appointment fields', () => {
+    const t = apptAsTd(A)
+    expect(t).toMatchObject({ kind: 'showroom', customerName: 'คุณนภา ดีใจ', staff: 'วิชัย', model: 'AION V' })
+    expect(publicTd(t, { today })).toMatchObject({ kind: 'showroom', first: 'นภา', open: true })
+    expect(tdReplyText(t, 'confirm')).toMatch(/^🏬 .*นัดเข้าโชว์รูม[\s\S]*ต้อนรับ/)
+    expect(tdReplyQuick(t, 'move', { date: plus(2), time: '15:00' })[0].text).toBe(`เลื่อนนัดโชว์รูม นภา ${plus(2).slice(8, 10)}/${plus(2).slice(5, 7)} 15:00`)
+  })
+  it('reply patches appointments collection and links to showroom page', async () => {
+    const d = { findTd: async () => ({ ...apptAsTd(A), _col: 'appointments' }), patchTd: vi.fn(async () => true), notifySeller: vi.fn(async () => true), notifyApp: vi.fn(async () => true), today, now: Date.now() }
+    const r = await handleTdReply(new Request('https://w/td/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'confirm' }) }), d, '9.9.9.1')
+    expect(r.body.ok).toBe(true)
+    expect(d.patchTd.mock.calls[0][2]).toBe('appointments')
+    expect(d.notifySeller.mock.calls[0][0]).toBe('วิชัย')
+    expect(d.notifyApp.mock.calls[0][3]).toBe('/crm/showroom')
+    const v = await handleTdView(new URL('https://w/td/view?t=' + T), d, '9.9.9.2')
+    expect(v.body.d.kind).toBe('showroom'); expect(d.patchTd.mock.calls[1][2]).toBe('appointments')
+  })
+  it('17:00 reminder for showroom carries the link', () => {
+    const cust = { id: 'c9', firstName: 'นภา', phone: '0899999999', lineUserId: 'U' + 'b'.repeat(32) }
+    const r = pickApptReminders({ appointments: [{ ...A, date: '2026-12-22', shareToken: '' }], customers: [cust], tomorrow: '2026-12-22', mkToken: () => 'Q'.repeat(22) })
+    expect(r.send[0].text).toContain('/td.html?t=' + 'Q'.repeat(22)); expect(r.send[0].extra).toEqual({ shareToken: 'Q'.repeat(22) })
+  })
+  it('LINE ลิงก์นัดโชว์รูม finds appointments', async () => {
+    const f = vi.fn(async url => ({ ok: true, json: async () => String(url).includes('runQuery') ? [] : [] }))
+    f.mockImplementation(async (url, init) => {
+      const body = String(init?.body || '')
+      if (body.includes('"appointments"')) return { ok: true, json: async () => [fsDoc('appointments', 'a1', { ...A, shareToken: '' })] }
+      return { ok: true, json: async () => [] }
+    })
+    vi.stubGlobal('fetch', f)
+    const t = await lineTdLink({ FIREBASE_PROJECT_ID: 'p' }, 'tok', { q: 'นภา', kind: 'showroom' }, 'วิชัย')
+    expect(t).toContain('🏬 นัดเข้าโชว์รูม'); expect(t).toMatch(/\u2063\n[\s\S]*(?:ยืนยัน|เตือน)นัดเข้าโชว์รูม/); expect(t).toMatch(/td\.html\?t=[A-Za-z0-9]{22}/)
+    expect(f.mock.calls.some(c => String(c[0]).includes('/appointments/a1?updateMask.fieldPaths=shareToken'))).toBe(true)
+  })
+})

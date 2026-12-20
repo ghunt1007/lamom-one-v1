@@ -199,7 +199,8 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
 }
 
 // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ — GET /td/view?t= · POST /td/reply { t, act: confirm|move|call, date, time }
-// deps: findTd(t), patchTd(id, data), shop(), notifySeller(name, text, quick), notifyApp(name, title, body, link), closedDays()
+// (v1.0.2618) นัดเข้าโชว์รูมใช้ร่วม: findTd คืน { ...นัด, _col: 'appointments', kind: 'showroom' }
+// deps: findTd(t), patchTd(id, data, col), shop(), notifySeller(name, text, quick), notifyApp(name, title, body, link), closedDays()
 import { publicTd, tdShareClosed, tdCanReply, tdReplyText, tdReplyQuick } from '../src/utils/tdShare.js'
 export async function handleTdView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
@@ -214,7 +215,7 @@ export async function handleTdView(url, deps = {}, ip = '') {
   const map = mapLink(shop)
   const body = { ok: true, ...(map ? { map } : {}), d: publicTd(td, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }) }
   if (body.d.open && deps.closedDays) { const cd = await deps.closedDays().catch(() => []); if (cd?.length) body.closed = cd }
-  if (url.searchParams.get('p') !== '1') { try { await deps.patchTd(td.id, { shareViews: (Number(td.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
+  if (url.searchParams.get('p') !== '1') { try { await deps.patchTd(td.id, { shareViews: (Number(td.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }, td._col || 'test_drives') } catch { /* ignore */ } }
   return { status: 200, body }
 }
 export async function handleTdReply(request, deps = {}, ip = '') {
@@ -246,12 +247,13 @@ export async function handleTdReply(request, deps = {}, ip = '') {
     if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }
     patch = { tdCallAt: iso }
   }
-  const ok = await deps.patchTd(td.id, patch).catch(() => false)
+  const ok = await deps.patchTd(td.id, patch, td._col || 'test_drives').catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   const text = tdReplyText(td, b0.act, wish)
   const quick = tdReplyQuick(td, b0.act, wish)
   if (deps.notifySeller) { try { await deps.notifySeller(td.staff, text, quick) } catch { /* ignore */ } }
-  const title = { confirm: `✅ ${td.customerName || 'ลูกค้า'} ยืนยันมาทดลองขับ`, move: `📅 ${td.customerName || 'ลูกค้า'} ขอเลื่อนทดลองขับ`, call: `📞 ${td.customerName || 'ลูกค้า'} ขอให้โทรกลับ (นัดทดลองขับ)` }[b0.act]
-  if (deps.notifyApp) { try { await deps.notifyApp(td.staff, title, text, '/crm/testdrive') } catch { /* ignore */ } }
+  const kn = td.kind === 'showroom' ? 'นัดโชว์รูม' : 'ทดลองขับ'
+  const title = { confirm: `✅ ${td.customerName || 'ลูกค้า'} ยืนยันมาตามนัด (${kn})`, move: `📅 ${td.customerName || 'ลูกค้า'} ขอเลื่อน${kn}`, call: `📞 ${td.customerName || 'ลูกค้า'} ขอให้โทรกลับ (${kn})` }[b0.act]
+  if (deps.notifyApp) { try { await deps.notifyApp(td.staff, title, text, td.kind === 'showroom' ? '/crm/showroom' : '/crm/testdrive') } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, ...(wish ? { when: `${wish.label.slice(0, 6)}${Number(wish.date.slice(0, 4)) + 543} ${wish.time}` } : {}) } }
 }
