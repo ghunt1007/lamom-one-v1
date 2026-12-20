@@ -392,6 +392,7 @@ const routes = {
   '/quality/5s': () => import('../pages/quality/FiveS.js'),
   // AI extras
   '/ai/ask': () => import('../pages/ai/AiAssistantChat.js'),
+  '/ai/doc-reader': () => import('../pages/ai/DocReader.js'),
   // Finance extras
   '/finance/bank-recon': () => import('../pages/finance/BankReconciliation.js'),
   // DMS extras

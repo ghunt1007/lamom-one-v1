@@ -35,7 +35,8 @@ export async function geminiWithFallback(fetchImpl, env, action, body, extra = '
 const MAX_BODY_BYTES = 200_000 // ~200KB ต่อ request เพียงพอสำหรับ prompt/บทสนทนาจริงในแอป
 // (v1.0.1237) คำขอที่แนบรูป (สแกนบัตรประชาชน 1600px / รูปรถเทิร์นหลายรูป) ใหญ่กว่า 200KB เสมอ — เดิมโดนปัดตก
 // ให้เฉพาะคำขอที่มีรูป (inlineData) ใหญ่ได้ถึง 4MB (Gemini รับรูปแนบรวมได้ ~20MB)
-export const MAX_IMAGE_BODY_BYTES = 4_000_000
+// (v1.0.2505) โยนเอกสาร PDF ให้ AI อ่าน (หน้า /ai/doc-reader) ไฟล์จริงได้ถึง ~7MB → base64 ~9.4MB จึงขยายเป็น 10MB
+export const MAX_IMAGE_BODY_BYTES = 10_000_000
 export const bodyLimit = raw => /"inline_?[dD]ata"\s*:/.test(raw) ? MAX_IMAGE_BODY_BYTES : MAX_BODY_BYTES
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX_CALLS = 30 // ต่อบัญชีต่อนาที — ฟีเจอร์ AI ในแอปเรียกบ่อยกว่า SMS/Email ปกติ

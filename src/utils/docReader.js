@@ -1,0 +1,314 @@
+import { dmy } from './format.js'
+import { matchCustomers, customerFullName } from './customerPick.js'
+// (v1.0.2505) 📥 โยนเอกสารให้ AI — ฟังก์ชันล้วน (ไม่แตะ db/ไม่เรียก AI) ใช้กับหน้า /ai/doc-reader
+// โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ → แปลงเป็นสิ่งที่ AI อ่านได้ → AI แยกประเภท + สรุป + ดึงข้อมูล
+// → ผู้ใช้แตะ ✅ บันทึก ครั้งเดียว: แคมเปญ/ดอกเบี้ย เข้าศูนย์แคมเปญ (sales_programs) · ความรู้เข้าคลังความรู้ที่ LAMI ใช้ตอบ (kb_articles)
+// · เอกสารลูกค้าบันทึกในแฟ้มลูกค้า + ติ๊กเอกสารไฟแนนซ์ให้
+// แก้ประเภทเอกสาร: แก้ DOC_CATEGORIES ด้านล่าง (และคำอธิบายใน DOC_READER_PROMPT ให้ตรงกัน)
+
+export const DOC_CATEGORIES = {
+  campaign:     { icon: '🎁', label: 'แคมเปญ / โปรโมชั่น', to: 'ศูนย์แคมเปญ + คลังความรู้ LAMI' },
+  finance_rate: { icon: '🏦', label: 'ตารางดอกเบี้ยไฟแนนซ์', to: 'ศูนย์แคมเปญ (ดอกเบี้ย) + คลังความรู้ LAMI' },
+  customer_doc: { icon: '🪪', label: 'เอกสารลูกค้า', to: 'แฟ้มลูกค้า + เอกสารไฟแนนซ์' },
+  price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI' },
+  knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
+  receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
+  other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
+}
+export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
+// เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt']
+
+// ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
+export const MAX_INLINE_BYTES = 7 * 1024 * 1024
+export const MAX_TEXT_CHARS = 60000
+
+const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
+
+// ชนิดไฟล์ → วิธีอ่าน · 'image' 'pdf' ส่งไฟล์ให้ AI ดูตรงๆ · ที่เหลือแปลงเป็นข้อความในเครื่องก่อน
+export function fileKind(file = {}) {
+  const t = String(file.type || '').toLowerCase()
+  const e = EXT(file.name)
+  if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
+  if (t === 'application/pdf' || e === 'pdf') return 'pdf'
+  if (['xlsx', 'xlsm'].includes(e) || t.includes('spreadsheetml')) return 'excel'
+  if (e === 'xls' || t === 'application/vnd.ms-excel') return 'xls'
+  if (e === 'csv' || t === 'text/csv') return 'csv'
+  if (e === 'docx' || t.includes('wordprocessingml')) return 'word'
+  if (e === 'doc' || t === 'application/msword') return 'doc'
+  if (e === 'pptx' || t.includes('presentationml')) return 'pptx'
+  if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log'].includes(e) || t.startsWith('text/')) return 'text'
+  return 'unknown'
+}
+
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', unknown: 'ไฟล์' }
+
+// ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
+export function unsupportedReason(kind) {
+  if (kind === 'xls') return 'ไฟล์ Excel แบบเก่า (.xls) — เปิดใน Excel แล้ว "บันทึกเป็น" .xlsx ก่อน หรือถ่ายรูปหน้าจอโยนเข้ามาแทน'
+  if (kind === 'doc') return 'ไฟล์ Word แบบเก่า (.doc) — เปิดใน Word แล้ว "บันทึกเป็น" .docx หรือ PDF ก่อน'
+  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx), CSV, Word (.docx), PowerPoint (.pptx), ข้อความ'
+  return ''
+}
+
+// ── อ่านไฟล์ zip (docx / pptx / xlsx เป็น zip ข้างใน) ──
+// ใช้ DecompressionStream ของเบราว์เซอร์ (ไม่ต้องติดตั้งไลบรารีเพิ่ม) · คืน Map ชื่อไฟล์ → ฟังก์ชันอ่านเป็นข้อความ
+export function zipEntries(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf)
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength)
+  let eocd = -1
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break } }
+  if (eocd < 0) throw new Error('ไฟล์เสียหรือไม่ใช่ไฟล์ Office')
+  const count = dv.getUint16(eocd + 10, true)
+  let p = dv.getUint32(eocd + 16, true)
+  const out = new Map()
+  const dec = new TextDecoder()
+  for (let n = 0; n < count && p + 46 <= u8.length; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break
+    const method = dv.getUint16(p + 10, true)
+    const csize = dv.getUint32(p + 20, true)
+    const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true)
+    const local = dv.getUint32(p + 42, true)
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen))
+    out.set(name, { method, csize, local })
+    p += 46 + nameLen + extraLen + cmtLen
+  }
+  const read = async name => {
+    const e = out.get(name)
+    if (!e) return ''
+    const lNameLen = dv.getUint16(e.local + 26, true), lExtra = dv.getUint16(e.local + 28, true)
+    const start = e.local + 30 + lNameLen + lExtra
+    const data = u8.subarray(start, start + e.csize)
+    if (e.method === 0) return dec.decode(data)
+    if (e.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('อ่านไฟล์นี้ในเบราว์เซอร์นี้ไม่ได้')
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+    return await new Response(stream).text()
+  }
+  return { names: [...out.keys()], read }
+}
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+export function xmlDecode(s) {
+  return String(s || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, k) => {
+    if (k[0] === '#') { const n = k[1] === 'x' || k[1] === 'X' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m }
+    return ENT[k.toLowerCase()] ?? m
+  })
+}
+const tidy = s => s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+
+// Word: ย่อหน้า = </w:p> · แท็บ/ขึ้นบรรทัดในย่อหน้า · ช่องตาราง = แท็บ
+export function docxXmlToText(xml) {
+  return tidy(xmlDecode(String(xml || '')
+    .replace(/<w:tab\/>/g, '\t').replace(/<w:br[^>]*\/>/g, '\n')
+    .replace(/<\/w:tc>/g, '\t').replace(/<\/w:p>/g, '\n').replace(/<\/w:tr>/g, '\n')
+    .replace(/<[^>]+>/g, '')))
+}
+// PowerPoint: ย่อหน้า = </a:p>
+export function pptxXmlToText(xml) {
+  return tidy(xmlDecode(String(xml || '').replace(/<a:br[^>]*\/>/g, '\n').replace(/<\/a:p>/g, '\n').replace(/<[^>]+>/g, '')))
+}
+
+export async function docxText(buf) {
+  const z = zipEntries(buf)
+  if (!z.names.includes('word/document.xml')) throw new Error('ไม่ใช่ไฟล์ Word (.docx)')
+  return docxXmlToText(await z.read('word/document.xml'))
+}
+export async function pptxText(buf) {
+  const z = zipEntries(buf)
+  const slides = z.names.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]))
+  if (!slides.length) throw new Error('ไม่ใช่ไฟล์ PowerPoint (.pptx)')
+  const parts = []
+  for (const [i, n] of slides.entries()) parts.push(`--- สไลด์ ${i + 1} ---\n${pptxXmlToText(await z.read(n))}`)
+  return parts.join('\n\n')
+}
+
+// Excel: แต่ละชีตเป็นตาราง (คั่นช่องด้วย " | ") · ค่าเป็นวันที่ → DD/MM/YYYY · สูตร → ผลลัพธ์
+export function cellText(v) {
+  if (v == null) return ''
+  if (v instanceof Date) { const d = v; return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}` }
+  if (typeof v === 'object') {
+    if (v.result !== undefined) return cellText(v.result)
+    if (Array.isArray(v.richText)) return v.richText.map(r => r.text).join('')
+    if (v.text !== undefined) return String(v.text)
+    if (v.error) return ''
+    return ''
+  }
+  return String(v).replace(/\s+/g, ' ').trim()
+}
+export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
+  const out = []
+  let len = 0
+  for (const s of sheets) {
+    const rows = (s.rows || []).map(r => r.map(cellText)).filter(r => r.some(Boolean))
+    if (!rows.length) continue
+    const head = `=== ชีต: ${s.name || 'Sheet'} (${rows.length} แถว) ===`
+    out.push(head); len += head.length
+    for (const r of rows) {
+      while (r.length && !r[r.length - 1]) r.pop()
+      const line = r.join(' | ')
+      if (len + line.length > max) { out.push('… (ตัดส่วนที่เหลือ ไฟล์ยาวเกิน)'); return out.join('\n') }
+      out.push(line); len += line.length + 1
+    }
+  }
+  return out.join('\n')
+}
+
+// ── คำสั่งให้ AI ── (คำตอบ JSON เดียว: ประเภท + สรุป + ข้อมูลที่เอาไปใช้ต่อได้)
+export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
+  return `คุณคือผู้ช่วยฝ่ายขายโชว์รูมรถยนต์ (ประเทศไทย) หน้าที่: อ่านเอกสารที่แนบมา ทำความเข้าใจ สรุป และดึงข้อมูลที่เอาไปใช้งานได้
+วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
+
+1) category เลือก 1 อย่าง:
+- "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
+- "finance_rate" ตารางดอกเบี้ย/เงื่อนไขไฟแนนซ์ (ดาวน์ งวด ดอกเบี้ย ซับซิดี้ คอมไฟแนนซ์)
+- "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส ใบจอง/สัญญา)
+- "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
+- "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
+- "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
+- "other" อย่างอื่น
+
+2) ตอบเป็น JSON object เดียวเท่านั้น (ไม่มีข้อความอื่น):
+{"category":"...","title":"ชื่อเอกสารสั้นๆ","summary":"สรุปใจความ 2-5 ประโยค ภาษาไทยอ่านง่าย","keyPoints":["ข้อสำคัญ (ตัวเลข เงื่อนไข วันที่) ข้อละบรรทัด สูงสุด 10 ข้อ"],
+"brand":"ยี่ห้อ","models":"รุ่นคั่นด้วย ,","validFrom":"YYYY-MM-DD","validTo":"YYYY-MM-DD",
+"programs":[],"customer":null,
+"memory":"ความรู้ที่ควรจำไว้ตอบคำถามภายหลัง เขียนครบในตัว (ใคร อะไร รุ่นไหน กี่บาท กี่% เงื่อนไข ใช้ได้ถึงวันไหน) ไม่เกิน 1500 ตัวอักษร"}
+
+3) ถ้า category เป็น campaign หรือ finance_rate ให้ใส่ programs = รายการแคมเปญ 1 รายการต่อ 1 แคมเปญ ฟิลด์:
+type ("finance" ดอกเบี้ย/ไฟแนนซ์ · "brand" จากแบรนด์/มอเตอร์ · "showroom" จากโชว์รูม/ดีลเลอร์ · "team" ทีมขาย · "sales" เซลส์ · "margin" มาร์จิ้นโชว์รูม · "mgmtfee" ค่าบริหารผู้จัดการ · "bonus" เงินรางวัล/อินเซนทีฟ),
+title, brand, models (คั่น , ว่าง=ทุกรุ่น), dateFrom, dateTo (YYYY-MM-DD ค.ศ.), amount (บาท/คัน), gift, conditions,
+financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี}], financeCommission, subsidy (type finance), percent (margin), role ("teamManager"|"salesManager"), targetUnits (bonus)
+ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
+
+4) ถ้า category เป็น customer_doc ให้ใส่ customer:
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด"}
+ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
+
+กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
+ถ้าเอกสารอ่านไม่ออก ให้ category "other" และ summary บอกว่าอ่านไม่ออกเพราะอะไร`
+}
+
+const str = v => String(v ?? '').trim()
+const num = v => { const n = Number(String(v ?? '').replace(/[,\s฿%บาท]/g, '')); return Number.isFinite(n) ? n : 0 }
+const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? fixBE(str(v)) : ''
+// AI บางทีตอบปี พ.ศ. มาในช่อง YYYY-MM-DD → แปลงเป็น ค.ศ.
+function fixBE(s) { const y = Number(s.slice(0, 4)); return y > 2400 ? `${y - 543}${s.slice(4)}` : s }
+
+// ปิดเลขบัตรประชาชน 13 หลัก / เลขบัญชียาว ในข้อความที่จะเก็บ (เหลือ 4 ตัวท้าย)
+export function maskSensitive(s) {
+  return String(s ?? '')
+    .replace(/\b(\d)[\s-]?(\d{4})[\s-]?(\d{5})[\s-]?(\d{2})[\s-]?(\d)\b/g, (m, a, b, c, d, e) => `x-xxxx-xxxx${c.slice(-1)}-${d}-${e}`)
+    .replace(/\b\d{3}-\d-\d{5}-\d\b/g, m => 'xxx-x-x' + m.replace(/\D/g, '').slice(-4))
+}
+
+// ตัดคำตอบ AI → object ที่ปลอดภัยใช้ต่อได้เสมอ (AI ตอบเพี้ยน/ไม่ครบ ก็ไม่พัง)
+export function parseDocReply(text) {
+  let raw = {}
+  try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = {} }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
+  const category = DOC_CATEGORIES[raw.category] ? raw.category : 'other'
+  const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
+  const programs = PROGRAM_CATEGORIES.includes(category) && Array.isArray(raw.programs)
+    ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
+    : []
+  let customer = null
+  if (category === 'customer_doc' && raw.customer && typeof raw.customer === 'object') {
+    const c = raw.customer
+    customer = {
+      name: str(c.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, ''),
+      phone: str(c.phone).replace(/[^\d+]/g, ''),
+      docTypes: (Array.isArray(c.docTypes) ? c.docTypes : str(c.docTypes).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
+      occupation: str(c.occupation),
+      income: num(c.income),
+      employer: str(c.employer),
+      province: str(c.province),
+    }
+  }
+  const out = {
+    category,
+    title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
+    summary: str(raw.summary).slice(0, 2000),
+    keyPoints,
+    brand: str(raw.brand),
+    models: str(Array.isArray(raw.models) ? raw.models.join(', ') : raw.models),
+    validFrom: ymd(raw.validFrom),
+    validTo: ymd(raw.validTo),
+    programs,
+    customer,
+    memory: str(raw.memory).slice(0, 3000),
+  }
+  if (category === 'customer_doc') { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
+  return out
+}
+
+// ข้อความที่จะเก็บเข้าคลังความรู้ (kb_articles → LAMI ค้นเจอเมื่อถามเรื่องที่เกี่ยวข้อง)
+export function knowledgeContent(r = {}, { fileName = '', today = '' } = {}) {
+  const dmyBE = s => s ? dmy(s) : ''
+  const lines = []
+  if (r.summary) lines.push(r.summary)
+  if (r.keyPoints?.length) lines.push('', 'ข้อสำคัญ:', ...r.keyPoints.map(k => `• ${k}`))
+  if (r.memory && r.memory !== r.summary) lines.push('', r.memory)
+  const meta = []
+  if (r.brand || r.models) meta.push(`รถ: ${[r.brand, r.models].filter(Boolean).join(' ')}`)
+  if (r.validFrom || r.validTo) meta.push(`ใช้ได้: ${dmyBE(r.validFrom) || '-'} ถึง ${dmyBE(r.validTo) || '-'}`)
+  if (fileName) meta.push(`จากไฟล์: ${fileName}`)
+  if (today) meta.push(`AI อ่านเมื่อ ${dmyBE(today)}`)
+  if (meta.length) lines.push('', meta.join(' · '))
+  return lines.join('\n').trim()
+}
+
+// บันทึกในแฟ้มลูกค้า (customer_notes) — สั้น อ่านง่าย ไม่มีเลขบัตร
+export function customerNoteText(r = {}, fileName = '') {
+  const c = r.customer || {}
+  const bits = [`📄 AI อ่านเอกสาร${c.docTypes?.length ? `: ${c.docTypes.join(', ')}` : ''}`]
+  if (r.summary) bits.push(r.summary)
+  const extra = [c.occupation && `อาชีพ ${c.occupation}`, c.employer && `ที่ทำงาน ${c.employer}`, c.income && `รายได้ ${Math.round(c.income).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
+  if (extra.length) bits.push(extra.join(' · '))
+  if (fileName) bits.push(`(ไฟล์ ${fileName})`)
+  return maskSensitive(bits.join('\n')).slice(0, 1500)
+}
+
+// แผนการบันทึกเริ่มต้นของแต่ละประเภท (ติ๊กไว้ให้ก่อน ผู้ใช้เอาออกได้)
+export function defaultSavePlan(r = {}) {
+  return {
+    programs: PROGRAM_CATEGORIES.includes(r.category) && (r.programs || []).length > 0,
+    knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
+    customer: r.category === 'customer_doc' && !!r.customer,
+  }
+}
+
+// เดาว่าเป็นเอกสารประเภทอะไรจากชื่อไฟล์ (บอกใบ้ AI เฉยๆ)
+export function hintFromName(name = '') {
+  const s = String(name).toLowerCase()
+  if (/ดอกเบี้ย|rate|ไฟแนนซ์|finance|leasing/.test(s)) return 'น่าจะเป็นตารางดอกเบี้ยไฟแนนซ์'
+  if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
+  if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
+  if (/ราคา|price|spec|สเปค/.test(s)) return 'น่าจะเป็นราคา/สเปครถ'
+  return ''
+}
+
+// หาลูกค้าในระบบที่ตรงกับเอกสาร → { best, candidates, sure } · sure = มั่นใจพอให้บันทึกเองได้
+// (เบอร์ตรง 9 หลักท้ายคนเดียว หรือชื่อ-นามสกุลตรงกันคนเดียว) · ไม่มั่นใจ = ให้ผู้ใช้เลือกเอง
+const normName = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+export function pickCustomerForDoc(customers = [], c = null) {
+  if (!c) return { best: null, candidates: [], sure: false }
+  const live = (customers || []).filter(x => x && !x.deleted && x.id)
+  const p9 = String(c.phone || '').replace(/\D/g, '').slice(-9)
+  if (p9.length === 9) {
+    const hit = live.filter(x => String(x.phone || '').replace(/\D/g, '').slice(-9) === p9)
+    if (hit.length === 1) return { best: hit[0], candidates: hit, sure: true }
+  }
+  const full = normName(c.name)
+  if (full) {
+    const exact = live.filter(x => normName(customerFullName(x)) === full)
+    if (exact.length === 1) return { best: exact[0], candidates: exact, sure: true }
+    if (exact.length > 1) return { best: exact[0], candidates: exact.slice(0, 6), sure: false }
+  }
+  const first = String(c.name || '').trim().split(/\s+/)[0] || ''
+  const cand = [...new Map([...matchCustomers(live, c.phone || '', 4), ...matchCustomers(live, c.name || '', 6), ...(first.length >= 2 ? matchCustomers(live, first, 6) : [])].map(x => [x.id, x])).values()].slice(0, 6)
+  return { best: cand[0] || null, candidates: cand, sure: false }
+}
+
+// เอกสารลูกค้า → ข้อความที่ finDocList.matchDocNames เข้าใจ (ใช้ติ๊กเอกสารไฟแนนซ์)
+export function finDocSaid(c = {}) {
+  return (c.docTypes || []).join(' ')
+}

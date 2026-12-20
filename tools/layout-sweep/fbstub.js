@@ -3,7 +3,7 @@ const FIX = () => (globalThis.__FIX || {})
 const ref = (path, extra = {}) => ({ __path: path, path, id: String(path).split('/').pop(), ...extra })
 export const initializeApp = () => ({}); export const getApps = () => []; export const deleteApp = async () => {}
 export const initializeAppCheck = () => ({}); export class ReCaptchaV3Provider { constructor() {} }
-export const getAuth = () => ({ currentUser: { uid: 'u1', email: 'owner@example.com' } }); export const connectAuthEmulator = () => {}
+export const getAuth = () => ({ currentUser: { uid: 'u1', email: 'owner@example.com', getIdToken: async () => 'stub-token' } }); export const connectAuthEmulator = () => {}
 export const getFirestore = () => ({}); export const connectFirestoreEmulator = () => {}
 export const signInWithEmailAndPassword = async () => ({}); export const signOut = async () => {}
 export const onAuthStateChanged = (a, cb) => { setTimeout(() => cb({ uid: 'u1', email: 'owner@example.com' }), 0); return () => {} }

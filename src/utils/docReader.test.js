@@ -1,0 +1,206 @@
+import { describe, it, expect } from 'vitest'
+import { deflateRawSync } from 'node:zlib'
+import {
+  fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
+  maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
+} from './docReader.js'
+import { matchDocNames, docsFor } from './finDocList.js'
+
+// สร้างไฟล์ zip จริง (deflate) ในเทส — เหมือนไฟล์ .docx/.pptx ที่ผู้ใช้โยนเข้ามา
+function makeZip(files) {
+  const enc = new TextEncoder()
+  const locals = [], centrals = []
+  let off = 0
+  for (const [name, text] of Object.entries(files)) {
+    const nm = enc.encode(name), raw = enc.encode(text), comp = deflateRawSync(raw)
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(nm.length, 26)
+    locals.push(lh, nm, comp)
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(off, 42)
+    centrals.push(ch, nm)
+    off += 30 + nm.length + comp.length
+  }
+  const cd = Buffer.concat(centrals)
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16)
+  const b = Buffer.concat([...locals, cd, end])
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+}
+
+describe('fileKind', () => {
+  it('แยกชนิดไฟล์จากชื่อ/ชนิด', () => {
+    expect(fileKind({ name: 'IMG_01.JPG', type: 'image/jpeg' })).toBe('image')
+    expect(fileKind({ name: 'แคมเปญ ธ.ค.pdf', type: '' })).toBe('pdf')
+    expect(fileKind({ name: 'rate.xlsx' })).toBe('excel')
+    expect(fileKind({ name: 'old.xls' })).toBe('xls')
+    expect(fileKind({ name: 'a.docx' })).toBe('word')
+    expect(fileKind({ name: 'deck.pptx' })).toBe('pptx')
+    expect(fileKind({ name: 'list.csv' })).toBe('csv')
+    expect(fileKind({ name: 'note.txt' })).toBe('text')
+    expect(fileKind({ name: 'x.zip', type: 'application/zip' })).toBe('unknown')
+  })
+  it('บอกวิธีแก้ไฟล์ที่อ่านไม่ได้', () => {
+    expect(unsupportedReason('xls')).toMatch(/xlsx/)
+    expect(unsupportedReason('doc')).toMatch(/docx/)
+    expect(unsupportedReason('pdf')).toBe('')
+  })
+})
+
+describe('อ่าน Word / PowerPoint', () => {
+  it('docx → ข้อความ (ย่อหน้า ตาราง ภาษาไทย entity)', async () => {
+    const xml = '<w:document><w:body><w:p><w:r><w:t>แคมเปญ DEEPAL S07</w:t></w:r></w:p><w:p><w:r><w:t>ส่วนลด 50,000 &amp; ฟรีประกัน</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>ดาวน์ 25%</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>1.99%</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>'
+    const txt = await docxText(makeZip({ '[Content_Types].xml': '<x/>', 'word/document.xml': xml }))
+    expect(txt).toContain('แคมเปญ DEEPAL S07')
+    expect(txt).toContain('ส่วนลด 50,000 & ฟรีประกัน')
+    expect(txt).toMatch(/ดาวน์ 25%\s+1\.99%/)
+  })
+  it('pptx → ข้อความเรียงตามสไลด์', async () => {
+    const s = t => `<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`
+    const txt = await pptxText(makeZip({ 'ppt/slides/slide10.xml': s('สิบ'), 'ppt/slides/slide2.xml': s('สอง'), 'ppt/slides/slide1.xml': s('หนึ่ง') }))
+    expect(txt.indexOf('หนึ่ง')).toBeLessThan(txt.indexOf('สอง'))
+    expect(txt.indexOf('สอง')).toBeLessThan(txt.indexOf('สิบ'))
+    expect(txt).toContain('--- สไลด์ 3 ---')
+  })
+  it('ไฟล์ที่ไม่ใช่ zip / ไม่ใช่ Word แจ้งข้อความเข้าใจง่าย', async () => {
+    expect(() => zipEntries(new Uint8Array(40))).toThrow(/เสียหาย|Office/)
+    await expect(docxText(makeZip({ 'a.txt': 'x' }))).rejects.toThrow(/Word/)
+  })
+  it('xmlDecode รับเลข entity', () => {
+    expect(xmlDecode('&#3585;&#x0E02;&lt;')).toBe('กข<')
+    expect(docxXmlToText('<w:p><w:r><w:t>a</w:t></w:r><w:tab/><w:r><w:t>b</w:t></w:r></w:p>')).toBe('a\tb')
+  })
+})
+
+describe('Excel → ข้อความ', () => {
+  it('รวมทุกชีต ข้ามแถวว่าง วันที่เป็น DD/MM/YYYY สูตรใช้ผลลัพธ์', () => {
+    const txt = sheetsToText([
+      { name: 'ดอกเบี้ย', rows: [['ไฟแนนซ์', 'ดาวน์', 'งวด', 'ดอกเบี้ย'], [], ['SCB', 25, 60, { formula: 'A1', result: 1.99 }], ['KK', 15, 72, 2.49, null]] },
+      { name: 'ว่าง', rows: [[null, '']] },
+      { name: 'วันที่', rows: [['เริ่ม', new Date(Date.UTC(2026, 11, 1))]] },
+    ])
+    expect(txt).toContain('=== ชีต: ดอกเบี้ย (3 แถว) ===')
+    expect(txt).toContain('SCB | 25 | 60 | 1.99')
+    expect(txt).toContain('KK | 15 | 72 | 2.49')
+    expect(txt).not.toContain('ว่าง')
+    expect(txt).toContain('เริ่ม | 01/12/2026')
+  })
+  it('ตัดเมื่อยาวเกิน', () => {
+    const rows = Array.from({ length: 500 }, (_, i) => [`แถว ${i}`, 'x'.repeat(50)])
+    const txt = sheetsToText([{ name: 'S', rows }], 2000)
+    expect(txt.length).toBeLessThan(2200)
+    expect(txt).toMatch(/ตัดส่วนที่เหลือ/)
+  })
+  it('cellText rich text / hyperlink', () => {
+    expect(cellText({ richText: [{ text: 'ดอก' }, { text: 'เบี้ย' }] })).toBe('ดอกเบี้ย')
+    expect(cellText({ text: 'ลิงก์', hyperlink: 'https://x' })).toBe('ลิงก์')
+    expect(cellText({ error: '#REF!' })).toBe('')
+  })
+})
+
+describe('parseDocReply', () => {
+  it('แคมเปญ: ได้ programs + ปี พ.ศ. ในช่องวันที่แปลงเป็น ค.ศ.', () => {
+    const r = parseDocReply('```json\n' + JSON.stringify({ category: 'campaign', title: 'บูโรติน ธ.ค.', summary: 'ลด 50,000', keyPoints: ['ลด 50,000', ''], brand: 'DEEPAL', validFrom: '2569-12-01', validTo: '2026-12-31', programs: [{ title: 'ลดพิเศษ', amount: 50000 }], memory: 'จำ' }) + '\n```')
+    expect(r.category).toBe('campaign')
+    expect(r.validFrom).toBe('2026-12-01')
+    expect(r.keyPoints).toEqual(['ลด 50,000'])
+    expect(r.programs).toHaveLength(1)
+    expect(r.programs[0].type).toBe('brand')
+    expect(r.customer).toBeNull()
+  })
+  it('ตารางดอกเบี้ย: type เริ่มต้นเป็น finance', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'finance_rate', programs: [{ financeCo: 'SCB', rates: [{ down: 25, months: 60, rate: 1.99 }] }] }))
+    expect(r.programs[0].type).toBe('finance')
+    expect(r.title).toBe('ตารางดอกเบี้ยไฟแนนซ์')
+  })
+  it('เอกสารลูกค้า: ตัดคำนำหน้า ปิดเลขบัตร ไม่เอา programs', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'customer_doc', summary: 'บัตรประชาชน เลข 1-1001-00123-45-6 ของ นาย สมชาย', keyPoints: ['เลขบัตร 1100100123456'], programs: [{ title: 'x' }], customer: { name: 'นาย สมชาย ใจดี', phone: '081-234-5678', docTypes: 'บัตรประชาชน, ทะเบียนบ้าน', income: '35,000 บาท' } }))
+    expect(r.programs).toEqual([])
+    expect(r.customer.name).toBe('สมชาย ใจดี')
+    expect(r.customer.phone).toBe('0812345678')
+    expect(r.customer.docTypes).toEqual(['บัตรประชาชน', 'ทะเบียนบ้าน'])
+    expect(r.customer.income).toBe(35000)
+    expect(r.summary).not.toMatch(/00123/)
+    expect(r.keyPoints[0]).not.toMatch(/1100100123456/)
+    expect(r.keyPoints[0]).toMatch(/3456|45-6/)
+  })
+  it('คำตอบเพี้ยน/ว่าง ไม่พัง', () => {
+    for (const bad of ['', 'ขอโทษครับ', '[1,2]', '{"category":"zzz"}', null]) {
+      const r = parseDocReply(bad)
+      expect(r.category).toBe('other')
+      expect(r.programs).toEqual([])
+      expect(typeof r.title).toBe('string')
+    }
+  })
+})
+
+describe('maskSensitive', () => {
+  it('ปิดเลขบัตร 13 หลักทุกรูปแบบ แต่ไม่แตะเบอร์โทร/ราคา', () => {
+    expect(maskSensitive('1100100123456')).toBe('x-xxxx-xxxx3-45-6')
+    expect(maskSensitive('1 1001 00123 45 6')).toBe('x-xxxx-xxxx3-45-6')
+    expect(maskSensitive('โทร 0812345678 ราคา 1,099,000')).toBe('โทร 0812345678 ราคา 1,099,000')
+    expect(maskSensitive('บัญชี 123-4-56789-0')).toBe('บัญชี xxx-x-x7890')
+  })
+})
+
+describe('สิ่งที่บันทึก', () => {
+  const r = { category: 'campaign', title: 'โปร ธ.ค.', summary: 'ลด 50,000 บาท', keyPoints: ['ดาวน์ 0%'], memory: 'DEEPAL S07 ลด 50,000 ถึงสิ้นเดือน', brand: 'DEEPAL', models: 'S07', validFrom: '2026-12-01', validTo: '2026-12-31', programs: [{}] }
+  it('knowledgeContent มีสรุป ข้อสำคัญ ช่วงวันที่ DD/MM/YYYY และชื่อไฟล์', () => {
+    const t = knowledgeContent(r, { fileName: 'promo.pdf', today: '2026-12-20' })
+    expect(t).toContain('ลด 50,000 บาท')
+    expect(t).toContain('• ดาวน์ 0%')
+    expect(t).toContain('DEEPAL S07 ลด 50,000')
+    expect(t).toMatch(/ใช้ได้: 01\/12\/\d{4} ถึง 31\/12\/\d{4}/)
+    expect(t).toContain('promo.pdf')
+  })
+  it('defaultSavePlan ตามประเภท', () => {
+    expect(defaultSavePlan(r)).toEqual({ programs: true, knowledge: true, customer: false })
+    expect(defaultSavePlan({ category: 'customer_doc', summary: 'x', customer: { name: 'a' } })).toEqual({ programs: false, knowledge: false, customer: true })
+    expect(defaultSavePlan({ category: 'receipt', summary: 'x' }).knowledge).toBe(false)
+    expect(defaultSavePlan({ category: 'other', summary: 'x' }).knowledge).toBe(false)
+    expect(defaultSavePlan({ category: 'price_list', summary: 'x' }).knowledge).toBe(true)
+  })
+  it('customerNoteText สั้น ไม่มีเลขบัตร', () => {
+    const t = customerNoteText({ summary: 'บัตร 1100100123456', customer: { docTypes: ['บัตรประชาชน'], occupation: 'พนักงานบริษัท', income: 30000 } }, 'id.jpg')
+    expect(t).toMatch(/^📄 AI อ่านเอกสาร: บัตรประชาชน/)
+    expect(t).toContain('รายได้ 30,000 บาท/เดือน')
+    expect(t).not.toContain('1100100123456')
+  })
+  it('ชนิดเอกสารที่ AI บอก → ติ๊กเอกสารไฟแนนซ์ได้จริง', () => {
+    const need = docsFor('พนักงานบริษัทเอกชน')
+    expect(matchDocNames(finDocSaid({ docTypes: ['บัตรประชาชน', 'สลิปเงินเดือน', 'Statement'] }), need)).toEqual([need[0], need[2], need[3]])
+  })
+})
+
+describe('pickCustomerForDoc', () => {
+  const cs = [
+    { id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', phone: '081-234-5678' },
+    { id: 'b', firstName: 'สมชาย', lastName: 'มีสุข', phone: '0899999999' },
+    { id: 'c', firstName: 'วิภา', lastName: 'รักดี', phone: '' },
+    { id: 'd', firstName: 'วิภา', lastName: 'รักดี', phone: '0811111111', deleted: true },
+  ]
+  it('เบอร์ตรงคนเดียว = มั่นใจ', () => {
+    const m = pickCustomerForDoc(cs, { name: 'ใครก็ได้', phone: '+66812345678' })
+    expect(m.sure).toBe(true); expect(m.best.id).toBe('a')
+  })
+  it('ชื่อ-นามสกุลตรงคนเดียว = มั่นใจ (ไม่นับที่ลบแล้ว)', () => {
+    const m = pickCustomerForDoc(cs, { name: 'นางสาว วิภา รักดี' })
+    expect(m.sure).toBe(true); expect(m.best.id).toBe('c')
+  })
+  it('ชื่อซ้ำ/แค่ชื่อต้น = ไม่มั่นใจ ให้เลือกเอง', () => {
+    const m = pickCustomerForDoc(cs, { name: 'สมชาย' })
+    expect(m.sure).toBe(false)
+    expect(m.candidates.map(x => x.id).sort()).toEqual(['a', 'b'])
+  })
+  it('ไม่มีข้อมูล', () => {
+    expect(pickCustomerForDoc(cs, null)).toEqual({ best: null, candidates: [], sure: false })
+    expect(pickCustomerForDoc(cs, { name: 'ไม่มีคนนี้ เลย' }).best).toBeNull()
+  })
+})
+
+describe('prompt', () => {
+  it('บอกวันนี้ ชื่อไฟล์ และกฎห้ามเลขบัตร', () => {
+    const p = docReaderPrompt({ today: '2026-12-20', fileName: 'ดอกเบี้ย.xlsx', hint: hintFromName('ดอกเบี้ย.xlsx') })
+    expect(p).toContain('2026-12-20')
+    expect(p).toContain('ดอกเบี้ย.xlsx')
+    expect(p).toContain('ตารางดอกเบี้ยไฟแนนซ์')
+    expect(p).toMatch(/ห้ามใส่เลขบัตรประชาชน/)
+  })
+})
