@@ -30,3 +30,23 @@ describe('quote link visit date (v1.0.2547)', () => {
     expect(r.body).toMatchObject({ closed: ['2026-12-31'], replied: 'visit', replyWhen: '2026-12-23 14:00' })
   })
 })
+
+import { planMonthly, quoteViewBadge } from '../src/utils/quoteShare.js'
+describe('customer adjusts down/term on quote link (v1.0.2556)', () => {
+  const QP = { ...Q, finalPrice: 1000000, rate: 2.5, monthlyPayment: 15000, term: 60, downPayment: 200000 }
+  it('formula = quote formula', () => {
+    expect(planMonthly(1000000, 300000, 72, 2.5)).toBe(Math.round(700000 * (1 + 0.025 * 6) / 72))
+    expect(planMonthly(1000000, 1000000, 72, 2.5)).toBe(0)
+    expect(planMonthly(1000000, 100000, 50, 2.5)).toBe(0)
+  })
+  it('server recomputes monthly and tells the seller', async () => {
+    const d = mk(QP)
+    const r = await handleQuoteReply(req({ t: T, act: 'plan', down: 300000, term: 72, monthly: 1 }), d, '9.9.8.1')
+    const m = planMonthly(1000000, 300000, 72, 2.5)
+    expect(r.body).toMatchObject({ ok: true, act: 'plan', monthly: m })
+    expect(d.patch).toHaveBeenCalledWith('q1', { shareReply: { act: 'plan', at: expect.any(String), down: 300000, term: 72, monthly: m } })
+    expect(d.notifySeller.mock.calls[0][1]).toContain(`ดาวน์ ฿300,000 · 72 งวด ≈ ฿${m.toLocaleString('en-US')}/เดือน`)
+    expect((await handleQuoteReply(req({ t: T, act: 'plan', down: 2000000, term: 72 }), mk(QP), '9.9.8.2')).status).toBe(400)
+    expect(quoteViewBadge({ shareReply: { act: 'plan', down: 300000, term: 72, monthly: m } })).toContain('ขอปรับดาวน์/งวด" (ดาวน์ ฿300,000 · 72 งวด')
+  })
+})

@@ -3,7 +3,7 @@
 // deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
 import { cleanTestDrive } from './leadIntake.js'
-import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES } from '../src/utils/quoteShare.js'
+import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly } from '../src/utils/quoteShare.js'
 
 const hits = new Map() // ต่อ IP กันยิงถี่ (ต่อ isolate)
 function rateOk(ip, nowMs, max = 30) {
@@ -56,17 +56,24 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
     if (td?.error) return { status: 400, body: { ok: false, error: td.error } }
     if (deps.closedDays && (await deps.closedDays().catch(() => [])).includes(td.date)) return { status: 400, body: { ok: false, error: `โชว์รูมปิดวันที่ ${td.label.slice(0, 10)} กรุณาเลือกวันอื่น` } }
   }
+  // (v1.0.2556) ลูกค้าเลือกดาวน์/งวดเอง → คิดค่างวดฝั่งเซิร์ฟเวอร์ด้วยดอกเบี้ยของใบเดิม (ไม่เชื่อตัวเลขจากหน้าเว็บ)
+  let plan = null
+  if (act === 'plan') {
+    const monthly = planMonthly(q.finalPrice, b.down, b.term, q.rate)
+    if (!monthly) return { status: 400, body: { ok: false, error: 'เลือกเงินดาวน์/จำนวนงวดไม่ถูกต้อง' } }
+    plan = { down: Math.round(Number(b.down)), term: Math.round(Number(b.term)), monthly }
+  }
   // ปุ่มเดิม (วันเวลาเดิม) ซ้ำภายใน 1 ชม. → ตอบสำเร็จแต่ไม่แจ้งซ้ำ
   const last = Date.parse(q.shareReply?.at || '')
-  if (q.shareReply?.act === act && String(q.shareReply?.date || '') === String(td?.date || '') && String(q.shareReply?.time || '') === String(td?.time || '') && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
+  if (q.shareReply?.act === act && String(q.shareReply?.date || '') === String(td?.date || '') && String(q.shareReply?.time || '') === String(td?.time || '') && Number(q.shareReply?.down || 0) === Number(plan?.down || 0) && Number(q.shareReply?.term || 0) === Number(plan?.term || 0) && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
   const iso = new Date(nowMs).toISOString()
-  const ok = await deps.patch(q.id, { shareReply: { act, at: iso, ...(td ? { date: td.date, time: td.time } : {}) } }).catch(() => false)
+  const ok = await deps.patch(q.id, { shareReply: { act, at: iso, ...(td ? { date: td.date, time: td.time } : {}), ...(plan || {}) } }).catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
-  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '')) } catch { /* ignore */ } }
-  if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
-  return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}) } }
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '')) } catch { /* ignore */ } }
+  if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
+  return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}), ...(plan ? { monthly: plan.monthly } : {}) } }
 }
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)

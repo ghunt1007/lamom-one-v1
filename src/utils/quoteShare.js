@@ -64,6 +64,16 @@ export const SHARE_REPLIES = {
   visit: { label: '📅 ขอนัดดูรถ / ทดลองขับ', say: 'ขอนัดดูรถ/ทดลองขับ' },
   call: { label: '📞 ขอให้โทรกลับ', say: 'ขอให้โทรกลับ' },
   think: { label: '🤔 ขอคิดดูก่อน', say: 'ขอคิดดูก่อน' },
+  plan: { label: '💬 อยากได้ค่างวดแบบนี้', say: 'ขอปรับดาวน์/งวด' },
+}
+
+// (v1.0.2556) ลูกค้าลองปรับดาวน์/งวดเองในหน้าใบเสนอ — สูตรเดียวกับใบเสนอ (flat rate บนยอดหลังหักดาวน์) ดอกเบี้ยตามใบเดิม
+export const PLAN_TERMS = [36, 48, 60, 72, 84]
+export function planMonthly(total, down, term, rate) {
+  const t = Math.round(Number(total) || 0), d = Math.round(Number(down) || 0), n = Math.round(Number(term) || 0), r = Number(rate)
+  if (t <= 0 || d < 0 || d >= t || !PLAN_TERMS.includes(n) || !Number.isFinite(r) || r < 0 || r > 30) return 0
+  const loan = t - d
+  return Math.round(loan * (1 + r / 100 * n / 12) / n)
 }
 
 // ลูกค้าเปิดลิงก์ → ควรแจ้งเซลส์ไหม (ครั้งแรกเสมอ · ครั้งต่อไปเว้นอย่างน้อย 3 ชม.)
@@ -82,11 +92,13 @@ export function quoteViewedText(q = {}, views = 1) {
     q.phone ? `📞 โทรตามตอนนี้เลย กำลังสนใจ: ${q.phone}` : '💬 ทักตามตอนนี้เลย กำลังสนใจ'].join('\n')
 }
 // ข้อความ LINE ถึงเซลส์เมื่อลูกค้ากดปุ่มตอบ
-export function quoteReplyText(q = {}, act = '') {
+export function quoteReplyText(q = {}, act = '', plan = null) {
   const r = SHARE_REPLIES[act]
   if (!r) return ''
   const who = clean(q.customerName, 60) || 'ลูกค้า'
   const car = clean(q.vehicleLabel, 60) || 'รถ'
+  if (act === 'plan' && plan) return [`🙋 ${who} ลองปรับค่างวดในใบเสนอราคา ${car}: ดาวน์ ${baht(plan.down)} · ${plan.term} งวด ≈ ${baht(plan.monthly)}/เดือน`,
+    '💡 ปรับใบเสนอตามนี้แล้วส่งลิงก์ใหม่ / เช็กดอกเบี้ยงวดนี้กับไฟแนนซ์', q.phone ? `📞 ${q.phone}` : ''].filter(Boolean).join('\n')
   return [`🙋 ${who} กด "${r.say}" ในใบเสนอราคา ${car}`,
     act === 'think' ? '💡 ถามว่าติดเรื่องอะไร ราคา ค่างวด หรือรอคุยกับครอบครัว' : q.phone ? `📞 โทรกลับเลย: ${q.phone}` : '💬 ทักกลับเลย'].join('\n')
 }
@@ -98,7 +110,8 @@ export function quoteViewBadge(q = {}) {
   if (!n && !r) return ''
   const at = String(q.shareLastViewAt || '')
   const when = at ? (() => { const d = new Date(Date.parse(at) + 7 * 3600e3); return Number.isFinite(d.getTime()) ? ` · ล่าสุด ${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}` : '' })() : ''
-  return [n ? `👀 ลูกค้าเปิดดู ${n} ครั้ง${when}` : '', r ? `🙋 ลูกค้ากด "${r.say}"` : ''].filter(Boolean).join(' · ')
+  const pl = q.shareReply?.act === 'plan' && q.shareReply.term ? ` (ดาวน์ ${baht(q.shareReply.down)} · ${q.shareReply.term} งวด ≈ ${baht(q.shareReply.monthly)}/ด.)` : ''
+  return [n ? `👀 ลูกค้าเปิดดู ${n} ครั้ง${when}` : '', r ? `🙋 ลูกค้ากด "${r.say}"${pl}` : ''].filter(Boolean).join(' · ')
 }
 
 // ข้อความส่งลูกค้าพร้อมลิงก์

@@ -26,6 +26,16 @@
   tr.total td { border-bottom:0; font-weight:800; font-size:1.15rem; padding-top:10px; }
   .box { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); }
   .box b { font-size:1.05rem; }
+  .calc { margin-top:10px; padding:10px 12px; border:1.5px solid var(--line); border-radius:12px; }
+  .calc[hidden] { display:none; }
+  .calc summary { cursor:pointer; font-weight:700; color:var(--pri); min-height:32px; }
+  .calc .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .calc .row2 > div { min-width:0; }
+  @media (max-width:360px) { .calc .row2 { grid-template-columns:1fr; } }
+  .calc label { display:block; font-weight:600; font-size:0.88rem; margin:0 0 4px; }
+  .calc select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .calc .cOut { margin-top:10px; font-weight:800; font-size:1.1rem; overflow-wrap:anywhere; }
+  .calc .hint { margin:8px 0 0; color:var(--muted); font-size:0.82rem; }
   .gift { margin-top:12px; font-size:0.93rem; overflow-wrap:anywhere; }
   .valid { margin-top:12px; font-size:0.9rem; color:var(--muted); }
   .valid.exp { color:var(--bad); font-weight:600; }
@@ -62,6 +72,16 @@
     <p id="sub" class="sub"></p>
     <table><tbody id="rows"></tbody></table>
     <div id="fin" class="box" hidden></div>
+    <details id="calc" class="calc" hidden>
+      <summary>🧮 ลองปรับเงินดาวน์ / จำนวนงวดเอง</summary>
+      <div class="row2">
+        <div><label for="cDown">เงินดาวน์</label><select id="cDown"></select></div>
+        <div><label for="cTerm">จำนวนงวด</label><select id="cTerm"><option>36</option><option>48</option><option>60</option><option>72</option><option>84</option></select></div>
+      </div>
+      <div class="cOut" id="cOut"></div>
+      <div class="acts" style="margin-top:8px"><button type="button" class="sec" id="cSend">💬 อยากได้ค่างวดแบบนี้</button></div>
+      <p class="hint">ใช้ดอกเบี้ยเท่าในใบเสนอ ตัวเลขจริงขึ้นกับไฟแนนซ์ — พนักงานขายจะเช็กแล้วส่งใบใหม่ให้</p>
+    </details>
     <div id="gift" class="gift" hidden></div>
     <div id="valid" class="valid" hidden></div>
     <div id="acts" class="acts" hidden></div>
@@ -102,16 +122,16 @@
     var b = document.createElement('td'); b.className = 'n' + (cls === 'minus' ? ' minus' : ''); b.textContent = (cls === 'minus' ? '- ' : '') + baht(amount) + ' บาท'
     tr.appendChild(a); tr.appendChild(b); $('rows').appendChild(tr)
   }
-  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน' }
-  var DONE = { book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ' }
-  function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad') }
+  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด' }
+  var DONE = { book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
+  function say(text, ok, scroll) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); if (scroll) try { $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) {} }
   function reply(act, btns, extra) {
     if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือนใน LINE)', true); return }
     btns.forEach(function (b) { b.disabled = true })
-    var body = { t: t, act: act }; if (extra) { body.date = extra.date; body.time = extra.time }
+    var body = { t: t, act: act }; if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k] })
     fetch(API + '/quote/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {} }) })
-      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true, true); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false, true) })
       .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
       .then(function () { btns.forEach(function (b) { b.disabled = false }) })
   }
@@ -141,6 +161,19 @@
         var b = document.createElement('b'); b.textContent = '💳 ผ่อน ' + baht(q.monthly) + ' บาท/เดือน × ' + q.term + ' งวด'
         var s = document.createElement('div'); s.textContent = (q.down > 0 ? 'เงินดาวน์ ' + baht(q.down) + ' บาท' : 'ไม่ใช้เงินดาวน์') + (q.rate != null ? ' · ดอกเบี้ย ' + q.rate + '% ต่อปี' : '')
         f.appendChild(b); f.appendChild(s)
+      }
+      // (v1.0.2556) ลองปรับดาวน์/งวดเอง — สูตรเดียวกับใบเสนอ (flat rate บนยอดหลังหักดาวน์) ดอกเบี้ยตามใบเดิม
+      if (q.monthly > 0 && q.rate != null && q.total > 0 && !q.accepted) {
+        $('calc').hidden = false
+        var cd = $('cDown'), ct = $('cTerm'), seen = {}
+        var opts = [q.down].concat([0, 10, 15, 20, 25, 30, 40, 50].map(function (p) { return Math.round(q.total * p / 100 / 1000) * 1000 }))
+        opts.filter(function (v) { if (v < 0 || v >= q.total || seen[v]) return false; seen[v] = 1; return true }).sort(function (a, b) { return a - b }).forEach(function (v) {
+          var o = document.createElement('option'); o.value = v; o.textContent = v ? baht(v) + ' (' + Math.round(v / q.total * 100) + '%)' : 'ไม่ใช้เงินดาวน์'; if (v === q.down) o.selected = true; cd.appendChild(o)
+        })
+        if ([36, 48, 60, 72, 84].indexOf(q.term) >= 0) ct.value = String(q.term)
+        var calc = function () { var dn = Number(cd.value), n = Number(ct.value), loan = q.total - dn; var m = Math.round(loan * (1 + q.rate / 100 * n / 12) / n); $('cOut').textContent = '≈ ' + baht(m) + ' บาท/เดือน × ' + n + ' งวด'; return m }
+        cd.addEventListener('change', calc); ct.addEventListener('change', calc); calc()
+        $('cSend').addEventListener('click', function () { reply('plan', [$('cSend')], { down: Number(cd.value), term: Number(ct.value) }) })
       }
       if (q.free && q.free.length) { $('gift').textContent = '🎁 ของแถม: ' + q.free.join(', '); $('gift').hidden = false }
       if (q.validThru) {
