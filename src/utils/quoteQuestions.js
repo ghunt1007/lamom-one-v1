@@ -136,6 +136,7 @@ export function quoteFollowUps(st, spec = { focus: 'all' }) {
   if (spec.focus !== 'expiring' && st.expiring.length) out.push('ใบเสนอราคาไหนใกล้หมดอายุ')
   if (spec.focus !== 'waiting' && st.waiting.length) out.push('ใบเสนอราคาที่ส่งแล้วรอคำตอบ')
   if (spec.focus !== 'expired' && st.expired.length) out.push('ใบเสนอที่หมดอายุแล้ว')
+  out.push('ลูกค้า hot คนไหนยังไม่มีใบเสนอราคา') // (v1.0.2490)
   out.push('โปรเดือนนี้มีอะไรบ้าง')
   return out.slice(0, 3)
 }
