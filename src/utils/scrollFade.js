@@ -15,6 +15,18 @@ function mark(el) {
   const [l, r] = fadeSides(el.scrollLeft, el.clientWidth, el.scrollWidth)
   if (l) el.setAttribute('data-fade-l', ''); else el.removeAttribute('data-fade-l')
   if (r) el.setAttribute('data-fade-r', ''); else el.removeAttribute('data-fade-r')
+  if (l || r) kbFocus(el)
+}
+// (v1.0.2463) กล่องเลื่อนได้ที่ไม่มีปุ่ม/ลิงก์ข้างใน → ใช้คีย์บอร์ดเลื่อนได้ (Tab แล้วกดลูกศร)
+function kbFocus(el) {
+  if (!el.hasAttribute('tabindex') && ![...el.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].some(x => x.offsetParent)) el.setAttribute('tabindex', '0')
+}
+function focusScrollY(main) {
+  main.querySelectorAll('div').forEach(el => {
+    if (el.hasAttribute('tabindex') || el.scrollHeight <= el.clientHeight + 4 || el.clientHeight < 40 || el.closest('.modal-overlay')) return
+    const o = getComputedStyle(el).overflowY
+    if (o === 'auto' || o === 'scroll') kbFocus(el)
+  })
 }
 
 // แถวที่เลื่อนข้างได้จริง (overflow-x auto/scroll) และกว้างเกินกรอบ — ไม่ต้องไล่ใส่ชื่อ class ทีละหน้า
@@ -37,8 +49,9 @@ function fixRightGroups(main) {
   })
 }
 function scan() {
-  if (!isPhoneLayout()) return
   const main = document.getElementById('main-content'); if (!main) return
+  focusScrollY(main)
+  if (!isPhoneLayout()) return
   fixRightGroups(main)
   main.querySelectorAll(':is(' + FADE_SEL + '), [data-fade-l], [data-fade-r]').forEach(mark)
   main.querySelectorAll('div, nav').forEach(el => { if (!el.matches(FADE_SEL) && !el.hasAttribute('data-fade-r') && !el.hasAttribute('data-fade-l') && scrollsX(el)) mark(el) })
