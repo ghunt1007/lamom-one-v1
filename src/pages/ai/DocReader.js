@@ -39,6 +39,12 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.pptx,.txt,.md,.json,.tsv'
 
 const CSS = `
+.dr-what{margin:8px 0 0;font-size:.82rem;color:var(--text-secondary)}
+.dr-what summary{cursor:pointer;padding:6px 2px;font-weight:600;color:var(--text-primary)}
+.dr-what ul{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px}
+.dr-what li{display:flex;flex-direction:column;padding:4px 0;border-bottom:1px dashed var(--border);min-width:0}
+.dr-what li small{color:var(--text-muted);overflow-wrap:anywhere}
+
   .dr-drop { border:2px dashed var(--border); border-radius:var(--radius-lg); background:var(--surface); padding:28px 16px; text-align:center; cursor:pointer; transition:border-color .15s, background .15s; }
   .dr-drop:hover, .dr-drop:focus-visible, .dr-drop.over { border-color:var(--primary); background:color-mix(in srgb, var(--primary) 7%, var(--surface)); outline:none; }
   .dr-drop .dr-big { font-size:2.4rem; line-height:1; }
@@ -119,12 +125,13 @@ export default async function DocReaderPage(container) {
 
   container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
     <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">📥 โยนเอกสารให้ AI</div>
-      <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า ประกาศ ใช้ต่อได้ทันที</div></div></div></section>
+      <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
       <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx) · CSV · Word (.docx) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
+    <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
     <div class="dr-forced" id="dr-forced" hidden></div>
     <div class="dr-tools">
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>

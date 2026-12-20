@@ -15,7 +15,7 @@ export const DOC_CATEGORIES = {
   campaign:     { icon: '🎁', label: 'แคมเปญ / โปรโมชั่น', to: 'ศูนย์แคมเปญ + คลังความรู้ LAMI' },
   finance_rate: { icon: '🏦', label: 'ตารางดอกเบี้ยไฟแนนซ์', to: 'ศูนย์แคมเปญ (ดอกเบี้ย) + คลังความรู้ LAMI' },
   customer_doc: { icon: '🪪', label: 'เอกสารลูกค้า', to: 'แฟ้มลูกค้า + เอกสารไฟแนนซ์' },
-  price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI' },
+  price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI + เทียบ/อัปเดตราคารถในแอป' },
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
