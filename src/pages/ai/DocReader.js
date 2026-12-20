@@ -14,6 +14,8 @@ import { todayBangkok, formatDateTime, formatDate } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
 import { confirmDialog } from '../../utils/modal.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { announceMessage } from '../../utils/commandCenter.js'
 import { readDocumentAi, aiErrorText } from '../../utils/ai.js'
 import { imageToJpegBase64 } from '../../utils/idCardScan.js'
 import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES, rangeLabel, shortDateTh } from '../../utils/salesPrograms.js'
@@ -23,7 +25,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -329,6 +331,17 @@ export default async function DocReaderPage(container) {
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
   }
 
+  // (v1.0.2509) โปร/เรทใหม่ → ประกาศทีมขายแตะเดียว (แจ้งในแอป + LINE ของคนที่ลงทะเบียน แบบเดียวกับประกาศในศูนย์บัญชาการ)
+  async function announceIt(it) {
+    const note = announceNote(it.res)
+    if (!note || it.saved?.announced) return
+    const ok = await confirmDialog({ title: '📢 ประกาศทีมขาย', message: esc(note).replace(/\n/g, '<br>'), confirmText: '📢 ส่งประกาศ' })
+    if (!ok) return
+    const m = announceMessage('sales', note, me || '')
+    try { await notifyTeam({ type: 'announce', title: m.title, body: m.body, link: m.link, roles: m.roles, names: m.names }); it.saved.announced = true; showToast('📢 ประกาศทีมขายแล้ว', 'success'); renderItem(it) }
+    catch { showToast('ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+  }
+
   async function closeOld(it) {
     const s = it.saved
     if (!s?.close?.length || s.closed) return
@@ -384,7 +397,7 @@ export default async function DocReaderPage(container) {
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -434,6 +447,7 @@ export default async function DocReaderPage(container) {
     if (a === 'save') saveItem(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
+    else if (a === 'announce') announceIt(it)
     else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }
     else if (a === 'new-cust') addCustomer(it)
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }

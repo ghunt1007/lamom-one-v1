@@ -392,3 +392,16 @@ export async function xlsxText(buf, max = MAX_TEXT_CHARS) {
   }
   return sheetsToText(sheets, max)
 }
+
+// (v1.0.2509) ข้อความประกาศทีมขายเมื่อมีโปร/เรท/ราคาใหม่ (ใช้ทั้งปุ่มในแอปและปุ่มใน LINE) · '' = เอกสารประเภทนี้ไม่ต้องประกาศ
+export function announceNote(res = {}, max = 480) {
+  if (!['campaign', 'finance_rate', 'price_list'].includes(res.category)) return ''
+  const icon = { campaign: '🎁 โปรใหม่', finance_rate: '🏦 เรทไฟแนนซ์ใหม่', price_list: '💰 ราคาใหม่' }[res.category]
+  const until = res.validTo ? ` ถึง ${dmy(res.validTo)}` : ''
+  const progs = (res.programs || []).slice(0, 3).map(p => [p.title, p.financeCo && !String(p.title || '').includes(p.financeCo) ? p.financeCo : '', Number(p.amount) > 0 ? `${Number(p.amount).toLocaleString('en-US')} บาท` : ''].filter(Boolean).join(' ')).filter(Boolean)
+  const head = `${icon}: ${String(res.title || '').slice(0, 110)}${until}`
+  const tail = 'ถาม LAMI หรือพิมพ์ "โปร" ใน LINE ดูรายละเอียด'
+  const room = Math.max(0, max - head.length - tail.length - 2)
+  const body = (progs.length ? progs.map(x => `• ${x}`).join('\n') : String(res.summary || '')).slice(0, room)
+  return [head, body, tail].filter(Boolean).join('\n').slice(0, max)
+}

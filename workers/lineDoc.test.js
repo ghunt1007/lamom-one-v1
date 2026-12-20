@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import worker, { lineMessages } from './daily-report.js'
-import { lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText } from './lineDoc.js'
+import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText } from './lineDoc.js'
 
 describe('lineDoc pure helpers', () => {
   it('lineDocInfo: image / pdf / xlsx / sticker', () => {
@@ -104,6 +104,17 @@ describe('lineDoc pure helpers', () => {
     expect(r.quick).toEqual([{ label: '✅ เรท SCB', text: 'บันทึกเอกสาร ab3cd' }])
     expect(recentDocsText(docs, { isOwner: true }).text).toContain('3 รายการ')
   })
+  it('announceDraft: short team announcement for campaigns only', async () => {
+    const { parseAnnounceCommand } = await import('../src/utils/commandCenter.js')
+    const a = announceDraft({ category: 'campaign', title: 'โปร DEEPAL ธ.ค.', validTo: '2026-12-31', programs: [{ title: 'ลดเงินสด S07', amount: 30000 }], summary: 'x' })
+    expect(a).toContain('ประกาศ ทีมขาย 🎁 โปรใหม่: โปร DEEPAL ธ.ค. ถึง 31/12/2569')
+    expect(a).toContain('• ลดเงินสด S07 30,000 บาท')
+    expect(parseAnnounceCommand(a).dept).not.toBe('all')
+    const long = announceDraft({ category: 'finance_rate', title: 'ก'.repeat(200), summary: 'ข'.repeat(400), programs: [] })
+    expect(long.length).toBeLessThanOrEqual(300)
+    expect(parseAnnounceCommand(long)).toBeTruthy()
+    expect(announceDraft({ category: 'customer_doc' })).toBe('')
+  })
   it('lineMessages quickItems keep custom labels', () => {
     const m = lineMessages('hi', { quickItems: [{ label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' }] })
     expect(m[0].quickReply.items[0].action).toEqual({ type: 'message', label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' })
@@ -201,6 +212,7 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(upd.body.fields.status.stringValue).toBe('saved')
     expect(r.text).toContain('🔁 มีแคมเปญเดิม 1 รายการ')
     expect(r.quick.find(q => q.label === '🔁 ปิดโปรเดิม').text).toBe('ปิดโปรเดิม ab3cd')
+    expect(r.quick.find(q => q.label === '📢 ประกาศทีมขาย').text).toMatch(/^ประกาศ ทีมขาย 🎁/)
   })
 
   it('"ปิดโปรเดิม CODE" → old program dateTo set', async () => {

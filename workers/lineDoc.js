@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive,
+  programsToClose, hintFromName, maskSensitive, announceNote,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -428,6 +428,15 @@ export async function lineDocCommand(env, token, cmd, deps) {
     lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
     quick.push({ label: '🔁 ปิดโปรเดิม', text: `ปิดโปรเดิม ${cmd.code}` })
   }
+  // (v1.0.2509) เจ้าของบันทึกโปร/เรท/ราคาใหม่ → แตะเดียวประกาศให้ทีมขายรู้ (ใช้คำสั่ง "ประกาศ" เดิม)
+  const ann = who.isOwner ? announceDraft(res) : ''
+  if (ann) { lines.push('', '📢 แตะ "📢 ประกาศทีมขาย" ให้เซลส์รู้โปรนี้ทาง LINE/แอป'); quick.push({ label: '📢 ประกาศทีมขาย', text: ann }) }
   lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
   return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}`, quick }
+}
+
+// ข้อความประกาศสั้น (ข้อความปุ่ม LINE ได้ไม่เกิน 300 ตัวอักษร) — ใช้คำสั่ง "ประกาศ ทีมขาย …" ที่มีอยู่แล้ว
+export function announceDraft(res = {}) {
+  const note = announceNote(res, 300 - 'ประกาศ ทีมขาย '.length)
+  return note ? `ประกาศ ทีมขาย ${note}` : ''
 }

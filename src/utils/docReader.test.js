@@ -256,3 +256,15 @@ describe('xlsxText (ไม่ใช้ exceljs)', () => {
     await expect(xlsxText(makeZip({ 'a.txt': 'x' }))).rejects.toThrow(/Excel/)
   })
 })
+
+describe('v1.0.2509 announceNote', async () => {
+  const { announceNote } = await import('./docReader.js')
+  it('campaign → short note with programs and end date', () => {
+    const n = announceNote({ category: 'finance_rate', title: 'เรท SCB ธ.ค.', validTo: '2026-12-31', programs: [{ title: 'ดอกเบี้ยพิเศษ', financeCo: 'SCB' }] })
+    expect(n).toBe('🏦 เรทไฟแนนซ์ใหม่: เรท SCB ธ.ค. ถึง 31/12/2569\n• ดอกเบี้ยพิเศษ SCB\nถาม LAMI หรือพิมพ์ "โปร" ใน LINE ดูรายละเอียด')
+  })
+  it('respects max and skips non-sales docs', () => {
+    expect(announceNote({ category: 'campaign', title: 'x'.repeat(300), summary: 'y'.repeat(900) }, 200).length).toBeLessThanOrEqual(200)
+    expect(announceNote({ category: 'knowledge', title: 'x' })).toBe('')
+  })
+})
