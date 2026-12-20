@@ -11,7 +11,7 @@ import { festiveGreeting } from '../../utils/festiveGreeting.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
 import { viewedQuotesToChase, SHARE_REPLIES, viewedFollowText } from '../../utils/quoteShare.js'
-import { canPickDelivery } from '../../utils/bookingShare.js'
+import { canPickDelivery, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { commandRows, DEPTS, deptsFor, mySentHandoffs, lastHandoffFor } from '../../utils/commandCenter.js'
 import { ackHandoff } from '../../utils/handoffModal.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
@@ -666,7 +666,7 @@ export default async function MyDayPage(container) {
         ${section('🚗', `นัดส่งมอบ ${UPCOMING_DELIVERY_DAYS} วันข้างหน้า`, 'เตรียมรถ/เอกสารให้พร้อม', d.deliveries, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
           `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}`,
-          `${callBtn(b.phone || b.custPhone)}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
+          `${callBtn(b.phone || b.custPhone)}${b.inDays <= 3 ? `<button class="btn btn-success btn-xs md-dmsg" data-id="${escHtml(b.id)}" title="คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม ส่งลูกค้าทาง LINE">💬 ข้อความนัดรับรถ</button>` : ''}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
 
         ${d.finance.length ? section('🏦', `ไฟแนนซ์รอผลเกิน ${FINANCE_WAIT_DAYS} วัน / ไม่ผ่าน`, 'ตามผลกับไฟแนนซ์ หรือหาไฟแนนซ์ใหม่ให้ลูกค้า', d.finance, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')} ${b.rejected ? '<span class="badge badge-danger" style="font-size:0.62rem">ไม่ผ่าน</span>' : `<span class="badge badge-warning" style="font-size:0.62rem">รอ ${b.days} วัน</span>`}`,
@@ -798,6 +798,8 @@ export default async function MyDayPage(container) {
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
+    // (v1.0.2593) คัดลอกข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม
+    $$('.md-dmsg').forEach(b => b.addEventListener('click', () => { const x = (d.deliveries || []).find(y => y.id === b.dataset.id); if (x) copyText(deliveryConfirmText(x), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-qmsg').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (q) copyText(viewedFollowText(q, todayBangkok()), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-dwish').forEach(b => b.addEventListener('click', () => navigate(`/crm/bookings?id=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-qopen').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))

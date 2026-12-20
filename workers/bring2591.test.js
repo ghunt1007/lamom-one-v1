@@ -16,3 +16,12 @@ describe('bringList (v1.0.2591)', () => {
     expect(publicBooking({ status: 'ส่งมอบแล้ว', deliveryDate: '2026-12-01', custName: 'คุณเอ' }).bring).toBeUndefined()
   })
 })
+
+import { deliveryConfirmText } from '../src/utils/bookingShare.js'
+describe('deliveryConfirmText (v1.0.2593)', () => {
+  it('BE date, time, bring list, track link', () => {
+    const t = deliveryConfirmText({ custName: 'คุณวิภา สุขใจ', brand: 'DEEPAL', model: 'S07', deliveryDate: '2026-12-22', deliveryTime: '14:00', financeCo: 'ธนาคารทดสอบ', financeAmount: 1, shareToken: 'ABCDEFGHJKLMNPQRSTUVWX' })
+    expect(t).toContain('คุณวิภา'); expect(t).toContain('22/12/2569 เวลา 14:00 น.'); expect(t).toContain('บัตรประชาชน'); expect(t).toContain('track.html?t=ABCDEFGHJKLMNPQRSTUVWX')
+    expect(deliveryConfirmText({ model: 'S07', deliveryDate: '2026-12-22' })).not.toContain('track.html')
+  })
+})

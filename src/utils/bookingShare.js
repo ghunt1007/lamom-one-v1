@@ -152,3 +152,19 @@ export function bringList(b = {}) {
     '⏱ เผื่อเวลาประมาณ 1–2 ชั่วโมง สำหรับตรวจรถ แนะนำการใช้งาน และเซ็นเอกสาร',
   ]
 }
+
+// (v1.0.2593) ข้อความยืนยันนัดรับรถ (เซลส์คัดลอกส่งลูกค้าที่ยังไม่ผูก LINE) — วัน พ.ศ. + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
+export function deliveryConfirmText(b = {}) {
+  const d = ymd(b.deliveryDate)
+  const when = d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
+  const t = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.deliveryTime || '')) ? ` เวลา ${b.deliveryTime} น.` : ''
+  const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ')
+  const name = greetFirst(b.custName)
+  const link = /^[A-Za-z0-9]{16,40}$/.test(String(b.shareToken || '')) ? bookingTrackUrl(b.shareToken) : ''
+  return [
+    `สวัสดีครับ${name ? 'คุณ' + name : ''} ขอยืนยันนัดรับรถ${car ? ' ' + clean(car, 60) : ''}${when ? ` วันที่ ${when}${t}` : ''} ที่โชว์รูมครับ 🚗`,
+    '', 'สิ่งที่ต้องเตรียมมา:', ...bringList(b),
+    ...(link ? ['', `📦 ดูความคืบหน้ารถของคุณ: ${link}`] : []),
+    '', 'ถ้าต้องการเลื่อนวัน แจ้งได้เลยครับ',
+  ].join('\n')
+}
