@@ -116,6 +116,7 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="cl-lost-on"> ⬛ ปิดเป็นเสียดีลเลย (เลือกเหตุผล)</label>
         <div id="cl-lost-chips" style="display:none;margin-top:6px">${reasonChipsHtml('cl-lost-chip')}</div></div>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" id="cl-msg" style="display:none;width:100%;margin-top:8px">💬 คัดลอกข้อความส่ง LINE ลูกค้า</button>
+      ${['lead', 'pp'].includes(c.stage) && !c.isLost ? '<button type="button" class="btn btn-ghost btn-sm" id="cl-quote" style="display:none;width:100%;margin-top:6px">📄 บันทึกแล้วทำใบเสนอราคาเลย</button>' : ''}
       <textarea class="input" id="cl-note" data-mic rows="2" style="margin-top:10px;width:100%;font-size:16px" placeholder="รายละเอียดเพิ่ม (ไม่บังคับ) เช่น นัดทดลองขับเสาร์นี้"></textarea>`,
     footer: `<button class="btn btn-secondary" id="cl-skip">ข้าม</button><button class="btn btn-primary" id="cl-save" disabled>💾 บันทึก</button>`,
   })
@@ -125,6 +126,7 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
     el.querySelector('#cl-save').disabled = false
     const mb = el.querySelector('#cl-msg'); if (mb) mb.style.display = afterCallMessage(choice, c) ? '' : 'none'
     const tb = el.querySelector('#cl-temp'); if (tb) tb.style.display = choice === 'interested' || choice === 'thinking' ? '' : 'none'
+    const qb = el.querySelector('#cl-quote'); if (qb) qb.style.display = choice === 'interested' ? '' : 'none'
     const lb = el.querySelector('#cl-lost'); if (lb) lb.style.display = choice === 'notinterested' ? '' : 'none'
   }))
   // (v1.0.2223) ไม่สนใจ → ติ๊กปิดเป็นเสียดีลพร้อมเหตุผลในขั้นเดียว (เหตุผลเข้าช่องรายละเอียด)
@@ -143,6 +145,9 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
     const t = afterCallMessage(choice, c, { seller, shop, promo: promoForModel(c.interestedModel) })
     if (t) copyText(t, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
   })
+  // (v1.0.2501) คุยแล้วสนใจ → บันทึกผลแล้วเปิดฟอร์มใบเสนอที่กรอกชื่อ/เบอร์/รุ่นให้ (ใบเสนอสร้างนัดตามเอง)
+  let goQuote = false
+  el.querySelector('#cl-quote')?.addEventListener('click', () => { goQuote = true; el.querySelector('#cl-save')?.click() })
   el.querySelector('#cl-skip').addEventListener('click', close)
   el.querySelector('#cl-save').addEventListener('click', async () => {
     if (!choice) return
@@ -159,7 +164,11 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
       if (temp && temp !== (c.temperature || '') && (choice === 'interested' || choice === 'thinking')) { try { await updateDocData('customers', c.id, { temperature: temp }); c.temperature = temp } catch { /* ผลโทรบันทึกแล้ว */ } }
       close(); showToast('✅ บันทึกผลการโทรแล้ว', 'success')
       onSaved?.(t)
+      if (goQuote) {
+        try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: name, phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', salesperson: c.assignedTo || me.displayName || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+        const { navigate } = await import('../core/router.js'); navigate('/crm/quotation'); return
+      }
       offerNextFollowup(c, t.nextHint, { me: me.displayName || '', hasPending: hasPending(), onSaved })
-    } catch { showToast('บันทึกไม่สำเร็จ', 'error'); el.querySelector('#cl-save').disabled = false }
+    } catch { goQuote = false; showToast('บันทึกไม่สำเร็จ', 'error'); el.querySelector('#cl-save').disabled = false }
   })
 }
