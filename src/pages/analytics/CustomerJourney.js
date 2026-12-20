@@ -93,7 +93,7 @@ export default async function CustomerJourneyPage(container) {
                   <div style="width:100px;font-size:0.8rem;text-align:right;color:var(--text-muted)">${stage.icon} ${stage.label}</div>
                   <div style="flex:1;background:var(--surface-2);border-radius:3px;height:36px;position:relative">
                     <div style="width:${barWidth}%;background:${stage.color};height:36px;border-radius:3px;display:flex;align-items:center;padding-left:10px;min-width:60px">
-                      <span style="font-weight:800;font-size:0.85rem;color:white;text-shadow:0 1px 2px rgba(0,0,0,.45)">${stage.count.toLocaleString()}</span>
+                      <span style="font-weight:800;font-size:0.85rem;color:#fff;background:rgba(0,0,0,.42);padding:1px 8px;border-radius:999px">${stage.count.toLocaleString()}</span>
                     </div>
                   </div>
                   <div style="width:80px;text-align:right;font-size:0.75rem">
