@@ -7,6 +7,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
+import { festiveGreeting } from '../../utils/festiveGreeting.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
 import { commandRows, DEPTS, deptsFor, mySentHandoffs, lastHandoffFor } from '../../utils/commandCenter.js'
@@ -473,7 +474,7 @@ export default async function MyDayPage(container) {
     // (v1.0.2268) หน้าตาใหม่: hero ทักทายตามช่วงเวลา + ตัวเลขใหญ่ (สไตล์ใน futura.css)
     const stat = (icon, label, value, color) => `<div class="fx-stat" style="--c:var(--${color})"><div class="fx-stat-l"><span class="fx-stat-i" aria-hidden="true">${icon}</span>${label}</div><div class="fx-stat-v">${value}</div></div>`
     const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' }).format(new Date())
-    const greet = hr < 5 ? 'สวัสดีตอนดึก' : hr < 12 ? 'อรุณสวัสดิ์' : hr >= 12 && hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
+    const greet = festiveGreeting(todayBangkok()) || (hr < 5 ? 'สวัสดีตอนดึก' : hr < 12 ? 'อรุณสวัสดิ์' : hr >= 12 && hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น')
     const hello = me.displayName ? `${greet} <em>คุณ${escHtml(stripTitle(me.displayName))}</em>` : greet
     const pill = (icon, text) => `<span class="fx-pill">${icon} ${text}</span>`
     container.innerHTML = `
