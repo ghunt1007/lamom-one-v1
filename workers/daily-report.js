@@ -2562,7 +2562,7 @@ async function buildReportText(env, accessToken) {
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
@@ -3035,6 +3035,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     finDayLine(data.finApps, today),
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
+    visitNoQuoteLine(data.appointments, data.quotes, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
     '📋 การจอง',
@@ -3672,6 +3673,16 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
 // (v1.0.1865) ทดลองขับวันนี้ + ผลที่บันทึกแล้ว (สนใจ/จอง/ไม่มา) และที่ยังไม่บันทึก
 // (v1.0.1897) 📄 ใบเสนอราคาวันนี้: ออกใหม่ · ลูกค้าตกลง · ไม่เอา (เหตุผลที่เจอบ่อย) — ไม่มีอะไรเลย = ไม่ใส่บรรทัด
 // (v1.0.1919) เจ้าของเห็นภาพรวม: ทดลองขับแล้วสนใจ (10 วัน) แต่ยังไม่มีใบเสนอราคา — แยกรายเซลส์
+// (v1.0.2496) ลูกค้ามาโชว์รูมวันนี้ (มาถึง/เสร็จ) แต่ยังไม่มีใบเสนอราคาใน 30 วัน → กลับบ้านมือเปล่า ควรส่งใบตามไป
+export function visitNoQuoteLine(appointments = [], quotes = [], today = '') {
+  if (!today) return null
+  const qs = (quotes || []).filter(q => q && !q.deleted)
+  const list = (appointments || []).filter(a => a && !a.deleted && String(a.date || '').slice(0, 10) === today && ['arrived', 'done'].includes(a.status))
+    .filter(a => !hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, qs, today))
+  if (!list.length) return null
+  const names = list.slice(0, 5).map(a => `${String(a.custName || 'ลูกค้า').trim()}${a.salesperson ? `/${String(a.salesperson).trim().split(/\s+/)[0]}` : ''}`)
+  return `  • 🏪 มาโชว์รูมวันนี้ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${names.join(', ')}${list.length > 5 ? ' …' : ''}) — ส่งใบตามไปคืนนี้`
+}
 export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers = [], today = '') {
   let list = []
   try { list = tdNeedQuote((drives || []).filter(t => t && !t.deleted), (quotes || []).filter(q => q && !q.deleted), today, { customers: customers || [], bookings: (bookings || []).filter(b => b && !b.deleted) }) } catch { return null }
