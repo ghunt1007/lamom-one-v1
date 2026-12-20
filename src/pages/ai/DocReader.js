@@ -239,6 +239,8 @@ export default async function DocReaderPage(container) {
             if (it.res.customer) it.plan.customer = true
             try { it.cmp = rivalCompare(it.res.rival, (await listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500)).filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: it.res.customer?.name || '' }) } catch { it.cmp = null }
           }
+          // (v1.0.2542) เปิดจากแฟ้มลูกค้า: เอกสารบุคคลที่ AI ไม่เห็นชื่อ (สลิป ผลไฟแนนซ์ แคปแชต ฯลฯ) = ของลูกค้าคนนี้
+          if (PERSON_CATEGORIES.includes(it.res.category) && !it.res.customer && forcedCust) { it.res.customer = { name: customerFullName(forcedCust), phone: '', docTypes: [DOC_CATEGORIES[it.res.category].label] }; it.plan.customer = true }
           if (PERSON_CATEGORIES.includes(it.res.category) && it.res.customer) await matchCustomer(it)
           it.status = 'done'
           await recordHistory(it)

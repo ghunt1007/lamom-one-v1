@@ -388,7 +388,7 @@ export function hintFromName(name = '') {
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
   if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
   if (/สลิป|slip|โอนเงิน|transfer/.test(s)) return 'น่าจะเป็นสลิปโอนเงินของลูกค้า'
-  if (/^(?:screenshot|line_|img_\d|แชต|chat)/.test(s)) return 'ถ้าเป็นรูปแคปหน้าจอแชตกับลูกค้า ให้เป็น chat_capture'
+  if (/^(?:screenshot|line_|แชต|chat)/.test(s)) return 'ถ้าเป็นรูปแคปหน้าจอแชตกับลูกค้า ให้เป็น chat_capture'
   if (/ดอกเบี้ย|rate|ไฟแนนซ์|finance|leasing/.test(s)) return 'น่าจะเป็นตารางดอกเบี้ยไฟแนนซ์'
   if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
