@@ -605,13 +605,17 @@ export default async function MyDayPage(container) {
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
           `<button class="btn btn-primary btn-xs md-dq" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-disc="${x.discount}" data-sales="${escHtml(x.sales || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
+        ${(() => { const nowMs = Date.now(); const ta = data.bookings.filter(b => !b.deleted && b.trackAsk?.text && nowMs - Date.parse(b.trackAsk.at || '') <= 3 * 864e5 && mine(b.salesName, b)).sort((a, b) => String(b.trackAsk.at).localeCompare(String(a.trackAsk.at))); return ta.length ? section('❓', 'ลูกค้าที่จองแล้วถามมา (หน้าติดตามรถ)', 'ภายใน 3 วัน — โทรหรือทักตอบลูกค้า', ta, b => line(
+          escHtml(b.custName || 'ลูกค้า'),
+          `${escHtml([b.brand, b.model].filter(Boolean).join(' '))} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}<br><span style="font-weight:600">❓ "${escHtml(String(b.trackAsk.text).slice(0, 200))}"</span>`,
+          `${callBtn(b.phone, b.customerId)}<button class="btn btn-secondary btn-xs md-dwish" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>`), 'warning') : '' })()}
         ${(() => { const dw = data.bookings.filter(b => !b.deleted && b.deliveryWish?.date && canPickDelivery(b) && mine(b.salesName, b)); return dw.length ? section('📅', 'ลูกค้าเลือกวันรับรถแล้ว รอโทรยืนยัน', 'เลือกจากลิงก์ติดตามรถ — ยืนยันแล้วใส่วันส่งมอบในใบจอง', dw, b => line(
           escHtml(b.custName || 'ลูกค้า'),
           `${escHtml([b.brand, b.model].filter(Boolean).join(' '))} · <b>${escHtml(formatDate(b.deliveryWish.date))}${b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) : ''}</b>${ownerTag(b.salesName)}`,
           `${callBtn(b.phone, b.customerId)}<button class="btn btn-secondary btn-xs md-dwish" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>`), 'primary') : '' })()}
         ${(() => { const vq = viewedQuotesToChase(quotes.filter(q => mine(q.salesperson, q)), Date.now()); return vq.length ? section('👀', 'ลูกค้าเปิดดูใบเสนอราคา / กดปุ่มตอบ', 'ลูกค้ากำลังสนใจอยู่ตอนนี้ — โทรเลยได้ผลที่สุด', vq, x => line(
           `${escHtml(x.name)}${x.act ? ` <span class="badge badge-${x.act === 'think' ? 'warning' : 'success'}" style="font-size:0.62rem">🙋 ${escHtml(SHARE_REPLIES[x.act].say)}</span>` : ''}`,
-          `${escHtml(x.car || '')}${x.views ? ` · เปิดดู ${x.views} ครั้ง` : ''}${ownerTag(x.q.salesperson)}`,
+          `${escHtml(x.car || '')}${x.views ? ` · เปิดดู ${x.views} ครั้ง` : ''}${ownerTag(x.q.salesperson)}${x.ask ? `<br><span style="font-weight:600">❓ "${escHtml(x.ask)}"</span>` : ''}`,
           `${callBtn(x.q.phone, x.q.customerId)}<button class="btn btn-secondary btn-xs md-qmsg" data-id="${escHtml(x.q.id)}" title="คัดลอกข้อความทักลูกค้า">💬 ข้อความ</button><button class="btn btn-secondary btn-xs md-qopen" data-id="${escHtml(x.q.id)}">📄 เปิดใบ</button>`), 'success') : '' })()}
         ${(() => { const tq = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }); return tq.length ? section('🧾', 'ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา', 'ออกใบเสนอตอนลูกค้ายังอุ่นอยู่ — กดแล้วกรอกชื่อ/รุ่นให้', tq, x => line(
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
