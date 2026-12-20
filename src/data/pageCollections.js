@@ -46,6 +46,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/crm/pipeline": [
+  "ai_documents",
   "customers",
   "finance_applications",
   "followups",
