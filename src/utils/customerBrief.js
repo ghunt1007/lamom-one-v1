@@ -78,6 +78,8 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     if (wish && ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(booking.status)) tip = `ลูกค้าเลือกรับรถ ${dmy(wish)}${booking.deliveryWish.time ? ' ' + booking.deliveryWish.time : ''} จากลิงก์ — โทรยืนยันแล้วพิมพ์: ตกลงวันรับรถ ${String(booking.custName || c?.firstName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]}`
     else if (['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(booking.status) && !dd) tip = 'รถพร้อมส่งแล้วแต่ยังไม่ได้นัดวันส่งมอบ — โทรนัดวันได้เลย'
     else if (booking.status === 'รอผลไฟแนนซ์' && age >= 7) tip = `รอผลไฟแนนซ์มา ${age} วันแล้ว — ตามผลกับไฟแนนซ์`
+    // (v1.0.2598) คะแนนที่ลูกค้าให้หลังรับรถ (หน้าติดตามรถ)
+    { const sc = Number(booking.rated?.score); if (sc >= 1 && sc <= 5) { lines.push(`⭐ ให้คะแนนหลังรับรถ ${sc}/5${booking.rated.comment ? ` — "${String(booking.rated.comment).replace(/\s+/g, ' ').slice(0, 80)}"` : ''}`); if (sc <= 3 && !tip) tip = 'ลูกค้าให้คะแนนต่ำ — โทรถามว่าไม่พอใจเรื่องไหน แล้วแก้ให้ภายใน 24 ชม.' } }
     // (v1.0.1460) ค้างถึงช่วงอายุที่ร้านเคยถอนสูง (cancelRisk) — เฉพาะใบที่ยังเปิดอยู่
     if (riskAge && age >= riskAge && !['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก'].includes(booking.status)) lines.push(`⚠️ เสี่ยงถอน: ใบจองค้างเกิน ${riskAge} วัน (ช่วงที่ร้านเคยถอนสูง) — โทรเช็กความตั้งใจ/อัปเดตกำหนดรถ`)
   }
