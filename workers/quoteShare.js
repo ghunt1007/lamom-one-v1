@@ -20,6 +20,14 @@ function rateOk(ip, nowMs, max = 30) {
   return true
 }
 
+// (v1.0.2612) ลิงก์ Google Maps ของโชว์รูม (ชื่อ + ที่อยู่จากหน้าข้อมูลบริษัท) — ไม่มีที่อยู่ = ไม่มีปุ่ม
+export function mapLink(shop = {}) {
+  const addr = String(shop?.address || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (addr.length < 8) return ''
+  const q = `${String(shop?.name || '').trim()} ${addr}`.trim().slice(0, 250)
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q)
+}
+
 export async function handleQuoteView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -30,7 +38,8 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
   if (quoteShareClosed(q)) return { status: 410, body: { ok: false, error: 'ใบเสนอราคานี้ยกเลิกแล้ว — สอบถามราคาล่าสุดกับพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   const closed = deps.closedDays ? await deps.closedDays().catch(() => []) : []
-  const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act, ...(q.shareReply.date ? { replyWhen: `${q.shareReply.date} ${q.shareReply.time || ''}`.trim() } : {}) } : {}), ...(closed?.length ? { closed } : {}) }
+  const map = mapLink(shop) // (v1.0.2612)
+  const body = { ok: true, ...(map ? { map } : {}), q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act, ...(q.shareReply.date ? { replyWhen: `${q.shareReply.date} ${q.shareReply.time || ''}`.trim() } : {}) } : {}), ...(closed?.length ? { closed } : {}) }
   // (v1.0.2609) รุ่น/สีนี้มีรถพร้อมส่งไหม (ไม่บอกจำนวน)
   if (deps.stockRows && !q.bookingId) { try { const st = quoteStock(q, await deps.stockRows()); if (st) body.stock = st } catch { /* ไม่มีก็ได้ */ } }
   // (v1.0.2602) คะแนนรวมจากลูกค้าที่รับรถแล้ว (≥5 คน) → ความน่าเชื่อถือในหน้าใบเสนอ
@@ -113,7 +122,8 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   if (bookingShareClosed(b)) return { status: 410, body: { ok: false, error: 'การจองนี้ถูกยกเลิกแล้ว — สอบถามพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   const rows = deps.journeyRows ? await deps.journeyRows().catch(() => []) : []
   const docs = DOC_STAGES.includes(b.status) && deps.finApps ? trackDocsMissing(b, await deps.finApps().catch(() => [])) : []
-  const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
+  const map = mapLink(shop) // (v1.0.2612)
+  const body = { ok: true, ...(map ? { map } : {}), b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
   // (v1.0.2610) ยังไม่ได้รถ → คาดว่ารถจะมาเมื่อไหร่
   if (deps.etaFor && needsBooking(b)) { try { const te = trackEta(await deps.etaFor(b), deps.today || ''); if (te) body.b.eta = te } catch { /* ไม่มีก็ได้ */ } }
   if (body.b.pick && deps.closedDays) { const cd = await deps.closedDays().catch(() => []); if (cd?.length) body.closed = cd }

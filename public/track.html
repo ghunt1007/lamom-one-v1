@@ -122,6 +122,7 @@
     <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
+    <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a>
     <p class="fine">ข้อมูลอัปเดตตามที่โชว์รูมบันทึก · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
   </div>
   <div id="err" class="err">
@@ -279,6 +280,8 @@
       }
       if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
       tel($('call'), b.tel)
+      // (v1.0.2612) ปุ่มเปิดแผนที่โชว์รูม
+      if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
     })
     .catch(function () { fail('เปิดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
 })()

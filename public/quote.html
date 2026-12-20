@@ -126,6 +126,7 @@
     <button type="button" id="prt" class="cal fam" hidden>🖨 บันทึกเป็น PDF / พิมพ์</button>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
+    <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a>
     <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
   </div>
   <div id="err" class="err" hidden>
@@ -283,6 +284,8 @@
       }
       if (window.print) { $('prt').hidden = false; $('prt').addEventListener('click', function () { window.print() }) }
       tel($('call'), q.tel)
+      // (v1.0.2612) ปุ่มเปิดแผนที่โชว์รูม
+      if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
     })
     .catch(function () { fail('เปิดใบเสนอราคาไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
 })()

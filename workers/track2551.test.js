@@ -208,3 +208,16 @@ describe('track page ETA (v1.0.2610)', () => {
     expect(r2.body.b.eta).toBeUndefined()
   })
 })
+
+import { mapLink } from './quoteShare.js'
+describe('map link (v1.0.2612)', () => {
+  it('needs an address', () => {
+    expect(mapLink({ name: 'โชว์รูม', address: '99/1 ถ.บางบัวทอง นนทบุรี' })).toBe('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('โชว์รูม 99/1 ถ.บางบัวทอง นนทบุรี'))
+    expect(mapLink({ name: 'x', address: '' })).toBe('')
+  })
+  it('track view includes map', async () => {
+    const d = { ...mk(), shop: async () => ({ name: 'โชว์รูม', phone: '021234567', address: '99/1 ถ.บางบัวทอง นนทบุรี' }) }
+    const r = await handleTrackView(new URL('https://w/track/view?p=1&t=' + T), d, '5.5.6.1')
+    expect(r.body.map).toContain('google.com/maps')
+  })
+})
