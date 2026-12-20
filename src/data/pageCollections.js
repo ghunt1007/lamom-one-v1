@@ -386,6 +386,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "quotations",
+  "sales_programs",
   "test_drive_records",
   "test_drives"
  ],

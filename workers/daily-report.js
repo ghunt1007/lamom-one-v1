@@ -4457,8 +4457,20 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   }
   const tip = (fuOk ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu.dueDate)})` : '') + (cmd.status === 'no_show' ? '\n💡 นัดใหม่: นัดทดลองขับ ' + (r.customerName || cmd.q) + ' พรุ่งนี้ 14:00' : cmd.result === 'interested' || cmd.result === 'maybe' ? '\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive' : '') + ((cmd.result === 'interested' || cmd.result === 'maybe') ? `\n📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ ${String(r.customerName || cmd.q).trim().split(/\s+/)[0]} ${r.model || '<รุ่น>'}` : '')
   // (v1.0.1871) ขับเสร็จ → ข้อความขอบคุณแยกกล่อง กดค้างคัดลอกส่งให้ลูกค้าเองได้ทันที (ระบบไม่ส่งหาลูกค้าเอง)
-  const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result)}` : ''
+  const thanks = cmd.status === 'done' ? `${MSG_SPLIT}💬 ข้อความขอบคุณ (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveThanks(r, cmd.result, await tdPromoFor(env, accessToken, r, today))}` : ''
   return `✅ บันทึกผลแล้ว: ${label(r)}\nผล: ${TD_RESULT_LABEL[cmd.result || cmd.status]}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${tip.replace('\n💡 ส่งข้อความขอบคุณได้จากหน้า Test Drive', '')}${thanks}`
+}
+// (v1.0.2477) โปรที่รุ่นนี้ได้วันนี้ สำหรับต่อท้ายข้อความขอบคุณหลังทดลองขับ
+async function tdPromoFor(env, accessToken, r, today) {
+  try {
+    const rows = await runQuery(env, accessToken, 'sales_programs', null, null, 1000)
+    const v = CATALOG.find(x => String(x.model || '').toLowerCase() === String(r.model || '').toLowerCase())
+    const list = programsForCar(rows.filter(x => x && !x.deleted).map(x => ({ ...normalizeProgram(x), id: x.id })), { brand: v?.brand || '', model: r.model, date: today }).filter(p => CUSTOMER_TYPES.includes(p.type))
+    if (!list.length) return null
+    const s = carSummary(list)
+    const lines = [s.customerCash ? `ส่วนลดรวม ${s.customerCash.toLocaleString('en-US')} บาท` : '', s.bestRate ? `ดอกเบี้ยพิเศษ ${s.bestRate.rate}%` : '', ...[...new Set(s.gifts)].map(g => `แถม ${g}`)].filter(Boolean)
+    return { lines, until: list.map(p => p.dateTo).filter(Boolean).sort()[0] || '' }
+  } catch { return null }
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
