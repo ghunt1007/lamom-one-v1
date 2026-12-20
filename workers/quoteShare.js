@@ -4,7 +4,7 @@
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
 import { cleanTestDrive, mapUrl } from './leadIntake.js'
 import { needsBooking } from '../src/utils/orderNeeds.js'
-import { quoteStock, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes } from '../src/utils/quoteShare.js'
+import { quoteStock, quoteShareUrl, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes } from '../src/utils/quoteShare.js'
 
 // (v1.0.2561) กล่องแยกใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — ข้อความทักลูกค้าพร้อมคัดลอกต่อท้ายแจ้งเตือน
 const BOX = '\n\u2063\n'
@@ -215,6 +215,14 @@ export async function handleTdView(url, deps = {}, ip = '') {
   const map = mapLink(shop)
   const body = { ok: true, ...(map ? { map } : {}), d: publicTd(td, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }) }
   if (body.d.open && deps.closedDays) { const cd = await deps.closedDays().catch(() => []); if (cd?.length) body.closed = cd }
+  // (v1.0.2622) ลูกค้ามีใบเสนอราคาที่ส่งลิงก์ไว้แล้ว → ปุ่ม "ดูใบเสนอราคาของคุณ" (ใบล่าสุดที่ยังเปิดอยู่)
+  if (deps.customerQuotes && (td.customerId || td.phone)) {
+    try {
+      const qs = (await deps.customerQuotes({ customerId: td.customerId || '', phone: td.customerId ? '' : String(td.phone || '') })) || []
+      const q = qs.filter(x => x && !quoteShareClosed(x) && x.status !== 'rejected' && validShareToken(x.shareToken)).sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))[0]
+      if (q) body.quote = quoteShareUrl(q.shareToken)
+    } catch { /* ไม่มีปุ่มก็ได้ */ }
+  }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchTd(td.id, { shareViews: (Number(td.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }, td._col || 'test_drives') } catch { /* ignore */ } }
   return { status: 200, body }
 }

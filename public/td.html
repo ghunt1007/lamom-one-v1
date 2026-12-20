@@ -72,6 +72,7 @@
     </div>
     <div id="msg" class="msg" role="status"></div>
     <div id="bring" class="bring" hidden><b>🪪 สิ่งที่ต้องนำมา</b><ul><li>ใบขับขี่ตัวจริง (ยังไม่หมดอายุ)</li><li>ใส่รองเท้าที่ขับรถสะดวก</li></ul></div>
+    <a id="quote" class="cal" hidden target="_blank" rel="noopener">📄 ดูใบเสนอราคาของคุณ</a>
     <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มนัดลงปฏิทิน</a>
     <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a>
     <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
@@ -123,6 +124,7 @@
       w.appendChild(sm)
       if (v.confirmed) w.className = 'when ok'
       tel($('call'), v.shop && v.shop.tel)
+      if (/^https:\/\/[^\s<>"']+\/quote\.html\?t=[A-Za-z0-9]{16,40}$/.test(r.quote || '')) { var qa = $('quote'); qa.href = r.quote; qa.hidden = false }
       if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
       if (!v.open) return
       $('acts').hidden = false; $('bring').hidden = false

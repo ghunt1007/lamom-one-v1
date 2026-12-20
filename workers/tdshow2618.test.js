@@ -74,3 +74,15 @@ describe('09:00 seller: today test drives show link reply (v1.0.2621)', () => {
     expect(t).toContain('ลิงก์นัดทดลองขับ มานะ')
   })
 })
+
+describe('td page links to the open quote (v1.0.2622)', () => {
+  it('newest open shared quote only', async () => {
+    const Q = 'QWERTYUPASDFGHJKZXCVBN'
+    const d = { findTd: async () => ({ ...apptAsTd({ ...A, customerId: 'c9' }), _col: 'appointments' }), patchTd: vi.fn(async () => true), today, customerQuotes: vi.fn(async () => [{ status: 'sent', shareToken: 'OLDxxxxxxxxxxxxxxxxxxx', createdDate: '2026-12-01' }, { status: 'sent', shareToken: Q, createdDate: '2026-12-20' }, { status: 'cancelled', shareToken: 'CANxxxxxxxxxxxxxxxxxxx', createdDate: '2026-12-21' }]) }
+    const v = await handleTdView(new URL('https://w/td/view?t=' + T + '&p=1'), d, '9.9.9.5')
+    expect(v.body.quote).toBe('https://lamom-one.pages.dev/quote.html?t=' + Q)
+    expect(d.customerQuotes.mock.calls[0][0]).toEqual({ customerId: 'c9', phone: '' })
+    const v2 = await handleTdView(new URL('https://w/td/view?t=' + T + '&p=1'), { ...d, customerQuotes: async () => [] }, '9.9.9.6')
+    expect(v2.body.quote).toBeUndefined()
+  })
+})
