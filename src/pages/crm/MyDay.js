@@ -54,7 +54,7 @@ import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalPr
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -608,6 +608,10 @@ export default async function MyDayPage(container) {
           `${escHtml(String(x.c.firstName || x.c.name || '').trim() || 'ลูกค้า')} 🔥`,
           `${escHtml(x.c.interestedModel || 'ยังไม่ระบุรุ่น')}${x.since ? ' · ล่าสุด ' + formatDate(x.since) : ''}${ownerTag(x.c.assignedTo)}`,
           `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c.id)}" data-name="${escHtml(String(x.c.firstName || x.c.name || ''))}" data-model="${escHtml(x.c.interestedModel || '')}" data-sales="${escHtml(x.c.assignedTo || '')}">📄 ออกใบเสนอ</button>`), 'danger') : '' })()}
+        ${(() => { const vq = (data.appointments || []).filter(a => a && !a.deleted && String(a.date || '').slice(0, 10) === today && ['arrived', 'done'].includes(a.status) && mine(a.salesperson, a) && !hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today)); return vq.length ? section('🏪', 'มาโชว์รูมวันนี้ ยังไม่มีใบเสนอราคา', 'ให้ใบเสนอก่อนลูกค้ากลับ หรือส่งตามไปวันนี้ ก่อนไปดูที่อื่น', vq, a => line(
+          `${escHtml(a.custName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">${a.status === 'done' ? 'คุยเสร็จแล้ว' : 'มาถึงแล้ว'}</span>`,
+          `${escHtml(a.interestedIn || a.purpose || '')}${ownerTag(a.salesperson)}`,
+          `${callBtn(a.phone)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(a.customerId || '')}" data-name="${escHtml(a.custName || '')}" data-model="${escHtml(a.interestedIn || '')}" data-sales="${escHtml(a.salesperson || '')}" data-phone="${escHtml(a.phone || '')}">📄 ออกใบเสนอ</button>`), 'warning') : '' })()}
         ${promoRows.length ? section('🎁', 'บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่)', 'กด 💬 ได้ข้อความพร้อมส่ง', promoRows, r => line(
           `${escHtml(r.name)} <span class="badge badge-${r.reason === 'ending' ? 'danger' : r.reason === 'lost' ? 'warning' : 'success'}" style="font-size:0.62rem">${r.reason === 'ending' ? (r.left === 0 ? 'หมดวันนี้' : `หมดใน ${r.left} วัน`) : r.reason === 'lost' ? `🔁 ${r.lostWhy} — มีโปรใหม่` : 'โปรใหม่'}</span>`,
           `${escHtml(r.model)} · ${escHtml(r.lines.join(' · '))}${ownerTag(r.c.assignedTo)}`,
