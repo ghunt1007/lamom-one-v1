@@ -246,7 +246,7 @@ export default async function TestDrivePage(container) {
                     <div style="display:flex;gap:3px">
                       <button class="btn btn-ghost btn-sm td-view-btn" data-id="${t.id}" title="ดูรายละเอียด">📋 ดู</button>
                       ${['scheduled','confirmed','in_progress'].includes(t.status) ? `<button class="btn btn-primary btn-sm td-result-btn" data-id="${t.id}">✅ บันทึกผล</button>` : ''}
-                      ${['interested', 'maybe'].includes(t.result) ? (tq => tq ? `<button class="btn btn-secondary btn-sm td-quote-open" data-q="${escHtml(tq.id)}" title="ออกใบเสนอให้ลูกค้าคนนี้แล้ว — เปิดดู">📄 ใบเสนอ: ${escHtml(({ draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ตกลง', rejected: 'ไม่เอา' })[tq.status] || tq.status || '')}</button>` : `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>`)(tdQuote(t)) : ''}
+                      ${['interested', 'maybe'].includes(t.result) || (['scheduled', 'confirmed', 'in_progress'].includes(t.status) && String(t.date || '').slice(0, 10) === todayBangkok()) ? (tq => tq ? `<button class="btn btn-secondary btn-sm td-quote-open" data-q="${escHtml(tq.id)}" title="ออกใบเสนอให้ลูกค้าคนนี้แล้ว — เปิดดู">📄 ใบเสนอ: ${escHtml(({ draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ตกลง', rejected: 'ไม่เอา' })[tq.status] || tq.status || '')}</button>` : `<button class="btn btn-secondary btn-sm td-quote-btn" data-id="${t.id}" title="ทำใบเสนอราคาให้ลูกค้าคนนี้ (กรอกชื่อ/รุ่นให้)">📄 ใบเสนอ</button>`)(tdQuote(t)) : ''}
                     </div>
                   </td>
                 </tr>`
