@@ -41,3 +41,13 @@ describe('quote share link (v1.0.2544)', () => {
     expect(quoteShareClosed({ status: 'cancelled' })).toBe(true); expect(quoteShareClosed({ status: 'rejected' })).toBe(false)
   })
 })
+
+import { quoteLinkWeekLine } from './quoteShare.js'
+describe('weekly quote link line (v1.0.2550)', () => {
+  it('counts links sent in 7 days', () => {
+    const now = Date.parse('2026-12-21T02:00:00Z'), d = n => new Date(now - n * 864e5).toISOString()
+    expect(quoteLinkWeekLine([], now)).toBe(null)
+    expect(quoteLinkWeekLine([{ shareAt: d(1), shareViews: 2, shareReply: { act: 'book' }, status: 'accepted' }, { shareAt: d(2), shareViews: 1, shareReply: { act: 'visit' } }, { shareAt: d(3) }, { shareAt: d(3), shareViews: 1 }, { shareAt: d(10), shareViews: 5 }], now))
+      .toBe('🔗 ลิงก์ใบเสนอ 7 วัน: ส่ง 4 ใบ · ลูกค้าเปิดดู 3 (75%) · กด อยากจอง 1 · ขอนัดดูรถ/ทดลองขับ 1 · ตกลง/จองแล้ว 1')
+  })
+})

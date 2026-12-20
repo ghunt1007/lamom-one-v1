@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
-import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge } from '../src/utils/quoteShare.js'
+import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -555,7 +555,7 @@ async function runMorningReminder(env, accessToken) {
       runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => []),
     ])
     // (v1.0.1923) ใบเสนอราคา 90 วัน (มีผล/เหตุผล) — สรุปผลใบเสนอสัปดาห์ที่แล้ว
-    const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted']).catch(() => null)
+    const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted', 'shareAt', 'shareViews', 'shareReply']).catch(() => null)
     const weekFinApps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['status', 'bank', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => null)
     const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps }, { today })
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
@@ -4134,6 +4134,7 @@ export function buildWeeklyReport(data, { today }) {
     ...quoteWeekLines(data.weekQuotes, { bookings, customers, range: weeks[0], prevRange: weeks[1], today }),
     ...finWeekLines(data.weekFinApps, { range: weeks[0], today }),
     rivalWeekLine(data.rivalDocs, customers, today),
+    (() => { try { return quoteLinkWeekLine(data.weekQuotes || []) } catch { return null } })(),
     discountWeekLine(data.bookings, today),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),

@@ -156,6 +156,8 @@ export default async function QuotationBuilderPage(container) {
   }
 
   function filtered() {
+    // (v1.0.2550) 👀 = ลูกค้าเปิดลิงก์/กดปุ่มตอบ ยังไม่จอง (ล่าสุดก่อน)
+    if (statusFilter === 'viewed') return quotes.filter(q => !q.bookingId && q.status !== 'rejected' && (Number(q.shareViews) > 0 || q.shareReply?.act)).sort((a, b) => String(b.shareReply?.at || b.shareLastViewAt || '').localeCompare(String(a.shareReply?.at || a.shareLastViewAt || '')))
     return quotes.filter(q => statusFilter === 'all' || (statusFilter === 'chase' ? chase.has(q.id) : q.status === statusFilter))
       .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
   }
@@ -234,6 +236,7 @@ export default async function QuotationBuilderPage(container) {
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด (${quotes.length})</button>
           ${chase.size || statusFilter === 'chase' ? `<button class="btn btn-sm ${statusFilter==='chase'?'btn-primary':'btn-secondary'} sf-btn" data-s="chase" title="ตกลงแล้วยังไม่จอง / ใกล้หมดอายุ / ส่งไปนานยังเงียบ / เพิ่งหมดอายุ">🔔 ต้องตาม (${chase.size})</button>` : ''}
+          ${(n => n || statusFilter === 'viewed' ? `<button class="btn btn-sm ${statusFilter==='viewed'?'btn-primary':'btn-secondary'} sf-btn" data-s="viewed" title="ลูกค้าเปิดลิงก์ใบเสนอ หรือกดปุ่มตอบ ยังไม่จอง">👀 ลูกค้าเปิดดู (${n})</button>` : '')(quotes.filter(q => !q.bookingId && q.status !== 'rejected' && (Number(q.shareViews) > 0 || q.shareReply?.act)).length)}
           ${Object.entries(QT_STATUS).map(([k,v]) => { const n = quotes.filter(q => q.status === k).length; return n || statusFilter === k ? `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label} (${n})</button>` : '' }).join('')}
         </div>
 

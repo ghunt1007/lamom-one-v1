@@ -139,3 +139,16 @@ export function isQuoteViewsQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')
   return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:เปิด(?:ดู|อ่าน)?(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?|กด(?:อยากจอง|จอง|นัด|ให้โทรกลับ))(?:แล้ว)?(?:บ้าง|ไหม|มั้ย|หรือยัง)?\??$/.test(s)
 }
+
+// (v1.0.2550) สรุปสัปดาห์ (จันทร์เช้า): ลิงก์ใบเสนอที่ส่งใน 7 วัน เปิดกี่ % กดอะไรบ้าง · ไม่มีการส่งลิงก์ = null
+export function quoteLinkWeekLine(quotes = [], nowMs = Date.now(), days = 7) {
+  const from = nowMs - days * 864e5
+  const sent = (quotes || []).filter(q => q && !q.deleted && Date.parse(q.shareAt || '') >= from)
+  if (!sent.length) return null
+  const opened = sent.filter(q => Number(q.shareViews) > 0).length
+  const cnt = {}
+  sent.forEach(q => { const a = q.shareReply?.act; if (SHARE_REPLIES[a]) cnt[a] = (cnt[a] || 0) + 1 })
+  const said = Object.keys(SHARE_REPLIES).filter(k => cnt[k]).map(k => `${SHARE_REPLIES[k].say} ${cnt[k]}`).join(' · ')
+  const booked = sent.filter(q => q.bookingId || q.status === 'accepted').length
+  return `🔗 ลิงก์ใบเสนอ 7 วัน: ส่ง ${sent.length} ใบ · ลูกค้าเปิดดู ${opened} (${Math.round(opened / sent.length * 100)}%)${said ? ` · กด ${said}` : ''}${booked ? ` · ตกลง/จองแล้ว ${booked}` : ''}`
+}

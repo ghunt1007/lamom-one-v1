@@ -47,3 +47,12 @@ describe('LINE quote link commands (v1.0.2546)', () => {
     expect(await lineQuoteViews(env, 't', 'สมศรี')).toContain('ลิงก์ใบเสนอ <ชื่อ>')
   })
 })
+
+import { buildWeeklyReport } from './daily-report.js'
+describe('Monday weekly report quote-link line (v1.0.2550)', () => {
+  it('appears when links were sent', () => {
+    const t = buildWeeklyReport({ bookings: [], customers: [], weekQuotes: [{ shareAt: new Date(Date.now() - 864e5).toISOString(), shareViews: 1 }] }, { today: '2026-12-21' })
+    expect(t).toContain('🔗 ลิงก์ใบเสนอ 7 วัน: ส่ง 1 ใบ · ลูกค้าเปิดดู 1 (100%)')
+    expect(buildWeeklyReport({ bookings: [], customers: [] }, { today: '2026-12-21' })).not.toContain('🔗 ลิงก์ใบเสนอ')
+  })
+})
