@@ -77,6 +77,8 @@
   .rate textarea { width:100%; min-height:64px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
   .rate .acts { margin-top:8px; }
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
+  #qbox textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
+  #qbox label { display:block; font-weight:600; font-size:0.95rem; margin:0 0 6px; }
 </style>
 </head>
 <body>
@@ -108,6 +110,11 @@
       <div class="acts"><button type="button" id="rSend">ส่งคะแนน</button></div>
     </div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
+    <div id="qbox" class="pick">
+      <label for="qText">❓ มีคำถาม? พิมพ์ถามพนักงานขายได้เลย</label>
+      <textarea id="qText" maxlength="200" rows="3" placeholder="เช่น รถจะมาถึงประมาณวันไหน / ต้องเตรียมเงินเท่าไหร่"></textarea>
+      <div class="acts" style="margin-top:8px"><button type="button" id="qSend">📨 ส่งคำถาม</button></div>
+    </div>
     <div id="msg" class="msg" role="status"></div>
     <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
@@ -185,6 +192,18 @@
         fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t }) })
           .then(function (x) { return x.json().catch(function () { return {} }) })
           .then(function (x) { if (x && x.ok) say('✅ ส่งเรื่องให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', true); else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+          .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+          .then(function () { bt.disabled = false })
+      })
+      // (v1.0.2605) พิมพ์คำถามถึงเซลส์
+      $('qSend').addEventListener('click', function () {
+        var v = $('qText').value.trim()
+        if (v.length < 2) { say('พิมพ์คำถามก่อนส่งนะคะ/ครับ', false); $('qText').focus(); return }
+        if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+        var bt = this; bt.disabled = true
+        fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'ask', text: v.slice(0, 200) }) })
+          .then(function (x) { return x.json().catch(function () { return {} }) })
+          .then(function (x) { if (x && x.ok) { say('✅ ส่งคำถามให้พนักงานขายแล้ว จะรีบตอบกลับค่ะ/ครับ', true); $('qText').value = '' } else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
           .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
           .then(function () { bt.disabled = false })
       })

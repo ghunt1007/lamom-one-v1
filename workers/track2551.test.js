@@ -177,3 +177,17 @@ describe('quick reply for seller (v1.0.2586)', () => {
     expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '✅ ตกลงวันนี้', text: 'ตกลงวันรับรถ วิภา' }])
   })
 })
+
+describe('track page question (v1.0.2605)', () => {
+  const post = (d, body, ip) => handleTrackReply(new Request('https://w/track/reply', { method: 'POST', body: JSON.stringify({ t: T, ...body }) }), d, ip)
+  it('sends question to seller with called button; dedupes', async () => {
+    const d = mk()
+    expect((await post(d, { act: 'ask', text: 'รถจะมาเมื่อไหร่' }, '6.6.6.1')).body.ok).toBe(true)
+    expect(d.patchBooking.mock.calls[0][1].trackAsk.text).toBe('รถจะมาเมื่อไหร่')
+    expect(d.notifySeller.mock.calls[0][1]).toContain('💬 "รถจะมาเมื่อไหร่"')
+    expect(d.notifySeller.mock.calls[0][2][0].text).toBe('โทรแล้ว วิภา')
+    const d2 = mk({ ...B, trackAsk: { text: 'รถจะมาเมื่อไหร่', at: new Date(Date.parse('2026-12-21T02:30:00Z')).toISOString() } })
+    await post(d2, { act: 'ask', text: 'รถจะมาเมื่อไหร่' }, '6.6.6.2'); expect(d2.notifySeller).not.toHaveBeenCalled()
+    expect((await post(mk(), { act: 'ask', text: '' }, '6.6.6.3')).status).toBe(400)
+  })
+})

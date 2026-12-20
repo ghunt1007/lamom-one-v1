@@ -1203,7 +1203,7 @@ export default async function CustomersPage(container) {
         ${detail('นัดส่งมอบ', formatDate(booking.deliveryDate))}
         ${booking.deliveryWish?.date && !booking.deliveryDate ? detail('ลูกค้าเลือกรับรถ', `<b>${escHtml(formatDate(booking.deliveryWish.date))}${booking.deliveryWish.time ? ' ' + escHtml(booking.deliveryWish.time) : ''}</b> · รอโทรยืนยัน`) : ''}
         ${Number(booking.rated?.score) >= 1 ? detail('คะแนนหลังรับรถ', `<span style="color:var(--warning)">${'★'.repeat(Math.min(5, Number(booking.rated.score)))}${'☆'.repeat(5 - Math.min(5, Number(booking.rated.score)))}</span> ${Number(booking.rated.score)}/5${booking.rated.comment ? ' · "' + escHtml(String(booking.rated.comment).slice(0, 200)) + '"' : ''}`) : ''}
-        ${Number(booking.shareViews) > 0 ? `<div class="wk-track-viewed" style="font-size:0.75rem;color:var(--primary);margin-top:4px">📦 ลูกค้าเปิดลิงก์ติดตามรถ ${Number(booking.shareViews)} ครั้ง${booking.trackCallAt ? ' · ขอให้โทรกลับ ' + escHtml(formatDate(booking.trackCallAt)) : ''}</div>` : ''}
+        ${Number(booking.shareViews) > 0 ? `<div class="wk-track-viewed" style="font-size:0.75rem;color:var(--primary);margin-top:4px">📦 ลูกค้าเปิดลิงก์ติดตามรถ ${Number(booking.shareViews)} ครั้ง${booking.trackCallAt ? ' · ขอให้โทรกลับ ' + escHtml(formatDate(booking.trackCallAt)) : ''}${booking.trackAsk?.text ? ' · ❓ ถาม: "' + escHtml(String(booking.trackAsk.text).slice(0, 200)) + '"' : ''}</div>` : ''}
         ${prepHtml}
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">

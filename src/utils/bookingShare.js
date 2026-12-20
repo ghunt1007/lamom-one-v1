@@ -174,3 +174,10 @@ export function parseDeliveryMsgCmd(t = '') {
   const m = String(t).trim().match(/^(?:ส่ง)?\s*(?:ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*รับรถ|ยืนยัน\s*นัด\s*รับรถ)\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/)
   return m ? { q: m[1].trim() } : null
 }
+
+// (v1.0.2605) ลูกค้าพิมพ์คำถามในหน้าติดตามรถ → ข้อความถึงเซลส์
+export function trackAskText(b = {}, text = '') {
+  const who = clean(b.custName, 60) || 'ลูกค้า'
+  const ph = String(b.phone || b.custPhone || '').trim()
+  return `❓ ${who} (ใบจอง ${clean(b.bookingNo, 30) || '-'} ${clean(b.model, 40)}) ถามในหน้าติดตามรถ — สถานะตอนนี้: ${clean(b.status, 40) || '-'}\n💬 "${clean(text, 200)}"\n${ph ? `📞 ตอบลูกค้าเลย: ${ph}` : '💬 ตอบลูกค้าทางแชท'}`
+}

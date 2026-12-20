@@ -98,7 +98,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
 // deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
-import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText, canRate, cleanRating, ratingText } from '../src/utils/bookingShare.js'
+import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText, canRate, cleanRating, ratingText, trackAskText } from '../src/utils/bookingShare.js'
 export async function handleTrackView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -162,6 +162,20 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
     let review = ''
     if (r.score >= 4 && deps.shop) { try { review = String((await deps.shop())?.reviewUrl || '') } catch { /* ไม่มีก็ได้ */ } }
     return { status: 200, body: { ok: true, score: r.score, ...(/^https:\/\//.test(review) ? { review } : {}) } }
+  }
+  // (v1.0.2605) ลูกค้าพิมพ์คำถาม (2–200 ตัวอักษร) → เซลส์ (คำถามเดิมซ้ำใน 1 ชม. ไม่แจ้งซ้ำ)
+  if (b0.act === 'ask') {
+    const ask = String(b0.text || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)
+    if (ask.length < 2) return { status: 400, body: { ok: false, error: 'พิมพ์คำถามก่อนส่งนะคะ/ครับ' } }
+    const la = Date.parse(b.trackAsk?.at || '')
+    if (b.trackAsk?.text === ask && Number.isFinite(la) && nowMs - la < 3600e3) return { status: 200, body: { ok: true } }
+    const okA = await deps.patchBooking(b.id, { trackAsk: { text: ask, at: new Date(nowMs).toISOString() } }).catch(() => false)
+    if (!okA) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    const txt = trackAskText(b, ask)
+    const aFirst = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+    if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, txt, aFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${aFirst}` }] : []) } catch { /* ignore */ } }
+    if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `❓ ${b.custName || 'ลูกค้า'} ถามเรื่องรถที่จอง`, txt, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
+    return { status: 200, body: { ok: true } }
   }
   const last = Date.parse(b.trackCallAt || '')
   if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }
