@@ -109,6 +109,8 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     } else {
       lines.push('🧾 ยังไม่เคยทำใบเสนอราคา')
       if (!tip && lines.some(l => l.startsWith('🚗 ทดลองขับแล้ว'))) tip = 'ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา — ทำใบเสนอราคาส่งเลย'
+      // (v1.0.2498) ลูกค้า Hot ยังไม่เห็นตัวเลข
+      if (!tip && c.temperature === 'hot') tip = `ลูกค้า Hot แต่ยังไม่มีใบเสนอราคา — ส่งตัวเลขให้ก่อนคู่แข่ง (LINE: ออกใบเสนอ ${String(c.firstName || c.name || 'ชื่อ').trim().split(/\s+/)[0]}${c.interestedModel ? ' ' + c.interestedModel : ''})`
     }
   }
   // (v1.0.1928) คำขอส่วนลดล่าสุดของลูกค้าคนนี้ (ชื่อแรกตรงกัน · 60 วัน) — รออนุมัติ/อนุมัติแล้ว/ไม่อนุมัติ

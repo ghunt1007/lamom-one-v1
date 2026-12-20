@@ -49,6 +49,11 @@ describe('customerBrief', () => {
     expect(none).toContain('ทดลองขับแล้วแต่ยังไม่มีใบเสนอราคา')
     expect(customerBrief({ customer: a, today })).not.toContain('🧾')
   })
+  it('hot lead with no quote gets a tip (v1.0.2498)', () => {
+    const txt = customerBrief({ customer: { ...a, temperature: 'hot', firstName: 'วิภา', interestedModel: 'S07', stage: 'lead', isLost: false }, today, quotes: [] })
+    expect(txt).toContain('ลูกค้า Hot แต่ยังไม่มีใบเสนอราคา')
+    expect(txt).toContain('ออกใบเสนอ วิภา S07')
+  })
   it('shows booking journey line under the booking (v1.0.1582)', () => {
     const txt = customerBrief({ customer: b, booking: { id: 'b1', status: 'รอผลไฟแนนซ์', bookingDate: '2026-11-01' }, today, journeyLine: '🧭 จอง 01/11 → ถัดไป: อนุมัติ' })
     expect(txt).toMatch(/📝 ใบจอง.*\n🧭 จอง 01\/11 → ถัดไป: อนุมัติ/)
