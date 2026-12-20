@@ -632,3 +632,15 @@ describe('customerDocsHad (v1.0.2539)', async () => {
     expect(customerDocsHad(docs, '')).toEqual([])
   })
 })
+
+describe('chat screenshots (v1.0.2541)', async () => {
+  const { parseDocReply, chatLines, chatCustomerPatch, defaultSavePlan } = await import('./docReader.js')
+  it('parses chat, lines, patch fills only empty fields and raises heat', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'chat_capture', title: 'แชตลูกค้า', chat: { model: 'DEEPAL S07', color: 'ขาว', budget: '1,100,000', downPct: 20, when: 'ต้นเดือนหน้า', interest: 'HOT', questions: 'ดาวน์ต่ำสุดเท่าไหร่', objections: ['กลัวค่างวดสูง'], nextStep: 'ส่งตารางผ่อนดาวน์ 15%', reply: 'สวัสดีครับ ...ครับ' }, customer: { name: 'Wipa' } }))
+    expect(r.chat).toMatchObject({ budget: 1100000, interest: 'hot', questions: ['ดาวน์ต่ำสุดเท่าไหร่'] })
+    expect(defaultSavePlan(r)).toMatchObject({ customer: true, knowledge: false })
+    expect(chatLines(r.chat)).toEqual(['💬 ลูกค้าอยากได้: 🚗 DEEPAL S07 · 🎨 ขาว · 💰 งบ 1,100,000 · ดาวน์ 20% · 🗓️ ต้นเดือนหน้า · 🔥 Hot', '❓ ยังไม่ได้ตอบ: ดาวน์ต่ำสุดเท่าไหร่', '⚠️ กังวล: กลัวค่างวดสูง', '👉 ส่งตารางผ่อนดาวน์ 15%'])
+    expect(chatCustomerPatch(r.chat, { interestedModel: 'S05', temperature: 'warm' })).toEqual({ interestedColor: 'ขาว', budget: 1100000, temperature: 'hot' })
+    expect(chatCustomerPatch({ ...r.chat, interest: 'cold' }, { temperature: 'hot', interestedModel: 'x', interestedColor: 'y', budget: 1 })).toEqual({})
+  })
+})

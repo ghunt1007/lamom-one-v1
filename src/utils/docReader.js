@@ -22,15 +22,16 @@ export const DOC_CATEGORIES = {
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
+  chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy']
+export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -182,6 +183,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
+- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
@@ -217,6 +219,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 11) ถ้า category เป็น insurance_policy ให้ใส่ insurance:
 {"insurer":"บริษัทประกัน","policyNo":"เลขกรมธรรม์","type":"class1|class2|class2plus|class3|class3plus|compulsory (พ.ร.บ.)","premium":เบี้ยรวม,"coverAmount":ทุนประกัน,"startDate":"YYYY-MM-DD","expiryDate":"YYYY-MM-DD","plate":"ทะเบียน","province":"จังหวัด","model":"ยี่ห้อรุ่นรถ","year":ปีรถ ค.ศ.}
 และ customer = {"name":"ชื่อผู้เอาประกัน","phone":"เบอร์ถ้ามี","docTypes":["กรมธรรม์ประกันรถ"]}
+12) ถ้า category เป็น chat_capture ให้ใส่ chat:
+{"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
+และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -301,6 +306,14 @@ export function parseDocReply(text) {
     insurance = { insurer: str(v.insurer).slice(0, 60), policyNo: str(v.policyNo).slice(0, 40), type, premium: Math.round(num(v.premium)), coverAmount: Math.round(num(v.coverAmount)), startDate: ymd(v.startDate), expiryDate: ymd(v.expiryDate),
       plate: str(v.plate).slice(0, 20), province: str(v.province).slice(0, 30), model: str(v.model).slice(0, 60), year: year > 1950 && year < 2100 ? year : 0 }
   }
+  let chat = null
+  if (category === 'chat_capture') {
+    const v = raw.chat && typeof raw.chat === 'object' ? raw.chat : {}
+    const arr = x => (Array.isArray(x) ? x : str(x) ? [x] : []).map(str).filter(Boolean).slice(0, 5).map(t => t.slice(0, 120))
+    const it = str(v.interest).toLowerCase()
+    chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
+      interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600) }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -319,6 +332,7 @@ export function parseDocReply(text) {
     finance,
     slip,
     insurance,
+    chat,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -352,6 +366,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.finance) bits.push(finResultLine(r.finance))
   if (r.slip) bits.push(slipLine(r.slip))
   if (r.insurance) bits.push(insuranceLine(r.insurance))
+  if (r.chat) bits.push(chatLines(r.chat).join('\n'))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -373,6 +388,7 @@ export function hintFromName(name = '') {
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
   if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
   if (/สลิป|slip|โอนเงิน|transfer/.test(s)) return 'น่าจะเป็นสลิปโอนเงินของลูกค้า'
+  if (/^(?:screenshot|line_|img_\d|แชต|chat)/.test(s)) return 'ถ้าเป็นรูปแคปหน้าจอแชตกับลูกค้า ให้เป็น chat_capture'
   if (/ดอกเบี้ย|rate|ไฟแนนซ์|finance|leasing/.test(s)) return 'น่าจะเป็นตารางดอกเบี้ยไฟแนนซ์'
   if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
@@ -877,4 +893,22 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
     if (out.length >= max) break
   }
   return out
+}
+
+// ── (v1.0.2541) 💬 แคปแชตลูกค้า → สรุปความต้องการเข้าแฟ้ม + เติมรุ่น/สี/งบที่ยังว่าง + ร่างข้อความตอบ ──
+export const HEAT = { hot: '🔥 Hot', warm: '🌤️ Warm', cold: '❄️ Cold' }
+export function chatLines(v = {}) {
+  const want = [v.model && `🚗 ${v.model}`, v.color && `🎨 ${v.color}`, v.budget > 0 && `💰 งบ ${v.budget.toLocaleString('en-US')}`, v.downPct > 0 && `ดาวน์ ${v.downPct}%`, v.months > 0 && `${v.months} งวด`, v.when && `🗓️ ${v.when}`, HEAT[v.interest]].filter(Boolean).join(' · ')
+  return [want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
+}
+// เติมเฉพาะช่องที่ยังว่างในแฟ้ม (ไม่ทับของที่เซลส์กรอกเอง) · ความร้อนแรง: อัปได้อย่างเดียว (cold→warm→hot)
+export function chatCustomerPatch(v, c = {}) {
+  if (!v) return {}
+  const p = {}
+  if (v.model && !c.interestedModel) p.interestedModel = v.model
+  if (v.color && !c.interestedColor) p.interestedColor = v.color
+  if (v.budget > 0 && !(Number(c.budget) > 0)) p.budget = v.budget
+  const rank = { cold: 1, warm: 2, hot: 3 }
+  if (v.interest && (rank[v.interest] || 0) > (rank[c.temperature] || 0)) p.temperature = v.interest
+  return p
 }

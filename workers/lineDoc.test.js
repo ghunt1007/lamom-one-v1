@@ -400,6 +400,15 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(f.salesperson.stringValue).toBe('บี')
   })
 
+  it('chat screenshot → needs + reply draft box; save fills empty model/heat (v1.0.2541)', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    aiText = JSON.stringify({ category: 'chat_capture', title: 'แชตคุณวิภา', summary: 'ถามดาวน์', chat: { model: 'DEEPAL S07', interest: 'hot', questions: ['ดาวน์ต่ำสุด'], reply: 'สวัสดีครับคุณวิภา ดาวน์เริ่ม 15% ครับ' }, customer: { name: 'วิภา สุขใจ' } })
+    const r = await send({ type: 'image', id: 'm77' }, 'U_B')
+    expect(r.text).toContain('💬 ลูกค้าอยากได้: 🚗 DEEPAL S07 · 🔥 Hot')
+    expect(r.text).toContain('💬 ร่างข้อความตอบลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)\nสวัสดีครับคุณวิภา ดาวน์เริ่ม 15% ครับ')
+    expect(r.quick[0].label).toBe('✅ บันทึก')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],

@@ -28,7 +28,7 @@ import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/f
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -39,6 +39,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.pptx,.txt,.md,.json,.tsv'
 
 const CSS = `
+.dr-reply{margin-top:6px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);white-space:normal;overflow-wrap:anywhere}
+
 .dr-had{flex-basis:100%;font-size:.78rem;color:var(--text-secondary);overflow-wrap:anywhere}
 
 .dr-what{margin:8px 0 0;font-size:.82rem;color:var(--text-secondary)}
@@ -353,7 +355,9 @@ export default async function DocReaderPage(container) {
           const occ = occupationFromText(r.customer?.occupation || '')
           if (!c.occupation && occ) patch.occupation = occ
           if (!c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
-          if (Object.keys(patch).length) { try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch } catch {} }
+          Object.assign(patch, chatCustomerPatch(r.chat, c))
+          if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch {} }
+          if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)
           // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → อัปเดตใบยื่นของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้า + ทางไปต่อ
           if (r.finance) {
             try {
@@ -483,7 +487,7 @@ export default async function DocReaderPage(container) {
     if (s.finFollowupId) await softDelete('followups', s.finFollowupId).catch(() => {})
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
-    if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
+    if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
     showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
@@ -519,6 +523,7 @@ export default async function DocReaderPage(container) {
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
+        ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button></div>` : ''}</div>` : ''}
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
         ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>` : ''}
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
@@ -563,7 +568,7 @@ export default async function DocReaderPage(container) {
     if (PERSON_CATEGORIES.includes(r.category) && r.customer) {
       const c = r.customer || {}
       const cands = it.cust?.candidates || []
-      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
         <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
@@ -636,6 +641,7 @@ export default async function DocReaderPage(container) {
     else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }
     else if (a === 'new-cust') addCustomer(it)
     else if (a === 'fin-copy') copyText(it.saved?.finCopy || '')
+    else if (a === 'chat-copy') copyText(it.res?.chat?.reply || '')
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
     else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
     else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
