@@ -160,3 +160,11 @@ describe('customer picks delivery date (v1.0.2569)', () => {
     expect((await handleTrackReply(req({ act: 'delivery', date: '2026-12-24', time: '14:00' }), mk(B), '7.7.10.6')).status).toBe(400)
   })
 })
+
+describe('delivery time for calendar (v1.0.2574)', () => {
+  it('passes valid HH:MM only before delivery', () => {
+    expect(publicBooking({ ...B, deliveryDate: '2026-12-28', deliveryTime: '14:00' }).deliveryAt).toBe('14:00')
+    expect(publicBooking({ ...B, deliveryDate: '2026-12-28', deliveryTime: 'บ่าย' }).deliveryAt).toBeUndefined()
+    expect(publicBooking({ ...B, status: 'ส่งมอบแล้ว', deliveryDate: '2026-12-28', deliveryTime: '14:00' }).deliveryAt).toBeUndefined()
+  })
+})

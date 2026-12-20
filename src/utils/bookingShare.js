@@ -65,7 +65,7 @@ export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = 
     now: NOW_TEXT[b.status] || 'ได้รับการจองแล้ว กำลังดำเนินการ',
     steps: j.steps.map(s => ({ label: STEP_LABEL[s.label] || s.label, date: s.date || '', done: !!s.done })),
     next: j.next ? (STEP_LABEL[j.next] || j.next) : '',
-    delivery: !delivered && when ? when : '', deliveredOn: delivered ? (ymd(b.actualDeliveryDate) || when) : '',
+    delivery: !delivered && when ? when : '', ...(!delivered && when && /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.deliveryTime || '')) ? { deliveryAt: String(b.deliveryTime) } : {}), deliveredOn: delivered ? (ymd(b.actualDeliveryDate) || when) : '',
     sales: clean(String(b.salesName || '').replace(/^คุณ\s*/, '').split(/\s+/)[0], 30),
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
     ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),

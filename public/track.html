@@ -48,6 +48,8 @@
   .err .big { font-size:2.6rem; line-height:1; }
   a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
   a.line[hidden] { display:none; }
+  .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
+  .cal[hidden] { display:none; }
   .plate { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); overflow-wrap:anywhere; }
   .plate[hidden] { display:none; }
   .plate.ready { border:2px solid var(--ok); }
@@ -75,6 +77,7 @@
     <h1 id="title">ติดตามรถของคุณ</h1>
     <p id="sub" class="sub"></p>
     <div id="now" class="now"></div>
+    <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดรับรถลงปฏิทิน</a>
     <ol id="steps"></ol>
     <div id="docs" class="docs" hidden></div>
     <div id="pick" class="pick" hidden>
@@ -124,7 +127,15 @@
       $('sub').textContent = [b.name ? 'คุณ' + b.name : '', b.no ? 'ใบจอง ' + b.no : '', b.sales ? 'พนักงานขาย ' + b.sales : ''].filter(Boolean).join(' · ')
       $('now').textContent = '📍 ตอนนี้: ' + b.now
       var sm = document.createElement('small')
-      sm.textContent = b.deliveredOn ? 'รับรถเมื่อ ' + d(b.deliveredOn) : b.delivery ? 'นัดรับรถ ' + d(b.delivery) : b.next ? 'ขั้นถัดไป: ' + b.next : ''
+      // (v1.0.2574) มีวันนัดรับรถ → ปุ่มเพิ่มลงปฏิทิน Google (ไม่มีเวลา = ทั้งวัน)
+      if (b.delivery && /^\d{4}-\d{2}-\d{2}$/.test(b.delivery)) {
+        var dd = b.delivery.replace(/-/g, ''), dates
+        if (/^\d{2}:\d{2}$/.test(b.deliveryAt || '')) { var hh = b.deliveryAt.replace(':', ''), end = ('0' + Math.min(23, Number(b.deliveryAt.slice(0, 2)) + 1)).slice(-2) + b.deliveryAt.slice(3); dates = dd + 'T' + hh + '00/' + dd + 'T' + end.replace(':', '') + '00' }
+        else { var nx2 = new Date(Date.UTC(+b.delivery.slice(0, 4), +b.delivery.slice(5, 7) - 1, +b.delivery.slice(8, 10) + 1)); dates = dd + '/' + nx2.toISOString().slice(0, 10).replace(/-/g, '') }
+        var cal = $('cal'); cal.hidden = false
+        cal.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia%2FBangkok&text=' + encodeURIComponent('รับรถ ' + (b.car || '') + (b.shop ? ' · ' + b.shop : '')) + '&dates=' + dates + '&details=' + encodeURIComponent('นำบัตรประชาชนตัวจริงมาด้วย' + (b.tel ? ' · โทร ' + b.tel : '') + '\n' + location.href)
+      }
+      sm.textContent = b.deliveredOn ? 'รับรถเมื่อ ' + d(b.deliveredOn) : b.delivery ? 'นัดรับรถ ' + d(b.delivery) + (b.deliveryAt ? ' ' + b.deliveryAt + ' น.' : '') : b.next ? 'ขั้นถัดไป: ' + b.next : ''
       if (sm.textContent) $('now').appendChild(sm)
       ;(b.steps || []).forEach(function (s) {
         var li = document.createElement('li'); li.className = s.done ? 'done' : (s.label === b.next ? 'next' : '')
