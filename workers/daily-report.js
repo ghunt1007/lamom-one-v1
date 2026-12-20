@@ -55,6 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
+import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
@@ -303,6 +304,7 @@ export default {
         await runApptRemindJob(e2, tok).catch(() => null)
         await runServiceDueJob(e2, tok).catch(() => null)
         await runJobReadyJob(e2, tok).catch(() => null)
+        await runRateAskJob(e2, tok).catch(() => null)
         await runCcAutoHandoffJob(e2, tok).catch(() => null)
         await runCcAckRemindJob(e2, tok).catch(() => null)
       })())
@@ -526,6 +528,29 @@ async function runApptRemindJob(env, token) {
       const mask = Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
       const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+      }).catch(() => null)
+      return !!res?.ok
+    },
+  })
+}
+
+// (v1.0.2597) ขอคะแนนหลังรับรถทาง LINE ช่วง 11:00 — เฉพาะเมื่อเปิดสวิตช์ในแอป (workers/rateAsk.js)
+async function runRateAskJob(env, token) {
+  if (!token) return null
+  const now = new Date(Date.now() + 7 * 3600e3)
+  const hour = now.getUTCHours()
+  if (hour !== RATE_ASK_HOUR) return null
+  const inbox = await readInboxAuto(env, token).catch(() => null)
+  if (!inbox?.rateAskLine) return null
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  return runRateAsk({
+    enabled: true, hour, today: now.toISOString().slice(0, 10), newToken: newShareToken,
+    list: (col, fields) => runQuery(env, token, col, null, null, 5000, fields).catch(() => []),
+    pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? async (to, text) => (await pushLine(env, to, text)).sent : null,
+    mark: async (id, data) => {
+      const mask = Object.keys(data).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
+      const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, {
+        method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }),
       }).catch(() => null)
       return !!res?.ok
     },

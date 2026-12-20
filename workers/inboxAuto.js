@@ -33,6 +33,7 @@ export const INBOX_DEFAULTS = {
   leadAlert: true, // (v1.0.1144) แจ้ง LINE + ในแอปทันทีเมื่อมีลีดใหม่เข้าทางฟอร์ม/webhook/Meta
   publicForm: false, // (v1.0.1140) เปิดฟอร์มรับลีดสาธารณะ /lead.html
   statusAsk: false, // (v1.0.1248) ลูกค้าที่ผูก LINE ถาม "รถมาเมื่อไหร่" → ตอบสถานะใบจองของตัวเอง — workers/statusAsk.js
+  rateAskLine: false, // (v1.0.2597) ขอคะแนนหลังรับรถทาง LINE — workers/rateAsk.js
   jobReadyLine: false, // (v1.0.1265) แจ้งลูกค้าทาง LINE เมื่อใบงานศูนย์บริการเสร็จ — workers/jobReadyLine.js
   serviceDueLine: false, // (v1.0.1260) เตือนรถใกล้ถึงกำหนดเข้าศูนย์ทาง LINE — workers/serviceDueRemind.js
   apptLine: false, // (v1.0.1244) เตือนนัดพรุ่งนี้ทาง LINE (ลูกค้าที่ผูก LINE แล้ว) — workers/apptRemind.js
@@ -61,6 +62,7 @@ export function normalizeInboxAuto(raw = {}, env = {}) {
     apptLine: bool(r.apptLine, false),
     serviceDueLine: bool(r.serviceDueLine, false),
     jobReadyLine: bool(r.jobReadyLine, false),
+    rateAskLine: bool(r.rateAskLine, false),
     statusAsk: bool(r.statusAsk, false),
   }
 }
