@@ -57,7 +57,7 @@ describe('test-drive link (v1.0.2616)', () => {
     expect(r.body.ok).toBe(true); expect(r.body.when).toContain(String(Number(plus(2).slice(0, 4)) + 543))
     expect(d.patchTd.mock.calls[0][1].moveWish).toMatchObject({ date: plus(2), time: '14:00' })
     const [who, text, quick] = d.notifySeller.mock.calls[0]
-    expect(who).toBe('สมศรี ใจดี'); expect(text).toMatch(/ขอเลื่อนเป็น .*14:00[\s\S]*0812345678/); expect(quick).toEqual([{ label: '✅ โทรแล้ว', text: 'โทรแล้ว วิภา' }])
+    expect(who).toBe('สมศรี ใจดี'); expect(text).toMatch(/ขอเลื่อนเป็น .*14:00[\s\S]*0812345678/); expect(quick).toEqual([{ label: '✅ ตกลงเลื่อน', text: `เลื่อนนัดทดลองขับ วิภา ${plus(2).slice(8, 10)}/${plus(2).slice(5, 7)} 14:00` }, { label: '✅ โทรแล้ว', text: 'โทรแล้ว วิภา' }])
     expect(d.notifyApp.mock.calls[0][3]).toBe('/crm/testdrive')
   })
   it('call: once per hour; past appointments refuse', async () => {
@@ -77,6 +77,9 @@ describe('test-drive link (v1.0.2616)', () => {
     expect(tdReplyBadge({ ...TD, custConfirmedAt: 'x', date: plus(-1) }, today)).toBe('')
     expect(tdLinkLine(tdShareUrl(T))).toContain('/td.html?t=' + T)
     expect(tdReplyText(TD, 'call')).toContain('0812345678')
+    // ร้านเลื่อนให้แล้ว (วันนัด = วันที่ขอ) → ไม่ค้าง
+    expect(tdReplyBadge({ ...TD, date: plus(2), time: '14:00', moveWish: { date: plus(2), time: '14:00' }, custConfirmedAt: '' }, today)).toBe('')
+    expect(publicTd({ ...TD, date: plus(2), time: '14:00', moveWish: { date: plus(2), time: '14:00' } }, { today }).wish).toBeUndefined()
   })
 })
 

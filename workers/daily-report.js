@@ -55,6 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
+import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
@@ -1023,6 +1024,14 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try { reply = await lineWishOk(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอป' }
+      } else otherMessage = true
+    } else if (cmd.type === 'tdlink') {
+      // (v1.0.2617) ลิงก์ยืนยันนัดทดลองขับ — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineTdLink(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
       } else otherMessage = true
     } else if (cmd.type === 'dlvmsg') {
       // (v1.0.2594) ข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม — สิทธิ์เดียวกับลิงก์ติดตามรถ
@@ -2300,6 +2309,8 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
   // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
   if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
+  // (v1.0.2617) "ลิงก์นัดทดลองขับ วิภา" — ข้อความยืนยันนัด + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อน
+  if (!/\n/.test(t)) { const r = parseTdLinkCmd(t); if (r) return { type: 'tdlink', ...r } }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
   if (!/\n/.test(t)) { const e = englishShorthand(t); if (e && e !== t) { const c = parseLineCommand(e); if (c && c.type !== 'none') return c } }
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
@@ -4622,6 +4633,7 @@ export const LINE_HELP_TEXT = [
   '• ลิงก์ติดตามรถ สมชาย (หรือเลขใบจอง/เบอร์) — 📦 ลิงก์ให้ลูกค้าที่จองแล้วเปิดดูว่ารถถึงขั้นไหน',
   '• ตกลงวันรับรถ สมชาย — 📅 ใช้วันที่ลูกค้าเลือกจากลิงก์ติดตามรถเป็นวันส่งมอบ',
   '• ข้อความนัดรับรถ สมชาย — 🚗 ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ ส่งต่อให้ลูกค้า',
+  '• ลิงก์นัดทดลองขับ สมชาย — 🚗 ข้อความยืนยันนัด + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อนเอง',
   '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
@@ -5496,10 +5508,10 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
       } else {
         const seller = String(c.assignedTo || '').trim() || me?.name || ''
         const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString(), shareToken: newShareToken() }
         const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-        reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}${tdLinkLine(tdShareUrl(rec.shareToken))}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
       }
       // (v1.0.2450) นัดตรงวันหยุด/โชว์รูมปิด → บอกท้ายคำตอบ
       if (/^(?:🏬 นัดเข้าโชว์รูมแล้ว|🚙 นัดทดลองขับแล้ว)/.test(reply)) { const hn = holidayNoteFor(hols, due); if (hn) reply += `\n${hn}` }
@@ -5621,6 +5633,26 @@ export async function lineTrackLink(env, accessToken, cmd, myName) {
   }
   const seen = Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
   return `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''} · ${String(b.status || '').trim()}\n${seen}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเห็นขั้นปัจจุบันเองตลอด ไม่ต้องโทรถาม${MSG_SPLIT}${bookingShareMessage(b, bookingTrackUrl(tok))}`
+}
+// (v1.0.2617) "ลิงก์นัดทดลองขับ <ชื่อ>" → ข้อความยืนยันนัด + ลิงก์ td.html (ไม่มีรหัส = สร้างให้) กล่องที่ 2 ส่งต่อให้ลูกค้า
+export async function lineTdLink(env, accessToken, cmd, myName) {
+  const rows = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 1500, ['customerName', 'phone', 'model', 'date', 'time', 'staff', 'status', 'deleted', 'shareToken', 'shareViews', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.staff) === normSalesName(myName)) : (rows || [])
+  const hits = pickTdForLink(mine, cmd.q, todayBangkok())
+  if (!hits.length) return `🔍 ไม่พบนัดทดลองขับที่ยังมาไม่ถึงของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลงนัดพิมพ์: นัดทดลองขับ ${cmd.q} พรุ่งนี้ 10:00`
+  const names = [...new Set(hits.map(r => String(r.customerName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์`
+  const td = hits[0]
+  let tok = td.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/test_drives/${encodeURIComponent(td.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const st = td.custConfirmedAt ? '✅ ลูกค้ายืนยันในลิงก์แล้ว' : Number(td.shareViews) > 0 ? `👀 ลูกค้าเปิดลิงก์แล้ว ${Number(td.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
+  return `🚗 นัดทดลองขับ ${String(td.customerName || '').trim()}${td.model ? ' · ' + String(td.model).trim() : ''} · ${formatThaiDate(String(td.date).slice(0, 10))}${td.time ? ' ' + String(td.time).slice(0, 5) + ' น.' : ''}\n${st}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า (ลูกค้ากดยืนยัน/ขอเลื่อนแล้วคุณจะได้แจ้งเตือนทันที)${MSG_SPLIT}${testDriveApptText(td, todayBangkok())}${tdLinkLine(tdShareUrl(tok))}`
 }
 // (v1.0.2594) "ข้อความนัดรับรถ <ชื่อ>" → ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ (กล่องที่ 2 ส่งต่อให้ลูกค้า)
 export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
@@ -5868,7 +5900,7 @@ export async function lineMoveFollowup(env, accessToken, cmd, myName) {
 export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   const cols = cmd.kind === 'td' ? ['test_drives'] : cmd.kind === 'show' ? ['appointments'] : ['test_drives', 'appointments']
-  const got = await Promise.all(cols.map(col => runQuery(env, accessToken, col, 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'phone', 'staff', 'salesperson', 'purpose', 'deleted']).then(rs => (rs || []).map(r => ({ ...r, _col: col }))).catch(() => [])))
+  const got = await Promise.all(cols.map(col => runQuery(env, accessToken, col, 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'phone', 'staff', 'salesperson', 'purpose', 'deleted', 'shareToken', 'model']).then(rs => (rs || []).map(r => ({ ...r, _col: col }))).catch(() => [])))
   const all = got.flat()
   const mineOnly = rs => myName ? rs.filter(r => normSalesName(r._col === 'appointments' ? r.salesperson : r.staff) === normSalesName(myName)) : rs
   const hits = pickUpcomingAppt(mineOnly(all), cmd.q, today)
@@ -5897,10 +5929,10 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
   const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
   // (v1.0.1890) + ข้อความยืนยันวันเวลาใหม่ แยกกล่องให้คัดลอกส่งลูกค้า
-  const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today)
+  const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today) + (r._col === 'test_drives' && validShareToken(r.shareToken) ? tdLinkLine(tdShareUrl(r.shareToken)) : '') // (v1.0.2617) + ลิงก์นัด
   // (v1.0.2450) วันใหม่ตรงวันหยุด/โชว์รูมปิด → บอกด้วย
   const hn = holidayNoteFor(await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []), due)
-  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${hn ? `\n${hn}` : ''}${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line', ...(r._col === 'test_drives' ? { custConfirmedAt: '' } : {}) }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${hn ? `\n${hn}` : ''}${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {

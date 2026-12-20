@@ -200,7 +200,7 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
 
 // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ — GET /td/view?t= · POST /td/reply { t, act: confirm|move|call, date, time }
 // deps: findTd(t), patchTd(id, data), shop(), notifySeller(name, text, quick), notifyApp(name, title, body, link), closedDays()
-import { publicTd, tdShareClosed, tdCanReply, tdReplyText } from '../src/utils/tdShare.js'
+import { publicTd, tdShareClosed, tdCanReply, tdReplyText, tdReplyQuick } from '../src/utils/tdShare.js'
 export async function handleTdView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -249,8 +249,7 @@ export async function handleTdReply(request, deps = {}, ip = '') {
   const ok = await deps.patchTd(td.id, patch).catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   const text = tdReplyText(td, b0.act, wish)
-  const first = String(td.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
-  const quick = b0.act === 'confirm' || !first ? [] : [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${first}` }]
+  const quick = tdReplyQuick(td, b0.act, wish)
   if (deps.notifySeller) { try { await deps.notifySeller(td.staff, text, quick) } catch { /* ignore */ } }
   const title = { confirm: `✅ ${td.customerName || 'ลูกค้า'} ยืนยันมาทดลองขับ`, move: `📅 ${td.customerName || 'ลูกค้า'} ขอเลื่อนทดลองขับ`, call: `📞 ${td.customerName || 'ลูกค้า'} ขอให้โทรกลับ (นัดทดลองขับ)` }[b0.act]
   if (deps.notifyApp) { try { await deps.notifyApp(td.staff, title, text, '/crm/testdrive') } catch { /* ignore */ } }

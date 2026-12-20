@@ -13,6 +13,14 @@ const dmyTh = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4
 export const TD_CLOSED = ['cancelled', 'no_show', 'deleted']
 export const TD_OPEN = ['scheduled', 'confirmed', '']
 
+/** คำขอเลื่อนที่ยังไม่ได้ทำ (ร้านเลื่อนวันตามที่ขอแล้ว = ไม่ค้าง) */
+export function pendingWish(t = {}) {
+  const w = t.moveWish
+  if (!w || !ymd(w.date)) return null
+  if (ymd(w.date) === ymd(t.date) && (!hhmm(w.time) || hhmm(w.time) === hhmm(t.time))) return null
+  return w
+}
+
 /** ลิงก์ใช้ไม่ได้แล้ว (ลบ/ยกเลิก/ไม่มา) */
 export function tdShareClosed(t) {
   return !t || !!t.deleted || TD_CLOSED.includes(String(t.status || ''))
@@ -39,8 +47,8 @@ export function publicTd(t = {}, { shop = {}, today = '' } = {}) {
     done: ['done', 'completed', 'in_progress'].includes(String(t.status || '')),
     confirmed: !!t.custConfirmedAt,
   }
-  const w = t.moveWish
-  if (w && ymd(w.date)) out.wish = { date: ymd(w.date), dateTh: dmyTh(ymd(w.date)), time: hhmm(w.time) }
+  const w = pendingWish(t)
+  if (w) out.wish = { date: ymd(w.date), dateTh: dmyTh(ymd(w.date)), time: hhmm(w.time) }
   if (t.tdCallAt) out.asked = true
   return out
 }
@@ -57,16 +65,41 @@ export function tdReplyText(t = {}, act, wish) {
   return `${head}\n📞 กด "ให้โทรกลับ" ในลิงก์นัด — โทรหาลูกค้าเลย${phoneLine(t)}`
 }
 
+/** ปุ่มตอบเร็วใน LINE ของเซลส์ — ขอเลื่อน = กดเดียวเลื่อนนัดให้ (คำสั่ง "เลื่อนนัดทดลองขับ" เดิม) */
+export function tdReplyQuick(t = {}, act, wish) {
+  const first = greetFirst(t.customerName || '')
+  if (!first || act === 'confirm') return []
+  const q = []
+  if (act === 'move' && wish && ymd(wish.date)) q.push({ label: '✅ ตกลงเลื่อน', text: `เลื่อนนัดทดลองขับ ${first} ${ymd(wish.date).slice(8, 10)}/${ymd(wish.date).slice(5, 7)}${hhmm(wish.time) ? ' ' + hhmm(wish.time) : ''}` })
+  q.push({ label: '✅ โทรแล้ว', text: `โทรแล้ว ${first}` })
+  return q
+}
+
 /** ต่อท้ายข้อความยืนยันนัดที่ส่งลูกค้า */
 export const tdLinkLine = url => url ? `\nกดยืนยัน หรือขอเลื่อนนัดได้ที่ลิงก์นี้ 👉 ${url}` : ''
 
 /** ป้ายสั้นในหน้าทดลองขับ — ลูกค้าตอบอะไรในลิงก์นัด ('' = ยังไม่ตอบ/ไม่มีลิงก์/นัดผ่านแล้ว) */
 export function tdReplyBadge(t = {}, today = '') {
   if (!t.shareToken || !tdCanReply(t, today)) return ''
-  const w = t.moveWish
-  if (w && ymd(w.date)) return `📅 ลูกค้าขอเลื่อนเป็น ${dmyTh(ymd(w.date))}${hhmm(w.time) ? ' ' + hhmm(w.time) : ''}`
+  const w = pendingWish(t)
+  if (w) return `📅 ลูกค้าขอเลื่อนเป็น ${dmyTh(ymd(w.date))}${hhmm(w.time) ? ' ' + hhmm(w.time) : ''}`
   if (t.tdCallAt) return '📞 ลูกค้าขอให้โทรกลับ'
   if (t.custConfirmedAt) return '✅ ลูกค้ายืนยันในลิงก์แล้ว'
   if (t.shareLastViewAt) return '👀 ลูกค้าเปิดลิงก์นัดแล้ว'
   return ''
+}
+
+// (v1.0.2617) LINE เซลส์: "ลิงก์นัดทดลองขับ วิภา" / "ข้อความนัดทดลองขับ วิภา" / "ลิงก์นัด วิภา" → { q }
+export function parseTdLinkCmd(t = '') {
+  const m = String(t).trim().match(/^(?:ส่ง|ขอ)?\s*(?:(?:ลิงก์|ลิงค์|ลิ้งก์|ลิ้งค์|ลิ้ง|link)\s*(?:ยืนยัน)?\s*นัด\s*(?:ทดลองขับ|ทดขับ|td)?|ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*(?:ทดลองขับ|ทดขับ))\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/i)
+  return m ? { q: m[1].trim() } : null
+}
+
+/** นัดทดลองขับที่ยังมาไม่ถึงของลูกค้าคนนี้ (ชื่อบางส่วน หรือเบอร์ ≥ 9 หลัก) — เรียงวันใกล้สุดก่อน */
+export function pickTdForLink(rows = [], q = '', today = '') {
+  const s = String(q || '').replace(/^(?:คุณ)\s*/, '').trim().toLowerCase()
+  const dg = s.replace(/\D/g, '')
+  if (!s) return []
+  return rows.filter(t => t && tdCanReply(t, today) && (dg.length >= 9 ? String(t.phone || '').replace(/\D/g, '').endsWith(dg.slice(-9)) : String(t.customerName || '').toLowerCase().includes(s)))
+    .sort((a, b) => `${ymd(a.date)} ${hhmm(a.time)}`.localeCompare(`${ymd(b.date)} ${hhmm(b.time)}`))
 }
