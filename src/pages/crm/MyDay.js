@@ -38,7 +38,7 @@ import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { quoteFollowItems, tdNeedQuote, hotNeedQuote } from '../../utils/quoteQuestions.js'
+import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
@@ -527,9 +527,9 @@ export default async function MyDayPage(container) {
           `${formatDate(t.date)}${t.model ? ' · ' + escHtml(t.model) : ''}${ownerTag(t.staff)}`,
           `<button class="btn btn-primary btn-xs md-tdres" data-id="${escHtml(t.id)}">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
-          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}`,
+          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
           `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
-          `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>`), 'primary') : ''}
+          `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>${hasRecentQuote(t, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(t.customerId || '')}" data-name="${escHtml(t.customerName || '')}" data-model="${escHtml(t.model || '')}" data-sales="${escHtml(t.staff || '')}" data-phone="${escHtml(t.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
         ${d.appts.length ? section('🏬', 'นัดลูกค้าเข้าโชว์รูมวันนี้', 'ลูกค้ามาถึงแล้วกด 🏪 มาแล้ว (ใน LINE พิมพ์: มาแล้ว <ชื่อ>)', d.appts, a => line(
           `${escHtml(a.time || '')} · ${escHtml(a.custName || 'ลูกค้า')}${a.status === 'confirmed' ? ' <span class="badge badge-success" style="font-size:0.62rem">ยืนยันแล้ว</span>' : ''}`,
@@ -767,7 +767,7 @@ export default async function MyDayPage(container) {
     }))
     $$('.md-tdq').forEach(b => b.addEventListener('click', () => {
       const c = b.dataset.cid ? data.customers.find(x => x.id === b.dataset.cid) : null
-      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c?.id || '', customerName: c ? [c.firstName, c.lastName].filter(Boolean).join(' ') : b.dataset.name, phone: c?.phone || '', email: c?.email || '', lineId: c?.lineId || '', interestedModel: b.dataset.model || c?.interestedModel || '', salesperson: b.dataset.sales || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c?.id || '', customerName: c ? [c.firstName, c.lastName].filter(Boolean).join(' ') : b.dataset.name, phone: c?.phone || b.dataset.phone || '', email: c?.email || '', lineId: c?.lineId || '', interestedModel: b.dataset.model || c?.interestedModel || '', salesperson: b.dataset.sales || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
       navigate('/crm/quotation')
     }))
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))

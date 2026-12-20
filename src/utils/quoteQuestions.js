@@ -301,3 +301,15 @@ export function hotNeedQuote(customers = [], quotes = [], today, { days = 60, bo
     .sort((a, b) => b.since.localeCompare(a.since))
     .slice(0, limit)
 }
+
+// (v1.0.2486) ลูกค้าคนนี้มีใบเสนอราคา (ไม่ยกเลิก) ใน N วันล่าสุดไหม — จับคู่ customerId / เบอร์ 9 หลักท้าย / ชื่อคำแรก
+export function hasRecentQuote(who = {}, quotes = [], today, days = 30) {
+  if (!today) return false
+  const ph = x => String(x || '').replace(/\D/g, '').slice(-9)
+  const first = x => String(x || '').replace(/^คุณ\s*/, '').trim().split(/\s+/)[0].toLowerCase()
+  const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
+  const since = new Date((dn(today) - days) * 864e5).toISOString().slice(0, 10)
+  const p = ph(who.phone), n = first(who.customerName || who.name)
+  return (quotes || []).some(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || q.createdAt || '').slice(0, 10) >= since && (
+    (who.customerId && q.customerId === who.customerId) || (p.length === 9 && ph(q.phone) === p) || (n && first(q.customerName) === n)))
+}
