@@ -55,7 +55,8 @@ export default async function InvoicePage(container) {
       const bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc')
       const billable = bookings.filter(b => b && !b.deleted && isDelivered(b))
       bookingDocs = billable.map((b, i) => {
-        const no = 'INV-' + (b.bookingNo || (new Date().getFullYear() + '-' + String(i + 1).padStart(3, '0')))
+        // (v1.0.2460) ไม่มีเลขใบจอง: ใช้ปีของวันขาย (ไม่ใช่ปีปัจจุบัน — ขึ้นปีใหม่แล้วรถปีก่อนเคยกลายเป็น INV-ปีใหม่) + ท้าย id (เลขคงที่ ไม่เลื่อนตามลำดับรายการ)
+        const no = 'INV-' + (b.bookingNo || ((String(b.cutDate || b.actualDeliveryDate || b.bookingDate || '').slice(0, 4) || todayBangkok().slice(0, 4)) + '-' + String(b.id || i + 1).slice(-5).toUpperCase()))
         const gross = Number(b.salePrice || b.price) || 0
         const price = gross / 1.07
         const status = 'paid'
