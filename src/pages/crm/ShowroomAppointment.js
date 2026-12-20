@@ -93,7 +93,7 @@ export default async function ShowroomAppointmentPage(container) {
     else if (tab === 'upcoming') {
       list = list.filter(a => a.date >= viewDate && !['done','cancelled','noshow'].includes(a.status))
     }
-    return list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    return list.sort((a, b) => (String(a.date || '') + String(a.time || '')).localeCompare(String(b.date || '') + String(b.time || '')))
   }
 
   function getStats() {
@@ -198,13 +198,13 @@ export default async function ShowroomAppointmentPage(container) {
   function renderTimeline(list) {
     if (!list.length) return `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">ไม่มีนัดหมายวันนี้</div></div>`
 
-    const hours = [...new Set(list.map(a => a.time.slice(0,2)))].sort()
+    const hours = [...new Set(list.map(a => String(a.time || '').slice(0,2) || '--'))].sort()
     return `<div style="display:flex;flex-direction:column;gap:0">
       ${hours.map(h => {
-        const slotAppts = list.filter(a => a.time.startsWith(h))
+        const slotAppts = list.filter(a => (String(a.time || '').slice(0,2) || '--') === h)
         return `<div style="display:flex;gap:12px;margin-bottom:16px">
           <div style="min-width:52px;text-align:right;padding-top:4px">
-            <div style="font-size:1rem;font-weight:700;color:var(--primary)">${h}:00</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--primary)">${h === '--' ? 'ไม่ระบุ' : h + ':00'}</div>
           </div>
           <div style="flex:1;display:flex;flex-direction:column;gap:8px">
             ${slotAppts.map(a => renderApptCard(a)).join('')}
