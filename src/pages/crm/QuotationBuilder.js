@@ -24,7 +24,7 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
 import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
-import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked, quoteFollowItems } from '../../utils/quoteQuestions.js'
+import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked, quoteFollowItems, promoUntilOf } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -147,7 +147,7 @@ export default async function QuotationBuilderPage(container) {
   }
 
   // คิวโทรจากใบที่ต้องตาม: ผูกลูกค้าแล้ว + มีเบอร์ · คนละใบ
-  const QUOTE_WHY = { book: '✅ ตกลงแล้ว ยังไม่จอง', expiring: '⏳ ใบใกล้หมดอายุ', quiet: '🤫 ส่งไปนานยังเงียบ', expired: '⌛ เพิ่งหมดอายุ' }
+  const QUOTE_WHY = { book: '✅ ตกลงแล้ว ยังไม่จอง', expiring: '⏳ ใบใกล้หมดอายุ', quiet: '🤫 ส่งไปนานยังเงียบ', expired: '⌛ เพิ่งหมดอายุ', promo: '🎯 แคมเปญใกล้หมด' }
   function chaseQueue(list) {
     const seen = new Set()
     return (list || []).filter(q => q.customerId && String(q.phone || '').replace(/\D/g, '').length >= 9 && !seen.has(q.customerId) && seen.add(q.customerId))
@@ -172,6 +172,8 @@ export default async function QuotationBuilderPage(container) {
       else if (q.status === 'sent' && /^\d{4}-\d{2}-\d{2}/.test(q.sentDate || '')) { const d = days(String(q.sentDate).slice(0, 10), today); if (d > 0) t = `<span style="color:var(--text-muted)">📞 ส่งไป ${d} วัน</span>` }
     }
     // (v1.0.1960) นัดโทรถามผลครั้งถัดไปของใบนี้ (ใบที่ส่งแล้ว)
+    // (v1.0.2468) แคมเปญที่ใช้ในใบนี้หมดวันไหน (ยังไม่หมดอายุ/ยังไม่รู้ผล)
+    if (!isExpired && ['draft', 'sent'].includes(q.status) && /^\d{4}-\d{2}-\d{2}/.test(q.promoUntil || '') && String(q.promoUntil).slice(0, 10) >= today) { const pl = days(today, String(q.promoUntil).slice(0, 10)); t += `${t ? '<br>' : ''}<span style="color:${pl <= 3 ? 'var(--danger)' : 'var(--text-muted)'}">🎯 แคมเปญหมด ${formatDate(q.promoUntil)}${pl <= 3 ? (pl === 0 ? ' (วันนี้)' : ` (อีก ${pl} วัน)`) : ''}</span>` }
     const nc = q.status === 'sent' ? nextCall.get(q.id) : ''
     if (nc) t += `${t ? '<br>' : ''}<span style="color:${nc < today ? 'var(--danger)' : 'var(--text-muted)'}">📅 นัดโทร ${formatDate(nc)}${nc < today ? ' (เลยแล้ว)' : ''}</span>`
     return t ? `<div style="font-size:0.7rem;margin-top:2px">${t}</div>` : ''
@@ -734,7 +736,7 @@ export default async function QuotationBuilderPage(container) {
             regFee,
             downPayment, term, rate, accessories,
             discount, tradeIn, finalPrice, monthlyPayment: monthly,
-            programIds: appliedIds, financeCo: appliedFinanceCo,
+            programIds: appliedIds, financeCo: appliedFinanceCo, promoUntil: promoUntilOf(programs.filter(p => appliedIds.includes(p.id))),
             status: 'draft', createdDate: addDays(0), validUntil: addDays(30),
             salesperson: document.getElementById('qf-sales')?.value || '',
             notes: document.getElementById('qf-notes')?.value || '',

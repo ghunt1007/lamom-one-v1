@@ -65,3 +65,25 @@ describe('quoteDueToday', () => {
     expect(quoteDueToday(Q, T, 2).map(q => q.id)).toEqual(['c'])
   })
 })
+
+// (v1.0.2468) แคมเปญในใบเสนอใกล้หมด
+import { quoteDueToday as _qdt, promoUntilOf as _puo, quotePromoLeft as _qpl } from './quoteQuestions.js'
+describe('promo ending quotes', () => {
+  it('promoUntilOf picks the earliest end date', () => {
+    expect(_puo([{ dateTo: '2027-01-31' }, { dateTo: '2026-12-31' }, {}])).toBe('2026-12-31')
+    expect(_puo([{}])).toBe('')
+  })
+  it('flags open quotes whose campaign ends within 3 days, not duplicating expiring ones', () => {
+    const qs = [
+      { id: 'a', status: 'sent', sentDate: '2026-12-20', validUntil: '2027-01-19', promoUntil: '2026-12-31' },
+      { id: 'b', status: 'sent', sentDate: '2026-12-01', validUntil: '2026-12-30', promoUntil: '2026-12-31' },
+      { id: 'c', status: 'draft', createdDate: '2026-12-20', validUntil: '2027-01-19', promoUntil: '2027-01-31' },
+      { id: 'd', status: 'rejected', validUntil: '2027-01-19', promoUntil: '2026-12-31' },
+    ]
+    const r = _qdt(qs, '2026-12-29')
+    expect(r.filter(q => q._why === 'promo').map(q => q.id)).toEqual(['a'])
+    expect(r.find(q => q.id === 'a')._promoLeft).toBe(2)
+    expect(r.find(q => q.id === 'b')._why).toBe('expiring')
+    expect(_qpl({ promoUntil: '' }, '2026-12-29')).toBe(null)
+  })
+})

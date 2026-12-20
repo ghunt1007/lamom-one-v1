@@ -3117,7 +3117,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['dueDate', 'booked', 'deleted']).catch(() => []),
   ])
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
@@ -3298,7 +3298,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม — แยกตามเซลส์ผู้ออกใบ
   const qBy = new Map()
   alive(data.quotes).forEach(q => { const k = String(q.salesperson || '').trim(); if (!qBy.has(k)) qBy.set(k, []); qBy.get(k).push(q) })
-  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [], followups: alive(data.followups) }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days, ago: q._ago, nofin: q._why === 'book' && quoteNeedsFinApp(q, alive(data.finApps)) })))
+  qBy.forEach((rows, k) => quoteFollowItems(rows, today, { bookings: alive(data.bookings), customers: data.customers || [], followups: alive(data.followups) }).forEach(q => person(k).quote.push({ name: q.customerName || 'ลูกค้า', car: String(q.vehicleLabel || q.model || '').trim(), why: q._why, left: q._left, days: q._days, ago: q._ago, pleft: q._promoLeft, puntil: q.promoUntil, nofin: q._why === 'book' && quoteNeedsFinApp(q, alive(data.finApps)) })))
 
   // (v1.0.1909) ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน) → ออกใบเสนอวันนี้
   try { tdNeedQuote(alive(data.testDrives), alive(data.quotes), today, { customers: data.customers || [], bookings: alive(data.bookings) }).forEach(x => person(x.staff).tdq.push(x)) } catch (e) { console.error('tdq', e) }
@@ -3382,9 +3382,9 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.fdocs.length) out.push(`  📄 เอกสารไฟแนนซ์ยังไม่ครบ: ${p.fdocs.length} ราย · ได้แล้วพิมพ์: <ชื่อ>ได้บัตรประชาชนแล้ว`, ...list(p.fdocs.map(x => `${x.name} ขาด ${x.missing.slice(0, 2).join(', ')}${x.missing.length > 2 ? ' …' : ''}`)))
       if (p.finok.length) out.push(`  ✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง: ${p.finok.length} ราย · โทรนัดเซ็นจองวันนี้`, ...list(p.finok.map(x => `${x.name}${x.bank ? ` (${x.bank})` : ''} · ผ่านมา ${x.days} วัน`)))
       if (p.quote.length) {
-        const QW = { book: 0, expiring: 1, quiet: 2 }
+        const QW = { book: 0, expiring: 1, promo: 1, quiet: 2, expired: 3 }
         p.quote.sort((a, b) => QW[a.why] - QW[b.why])
-        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา / ยังคิดอยู่`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? `ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง${q.nofin ? ' · 🏦 ยังไม่ยื่นไฟแนนซ์' : ''}` : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
+        out.push(`  📄 ใบเสนอราคาต้องตาม: ${p.quote.length} ใบ · ตอบใน LINE: ใบเสนอ <ชื่อ> ตกลง / ไม่เอา / ยังคิดอยู่`, ...list(p.quote.map(q => `${q.name}${q.car ? ` (${q.car})` : ''} · ${q.why === 'book' ? `ลูกค้าตกลงแล้ว ยังไม่ทำใบจอง${q.nofin ? ' · 🏦 ยังไม่ยื่นไฟแนนซ์' : ''}` : q.why === 'promo' ? `🎯 แคมเปญในใบนี้${q.pleft === 0 ? 'หมดวันนี้' : `หมด ${String(q.puntil || '').slice(8, 10)}/${String(q.puntil || '').slice(5, 7)} (อีก ${q.pleft} วัน)`} ชวนจองก่อน` : q.why === 'expired' ? `หมดอายุแล้ว ${q.ago} วัน (ต่ออายุ: ใบเสนอ ${q.name.split(' ')[0]} ต่ออายุ)` : q.why === 'expiring' ? (q.left === 0 ? 'หมดอายุวันนี้' : `หมดอายุใน ${q.left} วัน`) + ' (ต่ออายุ: ใบเสนอ ' + q.name.split(' ')[0] + ' ต่ออายุ)' : `ส่งไป ${q.days} วันยังเงียบ`}`)))
       }
       if (p.disc.length) {
         out.push(`  💰 ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา: ${p.disc.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> (ใส่ส่วนลดให้เอง)`, ...list(p.disc.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ลด ฿${x.discount.toLocaleString('en-US')}`)))
@@ -3445,7 +3445,7 @@ export function focusLines(p, limit = 3) {
   ;(p.finok || []).forEach(x => push(93, `นัดเซ็นใบจอง ${x.name} (ไฟแนนซ์${x.bank ? ' ' + x.bank : ''}ผ่านแล้ว)`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))
-  ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : q.why === 'expired' ? `ต่ออายุ/ถามผลใบเสนอราคา ${q.name} (หมดอายุแล้ว ${q.ago} วัน)` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
+  ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : q.why === 'promo' ? 75 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : q.why === 'promo' ? `โทรชวน ${q.name} จองก่อนแคมเปญหมด${q.pleft === 0 ? 'วันนี้' : ` (อีก ${q.pleft} วัน)`}` : q.why === 'expired' ? `ต่ออายุ/ถามผลใบเสนอราคา ${q.name} (หมดอายุแล้ว ${q.ago} วัน)` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
   p.income.forEach(i => push(45, `กรอกรายได้ ${i.name}`, i.name))
   p.stuck.forEach(b => push(30, `เคลียร์ใบจอง ${b.name} (ค้าง ${b.days} วัน)`, b.name))
   const seen = new Set()

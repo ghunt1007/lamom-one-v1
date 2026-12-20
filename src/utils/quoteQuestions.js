@@ -208,7 +208,20 @@ export function quoteDueToday(quotes = [], today, days = 3) {
   const st = quoteStats({ quotes, today })
   const book = st.toBook.map(q => ({ ...q, _why: 'book' }))
   const exp = st.expiring.filter(q => q._left <= days).map(q => ({ ...q, _why: 'expiring' }))
-  return [...book, ...exp]
+  // (v1.0.2468) แคมเปญในใบเสนอจะหมดใน ≤3 วัน (เช่นโปรสิ้นปี 31/12) — เหตุผลให้ลูกค้าตัดสินใจตอนนี้ (ใบที่ใกล้หมดอายุอยู่แล้วไม่ซ้ำ)
+  const inExp = new Set(exp.map(q => q.id || q))
+  const promo = [...st.unsent, ...st.waiting].filter(q => !inExp.has(q.id || q)).map(q => ({ ...q, _promoLeft: quotePromoLeft(q, today) }))
+    .filter(q => q._promoLeft != null && q._promoLeft >= 0 && q._promoLeft <= days).map(q => ({ ...q, _why: 'promo' })).sort((a, b) => a._promoLeft - b._promoLeft)
+  return [...book, ...exp, ...promo]
+}
+// วันที่แคมเปญในใบเสนอหมด (promoUntil = วันหมดเร็วสุดของแคมเปญที่กดใช้ตอนออกใบ) → เหลือกี่วัน (null = ไม่มีแคมเปญ)
+export function quotePromoLeft(q, today) {
+  const u = String(q?.promoUntil || '').slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(u) && today ? dayDiff(today, u) : null
+}
+// วันหมดเร็วสุดของแคมเปญที่ใช้ (ไม่มีวันหมด = '')
+export function promoUntilOf(programs = []) {
+  return (programs || []).map(p => String(p?.dateTo || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || ''
 }
 
 // (v1.0.1909) ทดลองขับแล้วสนใจ (สนใจมาก/อาจจะ) ใน N วันล่าสุด แต่ยังไม่มีใบเสนอราคาเลย → ควรออกใบเสนอวันนี้
