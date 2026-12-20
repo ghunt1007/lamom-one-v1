@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
-import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish } from '../src/utils/tdShare.js'
+import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish, tdReplyBadge } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
@@ -3412,7 +3412,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'note', 'deleted'], ['status', 'pending']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt', 'shareLastViewAt']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
     runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted', 'customerId', 'phone']).catch(() => []),
@@ -3613,7 +3613,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // นัดทดลองขับวันนี้ที่ยังไม่จบ
   alive(data.testDrives)
     .filter(t => (t.date || '').slice(0, 10) === today && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled'))
-    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time, noQ: !hasRecentQuote(t, alive(data.quotes), today) }))
+    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time, noQ: !hasRecentQuote(t, alive(data.quotes), today), rb: tdReplyBadge(t, today), link: !!t.shareToken }))
   // (v1.0.1862) ทดลองขับ 1–7 วันที่แล้วที่ยังไม่บันทึกผล — ไม่บันทึก = ระบบนัดโทรตามให้ไม่ได้ และไม่รู้ว่าขับแล้วจองไหม
   alive(data.testDrives)
     .filter(t => { const d = (t.date || '').slice(0, 10); const ago = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayNum(today) - dayNum(d) : -1; return ago >= 1 && ago <= 7 && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && !t.result })
@@ -3714,8 +3714,10 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.td.length) {
         p.td.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}`)))
+        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}${t.rb ? ' · ' + t.rb.replace(' ลูกค้า', ' ') : ''}`)))
         if (p.td.some(t => t.noQ)) out.push(`    📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา — พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`)
+        // (v1.0.2621) ยังไม่เคยส่งลิงก์ยืนยัน → บอกคำสั่ง (ลูกค้ากดยืนยัน/ขอเลื่อนเองได้)
+        { const nl = p.td.find(t => !t.link); if (nl) out.push(`    🔗 ส่งลิงก์ให้ลูกค้ากดยืนยันนัด พิมพ์: ลิงก์นัดทดลองขับ ${String(nl.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || 'ชื่อลูกค้า'}`) }
       }
       if (p.tdres.length) {
         out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย · ตอบใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))

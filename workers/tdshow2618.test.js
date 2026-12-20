@@ -59,3 +59,18 @@ describe('18:00 tomorrow appointments line (v1.0.2619)', () => {
     expect(apptTomorrowLine([], [], '2026-12-21')).toBe(null)
   })
 })
+
+import { buildMorningSections } from './daily-report.js'
+describe('09:00 seller: today test drives show link reply (v1.0.2621)', () => {
+  it('shows confirmation and hints the link command when not sent', () => {
+    const today = '2026-12-21'
+    const testDrives = [
+      { id: 't1', customerName: 'วิภา สุขใจ', staff: 'สมศรี', date: today, time: '10:00', status: 'scheduled', shareToken: T, custConfirmedAt: 'x' },
+      { id: 't2', customerName: 'คุณมานะ ดี', staff: 'สมศรี', date: today, time: '14:00', status: 'scheduled' },
+    ]
+    const secs = buildMorningSections({ bookings: [], customers: [], followups: [], testDrives, programs: [], events: [], appointments: [], quotes: [], rivalDocs: [] }, { today })
+    const t = secs.map(s => s.text).join('\n')
+    expect(t).toContain('วิภา สุขใจ · ยังไม่มีใบเสนอ · ✅ ยืนยันในลิงก์แล้ว')
+    expect(t).toContain('ลิงก์นัดทดลองขับ มานะ')
+  })
+})
