@@ -28,7 +28,7 @@ import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/f
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -39,6 +39,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.pptx,.txt,.md,.json,.tsv'
 
 const CSS = `
+.dr-had{flex-basis:100%;font-size:.78rem;color:var(--text-secondary);overflow-wrap:anywhere}
+
 .dr-what{margin:8px 0 0;font-size:.82rem;color:var(--text-secondary)}
 .dr-what summary{cursor:pointer;padding:6px 2px;font-weight:600;color:var(--text-primary)}
 .dr-what ul{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px}
@@ -731,6 +733,12 @@ export default async function DocReaderPage(container) {
       box.innerHTML = `<span>🪪 เอกสารของ <b>${esc(customerFullName(forcedCust))}</b> — ไฟล์ที่โยนตอนนี้จะบันทึกในแฟ้มคนนี้</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" data-go="/crm/customers?id=${esc(forcedCust.id)}">เปิดแฟ้ม</button><button class="btn btn-ghost btn-sm" id="dr-unforce">✕ ไม่ผูก</button></span>`
       box.querySelector('[data-go]').addEventListener('click', e => navigate(e.currentTarget.dataset.go))
       box.querySelector('#dr-unforce').addEventListener('click', () => { forcedCust = null; box.hidden = true; try { window.history.replaceState(window.history.state, '', '/ai/doc-reader') } catch {} })
+      // (v1.0.2539) เอกสารที่ลูกค้าคนนี้เคยส่งแล้ว — ไม่ต้องขอซ้ำ
+      listDocs(COL, [...companyScopeFilters(), ['savedTo.customerId', '==', forcedCust.id]], 'createdAt', 'desc', 50).catch(() => []).then(docs => {
+        const had = customerDocsHad(docs, forcedCust?.id)
+        if (!had.length || !alive() || box.hidden) return
+        box.insertAdjacentHTML('beforeend', `<div class="dr-had">📂 เคยได้แล้ว: ${had.map(x => `${x.icon} ${esc(x.what)}${x.date ? ` <small>(${esc(x.date)})</small>` : ''}`).join(' · ')}</div>`)
+      })
     })
   }
   loadHistory()

@@ -617,3 +617,18 @@ describe('insurance policies (v1.0.2536)', async () => {
     expect(insurancePlan({ ...v, expiryDate: '' }, c, [])).toBeNull()
   })
 })
+
+describe('customerDocsHad (v1.0.2539)', async () => {
+  const { customerDocsHad } = await import('./docReader.js')
+  it('saved docs of this customer, newest first, one per kind', () => {
+    const docs = [
+      { category: 'customer_doc', title: 'บัตรประชาชน', status: 'saved', savedTo: { customerId: 'c1' }, createdAt: '2026-12-19T03:00:00Z' },
+      { category: 'customer_doc', title: 'บัตรประชาชน', status: 'saved', savedTo: { customerId: 'c1' }, createdAt: '2026-12-18T03:00:00Z' },
+      { category: 'payment_slip', title: 'สลิป', status: 'saved', savedTo: { customerId: 'c1' }, createdAt: '2026-12-20T03:00:00Z' },
+      { category: 'customer_doc', title: 'สลิปเงินเดือน', status: 'read', savedTo: {}, createdAt: '2026-12-20T03:00:00Z' },
+      { category: 'customer_doc', title: 'อื่น', status: 'saved', savedTo: { customerId: 'c2' }, createdAt: '2026-12-20T03:00:00Z' },
+    ]
+    expect(customerDocsHad(docs, 'c1')).toEqual([{ icon: '💸', what: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', date: '20/12/2569' }, { icon: '🪪', what: 'บัตรประชาชน', date: '19/12/2569' }])
+    expect(customerDocsHad(docs, '')).toEqual([])
+  })
+})

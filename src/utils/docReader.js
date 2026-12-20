@@ -862,3 +862,19 @@ export function depositLine(b) {
   if (b.paymentVerifyStatus === 'รอการเงินยืนยัน') return `💸 ${amt}: ⏳ รอการเงินตรวจยอด${b.paymentVerifyRequestedAt ? ` (แจ้ง ${dmy(String(b.paymentVerifyRequestedAt).slice(0, 10))})` : ''}`
   return `💸 ${amt}: ยังไม่แจ้งการเงินตรวจยอด — ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย`
 }
+
+// (v1.0.2539) เอกสารของลูกค้าคนนี้ที่ AI อ่านและบันทึกแล้ว (ล่าสุดก่อน ไม่ซ้ำประเภท) — โชว์ตอนเปิดหน้าโยนเอกสารจากแฟ้มลูกค้า
+export function customerDocsHad(docs = [], customerId = '', max = 8) {
+  if (!customerId) return []
+  const seen = new Set(), out = []
+  for (const d of [...(docs || [])].filter(d => d && !d.deleted && d.status === 'saved' && d.savedTo?.customerId === customerId).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))) {
+    const cat = DOC_CATEGORIES[d.category] || DOC_CATEGORIES.other
+    const what = d.category === 'customer_doc' ? (String(d.title || '').trim() || cat.label) : cat.label
+    const k = d.category + '|' + what
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push({ icon: cat.icon, what: what.slice(0, 40), date: dmy(String(d.createdAt || '').slice(0, 10)) })
+    if (out.length >= max) break
+  }
+  return out
+}
