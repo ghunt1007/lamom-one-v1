@@ -94,7 +94,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
@@ -1906,7 +1906,16 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const rows = await runQuery(env, accessToken, 'sales_programs', null, null, 1000)
           const progs = rows.filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
-          reply = clipLine(promoLineAnswer(progs, cmd.q, todayBangkok()))
+          let extra = ''
+          // (v1.0.2478) "โปรใกล้หมด" → ใบเสนอที่แคมเปญจะหมดใน 7 วัน (ของฉัน / เจ้าของเห็นทั้งร้าน) = ลูกค้าที่ต้องรีบปิด
+          if (promoLineSpec(cmd.q).ending) {
+            const today = todayBangkok()
+            const qs = (await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => []))
+              .filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent'].includes(q.status) && (!me?.name || normSalesName(q.salesperson) === normSalesName(me.name)))
+              .map(q => ({ q, pl: quotePromoLeft(q, today) })).filter(x => x.pl != null && x.pl >= 0 && x.pl <= 7 && String(x.q.validUntil || '9999').slice(0, 10) >= today).sort((a, b) => a.pl - b.pl)
+            if (qs.length) extra = `\n\n👥 ใบเสนอที่แคมเปญจะหมดใน 7 วัน — ${qs.length} ราย (โทรชวนจองก่อน)\n` + qs.slice(0, 8).map(({ q, pl }) => `• ${q.customerName || 'ลูกค้า'}${q.vehicleLabel || q.model ? ` (${String(q.vehicleLabel || q.model).trim()})` : ''} · ${pl === 0 ? 'หมดวันนี้' : `อีก ${pl} วัน`}${!me?.name && q.salesperson ? ` · ${q.salesperson}` : ''}`).join('\n') + (qs.length > 8 ? `\n…และอีก ${qs.length - 8} ราย` : '')
+          }
+          reply = clipLine(promoLineAnswer(progs, cmd.q, todayBangkok()) + extra)
         } catch { reply = '⚠️ ดึงข้อมูลโปรไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'fcall') {
