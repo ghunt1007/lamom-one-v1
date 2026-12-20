@@ -31,6 +31,7 @@ import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { quoteText } from '../../utils/quoteText.js'
+import { newShareToken, quoteShareUrl, quoteShareMessage, quoteViewBadge } from '../../utils/quoteShare.js'
 import { printVehicleQuote } from '../../utils/vehicleQuoteDoc.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
@@ -254,6 +255,7 @@ export default async function QuotationBuilderPage(container) {
               <span style="color:${ex ? 'var(--danger)' : 'var(--text-muted)'}">หมด ${formatDate(q.validUntil)}${quoteHint(q, ex)}</span>
             </div>
             ${sheetBooked.has(q.id) ? '<div style="margin-bottom:6px"><span class="badge badge-success" style="font-size:0.62rem">📝 ลูกค้าจองแล้ว</span></div>' : ''}
+            ${quoteViewBadge(q) ? `<div class="qt-viewed" style="margin-bottom:6px;font-size:0.75rem;color:var(--primary);overflow-wrap:anywhere">${escHtml(quoteViewBadge(q))}</div>` : ''}
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${q.phone ? `<span style="font-size:0.78rem">${callLink(q.phone, q.customerName, { cid: q.customerId || '' })}</span>` : ''}${qtActions(q)}</div>
           </div>` }).join('')}
           ${!list.length ? '<div class="card" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่พบใบเสนอราคา</div>' : ''}
@@ -269,7 +271,7 @@ export default async function QuotationBuilderPage(container) {
                   <td style="font-size:0.8rem;white-space:nowrap" title="${escHtml(q.id)}">${formatDate(q.createdDate)}</td>
                   <td>
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.customerName)}${q.customerId ? ' <span title="ลิงค์กับข้อมูลลูกค้า" style="font-size:0.7rem">🔗</span>' : ''}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName, { cid: q.customerId || '' })}</div>${sheetBooked.has(q.id) ? '<div><span class="badge badge-success" style="font-size:0.62rem;margin-top:3px" title="พบใบจองของลูกค้าคนนี้ (จากเบอร์/รหัสลูกค้า) หลังวันออกใบเสนอ — ไม่ต้องตามต่อ">📝 ลูกค้าจองแล้ว</span></div>' : ''}
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(q.phone, q.customerName, { cid: q.customerId || '' })}</div>${sheetBooked.has(q.id) ? '<div><span class="badge badge-success" style="font-size:0.62rem;margin-top:3px" title="พบใบจองของลูกค้าคนนี้ (จากเบอร์/รหัสลูกค้า) หลังวันออกใบเสนอ — ไม่ต้องตามต่อ">📝 ลูกค้าจองแล้ว</span></div>' : ''}${quoteViewBadge(q) ? `<div class="qt-viewed" style="font-size:0.7rem;color:var(--primary);margin-top:3px">${escHtml(quoteViewBadge(q))}</div>` : ''}
                   </td>
                   <td>
                     <div style="font-size:0.85rem">${escHtml(q.vehicleLabel)}</div>
@@ -352,7 +354,9 @@ export default async function QuotationBuilderPage(container) {
   // คัดลอกก่อน await อื่น เพื่อให้เบราว์เซอร์มือถือยังนับว่าเป็นการกดของผู้ใช้
   async function markSent(q) {
     // (v1.0.1365) ปุ่มชื่อ "ส่ง LINE" แต่เดิมแค่คัดลอก — ตอนนี้ลูกค้าผูก LINE กับร้านแล้ว (ตามเบอร์ในใบเสนอราคา) ส่งเข้า LINE ให้เลย
-    const txt = quoteText(q, normalizeAccessories(q.accessories))
+    // (v1.0.2544) แนบลิงก์ใบเสนอออนไลน์ไปด้วย — ลูกค้ากดจอง/นัดได้ในหน้าเดียว และเซลส์รู้เมื่อลูกค้าเปิด
+    const tok = q.shareToken || newShareToken()
+    const txt = quoteText(q, normalizeAccessories(q.accessories)) + `\n📄 ดูใบเสนอออนไลน์ กดจอง/นัดดูรถได้: ${quoteShareUrl(tok)}`
     let pushed = false
     if (q.phone) {
       try {
@@ -362,7 +366,8 @@ export default async function QuotationBuilderPage(container) {
     }
     const copied = pushed || await copyText(txt, '', '')
     try {
-      if (q.status === 'draft') await updateDocData('quotations', q.id, { status: 'sent', sentDate: todayBangkok(), ...(pushed ? { sentVia: 'LINE' } : {}) })
+      if (q.status === 'draft') await updateDocData('quotations', q.id, { status: 'sent', sentDate: todayBangkok(), ...(pushed ? { sentVia: 'LINE' } : {}), ...(q.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) })
+      else if (!q.shareToken) await updateDocData('quotations', q.id, { shareToken: tok, shareAt: new Date().toISOString() })
       const fu = q.status === 'draft' ? await scheduleQuoteFollowup(q) : null
       showToast(`${pushed ? `💚 ส่งใบเสนอราคาเข้า LINE ของ ${q.customerName || 'ลูกค้า'} แล้ว` : copied ? '📋 ลูกค้ายังไม่ได้ผูก LINE กับร้าน — คัดลอกใบเสนอราคาแล้ว วางใน LINE ส่งลูกค้าได้เลย' : '📤 บันทึกว่าส่งแล้ว (คัดลอกไม่สำเร็จ กดเปิดใบเสนอราคาเพื่อคัดลอกเอง)'}${fu ? ' · นัดโทรถามผลอีก 2 วัน' : ''}`, copied ? 'success' : 'warning')
       await loadData()
@@ -382,8 +387,9 @@ export default async function QuotationBuilderPage(container) {
     const { el } = openModal({
       title: '📄 ใบเสนอราคา — ' + escHtml(q.customerName || 'ลูกค้า'), // (v1.0.1072) เดิมโชว์ไอดีระบบยาวๆ อ่านไม่ออก
       size: 'lg',
-      footer: `<button class="btn btn-secondary" id="qt-show" title="หันจอให้ลูกค้าดูราคา/ค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button><button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-secondary" id="qt-think" title="ลูกค้ายังไม่ตัดสินใจ — เลื่อนนัดโทรถามผลไปอีก 3 วัน">🤔 ยังคิดอยู่</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status === 'accepted' && quoteFinHint(q) ? '<button class="btn btn-secondary" id="qt-fin" title="เปิดฟอร์มยื่นไฟแนนซ์ กรอกชื่อ รุ่น ราคา ดาวน์ งวด จากใบเสนอนี้ให้แล้ว">🏦 ยื่นไฟแนนซ์</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
+      footer: `<button class="btn btn-secondary" id="qt-show" title="หันจอให้ลูกค้าดูราคา/ค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button><button class="btn btn-secondary" id="qt-print">🖨 พิมพ์</button><button class="btn btn-secondary" id="qt-copy">📋 คัดลอกส่งลูกค้า</button>${q.status !== 'rejected' ? '<button class="btn btn-secondary" id="qt-link" title="ลิงก์ให้ลูกค้าเปิดดูใบเสนอในมือถือ กดจอง/นัดดูรถได้ — ลูกค้าเปิดเมื่อไหร่ LINE แจ้งเซลส์ทันที">🔗 ลิงก์ให้ลูกค้า</button>' : ''}${q.status === 'draft' ? '<button class="btn btn-primary" id="qt-send">📤 ส่ง LINE + บันทึกว่าส่งแล้ว</button>' : ''}${['draft', 'sent'].includes(q.status) ? '<button class="btn btn-success" id="qt-accept">✓ ลูกค้ายอมรับ</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-secondary" id="qt-think" title="ลูกค้ายังไม่ตัดสินใจ — เลื่อนนัดโทรถามผลไปอีก 3 วัน">🤔 ยังคิดอยู่</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId ? '<button class="btn btn-secondary" id="qt-reject">✗ ลูกค้าไม่เอา</button>' : ''}${['draft', 'sent', 'accepted'].includes(q.status) && !q.bookingId && String(q.validUntil || '') <= addDays(7) ? '<button class="btn btn-secondary" id="qt-extend">⏳ ต่ออายุ 30 วัน</button>' : ''}${q.status === 'accepted' && quoteFinHint(q) ? '<button class="btn btn-secondary" id="qt-fin" title="เปิดฟอร์มยื่นไฟแนนซ์ กรอกชื่อ รุ่น ราคา ดาวน์ งวด จากใบเสนอนี้ให้แล้ว">🏦 ยื่นไฟแนนซ์</button>' : ''}${q.status !== 'rejected' ? `<button class="btn btn-success" id="qt-book">${q.bookingId ? '📝 เปิดใบจอง' : '📝 ทำใบจอง'}</button>` : ''}`,
       body: `<div class="qt-view">
+        ${quoteViewBadge(q) ? `<div class="qt-viewed" style="margin-bottom:10px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--primary-dim);font-size:0.82rem;overflow-wrap:anywhere">${escHtml(quoteViewBadge(q))}</div>` : ''}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ลูกค้า</div>
@@ -434,6 +440,16 @@ export default async function QuotationBuilderPage(container) {
     el.querySelector('#qt-show')?.addEventListener('click', () => import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.quoteShowCard(q, formatDate))))
     el.querySelector('#qt-print')?.addEventListener('click', () => printVehicleQuote(q, accItems))
     el.querySelector('#qt-copy')?.addEventListener('click', () => copyText(quoteText(q, accItems), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'))
+    // (v1.0.2544) 🔗 ลิงก์ใบเสนอออนไลน์ — คัดลอกก่อน (มือถือยังนับเป็นการกด) แล้วค่อยบันทึกรหัสลงใบ
+    el.querySelector('#qt-link')?.addEventListener('click', async () => {
+      const tok = q.shareToken || newShareToken()
+      const copied = await copyText(quoteShareMessage(q, quoteShareUrl(tok)), '', '')
+      if (!q.shareToken) {
+        try { await updateDocData('quotations', q.id, { shareToken: tok, shareAt: new Date().toISOString() }); q.shareToken = tok }
+        catch { showToast('สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
+      }
+      showToast(copied ? '🔗 คัดลอกข้อความพร้อมลิงก์แล้ว วางใน LINE ส่งลูกค้าได้เลย — ลูกค้าเปิดเมื่อไหร่ LINE แจ้งคุณทันที' : '🔗 สร้างลิงก์แล้ว: ' + quoteShareUrl(tok), copied ? 'success' : 'warning')
+    })
     el.querySelector('#qt-send')?.addEventListener('click', async () => { el.remove(); await markSent(q) })
     // (v1.0.2103) ลูกค้าตกลงแบบผ่อน → ยื่นไฟแนนซ์ต่อ (ข้อมูลจากใบเสนอราคา ไม่ต้องกรอกซ้ำ)
     // (v1.0.2142) ยื่นไฟแนนซ์ไปแล้ว → ปุ่มเปลี่ยนเป็น "ดูใบยื่นไฟแนนซ์" + สถานะ (ไม่เปิดฟอร์มซ้ำ)

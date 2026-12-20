@@ -1,0 +1,44 @@
+import { describe, it, expect, vi } from 'vitest'
+import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
+
+const T = 'ABCDEFGHJKLMNPQRSTUVWX'
+const Q = { id: 'q1', shareToken: T, customerName: 'คุณวิภา ทดสอบ', phone: '0812345678', vehicleLabel: 'DEEPAL S07', basePrice: 1199000, finalPrice: 1199000, salesperson: 'สมชาย', status: 'sent' }
+const mk = (q = Q, extra = {}) => ({ findByToken: vi.fn(async t => (t === T ? q : null)), patch: vi.fn(async () => true), shop: async () => ({ name: 'โชว์รูม', phone: '021234567' }), notifySeller: vi.fn(async () => true), now: Date.parse('2026-12-21T03:00:00Z'), today: '2026-12-21', ...extra })
+const u = s => new URL('https://w.dev/quote/view' + s)
+
+describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
+  it('shows the quote, counts the view and tells the seller', async () => {
+    const d = mk()
+    const r = await handleQuoteView(u('?t=' + T), d, '1.1.1.1')
+    expect(r.status).toBe(200); expect(r.body.q.car).toContain('S07'); expect(JSON.stringify(r.body)).not.toContain('0812345678')
+    expect(d.patch).toHaveBeenCalledWith('q1', expect.objectContaining({ shareViews: 1, shareFirstViewAt: expect.any(String), shareNotifiedAt: expect.any(String) }))
+    expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('เปิดดูใบเสนอราคา'))
+  })
+  it('does not re-notify within 3 hours and preview does not count', async () => {
+    const d = mk({ ...Q, shareViews: 1, shareFirstViewAt: '2026-12-21T02:00:00Z', shareNotifiedAt: '2026-12-21T02:00:00Z' })
+    await handleQuoteView(u('?t=' + T), d, '1.1.1.2')
+    expect(d.patch.mock.calls[0][1]).toEqual({ shareViews: 2, shareLastViewAt: expect.any(String) })
+    expect(d.notifySeller).not.toHaveBeenCalled()
+    const p = mk()
+    expect((await handleQuoteView(u('?t=' + T + '&p=1'), p, '1.1.1.3')).status).toBe(200)
+    expect(p.patch).not.toHaveBeenCalled(); expect(p.notifySeller).not.toHaveBeenCalled()
+  })
+  it('rejects bad / unknown / cancelled links', async () => {
+    expect((await handleQuoteView(u('?t=x'), mk(), '1.1.1.4')).status).toBe(404)
+    expect((await handleQuoteView(u('?t=ZZZZZZZZZZZZZZZZZZZZZZ'), mk(), '1.1.1.4')).status).toBe(404)
+    const c = await handleQuoteView(u('?t=' + T), mk({ ...Q, status: 'cancelled' }), '1.1.1.4')
+    expect(c.status).toBe(410); expect(c.body.tel).toBe('021234567')
+  })
+  it('customer reply notifies seller once per hour per button', async () => {
+    const req = b => new Request('https://w.dev/quote/reply', { method: 'POST', body: JSON.stringify(b) })
+    const d = mk()
+    const r = await handleQuoteReply(req({ t: T, act: 'book' }), d, '2.2.2.1')
+    expect(r.status).toBe(200)
+    expect(d.patch).toHaveBeenCalledWith('q1', { shareReply: { act: 'book', at: expect.any(String) } })
+    expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('อยากจอง'))
+    const d2 = mk({ ...Q, shareReply: { act: 'book', at: '2026-12-21T02:30:00Z' } })
+    expect((await handleQuoteReply(req({ t: T, act: 'book' }), d2, '2.2.2.2')).status).toBe(200)
+    expect(d2.notifySeller).not.toHaveBeenCalled()
+    expect((await handleQuoteReply(req({ t: T, act: 'drop table' }), mk(), '2.2.2.3')).status).toBe(400)
+  })
+})

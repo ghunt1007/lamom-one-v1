@@ -53,7 +53,9 @@ import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthM
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
-import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields } from './leadIntake.js'
+import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo } from './leadIntake.js'
+import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
+import { newShareToken, quoteShareUrl } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -71,7 +73,7 @@ import { testDriveApptText, showroomApptText } from '../src/utils/apptConfirmTex
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
-import { alertNewLead } from './leadAlert.js'
+import { alertNewLead, salesLineId } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
 import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './scheduledSend.js'
 import { runChatNudge } from './chatNudge.js'
@@ -192,6 +194,9 @@ export default {
       // (v1.0.1129) ช่องรับลีดกลาง (TikTok/เว็บ/ฟอร์ม/อีเมลผ่าน Zapier) + Facebook/IG webhook — ดู workers/leadIntake.js
       if (request.method === 'POST' && url.pathname === '/lead/webhook') { const r = await handleLeadWebhook(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (request.method === 'GET' && url.pathname === '/lead/info') { const r = await handleLeadInfo(env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
+      // (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ (public/quote.html) — ดู workers/quoteShare.js
+      if (request.method === 'GET' && url.pathname === '/quote/view') { const r = await handleQuoteView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/quote/reply') { const r = await handleQuoteReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/lead/form') { const r = await handleLeadForm(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (url.pathname === '/meta/webhook') {
         if (request.method === 'GET') { const c = metaVerifyChallenge(url, env); return c === null ? new Response('Forbidden', { status: 403 }) : new Response(c, { status: 200, headers: { 'Content-Type': 'text/plain' } }) }
@@ -311,6 +316,31 @@ function leadDeps(env) {
       const token = await getFirestoreAccessToken(env)
       if (!token) return
       return alertNewLead(lead, result, await leadTools(env, token))
+    },
+  }
+}
+// (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
+function quoteShareDeps(env) {
+  const tok = () => getFirestoreAccessToken(env)
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  return {
+    today: todayBangkok(),
+    findByToken: async t => { const token = await tok(); const rows = await runQuery(env, token, 'quotations', null, null, 3, null, ['shareToken', t]); return (rows || []).find(r => r && r.shareToken === t) || null },
+    patch: async (id, data) => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/quotations/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    shop: async () => shopInfo(env, await tok(), fetch),
+    notifySeller: async (sales, text) => {
+      if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
+      const token = await tok()
+      const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const to = salesLineId(targets || [], sales) || env.LINE_TARGET_ID || await readLineTarget(env, token)
+      if (!to) return false
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }) }).catch(() => null)
+      return !!res?.ok
     },
   }
 }
@@ -4643,6 +4673,8 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   if (rec) delete rec._campLine
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  // (v1.0.2544) ลิงก์ใบเสนอออนไลน์ติดไปกับข้อความส่งลูกค้า — ลูกค้าเปิดเมื่อไหร่ LINE แจ้งเซลส์
+  Object.assign(rec, { shareToken: newShareToken(), shareAt: new Date().toISOString() })
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const fields = Object.fromEntries(Object.entries({ ...rec, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
   const res = await fetch(`${base}/quotations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
@@ -4664,7 +4696,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
-  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}`
+  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}\n📄 ดูใบเสนอออนไลน์ กดจอง/นัดดูรถได้: ${quoteShareUrl(rec.shareToken)}`
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล

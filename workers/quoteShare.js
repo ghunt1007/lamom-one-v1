@@ -1,0 +1,57 @@
+// (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ — GET /quote/view?t=รหัส (หน้า public/quote.html เรียก) · POST /quote/reply { t, act }
+// ไม่ต้องล็อกอิน: รหัสสุ่ม 22 ตัวในลิงก์คือกุญแจ · ส่งออกเฉพาะ publicQuote() (ไม่มีเบอร์/นามสกุล/โน้ตภายใน)
+// deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
+//   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
+import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES } from '../src/utils/quoteShare.js'
+
+const hits = new Map() // ต่อ IP กันยิงถี่ (ต่อ isolate)
+function rateOk(ip, nowMs, max = 30) {
+  if (!ip) return true
+  const h = (hits.get(ip) || []).filter(t => nowMs - t < 600e3)
+  if (h.length >= max) { hits.set(ip, h); return false }
+  h.push(nowMs); hits.set(ip, h)
+  if (hits.size > 2000) hits.clear()
+  return true
+}
+
+export async function handleQuoteView(url, deps = {}, ip = '') {
+  const t = url.searchParams.get('t') || ''
+  const nowMs = deps.now || Date.now()
+  if (!validShareToken(t)) return { status: 404, body: { ok: false, error: 'ลิงก์ไม่ถูกต้อง' } }
+  if (!rateOk(ip, nowMs)) return { status: 429, body: { ok: false, error: 'เปิดถี่เกินไป ลองใหม่อีกสักครู่' } }
+  const q = await deps.findByToken(t).catch(() => null)
+  if (!q || q.shareToken !== t) return { status: 404, body: { ok: false, error: 'ไม่พบใบเสนอราคานี้ หรือลิงก์ถูกเปลี่ยนแล้ว — ขอลิงก์ใหม่จากพนักงานขายได้เลย' } }
+  const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
+  if (quoteShareClosed(q)) return { status: 410, body: { ok: false, error: 'ใบเสนอราคานี้ยกเลิกแล้ว — สอบถามราคาล่าสุดกับพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
+  const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act } : {}) }
+  // พนักงานกด "ดูตัวอย่าง" จากในแอป (?p=1) → ไม่นับ ไม่แจ้ง
+  if (url.searchParams.get('p') === '1') return { status: 200, body }
+  const iso = new Date(nowMs).toISOString()
+  const views = (Number(q.shareViews) || 0) + 1
+  const notify = shouldNotifyView(q, nowMs)
+  const data = { shareViews: views, shareLastViewAt: iso, ...(q.shareFirstViewAt ? {} : { shareFirstViewAt: iso }), ...(notify ? { shareNotifiedAt: iso } : {}) }
+  try { await deps.patch(q.id, data) } catch { /* นับไม่ได้ก็ยังเปิดดูได้ */ }
+  if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views)) } catch { /* ignore */ } }
+  return { status: 200, body }
+}
+
+export async function handleQuoteReply(request, deps = {}, ip = '') {
+  const nowMs = deps.now || Date.now()
+  const raw = await request.text()
+  if (raw.length > 500) return { status: 413, body: { ok: false } }
+  let b = {}
+  try { b = JSON.parse(raw) || {} } catch { return { status: 400, body: { ok: false } } }
+  const t = String(b.t || ''), act = String(b.act || '')
+  if (!validShareToken(t) || !SHARE_REPLIES[act]) return { status: 400, body: { ok: false, error: 'ส่งข้อมูลไม่ถูกต้อง' } }
+  if (!rateOk('r:' + ip, nowMs, 10)) return { status: 429, body: { ok: false, error: 'กดถี่เกินไป ลองใหม่อีกสักครู่' } }
+  const q = await deps.findByToken(t).catch(() => null)
+  if (!q || q.shareToken !== t || quoteShareClosed(q)) return { status: 404, body: { ok: false, error: 'ไม่พบใบเสนอราคานี้' } }
+  // ปุ่มเดิมซ้ำภายใน 1 ชม. → ตอบสำเร็จแต่ไม่แจ้งซ้ำ
+  const last = Date.parse(q.shareReply?.at || '')
+  if (q.shareReply?.act === act && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
+  const iso = new Date(nowMs).toISOString()
+  const ok = await deps.patch(q.id, { shareReply: { act, at: iso } }).catch(() => false)
+  if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act)) } catch { /* ignore */ } }
+  return { status: 200, body: { ok: true, act } }
+}
