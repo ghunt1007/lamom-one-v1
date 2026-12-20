@@ -78,6 +78,8 @@
   /* (v1.0.2584) พิมพ์/บันทึก PDF: เอาเฉพาะใบเสนอ ไม่เอาปุ่ม */
   @media print { body { background:#fff; color:#000; } main { border:0; margin:0; max-width:none; } .acts, .visit, #calc, #msg, .cal, a.line, .line-note, a.call, .fine { display:none !important; } }
   .rating { margin:0 0 6px; color:var(--muted); font-size:0.85rem; font-weight:600; }
+  #ask textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; margin-top:6px; }
+  #ask label { font-weight:600; font-size:0.95rem; }
 </style>
 </head>
 <body>
@@ -102,6 +104,11 @@
     <div id="cmp" class="box cmp" hidden><b>🔀 เทียบกับรุ่นอื่นที่เสนอไว้</b><ul id="cmpList"></ul></div>
     <div id="valid" class="valid" hidden></div>
     <div id="acts" class="acts" hidden></div>
+    <div id="ask" class="visit" hidden>
+      <label for="aText">❓ มีคำถาม? พิมพ์ถามพนักงานขายได้เลย</label>
+      <textarea id="aText" maxlength="200" rows="3" placeholder="เช่น สีนี้มีรถพร้อมส่งไหม / ดาวน์ต่ำสุดเท่าไหร่"></textarea>
+      <div class="acts" style="margin-top:8px"><button type="button" class="sec" id="aSend">📨 ส่งคำถาม</button></div>
+    </div>
     <div id="visit" class="visit" hidden>
       <div class="row2">
         <div><label for="vDate">วันที่สะดวก</label><input id="vDate" type="date"></div>
@@ -143,8 +150,8 @@
     var b = document.createElement('td'); b.className = 'n' + (cls === 'minus' ? ' minus' : ''); b.textContent = (cls === 'minus' ? '- ' : '') + baht(amount) + ' บาท'
     tr.appendChild(a); tr.appendChild(b); $('rows').appendChild(tr)
   }
-  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด', renew: '🔄 ขอราคาและโปรล่าสุด' }
-  var DONE = { renew: 'ส่งให้พนักงานขายแล้ว จะส่งราคาและโปรล่าสุดให้ค่ะ/ครับ', book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
+  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด', renew: '🔄 ขอราคาและโปรล่าสุด', ask: '❓ ถามพนักงานขาย' }
+  var DONE = { ask: 'ส่งคำถามให้พนักงานขายแล้ว จะรีบตอบกลับค่ะ/ครับ', renew: 'ส่งให้พนักงานขายแล้ว จะส่งราคาและโปรล่าสุดให้ค่ะ/ครับ', book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
   function say(text, ok, scroll) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); if (scroll) try { $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) {} }
   // (v1.0.2575) นัดดูรถ/ทดลองขับที่เลือกแล้ว → ปุ่มเพิ่มลงปฏิทิน Google (ymd = YYYY-MM-DD, hm = HH:MM)
   var carName = '', shopName = '', shopTel = ''
@@ -252,6 +259,9 @@
         vd.addEventListener('change', chk); chk()
         $('vSend').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')]), { date: vd.value, time: $('vTime').value }) })
         $('vAny').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')])) })
+        // (v1.0.2604) ถามพนักงานขาย (พิมพ์เอง)
+        $('ask').hidden = false
+        $('aSend').addEventListener('click', function () { var v = $('aText').value.trim(); if (v.length < 2) { say('พิมพ์คำถามก่อนส่งนะคะ/ครับ', false, true); $('aText').focus(); return } reply('ask', [$('aSend')], { text: v.slice(0, 200) }) })
         if (r.replyWhen) calLink(r.replyWhen.slice(0, 10), r.replyWhen.slice(11, 16))
         if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
       }

@@ -73,11 +73,17 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
     if (!monthly) return { status: 400, body: { ok: false, error: 'เลือกเงินดาวน์/จำนวนงวดไม่ถูกต้อง' } }
     plan = { down: Math.round(Number(b.down)), term: Math.round(Number(b.term)), monthly }
   }
+  // (v1.0.2604) ลูกค้าพิมพ์คำถามเอง (2–200 ตัวอักษร)
+  let ask = ''
+  if (act === 'ask') {
+    ask = String(b.text || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)
+    if (ask.length < 2) return { status: 400, body: { ok: false, error: 'พิมพ์คำถามก่อนส่งนะคะ/ครับ' } }
+  }
   // ปุ่มเดิม (วันเวลาเดิม) ซ้ำภายใน 1 ชม. → ตอบสำเร็จแต่ไม่แจ้งซ้ำ
   const last = Date.parse(q.shareReply?.at || '')
-  if (q.shareReply?.act === act && String(q.shareReply?.date || '') === String(td?.date || '') && String(q.shareReply?.time || '') === String(td?.time || '') && Number(q.shareReply?.down || 0) === Number(plan?.down || 0) && Number(q.shareReply?.term || 0) === Number(plan?.term || 0) && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
+  if (q.shareReply?.act === act && String(q.shareReply?.date || '') === String(td?.date || '') && String(q.shareReply?.time || '') === String(td?.time || '') && Number(q.shareReply?.down || 0) === Number(plan?.down || 0) && Number(q.shareReply?.term || 0) === Number(plan?.term || 0) && String(q.shareReply?.text || '') === ask && Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true, act } }
   const iso = new Date(nowMs).toISOString()
-  const ok = await deps.patch(q.id, { shareReply: { act, at: iso, ...(td ? { date: td.date, time: td.time } : {}), ...(plan || {}) } }).catch(() => false)
+  const ok = await deps.patch(q.id, { shareReply: { act, at: iso, ...(td ? { date: td.date, time: td.time } : {}), ...(plan || {}), ...(ask ? { text: ask } : {}) } }).catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
@@ -85,8 +91,8 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   // (v1.0.2587) ปุ่ม ✅ โทรแล้ว — โทรเสร็จแตะเดียวบันทึกว่าติดต่อแล้ว (คำสั่งเดิม "โทรแล้ว <ชื่อ>")
   const qFirst = qName.split(/\s+/)[0]
   const qQuick = qName ? [{ label: '📄 ดูใบเสนอนี้', text: `ส่งใบเสนอ ${qName}` }, ...(act !== 'think' && qFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${qFirst}` }] : [])] : []
-  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || ''), qQuick) } catch { /* ignore */ } }
-  if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan, ask) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || ''), qQuick) } catch { /* ignore */ } }
+  if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan, ask) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}), ...(plan ? { monthly: plan.monthly } : {}) } }
 }
 

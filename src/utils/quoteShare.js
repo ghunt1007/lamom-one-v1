@@ -66,6 +66,7 @@ export const SHARE_REPLIES = {
   think: { label: '🤔 ขอคิดดูก่อน', say: 'ขอคิดดูก่อน' },
   plan: { label: '💬 อยากได้ค่างวดแบบนี้', say: 'ขอปรับดาวน์/งวด' },
   renew: { label: '🔄 ขอราคาและโปรล่าสุด', say: 'ขอราคาล่าสุด' }, // (v1.0.2568) ใบหมดอายุแล้ว
+  ask: { label: '❓ ถามพนักงานขาย', say: 'ถามคำถาม' }, // (v1.0.2604) พิมพ์คำถามเอง
 }
 
 // (v1.0.2556) ลูกค้าลองปรับดาวน์/งวดเองในหน้าใบเสนอ — สูตรเดียวกับใบเสนอ (flat rate บนยอดหลังหักดาวน์) ดอกเบี้ยตามใบเดิม
@@ -106,13 +107,14 @@ export function quoteDateWarn(q = {}, today = '') {
   return ''
 }
 // ข้อความ LINE ถึงเซลส์เมื่อลูกค้ากดปุ่มตอบ
-export function quoteReplyText(q = {}, act = '', plan = null) {
+export function quoteReplyText(q = {}, act = '', plan = null, ask = '') {
   const r = SHARE_REPLIES[act]
   if (!r) return ''
   const who = clean(q.customerName, 60) || 'ลูกค้า'
   const car = clean(q.vehicleLabel, 60) || 'รถ'
   if (act === 'plan' && plan) return [`🙋 ${who} ลองปรับค่างวดในใบเสนอราคา ${car}: ดาวน์ ${baht(plan.down)} · ${plan.term} งวด ≈ ${baht(plan.monthly)}/เดือน`,
     '💡 ปรับใบเสนอตามนี้แล้วส่งลิงก์ใหม่ / เช็กดอกเบี้ยงวดนี้กับไฟแนนซ์', q.phone ? `📞 ${q.phone}` : ''].filter(Boolean).join('\n')
+  if (act === 'ask' && ask) return [`❓ ${who} ถามเรื่องใบเสนอราคา ${car}:`, `💬 "${clean(ask, 200)}"`, q.phone ? `📞 ตอบลูกค้าเลย: ${q.phone}` : '💬 ตอบลูกค้าทางแชท'].join('\n')
   return [`🙋 ${who} กด "${r.say}" ในใบเสนอราคา ${car}`,
     act === 'renew' ? `💡 ราคาในใบหมดอายุแล้ว — ต่ออายุหรือออกใบใหม่ตามโปรล่าสุด แล้วส่งลิงก์ใหม่${q.phone ? ` · 📞 ${q.phone}` : ''}` :
     act === 'think' ? '💡 ถามว่าติดเรื่องอะไร ราคา ค่างวด หรือรอคุยกับครอบครัว' : q.phone ? `📞 โทรกลับเลย: ${q.phone}` : '💬 ทักกลับเลย'].join('\n')
@@ -126,7 +128,8 @@ export function quoteViewBadge(q = {}) {
   const at = String(q.shareLastViewAt || '')
   const when = at ? (() => { const d = new Date(Date.parse(at) + 7 * 3600e3); return Number.isFinite(d.getTime()) ? ` · ล่าสุด ${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}` : '' })() : ''
   const pl = q.shareReply?.act === 'plan' && q.shareReply.term ? ` (ดาวน์ ${baht(q.shareReply.down)} · ${q.shareReply.term} งวด ≈ ${baht(q.shareReply.monthly)}/ด.)` : ''
-  return [n ? `👀 ลูกค้าเปิดดู ${n} ครั้ง${when}` : '', r ? `🙋 ลูกค้ากด "${r.say}"${pl}` : ''].filter(Boolean).join(' · ')
+  const ask = q.shareReply?.act === 'ask' && q.shareReply.text ? `❓ ลูกค้าถาม: "${clean(q.shareReply.text, 120)}"` : '' // (v1.0.2604)
+  return [n ? `👀 ลูกค้าเปิดดู ${n} ครั้ง${when}` : '', ask || (r ? `🙋 ลูกค้ากด "${r.say}"${pl}` : '')].filter(Boolean).join(' · ')
 }
 
 // ข้อความส่งลูกค้าพร้อมลิงก์

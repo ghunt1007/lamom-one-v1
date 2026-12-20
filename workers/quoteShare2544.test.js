@@ -112,3 +112,22 @@ describe('quote reply think has no called button (v1.0.2587)', () => {
     expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '📄 ดูใบเสนอนี้', text: 'ส่งใบเสนอ วิภา ทดสอบ' }])
   })
 })
+
+describe('customer types a question (v1.0.2604)', () => {
+  const post = (d, body, ip) => handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, ...body }) }), d, ip)
+  it('sends the question text to the seller, stored on shareReply', async () => {
+    const d = mk()
+    const r = await post(d, { act: 'ask', text: 'สีขาว<มี>รถพร้อมส่งไหม' }, '9.9.6.1')
+    expect(r.body.ok).toBe(true)
+    expect(d.patch.mock.calls[0][1].shareReply).toMatchObject({ act: 'ask', text: 'สีขาว มี รถพร้อมส่งไหม' })
+    expect(d.notifySeller.mock.calls[0][1]).toContain('💬 "สีขาว มี รถพร้อมส่งไหม"')
+  })
+  it('rejects empty question', async () => {
+    expect((await post(mk(), { act: 'ask', text: ' ' }, '9.9.6.2')).status).toBe(400)
+  })
+})
+
+import { quoteViewBadge as __qvb } from '../src/utils/quoteShare.js'
+describe('badge shows question (v1.0.2604)', () => {
+  it('ask text in badge', () => { expect(__qvb({ shareViews: 2, shareReply: { act: 'ask', text: 'มีสีขาวไหม' } })).toContain('❓ ลูกค้าถาม: "มีสีขาวไหม"') })
+})
