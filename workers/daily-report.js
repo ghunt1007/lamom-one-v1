@@ -615,11 +615,13 @@ async function handleLineWebhook(request, env, cors) {
           const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot }
           const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
           if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
-            await fetch('https://api.line.me/v2/bot/message/reply', {
+            const rr = await fetch('https://api.line.me/v2/bot/message/reply', {
               method: 'POST',
               headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(r.text, { quickItems: r.quick }) }),
-            }).catch(() => {})
+            }).catch(() => null)
+            // (v1.0.2514) AI อ่าน PDF ยาวนานจน reply token หมดอายุ → ส่งผลแบบ push แทน (ผลการอ่านไม่หาย)
+            if (rr && !rr.ok && rr.status === 400 && !docCmd && !bindCmd && !recent) await pushLine(env, userId, r.text, { quickItems: r.quick }).catch(() => null)
           }
           continue
         }

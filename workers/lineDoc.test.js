@@ -140,7 +140,8 @@ function mock(data, { sellers = {}, binds = {} } = {}) {
     calls.push({ url: u, method: opt.method || 'GET', body })
     const ok = j => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) })
     if (u.includes('oauth2.googleapis.com/token')) return ok({ access_token: 'tok', expires_in: 3600 })
-    if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body); return ok({}) }
+    if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body); return globalThis.__replyExpired ? { ok: false, status: 400, json: async () => ({ message: 'Invalid reply token' }) } : ok({}) }
+    if (u.includes('api.line.me/v2/bot/message/push')) { replies.push(body); return ok({}) }
     if (u.includes('api-data.line.me')) return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 216, 255, 1, 2, 3]).buffer }
     if (u.includes('api.line.me')) return ok({})
     if (u.includes(':generateContent')) return ok({ candidates: [{ content: { parts: [{ text: aiText }] } }] })
@@ -346,5 +347,16 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const r = await send({ type: 'text', text: 'หา วิภา' })
     expect(r.text).toContain('วิภา')
     expect(r.text).toContain('🥊 ร้าน X · DEEPAL S07 · ลด 50,000 บาท')
+  })
+
+  it('slow read: expired reply token → result pushed instead', async () => {
+    mock({}); aiText = campaign
+    globalThis.__replyExpired = true
+    try {
+      await send({ type: 'image', id: 'm8' })
+      const push = calls.find(c => c.url.includes('/message/push'))
+      expect(push.body.to).toBe('OWNER')
+      expect(push.body.messages[0].text).toContain('📥 อ่านแล้ว')
+    } finally { globalThis.__replyExpired = false }
   })
 })
