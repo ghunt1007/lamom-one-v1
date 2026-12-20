@@ -28,6 +28,8 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   const body = { ok: true, q: publicQuote(q, { shop: { name: shop?.name, tel: shop?.phone }, today: deps.today || '' }), ...(q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] ? { replied: q.shareReply.act, ...(q.shareReply.date ? { replyWhen: `${q.shareReply.date} ${q.shareReply.time || ''}`.trim() } : {}) } : {}), ...(closed?.length ? { closed } : {}) }
   // พนักงานกด "ดูตัวอย่าง" จากในแอป (?p=1) → ไม่นับ ไม่แจ้ง
   if (url.searchParams.get('p') === '1') return { status: 200, body }
+  // (v1.0.2559) ลูกค้าในระบบยังไม่ผูก LINE → ปุ่มรับแจ้งทาง LINE
+  if (q.customerId && deps.lineInvite && deps.getCustomer) { try { const line = await deps.lineInvite('customers', await deps.getCustomer(q.customerId)); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
   const iso = new Date(nowMs).toISOString()
   const views = (Number(q.shareViews) || 0) + 1
   const notify = shouldNotifyView(q, nowMs)
@@ -92,6 +94,7 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   const docs = DOC_STAGES.includes(b.status) && deps.finApps ? trackDocsMissing(b, await deps.finApps().catch(() => [])) : []
   const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
+  if (url.searchParams.get('p') !== '1' && deps.lineInvite) { try { const line = await deps.lineInvite('bookings', b); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
   return { status: 200, body }
 }
 export async function handleTrackReply(request, deps = {}, ip = '') {

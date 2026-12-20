@@ -62,6 +62,9 @@
   .err { text-align:center; padding:18px 0 6px; }
   .err .big { font-size:2.6rem; line-height:1; }
   @media print { body { background:#fff; padding:0; } main { border:0; } .acts, a.call, .fine { display:none !important; } }
+  a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
+  a.line[hidden] { display:none; }
+  .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
 </style>
 </head>
 <body>
@@ -95,6 +98,7 @@
       <button type="button" class="link" id="vAny">ยังไม่แน่ใจวัน ให้พนักงานโทรนัด</button>
     </div>
     <div id="msg" class="msg" role="status"></div>
+    <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
     <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
   </div>
@@ -203,6 +207,7 @@
         $('vAny').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')])) })
         if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
       }
+      if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
       tel($('call'), q.tel)
     })
     .catch(function () { fail('เปิดใบเสนอราคาไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })

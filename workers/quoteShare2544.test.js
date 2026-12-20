@@ -44,3 +44,17 @@ describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
     expect((await handleQuoteReply(req({ t: T, act: 'drop table' }), mk(), '2.2.2.3')).status).toBe(400)
   })
 })
+
+describe('LINE invite on quote page (v1.0.2559)', () => {
+  it('asks invite for the quote customer only, not on preview', async () => {
+    const lineInvite = vi.fn(async (col, c) => (c && !c.lineUserId ? 'https://line.me/R/oaMessage/@abc/?x' : ''))
+    const d = mk({ ...Q, customerId: 'c9' }, { lineInvite, getCustomer: async id => ({ id }) })
+    const r = await handleQuoteView(new URL('https://w/quote/view?t=' + T), d, '9.9.1.1')
+    expect(r.body.line).toContain('line.me'); expect(lineInvite).toHaveBeenCalledWith('customers', { id: 'c9' })
+    const p = await handleQuoteView(new URL('https://w/quote/view?p=1&t=' + T), d, '9.9.1.2')
+    expect(p.body.line).toBeUndefined()
+    const linked = mk({ ...Q, customerId: 'c9' }, { lineInvite, getCustomer: async id => ({ id, lineUserId: 'U1' }) })
+    expect((await handleQuoteView(new URL('https://w/quote/view?t=' + T), linked, '9.9.1.3')).body.line).toBeUndefined()
+    expect((await handleQuoteView(new URL('https://w/quote/view?t=' + T), mk(Q, { lineInvite, getCustomer: async () => null }), '9.9.1.4')).body.line).toBeUndefined()
+  })
+})

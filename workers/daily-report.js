@@ -53,7 +53,7 @@ import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthM
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
-import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays } from './leadIntake.js'
+import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage } from '../src/utils/bookingShare.js'
 import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine } from '../src/utils/quoteShare.js'
@@ -110,7 +110,8 @@ import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
-import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
+import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS, codeFresh } from './lineLink.js'
+import { makeLinkCode, lineLinkUrl } from '../src/utils/lineLinkCode.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
 import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
@@ -353,6 +354,27 @@ function quoteShareDeps(env) {
       return journeyCache.rows
     },
     closedDays: async () => closedDays(env, await tok(), fetch),
+    // (v1.0.2559) ลูกค้ายังไม่ผูก LINE → ปุ่ม "รับแจ้งทาง LINE" ในหน้าลิงก์ (ใช้รหัสผูกเดิมถ้ายังไม่หมดอายุ ไม่งั้นสร้างใหม่ 30 วัน)
+    getCustomer: async id => {
+      if (!id) return null
+      const res = await fetch(`${base}/customers/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${await tok()}` } }).catch(() => null)
+      if (!res?.ok) return null
+      const d = await res.json().catch(() => null)
+      return d?.fields ? { id, ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, decodeFsValue(v)])) } : null
+    },
+    lineInvite: async (col, doc) => {
+      if (!doc?.id || doc.deleted || doc.lineUserId || doc.lineOptOut === true || !['customers', 'bookings'].includes(col)) return ''
+      const oa = await lineBasicId(env, fetch).catch(() => '')
+      if (!oa) return ''
+      let code = doc.lineLinkCode && codeFresh(doc) ? String(doc.lineLinkCode) : ''
+      if (!code) {
+        code = makeLinkCode()
+        const f = { lineLinkCode: code, lineLinkCodeAt: new Date().toISOString() }
+        const res = await fetch(`${base}/${col}/${encodeURIComponent(doc.id)}?updateMask.fieldPaths=lineLinkCode&updateMask.fieldPaths=lineLinkCodeAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+        if (!res?.ok) return ''
+      }
+      return lineLinkUrl(oa, code)
+    },
     // (v1.0.2549) 🔔 แจ้งในแอปด้วย (เซลส์ที่ไม่ได้ผูก LINE ก็ยังเห็น) — แตะแล้วเปิดใบเสนอนั้น
     notifyApp: async (sales, title, body, quoteId) => {
       if (!String(sales || '').trim()) return false

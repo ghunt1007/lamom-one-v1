@@ -97,3 +97,19 @@ describe('LINE OA "รถถึงไหนแล้ว" answer carries the trac
     expect(statusAskReply({ mine: [{ ...B, status: 'ตัดตัวเลขรอส่งมอบ', shareToken: '' }], today: '2026-12-21' })).not.toContain('track.html')
   })
 })
+
+describe('LINE invite on public pages (v1.0.2559)', () => {
+  it('track page offers LINE button when booking not linked, not on preview', async () => {
+    const d = { ...mk(), lineInvite: vi.fn(async () => 'https://line.me/R/oaMessage/@abc/?x') }
+    const r = await handleTrackView(new URL('https://w/track/view?t=' + T), d, '7.7.8.1')
+    expect(r.body.line).toMatch(/^https:\/\/line\.me\//)
+    expect(d.lineInvite).toHaveBeenCalledWith('bookings', expect.objectContaining({ id: 'b1' }))
+    const p = await handleTrackView(new URL('https://w/track/view?p=1&t=' + T), d, '7.7.8.2')
+    expect(p.body.line).toBeUndefined()
+  })
+  it('failing invite never breaks the page', async () => {
+    const d = { ...mk(), lineInvite: vi.fn(async () => { throw new Error('x') }) }
+    const r = await handleTrackView(new URL('https://w/track/view?t=' + T), d, '7.7.8.3')
+    expect(r.status).toBe(200); expect(r.body.line).toBeUndefined()
+  })
+})
