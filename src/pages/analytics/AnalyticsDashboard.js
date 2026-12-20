@@ -1,6 +1,6 @@
 import { listDocs, seedDemoData, getSalesData, getCommissionData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
-import { formatCurrency, toDateStr } from '../../utils/format.js'
+import { formatCurrency, toDateStr, todayBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -37,7 +37,9 @@ const QUICK_LINKS = [
 export default async function AnalyticsDashboard(container) {
   const myGen = container.__routerGen
   seedDemoData()
-  const YEAR = new Date().getFullYear()
+  // (v1.0.2461) ปีตามเวลาไทย · ต้นปียังไม่มียอด → แสดงปีที่แล้ว (เดิมพลิกไปโชว์ข้อมูลตัวอย่างทั้งหน้า)
+  let YEAR = Number(todayBangkok().slice(0, 4)) || new Date().getFullYear()
+  let lastYearView = false
 
   let activeTab = 'overview'
   let reportMetric = 'sales'
@@ -62,6 +64,7 @@ export default async function AnalyticsDashboard(container) {
     const jobs = jobsRaw.filter(x => !x.deleted)
     realData = { customers: customers.length, sales: sales.length, jobs: jobs.length }
 
+    if (!sales.some(s => (s.date || '').slice(0, 4) === String(YEAR)) && sales.some(s => (s.date || '').slice(0, 4) === String(YEAR - 1))) { YEAR -= 1; lastYearView = true }
     const salesThisYear = sales.filter(s => (s.date || '').slice(0, 4) === String(YEAR))
 
     if (salesThisYear.length) {
@@ -130,7 +133,7 @@ export default async function AnalyticsDashboard(container) {
     const n = data.length
     const last3avg = data.slice(-3).reduce((a, d) => a + d.sales, 0) / 3
     const trend = (data[n - 1].sales - data[0].sales) / n * 0.8
-    const ny = String(YEAR + 1).slice(2)
+    const ny = String(YEAR + 1 + 543).slice(2)
     return [
       { m: `ม.ค.${ny}`, sales: Math.max(0, Math.round(last3avg + trend)), forecast: true },
       { m: `ก.พ.${ny}`, sales: Math.max(0, Math.round(last3avg + trend * 1.1)), forecast: true },
@@ -158,9 +161,9 @@ export default async function AnalyticsDashboard(container) {
 
         <!-- KPI -->
         <div class="kpi-grid" style="margin-bottom:16px">
-          ${kpi('💰 รายได้รวม', formatCurrency(totalSales), 'success', dataSource === 'live' ? `ปี ${YEAR}` : 'ตัวอย่าง')}
-          ${kpi('🚗 รถที่ขาย', `${totalUnits} คัน`, 'primary', `ปี ${YEAR}`)}
-          ${kpi('🧲 อัตราปิดการขาย', `${convRate}%`, convRate >= 12 ? 'success' : 'warning', `จาก ${totalLeads} Leads`)}
+          ${kpi('💰 รายได้รวม', formatCurrency(totalSales), 'success', dataSource === 'live' ? `ปี ${YEAR + 543}${lastYearView ? ' (ปีนี้ยังไม่มียอด)' : ''}` : 'ตัวอย่าง')}
+          ${kpi('🚗 รถที่ขาย', `${totalUnits} คัน`, 'primary', `ปี ${YEAR + 543}`)}
+          ${+convRate > 100 ? kpi('🧲 อัตราปิดการขาย', '—', 'warning', `ขาย ${totalUnits} คัน > Lead ที่บันทึก ${totalLeads} — ข้อมูล Lead ไม่ครบ`) : kpi('🧲 อัตราปิดการขาย', `${convRate}%`, convRate >= 12 ? 'success' : 'warning', `จาก ${totalLeads} Leads`)}
           ${kpi('👥 ลูกค้าทั้งหมด', `${realData.customers}`, 'accent', 'ในระบบ')}
         </div>
 
@@ -293,7 +296,7 @@ export default async function AnalyticsDashboard(container) {
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="card" style="padding:20px;border:1px solid var(--accent)">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-            <div style="font-weight:700">🔮 Sales Forecast Q1/${YEAR + 1}</div>
+            <div style="font-weight:700">🔮 Sales Forecast Q1/${YEAR + 1 + 543}</div>
             <div style="font-size:0.8rem;color:var(--text-muted)">อิง Linear Trend จากข้อมูล 12 เดือน</div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
@@ -305,7 +308,7 @@ export default async function AnalyticsDashboard(container) {
               </div>
             `).join('')}
           </div>
-          <div style="font-size:0.85rem;color:var(--text-muted)">รวม Q1/${YEAR + 1} คาดว่า: <strong style="color:var(--success)">${formatCurrency(fTotal)}</strong></div>
+          <div style="font-size:0.85rem;color:var(--text-muted)">รวม Q1/${YEAR + 1 + 543} คาดว่า: <strong style="color:var(--success)">${formatCurrency(fTotal)}</strong></div>
         </div>
 
         <div class="card" style="padding:20px">
@@ -339,7 +342,7 @@ export default async function AnalyticsDashboard(container) {
     const maxRev = Math.max(1, ...STAFF_PERF.map(s => s.revenue))
     return `
       <div class="card" style="padding:0;overflow:hidden">
-        <div style="padding:16px 20px;font-weight:700;border-bottom:1px solid var(--border)">🏆 Staff Performance ${YEAR}${dataSource !== 'live' ? ' (ยังไม่มีข้อมูลจริง)' : ''}</div>
+        <div style="padding:16px 20px;font-weight:700;border-bottom:1px solid var(--border)">🏆 Staff Performance ${YEAR + 543}${dataSource !== 'live' ? ' (ยังไม่มีข้อมูลจริง)' : ''}</div>
         <div class="table-wrap"><table class="table">
           <thead>
             <tr>

@@ -2,7 +2,7 @@
  * Profit Analysis — วิเคราะห์กำไรเชิงลึก
  * Route: /analytics/profit
  */
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { getSalesData } from '../../core/db.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
@@ -28,11 +28,15 @@ export default async function ProfitAnalysisPage(container) {
   let liveMonthly = null
   let liveProducts = null
   // ปีปัจจุบันเท่านั้น — เดิมรวมทุกปีเข้าเดือนเดียวกัน (ม.ค. ปีนี้ + ม.ค. ปีก่อน) และหัวข้อเขียนตายตัว "ครึ่งปีแรก 2568"
-  const year = new Date().getFullYear()
+  // (v1.0.2461) ปีตามเวลาไทย · ต้นปียังไม่มียอด → ดูปีที่แล้วแทนหน้าว่าง
+  let year = Number(todayBangkok().slice(0, 4)) || new Date().getFullYear()
+  let lastYearView = false
   let costNote = ''
 
   try {
-    const sales = (await getSalesData()).filter(s => String(s.date || '').startsWith(String(year)))
+    const all = await getSalesData()
+    if (!all.some(s => String(s.date || '').startsWith(String(year))) && all.some(s => String(s.date || '').startsWith(String(year - 1)))) { year -= 1; lastYearView = true }
+    const sales = all.filter(s => String(s.date || '').startsWith(String(year)))
     if (container.__routerGen !== myGen) return
     costNote = costEstimateNote(sales)
     if (sales.length) {
@@ -85,7 +89,7 @@ export default async function ProfitAnalysisPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📈 วิเคราะห์กำไร</div>
-            <div class="page-subtitle">วิเคราะห์กำไร-ขาดทุน ปี ${year + 543}
+            <div class="page-subtitle">วิเคราะห์กำไร-ขาดทุน ปี ${year + 543}${lastYearView ? ' (ปีนี้ยังไม่มียอด)' : ''}
               ${liveMonthly ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริงจากใบจอง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มีข้อมูล</span>'}
               ${costNote}
             </div>
