@@ -18,3 +18,12 @@ describe('delivery wish in morning list', () => {
     expect(JSON.stringify(secs.map(s => s.focus))).toContain('โทรยืนยันวันรับรถกับ วิภา สุขใจ')
   })
 })
+
+import { customerBrief } from '../src/utils/customerBrief.js'
+describe('customer brief tip (v1.0.2582)', () => {
+  it('tells chosen delivery date + command', () => {
+    const t = customerBrief({ customer: { id: 'c1', firstName: 'วิภา', stage: 'booking' }, booking: { custName: 'คุณวิภา สุขใจ', status: 'รอส่งมอบ', bookingDate: '2026-12-01', deliveryWish: { date: '2026-12-24', time: '14:00' } }, today: '2026-12-21' })
+    const s = typeof t === 'string' ? t : JSON.stringify(t)
+    expect(s).toContain('ลูกค้าเลือกรับรถ 24/12/2569 14:00'); expect(s).toContain('ตกลงวันรับรถ วิภา')
+  })
+})
