@@ -131,3 +131,13 @@ import { quoteViewBadge as __qvb } from '../src/utils/quoteShare.js'
 describe('badge shows question (v1.0.2604)', () => {
   it('ask text in badge', () => { expect(__qvb({ shareViews: 2, shareReply: { act: 'ask', text: 'มีสีขาวไหม' } })).toContain('❓ ลูกค้าถาม: "มีสีขาวไหม"') })
 })
+
+import { viewedQuotesToChase as __vq, viewedQuoteLine as __vql, isQuoteViewsQuestion as __iqv } from '../src/utils/quoteShare.js'
+describe('questions in viewed list (v1.0.2606)', () => {
+  it('shows question text and matches phrasing', () => {
+    const now = Date.parse('2026-12-21T03:00:00Z')
+    const l = __vq([{ id: 'q', customerName: 'วิภา', status: 'sent', shareReply: { act: 'ask', at: '2026-12-21T02:00:00Z', text: 'มีสีขาวไหม' } }], now)
+    expect(__vql(l[0])).toContain('❓ ถาม "มีสีขาวไหม"')
+    expect(__iqv('ลูกค้าถามอะไรมาบ้าง')).toBe(true); expect(__iqv('ใครถามมาบ้าง')).toBe(true); expect(__iqv('ใครเปิดใบเสนอบ้าง')).toBe(true)
+  })
+})

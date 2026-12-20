@@ -149,7 +149,7 @@ export function viewedQuotesToChase(quotes = [], nowMs = Date.now(), { hours = 3
     const act = Number.isFinite(r) && nowMs - r <= replyDays * 864e5 && SHARE_REPLIES[q.shareReply.act] ? q.shareReply.act : ''
     const seen = Number.isFinite(v) && nowMs - v <= hours * 3600e3
     if (!act && !seen) continue
-    out.push({ q, name: clean(q.customerName, 60) || 'ลูกค้า', car: clean(q.vehicleLabel, 60), views: num(q.shareViews), at: Math.max(Number.isFinite(v) ? v : 0, act ? r : 0), act })
+    out.push({ q, name: clean(q.customerName, 60) || 'ลูกค้า', car: clean(q.vehicleLabel, 60), views: num(q.shareViews), at: Math.max(Number.isFinite(v) ? v : 0, act ? r : 0), act, ...(act === 'ask' && q.shareReply.text ? { ask: clean(q.shareReply.text, 120) } : {}) })
   }
   const rank = x => (x.act && x.act !== 'think' ? 2 : x.act ? 1 : 0)
   return out.sort((a, b) => rank(b) - rank(a) || b.at - a.at)
@@ -157,7 +157,7 @@ export function viewedQuotesToChase(quotes = [], nowMs = Date.now(), { hours = 3
 // บรรทัดสั้นต่อราย (LINE 09:00 / LAMI)
 export function viewedQuoteLine(x) {
   const r = x.act && SHARE_REPLIES[x.act]
-  return `${x.name}${x.car ? ` (${x.car})` : ''} · ${r ? `กด "${r.say}"` : `เปิดดู ${x.views || 1} ครั้ง`}`
+  return `${x.name}${x.car ? ` (${x.car})` : ''} · ${x.ask ? `❓ ถาม "${x.ask}"` : r ? `กด "${r.say}"` : `เปิดดู ${x.views || 1} ครั้ง`}`
 }
 
 // (v1.0.2546) LINE/LAMI: "ลิงก์ใบเสนอ วิภา" / "ส่งลิงก์ใบเสนอราคา 0812345678" → { q }
@@ -168,7 +168,7 @@ export function parseQuoteLinkCmd(t = '') {
 // "ใครเปิดใบเสนอ(บ้าง)" / "ลูกค้าเปิดดูใบเสนอราคาไหม" / "ใครกดอยากจอง"
 export function isQuoteViewsQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')
-  return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:เปิด(?:ดู|อ่าน)?(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?|กด(?:อยากจอง|จอง|นัด|ให้โทรกลับ))(?:แล้ว)?(?:บ้าง|ไหม|มั้ย|หรือยัง)?\??$/.test(s)
+  return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:เปิด(?:ดู|อ่าน)?(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?|กด(?:อยากจอง|จอง|นัด|ให้โทรกลับ)|ถาม(?:อะไร)?(?:มา)?(?:ใน)?(?:ใบเสนอ(?:ราคา)?)?)(?:แล้ว)?(?:บ้าง|ไหม|มั้ย|หรือยัง)?\??$/.test(s)
 }
 
 // (v1.0.2550) สรุปสัปดาห์ (จันทร์เช้า): ลิงก์ใบเสนอที่ส่งใน 7 วัน เปิดกี่ % กดอะไรบ้าง · ไม่มีการส่งลิงก์ = null
