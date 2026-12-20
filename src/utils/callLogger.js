@@ -29,6 +29,24 @@ export function callLogText(outcomeKey, note = '') {
 }
 
 export { afterCallMessage } from './afterCallMsg.js'
+// (v1.0.2481) โปรของรุ่นที่ลูกค้าสนใจ — โหลดล่วงหน้าตอนเปิดหน้าต่างบันทึกผลโทร (กดคัดลอกต้องไม่รอเน็ต)
+let progCache = null
+function prefetchPrograms() {
+  if (progCache) return
+  progCache = []
+  Promise.all([import('../core/db.js'), import('./salesPrograms.js')]).then(([{ listDocs }, { normalizeProgram }]) => listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(rows => { progCache = rows.filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) })).catch(() => {})
+}
+let promoMods = null
+Promise.all([import('./campaignLeads.js'), import('../data/vehicleDatabase.js')]).then(([m, vd]) => { promoMods = { ...m, getVehicles: vd.getVehicles } }).catch(() => {})
+function promoForModel(model) {
+  try {
+    if (!model || !promoMods || !progCache?.length) return null
+    const brand = (promoMods.getVehicles?.() || []).find(v => String(v.model || '').toLowerCase() === String(model).toLowerCase())?.brand || ''
+    if (!brand) return null // ไม่รู้ยี่ห้อ = อาจได้โปรยี่ห้ออื่นปน → ไม่แนบ
+    const list = promoMods.customerPrograms(progCache, model, { brand, today: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) })
+    return list.length ? { lines: promoMods.promoLines(list), until: list.map(p => p.dateTo).filter(Boolean).sort()[0] || '' } : null
+  } catch { return null }
+}
 import { afterCallMessage } from './afterCallMsg.js'
 
 // (v1.0.2215) ลิงก์โทรที่มีรหัสลูกค้า (callLink cid) ทุกหน้า → วางสายกลับมาแอปถามผลให้เอง
@@ -86,6 +104,7 @@ export function armCallLog(customer, { hasPending = () => false, onSaved, incomi
 function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || c.customerName || 'ลูกค้า'
   let choice = ''
+  prefetchPrograms()
   const { el, close } = openModal({
     title: incoming ? `📲 ${escHtml(name)} ติดต่อมา — คุยแล้วเป็นยังไง?` : `📞 โทรหา ${escHtml(name)} เป็นยังไงบ้าง?`, size: 'sm',
     body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" data-keep>
@@ -121,7 +140,7 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
     const me = getState('user') || {}
     const seller = /@/.test(me.displayName || '') ? '' : String(me.displayName || '').trim().split(/\s+/)[0]
     let shop = ''; try { shop = getOrgInfo().name || '' } catch { shop = '' }
-    const t = afterCallMessage(choice, c, { seller, shop })
+    const t = afterCallMessage(choice, c, { seller, shop, promo: promoForModel(c.interestedModel) })
     if (t) copyText(t, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
   })
   el.querySelector('#cl-skip').addEventListener('click', close)
