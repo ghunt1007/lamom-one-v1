@@ -1,3 +1,4 @@
+import { quoteValidThru } from './quoteQuestions.js'
 // (v1.0.1338) พิมพ์ใบเสนอราคารถ (A4 หัวบริษัท) จากหน้าใบเสนอราคา — เดิมทำได้แค่คัดลอกข้อความส่ง LINE
 // ตัวเลขชุดเดียวกับ quoteText() (ไม่มีโน้ตภายใน/ไอดีระบบ) q = เอกสาร quotations · accessories = [{ name, price, free }]
 import { carLabel } from './carLabel.js'
@@ -26,7 +27,7 @@ export function vehicleQuoteHtml(q = {}, accessories = []) {
   const fin = q.monthlyPayment > 0 && q.term
   return '<div class="doc">' + docHeader('ใบเสนอราคา', q.quoteNo || '') +
     '<table class="kv"><tbody>' + kv('เรียน', q.customerName ? 'คุณ' + stripTitle(q.customerName) : 'ลูกค้า') + kv('รถที่เสนอ', car + (q.color ? ' · สี' + q.color : '')) +
-      kv('วันที่เสนอ', q.createdDate ? formatDate(q.createdDate) : '') + kv('ราคานี้ใช้ได้ถึง', q.validUntil ? formatDate(q.validUntil) : '') + '</tbody></table>' +
+      kv('วันที่เสนอ', q.createdDate ? formatDate(q.createdDate) : '') + kv('ราคานี้ใช้ได้ถึง', (vt => vt.date ? formatDate(vt.date) + (vt.promo ? ' (ตามแคมเปญ)' : '') : '')(quoteValidThru(q))) + '</tbody></table>' +
     '<table class="grid"><thead><tr><th>รายการ</th><th class="num">จำนวนเงิน (บาท)</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>' +
     (free.length ? '<div class="note-box">🎁 ของแถม: ' + free.map(a => esc(a.name)).join(', ') + '</div>' : '') +
     (fin ? '<h3 class="sec">ตัวอย่างการผ่อนชำระ</h3><table class="kv"><tbody>' +

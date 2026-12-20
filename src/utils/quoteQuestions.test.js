@@ -87,3 +87,11 @@ describe('promo ending quotes', () => {
     expect(_qpl({ promoUntil: '' }, '2026-12-29')).toBe(null)
   })
 })
+import { quoteValidThru as _qvt } from './quoteQuestions.js'
+describe('quoteValidThru', () => {
+  it('uses campaign end when earlier', () => {
+    expect(_qvt({ validUntil: '2027-01-19', promoUntil: '2026-12-31' })).toEqual({ date: '2026-12-31', promo: true })
+    expect(_qvt({ validUntil: '2026-12-25', promoUntil: '2026-12-31' })).toEqual({ date: '2026-12-25', promo: false })
+    expect(_qvt({ validUntil: '' })).toEqual({ date: '', promo: false })
+  })
+})
