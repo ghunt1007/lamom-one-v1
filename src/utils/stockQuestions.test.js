@@ -93,3 +93,29 @@ describe('aged stock phrasing (v1.0.1484)', () => {
     expect(parseStockSpec('รถในสต็อกมีอะไร', []).aged).toBe(false)
   })
 })
+
+// (v1.0.2457) รถปีเก่า
+import { isOldYearStockQuestion as _oyq, parseStockSpec as _ps, stockAnswer as _sa } from './stockQuestions.js'
+describe('old model-year stock question', () => {
+  const veh = [
+    { brand: 'DEEPAL', model: 'S07', year: 2026, color: 'ขาว', status: 'available' },
+    { brand: 'DEEPAL', model: 'S07', year: 2569, color: 'ดำ', status: 'available' },
+    { brand: 'DEEPAL', model: 'S07', year: 2027, color: 'ขาว', status: 'available' },
+    { brand: 'DEEPAL', model: 'L07', year: 2025, color: 'เทา', status: 'reserved' },
+  ]
+  it('detects phrasing', () => {
+    for (const q of ['รถปีเก่าเหลือกี่คัน', 'มีรถปีเก่าไหม', 'สต็อกปีเก่า', 'รถปีที่แล้วเหลือไหม']) expect(_oyq(q)).toBe(true)
+    for (const q of ['ยอดขายปีที่แล้ว', 'สรุปปี', 'S07 สีขาวมีไหม', 'ลูกค้ารถปีเก่า']) expect(_oyq(q)).toBe(false)
+    expect(_ps('รถปีเก่าเหลือกี่คัน', veh)).toMatchObject({ oldYear: true })
+  })
+  it('lists available cars older than this year (BE or CE)', () => {
+    const r = _sa({ vehicles: veh, spec: { oldYear: true }, today: '2027-01-05' })
+    expect(r.text).toContain('2 คัน')
+    expect(r.text).toContain('ปี 2569')
+    expect(r.text).not.toMatch(/S07 ปี 2570/)
+    expect(r.text).not.toContain('L07')
+  })
+  it('says none when clean', () => {
+    expect(_sa({ vehicles: veh, spec: { oldYear: true }, today: '2026-06-01' }).text).toContain('✅ ไม่มี')
+  })
+})
