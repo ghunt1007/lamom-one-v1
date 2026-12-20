@@ -10,6 +10,7 @@ import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format
 import { festiveGreeting } from '../../utils/festiveGreeting.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
+import { viewedQuotesToChase, SHARE_REPLIES } from '../../utils/quoteShare.js'
 import { commandRows, DEPTS, deptsFor, mySentHandoffs, lastHandoffFor } from '../../utils/commandCenter.js'
 import { ackHandoff } from '../../utils/handoffModal.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
@@ -603,6 +604,10 @@ export default async function MyDayPage(container) {
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
           `<button class="btn btn-primary btn-xs md-dq" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-disc="${x.discount}" data-sales="${escHtml(x.sales || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
+        ${(() => { const vq = viewedQuotesToChase(quotes.filter(q => mine(q.salesperson, q)), Date.now()); return vq.length ? section('👀', 'ลูกค้าเปิดดูใบเสนอราคา / กดปุ่มตอบ', 'ลูกค้ากำลังสนใจอยู่ตอนนี้ — โทรเลยได้ผลที่สุด', vq, x => line(
+          `${escHtml(x.name)}${x.act ? ` <span class="badge badge-${x.act === 'think' ? 'warning' : 'success'}" style="font-size:0.62rem">🙋 ${escHtml(SHARE_REPLIES[x.act].say)}</span>` : ''}`,
+          `${escHtml(x.car || '')}${x.views ? ` · เปิดดู ${x.views} ครั้ง` : ''}${ownerTag(x.q.salesperson)}`,
+          `${callBtn(x.q.phone, x.q.customerId)}<button class="btn btn-secondary btn-xs md-qopen" data-id="${escHtml(x.q.id)}">📄 เปิดใบ</button>`), 'success') : '' })()}
         ${(() => { const tq = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }); return tq.length ? section('🧾', 'ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา', 'ออกใบเสนอตอนลูกค้ายังอุ่นอยู่ — กดแล้วกรอกชื่อ/รุ่นให้', tq, x => line(
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
@@ -788,6 +793,7 @@ export default async function MyDayPage(container) {
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
+    $$('.md-qopen').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-call').forEach(a => a.addEventListener('click', () => {
       const c = data.customers.find(x => x.id === a.dataset.cid)
       if (c) armCallLog(c, {

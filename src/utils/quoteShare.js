@@ -107,3 +107,24 @@ export function quoteShareMessage(q = {}, url = '') {
   const car = clean(q.vehicleLabel, 60) || 'รถ'
   return `${first ? `คุณ${first}` : 'สวัสดี'}ค่ะ/ครับ ใบเสนอราคา ${car} เปิดดูรายละเอียดได้ที่ลิงก์นี้เลย\n${url}\nสนใจจองหรือนัดดูรถ กดปุ่มในหน้าใบเสนอได้เลยค่ะ/ครับ`
 }
+
+// (v1.0.2545) ใบเสนอที่ลูกค้าเพิ่งเปิดดู (36 ชม.) หรือกดปุ่มตอบ (3 วัน) และยังไม่จอง/ไม่ปฏิเสธ → ต้องโทรตอนนี้
+// คืน [{ q, name, car, views, at, act }] เรียง: กดปุ่มก่อน (ยกเว้น "ขอคิดดูก่อน") แล้วค่อยเปิดล่าสุด
+export function viewedQuotesToChase(quotes = [], nowMs = Date.now(), { hours = 36, replyDays = 3 } = {}) {
+  const out = []
+  for (const q of quotes || []) {
+    if (!q || q.deleted || q.bookingId || !['draft', 'sent', 'accepted', undefined, ''].includes(q.status)) continue
+    const v = Date.parse(q.shareLastViewAt || ''), r = Date.parse(q.shareReply?.at || '')
+    const act = Number.isFinite(r) && nowMs - r <= replyDays * 864e5 && SHARE_REPLIES[q.shareReply.act] ? q.shareReply.act : ''
+    const seen = Number.isFinite(v) && nowMs - v <= hours * 3600e3
+    if (!act && !seen) continue
+    out.push({ q, name: clean(q.customerName, 60) || 'ลูกค้า', car: clean(q.vehicleLabel, 60), views: num(q.shareViews), at: Math.max(Number.isFinite(v) ? v : 0, act ? r : 0), act })
+  }
+  const rank = x => (x.act && x.act !== 'think' ? 2 : x.act ? 1 : 0)
+  return out.sort((a, b) => rank(b) - rank(a) || b.at - a.at)
+}
+// บรรทัดสั้นต่อราย (LINE 09:00 / LAMI)
+export function viewedQuoteLine(x) {
+  const r = x.act && SHARE_REPLIES[x.act]
+  return `${x.name}${x.car ? ` (${x.car})` : ''} · ${r ? `กด "${r.say}"` : `เปิดดู ${x.views || 1} ครั้ง`}`
+}

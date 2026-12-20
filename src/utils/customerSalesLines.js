@@ -35,7 +35,11 @@ export function quoteStatusLine(quotes = []) {
   const q = qs[0]
   if (!q) return ''
   const ST = { draft: 'ร่าง ยังไม่ส่ง', sent: 'ส่งแล้ว รอลูกค้าตอบ', accepted: '✅ ลูกค้าตกลง', rejected: `❌ ไม่เอา${q.rejectReason ? ' (' + q.rejectReason + ')' : ''}`, cancelled: 'ยกเลิก' }
-  return `🧾 ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''}: ${q.bookingId ? '📝 ทำใบจองแล้ว' : ST[q.status] || q.status || ''}${isDate(q.createdDate) ? ' · ออก ' + dmy(q.createdDate) : ''}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`
+  // (v1.0.2545) ลูกค้าเปิดลิงก์ใบเสนอ / กดปุ่มตอบ → บอกในบรรทัดเดียวกัน
+  const RE = { book: 'อยากจอง', visit: 'ขอนัดดูรถ/ทดลองขับ', call: 'ขอให้โทรกลับ', think: 'ขอคิดดูก่อน' }
+  const seen = Number(q.shareViews) > 0 ? ` · 👀 ลูกค้าเปิดดู ${Number(q.shareViews)} ครั้ง${isDate(q.shareLastViewAt) ? ' ล่าสุด ' + dmy(q.shareLastViewAt) : ''}` : ''
+  const said = q.shareReply?.act && RE[q.shareReply.act] ? ` · 🙋 กด "${RE[q.shareReply.act]}"` : ''
+  return `🧾 ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''}: ${q.bookingId ? '📝 ทำใบจองแล้ว' : ST[q.status] || q.status || ''}${isDate(q.createdDate) ? ' · ออก ' + dmy(q.createdDate) : ''}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}${q.bookingId ? '' : seen + said}`
 }
 
 // (v1.0.1944) ป้ายใบเสนอราคาบนการ์ดลูกค้า (บอร์ด Pipeline) — ใบล่าสุดที่ผูกด้วย customerId หรือเบอร์ (9 หลักท้าย)
