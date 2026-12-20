@@ -36,3 +36,14 @@ describe('date warnings when customer opens (v1.0.2567)', () => {
     expect(t).toContain('ราคาในใบเดิมหมดอายุ'); expect(t).not.toContain('โปรในใบเสนอนี้ถึง')
   })
 })
+
+import { quoteLinkLift } from './quoteShare.js'
+describe('link lift (v1.0.2577)', () => {
+  it('compares close rate with/without link, needs 5 each', () => {
+    const mk = (n, link, won) => Array.from({ length: n }, (_, i) => ({ status: i < won ? 'accepted' : 'sent', createdDate: '2026-12-10', ...(link ? { shareAt: '2026-12-10T01:00:00Z' } : {}) }))
+    const r = quoteLinkLift([...mk(10, true, 4), ...mk(10, false, 1), { status: 'draft', createdDate: '2026-12-10' }, { status: 'sent', createdDate: '2026-10-01' }], '2026-12-21')
+    expect(r.withLink).toEqual({ n: 10, pct: 40 }); expect(r.without).toEqual({ n: 10, pct: 10 })
+    expect(r.text).toContain('ส่งลิงก์ทุกใบได้ผลกว่า')
+    expect(quoteLinkLift([...mk(4, true, 1), ...mk(10, false, 1)], '2026-12-21')).toBeNull()
+  })
+})

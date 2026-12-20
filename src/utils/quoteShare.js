@@ -228,3 +228,16 @@ export function compareQuotes(q = {}, others = [], today = '') {
   }
   return out
 }
+
+// (v1.0.2577) ส่งลิงก์แล้วปิดได้มากกว่าไหม: ใบเสนอที่ออกใน 30 วัน (ไม่นับฉบับร่าง/ยกเลิก) แยก "ส่งลิงก์" vs "ไม่ส่ง"
+// ปิด = จอง/ตกลง (bookingId หรือ accepted — ควร markBooked ก่อน) · ต้องมีอย่างน้อยกลุ่มละ 5 ใบ ไม่งั้น null
+export function quoteLinkLift(quotes = [], today = '', { days = 30, min = 5 } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null
+  const from = new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10)
+  const rows = (quotes || []).filter(q => q && !q.deleted && q.status !== 'draft' && q.status !== 'cancelled' && String(q.createdDate || '').slice(0, 10) >= from)
+  const won = q => !!q.bookingId || q.status === 'accepted'
+  const a = rows.filter(q => q.shareAt || q.shareToken), b = rows.filter(q => !(q.shareAt || q.shareToken))
+  if (a.length < min || b.length < min) return null
+  const pa = Math.round(a.filter(won).length / a.length * 100), pb = Math.round(b.filter(won).length / b.length * 100)
+  return { withLink: { n: a.length, pct: pa }, without: { n: b.length, pct: pb }, text: `📈 ${days} วัน: ใบที่ส่งลิงก์ ปิดได้ ${pa}% (${a.length} ใบ) · ไม่ส่งลิงก์ ${pb}% (${b.length} ใบ)${pa > pb ? ' — ส่งลิงก์ทุกใบได้ผลกว่า' : ''}` }
+}
