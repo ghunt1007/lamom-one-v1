@@ -418,7 +418,7 @@ export default async function QuotationBuilderPage(container) {
         </div>
         <div style="margin-top:10px;font-size:0.78rem;display:flex;justify-content:space-between">
           <span style="color:var(--text-muted)">สร้างวันที่: ${formatDate(q.createdDate)}</span>
-          <span style="color:var(--text-muted)">ใช้ได้ถึง: ${formatDate(q.validUntil)}</span>
+          <span style="color:var(--text-muted)">ใช้ได้ถึง: ${formatDate(q.validUntil)}${/^\d{4}-\d{2}-\d{2}/.test(q.promoUntil || '') ? ` · 🎯 แคมเปญถึง ${formatDate(q.promoUntil)}` : ''}</span>
         </div>
         ${related.length ? `<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px">
           <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">📄 ใบเสนอราคาอื่นของลูกค้ารายนี้ (${related.length})</div>
