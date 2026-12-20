@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
-import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd } from '../src/utils/bookingShare.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -943,6 +943,14 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try { reply = await lineWishOk(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอป' }
+      } else otherMessage = true
+    } else if (cmd.type === 'dlvmsg') {
+      // (v1.0.2594) ข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม — สิทธิ์เดียวกับลิงก์ติดตามรถ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineDeliveryMsg(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
       } else otherMessage = true
     } else if (cmd.type === 'tracklink') {
       // (v1.0.2553) ลิงก์ติดตามรถ — เซลส์: ใบจองของตัวเอง · เจ้าของ: ทุกใบ
@@ -2210,6 +2218,8 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
+  // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
+  if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
   if (!/\n/.test(t)) { const e = englishShorthand(t); if (e && e !== t) { const c = parseLineCommand(e); if (c && c.type !== 'none') return c } }
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
@@ -4511,6 +4521,7 @@ export const LINE_HELP_TEXT = [
   '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า (มีลิงก์ให้ลูกค้าเปิดดู/กดจองได้)',
   '• ลิงก์ติดตามรถ สมชาย (หรือเลขใบจอง/เบอร์) — 📦 ลิงก์ให้ลูกค้าที่จองแล้วเปิดดูว่ารถถึงขั้นไหน',
   '• ตกลงวันรับรถ สมชาย — 📅 ใช้วันที่ลูกค้าเลือกจากลิงก์ติดตามรถเป็นวันส่งมอบ',
+  '• ข้อความนัดรับรถ สมชาย — 🚗 ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ ส่งต่อให้ลูกค้า',
   '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
@@ -5510,6 +5521,26 @@ export async function lineTrackLink(env, accessToken, cmd, myName) {
   }
   const seen = Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
   return `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''} · ${String(b.status || '').trim()}\n${seen}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเห็นขั้นปัจจุบันเองตลอด ไม่ต้องโทรถาม${MSG_SPLIT}${bookingShareMessage(b, bookingTrackUrl(tok))}`
+}
+// (v1.0.2594) "ข้อความนัดรับรถ <ชื่อ>" → ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ (กล่องที่ 2 ส่งต่อให้ลูกค้า)
+export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'deliveryDate', 'deliveryTime', 'financeCo', 'financeAmount', 'shareToken', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = pickBookingsForTrack(mine, cmd.q).filter(b => b.status !== 'ส่งมอบแล้ว')
+  if (!hits.length) return `🔍 ไม่พบใบจองที่ยังไม่ส่งมอบของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0]
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || ''))) return `📅 ใบจอง ${String(b.custName || '').trim()} ยังไม่มีวันนัดส่งมอบ — ลงวันในแอป (งานของฉัน → 📅 นัดวันส่งมอบ) แล้วพิมพ์คำสั่งนี้อีกครั้ง`
+  let tok = b.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) tok = ''
+  }
+  return `🚗 ข้อความยืนยันนัดรับรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า${MSG_SPLIT}${deliveryConfirmText({ ...b, shareToken: tok })}`
 }
 // (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
 const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']

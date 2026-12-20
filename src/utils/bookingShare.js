@@ -168,3 +168,9 @@ export function deliveryConfirmText(b = {}) {
     '', 'ถ้าต้องการเลื่อนวัน แจ้งได้เลยครับ',
   ].join('\n')
 }
+
+// (v1.0.2594) LINE: "ข้อความนัดรับรถ วิภา" / "ยืนยันนัดรับรถ BK-1028" → { q }
+export function parseDeliveryMsgCmd(t = '') {
+  const m = String(t).trim().match(/^(?:ส่ง)?\s*(?:ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*รับรถ|ยืนยัน\s*นัด\s*รับรถ)\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/)
+  return m ? { q: m[1].trim() } : null
+}
