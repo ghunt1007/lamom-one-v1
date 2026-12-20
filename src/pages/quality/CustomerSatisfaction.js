@@ -167,6 +167,8 @@ export default async function CustomerSatisfactionPage(container) {
     try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] }
     let link = ''
     try { link = localStorage.getItem(REVIEW_LINK_KEY) || '' } catch { link = '' }
+    // (v1.0.2590) ยังไม่เคยใส่ในเครื่องนี้ → ใช้ลิงก์รีวิวจากหน้าข้อมูลบริษัท
+    if (!link) { try { link = String((await listDocs('company_profile', [], 'createdAt', 'asc', 10)).find(d => !d.deleted && /^https:\/\/\S+$/.test(String(d.reviewUrl || '')))?.reviewUrl || '') } catch { link = '' } }
     const count = days => pickReviewTargets(customers, reviews, { days }).length
     const { el, close } = openModal({
       title: '📩 ขอรีวิวจากลูกค้าทาง LINE',

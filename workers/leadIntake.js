@@ -513,15 +513,16 @@ export function pickShopPhone(v) {
   if (d.startsWith('66')) d = '0' + d.slice(2)
   return /^0\d{8,9}$/.test(d) ? d : ''
 }
-let shopCache = { at: 0, phone: '', name: '', address: '' }
-export function __resetShopPhoneCache() { shopCache = { at: 0, phone: '', name: '', address: '' } }
+export function isReviewUrl(u) { const s = String(u || '').trim(); return s.length <= 300 && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(s) }
+let shopCache = { at: 0, phone: '', name: '', address: '', reviewUrl: '' }
+export function __resetShopPhoneCache() { shopCache = { at: 0, phone: '', name: '', address: '', reviewUrl: '' } }
 // { phone, name, address } จาก company_profile (ชื่อไทยก่อน) · อ่านไม่ได้ = ค่าว่าง (ไม่จำ)
 export async function shopInfo(env, token, fetchImpl, now = Date.now()) {
-  if (shopCache.at && now - shopCache.at < 6 * 3600e3) return { phone: shopCache.phone, name: shopCache.name, address: shopCache.address }
-  let phone = '', name = '', address = ''
+  if (shopCache.at && now - shopCache.at < 6 * 3600e3) return { phone: shopCache.phone, name: shopCache.name, address: shopCache.address, reviewUrl: shopCache.reviewUrl }
+  let phone = '', name = '', address = '', reviewUrl = ''
   if (token) {
     const r = await call(fetchImpl, `${fsBase(env)}/company_profile?pageSize=10`, { headers: { Authorization: `Bearer ${token}` } })
-    if (!r?.ok) return { phone: '', name: '', address: '' } // อ่านไม่ได้ชั่วคราว — ไม่จำค่าว่าง
+    if (!r?.ok) return { phone: '', name: '', address: '', reviewUrl: '' } // อ่านไม่ได้ชั่วคราว — ไม่จำค่าว่าง
     const docs = (await r.json().catch(() => null))?.documents || []
     const ts = f => String(f.createdAt?.stringValue || f.createdAt?.timestampValue || '')
     const live = docs.map(d => d.fields || {}).filter(f => !f.deleted?.booleanValue).sort((a, b) => ts(a).localeCompare(ts(b)))
@@ -530,9 +531,12 @@ export async function shopInfo(env, token, fetchImpl, now = Date.now()) {
     if (nf) name = clip(String(nf.nameTh?.stringValue || nf.name?.stringValue).replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(), 80)
     const af = live.find(f => String(f.address?.stringValue || '').trim())
     if (af) address = clip(String(af.address.stringValue).replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(), 200)
+    // (v1.0.2590) ลิงก์รีวิว Google ของโชว์รูม (หน้าข้อมูลบริษัท) — https เท่านั้น
+    const rf = live.find(f => isReviewUrl(f.reviewUrl?.stringValue))
+    if (rf) reviewUrl = String(rf.reviewUrl.stringValue).trim()
   }
-  shopCache = { at: now, phone, name, address }
-  return { phone, name, address }
+  shopCache = { at: now, phone, name, address, reviewUrl }
+  return { phone, name, address, reviewUrl }
 }
 export async function shopPhone(env, token, fetchImpl, now = Date.now()) {
   return (await shopInfo(env, token, fetchImpl, now)).phone

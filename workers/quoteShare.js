@@ -150,7 +150,10 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
     if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text, r.score <= 3 && rFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${rFirst}` }] : []) } catch { /* ignore */ } }
     if (r.score <= 2 && deps.notifyOwner) { try { await deps.notifyOwner(text, b.salesName) } catch { /* ignore */ } }
     if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `${r.score <= 3 ? '⚠️' : '🌟'} ${b.custName || 'ลูกค้า'} ให้คะแนน ${r.score}/5`, text, '/crm/csat') } catch { /* ignore */ } }
-    return { status: 200, body: { ok: true, score: r.score } }
+    // (v1.0.2590) 4–5 ดาว → ชวนรีวิว Google ต่อ (ถ้าตั้งลิงก์ไว้ในหน้าข้อมูลบริษัท)
+    let review = ''
+    if (r.score >= 4 && deps.shop) { try { review = String((await deps.shop())?.reviewUrl || '') } catch { /* ไม่มีก็ได้ */ } }
+    return { status: 200, body: { ok: true, score: r.score, ...(/^https:\/\//.test(review) ? { review } : {}) } }
   }
   const last = Date.parse(b.trackCallAt || '')
   if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }

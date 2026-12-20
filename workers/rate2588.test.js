@@ -51,3 +51,13 @@ describe('track rating (v1.0.2588)', () => {
     expect(r.status).toBe(200)
   })
 })
+
+describe('review link after high rating (v1.0.2590)', () => {
+  it('4–5 stars returns shop review url; low score does not', async () => {
+    const shop = async () => ({ name: 'โชว์รูม', reviewUrl: 'https://g.page/r/abc/review' })
+    const d = { ...mk(), shop }
+    expect((await post(d, { act: 'rate', score: 5 }, '7.7.8.1')).body.review).toBe('https://g.page/r/abc/review')
+    const d2 = { ...mk(), shop }
+    expect((await post(d2, { act: 'rate', score: 3 }, '7.7.8.2')).body.review).toBeUndefined()
+  })
+})

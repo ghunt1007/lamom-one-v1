@@ -222,7 +222,9 @@
           fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'rate', score: score, comment: $('rNote').value.slice(0, 200) }) })
             .then(function (x) { return x.json().catch(function () { return {} }) })
             .then(function (x) {
-              if (x && x.ok) { $('rTitle').textContent = '⭐ ขอบคุณสำหรับคะแนน ' + score + '/5 ค่ะ/ครับ'; rs.remove(); $('rNote').remove(); var lb = document.querySelector('#rate label'); if (lb) lb.remove(); bt.parentNode.remove(); say(score >= 4 ? '🙏 ขอบคุณมาก — ถ้ามีเพื่อนสนใจรถ แนะนำเราได้เลย' : '🙏 ขอบคุณที่บอกเรา พนักงานจะติดต่อกลับเพื่อแก้ไขให้ค่ะ/ครับ', true) }
+              if (x && x.ok) { $('rTitle').textContent = '⭐ ขอบคุณสำหรับคะแนน ' + score + '/5 ค่ะ/ครับ'; rs.remove(); $('rNote').remove(); var lb = document.querySelector('#rate label'); if (lb) lb.remove(); bt.parentNode.remove(); say(score >= 4 ? '🙏 ขอบคุณมาก — ถ้ามีเพื่อนสนใจรถ แนะนำเราได้เลย' : '🙏 ขอบคุณที่บอกเรา พนักงานจะติดต่อกลับเพื่อแก้ไขให้ค่ะ/ครับ', true)
+                // (v1.0.2590) ให้ 4–5 ดาว → ปุ่มรีวิว Google ของโชว์รูม
+                if (/^https:\/\/[^\s<>"']+$/.test(x.review || '')) { var ra = document.createElement('a'); ra.className = 'cal'; ra.id = 'rReview'; ra.href = x.review; ra.target = '_blank'; ra.rel = 'noopener'; ra.textContent = '⭐ ช่วยรีวิวเราบน Google'; $('rate').appendChild(ra) } }
               else { say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false); bt.disabled = false }
             })
             .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false); bt.disabled = false })
