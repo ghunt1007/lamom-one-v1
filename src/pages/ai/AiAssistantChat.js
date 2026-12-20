@@ -232,7 +232,7 @@ export default async function AiAssistantChatPage(container) {
         const brandOf = m => modelMatches(m, getVehicles(), 1)[0]?.brand || ''
         const rows = campaignLeads(programs.filter(p => !p.deleted), customers, { today, brandOf, mine: n => isMgr || !myName || normName(n) === normName(myName) })
         if (rows.length) businessContext['ลูกค้าที่ควรโทรบอกโปรวันนี้ (โปรใกล้หมด/โปรใหม่)'] = rows.slice(0, 8).map(r =>
-          `${r.name} — ${r.model} · ${r.reason === 'ending' ? (r.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${r.left} วัน`) : 'โปรใหม่'} · ${r.lines.join(', ')}${isMgr && r.c.assignedTo ? ` · ผู้ดูแล ${r.c.assignedTo}` : ''}`).join('\n') + (rows.length > 8 ? `\n…และอีก ${rows.length - 8} ราย (ดูทั้งหมดที่หน้างานของฉันวันนี้)` : '')
+          `${r.name} — ${r.model} · ${r.reason === 'ending' ? (r.left === 0 ? 'โปรหมดวันนี้' : `โปรหมดใน ${r.left} วัน`) : r.reason === 'lost' ? `เสียดีลไปแล้ว (${r.lostWhy}) แต่มีโปรใหม่` : 'โปรใหม่'} · ${r.lines.join(', ')}${isMgr && r.c.assignedTo ? ` · ผู้ดูแล ${r.c.assignedTo}` : ''}`).join('\n') + (rows.length > 8 ? `\n…และอีก ${rows.length - 8} ราย (ดูทั้งหมดที่หน้างานของฉันวันนี้)` : '')
       } catch { /* ข้อมูลเสริม */ }
     } catch (e) { businessContext = {} }
   }

@@ -605,7 +605,7 @@ export default async function MyDayPage(container) {
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
           `<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.customerId || '')}" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-sales="${escHtml(x.staff || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
         ${promoRows.length ? section('🎁', 'บอกโปรลูกค้า (โปรใกล้หมด/โปรใหม่)', 'กด 💬 ได้ข้อความพร้อมส่ง', promoRows, r => line(
-          `${escHtml(r.name)} <span class="badge badge-${r.reason === 'ending' ? 'danger' : 'success'}" style="font-size:0.62rem">${r.reason === 'ending' ? (r.left === 0 ? 'หมดวันนี้' : `หมดใน ${r.left} วัน`) : 'โปรใหม่'}</span>`,
+          `${escHtml(r.name)} <span class="badge badge-${r.reason === 'ending' ? 'danger' : r.reason === 'lost' ? 'warning' : 'success'}" style="font-size:0.62rem">${r.reason === 'ending' ? (r.left === 0 ? 'หมดวันนี้' : `หมดใน ${r.left} วัน`) : r.reason === 'lost' ? `🔁 ${r.lostWhy} — มีโปรใหม่` : 'โปรใหม่'}</span>`,
           `${escHtml(r.model)} · ${escHtml(r.lines.join(' · '))}${ownerTag(r.c.assignedTo)}`,
           `${callBtn(r.c.phone, r.c.id)}<button class="btn btn-primary btn-xs md-promo" data-id="${escHtml(r.c.id)}">💬 ข้อความ</button><button class="btn btn-ghost btn-xs md-open" data-id="${escHtml(r.c.id)}">เปิด</button>`), 'warning') : ''}
         ${d.returning?.length ? section('📣', 'ลูกค้าเดิมทักกลับมา', 'กรอกฟอร์ม/สแกน QR เข้ามาอีกครั้ง — โทรกลับก่อนคนอื่น', d.returning, c => line(
