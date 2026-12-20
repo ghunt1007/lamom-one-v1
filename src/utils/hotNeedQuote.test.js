@@ -28,3 +28,15 @@ describe('hotNeedQuote', () => {
   })
   it('no today → empty', () => { expect(hotNeedQuote(cs, [], '')).toEqual([]) })
 })
+
+import { hasRecentQuote } from './quoteQuestions.js'
+describe('hasRecentQuote', () => {
+  const qs = [{ customerId: 'x', createdDate: '2026-12-10' }, { phone: '081-999-9999', customerName: 'คุณวิภา ทดสอบ', createdDate: '2026-12-01' }, { customerName: 'มานี', createdDate: '2026-12-15', status: 'cancelled' }]
+  it('matches by id, phone, first name within days', () => {
+    expect(hasRecentQuote({ customerId: 'x' }, qs, T)).toBe(true)
+    expect(hasRecentQuote({ phone: '0819999999' }, qs, T)).toBe(true)
+    expect(hasRecentQuote({ customerName: 'วิภา' }, qs, T)).toBe(true)
+    expect(hasRecentQuote({ customerName: 'มานี' }, qs, T)).toBe(false)
+    expect(hasRecentQuote({ customerId: 'x' }, qs, T, 5)).toBe(false)
+  })
+})
