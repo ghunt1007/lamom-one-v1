@@ -21,6 +21,7 @@ import { escHtml as __escA } from '../utils/escape.js'
 import { escHtml } from '../utils/escape.js'
 import { incomeForecast, incomeForecastNote } from '../utils/incomeForecast.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../utils/format.js'
+import { festiveGreeting } from '../utils/festiveGreeting.js'
 import { statusBoard, pickPrevCounts } from '../utils/statusBoard.js'
 import { SB_CSS, statusBoardHtml } from '../utils/statusBoardView.js'
 import { computeDeliveryForecast, loadDeliveryExtras } from '../utils/deliveryForecastData.js'
@@ -130,7 +131,7 @@ export default async function DashboardPage(container) {
   const night = hour < 5
   // (v1.0.353) รองรับหลายภาษา — เฉพาะส่วน "เปลือก" ของหน้านี้ (คำทักทาย/ปุ่ม) เท่านั้น เนื้อหา KPI/กราฟ/
   // สถานะต่างๆด้านในยังเป็นภาษาไทยล้วน (เป็นเนื้อหาเชิงลึกของหน้า ไม่ใช่ขอบเขต "เมนู/ส่วนกลาง" ที่ตกลงกันไว้)
-  const greeting = night ? t('greetingNight') : hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening')
+  const greeting = ((getState('language') || 'th') === 'th' && festiveGreeting(todayBangkok())) || (night ? t('greetingNight') : hour < 12 ? t('greetingMorning') : hour < 17 ? t('greetingAfternoon') : t('greetingEvening'))
   const briefIcon = night ? '🌙' : hour < 12 ? '🌅' : hour < 17 ? '☀️' : '🌙'
   const briefLabel = night ? 'สรุปวันนี้' : hour < 12 ? 'สรุปเช้านี้' : hour < 17 ? 'สรุประหว่างวัน' : 'สรุปวันนี้'
 
@@ -149,7 +150,7 @@ export default async function DashboardPage(container) {
       <div class="page-header">
         <div class="fx-hero-text">
           <div class="fx-kicker"><span class="page-title">🏢 ภาพรวมบริษัท</span><span class="fx-date">${formatThaiDate()}</span></div>
-          <h1 class="fx-hero-greet" id="dash-greeting">${greeting} 👋 <em>${escHtml(user?.displayName || user?.email?.split('@')[0] || t('welcome'))}</em></h1>
+          <h1 class="fx-hero-greet" id="dash-greeting">${greeting}${/^[🎆💦]/u.test(greeting) ? '' : ' 👋'} <em>${escHtml(user?.displayName || user?.email?.split('@')[0] || t('welcome'))}</em></h1>
         </div>
         <div class="page-actions">
           ${hasModuleAccess(myRole, getModuleForPath('/crm/my-day')?.key, user?.extraGrants) ? `<button class="btn btn-warning btn-sm" data-nav="/crm/my-day">☀️ งานของฉันวันนี้</button>` : ''}
