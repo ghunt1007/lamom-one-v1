@@ -140,6 +140,7 @@ import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecas
 import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBoard.js'
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
+import { modelMatches } from '../src/utils/salesAi.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -3225,6 +3226,12 @@ export function fuNoteShort(n) {
   if (!t || /^(?:นัดผ่าน LINE|โทรไม่ติด — โทรใหม่|นัดติดตาม|ติดตามผล|ติดตาม Lead|Lead ใหม่|ติดตามหลังส่งมอบ)/.test(t) || /^เลื่อนจาก/.test(t)) return ''
   return t.length > 40 ? t.slice(0, 40) + '…' : t
 }
+// (v1.0.2510) ยี่ห้อของรุ่นที่ลูกค้าสนใจจากแคตตาล็อก — เดิมไม่ส่งยี่ห้อ โปรไม่ระบุรุ่นของ DEEPAL ขึ้นให้ลูกค้าที่สนใจ AION ด้วย
+const catalogBrandMemo = new Map()
+export function catalogBrandOf(model) {
+  if (!catalogBrandMemo.has(model)) catalogBrandMemo.set(model, modelMatches(model, CATALOG, 1)[0]?.brand || '')
+  return catalogBrandMemo.get(model)
+}
 export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS, maxNames = 5 }) {
   const thisMonth = today.slice(0, 7)
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
@@ -3261,7 +3268,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // 🎁 Lead ที่สนใจรุ่นซึ่งโปรจะหมดใน 7 วัน/โปรเพิ่งเริ่ม → โทรบอกโปร (เกณฑ์เดียวกับหน้า "งานของฉันวันนี้")
   try {
     const progs = (data.programs || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
-    if (progs.length) campaignLeads(progs, alive(data.customers), { today }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null, lost: r.reason === 'lost' ? r.lostWhy : '' }))
+    if (progs.length) campaignLeads(progs, alive(data.customers), { today, brandOf: catalogBrandOf }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null, lost: r.reason === 'lost' ? r.lostWhy : '' }))
   } catch (e) { console.error('promo leads', e) }
   // นัดติดตาม Lead อัตโนมัติ (autoLead) ของลูกค้าที่จองไปแล้ว/เสียดีลแล้ว ไม่ต้องเตือนต่อ
   const custById = new Map((data.customers || []).map(c => [c.id, c]))
