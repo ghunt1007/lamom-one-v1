@@ -144,7 +144,8 @@ export function docReadReply(res, { code, match = null, fileName = '' } = {}) {
       lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))
       match.candidates.slice(0, 4).forEach((x, i) => quick.push({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${code} ${i + 1}` }))
     } else {
-      lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`)
+      lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — ${c.name && c.phone ? 'แตะ ➕ เพิ่มเป็นลีดใหม่' : `เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}"`} แล้วแตะ ✅ บันทึก อีกครั้ง`)
+      if (c.name && c.phone) quick.push({ label: '➕ เพิ่มเป็นลีดใหม่', text: `ลีดใหม่ ${c.name} ${c.phone}` })
     }
   }
   const needPick = plan.customer && !(match?.sure && match.best) && match?.candidates?.length
@@ -372,7 +373,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     else if (m.sure) cust = m.best
     if (!cust) {
       const r = docReadReply(res, { code: cmd.code, match: m })
-      return { text: m.candidates.length ? `🤔 เลือกก่อนว่าเป็นลูกค้าคนไหน\n${r.text.split('\n').filter(l => /^\d+\. /.test(l)).join('\n')}` : `❓ ยังไม่พบลูกค้า ${res.customer.name || ''} ในระบบ — เพิ่มก่อน: "ลีดใหม่ ${res.customer.name || 'ชื่อ'}${res.customer.phone ? ' ' + res.customer.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`, quick: r.quick.filter(q => / \d+$/.test(q.text)).concat(m.candidates.length ? [] : [{ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${cmd.code}` }]) }
+      return { text: m.candidates.length ? `🤔 เลือกก่อนว่าเป็นลูกค้าคนไหน\n${r.text.split('\n').filter(l => /^\d+\. /.test(l)).join('\n')}` : `❓ ยังไม่พบลูกค้า ${res.customer.name || ''} ในระบบ — เพิ่มก่อน: "ลีดใหม่ ${res.customer.name || 'ชื่อ'}${res.customer.phone ? ' ' + res.customer.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`, quick: r.quick.filter(q => / \d+$/.test(q.text) || /^ลีดใหม่ /.test(q.text)).concat(m.candidates.length ? [] : [{ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${cmd.code}` }]) }
     }
   }
   const newProgs = []

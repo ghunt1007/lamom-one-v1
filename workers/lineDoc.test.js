@@ -45,6 +45,8 @@ describe('lineDoc pure helpers', () => {
     expect(r.quick.every(q => q.label.length <= 20)).toBe(true)
     const none = docReadReply(res, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
     expect(none.text).toContain('ลีดใหม่ สมชาย ใจดี')
+    const withPhone = docReadReply({ ...res, customer: { ...res.customer, phone: '0812345678' } }, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
+    expect(withPhone.quick.find(q => q.label === '➕ เพิ่มเป็นลีดใหม่').text).toBe('ลีดใหม่ สมชาย ใจดี 0812345678')
   })
   it('matchDocCustomer: seller own customers first, others only when sure', () => {
     const cs = [{ id: '1', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'บี' }, { id: '2', firstName: 'สมชาย', lastName: 'มีสุข', phone: '0822222222', assignedTo: 'ซี' }]
