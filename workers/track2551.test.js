@@ -31,6 +31,7 @@ describe('booking track link (v1.0.2551)', () => {
     const d = mk()
     expect((await handleTrackReply(req(), d, '7.7.7.2')).body.ok).toBe(true)
     expect(d.notifySeller.mock.calls[0][1]).toContain('📞 โทรกลับเลย: 0812345678')
+    expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '✅ โทรแล้ว', text: 'โทรแล้ว ' + String(B.custName).replace(/^คุณ\s*/, '').split(/\s+/)[0] }]) // v1.0.2587
     expect(d.notifyApp.mock.calls[0][3]).toBe('/crm/bookings?id=b1')
     const d2 = mk({ ...B, trackCallAt: '2026-12-21T02:30:00Z' })
     await handleTrackReply(req(), d2, '7.7.7.3')

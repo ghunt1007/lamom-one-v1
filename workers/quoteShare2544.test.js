@@ -101,6 +101,14 @@ describe('quote reply quick (v1.0.2586)', () => {
   it('seller gets show-quote quick reply', async () => {
     const d = mk()
     await handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'book' }) }), d, '9.9.5.1')
+    expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '📄 ดูใบเสนอนี้', text: 'ส่งใบเสนอ วิภา ทดสอบ' }, { label: '✅ โทรแล้ว', text: 'โทรแล้ว วิภา' }])
+  })
+})
+
+describe('quote reply think has no called button (v1.0.2587)', () => {
+  it('think → only show-quote', async () => {
+    const d = mk()
+    await handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'think' }) }), d, '9.9.5.7')
     expect(d.notifySeller.mock.calls[0][2]).toEqual([{ label: '📄 ดูใบเสนอนี้', text: 'ส่งใบเสนอ วิภา ทดสอบ' }])
   })
 })

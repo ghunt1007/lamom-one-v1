@@ -80,7 +80,9 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
   const qName = String(q.customerName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim()
-  const qQuick = qName ? [{ label: '📄 ดูใบเสนอนี้', text: `ส่งใบเสนอ ${qName}` }] : []
+  // (v1.0.2587) ปุ่ม ✅ โทรแล้ว — โทรเสร็จแตะเดียวบันทึกว่าติดต่อแล้ว (คำสั่งเดิม "โทรแล้ว <ชื่อ>")
+  const qFirst = qName.split(/\s+/)[0]
+  const qQuick = qName ? [{ label: '📄 ดูใบเสนอนี้', text: `ส่งใบเสนอ ${qName}` }, ...(act !== 'think' && qFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${qFirst}` }] : [])] : []
   if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || ''), qQuick) } catch { /* ignore */ } }
   if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}), ...(plan ? { monthly: plan.monthly } : {}) } }
@@ -139,7 +141,8 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
   const ok = await deps.patchBooking(b.id, { trackCallAt: new Date(nowMs).toISOString() }).catch(() => false)
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   const text = trackCallText(b)
-  if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text) } catch { /* ignore */ } }
+  const tFirst = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+  if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text, tFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${tFirst}` }] : []) } catch { /* ignore */ } }
   if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `📦 ${b.custName || 'ลูกค้า'} ขอให้โทรกลับเรื่องรถที่จอง`, text, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true } }
 }
