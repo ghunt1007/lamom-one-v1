@@ -55,7 +55,15 @@ export function revisitMessage(c, reasonKey) {
 }
 
 // ขอบคุณหลังทดลองขับ (ส่ง LINE วันเดียวกัน) — ข้อความต่างกันตามผล: สนใจมาก/อาจจะ/ไม่สนใจ/จองแล้ว
-export function testDriveThanks(t, result) {
+// (v1.0.2477) promo = { lines: ['ส่วนลดรวม …', 'แถม …'], until: 'YYYY-MM-DD' } โปรที่รุ่นนี้ได้วันนี้ → ต่อท้ายข้อความ (ลูกค้าที่ยังไม่จอง)
+export function testDriveThanks(t, result, promo = null) {
+  const base = testDriveThanksBase(t, result)
+  const lines = (promo?.lines || []).filter(Boolean)
+  if (!lines.length || ['booked', 'notinterested'].includes(result)) return base
+  const u = /^\d{4}-\d{2}-\d{2}/.test(promo.until || '') ? `${promo.until.slice(8, 10)}/${promo.until.slice(5, 7)}/${+promo.until.slice(0, 4) + 543}` : ''
+  return `${base}\n\n🎁 ตอนนี้ ${String(t.model || '').trim() || 'รุ่นนี้'} มีโปร${u ? `ถึง ${u}` : ''}\n${lines.map(x => '• ' + x).join('\n')}`
+}
+function testDriveThanksBase(t, result) {
   const first = greetFirst(t.customerName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const car = String(t.model || '').trim() || 'รถ'

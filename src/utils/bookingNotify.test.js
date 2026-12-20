@@ -51,3 +51,15 @@ describe('firstReplyMessage', () => {
     expect(firstReplyMessage({})).toContain('สนใจรถของเรา')
   })
 })
+
+// (v1.0.2477)
+import { testDriveThanks as _tdt } from './bookingNotify.js'
+describe('testDriveThanks with promo', () => {
+  it('appends promo for interested, not for booked', () => {
+    const t = { customerName: 'วิภา', model: 'S07' }
+    const p = { lines: ['ส่วนลดรวม 30,000 บาท'], until: '2026-12-31' }
+    expect(_tdt(t, 'interested', p)).toContain('🎁 ตอนนี้ S07 มีโปรถึง 31/12/2569')
+    expect(_tdt(t, 'booked', p)).not.toContain('🎁')
+    expect(_tdt(t, 'interested')).not.toContain('🎁')
+  })
+})

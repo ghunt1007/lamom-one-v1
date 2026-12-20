@@ -25,6 +25,8 @@ import { testDriveConversion } from '../../utils/testDriveConversion.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { quotesByCustomer } from '../../utils/customerSalesLines.js'
 import { navigate } from '../../core/router.js'
+import { customerPrograms, promoLines } from '../../utils/campaignLeads.js'
+import { normalizeProgram } from '../../utils/salesPrograms.js'
 
 // (v1.0.523) เดิมหน้านี้เขียน collection แยก 'test_drive_records' ของตัวเอง ในขณะที่ TestDriveScheduler.js
 // (/dms/testdrive-schedule) เขียน collection 'test_drives' คนละตัวโดยสิ้นเชิง — ทำระบบเดียวกัน (นัด→ทดลองขับ→
@@ -369,11 +371,22 @@ export default async function TestDrivePage(container) {
     navigate('/crm/quotation')
   }
 
+  // (v1.0.2477) โปรของรุ่นที่ลูกค้าขับ (โหลดครั้งเดียวตอนเปิดหน้า) → ต่อท้ายข้อความขอบคุณ
+  let tdPrograms = []
+  listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(rows => { tdPrograms = rows.filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) }).catch(() => {})
+  function tdPromo(t) {
+    try {
+      const v = getVehicles().find(x => String(x.model || '').toLowerCase() === String(t.model || '').toLowerCase())
+      const list = customerPrograms(tdPrograms, t.model, { brand: v?.brand || '', today: todayBangkok() })
+      if (!list.length) return null
+      return { lines: promoLines(list), until: list.map(p => p.dateTo).filter(Boolean).sort()[0] || '' }
+    } catch { return null }
+  }
   // ทดลองขับเสร็จ → เสนอข้อความขอบคุณให้คัดลอกไปส่ง LINE (ลูกค้าที่ได้รับข้อความวันเดียวกันมักตอบกลับและคุยต่อ)
   function offerThanks(t) {
     const { el, close } = openModal({
       title: '💌 ส่งข้อความขอบคุณ ' + escHtml(t.customerName), size: 'sm',
-      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result))}</textarea>`,
+      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result, tdPromo(t)))}</textarea>`,
       footer: `<button class="btn btn-secondary" id="tdt-skip">ไม่ต้อง</button>${['interested', 'maybe'].includes(t.result) ? '<button class="btn btn-secondary" id="tdt-quote">📄 ทำใบเสนอต่อ</button>' : ''}<button class="btn btn-primary" id="tdt-copy">📋 คัดลอกไปส่ง</button>`,
     })
     el.querySelector('#tdt-skip').addEventListener('click', close)
