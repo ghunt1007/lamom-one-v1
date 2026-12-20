@@ -3,6 +3,7 @@
 // ทำงานช่วง 17:00–17:59 น. (cron ทุก 10 นาที) · จด lineRemindFor = วันนัด ก่อนส่ง → ไม่ส่งซ้ำ
 import { carLabel } from '../src/utils/carLabel.js'
 import { greetFirst } from './greetName.js'
+import { bringList, bookingTrackUrl } from '../src/utils/bookingShare.js'
 
 export const APPT_REMIND_HOUR = 17
 export const APPT_REMIND_MAX = 40
@@ -17,20 +18,20 @@ const hhmm = v => /^\d{1,2}:\d{2}/.test(String(v || '')) ? String(v).slice(0, 5)
 const dmy = d => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
 const first = greetFirst
 
-export const REMIND_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'deliveryDate', 'deliveryTime', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'lineRemindFor', 'deleted']
+export const REMIND_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'deliveryDate', 'deliveryTime', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'lineRemindFor', 'deleted', 'financeCo', 'financeAmount', 'shareToken']
 export const REMIND_TD_FIELDS = ['date', 'time', 'status', 'customerId', 'customerName', 'phone', 'model', 'lineRemindFor', 'deleted']
 export const REMIND_APPT_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'purpose', 'interestedIn', 'lineRemindFor', 'deleted']
 export const REMIND_SVC_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'model', 'plate', 'type', 'lineRemindFor', 'deleted']
 export const REMIND_CUSTOMER_FIELDS = ['firstName', 'phone', 'bookingId', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'deleted']
 
-export function remindText(kind, { name = '', date = '', time = '', what = '' } = {}) {
+export function remindText(kind, { name = '', date = '', time = '', what = '', bring = [], link = '' } = {}) {
   const hi = name ? `สวัสดีครับคุณ${name}` : 'สวัสดีครับ'
   const when = `พรุ่งนี้ ${dmy(date)}${time ? ` เวลา ${time} น.` : ''}`
   const body = kind === 'delivery' ? `ขอเตือนนัดรับรถ${what ? ` ${what}` : ''} ${when} ที่โชว์รูมครับ 🚗`
     : kind === 'testdrive' ? `ขอเตือนนัดทดลองขับ${what ? ` ${what}` : ''} ${when} ครับ`
       : kind === 'service' ? `ขอเตือนนัดเข้าศูนย์บริการ${what ? ` (${what})` : ''} ${when} ครับ 🔧`
       : `ขอเตือนนัดเข้าโชว์รูม ${when}${what ? ` (${what})` : ''} ครับ`
-  return `${hi} ${body}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
+  return `${hi} ${body}${bring.length ? `\n\nสิ่งที่ต้องเตรียมมา:\n${bring.join('\n')}` : ''}${link ? `\n\n📦 ดูรายละเอียดรถของคุณ: ${link}` : ''}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
 }
 
 /**
@@ -59,7 +60,7 @@ export function pickApptReminders({ bookings = [], testDrives = [], appointments
     const c = byId.get(b.customerId) || byBooking.get(b.id) || null
     const to = b.lineUserId || c?.lineUserId
     if (!ok(to, b, c)) continue
-    push('bookings', b, to, remindText('delivery', { name: first(c?.firstName || b.custName), date: tomorrow, time: hhmm(b.deliveryTime), what: carLabel(b.brand, b.model) }))
+    push('bookings', b, to, remindText('delivery', { name: first(c?.firstName || b.custName), date: tomorrow, time: hhmm(b.deliveryTime), what: carLabel(b.brand, b.model), bring: bringList(b), link: /^[A-Za-z0-9]{16,40}$/.test(String(b.shareToken || '')) ? bookingTrackUrl(b.shareToken) : '' })) // (v1.0.2592) + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
   }
   for (const t of testDrives) {
     if (!t || t.deleted || !t.id || DONE_TD.includes(t.status) || day(t.date) !== tomorrow || t.lineRemindFor === tomorrow) continue
