@@ -4385,7 +4385,7 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
       const r2 = await lineTdResult(env, accessToken, { q: cmd.q, result: null, status: 'no_show', note: '' }, myName)
       if (!/^🔍/.test(r2)) return r2
     } else {
-      const tds = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'result', 'customerName', 'phone', 'staff', 'model', 'deleted']).catch(() => [])
+      const tds = await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 300, ['date', 'time', 'status', 'result', 'customerName', 'customerId', 'phone', 'staff', 'model', 'deleted']).catch(() => [])
       const tdHits = pickTdForResult((tds || []).filter(x => String(x.date || '').slice(0, 10) === today && (!myName || normSalesName(x.staff) === normSalesName(myName))), cmd.q, today)
       if (tdHits.length === 1) {
         const t = tdHits[0]
@@ -4394,7 +4394,11 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
         const q0 = [...Object.keys(fields).map(f => `updateMask.fieldPaths=${f}`), 'currentDocument.exists=true'].join('&')
         const ok = await fetch(`${base0}/test_drives/${encodeURIComponent(t.id)}?${q0}`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, toFsValue(x)])) }) }).then(x => x.ok).catch(() => false)
         const first = String(t.customerName || cmd.q).split(/\s+/)[0]
-        return ok ? `🚗 ${t.customerName || cmd.q} มาถึงแล้ว — กำลังทดลองขับ${t.model ? ` ${t.model}` : ''}\nขับเสร็จพิมพ์: ผลทดลองขับ ${first} สนใจมาก` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        if (!ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        // (v1.0.2494) ระหว่างลูกค้าขับ เตรียมใบเสนอไว้ให้ดูตอนกลับมา (ถ้ายังไม่มีใน 30 วัน)
+        let qHint = ''
+        try { const qs = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'customerName', 'createdDate', 'status', 'deleted']).catch(() => []); if (!hasRecentQuote({ customerId: t.customerId, phone: t.phone, customerName: t.customerName }, qs || [], today)) qHint = `\n📄 ระหว่างขับ เตรียมใบเสนอไว้เลย: ออกใบเสนอ ${first}${t.model ? ' ' + t.model : ''}` } catch { qHint = '' }
+        return `🚗 ${t.customerName || cmd.q} มาถึงแล้ว — กำลังทดลองขับ${t.model ? ` ${t.model}` : ''}\nขับเสร็จพิมพ์: ผลทดลองขับ ${first} สนใจมาก${qHint}`
       }
     }
     return `🔍 ไม่พบนัดโชว์รูม/ทดลองขับ${cmd.act === 'noshow' ? 'วันนี้/เมื่อวาน' : 'วันนี้'}ของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}`

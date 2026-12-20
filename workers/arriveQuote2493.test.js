@@ -49,3 +49,20 @@ describe('LINE มาแล้ว → hint to quote when none (v1.0.2493)', () =
     expect(r).not.toContain('ยังไม่มีใบเสนอราคา')
   })
 })
+
+describe('LINE มาแล้ว (test drive) → prep quote hint (v1.0.2494)', () => {
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  const td = ['t1', { customerName: S('มานี ใจดี'), phone: S('0822222222'), date: S(today), time: S('11:00'), status: S('scheduled'), model: S('S05'), staff: S('เอ') }]
+  it('no quote → hint', async () => {
+    mock({ appointments: [], test_drives: [td], quotations: [] })
+    const r = await say('มาแล้ว มานี')
+    expect(r).toContain('กำลังทดลองขับ S05')
+    expect(r).toContain('📄 ระหว่างขับ เตรียมใบเสนอไว้เลย: ออกใบเสนอ มานี S05')
+  })
+  it('has quote → no hint', async () => {
+    mock({ appointments: [], test_drives: [td], quotations: [['q', { phone: S('082-222-2222'), createdDate: S(today), status: S('draft') }]] })
+    const r = await say('มาแล้ว มานี')
+    expect(r).toContain('กำลังทดลองขับ')
+    expect(r).not.toContain('เตรียมใบเสนอ')
+  })
+})
