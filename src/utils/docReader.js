@@ -580,7 +580,30 @@ export function priceListDiff(prices = [], vehicles = []) {
     if (old === r.price) { same++; continue }
     // ราคาต่างเกิน 40% น่าจะอ่านผิด (เช่นอ่านเป็นราคาผ่อน) → ไม่เสนอแก้
     if (old > 0 && Math.abs(r.price - old) / old > 0.4) { unknown.push(r); continue }
-    changes.push({ id: v.id, name: [v.brand, v.model, v.variant].filter(Boolean).join(' '), oldPrice: old, newPrice: r.price, diff: r.price - old })
+    changes.push({ id: v.id, name: [v.brand, v.model, v.variant].filter(Boolean).join(' '), brand: v.brand || '', model: v.model || '', variant: v.variant || '', oldPrice: old, newPrice: r.price, diff: r.price - old })
   }
   return { changes, same, unknown }
+}
+
+// (v1.0.2519) ราคาเปลี่ยน → ใบเสนอราคาที่ยังเปิดอยู่ของรุ่นนั้น (ร่าง/ส่งแล้ว ยังไม่หมดอายุ)
+// ราคาลด = ข่าวดี ทำใบใหม่ให้ลูกค้า · ราคาขึ้น = ใบเดิมยังใช้ราคาเก่าได้ถึงวันหมดอายุ รีบปิด
+export function quotesHitByPrice(quotes = [], changes = [], today = '') {
+  const out = []
+  for (const q of quotes || []) {
+    if (!q || q.deleted || !['draft', 'sent'].includes(q.status || 'draft')) continue
+    if (today && q.validUntil && String(q.validUntil).slice(0, 10) < today) continue
+    const c = (changes || []).find(x => (q.vehicleId && q.vehicleId === x.id) || (vnorm(q.model) && vnorm(q.model) === vnorm(x.model) && vnorm(q.variant) === vnorm(x.variant) && (!q.brand || !x.brand || vnorm(q.brand) === vnorm(x.brand))))
+    if (c) out.push({ id: q.id, customerName: q.customerName || '', customerId: q.customerId || '', phone: q.phone || '', salesperson: q.salesperson || '', validUntil: q.validUntil || '', name: c.name, diff: c.diff })
+  }
+  return out
+}
+export function quotesHitLine(hits = [], max = 8) {
+  if (!hits.length) return ''
+  const down = hits.filter(h => h.diff < 0), up = hits.filter(h => h.diff > 0)
+  const b = n => Math.abs(Number(n || 0)).toLocaleString('en-US')
+  const row = h => `- ${h.customerName || 'ลูกค้า'} · ${h.name}${h.salesperson ? ` · ${h.salesperson}` : ''}${h.validUntil ? ` · ถึง ${dmy(h.validUntil)}` : ''}`
+  const lines = []
+  if (down.length) lines.push(`🎉 ราคาลด — ลูกค้า ${down.length} คนมีใบเสนอรุ่นนี้ค้างอยู่ ทำใบใหม่ราคาถูกลง ${b(down[0].diff)} บาท แล้วโทรบอกได้เลย:`, ...down.slice(0, max).map(row), ...(down.length > max ? [`… อีก ${down.length - max} คน`] : []))
+  if (up.length) lines.push(`⏰ ราคาขึ้น — ลูกค้า ${up.length} คนยังถือใบเสนอราคาเก่า (ถูกกว่า ${b(up[0].diff)} บาท) รีบปิดก่อนใบหมดอายุ:`, ...up.slice(0, max).map(row), ...(up.length > max ? [`… อีก ${up.length - max} คน`] : []))
+  return lines.join('\n')
 }

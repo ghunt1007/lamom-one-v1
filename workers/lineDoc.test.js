@@ -401,10 +401,12 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const r2 = await send({ type: 'image', id: 'mp2' }, 'U_B')
     expect(r2.quick.some(x => /ราคา/.test(x.label))).toBe(false)
     // owner taps update
-    const ch = { arrayValue: { values: [{ mapValue: { fields: { id: S('DPL-S05B1'), name: S('Deepal S05 BEV LITE'), oldPrice: { integerValue: '799000' }, newPrice: { integerValue: '779000' }, diff: { integerValue: '-20000' } } } }] } }
-    mock({ ai_documents: [['DP', { code: S('prc22'), status: S('saved'), category: S('price_list'), lineUserId: S('OWNER'), priceChanges: ch }]] })
+    const ch = { arrayValue: { values: [{ mapValue: { fields: { id: S('DPL-S05B1'), name: S('Deepal S05 BEV LITE'), brand: S('Deepal'), model: S('S05'), variant: S('BEV LITE'), oldPrice: { integerValue: '799000' }, newPrice: { integerValue: '779000' }, diff: { integerValue: '-20000' } } } }] } }
+    mock({ ai_documents: [['DP', { code: S('prc22'), status: S('saved'), category: S('price_list'), lineUserId: S('OWNER'), priceChanges: ch }]], quotations: [['Q1', { status: S('sent'), brand: S('Deepal'), model: S('S05'), variant: S('BEV LITE'), customerName: S('วิภา'), salesperson: S('บี'), validUntil: S('2099-01-31') }]] })
     const r3 = await send({ type: 'text', text: 'อัปเดตราคา prc22' })
     expect(r3.text).toContain('✅ อัปเดตราคารถในแอปแล้ว 1 รุ่น')
+    expect(r3.text).toContain('🎉 ราคาลด — ลูกค้า 1 คน')
+    expect(r3.text).toContain('- วิภา · Deepal S05 BEV LITE · บี')
     const ov = posted('vehicle_catalog_overrides')[0].body.fields
     expect(ov.vehicleId.stringValue).toBe('DPL-S05B1')
     expect(Number(ov.price.integerValue)).toBe(779000)

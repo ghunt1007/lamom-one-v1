@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -424,7 +424,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     await fsPatch(env, token, 'ai_documents', d.id, { priceChanges: [], priceUpdates: done.map(({ id, oldPrice, had }) => ({ id, oldPrice, had })) }, now)
     deps.resetCatalog?.()
-    return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+    // (v1.0.2519) ใบเสนอราคาที่ค้างอยู่ของรุ่นที่ราคาเปลี่ยน
+    let hits = ''
+    if (done.length) {
+      const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'validUntil', 'vehicleId', 'brand', 'model', 'variant', 'customerName', 'customerId', 'phone', 'salesperson', 'deleted']).catch(() => [])
+      hits = quotesHitLine(quotesHitByPrice(qs, ch.filter(c => done.some(x => x.id === c.id)), today))
+    }
+    return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}${hits ? `\n\n${hits}` : ''}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
   if (!d.pending) return { text: `⌛ ผลอ่านเอกสาร ${cmd.code} หมดอายุแล้ว (เก็บไว้ ${PENDING_DAYS} วันเพื่อความเป็นส่วนตัวของข้อมูลลูกค้า) — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }

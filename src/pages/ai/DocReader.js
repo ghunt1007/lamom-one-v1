@@ -26,7 +26,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, quotesHitByPrice, quotesHitLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -494,7 +494,7 @@ export default async function DocReaderPage(container) {
     if (!r?.prices?.length) return ''
     if (!it.priceDiff) it.priceDiff = priceListDiff(r.prices, getVehicles())
     const d = it.priceDiff, b = n => Number(n || 0).toLocaleString('th-TH')
-    if (it.priceDone) return `<div class="dr-done">💰 อัปเดตราคารถในแอปแล้ว ${it.priceDone.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ <button class="btn btn-ghost btn-sm" data-act="price-undo">↩️ คืนราคาเดิม</button></div>`
+    if (it.priceDone) return `<div class="dr-done">💰 อัปเดตราคารถในแอปแล้ว ${it.priceDone.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ <button class="btn btn-ghost btn-sm" data-act="price-undo">↩️ คืนราคาเดิม</button></div>${it.priceHits ? `<div class="dr-close">${esc(it.priceHits).replace(/\n/g, '<br>')}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-go="/crm/quotation">📄 เปิดใบเสนอราคา</button></div></div>` : ''}`
     if (!d.changes.length) return `<div class="dr-rival">💰 ราคาในแอปตรงกับเอกสาร${d.same ? ` (${d.same} รุ่น)` : ''}${d.unknown.length ? ` · ไม่พบในแอป/ไม่แน่ใจ ${d.unknown.length} แถว` : ''}</div>`
     return `<div class="dr-close">💰 ราคาในแอปไม่ตรงกับเอกสาร ${d.changes.length} รุ่น:<br>${d.changes.map(c => `- ${esc(c.name)}: ${b(c.oldPrice)} → <b>${b(c.newPrice)}</b> (${c.diff > 0 ? '+' : ''}${b(c.diff)})`).join('<br>')}${d.unknown.length ? `<br><small>ไม่พบในแอป/ไม่แน่ใจรุ่นย่อย ${d.unknown.length} แถว — แก้เองได้ที่ ฐานข้อมูลรถ</small>` : ''}
       ${isManager ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="price-apply">✅ อัปเดตราคาในแอป</button></div>' : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
@@ -510,6 +510,11 @@ export default async function DocReaderPage(container) {
       try { await saveOverride(c.id, { price: c.newPrice }, me); done.push({ id: c.id, oldPrice: c.oldPrice, had, hadPrice: had && ov[c.id].price != null }) } catch { /* ข้ามรุ่นที่บันทึกไม่ได้ */ }
     }
     it.priceDone = done
+    // (v1.0.2519) ใบเสนอราคาที่ค้างอยู่ของรุ่นที่ราคาเปลี่ยน → บอกว่าใครต้องโทร
+    try {
+      const qs = await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)
+      it.priceHits = quotesHitLine(quotesHitByPrice(qs, ch.filter(c => done.some(x => x.id === c.id)), today))
+    } catch { it.priceHits = '' }
     if (it.histId) updateDocData(COL, it.histId, { priceUpdates: done }).catch(() => {})
     showToast(done.length ? `💰 อัปเดตราคา ${done.length} รุ่นแล้ว` : 'อัปเดตไม่สำเร็จ', done.length ? 'success' : 'error')
     renderItem(it)

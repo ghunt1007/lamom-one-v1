@@ -994,6 +994,7 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "finance_applications",
   "kb_articles",
+  "quotations",
   "sales_programs",
   "trade_ins"
  ],

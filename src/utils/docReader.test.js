@@ -413,8 +413,30 @@ describe('price list → catalog diff (v1.0.2518)', () => {
       { brand: 'DEEPAL', model: 'S07', variant: 'REEV', price: 19900 * 60 / 0.1 }, // อ่านเพี้ยน
       { brand: 'DEEPAL', model: 'G318', variant: '', price: 1500000 },
     ], V)
-    expect(d.changes).toEqual([{ id: 'a1', name: 'Deepal S05 BEV LITE', oldPrice: 799000, newPrice: 779000, diff: -20000 }])
+    expect(d.changes).toEqual([{ id: 'a1', name: 'Deepal S05 BEV LITE', brand: 'Deepal', model: 'S05', variant: 'BEV LITE', oldPrice: 799000, newPrice: 779000, diff: -20000 }])
     expect(d.same).toBe(1)
     expect(d.unknown.length).toBe(2)
+  })
+})
+
+describe('quotes hit by price change (v1.0.2519)', () => {
+  it('open quotes of the changed variant only; lines for down/up', async () => {
+    const { quotesHitByPrice, quotesHitLine } = await import('./docReader.js')
+    const ch = [{ id: 'a1', name: 'Deepal S05 BEV LITE', brand: 'Deepal', model: 'S05', variant: 'BEV LITE', diff: -20000 }, { id: 'b1', name: 'Deepal S07 REEV', brand: 'Deepal', model: 'S07', variant: 'REEV', diff: 10000 }]
+    const qs = [
+      { id: 'q1', status: 'sent', brand: 'Deepal', model: 'S05', variant: 'BEV Lite', customerName: 'วิภา', salesperson: 'บี', validUntil: '2026-12-31' },
+      { id: 'q2', status: 'sent', model: 'S05', variant: 'BEV PLUS', customerName: 'สมชาย', validUntil: '2026-12-31' },
+      { id: 'q3', status: 'accepted', model: 'S05', variant: 'BEV LITE', customerName: 'มานี' },
+      { id: 'q4', status: 'sent', model: 'S05', variant: 'BEV LITE', customerName: 'ชูใจ', validUntil: '2026-12-01' },
+      { id: 'q5', status: 'draft', vehicleId: 'b1', customerName: 'ปิติ', validUntil: '2027-01-05' },
+    ]
+    const h = quotesHitByPrice(qs, ch, '2026-12-20')
+    expect(h.map(x => x.id)).toEqual(['q1', 'q5'])
+    const t = quotesHitLine(h)
+    expect(t).toContain('🎉 ราคาลด — ลูกค้า 1 คน')
+    expect(t).toContain('ถูกลง 20,000 บาท')
+    expect(t).toContain('- วิภา · Deepal S05 BEV LITE · บี · ถึง 31/12/2569')
+    expect(t).toContain('⏰ ราคาขึ้น — ลูกค้า 1 คน')
+    expect(quotesHitLine([])).toBe('')
   })
 })
