@@ -95,3 +95,11 @@ describe('quoteValidThru', () => {
     expect(_qvt({ validUntil: '' })).toEqual({ date: '', promo: false })
   })
 })
+import { quoteBriefText as _qbt, quoteStats as _qs } from './quoteQuestions.js'
+describe('quoteBriefText promo section', () => {
+  it('lists quotes whose campaign ends within 7 days', () => {
+    const t = _qbt(_qs({ quotes: [{ id: 'a', customerName: 'วิภา', status: 'sent', sentDate: '2026-12-20', validUntil: '2027-01-19', promoUntil: '2026-12-31' }], today: '2026-12-27' }))
+    expect(t).toContain('🎯 แคมเปญในใบจะหมดใน 7 วัน')
+    expect(t).toContain('อีก 4 วัน')
+  })
+})
