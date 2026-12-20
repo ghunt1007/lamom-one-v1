@@ -54,7 +54,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays } from './leadIntake.js'
-import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
+import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
 import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -196,6 +196,9 @@ export default {
       if (request.method === 'GET' && url.pathname === '/lead/info') { const r = await handleLeadInfo(env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       // (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ (public/quote.html) — ดู workers/quoteShare.js
       if (request.method === 'GET' && url.pathname === '/quote/view') { const r = await handleQuoteView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      // (v1.0.2551) ลิงก์ติดตามรถของลูกค้า (public/track.html)
+      if (request.method === 'GET' && url.pathname === '/track/view') { const r = await handleTrackView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/track/reply') { const r = await handleTrackReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/quote/reply') { const r = await handleQuoteReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/lead/form') { const r = await handleLeadForm(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (url.pathname === '/meta/webhook') {
@@ -320,6 +323,7 @@ function leadDeps(env) {
   }
 }
 // (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
+let journeyCache = { at: 0, rows: [] }
 function quoteShareDeps(env) {
   const tok = () => getFirestoreAccessToken(env)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -333,11 +337,24 @@ function quoteShareDeps(env) {
       return !!res?.ok
     },
     shop: async () => shopInfo(env, await tok(), fetch),
+    findBooking: async t => { const token = await tok(); const rows = await runQuery(env, token, 'bookings', null, null, 3, null, ['shareToken', t]); return (rows || []).map(cleanBookingDates).find(r => r && r.shareToken === t) || null },
+    patchBooking: async (id, data) => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    journeyRows: async () => {
+      if (journeyCache.at && Date.now() - journeyCache.at < 6 * 3600e3) return journeyCache.rows
+      const rows = await runQuery(env, await tok(), 'bookings', null, null, 2000, ['submitDate', 'approveDate', 'signDate', 'allocateDate', 'cutDate', 'deleted']).catch(() => null)
+      if (rows) journeyCache = { at: Date.now(), rows: rows.filter(r => r && !r.deleted).map(cleanBookingDates) }
+      return journeyCache.rows
+    },
     closedDays: async () => closedDays(env, await tok(), fetch),
     // (v1.0.2549) 🔔 แจ้งในแอปด้วย (เซลส์ที่ไม่ได้ผูก LINE ก็ยังเห็น) — แตะแล้วเปิดใบเสนอนั้น
     notifyApp: async (sales, title, body, quoteId) => {
       if (!String(sales || '').trim()) return false
-      const r = await handleNotify({ title, body, link: '/crm/quotation?open=' + encodeURIComponent(quoteId || ''), type: 'sales', names: [String(sales).trim()] }, { uid: '', projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a), getAccessToken: tok, runQuery: (t, c, f) => runQuery(env, t, c, null, null, 1000, f) }).catch(() => null)
+      const r = await handleNotify({ title, body, link: String(quoteId || '').startsWith('/') ? quoteId : '/crm/quotation?open=' + encodeURIComponent(quoteId || ''), type: 'sales', names: [String(sales).trim()] }, { uid: '', projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a), getAccessToken: tok, runQuery: (t, c, f) => runQuery(env, t, c, null, null, 1000, f) }).catch(() => null)
       return !!r && r.status === 200
     },
     // (v1.0.2547) ลูกค้าเลือกวันนัดจากหน้าใบเสนอ → ลงนัดทดลองขับ (สถานะ scheduled เหมือนฟอร์มลีด) ให้เซลส์เจ้าของใบ

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ติดตามรถของคุณ</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.6; display:flex; align-items:flex-start; justify-content:center; padding:20px 12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; text-wrap:balance; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; overflow-wrap:anywhere; }
+  .now { padding:12px 14px; border-radius:12px; background:var(--soft); font-weight:700; font-size:1.05rem; overflow-wrap:anywhere; }
+  .now small { display:block; font-weight:400; color:var(--muted); font-size:0.88rem; margin-top:2px; }
+  ol { list-style:none; margin:16px 0 0; padding:0; }
+  li { position:relative; padding:0 0 14px 34px; overflow-wrap:anywhere; }
+  li::before { content:""; position:absolute; left:10px; top:22px; bottom:-2px; width:2px; background:var(--line); }
+  li:last-child::before { display:none; }
+  li .dot { position:absolute; left:0; top:2px; width:22px; height:22px; border-radius:50%; border:2px solid var(--line); background:var(--card); display:flex; align-items:center; justify-content:center; font-size:0.75rem; }
+  li.done .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
+  li.next .dot { border-color:var(--pri); }
+  li.next b { color:var(--pri); }
+  li .d { color:var(--muted); font-size:0.88rem; }
+  .acts { margin-top:14px; display:grid; gap:10px; }
+  .acts button, a.call { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; cursor:pointer; text-align:center; text-decoration:none; min-height:48px; }
+  .acts button { color:var(--pri-text); background:var(--pri); border:0; }
+  .acts button:disabled { opacity:.6; cursor:default; }
+  a.call { color:var(--pri); border:2px solid var(--pri); }
+  a.call[hidden], #err[hidden], #wrap[hidden] { display:none; }
+  .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
+  .msg.ok { color:var(--ok); font-weight:600; }
+  .msg.bad { color:var(--bad); }
+  .fine { margin-top:16px; color:var(--muted); font-size:0.8rem; }
+  .err { text-align:center; padding:18px 0 6px; }
+  .err .big { font-size:2.6rem; line-height:1; }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="title">ติดตามรถของคุณ</h1>
+    <p id="sub" class="sub"></p>
+    <div id="now" class="now"></div>
+    <ol id="steps"></ol>
+    <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
+    <div id="msg" class="msg" role="status"></div>
+    <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
+    <p class="fine">ข้อมูลอัปเดตตามที่โชว์รูมบันทึก · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+  <div id="err" class="err">
+    <div class="big">🚗</div>
+    <p id="err-text">กำลังเปิดข้อมูลรถของคุณ…</p>
+    <a id="call-err" class="call" hidden>📞 โทรหาโชว์รูม</a>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var t = (qs.get('t') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40)
+  var preview = qs.get('p') === '1'
+  var $ = function (id) { return document.getElementById(id) }
+  // วันที่แบบไทย DD/MM/ปี พ.ศ.
+  function d(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + (Number(m[1]) + 543) : '' }
+  function tel(a, n) { if (!/^0\d{8,9}$/.test(n || '')) return; a.href = 'tel:' + n; a.textContent = '📞 โทรหาโชว์รูม ' + (n.length === 10 ? n.slice(0, 3) + '-' + n.slice(3, 6) + '-' + n.slice(6) : n.slice(0, 2) + '-' + n.slice(2, 5) + '-' + n.slice(5)); a.hidden = false }
+  function fail(text, n) { $('wrap').hidden = true; $('err').hidden = false; $('err-text').textContent = text; tel($('call-err'), n) }
+  function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad') }
+  if (!t) { fail('ลิงก์ไม่ครบ — ขอลิงก์ใหม่จากพนักงานขายได้เลย'); return }
+  fetch(API + '/track/view?t=' + encodeURIComponent(t) + (preview ? '&p=1' : ''))
+    .then(function (r) { return r.json().catch(function () { return {} }) })
+    .then(function (r) {
+      if (!r || !r.ok || !r.b) { fail((r && r.error) || 'เปิดข้อมูลไม่ได้ ลองใหม่อีกครั้ง', r && r.tel); return }
+      var b = r.b
+      $('err').hidden = true; $('wrap').hidden = false
+      if (b.shop) { $('shop').textContent = b.shop; $('shop').hidden = false }
+      $('title').textContent = 'ติดตามรถ ' + b.car + (b.color ? ' สี' + b.color : '')
+      $('sub').textContent = [b.name ? 'คุณ' + b.name : '', b.no ? 'ใบจอง ' + b.no : '', b.sales ? 'พนักงานขาย ' + b.sales : ''].filter(Boolean).join(' · ')
+      $('now').textContent = '📍 ตอนนี้: ' + b.now
+      var sm = document.createElement('small')
+      sm.textContent = b.deliveredOn ? 'รับรถเมื่อ ' + d(b.deliveredOn) : b.delivery ? 'นัดรับรถ ' + d(b.delivery) : b.next ? 'ขั้นถัดไป: ' + b.next : ''
+      if (sm.textContent) $('now').appendChild(sm)
+      ;(b.steps || []).forEach(function (s) {
+        var li = document.createElement('li'); li.className = s.done ? 'done' : (s.label === b.next ? 'next' : '')
+        var dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = s.done ? '✓' : ''
+        var name = document.createElement('b'); name.textContent = s.label
+        li.appendChild(dot); li.appendChild(name)
+        if (s.date) { var dd = document.createElement('div'); dd.className = 'd'; dd.textContent = d(s.date); li.appendChild(dd) }
+        $('steps').appendChild(li)
+      })
+      if (r.asked) say('ส่งเรื่องให้พนักงานขายโทรกลับแล้ว รอสักครู่นะคะ/ครับ', true)
+      $('ask').addEventListener('click', function () {
+        if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+        var bt = this; bt.disabled = true
+        fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t }) })
+          .then(function (x) { return x.json().catch(function () { return {} }) })
+          .then(function (x) { if (x && x.ok) say('✅ ส่งเรื่องให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', true); else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+          .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+          .then(function () { bt.disabled = false })
+      })
+      tel($('call'), b.tel)
+    })
+    .catch(function () { fail('เปิดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+// (v1.0.2551) ลิงก์ "ติดตามรถของคุณ" — ลูกค้าเปิดดูความคืบหน้ารถที่จองเองได้ (public/track.html) ไม่ต้องโทรถาม
+// ฟังก์ชันล้วน ใช้ทั้งแอปและ worker (workers/quoteShare.js) · ส่งออกเฉพาะที่ลูกค้าควรเห็น (ไม่มีเบอร์/ราคา/ยอดไฟแนนซ์/โน้ตภายใน)
+import { bookingJourney } from './bookingJourney.js'
+import { isCancelled } from './bookingStatus.js'
+import { greetFirst } from '../../workers/greetName.js'
+import { PUBLIC_ORIGIN } from './publicLinks.js'
+
+export const bookingTrackUrl = (token, origin = PUBLIC_ORIGIN) => `${origin}/track.html?t=${encodeURIComponent(token)}`
+
+// ชื่อขั้นภาษาลูกค้า (ในแอปใช้ศัพท์ภายใน เช่น Allocate / ตัดตัวเลข)
+const STEP_LABEL = { 'จอง': 'จองรถ', 'ยื่นไฟแนนซ์': 'ยื่นขอสินเชื่อ', 'อนุมัติ': 'ไฟแนนซ์อนุมัติ', 'เซ็นสัญญา': 'เซ็นสัญญาไฟแนนซ์', 'Allocate': 'จัดสรรรถให้แล้ว', 'ตัดตัวเลข': 'จดทะเบียน', 'ส่งมอบ': 'รับรถ' }
+// ตอนนี้อยู่ตรงไหน (ตามสถานะใน Sheet)
+const NOW_TEXT = {
+  'จัดไฟแนนซ์ก่อนจอง': 'กำลังเตรียมเอกสารขอสินเชื่อ',
+  'ผ่านไฟแนนซ์รอจอง': 'ไฟแนนซ์อนุมัติแล้ว รอยืนยันการจอง',
+  'ยอดจองคงค้าง': 'ได้รับการจองแล้ว กำลังดำเนินการ',
+  'รอผลไฟแนนซ์': 'ส่งเอกสารให้ไฟแนนซ์แล้ว รอผลอนุมัติ',
+  'ผ่านไฟแนนซ์รอเบิก': 'ไฟแนนซ์อนุมัติแล้ว กำลังเบิกรถ',
+  'ซื้อสดรอเบิกรถ': 'กำลังเบิกรถให้',
+  'รอรถ': 'รอรถเข้าโชว์รูม',
+  'ได้รถแล้วรอสั่งแต่ง': 'รถมาถึงแล้ว กำลังตกแต่งและติดอุปกรณ์',
+  'รอส่งมอบ': 'รถมาถึงแล้ว กำลังเตรียมรถให้พร้อมส่งมอบ',
+  'ตัดตัวเลขรอส่งมอบ': 'จดทะเบียนเรียบร้อย พร้อมส่งมอบ',
+  'ส่งมอบแล้ว': 'ส่งมอบรถแล้ว ขอบคุณที่ไว้วางใจค่ะ/ครับ',
+}
+const clean = (s, n = 80) => String(s == null ? '' : s).replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
+const ymd = v => { const s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '' }
+
+export const bookingShareClosed = b => !b || !!b.deleted || isCancelled(b)
+
+/** ข้อมูลหน้า track.html — b = เอกสาร bookings · bookings = ใบจองทั้งร้าน (ใช้ตัดขั้นที่ร้านไม่เคยกรอก) */
+export function publicBooking(b = {}, { shop = {}, bookings = [] } = {}) {
+  const j = bookingJourney(b, bookings.length ? bookings : [b]) || { steps: [], next: '' }
+  const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ')
+  const delivered = b.status === 'ส่งมอบแล้ว'
+  const when = ymd(b.deliveryDate)
+  return {
+    name: greetFirst(b.custName) || '',
+    no: clean(b.bookingNo, 30),
+    car: clean(car, 80) || 'รถยนต์', color: clean(b.colorOut || b.color, 30),
+    now: NOW_TEXT[b.status] || 'ได้รับการจองแล้ว กำลังดำเนินการ',
+    steps: j.steps.map(s => ({ label: STEP_LABEL[s.label] || s.label, date: s.date || '', done: !!s.done })),
+    next: j.next ? (STEP_LABEL[j.next] || j.next) : '',
+    delivery: !delivered && when ? when : '', deliveredOn: delivered ? (ymd(b.actualDeliveryDate) || when) : '',
+    sales: clean(String(b.salesName || '').replace(/^คุณ\s*/, '').split(/\s+/)[0], 30),
+    shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
+  }
+}
+
+export function bookingShareMessage(b = {}, url = '') {
+  const first = greetFirst(b.custName)
+  const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ') || 'รถ'
+  return `${first ? `คุณ${first}` : 'สวัสดี'}ค่ะ/ครับ ติดตามความคืบหน้า ${car} ที่จองไว้ได้ตลอดที่ลิงก์นี้เลย (อัปเดตอัตโนมัติ)\n${url}`
+}
+
+// ลูกค้ากด "ขอให้โทรกลับ" ในหน้าติดตามรถ → ข้อความถึงเซลส์
+export function trackCallText(b = {}) {
+  const who = clean(b.custName, 60) || 'ลูกค้า'
+  const ph = String(b.phone || b.custPhone || '').trim()
+  return `📦 ${who} (ใบจอง ${clean(b.bookingNo, 30) || '-'} ${clean(b.model, 40)}) กด "ขอให้โทรกลับ" ในหน้าติดตามรถ — สถานะตอนนี้: ${clean(b.status, 40) || '-'}\n${ph ? `📞 โทรกลับเลย: ${ph}` : '💬 ทักกลับเลย'}`
+}

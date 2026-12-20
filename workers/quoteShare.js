@@ -68,3 +68,41 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}) } }
 }
+
+// (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
+// deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
+import { publicBooking, bookingShareClosed, trackCallText } from '../src/utils/bookingShare.js'
+export async function handleTrackView(url, deps = {}, ip = '') {
+  const t = url.searchParams.get('t') || ''
+  const nowMs = deps.now || Date.now()
+  if (!validShareToken(t)) return { status: 404, body: { ok: false, error: 'ลิงก์ไม่ถูกต้อง' } }
+  if (!rateOk('t:' + ip, nowMs)) return { status: 429, body: { ok: false, error: 'เปิดถี่เกินไป ลองใหม่อีกสักครู่' } }
+  const b = await deps.findBooking(t).catch(() => null)
+  const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
+  if (!b || b.shareToken !== t) return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูลการจองนี้ หรือลิงก์ถูกเปลี่ยนแล้ว — สอบถามพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
+  if (bookingShareClosed(b)) return { status: 410, body: { ok: false, error: 'การจองนี้ถูกยกเลิกแล้ว — สอบถามพนักงานขายได้เลย', ...(shop?.phone ? { tel: shop.phone } : {}) } }
+  const rows = deps.journeyRows ? await deps.journeyRows().catch(() => []) : []
+  const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
+  if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
+  return { status: 200, body }
+}
+export async function handleTrackReply(request, deps = {}, ip = '') {
+  const nowMs = deps.now || Date.now()
+  const raw = await request.text()
+  if (raw.length > 300) return { status: 413, body: { ok: false } }
+  let b0 = {}
+  try { b0 = JSON.parse(raw) || {} } catch { return { status: 400, body: { ok: false } } }
+  const t = String(b0.t || '')
+  if (!validShareToken(t)) return { status: 400, body: { ok: false, error: 'ส่งข้อมูลไม่ถูกต้อง' } }
+  if (!rateOk('tr:' + ip, nowMs, 10)) return { status: 429, body: { ok: false, error: 'กดถี่เกินไป ลองใหม่อีกสักครู่' } }
+  const b = await deps.findBooking(t).catch(() => null)
+  if (!b || b.shareToken !== t || bookingShareClosed(b)) return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูลการจองนี้' } }
+  const last = Date.parse(b.trackCallAt || '')
+  if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }
+  const ok = await deps.patchBooking(b.id, { trackCallAt: new Date(nowMs).toISOString() }).catch(() => false)
+  if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+  const text = trackCallText(b)
+  if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text) } catch { /* ignore */ } }
+  if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `📦 ${b.custName || 'ลูกค้า'} ขอให้โทรกลับเรื่องรถที่จอง`, text, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
+  return { status: 200, body: { ok: true } }
+}

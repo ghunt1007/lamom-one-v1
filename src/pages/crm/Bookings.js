@@ -1,4 +1,6 @@
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
+import { newShareToken } from '../../utils/quoteShare.js'
+import { bookingTrackUrl, bookingShareMessage } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
@@ -902,8 +904,12 @@ export default async function BookingsPage(container) {
 
   // เปลี่ยนสถานะแล้ว → เสนอข้อความแจ้งลูกค้าทาง LINE (แก้ได้ คัดลอกไปส่งเอง ไม่ส่งอัตโนมัติ)
   function offerCustomerNotice(b, status) {
-    const msg = customerStatusMessage(b, status)
-    if (!msg) return
+    // (v1.0.2551) แนบลิงก์ติดตามรถไปด้วย — ลูกค้าเปิดดูขั้นต่อไปเองได้ (บันทึกรหัสเมื่อกดคัดลอก/ส่ง)
+    const tok = status !== 'ส่งมอบแล้ว' ? (b.shareToken || newShareToken()) : ''
+    const base = customerStatusMessage(b, status)
+    if (!base) return
+    const msg = tok ? `${base}\n📦 ติดตามความคืบหน้ารถได้ตลอด: ${bookingTrackUrl(tok)}` : base
+    const keepTok = () => { if (tok && !b.shareToken) { b.shareToken = tok; updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }).catch(() => {}) } }
     const { el, close } = openModal({
       title: '💬 แจ้งลูกค้าทาง LINE ไหม?', size: 'sm',
       body: `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:6px">ลูกค้าจะได้ไม่ต้องโทรถามว่ารถถึงไหนแล้ว · แก้ข้อความได้ก่อนคัดลอก</div>
@@ -913,13 +919,14 @@ export default async function BookingsPage(container) {
     })
     el.querySelector('#bk-notice-skip').addEventListener('click', close)
     el.querySelector('#bk-notice-copy').addEventListener('click', async () => {
-      if (await copyText(el.querySelector('#bk-notice').value, '📋 คัดลอกแล้ว วางในแชท LINE ของลูกค้าได้เลย', 'คัดลอกไม่สำเร็จ — กดค้างที่ข้อความแล้วคัดลอกเอง')) close()
+      if (await copyText(el.querySelector('#bk-notice').value, '📋 คัดลอกแล้ว วางในแชท LINE ของลูกค้าได้เลย', 'คัดลอกไม่สำเร็จ — กดค้างที่ข้อความแล้วคัดลอกเอง')) { keepTok(); close() }
     })
     // (v1.0.1365) ใบจองผูก LINE แล้ว = ส่งเข้า LINE ให้เลย + จดว่าแจ้งสถานะนี้แล้ว (ระบบแจ้งอัตโนมัติจะไม่ส่งซ้ำ)
     el.querySelector('#bk-notice-line')?.addEventListener('click', async e => {
       const btn = e.currentTarget
       btn.disabled = true
       try { await pushLineToCustomer(b, el.querySelector('#bk-notice').value) } catch (err) { btn.disabled = false; showToast('❌ ส่ง LINE ไม่สำเร็จ: ' + (err?.message || err), 'error'); return }
+      keepTok()
       close()
       showToast(`💚 ส่งเข้า LINE ของ ${b.custName || 'ลูกค้า'} แล้ว`, 'success')
       updateDocData('bookings', b.id, { statusLineSent: status, statusLineSentAt: new Date().toISOString() }).catch(() => {})
@@ -1641,6 +1648,7 @@ export default async function BookingsPage(container) {
               '<button class="btn btn-secondary" id="bk-edit2">✏️ แก้ไข</button>' +
               '<button class="btn btn-secondary" id="bk-note2">📝 โน๊ต</button>' +
               (customerStatusMessage(b, b.status) ? '<button class="btn btn-secondary" id="bk-tell">💬 แจ้งลูกค้า</button>' : '') +
+              (b.status !== 'ถอนจอง' && b.status !== 'ยกเลิก' ? '<button class="btn btn-secondary" id="bk-track" title="ลิงก์ให้ลูกค้าเปิดดูว่ารถถึงขั้นไหนแล้ว (อัปเดตเอง) ลดสายโทรถาม">🔗 ลิงก์ติดตามรถ</button>' : '') +
               (b.lineUserId ? '' : '<button class="btn btn-secondary" id="bk-line-link" title="ลูกค้าสแกนครั้งเดียว แล้วรับแจ้งสถานะรถทาง LINE ได้">🔗 ผูก LINE</button>') +
               (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' && b.paymentVerifyStatus !== 'ยืนยันแล้ว' && b.paymentVerifyStatus !== 'รอการเงินยืนยัน'
                 ? '<button class="btn btn-secondary" id="bk-verify-pay" style="color:var(--warning)">💸 แจ้งการเงินตรวจยอด</button>' : '') +
@@ -1656,6 +1664,16 @@ export default async function BookingsPage(container) {
     collapseEmptyRows([...document.querySelectorAll('.modal-overlay')].pop())
     document.getElementById('bk-replan')?.addEventListener('click', () => openReplan(b))
     document.getElementById('bk-tell')?.addEventListener('click', () => offerCustomerNotice(b, b.status))
+    // (v1.0.2551) 🔗 ลิงก์ติดตามรถ — คัดลอกก่อน (มือถือยังนับเป็นการกด) แล้วค่อยบันทึกรหัสลงใบจอง
+    document.getElementById('bk-track')?.addEventListener('click', async () => {
+      const tok = b.shareToken || newShareToken()
+      const copied = await copyText(bookingShareMessage(b, bookingTrackUrl(tok)), '', '')
+      if (!b.shareToken) {
+        try { await updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }); b.shareToken = tok }
+        catch { showToast('สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
+      }
+      showToast(copied ? '🔗 คัดลอกข้อความพร้อมลิงก์ติดตามรถแล้ว วางใน LINE ส่งลูกค้าได้เลย' : '🔗 ลิงก์: ' + bookingTrackUrl(tok), copied ? 'success' : 'warning')
+    })
     document.getElementById('bk-line-link')?.addEventListener('click', () => openLineLinkQr({ targets: [{ col: 'bookings', id: b.id }, ...(b.customerId ? [{ col: 'customers', id: b.customerId }] : [])], name: b.custName || '', phone: b.phone || b.custPhone || '' }))
     document.getElementById('bk-finance-btn')?.addEventListener('click', () => {
       sessionStorage.setItem('lamom_finance_prefill', JSON.stringify({
