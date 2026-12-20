@@ -59,3 +59,17 @@ export function trackCallText(b = {}) {
   const ph = String(b.phone || b.custPhone || '').trim()
   return `📦 ${who} (ใบจอง ${clean(b.bookingNo, 30) || '-'} ${clean(b.model, 40)}) กด "ขอให้โทรกลับ" ในหน้าติดตามรถ — สถานะตอนนี้: ${clean(b.status, 40) || '-'}\n${ph ? `📞 โทรกลับเลย: ${ph}` : '💬 ทักกลับเลย'}`
 }
+
+// (v1.0.2553) LINE: "ลิงก์ติดตามรถ วิภา" / "ลิงก์ติดตาม BK-1028" / "ลิงก์สถานะรถ 0812345678" → { q }
+export function parseTrackLinkCmd(t = '') {
+  const m = String(t).trim().match(/^(?:ส่ง|ขอ)?\s*(?:ลิงก์|ลิงค์|ลิ้งก์|ลิ้งค์|ลิ้ง|link)\s*(?:ติดตาม(?:รถ)?|สถานะ(?:รถ)?|ตามรถ)\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/i)
+  return m ? { q: m[1].trim() } : null
+}
+// ใบจองที่ตรงกับเลขใบจอง / เบอร์ (9 หลักท้าย) / ชื่อ — ไม่รวมใบถอนจอง/ลบ · ใหม่ก่อน
+export function pickBookingsForTrack(rows = [], q = '') {
+  const k = x => String(x || '').replace(/[\s-]/g, '').toLowerCase()
+  const qk = k(q), qd = String(q).replace(/\D/g, '')
+  return (rows || []).filter(b => b && !bookingShareClosed(b))
+    .filter(b => (qk.length >= 3 && k(b.bookingNo) === qk) || (qd.length >= 9 && String(b.phone || b.custPhone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && !/^\d+$/.test(qk) && k(b.custName).includes(qk)))
+    .sort((a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || '')))
+}

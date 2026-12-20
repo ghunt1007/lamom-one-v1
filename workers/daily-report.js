@@ -55,6 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage } from '../src/utils/bookingShare.js'
 import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -876,6 +877,14 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = QUOTE_CREATE_HELP
         else try { reply = await lineCreateQuote(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ออกใบเสนอราคาไม่สำเร็จ ลองใหม่ หรือทำในหน้า ใบเสนอราคา' }
+      } else otherMessage = true
+    } else if (cmd.type === 'tracklink') {
+      // (v1.0.2553) ลิงก์ติดตามรถ — เซลส์: ใบจองของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineTrackLink(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอปกด 🔗 ลิงก์ติดตามรถ' }
       } else otherMessage = true
     } else if (cmd.type === 'quotelink' || cmd.type === 'quoteviews') {
       // (v1.0.2546) เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
@@ -2279,6 +2288,7 @@ export function parseLineCommand(text) {
   { const r = parseQuoteResult(t); if (r) return { type: 'quoteresult', ...r } }
   // (v1.0.2546) ลิงก์ใบเสนอออนไลน์ / ใครเปิดใบเสนอ
   { const r = parseQuoteLinkCmd(t); if (r) return { type: 'quotelink', ...r } }
+  { const r = parseTrackLinkCmd(t); if (r) return { type: 'tracklink', ...r } }
   if (isQuoteViewsQuestion(t)) return { type: 'quoteviews' }
   // (v1.0.1898) ออกใบเสนอราคาจาก LINE
   { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
@@ -4406,6 +4416,7 @@ export const LINE_HELP_TEXT = [
   '• เลื่อนนัด สมชาย เสาร์นี้ บ่าย 2 / เลื่อนสมชายไปพรุ่งนี้ / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูม (ไม่มีก็เลื่อนนัดโทรให้)',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
   '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า (มีลิงก์ให้ลูกค้าเปิดดู/กดจองได้)',
+  '• ลิงก์ติดตามรถ สมชาย (หรือเลขใบจอง/เบอร์) — 📦 ลิงก์ให้ลูกค้าที่จองแล้วเปิดดูว่ารถถึงขั้นไหน',
   '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
@@ -5370,6 +5381,26 @@ export async function closeOpenQuotesForLost(env, accessToken, customer, reason)
   return done
 }
 
+// (v1.0.2553) "ลิงก์ติดตามรถ <ชื่อ/เบอร์/เลขใบจอง>" → ลิงก์ติดตามรถ + ข้อความพร้อมส่ง (ยังไม่มีรหัส = สร้างให้)
+export async function lineTrackLink(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'shareToken', 'shareViews', 'shareLastViewAt', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = pickBookingsForTrack(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบใบจองของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์ เช่น ลิงก์ติดตามรถ BK-1028`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0]
+  let tok = b.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const seen = Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
+  return `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''} · ${String(b.status || '').trim()}\n${seen}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเห็นขั้นปัจจุบันเองตลอด ไม่ต้องโทรถาม${MSG_SPLIT}${bookingShareMessage(b, bookingTrackUrl(tok))}`
+}
 // (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
 const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']
 export async function lineQuoteLink(env, accessToken, cmd, myName) {

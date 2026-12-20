@@ -55,3 +55,24 @@ describe('auto status LINE carries the track link (v1.0.2552)', () => {
     expect(pushes[2]).not.toContain('track.html')
   })
 })
+
+import { parseLineCommand, lineTrackLink } from './daily-report.js'
+import { afterEach } from 'vitest'
+describe('LINE ลิงก์ติดตามรถ (v1.0.2553)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const fsDoc = (id, o) => ({ document: { name: `p/bookings/${id}`, fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }])) } })
+  it('parses', () => {
+    expect(parseLineCommand('ลิงก์ติดตามรถ วิภา')).toMatchObject({ type: 'tracklink', q: 'วิภา' })
+    expect(parseLineCommand('ส่งลิงค์ติดตาม BK-1028')).toMatchObject({ type: 'tracklink', q: 'BK-1028' })
+    expect(parseLineCommand('ลิงก์สถานะรถ 0812345678')).toMatchObject({ type: 'tracklink', q: '0812345678' })
+  })
+  it('creates a token and replies with message box; scoped to seller', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => { calls.push({ url: String(url), init }); return String(url).endsWith(':runQuery') ? new Response(JSON.stringify([fsDoc('b1', { bookingNo: 'BK-1028', custName: 'วิภา สุขใจ', phone: '0812345678', brand: 'DEEPAL', model: 'S07', status: 'รอรถ', salesName: 'สมศรี', bookingDate: '2026-12-01' }), fsDoc('b2', { bookingNo: 'BK-1029', custName: 'วิภา เก่า', status: 'ถอนจอง', salesName: 'สมศรี' })])) : new Response('{}') }))
+    const r = await lineTrackLink({ FIREBASE_PROJECT_ID: 'p' }, 't', { q: 'BK1028' }, 'สมศรี')
+    expect(r).toContain('📦 ลิงก์ติดตามรถ วิภา สุขใจ · BK-1028 · รอรถ'); expect(r).toMatch(/track\.html\?t=[A-Za-z0-9]{22}/)
+    expect(calls.some(c => c.init.method === 'PATCH' && c.url.includes('/bookings/b1?'))).toBe(true)
+    expect(await lineTrackLink({ FIREBASE_PROJECT_ID: 'p' }, 't', { q: 'วิภา' }, '')).toContain('วิภา สุขใจ')
+    expect(await lineTrackLink({ FIREBASE_PROJECT_ID: 'p' }, 't', { q: 'วิภา' }, 'มานะ')).toContain('🔍 ไม่พบใบจอง')
+  })
+})
