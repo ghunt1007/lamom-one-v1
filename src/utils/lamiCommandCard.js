@@ -877,7 +877,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.closeRateAnswer((customers || []).filter(c => mine(c.assignedTo, c)), bks.filter(b => mine(b.salesName, b)), { today, prev: spec.prev, bySeller: spec.bySeller, fast: spec.fast, bySource: spec.bySource, sourceLabel: spec.bySource ? { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries((await import('./quickLead.js')).QUICK_SOURCES) } : {} })
   } else if (spec.kind === 'noquote') {
     const [customers, quotes] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('quotations', f, 'createdDate', 'desc', 3000).catch(() => [])])
-    res = oq.noQuoteAnswer((customers || []).filter(c => mine(c.assignedTo, c)), quotes)
+    res = oq.noQuoteAnswer((customers || []).filter(c => mine(c.assignedTo, c)), quotes, { hot: !!spec.hot })
   } else if (spec.kind === 'bookmodel') {
     res = oq.bookingsByModelAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, model: spec.model, period: spec.period })
   } else if (spec.kind === 'notd') {

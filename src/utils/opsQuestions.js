@@ -467,7 +467,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1493) "เซลส์คนไหนปิดเร็วสุด" / "ใครปิดการขายเก่งสุด" → อัตราปิด/ระยะเวลาปิด รายเซลส์
   if (has(s, /เซลส์|ใคร|คนไหน/) && has(s, /ปิด\s*(?:การขาย|ดีล|ลูกค้า)?\s*(?:ได้)?\s*(?:เร็ว|ไว|เก่ง|ดี)\s*(?:สุด|ที่สุด)/) && !has(s, /ลูกค้า\s*(?:คน)?ไหน|รุ่น|ช่องทาง/)) return { kind: 'closerate', bySeller: true, ...(has(s, /เร็ว|ไว/) ? { fast: true } : {}), prev: /เดือนก่อน|เดือนที่แล้ว/.test(s) }
   // (v1.0.1095) "ลูกค้าคนไหนยังไม่ได้ทำใบเสนอราคา"
-  if (has(s, /ใบเสนอ|quotation/i) && has(s, /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง|รับ)|ยังไม่ได้\s*ใบเสนอ|ต้อง\s*(?:ส่ง|ออก|ทำ)\s*ใบเสนอ|ไม่มีใบเสนอ|ไม่เคย(?:ได้)?(?:ทำ|ออก)?\s*ใบเสนอ/) && has(s, /ลูกค้า|ใคร|คนไหน|รายชื่อ/)) return { kind: 'noquote' }
+  if (has(s, /ใบเสนอ|quotation/i) && has(s, /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง|รับ)|ยังไม่ได้\s*ใบเสนอ|ต้อง\s*(?:ส่ง|ออก|ทำ)\s*ใบเสนอ|ไม่มีใบเสนอ|ไม่เคย(?:ได้)?(?:ทำ|ออก)?\s*ใบเสนอ/) && has(s, /ลูกค้า|ใคร|คนไหน|รายชื่อ/)) return { kind: 'noquote', ...(/hot|ฮอต|ร้อน/i.test(s) ? { hot: true } : {}) }
   // (v1.0.1095) "ใครจองรุ่น S05 บ้าง" / "เดือนนี้จอง AION V กี่ใบ"
   if (has(s, /จอง/) && has(s, /ใคร|กี่|บ้าง|รายชื่อ|คนไหน/) && !has(s, /ถอน|ยกเลิก|ยังไม่/)) {
     const m = s.replace(/\b(?:hot|warm|cold|line|walk\s*-?\s*in|vin|facebook|fb|tiktok|ig|instagram|lead|lami|ai|vip|ok)\b/gi, ' ').match(/[A-Za-z][A-Za-z0-9\-]*(?:\s+[A-Za-z0-9][A-Za-z0-9\-]*)*/)
@@ -1014,14 +1014,19 @@ export function noTestDriveAnswer(customers, drives, { model = '', temp = '' } =
 }
 
 // (v1.0.1095) ลูกค้าที่กำลังคุยแต่ยังไม่มีใบเสนอราคา (เทียบ customerId · เบอร์ · ชื่อ)
-export function noQuoteAnswer(customers, quotes) {
+// (v1.0.2485) hot: true → เฉพาะลูกค้า HOT ("ลูกค้า hot คนไหนยังไม่มีใบเสนอราคา")
+export function noQuoteAnswer(customers, quotes, { hot = false } = {}) {
   const ids = new Set(), ph = new Set(), nmz = new Set()
   alive(quotes).forEach(q => { if (q.customerId) ids.add(q.customerId); const p = phoneK(q.phone); if (p.length >= 9) ph.add(p); const n = nameK(q.customerName); if (n) nmz.add(n) })
   const full = c => nameK([c.firstName, c.lastName].filter(Boolean).join(''))
   const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp', undefined, ''].includes(c.stage)
     && !ids.has(c.id) && !(phoneK(c.phone).length >= 9 && ph.has(phoneK(c.phone))) && !(full(c) && nmz.has(full(c))))
+    .filter(c => !hot || c.temperature === 'hot')
   if (!alive(customers).length) return { n: 0, text: '👥 ยังไม่มีรายชื่อลูกค้าที่คุณดูแลในระบบ' }
-  if (!list.length) return { n: 0, text: '📄 ลูกค้าที่กำลังคุยทุกคนมีใบเสนอราคาแล้ว 👍' }
+  if (!list.length) return { n: 0, text: hot ? '🔥 ลูกค้า HOT ที่กำลังคุยทุกคนมีใบเสนอราคาแล้ว 👍' : '📄 ลูกค้าที่กำลังคุยทุกคนมีใบเสนอราคาแล้ว 👍' }
+  if (hot) return { n: list.length, text: [`🔥 ลูกค้า HOT ที่ยังไม่มีใบเสนอราคา ${list.length} คน (ยังไม่จอง)`,
+    ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.interestedModel ? ' · 🚗 ' + c.interestedModel : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`),
+    ...more(list.length), `💡 พิมพ์ ออกใบเสนอ ${String(nm(list[0])).split(' ')[0]} ${list[0].interestedModel || '<รุ่น>'} — ส่งตัวเลขให้ก่อนลูกค้าไปเทียบที่อื่น`].join('\n') }
   const rank = c => c.temperature === 'hot' ? 0 : c.temperature === 'warm' ? 1 : 2
   list.sort((a, b) => rank(a) - rank(b))
   return { n: list.length, text: [`📄 ลูกค้าที่ยังไม่มีใบเสนอราคา ${list.length} คน (ยังไม่จอง · HOT ขึ้นก่อน)`,
