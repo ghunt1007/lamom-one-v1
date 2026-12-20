@@ -27,3 +27,19 @@ describe('customer brief tip (v1.0.2582)', () => {
     expect(s).toContain('ลูกค้าเลือกรับรถ 24/12/2569 14:00'); expect(s).toContain('ตกลงวันรับรถ วิภา')
   })
 })
+
+describe('track questions in morning list (v1.0.2608)', () => {
+  it('lists recent questions for the seller', () => {
+    const now = new Date().toISOString()
+    const bookings = [
+      { id: 'b1', custName: 'วิภา สุขใจ', salesName: 'สมศรี', status: 'รอรถ', phone: '0812345678', trackAsk: { text: 'รถจะมาเมื่อไหร่', at: now } },
+      { id: 'b2', custName: 'มานะ', salesName: 'สมศรี', status: 'รอรถ', trackAsk: { text: 'เก่า', at: '2026-01-01T00:00:00Z' } },
+    ]
+    const secs = buildMorningSections({ bookings, customers: [], followups: [], testDrives: [], programs: [], events: [], appointments: [], quotes: [], rivalDocs: [] }, { today: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) })
+    const t = secs.map(s => s.text).join('\n')
+    expect(t).toContain('❓ ลูกค้าที่จองแล้วถามมา (หน้าติดตามรถ): 1 ราย')
+    expect(t).toContain('วิภา สุขใจ · "รถจะมาเมื่อไหร่" · 📞 0812345678')
+    expect(t).not.toContain('"เก่า"')
+    expect(JSON.stringify(secs.map(s => s.focus))).toContain('ตอบคำถาม วิภา สุขใจ')
+  })
+})
