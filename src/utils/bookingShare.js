@@ -70,6 +70,7 @@ export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = 
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
     ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),
     ...(delivered && plateStatus(b) ? { plate: plateStatus(b) } : {}),
+    ...(canRate(b) ? { rate: true } : {}), ...(delivered && Number(b.rated?.score) >= 1 ? { rated: Math.min(5, Math.round(Number(b.rated.score))) } : {}),
     ...(canPickDelivery(b) ? { pick: true, ...(b.deliveryWish?.date ? { wish: `${b.deliveryWish.date} ${b.deliveryWish.time || ''}`.trim() } : {}) } : {}),
   }
 }
@@ -115,4 +116,26 @@ export function pickBookingsForTrack(rows = [], q = '') {
 export function parseWishOkCmd(t = '') {
   const m = String(t).trim().match(/^(?:ตกลง|ยืนยัน|คอนเฟิร์ม)\s*วัน\s*รับ\s*รถ\s*(?:ของ|ให้)?\s*(?:คุณ\s*)?(.{2,40})$/)
   return m ? { q: m[1].trim() } : null
+}
+
+// (v1.0.2588) หลังรับรถ: ลูกค้าให้คะแนนการบริการในหน้าติดตามรถ (1–5 ดาว + ความเห็นสั้นๆ) → เก็บลง csat + แจ้งเซลส์
+// ให้คะแนนได้ครั้งเดียว ภายใน 90 วันหลังรับรถ
+export function canRate(b = {}) {
+  if (b.status !== 'ส่งมอบแล้ว' || Number(b.rated?.score) >= 1) return false
+  const on = ymd(b.actualDeliveryDate) || ymd(b.deliveryDate)
+  if (!on) return true
+  const days = (Date.now() - Date.parse(on + 'T00:00:00+07:00')) / 864e5
+  return !(days > 90)
+}
+export function cleanRating(score, comment) {
+  const n = Number(score)
+  if (!Number.isInteger(n) || n < 1 || n > 5) return null
+  return { score: n, comment: clean(comment, 200) }
+}
+export function ratingText(b = {}, r = {}) {
+  const who = clean(b.custName, 60) || 'ลูกค้า'
+  const stars = '⭐'.repeat(r.score) + '☆'.repeat(5 - r.score)
+  const ph = String(b.phone || b.custPhone || '').trim()
+  const low = r.score <= 3
+  return `${low ? '⚠️' : '🌟'} ${who} (${clean(b.model, 40) || 'รถ'} ใบจอง ${clean(b.bookingNo, 30) || '-'}) ให้คะแนนการบริการ ${stars} ${r.score}/5${r.comment ? `\n💬 "${r.comment}"` : ''}\n${low ? `💡 โทรถามว่าไม่พอใจเรื่องไหน แก้ให้ภายใน 24 ชม.${ph ? ` — 📞 ${ph}` : ''}` : '💡 ขอบคุณลูกค้า แล้วชวนรีวิว/แนะนำเพื่อน (ลิงก์แนะนำเพื่อนอยู่ในหน้าติดตามรถของลูกค้าแล้ว)'}`
 }

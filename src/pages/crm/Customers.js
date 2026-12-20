@@ -1202,6 +1202,7 @@ export default async function CustomersPage(container) {
         ${detail('ไฟแนนซ์', escHtml(booking.finStatus || '-'))}
         ${detail('นัดส่งมอบ', formatDate(booking.deliveryDate))}
         ${booking.deliveryWish?.date && !booking.deliveryDate ? detail('ลูกค้าเลือกรับรถ', `<b>${escHtml(formatDate(booking.deliveryWish.date))}${booking.deliveryWish.time ? ' ' + escHtml(booking.deliveryWish.time) : ''}</b> · รอโทรยืนยัน`) : ''}
+        ${Number(booking.rated?.score) >= 1 ? detail('คะแนนหลังรับรถ', `<span style="color:var(--warning)">${'★'.repeat(Math.min(5, Number(booking.rated.score)))}${'☆'.repeat(5 - Math.min(5, Number(booking.rated.score)))}</span> ${Number(booking.rated.score)}/5${booking.rated.comment ? ' · "' + escHtml(String(booking.rated.comment).slice(0, 200)) + '"' : ''}`) : ''}
         ${Number(booking.shareViews) > 0 ? `<div class="wk-track-viewed" style="font-size:0.75rem;color:var(--primary);margin-top:4px">📦 ลูกค้าเปิดลิงก์ติดตามรถ ${Number(booking.shareViews)} ครั้ง${booking.trackCallAt ? ' · ขอให้โทรกลับ ' + escHtml(formatDate(booking.trackCallAt)) : ''}</div>` : ''}
         ${prepHtml}
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">

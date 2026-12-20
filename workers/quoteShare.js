@@ -90,7 +90,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
 // deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
-import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText } from '../src/utils/bookingShare.js'
+import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText, canRate, cleanRating, ratingText } from '../src/utils/bookingShare.js'
 export async function handleTrackView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -113,7 +113,7 @@ export async function handleTrackView(url, deps = {}, ip = '') {
 export async function handleTrackReply(request, deps = {}, ip = '') {
   const nowMs = deps.now || Date.now()
   const raw = await request.text()
-  if (raw.length > 300) return { status: 413, body: { ok: false } }
+  if (raw.length > 700) return { status: 413, body: { ok: false } }
   let b0 = {}
   try { b0 = JSON.parse(raw) || {} } catch { return { status: 400, body: { ok: false } } }
   const t = String(b0.t || '')
@@ -135,6 +135,22 @@ export async function handleTrackReply(request, deps = {}, ip = '') {
     if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text, first ? [{ label: '✅ ตกลงวันนี้', text: `ตกลงวันรับรถ ${first}` }] : []) } catch { /* ignore */ } }
     if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `📅 ${b.custName || 'ลูกค้า'} เลือกวันรับรถ ${td.label}`, text, '/crm/bookings?id=' + encodeURIComponent(b.id)) } catch { /* ignore */ } }
     return { status: 200, body: { ok: true, when: td.label } }
+  }
+  // (v1.0.2588) ให้คะแนนหลังรับรถ → csat (หน้า CSAT/LAMI "ความพึงพอใจ") + booking.rated + แจ้งเซลส์ (≤2 ดาว แจ้งเจ้าของด้วย)
+  if (b0.act === 'rate') {
+    if (!canRate(b)) return { status: Number(b.rated?.score) >= 1 ? 200 : 400, body: Number(b.rated?.score) >= 1 ? { ok: true, already: true } : { ok: false, error: 'ให้คะแนนได้หลังรับรถแล้วเท่านั้น' } }
+    const r = cleanRating(b0.score, b0.comment)
+    if (!r) return { status: 400, body: { ok: false, error: 'เลือกคะแนน 1–5 ดาวก่อนนะคะ/ครับ' } }
+    const iso = new Date(nowMs).toISOString()
+    const ok = await deps.patchBooking(b.id, { rated: { score: r.score, at: iso, ...(r.comment ? { comment: r.comment } : {}) } }).catch(() => false)
+    if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    if (deps.addCsat) { try { await deps.addCsat({ customer: String(b.custName || 'ลูกค้า').slice(0, 80), phone: String(b.phone || b.custPhone || ''), model: String(b.model || '').slice(0, 60), date: deps.today || iso.slice(0, 10), csat: r.score, comment: r.comment, surveyed: true, source: 'track', bookingId: b.id, salesName: String(b.salesName || ''), customerId: String(b.customerId || ''), companyId: String(b.companyId || '') }, iso) } catch { /* ignore */ } }
+    const text = ratingText(b, r)
+    const rFirst = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
+    if (deps.notifySeller) { try { await deps.notifySeller(b.salesName, text, r.score <= 3 && rFirst ? [{ label: '✅ โทรแล้ว', text: `โทรแล้ว ${rFirst}` }] : []) } catch { /* ignore */ } }
+    if (r.score <= 2 && deps.notifyOwner) { try { await deps.notifyOwner(text, b.salesName) } catch { /* ignore */ } }
+    if (deps.notifyApp) { try { await deps.notifyApp(b.salesName, `${r.score <= 3 ? '⚠️' : '🌟'} ${b.custName || 'ลูกค้า'} ให้คะแนน ${r.score}/5`, text, '/crm/csat') } catch { /* ignore */ } }
+    return { status: 200, body: { ok: true, score: r.score } }
   }
   const last = Date.parse(b.trackCallAt || '')
   if (Number.isFinite(last) && nowMs - last < 3600e3) return { status: 200, body: { ok: true } }

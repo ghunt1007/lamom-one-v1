@@ -407,6 +407,23 @@ function quoteShareDeps(env) {
       const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
       return !!res?.ok
     },
+    // (v1.0.2588) คะแนนจากหน้าติดตามรถ → csat
+    addCsat: async (f, iso) => {
+      const res = await fetch(`${base}/csat`, { method: 'POST', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])), createdAt: { timestampValue: iso } } }) }).catch(() => null)
+      return !!res?.ok
+    },
+    // (v1.0.2588) แจ้งเจ้าของ (คะแนนต่ำ) — ถ้าเซลส์ไม่มี LINE ข้อความเซลส์ก็ไปถึงเจ้าของอยู่แล้ว ไม่ส่งซ้ำ
+    notifyOwner: async (text, sales) => {
+      if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
+      const token = await tok()
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, token)
+      if (!owner) return false
+      const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const seller = salesLineId(targets || [], sales)
+      if (!seller || seller === owner) return false
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: owner, messages: lineMessages(text) }) }).catch(() => null)
+      return !!res?.ok
+    },
     notifySeller: async (sales, text, quick = []) => {
       if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
       const token = await tok()

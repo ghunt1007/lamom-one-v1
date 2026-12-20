@@ -1642,6 +1642,8 @@ export default async function BookingsPage(container) {
             '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่ได้แจ้งการเงินตรวจสอบยอดโอน — กดปุ่ม "💸 แจ้งการเงินตรวจยอด" ด้านล่าง</div>'
           )
         })() : '') +
+        // (v1.0.2588) คะแนนที่ลูกค้าให้หลังรับรถ (หน้าติดตามรถ)
+        (Number(b.rated?.score) >= 1 ? '<div class="bk-rated" style="font-size:0.82rem;margin-top:8px;overflow-wrap:anywhere">⭐ ลูกค้าให้คะแนนหลังรับรถ <b>' + Math.min(5, Number(b.rated.score)) + '/5</b>' + (b.rated.comment ? ' · "' + escHtml(String(b.rated.comment).slice(0, 200)) + '"' : '') + '</div>' : '') +
         // (v1.0.2569) ลูกค้าเลือกวันรับรถจากลิงก์ติดตามรถ (ยังไม่ได้ใส่วันส่งมอบ)
         (b.deliveryWish?.date && !b.deliveryDate ? '<div class="bk-wish" style="background:var(--primary-dim);padding:10px;border-radius:8px;font-size:0.82rem;margin-top:8px;overflow-wrap:anywhere">📅 ลูกค้าเลือกรับรถ <b>' + escHtml(formatDate(b.deliveryWish.date)) + (b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) + ' น.' : '') + '</b> (จากลิงก์ติดตามรถ) — โทรยืนยันแล้วกด ✓<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-wish-ok" type="button">✓ ตกลงวันนี้ ใส่เป็นวันส่งมอบ</button></div></div>' : '') +
         (b.notes ? '<div style="background:var(--surface-2);padding:10px;border-radius:8px;font-size:0.82rem;margin-top:8px">📝 ' + escHtml(b.notes) + '</div>' : '') +

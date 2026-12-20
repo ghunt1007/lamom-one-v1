@@ -67,6 +67,13 @@
   .refer[hidden] { display:none; }
   .refer p { margin:4px 0 10px; font-size:0.9rem; }
   .refer button { display:block; width:100%; min-height:48px; font:inherit; font-weight:700; border-radius:12px; padding:12px; cursor:pointer; color:var(--pri); background:var(--card); border:2px solid var(--pri); }
+  .rate { margin-top:14px; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); }
+  .rate[hidden] { display:none; }
+  .rate .stars { display:flex; gap:6px; margin:8px 0; }
+  .rate .stars button { flex:1 1 0; min-width:0; min-height:48px; font-size:1.5rem; line-height:1; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; padding:0; }
+  .rate .stars button.on { border-color:#d97706; color:#d97706; background:var(--soft); }
+  .rate textarea { width:100%; min-height:64px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
+  .rate .acts { margin-top:8px; }
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
 </style>
 </head>
@@ -90,6 +97,13 @@
       <div class="acts"><button type="button" id="pSend">📅 ส่งวันที่สะดวกรับรถ</button></div>
     </div>
     <div id="plate" class="plate" hidden></div>
+    <div id="rate" class="rate" hidden>
+      <b id="rTitle">⭐ ให้คะแนนการบริการของเรา</b>
+      <div class="stars" id="rStars" role="group" aria-label="คะแนน 1 ถึง 5 ดาว"></div>
+      <label for="rNote" class="d">อยากบอกอะไรเราไหม (ไม่ใส่ก็ได้)</label>
+      <textarea id="rNote" maxlength="200"></textarea>
+      <div class="acts"><button type="button" id="rSend">ส่งคะแนน</button></div>
+    </div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
     <div id="msg" class="msg" role="status"></div>
     <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
@@ -190,6 +204,29 @@
         var pl = $('plate'); pl.hidden = false; pl.className = 'plate' + (b.plate.ready ? ' ready' : '')
         var pb = document.createElement('b'); pb.textContent = (b.plate.done ? '✅ ' : '🪪 ') + b.plate.text; pl.appendChild(pb)
         if (b.plate.by && !b.plate.ready && !b.plate.done) { var ps = document.createElement('small'); ps.textContent = 'โดยปกติได้ป้ายภายใน ' + d(b.plate.by) + ' — ได้แล้วพนักงานขายจะแจ้งค่ะ/ครับ'; pl.appendChild(ps) }
+      }
+      // (v1.0.2588) รับรถแล้ว → ให้คะแนนการบริการ 1–5 ดาว (ครั้งเดียว)
+      if (b.rated) { $('rate').hidden = false; $('rTitle').textContent = '⭐ คุณให้คะแนนเรา ' + b.rated + '/5 แล้ว — ขอบคุณมากค่ะ/ครับ'; $('rStars').remove(); $('rNote').remove(); document.querySelector('#rate label').remove(); $('rSend').parentNode.remove() }
+      else if (b.rate) {
+        $('rate').hidden = false
+        var score = 0, rs = $('rStars')
+        for (var n = 1; n <= 5; n++) (function (n) {
+          var sb = document.createElement('button'); sb.type = 'button'; sb.textContent = '★'; sb.setAttribute('aria-label', n + ' ดาว'); sb.setAttribute('aria-pressed', 'false')
+          sb.addEventListener('click', function () { score = n; Array.prototype.forEach.call(rs.children, function (c, i) { c.className = i < n ? 'on' : ''; c.setAttribute('aria-pressed', i < n ? 'true' : 'false') }) })
+          rs.appendChild(sb)
+        })(n)
+        $('rSend').addEventListener('click', function () {
+          if (!score) { say('แตะเลือกดาวก่อนนะคะ/ครับ (1–5)', false); return }
+          if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+          var bt = this; bt.disabled = true
+          fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'rate', score: score, comment: $('rNote').value.slice(0, 200) }) })
+            .then(function (x) { return x.json().catch(function () { return {} }) })
+            .then(function (x) {
+              if (x && x.ok) { $('rTitle').textContent = '⭐ ขอบคุณสำหรับคะแนน ' + score + '/5 ค่ะ/ครับ'; rs.remove(); $('rNote').remove(); var lb = document.querySelector('#rate label'); if (lb) lb.remove(); bt.parentNode.remove(); say(score >= 4 ? '🙏 ขอบคุณมาก — ถ้ามีเพื่อนสนใจรถ แนะนำเราได้เลย' : '🙏 ขอบคุณที่บอกเรา พนักงานจะติดต่อกลับเพื่อแก้ไขให้ค่ะ/ครับ', true) }
+              else { say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false); bt.disabled = false }
+            })
+            .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false); bt.disabled = false })
+        })
       }
       // (v1.0.2563) รับรถแล้ว → ปุ่มส่งลิงก์แนะนำเพื่อน (แชร์ของเครื่อง ไม่งั้นคัดลอก)
       if (/^https:\/\/[a-z0-9.-]+\/lead\.html\?ref=R[A-Z0-9]{5}$/.test(r.refer || '')) {
