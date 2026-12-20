@@ -94,7 +94,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
@@ -3298,7 +3298,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // นัดทดลองขับวันนี้ที่ยังไม่จบ
   alive(data.testDrives)
     .filter(t => (t.date || '').slice(0, 10) === today && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled'))
-    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time }))
+    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time, noQ: !hasRecentQuote(t, alive(data.quotes), today) }))
   // (v1.0.1862) ทดลองขับ 1–7 วันที่แล้วที่ยังไม่บันทึกผล — ไม่บันทึก = ระบบนัดโทรตามให้ไม่ได้ และไม่รู้ว่าขับแล้วจองไหม
   alive(data.testDrives)
     .filter(t => { const d = (t.date || '').slice(0, 10); const ago = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayNum(today) - dayNum(d) : -1; return ago >= 1 && ago <= 7 && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && !t.result })
@@ -3381,7 +3381,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.td.length) {
         p.td.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}`)))
+        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}`)))
+        if (p.td.some(t => t.noQ)) out.push(`    📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา — พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`)
       }
       if (p.tdres.length) {
         out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย · ตอบใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))
