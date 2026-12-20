@@ -4882,6 +4882,13 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
     lines.push(ok ? `📅 นัดครั้งถัดไป ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''}` : '⚠️ ลงนัดถัดไปไม่สำเร็จ — พิมพ์: นัด' + first + ' ' + cmd.when)
   } else if (cmd.when) lines.push(`⚠️ อ่านวันนัด "${cmd.when}" ไม่ออก — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
   else if (!fus.some(f => String(f.dueDate).slice(0, 10) > today)) lines.push(`💡 ยังไม่มีนัดครั้งถัดไป — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
+  // (v1.0.2502) คุยแล้วสนใจ/ถามราคา แต่ยังไม่มีใบเสนอราคา (30 วัน) → บอกคำสั่งออกใบ
+  if (/สนใจ|ราคา|ใบเสนอ/.test(note) && !/ไม่สนใจ|ไม่เอา/.test(note) && !c.isLost && !['booking', 'delivered'].includes(c.stage)) {
+    try {
+      const qs = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'customerName', 'createdDate', 'status', 'deleted']).catch(() => [])
+      if (!hasRecentQuote({ customerId: c.id, phone: c.phone, customerName: name }, qs || [], today)) lines.push(`📄 ยังไม่มีใบเสนอราคา — พิมพ์: ออกใบเสนอ ${first}${c.interestedModel ? ' ' + c.interestedModel : ''}`)
+    } catch { /* ไม่มีคำแนะนำ */ }
+  }
   return lines.join('\n')
 }
 
