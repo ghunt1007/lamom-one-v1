@@ -69,6 +69,8 @@
   .err { text-align:center; padding:18px 0 6px; }
   .err .big { font-size:2.6rem; line-height:1; }
   @media print { body { background:#fff; padding:0; } main { border:0; } .acts, a.call, .fine { display:none !important; } }
+  .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
+  .cal[hidden] { display:none; }
   a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
   a.line[hidden] { display:none; }
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
@@ -106,6 +108,7 @@
       <button type="button" class="link" id="vAny">ยังไม่แน่ใจวัน ให้พนักงานโทรนัด</button>
     </div>
     <div id="msg" class="msg" role="status"></div>
+    <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดลงปฏิทิน</a>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
     <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
@@ -137,13 +140,21 @@
   var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด', renew: '🔄 ขอราคาและโปรล่าสุด' }
   var DONE = { renew: 'ส่งให้พนักงานขายแล้ว จะส่งราคาและโปรล่าสุดให้ค่ะ/ครับ', book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
   function say(text, ok, scroll) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); if (scroll) try { $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) {} }
+  // (v1.0.2575) นัดดูรถ/ทดลองขับที่เลือกแล้ว → ปุ่มเพิ่มลงปฏิทิน Google (ymd = YYYY-MM-DD, hm = HH:MM)
+  var carName = '', shopName = '', shopTel = ''
+  function calLink(ymd, hm) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') || !/^\d{2}:\d{2}$/.test(hm || '')) return
+    var dd = ymd.replace(/-/g, ''), end = ('0' + Math.min(23, Number(hm.slice(0, 2)) + 1)).slice(-2) + hm.slice(3)
+    var a = $('cal'); a.hidden = false
+    a.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia%2FBangkok&text=' + encodeURIComponent('ดูรถ/ทดลองขับ ' + carName + (shopName ? ' · ' + shopName : '')) + '&dates=' + dd + 'T' + hm.replace(':', '') + '00/' + dd + 'T' + end.replace(':', '') + '00&details=' + encodeURIComponent((shopTel ? 'โทร ' + shopTel + '\n' : '') + location.href)
+  }
   function reply(act, btns, extra) {
     if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือนใน LINE)', true); return }
     btns.forEach(function (b) { b.disabled = true })
     var body = { t: t, act: act }; if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k] })
     fetch(API + '/quote/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {} }) })
-      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true, true); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false, true) })
+      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true, true); if (act === 'visit' && extra && extra.date) calLink(extra.date, extra.time); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false, true) })
       .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
       .then(function () { btns.forEach(function (b) { b.disabled = false }) })
   }
@@ -154,6 +165,7 @@
     .then(function (r) {
       if (!r || !r.ok || !r.q) { fail((r && r.error) || 'เปิดใบเสนอราคาไม่ได้ ลองใหม่อีกครั้ง', r && r.tel); return }
       var q = r.q
+      carName = q.car || ''; shopName = q.shop || ''; shopTel = q.tel || ''
       $('err').hidden = true; $('wrap').hidden = false
       if (q.shop) { $('shop').textContent = q.shop; $('shop').hidden = false }
       document.title = 'ใบเสนอราคา ' + q.car
@@ -232,6 +244,7 @@
         vd.addEventListener('change', chk); chk()
         $('vSend').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')]), { date: vd.value, time: $('vTime').value }) })
         $('vAny').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')])) })
+        if (r.replyWhen) calLink(r.replyWhen.slice(0, 10), r.replyWhen.slice(11, 16))
         if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
       }
       if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
