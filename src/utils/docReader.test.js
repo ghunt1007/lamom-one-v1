@@ -481,3 +481,23 @@ describe('rivalSummary (v1.0.2526)', () => {
     expect(rivalSummary([], [], { today: '2026-12-20' })).toBe(null)
   })
 })
+
+describe('quotesHitByRate (v1.0.2529)', () => {
+  it('open quotes where the new finance rate is lower for the same term', async () => {
+    const { quotesHitByRate, quotesHitRateLine } = await import('./docReader.js')
+    const { normalizeProgram } = await import('./salesPrograms.js')
+    const progs = [normalizeProgram({ id: 'p1', type: 'finance', title: 'เรท ธ.ค.', brand: 'DEEPAL', models: ['S07'], financeCo: 'KBank', dateFrom: '2026-12-01', dateTo: '2026-12-31', rates: [{ down: 20, months: 60, rate: 1.99 }, { down: 25, months: 72, rate: 2.49 }] })]
+    const qs = [
+      { id: 'q1', status: 'sent', brand: 'DEEPAL', model: 'S07', term: 60, rate: 2.99, finalPrice: 1200000, downPayment: 240000, customerName: 'วิภา', salesperson: 'บี', validUntil: '2026-12-31' },
+      { id: 'q2', status: 'sent', brand: 'DEEPAL', model: 'S07', term: 60, rate: 1.5, finalPrice: 1200000, downPayment: 240000, customerName: 'ถูกกว่าแล้ว' },
+      { id: 'q3', status: 'sent', brand: 'DEEPAL', model: 'S07', term: 72, rate: 2.99, finalPrice: 1200000, downPayment: 120000, customerName: 'ดาวน์ไม่ถึง' },
+      { id: 'q4', status: 'accepted', brand: 'DEEPAL', model: 'S07', term: 60, rate: 2.99, finalPrice: 1200000, downPayment: 240000 },
+      { id: 'q5', status: 'sent', brand: 'DEEPAL', model: 'S05', term: 60, rate: 2.99, finalPrice: 900000, downPayment: 180000 },
+    ]
+    const h = quotesHitByRate(qs, progs, '2026-12-20')
+    expect(h.map(x => x.id)).toEqual(['q1'])
+    expect(h[0]).toMatchObject({ oldRate: 2.99, newRate: 1.99, financeCo: 'KBank', term: 60 })
+    expect(h[0].save).toBe(Math.round(960000 * (1 + 0.0299 * 5) / 60) - Math.round(960000 * (1 + 0.0199 * 5) / 60))
+    expect(quotesHitRateLine(h)).toContain('- วิภา · DEEPAL S07 · 2.99% → 1.99% (KBank) · ถูกลง ~800/เดือน · บี')
+  })
+})

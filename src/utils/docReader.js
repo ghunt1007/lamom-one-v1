@@ -1,6 +1,6 @@
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
-import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES } from './salesPrograms.js'
+import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
 import { occupationFromText } from './finDocList.js'
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
@@ -659,4 +659,32 @@ export function rivalSummary(docs = [], customers = [], { today = '', days = 90 
     dealers: [...byDealer.values()].sort((a, b) => b.n - a.n).slice(0, 5),
     models: [...byModel.values()].sort((a, b) => b.n - a.n).slice(0, 5).map(m => ({ name: m.name, n: m.n, avgDiscount: avg(m.disc) })),
   }
+}
+
+// (v1.0.2529) เรทไฟแนนซ์ใหม่ → ใบเสนอราคาที่ยังเปิด (ร่าง/ส่งแล้ว ยังไม่หมดอายุ) ที่ดอกเบี้ยใหม่ถูกกว่า (งวดเท่าเดิม ดาวน์ผ่านขั้นต่ำ)
+// progs = แคมเปญไฟแนนซ์ที่เพิ่งบันทึก (normalizeProgram แล้ว) → [{ id, customerName, ..., oldRate, newRate, financeCo, save (บาท/เดือน) }]
+export function quotesHitByRate(quotes = [], progs = [], today = '') {
+  const fin = (progs || []).filter(p => p && p.type === 'finance')
+  if (!fin.length) return []
+  const out = []
+  for (const q of quotes || []) {
+    if (!q || q.deleted || !['draft', 'sent'].includes(q.status || 'draft')) continue
+    if (today && q.validUntil && String(q.validUntil).slice(0, 10) < today) continue
+    const term = Number(q.term) || 0, rate = Number(q.rate) || 0, price = Number(q.finalPrice) || 0, down = Number(q.downPayment) || 0
+    if (!term || !rate || price <= down) continue
+    const list = programsForCar(fin, { brand: q.brand || '', model: q.model || '', date: today, isManager: false })
+    const best = bestRates(list, { months: term, down: price > 0 ? Math.floor(down / price * 100) : null })[0]
+    if (!best || !(best.rate < rate)) continue
+    const loan = price - down
+    const m = r => Math.round(loan * (1 + r / 100 * term / 12) / term)
+    out.push({ id: q.id, customerName: q.customerName || '', customerId: q.customerId || '', salesperson: q.salesperson || '', model: [q.brand, q.model].filter(Boolean).join(' '), oldRate: rate, newRate: best.rate, financeCo: best.financeCo || '', term, save: m(rate) - m(best.rate) })
+  }
+  return out.sort((a, b) => b.save - a.save)
+}
+export function quotesHitRateLine(hits = [], max = 8) {
+  if (!hits.length) return ''
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  return [`💸 ดอกเบี้ยใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่ ${hits.length} ใบ — ทำใบใหม่แล้วโทรบอก ค่างวดลดลง:`,
+    ...hits.slice(0, max).map(h => `- ${h.customerName || 'ลูกค้า'}${h.model ? ` · ${h.model}` : ''} · ${h.oldRate}% → ${h.newRate}%${h.financeCo ? ` (${h.financeCo})` : ''} · ถูกลง ~${b(h.save)}/เดือน${h.salesperson ? ` · ${h.salesperson}` : ''}`),
+    ...(hits.length > max ? [`… อีก ${hits.length - max} ใบ`] : [])].join('\n')
 }

@@ -26,7 +26,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -312,6 +312,15 @@ export default async function DocReaderPage(container) {
             const pl = promoLeadsLine(promoLeadsForDoc(newProgs, await loadCustomers(), { today, mine: n => isManager || String(n || '').replace(/\s+/g, '').toLowerCase() === mineName }))
             if (pl) saved.lines.push(`${esc(pl)} <a data-go="/crm/my-day">งานวันนี้</a>`)
           } catch {}
+          // (v1.0.2529) เรทไฟแนนซ์ใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่ → บอกว่าใครค่างวดลด
+          if (newProgs.some(p => p.type === 'finance')) {
+            try {
+              const mineName = String(me || '').replace(/\s+/g, '').toLowerCase()
+              const qs = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)).filter(q => isManager || String(q.salesperson || '').replace(/\s+/g, '').toLowerCase() === mineName)
+              const rl = quotesHitRateLine(quotesHitByRate(qs, newProgs.map(p => ({ ...normalizeProgram(p), id: p.id })), today))
+              if (rl) saved.lines.push(`${esc(rl).replace(/\n/g, '<br>')} <a data-go="/crm/quotation">ใบเสนอราคา</a>`)
+            } catch {}
+          }
         }
       }
       if (plan.knowledge) {

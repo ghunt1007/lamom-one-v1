@@ -439,6 +439,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(o.text).toContain(' · ซี')
   })
 
+  it('saving a new finance rate lists open quotes that get cheaper (v1.0.2529)', async () => {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const end = new Date(Date.parse(today) + 10 * 864e5).toISOString().slice(0, 10)
+    const rate = (d, m, r) => ({ mapValue: { fields: { down: { integerValue: String(d) }, months: { integerValue: String(m) }, rate: { doubleValue: r } } } })
+    const pend = { mapValue: { fields: { programs: { arrayValue: { values: [{ mapValue: { fields: { type: S('finance'), title: S('เรทใหม่'), brand: S('DEEPAL'), models: S('S07'), financeCo: S('KBank'), dateFrom: S(today), dateTo: S(end), rates: { arrayValue: { values: [rate(20, 60, 1.99)] } } } } }] } } } } }
+    mock({ ai_documents: [['DF', { code: S('fin22'), status: S('read'), category: S('finance_rate'), title: S('เรท KBank'), lineUserId: S('OWNER'), pending: pend }]],
+      quotations: [['Q1', { status: S('sent'), brand: S('DEEPAL'), model: S('S07'), term: { integerValue: '60' }, rate: { doubleValue: 2.99 }, finalPrice: { integerValue: '1200000' }, downPayment: { integerValue: '240000' }, customerName: S('วิภา'), salesperson: S('บี'), validUntil: S(end) }]] })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร fin22' })
+    expect(r.text).toContain('💸 ดอกเบี้ยใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่ 1 ใบ')
+    expect(r.text).toContain('- วิภา · DEEPAL S07 · 2.99% → 1.99% (KBank) · ถูกลง ~800/เดือน · บี')
+  })
+
   it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
     mock({ customers: [] })
     const r = await send({ type: 'text', text: 'ลีดใหม่ มานี ดีใจ 0811112222' })

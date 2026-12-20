@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -485,6 +485,14 @@ export async function lineDocCommand(env, token, cmd, deps) {
         const pl = promoLeadsLine(promoLeadsForDoc(newProgs, custs, { today, mine: who.isOwner ? () => true : n => normSeller(n) === normSeller(who.name) }))
         if (pl) lines.push(pl)
       } catch { /* ไม่มีรายชื่อก็ไม่เป็นไร */ }
+      // (v1.0.2529) เรทไฟแนนซ์ใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่
+      if (newProgs.some(p => p.type === 'finance')) {
+        try {
+          const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'validUntil', 'brand', 'model', 'term', 'rate', 'finalPrice', 'downPayment', 'customerName', 'customerId', 'salesperson', 'deleted'])
+          const rl = quotesHitRateLine(quotesHitByRate((qs || []).filter(q => who.isOwner || normSeller(q.salesperson) === normSeller(who.name)), newProgs.map(p => ({ ...normalizeProgram(p), id: p.id })), today))
+          if (rl) lines.push(rl)
+        } catch { /* ไม่มีใบเสนอก็ไม่เป็นไร */ }
+      }
       if (who.isOwner) {
         try {
           const all = await runQuery(env, token, 'sales_programs', null, null, 2000, ['type', 'title', 'brand', 'models', 'financeCo', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy'])
