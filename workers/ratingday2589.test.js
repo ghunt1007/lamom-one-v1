@@ -16,3 +16,13 @@ describe('ratingDayLine (v1.0.2589)', () => {
     expect(ratingDayLine([], '2026-12-21')).toBe(null)
   })
 })
+
+import { ratingWeekLine } from './daily-report.js'
+describe('ratingWeekLine (v1.0.2611)', () => {
+  it('summarises last week with sellers', () => {
+    const rows = [{ csat: 5, date: '2026-12-15', salesName: 'วิภา ใจดี' }, { csat: 2, date: '2026-12-16', salesName: 'กมล' }, { csat: 5, date: '2026-12-01', salesName: 'กมล' }]
+    const t = ratingWeekLine(rows, ['2026-12-14', '2026-12-20'])
+    expect(t).toBe('⭐ ความพึงพอใจหลังรับรถสัปดาห์ที่แล้ว: 2 คน เฉลี่ย 3.5/5 · ≤3 ดาว 1 คน · วิภา 5.0, กมล 2.0')
+    expect(ratingWeekLine([], ['2026-12-14', '2026-12-20'])).toBe(null)
+  })
+})

@@ -56,7 +56,7 @@ import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
-import { shopRating } from '../src/utils/csatStats.js'
+import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
@@ -699,7 +699,9 @@ async function runMorningReminder(env, accessToken) {
     // (v1.0.1923) ใบเสนอราคา 90 วัน (มีผล/เหตุผล) — สรุปผลใบเสนอสัปดาห์ที่แล้ว
     const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted', 'shareAt', 'shareToken', 'shareViews', 'shareReply']).catch(() => null)
     const weekFinApps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['status', 'bank', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => null)
-    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps }, { today })
+    // (v1.0.2611) คะแนนหลังรับรถ (csat) — สรุปสัปดาห์
+    const weekCsat = await runQuery(env, accessToken, 'csat', null, null, 1000, ['csat', 'date', 'salesName', 'deleted']).catch(() => [])
+    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps, weekCsat }, { today })
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
     weekly = { text: wText, telegram: wt, line: wl }
   }
@@ -4003,6 +4005,17 @@ export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers
   return `  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`
 }
 // (v1.0.2583) 18:00: วันนี้ลูกค้าเปิดลิงก์ใบเสนอกี่ราย กดอะไรบ้าง (ยังไม่จอง) — ให้เจ้าของเห็นว่าลูกค้าสนใจแค่ไหน
+// (v1.0.2611) Monday: คะแนนความพึงพอใจสัปดาห์ที่แล้ว (เฉลี่ย + ตามเซลส์)
+export function ratingWeekLine(rows = [], range = null) {
+  const [a, z] = Array.isArray(range) ? range : []
+  if (!a || !z) return null
+  const wk = (rows || []).filter(r => r && !r.deleted && String(r.date || '').slice(0, 10) >= a && String(r.date || '').slice(0, 10) <= z && Number(r.csat) >= 1 && Number(r.csat) <= 5)
+  if (!wk.length) return null
+  const avg = wk.reduce((a, r) => a + Number(r.csat), 0) / wk.length
+  const low = wk.filter(r => Number(r.csat) <= 3).length
+  const bs = csatBySeller(wk)
+  return `⭐ ความพึงพอใจหลังรับรถสัปดาห์ที่แล้ว: ${wk.length} คน เฉลี่ย ${avg.toFixed(1)}/5${low ? ` · ≤3 ดาว ${low} คน` : ''}${bs.length > 1 ? ` · ${bs.slice(0, 4).map(x => `${String(x.name).split(/\s+/)[0]} ${x.avg.toFixed(1)}`).join(', ')}` : ''}`
+}
 // (v1.0.2589) ลูกค้าให้คะแนนหลังรับรถวันนี้ (หน้าติดตามรถ) — ≤3 ดาวบอกชื่อ ให้โทรตาม
 export function ratingDayLine(rows = [], today = '') {
   const got = (rows || []).filter(b => b && !b.deleted && Number(b.rated?.score) >= 1 && toBangkokDate(b.rated.at) === today)
@@ -4339,6 +4352,7 @@ export function buildWeeklyReport(data, { today }) {
     (() => { try { return quoteLinkWeekLine(data.weekQuotes || []) } catch { return null } })(),
     (() => { try { return quoteLinkLift(markBooked(data.weekQuotes || [], { bookings: data.bookings || [], customers: data.customers || [] }), today)?.text || null } catch { return null } })(),
     discountWeekLine(data.bookings, today),
+    ratingWeekLine(data.weekCsat, weeks[0]),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),
     '',
