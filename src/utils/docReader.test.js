@@ -595,3 +595,25 @@ describe('finance result follow-up (v1.0.2534)', async () => {
     expect(finResultFollowup(null, c, { today: '2026-12-21' })).toBeNull()
   })
 })
+
+describe('insurance policies (v1.0.2536)', async () => {
+  const { parseDocReply, insurancePlan, insuranceLine, defaultSavePlan } = await import('./docReader.js')
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', phone: '0812345678', assignedTo: 'บี' }
+  it('parses policy (BE dates, type words)', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'insurance_policy', title: 'กรมธรรม์', insurance: { insurer: 'วิริยะ', policyNo: 'V-123', type: 'ชั้น 2+', premium: '12,500', startDate: '2569-01-15', expiryDate: '2570-01-15', plate: '1กข 1234', province: 'กรุงเทพมหานคร', year: 2565 }, customer: { name: 'วิภา สุขใจ' } }))
+    expect(r.insurance).toMatchObject({ type: 'class2plus', premium: 12500, startDate: '2026-01-15', expiryDate: '2027-01-15', year: 2022 })
+    expect(defaultSavePlan(r)).toMatchObject({ customer: true, knowledge: false })
+    expect(insuranceLine(r.insurance, '2026-12-21')).toBe('🛡️ ประกันชั้น 2+ วิริยะ · 1กข 1234 กรุงเทพมหานคร · เบี้ย 12,500 · หมด 15/01/2570 (อีก 25 วัน — ชวนต่อได้เลย)')
+    expect(parseDocReply(JSON.stringify({ category: 'insurance_policy', insurance: { type: 'พ.ร.บ.' } })).insurance.type).toBe('compulsory')
+  })
+  it('create / renew existing / same / no expiry', () => {
+    const v = { insurer: 'วิริยะ', policyNo: 'V-124', type: 'class1', premium: 18000, startDate: '2026-12-01', expiryDate: '2027-12-01', plate: '1กข 1234', province: 'กรุงเทพมหานคร' }
+    const p = insurancePlan(v, c, [], { by: 'ซี' })
+    expect(p.create).toMatchObject({ customerId: 'C1', customerName: 'วิภา สุขใจ', vehiclePlate: '1กข 1234 กรุงเทพมหานคร', type: 'class1', expiryDate: '2027-12-01', salesperson: 'บี', status: 'renewed' })
+    const old = [{ id: 'I1', vehiclePlate: '1กข-1234 กทม', type: 'class1', expiryDate: '2026-12-01', premium: 17000 }]
+    const r = insurancePlan(v, c, old)
+    expect(r).toMatchObject({ id: 'I1', patch: { expiryDate: '2027-12-01', premium: 18000, customerId: 'C1' }, before: { expiryDate: '2026-12-01', premium: 17000 } })
+    expect(insurancePlan(v, c, [{ id: 'I2', policyNo: 'v124', expiryDate: '2027-12-01' }]).same).toBe(true)
+    expect(insurancePlan({ ...v, expiryDate: '' }, c, [])).toBeNull()
+  })
+})

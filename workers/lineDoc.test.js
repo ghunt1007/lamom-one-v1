@@ -387,6 +387,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(p.paymentSlip.mapValue.fields.ref.stringValue).toBe('ABCD')
   })
 
+  it('insurance policy → renewal list entry (v1.0.2536)', async () => {
+    const ins = { mapValue: { fields: { insurer: S('วิริยะ'), type: S('class1'), premium: { integerValue: '18000' }, expiryDate: S('2027-12-01'), plate: S('1กข 1234') } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, insurance: ins, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D6', { code: S('ins66'), status: S('read'), category: S('insurance_policy'), title: S('กรมธรรม์'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]], insurance_renewals: [] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร ins66' }, 'U_B')
+    expect(r.text).toContain('🛡️ เพิ่มในรายการต่อประกันแล้ว (หมด 01/12/2570')
+    const f = posted('insurance_renewals')[0].body.fields
+    expect(f.customerId.stringValue).toBe('C1')
+    expect(f.salesperson.stringValue).toBe('บี')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],

@@ -21,15 +21,16 @@ export const DOC_CATEGORIES = {
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
+  insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip']
+export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -180,6 +181,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
+- "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
@@ -212,6 +214,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 10) ถ้า category เป็น payment_slip ให้ใส่ slip:
 {"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้"}
 และ customer = {"name":"ชื่อผู้โอน","phone":"","docTypes":["สลิปโอนเงิน"]} (ห้ามใส่เลขบัญชีเต็ม)
+11) ถ้า category เป็น insurance_policy ให้ใส่ insurance:
+{"insurer":"บริษัทประกัน","policyNo":"เลขกรมธรรม์","type":"class1|class2|class2plus|class3|class3plus|compulsory (พ.ร.บ.)","premium":เบี้ยรวม,"coverAmount":ทุนประกัน,"startDate":"YYYY-MM-DD","expiryDate":"YYYY-MM-DD","plate":"ทะเบียน","province":"จังหวัด","model":"ยี่ห้อรุ่นรถ","year":ปีรถ ค.ศ.}
+และ customer = {"name":"ชื่อผู้เอาประกัน","phone":"เบอร์ถ้ามี","docTypes":["กรมธรรม์ประกันรถ"]}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -287,6 +292,15 @@ export function parseDocReply(text) {
     if (/^\d{4}/.test(at) && Number(at.slice(0, 4)) > 2400) at = `${Number(at.slice(0, 4)) - 543}${at.slice(4)}`
     slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: /^\d{4}-\d{2}-\d{2}/.test(at) ? at : '', bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40) }
   }
+  let insurance = null
+  if (category === 'insurance_policy') {
+    const v = raw.insurance && typeof raw.insurance === 'object' ? raw.insurance : {}
+    const t = str(v.type).toLowerCase().replace(/\s+/g, '')
+    const type = ['class1', 'class2', 'class2plus', 'class3', 'class3plus', 'compulsory'].includes(t) ? t : /พ\.?ร\.?บ/.test(t) ? 'compulsory' : /2\+/.test(t) ? 'class2plus' : /3\+/.test(t) ? 'class3plus' : /3/.test(t) ? 'class3' : /2/.test(t) ? 'class2' : 'class1'
+    let year = num(v.year); if (year > 2400) year -= 543
+    insurance = { insurer: str(v.insurer).slice(0, 60), policyNo: str(v.policyNo).slice(0, 40), type, premium: Math.round(num(v.premium)), coverAmount: Math.round(num(v.coverAmount)), startDate: ymd(v.startDate), expiryDate: ymd(v.expiryDate),
+      plate: str(v.plate).slice(0, 20), province: str(v.province).slice(0, 30), model: str(v.model).slice(0, 60), year: year > 1950 && year < 2100 ? year : 0 }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -304,6 +318,7 @@ export function parseDocReply(text) {
     prices,
     finance,
     slip,
+    insurance,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -336,6 +351,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.rival) bits.push(rivalLine(r.rival))
   if (r.finance) bits.push(finResultLine(r.finance))
   if (r.slip) bits.push(slipLine(r.slip))
+  if (r.insurance) bits.push(insuranceLine(r.insurance))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -355,6 +371,8 @@ export function defaultSavePlan(r = {}) {
 export function hintFromName(name = '') {
   const s = String(name).toLowerCase()
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
+  if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
+  if (/สลิป|slip|โอนเงิน|transfer/.test(s)) return 'น่าจะเป็นสลิปโอนเงินของลูกค้า'
   if (/ดอกเบี้ย|rate|ไฟแนนซ์|finance|leasing/.test(s)) return 'น่าจะเป็นตารางดอกเบี้ยไฟแนนซ์'
   if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
@@ -809,4 +827,27 @@ export function unsavedLineDocs(docs = [], nowIso = '', days = 3) {
     .map(d => ({ d, t: Date.parse(d.createdAt || '') }))
     .filter(x => Number.isFinite(x.t) && now - x.t < days * 86400000)
     .map(({ d, t }) => ({ by: String(d.byName).trim(), code: d.code, title: String(d.title || DOC_CATEGORIES[d.category]?.label || 'เอกสาร').slice(0, 40), icon: DOC_CATEGORIES[d.category]?.icon || '📄', name: d.customerName || '', left: Math.max(0, days - Math.floor((now - t) / 86400000) - 1) }))
+}
+
+// ── (v1.0.2536) 🛡️ กรมธรรม์ประกันรถ → รายการต่อประกัน (insurance_renewals) เตือนก่อนหมด + แฟ้มลูกค้า ──
+const INS_TH = { class1: 'ชั้น 1', class2: 'ชั้น 2', class2plus: 'ชั้น 2+', class3: 'ชั้น 3', class3plus: 'ชั้น 3+', compulsory: 'พ.ร.บ.' }
+export function insuranceLine(v = {}, today = '') {
+  const left = today && v.expiryDate ? Math.round((Date.parse(v.expiryDate) - Date.parse(today)) / 86400000) : null
+  return `🛡️ ประกัน${INS_TH[v.type] || ''}${v.insurer ? ` ${v.insurer}` : ''}${v.plate ? ` · ${[v.plate, v.province].filter(Boolean).join(' ')}` : ''}${v.premium > 0 ? ` · เบี้ย ${v.premium.toLocaleString('en-US')}` : ''}${v.expiryDate ? ` · หมด ${dmy(v.expiryDate)}` : ''}${left == null ? '' : left < 0 ? ' (หมดแล้ว)' : left <= 60 ? ` (อีก ${left} วัน — ชวนต่อได้เลย)` : ''}`
+}
+// สร้างใหม่ หรือ เติมช่องว่างของรายการเดิม (คันเดียวกัน = ทะเบียนเดียวกัน หรือเลขกรมธรรม์เดียวกัน) · ไม่มีวันหมดอายุ = ไม่สร้าง
+export function insurancePlan(v, c, list = [], { by = '' } = {}) {
+  if (!v || !v.expiryDate) return null
+  const sq = x => String(x || '').replace(/[\s-]/g, '').toLowerCase()
+  const name = customerFullName(c) || ''
+  const same = (list || []).find(p => p && !p.deleted && ((v.policyNo && sq(p.policyNo) === sq(v.policyNo)) || (v.plate && sq(p.vehiclePlate).startsWith(sq(v.plate)) && (p.type || 'class1') === v.type)))
+  const plate = [v.plate, v.province].filter(Boolean).join(' ')
+  const doc = { customerId: c?.id || '', customerName: name, phone: c?.phone || '', vehiclePlate: plate, vehicleModel: v.model || c?.interestedModel || '', vehicleYear: v.year || 0, insurer: v.insurer, policyNo: v.policyNo, type: v.type,
+    premium: v.premium || 0, coverAmount: v.coverAmount || 0, expiryDate: v.expiryDate, startDate: v.startDate || '', status: 'renewed', lastRenewedDate: v.startDate || '', salesperson: c?.assignedTo || by || '', notes: 'AI อ่านจากกรมธรรม์' }
+  if (!same) return { create: doc }
+  if (same.expiryDate && same.expiryDate >= v.expiryDate) return { same: true, id: same.id }
+  // กรมธรรม์ปีใหม่ของคันเดิม = ต่อแล้ว → อัปเดตรายการเดิม
+  const patch = { expiryDate: v.expiryDate, startDate: v.startDate || same.startDate || '', lastRenewedDate: v.startDate || '', status: 'renewed', ...(v.premium ? { premium: v.premium } : {}), ...(v.insurer ? { insurer: v.insurer } : {}), ...(v.policyNo ? { policyNo: v.policyNo } : {}), ...(!same.customerId && c?.id ? { customerId: c.id } : {}) }
+  const before = Object.fromEntries(Object.keys(patch).map(k => [k, same[k] ?? null]))
+  return { id: same.id, patch, before }
 }
