@@ -607,3 +607,17 @@ export function quotesHitLine(hits = [], max = 8) {
   if (up.length) lines.push(`⏰ ราคาขึ้น — ลูกค้า ${up.length} คนยังถือใบเสนอราคาเก่า (ถูกกว่า ${b(up[0].diff)} บาท) รีบปิดก่อนใบหมดอายุ:`, ...up.slice(0, max).map(row), ...(up.length > max ? [`… อีก ${up.length - max} คน`] : []))
   return lines.join('\n')
 }
+
+// (v1.0.2523) ในฟอร์มใบเสนอราคา: เทียบราคาสุทธิของใบนี้กับใบร้านอื่น (ราคารถ − ส่วนลด) — ไม่มีราคาร้านอื่น เทียบแค่ส่วนลด
+export function rivalGapText(rival = {}, { price = 0, discount = 0 } = {}) {
+  const b = n => Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US')
+  const rp = Number(rival?.price) || 0, rd = Number(rival?.discount) || 0
+  if (rp > 0 && price > 0) {
+    const ours = price - discount, theirs = rp - rd, gap = ours - theirs
+    if (Math.abs(rp - price) / price > 0.3) return '' // คนละรุ่น/คนละรุ่นย่อย เทียบไม่ได้
+    if (gap > 0) return `⚠️ ราคาสุทธิใบนี้ ${b(ours)} แพงกว่าร้านอื่น (${b(theirs)}) อยู่ ${b(gap)} บาท — ใส่แคมเปญ/ของแถม หรือขอส่วนลดเพิ่มจากผู้จัดการ`
+    return gap < 0 ? `✅ ราคาสุทธิใบนี้ ${b(ours)} ถูกกว่าร้านอื่น ${b(-gap)} บาท` : `✅ ราคาสุทธิเท่าร้านอื่น (${b(ours)})`
+  }
+  if (rd > 0) return discount >= rd ? `✅ ส่วนลดใบนี้ ${b(discount)} ไม่น้อยกว่าร้านอื่น (${b(rd)})` : `⚠️ ส่วนลดใบนี้ ${b(discount)} น้อยกว่าร้านอื่น ${b(rd - discount)} บาท`
+  return ''
+}

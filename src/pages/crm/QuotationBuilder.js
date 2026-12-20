@@ -18,7 +18,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { quoteFinHint, quoteFinPrefill, quoteNeedsFinApp, pickFinApp, finAppLine } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
-import { rivalForCustomer, rivalLine } from '../../utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText } from '../../utils/docReader.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -560,6 +560,7 @@ export default async function QuotationBuilderPage(container) {
         if (giftTxt && notes && !notes.value.includes(giftTxt)) notes.value = [notes.value.trim(), giftTxt].filter(Boolean).join(' · ')
         appliedIds = cur.list.map(p => p.id).filter(Boolean)
         updateSummary()
+        document.getElementById('qf-discount')?.dispatchEvent(new Event('input')) // (v1.0.2523) กล่องเทียบคู่แข่งคิดใหม่
         showToast('✅ ใส่ส่วนลด/ดอกเบี้ย/ของแถมจากแคมเปญแล้ว', 'success')
       }
     }
@@ -806,11 +807,14 @@ export default async function QuotationBuilderPage(container) {
       const box = document.getElementById('qf-rival'); if (!box) return
       if (!rivalDocs) rivalDocs = (await listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])).filter(d => d.category === 'rival_quote')
       const d = rivalForCustomer(rivalDocs, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '', today: todayBangkok() })
-      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${d.rival.discount > 0 ? ` <small>· ส่วนลดในใบนี้ตอนนี้ ${formatCurrency(+document.getElementById('qf-discount')?.value || 0)}</small>` : ''}</div>` : ''
+      const veh = getVehicles().find(m => m.id === currentVehicleId())
+      const gap = d ? rivalGapText(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : ''
+      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}</div>` : ''
       if (box.__html !== html) { box.innerHTML = html; box.__html = html }
     }
     document.getElementById('qf-name')?.addEventListener('change', () => showRival().catch(() => {}))
-    document.getElementById('qf-discount')?.addEventListener('change', () => showRival().catch(() => {}))
+    document.getElementById('qf-discount')?.addEventListener('input', () => showRival().catch(() => {}))
+    document.getElementById('qf-vehicle')?.addEventListener('change', () => showRival().catch(() => {}))
     showRival().catch(() => {})
     {
       const box = document.getElementById('qf-cust-sug')

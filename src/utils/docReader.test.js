@@ -440,3 +440,14 @@ describe('quotes hit by price change (v1.0.2519)', () => {
     expect(quotesHitLine([])).toBe('')
   })
 })
+
+describe('rivalGapText (v1.0.2523)', () => {
+  it('net price compare, discount-only fallback, skip different model', async () => {
+    const { rivalGapText } = await import('./docReader.js')
+    expect(rivalGapText({ price: 1199000, discount: 50000 }, { price: 1199000, discount: 30000 })).toBe('⚠️ ราคาสุทธิใบนี้ 1,169,000 แพงกว่าร้านอื่น (1,149,000) อยู่ 20,000 บาท — ใส่แคมเปญ/ของแถม หรือขอส่วนลดเพิ่มจากผู้จัดการ')
+    expect(rivalGapText({ price: 1199000, discount: 50000 }, { price: 1199000, discount: 60000 })).toBe('✅ ราคาสุทธิใบนี้ 1,139,000 ถูกกว่าร้านอื่น 10,000 บาท')
+    expect(rivalGapText({ price: 1199000, discount: 50000 }, { price: 699000, discount: 0 })).toBe('')
+    expect(rivalGapText({ discount: 50000 }, { price: 1199000, discount: 30000 })).toBe('⚠️ ส่วนลดใบนี้ 30,000 น้อยกว่าร้านอื่น 20,000 บาท')
+    expect(rivalGapText({}, { price: 1 })).toBe('')
+  })
+})
