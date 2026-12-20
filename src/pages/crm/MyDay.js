@@ -1,4 +1,4 @@
-import { tdReplyBadge, apptAsTd } from '../../utils/tdShare.js'
+import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
@@ -620,6 +620,10 @@ export default async function MyDayPage(container) {
           `${escHtml(x.name)}${x.act ? ` <span class="badge badge-${x.act === 'think' ? 'warning' : 'success'}" style="font-size:0.62rem">🙋 ${escHtml(SHARE_REPLIES[x.act].say)}</span>` : ''}`,
           `${escHtml(x.car || '')}${x.views ? ` · เปิดดู ${x.views} ครั้ง` : ''}${ownerTag(x.q.salesperson)}${x.ask ? `<br><span style="font-weight:600">❓ "${escHtml(x.ask)}"</span>` : ''}`,
           `${callBtn(x.q.phone, x.q.customerId)}<button class="btn btn-secondary btn-xs md-qmsg" data-id="${escHtml(x.q.id)}" title="คัดลอกข้อความทักลูกค้า">💬 ข้อความ</button><button class="btn btn-secondary btn-xs md-qopen" data-id="${escHtml(x.q.id)}">📄 เปิดใบ</button>`), 'success') : '' })()}
+        ${(() => { const qa = quoteAskNeed([...(data.testDrives || []).filter(t => mine(t.staff, t)), ...(data.appointments || []).filter(a => mine(a.salesperson, a)).map(apptAsTd)], quotes, today, hasRecentQuote); return qa.length ? section('📄', 'ลูกค้ากดขอใบเสนอราคาในลิงก์นัด', 'ลูกค้าขอเองหลังทดลองขับ/มาโชว์รูม — ส่งใบเสนอตอนยังอุ่น', qa, x => line(
+          `${escHtml(x.customerName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">🙋 ขอใบเสนอ</span>`,
+          `${x.kind === 'showroom' ? 'มาโชว์รูม' : 'ทดลองขับ'} ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
+          `${callBtn(x.phone, x.customerId)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.customerId || '')}" data-name="${escHtml(x.customerName || '')}" data-model="${escHtml(x.kind === 'showroom' ? '' : (x.model || ''))}" data-sales="${escHtml(x.staff || '')}" data-phone="${escHtml(x.phone || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
         ${(() => { const tq = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }); return tq.length ? section('🧾', 'ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา', 'ออกใบเสนอตอนลูกค้ายังอุ่นอยู่ — กดแล้วกรอกชื่อ/รุ่นให้', tq, x => line(
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,

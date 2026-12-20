@@ -127,3 +127,14 @@ export function pickTdForLink(rows = [], q = '', today = '') {
   return rows.filter(t => t && tdCanReply(t, today) && (dg.length >= 9 ? String(t.phone || '').replace(/\D/g, '').endsWith(dg.slice(-9)) : String(t.customerName || '').toLowerCase().includes(s)))
     .sort((a, b) => `${ymd(a.date)} ${hhmm(a.time)}`.localeCompare(`${ymd(b.date)} ${hhmm(b.time)}`))
 }
+
+/** (v1.0.2624) ลูกค้ากด "ขอใบเสนอราคา" ในลิงก์นัด (14 วัน) แต่ยังไม่มีใบเสนอที่ออกหลังกด — rows = test_drives + apptAsTd(appointments) */
+export function quoteAskNeed(rows = [], quotes = [], today = '', hasRecentQuote) {
+  if (!today || typeof hasRecentQuote !== 'function') return []
+  const dn = d => Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 864e5
+  return rows.filter(t => {
+    if (!t || t.deleted || !/^\d{4}-\d{2}-\d{2}/.test(String(t.quoteAskAt || ''))) return false
+    const age = Math.round(dn(today) - dn(t.quoteAskAt))
+    return age >= 0 && age <= 14 && !hasRecentQuote({ customerId: t.customerId, phone: t.phone, customerName: t.customerName }, quotes, today, age)
+  }).sort((a, b) => String(b.quoteAskAt).localeCompare(String(a.quoteAskAt)))
+}

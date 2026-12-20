@@ -108,3 +108,13 @@ describe('after the visit: ask for a quote (v1.0.2623)', () => {
     expect(no.status).toBe(400)
   })
 })
+
+import { quoteAskNeed } from '../src/utils/tdShare.js'
+import { hasRecentQuote } from '../src/utils/quoteQuestions.js'
+describe('quote asks waiting for a quote (v1.0.2624)', () => {
+  it('drops ones with a quote made after the ask', () => {
+    const rows = [{ customerName: 'วิภา', customerId: 'c1', quoteAskAt: plus(-1) + 'T03:00:00Z' }, { customerName: 'มานะ', customerId: 'c2', quoteAskAt: plus(-2) + 'T03:00:00Z' }, { customerName: 'เก่า', quoteAskAt: plus(-30) + 'T03:00:00Z' }]
+    const quotes = [{ customerId: 'c2', createdDate: plus(-1), status: 'draft' }, { customerId: 'c1', createdDate: plus(-5), status: 'sent' }]
+    expect(quoteAskNeed(rows, quotes, today, hasRecentQuote).map(r => r.customerName)).toEqual(['วิภา'])
+  })
+})
