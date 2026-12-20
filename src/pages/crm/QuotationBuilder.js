@@ -18,7 +18,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { quoteFinHint, quoteFinPrefill, quoteNeedsFinApp, pickFinApp, finAppLine } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
-import { rivalForCustomer, rivalLine, rivalGapText } from '../../utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalGapAmount } from '../../utils/docReader.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -809,8 +809,15 @@ export default async function QuotationBuilderPage(container) {
       const d = rivalForCustomer(rivalDocs, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '', today: todayBangkok() })
       const veh = getVehicles().find(m => m.id === currentVehicleId())
       const gap = d ? rivalGapText(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : ''
-      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}</div>` : ''
-      if (box.__html !== html) { box.innerHTML = html; box.__html = html }
+      const ask = d ? rivalGapAmount(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : 0
+      const askUrl = ask > 0 ? `/crm/price-negotiation?new=1&c=${encodeURIComponent(document.getElementById('qf-name')?.value || '')}&m=${encodeURIComponent([veh?.brand, veh?.model, veh?.variant].filter(Boolean).join(' '))}&d=${ask}` : ''
+      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : ''
+      if (box.__html !== html) { box.innerHTML = html; box.__html = html; box.querySelector('[data-ask]')?.addEventListener('click', async e => {
+        // คอม: เปิดหน้าขอส่วนลดหน้าต่างใหม่ (ฟอร์มนี้ยังอยู่) · มือถือ: เตือนก่อนเพราะฟอร์มที่ยังไม่บันทึกจะปิด
+        const url = e.currentTarget.dataset.ask
+        if (document.documentElement.dataset.device !== 'mobile') { const { openInNewWindow } = await import('../../utils/multiWindow.js'); openInNewWindow(url); return }
+        if (await confirmDialog({ title: '🙏 ขอส่วนลดเพิ่ม', message: 'ใบเสนอที่ยังไม่กดบันทึกจะปิดไป — กดบันทึกร่างก่อนก็ได้ แล้วค่อยกดปุ่มนี้อีกครั้ง', confirmText: 'ไปหน้าขอส่วนลด' })) navigate(url)
+      }) }
     }
     document.getElementById('qf-name')?.addEventListener('change', () => showRival().catch(() => {}))
     document.getElementById('qf-discount')?.addEventListener('input', () => showRival().catch(() => {}))

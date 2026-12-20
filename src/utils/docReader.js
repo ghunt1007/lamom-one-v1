@@ -621,3 +621,10 @@ export function rivalGapText(rival = {}, { price = 0, discount = 0 } = {}) {
   if (rd > 0) return discount >= rd ? `✅ ส่วนลดใบนี้ ${b(discount)} ไม่น้อยกว่าร้านอื่น (${b(rd)})` : `⚠️ ส่วนลดใบนี้ ${b(discount)} น้อยกว่าร้านอื่น ${b(rd - discount)} บาท`
   return ''
 }
+
+// (v1.0.2525) บาทที่ใบเราแพงกว่าร้านอื่น (0 = ไม่แพงกว่า/เทียบไม่ได้) — ใช้เป็นยอดขอส่วนลดเพิ่ม
+export function rivalGapAmount(rival = {}, { price = 0, discount = 0 } = {}) {
+  const rp = Number(rival?.price) || 0, rd = Number(rival?.discount) || 0
+  if (rp > 0 && price > 0) { if (Math.abs(rp - price) / price > 0.3) return 0; return Math.max(0, Math.round((price - discount) - (rp - rd))) }
+  return rd > discount ? Math.round(rd - discount) : 0
+}

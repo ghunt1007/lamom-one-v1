@@ -451,3 +451,13 @@ describe('rivalGapText (v1.0.2523)', () => {
     expect(rivalGapText({}, { price: 1 })).toBe('')
   })
 })
+
+describe('rivalGapAmount (v1.0.2525)', () => {
+  it('positive only when ours is dearer', async () => {
+    const { rivalGapAmount } = await import('./docReader.js')
+    expect(rivalGapAmount({ price: 1199000, discount: 50000 }, { price: 1199000, discount: 30000 })).toBe(20000)
+    expect(rivalGapAmount({ price: 1199000, discount: 50000 }, { price: 1199000, discount: 60000 })).toBe(0)
+    expect(rivalGapAmount({ discount: 50000 }, { discount: 10000 })).toBe(40000)
+    expect(rivalGapAmount({ price: 699000 }, { price: 1199000 })).toBe(0)
+  })
+})
