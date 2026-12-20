@@ -38,7 +38,7 @@ import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote } from '../../utils/quoteQuestions.js'
+import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
@@ -72,6 +72,7 @@ export default async function MyDayPage(container) {
   let programs = []
   let events = []
   let quotes = []
+  let rivalDocs = [] // (v1.0.2521) ใบเสนอราคาคู่แข่งที่โยนให้ AI อ่าน
   let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
@@ -94,6 +95,7 @@ export default async function MyDayPage(container) {
       programs: listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       events: listDocs('marketing_events', [], 'startDate', 'desc', 100).then(v => ({ v }), e => ({ e })),
       quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
+      rivals: listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
       ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
@@ -133,6 +135,7 @@ export default async function MyDayPage(container) {
     try { readyCars = await got('cars') } catch { readyCars = null }
     try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
     try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
+    try { rivalDocs = (await got('rivals')).filter(x => x && x.category === 'rival_quote') } catch { rivalDocs = [] }
     try { staff = staffChoices(await got('staff')) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
@@ -608,6 +611,10 @@ export default async function MyDayPage(container) {
           `${escHtml(String(x.c.firstName || x.c.name || '').trim() || 'ลูกค้า')} 🔥`,
           `${escHtml(x.c.interestedModel || 'ยังไม่ระบุรุ่น')}${x.since ? ' · ล่าสุด ' + formatDate(x.since) : ''}${ownerTag(x.c.assignedTo)}`,
           `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c.id)}" data-name="${escHtml(String(x.c.firstName || x.c.name || ''))}" data-model="${escHtml(x.c.interestedModel || '')}" data-sales="${escHtml(x.c.assignedTo || '')}">📄 ออกใบเสนอ</button>`), 'danger') : '' })()}
+        ${(() => { const rq = rivalNeedQuote(rivalDocs, quotes, data.customers || [], today).filter(x => x.c ? mine(x.c.assignedTo, x.c) : mine(x.by)); return rq.length ? section('🥊', 'ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา', 'กำลังเทียบราคาอยู่ — ส่งใบเสนอของเราก่อนลูกค้าตัดสินใจ', rq, x => line(
+          `${escHtml(x.name)} <span class="badge badge-danger" style="font-size:0.62rem">🥊 ${escHtml(x.dealer || 'ร้านอื่น')}</span>`,
+          `${escHtml(x.model || '')}${x.discount ? ' · ร้านอื่นลด ' + formatCurrency(x.discount) : ''} · ได้ใบเมื่อ ${formatDate(x.date)}${ownerTag(x.c?.assignedTo || x.by)}`,
+          `${x.c ? callBtn(x.c.phone, x.c.id) : ''}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c?.id || '')}" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || x.c?.interestedModel || '')}" data-sales="${escHtml(x.c?.assignedTo || '')}" data-phone="${escHtml(x.c?.phone || '')}">📄 ใบเสนอสู้</button>`), 'danger') : '' })()}
         ${(() => { const vq = (data.appointments || []).filter(a => a && !a.deleted && String(a.date || '').slice(0, 10) === today && ['arrived', 'done'].includes(a.status) && mine(a.salesperson, a) && !hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today)); return vq.length ? section('🏪', 'มาโชว์รูมวันนี้ ยังไม่มีใบเสนอราคา', 'ให้ใบเสนอก่อนลูกค้ากลับ หรือส่งตามไปวันนี้ ก่อนไปดูที่อื่น', vq, a => line(
           `${escHtml(a.custName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">${a.status === 'done' ? 'คุยเสร็จแล้ว' : 'มาถึงแล้ว'}</span>`,
           `${escHtml(a.interestedIn || a.purpose || '')}${ownerTag(a.salesperson)}`,

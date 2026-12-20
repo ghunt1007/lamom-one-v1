@@ -116,6 +116,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/crm/my-day": [
+  "ai_documents",
   "appointments",
   "bookings",
   "comm_logs",
