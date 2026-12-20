@@ -14,3 +14,13 @@ describe('quoteLinkDayLine', () => {
     expect(quoteLinkDayLine([], '2026-12-21')).toBeNull()
   })
 })
+
+import { quoteLinkBySeller } from '../src/utils/quoteShare.js'
+describe('quoteLinkBySeller (v1.0.2615)', () => {
+  it('who shares links', () => {
+    const q = (s, link, d = '2026-12-18') => ({ salesperson: s, status: 'sent', createdDate: d, ...(link ? { shareAt: 'x' } : {}) })
+    const t = quoteLinkBySeller([q('วิภา ใจดี', 1), q('วิภา ใจดี', 1), q('กมล', 0), q('กมล', 0), q('กมล', 1, '2026-11-01'), { ...q('กมล', 0), status: 'draft' }], '2026-12-21')
+    expect(t).toBe('🔗 ส่งลิงก์ใบเสนอ 7 วัน ตามเซลส์: กมล 0/2 ⚠️ · วิภา 2/2')
+    expect(quoteLinkBySeller([q('ก', 1)], '2026-12-21')).toBe(null)
+  })
+})

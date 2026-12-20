@@ -265,3 +265,20 @@ export function quoteStock(q = {}, rows = []) {
   if (free.length) return { text: `✅ มีรถพร้อมส่ง สี${free.join(', ')}`, ready: true }
   return list.some(r => r.free > 0) ? { text: '✅ มีรถพร้อมส่ง', ready: true } : null
 }
+
+// (v1.0.2615) ส่งลิงก์ใบเสนอกี่ใบ ตามเซลส์ (ใบที่ออก 7 วันล่าสุด ไม่นับร่าง/ยกเลิก) — ให้เจ้าของเห็นว่าใครยังไม่ใช้
+export function quoteLinkBySeller(quotes = [], today = '', days = 7) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null
+  const from = new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10)
+  const by = new Map()
+  for (const q of quotes || []) {
+    if (!q || q.deleted || q.status === 'draft' || q.status === 'cancelled' || String(q.createdDate || '').slice(0, 10) < from) continue
+    const n = String(q.salesperson || '').trim(); if (!n) continue
+    const x = by.get(n) || { name: n, n: 0, link: 0 }
+    x.n++; if (q.shareAt || q.shareToken) x.link++
+    by.set(n, x)
+  }
+  const list = [...by.values()].sort((a, b) => a.link / a.n - b.link / b.n || b.n - a.n)
+  if (list.length < 2) return null
+  return `🔗 ส่งลิงก์ใบเสนอ ${days} วัน ตามเซลส์: ${list.slice(0, 6).map(x => `${x.name.split(/\s+/)[0]} ${x.link}/${x.n}${x.link === 0 ? ' ⚠️' : ''}`).join(' · ')}`
+}

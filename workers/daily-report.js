@@ -58,7 +58,7 @@ import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, m
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
-import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
+import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -4351,6 +4351,7 @@ export function buildWeeklyReport(data, { today }) {
     ...finWeekLines(data.weekFinApps, { range: weeks[0], today }),
     rivalWeekLine(data.rivalDocs, customers, today),
     (() => { try { return quoteLinkWeekLine(data.weekQuotes || []) } catch { return null } })(),
+    (() => { try { return quoteLinkBySeller(data.weekQuotes || [], today) } catch { return null } })(),
     (() => { try { return quoteLinkLift(markBooked(data.weekQuotes || [], { bookings: data.bookings || [], customers: data.customers || [] }), today)?.text || null } catch { return null } })(),
     discountWeekLine(data.bookings, today),
     ratingWeekLine(data.weekCsat, weeks[0]),
