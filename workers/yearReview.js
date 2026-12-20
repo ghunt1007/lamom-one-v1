@@ -2,6 +2,8 @@
 // ใช้สูตรเดียวกับคำถาม LINE "ยอดปีที่แล้ว" (periodStats/periodBriefText) + เดือนที่ขายดีสุด
 import { periodStats, periodBriefText } from '../src/utils/monthBrief.js'
 import { yearSummary, yearTargetProgress } from '../src/utils/yearSummary.js'
+import { isOldYearStock, carYearCE } from '../src/utils/stockYear.js'
+import { carOf } from '../src/utils/carLabel.js'
 
 export function isNewYearsDay(today) { return /^\d{4}-01-01$/.test(String(today || '')) }
 
@@ -59,4 +61,17 @@ export function stockCountLine(audits = [], today) {
   const ym = t.slice(0, 7)
   if ((audits || []).some(a => a && !a.deleted && String(a.date || '').startsWith(ym))) return null
   return `📦 ยังไม่ได้ตรวจนับสต็อกสิ้นปี — เมนู ตรวจนับสต็อก เดินเช็กทีละคันแล้วกดปิดรอบก่อน 31/12 (บัญชีใช้ปิดงบ)`
+}
+
+// (v1.0.2456) 1–15 ม.ค. — รายงาน 09:00: รถพร้อมขายที่ปีรถเก่ากว่าปีนี้ (ใส่ปีรถในสต็อกแล้วเท่านั้น) · ไม่มี = null
+export function oldYearStockLine(vehicles, today) {
+  const t = String(today || '')
+  if (t.slice(5, 7) !== '01' || Number(t.slice(8, 10)) > 15 || !Array.isArray(vehicles)) return null
+  const old = vehicles.filter(v => v && !v.deleted && isOldYearStock(v, t))
+  if (!old.length) return null
+  const by = {}
+  old.forEach(v => { const k = carOf(v) || 'ไม่ระบุรุ่น'; by[k] = (by[k] || 0) + 1 })
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(' · ')
+  const yrs = [...new Set(old.map(v => carYearCE(v) + 543))].sort().join('/')
+  return `📅 ขึ้นปี ${Number(t.slice(0, 4)) + 543} แล้ว — รถปี ${yrs} ยังพร้อมขาย ${old.length} คัน (${top}) · เร่งระบาย/ตั้งโปรก่อนลูกค้าต่อราคา (แอป: สต็อกรถ → 📅 รถปีเก่า)`
 }
