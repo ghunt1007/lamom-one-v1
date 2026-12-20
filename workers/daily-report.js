@@ -2746,7 +2746,7 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted', 'shareLastViewAt', 'shareFirstViewAt', 'shareReply', 'bookingId']).catch(() => [])
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
@@ -3211,6 +3211,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
     tdTodayLine(testDrives, today, testDriveToday),
     quoteDayLine(data.quotes, today),
+    quoteLinkDayLine(data.quotes, today),
     finDayLine(data.finApps, today),
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
@@ -3899,6 +3900,16 @@ export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers
   const by = {}
   list.forEach(x => { const k = String(x.staff || '').trim() || 'ไม่ระบุ'; by[k] = (by[k] || 0) + 1 })
   return `  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`
+}
+// (v1.0.2583) 18:00: วันนี้ลูกค้าเปิดลิงก์ใบเสนอกี่ราย กดอะไรบ้าง (ยังไม่จอง) — ให้เจ้าของเห็นว่าลูกค้าสนใจแค่ไหน
+export function quoteLinkDayLine(rows = [], today = '') {
+  const live = (rows || []).filter(q => q && !q.deleted)
+  const opened = live.filter(q => toBangkokDate(q.shareLastViewAt) === today).length
+  const cnt = {}
+  live.filter(q => q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] && toBangkokDate(q.shareReply.at) === today).forEach(q => { cnt[q.shareReply.act] = (cnt[q.shareReply.act] || 0) + 1 })
+  const said = Object.keys(SHARE_REPLIES).filter(k => cnt[k]).map(k => `${SHARE_REPLIES[k].say} ${cnt[k]}`).join(', ')
+  if (!opened && !said) return null
+  return `  • 🔗 ลูกค้าเปิดลิงก์ใบเสนอวันนี้: ${opened} ราย${said ? ` · กด ${said}` : ''}`
 }
 export function quoteDayLine(rows = [], today = '') {
   const live = (rows || []).filter(q => q && !q.deleted)
