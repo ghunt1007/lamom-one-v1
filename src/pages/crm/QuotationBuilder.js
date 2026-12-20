@@ -805,7 +805,7 @@ export default async function QuotationBuilderPage(container) {
     let rivalDocs = null
     const showRival = async () => {
       const box = document.getElementById('qf-rival'); if (!box) return
-      if (!rivalDocs) rivalDocs = (await listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])).filter(d => d.category === 'rival_quote')
+      if (!rivalDocs) rivalDocs = (await listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => [])).filter(d => d.category === 'rival_quote')
       const d = rivalForCustomer(rivalDocs, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '', today: todayBangkok() })
       const veh = getVehicles().find(m => m.id === currentVehicleId())
       const gap = d ? rivalGapText(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : ''

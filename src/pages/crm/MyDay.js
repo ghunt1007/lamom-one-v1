@@ -95,7 +95,7 @@ export default async function MyDayPage(container) {
       programs: listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       events: listDocs('marketing_events', [], 'startDate', 'desc', 100).then(v => ({ v }), e => ({ e })),
       quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
-      rivals: listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      rivals: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
       ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),

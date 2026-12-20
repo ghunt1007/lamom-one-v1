@@ -1272,7 +1272,7 @@ export async function loadRivalAnswer(q, custPromise) {
   const [{ listDocs }, { companyScopeFilters }, { todayBangkok }, { isManagerRole }, { myName }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./managerRole.js'), import('./myName.js')])
   const [docs, quotes, custs] = await Promise.all([
-    listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []),
+    listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => []),
     listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
     Promise.resolve(custPromise).then(r => r || []).catch(() => []),
   ])
