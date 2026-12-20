@@ -354,3 +354,41 @@ export function newCustomerFromDoc(c = {}) {
   if (c.province) extra.province = c.province
   return { name: String(c.name || '').trim(), contact: String(c.phone || '').trim(), extra }
 }
+
+// (v1.0.2507) Excel (.xlsx) → ข้อความ โดยไม่ต้องใช้ exceljs (ใช้ใน worker ของ LINE ได้) — อ่าน sharedStrings + ทุกชีต
+// วันที่ที่เก็บเป็นเลข Excel จะเป็นตัวเลข (AI อ่านเข้าใจได้จากหัวคอลัมน์) · สูตร = ค่าผลลัพธ์ที่บันทึกไว้
+export async function xlsxText(buf, max = MAX_TEXT_CHARS) {
+  const z = zipEntries(buf)
+  if (!z.names.includes('xl/workbook.xml')) throw new Error('ไม่ใช่ไฟล์ Excel (.xlsx)')
+  const shared = []
+  if (z.names.includes('xl/sharedStrings.xml')) {
+    const xml = await z.read('xl/sharedStrings.xml')
+    for (const m of xml.matchAll(/<si>([\s\S]*?)<\/si>/g)) shared.push(xmlDecode([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => t[1]).join('')))
+  }
+  const wb = await z.read('xl/workbook.xml')
+  const sheetNames = [...wb.matchAll(/<sheet\b[^>]*name="([^"]*)"/g)].map(m => xmlDecode(m[1]))
+  const files = z.names.filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]))
+  const colIdx = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1 }
+  const sheets = []
+  for (const [i, f] of files.entries()) {
+    const xml = await z.read(f)
+    const rows = []
+    for (const r of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const row = []
+      for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = c[1], inner = c[2] || ''
+        const ref = (attrs.match(/\br="([A-Z]+)\d+"/) || [])[1]
+        const t = (attrs.match(/\bt="(\w+)"/) || [])[1]
+        const v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1]
+        let val = ''
+        if (t === 's') val = shared[Number(v)] ?? ''
+        else if (t === 'inlineStr') val = xmlDecode([...inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join(''))
+        else if (v != null) val = xmlDecode(v)
+        if (ref) row[colIdx(ref)] = val; else row.push(val)
+      }
+      rows.push(Array.from(row, x => x ?? ''))
+    }
+    sheets.push({ name: sheetNames[i] || `Sheet${i + 1}`, rows })
+  }
+  return sheetsToText(sheets, max)
+}

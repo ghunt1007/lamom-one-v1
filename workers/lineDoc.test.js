@@ -1,0 +1,207 @@
+// (v1.0.2507) ส่งรูป/ไฟล์ให้บอท LINE อ่าน — ฟังก์ชันล้วน + webhook ครบวงจร (fetch จำลอง)
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { generateKeyPairSync, createHmac } from 'node:crypto'
+import ExcelJS from 'exceljs'
+import worker, { lineMessages } from './daily-report.js'
+import { lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody } from './lineDoc.js'
+
+describe('lineDoc pure helpers', () => {
+  it('lineDocInfo: image / pdf / xlsx / sticker', () => {
+    expect(lineDocInfo({ type: 'image', id: '1' }).kind).toBe('image')
+    expect(lineDocInfo({ type: 'image', contentProvider: { type: 'external' } })).toBeNull()
+    expect(lineDocInfo({ type: 'file', fileName: 'โปร ธ.ค..pdf', fileSize: 1000 })).toMatchObject({ kind: 'pdf', mime: 'application/pdf' })
+    expect(lineDocInfo({ type: 'file', fileName: 'rate.xlsx' }).kind).toBe('excel')
+    expect(lineDocInfo({ type: 'sticker' })).toBeNull()
+    expect(lineDocInfo({ type: 'text', text: 'x' })).toBeNull()
+  })
+  it('parseDocCmd', () => {
+    expect(parseDocCmd('บันทึกเอกสาร ab3cd')).toEqual({ act: 'save', code: 'ab3cd', pick: 0 })
+    expect(parseDocCmd('✅ บันทึกเอกสาร AB3CD 2')).toEqual({ act: 'save', code: 'ab3cd', pick: 2 })
+    expect(parseDocCmd('ปิดโปรเดิม ab3cd')).toEqual({ act: 'close', code: 'ab3cd' })
+    expect(parseDocCmd('บันทึก สมชาย โทรแล้ว')).toBeNull()
+    expect(parseDocCmd('บันทึกเอกสาร')).toBeNull()
+  })
+  it('newDocCode is 5 safe chars', () => {
+    const c = newDocCode()
+    expect(c).toMatch(/^[a-z2-9]{5}$/)
+    expect(parseDocCmd(`บันทึกเอกสาร ${c}`).code).toBe(c)
+  })
+  it('lineDocProblem: old formats / too big', () => {
+    expect(lineDocProblem({ kind: 'xls' })).toContain('.xlsx')
+    expect(lineDocProblem({ kind: 'pdf', size: 9 * 1048576 })).toContain('ใหญ่เกิน')
+    expect(lineDocProblem({ kind: 'pdf', size: 1000 })).toBe('')
+  })
+  it('docReadReply: campaign → save button', () => {
+    const r = docReadReply({ category: 'campaign', title: 'โปร ธ.ค.', summary: 'ลด 30,000', keyPoints: ['ลด 30,000'], brand: 'DEEPAL', models: 'S07', validFrom: '2026-12-01', validTo: '2026-12-31', programs: [{ type: 'brand', title: 'ลดเงินสด', amount: 30000 }], customer: null, memory: 'x' }, { code: 'ab3cd' })
+    expect(r.text).toContain('📥 อ่านแล้ว')
+    expect(r.text).toContain('🎁 พบแคมเปญ 1 รายการ')
+    expect(r.text).toContain('01/12/2569')
+    expect(r.quick[0]).toEqual({ label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' })
+  })
+  it('docReadReply: customer doc not sure → pick buttons, no save button', () => {
+    const res = { category: 'customer_doc', title: 'บัตร', summary: '', keyPoints: [], programs: [], customer: { name: 'สมชาย ใจดี', docTypes: ['บัตรประชาชน'] } }
+    const r = docReadReply(res, { code: 'ab3cd', match: { best: { id: 'a', firstName: 'สมชาย' }, candidates: [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจงาม' }, { id: 'b', firstName: 'สมชาย', lastName: 'ดีมาก' }], sure: false } })
+    expect(r.quick.map(q => q.text)).toEqual(['บันทึกเอกสาร ab3cd 1', 'บันทึกเอกสาร ab3cd 2'])
+    expect(r.quick.every(q => q.label.length <= 20)).toBe(true)
+    const none = docReadReply(res, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
+    expect(none.text).toContain('ลีดใหม่ สมชาย ใจดี')
+  })
+  it('matchDocCustomer: seller own customers first, others only when sure', () => {
+    const cs = [{ id: '1', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'บี' }, { id: '2', firstName: 'สมชาย', lastName: 'มีสุข', phone: '0822222222', assignedTo: 'ซี' }]
+    expect(matchDocCustomer(cs, { name: 'สมชาย มีสุข' }, 'บี').best.id).toBe('2')
+    expect(matchDocCustomer(cs, { name: 'สมชาย' }, 'บี').candidates.map(c => c.id)).toEqual(['1'])
+    expect(matchDocCustomer(cs, { name: 'สมชาย' }, '').candidates.length).toBe(2)
+  })
+  it('docInput: xlsx → text, image → inline', async () => {
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('เรท')
+    ws.addRow(['ไฟแนนซ์', 'ดาวน์', 'ดอกเบี้ย']); ws.addRow(['SCB', 25, 1.99])
+    const x = await docInput({ kind: 'excel' }, new Uint8Array(await wb.xlsx.writeBuffer()))
+    expect(x.text).toContain('SCB | 25 | 1.99')
+    const im = await docInput({ kind: 'image', mime: 'image/jpeg' }, new Uint8Array([1, 2, 3]))
+    expect(im.inline).toEqual({ mimeType: 'image/jpeg', data: 'AQID' })
+    expect(geminiDocBody('P', im).contents[0].parts[0].inlineData.data).toBe('AQID')
+    await expect(docInput({ kind: 'text' }, new Uint8Array([]))).rejects.toThrow('ไม่มีข้อความ')
+  })
+  it('lineMessages quickItems keep custom labels', () => {
+    const m = lineMessages('hi', { quickItems: [{ label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' }] })
+    expect(m[0].quickReply.items[0].action).toEqual({ type: 'message', label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' })
+  })
+})
+
+// ── webhook ครบวงจร ──
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const SECRET = 'test-secret'
+const env = {
+  FIREBASE_PROJECT_ID: 'p', LINE_CHANNEL_SECRET: SECRET, LINE_CHANNEL_ACCESS_TOKEN: 'lt', ALLOWED_ORIGIN: 'https://app.test', LINE_TARGET_ID: 'OWNER', GEMINI_API_KEY: 'gk',
+  FIRESTORE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'sa@test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }),
+}
+const S = v => ({ stringValue: v })
+const doc = (col, id, fields) => ({ document: { name: `projects/p/databases/(default)/documents/${col}/${id}`, fields } })
+let calls, replies, aiText
+function mock(data, { sellers = {} } = {}) {
+  calls = []; replies = []
+  vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => {
+    const u = String(url), body = opt.body && typeof opt.body === 'string' && opt.body.startsWith('{') ? JSON.parse(opt.body) : null
+    calls.push({ url: u, method: opt.method || 'GET', body })
+    const ok = j => ({ ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) })
+    if (u.includes('oauth2.googleapis.com/token')) return ok({ access_token: 'tok', expires_in: 3600 })
+    if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body); return ok({}) }
+    if (u.includes('api-data.line.me')) return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 216, 255, 1, 2, 3]).buffer }
+    if (u.includes('api.line.me')) return ok({})
+    if (u.includes(':generateContent')) return ok({ candidates: [{ content: { parts: [{ text: aiText }] } }] })
+    if (u.includes(':embedContent')) return ok({ embedding: { values: [0.1, 0.2, 0.3] } })
+    if (u.includes('/line_sales_targets/')) { const id = decodeURIComponent(u.split('/').pop()); return sellers[id] ? ok({ fields: { name: S(sellers[id]) } }) : { ok: false, status: 404, json: async () => ({}) } }
+    if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
+    if (opt.method === 'POST' && /\/documents\/[a-z_]+$/.test(u)) { const col = u.split('/').pop(); return ok({ name: `projects/p/databases/(default)/documents/${col}/NEW_${col}` }) }
+    if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
+    return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
+  }))
+}
+async function send(message, userId = 'OWNER') {
+  const raw = JSON.stringify({ events: [{ type: 'message', replyToken: 'r', source: { type: 'user', userId }, message }] })
+  const sig = createHmac('sha256', SECRET).update(raw).digest('base64')
+  const res = await worker.fetch(new Request('https://w.test/line/webhook', { method: 'POST', headers: { 'X-Line-Signature': sig, 'Content-Type': 'application/json' }, body: raw }), env)
+  expect(res.status).toBe(200)
+  const last = replies.at(-1)
+  return { text: (last?.messages || []).map(m => m.text).join('\n'), quick: (last?.messages?.at(-1)?.quickReply?.items || []).map(i => i.action) }
+}
+const posted = col => calls.filter(c => c.method === 'POST' && c.url.endsWith(`/documents/${col}`))
+afterEach(() => vi.unstubAllGlobals())
+
+describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
+  const campaign = JSON.stringify({ category: 'campaign', title: 'โปร DEEPAL ธ.ค.', summary: 'ลดเงินสด 30,000 บาท', keyPoints: ['ลด 30,000'], brand: 'DEEPAL', models: 'S07', validFrom: '2026-12-01', validTo: '2026-12-31', programs: [{ type: 'brand', title: 'ลดเงินสด S07', amount: 30000, dateFrom: '2026-12-01', dateTo: '2026-12-31' }], memory: 'S07 ลด 30,000 ถึง 31/12/2569' })
+
+  it('owner sends image → AI reads, ai_documents saved with code, reply has ✅ บันทึก', async () => {
+    mock({}); aiText = campaign
+    const r = await send({ type: 'image', id: 'm1' })
+    expect(r.text).toContain('📥 อ่านแล้ว')
+    expect(r.text).toContain('ลดเงินสด S07')
+    const save = r.quick.find(q => q.label === '✅ บันทึก')
+    expect(save.text).toMatch(/^บันทึกเอกสาร [a-z2-9]{5}$/)
+    const ad = posted('ai_documents')[0].body.fields
+    expect(ad.via.stringValue).toBe('line')
+    expect(ad.status.stringValue).toBe('read')
+    expect(ad.code.stringValue).toBe(save.text.split(' ')[1])
+    expect(ad.hash.stringValue).toMatch(/^[0-9a-f]{64}$/)
+    // inline image went to Gemini
+    const g = calls.find(c => c.url.includes(':generateContent'))
+    expect(g.body.contents[0].parts[0].inlineData.mimeType).toBe('image/jpeg')
+    expect(calls.some(c => c.url.includes('/chat/loading/start'))).toBe(true)
+  })
+
+  it('same file again after saving → ♻️ no AI call', async () => {
+    mock({ ai_documents: [['D1', { hash: S('h'), status: S('saved'), title: S('โปร DEEPAL ธ.ค.'), byName: S('บี'), savedTo: { mapValue: { fields: { kbId: S('k1') } } } }]] }); aiText = campaign
+    const r = await send({ type: 'image', id: 'm1' })
+    expect(r.text).toContain('♻️ ไฟล์นี้เคยบันทึกแล้ว')
+    expect(r.text).toContain('LAMI จำแล้ว')
+    expect(calls.some(c => c.url.includes(':generateContent'))).toBe(false)
+  })
+
+  it('"บันทึกเอกสาร CODE" → sales_programs + kb_articles + rag_chunks, ai_documents saved, offers closing old round', async () => {
+    const pend = { mapValue: { fields: { programs: { arrayValue: { values: [{ mapValue: { fields: { type: S('brand'), title: S('ลดเงินสด S07'), brand: S('DEEPAL'), models: S('S07'), amount: { integerValue: '30000' }, dateFrom: S('2026-12-15'), dateTo: S('2026-12-31') } } }] } }, customer: { nullValue: null } } } }
+    mock({
+      ai_documents: [['D1', { code: S('ab3cd'), status: S('read'), category: S('campaign'), title: S('โปร DEEPAL ธ.ค.'), summary: S('ลดเงินสด 30,000'), brand: S('DEEPAL'), models: S('S07'), validFrom: S('2026-12-15'), validTo: S('2026-12-31'), memory: S('S07 ลด 30,000'), lineUserId: S('OWNER'), fileName: S('โปร.pdf'), pending: pend }]],
+      sales_programs: [['NEW_sales_programs', { type: S('brand'), title: S('ลดเงินสด S07'), brand: S('DEEPAL'), models: { arrayValue: { values: [S('S07')] } }, dateFrom: S('2026-12-15'), dateTo: S('2026-12-31'), status: S('active') }], ['OLD', { type: S('brand'), title: S('ลดเงินสด S07 รอบแรก'), brand: S('DEEPAL'), models: { arrayValue: { values: [S('S07')] } }, dateFrom: S('2026-12-01'), dateTo: S('2026-12-31'), status: S('active') }]],
+    })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร ab3cd' })
+    expect(r.text).toContain('✅ บันทึกแล้ว')
+    expect(r.text).toContain('🎁 เข้าศูนย์แคมเปญ 1 รายการ')
+    expect(r.text).toContain('🧠 LAMI จำไว้แล้ว')
+    const sp = posted('sales_programs')[0].body.fields
+    expect(sp.source.stringValue).toBe('ai-doc')
+    expect(sp.status.stringValue).toBe('active')
+    expect(posted('kb_articles')[0].body.fields.cat.stringValue).toBe('ai-doc')
+    const rag = calls.find(c => c.method === 'PATCH' && c.url.includes('/rag_chunks/kb_articles_NEW_kb_articles'))
+    expect(rag.body.fields.embedding.arrayValue.values.length).toBe(3)
+    const upd = calls.find(c => c.method === 'PATCH' && c.url.includes('/ai_documents/D1'))
+    expect(upd.body.fields.status.stringValue).toBe('saved')
+    expect(r.text).toContain('🔁 มีแคมเปญเดิม 1 รายการ')
+    expect(r.quick.find(q => q.label === '🔁 ปิดโปรเดิม').text).toBe('ปิดโปรเดิม ab3cd')
+  })
+
+  it('"ปิดโปรเดิม CODE" → old program dateTo set', async () => {
+    mock({ ai_documents: [['D1', { code: S('ab3cd'), status: S('saved'), lineUserId: S('OWNER'), closeList: { arrayValue: { values: [{ mapValue: { fields: { id: S('OLD'), end: S('2026-12-14'), oldTo: S('2026-12-31'), title: S('รอบแรก') } } }] } } }]] })
+    const r = await send({ type: 'text', text: 'ปิดโปรเดิม ab3cd' })
+    expect(r.text).toContain('✅ ปิดแคมเปญเดิม 1 รายการ')
+    expect(r.text).toContain('14/12/2569')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/sales_programs/OLD'))
+    expect(p.body.fields.dateTo.stringValue).toBe('2026-12-14')
+  })
+
+  it('seller customer doc: sure match → note in customer file + occupation filled', async () => {
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), phone: S('0899998888'), docTypes: { arrayValue: { values: [S('สลิปเงินเดือน')] } }, occupation: S('พนักงานบริษัท'), income: { integerValue: '35000' } } } } } } }
+    mock({
+      ai_documents: [['D2', { code: S('cust2'), status: S('read'), category: S('customer_doc'), title: S('สลิปเงินเดือน'), summary: S('เงินเดือน 35,000'), lineUserId: S('U_B'), fileName: S('slip.jpg'), pending: pend }]],
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('089-999-8888'), assignedTo: S('บี') }]],
+    }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร cust2' }, 'U_B')
+    expect(r.text).toContain('🪪 บันทึกในแฟ้ม วิภา สุขใจ')
+    const note = posted('customer_notes')[0].body.fields
+    expect(note.customerId.stringValue).toBe('C1')
+    expect(note.staff.stringValue).toBe('บี')
+    const cp = calls.find(c => c.method === 'PATCH' && c.url.includes('/customers/C1'))
+    expect(cp.body.fields.occupation.stringValue).toBeTruthy()
+    expect(cp.body.fields.monthlyIncome.integerValue).toBe('35000')
+    expect(posted('kb_articles').length).toBe(0)
+  })
+
+  it('someone else\'s document cannot be saved by another seller', async () => {
+    mock({ ai_documents: [['D2', { code: S('cust2'), status: S('read'), category: S('knowledge'), lineUserId: S('U_B') }]] }, { sellers: { U_C: 'ซี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร cust2' }, 'U_C')
+    expect(r.text).toContain('🔒')
+  })
+
+  it('customer (not staff) sends image → not read by AI (kept as chat)', async () => {
+    mock({}); aiText = campaign
+    await send({ type: 'image', id: 'm9' }, 'U_CUSTOMER')
+    expect(calls.some(c => c.url.includes(':generateContent'))).toBe(false)
+    expect(calls.some(c => c.url.includes('api-data.line.me') && c.url.includes('m9'))).toBe(false)
+  })
+
+  it('old .xls file → tells how to fix, no download', async () => {
+    mock({})
+    const r = await send({ type: 'file', id: 'm3', fileName: 'rate.xls', fileSize: 2000 })
+    expect(r.text).toContain('.xlsx')
+    expect(calls.some(c => c.url.includes('api-data.line.me'))).toBe(false)
+  })
+})

@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -232,5 +232,27 @@ describe('v1.0.2506 ไฟล์ซ้ำ / แทนที่รอบเดิ
     expect(newCustomerFromDoc({ name: 'สมชาย ใจดี', phone: '0812345678', occupation: 'พนักงานบริษัท', income: 35000.4, province: 'นนทบุรี' }))
       .toEqual({ name: 'สมชาย ใจดี', contact: '0812345678', extra: { occupation: 'พนักงานบริษัทเอกชน', monthlyIncome: 35000, province: 'นนทบุรี' } })
     expect(newCustomerFromDoc({})).toEqual({ name: '', contact: '', extra: {} })
+  })
+})
+
+describe('xlsxText (ไม่ใช้ exceljs)', () => {
+  it('อ่านไฟล์ที่ exceljs เขียนจริง: ชื่อชีต ข้อความไทย ตัวเลข ช่องว่างกลางแถว', async () => {
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    const ws = wb.addWorksheet('ดอกเบี้ย ธ.ค.')
+    ws.addRow(['ไฟแนนซ์', 'ดาวน์ %', 'งวด', 'ดอกเบี้ย %'])
+    ws.addRow(['SCB', 25, 60, 1.99])
+    ws.getCell('A3').value = 'KK'; ws.getCell('D3').value = 2.49
+    wb.addWorksheet('หมายเหตุ').addRow(['ใช้ได้ถึง 31/12/2569 & เฉพาะ DEEPAL'])
+    const buf = await wb.xlsx.writeBuffer()
+    const t = await xlsxText(buf)
+    expect(t).toContain('=== ชีต: ดอกเบี้ย ธ.ค. (3 แถว) ===')
+    expect(t).toContain('SCB | 25 | 60 | 1.99')
+    expect(t).toContain('KK |  |  | 2.49')
+    expect(t).toContain('=== ชีต: หมายเหตุ')
+    expect(t).toContain('& เฉพาะ DEEPAL')
+  })
+  it('ไม่ใช่ Excel', async () => {
+    await expect(xlsxText(makeZip({ 'a.txt': 'x' }))).rejects.toThrow(/Excel/)
   })
 })

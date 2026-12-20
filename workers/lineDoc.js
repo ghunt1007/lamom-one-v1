@@ -1,0 +1,340 @@
+// (v1.0.2507) 📥 ส่งรูป/ไฟล์ให้บอท LINE อ่าน — ทีมขาย (เจ้าของ/เซลส์ที่ลงทะเบียน) ส่งรูปบูโรติน ตารางดอกเบี้ย
+// เอกสารลูกค้า PDF Excel Word เข้าแชต OA → AI อ่าน สรุปตอบในแชต → แตะ "✅ บันทึก" ครั้งเดียว = เก็บแบบเดียวกับหน้า
+// 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
+// ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
+// ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import {
+  fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
+  docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
+  programsToClose, hintFromName,
+} from '../src/utils/docReader.js'
+import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
+import { occupationFromText } from '../src/utils/finDocList.js'
+import { dmy } from '../src/utils/format.js'
+import { toFsValue } from './handoffAck.js'
+
+export const DOC_MODEL = 'gemini-2.5-flash'
+export const DOC_FALLBACK_MODEL = 'gemini-flash-latest'
+const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+// ข้อความ LINE ที่เป็นรูป/ไฟล์ → { kind, name, mime, size } · อย่างอื่น (สติกเกอร์ วิดีโอ เสียง) = null
+export function lineDocInfo(message = {}) {
+  if (message?.type === 'image') {
+    if (message.contentProvider?.type && message.contentProvider.type !== 'line') return null
+    return { kind: 'image', name: 'รูปจาก LINE.jpg', mime: 'image/jpeg', size: 0 }
+  }
+  if (message?.type === 'file') {
+    const name = String(message.fileName || 'ไฟล์')
+    const kind = fileKind({ name })
+    const mime = kind === 'pdf' ? 'application/pdf' : kind === 'image' ? (/\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg') : ''
+    return { kind, name, mime, size: Number(message.fileSize) || 0 }
+  }
+  return null
+}
+
+// "บันทึกเอกสาร ab3cd" · "บันทึกเอกสาร ab3cd 2" (เลือกลูกค้าคนที่ 2) · "ปิดโปรเดิม ab3cd"
+export function parseDocCmd(text) {
+  const t = String(text || '').trim().replace(/^[✅🔁]\s*/u, '')
+  let m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})(?:\s+(\d{1,2}))?$/i)
+  if (m) return { act: 'save', code: m[1].toLowerCase(), pick: m[2] ? Number(m[2]) : 0 }
+  m = t.match(/^ปิด\s*(?:โปร|แคมเปญ)\s*เดิม\s*([a-z2-9]{5})$/i)
+  if (m) return { act: 'close', code: m[1].toLowerCase() }
+  return null
+}
+
+export function newDocCode(rand = Math.random) {
+  let s = ''
+  for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(rand() * CODE_CHARS.length)]
+  return s
+}
+
+// ไฟล์ที่บอทอ่านไม่ได้ → ข้อความบอกวิธี ('' = อ่านได้)
+export function lineDocProblem(info) {
+  if (!info) return ''
+  const why = unsupportedReason(info.kind)
+  if (why) return `📄 ${why}`
+  if ((info.kind === 'pdf' || info.kind === 'image') && info.size > MAX_INLINE_BYTES) return `📄 ไฟล์ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ส่งเฉพาะหน้าที่สำคัญ หรือถ่ายรูปหน้านั้นส่งมาแทนครับ`
+  if (info.size > 20 * 1048576) return '📄 ไฟล์ใหญ่เกิน 20MB — ส่งเฉพาะส่วนที่สำคัญมาแทนครับ'
+  return ''
+}
+
+const bytesToBase64 = u8 => {
+  let s = ''
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+
+// bytes ของไฟล์ → ส่วนที่ส่งให้ AI ({ inline } หรือ { text })
+export async function docInput(info, bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  if (info.kind === 'image' || info.kind === 'pdf') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) } }
+  let text = ''
+  if (info.kind === 'excel') text = await xlsxText(u8)
+  else if (info.kind === 'word') text = await docxText(u8)
+  else if (info.kind === 'pptx') text = await pptxText(u8)
+  else text = new TextDecoder().decode(u8)
+  text = String(text || '').slice(0, MAX_TEXT_CHARS)
+  if (!text.trim()) throw new Error('ไฟล์นี้ไม่มีข้อความให้อ่าน (อาจเป็นไฟล์ว่าง หรือเป็นรูปที่ฝังในไฟล์) — ถ่ายรูปส่งมาแทนได้ครับ')
+  return { text }
+}
+
+export function geminiDocBody(prompt, input) {
+  const parts = []
+  if (input.inline) parts.push({ inlineData: input.inline })
+  if (input.text) parts.push({ text: `เนื้อหาเอกสาร:\n${input.text}` })
+  parts.push({ text: prompt })
+  return { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 12000, temperature: 0.1, responseMimeType: 'application/json' } }
+}
+
+export async function askGeminiDoc(env, body, fetchImpl = fetch) {
+  if (!env.GEMINI_API_KEY) throw new Error('ยังไม่ได้ตั้งกุญแจ AI (GEMINI_API_KEY) ของระบบ LINE')
+  for (const model of [DOC_MODEL, DOC_FALLBACK_MODEL]) {
+    let res = null
+    try {
+      res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify(body),
+        ...(typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(50000) } : {}),
+      })
+    } catch { throw new Error('AI อ่านนานเกินไป — ลองส่งเฉพาะหน้าที่สำคัญ หรือถ่ายรูปส่งมาแทนครับ') }
+    if (res.status === 404) continue
+    if (!res.ok) throw new Error(`AI อ่านไม่สำเร็จ (${res.status}) — ลองส่งใหม่อีกครั้งครับ`)
+    const d = await res.json().catch(() => ({}))
+    return (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('')
+  }
+  throw new Error('AI อ่านไม่สำเร็จ — ลองส่งใหม่อีกครั้งครับ')
+}
+
+// ลูกค้าที่ควรเทียบกับเอกสาร: เซลส์ = ลูกค้าของตัวเองก่อน · ไม่เจอที่มั่นใจ → ทั้งร้านแต่รับเฉพาะที่มั่นใจ
+const normSeller = s => String(s || '').replace(/\s+/g, '').toLowerCase()
+export function matchDocCustomer(customers = [], c = null, seller = '') {
+  if (!c) return { best: null, candidates: [], sure: false }
+  if (!seller) return pickCustomerForDoc(customers, c)
+  const mine = (customers || []).filter(x => x && normSeller(x.assignedTo) && normSeller(x.assignedTo) === normSeller(seller))
+  const own = pickCustomerForDoc(mine, c)
+  if (own.sure) return own
+  const all = pickCustomerForDoc(customers, c)
+  if (all.sure) return all
+  return own.candidates.length ? own : { best: null, candidates: [], sure: false }
+}
+
+const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
+
+// ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
+export function docReadReply(res, { code, match = null, fileName = '' } = {}) {
+  const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
+  const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : ''}`, `📌 ${res.title}`]
+  const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
+  if (meta) lines.push(meta)
+  if (res.summary) lines.push('', res.summary)
+  if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
+  const plan = defaultSavePlan(res)
+  const quick = []
+  const where = []
+  if (plan.programs) {
+    lines.push('', `🎁 พบแคมเปญ ${res.programs.length} รายการ:`, ...res.programs.slice(0, 6).map(p => `- ${p.title || res.title}${p.financeCo ? ` (${p.financeCo})` : ''} · ${rangeLabel({ dateFrom: p.dateFrom || res.validFrom, dateTo: p.dateTo || res.validTo })}`))
+    where.push('ศูนย์แคมเปญ')
+  }
+  if (plan.knowledge) where.push('LAMI จำไว้ตอบคำถาม')
+  if (plan.customer) {
+    const c = res.customer
+    lines.push('', `🪪 เอกสารของ ${c.name || 'ลูกค้า'}${c.docTypes?.length ? `: ${c.docTypes.join(', ')}` : ''}`)
+    if (match?.sure && match.best) { lines.push(`✅ ตรงกับลูกค้าในระบบ: ${custName(match.best)}`); where.push(`แฟ้ม ${custName(match.best)}`) }
+    else if (match?.candidates?.length) {
+      lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))
+      match.candidates.slice(0, 4).forEach((x, i) => quick.push({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${code} ${i + 1}` }))
+    } else {
+      lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`)
+    }
+  }
+  const needPick = plan.customer && !(match?.sure && match.best) && match?.candidates?.length
+  if (where.length && !needPick) {
+    lines.push('', `👉 แตะ "✅ บันทึก" เพื่อเก็บเข้า: ${where.join(' · ')}`)
+    quick.unshift({ label: '✅ บันทึก', text: `บันทึกเอกสาร ${code}` })
+  } else if (plan.customer && !needPick && !match?.best) {
+    quick.unshift({ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${code}` })
+  } else if (!where.length && !needPick) lines.push('', '📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้วครับ')
+  return { text: lines.join('\n').trim(), quick }
+}
+
+// ── Firestore REST ──
+const fsBase = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+const fsFields = (data, now) => ({ ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined).map(([k, v]) => [k, toFsValue(v)])), createdAt: { timestampValue: now }, updatedAt: { timestampValue: now } })
+async function fsCreate(env, token, col, data, now) {
+  const res = await fetch(`${fsBase(env)}/${col}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: fsFields(data, now) }) }).catch(() => null)
+  if (!res?.ok) return ''
+  const d = await res.json().catch(() => ({}))
+  return String(d.name || '').split('/').pop() || 'ok'
+}
+async function fsPatch(env, token, col, id, data, now) {
+  const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)]))
+  if (now) fields.updatedAt = { timestampValue: now }
+  const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&')
+  const res = await fetch(`${fsBase(env)}/${col}/${encodeURIComponent(id)}?${mask}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+  return !!res?.ok
+}
+async function fsGet(env, token, col, id, decode) {
+  const res = await fetch(`${fsBase(env)}/${col}/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+  if (!res?.ok) return null
+  const d = await res.json().catch(() => null)
+  if (!d?.fields) return null
+  return { id, ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, decode(v)])) }
+}
+
+// ความรู้ใหม่ → ให้ LAMI ค้นเจอ (rag_chunks แบบเดียวกับ src/utils/rag.js — แอปทำเองตอนสร้างในแอป แต่จาก LINE ต้องทำที่นี่)
+async function indexKb(env, token, id, title, content, now) {
+  const text = [title, content].filter(Boolean).join('\n')
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({ content: { parts: [{ text: text.slice(0, 8000) }] }, taskType: 'RETRIEVAL_DOCUMENT', outputDimensionality: 768 }),
+    })
+    if (!res.ok) return false
+    const values = (await res.json()).embedding?.values
+    if (!Array.isArray(values) || !values.length) return false
+    const fields = { sourceCollection: { stringValue: 'kb_articles' }, sourceId: { stringValue: id }, text: { stringValue: text.slice(0, 2000) }, embedding: { arrayValue: { values: values.map(v => ({ doubleValue: Number(v) })) } }, updatedAt: { timestampValue: now } }
+    const r2 = await fetch(`${fsBase(env)}/rag_chunks/kb_articles_${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
+    return r2.ok
+  } catch { return false }
+}
+
+const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, memory: d.memory || d.pending?.memory || '' })
+
+// ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
+// deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
+export async function lineDocIncoming(env, token, ev, deps) {
+  const info = lineDocInfo(ev.message)
+  if (!info) return null
+  const problem = lineDocProblem(info)
+  if (problem) return { text: problem, quick: [] }
+  const { runQuery, decode, today, now, who } = deps
+  // จุด "กำลังพิมพ์..." ระหว่าง AI อ่าน (สูงสุด 60 วินาที) — ล้มเหลวไม่เป็นไร
+  if (env.LINE_CHANNEL_ACCESS_TOKEN) await fetch('https://api.line.me/v2/bot/chat/loading/start', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: who.userId, loadingSeconds: 60 }) }).catch(() => null)
+  const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(ev.message.id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
+  if (!dl?.ok) return { text: '⚠️ ดาวน์โหลดไฟล์จาก LINE ไม่สำเร็จ (ไฟล์อาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
+  const bytes = new Uint8Array(await dl.arrayBuffer())
+  if ((info.kind === 'pdf' || info.kind === 'image') && bytes.length > MAX_INLINE_BYTES) return { text: lineDocProblem({ ...info, size: bytes.length }), quick: [] }
+  const hash = await docHash(bytes)
+  // ไฟล์เดิมซ้ำ: เคยบันทึกแล้ว → บอก · เคยอ่านทาง LINE แต่ยังไม่บันทึก → ใช้ผลเดิม ไม่เสียค่า AI ซ้ำ
+  const prev = (await runQuery(env, token, 'ai_documents', null, null, 5, null, ['hash', hash]).catch(() => [])).filter(d => !d.deleted)
+  const saved = prev.find(d => d.status === 'saved')
+  if (saved) {
+    const to = saved.savedTo || {}
+    const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length} รายการ` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 แฟ้ม ${to.customerName}` : ''].filter(Boolean).join(' · ')
+    return { text: `♻️ ไฟล์นี้เคยบันทึกแล้ว${saved.createdAt ? ` เมื่อ ${dmy(saved.createdAt)}` : ''}${saved.byName ? ` โดย ${saved.byName}` : ''} — ไม่บันทึกซ้ำ\n📌 ${saved.title || ''}${saved.summary ? `\n${saved.summary}` : ''}${where ? `\nเก็บไว้ที่: ${where}` : ''}`, quick: [] }
+  }
+  const again = prev.find(d => d.code && d.pending)
+  let res, code, docId
+  if (again) { res = DOC_RESULT(again); code = again.code; docId = again.id }
+  else {
+    let input
+    try { input = await docInput(info, bytes) } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
+    let raw
+    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint: hintFromName(info.name) }), input)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+    res = parseDocReply(raw)
+    code = newDocCode()
+    docId = await fsCreate(env, token, 'ai_documents', {
+      fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
+      brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: res.category === 'customer_doc' ? '' : res.memory,
+      customerName: res.customer?.name || '', status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
+      pending: { programs: res.programs, customer: res.customer, memory: res.category === 'customer_doc' ? '' : res.memory },
+    }, now)
+    if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งไฟล์ใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
+  }
+  let match = null
+  if (res.category === 'customer_doc' && res.customer) {
+    const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
+    match = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
+  }
+  return docReadReply(res, { code, match, fileName: info.name })
+}
+
+// ── "บันทึกเอกสาร CODE [เลข]" / "ปิดโปรเดิม CODE" ──
+export async function lineDocCommand(env, token, cmd, deps) {
+  const { runQuery, decode, today, now, who, finDocsGot } = deps
+  const d = (await runQuery(env, token, 'ai_documents', null, null, 3, null, ['code', cmd.code]).catch(() => [])).find(x => !x.deleted)
+  if (!d) return { text: `❓ ไม่พบเอกสารรหัส ${cmd.code} — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
+  if (!who.isOwner && d.lineUserId !== who.userId) return { text: '🔒 เอกสารนี้คนอื่นส่งมา — ให้คนที่ส่ง หรือเจ้าของ เป็นคนบันทึกครับ', quick: [] }
+  if (cmd.act === 'close') {
+    const list = Array.isArray(d.closeList) ? d.closeList : []
+    if (!who.isOwner) return { text: '🔒 ปิดแคมเปญเดิมได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ ศูนย์แคมเปญ', quick: [] }
+    if (!list.length) return { text: 'ℹ️ ไม่มีแคมเปญเดิมที่ต้องปิดแล้วครับ', quick: [] }
+    let n = 0
+    for (const x of list) if (await fsPatch(env, token, 'sales_programs', x.id, { dateTo: x.end }, now)) n++
+    await fsPatch(env, token, 'ai_documents', d.id, { closeList: [], closed: list.map(x => ({ id: x.id, oldTo: x.oldTo || '' })) }, now)
+    return { text: n ? `✅ ปิดแคมเปญเดิม ${n} รายการ (สิ้นสุดวันก่อนรอบใหม่เริ่ม) — เซลส์จะเห็นเฉพาะรอบใหม่\n${list.map(x => `- ${x.title || ''} → ${dmy(x.end)}`).join('\n')}` : '⚠️ ปิดไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  }
+  if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
+  const res = DOC_RESULT(d)
+  const plan = defaultSavePlan(res)
+  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '' }
+  let closeList = []
+  // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
+  let cust = null
+  if (plan.customer) {
+    const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
+    const m = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
+    if (cmd.pick) cust = m.candidates[cmd.pick - 1] || null
+    else if (m.sure) cust = m.best
+    if (!cust) {
+      const r = docReadReply(res, { code: cmd.code, match: m })
+      return { text: m.candidates.length ? `🤔 เลือกก่อนว่าเป็นลูกค้าคนไหน\n${r.text.split('\n').filter(l => /^\d+\. /.test(l)).join('\n')}` : `❓ ยังไม่พบลูกค้า ${res.customer.name || ''} ในระบบ — เพิ่มก่อน: "ลีดใหม่ ${res.customer.name || 'ชื่อ'}${res.customer.phone ? ' ' + res.customer.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`, quick: r.quick.filter(q => / \d+$/.test(q.text)).concat(m.candidates.length ? [] : [{ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${cmd.code}` }]) }
+    }
+  }
+  if (plan.programs) {
+    for (const p of res.programs) {
+      const x = { ...p, title: p.title || res.title || 'แคมเปญ', dateFrom: p.dateFrom || res.validFrom || today, dateTo: p.dateTo || res.validTo || '', brand: p.brand || res.brand || '' }
+      if (x.type === 'finance' && !x.financeCo) x.financeCo = 'ไม่ระบุ'
+      const doc = normalizeProgram({ ...x, status: validateProgram(x) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${d.fileName || ''} โดย AI (ส่งทาง LINE โดย ${who.name})` })
+      const id = await fsCreate(env, token, 'sales_programs', { ...doc, source: 'ai-doc', aiDocId: d.id, createdByName: who.name, companyId: null }, now)
+      if (id) savedTo.programIds.push(id)
+    }
+    if (savedTo.programIds.length) {
+      lines.push(`🎁 เข้าศูนย์แคมเปญ ${savedTo.programIds.length} รายการ`)
+      if (who.isOwner) {
+        try {
+          const all = await runQuery(env, token, 'sales_programs', null, null, 2000, ['type', 'title', 'brand', 'models', 'financeCo', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy'])
+          const mine = all.filter(p => savedTo.programIds.includes(p.id))
+          closeList = programsToClose(mine, all).map(({ p, end }) => ({ id: p.id, end, oldTo: p.dateTo || '', title: p.title || '' }))
+        } catch { closeList = [] }
+      }
+    }
+  }
+  if (plan.knowledge) {
+    const cat = DOC_CATEGORIES[res.category]
+    const content = knowledgeContent(res, { fileName: d.fileName || '', today })
+    const title = `${cat.icon} ${res.title}`
+    const kbId = await fsCreate(env, token, 'kb_articles', { title, cat: 'ai-doc', author: `${who.name} (AI อ่านเอกสาร ทาง LINE)`, views: 0, helpful: 0, updated: now, content, excerpt: (res.summary || content).slice(0, 120), aiDocId: d.id, companyId: null }, now)
+    if (kbId) {
+      savedTo.kbId = kbId
+      const ok = await indexKb(env, token, kbId, title, content, now)
+      lines.push(ok ? '🧠 LAMI จำไว้แล้ว — ถาม LAMI หรือถามในแชตนี้ได้เลย' : '🧠 เก็บเข้าคลังความรู้แล้ว (LAMI จะค้นเจอหลังเปิดแอปครั้งถัดไป)')
+    }
+  }
+  if (plan.customer && cust) {
+    const c = (await fsGet(env, token, 'customers', cust.id, decode)) || cust
+    const name = custName(c)
+    savedTo.customerId = c.id; savedTo.customerName = name
+    savedTo.noteId = await fsCreate(env, token, 'customer_notes', { customerId: c.id, customer: name, type: 'internal', text: customerNoteText(res, d.fileName || ''), staff: who.name, time: now, pinned: false, via: 'line', companyId: c.companyId ?? null }, now)
+    const patch = {}
+    const occ = occupationFromText(res.customer?.occupation || '')
+    if (!c.occupation && occ) patch.occupation = occ
+    if (!c.monthlyIncome && res.customer?.income > 0) patch.monthlyIncome = Math.round(res.customer.income)
+    if (Object.keys(patch).length && await fsPatch(env, token, 'customers', c.id, patch, now)) Object.assign(c, patch)
+    lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}`)
+    const said = finDocSaid(res.customer)
+    if (said && finDocsGot) {
+      const t = await finDocsGot(env, token, c, { said }).catch(() => '')
+      if (/^✅/.test(t)) lines.push(...t.split('\n').slice(0, 3))
+    }
+  }
+  if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
+  await fsPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: null, closeList }, now)
+  const quick = []
+  if (closeList.length) {
+    lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
+    quick.push({ label: '🔁 ปิดโปรเดิม', text: `ปิดโปรเดิม ${cmd.code}` })
+  }
+  lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
+  return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}`, quick }
+}

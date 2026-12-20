@@ -334,6 +334,7 @@ export default async function DocReaderPage(container) {
     if (!s?.close?.length || s.closed) return
     s.closed = []
     for (const { p, end } of s.close) { try { await updateDocData('sales_programs', p.id, { dateTo: end }); s.closed.push({ id: p.id, oldTo: p.dateTo || '' }) } catch {} }
+    if (it.histId && s.closed.length) updateDocData(COL, it.histId, { closed: s.closed }).catch(() => {})
     showToast(s.closed.length ? `✅ ปิดแคมเปญเดิม ${s.closed.length} รายการ — เซลส์จะเห็นเฉพาะรอบใหม่` : 'ปิดไม่สำเร็จ', s.closed.length ? 'success' : 'error')
     renderItem(it)
   }
@@ -349,7 +350,7 @@ export default async function DocReaderPage(container) {
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
-    if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {} }).catch(() => {})
+    if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
     showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
     renderItem(it); loadHistory()
@@ -470,7 +471,7 @@ export default async function DocReaderPage(container) {
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc(formatDateTime(h.createdAt))} · ${esc(h.byName || '')} · ${esc(h.fileName || '')}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -478,6 +479,23 @@ export default async function DocReaderPage(container) {
       r.addEventListener('keydown', e => { if (e.key === 'Enter') tog() })
     })
     box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    box.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); undoHistory(history.find(h => h.id === b.dataset.undo)) }))
+  }
+
+  // (v1.0.2507) ยกเลิกการบันทึกจากประวัติ — ใช้กับเอกสารที่บันทึกทาง LINE หรือรอบก่อน (หลังปิดหน้าไปแล้ว)
+  async function undoHistory(h) {
+    const to = h?.savedTo
+    if (!to) return
+    const ok = await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: `เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่บันทึกจาก "${h.title || h.fileName || 'เอกสารนี้'}" ออก?`, confirmText: 'ยกเลิกการบันทึก', danger: true })
+    if (!ok) return
+    for (const id of to.programIds || []) await softDelete('sales_programs', id).catch(() => {})
+    if (to.kbId) await softDelete('kb_articles', to.kbId).catch(() => {})
+    if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
+    for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
+    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
+    items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
+    showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
+    loadHistory()
   }
 
   if (forcedId) {
