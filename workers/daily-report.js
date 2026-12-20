@@ -141,7 +141,7 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
-import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine } from '../src/utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -715,7 +715,12 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2538) 💸 เงินจองของใบจองล่าสุด: การเงินยืนยันยัง
                 try { const bk1 = (bookings || []).filter(b => b && !b.deleted && ((c1.bookingId && b.id === c1.bookingId) || (b.customerId && b.customerId === c1.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c1).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0]; const dl = depositLine(bk1); if (dl) reply = clipLine(reply + '\n' + dl) } catch {}
                 // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
-                try { const rd = rivalForCustomer(await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted']), { customerId: c1.id, name: custFullName(c1), today: todayBangkok() }); if (rd) reply = clipLine(reply + '\n' + rivalLine(rd.rival)) } catch {}
+                try {
+                  const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
+                  const rd = rivalForCustomer(aiDocs, { customerId: c1.id, name: custFullName(c1), today: todayBangkok() }); if (rd) reply = clipLine(reply + '\n' + rivalLine(rd.rival))
+                  // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม)
+                  const had = customerDocsHad(aiDocs, c1.id, 5); if (had.length) reply = clipLine(reply + '\n📂 เอกสารที่ได้แล้ว: ' + had.map(x => `${x.icon} ${x.what}`).join(' · '))
+                } catch {}
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
                 let fa1 = null
                 try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'bookingId', 'deleted']), c1, { withRejected: true }); fa1 = fa; const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
