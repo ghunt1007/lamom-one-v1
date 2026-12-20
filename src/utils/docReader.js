@@ -504,3 +504,15 @@ export function tradeInPlan(car = null, c = {}, rows = [], { today = '', by = ''
   }
   return { create: { customer: name, customerId: c.id || '', oldCar, plate: plate || '—', mileage: car.mileage > 0 ? Math.round(car.mileage) : 0, grade: '-', marketPrice: 0, offerPrice: 0, outstandingLoan: 0, accidentHistory: false, status: 'appraisal', newCar: c.interestedModel || '—', date: today, createdBy: by, note: car.loan ? `ยังติดไฟแนนซ์${car.financeCo ? ' ' + car.financeCo : ''} (จากเล่มทะเบียน)` : '' } }
 }
+
+// (v1.0.2513) ใบเสนอราคาร้านอื่นล่าสุดของลูกค้าคนนี้ (ai_documents ที่บันทึกในแฟ้มแล้ว ภายใน 60 วัน) → โชว์ตอนทำใบเสนอราคา
+export function rivalForCustomer(docs = [], { customerId = '', name = '', today = '', days = 60 } = {}) {
+  const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()
+  const n = nm(name)
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  return (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && d.status === 'saved'
+    && ((customerId && d.savedTo?.customerId === customerId) || (n.length >= 3 && (nm(d.savedTo?.customerName) === n || nm(d.customerName) === n)))
+    && (!since || !day(d) || day(d) >= since))
+    .sort((a, b) => day(b).localeCompare(day(a)))[0] || null
+}

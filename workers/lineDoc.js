@@ -330,7 +330,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     const docId = await fsCreate(env, token, 'ai_documents', {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
-      customerName: res.customer?.name || '', status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
+      customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
       pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }

@@ -522,6 +522,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/crm/quotation": [
+  "ai_documents",
   "bookings",
   "customers",
   "finance_applications",

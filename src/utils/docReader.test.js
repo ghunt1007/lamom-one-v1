@@ -341,3 +341,19 @@ describe('v1.0.2512 trade-in from registration book', async () => {
     expect(tradeInPlan(null, c, [])).toBeNull()
   })
 })
+
+describe('v1.0.2513 rivalForCustomer', async () => {
+  const { rivalForCustomer } = await import('./docReader.js')
+  const docs = [
+    { id: '1', category: 'rival_quote', status: 'saved', rival: { dealer: 'A', discount: 40000 }, savedTo: { customerId: 'C1', customerName: 'วิภา สุขใจ' }, createdAt: '2026-12-01T03:00:00Z' },
+    { id: '2', category: 'rival_quote', status: 'saved', rival: { dealer: 'B', discount: 50000 }, savedTo: { customerId: 'C1' }, createdAt: '2026-12-15T03:00:00Z' },
+    { id: '3', category: 'rival_quote', status: 'read', rival: { dealer: 'C' }, savedTo: {}, customerName: 'วิภา สุขใจ', createdAt: '2026-12-19T03:00:00Z' },
+    { id: '4', category: 'rival_quote', status: 'saved', rival: { dealer: 'Old' }, savedTo: { customerId: 'C2' }, createdAt: '2026-08-01T03:00:00Z' },
+  ]
+  it('latest saved one for the customer, by id or name, within 60 days', () => {
+    expect(rivalForCustomer(docs, { customerId: 'C1', today: '2026-12-20' }).id).toBe('2')
+    expect(rivalForCustomer(docs, { name: 'คุณวิภา สุขใจ', today: '2026-12-20' }).id).toBe('1')
+    expect(rivalForCustomer(docs, { customerId: 'C2', today: '2026-12-20' })).toBeNull()
+    expect(rivalForCustomer(docs, { name: 'วิ', today: '2026-12-20' })).toBeNull()
+  })
+})

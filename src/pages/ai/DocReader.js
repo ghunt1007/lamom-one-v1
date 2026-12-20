@@ -269,7 +269,7 @@ export default async function DocReaderPage(container) {
       it.histId = await createDoc(COL, {
         fileName: it.name, kind: it.kind, hash: it.hash || '', category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
         brand: r.brand, models: r.models, validFrom: r.validFrom, validTo: r.validTo,
-        memory: PERSON_CATEGORIES.includes(r.category) ? '' : r.memory, customerName: r.customer?.name || '',
+        memory: PERSON_CATEGORIES.includes(r.category) ? '' : r.memory, customerName: r.customer?.name || '', ...(r.rival ? { rival: r.rival } : {}),
         status: 'read', savedTo: {}, byName: me, companyId: myEffectiveCompanyId() || null,
       })
     } catch { it.histId = '' }

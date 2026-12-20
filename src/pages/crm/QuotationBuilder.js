@@ -18,6 +18,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { quoteFinHint, quoteFinPrefill, quoteNeedsFinApp, pickFinApp, finAppLine } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
+import { rivalForCustomer, rivalLine } from '../../utils/docReader.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -665,6 +666,7 @@ export default async function QuotationBuilderPage(container) {
           <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(DEFAULT_REG_FEE)}"></div>
           <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input type="number" class="input" id="qf-discount" value="${Number(prefill?.discount) > 0 ? Math.round(Number(prefill.discount)) : 0}"></div>
           <div id="qf-appr" style="grid-column:1/-1"></div>
+          <div id="qf-rival" style="grid-column:1/-1"></div>
           <div class="input-group"><label class="input-label">มูลค่าเทิร์นอิน (บาท)</label><input type="number" class="input" id="qf-tradein" value="0"><div id="qf-ti-hint" style="font-size:0.72rem;color:var(--success);margin-top:3px"></div></div>
           <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="qf-down" placeholder="200000"></div>
           <div class="input-group"><label class="input-label">ระยะผ่อน (เดือน)</label><select class="input" id="qf-term"><option>48</option><option selected>60</option><option>72</option></select></div>
@@ -798,6 +800,18 @@ export default async function QuotationBuilderPage(container) {
     document.getElementById('qf-name')?.addEventListener('change', () => fillTradeIn().catch(() => {}))
     fillTradeIn().catch(() => {})
     document.getElementById('qf-name')?.addEventListener('change', showAppr)
+    // (v1.0.2513) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านไว้ในแฟ้ม) → เห็นตัวเลขคู่แข่งตอนทำใบ ไม่ต้องไปเปิดแฟ้ม
+    let rivalDocs = null
+    const showRival = async () => {
+      const box = document.getElementById('qf-rival'); if (!box) return
+      if (!rivalDocs) rivalDocs = (await listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])).filter(d => d.category === 'rival_quote')
+      const d = rivalForCustomer(rivalDocs, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '', today: todayBangkok() })
+      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${d.rival.discount > 0 ? ` <small>· ส่วนลดในใบนี้ตอนนี้ ${formatCurrency(+document.getElementById('qf-discount')?.value || 0)}</small>` : ''}</div>` : ''
+      if (box.__html !== html) { box.innerHTML = html; box.__html = html }
+    }
+    document.getElementById('qf-name')?.addEventListener('change', () => showRival().catch(() => {}))
+    document.getElementById('qf-discount')?.addEventListener('change', () => showRival().catch(() => {}))
+    showRival().catch(() => {})
     {
       const box = document.getElementById('qf-cust-sug')
       const showLinked = c => { box.style.display = ''; box.innerHTML = `<span class="qf-cust-linked">🔗 ผูกกับลูกค้า <b>${escHtml(customerFullName(c))}</b>${c.phone ? ' · ' + escHtml(c.phone) : ''}</span> <button type="button" class="btn btn-xs btn-ghost" id="qf-cust-unlink">ไม่ใช่คนนี้</button>`
@@ -819,7 +833,7 @@ export default async function QuotationBuilderPage(container) {
           const mv = matchVehicle(c.interestedModel)
           const sel = document.getElementById('qf-vehicle')
           if (mv && sel && [...sel.options].some(o => o.value === mv.id)) { sel.value = mv.id; sel.dispatchEvent(new Event('change')) }
-          showLinked(c); showAppr()
+          showLinked(c); showAppr(); showRival().catch(() => {})
         }))
       }
       let tm = null
