@@ -54,7 +54,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
-import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
+import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, mapLink } from './quoteShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
@@ -561,8 +561,9 @@ async function runApptRemindJob(env, token) {
   if (!inbox?.apptLine) return null
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const tomorrow = new Date(now.getTime() + 864e5).toISOString().slice(0, 10)
+  const map = mapLink(await shopInfo(env, token, fetch).catch(() => ({}))) // (v1.0.2613) แนบแผนที่โชว์รูม
   return runApptRemind({
-    enabled: true, hour, tomorrow,
+    enabled: true, hour, tomorrow, map,
     list: (col, fields) => runQuery(env, token, col, null, null, 5000, fields).catch(() => []),
     pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? async (to, text) => (await pushLine(env, to, text)).sent : null,
     mark: async (col, id, fields) => {

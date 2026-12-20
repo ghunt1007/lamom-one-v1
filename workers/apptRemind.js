@@ -24,21 +24,21 @@ export const REMIND_APPT_FIELDS = ['date', 'time', 'status', 'custName', 'phone'
 export const REMIND_SVC_FIELDS = ['date', 'time', 'status', 'custName', 'phone', 'model', 'plate', 'type', 'lineRemindFor', 'deleted']
 export const REMIND_CUSTOMER_FIELDS = ['firstName', 'phone', 'bookingId', 'lineUserId', 'lineOptOut', 'lineBlockedAt', 'deleted']
 
-export function remindText(kind, { name = '', date = '', time = '', what = '', bring = [], link = '' } = {}) {
+export function remindText(kind, { name = '', date = '', time = '', what = '', bring = [], link = '', map = '' } = {}) {
   const hi = name ? `สวัสดีครับคุณ${name}` : 'สวัสดีครับ'
   const when = `พรุ่งนี้ ${dmy(date)}${time ? ` เวลา ${time} น.` : ''}`
   const body = kind === 'delivery' ? `ขอเตือนนัดรับรถ${what ? ` ${what}` : ''} ${when} ที่โชว์รูมครับ 🚗`
     : kind === 'testdrive' ? `ขอเตือนนัดทดลองขับ${what ? ` ${what}` : ''} ${when} ครับ`
       : kind === 'service' ? `ขอเตือนนัดเข้าศูนย์บริการ${what ? ` (${what})` : ''} ${when} ครับ 🔧`
       : `ขอเตือนนัดเข้าโชว์รูม ${when}${what ? ` (${what})` : ''} ครับ`
-  return `${hi} ${body}${bring.length ? `\n\nสิ่งที่ต้องเตรียมมา:\n${bring.join('\n')}` : ''}${link ? `\n\n📦 ดูรายละเอียดรถของคุณ: ${link}` : ''}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
+  return `${hi} ${body}${bring.length ? `\n\nสิ่งที่ต้องเตรียมมา:\n${bring.join('\n')}` : ''}${link ? `\n\n📦 ดูรายละเอียดรถของคุณ: ${link}` : ''}${/^https:\/\/www\.google\.com\/maps\//.test(map) ? `\n📍 แผนที่โชว์รูม: ${map}` : ''}\nถ้าต้องการเลื่อนนัด ตอบกลับข้อความนี้ได้เลยครับ`
 }
 
 /**
  * เลือกนัดที่ต้องเตือน (ฟังก์ชันล้วน) — tomorrow = YYYY-MM-DD ตามเวลาไทย
  * คืน [{ col, id, to, text }] ไม่เกิน max · ลูกค้าคนเดียวมีหลายนัดวันเดียวกัน ส่งข้อความเดียว (นัดแรกที่เจอ) แต่จดทุกนัด
  */
-export function pickApptReminders({ bookings = [], testDrives = [], appointments = [], serviceAppts = [], customers = [], tomorrow, max = APPT_REMIND_MAX } = {}) {
+export function pickApptReminders({ bookings = [], testDrives = [], appointments = [], serviceAppts = [], customers = [], tomorrow, max = APPT_REMIND_MAX, map = '' } = {}) {
   const byId = new Map(), byPhone = new Map(), byBooking = new Map()
   for (const c of customers) {
     if (!c || c.deleted) continue
@@ -60,19 +60,19 @@ export function pickApptReminders({ bookings = [], testDrives = [], appointments
     const c = byId.get(b.customerId) || byBooking.get(b.id) || null
     const to = b.lineUserId || c?.lineUserId
     if (!ok(to, b, c)) continue
-    push('bookings', b, to, remindText('delivery', { name: first(c?.firstName || b.custName), date: tomorrow, time: hhmm(b.deliveryTime), what: carLabel(b.brand, b.model), bring: bringList(b), link: /^[A-Za-z0-9]{16,40}$/.test(String(b.shareToken || '')) ? bookingTrackUrl(b.shareToken) : '' })) // (v1.0.2592) + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
+    push('bookings', b, to, remindText('delivery', { name: first(c?.firstName || b.custName), date: tomorrow, time: hhmm(b.deliveryTime), what: carLabel(b.brand, b.model), bring: bringList(b), link: /^[A-Za-z0-9]{16,40}$/.test(String(b.shareToken || '')) ? bookingTrackUrl(b.shareToken) : '', map })) // (v1.0.2592) + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
   }
   for (const t of testDrives) {
     if (!t || t.deleted || !t.id || DONE_TD.includes(t.status) || day(t.date) !== tomorrow || t.lineRemindFor === tomorrow) continue
     const c = byId.get(t.customerId) || byPhone.get(digits(t.phone)) || null
     if (!c || !ok(c.lineUserId, c)) continue
-    push('test_drives', t, c.lineUserId, remindText('testdrive', { name: first(c.firstName || t.customerName), date: tomorrow, time: hhmm(t.time), what: String(t.model || '').trim() }))
+    push('test_drives', t, c.lineUserId, remindText('testdrive', { name: first(c.firstName || t.customerName), date: tomorrow, time: hhmm(t.time), what: String(t.model || '').trim(), map }))
   }
   for (const a of appointments) {
     if (!a || a.deleted || !a.id || DONE_APPT.includes(a.status) || day(a.date) !== tomorrow || a.lineRemindFor === tomorrow) continue
     const c = byPhone.get(digits(a.phone)) || null
     if (!c || !ok(c.lineUserId, c)) continue
-    push('appointments', a, c.lineUserId, remindText('showroom', { name: first(c.firstName || a.custName), date: tomorrow, time: hhmm(a.time), what: String(a.purpose || a.interestedIn || '').trim() }))
+    push('appointments', a, c.lineUserId, remindText('showroom', { name: first(c.firstName || a.custName), date: tomorrow, time: hhmm(a.time), what: String(a.purpose || a.interestedIn || '').trim(), map }))
   }
   // (v1.0.1254) นัดเข้าศูนย์บริการ (service_appointments) — จับคู่ลูกค้าด้วยเบอร์
   for (const a of serviceAppts) {
@@ -95,7 +95,7 @@ export async function runApptRemind(deps) {
     deps.list('appointments', REMIND_APPT_FIELDS), deps.list('customers', REMIND_CUSTOMER_FIELDS),
     Promise.resolve(deps.list('service_appointments', REMIND_SVC_FIELDS)).catch(() => []),
   ])
-  const { send, also } = pickApptReminders({ bookings, testDrives, appointments, serviceAppts: serviceAppts || [], customers, tomorrow: deps.tomorrow })
+  const { send, also } = pickApptReminders({ bookings, testDrives, appointments, serviceAppts: serviceAppts || [], customers, tomorrow: deps.tomorrow, map: deps.map || '' })
   const f = { lineRemindFor: { stringValue: deps.tomorrow } }
   for (const a of also) await deps.mark(a.col, a.id, f)
   let sent = 0, failed = 0
