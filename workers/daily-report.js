@@ -110,7 +110,7 @@ import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
-import { normalizeProgram, programEarnings, myBonusProgress } from '../src/utils/salesPrograms.js'
+import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
@@ -4462,13 +4462,14 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
-  const [catalog, banks, customers, staff, negs, oldQuotes] = await Promise.all([
+  const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'interestedModel', 'interestedColor', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
   ])
   let sp = cmd.nameOnly ? null : splitNameModel(cmd.words, catalog, findModels)
   // (v1.0.2031) ไม่ใส่รุ่น → รุ่นที่ลูกค้าสนใจในแอป (ต้องเจอลูกค้าคนเดียว)
@@ -4484,18 +4485,30 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const hit = matchCustomers(mine, sp.name)
   const c = hit.length === 1 ? hit[0] : null
   const term = cmd.months || 60
-  const rate = realRates(banks)?.[term]?.rate ?? DEFAULT_RATE
   const today = todayBangkok()
+  // (v1.0.2470) แคมเปญที่ใช้ได้วันนี้กับรุ่นนี้ (หน้า "แคมเปญ & เงื่อนไขขาย") → ใส่ส่วนลด/ดอกเบี้ยดีสุด/ของแถมให้เหมือนกด ✨ ในแอป
+  const camp = (() => { try { const list = programsForCar((progRows || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })), { brand: v?.brand, model: v?.model, date: today }).filter(p => CUSTOMER_TYPES.includes(p.type)); return list.length ? { list, s: carSummary(list), best: bestRates(list, { months: term })[0] || null } : null } catch { return null } })()
+  const bankRate = realRates(banks)?.[term]?.rate ?? DEFAULT_RATE
+  const rate = camp?.best && camp.best.rate < bankRate ? camp.best.rate : bankRate
   const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
   const sales = myName || String(c?.assignedTo || '').trim()
   // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
   const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, customerId: c?.id || '', phone: c?.phone || '', model: sp.model, sales, today, norm: normSalesName })
-  const discount = cmd.discount == null && appr ? appr.discount : cmd.discount
+  const campCash = cmd.discount == null && !appr && camp?.s.customerCash > 0 ? camp.s.customerCash : 0
+  const discount = cmd.discount == null && appr ? appr.discount : cmd.discount == null && campCash ? campCash : cmd.discount
   // (v1.0.2110) ลูกค้ามีรถเทิร์นที่ประเมินราคาแล้ว → หักมูลค่าเทิร์น (สุทธิหลังหักหนี้) ในใบเสนอ
   const ti = c ? tradeInForCustomer(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']).catch(() => []), { customerId: c.id, name: custFullName(c) }) : null
-  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: appr?.discount || 0, tradeIn: ti?.net || 0 })
+  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0 })
   if (!rec && cmd.downAmount) return `⚠️ ดาวน์ ฿${cmd.downAmount.toLocaleString('en-US')} ต้องน้อยกว่าราคารถหลังหักส่วนลด — ลองใหม่ เช่น ดาวน์ 2 แสน หรือ ดาวน์ 20%`
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
+  if (rec && camp) {
+    const until = camp.list.map(p => String(p.dateTo || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || ''
+    Object.assign(rec, { programIds: camp.list.map(p => p.id).filter(Boolean), ...(until ? { promoUntil: until } : {}), ...(rate === camp.best?.rate ? { financeCo: camp.best.financeCo || '' } : {}) })
+    if (camp.s.gifts.length) rec.notes = `ออกจาก LINE · แถม ${camp.s.gifts.join(', ')}`
+    rec._campLine = `🎯 แคมเปญ: ${camp.list.slice(0, 3).map(p => p.title).join(', ')}${camp.list.length > 3 ? ' …' : ''}${until ? ` (ถึง ${until.slice(8, 10)}/${until.slice(5, 7)})` : ''}${campCash ? ` · ลด ${'฿' + campCash.toLocaleString('en-US')}` : ''}${rate === camp.best?.rate ? ` · ดอกเบี้ย ${rate}%${camp.best.financeCo ? ' ' + camp.best.financeCo : ''}` : ''}${camp.s.gifts.length ? ` · แถม ${camp.s.gifts.join(', ')}` : ''}`
+  }
+  const campLine = rec?._campLine || ''
+  if (rec) delete rec._campLine
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -4506,6 +4519,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    campLine,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
