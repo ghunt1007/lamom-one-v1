@@ -117,3 +117,13 @@ describe('customerBrief finance next step (v1.0.2137)', () => {
     expect(t).toContain('💡 ไฟแนนซ์ผ่านแล้ว → โทรนัดเซ็นใบจอง วิภา')
   })
 })
+
+// (v1.0.2476)
+import { customerBrief as _cb } from './customerBrief.js'
+describe('customer brief shows campaign end of open quote', () => {
+  it('adds line and tip when ending soon', () => {
+    const r = _cb({ customer: { id: 'c1', firstName: 'วิภา', stage: 'pp' }, quotes: [{ id: 'q', customerId: 'c1', status: 'sent', sentDate: '2026-12-20', createdDate: '2026-12-20', validUntil: '2027-01-19', promoUntil: '2026-12-31' }], today: '2026-12-28' })
+    const txt = typeof r === 'string' ? r : JSON.stringify(r)
+    expect(txt).toContain('🎯 แคมเปญในใบนี้ถึง')
+  })
+})
