@@ -304,6 +304,7 @@ export async function lineRecentDocs(env, token, deps) {
 // อ่าน + เก็บผล + ตอบ (ใช้ร่วมกันทั้งไฟล์และข้อความที่วาง)
 async function processDoc(env, token, { info, hash, input }, deps) {
   const { runQuery, decode, today, now, who } = deps
+  await clearStalePending(env, token, deps).catch(() => 0)
   const bindDoc = await fsGet(env, token, 'line_doc_binds', who.userId, decode).catch(() => null)
   const bound = bindActive(bindDoc, now) ? { id: bindDoc.customerId, name: bindDoc.name } : null
   // ไฟล์เดิมซ้ำ: เคยบันทึกแล้ว → บอก · เคยอ่านทาง LINE แต่ยังไม่บันทึก → ใช้ผลเดิม ไม่เสียค่า AI ซ้ำ
@@ -360,6 +361,20 @@ export function bindResult(res, bound) {
   return { ...res, category: 'customer_doc', programs: [], memory: '', summary: maskSensitive(res.summary), keyPoints: (res.keyPoints || []).map(maskSensitive), customer: { ...c, name: bound.name } }
 }
 
+// ── ผลอ่านที่ยังไม่บันทึกเกิน N วัน → ลบข้อมูลรอบันทึก (เบอร์/รายได้ลูกค้า) ทิ้ง ──
+export const PENDING_DAYS = 3
+export function stalePendingIds(docs, nowIso, days = PENDING_DAYS) {
+  const cut = new Date(new Date(nowIso).getTime() - days * 86400000).toISOString()
+  return (docs || []).filter(d => d && d.id && d.pending && d.status !== 'saved' && d.createdAt && String(d.createdAt) < cut).map(d => d.id)
+}
+export async function clearStalePending(env, token, deps) {
+  const { runQuery, now, who } = deps
+  const mine = await runQuery(env, token, 'ai_documents', null, null, 40, ['pending', 'status', 'createdAt'], ['lineUserId', who.userId]).catch(() => [])
+  const ids = stalePendingIds(mine, now).slice(0, 10)
+  for (const id of ids) await fsPatch(env, token, 'ai_documents', id, { pending: null, customerName: '', status: 'expired' }, now).catch(() => {})
+  return ids.length
+}
+
 // ── "บันทึกเอกสาร CODE [เลข]" / "ปิดโปรเดิม CODE" ──
 export async function lineDocCommand(env, token, cmd, deps) {
   const { runQuery, decode, today, now, who, finDocsGot } = deps
@@ -376,6 +391,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     return { text: n ? `✅ ปิดแคมเปญเดิม ${n} รายการ (สิ้นสุดวันก่อนรอบใหม่เริ่ม) — เซลส์จะเห็นเฉพาะรอบใหม่\n${list.map(x => `- ${x.title || ''} → ${dmy(x.end)}`).join('\n')}` : '⚠️ ปิดไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
+  if (!d.pending) return { text: `⌛ ผลอ่านเอกสาร ${cmd.code} หมดอายุแล้ว (เก็บไว้ ${PENDING_DAYS} วันเพื่อความเป็นส่วนตัวของข้อมูลลูกค้า) — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
   const res = DOC_RESULT(d)
   const plan = defaultSavePlan(res)
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }

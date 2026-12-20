@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import worker, { lineMessages } from './daily-report.js'
-import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText } from './lineDoc.js'
+import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText, stalePendingIds } from './lineDoc.js'
 
 describe('lineDoc pure helpers', () => {
   it('lineDocInfo: image / pdf / xlsx / sticker', () => {
@@ -371,5 +371,37 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(c.length).toBe(1)
     expect(c[0].body.fields.firstName.stringValue).toBe('มานี')
     expect(c[0].body.fields.assignedTo.stringValue).toBe('บี')
+  })
+
+  it('unsaved read older than 3 days → pending (customer phone) wiped, code says expired (v1.0.2516)', async () => {
+    const pend = { mapValue: { fields: { customer: { mapValue: { fields: { name: S('วิภา'), phone: S('0812345678') } } } } } }
+    mock({ ai_documents: [['OLD', { code: S('old77'), status: S('read'), category: S('customer_doc'), lineUserId: S('U_B'), createdAt: S('2026-12-01T03:00:00.000Z'), pending: pend }]] }, { sellers: { U_B: 'บี' } }); aiText = JSON.stringify({ category: 'knowledge', title: 'x', summary: 'y' })
+    await send({ type: 'image', id: 'm9' }, 'U_B')
+    const wipe = calls.find(c => c.method === 'PATCH' && c.url.includes('/ai_documents/OLD'))
+    expect(wipe.body.fields.pending.nullValue).toBe(null)
+    expect(wipe.body.fields.status.stringValue).toBe('expired')
+    mock({ ai_documents: [['OLD', { code: S('old77'), status: S('expired'), lineUserId: S('U_B') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร old77' }, 'U_B')
+    expect(r.text).toContain('หมดอายุ')
+  })
+
+  it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
+    mock({ customers: [] })
+    const r = await send({ type: 'text', text: 'ลีดใหม่ มานี ดีใจ 0811112222' })
+    expect(r.text).toContain('✅ เพิ่มลีดแล้ว')
+    expect(r.text).toContain('ยังไม่มีเซลส์ดูแล')
+  })
+})
+
+describe('stalePendingIds', () => {
+  it('only unsaved docs with pending older than the cut', () => {
+    const now = '2026-12-20T10:00:00.000Z'
+    const docs = [
+      { id: 'a', pending: {}, status: 'read', createdAt: '2026-12-16T10:00:00.000Z' },
+      { id: 'b', pending: {}, status: 'read', createdAt: '2026-12-19T10:00:00.000Z' },
+      { id: 'c', pending: {}, status: 'saved', createdAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'd', pending: null, status: 'read', createdAt: '2026-12-01T10:00:00.000Z' },
+    ]
+    expect(stalePendingIds(docs, now)).toEqual(['a'])
   })
 })

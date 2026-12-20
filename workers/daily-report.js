@@ -1821,9 +1821,12 @@ async function handleLineWebhook(request, env, cors) {
       } else otherMessage = true
     } else if (cmd.type === 'addlead') {
       // (v1.0.1831) เซลส์ที่ลงทะเบียนเพิ่มลีดเอง → ลูกค้า (ผู้ดูแล = คนพิมพ์) + นัดติดตาม 3 ครั้ง เหมือน + Lead ในแอป
+      // (v1.0.2516) เจ้าของเพิ่มได้ด้วย (เช่น แตะ ➕ จากเอกสารที่ AI อ่าน) → ลีดยังไม่มีผู้ดูแล ไปแจกต่อในแอป
       const me = await readSalesTarget(env, accessToken, userId)
-      if (me?.name) {
-        try { reply = await lineAddLead(env, accessToken, cmd.text, me.name) } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
+      const owner = me?.name ? '' : (env.LINE_TARGET_ID || await readLineTarget(env, accessToken))
+      if (me?.name || (owner && owner === userId)) {
+        try { reply = await lineAddLead(env, accessToken, cmd.text, me?.name || '') } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
+        if (!me?.name && /^✅/.test(String(reply))) { const note = '\n👤 ยังไม่มีเซลส์ดูแล — แจกงานได้ที่ ลูกค้า ในแอป', i = reply.indexOf(MSG_SPLIT); reply = i < 0 ? reply + note : reply.slice(0, i) + note + reply.slice(i) }
       } else otherMessage = true
     } else if (cmd.type === 'reqcancel') {
       // (v1.0.1839) ถอนคำขอของตัวเอง (status pending → cancelled) — ของคนอื่นถอนไม่ได้
