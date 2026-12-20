@@ -2,21 +2,27 @@
 // → LAMI ตอบจากสต็อกจริงทันที (ไม่ต้องรอ AI) แยกรุ่น/สี · ไม่แสดงเลขตัวถังหรือราคาทุน · ฟังก์ชันล้วน ทดสอบได้
 import { carOf } from './carLabel.js'
 import { stockAgeDays } from './stockAge.js'
+import { carYearCE, isOldYearStock } from './stockYear.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '')
 const INTENT = /รถ\s*ว่าง|รถ\s*(?:ที่)?\s*ยังไม่(?:มี(?:คน|ใคร)|ถูก|ได้ถูก)\s*จอง|สต็อก|สต๊อก|stock|พร้อมขาย|พร้อมส่ง|มีรถ|มีของ|เหลือ|มีไหม|มีมั้ย|มีมั๊ย|มีหรือเปล่า|มีรึเปล่า|มีสี|สีอะไร|สีไหน|กี่คัน|มีกี่/i
 const GENERIC = /รถ\s*ว่าง|รถ\s*(?:ที่)?\s*ยังไม่(?:มี(?:คน|ใคร)|ถูก|ได้ถูก)\s*จอง|สต็อก|สต๊อก|stock|พร้อมขาย|พร้อมส่ง|มีรถอะไร|รถอะไรบ้าง/i
 const AGED = /(?:รถ|คัน)[^\n]{0,10}จอด(?:อยู่)?นาน|ค้างสต็อก|ค้างสต๊อก|(?:อยู่)?ใน\s*(?:สต็อก|สต๊อก)\s*(?:นาน|เกิน)|(?:สต็อก|สต๊อก)[^\n]{0,12}เกิน\s*\d{1,3}\s*วัน|(?:สต็อก|สต๊อก|รถ)[^\n]{0,12}(?:ค้างนาน|อยู่นาน|นานสุด|นานที่สุด)|(?:สต็อก|สต๊อก)[^\n]{0,8}(?:เก่าสุด|เก่าที่สุด|เก่าๆ|นานๆ)|ควรเร่งขาย|รถเก่าสุด|ขายยาก|ขายไม่ออก|ขายช้า/
 
+// (v1.0.2457) "รถปีเก่าเหลือกี่คัน" / "รถปี 2569 ยังเหลือไหม" — ขึ้นปีใหม่แล้วรถปีรถเก่าขายยากขึ้น
+const OLDYEAR = /(?:รถ|สต็อก|สต๊อก)\s*ปี\s*(?:รถ)?\s*เก่า|ปีเก่า|ปีรถเก่า|รถ(?:รุ่น)?ปี\s*(?:ที่แล้ว|ก่อน)/
+export const isOldYearStockQuestion = q => { const s = String(q || ''); return s.length <= 60 && OLDYEAR.test(s) && !/ลูกค้า|ใบจอง|ส่งมอบ|ยอด|ขายได้|ขายไป|สรุป/.test(s) }
+
 // เช็คเร็วก่อนโหลดสต็อก — ไม่ใช่คำถามสต็อกแน่ๆ ก็ไม่ต้องอ่านข้อมูล
 // (v1.0.1780) LINE ใช้ถาม "รถคันไหนจอดนานสุด" / "รถค้างสต็อก"
 export const isAgedStockQuestion = q => { const s = String(q || ''); return s.length <= 60 && AGED.test(s) && !/ลูกค้า|ใบจอง|ส่งมอบ/.test(s) }
-export const maybeStockQuestion = q => { const s = String(q || ''); return s.length <= 80 && (INTENT.test(s) || AGED.test(s)) }
+export const maybeStockQuestion = q => { const s = String(q || ''); return s.length <= 80 && (INTENT.test(s) || AGED.test(s) || isOldYearStockQuestion(s)) }
 
 // catalog = ชื่อรุ่นจากฐานข้อมูลรถ (v1.0.1110) — ถามรุ่นที่ไม่มีในสต็อก เช่น "ATTO 3 สีขาวมีไหม" ตอบว่าไม่มี แทนการโชว์รุ่นอื่นเฉยๆ
 export function parseStockSpec(q, vehicles = [], catalog = []) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
   if (!s || s.length > 80) return null
+  if (isOldYearStockQuestion(s)) return { model: '', brand: '', color: '', aged: false, oldYear: true }
   if (/นัด|โทร|ยอด|เป้า|ราคา|ดาวน์|ผ่อน|ดอกเบี้ย|ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ไฟแนนซ์|ทำไม|ยังไง|อย่างไร|อะไหล่|ซ่อม|ศูนย์|เช็คระยะ|เซอร์วิส|มูลค่า|ต้นทุน|กำไร|ขายได้|ขายไป|ขายแล้ว|ปิดได้|จองแล้วแต่|ยังไม่มี(?:ใน)?(?:สต็อก|สต๊อก)|เหลือน้อย|ใกล้หมด|สั่งเพิ่ม|กำลัง(?:จะ)?มา/.test(s)) return null
   const aged = AGED.test(s)
   if (!aged && !INTENT.test(s)) return null
@@ -63,6 +69,19 @@ export function stockAnswer({ vehicles = [], spec, today }) {
   const ready = inColor.filter(v => v.status === 'available')
   const age = v => stockAgeDays(v.arrivedAt, today)
   const query = [spec.model || spec.brand, spec.color].filter(Boolean).join(' ')
+
+  if (spec.oldYear) {
+    const y = Number(String(today).slice(0, 4))
+    const old = live.filter(v => isOldYearStock(v, today))
+    if (!old.length) return { text: `✅ ไม่มีรถพร้อมขายที่ปีรถเก่ากว่าปี ${y + 543}`, next: ['มีรถอะไรพร้อมขาย'], query: '' }
+    const by = new Map()
+    old.forEach(v => { const k = `${carOf(v) || 'ไม่ระบุรุ่น'} ปี ${carYearCE(v) + 543}`; by.set(k, [...(by.get(k) || []), v]) })
+    const rows = [...by.entries()].sort((a, b) => b[1].length - a[1].length)
+    return {
+      text: [`📅 รถพร้อมขายปีรถเก่ากว่าปี ${y + 543} — ${old.length} คัน`, ...rows.slice(0, 10).map(([k, l]) => `• ${k} ${l.length} คัน (${colorLine(l)})`), rows.length > 10 ? `…และอีก ${rows.length - 10} รายการ` : '', '💡 ขึ้นปีใหม่แล้วลูกค้ามักต่อราคา — จัดโปรหรือเสนอคันเหล่านี้ก่อน'].filter(Boolean).join('\n'),
+      next: ['รถค้างสต็อกนานมีคันไหน', 'มีรถอะไรพร้อมขาย'], query: '',
+    }
+  }
 
   if (spec.aged) {
     const minD = spec.agedDays || 60

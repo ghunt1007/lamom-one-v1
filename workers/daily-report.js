@@ -48,7 +48,7 @@ import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
-import { isAgedStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
+import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
@@ -1863,8 +1863,8 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
         try {
-          const rows = await runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'arrivedAt', 'deleted'])
-          reply = clipLine(stockQAnswer({ vehicles: rows, spec: { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
+          const rows = await runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'year', 'arrivedAt', 'deleted'])
+          reply = clipLine(stockQAnswer({ vehicles: rows, spec: cmd.oldYear ? { oldYear: true } : { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'findocs') {
@@ -2471,6 +2471,7 @@ export function parseLineCommand(text) {
     if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอรถ(?:อยู่)?(?:นาน(?:ที่)?สุด|บ้าง|กี่คน)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'waitcar' }
     // (v1.0.1780) "ลูกค้าคนไหนรอนานสุด" · "รถคันไหนจอดนานสุด" / "รถค้างสต็อก" · "ลีดที่ยังไม่โทร"
     if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอ(?:รถ)?นาน(?:ที่)?สุด/.test(z)) return { type: 'waitcar' }
+    if (isOldYearStockQuestion(t)) return { type: 'stockaged', oldYear: true }
     if (isAgedStockQuestion(t)) { const d = t.match(/(\d{1,3})\s*วัน/); return { type: 'stockaged', ...(d ? { days: +d[1] } : {}) } }
     if (/^(?:ลีด|ลูกค้าใหม่|lead)(?:ที่)?(?:ยัง)?ไม่(?:ได้)?(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(z)) return { type: 'leads' }
     if (/(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)/.test(z) && /ใคร|บ้าง|กี่|คันไหน|ใบไหน/.test(z)) return { type: 'finfail' }
