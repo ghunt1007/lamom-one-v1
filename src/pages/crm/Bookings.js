@@ -1,6 +1,6 @@
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { bookingTrackUrl, bookingShareMessage } from '../../utils/bookingShare.js'
+import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
@@ -1653,6 +1653,8 @@ export default async function BookingsPage(container) {
               '<button class="btn btn-secondary" id="bk-note2">📝 โน๊ต</button>' +
               (customerStatusMessage(b, b.status) ? '<button class="btn btn-secondary" id="bk-tell">💬 แจ้งลูกค้า</button>' : '') +
               (b.status !== 'ถอนจอง' && b.status !== 'ยกเลิก' ? '<button class="btn btn-secondary" id="bk-track" title="ลิงก์ให้ลูกค้าเปิดดูว่ารถถึงขั้นไหนแล้ว (อัปเดตเอง) ลดสายโทรถาม">🔗 ลิงก์ติดตามรถ</button>' : '') +
+              // (v1.0.2596) มีวันนัดส่งมอบ → คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
+              (b.status !== 'ส่งมอบแล้ว' && !['ถอนจอง', 'ยกเลิก'].includes(b.status) && /^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || '')) ? '<button class="btn btn-secondary" id="bk-dmsg" title="คัดลอกข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม ส่งลูกค้าทาง LINE">💬 ข้อความนัดรับรถ</button>' : '') +
               (b.lineUserId ? '' : '<button class="btn btn-secondary" id="bk-line-link" title="ลูกค้าสแกนครั้งเดียว แล้วรับแจ้งสถานะรถทาง LINE ได้">🔗 ผูก LINE</button>') +
               (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' && b.paymentVerifyStatus !== 'ยืนยันแล้ว' && b.paymentVerifyStatus !== 'รอการเงินยืนยัน'
                 ? '<button class="btn btn-secondary" id="bk-verify-pay" style="color:var(--warning)">💸 แจ้งการเงินตรวจยอด</button>' : '') +
@@ -1689,6 +1691,11 @@ export default async function BookingsPage(container) {
         catch { showToast('สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
       }
       showToast(copied ? '🔗 คัดลอกข้อความพร้อมลิงก์ติดตามรถแล้ว วางใน LINE ส่งลูกค้าได้เลย' : '🔗 ลิงก์: ' + bookingTrackUrl(tok), copied ? 'success' : 'warning')
+    })
+    document.getElementById('bk-dmsg')?.addEventListener('click', async () => {
+      let tok = b.shareToken
+      if (!tok) { tok = newShareToken(); try { await updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }); b.shareToken = tok } catch { tok = '' } }
+      copyText(deliveryConfirmText({ ...b, shareToken: tok }), '📋 คัดลอกข้อความนัดรับรถแล้ว — วางใน LINE ส่งลูกค้าได้เลย')
     })
     document.getElementById('bk-line-link')?.addEventListener('click', () => openLineLinkQr({ targets: [{ col: 'bookings', id: b.id }, ...(b.customerId ? [{ col: 'customers', id: b.customerId }] : [])], name: b.custName || '', phone: b.phone || b.custPhone || '' }))
     document.getElementById('bk-finance-btn')?.addEventListener('click', () => {
