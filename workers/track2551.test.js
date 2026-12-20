@@ -191,3 +191,20 @@ describe('track page question (v1.0.2605)', () => {
     expect((await post(mk(), { act: 'ask', text: '' }, '6.6.6.3')).status).toBe(400)
   })
 })
+
+import { trackEta } from '../src/utils/bookingShare.js'
+describe('track page ETA (v1.0.2610)', () => {
+  it('texts', () => {
+    expect(trackEta({ kind: 'ready' }).ready).toBe(true)
+    expect(trackEta({ kind: 'transit', date: '2027-01-05' }, '2026-12-21').text).toContain('05/01/2570')
+    expect(trackEta({ kind: 'order', date: '2026-12-01' }, '2026-12-21')).toBe(null)
+    expect(trackEta({ kind: 'none' })).toBe(null)
+  })
+  it('view adds eta for waiting booking only', async () => {
+    const d = { ...mk(), etaFor: async () => ({ kind: 'transit', date: '2099-01-05', ref: 'VIN123' }), today: '2026-12-21' }
+    const r = await handleTrackView(new URL('https://w/track/view?p=1&t=' + T), d, '5.5.5.1')
+    expect(r.body.b.eta.text).toContain('05/01/2642'); expect(JSON.stringify(r.body)).not.toContain('VIN123')
+    const r2 = await handleTrackView(new URL('https://w/track/view?p=1&t=' + T), { ...d, findBooking: async () => ({ ...B, vin: 'X1' }) }, '5.5.5.2')
+    expect(r2.body.b.eta).toBeUndefined()
+  })
+})

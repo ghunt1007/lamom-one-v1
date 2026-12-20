@@ -3,6 +3,7 @@
 // deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
 import { cleanTestDrive } from './leadIntake.js'
+import { needsBooking } from '../src/utils/orderNeeds.js'
 import { quoteStock, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes } from '../src/utils/quoteShare.js'
 
 // (v1.0.2561) กล่องแยกใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — ข้อความทักลูกค้าพร้อมคัดลอกต่อท้ายแจ้งเตือน
@@ -100,7 +101,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
 
 // (v1.0.2551) ลิงก์ติดตามรถ — GET /track/view?t= · POST /track/reply { t } (ขอให้โทรกลับ)
 // deps: findBooking(t), patchBooking(id, data), journeyRows() (ใบจองทั้งร้านแค่ช่องวันที่ — ใช้ตัดขั้นที่ร้านไม่กรอก), shop(), notifySeller(name, text), notifyApp(name, title, body, link)
-import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText, canRate, cleanRating, ratingText, trackAskText } from '../src/utils/bookingShare.js'
+import { publicBooking, bookingShareClosed, trackCallText, trackDocsMissing, DOC_STAGES, canPickDelivery, deliveryWishText, canRate, cleanRating, ratingText, trackAskText, trackEta } from '../src/utils/bookingShare.js'
 export async function handleTrackView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
   const nowMs = deps.now || Date.now()
@@ -113,6 +114,8 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   const rows = deps.journeyRows ? await deps.journeyRows().catch(() => []) : []
   const docs = DOC_STAGES.includes(b.status) && deps.finApps ? trackDocsMissing(b, await deps.finApps().catch(() => [])) : []
   const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
+  // (v1.0.2610) ยังไม่ได้รถ → คาดว่ารถจะมาเมื่อไหร่
+  if (deps.etaFor && needsBooking(b)) { try { const te = trackEta(await deps.etaFor(b), deps.today || ''); if (te) body.b.eta = te } catch { /* ไม่มีก็ได้ */ } }
   if (body.b.pick && deps.closedDays) { const cd = await deps.closedDays().catch(() => []); if (cd?.length) body.closed = cd }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
   if (url.searchParams.get('p') !== '1' && deps.lineInvite) { try { const line = await deps.lineInvite('bookings', b); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }

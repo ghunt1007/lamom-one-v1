@@ -332,6 +332,7 @@ function leadDeps(env) {
 let journeyCache = { at: 0, rows: [] }
 let shopRatingCache = { at: 0, v: null }
 let stockRowsCache = { at: 0, rows: [] }
+let etaCache = { at: 0, map: new Map() }
 async function shopRatingFor(env, tok) {
   if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
   const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
@@ -431,6 +432,21 @@ function quoteShareDeps(env) {
       ])
       stockRowsCache = { at: Date.now(), rows: orderNeedsRows({ bookings, vehicles, orders }) }
       return stockRowsCache.rows
+    },
+    // (v1.0.2610) คิวรถของใบจองนี้ (ข้อมูลทั้งร้าน จำ 30 นาที)
+    etaFor: async b => {
+      if (!etaCache.at || Date.now() - etaCache.at >= 1800e3) {
+        const token = await tok()
+        const BK = ['status', 'custName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'deleted']
+        const [all, avail, transit, orders] = await Promise.all([
+          runQuery(env, token, 'bookings', null, null, 5000, BK),
+          runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'deleted'], ['status', 'available']),
+          runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'eta', 'expectedDate', 'deleted'], ['status', 'transit']),
+          runQuery(env, token, 'vehicle_orders', null, null, 1000, ['status', 'brand', 'model', 'color', 'qty', 'expectedDate', 'deleted']).catch(() => []),
+        ])
+        etaCache = { at: Date.now(), map: etaForBookings({ bookings: (all || []).map(cleanBookingDates), vehicles: [...(avail || []), ...(transit || [])], orders: orders || [], today: todayBangkok() }) }
+      }
+      return etaCache.map.get(b.id) || null
     },
     // (v1.0.2602) คะแนนรวมร้าน (จำ 6 ชม.)
     shopRating: () => shopRatingFor(env, tok),

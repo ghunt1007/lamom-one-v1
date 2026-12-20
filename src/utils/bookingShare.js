@@ -181,3 +181,12 @@ export function trackAskText(b = {}, text = '') {
   const ph = String(b.phone || b.custPhone || '').trim()
   return `❓ ${who} (ใบจอง ${clean(b.bookingNo, 30) || '-'} ${clean(b.model, 40)}) ถามในหน้าติดตามรถ — สถานะตอนนี้: ${clean(b.status, 40) || '-'}\n💬 "${clean(text, 200)}"\n${ph ? `📞 ตอบลูกค้าเลย: ${ph}` : '💬 ตอบลูกค้าทางแชท'}`
 }
+
+// (v1.0.2610) หน้าติดตามรถ: รถจะมาเมื่อไหร่ (คิวจองก่อนได้ก่อน เหมือนบอทตอบ "รถมาเมื่อไหร่") — e = ผลของ etaForBookings สำหรับใบนี้
+export function trackEta(e, today = '') {
+  if (!e) return null
+  if (e.kind === 'ready') return { text: '🚗 มีรถรุ่น/สีที่จองพร้อมแล้ว พนักงานขายจะติดต่อนัดวันรับรถเร็วๆ นี้', ready: true }
+  const d = ymd(e.date)
+  if ((e.kind === 'transit' || e.kind === 'order') && d && (!today || d >= today)) return { text: `🚚 คาดว่ารถจะถึงโชว์รูมประมาณ ${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`, note: 'เป็นวันประมาณการ อาจเลื่อนได้เล็กน้อย' }
+  return null
+}

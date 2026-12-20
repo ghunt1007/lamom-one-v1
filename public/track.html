@@ -79,6 +79,9 @@
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
   #qbox textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
   #qbox label { display:block; font-weight:600; font-size:0.95rem; margin:0 0 6px; }
+  .eta { margin-top:8px; padding:10px 14px; border-radius:12px; border:1.5px solid var(--line); font-weight:600; overflow-wrap:anywhere; }
+  .eta.ok { border-color:var(--ok); color:var(--ok); }
+  .eta small { display:block; font-weight:400; color:var(--muted); font-size:0.82rem; }
 </style>
 </head>
 <body>
@@ -161,6 +164,8 @@
       }
       sm.textContent = b.deliveredOn ? 'รับรถเมื่อ ' + d(b.deliveredOn) : b.delivery ? 'นัดรับรถ ' + d(b.delivery) + (b.deliveryAt ? ' ' + b.deliveryAt + ' น.' : '') : b.next ? 'ขั้นถัดไป: ' + b.next : ''
       if (sm.textContent) $('now').appendChild(sm)
+      // (v1.0.2610) รถจะมาเมื่อไหร่ (ประมาณการ)
+      if (b.eta && b.eta.text) { var et = document.createElement('div'); et.id = 'eta'; et.className = 'eta' + (b.eta.ready ? ' ok' : ''); et.textContent = String(b.eta.text).slice(0, 140); if (b.eta.note) { var en = document.createElement('small'); en.textContent = String(b.eta.note).slice(0, 80); et.appendChild(en) } $('now').parentNode.insertBefore(et, $('now').nextSibling) }
       ;(b.steps || []).forEach(function (s) {
         var li = document.createElement('li'); li.className = s.done ? 'done' : (s.label === b.next ? 'next' : '')
         var dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = s.done ? '✓' : ''
