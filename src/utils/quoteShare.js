@@ -128,3 +128,14 @@ export function viewedQuoteLine(x) {
   const r = x.act && SHARE_REPLIES[x.act]
   return `${x.name}${x.car ? ` (${x.car})` : ''} · ${r ? `กด "${r.say}"` : `เปิดดู ${x.views || 1} ครั้ง`}`
 }
+
+// (v1.0.2546) LINE/LAMI: "ลิงก์ใบเสนอ วิภา" / "ส่งลิงก์ใบเสนอราคา 0812345678" → { q }
+export function parseQuoteLinkCmd(t = '') {
+  const m = String(t).trim().match(/^(?:ส่ง|ขอ)?\s*(?:ลิงก์|ลิงค์|ลิ้งก์|ลิ้งค์|ลิ้ง|link)\s*ใบ\s*เสนอ(?:\s*ราคา)?\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/i)
+  return m ? { q: m[1].trim() } : null
+}
+// "ใครเปิดใบเสนอ(บ้าง)" / "ลูกค้าเปิดดูใบเสนอราคาไหม" / "ใครกดอยากจอง"
+export function isQuoteViewsQuestion(t = '') {
+  const s = String(t).replace(/\s+/g, '')
+  return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:เปิด(?:ดู|อ่าน)?(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?|กด(?:อยากจอง|จอง|นัด|ให้โทรกลับ))(?:แล้ว)?(?:บ้าง|ไหม|มั้ย|หรือยัง)?\??$/.test(s)
+}

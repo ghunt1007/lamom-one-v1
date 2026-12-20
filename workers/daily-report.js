@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
-import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES } from '../src/utils/quoteShare.js'
+import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -844,6 +844,14 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = QUOTE_CREATE_HELP
         else try { reply = await lineCreateQuote(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ออกใบเสนอราคาไม่สำเร็จ ลองใหม่ หรือทำในหน้า ใบเสนอราคา' }
+      } else otherMessage = true
+    } else if (cmd.type === 'quotelink' || cmd.type === 'quoteviews') {
+      // (v1.0.2546) เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = cmd.type === 'quotelink' ? await lineQuoteLink(env, accessToken, cmd, isOwner ? '' : me.name) : await lineQuoteViews(env, accessToken, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดหน้า ใบเสนอราคา ในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'quoteresult') {
       // (v1.0.1895) ผลใบเสนอราคา — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
@@ -2237,6 +2245,9 @@ export function parseLineCommand(text) {
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1895) ผลใบเสนอราคา: ตกลง/ไม่เอา/ส่งแล้ว
   { const r = parseQuoteResult(t); if (r) return { type: 'quoteresult', ...r } }
+  // (v1.0.2546) ลิงก์ใบเสนอออนไลน์ / ใครเปิดใบเสนอ
+  { const r = parseQuoteLinkCmd(t); if (r) return { type: 'quotelink', ...r } }
+  if (isQuoteViewsQuestion(t)) return { type: 'quoteviews' }
   // (v1.0.1898) ออกใบเสนอราคาจาก LINE
   { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
@@ -4361,7 +4372,8 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย เสาร์นี้ บ่าย 2 / เลื่อนสมชายไปพรุ่งนี้ / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูม (ไม่มีก็เลื่อนนัดโทรให้)',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
-  '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า',
+  '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า (มีลิงก์ให้ลูกค้าเปิดดู/กดจองได้)',
+  '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
@@ -5323,6 +5335,38 @@ export async function closeOpenQuotesForLost(env, accessToken, customer, reason)
   const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
   await Promise.all((fus || []).filter(x => x && ids.has(x.sourceQuotationId)).map(x => patch('followups', x.id, { status: 'done', result: 'ลูกค้าไม่ซื้อ (บันทึกเสียดีล)' })))
   return done
+}
+
+// (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
+const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']
+export async function lineQuoteLink(env, accessToken, cmd, myName) {
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const hits = pickQuoteForResult(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ออกใบใหม่พิมพ์: ออกใบเสนอ ${cmd.q} <รุ่น> (มีลิงก์ให้ในตัว)`
+  const names = [...new Set(hits.map(r => String(r.customerName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับลูกค้า ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์ เช่น ลิงก์ใบเสนอ 0812345678`
+  const q = hits[0]
+  let tok = q.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/quotations/${encodeURIComponent(q.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const seen = quoteViewBadge(q)
+  return `🔗 ลิงก์ใบเสนอราคา ${String(q.customerName || '').trim()}${q.vehicleLabel ? ' · ' + String(q.vehicleLabel).trim() : ''}\n${seen || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเปิดหรือกดอยากจองเมื่อไหร่ บอทแจ้งคุณทันที${MSG_SPLIT}${quoteShareMessage(q, quoteShareUrl(tok))}`
+}
+// (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ 3 วัน / กดปุ่มตอบ 7 วัน ยังไม่จอง
+export async function lineQuoteViews(env, accessToken, myName) {
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const list = viewedQuotesToChase(mine, Date.now(), { hours: 72, replyDays: 7 })
+  if (!list.length) return `👀 3 วันนี้ยังไม่มีลูกค้าเปิดลิงก์ใบเสนอ${myName ? 'ของคุณ' : ''}\n💡 ส่งลิงก์ให้ลูกค้า พิมพ์: ลิงก์ใบเสนอ <ชื่อ> (เปิดเมื่อไหร่บอทแจ้งทันที)`
+  return [`👀 ลูกค้าเปิดใบเสนอ/กดปุ่มตอบ ยังไม่จอง ${list.length} ราย — โทรตอนนี้ กำลังสนใจ`,
+    ...list.slice(0, 12).map((x, i) => `${i + 1}. ${viewedQuoteLine(x)}${!myName && x.q.salesperson ? ` · 👤 ${x.q.salesperson}` : ''}${x.q.phone ? ` · 📞 ${x.q.phone}` : ''}`),
+    list.length > 12 ? `…และอีก ${list.length - 12} ราย (ดูในแอป: งานของฉันวันนี้)` : ''].filter(Boolean).join('\n')
 }
 
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
