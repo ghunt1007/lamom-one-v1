@@ -21,6 +21,8 @@ import { imageToJpegBase64 } from '../../utils/idCardScan.js'
 import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES, rangeLabel, shortDateTh } from '../../utils/salesPrograms.js'
 import { openQuickLead } from '../../utils/quickLead.js'
 import { planLeadImport } from '../../utils/leadImport.js'
+import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
+import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
@@ -105,6 +107,8 @@ export default async function DocReaderPage(container) {
   let seq = 0
   let running = false
   let customers = null
+  let staffList = null // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลลีดจากใบลงทะเบียน
+  if (isManagerRole()) listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(r => { staffList = staffChoices(r) }).catch(() => { staffList = [] })
   let finApps = null
   let history = []
   let histCat = 'all'
@@ -364,10 +368,15 @@ export default async function DocReaderPage(container) {
       // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → ลีดใหม่ (กันซ้ำแบบเดียวกับนำเข้า Excel)
       if (plan.leads && r.leads?.length) {
         try {
-          const lp = planLeadImport(leadRowsFromDoc(r, 'walk-in'), await loadCustomers(), { assignedTo: isManager ? '' : (me || '') })
+          // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลได้ (เช่น เซลส์ที่อยู่บูธ) → ลีดเข้าบริษัทของเซลส์คนนั้น + นัดติดตาม 3 ครั้งให้
+          const owner = isManager ? (it.leadTo || '') : (me || '')
+          const cid = (owner && findStaffCompany(staffList || [], owner)) || myEffectiveCompanyId() || null
+          const lp = planLeadImport(leadRowsFromDoc(r, 'walk-in'), await loadCustomers(), { assignedTo: owner })
           saved.leadIds = []
-          for (const d of lp.creates) { try { const id = await createDoc('customers', { ...d, stageChangedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }); saved.leadIds.push(id); customers?.push({ ...d, id }) } catch {} }
+          let fu = 0
+          for (const d of lp.creates) { try { const doc = { ...d, stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch {} }
           saved.lines.push(`👥 เพิ่มลีดใหม่ ${saved.leadIds.length} คน${lp.duplicates.length ? ` · มีอยู่แล้ว ${lp.duplicates.length} คน (ไม่เพิ่มซ้ำ)` : ''} <a data-go="/crm/customers">เปิดรายชื่อ</a>`)
+          if (fu) saved.lines.push(`📅 นัดติดตามให้ ${esc(owner)} แล้ว ${fu} นัด (ขึ้นในงานวันนี้)`)
         } catch {}
       }
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
@@ -399,6 +408,10 @@ export default async function DocReaderPage(container) {
     renderItem(it)
   }
 
+  // (v1.0.2531) ยกเลิกลีดจากใบลงทะเบียน → ลบนัดติดตามที่สร้างให้ด้วย (ไม่ให้ค้างในงานวันนี้)
+  async function dropLeadFollowups(customerId) {
+    try { for (const f of await listDocs('followups', [['customerId', '==', customerId]], 'dueDate', 'asc', 20)) if (f.status !== 'done') await softDelete('followups', f.id).catch(() => {}) } catch { /* ข้าม */ }
+  }
   async function undoItem(it) {
     const s = it.saved
     if (!s) return
@@ -408,7 +421,7 @@ export default async function DocReaderPage(container) {
     if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
     if (s.tradeInId) await softDelete('trade_ins', s.tradeInId).catch(() => {})
-    for (const id of s.leadIds || []) await softDelete('customers', id).catch(() => {})
+    for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
@@ -462,6 +475,7 @@ export default async function DocReaderPage(container) {
     el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
+    el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
     el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
   }
 
@@ -494,6 +508,7 @@ export default async function DocReaderPage(container) {
     }
     if (r.category === 'lead_list' && r.leads?.length) {
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 เพิ่มเป็นลีดใหม่ ${r.leads.length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ</span></label>
+        ${isManager ? `<div class="dr-cust"><select class="input" data-leadto aria-label="เซลส์ผู้ดูแลลีด"><option value="">— ยังไม่มีผู้ดูแล (แจกทีหลัง) —</option>${(staffList || []).map(x => `<option value="${esc(x.name)}" ${x.name === it.leadTo ? 'selected' : ''}>${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</option>`).join('')}</select></div>` : ''}
         <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} · ${esc(x.phone || x.lineId)}${x.model ? ` · ${esc(x.model)}` : ''}</div>`).join('')}</div>`)
     }
     return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
@@ -632,7 +647,7 @@ export default async function DocReaderPage(container) {
     if (to.kbId) await softDelete('kb_articles', to.kbId).catch(() => {})
     if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
     if (to.tradeInId) await softDelete('trade_ins', to.tradeInId).catch(() => {})
-    for (const id of to.leadIds || []) await softDelete('customers', id).catch(() => {})
+    for (const id of to.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (h.priceUpdates?.length && isManager) await undoPrices(h.priceUpdates)
     await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [] }).catch(() => {})
