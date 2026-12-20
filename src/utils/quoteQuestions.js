@@ -281,3 +281,23 @@ export function quoteValidThru(q) {
   if (ok(p) && (!ok(v) || p < v)) return { date: p, promo: true }
   return { date: ok(v) ? v : '', promo: false }
 }
+
+// (v1.0.2483) ลูกค้า Hot ที่ยังไม่จอง/ไม่เสียดีล แต่ยังไม่มีใบเสนอราคาใน 60 วัน → ควรออกใบวันนี้
+// จับคู่ใบด้วย customerId / เบอร์ 9 หลักท้าย · ข้าม customerId ที่อยู่ใน skip (เช่นรายการทดลองขับแล้วสนใจ) · ใหม่สุดก่อน
+export function hotNeedQuote(customers = [], quotes = [], today, { days = 60, bookings = null, skip = [], limit = 8 } = {}) {
+  if (!today) return []
+  const ph = x => String(x || '').replace(/\D/g, '').slice(-9)
+  const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
+  const since = new Date((dn(today) - days) * 864e5).toISOString().slice(0, 10)
+  const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || q.createdAt || '').slice(0, 10) >= since)
+  const qIds = new Set(qs.map(q => q.customerId).filter(Boolean))
+  const qPh = new Set(qs.map(q => ph(q.phone)).filter(p => p.length === 9))
+  const skipSet = new Set((skip || []).filter(Boolean))
+  return (customers || [])
+    .filter(c => c && c.id && !c.deleted && !c.isLost && c.temperature === 'hot' && !['booking', 'delivered'].includes(c.stage) && !skipSet.has(c.id))
+    .filter(c => !qIds.has(c.id) && !(ph(c.phone).length === 9 && qPh.has(ph(c.phone))))
+    .filter(c => !bookings || withoutBooked([{ customerId: c.id, phone: c.phone, createdDate: today }], { bookings }).length > 0)
+    .map(c => ({ c, since: String(c.lastContactAt || c.updatedAt || c.createdAt || '').slice(0, 10) }))
+    .sort((a, b) => b.since.localeCompare(a.since))
+    .slice(0, limit)
+}
