@@ -26,6 +26,19 @@ export function npsType(score) {
   return { label:'Detractor', c:'var(--danger)' }
 }
 
+// (v1.0.2599) คะแนนเฉลี่ยตามพนักงานขาย (ผลที่มีชื่อเซลส์ เช่น จากหน้าติดตามรถ) — มากสุดก่อน, คนตอบน้อยอยู่ท้าย
+export function csatBySeller(rows = []) {
+  const by = new Map()
+  for (const r of rows || []) {
+    const n = String(r?.salesName || '').trim(), sc = Number(r?.csat)
+    if (!n || !(sc >= 1 && sc <= 5)) continue
+    const x = by.get(n) || { name: n, n: 0, sum: 0, low: 0 }
+    x.n++; x.sum += sc; if (sc <= 3) x.low++
+    by.set(n, x)
+  }
+  return [...by.values()].map(x => ({ ...x, avg: Math.round(x.sum / x.n * 10) / 10 })).sort((a, b) => b.avg - a.avg || b.n - a.n)
+}
+
 export function starStr(score, max=5) {
   return '★'.repeat(score)+'☆'.repeat(max-score)
 }
@@ -52,6 +65,7 @@ export default async function CsatPage(container) {
         nps: typeof f.nps === 'number' ? f.nps : typeof f.npsScore === 'number' ? f.npsScore : null, // (v1.0.2588) คะแนนจากหน้าติดตามรถมีแค่ดาว — ไม่เดา NPS 7
         comment: f.comment || f.feedback || '',
         surveyed: f.surveyed || false,
+        salesName: f.salesName || '',
       }))
     } catch (e) { liveRecent = [] }
     loading = false
@@ -134,6 +148,10 @@ export default async function CsatPage(container) {
               </div>
             </div>
 
+            ${(() => { const bs = csatBySeller(liveRecent); return bs.length ? `<div class="card csat-seller" style="padding:14px">
+              <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">👤 คะแนนตามพนักงานขาย (ลูกค้าที่รับรถแล้วให้)</div>
+              ${bs.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.8rem;flex-wrap:wrap"><span style="font-weight:700;overflow-wrap:anywhere;min-width:0">${escHtml(x.name)}</span><span><span style="color:var(--warning)">★</span> <b>${x.avg.toFixed(1)}</b>/5 · ${x.n} คน${x.low ? ` · <span style="color:var(--danger)">≤3 ดาว ${x.low}</span>` : ''}</span></div>`).join('')}
+            </div>` : '' })()}
           </div>
 
           <!-- Right: recent reviews -->

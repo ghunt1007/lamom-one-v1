@@ -9,6 +9,7 @@ const vehicles = Array.from({ length: 20 }, (_, k) => ({ id: 'v' + k, brand: mod
 globalThis.__FIX = {
   users: [{ id: 'u1', uid: 'u1', email: 'owner@example.com', name: 'เจ้าของ ทดสอบ', displayName: 'เจ้าของ ทดสอบ', role: 'owner', programOwner: true, active: true }],
   bookings, customers, vehicles,
+  csat: [{ id: 'cs1', customer: 'คุณลูกค้าทดสอบชื่อยาวมาก นามสกุลยาวมาก 9', model: 'S07', date: d(-1), csat: 2, comment: 'รอรถนานเกินไปมากและไม่มีใครโทรแจ้งความคืบหน้าเลย', salesName: 'สมชาย ใจดีมากมาย', source: 'track', createdAt: d(-1) }, { id: 'cs2', customer: 'คุณเอ', model: 'Seal', date: d(-2), csat: 5, nps: 10, salesName: 'วิภา', createdAt: d(-2) }],
   sales_targets: [{ id: '2026-12', month: '2026-12', targets: { 'วิภา': 4, 'กมล': 3, 'สมชาย ใจดีมากมาย': 2 } }],
   stock_audits: [{ id: 'sa1', date: '2026-11-30', total: 15, found: 14, moved: 2, missing: [{ vin: 'VIN3', model: 'BYD Seal' }], rows: [{ vin: 'VIN3', model: 'BYD Seal', systemLoc: 'โชว์รูม', foundLoc: 'ไม่พบ!' }], by: 'ทดสอบ' }],
   staff: [{ id: 's1', firstName: 'วิภา', lastName: 'ทดสอบ' }, { id: 's2', firstName: 'กมล', lastName: 'ทดสอบยาวมากชื่อ' }, { id: 's3', firstName: 'อนันต์', lastName: '' }],
