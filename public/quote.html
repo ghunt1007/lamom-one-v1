@@ -71,6 +71,7 @@
   @media print { body { background:#fff; padding:0; } main { border:0; } .acts, a.call, .fine { display:none !important; } }
   .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
   .cal[hidden] { display:none; }
+  button.fam { width:100%; font:inherit; font-weight:600; background:transparent; cursor:pointer; }
   a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
   a.line[hidden] { display:none; }
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
@@ -109,6 +110,7 @@
     </div>
     <div id="msg" class="msg" role="status"></div>
     <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดลงปฏิทิน</a>
+    <button type="button" id="fam" class="cal fam" hidden>📤 ส่งให้คนในครอบครัวดูด้วย</button>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
     <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
@@ -248,6 +250,17 @@
         if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
       }
       if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
+      // (v1.0.2580) ส่งต่อให้คนในครอบครัวช่วยตัดสินใจ (แชร์ของเครื่อง ไม่งั้นคัดลอกลิงก์)
+      if (!preview && !q.accepted) {
+        $('fam').hidden = false
+        $('fam').addEventListener('click', function () {
+          var url = location.href.replace(/[?&]p=1/, ''), txt = 'ช่วยดูใบเสนอราคา ' + (q.car || 'รถ') + ' ให้หน่อย'
+          if (navigator.share) { navigator.share({ title: 'ใบเสนอราคา ' + (q.car || ''), text: txt, url: url }).catch(function () {}); return }
+          var full = txt + '\n' + url
+          if (navigator.clipboard) navigator.clipboard.writeText(full).then(function () { say('📋 คัดลอกลิงก์แล้ว — วางในแชทครอบครัวได้เลย', true) }, function () { say(full, true) })
+          else say(full, true)
+        })
+      }
       tel($('call'), q.tel)
     })
     .catch(function () { fail('เปิดใบเสนอราคาไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
