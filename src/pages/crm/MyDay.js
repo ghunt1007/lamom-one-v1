@@ -34,7 +34,7 @@ import { canPushLine, pushLineToCustomer, lineSendBtnHtml } from '../../utils/cu
 import { escHtml } from '../../utils/escape.js'
 import { deliveryForecast } from '../../utils/deliveryForecast.js'
 import { incomeForecast, incomeForecastNote } from '../../utils/incomeForecast.js'
-import { openQuickDatePop } from '../../utils/quickDatePop.js'
+import { openQuickDatePop, QUICK_DAYS } from '../../utils/quickDatePop.js'
 import { normalizeProgram, nextMonthGap, monthLabelTh, programEarnings, myBonusProgress } from '../../utils/salesPrograms.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
@@ -660,7 +660,7 @@ export default async function MyDayPage(container) {
 
         ${d.unscheduled.length ? section('📆', 'รถพร้อมส่งแต่ยังไม่ได้นัดวันส่งมอบ', 'โทรนัดลูกค้า แล้วกด 📅 นัดวันส่งมอบ ได้เลย', d.unscheduled, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
-          `${escHtml(b.status || '')}${b.missed ? ` · <b style="color:var(--danger)">เลยวันนัด ${formatDate(b.deliveryDate)}</b>` : ' · ยังไม่มีวันนัด'}${ownerTag(b.salesName)}`,
+          `${escHtml(b.status || '')}${b.missed ? ` · <b style="color:var(--danger)">เลยวันนัด ${formatDate(b.deliveryDate)}</b>` : b.deliveryWish?.date ? ` · <b style="color:var(--primary)">ลูกค้าเลือก ${escHtml(formatDate(b.deliveryWish.date))}${b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) : ''}</b>` : ' · ยังไม่มีวันนัด'}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone || b.custPhone)}<button class="btn btn-primary btn-xs md-dlv" data-id="${escHtml(b.id)}" title="ลงวันส่งมอบได้เลย ไม่ต้องเปิดปฏิทิน">📅 นัดวันส่งมอบ</button>`), 'warning') : ''}
 
         ${section('🚗', `นัดส่งมอบ ${UPCOMING_DELIVERY_DAYS} วันข้างหน้า`, 'เตรียมรถ/เอกสารให้พร้อม', d.deliveries, b => line(
@@ -817,11 +817,16 @@ export default async function MyDayPage(container) {
       e.stopPropagation()
       const id = b.dataset.id
       if (!id) { navigate('/dms/delivery-calendar'); return }
+      // (v1.0.2585) ลูกค้าเลือกวันรับรถจากลิงก์ไว้ → ตัวเลือกแรกคือวันนั้น (บันทึกเวลาที่ลูกค้าเลือกด้วย)
+      const bw = data.bookings.find(x => x.id === id)?.deliveryWish
+      const today0 = todayBangkok()
+      const wn = bw?.date && bw.date >= today0 ? Math.round((Date.parse(bw.date + 'T00:00:00Z') - Date.parse(today0 + 'T00:00:00Z')) / 864e5) : -1
       openQuickDatePop(b, {
+        options: wn >= 0 ? [[wn, `ที่ลูกค้าเลือก${bw.time ? ' ' + bw.time : ''}`], ...QUICK_DAYS.filter(([n]) => n !== wn)] : QUICK_DAYS,
         extra: { label: '🗓️ เลือกวันเอง (เปิดปฏิทินส่งมอบ)', onClick: () => navigate('/dms/delivery-calendar') },
         onPick: async to => {
           try {
-            await updateDocData('bookings', id, { deliveryDate: to, updatedAt: new Date().toISOString() })
+            await updateDocData('bookings', id, { deliveryDate: to, ...(bw?.date === to && bw.time ? { deliveryTime: bw.time } : {}), updatedAt: new Date().toISOString() })
             showToast(`🚗 นัดส่งมอบวันที่ ${formatDate(to)} แล้ว — แก้เวลาได้ในปฏิทินส่งมอบ`, 'success')
             const bk = data.bookings.find(x => x.id === id)
             if (bk) bk.deliveryDate = to
