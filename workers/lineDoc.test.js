@@ -268,9 +268,11 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
   })
 
   it('ส่งเอกสาร วิภา → bind 15 min', async () => {
-    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี') }], ['C2', { firstName: S('วิภา'), lastName: S('อื่น'), assignedTo: S('ซี') }]] }, { sellers: { U_B: 'บี' } })
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี') }], ['C2', { firstName: S('วิภา'), lastName: S('อื่น'), assignedTo: S('ซี') }]],
+      ai_documents: [['A1', { category: S('customer_doc'), title: S('บัตรประชาชน'), status: S('saved'), savedTo: { mapValue: { fields: { customerId: S('C1') } } }, createdAt: S('2026-12-19T03:00:00Z') }]] }, { sellers: { U_B: 'บี' } })
     const r = await send({ type: 'text', text: 'ส่งเอกสาร วิภา' }, 'U_B')
     expect(r.text).toContain('📎 พร้อมรับเอกสารของ วิภา สุขใจ')
+    expect(r.text).toContain('📂 เคยได้แล้ว: 🪪 บัตรประชาชน (19/12/2569)')
     const b = calls.find(c => c.method === 'PATCH' && c.url.includes('/line_doc_binds/U_B'))
     expect(b.body.fields.customerId.stringValue).toBe('C1')
   })

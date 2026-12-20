@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -298,7 +298,9 @@ export async function lineDocBind(env, token, cmd, deps) {
   const until = new Date(Date.parse(now) + BIND_MINUTES * 60000).toISOString()
   const ok = await fsPatch(env, token, 'line_doc_binds', who.userId, { customerId: c.id, name: custName(c), until }, now)
   if (!ok) return { text: '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
-  return { text: `📎 พร้อมรับเอกสารของ ${custName(c)}\nส่งรูปบัตร ทะเบียนบ้าน สลิป Statement (รูป/PDF) มาได้เลย ภายใน ${BIND_MINUTES} นาที — AI อ่านแล้วเข้าแฟ้มคนนี้ + ติ๊กเอกสารไฟแนนซ์ให้\n(เลิกผูก: พิมพ์ "เลิกผูกเอกสาร")`, quick: [{ label: '❌ เลิกผูกเอกสาร', text: 'เลิกผูกเอกสาร' }] }
+  // (v1.0.2539) เอกสารที่ลูกค้าคนนี้เคยส่งแล้ว — ไม่ต้องขอซ้ำ
+  const had = customerDocsHad(await runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'status', 'savedTo', 'createdAt', 'deleted']).catch(() => []), c.id, 6)
+  return { text: `📎 พร้อมรับเอกสารของ ${custName(c)}\nส่งรูปบัตร ทะเบียนบ้าน สลิป Statement (รูป/PDF) มาได้เลย ภายใน ${BIND_MINUTES} นาที — AI อ่านแล้วเข้าแฟ้มคนนี้ + ติ๊กเอกสารไฟแนนซ์ให้${had.length ? `\n📂 เคยได้แล้ว: ${had.map(x => `${x.icon} ${x.what} (${x.date})`).join(' · ')}` : ''}\n(เลิกผูก: พิมพ์ "เลิกผูกเอกสาร")`, quick: [{ label: '❌ เลิกผูกเอกสาร', text: 'เลิกผูกเอกสาร' }] }
 }
 
 // (v1.0.2508) "เอกสารล่าสุด" — 8 ไฟล์ล่าสุดที่ AI อ่าน (เซลส์ = ของตัวเอง) + ที่ยังไม่บันทึกแตะบันทึกได้
