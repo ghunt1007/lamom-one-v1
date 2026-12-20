@@ -395,7 +395,7 @@ function quoteShareDeps(env) {
       const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const to = salesLineId(targets || [], sales) || env.LINE_TARGET_ID || await readLineTarget(env, token)
       if (!to) return false
-      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: splitLineText(text).map(t => ({ type: 'text', text: t })) }) }).catch(() => null)
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: String(text).split(MSG_SPLIT).flatMap(x => splitLineText(x)).filter(x => x.trim()).slice(0, 5).map(t => ({ type: 'text', text: t })) }) }).catch(() => null)
       return !!res?.ok
     },
   }

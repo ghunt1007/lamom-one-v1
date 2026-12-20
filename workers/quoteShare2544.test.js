@@ -58,3 +58,20 @@ describe('LINE invite on quote page (v1.0.2559)', () => {
     expect((await handleQuoteView(new URL('https://w/quote/view?t=' + T), mk(Q, { lineInvite, getCustomer: async () => null }), '9.9.1.4')).body.line).toBeUndefined()
   })
 })
+
+describe('follow-up text box in seller LINE (v1.0.2561)', () => {
+  it('first view push carries a copyable customer message box', async () => {
+    const d = mk({ ...Q, promoUntil: '2026-12-31' })
+    await handleQuoteView(new URL('https://w/quote/view?t=' + T), d, '9.9.2.1')
+    const text = d.notifySeller.mock.calls[0][1]
+    const boxes = text.split('\n\u2063\n')
+    expect(boxes).toHaveLength(3)
+    expect(boxes[2]).toContain('คุณวิภาค่ะ/ครับ'); expect(boxes[2]).toContain('31/12/2026')
+    expect(boxes[2]).not.toContain('0812345678')
+  })
+  it('reply push uses the button the customer pressed', async () => {
+    const d = mk()
+    await handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'call' }) }), d, '9.9.2.2')
+    expect(d.notifySeller.mock.calls[0][1].split('\n\u2063\n')[2]).toContain('ได้รับเรื่องให้โทรกลับ')
+  })
+})

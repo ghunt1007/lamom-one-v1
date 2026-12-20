@@ -3,7 +3,11 @@
 // deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
 import { cleanTestDrive } from './leadIntake.js'
-import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly } from '../src/utils/quoteShare.js'
+import { publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText } from '../src/utils/quoteShare.js'
+
+// (v1.0.2561) กล่องแยกใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — ข้อความทักลูกค้าพร้อมคัดลอกต่อท้ายแจ้งเตือน
+const BOX = '\n\u2063\n'
+const followBox = (q, today) => { const t = viewedFollowText(q, today); return t ? `${BOX}💬 ข้อความทักลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${BOX}${t}` : '' }
 
 const hits = new Map() // ต่อ IP กันยิงถี่ (ต่อ isolate)
 function rateOk(ip, nowMs, max = 30) {
@@ -35,7 +39,7 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   const notify = shouldNotifyView(q, nowMs)
   const data = { shareViews: views, shareLastViewAt: iso, ...(q.shareFirstViewAt ? {} : { shareFirstViewAt: iso }), ...(notify ? { shareNotifiedAt: iso } : {}) }
   try { await deps.patch(q.id, data) } catch { /* นับไม่ได้ก็ยังเปิดดูได้ */ }
-  if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views)) } catch { /* ignore */ } }
+  if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views) + followBox(q, deps.today || '')) } catch { /* ignore */ } }
   if (notify && views === 1 && deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `👀 ${q.customerName || 'ลูกค้า'} เปิดดูใบเสนอราคาแล้ว`, quoteViewedText(q, views), q.id) } catch { /* ignore */ } }
   return { status: 200, body }
 }
@@ -73,7 +77,7 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   if (!ok) return { status: 503, body: { ok: false, error: 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง' } }
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
-  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '')) } catch { /* ignore */ } }
+  if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act, plan) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '') + followBox({ ...q, shareReply: { act, ...(td ? { date: td.date, time: td.time } : {}) } }, deps.today || '')) } catch { /* ignore */ } }
   if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act, plan) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}), ...(plan ? { monthly: plan.monthly } : {}) } }
 }
