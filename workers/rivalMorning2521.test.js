@@ -14,3 +14,12 @@ describe('09:00 per-seller: rival quote without our quote (v1.0.2521)', () => {
     expect(t2).not.toContain('🥊')
   })
 })
+
+describe('Monday weekly: rival line (v1.0.2530)', () => {
+  it('summarises last 7 days of rival quotes', async () => {
+    const { rivalWeekLine } = await import('./daily-report.js')
+    const docs = [{ category: 'rival_quote', rival: { dealer: 'โชว์รูม X', brand: 'DEEPAL', model: 'S07', discount: 50000 }, savedTo: { customerId: 'c1' }, createdAt: '2026-12-19T03:00:00.000Z' }]
+    expect(rivalWeekLine(docs, [{ id: 'c1', firstName: 'ก', bookingDate: '2026-12-20' }], '2026-12-21')).toBe('🥊 คู่แข่ง 7 วัน: ลูกค้าเอาใบเสนอร้านอื่นมา 1 คน (จองกับเราแล้ว 1) · ร้านที่เจอบ่อย โชว์รูม X 1 · รุ่นที่โดนเทียบมากสุด DEEPAL S07 (ร้านอื่นลดเฉลี่ย 50,000)')
+    expect(rivalWeekLine([], [], '2026-12-21')).toBe(null)
+  })
+})

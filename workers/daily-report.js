@@ -141,7 +141,7 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
-import { rivalForCustomer, rivalLine, rivalGapText } from '../src/utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -4062,6 +4062,7 @@ export function buildWeeklyReport(data, { today }) {
     tdConvWeekLine(data.testDrives, data.bookings, data.customers, today),
     ...quoteWeekLines(data.weekQuotes, { bookings, customers, range: weeks[0], prevRange: weeks[1], today }),
     ...finWeekLines(data.weekFinApps, { range: weeks[0], today }),
+    rivalWeekLine(data.rivalDocs, customers, today),
     discountWeekLine(data.bookings, today),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),
@@ -4069,6 +4070,16 @@ export function buildWeeklyReport(data, { today }) {
     '─────────────────────',
     '🤖 LAMOM ONE Weekly Report',
   ].filter(l => l !== null).join('\n')
+}
+
+// (v1.0.2530) สรุปจันทร์: ใบเสนอราคาร้านอื่นที่ลูกค้าเอามา 7 วัน (ร้านไหน รุ่นไหน ลดเฉลี่ย) — ไม่มี = ไม่ขึ้นบรรทัด
+export function rivalWeekLine(docs, customers, today) {
+  try {
+    const sm = rivalSummary((docs || []).filter(d => d && !d.deleted), customers || [], { today, days: 7 })
+    if (!sm) return null
+    const b = n => Number(n || 0).toLocaleString('en-US')
+    return `🥊 คู่แข่ง 7 วัน: ลูกค้าเอาใบเสนอร้านอื่นมา ${sm.customers} คน (จองกับเราแล้ว ${sm.won}) · ร้านที่เจอบ่อย ${sm.dealers.slice(0, 3).map(d => `${d.name} ${d.n}`).join(', ')}${sm.models[0] ? ` · รุ่นที่โดนเทียบมากสุด ${sm.models[0].name}${sm.models[0].avgDiscount ? ` (ร้านอื่นลดเฉลี่ย ${b(sm.models[0].avgDiscount)})` : ''}` : ''}`
+  } catch { return null }
 }
 
 // (v1.0.1585) สรุปจันทร์: ใบจองค้างขั้นนานกว่าปกติของร้าน (ไม่มีชื่อลูกค้า) — ช่วงที่ค้างบ่อยสุด · ไม่มี/ข้อมูลไม่พอ = null
