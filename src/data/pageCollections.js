@@ -26,6 +26,7 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/crm/leads": [
+  "ai_documents",
   "bookings",
   "comm_logs",
   "complaints",
@@ -64,6 +65,7 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/crm/customers": [
+  "ai_documents",
   "bookings",
   "comm_logs",
   "complaints",

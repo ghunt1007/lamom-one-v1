@@ -1247,13 +1247,34 @@ export default async function CustomersPage(container) {
     const negOn = !c.isLost && ['lead', 'pp'].includes(c.stage)
     let negs = []
     let recent = []
-    ;[quotes, negs, recent] = await Promise.all([
+    let rivals = []
+    ;[quotes, negs, recent, rivals] = await Promise.all([
       listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => []),
       negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []) : [],
       // (v1.0.1954) ใบที่ออกจาก LINE/Walk-in โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (9 หลักท้าย) จากใบล่าสุด 300 ใบ
       c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
+      // (v1.0.2527) ใบเสนอราคาร้านอื่นที่ลูกค้าคนนี้เอามา (โยนให้ AI อ่าน / ส่งรูปทาง LINE)
+      c.isLost ? [] : listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => []),
     ])
     if (!document.getElementById('wk-quote-panel')) return
+    let rivalHtml = '', rivalModel = ''
+    if (rivals.length) {
+      try {
+        const dr = await import('../../utils/docReader.js')
+        const rv = dr.rivalForCustomer(rivals, { customerId: c.id, name: fullName(c), today: todayBangkok() })
+        if (rv) {
+          rivalModel = [rv.rival.brand, rv.rival.model].filter(Boolean).join(' ')
+          rivalHtml = `<div class="card" style="padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+            <div style="font-size:0.78rem;min-width:0;flex:1 1 180px;overflow-wrap:anywhere">${escHtml(dr.rivalLine(rv.rival))}</div>
+            <button type="button" class="btn btn-secondary btn-xs" id="wk-rival-quote">📄 ใบเสนอสู้</button></div>`
+        }
+      } catch { rivalHtml = '' }
+    }
+    const bindRival = () => el.querySelector('#wk-rival-quote')?.addEventListener('click', () => {
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: rivalModel || c.interestedModel || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate('/crm/quotation')
+    })
     quotes = quotesByCustomer([...quotes, ...recent])(c)
     const ng = negOn ? latestNegFor(negs, c, todayBangkok()) : null
     const ngTip = negQuoteTip(ng, quotes, c)
@@ -1261,6 +1282,12 @@ export default async function CustomersPage(container) {
         <div style="font-size:0.78rem;min-width:0;flex:1 1 180px">${escHtml(negLine(ng))}</div>
         ${ngTip ? `<button type="button" class="btn btn-primary btn-xs" id="wk-neg-quote">📄 ทำใบเสนอพร้อมส่วนลดนี้</button>` : ''}
       </div>` : ''
+    if (!quotes.length && !ng && rivalHtml) {
+      el.style.display = ''
+      el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคา — ลูกค้ากำลังเทียบกับร้านอื่น</div>${rivalHtml}`
+      bindRival()
+      return
+    }
     if (!quotes.length && !ng) {
       // (v1.0.2504) ลูกค้า Hot ที่ยังไม่มีใบเสนอราคา → ชวนทำใบเลย (กรอกชื่อ/เบอร์/รุ่นให้)
       if (negOn && c.temperature === 'hot') {
@@ -1282,7 +1309,7 @@ export default async function CustomersPage(container) {
     const QS = { draft: ['ร่าง', 'secondary'], sent: ['ส่งแล้ว', 'primary'], accepted: ['ลูกค้ายอมรับ', 'success'], rejected: ['ลูกค้าปฏิเสธ', 'danger'], expired: ['หมดอายุ', 'secondary'] }
     el.innerHTML = `
       <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคาที่เกี่ยวข้อง</div>
-      ${negHtml}
+      ${rivalHtml}${negHtml}
       <div style="display:flex;flex-direction:column;gap:6px">
         ${quotes.map(q => { const st = QS[q.status] || QS.draft; return `
           <button type="button" class="card wk-quote-open" data-id="${escHtml(q.id)}" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;cursor:pointer;width:100%">
@@ -1295,6 +1322,7 @@ export default async function CustomersPage(container) {
       </div>
     `
     el.querySelectorAll('.wk-quote-open').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.id)) }))
+    bindRival()
     el.querySelector('#wk-neg-quote')?.addEventListener('click', () => {
       try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: ng.model || c.interestedModel || '', interestedColor: c.interestedColor || '', discount: Number(ng.discount) || 0, salesperson: ng.sales || c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
