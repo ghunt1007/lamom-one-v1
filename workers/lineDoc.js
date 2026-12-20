@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -40,6 +40,8 @@ export function parseDocCmd(text) {
   if (m) return { act: 'save', code: m[1].toLowerCase(), pick: m[2] ? Number(m[2]) : 0 }
   m = t.match(/^ปิด\s*(?:โปร|แคมเปญ)\s*เดิม\s*([a-z2-9]{5})$/i)
   if (m) return { act: 'close', code: m[1].toLowerCase() }
+  m = t.match(/^(?:💰\s*)?อัป?เดต\s*ราคา(?:รถ)?\s*([a-z2-9]{5})$/iu)
+  if (m) return { act: 'price', code: m[1].toLowerCase() }
   return null
 }
 
@@ -121,7 +123,7 @@ export function matchDocCustomer(customers = [], c = null, seller = '') {
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
 
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
-export function docReadReply(res, { code, match = null, fileName = '', cmp = null } = {}) {
+export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
@@ -136,6 +138,16 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     where.push('ศูนย์แคมเปญ')
   }
   if (plan.knowledge) where.push('LAMI จำไว้ตอบคำถาม')
+  // (v1.0.2518) ตารางราคา → เทียบราคารถในแอป
+  if (prices) {
+    const b = n => Number(n || 0).toLocaleString('en-US')
+    if (prices.changes.length) {
+      lines.push('', `💰 ราคาในแอปไม่ตรงกับเอกสาร ${prices.changes.length} รุ่น:`, ...prices.changes.slice(0, 10).map(c => `- ${c.name}: ${b(c.oldPrice)} → ${b(c.newPrice)} (${c.diff > 0 ? '+' : ''}${b(c.diff)})`), ...(prices.changes.length > 10 ? [`… อีก ${prices.changes.length - 10} รุ่น`] : []))
+      if (isOwner && code) quick.push({ label: '💰 อัปเดตราคาในแอป', text: `อัปเดตราคา ${code}` })
+      else lines.push('ให้เจ้าของ/ผู้จัดการกดอัปเดตราคา (ในแอป หน้า 📥 โยนเอกสารให้ AI หรือ ฐานข้อมูลรถ)')
+    } else if (prices.same) lines.push('', `💰 ราคาในแอปตรงกับเอกสารแล้ว (${prices.same} รุ่น)`)
+    if (prices.unknown.length) lines.push(`ℹ️ ไม่พบในแอป/ไม่แน่ใจรุ่นย่อย ${prices.unknown.length} แถว`)
+  }
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
@@ -214,7 +226,7 @@ async function indexKb(env, token, id, title, content, now) {
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, car: d.pending?.car || null, memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, car: d.pending?.car || null, prices: d.pending?.prices || [], memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -318,9 +330,9 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     return { text: `♻️ ${info.kind === 'paste' ? 'ข้อความนี้' : 'ไฟล์นี้'}เคยบันทึกแล้ว${saved.createdAt ? ` เมื่อ ${dmy(saved.createdAt)}` : ''}${saved.byName ? ` โดย ${saved.byName}` : ''} — ไม่บันทึกซ้ำ\n📌 ${saved.title || ''}${saved.summary ? `\n${saved.summary}` : ''}${where ? `\nเก็บไว้ที่: ${where}` : ''}`, quick: [] }
   }
   const again = prev.find(d => d.code && d.pending)
-  let res, code
+  let res, code, docRef = ''
   if (again) {
-    res = DOC_RESULT(again); code = again.code
+    res = DOC_RESULT(again); code = again.code; docRef = again.id
     if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: '', boundId: bound.id } }, now) }
   } else {
     let inp
@@ -335,11 +347,16 @@ async function processDoc(env, token, { info, hash, input }, deps) {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
+      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], prices: res.prices || [], memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
+    docRef = docId
   }
-  let match = null, cmp = null
+  let match = null, cmp = null, prices = null
+  if (res.category === 'price_list' && res.prices?.length && deps.catalog) {
+    prices = priceListDiff(res.prices, await deps.catalog(env, token).catch(() => []))
+    if (prices.changes.length && docRef) await fsPatch(env, token, 'ai_documents', docRef, { priceChanges: prices.changes }, now).catch(() => {})
+  }
   if (res.category === 'rival_quote' && res.rival) {
     const progs = await runQuery(env, token, 'sales_programs', null, null, 2000, PROG_FIELDS).catch(() => [])
     cmp = rivalCompare(res.rival, progs.filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: res.customer?.name || '' })
@@ -351,7 +368,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
       match = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
     }
   }
-  return docReadReply(res, { code, match, fileName: info.name, cmp })
+  return docReadReply(res, { code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner })
 }
 
 // ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น
@@ -391,6 +408,23 @@ export async function lineDocCommand(env, token, cmd, deps) {
     for (const x of list) if (await fsPatch(env, token, 'sales_programs', x.id, { dateTo: x.end }, now)) n++
     await fsPatch(env, token, 'ai_documents', d.id, { closeList: [], closed: list.map(x => ({ id: x.id, oldTo: x.oldTo || '' })) }, now)
     return { text: n ? `✅ ปิดแคมเปญเดิม ${n} รายการ (สิ้นสุดวันก่อนรอบใหม่เริ่ม) — เซลส์จะเห็นเฉพาะรอบใหม่\n${list.map(x => `- ${x.title || ''} → ${dmy(x.end)}`).join('\n')}` : '⚠️ ปิดไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  }
+  if (cmd.act === 'price') {
+    if (!who.isOwner) return { text: '🔒 อัปเดตราคารถได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ 📥 โยนเอกสารให้ AI หรือ ฐานข้อมูลรถ', quick: [] }
+    const ch = Array.isArray(d.priceChanges) ? d.priceChanges : []
+    if (!ch.length) return { text: Array.isArray(d.priceUpdates) && d.priceUpdates.length ? `ℹ️ อัปเดตราคาจากเอกสารนี้ไปแล้ว ${d.priceUpdates.length} รุ่นครับ` : 'ℹ️ ไม่มีราคาที่ต้องอัปเดตครับ', quick: [] }
+    const ov = (await runQuery(env, token, 'vehicle_catalog_overrides', null, null, 1000, null).catch(() => [])).filter(o => o && !o.deleted && o.vehicleId)
+    const done = []
+    for (const c of ch) {
+      const ex = ov.find(o => o.vehicleId === c.id)
+      const data = { price: Math.round(Number(c.newPrice) || 0), _verifiedBy: who.name || 'LINE', _verifiedAt: today }
+      if (!(data.price > 0)) continue
+      const ok = ex ? await fsPatch(env, token, 'vehicle_catalog_overrides', ex.id, data, now) : await fsCreate(env, token, 'vehicle_catalog_overrides', { vehicleId: c.id, ...data }, now)
+      if (ok) done.push({ id: c.id, oldPrice: c.oldPrice, had: !!ex, name: c.name, newPrice: data.price })
+    }
+    await fsPatch(env, token, 'ai_documents', d.id, { priceChanges: [], priceUpdates: done.map(({ id, oldPrice, had }) => ({ id, oldPrice, had })) }, now)
+    deps.resetCatalog?.()
+    return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
   if (!d.pending) return { text: `⌛ ผลอ่านเอกสาร ${cmd.code} หมดอายุแล้ว (เก็บไว้ ${PENDING_DAYS} วันเพื่อความเป็นส่วนตัวของข้อมูลลูกค้า) — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }

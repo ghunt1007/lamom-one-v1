@@ -388,6 +388,33 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.text).toContain('หมดอายุ')
   })
 
+  it('price list photo → diff vs catalog + owner one-tap update (v1.0.2518)', async () => {
+    mock({}); aiText = JSON.stringify({ category: 'price_list', title: 'ราคา DEEPAL ม.ค.', summary: 'ราคาใหม่', prices: [{ brand: 'DEEPAL', model: 'S05', variant: 'BEV LITE', price: 779000 }, { brand: 'DEEPAL', model: 'S05', variant: 'BEV PLUS', price: 849000 }] })
+    const r = await send({ type: 'image', id: 'mp' })
+    expect(r.text).toContain('💰 ราคาในแอปไม่ตรงกับเอกสาร 1 รุ่น')
+    expect(r.text).toContain('799,000 → 779,000 (-20,000)')
+    const q = r.quick.find(x => x.label === '💰 อัปเดตราคาในแอป')
+    expect(q.text).toMatch(/^อัปเดตราคา [a-z2-9]{5}$/)
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/ai_documents/NEW_ai_documents') && c.body.fields.priceChanges)).toBe(true)
+    // seller sees no button
+    mock({}, { sellers: { U_B: 'บี' } })
+    const r2 = await send({ type: 'image', id: 'mp2' }, 'U_B')
+    expect(r2.quick.some(x => /ราคา/.test(x.label))).toBe(false)
+    // owner taps update
+    const ch = { arrayValue: { values: [{ mapValue: { fields: { id: S('DPL-S05B1'), name: S('Deepal S05 BEV LITE'), oldPrice: { integerValue: '799000' }, newPrice: { integerValue: '779000' }, diff: { integerValue: '-20000' } } } }] } }
+    mock({ ai_documents: [['DP', { code: S('prc22'), status: S('saved'), category: S('price_list'), lineUserId: S('OWNER'), priceChanges: ch }]] })
+    const r3 = await send({ type: 'text', text: 'อัปเดตราคา prc22' })
+    expect(r3.text).toContain('✅ อัปเดตราคารถในแอปแล้ว 1 รุ่น')
+    const ov = posted('vehicle_catalog_overrides')[0].body.fields
+    expect(ov.vehicleId.stringValue).toBe('DPL-S05B1')
+    expect(Number(ov.price.integerValue)).toBe(779000)
+    const upd = calls.find(c => c.method === 'PATCH' && c.url.includes('/ai_documents/DP'))
+    expect(upd.body.fields.priceUpdates.arrayValue.values.length).toBe(1)
+    // seller cannot
+    mock({ ai_documents: [['DP', { code: S('prc22'), status: S('saved'), lineUserId: S('U_B'), priceChanges: ch }]] }, { sellers: { U_B: 'บี' } })
+    expect((await send({ type: 'text', text: 'อัปเดตราคา prc22' }, 'U_B')).text).toContain('🔒')
+  })
+
   it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
     mock({ customers: [] })
     const r = await send({ type: 'text', text: 'ลีดใหม่ มานี ดีใจ 0811112222' })

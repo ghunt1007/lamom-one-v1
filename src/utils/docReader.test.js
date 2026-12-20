@@ -389,3 +389,32 @@ describe('rivalQuotePrefill (v1.0.2517)', () => {
     expect(rivalQuotePrefill(res, null)).toMatchObject({ customerId: '', customerName: 'วิภา', phone: '0812345678' })
   })
 })
+
+describe('price list → catalog diff (v1.0.2518)', () => {
+  const V = [
+    { id: 'a1', brand: 'Deepal', model: 'S05', variant: 'BEV LITE', price: 799000 },
+    { id: 'a2', brand: 'Deepal', model: 'S05', variant: 'BEV PLUS', price: 899000 },
+    { id: 'b1', brand: 'Deepal', model: 'S07', variant: 'REEV', price: 1199000 },
+  ]
+  it('parseDocReply keeps price rows only for price_list', async () => {
+    const { parseDocReply } = await import('./docReader.js')
+    const r = parseDocReply(JSON.stringify({ category: 'price_list', prices: [{ brand: 'DEEPAL', model: 'S05', variant: 'BEV Lite', price: '779,000' }, { model: 'S05', price: 2500 }] }))
+    expect(r.prices).toEqual([{ brand: 'DEEPAL', model: 'S05', variant: 'BEV Lite', price: 779000 }])
+    expect(parseDocReply(JSON.stringify({ category: 'campaign', prices: [{ model: 'S05', price: 779000 }] })).prices).toEqual([])
+  })
+  it('strict match: variant must match exactly; ambiguous → unknown', async () => {
+    const { priceListDiff, matchPriceRow } = await import('./docReader.js')
+    expect(matchPriceRow({ brand: 'DEEPAL', model: 'S05', variant: 'BEV Lite' }, V).id).toBe('a1')
+    expect(matchPriceRow({ brand: 'DEEPAL', model: 'S05', variant: '' }, V)).toBe(null)
+    expect(matchPriceRow({ brand: 'DEEPAL', model: 'S07', variant: '' }, V).id).toBe('b1')
+    const d = priceListDiff([
+      { brand: 'DEEPAL', model: 'S05', variant: 'BEV Lite', price: 779000 },
+      { brand: 'DEEPAL', model: 'S05', variant: 'BEV PLUS', price: 899000 },
+      { brand: 'DEEPAL', model: 'S07', variant: 'REEV', price: 19900 * 60 / 0.1 }, // อ่านเพี้ยน
+      { brand: 'DEEPAL', model: 'G318', variant: '', price: 1500000 },
+    ], V)
+    expect(d.changes).toEqual([{ id: 'a1', name: 'Deepal S05 BEV LITE', oldPrice: 799000, newPrice: 779000, diff: -20000 }])
+    expect(d.same).toBe(1)
+    expect(d.unknown.length).toBe(2)
+  })
+})

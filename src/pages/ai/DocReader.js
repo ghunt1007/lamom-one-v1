@@ -26,8 +26,9 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff,
 } from '../../utils/docReader.js'
+import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
 const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
@@ -435,6 +436,7 @@ export default async function DocReaderPage(container) {
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
+        ${priceBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button></div></div>` : ''}
         ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
@@ -486,11 +488,44 @@ export default async function DocReaderPage(container) {
     return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
   }
 
+  // (v1.0.2518) 🏷️ ตารางราคาใหม่ → ราคารถในแอป (ใบเสนอราคา/คำนวณค่างวดใช้ราคานี้) — ผู้จัดการแตะอัปเดตทีเดียว
+  function priceBox(it) {
+    const r = it.res
+    if (!r?.prices?.length) return ''
+    if (!it.priceDiff) it.priceDiff = priceListDiff(r.prices, getVehicles())
+    const d = it.priceDiff, b = n => Number(n || 0).toLocaleString('th-TH')
+    if (it.priceDone) return `<div class="dr-done">💰 อัปเดตราคารถในแอปแล้ว ${it.priceDone.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ <button class="btn btn-ghost btn-sm" data-act="price-undo">↩️ คืนราคาเดิม</button></div>`
+    if (!d.changes.length) return `<div class="dr-rival">💰 ราคาในแอปตรงกับเอกสาร${d.same ? ` (${d.same} รุ่น)` : ''}${d.unknown.length ? ` · ไม่พบในแอป/ไม่แน่ใจ ${d.unknown.length} แถว` : ''}</div>`
+    return `<div class="dr-close">💰 ราคาในแอปไม่ตรงกับเอกสาร ${d.changes.length} รุ่น:<br>${d.changes.map(c => `- ${esc(c.name)}: ${b(c.oldPrice)} → <b>${b(c.newPrice)}</b> (${c.diff > 0 ? '+' : ''}${b(c.diff)})`).join('<br>')}${d.unknown.length ? `<br><small>ไม่พบในแอป/ไม่แน่ใจรุ่นย่อย ${d.unknown.length} แถว — แก้เองได้ที่ ฐานข้อมูลรถ</small>` : ''}
+      ${isManager ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="price-apply">✅ อัปเดตราคาในแอป</button></div>' : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
+  }
+  async function applyPrices(it) {
+    const ch = it.priceDiff?.changes || []
+    if (!ch.length || !isManager) return
+    const ok = await confirmDialog({ title: '💰 อัปเดตราคารถในแอป', message: `เปลี่ยนราคา ${ch.length} รุ่นตามเอกสาร "${it.res.title || it.name}"? ใบเสนอราคาที่ออกไปแล้วไม่เปลี่ยน`, confirmText: 'อัปเดต' })
+    if (!ok) return
+    const ov = loadOverrides(), done = []
+    for (const c of ch) {
+      const had = !!ov[c.id]
+      try { await saveOverride(c.id, { price: c.newPrice }, me); done.push({ id: c.id, oldPrice: c.oldPrice, had, hadPrice: had && ov[c.id].price != null }) } catch { /* ข้ามรุ่นที่บันทึกไม่ได้ */ }
+    }
+    it.priceDone = done
+    if (it.histId) updateDocData(COL, it.histId, { priceUpdates: done }).catch(() => {})
+    showToast(done.length ? `💰 อัปเดตราคา ${done.length} รุ่นแล้ว` : 'อัปเดตไม่สำเร็จ', done.length ? 'success' : 'error')
+    renderItem(it)
+  }
+  async function undoPrices(list) {
+    for (const x of list || []) {
+      try { if (x.had) await saveOverride(x.id, { price: x.oldPrice }, me); else await clearOverride(x.id) } catch { /* ข้าม */ }
+    }
+  }
   function act(it, a) {
     if (a === 'save') saveItem(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
+    else if (a === 'price-apply') applyPrices(it)
+    else if (a === 'price-undo') { undoPrices(it.priceDone).then(() => { it.priceDone = null; it.priceDiff = null; if (it.histId) updateDocData(COL, it.histId, { priceUpdates: [] }).catch(() => {}); showToast('↩️ คืนราคาเดิมแล้ว', 'info'); renderItem(it) }) }
     else if (a === 'rival-quote') {
       // (v1.0.2517) เปิดฟอร์มใบเสนอราคาพร้อมลูกค้า + รุ่นที่ร้านอื่นเสนอ (หน้านั้นโชว์กล่องเทียบคู่แข่งของลูกค้าคนนี้ให้ด้วย)
       const c = it.custId ? (customers || []).find(x => x.id === it.custId) : null
@@ -530,11 +565,11 @@ export default async function DocReaderPage(container) {
     box.innerHTML = rows.map(h => {
       const cat = DOC_CATEGORIES[h.category] || DOC_CATEGORIES.other
       const to = h.savedTo || {}
-      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : 'ยังไม่ได้บันทึก')
+      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : 'ยังไม่ได้บันทึก')
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc(formatDateTime(h.createdAt))} · ${esc(h.byName || '')} · ${esc(h.fileName || '')}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length)) || (isManager && h.priceUpdates?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -557,7 +592,8 @@ export default async function DocReaderPage(container) {
     if (to.tradeInId) await softDelete('trade_ins', to.tradeInId).catch(() => {})
     for (const id of to.leadIds || []) await softDelete('customers', id).catch(() => {})
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
-    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
+    if (h.priceUpdates?.length && isManager) await undoPrices(h.priceUpdates)
+    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
     showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
     loadHistory()

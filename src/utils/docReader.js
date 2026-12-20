@@ -201,6 +201,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 {"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี"}
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
+8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -253,6 +254,10 @@ export function parseDocReply(text) {
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
         .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
     : []
+  const prices = category === 'price_list' && Array.isArray(raw.prices)
+    ? raw.prices.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand), model: str(x.model), variant: str(x.variant), price: Math.round(num(x.price)) }))
+        .filter(x => x.model && x.price >= 100000 && x.price <= 50000000).slice(0, 60)
+    : []
   let car = null
   if (category === 'trade_in') {
     const v = raw.car && typeof raw.car === 'object' ? raw.car : {}
@@ -273,6 +278,7 @@ export function parseDocReply(text) {
     rival,
     car,
     leads,
+    prices,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -548,4 +554,33 @@ export function rivalQuotePrefill(res = {}, c = null) {
     phone: c?.phone || res.customer?.phone || '', email: c?.email || '', lineId: c?.lineId || '',
     interestedModel: model || c?.interestedModel || '',
   }
+}
+
+// (v1.0.2518) 🏷️ ตารางราคาใหม่ → เทียบกับราคารถในแอป (แคตตาล็อกที่ใบเสนอราคาใช้)
+// จับคู่แบบเข้ม: ยี่ห้อ+รุ่น ต้องตรง และรุ่นย่อยต้องตรงตัว (ไม่สนช่องว่าง/ตัวเล็กใหญ่) — ไม่ชัวร์ = ไม่แตะ
+const vnorm = x => String(x || '').toLowerCase().replace(/[^a-z0-9ก-๙.]+/g, '')
+export function matchPriceRow(row = {}, vehicles = []) {
+  const brand = vnorm(row.brand), model = vnorm(row.model), variant = vnorm(row.variant)
+  if (!model) return null
+  const same = (vehicles || []).filter(v => v && vnorm(v.model) === model && (!brand || vnorm(v.brand) === brand || vnorm(v.brand).includes(brand) || brand.includes(vnorm(v.brand))))
+  if (!same.length) return null
+  if (variant) { const hit = same.filter(v => vnorm(v.variant) === variant); return hit.length === 1 ? hit[0] : null }
+  return same.length === 1 ? same[0] : null
+}
+// → { changes: [{ id, name, oldPrice, newPrice, diff }], same, unknown: [แถวที่ไม่พบ] }
+export function priceListDiff(prices = [], vehicles = []) {
+  const changes = [], unknown = [], seen = new Set()
+  let same = 0
+  for (const r of prices || []) {
+    const v = matchPriceRow(r, vehicles)
+    if (!v) { unknown.push(r); continue }
+    if (seen.has(v.id)) continue
+    seen.add(v.id)
+    const old = Number(v.price) || 0
+    if (old === r.price) { same++; continue }
+    // ราคาต่างเกิน 40% น่าจะอ่านผิด (เช่นอ่านเป็นราคาผ่อน) → ไม่เสนอแก้
+    if (old > 0 && Math.abs(r.price - old) / old > 0.4) { unknown.push(r); continue }
+    changes.push({ id: v.id, name: [v.brand, v.model, v.variant].filter(Boolean).join(' '), oldPrice: old, newPrice: r.price, diff: r.price - old })
+  }
+  return { changes, same, unknown }
 }
