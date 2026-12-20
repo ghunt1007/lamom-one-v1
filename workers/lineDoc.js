@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -139,6 +139,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
+  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
   if (res.car) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
     const c = res.customer
@@ -211,7 +212,7 @@ async function indexKb(env, token, id, title, content, now) {
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, rival: d.pending?.rival || null, car: d.pending?.car || null, memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, car: d.pending?.car || null, memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -331,7 +332,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
+      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
   }
@@ -449,6 +450,17 @@ export async function lineDocCommand(env, token, cmd, deps) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')
       if (/^✅/.test(t)) lines.push(...t.split('\n').slice(0, 3))
     }
+  }
+  // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → ลีดใหม่ทีละคน ผ่านตัวเพิ่มลีดเดิมของ LINE (กันซ้ำ + นัดติดตามให้)
+  if (plan.leads && deps.addLead) {
+    let added = 0, dup = 0, fail = 0
+    for (const x of (res.leads || []).slice(0, 50)) {
+      const t = leadLineCommand(x)
+      if (!t) continue
+      const out = await deps.addLead(env, token, t, who.isOwner ? '' : who.name).catch(() => '⚠️')
+      if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
+    }
+    lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้' : ''}`)
   }
   if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
   await fsPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: null, closeList }, now)

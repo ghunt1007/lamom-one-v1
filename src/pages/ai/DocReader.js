@@ -20,12 +20,13 @@ import { readDocumentAi, aiErrorText } from '../../utils/ai.js'
 import { imageToJpegBase64 } from '../../utils/idCardScan.js'
 import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES, rangeLabel, shortDateTh } from '../../utils/salesPrograms.js'
 import { openQuickLead } from '../../utils/quickLead.js'
+import { planLeadImport } from '../../utils/leadImport.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -224,7 +225,8 @@ export default async function DocReaderPage(container) {
           it.status = 'done'
           await recordHistory(it)
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
-          if (auto && alive() && !(PERSON_CATEGORIES.includes(it.res.category) && !it.plan.customer)) await saveItem(it, { auto: true })
+          // รายชื่อลายมือ (ใบลงทะเบียน) ให้ตรวจชื่อ/เบอร์ก่อนกดบันทึกเสมอ
+          if (auto && alive() && !(PERSON_CATEGORIES.includes(it.res.category) && !it.plan.customer) && it.res.category !== 'lead_list') await saveItem(it, { auto: true })
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
@@ -347,9 +349,18 @@ export default async function DocReaderPage(container) {
           }
         }
       }
+      // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → ลีดใหม่ (กันซ้ำแบบเดียวกับนำเข้า Excel)
+      if (plan.leads && r.leads?.length) {
+        try {
+          const lp = planLeadImport(leadRowsFromDoc(r, 'walk-in'), await loadCustomers(), { assignedTo: isManager ? '' : (me || '') })
+          saved.leadIds = []
+          for (const d of lp.creates) { try { const id = await createDoc('customers', { ...d, stageChangedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }); saved.leadIds.push(id); customers?.push({ ...d, id }) } catch {} }
+          saved.lines.push(`👥 เพิ่มลีดใหม่ ${saved.leadIds.length} คน${lp.duplicates.length ? ` · มีอยู่แล้ว ${lp.duplicates.length} คน (ไม่เพิ่มซ้ำ)` : ''} <a data-go="/crm/customers">เปิดรายชื่อ</a>`)
+        } catch {}
+      }
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '' } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [] } }).catch(() => {})
       if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -385,6 +396,7 @@ export default async function DocReaderPage(container) {
     if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
     if (s.tradeInId) await softDelete('trade_ins', s.tradeInId).catch(() => {})
+    for (const id of s.leadIds || []) await softDelete('customers', id).catch(() => {})
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
@@ -467,6 +479,10 @@ export default async function DocReaderPage(container) {
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
         <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
     }
+    if (r.category === 'lead_list' && r.leads?.length) {
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 เพิ่มเป็นลีดใหม่ ${r.leads.length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ</span></label>
+        <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} · ${esc(x.phone || x.lineId)}${x.model ? ` · ${esc(x.model)}` : ''}</div>`).join('')}</div>`)
+    }
     return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
   }
 
@@ -512,7 +528,7 @@ export default async function DocReaderPage(container) {
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc(formatDateTime(h.createdAt))} · ${esc(h.byName || '')} · ${esc(h.fileName || '')}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -533,6 +549,7 @@ export default async function DocReaderPage(container) {
     if (to.kbId) await softDelete('kb_articles', to.kbId).catch(() => {})
     if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
     if (to.tradeInId) await softDelete('trade_ins', to.tradeInId).catch(() => {})
+    for (const id of to.leadIds || []) await softDelete('customers', id).catch(() => {})
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })

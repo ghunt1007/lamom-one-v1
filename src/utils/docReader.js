@@ -19,12 +19,13 @@ export const DOC_CATEGORIES = {
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
+  lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in']
 
@@ -175,6 +176,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
+- "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
 
@@ -198,6 +200,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 6) ถ้า category เป็น trade_in ให้ใส่ car:
 {"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี"}
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
+7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -246,6 +249,10 @@ export function parseDocReply(text) {
     rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo) }
   }
+  const leads = category === 'lead_list' && Array.isArray(raw.leads)
+    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
+        .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
+    : []
   let car = null
   if (category === 'trade_in') {
     const v = raw.car && typeof raw.car === 'object' ? raw.car : {}
@@ -265,6 +272,7 @@ export function parseDocReply(text) {
     customer,
     rival,
     car,
+    leads,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -306,6 +314,7 @@ export function defaultSavePlan(r = {}) {
     programs: PROGRAM_CATEGORIES.includes(r.category) && (r.programs || []).length > 0,
     knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
     customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
+    ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : {}),
   }
 }
 
@@ -515,4 +524,14 @@ export function rivalForCustomer(docs = [], { customerId = '', name = '', today 
     && ((customerId && d.savedTo?.customerId === customerId) || (n.length >= 3 && (nm(d.savedTo?.customerName) === n || nm(d.customerName) === n)))
     && (!since || !day(d) || day(d) >= since))
     .sort((a, b) => day(b).localeCompare(day(a)))[0] || null
+}
+
+// (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → แถวสำหรับ planLeadImport (ใช้ตัวกันซ้ำเดียวกับนำเข้า Excel)
+export function leadRowsFromDoc(r = {}, source = '') {
+  return (r.leads || []).map(x => ({ 'ชื่อ-นามสกุล': x.name, 'เบอร์': x.phone, 'LINE ID': x.lineId, 'รุ่นที่สนใจ': x.model, 'หมายเหตุ': [x.note, 'AI อ่านจากเอกสาร'].filter(Boolean).join(' · '), 'ที่มา': source }))
+}
+// ข้อความคำสั่ง LINE "ลีดใหม่ …" ต่อคน (worker ใช้ตัวเพิ่มลีดเดิมที่กันซ้ำ + นัดติดตามให้)
+export function leadLineCommand(x = {}) {
+  const contact = x.phone || (x.lineId ? '@' + String(x.lineId).replace(/^@/, '') : '')
+  return contact ? ['ลีดใหม่', x.name, contact, x.model].filter(Boolean).join(' ').slice(0, 280) : ''
 }

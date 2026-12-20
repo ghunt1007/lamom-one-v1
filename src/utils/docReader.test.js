@@ -357,3 +357,24 @@ describe('v1.0.2513 rivalForCustomer', async () => {
     expect(rivalForCustomer(docs, { name: 'วิ', today: '2026-12-20' })).toBeNull()
   })
 })
+
+describe('v1.0.2515 lead list', async () => {
+  const { parseDocReply, defaultSavePlan, leadRowsFromDoc, leadLineCommand } = await import('./docReader.js')
+  const { planLeadImport } = await import('./leadImport.js')
+  const r = parseDocReply(JSON.stringify({ category: 'lead_list', title: 'ใบลงทะเบียนบูธ', leads: [{ name: 'คุณมานี ดีใจ', phone: '081-111-2222', model: 'S07' }, { name: 'ชูใจ', lineId: 'chujai' }, { name: 'ไม่มีเบอร์' }, { name: 'สมศรี', phone: '0899998888' }] }))
+  it('keeps only rows with a contact', () => {
+    expect(r.leads.map(x => x.name)).toEqual(['มานี ดีใจ', 'ชูใจ', 'สมศรี'])
+    expect(defaultSavePlan(r)).toEqual({ programs: false, knowledge: false, customer: false, leads: true })
+  })
+  it('rows go through the import planner (dedupe against existing)', () => {
+    const plan = planLeadImport(leadRowsFromDoc(r, 'บูธ'), [{ id: 'x', firstName: 'สมศรี', phone: '0899998888' }], { assignedTo: 'บี' })
+    expect(plan.creates.map(c => c.firstName)).toEqual(['มานี', 'ชูใจ'])
+    expect(plan.creates[0]).toMatchObject({ lastName: 'ดีใจ', phone: '0811112222', interestedModel: 'S07', assignedTo: 'บี' })
+    expect(plan.duplicates.length).toBe(1)
+  })
+  it('LINE command per lead', () => {
+    expect(leadLineCommand(r.leads[0])).toBe('ลีดใหม่ มานี ดีใจ 0811112222 S07')
+    expect(leadLineCommand(r.leads[1])).toBe('ลีดใหม่ ชูใจ @chujai')
+    expect(leadLineCommand({ name: 'x' })).toBe('')
+  })
+})

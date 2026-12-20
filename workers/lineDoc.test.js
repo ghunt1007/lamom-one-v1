@@ -150,6 +150,7 @@ function mock(data, { sellers = {}, binds = {} } = {}) {
     if (u.includes('/line_doc_binds/') && (opt.method || 'GET') === 'GET') { const id = decodeURIComponent(u.split('/').pop()); return binds[id] ? ok({ fields: Object.fromEntries(Object.entries(binds[id]).map(([k, v]) => [k, S(v)])) }) : { ok: false, status: 404, json: async () => ({}) } }
     if (u.includes('/customers/C1') && (opt.method || 'GET') === 'GET') return ok({ fields: { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') } })
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
+    if (opt.method === 'POST' && /\/documents\/customers\?documentId=/.test(u)) return ok({ name: 'projects/p/databases/(default)/documents/customers/NEWC' })
     if (opt.method === 'POST' && /\/documents\/[a-z_]+$/.test(u)) { const col = u.split('/').pop(); return ok({ name: `projects/p/databases/(default)/documents/${col}/NEW_${col}` }) }
     if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
     return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
@@ -358,5 +359,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
       expect(push.body.to).toBe('OWNER')
       expect(push.body.messages[0].text).toContain('📥 อ่านแล้ว')
     } finally { globalThis.__replyExpired = false }
+  })
+
+  it('booth sign-up sheet photo → save adds new leads, skips existing', async () => {
+    const L = (n, ph) => ({ mapValue: { fields: { name: S(n), phone: S(ph), model: S('S07') } } })
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, leads: { arrayValue: { values: [L('มานี ดีใจ', '0811112222'), L('สมศรี มีสุข', '0899998888')] } } } } }
+    mock({ ai_documents: [['D5', { code: S('lead5'), status: S('read'), category: S('lead_list'), title: S('ใบลงทะเบียนบูธ'), lineUserId: S('U_B'), pending: pend }]], customers: [['C7', { firstName: S('สมศรี'), phone: S('0899998888'), assignedTo: S('ซี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร lead5' }, 'U_B')
+    expect(r.text).toContain('👥 เพิ่มลีดใหม่ 1 คน · มีอยู่แล้ว 1 คน')
+    const c = calls.filter(x => x.method === 'POST' && /\/documents\/customers\?documentId=/.test(x.url))
+    expect(c.length).toBe(1)
+    expect(c[0].body.fields.firstName.stringValue).toBe('มานี')
+    expect(c[0].body.fields.assignedTo.stringValue).toBe('บี')
   })
 })
