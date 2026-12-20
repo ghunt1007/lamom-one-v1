@@ -320,6 +320,7 @@ export default {
 // (v1.0.1144) ลีดใหม่เข้า → แจ้ง LINE (เซลส์ที่ดูแล + เจ้าของ) และแจ้งเตือนในแอป — ดู workers/leadAlert.js
 function leadDeps(env) {
   return {
+    shopRating: () => shopRatingFor(env, () => getFirestoreAccessToken(env)), // (v1.0.2603)
     onLead: async (lead, result) => {
       const token = await getFirestoreAccessToken(env)
       if (!token) return
@@ -330,6 +331,13 @@ function leadDeps(env) {
 // (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
 let journeyCache = { at: 0, rows: [] }
 let shopRatingCache = { at: 0, v: null }
+async function shopRatingFor(env, tok) {
+  if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
+  const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
+  if (!rows) return null
+  shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
+  return shopRatingCache.v
+}
 function quoteShareDeps(env) {
   const tok = () => getFirestoreAccessToken(env)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -412,13 +420,7 @@ function quoteShareDeps(env) {
       return !!res?.ok
     },
     // (v1.0.2602) คะแนนรวมร้าน (จำ 6 ชม.)
-    shopRating: async () => {
-      if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
-      const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
-      if (!rows) return null
-      shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
-      return shopRatingCache.v
-    },
+    shopRating: () => shopRatingFor(env, tok),
     // (v1.0.2588) คะแนนจากหน้าติดตามรถ → csat
     addCsat: async (f, iso) => {
       const res = await fetch(`${base}/csat`, { method: 'POST', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])), createdAt: { timestampValue: iso } } }) }).catch(() => null)

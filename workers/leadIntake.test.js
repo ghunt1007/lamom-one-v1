@@ -414,6 +414,12 @@ describe('v1.0.1193 GET /lead/info', () => {
     return { ok: true, json: async () => ({}) }
   }
   beforeEach(() => { __resetInboxCache(); __resetShopPhoneCache(); __resetModelsCache() })
+  it('adds shop rating when ≥5 (v1.0.2603)', async () => {
+    const r = await handleLeadInfo(env, async () => 't', { fetch: fx(), shopRating: async () => ({ avg: 4.6, n: 8 }) })
+    expect(r.body.rating).toEqual({ avg: 4.6, n: 8 })
+    __resetInboxCache(); __resetShopPhoneCache()
+    expect((await handleLeadInfo(env, async () => 't', { fetch: fx(), shopRating: async () => ({ avg: 5, n: 3 }) })).body.rating).toBeUndefined()
+  })
   it('tells the page whether the form is open, with the shop name (cleaned) and phone', async () => {
     expect(await handleLeadInfo(env, async () => 't', { fetch: fx() })).toEqual({ status: 200, body: { ok: true, open: true, shop: 'บริษัท b ทดสอบ /b จำกัด', tel: '021234567' } })
     __resetInboxCache(); __resetShopPhoneCache()

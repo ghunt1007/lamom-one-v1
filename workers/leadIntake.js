@@ -589,8 +589,11 @@ export async function handleLeadInfo(env, getToken, deps = {}) {
   const token = await getToken()
   if (!token) return { status: 503, body: { ok: false } }
   const [inbox, info, models, line, closed] = await Promise.all([readInboxAuto(env, token, fetchImpl), shopInfo(env, token, fetchImpl, nowMs).catch(() => ({})), showroomModels(env, token, fetchImpl, nowMs).catch(() => []), lineBasicId(env, fetchImpl, nowMs).catch(() => ''), closedDays(env, token, fetchImpl, nowMs).catch(() => [])])
+  // (v1.0.2603) คะแนนจากลูกค้าที่รับรถแล้ว (≥5 คน) → โชว์บนฟอร์ม
+  let rating = null
+  if (deps.shopRating) { try { const r = await deps.shopRating(); if (r && r.n >= 5 && r.avg >= 1 && r.avg <= 5) rating = { avg: r.avg, n: r.n } } catch { rating = null } }
   // (v1.0.1230) line = @basicId ของ OA หลัก — แอปใช้สร้าง QR "🔗 ผูก LINE" (เปิดแชต OA พร้อมรหัส)
-  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}) } }
+  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}), ...(rating ? { rating } : {}) } }
 }
 
 export async function handleLeadForm(request, env, getToken, deps = {}) {
