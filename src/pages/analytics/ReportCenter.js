@@ -37,10 +37,11 @@ const MONTHS_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.',
 
 export default async function ReportCenterPage(container) {
   const myGen = container.__routerGen
-  const YEAR = new Date().getFullYear()
+  // (v1.0.2467) ปีตามเวลาไทย · เดือน ม.ค. เริ่มช่วงตั้งแต่ต้นปีที่แล้ว (ต้นปีจะได้ไม่เห็นแค่ไม่กี่วัน)
+  const YEAR = Number(todayBangkok().slice(0, 4)) || new Date().getFullYear()
   let catFilter = 'all'
   let activeReport = null
-  let dateFrom = `${YEAR}-01-01`
+  let dateFrom = todayBangkok().slice(5, 7) === '01' ? `${YEAR - 1}-01-01` : `${YEAR}-01-01`
   // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
   // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
   let dateTo = todayBangkok()
