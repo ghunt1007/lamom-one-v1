@@ -37,3 +37,21 @@ describe('booking track link (v1.0.2551)', () => {
     expect(d2.notifySeller).not.toHaveBeenCalled()
   })
 })
+
+import { runStatusLine } from './lineLink.js'
+describe('auto status LINE carries the track link (v1.0.2552)', () => {
+  it('creates a token once and appends link; delivered = no link', async () => {
+    const marks = [], pushes = []
+    const bk = [
+      { id: 'x1', status: 'รอรถ', custName: 'วิภา', model: 'S07', lineUserId: 'U0123456789abcdef', statusLineSent: 'รอผลไฟแนนซ์' },
+      { id: 'x2', status: 'รอส่งมอบ', custName: 'มานะ', model: 'S07', lineUserId: 'U0123456789abcdee', statusLineSent: 'รอรถ', shareToken: T },
+      { id: 'x3', status: 'ส่งมอบแล้ว', custName: 'ปิติ', model: 'S07', lineUserId: 'U0123456789abcded', statusLineSent: 'รอส่งมอบ' },
+    ]
+    const r = await runStatusLine({ enabled: true, listBookings: async () => bk, listCustomers: async () => [], pushLine: async (to, text) => { pushes.push(text); return true }, mark: async (id, f) => { marks.push([id, f]); return true } })
+    expect(r.sent).toBe(3)
+    expect(marks[0][1].shareToken.stringValue).toMatch(/^[A-Za-z0-9]{22}$/)
+    expect(pushes[0]).toContain('📦 ติดตามความคืบหน้ารถได้ตลอด: https://lamom-one.pages.dev/track.html?t=' + marks[0][1].shareToken.stringValue)
+    expect(marks[1][1].shareToken).toBeUndefined(); expect(pushes[1]).toContain('track.html?t=' + T)
+    expect(pushes[2]).not.toContain('track.html')
+  })
+})
