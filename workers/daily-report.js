@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
-import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery } from '../src/utils/bookingShare.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd } from '../src/utils/bookingShare.js'
 import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -918,6 +918,14 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = QUOTE_CREATE_HELP
         else try { reply = await lineCreateQuote(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ออกใบเสนอราคาไม่สำเร็จ ลองใหม่ หรือทำในหน้า ใบเสนอราคา' }
+      } else otherMessage = true
+    } else if (cmd.type === 'wishok') {
+      // (v1.0.2572) ใช้วันที่ลูกค้าเลือกจากลิงก์เป็นวันส่งมอบ — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineWishOk(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'tracklink') {
       // (v1.0.2553) ลิงก์ติดตามรถ — เซลส์: ใบจองของตัวเอง · เจ้าของ: ทุกใบ
@@ -2183,6 +2191,8 @@ export function parseLineCommand(text) {
   const t = raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').replace(tail, '').trim() || raw
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
+  if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
   if (!/\n/.test(t)) { const e = englishShorthand(t); if (e && e !== t) { const c = parseLineCommand(e); if (c && c.type !== 'none') return c } }
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
@@ -4462,6 +4472,7 @@ export const LINE_HELP_TEXT = [
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
   '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า (มีลิงก์ให้ลูกค้าเปิดดู/กดจองได้)',
   '• ลิงก์ติดตามรถ สมชาย (หรือเลขใบจอง/เบอร์) — 📦 ลิงก์ให้ลูกค้าที่จองแล้วเปิดดูว่ารถถึงขั้นไหน',
+  '• ตกลงวันรับรถ สมชาย — 📅 ใช้วันที่ลูกค้าเลือกจากลิงก์ติดตามรถเป็นวันส่งมอบ',
   '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
@@ -5426,6 +5437,22 @@ export async function closeOpenQuotesForLost(env, accessToken, customer, reason)
   return done
 }
 
+// (v1.0.2572) "ตกลงวันรับรถ <ชื่อ/เบอร์/เลขใบจอง>" → deliveryDate/deliveryTime = วันที่ลูกค้าเลือก (deliveryWish)
+export async function lineWishOk(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'deliveryDate', 'deliveryWish', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = (myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows).filter(r => r && r.deliveryWish?.date && canPickDelivery(r))
+  if (!mine.length) return `📅 ไม่มีลูกค้าที่เลือกวันรับรถรอยืนยัน${myName ? ' (ของคุณ)' : ''}\n💡 ส่งลิงก์ติดตามรถให้ลูกค้าที่รถพร้อมแล้ว พิมพ์: ลิงก์ติดตามรถ <ชื่อ>`
+  const hits = pickBookingsForTrack(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบ "${cmd.q}" ในรายการที่ลูกค้าเลือกวันรับรถไว้ — มี: ${mine.slice(0, 5).map(r => String(r.custName || '').trim()).join(', ')}`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0], w = b.deliveryWish
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const f = { deliveryDate: w.date, ...(w.time ? { deliveryTime: w.time } : {}), updatedAt: new Date().toISOString() }
+  const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?${Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return `📅 ใส่วันส่งมอบ ${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''}: ${formatThaiDate(w.date)}${w.time ? ' ' + w.time : ''} แล้ว\n💡 เตรียมรถ/เอกสาร/ป้ายแดงให้พร้อมก่อนวันนัด`
+}
 // (v1.0.2553) "ลิงก์ติดตามรถ <ชื่อ/เบอร์/เลขใบจอง>" → ลิงก์ติดตามรถ + ข้อความพร้อมส่ง (ยังไม่มีรหัส = สร้างให้)
 export async function lineTrackLink(env, accessToken, cmd, myName) {
   const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'shareToken', 'shareViews', 'shareLastViewAt', 'deleted']).catch(() => [])).map(cleanBookingDates)

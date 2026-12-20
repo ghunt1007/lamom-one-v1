@@ -48,7 +48,8 @@ export const canPickDelivery = b => !!b && PICK_DELIVERY.includes(b.status) && !
 export function deliveryWishText(b = {}, w = {}) {
   const who = clean(b.custName, 60) || 'ลูกค้า'
   const car = clean([b.brand, b.model].filter(Boolean).join(' '), 60) || 'รถ'
-  return [`📅 ${who} เลือกวันรับรถ ${car}: ${w.label || ''}`.trim(), '💡 เช็กรถ/เอกสาร/ไฟแนนซ์ แล้วโทรยืนยัน — ตกลงแล้วใส่วันส่งมอบในใบจอง', (b.phone || b.custPhone) ? `📞 ${b.phone || b.custPhone}` : ''].filter(Boolean).join('\n')
+  const first = String(b.custName || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || String(b.bookingNo || '')
+  return [`📅 ${who} เลือกวันรับรถ ${car}: ${w.label || ''}`.trim(), `💡 เช็กรถ/เอกสาร/ไฟแนนซ์ แล้วโทรยืนยัน — ตกลงแล้วพิมพ์: ตกลงวันรับรถ ${first}`, (b.phone || b.custPhone) ? `📞 ${b.phone || b.custPhone}` : ''].filter(Boolean).join('\n')
 }
 
 /** ข้อมูลหน้า track.html — b = เอกสาร bookings · bookings = ใบจองทั้งร้าน (ใช้ตัดขั้นที่ร้านไม่เคยกรอก) */
@@ -108,4 +109,10 @@ export function pickBookingsForTrack(rows = [], q = '') {
   return (rows || []).filter(b => b && !bookingShareClosed(b))
     .filter(b => (qk.length >= 3 && k(b.bookingNo) === qk) || (qd.length >= 9 && String(b.phone || b.custPhone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && !/^\d+$/.test(qk) && k(b.custName).includes(qk)))
     .sort((a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || '')))
+}
+
+// (v1.0.2572) LINE เซลส์: "ตกลงวันรับรถ วิภา" / "ยืนยันวันรับรถ BK-1028" → ใช้วันที่ลูกค้าเลือกเป็นวันส่งมอบ
+export function parseWishOkCmd(t = '') {
+  const m = String(t).trim().match(/^(?:ตกลง|ยืนยัน|คอนเฟิร์ม)\s*วัน\s*รับ\s*รถ\s*(?:ของ|ให้)?\s*(?:คุณ\s*)?(.{2,40})$/)
+  return m ? { q: m[1].trim() } : null
 }
