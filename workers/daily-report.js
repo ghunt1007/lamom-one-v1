@@ -56,7 +56,7 @@ import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply } from './quoteShare.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd } from '../src/utils/bookingShare.js'
-import { newShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
+import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -5530,7 +5530,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     const acc = (Array.isArray(r.accessories) ? r.accessories : []).filter(a => a && typeof a === 'object')
     const fn = String(r.customerName || cmd.q).trim().split(/\s+/)[0]
     const stl = r.bookingId ? '📝 ทำใบจองแล้ว' : r.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองต่อ' : r.status === 'sent' ? `⏳ ส่งแล้ว รอลูกค้าตอบ · ตอบผล: ใบเสนอ ${fn} ตกลง / ไม่เอา / ยังคิดอยู่` : ''
-    return `${label(r)}${stl ? '\n' + stl : ''}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}`
+    return `${label(r)}${stl ? '\n' + stl : ''}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${validShareToken(r.shareToken) ? '' : `\n🔗 อยากรู้ว่าลูกค้าเปิดดูไหม พิมพ์: ลิงก์ใบเสนอ ${r.customerName || cmd.q}`}${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}${validShareToken(r.shareToken) ? `\n\n🔗 เปิดดูใบเสนอในมือถือ / กดจอง-นัดดูรถได้ที่: ${quoteShareUrl(r.shareToken)}` : ''}` // (v1.0.2579) แนบลิงก์ใบเสนอที่มีอยู่
   }
   if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
   const now = new Date().toISOString()
