@@ -85,3 +85,14 @@ describe('compare on quote page (v1.0.2562)', () => {
     expect(none.status).toBe(200); expect(none.body.compare).toBeUndefined()
   })
 })
+
+describe('renew request on expired quote (v1.0.2568)', () => {
+  it('seller gets renew note and customer text', async () => {
+    const d = mk({ ...Q, validUntil: '2026-12-01' })
+    const r = await handleQuoteReply(new Request('https://w/quote/reply', { method: 'POST', body: JSON.stringify({ t: T, act: 'renew' }) }), d, '9.9.4.1')
+    expect(r.body).toMatchObject({ ok: true, act: 'renew' })
+    const txt = d.notifySeller.mock.calls[0][1]
+    expect(txt).toContain('ขอราคาล่าสุด'); expect(txt).toContain('ต่ออายุหรือออกใบใหม่')
+    expect(txt.split('\n\u2063\n')[2]).toContain('ส่งใบเสนอใหม่ให้')
+  })
+})

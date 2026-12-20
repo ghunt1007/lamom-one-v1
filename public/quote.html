@@ -134,8 +134,8 @@
     var b = document.createElement('td'); b.className = 'n' + (cls === 'minus' ? ' minus' : ''); b.textContent = (cls === 'minus' ? '- ' : '') + baht(amount) + ' บาท'
     tr.appendChild(a); tr.appendChild(b); $('rows').appendChild(tr)
   }
-  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด' }
-  var DONE = { book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
+  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด', renew: '🔄 ขอราคาและโปรล่าสุด' }
+  var DONE = { renew: 'ส่งให้พนักงานขายแล้ว จะส่งราคาและโปรล่าสุดให้ค่ะ/ครับ', book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
   function say(text, ok, scroll) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); if (scroll) try { $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) {} }
   function reply(act, btns, extra) {
     if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือนใน LINE)', true); return }
@@ -214,7 +214,8 @@
       if (!q.accepted) {
         var acts = $('acts'); acts.hidden = false
         var btns = []
-        ;['book', 'visit', 'call', 'think'].forEach(function (k, i) {
+        // (v1.0.2568) ราคาหมดอายุ → ปุ่มแรกเป็น "ขอราคาล่าสุด" แทน "อยากจอง"
+        ;(q.expired ? ['renew', 'visit', 'call'] : ['book', 'visit', 'call', 'think']).forEach(function (k, i) {
           var bt = document.createElement('button'); bt.type = 'button'; bt.className = i === 0 ? 'pri' : 'sec'; bt.textContent = LABELS[k]; bt.dataset.act = k
           bt.addEventListener('click', function () { if (k === 'visit') { $('visit').hidden = !$('visit').hidden; if (!$('visit').hidden) $('vDate').focus(); return } reply(k, btns) })
           btns.push(bt); acts.appendChild(bt)
