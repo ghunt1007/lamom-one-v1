@@ -26,7 +26,7 @@ import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -435,7 +435,7 @@ export default async function DocReaderPage(container) {
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
-        ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}</div>` : ''}
+        ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button></div></div>` : ''}
         ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
@@ -491,6 +491,12 @@ export default async function DocReaderPage(container) {
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
+    else if (a === 'rival-quote') {
+      // (v1.0.2517) เปิดฟอร์มใบเสนอราคาพร้อมลูกค้า + รุ่นที่ร้านอื่นเสนอ (หน้านั้นโชว์กล่องเทียบคู่แข่งของลูกค้าคนนี้ให้ด้วย)
+      const c = it.custId ? (customers || []).find(x => x.id === it.custId) : null
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(rivalQuotePrefill(it.res, c))) } catch { /* เปิดฟอร์มเปล่า */ }
+      navigate('/crm/quotation')
+    }
     else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }
     else if (a === 'new-cust') addCustomer(it)
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }

@@ -378,3 +378,14 @@ describe('v1.0.2515 lead list', async () => {
     expect(leadLineCommand({ name: 'x' })).toBe('')
   })
 })
+
+describe('rivalQuotePrefill (v1.0.2517)', () => {
+  it('matched customer first, model from rival quote, no discount added', async () => {
+    const { rivalQuotePrefill } = await import('./docReader.js')
+    const res = { rival: { brand: 'BYD', model: 'Sealion 6', discount: 80000 }, customer: { name: 'วิภา', phone: '0812345678' } }
+    const p = rivalQuotePrefill(res, { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', phone: '0899999999' })
+    expect(p).toMatchObject({ customerId: 'C1', customerName: 'วิภา สุขใจ', phone: '0899999999', interestedModel: 'BYD Sealion 6' })
+    expect(p.discount).toBeUndefined()
+    expect(rivalQuotePrefill(res, null)).toMatchObject({ customerId: '', customerName: 'วิภา', phone: '0812345678' })
+  })
+})

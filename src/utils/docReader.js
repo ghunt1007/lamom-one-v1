@@ -535,3 +535,17 @@ export function leadLineCommand(x = {}) {
   const contact = x.phone || (x.lineId ? '@' + String(x.lineId).replace(/^@/, '') : '')
   return contact ? ['ลีดใหม่', x.name, contact, x.model].filter(Boolean).join(' ').slice(0, 280) : ''
 }
+
+// (v1.0.2517) 🥊 ใบเสนอคู่แข่ง → ข้อมูลตั้งต้นฟอร์มใบเสนอราคาของเรา (รูปแบบ lamom_quote_prefill)
+// ลูกค้าที่จับคู่แล้ว (c) มาก่อน ไม่มีก็ใช้ชื่อจากเอกสาร · รุ่น = รุ่นที่ร้านอื่นเสนอ (รุ่นในแอปจับคู่เองจาก interestedModel)
+// ไม่ใส่ส่วนลดเพิ่มให้เอง — แคมเปญเราเลือกในฟอร์ม ส่วนต่างให้ขอผู้จัดการ
+export function rivalQuotePrefill(res = {}, c = null) {
+  const v = res.rival || {}
+  const model = [v.brand, v.model].filter(Boolean).join(' ') || res.models || ''
+  return {
+    customerId: c?.id || '',
+    customerName: c ? customerFullName(c) : (res.customer?.name || ''),
+    phone: c?.phone || res.customer?.phone || '', email: c?.email || '', lineId: c?.lineId || '',
+    interestedModel: model || c?.interestedModel || '',
+  }
+}
