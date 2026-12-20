@@ -256,3 +256,11 @@ export function tdNeedQuote(testDrives = [], quotes = [], today, { days = 10, cu
     })
   return out
 }
+
+// (v1.0.2469) วันที่ราคาในใบนี้ใช้ได้จริงสำหรับลูกค้า = วันหมดอายุใบ หรือวันหมดแคมเปญ ถ้าแคมเปญหมดก่อน
+export function quoteValidThru(q) {
+  const v = String(q?.validUntil || '').slice(0, 10), p = String(q?.promoUntil || '').slice(0, 10)
+  const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d)
+  if (ok(p) && (!ok(v) || p < v)) return { date: p, promo: true }
+  return { date: ok(v) ? v : '', promo: false }
+}

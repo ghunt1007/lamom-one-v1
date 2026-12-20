@@ -1,3 +1,4 @@
+import { quoteValidThru } from './quoteQuestions.js'
 // (v1.0.2152) 📺 โชว์ลูกค้า — หันจอมือถือให้ลูกค้าดูตัวเลขชัดๆ ตัวใหญ่ พื้นสว่าง ไม่มีข้อมูลภายใน (คอม/มาร์จิ้น/ชื่อเซลส์)
 // ใช้ในใบเสนอราคา (รายละเอียดใบ) และหน้าคำนวณค่างวด · แตะ ✕ หรือปุ่มย้อนกลับเพื่อปิด
 import { escHtml } from './escape.js'
@@ -45,7 +46,7 @@ export function quoteShowCard(q = {}, fmt = d => d) {
     rows,
     gifts: free,
     table: q.rate != null && q.term && q.finalPrice ? { title: `ถ้าเปลี่ยนเงินดาวน์ (${q.term} งวด)`, rows: downRows(quoteDownOptions(q)) } : null,
-    note: q.validUntil ? 'ราคานี้ใช้ได้ถึง ' + fmt(q.validUntil) : '',
+    note: (vt => vt.date ? 'ราคานี้ใช้ได้ถึง ' + fmt(vt.date) + (vt.promo ? ' (ตามแคมเปญ)' : '') : '')(quoteValidThru(q)),
   }
 }
 
