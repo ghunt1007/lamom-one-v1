@@ -94,7 +94,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
@@ -3169,6 +3169,8 @@ async function buildMorningData(env, accessToken) {
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
+  // (v1.0.2521) ใบเสนอคู่แข่งที่โยนให้ AI อ่าน (14 วัน) → ลูกค้าที่ยังไม่มีใบเสนอของเรา
+  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3181,7 +3183,7 @@ async function buildMorningData(env, accessToken) {
   const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
   // (v1.0.2419) วันหยุดข้างหน้า (หน้าปฏิทินวันหยุด) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
-  const data = { holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
+  const data = { holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -3247,7 +3249,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fdocs: [], tiw: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fdocs: [], tiw: [], rivq: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -3391,6 +3393,13 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (c?.assignedTo) person(c.assignedTo).tiw.push({ name: String(t.customer || 'ลูกค้า').trim(), car: String(t.oldCar || '').replace(/^—$/, '').trim(), days })
     })
   } catch (e) { console.error('tiw', e) }
+  // (v1.0.2521) 🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา → เซลส์ผู้ดูแล (ไม่มีผู้ดูแล = คนที่ส่งเอกสาร)
+  try {
+    rivalNeedQuote(alive(data.rivalDocs), alive(data.quotes), alive(data.customers), today, { limit: 200 }).forEach(x => {
+      const who = x.c?.assignedTo || (x.by && x.by !== 'เจ้าของ' ? x.by : '')
+      if (who) person(who).rivq.push({ name: x.name, model: x.model, dealer: x.dealer, discount: x.discount })
+    })
+  } catch (e) { console.error('rivq', e) }
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
@@ -3409,7 +3418,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + p.fdocs.length + p.tiw.length }))
+    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + p.fdocs.length + p.tiw.length + (p.rivq || []).length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -3450,6 +3459,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.tdq.length) {
         out.push(`  🧾 ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา: ${p.tdq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.tdq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ขับเมื่อ ${x.ago === 0 ? 'วันนี้' : x.ago === 1 ? 'เมื่อวาน' : `${x.ago} วันก่อน`}${x.result === 'interested' ? ' · สนใจมาก' : ''}`)))
       }
+      if (p.rivq?.length) out.push(`  🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา: ${p.rivq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.rivq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}${x.discount ? ` · ร้านอื่นลด ${Number(x.discount).toLocaleString('en-US')}` : ''}`)))
       if (p.hotq?.length) {
         out.push(`  🔥 ลูกค้า Hot ยังไม่มีใบเสนอราคา: ${p.hotq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.hotq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}`)))
       }
@@ -3505,6 +3515,7 @@ export function focusLines(p, limit = 3) {
   ;(p.fdocs || []).forEach(x => push(62, `ตามเอกสารไฟแนนซ์ ${x.name} (ขาด ${x.missing.length} อย่าง)`, x.name))
   ;(p.finok || []).forEach(x => push(93, `นัดเซ็นใบจอง ${x.name} (ไฟแนนซ์${x.bank ? ' ' + x.bank : ''}ผ่านแล้ว)`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
+  ;(p.rivq || []).forEach(x => push(64, `ส่งใบเสนอราคาสู้ให้ ${x.name}${x.model ? ` (${x.model})` : ''} — กำลังเทียบกับ${x.dealer || 'ร้านอื่น'}`, x.name))
   ;(p.hotq || []).forEach(x => push(62, `ส่งใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ลูกค้า Hot ยังไม่เห็นตัวเลข`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))
   ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : q.why === 'promo' ? 75 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : q.why === 'promo' ? `โทรชวน ${q.name} จองก่อนแคมเปญหมด${q.pleft === 0 ? 'วันนี้' : ` (อีก ${q.pleft} วัน)`}` : q.why === 'expired' ? `ต่ออายุ/ถามผลใบเสนอราคา ${q.name} (หมดอายุแล้ว ${q.ago} วัน)` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
