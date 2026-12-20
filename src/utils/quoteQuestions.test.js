@@ -103,3 +103,15 @@ describe('quoteBriefText promo section', () => {
     expect(t).toContain('อีก 4 วัน')
   })
 })
+import { quoteFollowItems as _qfi } from './quoteQuestions.js'
+describe('quoteFollowItems one per customer', () => {
+  it('keeps the most urgent quote of a customer', () => {
+    const r = _qfi([
+      { id: 'old', customerId: 'c1', status: 'sent', sentDate: '2026-12-01', createdDate: '2026-12-01', validUntil: '2027-01-30' },
+      { id: 'new', customerId: 'c1', status: 'sent', sentDate: '2026-12-10', createdDate: '2026-12-10', validUntil: '2026-12-22' },
+      { id: 'x', customerId: 'c2', status: 'sent', sentDate: '2026-12-01', createdDate: '2026-12-01', validUntil: '2027-01-30' },
+    ], '2026-12-20')
+    expect(r.map(q => q.id).sort()).toEqual(['new', 'x'])
+    expect(r.find(q => q.id === 'new')._more).toBe(1)
+  })
+})
