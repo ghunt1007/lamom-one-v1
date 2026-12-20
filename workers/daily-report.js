@@ -140,7 +140,7 @@ import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecas
 import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBoard.js'
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
-import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -600,14 +600,18 @@ async function handleLineWebhook(request, env, cors) {
     if (!userId || !accessToken) continue
     // (v1.0.2507) 📥 ทีมส่งรูป/ไฟล์ (บูโรติน ตารางดอกเบี้ย เอกสารลูกค้า) → AI อ่าน สรุป + แตะ ✅ บันทึก — ลูกค้าส่งมา = แบบเดิม
     if (ev.type === 'message' && (!ev.source?.type || ev.source.type === 'user') && !ev.deliveryContext?.isRedelivery) {
-      const docCmd = ev.message?.type === 'text' ? parseDocCmd(ev.message.text) : null
-      if (docCmd || lineDocInfo(ev.message)) {
+      const tx = ev.message?.type === 'text' ? String(ev.message.text || '') : ''
+      const docCmd = tx ? parseDocCmd(tx) : null
+      const bindCmd = tx && !docCmd ? parseBindCmd(tx) : null
+      const paste = tx && !docCmd && !bindCmd ? parsePasteDoc(tx) : ''
+      const recent = tx && !docCmd && !bindCmd && !paste && isRecentDocsQuestion(tx)
+      if (docCmd || bindCmd || paste || recent || lineDocInfo(ev.message)) {
         const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
         const isOwner = !!owner && owner === userId
         const name = isOwner ? 'เจ้าของ' : ((await readSalesTarget(env, accessToken, userId))?.name || '')
         if (isOwner || name) {
           const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot }
-          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
+          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
           if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
             await fetch('https://api.line.me/v2/bot/message/reply', {
               method: 'POST',
@@ -4248,7 +4252,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย เอกสารลูกค้า — รูป PDF Excel Word) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า',
+  '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย เอกสารลูกค้า — รูป PDF Excel Word) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',

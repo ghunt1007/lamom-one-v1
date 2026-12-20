@@ -6,11 +6,12 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName,
+  programsToClose, hintFromName, maskSensitive,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
 import { dmy } from '../src/utils/format.js'
+import { matchCustomers } from '../src/utils/customerPick.js'
 import { toFsValue } from './handoffAck.js'
 
 export const DOC_MODEL = 'gemini-2.5-flash'
@@ -207,46 +208,137 @@ export async function lineDocIncoming(env, token, ev, deps) {
   if (!info) return null
   const problem = lineDocProblem(info)
   if (problem) return { text: problem, quick: [] }
-  const { runQuery, decode, today, now, who } = deps
-  // จุด "กำลังพิมพ์..." ระหว่าง AI อ่าน (สูงสุด 60 วินาที) — ล้มเหลวไม่เป็นไร
-  if (env.LINE_CHANNEL_ACCESS_TOKEN) await fetch('https://api.line.me/v2/bot/chat/loading/start', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: who.userId, loadingSeconds: 60 }) }).catch(() => null)
+  const { who } = deps
+  loadingDots(env, who.userId)
   const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(ev.message.id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
   if (!dl?.ok) return { text: '⚠️ ดาวน์โหลดไฟล์จาก LINE ไม่สำเร็จ (ไฟล์อาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
   const bytes = new Uint8Array(await dl.arrayBuffer())
   if ((info.kind === 'pdf' || info.kind === 'image') && bytes.length > MAX_INLINE_BYTES) return { text: lineDocProblem({ ...info, size: bytes.length }), quick: [] }
-  const hash = await docHash(bytes)
+  return processDoc(env, token, { info, hash: await docHash(bytes), input: () => docInput(info, bytes) }, deps)
+}
+
+// (v1.0.2508) "อ่าน <ข้อความยาว>" — ประกาศแคมเปญ/เรทที่ส่งกันเป็นข้อความ LINE → อ่านแบบเดียวกับไฟล์
+export function parsePasteDoc(text) {
+  const m = String(text || '').match(/^(?:อ่าน|จำ)\s*(?:เอกสาร|ข้อความ|ประกาศ|โปร|แคมเปญ|เรท)?\s*(?:นี้|นี่|ให้หน่อย|ให้ที|ให้)?\s*[:：]?\s*\n?([\s\S]{60,})$/)
+  return m && m[1].trim().length >= 60 ? m[1].trim().slice(0, MAX_TEXT_CHARS) : ''
+}
+export async function lineDocPaste(env, token, text, deps) {
+  loadingDots(env, deps.who.userId)
+  const info = { kind: 'paste', name: 'ข้อความจาก LINE', mime: '', size: text.length }
+  return processDoc(env, token, { info, hash: await docHash(text), input: async () => ({ text }) }, deps)
+}
+
+function loadingDots(env, userId) {
+  // จุด "กำลังพิมพ์..." ระหว่าง AI อ่าน (สูงสุด 60 วินาที) — ไม่รอ ล้มเหลวไม่เป็นไร
+  if (env.LINE_CHANNEL_ACCESS_TOKEN && userId) fetch('https://api.line.me/v2/bot/chat/loading/start', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ chatId: userId, loadingSeconds: 60 }) }).catch(() => null)
+}
+
+// (v1.0.2508) ผูกเอกสารกับลูกค้า: "ส่งเอกสาร วิภา" แล้วส่งรูปบัตร/สลิปตามมาภายใน 15 นาที → เข้าแฟ้มวิภาเลย ไม่ต้องเลือก
+export const BIND_MINUTES = 15
+export function parseBindCmd(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim()
+  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหม|มั้ย|\?/.test(t)) return null
+  const m = t.match(/^(?:📎\s*)?(?:ส่ง|จะส่ง)\s*เอกสาร\s*(?:ของ|ให้)?\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/) || t.match(/^(?:📎\s*)?เอกสารของ\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/)
+  if (m) return { q: m[1].trim() }
+  if (/^(?:เลิก|ยกเลิก)\s*(?:ผูก|ส่ง)\s*เอกสาร$/.test(t)) return { off: true }
+  return null
+}
+export function bindActive(b, nowIso) {
+  return !!(b && b.customerId && b.until && String(b.until) > String(nowIso))
+}
+export async function lineDocBind(env, token, cmd, deps) {
+  const { runQuery, now, who } = deps
+  if (cmd.off) { await fsPatch(env, token, 'line_doc_binds', who.userId, { customerId: '', name: '', until: '' }, now); return { text: '✅ เลิกผูกแล้ว — รูป/ไฟล์ที่ส่งต่อจากนี้ AI จะหาลูกค้าจากเอกสารเอง', quick: [] } }
+  const custs = (await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])).filter(c => c && !c.deleted)
+  const scope = who.isOwner ? custs : custs.filter(c => normSeller(c.assignedTo) === normSeller(who.name))
+  let hits = matchCustomers(scope, cmd.q, 5)
+  if (!hits.length && !who.isOwner) hits = matchCustomers(custs, cmd.q, 5).filter(c => String(c.phone || '').replace(/\D/g, '').slice(-9) === String(cmd.q).replace(/\D/g, '').slice(-9) && String(cmd.q).replace(/\D/g, '').length >= 9)
+  const exact = hits.filter(c => custName(c).replace(/\s+/g, '') === cmd.q.replace(/^คุณ\s*/, '').replace(/\s+/g, ''))
+  if (exact.length === 1) hits = exact
+  if (!hits.length) return { text: `❓ ไม่พบลูกค้า "${cmd.q}"${who.isOwner ? '' : 'ในรายชื่อที่คุณดูแล'}\n💡 เพิ่มก่อน: "ลีดใหม่ ${cmd.q} เบอร์" แล้วพิมพ์ "ส่งเอกสาร ${cmd.q}" อีกครั้ง`, quick: [] }
+  if (hits.length > 1) return { text: `🤔 เจอ ${hits.length} คน — แตะเลือกคนที่จะส่งเอกสาร:\n${hits.map((c, i) => `${i + 1}. ${custName(c)}${c.phone ? ` · ${String(c.phone).replace(/\D/g, '')}` : ''}`).join('\n')}`, quick: hits.slice(0, 5).map(c => ({ label: `📎 ${custName(c)}`.slice(0, 20), text: `ส่งเอกสาร ${String(c.phone || '').replace(/\D/g, '') || custName(c)}` })) }
+  const c = hits[0]
+  const until = new Date(Date.parse(now) + BIND_MINUTES * 60000).toISOString()
+  const ok = await fsPatch(env, token, 'line_doc_binds', who.userId, { customerId: c.id, name: custName(c), until }, now)
+  if (!ok) return { text: '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  return { text: `📎 พร้อมรับเอกสารของ ${custName(c)}\nส่งรูปบัตร ทะเบียนบ้าน สลิป Statement (รูป/PDF) มาได้เลย ภายใน ${BIND_MINUTES} นาที — AI อ่านแล้วเข้าแฟ้มคนนี้ + ติ๊กเอกสารไฟแนนซ์ให้\n(เลิกผูก: พิมพ์ "เลิกผูกเอกสาร")`, quick: [{ label: '❌ เลิกผูกเอกสาร', text: 'เลิกผูกเอกสาร' }] }
+}
+
+// (v1.0.2508) "เอกสารล่าสุด" — 8 ไฟล์ล่าสุดที่ AI อ่าน (เซลส์ = ของตัวเอง) + ที่ยังไม่บันทึกแตะบันทึกได้
+export function isRecentDocsQuestion(text) {
+  return /^(?:📥\s*)?(?:เอกสาร|ไฟล์)(?:ที่\s*AI\s*อ่าน)?\s*(?:ล่าสุด|ที่ส่งมา|ที่อ่านแล้ว|ที่อ่าน)(?:ของฉัน)?(?:\s*(?:มีอะไรบ้าง|บ้าง))?$/i.test(String(text || '').trim())
+}
+export function recentDocsText(docs = [], { isOwner = false, userId = '', name = '' } = {}) {
+  const mine = (docs || []).filter(d => d && !d.deleted && (isOwner || d.lineUserId === userId || (name && d.byName === name)))
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 8)
+  if (!mine.length) return { text: '📥 ยังไม่มีเอกสารที่ AI อ่าน — ส่งรูป/ไฟล์ (บูโรติน ตารางดอกเบี้ย เอกสารลูกค้า) มาในแชตนี้ได้เลย', quick: [] }
+  const quick = []
+  const lines = [`📥 เอกสารที่ AI อ่านล่าสุด ${mine.length} รายการ`]
+  for (const d of mine) {
+    const cat = DOC_CATEGORIES[d.category] || DOC_CATEGORIES.other
+    const to = d.savedTo || {}
+    const st = d.status === 'saved' ? `✅ ${[to.programIds?.length ? `แคมเปญ ${to.programIds.length}` : '', to.kbId ? 'LAMI จำ' : '', to.customerName ? `แฟ้ม ${to.customerName}` : ''].filter(Boolean).join(' · ') || 'บันทึกแล้ว'}` : d.code && d.pending ? '⏳ ยังไม่บันทึก' : '📄 อ่านแล้ว'
+    lines.push(`${cat.icon} ${dmy(d.createdAt) || ''} ${d.title || d.fileName || '-'}${isOwner && d.byName ? ` (${d.byName})` : ''}\n   ${st}`)
+    if (d.status !== 'saved' && d.code && d.pending) quick.push({ label: `✅ ${d.title || d.code}`.slice(0, 20), text: `บันทึกเอกสาร ${d.code}` })
+  }
+  return { text: lines.join('\n'), quick: quick.slice(0, 6) }
+}
+export async function lineRecentDocs(env, token, deps) {
+  const docs = await deps.runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 60, ['title', 'fileName', 'category', 'status', 'savedTo', 'code', 'pending', 'lineUserId', 'byName', 'createdAt', 'deleted']).catch(() => [])
+  return recentDocsText(docs, deps.who)
+}
+
+// อ่าน + เก็บผล + ตอบ (ใช้ร่วมกันทั้งไฟล์และข้อความที่วาง)
+async function processDoc(env, token, { info, hash, input }, deps) {
+  const { runQuery, decode, today, now, who } = deps
+  const bindDoc = await fsGet(env, token, 'line_doc_binds', who.userId, decode).catch(() => null)
+  const bound = bindActive(bindDoc, now) ? { id: bindDoc.customerId, name: bindDoc.name } : null
   // ไฟล์เดิมซ้ำ: เคยบันทึกแล้ว → บอก · เคยอ่านทาง LINE แต่ยังไม่บันทึก → ใช้ผลเดิม ไม่เสียค่า AI ซ้ำ
   const prev = (await runQuery(env, token, 'ai_documents', null, null, 5, null, ['hash', hash]).catch(() => [])).filter(d => !d.deleted)
   const saved = prev.find(d => d.status === 'saved')
   if (saved) {
     const to = saved.savedTo || {}
     const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length} รายการ` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 แฟ้ม ${to.customerName}` : ''].filter(Boolean).join(' · ')
-    return { text: `♻️ ไฟล์นี้เคยบันทึกแล้ว${saved.createdAt ? ` เมื่อ ${dmy(saved.createdAt)}` : ''}${saved.byName ? ` โดย ${saved.byName}` : ''} — ไม่บันทึกซ้ำ\n📌 ${saved.title || ''}${saved.summary ? `\n${saved.summary}` : ''}${where ? `\nเก็บไว้ที่: ${where}` : ''}`, quick: [] }
+    return { text: `♻️ ${info.kind === 'paste' ? 'ข้อความนี้' : 'ไฟล์นี้'}เคยบันทึกแล้ว${saved.createdAt ? ` เมื่อ ${dmy(saved.createdAt)}` : ''}${saved.byName ? ` โดย ${saved.byName}` : ''} — ไม่บันทึกซ้ำ\n📌 ${saved.title || ''}${saved.summary ? `\n${saved.summary}` : ''}${where ? `\nเก็บไว้ที่: ${where}` : ''}`, quick: [] }
   }
   const again = prev.find(d => d.code && d.pending)
-  let res, code, docId
-  if (again) { res = DOC_RESULT(again); code = again.code; docId = again.id }
-  else {
-    let input
-    try { input = await docInput(info, bytes) } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
+  let res, code
+  if (again) {
+    res = DOC_RESULT(again); code = again.code
+    if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, memory: '', boundId: bound.id } }, now) }
+  } else {
+    let inp
+    try { inp = await input() } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
     let raw
-    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint: hintFromName(info.name) }), input)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+    const hint = [bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', hintFromName(info.name)].filter(Boolean).join(' · ')
+    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
     res = parseDocReply(raw)
+    if (bound) res = bindResult(res, bound)
     code = newDocCode()
-    docId = await fsCreate(env, token, 'ai_documents', {
+    const docId = await fsCreate(env, token, 'ai_documents', {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: res.category === 'customer_doc' ? '' : res.memory,
       customerName: res.customer?.name || '', status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, memory: res.category === 'customer_doc' ? '' : res.memory },
+      pending: { programs: res.programs, customer: res.customer, memory: res.category === 'customer_doc' ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
-    if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งไฟล์ใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
+    if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
   }
   let match = null
   if (res.category === 'customer_doc' && res.customer) {
-    const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
-    match = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
+    if (bound) match = { best: { id: bound.id, firstName: bound.name }, candidates: [], sure: true }
+    else {
+      const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
+      match = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
+    }
   }
   return docReadReply(res, { code, match, fileName: info.name })
+}
+
+// ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น
+export function bindResult(res, bound) {
+  if (!bound || !['customer_doc', 'receipt', 'other'].includes(res.category)) return res
+  const c = res.customer || { name: '', phone: '', docTypes: [], occupation: '', income: 0, employer: '', province: '' }
+  return { ...res, category: 'customer_doc', programs: [], memory: '', summary: maskSensitive(res.summary), keyPoints: (res.keyPoints || []).map(maskSensitive), customer: { ...c, name: bound.name } }
 }
 
 // ── "บันทึกเอกสาร CODE [เลข]" / "ปิดโปรเดิม CODE" ──
@@ -274,7 +366,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
   if (plan.customer) {
     const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
     const m = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
-    if (cmd.pick) cust = m.candidates[cmd.pick - 1] || null
+    if (d.pending?.boundId && !cmd.pick) cust = (await fsGet(env, token, 'customers', d.pending.boundId, decode).catch(() => null)) || custs.find(x => x.id === d.pending.boundId) || null
+    if (cust) { /* ผูกไว้ก่อนส่งรูป */ } else if (cmd.pick) cust = m.candidates[cmd.pick - 1] || null
     else if (m.sure) cust = m.best
     if (!cust) {
       const r = docReadReply(res, { code: cmd.code, match: m })

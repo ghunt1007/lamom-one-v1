@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import worker, { lineMessages } from './daily-report.js'
-import { lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText } from './lineDoc.js'
 
 describe('lineDoc pure helpers', () => {
   it('lineDocInfo: image / pdf / xlsx / sticker', () => {
@@ -62,6 +62,48 @@ describe('lineDoc pure helpers', () => {
     expect(geminiDocBody('P', im).contents[0].parts[0].inlineData.data).toBe('AQID')
     await expect(docInput({ kind: 'text' }, new Uint8Array([]))).rejects.toThrow('ไม่มีข้อความ')
   })
+  it('parseBindCmd', () => {
+    expect(parseBindCmd('ส่งเอกสาร วิภา')).toEqual({ q: 'วิภา' })
+    expect(parseBindCmd('เอกสารของคุณวิภา สุขใจ')).toEqual({ q: 'วิภา สุขใจ' })
+    expect(parseBindCmd('ส่งเอกสาร 0899998888')).toEqual({ q: '0899998888' })
+    expect(parseBindCmd('เลิกผูกเอกสาร')).toEqual({ off: true })
+    expect(parseBindCmd('ส่งเอกสารไฟแนนซ์แล้ว')).toBeNull()
+    expect(parseBindCmd('วิภาส่งเอกสารแล้ว')).toBeNull()
+    expect(parseBindCmd('เอกสารไฟแนนซ์ วิภา')).toBeNull()
+  })
+  it('bindActive / bindResult', () => {
+    expect(bindActive({ customerId: 'C1', until: '2026-12-20T10:15:00Z' }, '2026-12-20T10:00:00Z')).toBe(true)
+    expect(bindActive({ customerId: 'C1', until: '2026-12-20T09:00:00Z' }, '2026-12-20T10:00:00Z')).toBe(false)
+    expect(bindActive({ customerId: '', until: '' }, '2026-12-20T10:00:00Z')).toBe(false)
+    const r = bindResult({ category: 'receipt', title: 'Statement', summary: 'บัญชี 123-4-56789-0', keyPoints: [], programs: [], customer: null }, { id: 'C1', name: 'วิภา สุขใจ' })
+    expect(r.category).toBe('customer_doc')
+    expect(r.customer.name).toBe('วิภา สุขใจ')
+    expect(r.summary).not.toContain('56789')
+    expect(bindResult({ category: 'campaign', programs: [1] }, { id: 'C1', name: 'x' }).category).toBe('campaign')
+  })
+  it('parsePasteDoc needs a long text after อ่าน', () => {
+    const long = 'แคมเปญ DEEPAL S07 เดือนธันวาคม ลดเงินสด 30,000 บาท ดอกเบี้ย 0% 48 งวด ถึง 31/12/2569'
+    expect(parsePasteDoc(`อ่านประกาศนี้\n${long}`)).toBe(long)
+    expect(parsePasteDoc(`อ่าน: ${long}`)).toBe(long)
+    expect(parsePasteDoc('อ่านแล้ว')).toBe('')
+    expect(parsePasteDoc(long)).toBe('')
+  })
+  it('isRecentDocsQuestion / recentDocsText', () => {
+    expect(isRecentDocsQuestion('เอกสารล่าสุด')).toBe(true)
+    expect(isRecentDocsQuestion('เอกสารที่ส่งมา มีอะไรบ้าง')).toBe(true)
+    expect(isRecentDocsQuestion('เอกสารไฟแนนซ์ วิภา')).toBe(false)
+    const docs = [
+      { id: '1', title: 'โปร ธ.ค.', category: 'campaign', status: 'saved', savedTo: { programIds: ['a'] }, lineUserId: 'U_B', createdAt: '2026-12-20T03:00:00Z' },
+      { id: '2', title: 'เรท SCB', category: 'finance_rate', status: 'read', code: 'ab3cd', pending: {}, lineUserId: 'U_B', createdAt: '2026-12-20T04:00:00Z' },
+      { id: '3', title: 'ของคนอื่น', category: 'knowledge', status: 'read', lineUserId: 'U_C', createdAt: '2026-12-20T05:00:00Z' },
+    ]
+    const r = recentDocsText(docs, { userId: 'U_B', name: 'บี' })
+    expect(r.text).toContain('2 รายการ')
+    expect(r.text.indexOf('เรท SCB')).toBeLessThan(r.text.indexOf('โปร ธ.ค.'))
+    expect(r.text).not.toContain('ของคนอื่น')
+    expect(r.quick).toEqual([{ label: '✅ เรท SCB', text: 'บันทึกเอกสาร ab3cd' }])
+    expect(recentDocsText(docs, { isOwner: true }).text).toContain('3 รายการ')
+  })
   it('lineMessages quickItems keep custom labels', () => {
     const m = lineMessages('hi', { quickItems: [{ label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' }] })
     expect(m[0].quickReply.items[0].action).toEqual({ type: 'message', label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' })
@@ -78,7 +120,7 @@ const env = {
 const S = v => ({ stringValue: v })
 const doc = (col, id, fields) => ({ document: { name: `projects/p/databases/(default)/documents/${col}/${id}`, fields } })
 let calls, replies, aiText
-function mock(data, { sellers = {} } = {}) {
+function mock(data, { sellers = {}, binds = {} } = {}) {
   calls = []; replies = []
   vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => {
     const u = String(url), body = opt.body && typeof opt.body === 'string' && opt.body.startsWith('{') ? JSON.parse(opt.body) : null
@@ -91,6 +133,8 @@ function mock(data, { sellers = {} } = {}) {
     if (u.includes(':generateContent')) return ok({ candidates: [{ content: { parts: [{ text: aiText }] } }] })
     if (u.includes(':embedContent')) return ok({ embedding: { values: [0.1, 0.2, 0.3] } })
     if (u.includes('/line_sales_targets/')) { const id = decodeURIComponent(u.split('/').pop()); return sellers[id] ? ok({ fields: { name: S(sellers[id]) } }) : { ok: false, status: 404, json: async () => ({}) } }
+    if (u.includes('/line_doc_binds/') && (opt.method || 'GET') === 'GET') { const id = decodeURIComponent(u.split('/').pop()); return binds[id] ? ok({ fields: Object.fromEntries(Object.entries(binds[id]).map(([k, v]) => [k, S(v)])) }) : { ok: false, status: 404, json: async () => ({}) } }
+    if (u.includes('/customers/C1') && (opt.method || 'GET') === 'GET') return ok({ fields: { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') } })
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
     if (opt.method === 'POST' && /\/documents\/[a-z_]+$/.test(u)) { const col = u.split('/').pop(); return ok({ name: `projects/p/databases/(default)/documents/${col}/NEW_${col}` }) }
     if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
@@ -203,5 +247,48 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const r = await send({ type: 'file', id: 'm3', fileName: 'rate.xls', fileSize: 2000 })
     expect(r.text).toContain('.xlsx')
     expect(calls.some(c => c.url.includes('api-data.line.me'))).toBe(false)
+  })
+
+  it('ส่งเอกสาร วิภา → bind 15 min', async () => {
+    mock({ customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี') }], ['C2', { firstName: S('วิภา'), lastName: S('อื่น'), assignedTo: S('ซี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'ส่งเอกสาร วิภา' }, 'U_B')
+    expect(r.text).toContain('📎 พร้อมรับเอกสารของ วิภา สุขใจ')
+    const b = calls.find(c => c.method === 'PATCH' && c.url.includes('/line_doc_binds/U_B'))
+    expect(b.body.fields.customerId.stringValue).toBe('C1')
+  })
+
+  it('bound seller sends slip photo → filed to that customer without asking', async () => {
+    mock({ customers: [] }, { sellers: { U_B: 'บี' }, binds: { U_B: { customerId: 'C1', name: 'วิภา สุขใจ', until: '2099-01-01T00:00:00Z' } } })
+    aiText = JSON.stringify({ category: 'receipt', title: 'สลิปเงินเดือน', summary: 'เงินเดือน 35,000', keyPoints: [], customer: null })
+    const r = await send({ type: 'image', id: 'm5' }, 'U_B')
+    expect(r.text).toContain('✅ ตรงกับลูกค้าในระบบ: วิภา สุขใจ')
+    expect(r.quick[0].label).toBe('✅ บันทึก')
+    const ad = posted('ai_documents')[0].body.fields
+    expect(ad.category.stringValue).toBe('customer_doc')
+    expect(ad.pending.mapValue.fields.boundId.stringValue).toBe('C1')
+    expect(calls.find(c => c.url.includes(':generateContent')).body.contents[0].parts.at(-1).text).toContain('วิภา สุขใจ')
+  })
+
+  it('save a bound doc → note goes to bound customer', async () => {
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, boundId: S('C1'), customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), docTypes: { arrayValue: { values: [S('สลิปเงินเดือน')] } } } } } } } }
+    mock({ ai_documents: [['D3', { code: S('bnd33'), status: S('read'), category: S('customer_doc'), title: S('สลิป'), lineUserId: S('U_B'), pending: pend }]], customers: [] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร bnd33' }, 'U_B')
+    expect(r.text).toContain('🪪 บันทึกในแฟ้ม วิภา สุขใจ')
+    expect(posted('customer_notes')[0].body.fields.customerId.stringValue).toBe('C1')
+  })
+
+  it('อ่าน <pasted announcement> → AI reads text', async () => {
+    mock({}); aiText = campaign
+    const r = await send({ type: 'text', text: 'อ่านประกาศนี้\nแคมเปญ DEEPAL S07 เดือนธันวาคม ลดเงินสด 30,000 บาท ดอกเบี้ย 0% 48 งวด ถึง 31/12/2569 เงื่อนไขตามที่บริษัทกำหนด' })
+    expect(r.text).toContain('📥 อ่านแล้ว')
+    const g = calls.find(c => c.url.includes(':generateContent'))
+    expect(g.body.contents[0].parts[0].text).toContain('ลดเงินสด 30,000')
+    expect(posted('ai_documents')[0].body.fields.kind.stringValue).toBe('paste')
+  })
+
+  it('เอกสารล่าสุด lists my docs', async () => {
+    mock({ ai_documents: [['D1', { title: S('โปร ธ.ค.'), category: S('campaign'), status: S('saved'), lineUserId: S('U_B'), createdAt: { timestampValue: '2026-12-20T03:00:00Z' } }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'เอกสารล่าสุด' }, 'U_B')
+    expect(r.text).toContain('📥 เอกสารที่ AI อ่านล่าสุด 1 รายการ')
   })
 })
