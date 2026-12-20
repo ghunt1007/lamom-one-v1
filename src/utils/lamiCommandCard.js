@@ -1263,3 +1263,23 @@ export async function loadHolidayAnswer(q) {
   const rows = await listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])
   return { text: h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
 }
+
+// (v1.0.2524) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" → ลูกค้าที่กำลังเทียบราคา (30 วัน) ยังไม่มีใบเสนอของเรา (สูตรเดียวกับ LINE)
+// เซลส์: เฉพาะลูกค้าที่ตัวเองเห็น หรือเอกสารที่ตัวเองส่ง · ผู้จัดการ/เจ้าของ: ทั้งหมด + ชื่อเซลส์
+export async function loadRivalAnswer(q, custPromise) {
+  const qq = await import('./quoteQuestions.js')
+  if (!qq.isRivalListQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { todayBangkok }, { isManagerRole }, { myName }] = await Promise.all([
+    import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./managerRole.js'), import('./myName.js')])
+  const [docs, quotes, custs] = await Promise.all([
+    listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []),
+    listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
+    Promise.resolve(custPromise).then(r => r || []).catch(() => []),
+  ])
+  const today = todayBangkok(), boss = isManagerRole(), me = String(myName('')).replace(/\s+/g, '')
+  const keep = x => boss || x.c || (me && String(x.by || '').replace(/\s+/g, '') === me)
+  const live = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote')
+  const all = qq.rivalNeedQuote(live, [], custs, today, { days: 30, limit: 500 }).filter(keep)
+  const need = qq.rivalNeedQuote(live, (quotes || []).filter(x => x && !x.deleted), custs, today, { days: 30, limit: 500 }).filter(keep)
+  return { text: qq.rivalListText(all, need, { isOwner: boss }), go: { path: '/crm/my-day', label: '📋 เปิดงานวันนี้' } }
+}

@@ -342,3 +342,20 @@ export function rivalNeedQuote(docs = [], quotes = [], customers = [], today, { 
   }
   return out
 }
+
+// (v1.0.2522) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" (LINE + LAMI)
+export function isRivalListQuestion(text) {
+  const t = String(text || '').trim().replace(/\s+/g, ' ')
+  if (t.length > 50) return false
+  return /^(?:🥊\s*)?(?:ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|ดีลเลอร์อื่น|โชว์รูมอื่น)|(?:ใคร|ลูกค้า(?:คนไหน|ที่)?)\s*(?:เอา|ถือ|ได้)?\s*ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|โชว์รูมอื่น)(?:\s*มา)?|ลูกค้า\s*(?:กำลัง)?\s*เทียบ(?:ราคา)?\s*(?:กับ)?\s*(?:ร้าน|ที่|โชว์รูม)อื่น|คู่แข่ง\s*เสนอ(?:ราคา)?)(?:\s*(?:บ้าง|มีใคร(?:บ้าง)?|ใครบ้าง|มีไหม|มั้ย))?\s*[?？]?$/.test(t)
+}
+// all = rivalNeedQuote(ไม่นับใบเสนอเรา) · need = rivalNeedQuote(นับใบเสนอเรา) — 30 วัน
+export function rivalListText(all = [], need = [], { isOwner = false } = {}) {
+  if (!all.length) return '🥊 30 วันที่ผ่านมายังไม่มีใบเสนอราคาร้านอื่นที่ส่งให้ AI อ่าน\n💡 ลูกค้าเอาใบเสนอร้านอื่นมา ถ่ายรูปส่งใน LINE ของร้าน หรือโยนในหน้า 📥 โยนเอกสารให้ AI — เทียบโปรเราให้ทันที'
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  const d = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${Number(s.slice(0, 4)) + 543}` : ''
+  const lines = [`🥊 ลูกค้าที่เอาใบเสนอร้านอื่นมา (30 วัน): ${all.length} คน · มีใบเสนอเราแล้ว ${all.length - need.length} · ยังไม่มี ${need.length}`]
+  if (need.length) lines.push('', '❗ ยังไม่มีใบเสนอของเรา:', ...need.slice(0, 10).map(x => `- ${x.name}${x.model ? ` · ${x.model}` : ''}${x.dealer ? ` · ${x.dealer}` : ''}${x.discount ? ` ลด ${b(x.discount)}` : ''} · ${d(x.date)}${isOwner && (x.c?.assignedTo || x.by) ? ` · ${x.c?.assignedTo || x.by}` : ''}`), ...(need.length > 10 ? [`… อีก ${need.length - 10} คน`] : []), '', '📄 พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> · ขอส่วนลดเพิ่ม: ขอส่วนลด <ชื่อ> <บาท>')
+  else lines.push('', '✅ ออกใบเสนอของเราให้ครบทุกคนแล้ว')
+  return lines.join('\n')
+}
