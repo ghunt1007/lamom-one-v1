@@ -3,7 +3,7 @@
 import { openModal } from './modal.js'
 import { escHtml as esc } from './escape.js'
 
-export const WHATS_NEW_ID = '2026-12-20-docreader'
+export const WHATS_NEW_ID = '2026-12-21-track'
 // roles: ถ้าใส่ไว้ = โชว์เฉพาะตำแหน่งนั้น (เจ้าของ/แอดมินเห็นทุกข้อ) · ไม่ใส่ = โชว์ทุกคน
 export const HIGHLIGHTS = [
   // (v1.0.2505) 📥 โยนเอกสารให้ AI
