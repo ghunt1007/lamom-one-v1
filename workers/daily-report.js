@@ -141,7 +141,7 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
-import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary } from '../src/utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -3171,7 +3171,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
   // (v1.0.2521) ใบเสนอคู่แข่งที่โยนให้ AI อ่าน (14 วัน) → ลูกค้าที่ยังไม่มีใบเสนอของเรา
-  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted']).catch(() => [])
+  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3250,7 +3250,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fdocs: [], tiw: [], rivq: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fdocs: [], tiw: [], rivq: [], docq: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -3401,6 +3401,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (who) person(who).rivq.push({ name: x.name, model: x.model, dealer: x.dealer, discount: x.discount })
     })
   } catch (e) { console.error('rivq', e) }
+  // (v1.0.2535) 📥 ส่งเอกสารให้บอทอ่านแล้ว ยังไม่กดบันทึก → คนที่ส่ง (เจ้าของไม่รวม — เห็นในแอป)
+  try { unsavedLineDocs(alive(data.rivalDocs), new Date().toISOString()).forEach(x => { if (x.by !== 'เจ้าของ') person(x.by).docq.push(x) }) } catch (e) { console.error('docq', e) }
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
@@ -3419,7 +3421,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + p.fdocs.length + p.tiw.length + (p.rivq || []).length }))
+    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + p.fdocs.length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -3460,6 +3462,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.tdq.length) {
         out.push(`  🧾 ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา: ${p.tdq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.tdq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ขับเมื่อ ${x.ago === 0 ? 'วันนี้' : x.ago === 1 ? 'เมื่อวาน' : `${x.ago} วันก่อน`}${x.result === 'interested' ? ' · สนใจมาก' : ''}`)))
       }
+      if (p.docq?.length) out.push(`  📥 เอกสารที่ส่งให้ AI อ่านแล้ว ยังไม่กดบันทึก: ${p.docq.length} ฉบับ (ผลอ่านเก็บไว้ 3 วัน) · พิมพ์: บันทึกเอกสาร <รหัส>`, ...list(p.docq.map(x => `${x.icon} ${x.title}${x.name ? ` · ${x.name}` : ''} · รหัส ${x.code}${x.left === 0 ? ' · หมดอายุวันนี้' : ''}`)))
       if (p.rivq?.length) out.push(`  🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา: ${p.rivq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.rivq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}${x.discount ? ` · ร้านอื่นลด ${Number(x.discount).toLocaleString('en-US')}` : ''}`)))
       if (p.hotq?.length) {
         out.push(`  🔥 ลูกค้า Hot ยังไม่มีใบเสนอราคา: ${p.hotq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.hotq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}`)))
@@ -3516,6 +3519,7 @@ export function focusLines(p, limit = 3) {
   ;(p.fdocs || []).forEach(x => push(62, `ตามเอกสารไฟแนนซ์ ${x.name} (ขาด ${x.missing.length} อย่าง)`, x.name))
   ;(p.finok || []).forEach(x => push(93, `นัดเซ็นใบจอง ${x.name} (ไฟแนนซ์${x.bank ? ' ' + x.bank : ''}ผ่านแล้ว)`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
+  ;(p.docq || []).forEach(x => push(x.left === 0 ? 70 : 55, `กดบันทึกเอกสาร ${x.title}${x.name ? ` (${x.name})` : ''} — พิมพ์ "บันทึกเอกสาร ${x.code}"`, x.name || x.title))
   ;(p.rivq || []).forEach(x => push(64, `ส่งใบเสนอราคาสู้ให้ ${x.name}${x.model ? ` (${x.model})` : ''} — กำลังเทียบกับ${x.dealer || 'ร้านอื่น'}`, x.name))
   ;(p.hotq || []).forEach(x => push(62, `ส่งใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ลูกค้า Hot ยังไม่เห็นตัวเลข`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))

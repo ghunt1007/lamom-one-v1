@@ -800,3 +800,13 @@ export function finResultFollowup(plan, c = {}, { today = '' } = {}) {
   return { customerId: c.id || a.customerId || '', customerName: customerFullName(c) || a.custName || 'ลูกค้า', phone: c.phone || a.phone || '', vehicleModel: a.vehicle || c.interestedModel || '',
     salesperson: c.assignedTo || a.salesperson || '', type: 'call', purpose: 'ไฟแนนซ์', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', finResult: plan.result }
 }
+
+// (v1.0.2535) เอกสารที่ส่งให้บอท LINE อ่านแล้วแต่ยังไม่กดบันทึก (ผลอ่านเก็บไว้ 3 วัน แล้วลบข้อมูลลูกค้าทิ้ง) → เตือนคนส่งตอน 09:00
+export function unsavedLineDocs(docs = [], nowIso = '', days = 3) {
+  const now = Date.parse(nowIso)
+  if (!Number.isFinite(now)) return []
+  return (docs || []).filter(d => d && !d.deleted && d.via === 'line' && d.status === 'read' && d.code && d.byName)
+    .map(d => ({ d, t: Date.parse(d.createdAt || '') }))
+    .filter(x => Number.isFinite(x.t) && now - x.t < days * 86400000)
+    .map(({ d, t }) => ({ by: String(d.byName).trim(), code: d.code, title: String(d.title || DOC_CATEGORIES[d.category]?.label || 'เอกสาร').slice(0, 40), icon: DOC_CATEGORIES[d.category]?.icon || '📄', name: d.customerName || '', left: Math.max(0, days - Math.floor((now - t) / 86400000) - 1) }))
+}
