@@ -40,6 +40,8 @@
   .docs b { display:block; margin-bottom:4px; }
   .docs ul { margin:0; padding-left:20px; }
   .docs b { color:var(--text); }
+  #bring ul { list-style:none; padding-left:0; }
+  #bring li { margin:2px 0; }
   .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
   .msg.ok { color:var(--ok); font-weight:600; }
   .msg.bad { color:var(--bad); }
@@ -87,6 +89,7 @@
     <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดรับรถลงปฏิทิน</a>
     <ol id="steps"></ol>
     <div id="docs" class="docs" hidden></div>
+    <div id="bring" class="docs" hidden></div>
     <div id="pick" class="pick" hidden>
       <b>📅 รถพร้อมแล้ว — เลือกวันเวลาที่สะดวกรับรถ</b>
       <div class="row2">
@@ -166,6 +169,14 @@
         b.docs.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; ul.appendChild(li) })
         var nt = document.createElement('div'); nt.className = 'd'; nt.style.marginTop = '4px'; nt.textContent = 'ส่งให้พนักงานขายทาง LINE ได้เลย เอกสารครบ ไฟแนนซ์พิจารณาได้เร็วขึ้น'
         dv.appendChild(h); dv.appendChild(ul); dv.appendChild(nt)
+      }
+      // (v1.0.2591) สิ่งที่ต้องเตรียมมาวันรับรถ
+      if (b.bring && b.bring.length) {
+        var bv = $('bring'); bv.hidden = false
+        var bh = document.createElement('b'); bh.textContent = '🧳 สิ่งที่ต้องเตรียมมาวันรับรถ'
+        var bu = document.createElement('ul')
+        b.bring.slice(0, 8).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; bu.appendChild(li) })
+        bv.appendChild(bh); bv.appendChild(bu)
       }
       if (r.asked) say('ส่งเรื่องให้พนักงานขายโทรกลับแล้ว รอสักครู่นะคะ/ครับ', true)
       $('ask').addEventListener('click', function () {

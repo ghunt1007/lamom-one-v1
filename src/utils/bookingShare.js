@@ -70,6 +70,7 @@ export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = 
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
     ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),
     ...(delivered && plateStatus(b) ? { plate: plateStatus(b) } : {}),
+    ...(!delivered && (when || canPickDelivery(b)) ? { bring: bringList(b) } : {}),
     ...(canRate(b) ? { rate: true } : {}), ...(delivered && Number(b.rated?.score) >= 1 ? { rated: Math.min(5, Math.round(Number(b.rated.score))) } : {}),
     ...(canPickDelivery(b) ? { pick: true, ...(b.deliveryWish?.date ? { wish: `${b.deliveryWish.date} ${b.deliveryWish.time || ''}`.trim() } : {}) } : {}),
   }
@@ -138,4 +139,16 @@ export function ratingText(b = {}, r = {}) {
   const ph = String(b.phone || b.custPhone || '').trim()
   const low = r.score <= 3
   return `${low ? '⚠️' : '🌟'} ${who} (${clean(b.model, 40) || 'รถ'} ใบจอง ${clean(b.bookingNo, 30) || '-'}) ให้คะแนนการบริการ ${stars} ${r.score}/5${r.comment ? `\n💬 "${r.comment}"` : ''}\n${low ? `💡 โทรถามว่าไม่พอใจเรื่องไหน แก้ให้ภายใน 24 ชม.${ph ? ` — 📞 ${ph}` : ''}` : '💡 ขอบคุณลูกค้า แล้วชวนรีวิว/แนะนำเพื่อน (ลิงก์แนะนำเพื่อนอยู่ในหน้าติดตามรถของลูกค้าแล้ว)'}`
+}
+
+// (v1.0.2591) สิ่งที่ลูกค้าต้องเตรียมมาวันรับรถ (มีวันนัด หรือรถพร้อมให้เลือกวัน) — ไม่บอกยอดเงิน ให้ถามเซลส์
+export function bringList(b = {}) {
+  const corp = /บริษัท|หจก|ห้างหุ้นส่วน|จำกัด/.test(String(b.custName || ''))
+  const cash = /ซื้อสด|เงินสด/.test(`${b.financeCo || ''} ${b.status || ''}`) || (!String(b.financeCo || '').trim() && !(Number(b.financeAmount) > 0))
+  return [
+    corp ? '🏢 หนังสือรับรองบริษัท (ไม่เกิน 3 เดือน) + ตราประทับ + บัตรประชาชนกรรมการผู้มีอำนาจ' : '🪪 บัตรประชาชนตัวจริงของผู้ซื้อ (ชื่อตามใบจอง)',
+    cash ? '💵 ยอดชำระส่วนที่เหลือ (โอน/แคชเชียร์เช็ค) — ถามยอดที่แน่นอนกับพนักงานขายก่อนวันรับรถ' : '💵 เงินดาวน์/ค่าใช้จ่ายส่วนที่ยังไม่ได้ชำระ (ถ้ามี) — ถามยอดกับพนักงานขายก่อนวันรับรถ',
+    '🚗 ใบขับขี่ ถ้าจะขับรถกลับเอง',
+    '⏱ เผื่อเวลาประมาณ 1–2 ชั่วโมง สำหรับตรวจรถ แนะนำการใช้งาน และเซ็นเอกสาร',
+  ]
 }
