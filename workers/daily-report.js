@@ -141,7 +141,7 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
-import { rivalForCustomer, rivalLine } from '../src/utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -4626,10 +4626,18 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const res = await fetch(`${base}/quotations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
   if (!res?.ok) return '⚠️ บันทึกใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   const fmt = n => '฿' + Math.round(n).toLocaleString('en-US')
+  // (v1.0.2523) ลูกค้าเคยเอาใบเสนอร้านอื่นมา → เทียบราคาสุทธิใบนี้ให้ทันที
+  let rivalTxt = ''
+  try {
+    const rd = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'createdAt', 'deleted']).catch(() => [])
+    const rv = rivalForCustomer((rd || []).filter(d => d && !d.deleted), { customerId: c?.id || '', name: rec.customerName, today })
+    if (rv) rivalTxt = [rivalLine(rv.rival), rivalGapText(rv.rival, { price: rec.basePrice, discount: rec.discount })].filter(Boolean).join('\n')
+  } catch { rivalTxt = '' }
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     campLine,
+    rivalTxt,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),

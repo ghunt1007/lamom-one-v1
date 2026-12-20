@@ -33,3 +33,18 @@ describe('LINE ออกใบเสนอ uses active campaigns (v1.0.2470)', (
     expect(posted?.promoUntil?.stringValue).toBe(end)
   })
 })
+
+describe('LINE ออกใบเสนอ compares with the customer rival quote (v1.0.2523)', () => {
+  it('appends rival line + net price gap', async () => {
+    const v = CATALOG.find(x => x.price > 500000)
+    const now = new Date().toISOString()
+    mock({
+      customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111') }]],
+      ai_documents: [['a1', { category: S('rival_quote'), status: S('saved'), rival: { mapValue: { fields: { dealer: S('โชว์รูม X'), brand: S(v.brand), model: S(v.model), price: N(v.price), discount: N(30000) } } }, savedTo: { mapValue: { fields: { customerId: S('c1') } } }, createdAt: { timestampValue: now } }]],
+    })
+    const r = await lineCreateQuote({ FIREBASE_PROJECT_ID: 'p' }, 'tok', { words: `วิภา ${v.model}` }, '')
+    expect(r).toContain('🥊 โชว์รูม X')
+    expect(r).toContain('แพงกว่าร้านอื่น')
+    expect(r).toContain('อยู่ 30,000 บาท')
+  })
+})
