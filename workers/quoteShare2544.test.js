@@ -3,7 +3,7 @@ import { handleQuoteView, handleQuoteReply } from './quoteShare.js'
 
 const T = 'ABCDEFGHJKLMNPQRSTUVWX'
 const Q = { id: 'q1', shareToken: T, customerName: 'คุณวิภา ทดสอบ', phone: '0812345678', vehicleLabel: 'DEEPAL S07', basePrice: 1199000, finalPrice: 1199000, salesperson: 'สมชาย', status: 'sent' }
-const mk = (q = Q, extra = {}) => ({ findByToken: vi.fn(async t => (t === T ? q : null)), patch: vi.fn(async () => true), shop: async () => ({ name: 'โชว์รูม', phone: '021234567' }), notifySeller: vi.fn(async () => true), now: Date.parse('2026-12-21T03:00:00Z'), today: '2026-12-21', ...extra })
+const mk = (q = Q, extra = {}) => ({ findByToken: vi.fn(async t => (t === T ? q : null)), patch: vi.fn(async () => true), shop: async () => ({ name: 'โชว์รูม', phone: '021234567' }), notifySeller: vi.fn(async () => true), notifyApp: vi.fn(async () => true), now: Date.parse('2026-12-21T03:00:00Z'), today: '2026-12-21', ...extra })
 const u = s => new URL('https://w.dev/quote/view' + s)
 
 describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
@@ -13,6 +13,7 @@ describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
     expect(r.status).toBe(200); expect(r.body.q.car).toContain('S07'); expect(JSON.stringify(r.body)).not.toContain('0812345678')
     expect(d.patch).toHaveBeenCalledWith('q1', expect.objectContaining({ shareViews: 1, shareFirstViewAt: expect.any(String), shareNotifiedAt: expect.any(String) }))
     expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('เปิดดูใบเสนอราคา'))
+    expect(d.notifyApp).toHaveBeenCalledWith('สมชาย', '👀 คุณวิภา ทดสอบ เปิดดูใบเสนอราคาแล้ว', expect.any(String), 'q1')
   })
   it('does not re-notify within 3 hours and preview does not count', async () => {
     const d = mk({ ...Q, shareViews: 1, shareFirstViewAt: '2026-12-21T02:00:00Z', shareNotifiedAt: '2026-12-21T02:00:00Z' })
@@ -36,6 +37,7 @@ describe('worker /quote/view + /quote/reply (v1.0.2544)', () => {
     expect(r.status).toBe(200)
     expect(d.patch).toHaveBeenCalledWith('q1', { shareReply: { act: 'book', at: expect.any(String) } })
     expect(d.notifySeller).toHaveBeenCalledWith('สมชาย', expect.stringContaining('อยากจอง'))
+    expect(d.notifyApp).toHaveBeenCalledWith('สมชาย', '🙋 คุณวิภา ทดสอบ กด "อยากจอง" ในใบเสนอราคา', expect.any(String), 'q1')
     const d2 = mk({ ...Q, shareReply: { act: 'book', at: '2026-12-21T02:30:00Z' } })
     expect((await handleQuoteReply(req({ t: T, act: 'book' }), d2, '2.2.2.2')).status).toBe(200)
     expect(d2.notifySeller).not.toHaveBeenCalled()

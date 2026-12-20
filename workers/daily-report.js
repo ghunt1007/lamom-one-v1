@@ -334,6 +334,12 @@ function quoteShareDeps(env) {
     },
     shop: async () => shopInfo(env, await tok(), fetch),
     closedDays: async () => closedDays(env, await tok(), fetch),
+    // (v1.0.2549) 🔔 แจ้งในแอปด้วย (เซลส์ที่ไม่ได้ผูก LINE ก็ยังเห็น) — แตะแล้วเปิดใบเสนอนั้น
+    notifyApp: async (sales, title, body, quoteId) => {
+      if (!String(sales || '').trim()) return false
+      const r = await handleNotify({ title, body, link: '/crm/quotation?open=' + encodeURIComponent(quoteId || ''), type: 'sales', names: [String(sales).trim()] }, { uid: '', projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a), getAccessToken: tok, runQuery: (t, c, f) => runQuery(env, t, c, null, null, 1000, f) }).catch(() => null)
+      return !!r && r.status === 200
+    },
     // (v1.0.2547) ลูกค้าเลือกวันนัดจากหน้าใบเสนอ → ลงนัดทดลองขับ (สถานะ scheduled เหมือนฟอร์มลีด) ให้เซลส์เจ้าของใบ
     createVisit: async (q, td) => {
       const token = await tok(), now = new Date().toISOString()

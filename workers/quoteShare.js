@@ -34,6 +34,7 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   const data = { shareViews: views, shareLastViewAt: iso, ...(q.shareFirstViewAt ? {} : { shareFirstViewAt: iso }), ...(notify ? { shareNotifiedAt: iso } : {}) }
   try { await deps.patch(q.id, data) } catch { /* นับไม่ได้ก็ยังเปิดดูได้ */ }
   if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views)) } catch { /* ignore */ } }
+  if (notify && views === 1 && deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `👀 ${q.customerName || 'ลูกค้า'} เปิดดูใบเสนอราคาแล้ว`, quoteViewedText(q, views), q.id) } catch { /* ignore */ } }
   return { status: 200, body }
 }
 
@@ -64,5 +65,6 @@ export async function handleQuoteReply(request, deps = {}, ip = '') {
   let booked = false
   if (td && deps.createVisit) { try { booked = !!(await deps.createVisit(q, td)) } catch { booked = false } }
   if (deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteReplyText(q, act) + (td ? `\n📅 ลูกค้าเลือกวัน ${td.label}${booked ? ' — ลงนัดทดลองขับให้แล้ว โทรยืนยันกับลูกค้าด้วย' : ''}` : '')) } catch { /* ignore */ } }
+  if (deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `🙋 ${q.customerName || 'ลูกค้า'} กด "${SHARE_REPLIES[act].say}" ในใบเสนอราคา`, quoteReplyText(q, act) + (td ? `\n📅 ${td.label}` : ''), q.id) } catch { /* ignore */ } }
   return { status: 200, body: { ok: true, act, ...(td ? { when: td.label } : {}) } }
 }
