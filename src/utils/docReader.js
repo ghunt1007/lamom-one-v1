@@ -1,5 +1,7 @@
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
+import { supersededBy, dayBefore } from './salesPrograms.js'
+import { occupationFromText } from './finDocList.js'
 // (v1.0.2505) 📥 โยนเอกสารให้ AI — ฟังก์ชันล้วน (ไม่แตะ db/ไม่เรียก AI) ใช้กับหน้า /ai/doc-reader
 // โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ → แปลงเป็นสิ่งที่ AI อ่านได้ → AI แยกประเภท + สรุป + ดึงข้อมูล
 // → ผู้ใช้แตะ ✅ บันทึก ครั้งเดียว: แคมเปญ/ดอกเบี้ย เข้าศูนย์แคมเปญ (sales_programs) · ความรู้เข้าคลังความรู้ที่ LAMI ใช้ตอบ (kb_articles)
@@ -311,4 +313,44 @@ export function pickCustomerForDoc(customers = [], c = null) {
 // เอกสารลูกค้า → ข้อความที่ finDocList.matchDocNames เข้าใจ (ใช้ติ๊กเอกสารไฟแนนซ์)
 export function finDocSaid(c = {}) {
   return (c.docTypes || []).join(' ')
+}
+
+// (v1.0.2506) ลายนิ้วมือไฟล์ (SHA-256) — โยนไฟล์เดิมซ้ำ จะรู้ว่าเคยอ่านแล้ว ไม่เสียค่า AI และไม่บันทึกซ้ำ
+export async function docHash(data) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data.replace(/\s+/g, ' ').trim()) : data instanceof Uint8Array ? data : new Uint8Array(data)
+  const h = await crypto.subtle.digest('SHA-256', bytes)
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+// เคยอ่านไฟล์นี้แล้ว (ล่าสุดก่อน · ไม่นับที่ลบ)
+export function previousRead(history = [], hash = '') {
+  if (!hash) return null
+  return (history || []).filter(h => h && !h.deleted && h.hash === hash)
+    .sort((a, b) => String(b.createdAt?.seconds ?? b.createdAt ?? '').localeCompare(String(a.createdAt?.seconds ?? a.createdAt ?? ''), undefined, { numeric: true }))[0] || null
+}
+
+// (v1.0.2506) แคมเปญ/เรทรอบใหม่ที่เพิ่งบันทึก มาแทนของเดิมที่ยังใช้อยู่ → [{ p, end }] ของเดิมควรจบวันก่อนรอบใหม่เริ่ม
+// newOnes = โปรแกรมที่เพิ่งบันทึก (มี id) · existing = sales_programs ทั้งหมด
+export function programsToClose(newOnes = [], existing = []) {
+  const ids = new Set(newOnes.map(n => n.id).filter(Boolean))
+  const ends = new Map()
+  for (const n of newOnes) {
+    if (n.status === 'draft') continue
+    for (const p of supersededBy(n, existing)) {
+      if (ids.has(p.id)) continue
+      const end = dayBefore(n.dateFrom)
+      if (!ends.has(p.id) || end < ends.get(p.id).end) ends.set(p.id, { p, end })
+    }
+  }
+  return [...ends.values()]
+}
+
+// ลูกค้าใหม่จากเอกสาร (ส่งเข้าแบบฟอร์มเพิ่มลูกค้าเร็ว ให้ผู้ใช้ตรวจก่อนบันทึก)
+export function newCustomerFromDoc(c = {}) {
+  const extra = {}
+  const occ = occupationFromText(c.occupation || '')
+  if (occ) extra.occupation = occ
+  if (c.income > 0) extra.monthlyIncome = Math.round(c.income)
+  if (c.province) extra.province = c.province
+  return { name: String(c.name || '').trim(), contact: String(c.phone || '').trim(), extra }
 }

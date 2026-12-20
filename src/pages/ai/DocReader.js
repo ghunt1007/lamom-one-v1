@@ -16,12 +16,14 @@ import { myName } from '../../utils/myName.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { readDocumentAi, aiErrorText } from '../../utils/ai.js'
 import { imageToJpegBase64 } from '../../utils/idCardScan.js'
-import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES } from '../../utils/salesPrograms.js'
+import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES, rangeLabel, shortDateTh } from '../../utils/salesPrograms.js'
+import { openQuickLead } from '../../utils/quickLead.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
+  docHash, previousRead, programsToClose, newCustomerFromDoc,
 } from '../../utils/docReader.js'
 
 const COL = 'ai_documents'
@@ -68,6 +70,11 @@ const CSS = `
   .dr-done a { cursor:pointer; text-decoration:underline; }
   .dr-err { margin-top:10px; font-size:0.84rem; color:var(--danger); overflow-wrap:anywhere; }
   .dr-warn { font-size:0.76rem; color:var(--warning); }
+  .dr-forced { margin:10px 0 0; padding:10px 12px; border-radius:var(--radius-md); background:color-mix(in srgb, var(--success) 12%, var(--surface)); border:1px solid var(--border-subtle); font-size:0.86rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .dr-forced[hidden] { display:none; }
+  .dr-forced b { overflow-wrap:anywhere; }
+  .dr-prev { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); background:var(--surface-2); font-size:0.84rem; line-height:1.55; overflow-wrap:anywhere; }
+  .dr-close { margin-top:10px; padding:10px 12px; border-radius:var(--radius-md); border:1px dashed var(--warning); font-size:0.82rem; line-height:1.55; overflow-wrap:anywhere; }
   .dr-hist h3 { font-size:0.95rem; margin:18px 0 8px; }
   .dr-chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
   .dr-row { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--border-subtle); cursor:pointer; min-width:0; }
@@ -95,6 +102,10 @@ export default async function DocReaderPage(container) {
   let finApps = null
   let history = []
   let histCat = 'all'
+  // (v1.0.2506) เปิดจากแฟ้มลูกค้า (?customer=id) → ทุกไฟล์ผูกกับลูกค้าคนนี้
+  let forcedCust = null
+  const forcedId = new URLSearchParams(location.search || '').get('customer') || ''
+  const seenHash = new Map() // hash → item ที่อ่านในรอบนี้แล้ว
 
   container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
     <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">📥 โยนเอกสารให้ AI</div>
@@ -104,6 +115,7 @@ export default async function DocReaderPage(container) {
       <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx) · CSV · Word (.docx) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
+    <div class="dr-forced" id="dr-forced" hidden></div>
     <div class="dr-tools">
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
@@ -191,8 +203,10 @@ export default async function DocReaderPage(container) {
       while (alive() && (it = items.slice().reverse().find(x => x.status === 'wait'))) {
         it.status = 'read'; renderItem(it)
         try {
+          if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
-          const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint: hintFromName(it.name) }) })
+          const hint = [hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
+          const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint }) })
           it.res = parseDocReply(raw)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
           it.plan = defaultSavePlan(it.res)
@@ -200,7 +214,8 @@ export default async function DocReaderPage(container) {
           if (it.res.category === 'customer_doc') await matchCustomer(it)
           it.status = 'done'
           await recordHistory(it)
-          if (auto && alive()) await saveItem(it, { auto: true })
+          // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
+          if (auto && alive() && !(it.res.category === 'customer_doc' && !it.plan.customer)) await saveItem(it, { auto: true })
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
@@ -209,11 +224,29 @@ export default async function DocReaderPage(container) {
     } finally { running = false }
   }
 
+  // ไฟล์เดิม (เนื้อหาเหมือนกันทุกไบต์) เคยอ่านแล้ว → ไม่ส่ง AI ซ้ำ ไม่บันทึกซ้ำ · กด 🔄 อ่านใหม่ได้
+  async function checkDuplicate(it) {
+    try {
+      if (!it.hash) {
+        if (it.kind === 'paste') it.hash = await docHash(it.text)
+        else if (it.file && it.file.size <= 40 * 1024 * 1024) it.hash = await docHash(await it.file.arrayBuffer())
+      }
+    } catch { it.hash = '' }
+    if (!it.hash) return false
+    const same = seenHash.get(it.hash)
+    if (same && same !== it && same.res) { it.status = 'dup'; it.prev = { title: same.res.title, summary: same.res.summary, byName: me, createdAt: new Date().toISOString(), savedTo: same.saved || {}, here: true }; return true }
+    const prev = previousRead(await listDocs(COL, [['hash', '==', it.hash]], 'createdAt', 'desc', 5).catch(() => []), it.hash)
+    if (prev) { it.status = 'dup'; it.prev = prev; return true }
+    seenHash.set(it.hash, it)
+    return false
+  }
+
   async function loadCustomers() {
     if (!customers) customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])
     return customers
   }
   async function matchCustomer(it) {
+    if (forcedCust) { it.cust = { best: forcedCust, candidates: [forcedCust], sure: true }; it.custId = forcedCust.id; it.plan.customer = true; return }
     const m = pickCustomerForDoc(await loadCustomers(), it.res.customer)
     it.cust = m
     it.custId = m.best?.id || ''
@@ -225,7 +258,7 @@ export default async function DocReaderPage(container) {
     const r = it.res
     try {
       it.histId = await createDoc(COL, {
-        fileName: it.name, kind: it.kind, category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
+        fileName: it.name, kind: it.kind, hash: it.hash || '', category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
         brand: r.brand, models: r.models, validFrom: r.validFrom, validTo: r.validTo,
         memory: r.category === 'customer_doc' ? '' : r.memory, customerName: r.customer?.name || '',
         status: 'read', savedTo: {}, byName: me, companyId: myEffectiveCompanyId() || null,
@@ -247,6 +280,14 @@ export default async function DocReaderPage(container) {
           if (d.type === 'finance' && !d.financeCo) d.financeCo = 'ไม่ระบุ'
           const doc = normalizeProgram({ ...d, status: validateProgram(d) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${it.name} โดย AI` })
           try { saved.programIds.push(await createDoc('sales_programs', { ...doc, source: 'ai-doc', aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null })) } catch {}
+        }
+        if (saved.programIds.length) {
+          // รอบใหม่มาแทนของเดิมที่ยังใช้อยู่ไหม (เช่น ไฟแนนซ์ออกเรทเดือนใหม่) → เสนอปิดของเดิมแตะเดียว
+          try {
+            const all = await listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500)
+            const mine = all.filter(p => saved.programIds.includes(p.id))
+            saved.close = programsToClose(mine.length ? mine : [], all).filter(x => canSeeType(x.p.type, isManager))
+          } catch { saved.close = [] }
         }
         if (saved.programIds.length) saved.lines.push(`🎁 เข้าศูนย์แคมเปญ ${saved.programIds.length} รายการ <a data-go="/crm/programs?month=${esc((r.programs[0]?.dateFrom || today).slice(0, 7))}">เปิดดู</a>`)
       }
@@ -284,7 +325,17 @@ export default async function DocReaderPage(container) {
       it.saved = saved
       if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId } }).catch(() => {})
       if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
+      else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
+  }
+
+  async function closeOld(it) {
+    const s = it.saved
+    if (!s?.close?.length || s.closed) return
+    s.closed = []
+    for (const { p, end } of s.close) { try { await updateDocData('sales_programs', p.id, { dateTo: end }); s.closed.push({ id: p.id, oldTo: p.dateTo || '' }) } catch {} }
+    showToast(s.closed.length ? `✅ ปิดแคมเปญเดิม ${s.closed.length} รายการ — เซลส์จะเห็นเฉพาะรอบใหม่` : 'ปิดไม่สำเร็จ', s.closed.length ? 'success' : 'error')
+    renderItem(it)
   }
 
   async function undoItem(it) {
@@ -296,6 +347,7 @@ export default async function DocReaderPage(container) {
     if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
+    for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {} }).catch(() => {})
     it.saved = null
@@ -314,9 +366,15 @@ export default async function DocReaderPage(container) {
   function renderItem(it) {
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+    if (it.status === 'dup') {
+      const pv = it.prev || {}, to = pv.savedTo || {}
+      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length} รายการ` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 แฟ้ม ${to.customerName}` : ''].filter(Boolean).join(' · ')
+      body = `<div class="dr-prev">♻️ ไฟล์นี้${pv.here ? 'ซ้ำกับไฟล์ที่เพิ่งโยนเข้ามา' : `เคยอ่านแล้วเมื่อ ${esc(formatDateTime(pv.createdAt))}${pv.byName ? ` โดย ${esc(pv.byName)}` : ''}`} — ไม่อ่านซ้ำ ไม่บันทึกซ้ำ<br><b>${esc(pv.title || '')}</b>${pv.summary ? `<br>${esc(pv.summary)}` : ''}${where ? `<br>เก็บไว้ที่: ${esc(where)}` : ''}</div>
+        <div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="force">🔄 อ่านใหม่อีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+    }
     if (it.status === 'done') {
       const r = it.res, cat = DOC_CATEGORIES[r.category]
       const kp = r.keyPoints.length ? `<ul class="dr-kp">${r.keyPoints.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''
@@ -325,7 +383,7 @@ export default async function DocReaderPage(container) {
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${closeBox(it.saved)}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -339,6 +397,13 @@ export default async function DocReaderPage(container) {
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
     el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
+  }
+
+  function closeBox(s) {
+    if (!s?.close?.length) return ''
+    if (s.closed) return `<div class="dr-done">🔁 ปิดแคมเปญเดิม ${s.closed.length} รายการแล้ว (จบก่อนรอบใหม่เริ่ม)</div>`
+    return `<div class="dr-close">🔁 รอบใหม่นี้มาแทนแคมเปญเดิมที่ยังใช้อยู่ ${s.close.length} รายการ:<br>${s.close.map(({ p, end }) => `• ${esc(p.title)} (${esc(rangeLabel(p))}) → ให้จบ ${esc(shortDateTh(end))}`).join('<br>')}
+      <div class="dr-acts" style="margin-top:8px"><button class="btn btn-primary btn-sm" data-act="close-old">✅ ปิดของเดิม ใช้เฉพาะรอบใหม่</button></div></div>`
   }
 
   function saveBox(it) {
@@ -358,7 +423,8 @@ export default async function DocReaderPage(container) {
       const cands = it.cust?.candidates || []
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
-        ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก' : 'ไม่พบลูกค้าชื่อนี้ในระบบ — เพิ่มลูกค้าก่อน แล้วอ่านใหม่'}</div>`}`)
+        ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
+        <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
     }
     return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
   }
@@ -366,9 +432,23 @@ export default async function DocReaderPage(container) {
   function act(it, a) {
     if (a === 'save') saveItem(it)
     else if (a === 'undo') undoItem(it)
+    else if (a === 'close-old') closeOld(it)
+    else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }
+    else if (a === 'new-cust') addCustomer(it)
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
-    else if (a === 'retry') { Object.assign(it, { status: 'wait', res: null, err: '', saved: null }); renderItem(it); pump() }
+    else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
     else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
+  }
+
+  // เอกสารของคนที่ยังไม่มีในระบบ → แบบฟอร์มเพิ่มลูกค้าเร็ว (กรอกชื่อ/เบอร์/อาชีพจากเอกสารให้) → ผูกกับไฟล์นี้ทันที
+  function addCustomer(it) {
+    const d = newCustomerFromDoc(it.res?.customer || {})
+    openQuickLead({ name: d.name, contact: d.contact, extra: Object.keys(d.extra).length ? d.extra : null, onSaved: c => {
+      if (customers) customers.unshift(c)
+      it.cust = { best: c, candidates: [c, ...(it.cust?.candidates || [])].slice(0, 6), sure: true }
+      it.custId = c.id; it.plan.customer = true
+      if (alive()) renderItem(it)
+    } })
   }
 
   // ── ประวัติ ──
@@ -400,5 +480,16 @@ export default async function DocReaderPage(container) {
     box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
   }
 
+  if (forcedId) {
+    loadCustomers().then(list => {
+      forcedCust = list.find(c => c.id === forcedId) || null
+      const box = $('#dr-forced')
+      if (!forcedCust || !box || !alive()) return
+      box.hidden = false
+      box.innerHTML = `<span>🪪 เอกสารของ <b>${esc(customerFullName(forcedCust))}</b> — ไฟล์ที่โยนตอนนี้จะบันทึกในแฟ้มคนนี้</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" data-go="/crm/customers?id=${esc(forcedCust.id)}">เปิดแฟ้ม</button><button class="btn btn-ghost btn-sm" id="dr-unforce">✕ ไม่ผูก</button></span>`
+      box.querySelector('[data-go]').addEventListener('click', e => navigate(e.currentTarget.dataset.go))
+      box.querySelector('#dr-unforce').addEventListener('click', () => { forcedCust = null; box.hidden = true; try { window.history.replaceState(window.history.state, '', '/ai/doc-reader') } catch {} })
+    })
+  }
   loadHistory()
 }

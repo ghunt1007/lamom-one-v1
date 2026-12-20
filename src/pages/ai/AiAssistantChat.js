@@ -361,6 +361,7 @@ export default async function AiAssistantChatPage(container) {
         <!-- Input bar -->
         <div style="padding:10px 0;border-top:1px solid var(--border);display:flex;gap:8px">
           <input class="input" id="chat-input" placeholder="ถาม หรือสั่ง เช่น นัดสมชายพรุ่งนี้ 10 โมง · จด สมชาย ชอบสีขาว" title="ถาม: ยอดขายวันนี้ / Hot Lead · สั่ง: นัดสมชายพรุ่งนี้ 10 โมง / มานี hot / นัดลองขับปิติเสาร์บ่าย 2" style="flex:1" ${waiting?'disabled':''}>
+          <button class="btn btn-secondary" id="doc-btn" title="โยนรูป/ไฟล์เอกสารให้ AI อ่าน สรุป และจำไว้" aria-label="โยนเอกสารให้ AI" style="flex-shrink:0">📎</button>
           ${hasMic ? `<button class="btn btn-secondary" id="mic-btn" ${waiting?'disabled':''} title="พูดคำถาม (ภาษาไทย)" style="flex-shrink:0">🎤</button>` : ''}
           <button class="btn btn-primary" id="send-btn" ${waiting?'disabled':''} style="white-space:nowrap">📤 ส่ง</button>
         </div>
@@ -567,6 +568,7 @@ export default async function AiAssistantChatPage(container) {
       await copyText(m.copy || m.text, m.copy ? '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย' : '📋 คัดลอกแล้ว', 'คัดลอกไม่สำเร็จ') // (v1.0.1057) คำตอบค่างวดคัดลอกเป็นข้อความสำหรับลูกค้า
     }))
     document.getElementById('send-btn')?.addEventListener('click', () => send(document.getElementById('chat-input')?.value || ''))
+    document.getElementById('doc-btn')?.addEventListener('click', () => navigate('/ai/doc-reader'))
     document.getElementById('chat-input')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value) } })
     container.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => send(b.dataset.q)))
     // เปิดหน้าที่เกี่ยวกับคำถาม (เช่น ถามเรื่องลองขับ → ไปหน้านัดทดลองขับ)

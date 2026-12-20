@@ -3,6 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
+  docHash, previousRead, programsToClose, newCustomerFromDoc,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -202,5 +203,34 @@ describe('prompt', () => {
     expect(p).toContain('ดอกเบี้ย.xlsx')
     expect(p).toContain('ตารางดอกเบี้ยไฟแนนซ์')
     expect(p).toMatch(/ห้ามใส่เลขบัตรประชาชน/)
+  })
+})
+
+describe('v1.0.2506 ไฟล์ซ้ำ / แทนที่รอบเดิม / ลูกค้าใหม่', () => {
+  it('docHash: ไฟล์เดียวกันได้ค่าเดียวกัน · ข้อความที่วางไม่สนช่องว่าง', async () => {
+    const a = await docHash(new TextEncoder().encode('abc').buffer)
+    expect(a).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    expect(await docHash('ลด  50,000\n บาท')).toBe(await docHash('ลด 50,000 บาท'))
+  })
+  it('previousRead: ล่าสุดก่อน ไม่นับที่ลบ', () => {
+    const h = [{ hash: 'x', title: 'เก่า', createdAt: '2026-12-01T00:00:00Z' }, { hash: 'x', title: 'ใหม่', createdAt: '2026-12-10T00:00:00Z' }, { hash: 'x', title: 'ลบ', createdAt: '2026-12-15T00:00:00Z', deleted: true }, { hash: 'y', title: 'อื่น' }]
+    expect(previousRead(h, 'x').title).toBe('ใหม่')
+    expect(previousRead(h, 'z')).toBeNull()
+    expect(previousRead(h, '')).toBeNull()
+  })
+  it('programsToClose: เรทเดือนใหม่ของไฟแนนซ์เดิม → ปิดของเดิมวันก่อนเริ่ม · คนละไฟแนนซ์ไม่แตะ', () => {
+    const existing = [
+      { id: 'old', type: 'finance', brand: 'DEEPAL', models: [], financeCo: 'SCB', dateFrom: '2026-11-01', dateTo: '2026-12-31', status: 'active', title: 'SCB พ.ย.' },
+      { id: 'kk', type: 'finance', brand: 'DEEPAL', models: [], financeCo: 'KK', dateFrom: '2026-11-01', dateTo: '2026-12-31', status: 'active', title: 'KK' },
+      { id: 'new', type: 'finance', brand: 'DEEPAL', models: [], financeCo: 'SCB', dateFrom: '2026-12-16', dateTo: '2027-01-15', status: 'active', title: 'SCB ใหม่' },
+    ]
+    const out = programsToClose([existing[2]], existing)
+    expect(out.map(x => [x.p.id, x.end])).toEqual([['old', '2026-12-15']])
+    expect(programsToClose([{ ...existing[2], status: 'draft' }], existing)).toEqual([])
+  })
+  it('newCustomerFromDoc: อาชีพเป็นหมวดของระบบ รายได้ปัดเป็นจำนวนเต็ม', () => {
+    expect(newCustomerFromDoc({ name: 'สมชาย ใจดี', phone: '0812345678', occupation: 'พนักงานบริษัท', income: 35000.4, province: 'นนทบุรี' }))
+      .toEqual({ name: 'สมชาย ใจดี', contact: '0812345678', extra: { occupation: 'พนักงานบริษัทเอกชน', monthlyIncome: 35000, province: 'นนทบุรี' } })
+    expect(newCustomerFromDoc({})).toEqual({ name: '', contact: '', extra: {} })
   })
 })
