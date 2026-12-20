@@ -79,7 +79,7 @@ export function stockAnswer({ vehicles = [], spec, today }) {
     const rows = [...by.entries()].sort((a, b) => b[1].length - a[1].length)
     return {
       text: [`📅 รถพร้อมขายปีรถเก่ากว่าปี ${y + 543} — ${old.length} คัน`, ...rows.slice(0, 10).map(([k, l]) => `• ${k} ${l.length} คัน (${colorLine(l)})`), rows.length > 10 ? `…และอีก ${rows.length - 10} รายการ` : '', '💡 ขึ้นปีใหม่แล้วลูกค้ามักต่อราคา — จัดโปรหรือเสนอคันเหล่านี้ก่อน'].filter(Boolean).join('\n'),
-      next: ['รถค้างสต็อกนานมีคันไหน', 'มีรถอะไรพร้อมขาย'], query: '',
+      next: ['รถค้างสต็อกนานมีคันไหน', 'มีรถอะไรพร้อมขาย'], query: '', filter: 'oldyear',
     }
   }
 
@@ -87,8 +87,8 @@ export function stockAnswer({ vehicles = [], spec, today }) {
     const minD = spec.agedDays || 60
     const aged = ready.map(v => ({ v, d: age(v) })).filter(x => x.d >= minD).sort((a, b) => b.d - a.d)
     const head = `⏳ รถพร้อมขายที่ค้างสต็อก ${minD} วันขึ้นไป${title(spec) ? ` (${title(spec)})` : ''} — ${aged.length} คัน`
-    if (!aged.length) return { text: `✅ ไม่มีรถพร้อมขายที่ค้างสต็อกเกิน ${minD} วัน${title(spec) ? ` (${title(spec)})` : ''}`, next: ['มีรถอะไรพร้อมขาย'], query }
-    return { text: [head, ...aged.slice(0, 8).map(({ v, d }) => `• ${carOf(v, true)} ${v.color || ''} — ${d} วัน`.replace(/\s+/g, ' ')), aged.length > 8 ? `…และอีก ${aged.length - 8} คัน` : '', '💡 เสนอคันที่ค้างนานก่อน หรือจัดโปรเร่งขาย'].filter(Boolean).join('\n'), next: ['มีรถอะไรพร้อมขาย'], query }
+    if (!aged.length) return { filter: 'aged', text: `✅ ไม่มีรถพร้อมขายที่ค้างสต็อกเกิน ${minD} วัน${title(spec) ? ` (${title(spec)})` : ''}`, next: ['มีรถอะไรพร้อมขาย'], query }
+    return { filter: 'aged', text: [head, ...aged.slice(0, 8).map(({ v, d }) => `• ${carOf(v, true)} ${v.color || ''} — ${d} วัน`.replace(/\s+/g, ' ')), aged.length > 8 ? `…และอีก ${aged.length - 8} คัน` : '', '💡 เสนอคันที่ค้างนานก่อน หรือจัดโปรเร่งขาย'].filter(Boolean).join('\n'), next: ['มีรถอะไรพร้อมขาย'], query }
   }
 
   const transit = inColor.filter(v => v.status === 'transit').length
