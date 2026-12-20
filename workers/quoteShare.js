@@ -101,6 +101,8 @@ export async function handleTrackView(url, deps = {}, ip = '') {
   const body = { ok: true, b: publicBooking(b, { shop: { name: shop?.name, tel: shop?.phone }, bookings: rows, docs }), ...(b.trackCallAt && nowMs - Date.parse(b.trackCallAt) < 864e5 ? { asked: true } : {}) }
   if (url.searchParams.get('p') !== '1') { try { await deps.patchBooking(b.id, { shareViews: (Number(b.shareViews) || 0) + 1, shareLastViewAt: new Date(nowMs).toISOString() }) } catch { /* ignore */ } }
   if (url.searchParams.get('p') !== '1' && deps.lineInvite) { try { const line = await deps.lineInvite('bookings', b); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
+  // (v1.0.2563) รับรถแล้ว → ลิงก์แนะนำเพื่อนของลูกค้าคนนี้ (ลีดที่เข้ามาติดรหัสผู้แนะนำ ร้านจ่ายค่าแนะนำตามหน้า QR แนะนำเพื่อน)
+  if (url.searchParams.get('p') !== '1' && b.status === 'ส่งมอบแล้ว' && deps.referInvite) { try { const refer = await deps.referInvite(b); if (refer) body.refer = refer } catch { /* ไม่มีปุ่มก็ได้ */ } }
   return { status: 200, body }
 }
 export async function handleTrackReply(request, deps = {}, ip = '') {

@@ -48,6 +48,10 @@
   .err .big { font-size:2.6rem; line-height:1; }
   a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
   a.line[hidden] { display:none; }
+  .refer { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft, #eef3ff); }
+  .refer[hidden] { display:none; }
+  .refer p { margin:4px 0 10px; font-size:0.9rem; }
+  .refer button { display:block; width:100%; min-height:48px; font:inherit; font-weight:700; border-radius:12px; padding:12px; cursor:pointer; color:var(--pri); background:var(--card); border:2px solid var(--pri); }
   .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
 </style>
 </head>
@@ -62,6 +66,7 @@
     <div id="docs" class="docs" hidden></div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
     <div id="msg" class="msg" role="status"></div>
+    <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
     <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
     <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
     <p class="fine">ข้อมูลอัปเดตตามที่โชว์รูมบันทึก · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
@@ -124,6 +129,18 @@
           .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
           .then(function () { bt.disabled = false })
       })
+      // (v1.0.2563) รับรถแล้ว → ปุ่มส่งลิงก์แนะนำเพื่อน (แชร์ของเครื่อง ไม่งั้นคัดลอก)
+      if (/^https:\/\/[a-z0-9.-]+\/lead\.html\?ref=R[A-Z0-9]{5}$/.test(r.refer || '')) {
+        $('refer').hidden = false
+        $('rShare').addEventListener('click', function () {
+          var txt = 'ลองดูรถที่ ' + (b.shop || 'โชว์รูมนี้') + ' ได้นะ ฝากชื่อเบอร์ไว้ เดี๋ยวพนักงานขายติดต่อกลับ'
+          if (navigator.share) { navigator.share({ title: 'แนะนำโชว์รูมรถ', text: txt, url: r.refer }).catch(function () {}); return }
+          var full = txt + '\n' + r.refer
+          var done = function () { say('📋 คัดลอกลิงก์แล้ว — วางในแชทส่งเพื่อนได้เลย', true) }
+          if (navigator.clipboard) navigator.clipboard.writeText(full).then(done, function () { say(full, true) })
+          else say(full, true)
+        })
+      }
       if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
       tel($('call'), b.tel)
     })

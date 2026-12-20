@@ -113,3 +113,16 @@ describe('LINE invite on public pages (v1.0.2559)', () => {
     expect(r.status).toBe(200); expect(r.body.line).toBeUndefined()
   })
 })
+
+describe('refer-a-friend after delivery (v1.0.2563)', () => {
+  it('only delivered bookings get a referral link, not on preview', async () => {
+    const referInvite = vi.fn(async () => 'https://lamom-one.pages.dev/lead.html?ref=RABCDE')
+    const d = { ...mk({ ...B, status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-12-15' }), referInvite }
+    const r = await handleTrackView(new URL('https://w/track/view?t=' + T), d, '7.7.9.1')
+    expect(r.body.refer).toContain('ref=RABCDE')
+    expect((await handleTrackView(new URL('https://w/track/view?p=1&t=' + T), d, '7.7.9.2')).body.refer).toBeUndefined()
+    const notYet = { ...mk(), referInvite }
+    expect((await handleTrackView(new URL('https://w/track/view?t=' + T), notYet, '7.7.9.3')).body.refer).toBeUndefined()
+    expect(referInvite).toHaveBeenCalledTimes(1)
+  })
+})

@@ -39,7 +39,7 @@ import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineT
 import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
-import { referralOwed } from '../src/utils/publicLinks.js'
+import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
@@ -363,6 +363,22 @@ function quoteShareDeps(env) {
       if (!res?.ok) return null
       const d = await res.json().catch(() => null)
       return d?.fields ? { id, ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, decodeFsValue(v)])) } : null
+    },
+    // (v1.0.2563) ลิงก์แนะนำเพื่อนของลูกค้าที่รับรถแล้ว: ใช้รหัสเดิม (ใบจอง/ผู้แนะนำเบอร์เดียวกัน) ไม่งั้นสร้างผู้แนะนำใหม่
+    referInvite: async b => {
+      if (!b?.id || b.deleted) return ''
+      if (/^R[A-Z0-9]{5}$/.test(String(b.referCode || ''))) return referralUrl(b.referCode)
+      const token = await tok()
+      let code = ''
+      if (b.phone) { const ex = await runQuery(env, token, 'referrers', null, null, 1, ['code'], ['phone', String(b.phone)]).catch(() => []); code = String(ex?.[0]?.code || '') }
+      if (!/^R[A-Z0-9]{5}$/.test(code)) {
+        code = newReferralCode()
+        const f = { name: String(b.custName || '').trim().slice(0, 80) || 'ลูกค้า', phone: String(b.phone || ''), code, qrUrl: referralUrl(code), clicks: 0, leads: 0, sales: 0, commission: 0, paid: 0, createdAt: todayBangkok(), companyId: String(b.companyId || ''), source: 'track', bookingId: b.id }
+        const res = await fetch(`${base}/referrers`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+        if (!res?.ok) return ''
+      }
+      await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=referCode&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { referCode: toFsValue(code) } }) }).catch(() => null)
+      return referralUrl(code)
     },
     lineInvite: async (col, doc) => {
       if (!doc?.id || doc.deleted || doc.lineUserId || doc.lineOptOut === true || !['customers', 'bookings'].includes(col)) return ''
