@@ -12,6 +12,7 @@ import { callLink } from '../../utils/callLink.js'
 import { calButton } from '../../utils/calLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { findDuplicate } from '../../utils/quickLead.js'
+import { navigate } from '../../core/router.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
 import { scheduleNoShowFollowup } from '../../utils/showroomFollowup.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
@@ -168,6 +169,12 @@ export default async function ShowroomAppointmentPage(container) {
     document.getElementById('status-sel')?.addEventListener('change', e => { statusFilter = e.target.value; renderPage() })
     document.getElementById('new-sa-btn')?.addEventListener('click', () => openForm())
     document.getElementById('sa-export')?.addEventListener('click', () => exportToExcel(filtered.map(a => ({ วันที่:a.date, เวลา:a.time, ลูกค้า:a.custName, วัตถุประสงค์:a.purpose, รุ่นที่สนใจ:a.interestedIn, เซลส์:a.salesperson, สถานะ:(APPT_STATUS[a.status] || APPT_STATUS.scheduled).label })), 'ShowroomAppts'))
+    // (v1.0.2492) ลูกค้ามาถึงแล้ว → ออกใบเสนอราคาต่อได้เลย (กรอกชื่อ/เบอร์/รุ่น/เซลส์ให้)
+    document.querySelectorAll('.sa-quote').forEach(btn => btn.addEventListener('click', () => {
+      const a = appts.find(x => x.id === btn.dataset.id); if (!a) return
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: a.customerId || '', customerName: a.custName || '', phone: a.phone || '', interestedModel: a.interestedIn || '', salesperson: a.salesperson || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      navigate('/crm/quotation')
+    }))
     document.querySelectorAll('.status-quick-btn').forEach(btn => {
       btn.addEventListener('click', async e => {
         e.stopPropagation()
@@ -227,7 +234,7 @@ export default async function ShowroomAppointmentPage(container) {
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
           ${a.status === 'scheduled' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="confirmed">ยืนยัน</button>` : ''}
           ${a.status === 'confirmed' || (a.status === 'scheduled' && a.date === todayBangkok()) ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
-          ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button>` : ''}
+          ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button><button class="btn btn-xs btn-secondary sa-quote" data-id="${a.id}" title="ออกใบเสนอราคาให้ลูกค้าที่มาถึงแล้ว (กรอกชื่อ/เบอร์/รุ่นให้)">📄 ใบเสนอ</button>` : ''}
           ${['scheduled','confirmed'].includes(a.status) ? `<button class="btn btn-xs btn-danger status-quick-btn" data-id="${a.id}" data-s="noshow">ไม่มา</button>` : ''}
         </div>
       </div>
@@ -252,7 +259,7 @@ export default async function ShowroomAppointmentPage(container) {
                 <div style="display:flex;gap:4px">
                   ${a.status === 'scheduled' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="confirmed">ยืนยัน</button>` : ''}
                   ${a.status === 'confirmed' || (a.status === 'scheduled' && a.date === todayBangkok()) ? `<button class="btn btn-xs btn-warning status-quick-btn" data-id="${a.id}" data-s="arrived">มาถึง</button>` : ''}
-                  ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button>` : ''}
+                  ${a.status === 'arrived' ? `<button class="btn btn-xs btn-success status-quick-btn" data-id="${a.id}" data-s="done">เสร็จ</button><button class="btn btn-xs btn-secondary sa-quote" data-id="${a.id}" title="ออกใบเสนอราคาให้ลูกค้าที่มาถึงแล้ว (กรอกชื่อ/เบอร์/รุ่นให้)">📄 ใบเสนอ</button>` : ''}
                 </div>
               </td>
             </tr>`
