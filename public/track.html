@@ -48,6 +48,10 @@
   .err .big { font-size:2.6rem; line-height:1; }
   a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
   a.line[hidden] { display:none; }
+  .plate { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); overflow-wrap:anywhere; }
+  .plate[hidden] { display:none; }
+  .plate.ready { border:2px solid var(--ok); }
+  .plate small { display:block; margin-top:4px; color:var(--muted); font-size:0.85rem; }
   .refer { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft, #eef3ff); }
   .refer[hidden] { display:none; }
   .refer p { margin:4px 0 10px; font-size:0.9rem; }
@@ -64,6 +68,7 @@
     <div id="now" class="now"></div>
     <ol id="steps"></ol>
     <div id="docs" class="docs" hidden></div>
+    <div id="plate" class="plate" hidden></div>
     <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
     <div id="msg" class="msg" role="status"></div>
     <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
@@ -129,6 +134,12 @@
           .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
           .then(function () { bt.disabled = false })
       })
+      // (v1.0.2564) หลังรับรถ: ป้ายทะเบียนถึงไหนแล้ว
+      if (b.plate && b.plate.text) {
+        var pl = $('plate'); pl.hidden = false; pl.className = 'plate' + (b.plate.ready ? ' ready' : '')
+        var pb = document.createElement('b'); pb.textContent = (b.plate.done ? '✅ ' : '🪪 ') + b.plate.text; pl.appendChild(pb)
+        if (b.plate.by && !b.plate.ready && !b.plate.done) { var ps = document.createElement('small'); ps.textContent = 'โดยปกติได้ป้ายภายใน ' + d(b.plate.by) + ' — ได้แล้วพนักงานขายจะแจ้งค่ะ/ครับ'; pl.appendChild(ps) }
+      }
       // (v1.0.2563) รับรถแล้ว → ปุ่มส่งลิงก์แนะนำเพื่อน (แชร์ของเครื่อง ไม่งั้นคัดลอก)
       if (/^https:\/\/[a-z0-9.-]+\/lead\.html\?ref=R[A-Z0-9]{5}$/.test(r.refer || '')) {
         $('refer').hidden = false

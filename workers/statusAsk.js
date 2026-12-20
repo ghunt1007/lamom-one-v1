@@ -8,7 +8,7 @@ import { isCancelled } from '../src/utils/bookingStatus.js'
 // ยังไม่ได้รับรถ = ไม่ถอน และยังไม่ "ส่งมอบแล้ว" (ตัดตัวเลขรอส่งมอบ นับเป็นยอดขายแต่ลูกค้ายังรอรับรถ — ต้องตอบได้)
 const isOpenBooking = b => !isCancelled(b) && b?.status !== 'ส่งมอบแล้ว'
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
-import { bookingTrackUrl } from '../src/utils/bookingShare.js'
+import { bookingTrackUrl, plateStatus } from '../src/utils/bookingShare.js'
 import { greetFirst } from './greetName.js'
 
 export const STATUS_ASK_RE = /(?:รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:มา|ถึง|เข้า)(?:ถึง)?(?:โชว์รูม)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|ได้รถ(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|สถานะ(?:รถ|การจอง|ใบจอง)|เช็ค?สถานะ|รับรถ(?:ได้)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:มา|ถึง|เข้า)(?:โชว์รูม)?(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี)|ได้รถ(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี))/
@@ -69,6 +69,21 @@ export function apptAskReply({ items = [], name = '', today = '' } = {}) {
   return [`${n ? `สวัสดีครับคุณ${n}` : 'สวัสดีครับ'} นัดหมายของคุณที่มีในระบบครับ`, ...lines, 'ถ้าต้องการเลื่อนนัด พิมพ์บอกวันเวลาที่สะดวกมาได้เลย ทีมงานจะยืนยันกลับครับ 🙏'].join('\n')
 }
 
+// (v1.0.2564) "ป้ายทะเบียนได้ยัง" / "ป้ายขาวมาหรือยัง" / "ได้ป้ายเมื่อไหร่" → ตอบจากใบจองที่ส่งมอบแล้วของลูกค้าคนนี้
+export const PLATE_ASK_RE = /(?:ป้าย(?:ทะเบียน|ขาว)?(?:รถ)?(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:ได้|มา|ออก|เสร็จ|ถึง)(?:แล้ว)?(?:หรือ)?(?:ยัง|เมื่อ(?:ไหร่|ไร)|วันไหน)|ได้ป้าย(?:ทะเบียน|ขาว)?(?:แล้ว)?(?:หรือ)?(?:ยัง|เมื่อ(?:ไหร่|ไร)|วันไหน)|(?:รับ|ทำ)ป้าย(?:ทะเบียน|ขาว)?(?:ได้)?(?:เมื่อ(?:ไหร่|ไร)|วันไหน|หรือยัง|ยัง))/
+export const isPlateAsk = text => { const t = String(text || '').replace(/\s+/g, ''); return t.length > 0 && t.length <= 80 && PLATE_ASK_RE.test(t) && !/ป้ายแดง|ราคา|กี่บาท|ค่า/.test(t) }
+export function plateAskReply({ mine = [] } = {}) {
+  const done = mine.filter(b => b && !b.deleted && b.status === 'ส่งมอบแล้ว').sort((a, b) => String(b.actualDeliveryDate || b.deliveryDate || '').localeCompare(String(a.actualDeliveryDate || a.deliveryDate || '')))
+  if (!done.length) return null
+  const b = done[0], p = plateStatus(b)
+  if (!p) return null
+  const hi = greetFirst(b.custName) ? `สวัสดีครับคุณ${greetFirst(b.custName)}` : 'สวัสดีครับ'
+  const car = [b.brand, b.model].filter(Boolean).join(' ') || 'รถ'
+  const by = p.by && !p.ready && !p.done ? `\nโดยปกติได้ป้ายภายใน ${dmy(p.by)} — ได้แล้วเซลส์จะแจ้งทันทีครับ` : ''
+  const track = b.shareToken ? `\n📦 ดูความคืบหน้าได้ตลอด: ${bookingTrackUrl(b.shareToken)}` : ''
+  return `${hi} ป้ายทะเบียน${car}: ${p.text}${by}${track}\n\nสอบถามเพิ่มเติมพิมพ์มาได้เลย ทีมงานจะตอบกลับครับ 🙏`
+}
+
 export const isStatusAsk = text => { const t = String(text || '').replace(/\s+/g, ''); return t.length > 0 && t.length <= 80 && STATUS_ASK_RE.test(t) }
 
 const dmy = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
@@ -106,6 +121,15 @@ export async function handleStatusAsk(deps) {
   }
   if (isDueAsk(deps.text) && !isStatusAsk(deps.text)) return handleDueAsk(deps, q)
   if (isJobAsk(deps.text) && !isStatusAsk(deps.text)) return handleJobAsk(deps, q)
+  if (isPlateAsk(deps.text)) {
+    const PF = ['status', 'custName', 'brand', 'model', 'actualDeliveryDate', 'deliveryDate', 'registration', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'customerId', 'lineUserId', 'deleted', 'shareToken']
+    const [byLine, custs] = await Promise.all([q('bookings', PF, ['lineUserId', deps.userId]), q('customers', ['lineUserId', 'deleted'], ['lineUserId', deps.userId])])
+    const viaCust = (await Promise.all(custs.filter(c => !c.deleted).slice(0, 3).map(c => q('bookings', PF, ['customerId', c.id])))).flat()
+    const seen = new Set(); const mine = [...byLine, ...viaCust].filter(b => b && b.id && !seen.has(b.id) && seen.add(b.id))
+    const text = plateAskReply({ mine })
+    if (text) { if (!(await deps.send(text))) return false; await deps.record?.(text); return true }
+    if (!isStatusAsk(deps.text)) return false
+  }
   if (!isStatusAsk(deps.text)) return false
   const BK = ['status', 'custName', 'salesName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'customerId', 'lineUserId', 'deleted', 'shareToken']
   const [byLine, custs] = await Promise.all([

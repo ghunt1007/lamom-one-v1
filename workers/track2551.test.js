@@ -126,3 +126,18 @@ describe('refer-a-friend after delivery (v1.0.2563)', () => {
     expect(referInvite).toHaveBeenCalledTimes(1)
   })
 })
+
+import { plateStatus } from '../src/utils/bookingShare.js'
+describe('plate status after delivery (v1.0.2564)', () => {
+  const D = { ...B, status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-12-01' }
+  it('steps through registration → ready → received, no plate number out', () => {
+    expect(plateStatus(B)).toBeNull()
+    expect(plateStatus(D)).toEqual({ text: 'กำลังดำเนินการจดทะเบียน', by: '2027-01-15' })
+    expect(plateStatus({ ...D, registration: '2026-12-10' }).text).toContain('จดทะเบียนแล้ว')
+    expect(plateStatus({ ...D, whitePlate: '1กข 1234' })).toMatchObject({ ready: true })
+    expect(JSON.stringify(publicBooking({ ...D, whitePlate: '1กข 1234' }))).not.toContain('1234')
+    expect(plateStatus({ ...D, whitePlate: 'x', whitePlateReceived: 'Y' })).toMatchObject({ done: true })
+    expect(publicBooking(D).plate.text).toBe('กำลังดำเนินการจดทะเบียน')
+    expect(publicBooking(B).plate).toBeUndefined()
+  })
+})

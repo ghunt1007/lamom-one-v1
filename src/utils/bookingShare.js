@@ -29,6 +29,19 @@ const ymd = v => { const s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-
 
 export const bookingShareClosed = b => !b || !!b.deleted || isCancelled(b)
 
+// (v1.0.2564) หลังรับรถ: ป้ายทะเบียนถึงไหนแล้ว (คำถามอันดับ 1 หลังส่งมอบ) — จากคอลัมน์งานหลังส่งมอบ (deliveryPrep AFTER_STEPS)
+// ไม่ส่งเลขทะเบียนออกไป · ยังไม่ส่งมอบ = null
+const yesV = v => { const t = String(v ?? '').trim().toUpperCase(); return t === 'Y' || t === 'YES' || t === '✓' || t === 'TRUE' }
+const filledV = v => { const t = String(v ?? '').trim(); return !!t && t !== '-' && t !== '—' && t.toUpperCase() !== 'N' }
+export function plateStatus(b = {}) {
+  if (!b || b.status !== 'ส่งมอบแล้ว') return null
+  const on = ymd(b.actualDeliveryDate) || ymd(b.deliveryDate)
+  if (yesV(b.whitePlateReceived)) return { text: 'รับป้ายทะเบียนแล้ว', done: true }
+  if (yesV(b.customerNotified) || filledV(b.whitePlate)) return { text: 'ป้ายทะเบียนพร้อมให้รับแล้ว — โทรนัดรับที่โชว์รูมได้เลย', ready: true }
+  const by = on ? new Date(Date.parse(on + 'T00:00:00Z') + 45 * 864e5).toISOString().slice(0, 10) : ''
+  return { text: filledV(b.registration) ? 'จดทะเบียนแล้ว รอป้ายทะเบียนจากขนส่ง' : 'กำลังดำเนินการจดทะเบียน', ...(by ? { by } : {}) }
+}
+
 /** ข้อมูลหน้า track.html — b = เอกสาร bookings · bookings = ใบจองทั้งร้าน (ใช้ตัดขั้นที่ร้านไม่เคยกรอก) */
 export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = {}) {
   const j = bookingJourney(b, bookings.length ? bookings : [b]) || { steps: [], next: '' }
@@ -46,6 +59,7 @@ export function publicBooking(b = {}, { shop = {}, bookings = [], docs = [] } = 
     sales: clean(String(b.salesName || '').replace(/^คุณ\s*/, '').split(/\s+/)[0], 30),
     shop: clean(shop.name, 80), tel: /^0\d{8,9}$/.test(String(shop.tel || shop.phone || '')) ? String(shop.tel || shop.phone) : '',
     ...(docs.length ? { docs: docs.map(x => clean(x, 60)).slice(0, 12) } : {}),
+    ...(delivered && plateStatus(b) ? { plate: plateStatus(b) } : {}),
   }
 }
 
