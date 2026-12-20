@@ -1,6 +1,6 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { opexEntries } from '../../utils/opex.js'
@@ -18,7 +18,9 @@ export default async function PLPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let selectedYear = String(new Date().getFullYear())
+  // (v1.0.2462) เลือกปีได้ (ปีนี้/ปีที่แล้ว) — ต้นปียังไม่มียอดเปิดปีที่แล้วให้เอง · เดิมดูงบปีก่อนไม่ได้เลยหลังขึ้นปีใหม่
+  const thisYear = String(Number(todayBangkok().slice(0, 4)) || new Date().getFullYear())
+  let selectedYear = thisYear
   let plData = emptyYear(selectedYear)
   let opexCats = []
   let costNote = ''
@@ -77,6 +79,7 @@ export default async function PLPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📉 กำไร-ขาดทุน (P&L)</div>
+            <div class="pl-years" role="group" aria-label="เลือกปี" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">${[String(+thisYear - 1), thisYear].map(y => `<button class="btn btn-sm ${y === selectedYear ? 'btn-primary' : 'btn-secondary'}" data-ply="${y}">ปี ${+y + 543}</button>`).join('')}</div>
             <div class="page-subtitle">ปี ${Number(selectedYear) + 543}
               <span style="font-size:0.72rem;color:var(--text-muted);margin-left:6px">· รายได้/ต้นทุนจากใบจองจริง · ค่าใช้จ่ายจากใบเบิก+เงินสดย่อย (ยังไม่รวมเงินเดือน)</span>
               ${costNote}
@@ -192,6 +195,7 @@ export default async function PLPage(container) {
       </div>
     `
 
+    document.querySelectorAll('[data-ply]').forEach(btn => btn.addEventListener('click', () => { if (btn.dataset.ply !== selectedYear) { selectedYear = btn.dataset.ply; loadYear() } }))
     document.querySelectorAll('[data-vm]').forEach(btn => {
       btn.addEventListener('click', () => { viewMode = btn.dataset.vm; renderPage() })
     })
@@ -207,9 +211,13 @@ export default async function PLPage(container) {
   if (container.__routerGen !== myGen) return
   renderPage()
 
+  let salesP = null, opexP = null
+  async function loadYear() {
+  plData = emptyYear(selectedYear); opexCats = []; costNote = ''
+  renderPage()
   // overlay ยอดขายจริงจากใบจอง (แหล่งกลาง) ทับเดือนที่มีข้อมูลจริง
   try {
-    const sales = await getSalesData()
+    const sales = await (salesP ||= getSalesData())
     if (container.__routerGen !== myGen) return
     const byMonth = {}
     const yearSales = sales.filter(s => String(s.date || '').startsWith(selectedYear + '-'))
@@ -232,10 +240,10 @@ export default async function PLPage(container) {
   // เงินเดือนต่อเดือนที่ดึงมารวมได้ตรงๆ) จึงติดป้าย "✓ บางส่วน" ไม่ใช่ "✓ จริง" เหมือน revenue/cogs — กัน
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
-    const [claims, petty] = await Promise.all([
+    const [claims, petty] = await (opexP ||= Promise.all([
       listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
-    ])
+    ]))
     if (container.__routerGen !== myGen) return
     const opexByMonth = {}
     const byCat = {}
@@ -252,6 +260,14 @@ export default async function PLPage(container) {
     })
     if (opexChanged || opexCats.length) renderPage()
   } catch (e) {}
+  }
+  // ต้นปียังไม่มียอดปีนี้ แต่มีปีที่แล้ว → เปิดปีที่แล้ว
+  try {
+    const sales = await (salesP ||= getSalesData())
+    if (!sales.some(x => String(x.date || '').startsWith(thisYear + '-')) && sales.some(x => String(x.date || '').startsWith((+thisYear - 1) + '-'))) selectedYear = String(+thisYear - 1)
+  } catch {}
+  if (container.__routerGen !== myGen) return
+  await loadYear()
 }
 
 function kpiCard(title, value, color, sub = '') {
