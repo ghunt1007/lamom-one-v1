@@ -667,6 +667,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/quality/satisfaction": [
+  "company_profile",
   "customer_reviews",
   "customers"
  ],
