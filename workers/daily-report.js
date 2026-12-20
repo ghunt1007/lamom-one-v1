@@ -2747,7 +2747,7 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS, 'rated']),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
@@ -3250,6 +3250,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     `  • ส่งมอบวันนี้: ${dlvToday.length} คัน${dlvToday.length ? ' 🎉' : ''}`,
     `  • ส่งมอบเดือนนี้: ${dlvMonth.length} คัน${vsLast(dlvMonth.length, dlvLm, lm)}`,
     `  • ส่งมอบปีนี้: ${dlvYear.length} คัน`,
+    ratingDayLine(bookings, today),
     ...forecastReportLines(bookings, today, target),
     ...(r => r.length ? ['', ...r] : [])(monthRecapLines(monthRecap({ bookings, logs: data.forecastLogs || [], today }))),
   ]
@@ -3919,6 +3920,14 @@ export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers
   return `  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`
 }
 // (v1.0.2583) 18:00: วันนี้ลูกค้าเปิดลิงก์ใบเสนอกี่ราย กดอะไรบ้าง (ยังไม่จอง) — ให้เจ้าของเห็นว่าลูกค้าสนใจแค่ไหน
+// (v1.0.2589) ลูกค้าให้คะแนนหลังรับรถวันนี้ (หน้าติดตามรถ) — ≤3 ดาวบอกชื่อ ให้โทรตาม
+export function ratingDayLine(rows = [], today = '') {
+  const got = (rows || []).filter(b => b && !b.deleted && Number(b.rated?.score) >= 1 && toBangkokDate(b.rated.at) === today)
+  if (!got.length) return null
+  const avg = got.reduce((a, b) => a + Number(b.rated.score), 0) / got.length
+  const low = got.filter(b => Number(b.rated.score) <= 3)
+  return `  • ⭐ ลูกค้าให้คะแนนหลังรับรถวันนี้: ${got.length} ราย เฉลี่ย ${avg.toFixed(1)}/5${low.length ? ` · ⚠️ ต่ำ: ${low.slice(0, 3).map(b => `${String(b.custName || 'ลูกค้า').slice(0, 30)} ${b.rated.score}/5${b.salesName ? ` (${String(b.salesName).split(/\s+/)[0]})` : ''}`).join(', ')}${low.length > 3 ? ` +${low.length - 3}` : ''} — โทรถามแก้ไขด่วน` : ''}`
+}
 export function quoteLinkDayLine(rows = [], today = '') {
   const live = (rows || []).filter(q => q && !q.deleted)
   const opened = live.filter(q => toBangkokDate(q.shareLastViewAt) === today).length
