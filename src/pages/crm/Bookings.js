@@ -1643,7 +1643,7 @@ export default async function BookingsPage(container) {
           )
         })() : '') +
         // (v1.0.2569) ลูกค้าเลือกวันรับรถจากลิงก์ติดตามรถ (ยังไม่ได้ใส่วันส่งมอบ)
-        (b.deliveryWish?.date && !b.deliveryDate ? '<div class="bk-wish" style="background:var(--primary-dim);padding:10px;border-radius:8px;font-size:0.82rem;margin-top:8px;overflow-wrap:anywhere">📅 ลูกค้าเลือกรับรถ <b>' + escHtml(formatDate(b.deliveryWish.date)) + (b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) + ' น.' : '') + '</b> (จากลิงก์ติดตามรถ) — โทรยืนยันแล้วใส่วันส่งมอบ</div>' : '') +
+        (b.deliveryWish?.date && !b.deliveryDate ? '<div class="bk-wish" style="background:var(--primary-dim);padding:10px;border-radius:8px;font-size:0.82rem;margin-top:8px;overflow-wrap:anywhere">📅 ลูกค้าเลือกรับรถ <b>' + escHtml(formatDate(b.deliveryWish.date)) + (b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) + ' น.' : '') + '</b> (จากลิงก์ติดตามรถ) — โทรยืนยันแล้วกด ✓<div style="margin-top:6px"><button class="btn btn-primary btn-sm" id="bk-wish-ok" type="button">✓ ตกลงวันนี้ ใส่เป็นวันส่งมอบ</button></div></div>' : '') +
         (b.notes ? '<div style="background:var(--surface-2);padding:10px;border-radius:8px;font-size:0.82rem;margin-top:8px">📝 ' + escHtml(b.notes) + '</div>' : '') +
       '</div>',
       footer: '<button class="btn btn-secondary" onclick="this.closest(\'.modal-overlay\').remove()">ปิด</button>' +
@@ -1666,6 +1666,18 @@ export default async function BookingsPage(container) {
     collapseEmptyRows([...document.querySelectorAll('.modal-overlay')].pop())
     document.getElementById('bk-replan')?.addEventListener('click', () => openReplan(b))
     document.getElementById('bk-tell')?.addEventListener('click', () => offerCustomerNotice(b, b.status))
+    // (v1.0.2571) วันที่ลูกค้าเลือกจากลิงก์ → แตะเดียวใส่เป็นวันส่งมอบ (หลังโทรยืนยันแล้ว)
+    document.getElementById('bk-wish-ok')?.addEventListener('click', async e => {
+      const w = b.deliveryWish || {}
+      if (!w.date) return
+      e.currentTarget.disabled = true
+      try {
+        await updateDocData('bookings', b.id, { deliveryDate: w.date, ...(w.time ? { deliveryTime: w.time } : {}), updatedAt: new Date().toISOString() })
+        showToast(`📅 ใส่วันส่งมอบ ${formatDate(w.date)}${w.time ? ' ' + w.time : ''} แล้ว`, 'success')
+        document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+        await loadData()
+      } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    })
     // (v1.0.2551) 🔗 ลิงก์ติดตามรถ — คัดลอกก่อน (มือถือยังนับเป็นการกด) แล้วค่อยบันทึกรหัสลงใบจอง
     document.getElementById('bk-track')?.addEventListener('click', async () => {
       const tok = b.shareToken || newShareToken()
