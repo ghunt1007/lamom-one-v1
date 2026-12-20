@@ -100,6 +100,7 @@ export default async function RefundPage(container) {
               <div style="flex:1">
                 <div style="font-weight:700;font-size:0.85rem">${escHtml(b.custName || '—')} <span style="font-size:0.7rem;color:var(--primary)">${escHtml(b.bookingNo || '')}</span></div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml((b.brand || '') + ' ' + (b.model || ''))} · เซลส์ ${escHtml(b.salesName || '—')} · แจ้งเมื่อ ${formatDate(b.paymentVerifyRequestedAt) || '—'}</div>
+                ${b.paymentSlip?.amount ? `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(b.paymentSlip.amount).toLocaleString('en-US')} บาท${b.paymentSlip.paidAt ? ' · ' + formatDate(b.paymentSlip.paidAt.slice(0, 10)) + (b.paymentSlip.paidAt.length > 10 ? ' ' + escHtml(b.paymentSlip.paidAt.slice(11, 16)) : '') : ''}${b.paymentSlip.bank ? ' · ' + escHtml(b.paymentSlip.bank) : ''}${b.paymentSlip.ref ? ' · อ้างอิง …' + escHtml(b.paymentSlip.ref) : ''}${[Number(b.bookingDeposit) || 0, Number(b.down) || 0].some(v => v > 0 && Math.abs(v - Number(b.paymentSlip.amount)) < 1) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}</div>` : ''}
               </div>
               <div style="text-align:right;flex-shrink:0">
                 <div style="font-size:0.95rem;font-weight:900;color:var(--success)">+${formatCurrency(depositAmt(b))}</div>

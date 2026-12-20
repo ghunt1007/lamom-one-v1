@@ -372,6 +372,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('ไม่ผ่าน')
   })
 
+  it('deposit slip → booking queued for finance check with slip details (v1.0.2533)', async () => {
+    const slip = { mapValue: { fields: { amount: { integerValue: '5000' }, paidAt: S('2026-12-20T14:05'), bank: S('กสิกร'), ref: S('ABCD') } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, slip, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D7', { code: S('slp77'), status: S('read'), category: S('payment_slip'), title: S('สลิปโอน'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      bookings: [['BK1', { custName: S('วิภา สุขใจ'), bookingNo: S('BK-001'), status: S('จอง'), bookingDeposit: { integerValue: '5000' } }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร slp77' }, 'U_B')
+    expect(r.text).toContain('💸 แจ้งการเงินตรวจยอดโอนแล้ว — ใบจอง BK-001 วิภา สุขใจ (ตรงกับเงินจอง)')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/bookings/BK1')).body.fields
+    expect(p.paymentVerifyStatus.stringValue).toBe('รอการเงินยืนยัน')
+    expect(p.paymentSlip.mapValue.fields.ref.stringValue).toBe('ABCD')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],

@@ -544,3 +544,39 @@ describe('finance result letters (v1.0.2532)', async () => {
     expect(finResultLine({ result: 'rejected', bank: 'SCB', reason: 'ติดบูโร' })).toBe('🏦 ผลไฟแนนซ์ SCB: ⛔ ไม่ผ่าน\nเหตุผล: ติดบูโร')
   })
 })
+
+describe('payment slips (v1.0.2533)', async () => {
+  const { parseDocReply, slipBookingPlan, slipDoneLine, slipLine, defaultSavePlan, customerNoteText } = await import('./docReader.js')
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', phone: '0812345678' }
+  const bks = [
+    { id: 'B1', custName: 'วิภา สุขใจ', bookingNo: 'BK-001', status: 'จอง', bookingDeposit: 5000, down: 150000 },
+    { id: 'B2', custName: 'คุณวิภา สุขใจ', bookingNo: 'BK-002', status: 'จอง', bookingDeposit: 10000, down: 0, paymentVerifyStatus: 'ยืนยันแล้ว' },
+    { id: 'B3', custName: 'วิภา สุขใจ', bookingNo: 'BK-003', status: 'ถอนจอง', bookingDeposit: 5000 },
+    { id: 'X', custName: 'สมชาย ใจดี', phone: '0899999999', bookingNo: 'BK-9', status: 'จอง', bookingDeposit: 5000 },
+  ]
+  it('parses slip, BE year, ref last 4, no knowledge', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'payment_slip', title: 'สลิป', summary: 'โอน 5,000', slip: { amount: '5,000.00', paidAt: '2569-12-20 14:05', bank: 'กสิกร', ref: '0123456789ABCD', toName: 'บจก. ทดสอบ' }, customer: { name: 'น.ส.วิภา สุขใจ' } }))
+    expect(r.slip).toMatchObject({ amount: 5000, paidAt: '2026-12-20T14:05', ref: 'ABCD' })
+    expect(r.customer.name).toBe('วิภา สุขใจ')
+    expect(defaultSavePlan(r)).toMatchObject({ customer: true, knowledge: false })
+    expect(slipLine(r.slip)).toBe('💸 สลิปโอน 5,000 บาท · 20/12/2569 14:05 · กสิกร → บจก. ทดสอบ · อ้างอิง …ABCD')
+    expect(customerNoteText(r)).toContain('💸 สลิปโอน 5,000 บาท')
+  })
+  it('matches the open booking whose deposit/down equals the slip', () => {
+    const p = slipBookingPlan({ amount: 5000, paidAt: '2026-12-20T14:05', bank: 'กสิกร', ref: 'ABCD' }, c, bks, { today: '2026-12-21' })
+    expect(p.booking.id).toBe('B1')
+    expect(p.data).toMatchObject({ paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: '2026-12-21', paymentSlip: { amount: 5000, ref: 'ABCD', via: 'ai-doc' } })
+    expect(p.before).toEqual({ paymentVerifyStatus: null, paymentVerifyRequestedAt: null, paymentSlip: null })
+    expect(slipDoneLine(p, 'วิภา สุขใจ')).toBe('💸 แจ้งการเงินตรวจยอดโอนแล้ว — ใบจอง BK-001 วิภา สุขใจ (ตรงกับเงินจอง)')
+    expect(slipBookingPlan({ amount: 150000 }, c, bks).match).toBe('ตรงกับเงินดาวน์')
+    expect(slipBookingPlan({ amount: 7000 }, c, bks).match).toContain('⚠️ ไม่ตรงกับเงินจอง 5,000 / ดาวน์ 150,000')
+  })
+  it('no open booking / already verified / many', () => {
+    expect(slipBookingPlan({ amount: 5000 }, { id: 'Z', firstName: 'ไม่มี' }, bks).booking).toBeNull()
+    expect(slipBookingPlan({ amount: 10000 }, c, bks.filter(b => b.id === 'B2')).verified).toBe(true)
+    const two = [...bks, { id: 'B4', custName: 'วิภา สุขใจ', bookingNo: 'BK-004', status: 'จอง', bookingDeposit: 8000 }]
+    expect(slipBookingPlan({ amount: 1 }, c, two)).toMatchObject({ booking: null, many: true })
+    expect(slipBookingPlan({ amount: 8000 }, c, two).booking.id).toBe('B4')
+    expect(slipBookingPlan({ amount: 5000 }, { id: 'C9', firstName: 'อื่น', phone: '0899999999' }, bks).booking.id).toBe('X')
+  })
+})

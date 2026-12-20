@@ -994,6 +994,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/ai/doc-reader": [
   "ai_documents",
+  "bookings",
   "customer_notes",
   "customers",
   "finance_applications",

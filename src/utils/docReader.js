@@ -20,15 +20,16 @@ export const DOC_CATEGORIES = {
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
+  payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result']
+export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -178,6 +179,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
+- "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
@@ -207,6 +209,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
 {"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี"}
 และ customer = {"name":"ชื่อผู้กู้/ผู้เช่าซื้อ","phone":"เบอร์ถ้ามี","docTypes":["ผลพิจารณาไฟแนนซ์"]}
+10) ถ้า category เป็น payment_slip ให้ใส่ slip:
+{"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้"}
+และ customer = {"name":"ชื่อผู้โอน","phone":"","docTypes":["สลิปโอนเงิน"]} (ห้ามใส่เลขบัญชีเต็ม)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -275,6 +280,13 @@ export function parseDocReply(text) {
     const r = str(v.result).toLowerCase()
     finance = { result: ['approved', 'rejected', 'conditional', 'pending'].includes(r) ? r : 'pending', bank: str(v.bank), loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200), car: str(v.car).slice(0, 80) }
   }
+  let slip = null
+  if (category === 'payment_slip') {
+    const v = raw.slip && typeof raw.slip === 'object' ? raw.slip : {}
+    let at = str(v.paidAt).replace(' ', 'T').slice(0, 16)
+    if (/^\d{4}/.test(at) && Number(at.slice(0, 4)) > 2400) at = `${Number(at.slice(0, 4)) - 543}${at.slice(4)}`
+    slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: /^\d{4}-\d{2}-\d{2}/.test(at) ? at : '', bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40) }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -291,6 +303,7 @@ export function parseDocReply(text) {
     leads,
     prices,
     finance,
+    slip,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -322,6 +335,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (extra.length) bits.push(extra.join(' · '))
   if (r.rival) bits.push(rivalLine(r.rival))
   if (r.finance) bits.push(finResultLine(r.finance))
+  if (r.slip) bits.push(slipLine(r.slip))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -742,4 +756,35 @@ export function finResultDone(plan, c = {}) {
   const line = `🏦 ใบยื่นไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}`
   const copy = plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
   return { line, copy }
+}
+
+// ── (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนั้น: แจ้งการเงินตรวจยอด (คิวในหน้า การเงิน → คืนเงิน/ตรวจยอด) ──
+export function slipLine(v = {}) {
+  const at = v.paidAt ? `${dmy(v.paidAt.slice(0, 10))}${v.paidAt.length > 10 ? ' ' + v.paidAt.slice(11, 16) : ''}` : ''
+  return `💸 สลิปโอน ${v.amount > 0 ? Number(v.amount).toLocaleString('en-US') + ' บาท' : '(ไม่เห็นยอด)'}${at ? ` · ${at}` : ''}${v.bank ? ` · ${v.bank}` : ''}${v.toName ? ` → ${v.toName}` : ''}${v.ref ? ` · อ้างอิง …${v.ref}` : ''}${v.purpose ? ` (${v.purpose})` : ''}`
+}
+const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
+const nm = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+// ใบจองที่สลิปนี้น่าจะจ่าย: ของลูกค้าคนนี้ ยังไม่ถอนจอง/ยกเลิก มีเงินจอง/ดาวน์ และการเงินยังไม่ยืนยัน · ยอดตรงเงินจองหรือดาวน์มาก่อน
+export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
+  if (!slip || !c) return null
+  const full = nm([c.firstName, c.lastName].filter(Boolean).join(' '))
+  const mine = (bookings || []).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status) && !b.rightsOnly
+    && ((b.customerId && b.customerId === c.id) || (p9(c.phone).length === 9 && p9(b.phone || b.custPhone) === p9(c.phone)) || (full && nm(b.custName) === full)))
+  const open = mine.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว')
+  const amt = Number(slip.amount) || 0
+  const hit = x => amt > 0 && [Number(x.bookingDeposit) || 0, Number(x.down) || 0].some(v => v > 0 && Math.abs(v - amt) < 1)
+  const pick = open.find(hit) || (open.length === 1 ? open[0] : null)
+  if (!pick) return { booking: null, data: null, before: null, verified: mine.length > 0 && !open.length, many: open.length > 1 }
+  const data = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: pick.paymentVerifyRequestedAt && pick.paymentVerifyStatus === 'รอการเงินยืนยัน' ? pick.paymentVerifyRequestedAt : today,
+    paymentSlip: { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' } }
+  const before = { paymentVerifyStatus: pick.paymentVerifyStatus ?? null, paymentVerifyRequestedAt: pick.paymentVerifyRequestedAt ?? null, paymentSlip: pick.paymentSlip ?? null }
+  const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
+  const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
+  return { booking: pick, data, before, match }
+}
+export function slipDoneLine(plan, name = '') {
+  if (!plan?.booking) return ''
+  const b = plan.booking
+  return `💸 แจ้งการเงินตรวจยอดโอนแล้ว — ใบจอง ${b.bookingNo || ''} ${name || b.custName || ''}${plan.match ? ` (${plan.match})` : ''}`.replace(/\s+/g, ' ').trim()
 }
