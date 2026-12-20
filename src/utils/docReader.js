@@ -788,3 +788,15 @@ export function slipDoneLine(plan, name = '') {
   const b = plan.booking
   return `💸 แจ้งการเงินตรวจยอดโอนแล้ว — ใบจอง ${b.bookingNo || ''} ${name || b.custName || ''}${plan.match ? ` (${plan.match})` : ''}`.replace(/\s+/g, ' ').trim()
 }
+
+// (v1.0.2534) ผลไฟแนนซ์ → นัดโทรวันนี้ให้เซลส์ผู้ดูแล (ขึ้นในงานวันนี้ / 09:00) — ไม่ลืมแจ้งลูกค้า
+export function finResultFollowup(plan, c = {}, { today = '' } = {}) {
+  if (!plan?.app || !today) return null
+  const a = { ...plan.app, ...plan.data }
+  const bank = a.bank ? ` ${a.bank}` : ''
+  const note = plan.result === 'approved' ? `🏦 ไฟแนนซ์${bank} อนุมัติแล้ว — โทรแจ้งข่าวดี นัดวันเซ็นสัญญา${a.bookingId ? '' : ' + ทำใบจอง'}`
+    : plan.result === 'rejected' ? `🏦 ไฟแนนซ์${bank} ไม่ผ่าน — โทรแจ้งลูกค้า เสนอทางไปต่อ (ธนาคารอื่น / เพิ่มดาวน์ / ผู้กู้ร่วม)`
+    : `🏦 ไฟแนนซ์${bank} ขอเพิ่ม: ${String(a.note || '').split('\n').pop().replace(/^เงื่อนไขไฟแนนซ์:\s*/, '').replace(/\s*\(AI อ่านเอกสาร.*$/, '') || 'เงื่อนไขเพิ่ม'} — แจ้งลูกค้าเตรียม`
+  return { customerId: c.id || a.customerId || '', customerName: customerFullName(c) || a.custName || 'ลูกค้า', phone: c.phone || a.phone || '', vehicleModel: a.vehicle || c.interestedModel || '',
+    salesperson: c.assignedTo || a.salesperson || '', type: 'call', purpose: 'ไฟแนนซ์', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', finResult: plan.result }
+}

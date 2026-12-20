@@ -359,6 +359,9 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/F0'))).toBe(false)
     const ad = calls.filter(c => c.method === 'PATCH' && c.url.includes('/ai_documents/D9')).at(-1).body.fields
     expect(ad.savedTo.mapValue.fields.finResult.mapValue.fields.id.stringValue).toBe('F1')
+    expect(r.text).toContain('📅 นัดโทรวันนี้ให้ บี แล้ว')
+    expect(posted('followups')[0].body.fields.note.stringValue).toContain('อนุมัติแล้ว')
+    expect(ad.savedTo.mapValue.fields.finResult.mapValue.fields.followupId.stringValue).toBe('NEW_followups')
   })
 
   it('finance rejection from another bank with no app → keeps result in file, hints how to open one (v1.0.2532)', async () => {

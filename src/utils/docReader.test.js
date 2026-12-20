@@ -580,3 +580,18 @@ describe('payment slips (v1.0.2533)', async () => {
     expect(slipBookingPlan({ amount: 5000 }, { id: 'C9', firstName: 'อื่น', phone: '0899999999' }, bks).booking.id).toBe('X')
   })
 })
+
+describe('finance result follow-up (v1.0.2534)', async () => {
+  const { finResultPlan, finResultFollowup } = await import('./docReader.js')
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', phone: '0812345678', assignedTo: 'บี' }
+  const apps = [{ id: 'B', custName: 'วิภา สุขใจ', customerId: 'C1', bank: 'KBank', status: 'pending', submittedDate: '2026-12-10', vehicle: 'DEEPAL S07' }]
+  it('approved / rejected / conditional → today call for the seller', () => {
+    const ok = finResultFollowup(finResultPlan({ result: 'approved', bank: 'KBank' }, c, apps, { today: '2026-12-21' }), c, { today: '2026-12-21' })
+    expect(ok).toMatchObject({ customerId: 'C1', salesperson: 'บี', dueDate: '2026-12-21', status: 'pending', vehicleModel: 'DEEPAL S07', finResult: 'approved' })
+    expect(ok.note).toBe('🏦 ไฟแนนซ์ KBank อนุมัติแล้ว — โทรแจ้งข่าวดี นัดวันเซ็นสัญญา + ทำใบจอง')
+    expect(finResultFollowup(finResultPlan({ result: 'rejected', bank: 'KBank' }, c, apps, { today: '2026-12-21' }), c, { today: '2026-12-21' }).note).toContain('ไม่ผ่าน')
+    const cd = finResultFollowup(finResultPlan({ result: 'conditional', bank: 'KBank', conditions: 'เพิ่มผู้ค้ำ 1 คน' }, c, apps, { today: '2026-12-21' }), c, { today: '2026-12-21' })
+    expect(cd.note).toBe('🏦 ไฟแนนซ์ KBank ขอเพิ่ม: เพิ่มผู้ค้ำ 1 คน — แจ้งลูกค้าเตรียม')
+    expect(finResultFollowup(null, c, { today: '2026-12-21' })).toBeNull()
+  })
+})

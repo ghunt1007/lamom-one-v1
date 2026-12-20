@@ -158,7 +158,7 @@ export default async function RefundPage(container) {
     container.querySelectorAll('.verify-ok-btn').forEach(btn => btn.addEventListener('click', async () => {
       const b = bookings.find(x => x.id === btn.dataset.id)
       if (!b) return
-      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(depositAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
+      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
       if (!ok) return
       // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
       // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
@@ -166,7 +166,7 @@ export default async function RefundPage(container) {
       try {
         await updateDocData('bookings', b.id, { paymentVerifyStatus: 'ยืนยันแล้ว', paymentVerifiedAt: today })
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return }
-      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(depositAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
+      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
       showToast('✅ ยืนยันยอดโอนแล้ว — แจ้งเซลส์เรียบร้อย', 'success')
       await loadData()
     }))
