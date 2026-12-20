@@ -167,7 +167,7 @@ export function quoteLinkWeekLine(quotes = [], nowMs = Date.now(), days = 7) {
 }
 
 // (v1.0.2560) ข้อความทักลูกค้าที่เปิดดู/กดตอบใบเสนอ — เซลส์กดคัดลอกแล้ววางใน LINE ลูกค้า (ไม่ส่งเอง)
-const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+const dmy = s => { const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${Number(m[1]) + 543}` : "" } // พ.ศ. เหมือนหน้าลิงก์/LINE
 export function viewedFollowText(q = {}, today = '') {
   const first = greetFirst(q.customerName)
   const hi = first ? `คุณ${first}ค่ะ/ครับ` : 'สวัสดีค่ะ/ครับ'

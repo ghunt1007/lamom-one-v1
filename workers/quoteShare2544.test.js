@@ -66,7 +66,7 @@ describe('follow-up text box in seller LINE (v1.0.2561)', () => {
     const text = d.notifySeller.mock.calls[0][1]
     const boxes = text.split('\n\u2063\n')
     expect(boxes).toHaveLength(3)
-    expect(boxes[2]).toContain('คุณวิภาค่ะ/ครับ'); expect(boxes[2]).toContain('31/12/2026')
+    expect(boxes[2]).toContain('คุณวิภาค่ะ/ครับ'); expect(boxes[2]).toContain('31/12/2569')
     expect(boxes[2]).not.toContain('0812345678')
   })
   it('reply push uses the button the customer pressed', async () => {

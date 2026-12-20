@@ -31,7 +31,7 @@ import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { quoteText } from '../../utils/quoteText.js'
-import { newShareToken, quoteShareUrl, quoteShareMessage, quoteViewBadge, viewedFollowText } from '../../utils/quoteShare.js'
+import { newShareToken, quoteShareUrl, quoteShareMessage, quoteViewBadge, viewedFollowText, quoteLinkWeekLine } from '../../utils/quoteShare.js'
 import { printVehicleQuote } from '../../utils/vehicleQuoteDoc.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
@@ -240,6 +240,7 @@ export default async function QuotationBuilderPage(container) {
           ${Object.entries(QT_STATUS).map(([k,v]) => { const n = quotes.filter(q => q.status === k).length; return n || statusFilter === k ? `<button class="btn btn-sm ${statusFilter===k?'btn-primary':'btn-secondary'} sf-btn" data-s="${k}">${v.label} (${n})</button>` : '' }).join('')}
         </div>
 
+        ${statusFilter === 'viewed' && quoteLinkWeekLine(quotes) ? `<div class="qt-linkstat" style="margin-bottom:10px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--primary-dim);font-size:0.8rem;overflow-wrap:anywhere">${escHtml(quoteLinkWeekLine(quotes))}</div>` : ''}
         ${statusFilter === 'chase' && chaseQueue(list).length >= 2 ? `<button type="button" class="btn btn-primary" id="qt-callq" style="width:100%;margin-bottom:10px;padding:12px">📞 โทรไล่ทีละคน · ${chaseQueue(list).length} คน</button>` : ''}
         <!-- (v1.0.1943) มือถือ: การ์ดแทนตาราง 9 คอลัมน์ ที่ต้องเลื่อนข้างถึงจะเห็นสถานะ/ปุ่ม -->
         <div class="qt-cards">
