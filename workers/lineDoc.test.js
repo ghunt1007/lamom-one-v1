@@ -451,6 +451,22 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.text).toContain('- วิภา · DEEPAL S07 · 2.99% → 1.99% (KBank) · ถูกลง ~800/เดือน · บี')
   })
 
+  it('owner assigns booth leads to a registered seller: บันทึกเอกสาร CODE ให้ บี (v1.0.2531)', async () => {
+    expect(parseDocCmd('บันทึกเอกสาร lead5 ให้ บี')).toEqual({ act: 'save', code: 'lead5', pick: 0, to: 'บี' })
+    const L = (n, ph) => ({ mapValue: { fields: { name: S(n), phone: S(ph), model: S('S07') } } })
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, leads: { arrayValue: { values: [L('มานี ดีใจ', '0811112222')] } } } } }
+    const data = { ai_documents: [['D5', { code: S('lead5'), status: S('read'), category: S('lead_list'), title: S('ใบลงทะเบียนบูธ'), lineUserId: S('OWNER'), pending: pend }]], customers: [], line_sales_targets: [['U_B', { name: S('บี สมใจ') }], ['U_C', { name: S('ซี') }]] }
+    mock(data)
+    const bad = await send({ type: 'text', text: 'บันทึกเอกสาร lead5 ให้ ดี' })
+    expect(bad.text).toContain('ไม่พบเซลส์ชื่อ "ดี"')
+    expect(calls.some(x => x.method === 'POST' && /\/documents\/customers\?documentId=/.test(x.url))).toBe(false)
+    mock(data)
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร lead5 ให้ บี' })
+    expect(r.text).toContain('ผู้ดูแล บี สมใจ (นัดติดตามให้แล้ว)')
+    const c = calls.filter(x => x.method === 'POST' && /\/documents\/customers\?documentId=/.test(x.url))
+    expect(c[0].body.fields.assignedTo.stringValue).toBe('บี สมใจ')
+  })
+
   it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
     mock({ customers: [] })
     const r = await send({ type: 'text', text: 'ลีดใหม่ มานี ดีใจ 0811112222' })

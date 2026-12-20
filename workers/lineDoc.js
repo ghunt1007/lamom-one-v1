@@ -38,8 +38,8 @@ export function lineDocInfo(message = {}) {
 // "บันทึกเอกสาร ab3cd" · "บันทึกเอกสาร ab3cd 2" (เลือกลูกค้าคนที่ 2) · "ปิดโปรเดิม ab3cd"
 export function parseDocCmd(text) {
   const t = String(text || '').trim().replace(/^[✅🔁]\s*/u, '')
-  let m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})(?:\s+(\d{1,2}))?$/i)
-  if (m) return { act: 'save', code: m[1].toLowerCase(), pick: m[2] ? Number(m[2]) : 0 }
+  let m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})(?:\s+(\d{1,2}))?(?:\s+(?:ให้|ผู้ดูแล)\s*(\S.{0,30}))?$/i)
+  if (m) return { act: 'save', code: m[1].toLowerCase(), pick: m[2] ? Number(m[2]) : 0, ...(m[3] ? { to: m[3].trim() } : {}) }
   m = t.match(/^ปิด\s*(?:โปร|แคมเปญ)\s*เดิม\s*([a-z2-9]{5})$/i)
   if (m) return { act: 'close', code: m[1].toLowerCase() }
   m = t.match(/^(?:💰\s*)?อัป?เดต\s*ราคา(?:รถ)?\s*([a-z2-9]{5})$/iu)
@@ -153,7 +153,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
-  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
+  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
   if (res.car) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
     const c = res.customer
@@ -451,6 +451,16 @@ export async function lineDocCommand(env, token, cmd, deps) {
     return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}${hits ? `\n\n${hits}` : ''}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
+  // (v1.0.2531) เจ้าของมอบลีดจากใบลงทะเบียนให้เซลส์: "บันทึกเอกสาร CODE ให้ บี" (ต้องเป็นเซลส์ที่ลงทะเบียน LINE)
+  let leadTo = ''
+  if (cmd.to) {
+    if (!who.isOwner) return { text: '🔒 มอบลีดให้คนอื่นได้เฉพาะเจ้าของ/ผู้จัดการ — พิมพ์ "บันทึกเอกสาร ' + cmd.code + '" ลีดจะเป็นของคุณ', quick: [] }
+    const regs = (await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name']).catch(() => [])).map(x => String(x.name || '').trim()).filter(Boolean)
+    const k = normSeller(cmd.to)
+    const hit = [...new Set(regs)].filter(n => normSeller(n) === k || normSeller(n.split(/\s+/)[0]) === k)
+    if (hit.length !== 1) return { text: `❓ ${hit.length ? 'ชื่อนี้ตรงหลายคน' : `ไม่พบเซลส์ชื่อ "${cmd.to}"`}${regs.length ? `\nเซลส์ที่ลงทะเบียน: ${[...new Set(regs)].slice(0, 15).join(', ')}` : ''}`, quick: [] }
+    leadTo = hit[0]
+  }
   if (!d.pending) return { text: `⌛ ผลอ่านเอกสาร ${cmd.code} หมดอายุแล้ว (เก็บไว้ ${PENDING_DAYS} วันเพื่อความเป็นส่วนตัวของข้อมูลลูกค้า) — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
   const res = DOC_RESULT(d)
   const plan = defaultSavePlan(res)
@@ -541,10 +551,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
     for (const x of (res.leads || []).slice(0, 50)) {
       const t = leadLineCommand(x)
       if (!t) continue
-      const out = await deps.addLead(env, token, t, who.isOwner ? '' : who.name).catch(() => '⚠️')
+      const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name).catch(() => '⚠️')
       if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
     }
-    lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้' : ''}`)
+    lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? (leadTo ? ` — ผู้ดูแล ${leadTo} (นัดติดตามให้แล้ว)` : ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้ หรือพิมพ์ "บันทึกเอกสาร <รหัส> ให้ <ชื่อเซลส์>" ตอนบันทึก') : ''}`)
   }
   if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
   await fsPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: null, closeList }, now)
