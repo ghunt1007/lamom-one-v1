@@ -41,7 +41,7 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   const notify = shouldNotifyView(q, nowMs)
   const data = { shareViews: views, shareLastViewAt: iso, ...(q.shareFirstViewAt ? {} : { shareFirstViewAt: iso }), ...(notify ? { shareNotifiedAt: iso } : {}) }
   try { await deps.patch(q.id, data) } catch { /* นับไม่ได้ก็ยังเปิดดูได้ */ }
-  if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views) + followBox(q, deps.today || '')) } catch { /* ignore */ } }
+  if (notify && deps.notifySeller) { try { await deps.notifySeller(q.salesperson, quoteViewedText(q, views, deps.today || '') + followBox(q, deps.today || '')) } catch { /* ignore */ } }
   if (notify && views === 1 && deps.notifyApp) { try { await deps.notifyApp(q.salesperson, `👀 ${q.customerName || 'ลูกค้า'} เปิดดูใบเสนอราคาแล้ว`, quoteViewedText(q, views), q.id) } catch { /* ignore */ } }
   return { status: 200, body }
 }

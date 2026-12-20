@@ -84,12 +84,25 @@ export function shouldNotifyView(q = {}, nowMs = Date.now(), gapH = 3) {
 
 const baht = n => '฿' + num(n).toLocaleString('en-US')
 // ข้อความ LINE ถึงเซลส์เมื่อลูกค้าเปิดใบเสนอ
-export function quoteViewedText(q = {}, views = 1) {
+export function quoteViewedText(q = {}, views = 1, today = '') {
   const who = clean(q.customerName, 60) || 'ลูกค้า'
   const car = clean(q.vehicleLabel, 60) || 'รถ'
   return [`👀 ${who} เปิดดูใบเสนอราคา ${car} อยู่ตอนนี้${views > 1 ? ` (ครั้งที่ ${views})` : ''}`,
     `ราคาสุทธิ ${baht(q.finalPrice)}${num(q.monthlyPayment) > 0 ? ` · ผ่อน ${baht(q.monthlyPayment)}/เดือน` : ''}`,
-    q.phone ? `📞 โทรตามตอนนี้เลย กำลังสนใจ: ${q.phone}` : '💬 ทักตามตอนนี้เลย กำลังสนใจ'].join('\n')
+    quoteDateWarn(q, today),
+    q.phone ? `📞 โทรตามตอนนี้เลย กำลังสนใจ: ${q.phone}` : '💬 ทักตามตอนนี้เลย กำลังสนใจ'].filter(Boolean).join('\n')
+}
+// (v1.0.2567) ลูกค้าเปิดใบที่ราคาหมดอายุ / โปรใกล้หมด → บอกเซลส์ก่อนโทร (ไม่ต้องเปิดแอปดู)
+export function quoteDateWarn(q = {}, today = '') {
+  if (!today) return ''
+  const vt = quoteValidThru(q)
+  if (vt.date && vt.date < today) return `⚠️ ราคาในใบนี้หมดอายุแล้ว (${dmy(vt.date)}) — กด ⏳ ต่ออายุ หรือออกใบใหม่ก่อนคุยราคา`
+  const until = String(q.promoUntil || '').slice(0, 10)
+  if (until && until >= today) {
+    const left = Math.round((Date.parse(until + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5)
+    if (left <= 3) return `🔥 โปรในใบนี้หมด ${dmy(until)}${left === 0 ? ' (วันนี้)' : ` (อีก ${left} วัน)`} — บอกลูกค้าด้วย`
+  }
+  return ''
 }
 // ข้อความ LINE ถึงเซลส์เมื่อลูกค้ากดปุ่มตอบ
 export function quoteReplyText(q = {}, act = '', plan = null) {
@@ -183,6 +196,8 @@ export function viewedFollowText(q = {}, today = '') {
     think: `ไม่เป็นไรเลยค่ะ/ครับ ถ้าติดตรงไหน ราคา ค่างวด หรืออยากลองขับก่อน ทักมาได้ตลอดนะคะ/ครับ`,
     plan: `ได้รับดาวน์/งวดที่อยากได้แล้วค่ะ/ครับ เดี๋ยวทำใบเสนอ ${car} ใหม่ตามนี้ส่งให้นะคะ/ครับ`,
   }[act] || `เห็นใบเสนอราคา ${car} แล้วใช่ไหมคะ/ครับ อยากให้ปรับตรงไหน ดาวน์ ค่างวด หรือของแถม บอกได้เลยค่ะ/ครับ`
+  const vt = quoteValidThru(q)
+  if (today && vt.date && vt.date < today && !act) return [hi, `เห็นเปิดดูใบเสนอราคา ${car} อยู่ ราคาในใบเดิมหมดอายุไปแล้ว เดี๋ยวเช็กราคาและโปรล่าสุดส่งให้ใหม่นะคะ/ครับ`].join('\n')
   return [hi, body, act === 'plan' || act === 'visit' ? '' : promo].filter(Boolean).join('\n')
 }
 
