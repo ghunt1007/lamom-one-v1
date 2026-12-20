@@ -851,3 +851,14 @@ export function insurancePlan(v, c, list = [], { by = '' } = {}) {
   const before = Object.fromEntries(Object.keys(patch).map(k => [k, same[k] ?? null]))
   return { id: same.id, patch, before }
 }
+
+// (v1.0.2538) LINE "หา <ชื่อ>": สถานะเงินจอง/ดาวน์ของใบจอง (การเงินยืนยันยัง) — ยังไม่แจ้ง = บอกให้ส่งรูปสลิป
+export function depositLine(b) {
+  if (!b || b.deleted || b.rightsOnly || ['ถอนจอง', 'ยกเลิก'].includes(b.status)) return ''
+  const dep = Number(b.bookingDeposit) || 0
+  if (!(dep > 0) && !b.paymentSlip?.amount) return ''
+  const amt = `${b.paymentSlip?.amount ? 'ยอดโอน' : 'เงินจอง'} ${Number(b.paymentSlip?.amount || dep).toLocaleString('en-US')}`
+  if (b.paymentVerifyStatus === 'ยืนยันแล้ว') return `💸 ${amt}: ✅ การเงินยืนยันแล้ว${b.paymentVerifiedAt ? ` (${dmy(String(b.paymentVerifiedAt).slice(0, 10))})` : ''}`
+  if (b.paymentVerifyStatus === 'รอการเงินยืนยัน') return `💸 ${amt}: ⏳ รอการเงินตรวจยอด${b.paymentVerifyRequestedAt ? ` (แจ้ง ${dmy(String(b.paymentVerifyRequestedAt).slice(0, 10))})` : ''}`
+  return `💸 ${amt}: ยังไม่แจ้งการเงินตรวจยอด — ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย`
+}
