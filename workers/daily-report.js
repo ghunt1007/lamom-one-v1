@@ -142,7 +142,7 @@ import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
 import { rivalForCustomer, rivalLine } from '../src/utils/docReader.js'
-import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -607,7 +607,8 @@ async function handleLineWebhook(request, env, cors) {
       const bindCmd = tx && !docCmd ? parseBindCmd(tx) : null
       const paste = tx && !docCmd && !bindCmd ? parsePasteDoc(tx) : ''
       const recent = tx && !docCmd && !bindCmd && !paste && isRecentDocsQuestion(tx)
-      if (docCmd || bindCmd || paste || recent || lineDocInfo(ev.message)) {
+      const rivals = tx && !docCmd && !bindCmd && !paste && !recent && isRivalListQuestion(tx)
+      if (docCmd || bindCmd || paste || recent || rivals || lineDocInfo(ev.message)) {
         const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
         const isOwner = !!owner && owner === userId
         const name = isOwner ? 'เจ้าของ' : ((await readSalesTarget(env, accessToken, userId))?.name || '')
@@ -615,7 +616,7 @@ async function handleLineWebhook(request, env, cors) {
           const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot, addLead: lineAddLead, catalog: lineCatalog, resetCatalog: () => { catalogCache = { at: 0, list: null } },
             // (v1.0.2520) บริษัทของคนส่ง → ai_documents.companyId (คนที่เห็นเฉพาะบริษัทตัวเองในแอปก็เห็นเอกสารจาก LINE)
             companyOf: async n => staffCompanyFor(await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []), n) || env.LINE_LEAD_COMPANY_ID || null }
-          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
+          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : rivals ? lineRivalList(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
           if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
             const rr = await fetch('https://api.line.me/v2/bot/message/reply', {
               method: 'POST',
@@ -623,7 +624,7 @@ async function handleLineWebhook(request, env, cors) {
               body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(r.text, { quickItems: r.quick }) }),
             }).catch(() => null)
             // (v1.0.2514) AI อ่าน PDF ยาวนานจน reply token หมดอายุ → ส่งผลแบบ push แทน (ผลการอ่านไม่หาย)
-            if (rr && !rr.ok && rr.status === 400 && !docCmd && !bindCmd && !recent) await pushLine(env, userId, r.text, { quickItems: r.quick }).catch(() => null)
+            if (rr && !rr.ok && rr.status === 400 && !docCmd && !bindCmd && !recent && !rivals) await pushLine(env, userId, r.text, { quickItems: r.quick }).catch(() => null)
           }
           continue
         }
@@ -4280,7 +4281,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
-  '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย เอกสารลูกค้า — รูป PDF Excel Word) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด',
+  '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย เอกสารลูกค้า — รูป PDF Excel Word) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด · ใบเสนอคู่แข่ง — ลูกค้าที่เอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอเรา',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',

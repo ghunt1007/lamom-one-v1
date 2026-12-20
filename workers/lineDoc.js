@@ -8,6 +8,7 @@ import {
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine,
 } from '../src/utils/docReader.js'
+import { rivalNeedQuote } from '../src/utils/quoteQuestions.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
 import { dmy } from '../src/utils/format.js'
@@ -292,6 +293,32 @@ export async function lineDocBind(env, token, cmd, deps) {
 }
 
 // (v1.0.2508) "เอกสารล่าสุด" — 8 ไฟล์ล่าสุดที่ AI อ่าน (เซลส์ = ของตัวเอง) + ที่ยังไม่บันทึกแตะบันทึกได้
+// (v1.0.2522) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" → ลูกค้าที่กำลังเทียบราคา (30 วัน) ยังไม่มีใบเสนอของเรา
+export function isRivalListQuestion(text) {
+  const t = String(text || '').trim().replace(/\s+/g, ' ')
+  if (t.length > 50) return false
+  return /^(?:🥊\s*)?(?:ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|ดีลเลอร์อื่น|โชว์รูมอื่น)|(?:ใคร|ลูกค้า(?:คนไหน|ที่)?)\s*(?:เอา|ถือ|ได้)?\s*ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|โชว์รูมอื่น)(?:\s*มา)?|ลูกค้า\s*(?:กำลัง)?\s*เทียบ(?:ราคา)?\s*(?:กับ)?\s*(?:ร้าน|ที่|โชว์รูม)อื่น|คู่แข่ง\s*เสนอ(?:ราคา)?)(?:\s*(?:บ้าง|มีใคร(?:บ้าง)?|ใครบ้าง|มีไหม|มั้ย))?\s*[?？]?$/.test(t)
+}
+export async function lineRivalList(env, token, deps) {
+  const { runQuery, today, who } = deps
+  const [docs, quotes, custs] = await Promise.all([
+    runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted']).catch(() => []),
+    runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'customerName', 'phone', 'createdDate', 'status', 'deleted']).catch(() => []),
+    runQuery(env, token, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'status', 'isLost', 'bookingDate', 'deliveryDate', 'deleted']).catch(() => []),
+  ])
+  const alive = r => (r || []).filter(x => x && !x.deleted)
+  const nm = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const mine = x => who.isOwner || nm(x.c?.assignedTo || x.by) === nm(who.name)
+  const all = rivalNeedQuote(alive(docs), [], alive(custs), today, { days: 30, limit: 500 }).filter(mine)
+  const need = rivalNeedQuote(alive(docs), alive(quotes), alive(custs), today, { days: 30, limit: 500 }).filter(mine)
+  if (!all.length) return { text: '🥊 30 วันที่ผ่านมายังไม่มีใบเสนอราคาร้านอื่นที่ส่งให้ AI อ่าน\n💡 ลูกค้าเอาใบเสนอร้านอื่นมา ถ่ายรูปส่งในแชตนี้ — AI เทียบโปรเราให้ทันที', quick: [] }
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  const lines = [`🥊 ลูกค้าที่เอาใบเสนอร้านอื่นมา (30 วัน): ${all.length} คน · มีใบเสนอเราแล้ว ${all.length - need.length} · ยังไม่มี ${need.length}`]
+  if (need.length) lines.push('', '❗ ยังไม่มีใบเสนอของเรา:', ...need.slice(0, 10).map(x => `- ${x.name}${x.model ? ` · ${x.model}` : ''}${x.dealer ? ` · ${x.dealer}` : ''}${x.discount ? ` ลด ${b(x.discount)}` : ''} · ${dmy(x.date)}${who.isOwner && (x.c?.assignedTo || x.by) ? ` · ${x.c?.assignedTo || x.by}` : ''}`), ...(need.length > 10 ? [`… อีก ${need.length - 10} คน`] : []), '', '📄 พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> · ขอส่วนลดเพิ่ม: ขอส่วนลด <ชื่อ> <บาท>')
+  else lines.push('', '✅ ออกใบเสนอของเราให้ครบทุกคนแล้ว')
+  return { text: lines.join('\n'), quick: [] }
+}
+
 export function isRecentDocsQuestion(text) {
   return /^(?:📥\s*)?(?:เอกสาร|ไฟล์)(?:ที่\s*AI\s*อ่าน)?\s*(?:ล่าสุด|ที่ส่งมา|ที่อ่านแล้ว|ที่อ่าน)(?:ของฉัน)?(?:\s*(?:มีอะไรบ้าง|บ้าง))?$/i.test(String(text || '').trim())
 }

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import worker, { lineMessages } from './daily-report.js'
-import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText, stalePendingIds } from './lineDoc.js'
+import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText, stalePendingIds, isRivalListQuestion } from './lineDoc.js'
 
 describe('lineDoc pure helpers', () => {
   it('lineDocInfo: image / pdf / xlsx / sticker', () => {
@@ -421,6 +421,22 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     mock({ staff: [['st1', { firstName: S('บี'), companyId: S('c9') }]] }, { sellers: { U_B: 'บี' } }); aiText = JSON.stringify({ category: 'knowledge', title: 'ประกาศ', summary: 'x' })
     await send({ type: 'image', id: 'mc' }, 'U_B')
     expect(posted('ai_documents')[0].body.fields.companyId.stringValue).toBe('c9')
+  })
+
+  it('ใครเอาใบเสนอร้านอื่นมาบ้าง → list who still needs our quote (v1.0.2522)', async () => {
+    for (const q of ['ใครเอาใบเสนอร้านอื่นมาบ้าง', 'ใบเสนอคู่แข่ง', 'ลูกค้าเทียบราคากับร้านอื่น', 'ใบเสนอราคาร้านอื่น มีใครบ้าง', '🥊 ใบเสนอคู่แข่ง']) expect(isRivalListQuestion(q)).toBe(true)
+    for (const q of ['ออกใบเสนอ วิภา S07', 'ใบเสนอวิภา', 'ใบเสนอค้าง']) expect(isRivalListQuestion(q)).toBe(false)
+    const now = new Date().toISOString()
+    const R = { mapValue: { fields: { dealer: S('โชว์รูม X'), brand: S('DEEPAL'), model: S('S07'), discount: { integerValue: '50000' } } } }
+    mock({ ai_documents: [['A1', { category: S('rival_quote'), status: S('saved'), rival: R, savedTo: { mapValue: { fields: { customerId: S('C1') } } }, createdAt: { timestampValue: now } }], ['A2', { category: S('rival_quote'), status: S('saved'), rival: R, savedTo: { mapValue: { fields: { customerId: S('C2') } } }, createdAt: { timestampValue: now } }]],
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }], ['C2', { firstName: S('มานี'), assignedTo: S('ซี') }]], quotations: [] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'ใครเอาใบเสนอร้านอื่นมาบ้าง' }, 'U_B')
+    expect(r.text).toContain('(30 วัน): 1 คน')
+    expect(r.text).toContain('- วิภา สุขใจ · DEEPAL S07 · โชว์รูม X ลด 50,000')
+    expect(r.text).not.toContain('มานี')
+    const o = await send({ type: 'text', text: 'ใบเสนอคู่แข่ง' })
+    expect(o.text).toContain('(30 วัน): 2 คน')
+    expect(o.text).toContain(' · ซี')
   })
 
   it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
