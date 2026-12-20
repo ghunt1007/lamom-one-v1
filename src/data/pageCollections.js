@@ -993,7 +993,8 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "finance_applications",
   "kb_articles",
-  "sales_programs"
+  "sales_programs",
+  "trade_ins"
  ],
  "/finance/bank-recon": [
   "bank_transactions",
