@@ -4419,7 +4419,15 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
     if (!await patch('appointments', r.id, { status: 'arrived', arrivedAt: now, arrivedVia: 'line' })) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
     let touched = false
     if (cust) touched = await patch('customers', cust.id, cust.firstContactAt ? { lastContactAt: now } : { lastContactAt: now, firstContactAt: now })
-    return `🏪 บันทึกแล้ว: ${name(r)} มาถึงโชว์รูม${r.time ? ` (นัด ${r.time})` : ''}${touched ? '\n✅ อัปเดตว่าติดต่อลูกค้าวันนี้แล้ว' : !cust ? `\n🧲 ยังไม่อยู่ในรายชื่อลูกค้า — เพิ่มได้: ลีดใหม่ ${name(r).split(/\s+/)[0]} ${r.phone || '<เบอร์>'}` : ''}`
+    // (v1.0.2493) ลูกค้ามาถึงแล้วแต่ยังไม่มีใบเสนอราคา (30 วัน) → บอกคำสั่งออกใบเสนอ
+    let qHint = ''
+    if (cust) {
+      try {
+        const qs = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'customerName', 'createdDate', 'status', 'deleted']).catch(() => [])
+        if (!hasRecentQuote({ customerId: cust.id, phone: r.phone, customerName: name(r) }, qs || [], today)) qHint = `\n📄 ยังไม่มีใบเสนอราคา — พิมพ์: ออกใบเสนอ ${name(r).split(/\s+/)[0]}${r.interestedIn ? ' ' + r.interestedIn : ''}`
+      } catch { qHint = '' }
+    }
+    return `🏪 บันทึกแล้ว: ${name(r)} มาถึงโชว์รูม${r.time ? ` (นัด ${r.time})` : ''}${touched ? '\n✅ อัปเดตว่าติดต่อลูกค้าวันนี้แล้ว' : !cust ? `\n🧲 ยังไม่อยู่ในรายชื่อลูกค้า — เพิ่มได้: ลีดใหม่ ${name(r).split(/\s+/)[0]} ${r.phone || '<เบอร์>'}` : ''}${qHint}`
   }
   if (!await patch('appointments', r.id, { status: 'noshow', noshowAt: now, noshowVia: 'line', noshowFollowupAt: now })) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   const fu = buildNoShowFollowup(r, { customerId: cust?.id || '', today })
