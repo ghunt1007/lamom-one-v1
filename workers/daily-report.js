@@ -55,7 +55,7 @@ import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './i
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
-import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd } from '../src/utils/tdShare.js'
+import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
@@ -2859,13 +2859,13 @@ async function buildReportText(env, accessToken) {
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
@@ -3340,6 +3340,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
     visitNoQuoteLine(data.appointments, data.quotes, today),
+    apptTomorrowLine(data.testDrives, data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
     '📋 การจอง',
@@ -4016,6 +4017,18 @@ export function lineMessages(text, { quick = false, quickTexts = [], quickItems 
 // (v1.0.1897) 📄 ใบเสนอราคาวันนี้: ออกใหม่ · ลูกค้าตกลง · ไม่เอา (เหตุผลที่เจอบ่อย) — ไม่มีอะไรเลย = ไม่ใส่บรรทัด
 // (v1.0.1919) เจ้าของเห็นภาพรวม: ทดลองขับแล้วสนใจ (10 วัน) แต่ยังไม่มีใบเสนอราคา — แยกรายเซลส์
 // (v1.0.2496) ลูกค้ามาโชว์รูมวันนี้ (มาถึง/เสร็จ) แต่ยังไม่มีใบเสนอราคาใน 30 วัน → กลับบ้านมือเปล่า ควรส่งใบตามไป
+// (v1.0.2619) 18:00 นัดพรุ่งนี้ (ทดลองขับ + โชว์รูม) ลูกค้ายืนยันในลิงก์กี่ราย ขอเลื่อน/ให้โทร กี่ราย ยังไม่ได้ส่งลิงก์กี่ราย
+export function apptTomorrowLine(testDrives = [], appointments = [], today = '') {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null
+  const tmr = new Date(Date.parse(today + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)
+  const rows = [...(testDrives || []), ...(appointments || []).map(apptAsTd)].filter(t => t && !t.deleted && String(t.date || '').slice(0, 10) === tmr && ['scheduled', 'confirmed', ''].includes(String(t.status || '')))
+  if (!rows.length) return null
+  const ok = rows.filter(t => t.custConfirmedAt && !pendingWish(t)).length
+  const mv = rows.filter(t => pendingWish(t) || t.tdCallAt).length
+  const nolink = rows.filter(t => !t.shareToken).length
+  const bits = [ok ? `ยืนยันแล้ว ${ok}` : '', mv ? `⚠️ ขอเลื่อน/ให้โทร ${mv}` : '', nolink ? `ยังไม่ได้ส่งลิงก์ยืนยัน ${nolink}` : ''].filter(Boolean)
+  return `  • 📅 นัดพรุ่งนี้ ${rows.length} ราย${bits.length ? ` — ${bits.join(' · ')}` : ''}`
+}
 export function visitNoQuoteLine(appointments = [], quotes = [], today = '') {
   if (!today) return null
   const qs = (quotes || []).filter(q => q && !q.deleted)

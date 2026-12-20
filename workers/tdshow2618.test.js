@@ -48,3 +48,14 @@ describe('showroom appointment link (v1.0.2618)', () => {
     expect(f.mock.calls.some(c => String(c[0]).includes('/appointments/a1?updateMask.fieldPaths=shareToken'))).toBe(true)
   })
 })
+
+import { apptTomorrowLine } from './daily-report.js'
+describe('18:00 tomorrow appointments line (v1.0.2619)', () => {
+  it('counts confirmed / move-or-call / no link', () => {
+    const tmr = '2026-12-22'
+    const tds = [{ date: tmr, status: 'scheduled', shareToken: T, custConfirmedAt: 'x' }, { date: tmr, status: 'scheduled' }, { date: tmr, status: 'cancelled' }, { date: '2026-12-23', status: 'scheduled' }]
+    const aps = [{ date: tmr, status: 'scheduled', shareToken: T, moveWish: { date: '2026-12-24', time: '10:00' } }]
+    expect(apptTomorrowLine(tds, aps, '2026-12-21')).toBe('  • 📅 นัดพรุ่งนี้ 3 ราย — ยืนยันแล้ว 1 · ⚠️ ขอเลื่อน/ให้โทร 1 · ยังไม่ได้ส่งลิงก์ยืนยัน 1')
+    expect(apptTomorrowLine([], [], '2026-12-21')).toBe(null)
+  })
+})
