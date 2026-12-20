@@ -92,6 +92,7 @@
     <p>เจ้าหน้าที่จะติดต่อกลับโดยเร็วที่สุด</p>
     <a id="line-add" class="line-add" hidden target="_blank" rel="noopener">💚 เพิ่มเพื่อน LINE คุยต่อ/รับโปรทาง LINE</a>
     <div><a id="call-done" class="call-shop" hidden>📞 อยากคุยเลย โทรหาโชว์รูม</a></div>
+    <div><a id="map-done" class="call-shop" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a></div>
   </div>
 </main>
 <script>
@@ -144,6 +145,8 @@
       var hint = document.getElementById('td-closed'); if (hint) { hint.textContent = '🔴 โชว์รูมปิด: ' + closed.slice(0, 6).map(dmy).join(', ') + (closed.length > 6 ? ' …' : ''); hint.hidden = false }
     }
     if (d.shop) { var sh = document.getElementById('shop'); sh.textContent = '🚗 ' + String(d.shop).slice(0, 80); sh.hidden = false }
+    // (v1.0.2614) แผนที่โชว์รูม (โชว์หลังส่งข้อมูลแล้ว)
+    if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(d.map || '')) { var md = document.getElementById('map-done'); md.href = d.map; md.hidden = false }
     // (v1.0.2603) คะแนนจากลูกค้าที่รับรถแล้ว
     if (d.rating && d.rating.n >= 5 && d.rating.avg >= 1 && d.rating.avg <= 5) { var sh2 = document.getElementById('shop'), rt = document.createElement('p'); rt.className = 'rating'; rt.id = 'rating'; rt.textContent = '⭐ ' + Number(d.rating.avg).toFixed(1) + '/5 จากลูกค้าที่รับรถแล้ว ' + Number(d.rating.n).toLocaleString('th-TH') + ' คน'; sh2.parentNode.insertBefore(rt, sh2.nextSibling) }
     if (d.open === false) { document.getElementById('closed').hidden = false; f.hidden = true; var sub = document.querySelector('p.sub'); if (sub) sub.hidden = true; showCall('call-closed', d.tel, '📞 โทรหาโชว์รูม ') }

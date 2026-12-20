@@ -583,6 +583,12 @@ export async function closedDays(env, token, fetchImpl, now = Date.now()) {
 
 // (v1.0.1193) GET /lead/info — หน้าฟอร์มถามก่อนว่าเปิดรับอยู่ไหม + ชื่อโชว์รูม/เบอร์โทร
 // ฟอร์มปิด → ลูกค้าเห็นทันทีพร้อมปุ่มโทร ไม่ต้องกรอกจนจบแล้วค่อยรู้ · ไม่มีข้อมูลลูกค้าใดๆ ในคำตอบ
+// (v1.0.2614) ลิงก์ Google Maps ของโชว์รูม (ชื่อ + ที่อยู่) — ไม่มีที่อยู่ = ''
+export function mapUrl(shop = {}) {
+  const addr = String(shop?.address || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (addr.length < 8) return ''
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${String(shop?.name || '').trim()} ${addr}`.trim().slice(0, 250))
+}
 export async function handleLeadInfo(env, getToken, deps = {}) {
   const fetchImpl = deps.fetch || fetch
   const nowMs = deps.now || Date.now()
@@ -593,7 +599,7 @@ export async function handleLeadInfo(env, getToken, deps = {}) {
   let rating = null
   if (deps.shopRating) { try { const r = await deps.shopRating(); if (r && r.n >= 5 && r.avg >= 1 && r.avg <= 5) rating = { avg: r.avg, n: r.n } } catch { rating = null } }
   // (v1.0.1230) line = @basicId ของ OA หลัก — แอปใช้สร้าง QR "🔗 ผูก LINE" (เปิดแชต OA พร้อมรหัส)
-  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}), ...(rating ? { rating } : {}) } }
+  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}), ...(rating ? { rating } : {}), ...(mapUrl(info) ? { map: mapUrl(info) } : {}) } }
 }
 
 export async function handleLeadForm(request, env, getToken, deps = {}) {

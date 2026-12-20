@@ -2,7 +2,7 @@
 // ไม่ต้องล็อกอิน: รหัสสุ่ม 22 ตัวในลิงก์คือกุญแจ · ส่งออกเฉพาะ publicQuote() (ไม่มีเบอร์/นามสกุล/โน้ตภายใน)
 // deps (ฉีดจาก daily-report.js เพื่อทดสอบได้): findByToken(t) → quote|null, patch(id, data) → bool,
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
-import { cleanTestDrive } from './leadIntake.js'
+import { cleanTestDrive, mapUrl } from './leadIntake.js'
 import { needsBooking } from '../src/utils/orderNeeds.js'
 import { quoteStock, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes } from '../src/utils/quoteShare.js'
 
@@ -21,12 +21,7 @@ function rateOk(ip, nowMs, max = 30) {
 }
 
 // (v1.0.2612) ลิงก์ Google Maps ของโชว์รูม (ชื่อ + ที่อยู่จากหน้าข้อมูลบริษัท) — ไม่มีที่อยู่ = ไม่มีปุ่ม
-export function mapLink(shop = {}) {
-  const addr = String(shop?.address || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
-  if (addr.length < 8) return ''
-  const q = `${String(shop?.name || '').trim()} ${addr}`.trim().slice(0, 250)
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q)
-}
+export const mapLink = shop => mapUrl(shop)
 
 export async function handleQuoteView(url, deps = {}, ip = '') {
   const t = url.searchParams.get('t') || ''
