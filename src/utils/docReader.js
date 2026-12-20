@@ -18,12 +18,15 @@ export const DOC_CATEGORIES = {
   price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI' },
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
+  trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in']
+// เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
+export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -171,6 +174,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
+- "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
 
@@ -191,6 +195,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
+6) ถ้า category เป็น trade_in ให้ใส่ car:
+{"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี"}
+และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -221,7 +228,7 @@ export function parseDocReply(text) {
     ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
     : []
   let customer = null
-  if (['customer_doc', 'rival_quote'].includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
+  if (PERSON_CATEGORIES.includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
     const c = raw.customer
     customer = {
       name: str(c.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, ''),
@@ -239,6 +246,12 @@ export function parseDocReply(text) {
     rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo) }
   }
+  let car = null
+  if (category === 'trade_in') {
+    const v = raw.car && typeof raw.car === 'object' ? raw.car : {}
+    let year = num(v.year); if (year > 2400) year -= 543
+    car = { brand: str(v.brand), model: str(v.model), year: year > 1950 && year < 2100 ? year : 0, color: str(v.color), plate: str(v.plate), province: str(v.province), mileage: num(v.mileage), loan: v.loan === true || /^(true|yes|ใช่|มี)$/i.test(str(v.loan)), financeCo: str(v.financeCo) }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -251,9 +264,10 @@ export function parseDocReply(text) {
     programs,
     customer,
     rival,
+    car,
     memory: str(raw.memory).slice(0, 3000),
   }
-  if (category === 'customer_doc' || category === 'rival_quote') { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
+  if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
   return out
 }
 
@@ -281,6 +295,7 @@ export function customerNoteText(r = {}, fileName = '') {
   const extra = [c.occupation && `อาชีพ ${c.occupation}`, c.employer && `ที่ทำงาน ${c.employer}`, c.income && `รายได้ ${Math.round(c.income).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
   if (extra.length) bits.push(extra.join(' · '))
   if (r.rival) bits.push(rivalLine(r.rival))
+  if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
 }
@@ -290,7 +305,7 @@ export function defaultSavePlan(r = {}) {
   return {
     programs: PROGRAM_CATEGORIES.includes(r.category) && (r.programs || []).length > 0,
     knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
-    customer: ['customer_doc', 'rival_quote'].includes(r.category) && !!r.customer,
+    customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
   }
 }
 
@@ -463,4 +478,29 @@ export function rivalCompare(v = {}, programs = [], { today = '', name = '' } = 
   if (v.rate > 0 && ours.bestRate && ours.bestRate.rate < v.rate) lines.push(`✅ ดอกเบี้ยเราต่ำกว่า (${ours.bestRate.rate}% กับ ${v.rate}%)`)
   else if (v.rate > 0 && ours.bestRate && ours.bestRate.rate > v.rate) lines.push(`⚠️ ดอกเบี้ยร้านอื่นต่ำกว่า (${v.rate}% กับ ${ours.bestRate.rate}%) — เทียบค่างวดรวมให้ลูกค้าดู หรือหาเรทไฟแนนซ์อื่น`)
   return { lines, ours, gap }
+}
+
+// (v1.0.2512) 🔄 เล่มทะเบียนรถเก่า → รายการรถเทิร์น (trade_ins) ของลูกค้าคนนั้น
+export function tradeInCarText(car = {}) {
+  return [car.brand, car.model, car.year ? String(car.year) : '', car.color].filter(Boolean).join(' ') || 'รถเดิม'
+}
+// rows = trade_ins ทั้งหมด · c = ลูกค้า → { create } (ยังไม่มีรายการ) | { id, patch } (มีที่ยังเปิดอยู่ เติมช่องที่ว่าง) | null (ไม่มีอะไรต้องทำ)
+export function tradeInPlan(car = null, c = {}, rows = [], { today = '', by = '' } = {}) {
+  if (!car || !(car.brand || car.model || car.plate)) return null
+  const name = customerFullName(c)
+  const nm = x => String(x || '').replace(/\s+/g, '')
+  const open = (rows || []).filter(t => t && !t.deleted && !['declined', 'sold'].includes(t.status) && ((c.id && t.customerId === c.id) || (!t.customerId && nm(t.customer) && nm(t.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  const oldCar = tradeInCarText(car)
+  const plate = [car.plate, car.province].filter(Boolean).join(' ')
+  if (open) {
+    const blank = v => !v || v === '—' || v === '-'
+    const patch = {}
+    if (blank(open.oldCar)) patch.oldCar = oldCar
+    if (blank(open.plate) && plate) patch.plate = plate
+    if (!Number(open.mileage) && car.mileage > 0) patch.mileage = Math.round(car.mileage)
+    if (!open.customerId && c.id) patch.customerId = c.id
+    return Object.keys(patch).length ? { id: open.id, patch } : null
+  }
+  return { create: { customer: name, customerId: c.id || '', oldCar, plate: plate || '—', mileage: car.mileage > 0 ? Math.round(car.mileage) : 0, grade: '-', marketPrice: 0, offerPrice: 0, outstandingLoan: 0, accidentHistory: false, status: 'appraisal', newCar: c.interestedModel || '—', date: today, createdBy: by, note: car.loan ? `ยังติดไฟแนนซ์${car.financeCo ? ' ' + car.financeCo : ''} (จากเล่มทะเบียน)` : '' } }
 }

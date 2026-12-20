@@ -324,4 +324,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(ad.pending.mapValue.fields.rival.mapValue.fields.discount.integerValue).toBe('50000')
     expect(ad.memory.stringValue).toBe('')
   })
+
+  it('registration book → save creates trade-in appraisal in customer file', async () => {
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, car: { mapValue: { fields: { brand: S('Honda'), model: S('City'), year: { integerValue: '2018' }, plate: S('กข 1234'), province: S('กรุงเทพมหานคร') } } }, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), docTypes: { arrayValue: { values: [S('เล่มทะเบียนรถ')] } } } } } } } }
+    mock({ ai_documents: [['D4', { code: S('car44'), status: S('read'), category: S('trade_in'), title: S('เล่มทะเบียน'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]], trade_ins: [] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร car44' }, 'U_B')
+    expect(r.text).toContain('🔄 เพิ่มรถเทิร์น Honda City 2018 (รอประเมิน)')
+    expect(r.text).toContain('"รถเทิร์น วิภา 3 แสน"')
+    const t = posted('trade_ins')[0].body.fields
+    expect(t.status.stringValue).toBe('appraisal')
+    expect(t.customerId.stringValue).toBe('C1')
+    expect(t.plate.stringValue).toBe('กข 1234 กรุงเทพมหานคร')
+    expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('🔄 รถเทิร์น')
+  })
 })

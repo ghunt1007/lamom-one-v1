@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES,
 } from '../src/utils/docReader.js'
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
 import { occupationFromText } from '../src/utils/finDocList.js'
@@ -139,11 +139,13 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
+  if (res.car) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
     const c = res.customer
     lines.push('', res.category === 'rival_quote' ? `🪪 ลูกค้าที่ได้ใบนี้: ${c.name || 'ลูกค้า'}` : `🪪 เอกสารของ ${c.name || 'ลูกค้า'}${c.docTypes?.length ? `: ${c.docTypes.join(', ')}` : ''}`)
     if (match?.sure && match.best) {
       lines.push(`✅ ตรงกับลูกค้าในระบบ: ${custName(match.best)}`); where.push(`แฟ้ม ${custName(match.best)}`)
+      if (res.car) where.push('รายการรถเทิร์น (รอประเมิน)')
       const first = String(custName(match.best)).split(/\s+/)[0]
       if (cmp?.gap > 0 && res.rival?.discount > 0) quick.push({ label: '🙏 ขอส่วนลดเพิ่ม', text: `ขอส่วนลด ${first} ${Math.round(cmp.gap)}` })
     }
@@ -209,7 +211,7 @@ async function indexKb(env, token, id, title, content, now) {
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, rival: d.pending?.rival || null, memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, rival: d.pending?.rival || null, car: d.pending?.car || null, memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -315,7 +317,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
   let res, code
   if (again) {
     res = DOC_RESULT(again); code = again.code
-    if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, memory: '', boundId: bound.id } }, now) }
+    if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: '', boundId: bound.id } }, now) }
   } else {
     let inp
     try { inp = await input() } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
@@ -327,9 +329,9 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     code = newDocCode()
     const docId = await fsCreate(env, token, 'ai_documents', {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
-      brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: ['customer_doc', 'rival_quote'].includes(res.category) ? '' : res.memory,
+      brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, memory: ['customer_doc', 'rival_quote'].includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
+      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
   }
@@ -338,7 +340,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     const progs = await runQuery(env, token, 'sales_programs', null, null, 2000, PROG_FIELDS).catch(() => [])
     cmp = rivalCompare(res.rival, progs.filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: res.customer?.name || '' })
   }
-  if (['customer_doc', 'rival_quote'].includes(res.category) && res.customer) {
+  if (PERSON_CATEGORIES.includes(res.category) && res.customer) {
     if (bound) match = { best: { id: bound.id, firstName: bound.name }, candidates: [], sure: true }
     else {
       const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
@@ -350,6 +352,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
 
 // ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น
 export function bindResult(res, bound) {
+  if (bound && res.category === 'trade_in') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['เล่มทะเบียนรถ'] }), name: bound.name } }
   if (bound && res.category === 'rival_quote') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }), name: bound.name } }
   if (!bound || !['customer_doc', 'receipt', 'other'].includes(res.category)) return res
   const c = res.customer || { name: '', phone: '', docTypes: [], occupation: '', income: 0, employer: '', province: '' }
@@ -374,7 +377,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
   const res = DOC_RESULT(d)
   const plan = defaultSavePlan(res)
-  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '' }
+  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }
   let closeList = []
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
@@ -436,6 +439,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (!c.monthlyIncome && res.customer?.income > 0) patch.monthlyIncome = Math.round(res.customer.income)
     if (Object.keys(patch).length && await fsPatch(env, token, 'customers', c.id, patch, now)) Object.assign(c, patch)
     lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}`)
+    if (res.car) {
+      const tp = tradeInPlan(res.car, c, await runQuery(env, token, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'plate', 'mileage', 'status', 'date', 'deleted']).catch(() => []), { today, by: who.name })
+      if (tp?.create) { const tid = await fsCreate(env, token, 'trade_ins', { ...tp.create, companyId: c.companyId ?? null }, now); if (tid) { savedTo.tradeInId = tid; lines.push(`🔄 เพิ่มรถเทิร์น ${tp.create.oldCar} (รอประเมิน) — ประเมินแล้วพิมพ์ เช่น "รถเทิร์น ${String(name).split(/\s+/)[0]} 3 แสน"`) } }
+      else if (tp?.id && await fsPatch(env, token, 'trade_ins', tp.id, tp.patch, now)) lines.push('🔄 เติมข้อมูลรถเทิร์นที่มีอยู่แล้ว')
+    }
     const said = res.category === 'customer_doc' ? finDocSaid(res.customer) : ''
     if (said && finDocsGot) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')

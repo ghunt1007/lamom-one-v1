@@ -322,3 +322,22 @@ describe('v1.0.2511 rival quote', async () => {
     expect(rivalCompare(r.rival, [], { today: '2026-12-20' }).lines[0]).toContain('ยังไม่มีโปร')
   })
 })
+
+describe('v1.0.2512 trade-in from registration book', async () => {
+  const { parseDocReply, tradeInPlan, customerNoteText, defaultSavePlan } = await import('./docReader.js')
+  const r = parseDocReply(JSON.stringify({ category: 'trade_in', title: 'เล่มทะเบียน', summary: 'Honda City', car: { brand: 'Honda', model: 'City', year: 2561, color: 'ขาว', plate: 'กข 1234', province: 'กรุงเทพมหานคร', loan: true, financeCo: 'KTB Leasing' }, customer: { name: 'นายวิภา สุขใจ' } }))
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', interestedModel: 'DEEPAL S07' }
+  it('parses car (BE year → CE) and plans to file it', () => {
+    expect(r.car).toMatchObject({ brand: 'Honda', year: 2018, loan: true, plate: 'กข 1234' })
+    expect(defaultSavePlan(r)).toEqual({ programs: false, knowledge: false, customer: true })
+    expect(customerNoteText(r)).toContain('🔄 รถเทิร์น: Honda City 2018 ขาว · ทะเบียน กข 1234 กรุงเทพมหานคร · ยังติดไฟแนนซ์ (KTB Leasing)')
+  })
+  it('creates a new appraisal, or fills blanks of the open one', () => {
+    const p = tradeInPlan(r.car, c, [], { today: '2026-12-20', by: 'บี' })
+    expect(p.create).toMatchObject({ customerId: 'C1', oldCar: 'Honda City 2018 ขาว', plate: 'กข 1234 กรุงเทพมหานคร', status: 'appraisal', newCar: 'DEEPAL S07', date: '2026-12-20' })
+    const open = [{ id: 'T1', customerId: 'C1', oldCar: '—', plate: '—', status: 'offered', offerPrice: 300000, date: '2026-12-10' }]
+    expect(tradeInPlan(r.car, c, open)).toEqual({ id: 'T1', patch: { oldCar: 'Honda City 2018 ขาว', plate: 'กข 1234 กรุงเทพมหานคร' } })
+    expect(tradeInPlan(r.car, c, [{ ...open[0], oldCar: 'x', plate: 'y' }])).toBeNull()
+    expect(tradeInPlan(null, c, [])).toBeNull()
+  })
+})
