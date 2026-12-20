@@ -337,4 +337,14 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(t.plate.stringValue).toBe('กข 1234 กรุงเทพมหานคร')
     expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('🔄 รถเทิร์น')
   })
+
+  it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
+    mock({
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],
+      ai_documents: [['D9', { category: S('rival_quote'), status: S('saved'), rival: { mapValue: { fields: { dealer: S('ร้าน X'), brand: S('DEEPAL'), model: S('S07'), discount: { integerValue: '50000' } } } }, savedTo: { mapValue: { fields: { customerId: S('C1') } } }, createdAt: { timestampValue: new Date().toISOString() } }]],
+    })
+    const r = await send({ type: 'text', text: 'หา วิภา' })
+    expect(r.text).toContain('วิภา')
+    expect(r.text).toContain('🥊 ร้าน X · DEEPAL S07 · ลด 50,000 บาท')
+  })
 })
