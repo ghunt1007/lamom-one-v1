@@ -1082,7 +1082,20 @@ export async function loadPromoAnswer(q) {
   if (!spec) return null
   const programs = (await listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])).filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
   const res = pq.promoAnswer({ programs, spec, today: todayBangkok() })
-  return { text: res.text, next: res.next, copy: res.copy || undefined, go: { path: '/crm/programs', label: '🎁 เปิดหน้าแคมเปญ & อัตรา' } }
+  // (v1.0.2479) "โปรใกล้หมด" → ใบเสนอที่แคมเปญจะหมดใน 7 วัน (เฉพาะที่ผู้ถามเห็น) = ลูกค้าที่ต้องรีบปิด
+  let extra = ''
+  if (spec.ending) {
+    try {
+      const [{ companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { quotePromoLeft }] = await Promise.all([import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./quoteQuestions.js')])
+      const vis = await getVisibilityScope().catch(() => null)
+      const today = todayBangkok()
+      const rows = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []))
+        .filter(x => x && !x.deleted && !x.bookingId && ['draft', 'sent'].includes(x.status) && (!vis || scopeIncludesRecord(vis, x.salesperson, x)) && String(x.validUntil || '9999').slice(0, 10) >= today)
+        .map(x => ({ x, pl: quotePromoLeft(x, today) })).filter(r => r.pl != null && r.pl >= 0 && r.pl <= 7).sort((a, b) => a.pl - b.pl)
+      if (rows.length) extra = `\n\n👥 ใบเสนอที่แคมเปญจะหมดใน 7 วัน — ${rows.length} ราย (โทรชวนจองก่อน)\n` + rows.slice(0, 8).map(({ x, pl }) => `• ${x.customerName || 'ลูกค้า'}${x.vehicleLabel ? ` (${String(x.vehicleLabel).trim()})` : ''} · ${pl === 0 ? 'หมดวันนี้' : `อีก ${pl} วัน`}`).join('\n') + (rows.length > 8 ? `\n…และอีก ${rows.length - 8} ราย` : '')
+    } catch { /* ข้อมูลเสริม */ }
+  }
+  return { text: res.text + extra, next: res.next, copy: res.copy || undefined, go: extra ? { path: '/crm/quotation?status=chase', label: '📄 เปิดใบเสนอที่ต้องตาม' } : { path: '/crm/programs', label: '🎁 เปิดหน้าแคมเปญ & อัตรา' } }
 }
 
 // (v1.0.2076) "เอกสารไฟแนนซ์ เจ้าของกิจการ" / "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" → รายการเอกสาร + ปุ่มคัดลอกส่งลูกค้า
