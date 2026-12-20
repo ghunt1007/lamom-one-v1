@@ -320,8 +320,11 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.text).toContain('🥊 ร้าน X · DEEPAL S07 · ลด 50,000 บาท')
     expect(r.text).toContain('💪 โปรเราวันนี้: ส่วนลด 30,000 บาท')
     expect(r.text).toContain('ร้านอื่นลดมากกว่าเรา 20,000 บาท')
-    expect(r.quick.map(q => q.label)).toEqual(['✅ บันทึก', '🙏 ขอส่วนลดเพิ่ม'])
+    expect(r.quick.map(q => q.label)).toEqual(['✅ บันทึก', '🙏 ขอส่วนลดเพิ่ม', '📄 ออกใบเสนอสู้'])
     expect(r.quick[1].text).toBe('ขอส่วนลด วิภา 20000')
+    expect(r.quick[2].text).toBe('ออกใบเสนอ วิภา S07')
+    const { parseLineCommand } = await import('./daily-report.js')
+    expect(parseLineCommand(r.quick[2].text).type).toBe('quotecreate')
     const ad = posted('ai_documents')[0].body.fields
     expect(ad.pending.mapValue.fields.rival.mapValue.fields.discount.integerValue).toBe('50000')
     expect(ad.memory.stringValue).toBe('')

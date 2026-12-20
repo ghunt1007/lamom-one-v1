@@ -479,14 +479,14 @@ export function rivalCompare(v = {}, programs = [], { today = '', name = '' } = 
   const list = programsForCar(programs || [], { brand, model: v.model || '', date: today, isManager: false }).filter(p => CUSTOMER_TYPES.includes(p.type))
   const ours = carSummary(list)
   const lines = []
-  if (!list.length) { lines.push('ℹ️ ตอนนี้เรายังไม่มีโปรที่ใช้กับรุ่นนี้ในศูนย์แคมเปญ'); return { lines, ours, gap: v.discount || 0 } }
+  if (!list.length) { lines.push('ℹ️ ตอนนี้เรายังไม่มีโปรที่ใช้กับรุ่นนี้ในศูนย์แคมเปญ'); return { lines, ours, gap: v.discount || 0, ourModel: false } }
   const gap = (v.discount || 0) - (ours.customerCash || 0)
   lines.push(`💪 โปรเราวันนี้: ${[ours.customerCash ? `ส่วนลด ${baht(ours.customerCash)}` : '', ours.bestRate ? `ดอกเบี้ย ${ours.bestRate.rate}% ${ours.bestRate.months} งวด ดาวน์ ${ours.bestRate.down}%${ours.bestRate.financeCo ? ` (${ours.bestRate.financeCo})` : ''}` : '', ...[...new Set(ours.gifts)].map(g => `แถม ${g}`)].filter(Boolean).join(' · ') || 'มีโปร (ดูในศูนย์แคมเปญ)'}`)
   if (v.discount > 0 && gap > 0) lines.push(`⚠️ ร้านอื่นลดมากกว่าเรา ${baht(gap)} — ขอส่วนลดเพิ่มจากผู้จัดการได้ (LINE: "ขอส่วนลด ${String(name || '').trim().split(/\s+/)[0] || '<ชื่อลูกค้า>'} ${Math.round(gap)}")`)
   else if (v.discount > 0) lines.push(`✅ ส่วนลดเงินสดเราเท่าหรือมากกว่า${gap < 0 ? ` (มากกว่า ${baht(-gap)})` : ''}`)
   if (v.rate > 0 && ours.bestRate && ours.bestRate.rate < v.rate) lines.push(`✅ ดอกเบี้ยเราต่ำกว่า (${ours.bestRate.rate}% กับ ${v.rate}%)`)
   else if (v.rate > 0 && ours.bestRate && ours.bestRate.rate > v.rate) lines.push(`⚠️ ดอกเบี้ยร้านอื่นต่ำกว่า (${v.rate}% กับ ${ours.bestRate.rate}%) — เทียบค่างวดรวมให้ลูกค้าดู หรือหาเรทไฟแนนซ์อื่น`)
-  return { lines, ours, gap }
+  return { lines, ours, gap, ourModel: true }
 }
 
 // (v1.0.2512) 🔄 เล่มทะเบียนรถเก่า → รายการรถเทิร์น (trade_ins) ของลูกค้าคนนั้น

@@ -149,6 +149,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
       if (res.car) where.push('รายการรถเทิร์น (รอประเมิน)')
       const first = String(custName(match.best)).split(/\s+/)[0]
       if (cmp?.gap > 0 && res.rival?.discount > 0) quick.push({ label: '🙏 ขอส่วนลดเพิ่ม', text: `ขอส่วนลด ${first} ${Math.round(cmp.gap)}` })
+      // (v1.0.2517) รุ่นที่เราขายด้วย → ออกใบเสนอราคาสู้ (ใบเสนอใช้แคมเปญเราให้เอง)
+      if (cmp?.ourModel && res.rival?.model) quick.push({ label: '📄 ออกใบเสนอสู้', text: `ออกใบเสนอ ${first} ${res.rival.model}` })
     }
     else if (match?.candidates?.length) {
       lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))
