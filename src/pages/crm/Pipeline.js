@@ -32,6 +32,7 @@ export default async function PipelinePage(container) {
   let dragging = null
   // (v1.0.1944) ใบเสนอราคาล่าสุดของแต่ละคน → ป้ายบนการ์ด (ส่งแล้ว N วัน / หมดอายุ / ตกลงรอจอง)
   let quotesOf = () => []
+  let quotesLoaded = false // (v1.0.2503) โหลดใบเสนอเสร็จแล้วเท่านั้นถึงขึ้นป้าย "ยังไม่มีใบเสนอ"
   let quoteRows = [] // (v1.0.2203) ใบเสนอทั้งหมด → คิวโทรรู้ว่าลูกค้าอยู่ขั้นไหน
   let finApps = [] // (v1.0.2116) ใบยื่นไฟแนนซ์ → ป้ายบนการ์ด
   let tradeIns = [] // (v1.0.2129) รถเทิร์น → ป้ายบนการ์ด
@@ -149,7 +150,7 @@ export default async function PipelinePage(container) {
             <div class="pl-name" style="font-weight:600;font-size:0.83rem;line-height:1.35">${c.temperature === 'hot' ? '🔴 ' : ''}${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
           </div>
         </div>
-        ${['lead', 'pp'].includes(c.stage) ? (b => b ? `<div style="margin-bottom:4px"><span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span></div>` : '')(quoteCardBadge(quotesOf(c), todayBangkok())) : ''}
+        ${['lead', 'pp'].includes(c.stage) ? (b => b ? `<div style="margin-bottom:4px"><span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span></div>` : quotesLoaded && c.temperature === 'hot' && !c.isLost && !quotesOf(c).length ? '<div style="margin-bottom:4px"><span class="badge badge-warning" style="font-size:0.62rem" title="ลูกค้า Hot แต่ยังไม่มีใบเสนอราคา — แตะการ์ดแล้วกด 📄 ทำใบเสนอ">🔥 ยังไม่มีใบเสนอ</span></div>' : '')(quoteCardBadge(quotesOf(c), todayBangkok())) : ''}
         ${((...bs) => { bs = bs.filter(Boolean); return bs.length ? `<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px">${bs.map(b => `<span class="badge badge-${b.color}" style="font-size:0.62rem" title="${escHtml(b.title)}">${escHtml(b.text)}</span>`).join('')}</div>` : '' })(quiet != null && quiet >= QUIET_DAYS ? { color: 'warning', title: 'ไม่มีการติดต่อ/อัปเดต', text: `💤 เงียบ ${quiet} วัน` } : null, finApps.length && c.stage !== 'delivered' ? finCardBadge(pickFinApp(finApps, c, { withRejected: true }), todayBangkok()) : null, tradeIns.length && c.stage !== 'delivered' ? tradeInBadge(tradeIns, c) : null)}
         <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">${c.interestedModel ? `🚗 ${escHtml(c.interestedModel)}` : '<span style="color:var(--warning)">❔ ยังไม่รู้รุ่นที่สนใจ</span>'}</div>
         <div style="display:flex;align-items:center;justify-content:space-between">
@@ -359,7 +360,7 @@ export default async function PipelinePage(container) {
   }).catch(() => {})
   listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).then(rows => { // (v1.0.2011) เดิมไม่กรองบริษัท → เซลส์ (ไม่ใช่ทั้งกลุ่ม) ถูกกฎสิทธิ์ปฏิเสธ ป้ายใบเสนอไม่ขึ้น
     if (container.__routerGen !== myGen) return
-    quoteRows = (rows || []).filter(q => q && !q.deleted); quotesOf = quotesByCustomer(rows || []); safeRenderBoard()
+    quoteRows = (rows || []).filter(q => q && !q.deleted); quotesOf = quotesByCustomer(rows || []); quotesLoaded = true; safeRenderBoard()
   }).catch(() => {})
   listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 500).then(rows => {
     if (container.__routerGen !== myGen) return
