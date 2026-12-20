@@ -612,7 +612,9 @@ async function handleLineWebhook(request, env, cors) {
         const isOwner = !!owner && owner === userId
         const name = isOwner ? 'เจ้าของ' : ((await readSalesTarget(env, accessToken, userId))?.name || '')
         if (isOwner || name) {
-          const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot, addLead: lineAddLead, catalog: lineCatalog, resetCatalog: () => { catalogCache = { at: 0, list: null } } }
+          const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot, addLead: lineAddLead, catalog: lineCatalog, resetCatalog: () => { catalogCache = { at: 0, list: null } },
+            // (v1.0.2520) บริษัทของคนส่ง → ai_documents.companyId (คนที่เห็นเฉพาะบริษัทตัวเองในแอปก็เห็นเอกสารจาก LINE)
+            companyOf: async n => staffCompanyFor(await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []), n) || env.LINE_LEAD_COMPANY_ID || null }
           const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
           if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
             const rr = await fetch('https://api.line.me/v2/bot/message/reply', {

@@ -346,7 +346,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     const docId = await fsCreate(env, token, 'ai_documents', {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
-      customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: null, via: 'line', code, lineUserId: who.userId,
+      customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: deps.companyOf ? await deps.companyOf(who.name).catch(() => null) : null, via: 'line', code, lineUserId: who.userId,
       pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], prices: res.prices || [], memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
@@ -457,7 +457,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
       const x = { ...p, title: p.title || res.title || 'แคมเปญ', dateFrom: p.dateFrom || res.validFrom || today, dateTo: p.dateTo || res.validTo || '', brand: p.brand || res.brand || '' }
       if (x.type === 'finance' && !x.financeCo) x.financeCo = 'ไม่ระบุ'
       const doc = normalizeProgram({ ...x, status: validateProgram(x) ? 'draft' : 'active', note: `อ่านจากไฟล์ ${d.fileName || ''} โดย AI (ส่งทาง LINE โดย ${who.name})` })
-      const id = await fsCreate(env, token, 'sales_programs', { ...doc, source: 'ai-doc', aiDocId: d.id, createdByName: who.name, companyId: null }, now)
+      const id = await fsCreate(env, token, 'sales_programs', { ...doc, source: 'ai-doc', aiDocId: d.id, createdByName: who.name, companyId: d.companyId || null }, now)
       if (id) { savedTo.programIds.push(id); newProgs.push({ ...doc, id }) }
     }
     if (savedTo.programIds.length) {
@@ -480,7 +480,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const cat = DOC_CATEGORIES[res.category]
     const content = knowledgeContent(res, { fileName: d.fileName || '', today })
     const title = `${cat.icon} ${res.title}`
-    const kbId = await fsCreate(env, token, 'kb_articles', { title, cat: 'ai-doc', author: `${who.name} (AI อ่านเอกสาร ทาง LINE)`, views: 0, helpful: 0, updated: now, content, excerpt: (res.summary || content).slice(0, 120), aiDocId: d.id, companyId: null }, now)
+    const kbId = await fsCreate(env, token, 'kb_articles', { title, cat: 'ai-doc', author: `${who.name} (AI อ่านเอกสาร ทาง LINE)`, views: 0, helpful: 0, updated: now, content, excerpt: (res.summary || content).slice(0, 120), aiDocId: d.id, companyId: d.companyId || null }, now)
     if (kbId) {
       savedTo.kbId = kbId
       const ok = await indexKb(env, token, kbId, title, content, now)

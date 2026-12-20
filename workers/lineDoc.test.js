@@ -417,6 +417,12 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect((await send({ type: 'text', text: 'อัปเดตราคา prc22' }, 'U_B')).text).toContain('🔒')
   })
 
+  it('LINE doc gets the sender company (v1.0.2520)', async () => {
+    mock({ staff: [['st1', { firstName: S('บี'), companyId: S('c9') }]] }, { sellers: { U_B: 'บี' } }); aiText = JSON.stringify({ category: 'knowledge', title: 'ประกาศ', summary: 'x' })
+    await send({ type: 'image', id: 'mc' }, 'U_B')
+    expect(posted('ai_documents')[0].body.fields.companyId.stringValue).toBe('c9')
+  })
+
   it('owner can tap ➕ ลีดใหม่ (unassigned lead) (v1.0.2516)', async () => {
     mock({ customers: [] })
     const r = await send({ type: 'text', text: 'ลีดใหม่ มานี ดีใจ 0811112222' })
