@@ -6,12 +6,14 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
-import { occupationFromText } from '../src/utils/finDocList.js'
+import { occupationFromText, finRetryHint } from '../src/utils/finDocList.js'
+// แยกเป็นกล่องข้อความใหม่ใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า
+const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
 import { matchCustomers } from '../src/utils/customerPick.js'
 import { toFsValue } from './handoffAck.js'
@@ -154,6 +156,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
   if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
+  if (res.finance) lines.push('', finResultLine(res.finance))
   if (res.car) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
     const c = res.customer
@@ -161,6 +164,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     if (match?.sure && match.best) {
       lines.push(`✅ ตรงกับลูกค้าในระบบ: ${custName(match.best)}`); where.push(`แฟ้ม ${custName(match.best)}`)
       if (res.car) where.push('รายการรถเทิร์น (รอประเมิน)')
+      if (res.finance && res.finance.result !== 'pending') where.push('อัปเดตใบยื่นไฟแนนซ์')
       const first = String(custName(match.best)).split(/\s+/)[0]
       if (cmp?.gap > 0 && res.rival?.discount > 0) quick.push({ label: '🙏 ขอส่วนลดเพิ่ม', text: `ขอส่วนลด ${first} ${Math.round(cmp.gap)}` })
       // (v1.0.2517) รุ่นที่เราขายด้วย → ออกใบเสนอราคาสู้ (ใบเสนอใช้แคมเปญเราให้เอง)
@@ -228,7 +232,7 @@ async function indexKb(env, token, id, title, content, now) {
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'companyId', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, car: d.pending?.car || null, prices: d.pending?.prices || [], memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, car: d.pending?.car || null, prices: d.pending?.prices || [], finance: d.pending?.finance || null, memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -351,7 +355,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
   let res, code, docRef = ''
   if (again) {
     res = DOC_RESULT(again); code = again.code; docRef = again.id
-    if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, memory: '', boundId: bound.id } }, now) }
+    if (bound && (again.pending?.boundId || '') !== bound.id) { res = bindResult(res, bound); await fsPatch(env, token, 'ai_documents', again.id, { category: res.category, customerName: bound.name, pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, finance: res.finance || null, memory: '', boundId: bound.id } }, now) }
   } else {
     let inp
     try { inp = await input() } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
@@ -365,7 +369,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: deps.companyOf ? await deps.companyOf(who.name).catch(() => null) : null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], prices: res.prices || [], memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
+      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], prices: res.prices || [], finance: res.finance || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
     docRef = docId
@@ -392,6 +396,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
 // ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น
 export function bindResult(res, bound) {
   if (bound && res.category === 'trade_in') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['เล่มทะเบียนรถ'] }), name: bound.name } }
+  if (bound && res.category === 'finance_result') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ผลพิจารณาไฟแนนซ์'] }), name: bound.name } }
   if (bound && res.category === 'rival_quote') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }), name: bound.name } }
   if (!bound || !['customer_doc', 'receipt', 'other'].includes(res.category)) return res
   const c = res.customer || { name: '', phone: '', docTypes: [], occupation: '', income: 0, employer: '', province: '' }
@@ -465,7 +470,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const res = DOC_RESULT(d)
   const plan = defaultSavePlan(res)
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }
-  let closeList = []
+  let closeList = [], finCopy = ''
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
   if (plan.customer) {
@@ -539,6 +544,23 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (tp?.create) { const tid = await fsCreate(env, token, 'trade_ins', { ...tp.create, companyId: c.companyId ?? null }, now); if (tid) { savedTo.tradeInId = tid; lines.push(`🔄 เพิ่มรถเทิร์น ${tp.create.oldCar} (รอประเมิน) — ประเมินแล้วพิมพ์ เช่น "รถเทิร์น ${String(name).split(/\s+/)[0]} 3 แสน"`) } }
       else if (tp?.id && await fsPatch(env, token, 'trade_ins', tp.id, tp.patch, now)) lines.push('🔄 เติมข้อมูลรถเทิร์นที่มีอยู่แล้ว')
     }
+    // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → ใบยื่นไฟแนนซ์ของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้าเป็นกล่องแยก
+    if (res.finance) {
+      const apps = await runQuery(env, token, 'finance_applications', null, null, 1500, ['custName', 'phone', 'customerId', 'bank', 'status', 'submittedDate', 'note', 'loanAmount', 'monthlyPayment', 'tenure', 'rate', 'downPayment', 'bookingId', 'vehicle', 'deleted']).catch(() => [])
+      const fp = finResultPlan(res.finance, c, apps, { today })
+      const first = String(name).split(/\s+/)[0]
+      if (fp?.app && await fsPatch(env, token, 'finance_applications', fp.app.id, fp.data, now)) {
+        savedTo.finResult = { id: fp.app.id, before: fp.before }
+        const dn = finResultDone(fp, c)
+        lines.push(dn.line)
+        if (fp.result === 'approved') lines.push(`👉 ขั้นต่อไป: นัด${first}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
+        if (fp.result === 'rejected') {
+          const banks = await runQuery(env, token, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => [])
+          lines.push(finRetryHint(first, fp.app.bank || res.finance.bank, banks, apps))
+        }
+        if (dn.copy) finCopy = dn.copy
+      } else if (fp) lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${res.finance.bank ? ` ${res.finance.bank}` : ''} ของ ${name} ในแอป — เก็บผลไว้ในแฟ้มแล้ว (เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first}${res.finance.bank ? ` ${res.finance.bank}` : ''}")`)
+    }
     const said = res.category === 'customer_doc' ? finDocSaid(res.customer) : ''
     if (said && finDocsGot) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')
@@ -567,7 +589,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const ann = who.isOwner ? announceDraft(res) : ''
   if (ann) { lines.push('', '📢 แตะ "📢 ประกาศทีมขาย" ให้เซลส์รู้โปรนี้ทาง LINE/แอป'); quick.push({ label: '📢 ประกาศทีมขาย', text: ann }) }
   lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
-  return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}`, quick }
+  return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}${finCopy ? `${SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${finCopy}` : ''}`, quick }
 }
 
 // ข้อความประกาศสั้น (ข้อความปุ่ม LINE ได้ไม่เกิน 300 ตัวอักษร) — ใช้คำสั่ง "ประกาศ ทีมขาย …" ที่มีอยู่แล้ว

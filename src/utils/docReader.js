@@ -1,7 +1,7 @@
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
-import { occupationFromText } from './finDocList.js'
+import { occupationFromText, pickFinApp, matchBankOption, finApprovedText, finRejectedText } from './finDocList.js'
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
 import { VEHICLES } from '../data/vehicleList.js'
@@ -19,15 +19,16 @@ export const DOC_CATEGORIES = {
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
+  finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in']
+export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -176,6 +177,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
+- "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
@@ -202,6 +204,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
+9) ถ้า category เป็น finance_result ให้ใส่ finance:
+{"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี"}
+และ customer = {"name":"ชื่อผู้กู้/ผู้เช่าซื้อ","phone":"เบอร์ถ้ามี","docTypes":["ผลพิจารณาไฟแนนซ์"]}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -264,6 +269,12 @@ export function parseDocReply(text) {
     let year = num(v.year); if (year > 2400) year -= 543
     car = { brand: str(v.brand), model: str(v.model), year: year > 1950 && year < 2100 ? year : 0, color: str(v.color), plate: str(v.plate), province: str(v.province), mileage: num(v.mileage), loan: v.loan === true || /^(true|yes|ใช่|มี)$/i.test(str(v.loan)), financeCo: str(v.financeCo) }
   }
+  let finance = null
+  if (category === 'finance_result') {
+    const v = raw.finance && typeof raw.finance === 'object' ? raw.finance : {}
+    const r = str(v.result).toLowerCase()
+    finance = { result: ['approved', 'rejected', 'conditional', 'pending'].includes(r) ? r : 'pending', bank: str(v.bank), loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200), car: str(v.car).slice(0, 80) }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -279,6 +290,7 @@ export function parseDocReply(text) {
     car,
     leads,
     prices,
+    finance,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -309,6 +321,7 @@ export function customerNoteText(r = {}, fileName = '') {
   const extra = [c.occupation && `อาชีพ ${c.occupation}`, c.employer && `ที่ทำงาน ${c.employer}`, c.income && `รายได้ ${Math.round(c.income).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
   if (extra.length) bits.push(extra.join(' · '))
   if (r.rival) bits.push(rivalLine(r.rival))
+  if (r.finance) bits.push(finResultLine(r.finance))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -327,6 +340,7 @@ export function defaultSavePlan(r = {}) {
 // เดาว่าเป็นเอกสารประเภทอะไรจากชื่อไฟล์ (บอกใบ้ AI เฉยๆ)
 export function hintFromName(name = '') {
   const s = String(name).toLowerCase()
+  if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
   if (/ดอกเบี้ย|rate|ไฟแนนซ์|finance|leasing/.test(s)) return 'น่าจะเป็นตารางดอกเบี้ยไฟแนนซ์'
   if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
@@ -687,4 +701,45 @@ export function quotesHitRateLine(hits = [], max = 8) {
   return [`💸 ดอกเบี้ยใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่ ${hits.length} ใบ — ทำใบใหม่แล้วโทรบอก ค่างวดลดลง:`,
     ...hits.slice(0, max).map(h => `- ${h.customerName || 'ลูกค้า'}${h.model ? ` · ${h.model}` : ''} · ${h.oldRate}% → ${h.newRate}%${h.financeCo ? ` (${h.financeCo})` : ''} · ถูกลง ~${b(h.save)}/เดือน${h.salesperson ? ` · ${h.salesperson}` : ''}`),
     ...(hits.length > max ? [`… อีก ${hits.length - max} ใบ`] : [])].join('\n')
+}
+
+// ── (v1.0.2532) 🏦 ผลพิจารณาไฟแนนซ์ (หนังสืออนุมัติ / แคปหน้าจอไฟแนนซ์) → อัปเดตใบยื่นไฟแนนซ์ของลูกค้าคนนั้น ──
+export const FIN_RESULT_LABEL = { approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', conditional: '📝 อนุมัติแบบมีเงื่อนไข', pending: '⏳ ยังรอผล' }
+export function finResultLine(f = {}) {
+  const nums = [f.loanAmount > 0 && `ยอดจัด ${baht(f.loanAmount)}`, f.down > 0 && `ดาวน์ ${baht(f.down)}`, f.monthly > 0 && `งวดละ ${baht(f.monthly)}${f.months > 0 ? ` × ${f.months}` : ''}`, !(f.monthly > 0) && f.months > 0 && `${f.months} งวด`, f.rate > 0 && `ดอกเบี้ย ${f.rate}%`].filter(Boolean)
+  return [`🏦 ผลไฟแนนซ์${f.bank ? ` ${f.bank}` : ''}: ${FIN_RESULT_LABEL[f.result] || FIN_RESULT_LABEL.pending}`, nums.join(' · '), f.conditions && `เงื่อนไข: ${f.conditions}`, f.result === 'rejected' && f.reason && `เหตุผล: ${f.reason}`].filter(Boolean).join('\n')
+}
+// หาใบยื่นที่ผลนี้ตอบ: ลูกค้าคนนี้ + ธนาคารเดียวกัน (ถ้าเอกสารบอกธนาคาร) · ไม่เจอ = app null (ไม่เดาใบของธนาคารอื่น)
+// คืน { app, data, before, result } — data = ช่องที่จะเขียน, before = ค่าเดิมไว้ย้อนกลับ · null = ผลยังไม่ชัด (รอผล)
+export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
+  if (!fin || !c || !['approved', 'rejected', 'conditional'].includes(fin.result)) return null
+  const mine = (apps || []).filter(a => a && !a.deleted && a.status !== 'cancelled')
+  const sameBank = fin.bank ? mine.filter(a => !a.bank || matchBankOption(fin.bank, [a.bank]) || matchBankOption(a.bank, [fin.bank])) : mine
+  const app = pickFinApp(sameBank, c, { withRejected: true })
+  if (!app) return { app: null, data: null, before: null, result: fin.result }
+  const data = {}
+  if (fin.result === 'approved') { data.status = 'approved'; data.approvedDate = today }
+  else if (fin.result === 'rejected') { data.status = 'rejected'; data.rejectedDate = today }
+  else if (!['approved'].includes(app.status)) data.status = 'pending'
+  if (fin.result !== 'rejected') {
+    if (fin.loanAmount > 0) data.loanAmount = fin.loanAmount
+    if (fin.monthly > 0) data.monthlyPayment = fin.monthly
+    if (fin.months > 0) data.tenure = fin.months
+    if (fin.rate > 0) data.rate = fin.rate
+    if (fin.down > 0) data.downPayment = fin.down
+  }
+  const extra = [fin.conditions && `เงื่อนไขไฟแนนซ์: ${fin.conditions}`, fin.result === 'rejected' && fin.reason && `ไม่ผ่านเพราะ: ${fin.reason}`].filter(Boolean).join(' · ')
+  if (extra) data.note = [String(app.note || '').trim(), `${extra} (AI อ่านเอกสาร ${dmy(today) || ''})`.trim()].filter(Boolean).join('\n').slice(0, 1000)
+  if (!app.bank && fin.bank) data.bank = fin.bank
+  const before = Object.fromEntries(Object.keys(data).map(k => [k, app[k] ?? null]))
+  return { app, data, before, result: fin.result }
+}
+// ข้อความสั้นหลังอัปเดต + ข้อความแจ้งลูกค้า (คัดลอกไปวางใน LINE ลูกค้า)
+export function finResultDone(plan, c = {}) {
+  if (!plan?.app) return { line: '', copy: '' }
+  const a = { ...plan.app, ...plan.data }
+  const name = customerFullName(c) || a.custName || ''
+  const line = `🏦 ใบยื่นไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}`
+  const copy = plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
+  return { line, copy }
 }

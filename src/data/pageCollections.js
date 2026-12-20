@@ -997,6 +997,7 @@ export const PAGE_COLLECTIONS = {
   "customer_notes",
   "customers",
   "finance_applications",
+  "finance_banks",
   "followups",
   "kb_articles",
   "quotations",

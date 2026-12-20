@@ -304,7 +304,7 @@ const bahtTxt = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
 const whoOf = name => String(name || '').trim().replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]
 export function finApprovedText(a = {}) {
   const who = whoOf(a.custName)
-  const lines = [`${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 🎉 ข่าวดีครับ ไฟแนนซ์${a.bank ? ' ' + a.bank : ''}อนุมัติแล้วครับ`]
+  const lines = [`${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 🎉 ข่าวดีครับ ไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}อนุมัติแล้วครับ`]
   const nums = [Number(a.loanAmount) > 0 && `วงเงิน ${bahtTxt(a.loanAmount)}`, Number(a.monthlyPayment) > 0 && `ค่างวด ${bahtTxt(a.monthlyPayment)}/เดือน${Number(a.tenure) > 0 ? ` × ${a.tenure} งวด` : ''}`].filter(Boolean)
   if (nums.length) lines.push(nums.join(' · '))
   if (a.vehicle) lines.push(`รถ ${a.vehicle}`)
@@ -313,7 +313,7 @@ export function finApprovedText(a = {}) {
 }
 export function finRejectedText(a = {}) {
   const who = whoOf(a.custName)
-  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} ผลไฟแนนซ์${a.bank ? ' ' + a.bank : ''}รอบนี้ยังไม่ผ่านครับ\nไม่ต้องกังวลครับ ผมยังมีทางเลือกให้ เช่น ยื่นธนาคารอื่น เพิ่มเงินดาวน์ หรือเพิ่มผู้กู้ร่วม/ผู้ค้ำ\nสะดวกคุยรายละเอียดช่วงไหน แจ้งผมได้เลยครับ 🙏`
+  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} ผลไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}รอบนี้ยังไม่ผ่านครับ\nไม่ต้องกังวลครับ ผมยังมีทางเลือกให้ เช่น ยื่นธนาคารอื่น เพิ่มเงินดาวน์ หรือเพิ่มผู้กู้ร่วม/ผู้ค้ำ\nสะดวกคุยรายละเอียดช่วงไหน แจ้งผมได้เลยครับ 🙏`
 }
 
 // (v1.0.2107) ส่งแล้ว/รออนุมัติมากี่วัน (null = ไม่ได้รอผล) — หน้าไฟแนนซ์: ชิป ⏳ รอผลนาน + ป้ายบนการ์ด

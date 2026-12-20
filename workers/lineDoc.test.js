@@ -343,6 +343,35 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('🔄 รถเทิร์น')
   })
 
+  it('finance approval letter → app approved with amounts + customer message box (v1.0.2532)', async () => {
+    const fin = { mapValue: { fields: { result: S('approved'), bank: S('กสิกร'), loanAmount: { integerValue: '650000' }, monthly: { integerValue: '12450' }, months: { integerValue: '72' }, rate: { doubleValue: 2.49 } } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), docTypes: { arrayValue: { values: [S('ผลพิจารณาไฟแนนซ์')] } } } } } } } }
+    mock({ ai_documents: [['D9', { code: S('fin99'), status: S('read'), category: S('finance_result'), title: S('ผลอนุมัติ'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      finance_applications: [['F0', { custName: S('วิภา สุขใจ'), customerId: S('C1'), bank: S('SCB'), status: S('submitted'), submittedDate: S('2026-12-15') }], ['F1', { custName: S('วิภา สุขใจ'), customerId: S('C1'), bank: S('KBank Leasing'), status: S('submitted'), submittedDate: S('2026-12-10') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร fin99' }, 'U_B')
+    expect(r.text).toContain('🏦 ใบยื่นไฟแนนซ์ วิภา สุขใจ (KBank Leasing) → ✅ อนุมัติ')
+    expect(r.text).toContain('👉 ขั้นต่อไป: นัดวิภาเซ็นสัญญาไฟแนนซ์')
+    expect(r.text).toContain('ข่าวดีครับ ไฟแนนซ์ KBank Leasing อนุมัติแล้ว')
+    expect(replies.at(-1).messages.length).toBeGreaterThanOrEqual(3)
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/finance_applications/F1'))
+    expect(p.body.fields.status.stringValue).toBe('approved')
+    expect(p.body.fields.monthlyPayment.integerValue).toBe('12450')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/F0'))).toBe(false)
+    const ad = calls.filter(c => c.method === 'PATCH' && c.url.includes('/ai_documents/D9')).at(-1).body.fields
+    expect(ad.savedTo.mapValue.fields.finResult.mapValue.fields.id.stringValue).toBe('F1')
+  })
+
+  it('finance rejection from another bank with no app → keeps result in file, hints how to open one (v1.0.2532)', async () => {
+    const fin = { mapValue: { fields: { result: S('rejected'), bank: S('ทิสโก้'), reason: S('ภาระหนี้สูง') } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D8', { code: S('fin88'), status: S('read'), category: S('finance_result'), title: S('ผลพิจารณา'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      finance_applications: [['F1', { custName: S('วิภา สุขใจ'), customerId: S('C1'), bank: S('KBank Leasing'), status: S('submitted'), submittedDate: S('2026-12-10') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร fin88' }, 'U_B')
+    expect(r.text).toContain('ยังไม่มีใบยื่นไฟแนนซ์ ทิสโก้ ของ วิภา สุขใจ')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/'))).toBe(false)
+    expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('ไม่ผ่าน')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],

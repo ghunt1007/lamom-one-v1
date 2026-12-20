@@ -501,3 +501,46 @@ describe('quotesHitByRate (v1.0.2529)', () => {
     expect(quotesHitRateLine(h)).toContain('- วิภา · DEEPAL S07 · 2.99% → 1.99% (KBank) · ถูกลง ~800/เดือน · บี')
   })
 })
+
+describe('finance result letters (v1.0.2532)', async () => {
+  const { parseDocReply, finResultPlan, finResultDone, finResultLine, defaultSavePlan, hintFromName, docReaderPrompt } = await import('./docReader.js')
+  const c = { id: 'C1', firstName: 'วิภา', lastName: 'สุขใจ', phone: '0812345678' }
+  const apps = [
+    { id: 'A', custName: 'วิภา สุขใจ', customerId: 'C1', bank: 'SCB', status: 'submitted', submittedDate: '2026-12-15', note: 'ยื่นพร้อมสลิป' },
+    { id: 'B', custName: 'วิภา สุขใจ', customerId: 'C1', bank: 'KBank Leasing', status: 'pending', submittedDate: '2026-12-10' },
+    { id: 'X', custName: 'สมชาย ใจดี', customerId: 'C2', bank: 'กสิกร', status: 'submitted', submittedDate: '2026-12-18' },
+  ]
+  it('parses finance block, person doc, no knowledge', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'finance_result', title: 'แจ้งผล', summary: 'บัตร 1234567890123', finance: { result: 'APPROVED', bank: 'กสิกร', loanAmount: '650,000', monthly: 12450, months: 72 }, customer: { name: 'คุณวิภา สุขใจ' } }))
+    expect(r.finance).toMatchObject({ result: 'approved', loanAmount: 650000, monthly: 12450, months: 72 })
+    expect(r.customer.name).toBe('วิภา สุขใจ')
+    expect(r.summary).not.toContain('1234567890123')
+    expect(defaultSavePlan(r)).toMatchObject({ customer: true, knowledge: false })
+    expect(parseDocReply(JSON.stringify({ category: 'finance_result', finance: { result: 'อะไรไม่รู้' } })).finance.result).toBe('pending')
+    expect(hintFromName('ผลอนุมัติ วิภา.pdf')).toContain('ผลพิจารณาไฟแนนซ์')
+    expect(docReaderPrompt({})).toContain('finance_result')
+  })
+  it('plan picks the same-bank app and keeps old values for undo', () => {
+    const p = finResultPlan({ result: 'approved', bank: 'กสิกร', loanAmount: 650000, monthly: 12450, months: 72, rate: 2.49 }, c, apps, { today: '2026-12-21' })
+    expect(p.app.id).toBe('B')
+    expect(p.data).toMatchObject({ status: 'approved', approvedDate: '2026-12-21', loanAmount: 650000, monthlyPayment: 12450, tenure: 72, rate: 2.49 })
+    expect(p.before).toMatchObject({ status: 'pending', approvedDate: null })
+    const d = finResultDone(p, c)
+    expect(d.line).toBe('🏦 ใบยื่นไฟแนนซ์ วิภา สุขใจ (KBank Leasing) → ✅ อนุมัติ')
+    expect(d.copy).toContain('ค่างวด ฿12,450/เดือน × 72 งวด')
+  })
+  it('rejected / conditional / unknown bank / pending', () => {
+    const rj = finResultPlan({ result: 'rejected', bank: 'SCB', reason: 'ติดบูโร', loanAmount: 1 }, c, apps, { today: '2026-12-21' })
+    expect(rj.app.id).toBe('A')
+    expect(rj.data.loanAmount).toBeUndefined()
+    expect(rj.data.note).toContain('ยื่นพร้อมสลิป\nไม่ผ่านเพราะ: ติดบูโร')
+    expect(finResultDone(rj, c).copy).toContain('ยังไม่ผ่าน')
+    const cd = finResultPlan({ result: 'conditional', bank: 'SCB', conditions: 'เพิ่มผู้ค้ำ 1 คน' }, c, apps, { today: '2026-12-21' })
+    expect(cd.data.status).toBe('pending')
+    expect(finResultDone(cd, c)).toMatchObject({ copy: '' })
+    expect(finResultPlan({ result: 'approved', bank: 'ทิสโก้' }, c, apps, {}).app).toBeNull()
+    expect(finResultPlan({ result: 'approved', bank: '' }, c, apps, {}).app.id).toBe('A')
+    expect(finResultPlan({ result: 'pending' }, c, apps, {})).toBeNull()
+    expect(finResultLine({ result: 'rejected', bank: 'SCB', reason: 'ติดบูโร' })).toBe('🏦 ผลไฟแนนซ์ SCB: ⛔ ไม่ผ่าน\nเหตุผล: ติดบูโร')
+  })
+})
