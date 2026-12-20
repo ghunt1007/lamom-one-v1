@@ -73,5 +73,7 @@ export function campaignMessage(row) {
   const first = greetFirst(row.c.firstName)
   const hi = first ? `สวัสดีครับคุณ${first}` : 'สวัสดีครับ'
   const when = row.reason === 'ending' ? (row.left === 0 ? 'ถึงวันนี้วันสุดท้าย' : `ถึงอีก ${row.left} วันเท่านั้น`) : 'เพิ่งเริ่มเดือนนี้'
+  // (v1.0.2473) ลูกค้าที่เคยติดเรื่องราคา/ขอรอก่อน — เปิดด้วยการทักถามข่าวและบอกว่ามีข้อเสนอใหม่
+  if (row.reason === 'lost') return [`${hi} ครั้งก่อนที่คุยเรื่อง ${row.model} ไว้ ตอนนี้มีโปรใหม่ที่อาจคุ้มขึ้นครับ`, ...row.lines.map(x => '• ' + x), ...(row.left != null ? [`(ถึงอีก ${row.left} วัน)`] : []), 'ถ้ายังสนใจอยู่ ให้คำนวณค่างวดใหม่ให้ดูได้เลยครับ 🙏'].join('\n')
   return [`${hi} ${row.model} ตอนนี้มีโปรพิเศษ${when}ครับ`, ...row.lines.map(x => '• ' + x), 'สนใจนัดดูรถหรือให้คำนวณค่างวดให้ ทักกลับได้เลยครับ 🙏'].join('\n')
 }
