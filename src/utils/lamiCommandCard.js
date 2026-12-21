@@ -1132,6 +1132,12 @@ export async function loadFinDocsAnswer(q, customersPromise) {
     const c = hits[0]
     const [{ listDocs, updateDocData }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
     const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => [])
+    // (v1.0.2704) ยังไม่มีใบยื่น → บอกจากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว
+    if (got.ask && !fd.pickFinApp(apps, c)) {
+      const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
+      const al = fd.aiDocsHaveLines(c, docs)
+      if (al.length) return { text: [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${customerFullName(c)}`, ...al].join('\n'), go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
+    }
     const res = await fd.finDocsGotApply({ got, c, apps, save: (id, data) => updateDocData('finance_applications', id, data) })
     return { text: res.text, copy: res.copy || undefined, go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
   }

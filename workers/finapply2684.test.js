@@ -62,3 +62,20 @@ describe('LINE ยื่นไฟแนนซ์ ติ๊กเอกสาร�
     expect(r).toContain('📄 เอกสาร')
   })
 })
+
+describe('LINE "วิภาขาดเอกสารอะไร" ยังไม่มีใบยื่น → จากเอกสารที่ AI อ่าน (v1.0.2704)', () => {
+  const M = f => ({ mapValue: { fields: f } })
+  const cust = [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), occupation: S('พนักงานบริษัทเอกชน') }]]
+  const docs = [['d1', { category: S('customer_doc'), title: S('บัตรประชาชน วิภา'), summary: S('สำเนาบัตร'), status: S('saved'), savedTo: M({ customerId: S('C1') }) }]]
+  const base = { __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, customers: cust, finance_applications: [], finance_banks: [] }
+  it('บอกที่ได้แล้ว + ที่ขาด', async () => {
+    mock({ ...base, ai_documents: docs })
+    const r = await say('วิภาขาดเอกสารอะไร')
+    expect(r).toContain('📥 จากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว 1 ไฟล์'); expect(r).toContain('✅ บัตรประชาชน'); expect(r).toContain('⏳ ยังขาด')
+  })
+  it('ไม่มีเอกสาร → ข้อความเดิม', async () => {
+    mock({ ...base, ai_documents: [] })
+    const r = await say('วิภาขาดเอกสารอะไร')
+    expect(r).toContain('ยังไม่มีใบยื่นไฟแนนซ์ของ'); expect(r).not.toContain('📥')
+  })
+})

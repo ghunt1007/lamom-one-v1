@@ -106,7 +106,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -5146,6 +5146,11 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
   const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => [])
   const app = pickFinApp(apps || [], c)
+  if (!app && cmd.ask) {
+    const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted']).catch(() => [])
+    const al = aiDocsHaveLines(c, aiDocs)
+    if (al.length) return [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอป`, ...al, `💡 เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์>" — ติ๊กเอกสารที่ได้แล้วให้เอง`].join('\n') + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
+  }
   if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดใบเลย: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์> ดาวน์ 20% 60 งวด" แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   const occ = app.occupation || c.occupation || ''
   const need = docsFor(occ)

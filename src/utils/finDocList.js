@@ -526,3 +526,17 @@ export function finAppPrefillFromDoc(c = {}, said = '', earlier = [], occupation
     note: documents.length ? `เอกสารที่ได้แล้ว: ${documents.join(' · ')} (จาก 📥 โยนเอกสารให้ AI)` : '',
   }
 }
+
+// (v1.0.2704) ยังไม่มีใบยื่นไฟแนนซ์ แต่ถาม "วิภาขาดเอกสารอะไร" → ดูจากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว (ai_documents)
+// ไม่นับเอกสารของคนอื่นที่แนบไว้ในแฟ้ม (ผู้ค้ำ/คู่สมรส: savedTo.other) · '' = ยังไม่มีเอกสารที่อ่านเข้าแฟ้ม
+export function aiDocsHaveLines(c = {}, docs = [], occupation = '') {
+  const texts = (docs || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === c.id && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)
+  if (!c.id || !texts.length) return []
+  const pre = finAppPrefillFromDoc(c, '', texts, occupation)
+  const need = docsFor(pre.occupation), have = pre.documents, missing = need.filter(d => !have.includes(d))
+  return [
+    `📥 จากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว ${texts.length} ไฟล์: ${have.length ? have.map(d => `✅ ${d}`).join(' · ') : 'ยังจับคู่กับรายการเอกสารไม่ได้'}`,
+    missing.length ? `⏳ ยังขาด: ${missing.join(' · ')}` : '🎉 ครบตามรายการแล้ว — เปิดใบยื่นไฟแนนซ์ได้เลย (ระบบติ๊กเอกสารให้)',
+    ...(pre.occupation ? [] : ['ℹ️ ยังไม่รู้อาชีพลูกค้า — รายการนี้เป็นแบบทั่วไป (บอกอาชีพได้ เช่น "วิภา อาชีพ พนักงานบริษัท")']),
+  ]
+}
