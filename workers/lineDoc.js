@@ -4,6 +4,7 @@
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import {
+  audioDirectMime,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
@@ -23,8 +24,13 @@ export const DOC_MODEL = 'gemini-2.5-flash'
 export const DOC_FALLBACK_MODEL = 'gemini-flash-latest'
 const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
 
-// ข้อความ LINE ที่เป็นรูป/ไฟล์ → { kind, name, mime, size } · อย่างอื่น (สติกเกอร์ วิดีโอ เสียง) = null
+// ข้อความ LINE ที่เป็นรูป/ไฟล์/เสียง → { kind, name, mime, size } · อย่างอื่น (สติกเกอร์ วิดีโอ) = null
 export function lineDocInfo(message = {}) {
+  // (v1.0.2669) 🎙 ข้อความเสียงจากเซลส์ (อัดคุยกับลูกค้า/สรุปหลังโทร) → AI ฟังแล้วสรุปเข้าแฟ้ม
+  if (message?.type === 'audio') {
+    if (message.contentProvider?.type && message.contentProvider.type !== 'line') return null
+    return { kind: 'audio', name: 'เสียงจาก LINE.m4a', mime: 'audio/mp4', size: 0, sec: Math.round((Number(message.duration) || 0) / 1000) }
+  }
   if (message?.type === 'image') {
     if (message.contentProvider?.type && message.contentProvider.type !== 'line') return null
     return { kind: 'image', name: 'รูปจาก LINE.jpg', mime: 'image/jpeg', size: 0 }
@@ -32,7 +38,7 @@ export function lineDocInfo(message = {}) {
   if (message?.type === 'file') {
     const name = String(message.fileName || 'ไฟล์')
     const kind = fileKind({ name })
-    const mime = kind === 'pdf' ? 'application/pdf' : kind === 'image' ? (/\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg') : ''
+    const mime = kind === 'pdf' ? 'application/pdf' : kind === 'image' ? (/\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg') : kind === 'audio' ? (audioDirectMime({ name }) || 'audio/mp4') : ''
     return { kind, name, mime, size: Number(message.fileSize) || 0 }
   }
   return null
@@ -61,7 +67,7 @@ export function lineDocProblem(info) {
   if (!info) return ''
   const why = unsupportedReason(info.kind)
   if (why) return `📄 ${why}`
-  if (info.kind === 'audio') return '🎙 ไฟล์เสียงให้โยนในแอปหน้า 📥 โยนเอกสารให้ AI (ระบบแปลงเสียงแล้วให้ AI ฟังสรุปเข้าแฟ้มลูกค้า) ครับ'
+  if (info.kind === 'audio' && (info.size > MAX_INLINE_BYTES || info.sec > 20 * 60)) return '🎙 เสียงยาวเกินไป (เกิน ~20 นาที / 7MB) — ตัดเฉพาะช่วงที่คุยกับลูกค้า หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อเสียงให้เอง) ครับ'
   if ((info.kind === 'pdf' || info.kind === 'image') && info.size > MAX_INLINE_BYTES) return `📄 ไฟล์ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ${info.kind === 'pdf' ? 'โยนไฟล์นี้ในแอปหน้า 📥 โยนเอกสารให้ AI (ระบบแบ่งหน้าอ่านให้เอง) หรือ' : ''}ส่งเฉพาะหน้าที่สำคัญ / ถ่ายรูปหน้านั้นส่งมาแทนครับ`
   if (info.size > 20 * 1048576) return '📄 ไฟล์ใหญ่เกิน 20MB — ส่งเฉพาะส่วนที่สำคัญมาแทนครับ'
   return ''
@@ -76,7 +82,7 @@ const bytesToBase64 = u8 => {
 // bytes ของไฟล์ → ส่วนที่ส่งให้ AI ({ inline } หรือ { text })
 export async function docInput(info, bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
-  if (info.kind === 'image' || info.kind === 'pdf') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) } }
+  if (info.kind === 'image' || info.kind === 'pdf' || info.kind === 'audio') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) } }
   let text = ''
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
   else if (info.kind === 'excel') text = await xlsxText(u8)
@@ -113,6 +119,8 @@ export async function askGeminiDoc(env, body, fetchImpl = fetch) {
       })
     } catch { throw new Error('AI อ่านนานเกินไป — ลองส่งเฉพาะหน้าที่สำคัญ หรือถ่ายรูปส่งมาแทนครับ') }
     if (res.status === 404) continue
+    // (v1.0.2669) ไฟล์เสียงที่ AI ไม่รับ → ให้โยนในแอป (แปลงเป็น WAV ในเครื่องให้)
+    if (!res.ok && res.status === 400 && (body?.contents?.[0]?.parts || []).some(p => String(p.inlineData?.mimeType || '').startsWith('audio/'))) throw new Error('AI ฟังไฟล์เสียงชนิดนี้ไม่ได้ — โยนไฟล์เสียงในแอปหน้า 📥 โยนเอกสารให้ AI (แปลงไฟล์ให้เอง) ครับ')
     if (!res.ok) throw new Error(`AI อ่านไม่สำเร็จ (${res.status}) — ลองส่งใหม่อีกครั้งครับ`)
     const d = await res.json().catch(() => ({}))
     return (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('')
@@ -335,7 +343,7 @@ export async function lineDocIncoming(env, token, ev, deps) {
   const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(ev.message.id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
   if (!dl?.ok) return { text: '⚠️ ดาวน์โหลดไฟล์จาก LINE ไม่สำเร็จ (ไฟล์อาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
   const bytes = new Uint8Array(await dl.arrayBuffer())
-  if ((info.kind === 'pdf' || info.kind === 'image') && bytes.length > MAX_INLINE_BYTES) return { text: lineDocProblem({ ...info, size: bytes.length }), quick: [] }
+  if ((info.kind === 'pdf' || info.kind === 'image' || info.kind === 'audio') && bytes.length > MAX_INLINE_BYTES) return { text: lineDocProblem({ ...info, size: bytes.length }), quick: [] }
   return processDoc(env, token, { info, hash: await docHash(bytes), input: () => docInput(info, bytes) }, deps)
 }
 
@@ -644,8 +652,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
     lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
     // (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง → นัดตอบวันนี้
     if (res.chat) {
-      const fu = chatFollowup(res.chat, c, { today, followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
-      if (fu) { const fid = await fsCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 นัดตอบแชตวันนี้${fu.salesperson ? `ให้ ${fu.salesperson} ` : ''}แล้ว (ขึ้นในงานวันนี้)`) } }
+      const fu = chatFollowup(res.chat, c, { today, voice: d.kind === 'audio', followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
+      if (fu) { const fid = await fsCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้${fu.salesperson ? `ให้ ${fu.salesperson} ` : ''}แล้ว (ขึ้นในงานวันนี้)`) } }
     }
     if (res.car) {
       const tp = tradeInPlan(res.car, c, await runQuery(env, token, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'plate', 'mileage', 'status', 'date', 'offerPrice', 'marketPrice', 'outstandingLoan', 'grade', 'deleted']).catch(() => []), { today, by: who.name })

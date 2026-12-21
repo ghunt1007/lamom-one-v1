@@ -47,7 +47,7 @@ describe('v1.0.2660 ไฟล์เสียง', () => {
     expect(audioDirectMime({ name: 'a.mp3' })).toBe('audio/mp3')
     expect(audioDirectMime({ name: 'a.m4a' })).toBe('')
     expect(hintFromName('voice.m4a')).toBe(AUDIO_HINT)
-    expect(lineDocProblem({ kind: 'audio', size: 1 })).toMatch(/แอป/)
+    expect(lineDocProblem({ kind: 'audio', size: 1 })).toBe('') // (v1.0.2669) LINE ฟังเสียงได้แล้ว
   })
   it('wavPlan fits 7MB', () => {
     expect(wavPlan(60)).toEqual({ rate: 16000, sec: 60, cut: false })
