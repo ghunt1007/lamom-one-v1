@@ -28,7 +28,7 @@ import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/finDocList.js'
 import {
-  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, sheetsToText, legacyOfficeText,
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
@@ -45,7 +45,7 @@ const AUTO_KEY = 'lamom.docReader.auto'
 const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html'
+const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip'
 
 const CSS = `
 .dr-reply-box summary{cursor:pointer;font-weight:600;font-size:.85rem;padding:4px 0}
@@ -156,7 +156,7 @@ export default async function DocReaderPage(container) {
       <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
-      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · .zip ทั้งโฟลเดอร์ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
     <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
@@ -229,8 +229,22 @@ export default async function DocReaderPage(container) {
     renderList(); pump()
   })
 
+  // (v1.0.2654) .zip → แตกไฟล์ข้างในแล้วอ่านทีละไฟล์ (ไฟล์ที่อ่านไม่ได้ข้ามไป)
+  async function expandZips(files) {
+    const out = []
+    for (const f of files) {
+      if (!isZipFile(f)) { out.push(f); continue }
+      try {
+        const { files: inner, skipped } = await zipDocFiles(await f.arrayBuffer())
+        inner.forEach(x => out.push(new File([x.bytes], x.name, { type: '' })))
+        showToast(`🗜️ ${f.name}: แตกได้ ${inner.length} ไฟล์${skipped > 0 ? ` · ข้าม ${skipped} ไฟล์ที่อ่านไม่ได้/เกินจำนวน` : ''}`, inner.length ? 'info' : 'warning')
+      } catch (e) { showToast(`🗜️ ${f.name}: เปิดไฟล์ zip ไม่ได้ (${e?.message || 'ไฟล์เสีย'})`, 'error') }
+    }
+    return out
+  }
   function addFiles(files) {
     if (!files.length) return
+    if (files.some(isZipFile)) { expandZips(files).then(list => { if (alive() && list.length) addFiles(list) }); return }
     const groups = mergeImageGroups(files.slice(0, merge ? 40 : 20), merge, fileKind)
     for (const g of groups) {
       const f = g.files[0]

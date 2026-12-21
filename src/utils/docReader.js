@@ -68,7 +68,7 @@ export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Exc
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
 export function unsupportedReason(kind) {
-  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), ข้อความ'
+  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), ข้อความ (ไฟล์ .zip ทั้งโฟลเดอร์ โยนในหน้า 📥 โยนเอกสารให้ AI ในแอป)'
   return ''
 }
 
@@ -104,13 +104,18 @@ export function zipEntries(buf) {
   let p = dv.getUint32(eocd + 16, true)
   const out = new Map()
   const dec = new TextDecoder()
+  // (v1.0.2654) zip จาก Windows ภาษาไทยไม่ได้ติดธง UTF-8 → ชื่อไฟล์เป็น TIS-620
+  let th = null
+  try { th = new TextDecoder('windows-874') } catch { th = null }
   for (let n = 0; n < count && p + 46 <= u8.length; n++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break
+    const utf8 = !!(dv.getUint16(p + 8, true) & 0x800)
     const method = dv.getUint16(p + 10, true)
     const csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true)
     const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true)
     const local = dv.getUint32(p + 42, true)
-    const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen))
+    const nb = u8.subarray(p + 46, p + 46 + nameLen)
+    const name = !utf8 && th && nb.some(x => x > 127) && dec.decode(nb).includes('\uFFFD') ? th.decode(nb) : dec.decode(nb)
     out.set(name, { method, csize, usize, local })
     p += 46 + nameLen + extraLen + cmtLen
   }
@@ -1308,4 +1313,17 @@ export function customerPromoText(programs = [], { today = '' } = {}) {
   if (!items.length) return ''
   const ends = live.map(p => p.dateTo).filter(Boolean).sort()[0]
   return ['สวัสดีครับ 🙏 มีโปรใหม่มาแจ้งครับ', ...items, ends ? `⏰ ถึง ${dmy(ends)} เท่านั้น` : '', 'สนใจดูรถ ทดลองขับ หรือให้คำนวณค่างวด ทักกลับได้เลยครับ'].filter(Boolean).join('\n')
+}
+
+// ── (v1.0.2654) โยนไฟล์ .zip (ทั้งโฟลเดอร์) → แตกเป็นไฟล์ที่อ่านได้ ทีละไฟล์ ──
+export const isZipFile = (f = {}) => EXT(f.name) === 'zip' || /zip/i.test(String(f.type || ''))
+export async function zipDocFiles(buf, { max = 20, maxBytes = 40 * 1024 * 1024 } = {}) {
+  const z = zipEntries(buf)
+  const ok = z.names.filter(n => !n.endsWith('/') && !/(^|\/)(__MACOSX|\.)/.test(n) && !/thumbs\.db$/i.test(n) && fileKind({ name: n }) !== 'unknown' && z.size(n) > 0 && z.size(n) <= maxBytes)
+  const out = []
+  for (const n of ok.slice(0, max)) {
+    const bytes = await z.readBytes(n)
+    if (bytes?.length) out.push({ name: n.split('/').pop(), path: n, bytes })
+  }
+  return { files: out, skipped: z.names.filter(n => !n.endsWith('/')).length - out.length }
 }

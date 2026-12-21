@@ -901,3 +901,15 @@ describe('v1.0.2653 images embedded in Word/PowerPoint', () => {
     expect(officeTextThin('ก'.repeat(2000))).toBe(false)
   })
 })
+
+import { zipDocFiles, isZipFile } from './docReader.js'
+describe('v1.0.2654 zip of documents', () => {
+  it('expands readable files only', async () => {
+    const z = makeZip({ 'งาน/rate.csv': 'a,b\n1,2', 'งาน/run.exe': 'x', '__MACOSX/._rate.csv': 'x', 'งาน/': '', 'note.txt': 'สวัสดี' })
+    const r = await zipDocFiles(z)
+    expect(r.files.map(x => x.name)).toEqual(['rate.csv', 'note.txt'])
+    expect(new TextDecoder().decode(r.files[1].bytes)).toBe('สวัสดี')
+    expect(isZipFile({ name: 'เอกสาร.ZIP' })).toBe(true)
+    expect(isZipFile({ name: 'a.pdf', type: 'application/pdf' })).toBe(false)
+  })
+})
