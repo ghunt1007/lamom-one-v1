@@ -153,3 +153,17 @@ describe('v1.0.2681 ถามต่อเกี่ยวกับเอกสา
     expect(parseAskReply('{"answer":"บัตร 1234567890123"}')).not.toContain('1234567890123')
   })
 })
+
+describe('v1.0.2683 เปิดใบยื่นไฟแนนซ์จากเอกสาร', async () => {
+  const { finAppPrefillFromDoc } = await import('./finDocList.js')
+  it('รวมเอกสารไฟล์นี้ + ที่เคยส่ง', () => {
+    const p = finAppPrefillFromDoc({ id: 'c1', firstName: 'วิภา', lastName: 'ใจดี', phone: '0812345678', interestedModel: 'S07' }, 'บัตรประชาชน', ['ทะเบียนบ้าน ของวิภา', 'สเตทเม้น 3 เดือน'], 'พนักงานบริษัทเอกชน')
+    expect(p.custName).toBe('วิภา ใจดี'); expect(p.customerId).toBe('c1'); expect(p.vehicle).toBe('S07')
+    expect(p.documents).toContain('บัตรประชาชน'); expect(p.documents).toContain('ทะเบียนบ้าน'); expect(p.documents.some(d => /Statement/.test(d))).toBe(true)
+    expect(p.note).toContain('เอกสารที่ได้แล้ว')
+  })
+  it('ไม่มีเอกสารที่รู้จัก → ว่าง', () => {
+    const p = finAppPrefillFromDoc({ name: 'เอ' }, 'ใบขับขี่')
+    expect(p.documents).toEqual([]); expect(p.note).toBe('')
+  })
+})

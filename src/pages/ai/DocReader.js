@@ -28,7 +28,7 @@ import { planLeadImport } from '../../utils/leadImport.js'
 import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
-import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/finDocList.js'
+import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
@@ -660,7 +660,12 @@ export default async function DocReaderPage(container) {
                 const last = tl[tl.length - 1] || ''
                 if (/^ยังขาด|ครบแล้ว/.test(last.replace(/^🎉\s*/, ''))) saved.lines.push(`${/ครบแล้ว/.test(last) ? '' : '📌 '}${esc(last)} <a data-go="/finance/application">ใบยื่นไฟแนนซ์</a>`)
                 if (res.copy && !saved.finCopy) saved.finCopy = res.copy
-              } else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(res.text || '')) saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป — เปิดใบยื่นแล้วเอกสารที่ส่งมาจะติ๊กให้ครั้งต่อไป <a data-go="/finance/application">ยื่นไฟแนนซ์</a>`)
+              } else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(res.text || '')) {
+                // (v1.0.2683) ปุ่มเดียวเปิดใบยื่น ติ๊กเอกสารไฟล์นี้ + ที่เคยส่งมา (ไม่ต้องส่งเอกสารซ้ำ)
+                const earlier = history.filter(h => h.category === 'customer_doc' && h.status === 'saved' && h.savedTo?.customerId === c.id).map(h => `${h.title || ''} ${h.summary || ''}`)
+                saved.finNew = finAppPrefillFromDoc(c, said, earlier, occupationFromText(r.customer?.occupation || ''))
+                saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป${saved.finNew.documents.length ? ` — เอกสารที่ได้แล้ว: ${esc(saved.finNew.documents.join(' · '))}` : ''}`)
+              }
             } catch {}
           }
           // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม (เทียบใบเสนอล่าสุด หรือรุ่นที่สนใจ)
@@ -856,7 +861,7 @@ export default async function DocReaderPage(container) {
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
         ${priceBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -976,12 +981,12 @@ export default async function DocReaderPage(container) {
     it.asks = it.asks || []
     if (it.asks.length >= DOC_ASK_MAX || it.asks.some(h => !h.a)) return
     const h = { q, a: '' }
-    const history = it.asks.slice()
+    const prevAsks = it.asks.slice()
     it.asks.push(h); renderItem(it)
     try {
       const fromSummary = !it.input
       const input_ = it.input || { text: docAskContext(it.res) }
-      h.a = parseAskReply(await readDocumentAi({ ...input_, prompt: docAskPrompt({ question: q, today, history, fromSummary }) }))
+      h.a = parseAskReply(await readDocumentAi({ ...input_, prompt: docAskPrompt({ question: q, today, history: prevAsks, fromSummary }) }))
     } catch (err) {
       h.a = '❌ ' + (err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'ถามไม่สำเร็จ'))
     }
@@ -990,6 +995,7 @@ export default async function DocReaderPage(container) {
 
   function act(it, a) {
     if (a === 'ask') askIt(it)
+    else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
     else if (a === 'save') saveItem(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)

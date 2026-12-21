@@ -513,3 +513,16 @@ export function finRejectedOpen(apps = [], today = '', days = 14) {
     .filter(({ a, d }) => d != null && d >= 0 && d <= days && !live.some(b => b !== a && b.id !== a.id && same(a, b) && String(b.submittedDate || '') >= String(a.submittedDate || '') && b.status !== 'rejected'))
     .sort((x, y) => x.d - y.d)
 }
+
+// (v1.0.2683) เอกสารลูกค้าเข้าแฟ้มแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → ปุ่มเดียวเปิดใบยื่น ติ๊กเอกสารที่ได้แล้ว (ไฟล์นี้ + ที่เคยส่งมา)
+export function finAppPrefillFromDoc(c = {}, said = '', earlier = [], occupation = '') {
+  const occ = c.occupation || occupation || ''
+  const need = docsFor(occ)
+  const documents = matchDocNames([said, ...(earlier || [])].filter(Boolean).join(' '), need)
+  const custName = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || ''
+  return {
+    custName, phone: c.phone || '', customerId: c.id || null, occupation: occ, vehicle: c.interestedModel || '',
+    documents,
+    note: documents.length ? `เอกสารที่ได้แล้ว: ${documents.join(' · ')} (จาก 📥 โยนเอกสารให้ AI)` : '',
+  }
+}
