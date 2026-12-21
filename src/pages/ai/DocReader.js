@@ -221,6 +221,7 @@ export default async function DocReaderPage(container) {
       addFiles([new File(chunks, `อัดเสียงคุยลูกค้า-${hhmm}.${ext}`, { type: type.startsWith('audio/') ? type : 'audio/webm' })])
     }
     rec.start(1000)
+    showToast('🔴 กำลังอัดเสียง — แจ้งลูกค้าก่อนว่าอัดไว้ให้ AI สรุปงาน (ไม่เก็บไฟล์เสียง) · กดปุ่มอีกครั้งเพื่อหยุด', 'info')
     recBtn.classList.add('btn-danger')
     const tick = () => { const s = Math.round((Date.now() - t0) / 1000); recBtn.textContent = `⏹ หยุดอัด ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 900 && rec) rec.stop() }
     tick(); recTimer = setInterval(() => { if (!alive() && rec) { rec.stop(); return } tick() }, 1000)
@@ -568,8 +569,8 @@ export default async function DocReaderPage(container) {
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)
           if (r.chat) {
             try {
-              const fu = chatFollowup(r.chat, c, { today, followups: await listDocs('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
-              if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดตอบแชตวันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
+              const fu = chatFollowup(r.chat, c, { today, voice: it.kind === 'audio', followups: await listDocs('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
+              if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
             } catch {}
           }
           if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)

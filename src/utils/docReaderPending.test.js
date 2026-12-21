@@ -71,3 +71,12 @@ describe('v1.0.2661 แชต → ใบเสนอราคา', () => {
     expect(chatQuotePrefill({ chat: { model: 'Seal', months: 50 } }).term).toBeUndefined()
   })
 })
+
+import { chatFollowup } from './docReader.js'
+describe('v1.0.2665 เสียงคุย → โทรตาม', () => {
+  it('voice follow-up is a call', () => {
+    const f = chatFollowup({ nextStep: 'ส่งตารางผ่อน' }, { id: 'c1', firstName: 'ก' }, { today: '2026-12-22', voice: true })
+    expect(f).toMatchObject({ type: 'call', purpose: 'ติดตามหลังคุย', note: '🎙 ส่งตารางผ่อน' })
+    expect(chatFollowup({ nextStep: 'x' }, { id: 'c1' }, { today: '2026-12-22' })).toMatchObject({ type: 'line', purpose: 'ตอบแชต' })
+  })
+})

@@ -1176,15 +1176,17 @@ export function docOwnerNotice(r = {}, c = {}, me = '', { lines = [] } = {}) {
 }
 
 // (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง / มีขั้นต่อไป → นัดติดตามวันนี้ (ขึ้นในงานวันนี้ + 09:00) · มีนัดค้างของลูกค้าคนนี้อยู่แล้ว (ถึงพรุ่งนี้) = ไม่สร้างซ้ำ
-export function chatFollowup(v, c = {}, { today = '', followups = [] } = {}) {
+export function chatFollowup(v, c = {}, { today = '', followups = [], voice = false } = {}) {
   if (!v || !today || !c?.id) return null
   const ask = (v.questions || []).filter(Boolean)
   if (!ask.length && !v.nextStep) return null
   const tmr = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10)
   if ((followups || []).some(f => f && !f.deleted && f.customerId === c.id && f.status !== 'done' && String(f.dueDate || '') <= tmr)) return null
-  const note = ask.length ? `💬 ตอบคำถามลูกค้า: ${ask.join(' / ')}${v.nextStep ? ` · ${v.nextStep}` : ''}` : `💬 ${v.nextStep}`
+  // (v1.0.2665) มาจากเสียงคุย/โทร → โทรตามหลังคุย (ไม่ใช่ตอบแชต)
+  const ic = voice ? '🎙' : '💬'
+  const note = ask.length ? `${ic} ตอบคำถามลูกค้า: ${ask.join(' / ')}${v.nextStep ? ` · ${v.nextStep}` : ''}` : `${ic} ${v.nextStep}`
   return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: v.model || c.interestedModel || '',
-    salesperson: c.assignedTo || '', type: 'line', purpose: 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+    salesperson: c.assignedTo || '', type: voice ? 'call' : 'line', purpose: voice ? 'ติดตามหลังคุย' : 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
 }
 
 // ── (v1.0.2643) เป้าขายจากแบรนด์/บริษัท → หน้าเป้าทั้งปี (sales_budgets { year, units[12], targets[12] }) ──
