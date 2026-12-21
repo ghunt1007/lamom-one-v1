@@ -41,11 +41,12 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
+import { getAccessories, setList } from '../../data/masterData.js'
 
 const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
@@ -1080,24 +1081,31 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   function accBox(it) {
     const r = it.res
     if (!r?.accs?.length) return ''
-    if (it.accDone) return `<div class="dr-done">🧩 อัปเดตรายการของแต่งแล้ว ${it.accDone.length} รายการ <a data-go="/dms/accessories">เปิดร้านของแต่ง</a> <button class="btn btn-ghost btn-sm" data-act="acc-undo">↩️ ยกเลิก</button></div>`
+    if (it.accDone) return `<div class="dr-done">🧩 อัปเดตของแต่งแล้ว${it.accDone.some(x => x.master) ? ' (ใบเสนอราคาใหม่ใช้ราคานี้)' : ''} <a data-go="/dms/accessories">เปิดร้านของแต่ง</a> <button class="btn btn-ghost btn-sm" data-act="acc-undo">↩️ ยกเลิก</button></div>`
     if (!it.accDiff) return '<div class="dr-rival">🧩 กำลังเทียบกับรายการของแต่งในแอป...</div>'
-    const d = it.accDiff
-    const lines = accDiffLines(d).map(esc).join('<br>')
-    if (!d.add.length && !d.change.length) return `<div class="dr-rival">${lines}</div>`
-    return `<div class="dr-close">${lines}${isManager ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="acc-apply">✅ อัปเดตรายการของแต่งในแอป (${d.add.length + d.change.length})</button></div>` : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
+    const d = it.accDiff, q = it.accDiffQ || { add: [], change: [], same: 0 }
+    const n = x => x.add.length + x.change.length
+    // (v1.0.2719) เทียบ 2 ที่: รายการที่ใบเสนอราคาใช้ (Master Data) + ร้านของแต่ง
+    const lines = [...accDiffLines(q, 'ในใบเสนอราคา'), ...accDiffLines(d, 'ในร้านของแต่ง')].map(esc).join('<br>')
+    if (!n(d) && !n(q)) return `<div class="dr-rival">${lines}</div>`
+    return `<div class="dr-close">${lines}${isManager ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="acc-apply">✅ อัปเดตของแต่งในแอป (ใบเสนอราคา ${n(q)} · ร้าน ${n(d)})</button></div>` : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
   }
   async function loadAccDiff(it) {
     if (!it.res?.accs?.length || it.accDiff) return
+    try { it.accDiffQ = accListDiff(it.res.accs, getAccessories()) } catch { it.accDiffQ = null }
     try { it.accDiff = accListDiff(it.res.accs, await listDocs('accessories', [], 'sold30', 'desc', 500)) } catch { it.accDiff = accListDiff(it.res.accs, []) }
     if (alive()) renderItem(it)
   }
   async function applyAccs(it) {
-    const d = it.accDiff
-    if (!d || !isManager || (!d.add.length && !d.change.length)) return
-    const ok = await confirmDialog({ title: '🧩 อัปเดตรายการของแต่ง', message: `เพิ่มใหม่ ${d.add.length} · เปลี่ยนราคา ${d.change.length} รายการ ตามเอกสาร "${it.res.title || it.name}"?`, confirmText: 'อัปเดต' })
+    const d = it.accDiff, q = it.accDiffQ
+    if (!d || !isManager || (!d.add.length && !d.change.length && !(q && (q.add.length || q.change.length)))) return
+    const ok = await confirmDialog({ title: '🧩 อัปเดตรายการของแต่ง', message: `ตามเอกสาร "${it.res.title || it.name}": ใบเสนอราคา เพิ่ม ${q?.add.length || 0} · เปลี่ยนราคา ${q?.change.length || 0} / ร้านของแต่ง เพิ่ม ${d.add.length} · เปลี่ยนราคา ${d.change.length} — ใบเสนอราคาที่ออกไปแล้วไม่เปลี่ยน`, confirmText: 'อัปเดต' })
     if (!ok) return
     const done = []
+    if (q && (q.add.length || q.change.length)) {
+      const before = getAccessories()
+      try { await setList('accessories', accMasterNext(before, q)); done.push({ master: true, before }) } catch { /* ข้าม */ }
+    }
     for (const c of d.change) { try { await updateDocData('accessories', c.id, { price: c.newPrice }); done.push({ id: c.id, oldPrice: c.oldPrice }) } catch { /* ข้าม */ } }
     for (const a of d.add) { try { const id = await createDoc('accessories', { name: a.name, cat: a.cat, stock: 99, cost: a.cost || 0, price: a.price, popular: false, sold30: 0 }); if (id) done.push({ id, created: true }) } catch { /* ข้าม */ } }
     it.accDone = done
@@ -1106,7 +1114,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     renderItem(it)
   }
   async function undoAccs(list) {
-    for (const x of list || []) { try { await updateDocData('accessories', x.id, x.created ? { deleted: true } : { price: x.oldPrice }) } catch { /* ข้าม */ } }
+    for (const x of list || []) { try { if (x.master) await setList('accessories', x.before || []); else await updateDocData('accessories', x.id, x.created ? { deleted: true } : { price: x.oldPrice }) } catch { /* ข้าม */ } }
   }
   async function undoPrices(list) {
     for (const x of list || []) {

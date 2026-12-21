@@ -919,21 +919,31 @@ export function accListDiff(accs = [], items = []) {
     const k = accKey(x.name)
     if (!k || seen.has(k)) continue
     seen.add(k)
-    const a = by.get(k)
+    // ชื่อสั้น/ยาวกว่ากันนิดหน่อย เช่น "Wall Charger 7kW" กับ "Wall Charger 7kW (ติดตั้ง)" — นับเป็นชิ้นเดียวกันเมื่อเจอแค่ชิ้นเดียว
+    let a = by.get(k)
+    if (!a && k.length >= 6) { const hits = [...by.entries()].filter(([kk]) => kk.length >= 6 && (kk.includes(k) || k.includes(kk))); if (hits.length === 1) a = hits[0][1] }
     if (!a) out.add.push({ name: x.name, cat: x.cat || 'comfort', price: x.price, cost: x.cost || 0 })
     else if (Math.round(Number(a.price) || 0) !== x.price) out.change.push({ id: a.id, name: a.name, oldPrice: Math.round(Number(a.price) || 0), newPrice: x.price })
     else out.same++
   }
   return out
 }
-export function accDiffLines(d) {
+export function accDiffLines(d, where = 'ในแอป') {
   if (!d) return []
   const b = n => Number(n || 0).toLocaleString('en-US')
-  if (!d.add.length && !d.change.length) return [`🧩 ราคาของแต่งในแอปตรงกับเอกสาร${d.same ? ` (${d.same} รายการ)` : ''}`]
+  if (!d.add.length && !d.change.length) return [`🧩 ราคาของแต่ง${where}ตรงกับเอกสาร${d.same ? ` (${d.same} รายการ)` : ''}`]
   return [
-    ...(d.change.length ? [`🧩 ราคาไม่ตรงกับในแอป ${d.change.length} รายการ:`, ...d.change.slice(0, 10).map(c => `- ${c.name}: ${b(c.oldPrice)} → ${b(c.newPrice)}`), ...(d.change.length > 10 ? [`…อีก ${d.change.length - 10} รายการ`] : [])] : []),
-    ...(d.add.length ? [`🆕 ยังไม่มีในแอป ${d.add.length} รายการ: ${d.add.slice(0, 8).map(x => `${x.name} ${b(x.price)}`).join(' · ')}${d.add.length > 8 ? ' …' : ''}`] : []),
+    ...(d.change.length ? [`🧩 ราคา${where}ไม่ตรง ${d.change.length} รายการ:`, ...d.change.slice(0, 10).map(c => `- ${c.name}: ${b(c.oldPrice)} → ${b(c.newPrice)}`), ...(d.change.length > 10 ? [`…อีก ${d.change.length - 10} รายการ`] : [])] : []),
+    ...(d.add.length ? [`🆕 ยังไม่มี${where} ${d.add.length} รายการ: ${d.add.slice(0, 8).map(x => `${x.name} ${b(x.price)}`).join(' · ')}${d.add.length > 8 ? ' …' : ''}`] : []),
   ]
+}
+// (v1.0.2719) รายการของแต่งที่ใบเสนอราคาใช้ (Master Data: accessories [{id,name,price,priceByVehicle}]) → รายการใหม่หลังอัปเดตตาม diff
+export function accMasterNext(list = [], d = null, stamp = Date.now()) {
+  if (!d) return list
+  const ch = new Map(d.change.map(c => [c.id, c.newPrice]))
+  const next = (list || []).map(a => ch.has(a.id) ? { ...a, price: ch.get(a.id) } : a)
+  d.add.forEach((x, i) => next.push({ id: `AI${String(stamp).slice(-7)}${i}`, name: x.name, price: x.price, priceByVehicle: {} }))
+  return next
 }
 export function priceListDiff(prices = [], vehicles = []) {
   const changes = [], unknown = [], seen = new Set()

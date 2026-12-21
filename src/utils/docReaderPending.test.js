@@ -396,3 +396,25 @@ describe('v1.0.2718 accessory price list', () => {
     expect(_adl2718({ add: [], change: [], same: 2 })[0]).toMatch(/ตรงกับเอกสาร \(2 รายการ\)/)
   })
 })
+
+import { accMasterNext as _amn2719 } from './docReader.js'
+describe('v1.0.2719 quotation accessories (master data) update', () => {
+  it('changes price keeping priceByVehicle, appends new with id', () => {
+    const list = [{ id: 'A001', name: 'ฟิล์มกันรอย Full Body', price: 18000, priceByVehicle: { TY007: 35000 } }, { id: 'A002', name: 'พรม', price: 4500, priceByVehicle: {} }]
+    const d = _ald2718([{ name: 'ฟิล์มกันรอย full body', price: 19000 }, { name: 'ถาดท้าย', price: 2500, cat: 'comfort' }, { name: 'พรม', price: 4500 }], list)
+    const next = _amn2719(list, d, 1234567890)
+    expect(next[0]).toEqual({ id: 'A001', name: 'ฟิล์มกันรอย Full Body', price: 19000, priceByVehicle: { TY007: 35000 } })
+    expect(next[1]).toBe(list[1])
+    expect(next[2]).toEqual({ id: 'AI45678900', name: 'ถาดท้าย', price: 2500, priceByVehicle: {} })
+    expect(_amn2719(list, null)).toBe(list)
+    expect(_adl2718(d, 'ในใบเสนอราคา')[0]).toMatch(/ราคาในใบเสนอราคาไม่ตรง 1 รายการ/)
+  })
+})
+describe('v1.0.2719 fuzzy accessory names', () => {
+  it('containment match when unique', () => {
+    const d = _ald2718([{ name: 'Wall Charger 7kW', price: 9000 }], [{ id: 'A003', name: 'Wall Charger 7kW (ติดตั้ง)', price: 8500 }])
+    expect(d.change).toEqual([{ id: 'A003', name: 'Wall Charger 7kW (ติดตั้ง)', oldPrice: 8500, newPrice: 9000 }])
+    const d2 = _ald2718([{ name: 'ฟิล์ม', price: 9000 }], [{ id: 'x', name: 'ฟิล์มกรองแสง', price: 1 }, { id: 'y', name: 'ฟิล์มกันรอย', price: 2 }])
+    expect(d2.add).toHaveLength(1)
+  })
+})
