@@ -533,7 +533,7 @@ export default async function MyDayPage(container) {
         ${section('📞', 'นัดติดตามวันนี้/เลยกำหนด', 'กด ✅ เมื่อติดต่อแล้ว', d.followups, f => line(
           `${!(f.late > 0) && /^\d{2}:\d{2}$/.test(f.time || '') ? `<b>${escHtml(f.time)}</b> ` : ''}${escHtml(f.customerName || 'ลูกค้า')}${f.late > 0 ? ` <span class="badge badge-danger" style="font-size:0.62rem">เลย ${f.late} วัน</span>` : ''}${f.also?.length ? ` <span class="badge badge-secondary" style="font-size:0.62rem" title="ลูกค้าคนนี้มีนัดค้างอีก ${f.also.length} นัด — กดทำแล้วครั้งเดียวปิดทั้งหมด">+${f.also.length} นัด</span>` : ''}`,
           `${escHtml(f.purpose || '')}${f.vehicleModel ? ` · ${escHtml(f.vehicleModel)}` : ''}${(() => { const t = String(f.note || '').replace(/^ตามผล:\s*/, '').replace(/\s*\(บันทึกผ่าน LINE\)$/, '').trim(); return t && !/^(?:นัดผ่าน LINE|เลื่อนจาก)/.test(t) ? ` · 📝 ${escHtml(t.length > 60 ? t.slice(0, 60) + '…' : t)}` : '' })()}${ownerTag(f.salesperson)}`, // (v1.0.2046) โน้ตของนัด
-          `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
+          `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}${f.draft ? `<button class="btn btn-secondary btn-xs md-fudraft" data-id="${escHtml(f.id)}" title="คัดลอกข้อความที่ AI ร่างไว้ส่งลูกค้า">📋 ข้อความ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
 
         ${(d.tdNoResult || []).length ? section('📝', 'ทดลองขับแล้วยังไม่บันทึกผล', 'บันทึกผลแล้วระบบนัดโทรตามให้ + รู้ว่าขับแล้วจองไหม', d.tdNoResult, t => line(
           `${escHtml(t.customerName || 'ลูกค้า')}`,
@@ -831,6 +831,8 @@ export default async function MyDayPage(container) {
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
     $$('.md-bday').forEach(b => b.addEventListener('click', () => navigate('/crm/birthdays')))
+    // (v1.0.2673) นัดจากแชต/เสียงคุย → คัดลอกข้อความที่ AI ร่างไว้
+    $$('.md-fudraft').forEach(b => b.addEventListener('click', () => { const f = (data.followups || []).find(x => x.id === b.dataset.id); if (f?.draft) copyText(f.draft) }))
     $$('.md-docopen').forEach(b => b.addEventListener('click', () => navigate(`/ai/doc-reader?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))
