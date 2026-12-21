@@ -175,7 +175,7 @@ export default async function DocReaderPage(container) {
     </div>
     <div id="dr-list"></div>
     <div id="dr-rivals" hidden></div>
-    <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><input class="form-input" id="dr-q" type="search" placeholder="🔍 ค้นเอกสาร เช่น ชื่อลูกค้า รุ่นรถ ไฟแนนซ์ ดอกเบี้ย" aria-label="ค้นเอกสารที่อ่านแล้ว" style="width:100%;margin:0 0 8px"><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
+    <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><input class="input" id="dr-q" type="search" placeholder="🔍 ค้นเอกสาร เช่น ชื่อลูกค้า รุ่นรถ ไฟแนนซ์ ดอกเบี้ย" aria-label="ค้นเอกสารที่อ่านแล้ว" style="width:100%;margin:0 0 8px"><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
   </div>`
   const $ = s => container.querySelector(s)
 
