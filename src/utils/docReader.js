@@ -1888,6 +1888,15 @@ export function csatRecord(sv, c = {}, { today = '', rows = [] } = {}) {
     csat: sv.csat, ...(sv.nps != null ? { nps: sv.nps } : {}), comment: sv.comment || '', surveyed: true, via: 'ai-doc', kind: sv.kind || 'delivery', ...(sv.staff ? { staff: sv.staff } : {}), low: sv.csat <= CSAT_LOW }
 }
 
+// (v1.0.2735) คะแนนต่ำ → นัดโทรแก้ไขวันนี้ให้ผู้ดูแลลูกค้า (มีนัดค้างแบบนี้อยู่แล้ว = ไม่ซ้ำ)
+export function csatFollowup(sv, c = {}, { today = '', followups = [] } = {}) {
+  if (!sv?.csat || sv.csat > CSAT_LOW || !c?.id || !today) return null
+  if ((followups || []).some(f => f && !f.deleted && f.customerId === c.id && f.status !== 'done' && f.purpose === 'ลูกค้าให้คะแนนต่ำ')) return null
+  return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: sv.model || c.interestedModel || '', salesperson: c.assignedTo || '',
+    type: 'call', purpose: 'ลูกค้าให้คะแนนต่ำ', note: `⚠️ ลูกค้าให้ ${sv.csat}/5 — โทรขอโทษ/ถามว่าไม่พอใจเรื่องอะไร แก้ให้ก่อนลูกค้ารีวิวออนไลน์${sv.comment ? ` · ลูกค้าเขียนว่า "${sv.comment.slice(0, 150)}"` : ''}`.slice(0, 300),
+    dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+}
+
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
 export function tdFormMatch(td, c, testDrives = [], today = '') {
   if (!td || !c) return null

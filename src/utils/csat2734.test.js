@@ -25,3 +25,14 @@ describe('v1.0.2734 csat_form', () => {
     expect(resultFromHistory({ category: 'csat_form', title: 't', pending: p }).survey.csat).toBe(5)
   })
 })
+
+describe('v1.0.2735 low score follow-up', async () => {
+  const { csatFollowup } = await import('./docReader.js')
+  it('only for low scores, once', () => {
+    const fu = csatFollowup({ csat: 2, comment: 'รอนาน' }, { ...c, assignedTo: 'เอ' }, { today: '2026-12-22' })
+    expect(fu).toMatchObject({ purpose: 'ลูกค้าให้คะแนนต่ำ', dueDate: '2026-12-22', salesperson: 'เอ', type: 'call' })
+    expect(fu.note).toContain('"รอนาน"')
+    expect(csatFollowup({ csat: 4 }, c, { today: '2026-12-22' })).toBeNull()
+    expect(csatFollowup({ csat: 1 }, c, { today: '2026-12-22', followups: [{ customerId: 'c1', purpose: 'ลูกค้าให้คะแนนต่ำ', status: 'pending' }] })).toBeNull()
+  })
+})
