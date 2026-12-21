@@ -674,6 +674,20 @@ export function catHintText(key = '') {
   const c = DOC_CATEGORIES[key]
   return c ? `ผู้ใช้ยืนยันว่าเอกสารนี้คือ "${c.label}" — ต้องตอบ category เป็น "${key}" และใส่ข้อมูลตามรูปแบบของหมวดนี้ให้ครบ` : ''
 }
+// (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
+const CAT_WORDS = [
+  ['delivery_plan', /ตาราง\s*(?:นัด)?\s*ส่งมอบ|นัดส่งมอบหลาย/], ['delivery_form', /ใบ\s*(?:ส่งมอบ|รับรถ)|ส่งมอบ/], ['testdrive_form', /ทดลองขับ|ลองขับ/], ['csat_form', /ประเมิน|ความพึงพอใจ|แบบสอบถาม/],
+  ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
+  ['rival_promo', /โปร\s*คู่แข่ง|โปร\s*ร้านอื่น|โปร\s*ยี่ห้ออื่น/], ['rival_quote', /ใบเสนอ\s*(?:ร้านอื่น|คู่แข่ง)|คู่แข่ง/], ['own_quote', /ใบเสนอ\s*(?:ของ)?\s*(?:เรา|ร้านเรา)|ใบเสนอราคา/],
+  ['trade_in', /เล่มทะเบียน|รถเทิร์น|เทิร์น|รถเก่า/], ['chat_capture', /แชต|แชท|chat/i], ['lead_list', /ลีด|นามบัตร|รายชื่อ/], ['stock_list', /รถเข้า|ใบแจ้งรถ|สต็อก|สต๊อก/],
+  ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|ใบแจ้งหนี้|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย/],
+  ['campaign', /แคมเปญ|โปร/], ['customer_doc', /เอกสารลูกค้า|บัตร|ทะเบียนบ้าน|สเตทเมนท์|statement|สลิปเงินเดือน/i], ['knowledge', /ประกาศ|คู่มือ|ความรู้/],
+]
+export function catFromWords(t = '') {
+  const s = String(t || '').trim()
+  if (DOC_CATEGORIES[s]) return s
+  return (CAT_WORDS.find(([, re]) => re.test(s)) || [''])[0]
+}
 // (v1.0.2741) ไฟล์ข้อความที่ export จาก LINE ("[LINE] ประวัติการแชท…" / "[LINE] Chat history…") → แชตกับลูกค้า
 export function hintFromText(text = '') {
   const head = String(text || '').slice(0, 400)

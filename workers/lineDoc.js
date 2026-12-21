@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, hintFromText, chatTail, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -63,6 +63,8 @@ export function parseDocCmd(text) {
   if (m) return { act: 'price', code: m[1].toLowerCase() }
   m = t.match(/^(?:🧩\s*)?อัป?เดต\s*ของแต่ง\s*([a-z2-9]{5})$/iu) // (v1.0.2729)
   if (m) return { act: 'acc', code: m[1].toLowerCase() }
+  m = t.match(/^(?:🏷\s*)?อ่านใหม่\s*([a-z2-9]{5})\s*(?:เป็น|=|คือ)\s*(\S.{0,30})$/iu) // (v1.0.2749) AI จัดหมวดผิด
+  if (m) return { act: 'recat', code: m[1].toLowerCase(), cat: catFromWords(m[2]), said: m[2].trim() }
   m = t.match(/^(?:🔔\s*)?แจ้งเซลส์\s*(?:นัด)?ส่งมอบ\s*([a-z2-9]{5})$/iu) // (v1.0.2738)
   if (m) return { act: 'dplan', code: m[1].toLowerCase() }
   return null
@@ -493,7 +495,7 @@ export async function lineRecentDocs(env, token, deps) {
 }
 
 // อ่าน + เก็บผล + ตอบ (ใช้ร่วมกันทั้งไฟล์และข้อความที่วาง)
-async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [] }, deps) {
+async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [], catHint = '' }, deps) {
   const { runQuery, decode, today, now, who } = deps
   await clearStalePending(env, token, deps).catch(() => 0)
   const bindDoc = await fsGet(env, token, 'line_doc_binds', who.userId, decode).catch(() => null)
@@ -515,7 +517,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
     let inp
     try { inp = await input() } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
     let raw
-    const hint = [bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', pages > 1 ? `เอกสารนี้มี ${pages} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(info.name), inp?.text ? hintFromText(inp.text) : ""].filter(Boolean).join(' · ')
+    const hint = [catHint ? catHintText(catHint) : '', bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', pages > 1 ? `เอกสารนี้มี ${pages} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(info.name), inp?.text ? hintFromText(inp.text) : ""].filter(Boolean).join(' · ')
     // (v1.0.2645) ชื่อโชว์รูมเรา → แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
     const shop = deps.shopName ? await deps.shopName(env, token).catch(() => '') : ''
     // (v1.0.2687) ยี่ห้อที่เรามีแคมเปญ → โปสเตอร์ยี่ห้ออื่น = โปรของคู่แข่ง (ไม่เข้าศูนย์แคมเปญ)
@@ -680,6 +682,16 @@ export async function lineDocCommand(env, token, cmd, deps) {
     return { text: n ? `✅ ปิดแคมเปญเดิม ${n} รายการ (สิ้นสุดวันก่อนรอบใหม่เริ่ม) — เซลส์จะเห็นเฉพาะรอบใหม่\n${list.map(x => `- ${x.title || ''} → ${dmy(x.end)}`).join('\n')}` : '⚠️ ปิดไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
   // (v1.0.2729) 🧩 เจ้าของ/ผู้จัดการอัปเดตรายการของแต่งจาก LINE: รายการที่ใบเสนอราคาใช้ (Master Data) + ร้านของแต่ง
+  // (v1.0.2749) 🏷 AI จัดหมวดผิด → ดึงไฟล์เดิมจาก LINE แล้วอ่านใหม่ตามหมวดที่บอก (ได้รหัสใหม่ · ตัวเก่าลบจากประวัติ)
+  if (cmd.act === 'recat') {
+    if (!cmd.cat) return { text: `❓ ไม่รู้จักประเภท "${cmd.said}" — ลองพิมพ์ เช่น อ่านใหม่ ${cmd.code} เป็น ใบส่งมอบ / ใบจอง / สลิป / ผลไฟแนนซ์ / ใบเสนอร้านอื่น / เล่มทะเบียน / แบบประเมิน`, quick: [] }
+    if (d.status === 'saved') return { text: `ℹ️ เอกสาร ${cmd.code} บันทึกไปแล้ว — ถ้าจะให้อ่านใหม่ ส่งไฟล์มาอีกครั้งพร้อมพิมพ์ "อ่านใหม่ <รหัสใหม่> เป็น ${cmd.said}"`, quick: [] }
+    const inp = await lineDocRefetch(env, d).catch(() => null)
+    if (!inp) return { text: `📄 ดึงไฟล์เดิมจาก LINE ไม่ได้แล้ว (เกิน 3 วัน หรือไฟล์ใหญ่) — ส่งรูป/ไฟล์ใหม่อีกครั้งครับ`, quick: [] }
+    await fsPatch(env, token, 'ai_documents', d.id, { deleted: true, deletedBy: who.name || '', deletedAt: now, pending: null, lineMsgIds: null, summary: '', keyPoints: [] }, now).catch(() => false)
+    const ids = Array.isArray(d.lineMsgIds) ? d.lineMsgIds : []
+    return processDoc(env, token, { info: { kind: d.kind || 'image', name: d.fileName || 'ไฟล์จาก LINE', mime: '', size: 0 }, hash: `${d.hash || d.id}|${cmd.cat}`, input: async () => inp, pages: ids.length, msgIds: ids, catHint: cmd.cat }, deps)
+  }
   // (v1.0.2738) 🗓️ ตารางนัดส่งมอบ → push บอกเซลส์แต่ละคน (ครั้งเดียวต่อเอกสาร)
   if (cmd.act === 'dplan') {
     if (d.dplanToldAt) return { text: 'ℹ️ แจ้งเซลส์จากตารางนี้ไปแล้วครับ', quick: [] }
