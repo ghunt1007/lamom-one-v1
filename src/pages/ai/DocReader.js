@@ -29,6 +29,7 @@ import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  docHistMatch,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -147,7 +148,7 @@ export default async function DocReaderPage(container) {
     </div>
     <div id="dr-list"></div>
     <div id="dr-rivals" hidden></div>
-    <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
+    <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><input class="form-input" id="dr-q" type="search" placeholder="🔍 ค้นเอกสาร เช่น ชื่อลูกค้า รุ่นรถ ไฟแนนซ์ ดอกเบี้ย" aria-label="ค้นเอกสารที่อ่านแล้ว" style="width:100%;margin:0 0 8px"><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
   </div>`
   const $ = s => container.querySelector(s)
 
@@ -699,24 +700,27 @@ export default async function DocReaderPage(container) {
       box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     } catch { /* ไม่โชว์การ์ด */ }
   }
+  let qTimer = 0
+  $('#dr-q')?.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (alive()) renderHistory() }, 200) })
   async function loadHistory() {
-    try { history = (await listDocs(COL, companyScopeFilters(), 'createdAt', 'desc', 100)).filter(d => !d.deleted) } catch { history = [] }
+    try { history = (await listDocs(COL, companyScopeFilters(), 'createdAt', 'desc', 300)).filter(d => !d.deleted) } catch { history = [] }
     if (alive()) renderHistory()
   }
   function renderHistory() {
     const cats = ['all', ...Object.keys(DOC_CATEGORIES).filter(k => history.some(h => h.category === k))]
     $('#dr-chips').innerHTML = cats.length > 2 ? cats.map(k => `<button class="btn btn-sm ${k === histCat ? 'btn-primary' : 'btn-secondary'}" data-cat="${k}">${k === 'all' ? 'ทั้งหมด' : `${DOC_CATEGORIES[k].icon} ${esc(DOC_CATEGORIES[k].label)}`}</button>`).join('') : ''
     $('#dr-chips').querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { histCat = b.dataset.cat; renderHistory() }))
-    const rows = history.filter(h => histCat === 'all' || h.category === histCat)
+    const q = ($('#dr-q')?.value || '').trim()
+    const rows = history.filter(h => (histCat === 'all' || h.category === histCat) && docHistMatch(h, q))
     const box = $('#dr-hist')
-    if (!rows.length) { box.innerHTML = '<div class="empty-desc">ยังไม่มี — โยนไฟล์แรกเข้ามาด้านบนได้เลย</div>'; return }
+    if (!rows.length) { box.innerHTML = q ? `<div class="empty-desc">ไม่เจอเอกสารที่มีคำว่า "${esc(q)}"</div>` : '<div class="empty-desc">ยังไม่มี — โยนไฟล์แรกเข้ามาด้านบนได้เลย</div>'; return }
     box.innerHTML = rows.map(h => {
       const cat = DOC_CATEGORIES[h.category] || DOC_CATEGORIES.other
       const to = h.savedTo || {}
       const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : 'ยังไม่ได้บันทึก')
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
-        <small>${esc(formatDateTime(h.createdAt))} · ${esc(h.byName || '')} · ${esc(h.fileName || '')}</small><small>${esc(where)}</small>
+        <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
         <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length)) || (isManager && h.priceUpdates?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {

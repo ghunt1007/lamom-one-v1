@@ -933,3 +933,15 @@ export function chatCustomerPatch(v, c = {}) {
   if (v.interest && (rank[v.interest] || 0) > (rank[c.temperature] || 0)) p.temperature = v.interest
   return p
 }
+
+// (v1.0.2628) ค้นประวัติเอกสารที่ AI อ่านแล้ว — ทุกคำต้องเจอ (ชื่อเรื่อง สรุป ประเด็น ชื่อไฟล์ ลูกค้า คู่แข่ง รหัส)
+export function docHistMatch(h, q) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const r = h?.rival || {}
+  const hay = [h?.title, h?.summary, ...(h?.keyPoints || []), h?.fileName, h?.byName, h?.code, h?.savedTo?.customerName,
+    h?.customer?.name, h?.customer?.phone, r.dealer, r.brand, r.model, ...(h?.programs || []).map(p => p?.name || p?.title)]
+    .filter(Boolean).join(' ').toLowerCase()
+  const digits = hay.replace(/[^0-9]/g, '')
+  return words.every(w => hay.includes(w) || (/^[0-9-]{4,}$/.test(w) && digits.includes(w.replace(/-/g, ''))))
+}

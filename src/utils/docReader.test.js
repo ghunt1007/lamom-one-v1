@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -643,5 +643,19 @@ describe('chat screenshots (v1.0.2541)', async () => {
     expect(chatLines(r.chat)).toEqual(['💬 ลูกค้าอยากได้: 🚗 DEEPAL S07 · 🎨 ขาว · 💰 งบ 1,100,000 · ดาวน์ 20% · 🗓️ ต้นเดือนหน้า · 🔥 Hot', '❓ ยังไม่ได้ตอบ: ดาวน์ต่ำสุดเท่าไหร่', '⚠️ กังวล: กลัวค่างวดสูง', '👉 ส่งตารางผ่อนดาวน์ 15%'])
     expect(chatCustomerPatch(r.chat, { interestedModel: 'S05', temperature: 'warm' })).toEqual({ interestedColor: 'ขาว', budget: 1100000, temperature: 'hot' })
     expect(chatCustomerPatch({ ...r.chat, interest: 'cold' }, { temperature: 'hot', interestedModel: 'x', interestedColor: 'y', budget: 1 })).toEqual({})
+  })
+})
+
+describe('docHistMatch (v1.0.2628)', () => {
+  const h = { title: 'ใบอนุมัติไฟแนนซ์', summary: 'ธนาคารอนุมัติ', keyPoints: ['ดอกเบี้ย 2.59%'], fileName: 'scan.pdf', savedTo: { customerName: 'สมชาย ใจดี' }, customer: { phone: '081-234-5678' }, rival: { dealer: 'โชว์รูม ก', model: 'Atto 3' } }
+  it('empty query matches all', () => { expect(docHistMatch(h, '')).toBe(true) })
+  it('all words must match', () => {
+    expect(docHistMatch(h, 'สมชาย ไฟแนนซ์')).toBe(true)
+    expect(docHistMatch(h, 'สมชาย ประกัน')).toBe(false)
+    expect(docHistMatch(h, 'atto')).toBe(true)
+  })
+  it('phone digits match with or without dashes', () => {
+    expect(docHistMatch(h, '0812345678')).toBe(true)
+    expect(docHistMatch(h, '2345678')).toBe(true)
   })
 })
