@@ -460,7 +460,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
+  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
@@ -656,6 +656,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const { deliveryPrepText, prepForQuestion } = await import('./deliveryPrep.js')
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.after ? (spec.focus && prepForQuestion(bks, q, { today, customers: ((await (customersPromise || visibleCustomersForCommands())) || []), focus: spec.focus })) || (await import('./deliveryPrep.js')).afterDeliveryText(bks, { today, focus: spec.focus || '' }) : spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : (await (async () => { const { prepNoBookingText } = await import('./deliveryPrep.js'); const all = ((await (customersPromise || visibleCustomersForCommands())) || []); return !spec.done && prepForQuestion(bks, q, { today, customers: all, focus: spec.focus || '' }) || prepNoBookingText(all.filter(c => c && !c.bookingId && !['booked', 'delivered'].includes(c.stage)), q, { sellers: bks.map(b => b.salesName) }) })()) || deliveryPrepText(bks, { today, focus: spec.focus || '', done: !!spec.done, day: spec.day || '' })
+  } else if (spec.kind === 'owed') {
+    const fus = await listDocs('followups', [...f, ['purpose', '==', 'ส่งของค้าง']], 'dueDate', 'asc', 500).catch(() => [])
+    res = oq.owedAnswer(fus.filter(x => mine(x.salesperson, x)), { today })
   } else if (spec.kind === 'aftersales') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
     const fus = await listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => [])

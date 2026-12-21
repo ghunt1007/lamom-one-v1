@@ -49,6 +49,7 @@ export const LINE_OPS = {
   complaint: { cols: { complaints: null }, run: (d, o, today) => oq.complaintAnswer(d.complaints, { today }) },
   csat: { cols: { csat: null }, run: (d, o, today) => oq.csatAnswer(d.csat, { today, prev: o.prev, low: o.low }) },
   debt: { cols: { debt_settlements: null }, ownerOnly: true, run: d => oq.debtAnswer(d.debt_settlements) },
+  owed: { cols: { followups: 'salesperson' }, run: (d, o, today) => oq.owedAnswer(d.followups, { today }) }, // (v1.0.2733)
   aftersales: { cols: { followups: 'salesperson' }, run: (d, o, today) => oq.afterSalesAnswer(d.followups, { today }) },
   wdcomp: { cols: B, run: (d, o, today) => oq.wdCompAnswer(d.bookings, { today }) },
   repeat: { cols: B, run: d => oq.repeatAnswer(d.bookings) },

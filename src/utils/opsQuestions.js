@@ -78,6 +78,21 @@ export function afterSalesAnswer(followups = [], { today = '', ahead = 3 } = {})
     ...due.slice(0, 10).map(f => `• ${f.customerName || 'ลูกค้า'}${f.vehicleModel ? ' · ' + f.vehicleModel : ''} · ${f.purpose || 'หลังการขาย'} · ${f.dueDate.slice(0, 10) < today ? '⚠️ ' : ''}${dmy(f.dueDate.slice(0, 10))}${f.phone ? ' · ' + f.phone : ''}`),
     ...(due.length > 10 ? [`…และอีก ${due.length - 10} ราย`] : []), '💡 โทรแล้วกด ✓ ในหน้าติดตามลูกค้า'].join('\n') }
 }
+// (v1.0.2733) "ใครค้างของ" / "ของค้างส่งลูกค้ามีอะไรบ้าง" → นัด "ส่งของค้าง" ที่ยังไม่ปิด (มาจากใบส่งมอบที่ AI อ่าน)
+export function isOwedQuestion(q = '') {
+  const s = String(q || '').replace(/\s+/g, '')
+  return /ค้างของ|ของค้าง|ค้างส่งของ|ยังไม่ได้ส่งของ|ส่งของไม่ครบ|ของแถมค้าง|ค้างของแถม/.test(s) && !/สต็อก|สต๊อก|อะไหล่|ร้านค้า|ซัพ/.test(s)
+}
+export function owedAnswer(followups = [], { today = '' } = {}) {
+  const rows = (followups || []).filter(f => f && !f.deleted && f.purpose === 'ส่งของค้าง' && (f.status || 'pending') === 'pending')
+    .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+  if (!rows.length) return { n: 0, text: '✅ ไม่มีของค้างส่งลูกค้า — ถ่ายรูปใบส่งมอบรถที่มีของค้างให้ AI (📥 โยนเอกสาร หรือส่งใน LINE) ระบบจะลงนัด "ส่งของค้าง" ให้เอง' }
+  const late = rows.filter(f => today && String(f.dueDate || '') < today).length
+  const items = f => String(f.note || '').replace(/^🧾\s*นัดส่งของค้าง(?:หลังรับรถ)?:\s*/, '')
+  return { n: rows.length, text: [`🧾 ของค้างส่งลูกค้า ${rows.length} ราย${late ? ` (เลยนัด ${late})` : ''}`,
+    ...rows.slice(0, 10).map(f => `• ${f.customerName || 'ลูกค้า'}${f.vehicleModel ? ' · ' + f.vehicleModel : ''} · ${items(f)} · ${today && String(f.dueDate || '') < today ? '⚠️ ' : ''}นัด ${dmy(f.dueDate)}${f.salesperson ? ' · 👤 ' + f.salesperson : ''}`),
+    ...(rows.length > 10 ? [`…และอีก ${rows.length - 10} ราย`] : []), '💡 ส่งของแล้วกด ✓ ในหน้าติดตามลูกค้า'].join('\n') }
+}
 // (v1.0.1651) "รถที่ส่งมอบวันนี้ขาดอะไร" / "ส่งมอบพรุ่งนี้ครบทุกขั้นยัง" → เตรียมส่งมอบเฉพาะคันที่นัดวันนั้น
 export function parseOpsSpec(q) {
   // (v1.0.1964) "…ครับ/ค่ะ" ท้ายคำสั่งไม่ใช่ส่วนของคำสั่ง (เดิม "ผลทดลองขับ วิภา สนใจมากค่ะ" ได้หมายเหตุ "ค่ะ")
@@ -90,6 +105,7 @@ export function parseOpsSpec(q) {
   { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
   // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
   { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
+  if (isOwedQuestion(q)) return { kind: 'owed' } // (v1.0.2733)
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
@@ -2353,6 +2369,7 @@ export const OPS_LINKS = {
   ccurgent: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   ccmine: { path: '/crm/my-day', label: '☀️ เปิดงานของฉัน' },
   aftersales: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
+  owed: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   payroll: { path: '/finance/payroll', label: '💳 เปิดหน้าเงินเดือน' },
   mylink: { path: '/crm/my-day', label: '📇 เปิด My Day (QR ของฉัน)' },
   datacheck: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
