@@ -24,7 +24,7 @@ export const DOC_CATEGORIES = {
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
-  receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร' },
+  receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
@@ -243,6 +243,8 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 12) ถ้า category เป็น chat_capture ให้ใส่ chat:
 {"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
+13) ถ้า category เป็น receipt ให้ใส่ receipt:
+{"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -335,6 +337,12 @@ export function parseDocReply(text) {
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600) }
   }
+  let receipt = null
+  if (category === 'receipt') {
+    const v = raw.receipt && typeof raw.receipt === 'object' ? raw.receipt : {}
+    const c = str(v.cat).toLowerCase()
+    receipt = { vendor: str(v.vendor).slice(0, 80), amount: Math.round(num(v.amount) * 100) / 100, date: ymd(v.date), cat: RECEIPT_CATS.includes(c) ? c : 'other', what: str(v.what).slice(0, 120), vat: v.vat === true }
+  }
   const out = {
     category,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -354,6 +362,7 @@ export function parseDocReply(text) {
     slip,
     insurance,
     chat,
+    receipt,
     memory: str(raw.memory).slice(0, 3000),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
@@ -963,4 +972,23 @@ export function mergedName(files) {
   const f = files || []
   if (f.length < 2) return f[0]?.name || 'ไฟล์'
   return `${f[0]?.name || 'รูป'} + อีก ${f.length - 1} รูป (รวม ${f.length} หน้า)`
+}
+
+// (v1.0.2631) 🧾 ใบเสร็จที่เซลส์จ่ายเอง (น้ำมัน ทางด่วน ป้ายบูธ ฯลฯ) → ใบเบิกค่าใช้จ่าย (expense_claims) รออนุมัติ
+// ไม่บันทึกเอง — กดปุ่มเท่านั้น (ใบเสร็จบางใบเป็นของลูกค้า/ของบริษัท ไม่ใช่ของที่เซลส์จะเบิก)
+export const RECEIPT_CATS = ['fuel', 'meals', 'transport', 'phone', 'accom', 'marketing', 'office', 'other']
+export function receiptClaim(rc, { staff = '', today = '', title = '' } = {}) {
+  if (!rc || !(rc.amount > 0)) return null
+  const date = rc.date && rc.date <= today ? rc.date : today
+  const desc = [rc.what || title, rc.vendor ? `(${rc.vendor})` : ''].filter(Boolean).join(' ').slice(0, 160) || 'ค่าใช้จ่ายตามใบเสร็จ'
+  return { staffName: staff, dept: 'other', cat: RECEIPT_CATS.includes(rc.cat) ? rc.cat : 'other', desc, amount: rc.amount, date, status: 'pending', approvedBy: null, paidDate: null, receipt: true, source: 'ai-doc' }
+}
+// ใบเบิกซ้ำ: คนเดิม ยอดเดิม วันเดียวกัน (ยังไม่ถูกยกเลิก)
+export function receiptClaimDup(claim, claims) {
+  if (!claim) return null
+  return (claims || []).find(c => c && !c.deleted && c.status !== 'cancelled' && c.status !== 'rejected' && String(c.staffName || '') === claim.staffName && Number(c.amount) === Number(claim.amount) && String(c.date || '') === claim.date) || null
+}
+export function receiptLine(rc) {
+  if (!rc) return ''
+  return `🧾 ${[rc.vendor, rc.what].filter(Boolean).join(' · ') || 'ใบเสร็จ'}${rc.amount ? ` · ${rc.amount.toLocaleString('en-US')} บาท` : ''}${rc.date ? ` · ${dmy(rc.date)}` : ''}${rc.vat ? ' · ใบกำกับภาษีเต็มรูป' : ''}`
 }

@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -675,4 +675,26 @@ describe('mergeImageGroups (v1.0.2629)', () => {
     expect(mergedName([img(1), img(2), img(3)])).toBe('p1.jpg + อีก 2 รูป (รวม 3 หน้า)')
     expect(mergedName([img(1)])).toBe('p1.jpg')
   })
+})
+
+describe('receipt → expense claim (v1.0.2631)', () => {
+  it('parseDocReply keeps receipt fields', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'receipt', title: 'ใบเสร็จน้ำมัน', receipt: { vendor: 'PTT', amount: '1,200.50', date: '2569-12-20', cat: 'Fuel', what: 'เติมน้ำมันรถโชว์', vat: true } }))
+    expect(r.receipt).toEqual({ vendor: 'PTT', amount: 1200.5, date: '2026-12-20', cat: 'fuel', what: 'เติมน้ำมันรถโชว์', vat: true })
+  })
+  it('unknown cat → other; non-receipt has none', () => {
+    expect(parseDocReply(JSON.stringify({ category: 'receipt', receipt: { amount: 50, cat: 'xyz' } })).receipt.cat).toBe('other')
+    expect(parseDocReply(JSON.stringify({ category: 'knowledge' })).receipt).toBe(null)
+  })
+  it('receiptClaim builds pending claim; future date → today; no amount → null', () => {
+    const c = receiptClaim({ vendor: 'PTT', amount: 1200, date: '2027-01-05', cat: 'fuel', what: 'น้ำมัน' }, { staff: 'วิภา', today: '2026-12-21' })
+    expect(c).toMatchObject({ staffName: 'วิภา', cat: 'fuel', amount: 1200, date: '2026-12-21', status: 'pending', desc: 'น้ำมัน (PTT)', receipt: true })
+    expect(receiptClaim({ amount: 0 }, { today: '2026-12-21' })).toBe(null)
+  })
+  it('receiptClaimDup finds same person/amount/date, ignores cancelled', () => {
+    const c = { staffName: 'วิภา', amount: 1200, date: '2026-12-20' }
+    expect(receiptClaimDup(c, [{ staffName: 'วิภา', amount: 1200, date: '2026-12-20', status: 'cancelled' }])).toBe(null)
+    expect(receiptClaimDup(c, [{ id: 'x', staffName: 'วิภา', amount: 1200, date: '2026-12-20', status: 'pending' }]).id).toBe('x')
+  })
+  it('receiptLine', () => { expect(receiptLine({ vendor: 'PTT', what: 'น้ำมัน', amount: 1200, date: '2026-12-20', vat: true })).toBe('🧾 PTT · น้ำมัน · 1,200 บาท · 20/12/2569 · ใบกำกับภาษีเต็มรูป') })
 })

@@ -15,6 +15,7 @@ import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { requestNotice } from '../../utils/leaveNotice.js'
 import { announceMessage } from '../../utils/commandCenter.js'
 import { readDocumentAi, aiErrorText } from '../../utils/ai.js'
 import { imageToJpegBase64 } from '../../utils/idCardScan.js'
@@ -31,6 +32,7 @@ import {
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
+  receiptClaim, receiptClaimDup, receiptLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -577,6 +579,7 @@ export default async function DocReaderPage(container) {
         ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button></div>` : ''}</div>` : ''}
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
         ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>` : ''}
+        ${r.receipt ? `<div class="dr-rival">${esc(receiptLine(r.receipt))}${it.claim ? `<br>✅ ส่งเบิกแล้ว รออนุมัติ <a data-go="/hr/expense">ดูใบเบิก</a>` : r.receipt.amount > 0 ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="claim" ${it.claiming ? 'disabled' : ''}>🧾 ส่งเบิกค่าใช้จ่าย ${esc(r.receipt.amount.toLocaleString('en-US'))} บาท</button></div>` : ''}</div>` : ''}
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
         ${priceBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
@@ -691,11 +694,29 @@ export default async function DocReaderPage(container) {
     }
     else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }
     else if (a === 'new-cust') addCustomer(it)
+    else if (a === 'claim') claimReceipt(it)
     else if (a === 'fin-copy') copyText(it.saved?.finCopy || '')
     else if (a === 'chat-copy') copyText(it.res?.chat?.reply || '')
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
     else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
     else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
+  }
+
+  // (v1.0.2631) 🧾 ใบเสร็จที่จ่ายเอง → ใบเบิกค่าใช้จ่ายรออนุมัติ (กดเองเท่านั้น · กันเบิกซ้ำ ยอด+วันเดียวกัน)
+  async function claimReceipt(it) {
+    if (it.claiming || it.claim) return
+    const claim = receiptClaim(it.res?.receipt, { staff: me || '', today, title: it.res?.title || '' })
+    if (!claim) { showToast('❗ ใบเสร็จนี้ไม่เห็นยอดเงิน — เบิกเองที่หน้าเบิกค่าใช้จ่าย', 'error'); return }
+    it.claiming = true; renderItem(it)
+    try {
+      const old = receiptClaimDup(claim, await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
+      if (old && !await confirmDialog({ title: '🧾 เคยเบิกยอดนี้แล้ว?', message: `มีใบเบิก ${claim.amount.toLocaleString('en-US')} บาท วันที่ ${formatDate(claim.date)} ของคุณอยู่แล้ว (${old.desc || ''}) — ส่งเบิกอีกใบไหม?`, confirmText: 'ส่งเบิกอีกใบ' })) return
+      const id = await createDoc('expense_claims', { ...claim, companyId: myEffectiveCompanyId() ?? null })
+      it.claim = id
+      notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${claim.amount.toLocaleString('en-US')} บาท`, staff: claim.staffName, link: '/hr/expense', detail: claim.desc }), apprRef: id ? 'expense_claims/' + id : '' }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { claimId: id }).catch(() => {})
+      showToast('🧾 ส่งเบิกแล้ว รอผู้จัดการ/การเงินอนุมัติ', 'success')
+    } catch { showToast('❗ ส่งเบิกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') } finally { it.claiming = false; if (alive()) renderItem(it) }
   }
 
   // เอกสารของคนที่ยังไม่มีในระบบ → แบบฟอร์มเพิ่มลูกค้าเร็ว (กรอกชื่อ/เบอร์/อาชีพจากเอกสารให้) → ผูกกับไฟล์นี้ทันที

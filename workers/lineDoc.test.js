@@ -554,3 +554,17 @@ describe('stalePendingIds', () => {
     expect(stalePendingIds(docs, now)).toEqual(['a'])
   })
 })
+
+import { parseClaimRequest } from '../src/utils/leaveNotice.js'
+describe('receipt quick claim (v1.0.2631)', () => {
+  it('docReadReply offers ขอเบิก that the old claim command understands', () => {
+    const r = docReadReply({ category: 'receipt', title: 'ใบเสร็จ', summary: '', keyPoints: [], programs: [], receipt: { vendor: 'PTT', amount: 1500, date: '2026-12-20', cat: 'fuel', what: 'น้ำมันรถทดลองขับ 2 คัน', vat: false } }, { code: 'abcde' })
+    const q = r.quick.find(x => x.label === '🧾 ขอเบิก')
+    expect(r.text).toContain('🧾 PTT')
+    expect(parseClaimRequest(q.text)).toMatchObject({ cat: 'fuel', amount: 1500 })
+  })
+  it('no claim button above 20,000', () => {
+    const r = docReadReply({ category: 'receipt', title: 'ใบแจ้งหนี้', summary: '', keyPoints: [], programs: [], receipt: { vendor: 'X', amount: 50000, cat: 'other' } }, { code: 'abcde' })
+    expect(r.quick.some(x => x.label === '🧾 ขอเบิก')).toBe(false)
+  })
+})
