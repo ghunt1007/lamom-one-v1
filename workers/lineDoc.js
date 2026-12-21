@@ -541,7 +541,7 @@ export async function clearStalePending(env, token, deps) {
   const { runQuery, now, who } = deps
   const mine = await runQuery(env, token, 'ai_documents', null, null, 40, ['pending', 'status', 'createdAt'], ['lineUserId', who.userId]).catch(() => [])
   const ids = stalePendingIds(mine, now).slice(0, 10)
-  for (const id of ids) await fsPatch(env, token, 'ai_documents', id, { pending: null, customerName: '', status: 'expired' }, now).catch(() => {})
+  for (const id of ids) await fsPatch(env, token, 'ai_documents', id, { pending: null, customerName: '', status: 'expired', lineMsgIds: null }, now).catch(() => {})
   return ids.length
 }
 
