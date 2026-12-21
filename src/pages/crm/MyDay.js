@@ -45,7 +45,7 @@ import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQ
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsReady, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsReady, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen, aiDocsReadyNoApp } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -78,6 +78,8 @@ export default async function MyDayPage(container) {
   let events = []
   let quotes = []
   let unsavedDocs = [] // (v1.0.2659) เอกสารที่ฉันโยนให้ AI อ่านแล้วยังไม่บันทึก
+  let aiReadyPre = new Map()
+  let aiCustDocs = [] // (v1.0.2707) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ครบแต่ยังไม่มีใบยื่นไฟแนนซ์
   let rivalDocs = [] // (v1.0.2521) ใบเสนอราคาคู่แข่งที่โยนให้ AI อ่าน
   let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
@@ -103,6 +105,7 @@ export default async function MyDayPage(container) {
       quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
       rivals: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
       unsaved: listDocs('ai_documents', [...companyScopeFilters(), ['status', '==', 'read']], 'createdAt', 'desc', 100).then(v => ({ v }), e => ({ e })),
+      custdocs: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'customer_doc']], 'createdAt', 'desc', 400).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
       ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
@@ -143,6 +146,7 @@ export default async function MyDayPage(container) {
     try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
     try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
     try { const myN = myName(''); unsavedDocs = myN ? (await got('unsaved')).filter(d => d && d.byName === myN && canReopenDoc(d)) : [] } catch { unsavedDocs = [] }
+    try { aiCustDocs = (await got('custdocs')).filter(x => x && !x.deleted) } catch { aiCustDocs = [] }
     try { rivalDocs = (await got('rivals')).filter(x => x && x.category === 'rival_quote') } catch { rivalDocs = [] }
     try { staff = staffChoices(await got('staff')) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
@@ -599,6 +603,15 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pg.need.length}/${x.pg.need.length}</span>`,
           `${x.a.bank ? escHtml(x.a.bank) : 'ยังไม่เลือกธนาคาร'}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 ส่งไฟแนนซ์</button>`), 'success') : '' })()}
+        ${(() => {
+          // (v1.0.2707) เอกสารที่ AI อ่านเข้าแฟ้มครบแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → เปิดใบยื่น (ติ๊กเอกสารให้)
+          let ar = []
+          try { ar = aiDocsReadyNoApp(data.customers, aiCustDocs, finApps, { today }).filter(x => mine(x.c.assignedTo || '', x.c)).slice(0, 8) } catch { ar = [] }
+          aiReadyPre = new Map(ar.map(x => [x.c.id, x.pre]))
+          return ar.length ? section('🏦', 'เอกสารครบแล้ว ยังไม่เปิดใบยื่นไฟแนนซ์', 'ลูกค้าส่งเอกสารให้ AI อ่านครบตามอาชีพแล้ว — เปิดใบยื่น ระบบติ๊กเอกสารให้ ส่งธนาคารได้เลย', ar, x => line(
+          `${escHtml([x.c.firstName, x.c.lastName].filter(Boolean).join(' ') || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pre.documents.length} อย่าง</span>`,
+          `${x.c.interestedModel ? escHtml(x.c.interestedModel) : 'จาก 📥 โยนเอกสารให้ AI'}${ownerTag(x.c.assignedTo)}`,
+          `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-finnew" data-cid="${escHtml(x.c.id)}">🏦 เปิดใบยื่น</button>`), 'success') : '' })()}
         ${unsavedDocs.length ? section('📥', 'เอกสารที่ AI อ่านแล้ว ยังไม่ได้บันทึก', 'ตรวจแล้วกดบันทึก ข้อมูลจะเข้าแฟ้มลูกค้า/แคมเปญ — เกิน 3 วันระบบล้างทิ้งเอง', unsavedDocs.slice(0, 8), d => line(
           `${escHtml(d.title || d.fileName || 'เอกสาร')}`,
           `${escHtml([d.customerName ? `ลูกค้า ${d.customerName}` : '', d.lineUserId ? 'ส่งทาง LINE' : '', formatDateTime(d.createdAt)].filter(Boolean).join(' · '))}`,
@@ -833,6 +846,7 @@ export default async function MyDayPage(container) {
     $$('.md-bday').forEach(b => b.addEventListener('click', () => navigate('/crm/birthdays')))
     // (v1.0.2673) นัดจากแชต/เสียงคุย → คัดลอกข้อความที่ AI ร่างไว้
     $$('.md-fudraft').forEach(b => b.addEventListener('click', () => { const f = (data.followups || []).find(x => x.id === b.dataset.id); if (f?.draft) copyText(f.draft) }))
+    $$('.md-finnew').forEach(b => b.addEventListener('click', () => { const pre = aiReadyPre.get(b.dataset.cid); try { if (pre) sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre)) } catch {} navigate('/finance/application') }))
     $$('.md-docopen').forEach(b => b.addEventListener('click', () => navigate(`/ai/doc-reader?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))

@@ -540,3 +540,27 @@ export function aiDocsHaveLines(c = {}, docs = [], occupation = '') {
     ...(pre.occupation ? [] : ['ℹ️ ยังไม่รู้อาชีพลูกค้า — รายการนี้เป็นแบบทั่วไป (บอกอาชีพได้ เช่น "วิภา อาชีพ พนักงานบริษัท")']),
   ]
 }
+
+// (v1.0.2707) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มครบตามอาชีพแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → เปิดใบยื่นได้เลย (My Day + 09:00)
+// ไม่นับลูกค้าที่ปิดไม่ได้/ส่งมอบแล้ว และเอกสารเก่ากว่า days วัน · คืน [{ c, pre, n }] (pre = ค่าที่เติมให้ฟอร์มยื่นไฟแนนซ์)
+export function aiDocsReadyNoApp(customers = [], docs = [], apps = [], { today = '', days = 45 } = {}) {
+  const since = today ? new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10) : ''
+  const by = new Map()
+  for (const d of docs || []) {
+    const id = d?.savedTo?.customerId
+    if (!id || d.deleted || d.category !== 'customer_doc' || d.status !== 'saved' || d.savedTo.other) continue
+    const at = typeof d.createdAt === 'string' ? d.createdAt.slice(0, 10) : d.createdAt?.toDate ? d.createdAt.toDate().toISOString().slice(0, 10) : d.createdAt?.seconds ? new Date(d.createdAt.seconds * 1000).toISOString().slice(0, 10) : ''
+    if (since && at && at < since) continue
+    by.set(id, [...(by.get(id) || []), `${d.title || ''} ${d.summary || ''}`])
+  }
+  const out = []
+  for (const c of customers || []) {
+    const texts = c && by.get(c.id)
+    if (!texts || c.deleted || c.isLost || c.deliveryDate || c.deliveredAt) continue
+    if (pickFinApp(apps, c, { withRejected: true })) continue
+    const pre = finAppPrefillFromDoc(c, '', texts)
+    const need = docsFor(pre.occupation)
+    if (need.length && need.every(d => pre.documents.includes(d))) out.push({ c, pre, n: texts.length })
+  }
+  return out
+}

@@ -15,3 +15,17 @@ describe('v1.0.2704 missing docs without a finance application', () => {
   })
   it('nothing read → []', () => { expect(aiDocsHaveLines({ id: 'x' }, docs)).toEqual([]) })
 })
+
+describe('v1.0.2707 docs complete but no finance app', async () => {
+  const { aiDocsReadyNoApp, docsFor } = await import('./finDocList.js')
+  const need = docsFor('')
+  const mk = (cid, t, extra = {}) => ({ category: 'customer_doc', status: 'saved', savedTo: { customerId: cid, ...extra }, title: t, summary: '', createdAt: '2026-12-20T01:00:00Z' })
+  const docs = need.map(t => mk('c1', t)).concat(need.map(t => mk('c2', t)), [mk('c3', need[0])], need.map(t => mk('c4', t, { other: 'สมชาย' })))
+  const cs = [{ id: 'c1', firstName: 'เอ' }, { id: 'c2', firstName: 'บี' }, { id: 'c3', firstName: 'ซี' }, { id: 'c4', firstName: 'ดี' }, { id: 'c5', firstName: 'อี', isLost: true }]
+  it('only complete, no app, not other person', () => {
+    const r = aiDocsReadyNoApp(cs, docs, [{ customerId: 'c2', status: 'draft' }], { today: '2026-12-22' })
+    expect(r.map(x => x.c.id)).toEqual(['c1'])
+    expect(r[0].pre.documents.length).toBe(need.length)
+  })
+  it('old docs ignored', () => { expect(aiDocsReadyNoApp(cs, docs, [], { today: '2027-03-01' })).toEqual([]) })
+})
