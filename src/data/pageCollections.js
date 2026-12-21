@@ -807,6 +807,7 @@ export const PAGE_COLLECTIONS = {
   "quiz_results"
  ],
  "/crm/birthdays": [
+  "customers",
   "greeting_sends"
  ],
  "/dms/tradein": [
@@ -1005,6 +1006,7 @@ export const PAGE_COLLECTIONS = {
   "insurance_renewals",
   "kb_articles",
   "quotations",
+  "sales_budgets",
   "sales_programs",
   "staff",
   "stock",
@@ -1247,6 +1249,7 @@ export const PAGE_COLLECTIONS = {
   "finance_rate_sheets"
  ],
  "/crm/anniversary": [
+  "customers",
   "greeting_sends"
  ],
  "/dms/reserve-lock": [

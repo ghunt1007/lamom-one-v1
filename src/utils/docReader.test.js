@@ -790,3 +790,30 @@ describe('birthDate from ID card (v1.0.2640)', () => {
     expect(parseDocReply(JSON.stringify({ category: 'customer_doc', customer: { name: 'มานี' } })).customer.birthDate).toBe('')
   })
 })
+
+import { parseTarget, targetPlan, targetLines } from './docReader.js'
+describe('v1.0.2643 sales_target', () => {
+  it('parses months, BE year, total split', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'sales_target', title: 'เป้า', target: { year: 2570, months: [{ month: 1, units: 12, amount: 12000000 }, { month: 2, units: '15' }, { month: 13, units: 9 }], kind: 'retail', byModel: [{ model: 'S07', units: 5 }] } }))
+    expect(r.category).toBe('sales_target')
+    expect(r.target.year).toBe(2027)
+    expect(r.target.units.slice(0, 3)).toEqual([12, 15, 0])
+    expect(r.target.amounts[0]).toBe(12000000)
+    expect(defaultSavePlan(r)).toMatchObject({ target: true, knowledge: false })
+    expect(parseTarget({ year: 2027, total: 125 }).units).toEqual([10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11])
+    expect(parseTarget({ year: 2027 })).toBe(null)
+    expect(parseTarget({ months: [{ month: 3, units: 4 }] }, '2027-01-01').year).toBe(2027)
+  })
+  it('plan keeps months the doc does not give, lists changes', () => {
+    const t = parseTarget({ year: 2027, months: [{ month: 1, units: 12 }, { month: 2, units: 10 }] })
+    const p = targetPlan(t, { units: [10, 10, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], targets: Array(12).fill(5) })
+    expect(p.units.slice(0, 3)).toEqual([12, 10, 9])
+    expect(p.changed).toEqual([{ m: 1, old: 10, now: 12 }])
+    expect(p.targets[0]).toBe(5)
+    expect(targetLines(t, p).join('\n')).toContain('ม.ค. 10→12')
+    const fresh = targetPlan(t, null)
+    expect(fresh.had).toBe(false)
+    expect(targetLines(t, fresh).join('\n')).toContain('ยังไม่ได้ตั้งเป้า')
+    expect(targetLines(t, targetPlan(t, { units: p.units })).join('\n')).toContain('ตรงกับเป้า')
+  })
+})

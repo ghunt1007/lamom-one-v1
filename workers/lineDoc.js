@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -165,6 +165,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.slip) lines.push('', slipLine(res.slip))
   // (v1.0.2637) ใบแจ้งรถเข้า — LINE โชว์รายการ · เทียบลูกค้าที่จองรอ/รับเข้ารายการรถเข้า ทำในแอป
   if (res.category === 'stock_list' && res.cars?.length) lines.push('', `🚚 รถ ${res.cars.length} คัน:`, ...res.cars.slice(0, 10).map(c => `- ${stockCarText(c)}${c.arrived ? ' · ถึงแล้ว' : c.eta ? ` · ถึง ${dmy(c.eta)}` : ''}`), ...(res.cars.length > 10 ? [`… อีก ${res.cars.length - 10} คัน`] : []), '💡 เทียบกับลูกค้าที่จองรอรถ + เพิ่มในรายการรถเข้า: โยนไฟล์นี้ในแอปหน้า 📥 โยนเอกสารให้ AI')
+  // (v1.0.2643) เป้าขาย — LINE โชว์ตัวเลข · ใส่ในหน้าเป้าทั้งปีทำในแอป (ผู้จัดการ)
+  if (res.category === 'sales_target' && res.target) lines.push('', ...targetLines(res.target), '💡 ผู้จัดการใส่เป้านี้ในแอปได้แตะเดียว: เมนู AI & งาน → 📥 โยนเอกสารให้ AI → โยนไฟล์เดิม (ถ้าขึ้นว่าเคยอ่านแล้ว กด 🔄 อ่านใหม่อีกครั้ง)')
   // (v1.0.2631) ใบเสร็จที่จ่ายเอง → ปุ่มเดียวส่งเบิก (ใช้คำสั่ง "ขอเบิก" เดิม — แจ้งการเงิน/ผู้จัดการให้)
   if (res.receipt) {
     lines.push('', receiptLine(res.receipt))

@@ -33,7 +33,7 @@ import {
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
-  stockListPlan, stockListLines, receivingRows, stockMatchNotice,
+  stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines,
   docOwnerNotice,
   chatFollowup,
 } from '../../utils/docReader.js'
@@ -322,6 +322,14 @@ export default async function DocReaderPage(container) {
               it.stockPlan = stockListPlan(it.res.cars, { bookings, vehicles, receiving })
             } catch { it.stockPlan = null }
           }
+          // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
+          if (it.res.category === 'sales_target' && it.res.target) {
+            try {
+              const d = (await listDocs('sales_budgets', [['year', '==', it.res.target.year], ...companyScopeFilters()], 'createdAt', 'asc', 1).catch(() => []))[0] || null
+              it.budgetDoc = d
+              it.tgtPlan = targetPlan(it.res.target, d || {})
+            } catch { it.tgtPlan = targetPlan(it.res.target, {}) }
+          }
           // (v1.0.2542) เปิดจากแฟ้มลูกค้า: เอกสารบุคคลที่ AI ไม่เห็นชื่อ (สลิป ผลไฟแนนซ์ แคปแชต ฯลฯ) = ของลูกค้าคนนี้
           if (PERSON_CATEGORIES.includes(it.res.category) && !it.res.customer && forcedCust) { it.res.customer = { name: customerFullName(forcedCust), phone: '', docTypes: [DOC_CATEGORIES[it.res.category].label] }; it.plan.customer = true }
           if (PERSON_CATEGORIES.includes(it.res.category) && it.res.customer) await matchCustomer(it)
@@ -330,7 +338,7 @@ export default async function DocReaderPage(container) {
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
           // รายชื่อลายมือ (ใบลงทะเบียน) ให้ตรวจชื่อ/เบอร์ก่อนกดบันทึกเสมอ
           // (v1.0.2633) AI อ่านไม่จบ (คำตอบถูกตัด) → ให้คนตรวจก่อนกดบันทึกเอง
-          if (auto && alive() && !it.res.partial && !(PERSON_CATEGORIES.includes(it.res.category) && !it.plan.customer) && it.res.category !== 'lead_list' && it.res.category !== 'stock_list') await saveItem(it, { auto: true })
+          if (auto && alive() && !it.res.partial && !(PERSON_CATEGORIES.includes(it.res.category) && !it.plan.customer) && it.res.category !== 'lead_list' && it.res.category !== 'stock_list' && it.res.category !== 'sales_target') await saveItem(it, { auto: true })
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
@@ -560,9 +568,23 @@ export default async function DocReaderPage(container) {
         }
         if (sp.matches.length) saved.lines.push(`🔑 แจ้งเซลส์แล้ว ${told} คน — รถตรงกับลูกค้าที่จองรอ (ใส่เลขตัวถังในใบจอง/Sheet เอง) <a data-go="/dms/color-matrix">ตารางสีรถ</a>`)
       }
+      // (v1.0.2643) 🎯 เป้าขาย → หน้าเป้าทั้งปี (ผู้จัดการ) · เก็บค่าเดิมไว้ยกเลิกได้
+      if (plan.target && it.tgtPlan && isManager && (it.tgtPlan.changed.length || it.tgtPlan.money)) {
+        const tp = it.tgtPlan, d = it.budgetDoc
+        try {
+          if (d?.id) {
+            await updateDocData('sales_budgets', d.id, { units: tp.units, targets: tp.targets })
+            saved.budget = { id: d.id, before: { units: Array.isArray(d.units) ? d.units : Array(12).fill(0), targets: Array.isArray(d.targets) ? d.targets : Array(12).fill(0) } }
+          } else {
+            const id = await createDoc('sales_budgets', { year: tp.year, units: tp.units, targets: tp.targets, focBudget: Array(12).fill(0), companyId: myEffectiveCompanyId() ?? null })
+            saved.budget = { id, before: { units: Array(12).fill(0), targets: Array(12).fill(0) } }
+          }
+          saved.lines.push(`🎯 ใส่เป้าปี ${tp.year + 543} แล้ว (${tp.changed.length} เดือน) <a data-go="/finance/sales-budget?y=${tp.year}">เปิดหน้าเป้าทั้งปี</a>`)
+        } catch { saved.lines.push('⚠️ ใส่เป้าไม่สำเร็จ — ลองใหม่ หรือกรอกเองในหน้าเป้าทั้งปี') }
+      }
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}) } }).catch(() => {})
       if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -610,6 +632,7 @@ export default async function DocReaderPage(container) {
     if (s.insPatch?.id) await updateDocData('insurance_renewals', s.insPatch.id, s.insPatch.before).catch(() => {})
     if (s.finFollowupId) await softDelete('followups', s.finFollowupId).catch(() => {})
     if (s.chatFollowupId) await softDelete('followups', s.chatFollowupId).catch(() => {})
+    if (s.budget?.id) await updateDocData('sales_budgets', s.budget.id, s.budget.before).catch(() => {})
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
@@ -653,6 +676,7 @@ export default async function DocReaderPage(container) {
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
         ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>` : ''}
         ${it.stockPlan ? `<div class="dr-rival">${stockListLines(it.stockPlan, r.cars).map(esc).join('<br>')}</div>` : ''}
+        ${r.target ? `<div class="dr-rival">${targetLines(r.target, it.tgtPlan).map(esc).join('<br>')}</div>` : ''}
         ${r.receipt ? `<div class="dr-rival">${esc(receiptLine(r.receipt))}${it.claim ? `<br>✅ ส่งเบิกแล้ว รออนุมัติ <a data-go="/hr/expense">ดูใบเบิก</a>` : r.receipt.amount > 0 ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="claim" ${it.claiming ? 'disabled' : ''}>🧾 ส่งเบิกค่าใช้จ่าย ${esc(r.receipt.amount.toLocaleString('en-US'))} บาท</button></div>` : ''}</div>` : ''}
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
         ${priceBox(it)}
@@ -710,6 +734,12 @@ export default async function DocReaderPage(container) {
       const sp = it.stockPlan, nRecv = isManager ? sp.fresh.length : 0
       if (nRecv || sp.matches.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="stock" ${plan.stock ? 'checked' : ''}><span>🚚 ${[nRecv ? `เพิ่ม ${nRecv} คันในรายการรถเข้า (รอตรวจ PDI)` : '', sp.matches.length ? `แจ้งเซลส์ของลูกค้าที่รถตรง ${sp.matches.length} คน` : ''].filter(Boolean).join(' + ')}</span></label>`)
       else if (!isManager && sp.fresh.length) opts.push('<div class="dr-warn">รถที่ยังไม่อยู่ในรายการรถเข้า — ให้ผู้จัดการเพิ่ม (หรือโยนเอกสารนี้จากบัญชีผู้จัดการ)</div>')
+    }
+    if (r.category === 'sales_target' && it.tgtPlan) {
+      const tp = it.tgtPlan
+      if (!(tp.changed.length || tp.money)) { /* ตรงแล้ว ไม่มีอะไรให้ใส่ */ }
+      else if (isManager) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="target" ${plan.target ? 'checked' : ''}><span>🎯 ${tp.had ? `อัปเดตเป้าปี ${tp.year + 543} ในแอป ${tp.changed.length} เดือน` : `ตั้งเป้าปี ${tp.year + 543} ในแอปตามเอกสาร`} (หน้าเป้าทั้งปี — ยอดเงินเดิมคงไว้ถ้าเอกสารไม่มี)</span></label>`)
+      else opts.push('<div class="dr-warn">ให้ผู้จัดการโยนเอกสารนี้ เพื่อใส่เป้าในหน้าเป้าทั้งปี</div>')
     }
     return opts.length ? `<div class="dr-save"><h4>จะเก็บไว้ที่</h4>${opts.join('')}</div>` : ''
   }
@@ -873,6 +903,7 @@ export default async function DocReaderPage(container) {
     for (const id of to.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const id of to.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
+    if (to.budget?.id && to.budget.before && isManager) await updateDocData('sales_budgets', to.budget.id, to.budget.before).catch(() => {})
     if (to.insId) await softDelete('insurance_renewals', to.insId).catch(() => {})
     if (to.insPatch?.id && to.insPatch.before) await updateDocData('insurance_renewals', to.insPatch.id, to.insPatch.before).catch(() => {})
     if (to.slip?.id && to.slip.before) await updateDocData('bookings', to.slip.id, to.slip.before).catch(() => {})

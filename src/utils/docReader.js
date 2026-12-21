@@ -25,12 +25,13 @@ export const DOC_CATEGORIES = {
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
+  sales_target: { icon: '🎯', label: 'เป้าขาย (จากแบรนด์/บริษัท)', to: 'หน้าเป้าทั้งปี (Sales Budget) — ผู้จัดการกดยืนยัน' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'stock_list', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -210,6 +211,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
+- "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
 
@@ -250,6 +252,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
 14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
+15) ถ้า category เป็น sales_target ให้ใส่ target:
+{"year":ปี ค.ศ.,"months":[{"month":1-12,"units":เป้าคัน,"amount":เป้ายอดเงินบาทถ้ามี}],"total":เป้าคันทั้งปีถ้าเอกสารให้แค่ยอดรวม,"byModel":[{"model":"รุ่น","units":คัน}],"kind":"retail" (ส่งมอบ/ขายปลีก) | "booking" (ยอดจอง) | "wholesale" (สั่งรถจากแบรนด์)}
+ใส่เฉพาะเดือนที่มีตัวเลขในเอกสาร (ไตรมาส = แบ่ง 3 เดือนเท่าๆ กันได้ถ้าเอกสารไม่ได้แยก)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -375,6 +380,8 @@ export function parseDocReply(text) {
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: x.arrived === true }))
       .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
   }
+  let target = null
+  if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
   let receipt = null
   if (category === 'receipt') {
     const v = raw.receipt && typeof raw.receipt === 'object' ? raw.receipt : {}
@@ -402,6 +409,7 @@ export function parseDocReply(text) {
     chat,
     receipt,
     cars,
+    target,
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
   }
@@ -450,6 +458,7 @@ export function defaultSavePlan(r = {}) {
     customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
     ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : {}),
     ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
+    ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
   }
 }
 
@@ -457,6 +466,7 @@ export function defaultSavePlan(r = {}) {
 export function hintFromName(name = '') {
   const s = String(name).toLowerCase()
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
+  if (/เป้าขาย|เป้ายอด|เป้าส่งมอบ|sales ?target|target 25|target 20/.test(s)) return 'น่าจะเป็นเป้าขายจากแบรนด์/บริษัท'
   if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
   if (/สลิป|slip|โอนเงิน|transfer/.test(s)) return 'น่าจะเป็นสลิปโอนเงินของลูกค้า'
   if (/^(?:screenshot|line_|แชต|chat)/.test(s)) return 'ถ้าเป็นรูปแคปหน้าจอแชตกับลูกค้า ให้เป็น chat_capture'
@@ -1099,4 +1109,62 @@ export function chatFollowup(v, c = {}, { today = '', followups = [] } = {}) {
   const note = ask.length ? `💬 ตอบคำถามลูกค้า: ${ask.join(' / ')}${v.nextStep ? ` · ${v.nextStep}` : ''}` : `💬 ${v.nextStep}`
   return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: v.model || c.interestedModel || '',
     salesperson: c.assignedTo || '', type: 'line', purpose: 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+}
+
+// ── (v1.0.2643) เป้าขายจากแบรนด์/บริษัท → หน้าเป้าทั้งปี (sales_budgets { year, units[12], targets[12] }) ──
+// AI ให้รายเดือน (หรือยอดรวมทั้งปี → แบ่งเท่าๆ กัน เศษไปเดือนท้ายๆ) · ไม่บันทึกเอง ผู้จัดการกดยืนยัน
+export function parseTarget(v, dateHint = '') {
+  if (!v || typeof v !== 'object') return null
+  let year = Math.round(num(v.year))
+  if (year > 2400) year -= 543
+  if (!(year >= 2000 && year <= 2100)) year = Number(String(dateHint || '').slice(0, 4)) || 0
+  if (!year) return null
+  const units = Array(12).fill(0), amounts = Array(12).fill(0)
+  ;(Array.isArray(v.months) ? v.months : []).forEach(m => {
+    const i = Math.round(num(m?.month)) - 1
+    if (i < 0 || i > 11) return
+    const u = Math.round(num(m.units)), a = Math.round(num(m.amount))
+    if (u > 0 && u < 100000) units[i] = u
+    if (a > 0 && a < 1e11) amounts[i] = a
+  })
+  const total = Math.round(num(v.total))
+  if (!units.some(Boolean) && total > 0 && total < 1e6) {
+    const base = Math.floor(total / 12), extra = total - base * 12
+    for (let i = 0; i < 12; i++) units[i] = base + (i >= 12 - extra ? 1 : 0)
+  }
+  if (!units.some(Boolean)) return null
+  const byModel = (Array.isArray(v.byModel) ? v.byModel : []).map(x => ({ model: str(x?.model).slice(0, 60), units: Math.round(num(x?.units)) })).filter(x => x.model && x.units > 0).slice(0, 20)
+  const kind = ['retail', 'booking', 'wholesale'].includes(str(v.kind)) ? str(v.kind) : ''
+  return { year, units, amounts: amounts.some(Boolean) ? amounts : null, byModel, kind }
+}
+
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const TARGET_KIND = { retail: 'ส่งมอบ', booking: 'ยอดจอง', wholesale: 'สั่งรถจากแบรนด์' }
+
+// เทียบกับเป้าที่ตั้งไว้ในแอป (budget = { units:[12]|null, targets:[12]|null }) → ค่าใหม่ที่จะเขียน + เดือนที่เปลี่ยน
+// เดือนที่เอกสารไม่ได้ให้ตัวเลข = คงค่าเดิม
+export function targetPlan(t, budget = {}) {
+  if (!t) return null
+  const oldU = Array.isArray(budget?.units) && budget.units.length === 12 ? budget.units.map(x => Number(x) || 0) : Array(12).fill(0)
+  const oldA = Array.isArray(budget?.targets) && budget.targets.length === 12 ? budget.targets.map(x => Number(x) || 0) : Array(12).fill(0)
+  const units = oldU.map((o, i) => t.units[i] || o)
+  const targets = oldA.map((o, i) => (t.amounts && t.amounts[i]) || o)
+  const changed = units.map((u, i) => ({ m: i + 1, old: oldU[i], now: u })).filter(x => x.old !== x.now)
+  const money = targets.some((a, i) => a !== oldA[i])
+  return { year: t.year, units, targets, changed, money, had: oldU.some(Boolean) }
+}
+
+export function targetLines(t, plan = null) {
+  if (!t) return []
+  const sum = t.units.reduce((a, v) => a + v, 0)
+  const out = [`🎯 เป้า${TARGET_KIND[t.kind] ? TARGET_KIND[t.kind] : ''}ปี ${t.year + 543}: รวม ${sum.toLocaleString('en-US')} คัน${t.amounts ? ` · ยอดเงิน ${(t.amounts.reduce((a, v) => a + v, 0) / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 })} ล้านบาท` : ''}`]
+  const ms = t.units.map((u, i) => (u ? `${TH_MONTHS[i]} ${u}` : '')).filter(Boolean)
+  if (ms.length) out.push(ms.join(' · '))
+  if (t.byModel.length) out.push('ตามรุ่น: ' + t.byModel.slice(0, 8).map(x => `${x.model} ${x.units}`).join(' · '))
+  if (plan) {
+    if (!plan.changed.length && !plan.money) out.push('✅ ตรงกับเป้าที่ตั้งไว้ในแอปแล้ว')
+    else if (plan.had) out.push(`✏️ ต่างจากเป้าในแอป ${plan.changed.length} เดือน: ` + plan.changed.slice(0, 6).map(x => `${TH_MONTHS[x.m - 1]} ${x.old}→${x.now}`).join(' · ') + (plan.changed.length > 6 ? ' …' : ''))
+    else out.push('🆕 ปีนี้ยังไม่ได้ตั้งเป้าในแอป — ใส่ให้ได้แตะเดียว')
+  }
+  return out
 }
