@@ -107,11 +107,11 @@ export function zipEntries(buf) {
   for (let n = 0; n < count && p + 46 <= u8.length; n++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break
     const method = dv.getUint16(p + 10, true)
-    const csize = dv.getUint32(p + 20, true)
+    const csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true)
     const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true)
     const local = dv.getUint32(p + 42, true)
     const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen))
-    out.set(name, { method, csize, local })
+    out.set(name, { method, csize, usize, local })
     p += 46 + nameLen + extraLen + cmtLen
   }
   const read = async name => {
@@ -125,8 +125,43 @@ export function zipEntries(buf) {
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
     return await new Response(stream).text()
   }
-  return { names: [...out.keys()], read }
+  // (v1.0.2653) ไฟล์ไบนารี (รูปที่ฝังใน Word/PowerPoint)
+  const readBytes = async name => {
+    const e = out.get(name)
+    if (!e) return null
+    const lNameLen = dv.getUint16(e.local + 26, true), lExtra = dv.getUint16(e.local + 28, true)
+    const start = e.local + 30 + lNameLen + lExtra
+    const data = u8.slice(start, start + e.csize)
+    if (e.method === 0) return data
+    if (e.method !== 8 || typeof DecompressionStream === 'undefined') return null
+    return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
+  }
+  const size = name => out.get(name)?.usize || 0
+  return { names: [...out.keys()], read, readBytes, size }
 }
+
+// (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป (โปสเตอร์แคมเปญ ตารางดอกเบี้ยที่แคปมาวาง) → ดึงรูปที่ฝังไว้ให้ AI ดูด้วย
+// ข้ามรูปเล็ก (โลโก้/ไอคอน) · เรียงตามชื่อ (image1, image2 … ≈ ลำดับในเอกสาร) · ไม่เกิน max รูป / maxTotal ไบต์
+export const OFFICE_IMG_MAX = 6
+export async function officeImages(buf, kind, { max = OFFICE_IMG_MAX, minBytes = 15000, maxTotal = 6 * 1024 * 1024 } = {}) {
+  const z = zipEntries(buf)
+  const dir = kind === 'pptx' ? 'ppt/media/' : 'word/media/'
+  const num = n => Number((n.match(/(\d+)\.[a-z]+$/i) || [])[1]) || 0
+  const names = z.names.filter(n => n.startsWith(dir) && /\.(png|jpe?g)$/i.test(n) && z.size(n) >= minBytes).sort((a, b) => num(a) - num(b) || a.localeCompare(b))
+  const out = []
+  let total = 0
+  for (const n of names) {
+    if (out.length >= max) break
+    if (total + z.size(n) > maxTotal) continue
+    const bytes = await z.readBytes(n)
+    if (!bytes?.length) continue
+    total += bytes.length
+    out.push({ name: n.slice(dir.length), mimeType: /\.png$/i.test(n) ? 'image/png' : 'image/jpeg', bytes })
+  }
+  return out
+}
+// ข้อความจาก Word/PowerPoint น้อยจนน่าจะเป็นเอกสารรูป (ไม่นับหัวสไลด์ที่ใส่เอง)
+export const officeTextThin = t => String(t || '').replace(/---\s*สไลด์ \d+\s*---/g, '').replace(/\s+/g, '').length < 1500
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 export function xmlDecode(s) {

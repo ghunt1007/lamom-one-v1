@@ -28,7 +28,7 @@ import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/finDocList.js'
 import {
-  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText, legacyOfficeText,
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
@@ -296,8 +296,22 @@ export default async function DocReaderPage(container) {
       return { text }
     }
     if (it.kind === 'xls' || it.kind === 'doc') return { text: needText(await legacyOfficeText(it.kind, await f.arrayBuffer())) } // (v1.0.2626)
-    if (it.kind === 'word') return { text: needText((await docxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
-    if (it.kind === 'pptx') return { text: needText((await pptxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
+    if (it.kind === 'word' || it.kind === 'pptx') {
+      const buf = await f.arrayBuffer()
+      const text = (await (it.kind === 'word' ? docxText(buf) : pptxText(buf))).slice(0, MAX_TEXT_CHARS)
+      // (v1.0.2653) ข้อความน้อย = น่าจะเป็นโปสเตอร์/ตารางที่เป็นรูป → ส่งรูปที่ฝังไว้ให้ AI ดูด้วย
+      const files = []
+      if (officeTextThin(text)) {
+        try {
+          for (const g of await officeImages(buf, it.kind)) {
+            const data = await imageToJpegBase64(new Blob([g.bytes], { type: g.mimeType }), 1600, 0.82).catch(() => '')
+            if (data && files.reduce((n, x) => n + x.data.length * 0.75, 0) + data.length * 0.75 <= MAX_INLINE_BYTES) files.push({ mimeType: 'image/jpeg', data })
+          }
+        } catch { /* อ่านรูปไม่ได้ ใช้ข้อความอย่างเดียว */ }
+      }
+      if (!files.length) return { text: needText(text) }
+      return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
+    }
     return { text: needText((await f.text()).slice(0, MAX_TEXT_CHARS)) }
   }
   const needText = t => { if (!String(t).trim()) throw new Error('ไฟล์นี้ไม่มีตัวหนังสือ — ถ้าเป็นรูปสแกน ลองส่งเป็นรูปหรือ PDF แทน'); return t }

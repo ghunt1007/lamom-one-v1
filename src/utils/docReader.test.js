@@ -888,3 +888,16 @@ describe('v1.0.2650 customerPromoText', () => {
     expect(customerPromoText([{ type: 'brand', amount: 1, dateTo: '2026-01-01' }], { today: '2026-12-21' })).toBe('')
   })
 })
+
+import { officeImages, officeTextThin } from './docReader.js'
+describe('v1.0.2653 images embedded in Word/PowerPoint', () => {
+  it('pulls big images in order, skips logos', async () => {
+    const big = 'x'.repeat(20000)
+    const z = makeZip({ 'ppt/slides/slide1.xml': '<p:sld/>', 'ppt/media/image2.png': big, 'ppt/media/image10.jpeg': big, 'ppt/media/image1.png': 'tiny', 'ppt/media/image3.emf': big })
+    const imgs = await officeImages(z, 'pptx')
+    expect(imgs.map(x => [x.name, x.mimeType, x.bytes.length])).toEqual([['image2.png', 'image/png', 20000], ['image10.jpeg', 'image/jpeg', 20000]])
+    expect((await officeImages(z, 'word')).length).toBe(0)
+    expect(officeTextThin('--- สไลด์ 1 ---\n\n--- สไลด์ 2 ---')).toBe(true)
+    expect(officeTextThin('ก'.repeat(2000))).toBe(false)
+  })
+})

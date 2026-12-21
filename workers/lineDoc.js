@@ -5,7 +5,7 @@
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
-  docxText, pptxText, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
+  docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
@@ -83,6 +83,11 @@ export async function docInput(info, bytes) {
   else if (info.kind === 'pptx') text = await pptxText(u8)
   else text = new TextDecoder().decode(u8)
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
+  // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
+  if ((info.kind === 'word' || info.kind === 'pptx') && officeTextThin(text)) {
+    const imgs = await officeImages(u8, info.kind).catch(() => [])
+    if (imgs.length) return { text: text.trim() ? text : `(ไฟล์ที่เนื้อหาเป็นรูป ${imgs.length} รูป)`, inlines: imgs.map(g => ({ mimeType: g.mimeType, data: bytesToBase64(g.bytes) })) }
+  }
   if (!text.trim()) throw new Error('ไฟล์นี้ไม่มีข้อความให้อ่าน (อาจเป็นไฟล์ว่าง หรือเป็นรูปที่ฝังในไฟล์) — ถ่ายรูปส่งมาแทนได้ครับ')
   return { text }
 }
