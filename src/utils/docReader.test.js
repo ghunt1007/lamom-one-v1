@@ -831,6 +831,9 @@ describe('v1.0.2645 own_quote', () => {
     const other = parseDocReply(JSON.stringify({ category: 'rival_quote', rival: { dealer: 'DEEPAL รามอินทรา', model: 'S07', price: 1 } }), { shop })
     expect(other.category).toBe('rival_quote')
     expect(isOurShop('', shop)).toBe(false)
+    expect(isOurShop('DEEPAL รามอินทรา', 'DEEPAL')).toBe(false)
+    expect(isOurShop('DEEPAL รามอินทรา', 'DEEPAL บางบัวทอง')).toBe(false)
+    expect(isOurShop('DEEPAL บางบัวทอง', 'DEEPAL บางบัวทอง')).toBe(true)
   })
   it('ownQuoteRecord builds a sent quotation and skips duplicates', () => {
     const c = { id: 'c1', firstName: 'มานี', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'วิภา' }

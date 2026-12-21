@@ -197,7 +197,7 @@ export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
 // ── คำสั่งให้ AI ── (คำตอบ JSON เดียว: ประเภท + สรุป + ข้อมูลที่เอาไปใช้ต่อได้)
 export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '' } = {}) {
   return `คุณคือผู้ช่วยฝ่ายขายโชว์รูมรถยนต์ (ประเทศไทย) หน้าที่: อ่านเอกสารที่แนบมา ทำความเข้าใจ สรุป และดึงข้อมูลที่เอาไปใช้งานได้
-วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${shop ? `\nโชว์รูมของเรา (ผู้ใช้ทำงานที่นี่): ${shop}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
+วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${shop && shopKey(shop).length >= 4 ? `\nโชว์รูมของเรา (ผู้ใช้ทำงานที่นี่): ${shop}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
 
 1) category เลือก 1 อย่าง:
 - "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
@@ -1188,8 +1188,12 @@ export function targetLines(t, plan = null) {
 
 // ── (v1.0.2645) 📄 ใบเสนอราคาของร้านเราที่ทำนอกแอป (ระบบดีลเลอร์/เขียนมือ) → quotations ให้ตามต่อได้ ──
 const SHOP_GENERIC = /บริษัท|จำกัด|\(?มหาชน\)?|ห้างหุ้นส่วน|หจก\.?|บจก\.?|co\.?,?|ltd\.?|limited|company|สาขา|showroom|โชว์รูม|[\s.,()\-_/&]+/gi
+// ชื่อยี่ห้อรถไม่นับ (ร้าน "DEEPAL บางบัวทอง" กับ "DEEPAL รามอินทรา" เป็นคนละร้าน)
+let BRAND_WORDS = null
+const stripBrands = x => { BRAND_WORDS ||= [...new Set(VEHICLES.map(v => String(v.brand || '').toLowerCase().replace(/[\s.-]+/g, '')).filter(w => w.length >= 2))].sort((p, q) => q.length - p.length); return BRAND_WORDS.reduce((t, w) => t.split(w).join(''), x) }
+function shopKey(x) { return stripBrands(String(x || '').toLowerCase().replace(SHOP_GENERIC, '')) }
 export function isOurShop(dealer = '', shop = '') {
-  const a = String(dealer || '').toLowerCase().replace(SHOP_GENERIC, ''), b = String(shop || '').toLowerCase().replace(SHOP_GENERIC, '')
+  const a = shopKey(dealer), b = shopKey(shop)
   if (a.length < 4 || b.length < 4) return false
   return a.includes(b) || b.includes(a)
 }
@@ -1216,7 +1220,7 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
   return { record: {
     customerId: c.id, customerName: name, phone: c.phone || '',
-    vehicleLabel: [brand, v.model].filter(Boolean).join(' ').trim(), brand, model: String(v.model || '').replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim(), variant: '',
+    vehicleLabel: [brand, v.model].filter(Boolean).join(' ').trim(), brand, model: (brand && String(v.model || '').toLowerCase().startsWith(brand.toLowerCase()) ? String(v.model).slice(brand.length) : String(v.model || '')).trim(), variant: '',
     basePrice: Math.round(v.price), regFee: 0, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
     gifts: (v.gifts || []).slice(0, 8), programIds: [], financeCo: '', status: 'sent', createdDate: today, sentDate: today, validUntil,
     salesperson: c.assignedTo || sales || v.sales || '', notes: `จากใบเสนอที่โยนให้ AI อ่าน${fileName ? ` (${fileName})` : ''}${v.gifts?.length ? ` · แถม ${v.gifts.join(', ')}` : ''}`.slice(0, 200), via: 'ai-doc',
