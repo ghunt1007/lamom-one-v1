@@ -106,7 +106,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -5094,10 +5094,12 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
-  const [apps, banks, catalog] = await Promise.all([
+  const [apps, banks, catalog, aiDocs] = await Promise.all([
     runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => (r || []).filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken).catch(() => []),
+    // (v1.0.2684) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตั้งแต่เปิดใบ
+    runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted']).catch(() => []),
   ])
   const open = pickFinApp(apps || [], c)
   if (open) return `ℹ️ ${name} มีใบยื่นไฟแนนซ์อยู่แล้ว${open.bank ? ` (${open.bank})` : ''} · สถานะ ${({ draft: 'ร่าง', submitted: 'ส่งแล้ว', pending: 'รออนุมัติ', approved: 'อนุมัติ' })[open.status] || open.status || '-'}\n💡 ดูเอกสาร: "${first}ขาดเอกสารอะไร" · ผลออกแล้ว: "${first}ไฟแนนซ์ผ่านแล้ว"` + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
@@ -5112,12 +5114,13 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const price = spec0.price
   const d = flatMonthly(price, downPct, months, rate)
   const occ = c.occupation || ''
+  const had = finAppPrefillFromDoc(c, '', (aiDocs || []).filter(x => x && !x.deleted && x.category === 'customer_doc' && x.status === 'saved' && x.savedTo?.customerId === c.id).map(x => `${x.title || ''} ${x.summary || ''}`), occ).documents
   const today = todayBangkok(), now = new Date().toISOString()
   const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
   const fields = {
     custName: s(name), phone: s(c.phone || ''), vehicle: s(spec0.car ? spec0.car.replace(' (รุ่นเริ่มต้น)', '') : model), vehiclePrice: n(price), downPayment: n(d.down), loanAmount: n(d.loan), tenure: n(months),
     bank: s(bankRow?.name || cmd.bank || ''), monthlyPayment: n(d.monthly), rate: { doubleValue: rate }, occupation: occ ? s(occ) : { nullValue: null },
-    status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: [] } },
+    status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: had.map(s) } },
     bookingId: { nullValue: null }, customerId: s(c.id), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now }, via: s('line'),
   }
   const res = await fetch(`${base}/finance_applications`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
@@ -5126,8 +5129,11 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ดอก ${rate}% → ${fmt(d.monthly)}/เดือน${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
   const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome)
   if (aff) lines.push(aff)
-  lines.push('', `📄 เอกสาร${occ ? ` (${occ})` : ' (ยังไม่ระบุอาชีพ — บอกได้: "' + first + 'เป็นพนักงานบริษัท")'}: ${docsFor(occ).join(' · ')}`, `💡 ได้เอกสารแล้วพิมพ์: "${first}ได้บัตรประชาชนแล้ว" · ผลออก: "${first}ไฟแนนซ์ผ่านแล้ว"`)
-  return lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์') + `${MSG_SPLIT}💬 ข้อความขอเอกสาร (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(occ, name)}`
+  const missing = docsFor(occ).filter(x => !had.includes(x))
+  if (had.length) lines.push('', `✅ ติ๊กเอกสารที่ส่งให้ AI อ่านแล้ว: ${had.join(' · ')}`, missing.length ? `📌 ยังขาด: ${missing.join(' · ')}` : '🎉 เอกสารครบแล้ว ส่งไฟแนนซ์ได้เลย')
+  else lines.push('', `📄 เอกสาร${occ ? ` (${occ})` : ' (ยังไม่ระบุอาชีพ — บอกได้: "' + first + 'เป็นพนักงานบริษัท")'}: ${docsFor(occ).join(' · ')}`)
+  lines.push(`💡 ได้เอกสารแล้วพิมพ์: "${first}ได้บัตรประชาชนแล้ว" · ผลออก: "${first}ไฟแนนซ์ผ่านแล้ว"`)
+  return lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์') + (had.length && !missing.length ? '' : `${MSG_SPLIT}💬 ข้อความขอเอกสาร (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${had.length ? finDocsMissingText(missing, name) : finDocsCustomerText(occ, name)}`)
 }
 
 // (v1.0.2079) เอกสารไฟแนนซ์ของลูกค้าคนนี้: ติ๊กที่ได้แล้วในใบยื่นไฟแนนซ์ (finance_applications.documents) / บอกว่ายังขาดอะไร
