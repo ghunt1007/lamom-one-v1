@@ -41,7 +41,7 @@ import {
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
-  RETAKE_HINT,
+  RETAKE_HINT, otherPersonDoc, otherPersonLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -592,13 +592,15 @@ export default async function DocReaderPage(container) {
         if (c) {
           const name = customerFullName(c)
           saved.customerId = c.id; saved.customerName = name
-          try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch {}
+          const other = otherPersonDoc(r.customer, c) // (v1.0.2701) เอกสารผู้ค้ำ/คู่สมรส
+          if (other) { saved.lines.push(esc(otherPersonLine(other, name))); saved.other = other }
+          try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: (other ? `👥 เอกสารของ ${other} (ผู้เกี่ยวข้อง ไม่ใช่ตัวลูกค้า)\n` : '') + customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch {}
           const patch = {}
           const occ = occupationFromText(r.customer?.occupation || '')
-          if (!c.occupation && occ) patch.occupation = occ
-          if (!c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
-          if (!c.birthDate && r.customer?.birthDate) patch.birthDate = r.customer.birthDate // (v1.0.2640) หน้าวันเกิดลูกค้าใช้ส่งคำอวยพร
-          if (r.customer?.licenseExpiry) {
+          if (!other && !c.occupation && occ) patch.occupation = occ
+          if (!other && !c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
+          if (!other && !c.birthDate && r.customer?.birthDate) patch.birthDate = r.customer.birthDate // (v1.0.2640) หน้าวันเกิดลูกค้าใช้ส่งคำอวยพร
+          if (!other && r.customer?.licenseExpiry) {
             // (v1.0.2667) ใบขับขี่ → นัดทดลองขับที่จะถึงของลูกค้าคนนี้ ติ๊กเช็คใบขับขี่แล้ว
             try {
               const lp = licensePlan(r.customer, c, await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), today)
@@ -692,7 +694,7 @@ export default async function DocReaderPage(container) {
             notifyTeam({ type: 'sales', title: `📝 ใบจองกระดาษไม่ตรงกับในแอป ${b.bookingNo || ''} ${name}`.trim(), body: it.bkCheck.diffs.map(d => `${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`).join(' · ') + ' — แก้ใน Google Sheet แล้วซิงก์', link: `/crm/bookings?id=${b.id}` }).catch(() => {})
             saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการให้แก้ใน Google Sheet แล้ว')
           }
-          const said = r.category === 'customer_doc' ? finDocSaid(r.customer) : ''
+          const said = r.category === 'customer_doc' && !other ? finDocSaid(r.customer) : ''
           if (said) {
             if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
             const before = {}
@@ -708,14 +710,14 @@ export default async function DocReaderPage(container) {
                 if (res.copy && !saved.finCopy) saved.finCopy = res.copy
               } else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(res.text || '')) {
                 // (v1.0.2683) ปุ่มเดียวเปิดใบยื่น ติ๊กเอกสารไฟล์นี้ + ที่เคยส่งมา (ไม่ต้องส่งเอกสารซ้ำ)
-                const earlier = history.filter(h => h.category === 'customer_doc' && h.status === 'saved' && h.savedTo?.customerId === c.id).map(h => `${h.title || ''} ${h.summary || ''}`)
+                const earlier = history.filter(h => h.category === 'customer_doc' && h.status === 'saved' && h.savedTo?.customerId === c.id && !h.savedTo?.other).map(h => `${h.title || ''} ${h.summary || ''}`)
                 saved.finNew = finAppPrefillFromDoc(c, said, earlier, occupationFromText(r.customer?.occupation || ''))
                 saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป${saved.finNew.documents.length ? ` — เอกสารที่ได้แล้ว: ${esc(saved.finNew.documents.join(' · '))}` : ''}`)
               }
             } catch {}
           }
           // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม (เทียบใบเสนอล่าสุด หรือรุ่นที่สนใจ)
-          if (r.category === 'customer_doc' && r.customer?.income > 0) { try { const t = affordForDoc(r, c, await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
+          if (r.category === 'customer_doc' && !other && r.customer?.income > 0) { try { const t = affordForDoc(r, c, await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
           saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
           // (v1.0.2638) แฟ้มของเซลส์คนอื่น → แจ้งเซลส์ผู้ดูแลว่ามีเอกสารใหม่
           const on = docOwnerNotice(r, c, me || '', { lines: saved.lines })
@@ -778,7 +780,7 @@ export default async function DocReaderPage(container) {
       }
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }

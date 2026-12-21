@@ -723,3 +723,20 @@ describe('v1.0.2700 save with ของ <name> end-to-end', async () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2701 LINE save: spouse doc does not overwrite customer data', async () => {
+  const { vi } = await import('vitest')
+  const { lineDocCommand } = await import('./lineDoc.js')
+  const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: 'customer_doc', title: 'บัตรประชาชน', summary: 's', pending: { boundId: 'a', customer: { name: 'วิภา ใจดี', phone: '', docTypes: ['บัตรประชาชน'], birthDate: '1990-05-05', income: 40000 } } }
+  const custs = [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'เอ' }]
+  it('no birthDate/income patch, no fin ticks, says whose doc', async () => {
+    const calls = []; let ticked = 0
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { calls.push([String(url), o?.method, String(o?.body || '')]); if (!o?.method) return { ok: false, status: 404, json: async () => ({}) }; return { ok: true, json: async () => ({ name: 'x/y/n1', fields: {} }) } }))
+    const deps = { runQuery: async (e, t, col) => col === 'ai_documents' ? [doc] : col === 'customers' ? custs : [], decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U1', name: 'เอ', isOwner: false }, finDocsGot: async () => { ticked++; return '✅ x' } }
+    const r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0 }, deps)
+    expect(r.text).toContain('👥 เอกสารนี้เป็นของ วิภา ใจดี')
+    expect(calls.some(([u, m]) => u.includes('/customers/') && m === 'PATCH')).toBe(false)
+    expect(ticked).toBe(0)
+    vi.unstubAllGlobals()
+  })
+})

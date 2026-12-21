@@ -271,3 +271,20 @@ describe('v1.0.2698 LINE reply tells to retake', async () => {
     expect(out).toMatch(/📷 รูปเบลอ/)
   })
 })
+
+describe('v1.0.2701 doc of another person', async () => {
+  const { otherPersonDoc } = await import('./docReader.js')
+  const c = { firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'ต้น', phone: '081-111-1111' }
+  it('same person (exact, typo, nickname, phone)', () => {
+    expect(otherPersonDoc({ name: 'สมชาย ใจดี' }, c)).toBe('')
+    expect(otherPersonDoc({ name: 'สมชาบ ใจดี' }, c)).toBe('')
+    expect(otherPersonDoc({ name: 'นายสมชาย ใจดีมาก' }, c)).toBe('')
+    expect(otherPersonDoc({ name: 'ต้น' }, c)).toBe('')
+    expect(otherPersonDoc({ name: 'วิภา ใจดี', phone: '0811111111' }, c)).toBe('')
+    expect(otherPersonDoc({ name: '' }, c)).toBe('')
+  })
+  it('spouse / guarantor', () => {
+    expect(otherPersonDoc({ name: 'วิภา ใจดี' }, c)).toBe('วิภา ใจดี')
+    expect(otherPersonDoc({ name: 'นางสาวมานี มีนา' }, c)).toBe('มานี มีนา')
+  })
+})

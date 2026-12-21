@@ -315,7 +315,7 @@ export default async function FinanceApplicationPage(container) {
     const showOccDocs = () => { const have = aiHave(); occDocs.textContent = '📄 ' + docsFor(occSel.value).map(d => have.includes(d) ? `✅ ${d}` : d).join(' · ') + (have.length && !Array.isArray(prefill?.documents) ? ' (✅ = ลูกค้าส่งให้ AI อ่านแล้ว)' : '') }
     occSel.addEventListener('change', showOccDocs); showOccDocs()
     if (prefill?.customerId && !Array.isArray(prefill?.documents)) listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(list => {
-      aiDocTexts = (list || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === prefill.customerId).map(d => `${d.title || ''} ${d.summary || ''}`)
+      aiDocTexts = (list || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === prefill.customerId && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)
       showOccDocs()
     }).catch(() => {})
     // (v1.0.2077) มาจากใบจองที่ผูกลูกค้าไว้ → ใช้อาชีพที่บันทึกในข้อมูลลูกค้า

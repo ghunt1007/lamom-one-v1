@@ -5117,7 +5117,7 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const price = spec0.price
   const d = flatMonthly(price, downPct, months, rate)
   const occ = c.occupation || ''
-  const had = finAppPrefillFromDoc(c, '', (aiDocs || []).filter(x => x && !x.deleted && x.category === 'customer_doc' && x.status === 'saved' && x.savedTo?.customerId === c.id).map(x => `${x.title || ''} ${x.summary || ''}`), occ).documents
+  const had = finAppPrefillFromDoc(c, '', (aiDocs || []).filter(x => x && !x.deleted && x.category === 'customer_doc' && x.status === 'saved' && x.savedTo?.customerId === c.id && !x.savedTo?.other).map(x => `${x.title || ''} ${x.summary || ''}`), occ).documents
   const today = todayBangkok(), now = new Date().toISOString()
   const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
   const fields = {

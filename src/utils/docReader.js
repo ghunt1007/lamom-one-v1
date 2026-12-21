@@ -497,6 +497,32 @@ export function parseDocReply(text, { shop = '' } = {}) {
   return out
 }
 
+// (v1.0.2701) 👥 เอกสารเป็นของคนอื่น (ผู้ค้ำ ผู้กู้ร่วม คู่สมรส) แต่ผูกกับลูกค้าคนนี้ → คืนชื่อในเอกสาร ('' = คนเดียวกัน/ไม่รู้)
+// เทียบชื่อจริงแบบยอมให้ AI อ่านผิดเล็กน้อย (คล้าย ≥ 75%) · เบอร์ตรงกัน = คนเดียวกัน · นามสกุลตรงแต่ชื่อต่าง = คนในครอบครัว (คนอื่น)
+const simi = (a, b) => {
+  if (!a || !b) return 0
+  if (a === b) return 1
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)])
+  for (let j = 1; j <= n; j++) d[0][j] = j
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return 1 - d[m][n] / Math.max(m, n)
+}
+export function otherPersonDoc(dc = null, c = null) {
+  const nm = String(dc?.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim()
+  if (!nm || !c) return ''
+  const p9 = x => String(x || '').replace(/\D/g, '').slice(-9)
+  if (p9(dc.phone).length === 9 && p9(dc.phone) === p9(c.phone)) return ''
+  const first = String(c.firstName || '').replace(/\s+/g, '').toLowerCase()
+  if (!first) return ''
+  const [df = ''] = nm.toLowerCase().split(/\s+/)
+  const full = nm.replace(/\s+/g, '').toLowerCase(), cFull = (first + String(c.lastName || '')).replace(/\s+/g, '').toLowerCase()
+  if (simi(df, first) >= 0.75 || simi(full, cFull) >= 0.8) return ''
+  const nick = String(c.nickname || '').replace(/\s+/g, '').toLowerCase()
+  if (nick && df === nick) return ''
+  return nm
+}
+export const otherPersonLine = (who, name) => `👥 เอกสารนี้เป็นของ ${who} (ไม่ใช่ชื่อ ${name}) — เก็บในแฟ้มเป็นเอกสารประกอบ (ผู้ค้ำ/ผู้กู้ร่วม/คู่สมรส) · ไม่เอาวันเกิด/รายได้/อาชีพ/ใบขับขี่ไปใส่ข้อมูลลูกค้า และไม่ติ๊กเอกสารผู้กู้หลัก`
+
 // (v1.0.2698) 📷 รูปไม่ชัด — AI บอกเหตุผลให้ถ่ายใหม่ · "ไม่มี/ชัด/-" = ไม่ต้องถ่ายใหม่
 export function retakeText(v) {
   const t = str(v).replace(/\s+/g, ' ').slice(0, 120)
@@ -1080,7 +1106,7 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
   const seen = new Set(), out = []
   for (const d of [...(docs || [])].filter(d => d && !d.deleted && d.status === 'saved' && d.savedTo?.customerId === customerId).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))) {
     const cat = DOC_CATEGORIES[d.category] || DOC_CATEGORIES.other
-    const what = d.category === 'customer_doc' ? (String(d.title || '').trim() || cat.label) : cat.label
+    const what = (d.category === 'customer_doc' ? (String(d.title || '').trim() || cat.label) : cat.label) + (d.savedTo?.other ? ` (ของ ${String(d.savedTo.other).split(/\s+/)[0]})` : '')
     const k = d.category + '|' + what
     if (seen.has(k)) continue
     seen.add(k)
