@@ -945,3 +945,22 @@ export function docHistMatch(h, q) {
   const digits = hay.replace(/[^0-9]/g, '')
   return words.every(w => hay.includes(w) || (/^[0-9-]{4,}$/.test(w) && digits.includes(w.replace(/-/g, ''))))
 }
+
+// (v1.0.2629) ถ่ายเอกสารหลายหน้าเป็นหลายรูป → รวมรูปที่โยนพร้อมกันเป็นเอกสารเดียว (ครั้งละไม่เกิน max รูป)
+// คืน [{ files:[...] }] — ไฟล์ที่ไม่ใช่รูปอยู่เดี่ยวเหมือนเดิม
+export const MERGE_MAX_IMAGES = 6
+export function mergeImageGroups(files, on, kindOf, max = MERGE_MAX_IMAGES) {
+  const list = [...(files || [])]
+  if (!on) return list.map(f => ({ files: [f] }))
+  const imgs = list.filter(f => kindOf(f) === 'image')
+  if (imgs.length < 2) return list.map(f => ({ files: [f] }))
+  const out = list.filter(f => kindOf(f) !== 'image').map(f => ({ files: [f] }))
+  const n = Math.ceil(imgs.length / max), size = Math.ceil(imgs.length / n)
+  for (let i = 0; i < imgs.length; i += size) out.push({ files: imgs.slice(i, i + size) })
+  return out
+}
+export function mergedName(files) {
+  const f = files || []
+  if (f.length < 2) return f[0]?.name || 'ไฟล์'
+  return `${f[0]?.name || 'รูป'} + อีก ${f.length - 1} รูป (รวม ${f.length} หน้า)`
+}

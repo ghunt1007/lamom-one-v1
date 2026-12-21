@@ -30,11 +30,13 @@ import {
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
+  mergeImageGroups, mergedName,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
 const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
+const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html'
@@ -114,6 +116,7 @@ export default async function DocReaderPage(container) {
   const isManager = isManagerRole()
   const me = myName()
   let auto = lsGet(AUTO_KEY, '1') === '1'
+  let merge = lsGet(MERGE_KEY, '0') === '1'
   let items = [] // { id, name, kind, status: wait|read|done|error, res, plan, err, saved, hist, cust }
   let seq = 0
   let running = false
@@ -140,6 +143,7 @@ export default async function DocReaderPage(container) {
     <div class="dr-forced" id="dr-forced" hidden></div>
     <div class="dr-tools">
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
+      <label title="ถ่ายเอกสารหลายหน้าเป็นหลายรูป — เลือกพร้อมกันแล้ว AI อ่านเป็นฉบับเดียว"><input type="checkbox" id="dr-merge" ${merge ? 'checked' : ''}> 📑 หลายรูปที่เลือกพร้อมกัน = เอกสารเดียว</label>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
     </div>
     <div class="dr-paste" id="dr-paste" hidden>
@@ -168,6 +172,7 @@ export default async function DocReaderPage(container) {
   }
   document.addEventListener('paste', onPaste)
   $('#dr-auto').addEventListener('change', e => { auto = e.target.checked; lsSet(AUTO_KEY, auto ? '1' : '0') })
+  $('#dr-merge').addEventListener('change', e => { merge = e.target.checked; lsSet(MERGE_KEY, merge ? '1' : '0') })
   $('#dr-paste-btn').addEventListener('click', () => { const p = $('#dr-paste'); p.hidden = !p.hidden; if (!p.hidden) $('#dr-paste-text').focus() })
   $('#dr-paste-go').addEventListener('click', () => {
     const text = $('#dr-paste-text').value.trim()
@@ -179,13 +184,15 @@ export default async function DocReaderPage(container) {
 
   function addFiles(files) {
     if (!files.length) return
-    for (const f of files.slice(0, 20)) {
-      const it = { id: ++seq, name: f.name || 'ไฟล์', kind: fileKind(f), file: f, status: 'wait' }
+    const groups = mergeImageGroups(files.slice(0, merge ? 40 : 20), merge, fileKind)
+    for (const g of groups) {
+      const f = g.files[0]
+      const it = { id: ++seq, name: mergedName(g.files), kind: fileKind(f), file: f, status: 'wait', ...(g.files.length > 1 ? { files: g.files } : {}) }
       // (v1.0.2627) PDF ใหญ่เกิน → แบ่งเป็นช่วงหน้าแล้วอ่านทีละช่วง (แทนการปฏิเสธ)
       if (it.kind === 'pdf' && f.size > MAX_INLINE_BYTES) { it.status = 'split'; splitBig(it) }
       items.unshift(it)
     }
-    if (files.length > 20) showToast('รับครั้งละ 20 ไฟล์ — ที่เหลือโยนเข้ามาใหม่อีกรอบนะครับ', 'info')
+    if (files.length > (merge ? 40 : 20)) showToast('รับครั้งละ 20 ไฟล์ — ที่เหลือโยนเข้ามาใหม่อีกรอบนะครับ', 'info')
     renderList(); pump()
   }
   async function splitBig(it) {
@@ -209,6 +216,18 @@ export default async function DocReaderPage(container) {
     if (bad) throw new Error(bad)
     if (it.kind === 'paste') return { text: it.text }
     const f = it.file
+    if (it.files) {
+      // (v1.0.2629) หลายรูป = เอกสารเดียว → ย่อแต่ละหน้าให้รวมกันไม่เกินที่ AI รับได้
+      const big = it.files.length > 3
+      const pages = []
+      for (const g of it.files) {
+        if (/heic|heif/i.test(g.type + g.name)) throw new Error(`รูป ${g.name} เป็น HEIC — รวมหลายหน้าไม่ได้ ปิดช่อง 📑 แล้วโยนใหม่ หรือแปลงเป็น JPG ก่อน`)
+        pages.push({ mimeType: 'image/jpeg', data: await imageToJpegBase64(g, big ? 1600 : 2000, big ? 0.8 : 0.85) })
+      }
+      const bytes = pages.reduce((n, p) => n + p.data.length * 0.75, 0)
+      if (bytes > MAX_INLINE_BYTES) throw new Error(`รวม ${pages.length} รูปแล้วใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — แบ่งเลือกทีละ 3–4 รูป`)
+      return { files: pages }
+    }
     if (it.kind === 'image') {
       if (/heic|heif/i.test(f.type + f.name)) {
         if (f.size > MAX_INLINE_BYTES) throw new Error('รูปใหญ่เกิน 7MB')
@@ -248,7 +267,7 @@ export default async function DocReaderPage(container) {
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
-          const hint = [hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
+          const hint = [it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint }) })
           it.res = parseDocReply(raw)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
@@ -281,6 +300,7 @@ export default async function DocReaderPage(container) {
     try {
       if (!it.hash) {
         if (it.kind === 'paste') it.hash = await docHash(it.text)
+        else if (it.files) it.hash = await docHash((await Promise.all(it.files.map(async g => docHash(await g.arrayBuffer())))).join('|'))
         else if (it.file && it.file.size <= 40 * 1024 * 1024) it.hash = await docHash(await it.file.arrayBuffer())
       }
     } catch { it.hash = '' }

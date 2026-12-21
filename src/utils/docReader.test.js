@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -657,5 +657,22 @@ describe('docHistMatch (v1.0.2628)', () => {
   it('phone digits match with or without dashes', () => {
     expect(docHistMatch(h, '0812345678')).toBe(true)
     expect(docHistMatch(h, '2345678')).toBe(true)
+  })
+})
+
+describe('mergeImageGroups (v1.0.2629)', () => {
+  const k = f => f.kind
+  const img = n => ({ name: `p${n}.jpg`, kind: 'image' })
+  it('off → each file alone', () => { expect(mergeImageGroups([img(1), img(2)], false, k).length).toBe(2) })
+  it('on → images together, others alone', () => {
+    const g = mergeImageGroups([img(1), { name: 'a.pdf', kind: 'pdf' }, img(2), img(3)], true, k)
+    expect(g.map(x => x.files.length)).toEqual([1, 3])
+    expect(g[1].files.map(f => f.name)).toEqual(['p1.jpg', 'p2.jpg', 'p3.jpg'])
+  })
+  it('one image stays single', () => { expect(mergeImageGroups([img(1)], true, k)).toEqual([{ files: [img(1)] }]) })
+  it('splits evenly above max', () => { expect(mergeImageGroups(Array.from({ length: 8 }, (_, i) => img(i)), true, k, 6).map(x => x.files.length)).toEqual([4, 4]) })
+  it('mergedName', () => {
+    expect(mergedName([img(1), img(2), img(3)])).toBe('p1.jpg + อีก 2 รูป (รวม 3 หน้า)')
+    expect(mergedName([img(1)])).toBe('p1.jpg')
   })
 })
