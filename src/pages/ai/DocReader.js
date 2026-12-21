@@ -234,6 +234,24 @@ export default async function DocReaderPage(container) {
     tick(); recTimer = setInterval(() => { if (!alive() && rec) { rec.stop(); return } tick() }, 1000)
   })
   // (v1.0.2668) เปิดจากแฟ้มลูกค้า ปุ่ม 🎙 อัดเสียงคุย (?rec=1) → เริ่มอัดเลย
+  // (v1.0.2693) แชร์รูป/ไฟล์จากแอปอื่นในมือถือ (แกลเลอรี LINE ไฟล์) → service worker เก็บไว้ → อ่านเลย แล้วลบทิ้ง
+  if (new URLSearchParams(location.search || '').get('shared') && typeof caches !== 'undefined') {
+    ;(async () => {
+      try {
+        const c = await caches.open('lamom-share')
+        const keys = await c.keys()
+        const files = []
+        for (const k of keys) {
+          const r = await c.match(k)
+          if (!r) continue
+          if (Date.now() - Number(r.headers.get('x-at') || 0) < 30 * 60000) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'ไฟล์'), { type: r.headers.get('content-type') || '' }))
+        }
+        await caches.delete('lamom-share')
+        try { history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])shared=\d+&?/, '$1').replace(/[?&]$/, '')) } catch {}
+        if (alive() && files.length) { showToast(`📲 รับไฟล์ที่แชร์มา ${files.length} ไฟล์ — AI กำลังอ่าน`, 'success'); addFiles(files) }
+      } catch { /* ไม่มีไฟล์ */ }
+    })()
+  }
   if (new URLSearchParams(location.search || '').get('rec') === '1' && !recBtn.hidden) setTimeout(() => { if (alive() && !rec) recBtn.click() }, 300)
   // (v1.0.2636) 📷 ถ่ายรูปเอกสารจากกล้องมือถือ · ติ๊ก 📑 ไว้ = ถ่ายทีละหน้าเก็บในถาด แล้วกด ✨ อ่านรวม ครั้งเดียว
   let tray = []
