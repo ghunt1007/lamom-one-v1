@@ -15,6 +15,8 @@ import { todayBangkok, formatDateTime, formatDate, dmy } from '../../utils/forma
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
 import { confirmDialog } from '../../utils/modal.js'
+import { canPushLine, pushLineToCustomer } from '../../utils/customerLinePush.js'
+import { logLineSent } from '../../utils/customerContact.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { announceMessage } from '../../utils/commandCenter.js'
@@ -781,6 +783,12 @@ export default async function DocReaderPage(container) {
   }
 
   // ── แสดงผล ──
+  // ลูกค้าที่เลือกไว้ (มั่นใจ/เลือกเอง) และรับ LINE OA ได้ → ปุ่มส่งข้อความตอบ
+  function chatLineCust(it) {
+    if (!it?.res?.chat?.reply || !it.plan?.customer || !it.custId) return null
+    const c = (customers || []).find(x => x.id === it.custId)
+    return canPushLine(c) ? c : null
+  }
   // บันทึกได้โดยไม่ต้องตรวจทีละใบ (เงื่อนไขเดียวกับ ⚡ บันทึกให้เลย) — รายชื่อลีด/รถเข้า/เป้าขาย/อ่านไม่จบ/ลูกค้าไม่ชัด ต้องเปิดดูเอง
   function quickSaveOk(it) {
     const r = it.res
@@ -833,7 +841,7 @@ export default async function DocReaderPage(container) {
         ${r.partial ? '<div class="dr-err" style="margin-bottom:6px">⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลด้านล่างอาจไม่ครบ ตรวจก่อนบันทึก หรือแบ่งไฟล์ (เช่น ทีละหน้า/ทีละชีต) แล้วโยนใหม่</div>' : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
-        ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button>${chatQuotePrefill(r) ? '<button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button>' : ''}</div>` : chatQuotePrefill(r) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button></div>' : ''}</div>` : ''}
+        ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button>${chatLineCust(it) ? '<button class="btn btn-primary btn-sm" data-act="chat-line">💚 ส่ง LINE ลูกค้า</button>' : ''}${chatQuotePrefill(r) ? '<button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button>' : ''}</div>` : chatQuotePrefill(r) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button></div>' : ''}</div>` : ''}
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
         ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>` : ''}
         ${it.stockPlan ? `<div class="dr-rival">${stockListLines(it.stockPlan, r.cars).map(esc).join('<br>')}</div>` : ''}
@@ -964,6 +972,16 @@ export default async function DocReaderPage(container) {
       const c = it.custId ? (customers || []).find(x => x.id === it.custId) : null
       try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(rivalQuotePrefill(it.res, c))) } catch { /* เปิดฟอร์มเปล่า */ }
       navigate('/crm/quotation')
+    }
+    else if (a === 'chat-line') {
+      // (v1.0.2670) ส่งข้อความตอบเข้า LINE ลูกค้า (ผูก OA แล้ว) — กดเอง + ยืนยันก่อนส่งทุกครั้ง
+      const c = chatLineCust(it), text = String(it.res?.chat?.reply || '').trim()
+      if (!c || !text) return
+      ;(async () => {
+        const ok = await confirmDialog({ title: '💚 ส่ง LINE ลูกค้า', message: `ส่งถึง ${esc(customerFullName(c))}:<br><br>${esc(text).replace(/\n/g, '<br>')}`, confirmText: '💚 ส่ง LINE' })
+        if (!ok) return
+        try { await pushLineToCustomer(c, text); logLineSent(c.id, text); showToast('💚 ส่ง LINE ลูกค้าแล้ว', 'success') } catch (e) { showToast(e?.message || 'ส่ง LINE ไม่สำเร็จ', 'error') }
+      })()
     }
     else if (a === 'chat-quote') {
       // (v1.0.2661) ลูกค้าในแชต/เสียงสนใจรุ่นชัด → ใบเสนอราคาพร้อมรุ่น/สี/งวด ผูกแฟ้มลูกค้าที่เลือกไว้
