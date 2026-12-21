@@ -180,6 +180,13 @@ export default async function FinanceApplicationPage(container) {
         await loadData()
       })
     })
+    // (v1.0.2663) เอกสารลูกค้า/ผลพิจารณาของใบนี้ → หน้าโยนเอกสารให้ AI ผูกลูกค้าคนนี้ไว้แล้ว
+    document.querySelectorAll('.app-doc-btn').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation()
+      const a = apps.find(x => x.id === btn.dataset.id)
+      if (!a) return
+      import('../../core/router.js').then(m => m.navigate(a.customerId ? `/ai/doc-reader?customer=${encodeURIComponent(a.customerId)}` : `/ai/doc-reader?phone=${encodeURIComponent(String(a.phone || '').replace(/\D/g, ''))}`))
+    }))
     document.querySelectorAll('.app-del-btn').forEach(btn => {
       btn.addEventListener('click', async e => {
         e.stopPropagation()
@@ -220,12 +227,13 @@ export default async function FinanceApplicationPage(container) {
         ${(() => { const pg = docsProgress(a.documents, a.occupation); return `<span style="font-size:0.7rem;font-weight:700;color:${pg.missing.length ? 'var(--warning)' : 'var(--success)'}">📄 ${pg.have.length}/${pg.need.length}</span>` })()}
         ${docsFor(a.occupation).map(doc => `<span style="font-size:0.7rem;padding:2px 6px;border-radius:99px;background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'var(--surface-3)'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'}">${(a.documents||[]).includes(doc)?'✅':''} ${doc}</span>`).join('')}
       </div>
-      <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
         ${['submitted','pending'].includes(a.status) ? `
           <button class="btn btn-xs btn-success app-status-btn" data-id="${a.id}" data-s="approved">✅ อนุมัติ</button>
           <button class="btn btn-xs btn-danger app-status-btn" data-id="${a.id}" data-s="rejected">❌ ไม่อนุมัติ</button>
         ` : ''}
         ${a.status === 'draft' ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-s="submitted">📤 ส่งธนาคาร</button>` : ''}
+        ${['draft', 'submitted', 'pending'].includes(a.status) && (a.customerId || String(a.phone || '').replace(/\D/g, '').length >= 9) ? `<button class="btn btn-xs btn-secondary app-doc-btn" data-id="${a.id}" title="ถ่ายรูป/โยนเอกสารลูกค้าหรือใบแจ้งผลจากธนาคาร AI อ่านแล้วติ๊กเอกสาร/อัปเดตผลให้">📎 ให้ AI อ่านเอกสาร</button>` : ''}
         <button class="btn btn-xs btn-secondary app-del-btn" data-id="${a.id}" style="margin-left:auto">🗑️ ลบ</button>
       </div>
     </div>`
