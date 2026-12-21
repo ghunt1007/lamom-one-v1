@@ -835,6 +835,15 @@ export default async function QuotationBuilderPage(container) {
     document.getElementById('qf-name')?.addEventListener('change', showAppr)
     // (v1.0.2513) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านไว้ในแฟ้ม) → เห็นตัวเลขคู่แข่งตอนทำใบ ไม่ต้องไปเปิดแฟ้ม
     let rivalDocs = null
+    // (v1.0.2725) 🎁 ของแถมร้านอื่น (ประเมินจากราคาของแต่งเรา) เทียบกับของแถมที่ติ๊ก "แถม" ในใบนี้
+    const giftHtml = d => {
+      const gv = d?.rival?.gifts?.length ? giftValue(d.rival.gifts, getAccessories()) : null
+      if (!gv?.sum) return ''
+      const ourFree = collectCatalogAcc(currentVehicleId()).free.reduce((a, i) => a + (Number(i.price) || 0), 0)
+      const b = n => Math.round(n).toLocaleString('en-US')
+      const cmpTxt = ourFree ? (ourFree >= gv.sum ? ` · ✅ ใบนี้แถม ${b(ourFree)} บาท ไม่น้อยกว่า` : ` · ⚠️ ใบนี้แถม ${b(ourFree)} บาท น้อยกว่าอยู่ ${b(gv.sum - ourFree)} บาท`) : ' · ใบนี้ยังไม่ได้ติ๊กของแถม'
+      return `<br>${escHtml(giftValueLine(gv) + cmpTxt)}`
+    }
     const showRival = async () => {
       const box = document.getElementById('qf-rival'); if (!box) return
       if (!rivalDocs) rivalDocs = (await listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => [])).filter(d => d.category === 'rival_quote')
@@ -843,7 +852,7 @@ export default async function QuotationBuilderPage(container) {
       const gap = d ? rivalGapText(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : ''
       const ask = d ? rivalGapAmount(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : 0
       const askUrl = ask > 0 ? `/crm/price-negotiation?new=1&c=${encodeURIComponent(document.getElementById('qf-name')?.value || '')}&m=${encodeURIComponent([veh?.brand, veh?.model, veh?.variant].filter(Boolean).join(' '))}&d=${ask}` : ''
-      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${d.rival?.gifts?.length && giftValueLine(giftValue(d.rival.gifts, getAccessories())) ? `<br>${escHtml(giftValueLine(giftValue(d.rival.gifts, getAccessories())))}` : ''}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : customerId ? `<div style="font-size:.78rem;color:var(--text-muted)">🥊 ลูกค้าเอาใบเสนอร้านอื่นมาด้วย? <button type="button" class="btn btn-xs btn-ghost" data-rdoc="1">📎 ถ่ายให้ AI อ่าน แล้วเทียบให้</button></div>` : ''
+      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${giftHtml(d)}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : customerId ? `<div style="font-size:.78rem;color:var(--text-muted)">🥊 ลูกค้าเอาใบเสนอร้านอื่นมาด้วย? <button type="button" class="btn btn-xs btn-ghost" data-rdoc="1">📎 ถ่ายให้ AI อ่าน แล้วเทียบให้</button></div>` : ''
       // (v1.0.2695) 📎 ยังไม่มีใบร้านอื่นในแฟ้ม → เปิดหน้าโยนเอกสาร ผูกลูกค้านี้ (คอม: หน้าต่างใหม่ ฟอร์มนี้ยังอยู่)
       if (box.__html !== html) { box.innerHTML = html; box.__html = html; box.querySelector('[data-rdoc]')?.addEventListener('click', async () => {
         const url = `/ai/doc-reader?customer=${encodeURIComponent(customerId || '')}`
@@ -896,6 +905,7 @@ export default async function QuotationBuilderPage(container) {
     document.querySelectorAll('.modal .acc-mode').forEach(sel => sel.addEventListener('change', (e) => {
       refreshAccRow(e.target.closest('.acc-row'), currentVehicleId())
       updateSummary()
+      showRival().catch(() => {}) // (v1.0.2725) ของแถมเทียบร้านอื่น
     }))
     ;['qf-regfee', 'qf-discount', 'qf-tradein', 'qf-down', 'qf-term', 'qf-rate'].forEach(id => {
       document.getElementById(id)?.addEventListener('input', updateSummary)
