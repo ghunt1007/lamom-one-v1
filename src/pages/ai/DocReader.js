@@ -38,7 +38,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -797,7 +797,7 @@ export default async function DocReaderPage(container) {
         ${r.partial ? '<div class="dr-err" style="margin-bottom:6px">⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลด้านล่างอาจไม่ครบ ตรวจก่อนบันทึก หรือแบ่งไฟล์ (เช่น ทีละหน้า/ทีละชีต) แล้วโยนใหม่</div>' : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
-        ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button></div>` : ''}</div>` : ''}
+        ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button>${chatQuotePrefill(r) ? '<button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button>' : ''}</div>` : chatQuotePrefill(r) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button></div>' : ''}</div>` : ''}
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
         ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>` : ''}
         ${it.stockPlan ? `<div class="dr-rival">${stockListLines(it.stockPlan, r.cars).map(esc).join('<br>')}</div>` : ''}
@@ -927,6 +927,13 @@ export default async function DocReaderPage(container) {
       // (v1.0.2517) เปิดฟอร์มใบเสนอราคาพร้อมลูกค้า + รุ่นที่ร้านอื่นเสนอ (หน้านั้นโชว์กล่องเทียบคู่แข่งของลูกค้าคนนี้ให้ด้วย)
       const c = it.custId ? (customers || []).find(x => x.id === it.custId) : null
       try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(rivalQuotePrefill(it.res, c))) } catch { /* เปิดฟอร์มเปล่า */ }
+      navigate('/crm/quotation')
+    }
+    else if (a === 'chat-quote') {
+      // (v1.0.2661) ลูกค้าในแชต/เสียงสนใจรุ่นชัด → ใบเสนอราคาพร้อมรุ่น/สี/งวด ผูกแฟ้มลูกค้าที่เลือกไว้
+      const c = it.custId && it.plan?.customer ? (customers || []).find(x => x.id === it.custId) : null // ไม่แน่ใจว่าใคร = ใช้ชื่อ/เบอร์จากแชต
+      const pf = chatQuotePrefill(it.res, c)
+      if (pf) { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(pf)) } catch { /* เปิดฟอร์มเปล่า */ } }
       navigate('/crm/quotation')
     }
     else if (a === 'force') { Object.assign(it, { status: 'wait', force: true, prev: null }); renderItem(it); pump() }

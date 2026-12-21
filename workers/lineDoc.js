@@ -203,6 +203,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
       if (cmp?.gap > 0 && res.rival?.discount > 0) quick.push({ label: '🙏 ขอส่วนลดเพิ่ม', text: `ขอส่วนลด ${first} ${Math.round(cmp.gap)}` })
       // (v1.0.2517) รุ่นที่เราขายด้วย → ออกใบเสนอราคาสู้ (ใบเสนอใช้แคมเปญเราให้เอง)
       if (cmp?.ourModel && res.rival?.model) quick.push({ label: '📄 ออกใบเสนอสู้', text: `ออกใบเสนอ ${first} ${res.rival.model}` })
+      // (v1.0.2661) แชต/เสียงคุยที่ลูกค้าสนใจรุ่นชัด → ออกใบเสนอราคาเลย
+      if (res.chat?.model && res.chat.interest !== 'cold') quick.push({ label: '📄 ออกใบเสนอ', text: `ออกใบเสนอ ${first} ${res.chat.model}`.slice(0, 300) })
     }
     else if (match?.candidates?.length) {
       lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))

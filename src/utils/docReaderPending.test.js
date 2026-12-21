@@ -61,3 +61,13 @@ describe('v1.0.2660 ไฟล์เสียง', () => {
     const v = new DataView(b.buffer); expect(v.getUint32(24, true)).toBe(8000); expect(v.getInt16(46, true)).toBe(32767); expect(v.getInt16(48, true)).toBe(-32768)
   })
 })
+
+import { chatQuotePrefill } from './docReader.js'
+describe('v1.0.2661 แชต → ใบเสนอราคา', () => {
+  it('prefill', () => {
+    expect(chatQuotePrefill({ chat: { model: 'Seal', interest: 'cold' } })).toBe(null)
+    expect(chatQuotePrefill({ chat: { interest: 'hot' } })).toBe(null)
+    expect(chatQuotePrefill({ chat: { model: 'Seal', color: 'ขาว', months: 60, interest: 'hot' }, customer: { name: 'ก', phone: '081' } })).toMatchObject({ customerName: 'ก', phone: '081', interestedModel: 'Seal', interestedColor: 'ขาว', term: 60 })
+    expect(chatQuotePrefill({ chat: { model: 'Seal', months: 50 } }).term).toBeUndefined()
+  })
+})

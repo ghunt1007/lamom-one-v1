@@ -759,6 +759,21 @@ export function rivalQuotePrefill(res = {}, c = null) {
   }
 }
 
+// (v1.0.2661) 💬 แชต/เสียงคุยลูกค้าที่สนใจรุ่นชัด (ไม่ใช่ cold) → ฟอร์มใบเสนอราคาพร้อมรุ่น สี จำนวนงวด
+export function chatQuotePrefill(res = {}, c = null) {
+  const ch = res.chat || {}
+  if (!ch.model || ch.interest === 'cold') return null
+  const months = Math.round(Number(ch.months) || 0)
+  return {
+    customerId: c?.id || '',
+    customerName: c ? customerFullName(c) : (res.customer?.name || ''),
+    phone: c?.phone || res.customer?.phone || '', email: c?.email || '', lineId: c?.lineId || '',
+    interestedModel: ch.model,
+    ...(ch.color ? { interestedColor: ch.color } : {}),
+    ...([24, 36, 48, 60, 72, 84].includes(months) ? { term: months } : {}),
+  }
+}
+
 // (v1.0.2518) 🏷️ ตารางราคาใหม่ → เทียบกับราคารถในแอป (แคตตาล็อกที่ใบเสนอราคาใช้)
 // จับคู่แบบเข้ม: ยี่ห้อ+รุ่น ต้องตรง และรุ่นย่อยต้องตรงตัว (ไม่สนช่องว่าง/ตัวเล็กใหญ่) — ไม่ชัวร์ = ไม่แตะ
 const vnorm = x => String(x || '').toLowerCase().replace(/[^a-z0-9ก-๙.]+/g, '')
