@@ -139,6 +139,8 @@ export default async function DocReaderPage(container) {
   // (v1.0.2506) เปิดจากแฟ้มลูกค้า (?customer=id) → ทุกไฟล์ผูกกับลูกค้าคนนี้
   let forcedCust = null
   const forcedId = new URLSearchParams(location.search || '').get('customer') || ''
+  // (v1.0.2649) เปิดจากใบจองที่ยังไม่ผูกแฟ้มลูกค้า → หาลูกค้าจากเบอร์ (ต้องเจอคนเดียว)
+  const forcedPhone = String(new URLSearchParams(location.search || '').get('phone') || '').replace(/\D/g, '').slice(-9)
   // (v1.0.2645) ชื่อโชว์รูมเรา → AI แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
   let shopName = ''
   // (v1.0.2646) ใบลงทะเบียนที่บูธ → ผูกลีดกับงาน/บูธที่จัดอยู่ (นับผลงานบูธได้) · เลือกงานที่ตัวเองอยู่บูธวันนี้ไว้ให้
@@ -943,9 +945,10 @@ export default async function DocReaderPage(container) {
     loadHistory()
   }
 
-  if (forcedId) {
+  if (forcedId || forcedPhone.length === 9) {
     loadCustomers().then(list => {
-      forcedCust = list.find(c => c.id === forcedId) || null
+      const byPhone = forcedPhone.length === 9 ? list.filter(c => !c.deleted && String(c.phone || '').replace(/\D/g, '').slice(-9) === forcedPhone) : []
+      forcedCust = (forcedId && list.find(c => c.id === forcedId)) || (byPhone.length === 1 ? byPhone[0] : null)
       const box = $('#dr-forced')
       if (!forcedCust || !box || !alive()) return
       box.hidden = false

@@ -1653,6 +1653,8 @@ export default async function BookingsPage(container) {
       footer: '<button class="btn btn-secondary" onclick="this.closest(\'.modal-overlay\').remove()">ปิด</button>' +
               '<button class="btn btn-secondary" id="bk-edit2">✏️ แก้ไข</button>' +
               '<button class="btn btn-secondary" id="bk-note2">📝 โน๊ต</button>' +
+              // (v1.0.2649) สลิปเงินจอง/ดาวน์ ผลไฟแนนซ์ เอกสารลูกค้า → ให้ AI อ่านเข้าแฟ้มลูกค้าคนนี้
+              (b.customerId || String(b.phone || '').replace(/\D/g, '').length >= 9 ? '<button class="btn btn-secondary" id="bk-docai" title="โยนสลิปโอน ผลไฟแนนซ์ หรือเอกสารของลูกค้าคนนี้ให้ AI อ่านและบันทึกให้">📎 ให้ AI อ่านเอกสาร</button>' : '') +
               (customerStatusMessage(b, b.status) ? '<button class="btn btn-secondary" id="bk-tell">💬 แจ้งลูกค้า</button>' : '') +
               (b.status !== 'ถอนจอง' && b.status !== 'ยกเลิก' ? '<button class="btn btn-secondary" id="bk-track" title="ลิงก์ให้ลูกค้าเปิดดูว่ารถถึงขั้นไหนแล้ว (อัปเดตเอง) ลดสายโทรถาม">🔗 ลิงก์ติดตามรถ</button>' : '') +
               // (v1.0.2596) มีวันนัดส่งมอบ → คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ
@@ -1685,6 +1687,10 @@ export default async function BookingsPage(container) {
       } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
     })
     // (v1.0.2551) 🔗 ลิงก์ติดตามรถ — คัดลอกก่อน (มือถือยังนับเป็นการกด) แล้วค่อยบันทึกรหัสลงใบจอง
+    document.getElementById('bk-docai')?.addEventListener('click', () => {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate(`/ai/doc-reader?${b.customerId ? 'customer=' + encodeURIComponent(b.customerId) : 'phone=' + encodeURIComponent(String(b.phone || '').replace(/\D/g, ''))}`)
+    })
     document.getElementById('bk-track')?.addEventListener('click', async () => {
       const tok = b.shareToken || newShareToken()
       const copied = await copyText(bookingShareMessage(b, bookingTrackUrl(tok)), '', '')
