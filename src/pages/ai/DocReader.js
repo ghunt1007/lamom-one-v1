@@ -140,7 +140,8 @@ export default async function DocReaderPage(container) {
   let merge = lsGet(MERGE_KEY, '0') === '1'
   let items = [] // { id, name, kind, status: wait|read|done|error, res, plan, err, saved, hist, cust }
   let seq = 0
-  let running = false
+  let running = 0, saveChain = Promise.resolve()
+  const READ_CONC = 2
   let customers = null
   let staffList = null // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลลีดจากใบลงทะเบียน
   if (isManagerRole()) listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(r => { staffList = staffChoices(r) }).catch(() => { staffList = [] })
@@ -446,10 +447,16 @@ export default async function DocReaderPage(container) {
   const toBase64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f) })
 
   // ── คิวอ่านทีละไฟล์ ──
-  async function pump() {
-    if (running) return
-    running = true
-    try {
+  // (v1.0.2706) อ่านพร้อมกัน 2 ไฟล์ (โยนหลายไฟล์เสร็จเร็วขึ้นเกือบเท่าตัว) · ตอนบันทึกเข้าแอปยังทำทีละไฟล์ (กันติ๊กเอกสาร/แฟ้มเดียวกันชนกัน)
+  function pump() {
+    while (alive() && running < READ_CONC && items.some(x => x.status === 'wait')) {
+      running++
+      readLoop().finally(() => { running--; if (alive() && items.some(x => x.status === 'wait')) pump() })
+    }
+  }
+  const saveSerial = fn => (saveChain = saveChain.then(fn, fn))
+  async function readLoop() {
+    {
       let it
       while (alive() && (it = items.slice().reverse().find(x => x.status === 'wait'))) {
         it.status = 'read'; renderItem(it)
@@ -471,13 +478,13 @@ export default async function DocReaderPage(container) {
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
           // รายชื่อลายมือ (ใบลงทะเบียน) ให้ตรวจชื่อ/เบอร์ก่อนกดบันทึกเสมอ
           // (v1.0.2633) AI อ่านไม่จบ (คำตอบถูกตัด) → ให้คนตรวจก่อนกดบันทึกเอง
-          if (auto && alive() && quickSaveOk(it)) await saveItem(it, { auto: true })
+          if (auto && alive() && quickSaveOk(it)) await saveSerial(() => alive() && quickSaveOk(it) ? saveItem(it, { auto: true }) : null)
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
         if (alive()) renderItem(it)
       }
-    } finally { running = false }
+    }
   }
 
   // ไฟล์เดิม (เนื้อหาเหมือนกันทุกไบต์) เคยอ่านแล้ว → ไม่ส่ง AI ซ้ำ ไม่บันทึกซ้ำ · กด 🔄 อ่านใหม่ได้
@@ -887,7 +894,7 @@ export default async function DocReaderPage(container) {
     $('#dr-saveall')?.addEventListener('click', async () => {
       if (bulkBusy) return
       bulkBusy = true; renderBulk()
-      try { for (const it of items.filter(quickSaveOk)) { if (!alive()) break; await saveItem(it) } } finally { bulkBusy = false; if (alive()) renderBulk() }
+      try { for (const it of items.filter(quickSaveOk)) { if (!alive()) break; await saveSerial(() => it.saved || it.saving ? null : saveItem(it)) } } finally { bulkBusy = false; if (alive()) renderBulk() }
     })
   }
   function renderList() {
@@ -1082,7 +1089,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (a === 'ask') askIt(it)
     else if (a === 'rival-undo') { it.res = undoRivalPromo(it.res); it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager)); it.plan = defaultSavePlan(it.res); it.pick = new Set(it.res.programs.map((_, i) => i)); renderItem(it) }
     else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
-    else if (a === 'save') saveItem(it)
+    else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
