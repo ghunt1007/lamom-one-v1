@@ -230,3 +230,21 @@ describe('v1.0.2691 ใบจองกระดาษ', async () => {
   })
   it('ไม่พบ', () => { expect(bookingCheckLines(bookingFormCheck({ bookingNo: 'X9' }, null, bookings), { bookingNo: 'X9' })[0]).toContain('ยังไม่พบใบจอง X9') })
 })
+
+describe('v1.0.2696 ใบขอทดลองขับ', async () => {
+  const { tdFormMatch, chatTdPrefill, parseDocReply, defaultSavePlan } = await import('./docReader.js')
+  const c = { id: 'c1', firstName: 'วิภา', lastName: 'ใจดี', phone: '0812345678', interestedModel: 'S07' }
+  const tds = [{ id: 't1', customerName: 'วิภา ใจดี', date: '2026-12-22', time: '14:00', status: 'scheduled' }, { id: 't2', customerId: 'c1', date: '2026-12-23', status: 'cancelled' }]
+  it('parse', () => {
+    const r = parseDocReply('{"category":"testdrive_form","title":"ใบขอทดลองขับ","td":{"model":"S07","time":"9:30","signed":true},"customer":{"name":"วิภา ใจดี","licenseExpiry":"2030-01-01"}}')
+    expect(r.td).toEqual({ model: 'S07', date: '', time: '09:30', signed: true }); expect(r.customer.licenseExpiry).toBe('2030-01-01')
+    expect(defaultSavePlan(r).knowledge).toBe(false)
+  })
+  it('เจอนัดวันนี้ (ชื่อ) → ติ๊ก · ไม่เจอ → day', () => {
+    expect(tdFormMatch({ signed: true }, c, tds, '2026-12-22')).toEqual({ drive: tds[0], patch: { formSigned: true, formAt: '2026-12-22' } })
+    expect(tdFormMatch({ date: '2026-12-23' }, c, tds, '2026-12-22')).toEqual({ drive: null, day: '2026-12-23' })
+  })
+  it('prefill ฟอร์มนัดจากใบ', () => {
+    expect(chatTdPrefill({ td: { model: 'S07', date: '', time: '09:30' } }, c, '2026-12-22')).toMatchObject({ customerId: 'c1', model: 'S07', date: '2026-12-22', time: '09:30' })
+  })
+})

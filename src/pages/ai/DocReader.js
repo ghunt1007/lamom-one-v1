@@ -40,7 +40,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -671,6 +671,17 @@ export default async function DocReaderPage(container) {
               else if (sp) saved.lines.push(`ℹ️ ยังไม่พบใบจองของ ${esc(name)} ในแอป (ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน) — เก็บสลิปไว้ในแฟ้มแล้ว`)
             } catch {}
           }
+          // (v1.0.2696) 🚗 ใบขอทดลองขับ → ติ๊กว่ามีใบเซ็นแล้วในนัดทดลองขับวันนั้น · ยังไม่มีนัด = ปุ่มลงทดลองขับ (เติมให้)
+          if (r.category === 'testdrive_form' && r.td) {
+            try {
+              const m = tdFormMatch(r.td, c, await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), today)
+              if (m?.drive) {
+                await updateDocData('test_drives', m.drive.id, m.patch)
+                saved.tdForm = { id: m.drive.id }
+                saved.lines.push(`🚗 แนบใบขอทดลองขับในนัด ${esc(formatDate(m.drive.date))}${m.drive.time ? ` ${esc(m.drive.time)}` : ''}${r.td.signed ? ' — ลูกค้าเซ็นแล้ว ✓' : ' — ⚠️ ยังไม่เห็นลายเซ็นลูกค้า'} <a data-go="/crm/testdrive">นัดทดลองขับ</a>`)
+              } else saved.lines.push(`🚗 ยังไม่มีนัดทดลองขับของ ${esc(name)} วันที่ ${esc(formatDate(m?.day || today))} — กด 🚗 ลงทดลองขับ (เติมชื่อ/รุ่น/เวลาให้)`)
+            } catch {}
+          }
           // (v1.0.2692) 📝 ใบจองกระดาษไม่ตรงกับในแอป → แจ้งเจ้าของ/คนคีย์ Sheet ให้แก้ (ครั้งเดียวต่อไฟล์)
           if (r.category === 'booking_form' && it.bkCheck?.booking && it.bkCheck.diffs?.length && !it.bkNotified) {
             it.bkNotified = true
@@ -807,6 +818,7 @@ export default async function DocReaderPage(container) {
     for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const id of s.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
+    if (s.tdForm?.id) await updateDocData('test_drives', s.tdForm.id, { formSigned: null, formAt: null }).catch(() => {})
     if (s.slip?.id) await updateDocData('bookings', s.slip.id, s.slip.before).catch(() => {})
     if (s.insId) await softDelete('insurance_renewals', s.insId).catch(() => {})
     if (s.insPatch?.id) await updateDocData('insurance_renewals', s.insPatch.id, s.insPatch.before).catch(() => {})
@@ -895,7 +907,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
         ${priceBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>

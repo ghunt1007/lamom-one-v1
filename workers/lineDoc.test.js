@@ -667,3 +667,20 @@ describe('LINE: paper booking form + competitor promo (v1.0.2691/2692/2687)', ()
     expect(posted('ai_documents')[0].body.fields.category.stringValue).toBe('rival_promo')
   })
 })
+
+describe('LINE: test-drive consent form (v1.0.2696)', () => {
+  it('save → ticks today\'s drive; none → quick "ลงทดลองขับ"', async () => {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const pend = { mapValue: { fields: { customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), phone: S('0812345678') } } }, td: { mapValue: { fields: { model: S('S07'), signed: { booleanValue: true } } } } } } }
+    const docRow = ['D9', { code: S('td9zz'), category: S('testdrive_form'), title: S('ใบขอทดลองขับ'), status: S('read'), lineUserId: S('OWNER'), pending: pend }]
+    const cust = [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0812345678'), assignedTo: S('บี') }]]
+    mock({ ai_documents: [docRow], customers: cust, test_drives: [['T1', { customerId: S('C1'), date: S(today), time: S('14:00'), status: S('scheduled') }]] })
+    let r = await send({ type: 'text', text: 'บันทึกเอกสาร td9zz' })
+    expect(r.text, r.text).toContain('🚗 แนบใบขอทดลองขับในนัด')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/test_drives/T1'))).toBe(true)
+    mock({ ai_documents: [docRow], customers: cust, test_drives: [] })
+    r = await send({ type: 'text', text: 'บันทึกเอกสาร td9zz' })
+    expect(r.text).toContain('ยังไม่มีนัดทดลองขับของ')
+    expect(r.quick.find(q => q.label === '🚗 ลงทดลองขับ').text).toMatch(/^นัดทดลองขับ วิภา \d{2}\/\d{2}$/)
+  })
+})

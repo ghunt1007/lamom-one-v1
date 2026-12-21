@@ -21,6 +21,7 @@ export const DOC_CATEGORIES = {
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   rival_promo:  { icon: '📢', label: 'โปรของคู่แข่ง (ยี่ห้อ/ร้านอื่น)', to: 'คลังความรู้ LAMI (ไม่เข้าศูนย์แคมเปญ)' },
   booking_form: { icon: '📝', label: 'ใบจอง / สัญญาจอง (กระดาษ)', to: 'เทียบกับใบจองในแอป + แฟ้มลูกค้า' },
+  testdrive_form: { icon: '🚗', label: 'ใบขอทดลองขับ / ใบยินยอม (กระดาษ)', to: 'นัดทดลองขับ + แฟ้มลูกค้า' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
@@ -34,9 +35,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -253,6 +254,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
 - "booking_form" ใบจองรถ/สัญญาจอง/ใบสั่งซื้อรถของโชว์รูมเรา ที่กรอกให้ลูกค้าคนหนึ่ง (มีเลขที่ใบจอง เงินจอง ลายเซ็น) — ไม่ใช่ใบเสนอราคา
+- "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
@@ -308,6 +310,8 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 16) ถ้า category เป็น booking_form ให้ใส่ booking:
 {"bookingNo":"เลขที่ใบจอง","date":"YYYY-MM-DD วันที่จอง","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"deposit":เงินจอง,"down":เงินดาวน์,"financeCo":"ไฟแนนซ์ (ว่าง = เงินสด)","months":งวด,"sales":"ชื่อพนักงานขาย","signed":true ถ้ามีลายเซ็นลูกค้า}
 และ customer = {"name":"ชื่อผู้จอง","phone":"เบอร์","docTypes":["ใบจอง"]}
+17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
+และ customer = {"name":"ชื่อผู้ขับ","phone":"เบอร์","docTypes":["ใบขอทดลองขับ"],"licenseExpiry":"YYYY-MM-DD วันหมดอายุใบขับขี่ถ้ามี"} (ห้ามใส่เลขใบขับขี่/เลขบัตรเต็ม)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -451,6 +455,12 @@ export function parseDocReply(text, { shop = '' } = {}) {
     booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
       price: num(v.price), discount: num(v.discount), deposit: num(v.deposit), down: num(v.down), financeCo: str(v.financeCo).slice(0, 60), months: num(v.months), sales: str(v.sales).slice(0, 60), signed: v.signed === true }
   }
+  // (v1.0.2696) 🚗 ใบขอทดลองขับ
+  let td = null
+  if (category === 'testdrive_form') {
+    const v = raw.td && typeof raw.td === 'object' ? raw.td : {}
+    td = { model: str(v.model).slice(0, 80), date: ymd(v.date), time: /^\d{1,2}:\d{2}$/.test(str(v.time)) ? str(v.time).padStart(5, '0') : '', signed: v.signed === true }
+  }
   // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
   const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category
   const out = {
@@ -477,6 +487,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     cars,
     target,
     ...(booking ? { booking } : {}),
+    ...(td ? { td } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
   }
@@ -1392,7 +1403,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1429,7 +1440,7 @@ export function resultFromHistory(h = {}) {
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
     programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
     car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), finance: p.finance || null, slip: p.slip || null,
-    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null,
+    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}),
     memory: str(h.memory || p.memory),
   }
 }
@@ -1487,7 +1498,8 @@ export function licenseLine(lp) {
 
 // ── (v1.0.2680) 🚗 ลูกค้าบอกในแชต/เสียงคุยว่าจะมาทดลองขับวันไหน → ฟอร์มนัดทดลองขับพร้อมวัน/เวลา/รุ่น
 export function chatTdPrefill(res = {}, c = null, today = '') {
-  const ch = res.chat || {}
+  // (v1.0.2696) ใบขอทดลองขับกระดาษ → ใช้วัน/เวลา/รุ่นจากใบ (ไม่มีวัน = วันนี้)
+  const ch = res.chat || (res.td ? { tdDate: res.td.date || today, tdTime: res.td.time, model: res.td.model } : {})
   if (!ch.tdDate || (today && ch.tdDate < today)) return null
   return {
     ...(c?.id ? { customerId: c.id } : {}),
@@ -1619,4 +1631,16 @@ export function bookingCheckLines(chk, bf = {}) {
   const no = chk.booking.bookingNo || ''
   if (!chk.diffs.length) return [`✅ ใบจองกระดาษตรงกับใบจอง ${no} ในแอป${bf.signed ? ' · ลูกค้าเซ็นแล้ว' : ''}`]
   return [`⚠️ ใบจองกระดาษไม่ตรงกับใบจอง ${no} ในแอป ${chk.diffs.length} จุด — แก้ใน Google Sheet ให้ถูกต้อง:`, ...chk.diffs.map(d => `• ${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`)]
+}
+
+// (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
+export function tdFormMatch(td, c, testDrives = [], today = '') {
+  if (!td || !c) return null
+  const day = td.date || today
+  const p = String(c.phone || '').replace(/\D/g, '').slice(-9)
+  const full = nm([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '')
+  const hit = (testDrives || []).filter(t => t && !t.deleted && !['cancelled', 'no_show'].includes(t.status) && String(t.date || '') === day
+    && ((c.id && t.customerId === c.id) || (p.length === 9 && String(t.phone || '').replace(/\D/g, '').slice(-9) === p) || (full && nm(t.customerName || t.name) === full)))
+    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))[0]
+  return hit ? { drive: hit, patch: { formSigned: !!td.signed, formAt: today } } : { drive: null, day }
 }
