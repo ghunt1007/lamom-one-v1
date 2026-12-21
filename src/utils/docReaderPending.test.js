@@ -80,3 +80,26 @@ describe('v1.0.2665 เสียงคุย → โทรตาม', () => {
     expect(chatFollowup({ nextStep: 'x' }, { id: 'c1' }, { today: '2026-12-22' })).toMatchObject({ type: 'line', purpose: 'ตอบแชต' })
   })
 })
+
+import { licensePlan, licenseLine, parseDocReply as pdr } from './docReader.js'
+import { docReadReply } from '../../workers/lineDoc.js'
+describe('v1.0.2667 ใบขับขี่', () => {
+  const c = { id: 'c1', phone: '081-234-5678' }
+  const tds = [{ id: 't1', customerId: 'c1', date: '2026-12-24', status: 'scheduled' }, { id: 't2', phone: '0812345678', date: '2026-12-30', status: 'confirmed' }, { id: 't3', customerId: 'c1', date: '2026-12-20', status: 'scheduled' }, { id: 't4', customerId: 'c1', date: '2026-12-25', status: 'done' }]
+  it('parse', () => {
+    expect(pdr(JSON.stringify({ category: 'customer_doc', customer: { name: 'ก', licenseExpiry: '2028-01-01' } })).customer.licenseExpiry).toBe('2028-01-01')
+    expect(pdr(JSON.stringify({ category: 'customer_doc', customer: { name: 'ก' } })).customer.licenseExpiry).toBeUndefined()
+  })
+  it('plan ok / expired', () => {
+    const ok = licensePlan({ licenseExpiry: '2028-01-01' }, c, tds, '2026-12-22')
+    expect(ok).toMatchObject({ ok: true, tdIds: ['t1', 't2'] })
+    expect(licenseLine(ok)).toMatch(/24\/12/)
+    const bad = licensePlan({ licenseExpiry: '2026-12-23' }, c, tds, '2026-12-22')
+    expect(bad.ok).toBe(false); expect(licenseLine(bad)).toMatch(/⚠️/)
+    expect(licensePlan({}, c, tds, '2026-12-22')).toBe(null)
+  })
+  it('LINE line', () => {
+    const r = pdr(JSON.stringify({ category: 'customer_doc', title: 'ใบขับขี่', customer: { name: 'ก', licenseExpiry: '2020-01-01' } }))
+    expect(docReadReply(r, { code: 'abcde', today: '2026-12-22' }).text).toMatch(/ใบขับขี่หมดอายุแล้ว/)
+  })
+})

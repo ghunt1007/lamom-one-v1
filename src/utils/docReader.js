@@ -273,7 +273,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
-{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่"}
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่"}
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
@@ -368,6 +368,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       employer: str(c.employer),
       province: str(c.province),
       birthDate: okBirth(ymd(c.birthDate)),
+      ...(ymd(c.licenseExpiry) ? { licenseExpiry: ymd(c.licenseExpiry) } : {}),
     }
   }
   let rival = null
@@ -1445,4 +1446,23 @@ export function wavBytes(samples, rate) {
   v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true)
   for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, samples[i] || 0)); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true) }
   return new Uint8Array(buf)
+}
+
+// ── (v1.0.2667) 🪪 ใบขับขี่ลูกค้า → นัดทดลองขับที่จะถึง (14 วัน) ติ๊ก "เช็คใบขับขี่แล้ว" · หมดอายุก่อนวันขับ = เตือน
+const TD_CLOSED = ['done', 'completed', 'cancelled', 'no_show']
+export function licensePlan(cust = {}, c = {}, testDrives = [], today = '') {
+  const exp = cust?.licenseExpiry
+  if (!exp || !today || !c?.id) return null
+  const p9 = String(c.phone || '').replace(/\D/g, '').slice(-9)
+  const end = new Date(Date.parse(today) + 14 * 864e5).toISOString().slice(0, 10)
+  const tds = (testDrives || []).filter(t => t && !t.deleted && !TD_CLOSED.includes(t.status) && String(t.date || '') >= today && String(t.date || '') <= end
+    && (t.customerId === c.id || (p9.length === 9 && String(t.phone || '').replace(/\D/g, '').slice(-9) === p9)))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const first = tds[0]?.date || today
+  return { expiry: exp, ok: exp >= first, tdIds: tds.map(t => t.id), first: tds[0] || null }
+}
+export function licenseLine(lp) {
+  if (!lp) return ''
+  if (!lp.ok) return `⚠️ ใบขับขี่หมดอายุ ${dmy(lp.expiry)}${lp.first ? ` — ก่อนวันนัดทดลองขับ ${dmy(lp.first.date)}` : ''} ให้ลูกค้าต่ออายุ หรือให้คนที่มีใบขับขี่ขับแทน`
+  return `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(lp.expiry)}${lp.tdIds.length ? ` — ติ๊ก "เช็คใบขับขี่แล้ว" ในนัดทดลองขับ ${dmy(lp.first.date)} ให้แล้ว` : ''}`
 }
