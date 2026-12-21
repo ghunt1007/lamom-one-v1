@@ -418,3 +418,17 @@ describe('v1.0.2719 fuzzy accessory names', () => {
     expect(d2.add).toHaveLength(1)
   })
 })
+
+import { giftValue as _gv2723, rivalCompare as _rc2723 } from './docReader.js'
+describe('v1.0.2723 rival gifts valued with our accessory prices', () => {
+  const ACCS = [{ name: 'ฟิล์มกันรอย Full Body', price: 18000 }, { name: 'ฟิล์มกรองแสง 4 ประตู', price: 7800 }, { name: 'กล้องหน้า-หลัง', price: 5500 }]
+  it('values gifts (cheapest match for generic ฟิล์ม)', () => {
+    const g = _gv2723(['ฟิล์มกรองแสงรอบคัน', 'กล้องติดรถหน้าหลัง', 'ประกันชั้น 1', 'ฟิล์ม'], ACCS)
+    expect(g.hits.map(h => h.price)).toEqual([7800, 5500, 7800]); expect(g.sum).toBe(21100)
+    expect(_gv2723(['ประกัน'], ACCS).sum).toBe(0)
+  })
+  it('rivalCompare adds line', () => {
+    const r = _rc2723({ brand: 'DEEPAL', model: 'S07', discount: 50000, gifts: ['ฟิล์มกรองแสง'] }, [], { today: '2026-12-22', accs: ACCS })
+    expect(r.lines.join('\n')).toMatch(/ของแถมร้านอื่นประเมินจากราคาของแต่งเรา ≈ 7,800 บาท/)
+  })
+})

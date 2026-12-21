@@ -538,7 +538,9 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   }
   if (res.category === 'rival_quote' && res.rival) {
     const progs = await runQuery(env, token, 'sales_programs', null, null, 2000, PROG_FIELDS).catch(() => [])
-    cmp = rivalCompare(res.rival, progs.filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: res.customer?.name || '' })
+    // (v1.0.2723) ของแถมร้านอื่น → มูลค่าจากราคาของแต่งเรา (Master Data)
+    const accs = res.rival?.gifts?.length ? ((await runQuery(env, token, 'master_data', null, null, 5, ['accessories']).catch(() => [])) || []).find(x => Array.isArray(x?.accessories) && x.accessories.length)?.accessories || [] : []
+    cmp = rivalCompare(res.rival, progs.filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: res.customer?.name || '', accs })
   }
   if (PERSON_CATEGORIES.includes(res.category) && res.customer) {
     if (bound) match = { best: { id: bound.id, firstName: bound.name }, candidates: [], sure: true }

@@ -502,7 +502,7 @@ export default async function DocReaderPage(container) {
       // ลูกค้าเอาใบร้านอื่นมาต่อรอง → เทียบกับโปรเราที่ใช้ได้วันนี้ทันที
       if (!it.res.customer && forcedCust) it.res.customer = { name: customerFullName(forcedCust), phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }
       if (it.res.customer) it.plan.customer = true
-      try { it.cmp = rivalCompare(it.res.rival, (await listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500)).filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: it.res.customer?.name || '' }) } catch { it.cmp = null }
+      try { it.cmp = rivalCompare(it.res.rival, (await listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500)).filter(p => !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id })), { today, name: it.res.customer?.name || '', accs: getAccessories() }) } catch { it.cmp = null }
     }
     // (v1.0.2637) 🚚 ใบแจ้งรถเข้า → เทียบลูกค้าที่จองรอรถ + รถที่ยังไม่อยู่ในรายการรถเข้า/สต็อก
     if (it.res.category === 'stock_list' && it.res.cars.length) {

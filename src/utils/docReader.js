@@ -768,12 +768,34 @@ export function rivalLine(v = {}) {
   return bits.filter(Boolean).join(' · ')
 }
 // programs = sales_programs ทั้งหมด (normalizeProgram แล้ว) · คืน { lines, ours, gap } — gap > 0 = คู่แข่งลดมากกว่าเรา
-export function rivalCompare(v = {}, programs = [], { today = '', name = '' } = {}) {
+// (v1.0.2723) 🎁 ของแถมในใบเสนอร้านอื่น → ประเมินมูลค่าจากราคาของแต่งร้านเรา (รายการที่ใบเสนอราคาใช้)
+// จับคู่: คำในของแถม (เช่น "ฟิล์มกรองแสง", "กล้องหน้า") กับชื่อของแต่ง — ชิ้นละ 1 รายการ (ราคาต่ำสุดที่ตรง เพื่อไม่ประเมินเกิน)
+const GIFT_WORDS = ['ฟิล์มกรองแสง', 'ฟิล์มกันรอย', 'ฟิล์ม', 'เคลือบแก้ว', 'เคลือบ', 'กล้อง', 'พรม', 'ถาด', 'wallcharger', 'ที่ชาร์จ', 'แผ่นยาง', 'กันชน', 'สปอยเลอร์', 'ล้อแม็ก']
+export function giftValue(gifts = [], accs = []) {
+  const k = x => String(x || '').toLowerCase().replace(/[\s\-_]+/g, '')
+  const items = (accs || []).filter(a => a && a.name && Number(a.price) > 0)
+  const hits = []
+  for (const g of gifts || []) {
+    const gk = k(g)
+    const w = GIFT_WORDS.find(x => gk.includes(x))
+    if (!w) continue
+    const m = items.filter(a => k(a.name).includes(w)).sort((a, b) => Number(a.price) - Number(b.price))[0]
+    if (m) hits.push({ gift: String(g).slice(0, 40), name: m.name, price: Math.round(Number(m.price)) })
+  }
+  return { hits, sum: hits.reduce((s, h) => s + h.price, 0) }
+}
+export function giftValueLine(gv) {
+  if (!gv?.hits?.length) return ''
+  return `🎁 ของแถมร้านอื่นประเมินจากราคาของแต่งเรา ≈ ${baht(gv.sum)}: ${gv.hits.map(h => `${h.gift} ~${baht(h.price)}`).join(' · ')} — เวลาเทียบราคาสุทธิให้นับส่วนนี้ด้วย`
+}
+export function rivalCompare(v = {}, programs = [], { today = '', name = '', accs = [] } = {}) {
   if (!v || !(v.model || v.brand)) return { lines: [], ours: null, gap: 0 }
+  const gvLine = giftValueLine(giftValue(v.gifts, accs))
   const brand = v.brand || modelMatches(`${v.brand} ${v.model}`, VEHICLES, 1)[0]?.brand || ''
   const list = programsForCar(programs || [], { brand, model: v.model || '', date: today, isManager: false }).filter(p => CUSTOMER_TYPES.includes(p.type))
   const ours = carSummary(list)
   const lines = []
+  if (gvLine) lines.push(gvLine)
   if (!list.length) { lines.push('ℹ️ ตอนนี้เรายังไม่มีโปรที่ใช้กับรุ่นนี้ในศูนย์แคมเปญ'); return { lines, ours, gap: v.discount || 0, ourModel: false } }
   const gap = (v.discount || 0) - (ours.customerCash || 0)
   lines.push(`💪 โปรเราวันนี้: ${[ours.customerCash ? `ส่วนลด ${baht(ours.customerCash)}` : '', ours.bestRate ? `ดอกเบี้ย ${ours.bestRate.rate}% ${ours.bestRate.months} งวด ดาวน์ ${ours.bestRate.down}%${ours.bestRate.financeCo ? ` (${ours.bestRate.financeCo})` : ''}` : '', ...[...new Set(ours.gifts)].map(g => `แถม ${g}`)].filter(Boolean).join(' · ') || 'มีโปร (ดูในศูนย์แคมเปญ)'}`)
