@@ -57,3 +57,11 @@ describe('v1.0.2748 catHintText', async () => {
     expect(catHintText('nope')).toBe('')
   })
 })
+
+describe('v1.0.2750 askSuggest', async () => {
+  const { askSuggest } = await import('./docReader.js')
+  it('per category, fallback', () => {
+    expect(askSuggest('rival_quote')).toContain('ร้านนี้ให้ของแถมอะไรบ้าง')
+    expect(askSuggest('other').length).toBe(2)
+  })
+})

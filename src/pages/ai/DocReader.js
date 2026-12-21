@@ -32,7 +32,7 @@ import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -74,6 +74,8 @@ const CSS = `
   .dr-drop .dr-big { font-size:2.4rem; line-height:1; }
   .dr-drop b { display:block; font-size:1.05rem; margin:8px 0 4px; }
   .dr-drop small { color:var(--text-2); font-size:0.8rem; display:block; overflow-wrap:anywhere; }
+  .dr-asksug { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .dr-asksug .btn { white-space:normal; text-align:left; border:1px dashed var(--border, rgba(255,255,255,.2)); }
   .dr-recat { margin:2px 0 6px; font-size:0.78rem; color:var(--text-muted); }
   .dr-recat summary { cursor:pointer; display:inline-block; }
   .dr-recat select { margin-top:6px; max-width:100%; font-size:0.84rem; }
@@ -1052,6 +1054,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     el.innerHTML = `<div class="dr-head"><div class="dr-name">${esc(it.name)}<small>${esc(KIND_LABEL[it.kind] || 'ไฟล์')}</small></div><div class="dr-state">${state}</div></div>${body}`
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(it, b.dataset.act)))
     el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    el.querySelectorAll('[data-askq]').forEach(b => b.addEventListener('click', () => { it.askOpen = true; askIt(it, b.dataset.askq) })) // (v1.0.2750)
     el.querySelector('.dr-ask-in')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askIt(it) } })
     el.querySelector('.dr-askbox')?.addEventListener('toggle', e => { it.askOpen = e.target.open })
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
@@ -1209,11 +1212,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     const busy = asks.some(h => !h.a)
     const full = asks.length >= DOC_ASK_MAX
     return `<details class="dr-reply-box dr-askbox" ${asks.length || it.askOpen ? 'open' : ''}><summary>💬 ถามเกี่ยวกับเอกสารนี้</summary>${list}
-      ${full ? '<small>ถามครบ 8 ข้อแล้ว — โยนไฟล์ใหม่ถ้าต้องการถามต่อ</small>' : `<div class="dr-askrow"><input class="form-control dr-ask-in" maxlength="300" placeholder="${it.input ? 'เช่น ดาวน์ 25% ผ่อน 72 งวดเท่าไร / โปรนี้หมดวันไหน' : 'ถามจากสรุปที่อ่านไว้ (ไม่มีไฟล์แล้ว)'}" ${busy ? 'disabled' : ''}><button class="btn btn-primary btn-sm" data-act="ask" ${busy ? 'disabled' : ''}>ถาม</button></div>`}</details>`
+      ${full ? '<small>ถามครบ 8 ข้อแล้ว — โยนไฟล์ใหม่ถ้าต้องการถามต่อ</small>' : `<div class="dr-askrow"><input class="form-control dr-ask-in" maxlength="300" placeholder="${it.input ? 'เช่น ดาวน์ 25% ผ่อน 72 งวดเท่าไร / โปรนี้หมดวันไหน' : 'ถามจากสรุปที่อ่านไว้ (ไม่มีไฟล์แล้ว)'}" ${busy ? 'disabled' : ''}><button class="btn btn-primary btn-sm" data-act="ask" ${busy ? 'disabled' : ''}>ถาม</button></div>${asks.length || busy ? '' : `<div class="dr-asksug" data-wrap>${askSuggest(it.res?.category).map(q => `<button class="btn btn-ghost btn-sm" type="button" data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}`}</details>`
   }
-  async function askIt(it) {
+  async function askIt(it, preset = '') {
     const el = $(`#dr-it-${it.id}`)
-    const q = el?.querySelector('.dr-ask-in')?.value?.trim()
+    const q = preset || el?.querySelector('.dr-ask-in')?.value?.trim()
     if (!q) return
     it.asks = it.asks || []
     if (it.asks.length >= DOC_ASK_MAX || it.asks.some(h => !h.a)) return
