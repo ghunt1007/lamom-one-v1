@@ -34,7 +34,7 @@ import {
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
-  stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine,
+  stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc,
   docOwnerNotice,
   chatFollowup,
 } from '../../utils/docReader.js'
@@ -541,6 +541,8 @@ export default async function DocReaderPage(container) {
               } else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(res.text || '')) saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป — เปิดใบยื่นแล้วเอกสารที่ส่งมาจะติ๊กให้ครั้งต่อไป <a data-go="/finance/application">ยื่นไฟแนนซ์</a>`)
             } catch {}
           }
+          // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม (เทียบใบเสนอล่าสุด หรือรุ่นที่สนใจ)
+          if (r.category === 'customer_doc' && r.customer?.income > 0) { try { const t = affordForDoc(r, c, await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
           saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
           // (v1.0.2638) แฟ้มของเซลส์คนอื่น → แจ้งเซลส์ผู้ดูแลว่ามีเอกสารใหม่
           const on = docOwnerNotice(r, c, me || '', { lines: saved.lines })

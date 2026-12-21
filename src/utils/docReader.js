@@ -43,6 +43,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
+import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
 
@@ -1223,4 +1224,28 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
 }
 export function ownQuoteLine(v = {}) {
   return rivalLine(v).replace(/^🥊 [^·]*·?\s*/, '📄 ใบเสนอของเรา · ')
+}
+
+// ── (v1.0.2648) เอกสารรายได้ (สลิปเงินเดือน/Statement) → ผ่อนไหวไหม เทียบใบเสนอล่าสุด (หรือรุ่นที่สนใจ) ──
+// ใบเสนอล่าสุดของลูกค้า (90 วัน) ใช้ราคาสุทธิ/ดาวน์/งวด/ดอกเบี้ยตามใบ · ไม่มี = ราคารุ่นที่สนใจ ดาวน์ 20% 84 งวด
+export function affordForDoc(r = {}, c = {}, quotes = [], { today = '' } = {}) {
+  const inc = Number(r.customer?.income) || Number(c?.monthlyIncome) || 0
+  if (r.category !== 'customer_doc' || !(Number(r.customer?.income) > 0) || inc <= 0) return ''
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10) : ''
+  const q = (quotes || []).filter(x => x && !x.deleted && !['cancelled', 'rejected', 'lost'].includes(x.status) && Number(x.finalPrice) > 0
+    && ((c.id && x.customerId === c.id) || (ph(c.phone) && ph(x.phone) === ph(c.phone))) && (!since || String(x.createdDate || '') >= since))
+    .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))[0]
+  let spec = null, label = ''
+  if (q) {
+    const fp = Number(q.finalPrice)
+    const dp = Number(q.downPayment) > 0 ? Math.round(Number(q.downPayment) / fp * 100) : 20
+    spec = { price: fp, downPct: dp, months: Number(q.term) || 84, ...(Number(q.rate) > 0 ? { rate: Number(q.rate) } : {}) }
+    label = `ตามใบเสนอ ${q.vehicleLabel || [q.brand, q.model].filter(Boolean).join(' ')}`.trim()
+  } else if (c.interestedModel) {
+    const v = modelMatches(String(c.interestedModel), VEHICLES, 1)[0]
+    if (v?.price > 0) { spec = { price: Number(v.price) }; label = `รุ่นที่สนใจ ${c.interestedModel} (ราคาเริ่มต้น)` }
+  }
+  if (!spec) return `💵 รายได้ ${Math.round(inc).toLocaleString('en-US')} บาท/เดือน · ผ่อนไหวราว ${Math.round(inc * AFFORD_PCT / 100).toLocaleString('en-US')} บาท (${AFFORD_PCT}%)`
+  return `🧮 ${label}\n${affordLine(spec, inc)}`
 }

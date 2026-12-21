@@ -859,3 +859,16 @@ describe('v1.0.2647 trade-in appraisal price', () => {
     expect(p3.create).toMatchObject({ offerPrice: 320000, status: 'offered', grade: 'B' })
   })
 })
+
+import { affordForDoc } from './docReader.js'
+describe('v1.0.2648 affordForDoc', () => {
+  it('uses latest quote, else interested model, only for income docs', () => {
+    const r = { category: 'customer_doc', customer: { income: 35000 } }
+    const c = { id: 'c1', interestedModel: 'DEEPAL S07' }
+    const qs = [{ customerId: 'c1', finalPrice: 1149000, downPayment: 229800, term: 60, rate: 2.49, vehicleLabel: 'DEEPAL S07', createdDate: '2026-12-20' }]
+    expect(affordForDoc(r, c, qs, { today: '2026-12-21' })).toContain('สูงไป')
+    expect(affordForDoc(r, c, [], { today: '2026-12-21' })).toContain('รุ่นที่สนใจ')
+    expect(affordForDoc({ category: 'customer_doc', customer: {} }, c, qs, { today: '2026-12-21' })).toBe('')
+    expect(affordForDoc(r, { id: 'c2' }, qs, { today: '2026-12-21' })).toContain('ผ่อนไหวราว 14,000')
+  })
+})
