@@ -300,3 +300,19 @@ describe('v1.0.2705 last name fill', async () => {
     expect(lastNameFill('booking_form', { name: 'วิภา 0812345678' }, { firstName: 'วิภา' })).toBeNull()
   })
 })
+
+describe('v1.0.2708 duplicate slip', async () => {
+  const { slipKey, slipDupOf, slipDupLine } = await import('./docReader.js')
+  const { docReadReply } = await import('../../workers/lineDoc.js')
+  it('key + dup', () => {
+    const s = { amount: 5000, paidAt: '2026-12-21T14:05', ref: '1234' }
+    expect(slipKey(s)).toBe('500000|2026-12-21T14:05|1234')
+    expect(slipKey({ amount: 5000, paidAt: '' })).toBe('')
+    const docs = [{ id: 'a', slipKey: slipKey(s), customerName: 'วิภา', byName: 'บี', createdAt: '2026-12-21T08:00:00Z' }]
+    expect(slipDupOf(slipKey(s), docs, 'a')).toBeNull()
+    const d = slipDupOf(slipKey(s), docs, 'x')
+    expect(slipDupLine(d)).toContain('ของ วิภา')
+    const r = docReadReply({ category: 'payment_slip', title: 'สลิป', summary: '', keyPoints: [], programs: [], slip: s, slipDup: d, customer: { name: 'วิภา' } }, { code: 'ab3cd' })
+    expect(r.text).toContain('⚠️ สลิปนี้เคยส่งให้ AI อ่านแล้ว')
+  })
+})

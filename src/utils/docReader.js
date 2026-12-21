@@ -1025,6 +1025,19 @@ export function finResultDone(plan, c = {}) {
 }
 
 // ── (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนั้น: แจ้งการเงินตรวจยอด (คิวในหน้า การเงิน → คืนเงิน/ตรวจยอด) ──
+// (v1.0.2708) ลายนิ้วมือสลิป (ยอด + เวลาโอนถึงนาที + เลขอ้างอิง 4 ตัวท้าย) — สลิปเดิมถ่าย/แคปใหม่ ส่งซ้ำ จะรู้ (ไฟล์ต่างกันก็จับได้)
+export function slipKey(v = null) {
+  if (!v || !(Number(v.amount) > 0) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(v.paidAt || ''))) return ''
+  return `${Math.round(Number(v.amount) * 100)}|${String(v.paidAt).slice(0, 16)}|${String(v.ref || '').slice(-4)}`
+}
+export function slipDupOf(key = '', docs = [], selfId = '') {
+  if (!key) return null
+  return (docs || []).find(d => d && !d.deleted && d.id !== selfId && d.slipKey === key) || null
+}
+export function slipDupLine(d = {}) {
+  const at = String(d.createdAt || '').slice(0, 10)
+  return `⚠️ สลิปนี้เคยส่งให้ AI อ่านแล้ว${d.customerName ? ` (ของ ${d.customerName})` : ''}${at ? ` เมื่อ ${dmy(at)}` : ''}${d.byName ? ` โดย ${d.byName}` : ''} — ตรวจก่อนว่าไม่ใช่สลิปเดิมส่งซ้ำ ก่อนแจ้งการเงิน`
+}
 export function slipLine(v = {}) {
   const at = v.paidAt ? `${dmy(v.paidAt.slice(0, 10))}${v.paidAt.length > 10 ? ' ' + v.paidAt.slice(11, 16) : ''}` : ''
   return `💸 สลิปโอน ${v.amount > 0 ? Number(v.amount).toLocaleString('en-US') + ' บาท' : '(ไม่เห็นยอด)'}${at ? ` · ${at}` : ''}${v.bank ? ` · ${v.bank}` : ''}${v.toName ? ` → ${v.toName}` : ''}${v.ref ? ` · อ้างอิง …${v.ref}` : ''}${v.purpose ? ` (${v.purpose})` : ''}`
