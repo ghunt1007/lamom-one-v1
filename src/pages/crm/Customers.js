@@ -1253,7 +1253,7 @@ export default async function CustomersPage(container) {
 
   // (v1.0.2686) เอกสารที่ลูกค้าคนนี้ส่งให้ AI อ่านเข้าแฟ้มแล้ว (บัตร สลิป ใบขับขี่ ใบเสนอร้านอื่น ...) — รู้ทันทีว่าไม่ต้องขอซ้ำ
   async function refreshAiDocs(c) {
-    const docs = await listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
+    const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
     const box = document.getElementById('wk-aidocs')
     if (!box) return
     const { customerDocsHad } = await import('../../utils/docReader.js')
