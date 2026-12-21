@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -229,7 +229,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   // (v1.0.2667) ใบขับขี่ → วันหมดอายุ (ก่อนพาลูกค้าทดลองขับ)
   if (res.customer?.licenseExpiry) lines.push('', today && res.customer.licenseExpiry < today ? `⚠️ ใบขับขี่หมดอายุแล้ว (${dmy(res.customer.licenseExpiry)}) — ให้คนที่มีใบขับขี่ขับแทน` : `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(res.customer.licenseExpiry)}`)
   if (res.chat) lines.push('', ...chatLines(res.chat))
-  if (res.car && !res.car.own) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
+  if (res.car?.photo) lines.push('', ...carPhotoLines(res.car), ...(res.customer ? [] : ['👉 จะเก็บเป็นรถเทิร์นของใคร พิมพ์ "บันทึกเอกสาร ' + (code || '') + ' ของ <ชื่อ/เบอร์ลูกค้า>"'])) // (v1.0.2713)
+  else if (res.car && !res.car.own) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
     const c = res.customer
     lines.push('', res.category === 'rival_quote' ? `🪪 ลูกค้าที่ได้ใบนี้: ${c.name || 'ลูกค้า'}` : `🪪 เอกสารของ ${c.name || 'ลูกค้า'}${c.docTypes?.length ? `: ${c.docTypes.join(', ')}` : ''}`)
@@ -683,7 +684,9 @@ export async function lineDocCommand(env, token, cmd, deps) {
     leadTo = hit[0]
   }
   if (!d.pending) return { text: `⌛ ผลอ่านเอกสาร ${cmd.code} หมดอายุแล้ว (เก็บไว้ ${PENDING_DAYS} วันเพื่อความเป็นส่วนตัวของข้อมูลลูกค้า) — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
-  const res = DOC_RESULT(d)
+  const res0 = DOC_RESULT(d)
+  // (v1.0.2713) รูปรถ/เอกสารที่ไม่มีชื่อลูกค้า + "บันทึกเอกสาร CODE ของ X" → เก็บเข้าแฟ้ม X
+  const res = cmd.custQ && PERSON_CATEGORIES.includes(res0.category) && !res0.customer ? { ...res0, customer: { name: '', phone: '', docTypes: [res0.car?.photo ? 'รูปรถเทิร์น' : DOC_CATEGORIES[res0.category]?.label || 'เอกสาร'] } } : res0
   const plan = defaultSavePlan(res)
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }
   let closeList = [], finCopy = '', promoBox = false

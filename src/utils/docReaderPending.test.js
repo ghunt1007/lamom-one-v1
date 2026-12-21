@@ -343,3 +343,16 @@ describe('v1.0.2711 ownSoldCar', () => {
     expect(r.car.vin).toBe('LVTDB21B0RD000123')
   })
 })
+
+import { carPhotoLines as _cpl2713 } from './docReader.js'
+describe('v1.0.2713 car photo trade-in', () => {
+  it('parser keeps photo/issues, drops price guesses', () => {
+    const r = _pdr2711(JSON.stringify({ category: 'trade_in', title: 'รูปรถ', summary: 's', keyPoints: [], car: { brand: 'Honda', model: 'City', mileage: 98000, grade: 'b', photo: true, offer: 300000, market: 350000, issues: ['ยางสึก', '', 'ไฟเตือนติด'] }, customer: null }))
+    expect(r.car).toMatchObject({ photo: true, issues: ['ยางสึก', 'ไฟเตือนติด'], grade: 'B' }); expect(r.car.offer).toBeUndefined(); expect(r.car.market).toBeUndefined()
+    expect(_cpl2713(r.car)[0]).toMatch(/เกรด B/)
+    expect(_cpl2713({ brand: 'x' })).toEqual([])
+  })
+  it('tradeInPlan create note carries issues', () => {
+    expect(_tip2711({ brand: 'Honda', model: 'City', photo: true, issues: ['ยางสึก'] }, { id: 'c1', firstName: 'ก' }, []).create.note).toMatch(/ดูจากรูป \(ต้องตรวจจริง\): ยางสึก/)
+  })
+})

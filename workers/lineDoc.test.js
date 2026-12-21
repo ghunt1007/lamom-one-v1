@@ -785,3 +785,25 @@ describe('v1.0.2711 own sold car in LINE read reply', () => {
     expect(out.text).not.toMatch(/รายการรถเทิร์น \(รอประเมิน\)/)
   })
 })
+
+describe('v1.0.2713 car photos → trade-in of customer named in command', async () => {
+  const { vi } = await import('vitest')
+  const { lineDocCommand, docReadReply } = await import('./lineDoc.js')
+  const car = { brand: 'Honda', model: 'City', year: 2018, mileage: 98000, grade: 'B', photo: true, issues: ['รอยบุบประตูหลังซ้าย'] }
+  const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: 'trade_in', title: 'รูปรถ', summary: 's', pending: { customer: null, car } }
+  const custs = [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'ต้น', phone: '0811111111', assignedTo: 'เอ' }]
+  it('read reply shows photo lines + how to file', () => {
+    const r = docReadReply({ category: 'trade_in', title: 'รูปรถ', summary: '', keyPoints: [], programs: [], customer: null, car }, { code: 'ab3cd' })
+    expect(r.text).toMatch(/AI ดูจากรูปรถ: Honda City 2018/); expect(r.text).toMatch(/ไมล์ 98,000/); expect(r.text).toMatch(/บันทึกเอกสาร ab3cd ของ/)
+  })
+  it('save ของ ต้น creates trade_ins with issues note', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { calls.push([String(url), o?.method, String(o?.body || '')]); if (!o?.method) return { ok: false, status: 404, json: async () => ({}) }; return { ok: true, json: async () => ({ name: 'x/y/n1', fields: {} }) } }))
+    const deps = { runQuery: async (e, t, col) => col === 'ai_documents' ? [doc] : col === 'customers' ? custs : [], decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U1', name: 'เอ', isOwner: false }, finDocsGot: async () => ({}) }
+    const r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0, custQ: 'ต้น' }, deps)
+    expect(r.text).toContain('บันทึกในแฟ้ม')
+    const ti = calls.find(([u, m]) => u.includes('trade_ins') && m === 'POST')
+    expect(ti).toBeTruthy(); expect(ti[2]).toContain('รอยบุบประตูหลังซ้าย')
+    vi.unstubAllGlobals()
+  })
+})
