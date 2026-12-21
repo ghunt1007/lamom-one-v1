@@ -153,7 +153,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (meta) lines.push(meta)
   if (res.cut) lines.push('✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ข้อมูลท้ายไฟล์แยกไฟล์แล้วส่งใหม่')
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
-  if (bk) lines.push(...bookingCheckLines(bk, res.booking || {})) // (v1.0.2691)
+  if (bk) lines.push(...bookingCheckLines(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้แก้ใน Google Sheet แล้ว'] : [])) // (v1.0.2691)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
@@ -509,6 +509,11 @@ async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
   if (res.category === 'booking_form' && res.booking) {
     const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'color', 'price', 'discount', 'bookingDeposit', 'down', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
     bk = bookingFormCheck(res.booking, match?.sure ? match.best : null, bks)
+    // (v1.0.2692) ไม่ตรง → บอกเจ้าของ (คนคีย์ Sheet) ให้แก้
+    if (bk?.booking && bk.diffs.length && !who.isOwner && deps.tellOwner) {
+      const ok = await deps.tellOwner(`📝 ใบจองกระดาษไม่ตรงกับในแอป ${bk.booking.bookingNo || ''} ${res.customer?.name || bk.booking.custName || ''} (ส่งโดย ${who.name})\n${bk.diffs.map(d => `• ${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`).join('\n')}\nแก้ใน Google Sheet แล้วซิงก์ครับ`).catch(() => false)
+      if (ok) bk = { ...bk, told: true }
+    }
   }
   return docReadReply(res, { code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk })
 }

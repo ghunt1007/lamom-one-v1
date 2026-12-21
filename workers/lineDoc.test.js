@@ -644,3 +644,26 @@ describe('LINE voice + licence (v1.0.2669/2671)', () => {
     expect(tp.body.fields.licenseOk.booleanValue).toBe(true)
   })
 })
+
+describe('LINE: paper booking form + competitor promo (v1.0.2691/2692/2687)', () => {
+  it('seller sends booking form that differs → reply lists diffs, owner gets a push', async () => {
+    mock({ bookings: [['B1', { bookingNo: S('BK-77'), custName: S('วิภา สุขใจ'), price: { integerValue: '1099000' }, bookingDeposit: { integerValue: '10000' } }]] }, { sellers: { U2: 'บี' } })
+    aiText = JSON.stringify({ category: 'booking_form', title: 'ใบจอง BK-77', summary: 'ใบจอง', keyPoints: [], booking: { bookingNo: 'BK-77', price: 1050000, deposit: 10000 }, customer: { name: 'วิภา สุขใจ', docTypes: ['ใบจอง'] } })
+    const r = await send({ type: 'image', id: 'm7' }, 'U2')
+    expect(r.text).toContain('ไม่ตรงกับใบจอง BK-77')
+    expect(r.text).toContain('ราคารถ: กระดาษ 1,050,000 / ในแอป 1,099,000')
+    expect(r.text).toContain('🔔 แจ้งเจ้าของ')
+    const push = calls.find(c => c.url.includes('/message/push') && c.body.to === 'OWNER')
+    expect(push.body.messages[0].text).toContain('ส่งโดย บี')
+  })
+  it('poster of a brand we have no campaigns for → 📢 rival promo, no campaign to save', async () => {
+    mock({ sales_programs: [['P1', { brand: S('DEEPAL') }]] })
+    aiText = JSON.stringify({ category: 'campaign', title: 'MG ลดแรง', brand: 'MG', summary: 'MG4 ลด 50,000', keyPoints: [], memory: 'MG4 ลด 50,000', programs: [{ type: 'brand', brand: 'MG', title: 'MG4 ลด', amount: 50000 }] })
+    const r = await send({ type: 'image', id: 'm8' })
+    expect(r.text).toContain('📢 ยี่ห้อ MG')
+    expect(r.text).not.toContain('พบแคมเปญ')
+    const g = calls.find(c => c.url.includes(':generateContent'))
+    expect(g.body.contents[0].parts.at(-1).text).toContain('ยี่ห้อที่โชว์รูมเราขาย: DEEPAL')
+    expect(posted('ai_documents')[0].body.fields.category.stringValue).toBe('rival_promo')
+  })
+})

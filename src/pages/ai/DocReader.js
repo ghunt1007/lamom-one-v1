@@ -653,6 +653,13 @@ export default async function DocReaderPage(container) {
               else if (sp) saved.lines.push(`ℹ️ ยังไม่พบใบจองของ ${esc(name)} ในแอป (ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน) — เก็บสลิปไว้ในแฟ้มแล้ว`)
             } catch {}
           }
+          // (v1.0.2692) 📝 ใบจองกระดาษไม่ตรงกับในแอป → แจ้งเจ้าของ/คนคีย์ Sheet ให้แก้ (ครั้งเดียวต่อไฟล์)
+          if (r.category === 'booking_form' && it.bkCheck?.booking && it.bkCheck.diffs?.length && !it.bkNotified) {
+            it.bkNotified = true
+            const b = it.bkCheck.booking
+            notifyTeam({ type: 'sales', title: `📝 ใบจองกระดาษไม่ตรงกับในแอป ${b.bookingNo || ''} ${name}`.trim(), body: it.bkCheck.diffs.map(d => `${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`).join(' · ') + ' — แก้ใน Google Sheet แล้วซิงก์', link: `/crm/bookings?id=${b.id}` }).catch(() => {})
+            saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการให้แก้ใน Google Sheet แล้ว')
+          }
           const said = r.category === 'customer_doc' ? finDocSaid(r.customer) : ''
           if (said) {
             if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
