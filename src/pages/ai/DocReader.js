@@ -41,7 +41,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
@@ -512,6 +512,10 @@ export default async function DocReaderPage(container) {
         it.stockPlan = stockListPlan(it.res.cars, { bookings, vehicles, receiving })
       } catch { it.stockPlan = null }
     }
+    // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
+    if (it.res.category === 'delivery_plan' && it.res.cars.length) {
+      try { it.dplan = deliveryPlanCheck(it.res.cars, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.dplan = null }
+    }
     // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
     if (it.res.category === 'sales_target' && it.res.target) {
       try {
@@ -839,6 +843,16 @@ export default async function DocReaderPage(container) {
         }
         if (sp.matches.length) saved.lines.push(`🔑 แจ้งเซลส์แล้ว ${told} คน — รถตรงกับลูกค้าที่จองรอ (ใส่เลขตัวถังในใบจอง/Sheet เอง) <a data-go="/dms/color-matrix">ตารางสีรถ</a>`)
       }
+      // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → แจ้งเซลส์แต่ละคนให้บอกลูกค้า
+      if (it.dplan) saved.lines.push(...deliveryPlanLines(it.dplan).map(esc))
+      if (plan.dplan && it.dplan) {
+        let told = 0
+        for (const [seller, list] of Object.entries(it.dplan.bySeller)) {
+          const n = deliveryPlanNotice(seller, list)
+          try { await notifyTeam({ type: 'sales', title: n.title, body: n.body, link: '/crm/bookings', names: [seller] }); told++ } catch {}
+        }
+        if (told) saved.lines.push(`🔔 แจ้งเซลส์ ${told} คนให้บอกลูกค้าเรื่องวันรับรถแล้ว`)
+      }
       // (v1.0.2643) 🎯 เป้าขาย → หน้าเป้าทั้งปี (ผู้จัดการ) · เก็บค่าเดิมไว้ยกเลิกได้
       if (plan.target && it.tgtPlan && isManager && (it.tgtPlan.changed.length || it.tgtPlan.money)) {
         const tp = it.tgtPlan, d = it.budgetDoc
@@ -927,7 +941,7 @@ export default async function DocReaderPage(container) {
   // บันทึกได้โดยไม่ต้องตรวจทีละใบ (เงื่อนไขเดียวกับ ⚡ บันทึกให้เลย) — รายชื่อลีด/รถเข้า/เป้าขาย/อ่านไม่จบ/ลูกค้าไม่ชัด ต้องเปิดดูเอง
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'sales_target'].includes(r.category) && !r.rivalAuto
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1072,6 +1086,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const sp = it.stockPlan, nRecv = isManager ? sp.fresh.length : 0
       if (nRecv || sp.matches.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="stock" ${plan.stock ? 'checked' : ''}><span>🚚 ${[nRecv ? `เพิ่ม ${nRecv} คันในรายการรถเข้า (รอตรวจ PDI)` : '', sp.matches.length ? `แจ้งเซลส์ของลูกค้าที่รถตรง ${sp.matches.length} คน` : ''].filter(Boolean).join(' + ')}</span></label>`)
       else if (!isManager && sp.fresh.length) opts.push('<div class="dr-warn">รถที่ยังไม่อยู่ในรายการรถเข้า — ให้ผู้จัดการเพิ่ม (หรือโยนเอกสารนี้จากบัญชีผู้จัดการ)</div>')
+    }
+    if (r.category === 'delivery_plan' && it.dplan) {
+      opts.push(`<div class="${it.dplan.diff || it.dplan.nodate || it.dplan.missing ? 'dr-warn' : 'dr-rival'}">${deliveryPlanLines(it.dplan).map(esc).join('<br>')}</div>`)
+      const ns = Object.keys(it.dplan.bySeller).length
+      if (ns) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="dplan" ${plan.dplan ? 'checked' : ''}><span>🔔 แจ้งเซลส์ ${ns} คน ให้บอกลูกค้าเรื่องวันรับรถ</span></label>`)
     }
     if (r.category === 'sales_target' && it.tgtPlan) {
       const tp = it.tgtPlan

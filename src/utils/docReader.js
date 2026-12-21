@@ -31,6 +31,7 @@ export const DOC_CATEGORIES = {
   csat_form:    { icon: '⭐', label: 'แบบประเมินความพึงพอใจ (กระดาษ)', to: 'หน้าความพึงพอใจ CSAT + แฟ้มลูกค้า (คะแนนต่ำแจ้งผู้จัดการ)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
+  delivery_plan: { icon: '🗓️', label: 'ตารางนัดส่งมอบรถ (หลายคัน)', to: 'เทียบวันนัดส่งมอบในใบจอง + บอกเซลส์ให้แจ้งลูกค้า' },
   stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
   sales_target: { icon: '🎯', label: 'เป้าขาย (จากแบรนด์/บริษัท)', to: 'หน้าเป้าทั้งปี (Sales Budget) — ผู้จัดการกดยืนยัน' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
@@ -38,7 +39,7 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -269,6 +270,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
+- "delivery_plan" ตาราง/รายการนัดส่งมอบรถหลายคัน (ชื่อลูกค้า วัน-เวลารับรถ) จากฝ่ายส่งมอบ/ทีม — ไม่ใช่ใบส่งมอบที่ลูกค้าเซ็นคันเดียว
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
@@ -314,6 +316,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
+14.1) ถ้า category เป็น delivery_plan ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","model":"รุ่น","color":"สี","date":"YYYY-MM-DD วันนัดรับรถ","time":"HH:MM","sales":"ชื่อเซลส์ถ้ามี"}] ทุกคันในตาราง
 14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
 15) ถ้า category เป็น sales_target ให้ใส่ target:
 {"year":ปี ค.ศ.,"months":[{"month":1-12,"units":เป้าคัน,"amount":เป้ายอดเงินบาทถ้ามี}],"total":เป้าคันทั้งปีถ้าเอกสารให้แค่ยอดรวม,"byModel":[{"model":"รุ่น","units":คัน}],"kind":"retail" (ส่งมอบ/ขายปลีก) | "booking" (ยอดจอง) | "wholesale" (สั่งรถจากแบรนด์)}
@@ -465,6 +468,12 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const seen = new Set()
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: x.arrived === true }))
       .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
+  }
+  // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
+  if (category === 'delivery_plan' && Array.isArray(raw.cars)) {
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17),
+      model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: /^\d{1,2}[:.]\d{2}$/.test(str(x.time)) ? str(x.time).replace('.', ':').padStart(5, '0') : '', sales: str(x.sales).slice(0, 60) }))
+      .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, 60)
   }
   let target = null
   if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
@@ -628,6 +637,7 @@ export function defaultSavePlan(r = {}) {
     customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
     ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : {}),
     ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
+    ...(r.category === 'delivery_plan' ? { dplan: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
   }
 }
@@ -1895,6 +1905,38 @@ export function csatFollowup(sv, c = {}, { today = '', followups = [] } = {}) {
   return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: sv.model || c.interestedModel || '', salesperson: c.assignedTo || '',
     type: 'call', purpose: 'ลูกค้าให้คะแนนต่ำ', note: `⚠️ ลูกค้าให้ ${sv.csat}/5 — โทรขอโทษ/ถามว่าไม่พอใจเรื่องอะไร แก้ให้ก่อนลูกค้ารีวิวออนไลน์${sv.comment ? ` · ลูกค้าเขียนว่า "${sv.comment.slice(0, 150)}"` : ''}`.slice(0, 300),
     dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+}
+
+// (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบ deliveryDate ในใบจอง (ตรวจอย่างเดียว — แก้ใน Sheet) + จัดกลุ่มตามเซลส์ไว้แจ้ง
+export function deliveryPlanCheck(rows = [], bookings = []) {
+  const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly && !isCancelled(b))
+  const out = (rows || []).map(row => {
+    const vin = vinK(row.vin), name = nm(row.custName)
+    let b = row.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(row.bookingNo)) : null
+    if (!b && vin.length >= 11) b = live.find(x => { const v = vinK(x.vin); return v.length >= 11 && (v === vin || v.endsWith(vin) || vin.endsWith(v)) }) || null
+    if (!b && name) b = live.filter(x => !isDelivered(x) && nm(x.custName) === name).sort((a, z) => String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))[0] || null
+    if (!b) return { row, b: null, state: 'missing' }
+    const app = /^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || '')) ? String(b.deliveryDate).slice(0, 10) : ''
+    return { row, b, app, state: isDelivered(b) ? 'done' : !app ? 'nodate' : app === row.date ? 'same' : 'diff' }
+  })
+  const bySeller = {}
+  for (const x of out) { const s = x.b?.salesName || x.row.sales; if (s && x.state !== 'done') (bySeller[s] = bySeller[s] || []).push(x) }
+  const n = st => out.filter(x => x.state === st).length
+  return { rows: out, bySeller, same: n('same'), diff: n('diff'), nodate: n('nodate'), missing: n('missing'), done: n('done') }
+}
+const dpWhen = r => `${dmy(r.date)}${r.time ? ` ${r.time}` : ''}`
+export function deliveryPlanLines(dp, { max = 12 } = {}) {
+  if (!dp?.rows?.length) return []
+  const head = `🗓️ ตารางส่งมอบ ${dp.rows.length} คัน: ${[dp.same && `ตรงกับใบจอง ${dp.same}`, dp.diff && `วันไม่ตรง ${dp.diff}`, dp.nodate && `ใบจองยังไม่มีวันนัด ${dp.nodate}`, dp.missing && `ไม่พบใบจอง ${dp.missing}`, dp.done && `ส่งมอบไปแล้ว ${dp.done}`].filter(Boolean).join(' · ')}`
+  const odd = dp.rows.filter(x => x.state !== 'same')
+  const st = x => x.state === 'diff' ? `ในแอป ${dmy(x.app)}` : x.state === 'nodate' ? 'ใบจองยังไม่มีวันนัด' : x.state === 'missing' ? 'ไม่พบใบจองในแอป' : 'ส่งมอบแล้วในแอป'
+  const lines = [head, ...odd.slice(0, max).map(x => `• ${x.row.custName || x.b?.custName || '-'}${x.row.model || x.b?.model ? ' · ' + (x.row.model || x.b.model) : ''} · ตาราง ${dpWhen(x.row)} · ${st(x)}${x.b?.salesName || x.row.sales ? ' · 👤 ' + (x.b?.salesName || x.row.sales) : ''}`)]
+  if (odd.length > max) lines.push(`…อีก ${odd.length - max} คัน`)
+  if (dp.diff || dp.nodate) lines.push('📝 แก้ "วันนัดส่งมอบ" ใน Google Sheet ให้ตรงตาราง แล้วซิงก์')
+  return lines
+}
+export function deliveryPlanNotice(seller, list = []) {
+  return { title: `🗓️ นัดส่งมอบลูกค้าของคุณ ${list.length} คัน — แจ้งลูกค้าให้ทราบ`, body: list.map(x => `${x.row.custName || x.b?.custName || '-'} ${dpWhen(x.row)}${x.state === 'diff' ? ` (เดิมในแอป ${dmy(x.app)})` : ''}`).join(' · ') }
 }
 
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
