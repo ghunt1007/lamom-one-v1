@@ -1249,3 +1249,24 @@ export function affordForDoc(r = {}, c = {}, quotes = [], { today = '' } = {}) {
   if (!spec) return `💵 รายได้ ${Math.round(inc).toLocaleString('en-US')} บาท/เดือน · ผ่อนไหวราว ${Math.round(inc * AFFORD_PCT / 100).toLocaleString('en-US')} บาท (${AFFORD_PCT}%)`
   return `🧮 ${label}\n${affordLine(spec, inc)}`
 }
+
+// ── (v1.0.2650) แคมเปญใหม่ → ข้อความสั้นส่งลูกค้า (กดคัดลอกส่ง LINE ลูกค้าที่โปรนี้ช่วยได้) ──
+// เฉพาะสิ่งที่ลูกค้าได้จากแบรนด์/โชว์รูม/ไฟแนนซ์ — ไม่มีมาร์จิ้น ค่าคอม รางวัล หรือส่วนลดงบเซลส์/ทีม (ต่อรองเป็นรายคน)
+export function customerPromoText(programs = [], { today = '' } = {}) {
+  const live = (programs || []).filter(p => p && ['brand', 'showroom', 'finance'].includes(p.type) && p.status !== 'draft' && (!p.dateTo || !today || p.dateTo >= today))
+  if (!live.length) return ''
+  const n = v => Math.round(Number(v) || 0).toLocaleString('en-US')
+  const items = live.slice(0, 4).map(p => {
+    const bits = []
+    if (p.type === 'finance') {
+      const best = (Array.isArray(p.rates) ? p.rates : []).filter(r => Number(r?.rate) >= 0 && Number(r?.months) > 0).sort((a, b) => Number(a.rate) - Number(b.rate))[0]
+      if (best) bits.push(`ดอกเบี้ย${Number(best.rate) === 0 ? ' 0%' : `เริ่ม ${best.rate}%`}${best.months ? ` ${best.months} งวด` : ''}${best.down ? ` (ดาวน์ ${best.down}%)` : ''}${p.financeCo ? ` กับ ${p.financeCo}` : ''}`)
+    } else if (Number(p.amount) > 0) bits.push(`ส่วนลด ${n(p.amount)} บาท`)
+    if (p.gift) bits.push(`แถม ${String(p.gift).slice(0, 80)}`)
+    const car = [p.brand, p.models].filter(Boolean).join(' ')
+    return bits.length ? `• ${car ? `${car}: ` : ''}${bits.join(' · ')}` : ''
+  }).filter(Boolean)
+  if (!items.length) return ''
+  const ends = live.map(p => p.dateTo).filter(Boolean).sort()[0]
+  return ['สวัสดีครับ 🙏 มีโปรใหม่มาแจ้งครับ', ...items, ends ? `⏰ ถึง ${dmy(ends)} เท่านั้น` : '', 'สนใจดูรถ ทดลองขับ หรือให้คำนวณค่างวด ทักกลับได้เลยครับ'].filter(Boolean).join('\n')
+}

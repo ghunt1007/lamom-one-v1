@@ -872,3 +872,16 @@ describe('v1.0.2648 affordForDoc', () => {
     expect(affordForDoc(r, { id: 'c2' }, qs, { today: '2026-12-21' })).toContain('ผ่อนไหวราว 14,000')
   })
 })
+
+import { customerPromoText } from './docReader.js'
+describe('v1.0.2650 customerPromoText', () => {
+  it('customer-facing only, nothing internal', () => {
+    const t = customerPromoText([{ type: 'brand', brand: 'DEEPAL', models: 'S07', amount: 30000, dateTo: '2026-12-31' }, { type: 'margin', amount: 9999 }, { type: 'sales', amount: 7777 }, { type: 'finance', financeCo: 'กสิกร', rates: [{ down: 25, months: 48, rate: 0 }] }], { today: '2026-12-21' })
+    expect(t).toContain('ส่วนลด 30,000 บาท')
+    expect(t).toContain('ดอกเบี้ย 0% 48 งวด')
+    expect(t).toContain('ถึง 31/12/2569')
+    expect(t).not.toMatch(/9,999|7,777/)
+    expect(customerPromoText([{ type: 'margin', amount: 1 }])).toBe('')
+    expect(customerPromoText([{ type: 'brand', amount: 1, dateTo: '2026-01-01' }], { today: '2026-12-21' })).toBe('')
+  })
+})

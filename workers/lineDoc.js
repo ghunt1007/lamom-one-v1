@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -555,7 +555,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const res = DOC_RESULT(d)
   const plan = defaultSavePlan(res)
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }
-  let closeList = [], finCopy = ''
+  let closeList = [], finCopy = '', promoBox = false
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
   if (plan.customer) {
@@ -585,6 +585,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
         const pl = promoLeadsLine(promoLeadsForDoc(newProgs, custs, { today, mine: who.isOwner ? () => true : n => normSeller(n) === normSeller(who.name) }))
         if (pl) lines.push(pl)
       } catch { /* ไม่มีรายชื่อก็ไม่เป็นไร */ }
+      // (v1.0.2650) ข้อความโปรใหม่ส่งลูกค้า (กล่องแยก กดค้างคัดลอก)
+      if (!finCopy) { const pt = customerPromoText(newProgs, { today }); if (pt) { finCopy = pt; promoBox = true } }
       // (v1.0.2529) เรทไฟแนนซ์ใหม่ถูกกว่าใบเสนอที่ลูกค้าถืออยู่
       if (newProgs.some(p => p.type === 'finance')) {
         try {
@@ -724,7 +726,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const ann = who.isOwner ? announceDraft(res) : ''
   if (ann) { lines.push('', '📢 แตะ "📢 ประกาศทีมขาย" ให้เซลส์รู้โปรนี้ทาง LINE/แอป'); quick.push({ label: '📢 ประกาศทีมขาย', text: ann }) }
   lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
-  return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}${finCopy ? `${SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${finCopy}` : ''}`, quick }
+  return { text: `✅ บันทึกแล้ว: ${res.title}\n${lines.join('\n')}${finCopy ? `${SPLIT}💬 ${promoBox ? 'ข้อความโปรส่งลูกค้า' : 'ข้อความแจ้งลูกค้า'} (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${finCopy}` : ''}`, quick }
 }
 
 // ข้อความประกาศสั้น (ข้อความปุ่ม LINE ได้ไม่เกิน 300 ตัวอักษร) — ใช้คำสั่ง "ประกาศ ทีมขาย …" ที่มีอยู่แล้ว
