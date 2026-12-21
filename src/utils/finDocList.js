@@ -193,6 +193,16 @@ export function finDocsPending(apps) {
     .filter(x => x.pg.missing.length)
 }
 
+// (v1.0.2632) ใบยื่นไฟแนนซ์ฉบับร่างที่เอกสารครบแล้ว (ติ๊กครบ เช่น จากการโยนเอกสารให้ AI) แต่ยังไม่ได้ส่งธนาคาร
+// days = ร่างมาแล้วกี่วัน (นับจาก submittedDate/createdAt)
+export function finDocsReady(apps, today = '') {
+  const day = v => { const t = typeof v === 'string' ? v.slice(0, 10) : v?.toDate ? v.toDate().toISOString().slice(0, 10) : v?.seconds ? new Date(v.seconds * 1000).toISOString().slice(0, 10) : ''; return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '' }
+  return (apps || []).filter(a => a && !a.deleted && (a.status || 'draft') === 'draft' && Array.isArray(a.documents) && a.documents.length)
+    .map(a => ({ a, pg: docsProgress(a.documents, a.occupation) }))
+    .filter(x => x.pg.need.length && !x.pg.missing.length)
+    .map(x => { const d = day(x.a.submittedDate) || day(x.a.createdAt); return { ...x, days: d && today ? Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / 86400000)) : 0 } })
+}
+
 // (v1.0.2081) LAMI ในแอป: ติ๊ก/ดูเอกสารของลูกค้าคนนี้ — save(id, data) เขียนจริง (แยกไว้ให้ทดสอบได้)
 export async function finDocsGotApply({ got, c, apps, save }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || got.q

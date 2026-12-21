@@ -373,3 +373,19 @@ describe('finRejectedOpen (v1.0.2145)', () => {
     expect(finRejectedOpen(apps, today).map(x => x.a.id)).toEqual(['a1'])
   })
 })
+
+import { finDocsReady } from './finDocList.js'
+describe('finDocsReady (v1.0.2632)', () => {
+  const need = docsFor('พนักงานบริษัทเอกชน')
+  it('draft with all docs → ready; missing or submitted → not', () => {
+    const apps = [
+      { id: 'a', status: 'draft', occupation: 'พนักงานบริษัทเอกชน', documents: need, submittedDate: '2026-12-18' },
+      { id: 'b', status: 'draft', occupation: 'พนักงานบริษัทเอกชน', documents: need.slice(1) },
+      { id: 'c', status: 'submitted', occupation: 'พนักงานบริษัทเอกชน', documents: need },
+      { id: 'd', status: 'draft', occupation: 'พนักงานบริษัทเอกชน', documents: need, deleted: true },
+    ]
+    const r = finDocsReady(apps, '2026-12-21')
+    expect(r.map(x => x.a.id)).toEqual(['a'])
+    expect(r[0].days).toBe(3)
+  })
+})

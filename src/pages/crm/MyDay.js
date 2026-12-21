@@ -45,7 +45,7 @@ import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQ
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsReady, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -585,6 +585,15 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-danger" style="font-size:0.62rem">${x.d ? `ไม่ผ่าน ${x.d} วันก่อน` : 'ไม่ผ่านวันนี้'}</span>`,
           `${escHtml(x.a.bank || '')}${x.a.vehicle ? (x.a.bank ? ' · ' : '') + escHtml(x.a.vehicle) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'warning') : '' })()}
+        ${(() => {
+          // (v1.0.2632) ใบยื่นไฟแนนซ์ฉบับร่างที่เอกสารครบแล้ว → ส่งธนาคารได้วันนี้
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
+          const fr = finDocsReady(finApps, today).map(x => ({ ...x, c: ownerOf(x.a) })).filter(x => mine(x.c?.assignedTo || x.a.salesperson || '', x.c || x.a))
+          return fr.length ? section('📨', 'เอกสารไฟแนนซ์ครบแล้ว ยังไม่ได้ส่งธนาคาร', 'ส่งวันนี้ ลูกค้าจะได้ผลเร็ว แล้วเปลี่ยนสถานะใบยื่นเป็น "ส่งแล้ว"', fr, x => line(
+          `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pg.need.length}/${x.pg.need.length}</span>`,
+          `${x.a.bank ? escHtml(x.a.bank) : 'ยังไม่เลือกธนาคาร'}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+          `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 ส่งไฟแนนซ์</button>`), 'success') : '' })()}
         ${(() => {
           // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
