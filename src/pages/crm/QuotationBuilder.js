@@ -18,7 +18,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
 import { quoteFinHint, quoteFinPrefill, quoteNeedsFinApp, pickFinApp, finAppLine } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
-import { rivalForCustomer, rivalLine, rivalGapText, rivalGapAmount } from '../../utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalGapAmount, giftValue, giftValueLine } from '../../utils/docReader.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -843,7 +843,7 @@ export default async function QuotationBuilderPage(container) {
       const gap = d ? rivalGapText(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : ''
       const ask = d ? rivalGapAmount(d.rival, { price: veh?.price || 0, discount: +document.getElementById('qf-discount')?.value || 0 }) : 0
       const askUrl = ask > 0 ? `/crm/price-negotiation?new=1&c=${encodeURIComponent(document.getElementById('qf-name')?.value || '')}&m=${encodeURIComponent([veh?.brand, veh?.model, veh?.variant].filter(Boolean).join(' '))}&d=${ask}` : ''
-      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : customerId ? `<div style="font-size:.78rem;color:var(--text-muted)">🥊 ลูกค้าเอาใบเสนอร้านอื่นมาด้วย? <button type="button" class="btn btn-xs btn-ghost" data-rdoc="1">📎 ถ่ายให้ AI อ่าน แล้วเทียบให้</button></div>` : ''
+      const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${d.rival?.gifts?.length && giftValueLine(giftValue(d.rival.gifts, getAccessories())) ? `<br>${escHtml(giftValueLine(giftValue(d.rival.gifts, getAccessories())))}` : ''}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : customerId ? `<div style="font-size:.78rem;color:var(--text-muted)">🥊 ลูกค้าเอาใบเสนอร้านอื่นมาด้วย? <button type="button" class="btn btn-xs btn-ghost" data-rdoc="1">📎 ถ่ายให้ AI อ่าน แล้วเทียบให้</button></div>` : ''
       // (v1.0.2695) 📎 ยังไม่มีใบร้านอื่นในแฟ้ม → เปิดหน้าโยนเอกสาร ผูกลูกค้านี้ (คอม: หน้าต่างใหม่ ฟอร์มนี้ยังอยู่)
       if (box.__html !== html) { box.innerHTML = html; box.__html = html; box.querySelector('[data-rdoc]')?.addEventListener('click', async () => {
         const url = `/ai/doc-reader?customer=${encodeURIComponent(customerId || '')}`
