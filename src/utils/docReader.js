@@ -17,6 +17,7 @@ export const DOC_CATEGORIES = {
   customer_doc: { icon: '🪪', label: 'เอกสารลูกค้า', to: 'แฟ้มลูกค้า + เอกสารไฟแนนซ์' },
   price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI + เทียบ/อัปเดตราคารถในแอป' },
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
+  own_quote:    { icon: '📄', label: 'ใบเสนอราคาของร้านเรา (ทำนอกแอป)', to: 'แฟ้มลูกค้า + รายการใบเสนอราคา (ตามต่อ/เตือนโปรหมด)' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
@@ -31,9 +32,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -193,9 +194,9 @@ export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
 }
 
 // ── คำสั่งให้ AI ── (คำตอบ JSON เดียว: ประเภท + สรุป + ข้อมูลที่เอาไปใช้ต่อได้)
-export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
+export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '' } = {}) {
   return `คุณคือผู้ช่วยฝ่ายขายโชว์รูมรถยนต์ (ประเทศไทย) หน้าที่: อ่านเอกสารที่แนบมา ทำความเข้าใจ สรุป และดึงข้อมูลที่เอาไปใช้งานได้
-วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
+วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${shop ? `\nโชว์รูมของเรา (ผู้ใช้ทำงานที่นี่): ${shop}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
 
 1) category เลือก 1 อย่าง:
 - "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
@@ -203,6 +204,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส ใบจอง/สัญญา)
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
+- "own_quote" ใบเสนอราคาที่โชว์รูมของเราออกให้ลูกค้าเอง (หัวกระดาษเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของเรา) — ทำจากระบบอื่น/เขียนมือ
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
@@ -232,6 +234,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
+5.1) ถ้า category เป็น own_quote ให้ใส่ rival แบบเดียวกับข้อ 5 (dealer = ชื่อร้านเรา) และ customer แบบเดียวกัน (docTypes ["ใบเสนอราคา"]) + rival.sales = ชื่อเซลส์ที่ลงชื่อในใบถ้ามี
 6) ถ้า category เป็น trade_in ให้ใส่ car:
 {"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี"}
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
@@ -300,7 +303,7 @@ export function repairJson(text) {
   return null
 }
 
-export function parseDocReply(text) {
+export function parseDocReply(text, { shop = '' } = {}) {
   let raw = {}, partial = false
   try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = repairJson(text) || {}; partial = !!Object.keys(raw).length }
   if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r) { raw = r; partial = true } }
@@ -325,10 +328,10 @@ export function parseDocReply(text) {
     }
   }
   let rival = null
-  if (category === 'rival_quote') {
+  if (category === 'rival_quote' || category === 'own_quote') {
     const v = raw.rival && typeof raw.rival === 'object' ? raw.rival : {}
     rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
-      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo) }
+      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
@@ -388,8 +391,10 @@ export function parseDocReply(text) {
     const c = str(v.cat).toLowerCase()
     receipt = { vendor: str(v.vendor).slice(0, 80), amount: Math.round(num(v.amount) * 100) / 100, date: ymd(v.date), cat: RECEIPT_CATS.includes(c) ? c : 'other', what: str(v.what).slice(0, 120), vat: v.vat === true }
   }
+  // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
+  const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category
   const out = {
-    category,
+    category: cat2,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
     summary: str(raw.summary).slice(0, 2000),
     keyPoints,
@@ -399,7 +404,8 @@ export function parseDocReply(text) {
     validTo: ymd(raw.validTo),
     programs,
     customer,
-    rival,
+    rival: cat2 === 'own_quote' ? null : rival,
+    quote: cat2 === 'own_quote' ? rival : null,
     car,
     leads,
     prices,
@@ -441,6 +447,7 @@ export function customerNoteText(r = {}, fileName = '') {
   const extra = [c.occupation && `อาชีพ ${c.occupation}`, c.employer && `ที่ทำงาน ${c.employer}`, c.income && `รายได้ ${Math.round(c.income).toLocaleString('en-US')} บาท/เดือน`].filter(Boolean)
   if (extra.length) bits.push(extra.join(' · '))
   if (r.rival) bits.push(rivalLine(r.rival))
+  if (r.quote) bits.push(ownQuoteLine(r.quote))
   if (r.finance) bits.push(finResultLine(r.finance))
   if (r.slip) bits.push(slipLine(r.slip))
   if (r.insurance) bits.push(insuranceLine(r.insurance))
@@ -1167,4 +1174,44 @@ export function targetLines(t, plan = null) {
     else out.push('🆕 ปีนี้ยังไม่ได้ตั้งเป้าในแอป — ใส่ให้ได้แตะเดียว')
   }
   return out
+}
+
+// ── (v1.0.2645) 📄 ใบเสนอราคาของร้านเราที่ทำนอกแอป (ระบบดีลเลอร์/เขียนมือ) → quotations ให้ตามต่อได้ ──
+const SHOP_GENERIC = /บริษัท|จำกัด|\(?มหาชน\)?|ห้างหุ้นส่วน|หจก\.?|บจก\.?|co\.?,?|ltd\.?|limited|company|สาขา|showroom|โชว์รูม|[\s.,()\-_/&]+/gi
+export function isOurShop(dealer = '', shop = '') {
+  const a = String(dealer || '').toLowerCase().replace(SHOP_GENERIC, ''), b = String(shop || '').toLowerCase().replace(SHOP_GENERIC, '')
+  if (a.length < 4 || b.length < 4) return false
+  return a.includes(b) || b.includes(a)
+}
+// คืน { record } ไว้ createDoc('quotations') · { dup } ถ้ามีใบรุ่นเดียวกันของลูกค้าคนนี้ใน 7 วัน · null ถ้าข้อมูลไม่พอ
+export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes = [], fileName = '' } = {}) {
+  if (!v || !(v.model || v.brand) || !(v.price > 0) || !c?.id) return null
+  const nm = x => String(x || '').toLowerCase().replace(/[\s-]/g, '')
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 7 * 864e5).toISOString().slice(0, 10) : ''
+  const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+  const same = q => q && !q.deleted && (q.customerId ? q.customerId === c.id : (ph(q.phone) && ph(q.phone) === ph(c.phone)))
+    && String(q.createdDate || '') >= since && (nm(q.model) && nm(v.model) ? (nm(q.model).includes(nm(v.model)) || nm(v.model).includes(nm(q.model))) : true)
+    && Math.abs((Number(q.basePrice) || 0) - v.price) <= Math.max(1000, v.price * 0.02)
+  const dup = (quotes || []).find(same)
+  if (dup) return { dup }
+  const brand = v.brand || modelMatches(`${v.brand} ${v.model}`, VEHICLES, 1)[0]?.brand || ''
+  const discount = v.discount > 0 && v.discount < v.price ? Math.round(v.discount) : 0
+  const finalPrice = Math.round(v.price - discount)
+  const downPayment = v.down > 0 && v.down < finalPrice ? Math.round(v.down) : v.downPct > 0 && v.downPct < 100 ? Math.round(finalPrice * v.downPct / 100) : 0
+  const term = v.months > 0 && v.months <= 96 ? Math.round(v.months) : 0
+  const rate = v.rate > 0 && v.rate < 30 ? v.rate : 0
+  const monthlyPayment = v.monthly > 0 ? Math.round(v.monthly) : (term && downPayment ? Math.round((finalPrice - downPayment) * (1 + rate / 100 * term / 12) / term) : 0)
+  const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
+  const validUntil = v.validTo && v.validTo >= today ? v.validTo : (today ? addDays(today, 30) : '')
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
+  return { record: {
+    customerId: c.id, customerName: name, phone: c.phone || '',
+    vehicleLabel: [brand, v.model].filter(Boolean).join(' ').trim(), brand, model: String(v.model || '').replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim(), variant: '',
+    basePrice: Math.round(v.price), regFee: 0, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
+    gifts: (v.gifts || []).slice(0, 8), programIds: [], financeCo: '', status: 'sent', createdDate: today, sentDate: today, validUntil,
+    salesperson: c.assignedTo || sales || v.sales || '', notes: `จากใบเสนอที่โยนให้ AI อ่าน${fileName ? ` (${fileName})` : ''}`.slice(0, 200), via: 'ai-doc',
+  } }
+}
+export function ownQuoteLine(v = {}) {
+  return rivalLine(v).replace(/^🥊 [^·]*·?\s*/, '📄 ใบเสนอของเรา · ')
 }

@@ -261,6 +261,23 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(push.messages[0].text).toContain('📥 เจ้าของ บันทึกเอกสารลูกค้าของ วิภา สุขใจ')
   })
 
+  it('own quote (made outside the app) → quotations record status sent (v1.0.2645)', async () => {
+    const N = v => ({ integerValue: String(v) })
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), phone: S('0899998888'), docTypes: { arrayValue: { values: [S('ใบเสนอราคา')] } } } } }, quote: { mapValue: { fields: { brand: S('DEEPAL'), model: S('S07'), price: N(1199000), discount: N(50000), months: N(60), downPct: N(20), rate: { doubleValue: 2.49 } } } } } } }
+    mock({
+      ai_documents: [['D9', { code: S('cust9'), status: S('read'), category: S('own_quote'), title: S('ใบเสนอราคา'), summary: S('S07'), lineUserId: S('U_B'), fileName: S('q.jpg'), pending: pend }]],
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('089-999-8888'), assignedTo: S('บี') }]],
+    }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร cust9' }, 'U_B')
+    expect(r.text).toContain('📄 เพิ่มในรายการใบเสนอราคาแล้ว')
+    const q = posted('quotations')[0].body.fields
+    expect(q.customerId.stringValue).toBe('C1')
+    expect(q.status.stringValue).toBe('sent')
+    expect(q.finalPrice.integerValue).toBe('1149000')
+    expect(q.salesperson.stringValue).toBe('บี')
+    expect(posted('kb_articles').length).toBe(0)
+  })
+
   it('someone else\'s document cannot be saved by another seller', async () => {
     mock({ ai_documents: [['D2', { code: S('cust2'), status: S('read'), category: S('knowledge'), lineUserId: S('U_B') }]] }, { sellers: { U_C: 'ซี' } })
     const r = await send({ type: 'text', text: 'บันทึกเอกสาร cust2' }, 'U_C')

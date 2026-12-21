@@ -817,3 +817,29 @@ describe('v1.0.2643 sales_target', () => {
     expect(targetLines(t, targetPlan(t, { units: p.units })).join('\n')).toContain('ตรงกับเป้า')
   })
 })
+
+import { isOurShop, ownQuoteRecord, ownQuoteLine } from './docReader.js'
+describe('v1.0.2645 own_quote', () => {
+  const shop = 'บริษัท เอส.เค. ออโต้ กรุ๊ป จำกัด'
+  it('rival_quote from our own shop becomes own_quote in quote field', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'rival_quote', rival: { dealer: 'เอส.เค. ออโต้ กรุ๊ป (บางบัวทอง)', brand: 'DEEPAL', model: 'S07', price: 1199000, discount: 50000, sales: 'วิภา' }, customer: { name: 'มานี ใจดี' } }), { shop })
+    expect(r.category).toBe('own_quote')
+    expect(r.rival).toBe(null)
+    expect(r.quote.price).toBe(1199000)
+    expect(defaultSavePlan(r).knowledge).toBe(false)
+    expect(customerNoteText(r)).toContain('📄 ใบเสนอของเรา')
+    const other = parseDocReply(JSON.stringify({ category: 'rival_quote', rival: { dealer: 'DEEPAL รามอินทรา', model: 'S07', price: 1 } }), { shop })
+    expect(other.category).toBe('rival_quote')
+    expect(isOurShop('', shop)).toBe(false)
+  })
+  it('ownQuoteRecord builds a sent quotation and skips duplicates', () => {
+    const c = { id: 'c1', firstName: 'มานี', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'วิภา' }
+    const v = { brand: 'DEEPAL', model: 'S07', price: 1199000, discount: 50000, downPct: 20, months: 60, rate: 2.49, validTo: '' }
+    const r = ownQuoteRecord(v, c, { today: '2026-12-21' }).record
+    expect(r).toMatchObject({ customerId: 'c1', status: 'sent', basePrice: 1199000, finalPrice: 1149000, term: 60, salesperson: 'วิภา', validUntil: '2027-01-20', via: 'ai-doc' })
+    expect(r.downPayment).toBe(229800)
+    expect(ownQuoteRecord(v, c, { today: '2026-12-21', quotes: [{ customerId: 'c1', model: 'S07', basePrice: 1199000, createdDate: '2026-12-18' }] }).dup).toBeTruthy()
+    expect(ownQuoteRecord({ ...v, price: 0 }, c, { today: '2026-12-21' })).toBe(null)
+    expect(ownQuoteLine(v)).toMatch(/^📄 ใบเสนอของเรา · DEEPAL S07/)
+  })
+})

@@ -823,6 +823,7 @@ async function handleLineWebhook(request, env, cors) {
         if (isOwner || name) {
           const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot, addLead: lineAddLead, catalog: lineCatalog, resetCatalog: () => { catalogCache = { at: 0, list: null } },
             // (v1.0.2638) เอกสารลงแฟ้มลูกค้าของเซลส์คนอื่น → push บอกเซลส์คนนั้น (ไม่มี LINE = ข้าม)
+            shopName: async (e, t) => (await shopInfo(e, t, fetch)).name || '', // (v1.0.2645)
             tellSeller: async (sales, text) => { if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false; const to = salesLineId(await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) || [], sales); if (!to || to === userId) return false; return !!(await pushLine(env, to, text).catch(() => null))?.sent },
             // (v1.0.2520) บริษัทของคนส่ง → ai_documents.companyId (คนที่เห็นเฉพาะบริษัทตัวเองในแอปก็เห็นเอกสารจาก LINE)
             companyOf: async n => staffCompanyFor(await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []), n) || env.LINE_LEAD_COMPANY_ID || null }
