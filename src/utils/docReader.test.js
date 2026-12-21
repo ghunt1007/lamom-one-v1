@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -719,4 +719,38 @@ describe('truncated AI reply (v1.0.2633)', () => {
     expect(parseDocReply(txt).partial).toBeUndefined()
   })
   it('garbage → null', () => { expect(repairJson('no json')).toBe(null) })
+})
+
+describe('stock_list (v1.0.2637)', () => {
+  const r = parseDocReply(JSON.stringify({ category: 'stock_list', title: 'ใบแจ้งรถเข้า', cars: [
+    { brand: 'DEEPAL', model: 'S07', variant: 'Pro', color: 'Pearl White', vin: 'lvv-123456789abcdef', eta: '2569-12-28' },
+    { brand: 'DEEPAL', model: 'S07', color: 'Black', vin: 'LVV0000000000AAAA', arrived: true },
+    { brand: 'DEEPAL', model: 'L07', color: 'Grey', vin: 'LVV0000000000BBBB' },
+    { brand: 'DEEPAL', model: 'S07', color: 'Black', vin: 'LVV0000000000AAAA' },
+  ] }))
+  it('parse: VIN cleaned, BE→CE, dupes dropped, no KB', () => {
+    expect(r.cars.length).toBe(3)
+    expect(r.cars[0]).toMatchObject({ vin: 'LVV123456789ABCDE', eta: '2026-12-28', arrived: false })
+    expect(defaultSavePlan(r)).toMatchObject({ knowledge: false, stock: true })
+  })
+  it('plan: first-come booking per model+color, known VINs skipped from fresh', () => {
+    const bookings = [
+      { id: 'b2', custName: 'ข', model: 'S07', colorOut: 'ขาว', status: 'ยอดจองคงค้าง', bookingDate: '2026-12-10', salesName: 'วิภา' },
+      { id: 'b1', custName: 'ก', model: 'DEEPAL S07', colorOut: 'ขาวมุก', status: 'ยอดจองคงค้าง', bookingDate: '2026-12-01', salesName: 'บี', bookingNo: 'BK1' },
+      { id: 'b3', custName: 'ค', model: 'S07', colorOut: 'ดำ', status: 'ส่งมอบแล้ว', bookingDate: '2026-11-01' },
+    ]
+    const p = stockListPlan(r.cars, { bookings, vehicles: [{ vin: 'LVV0000000000BBBB' }] })
+    expect(p.matches.map(m => m.booking.id)).toEqual(['b1'])
+    expect(p.fresh.length).toBe(2)
+    expect(p.known).toBe(1)
+    const lines = stockListLines(p, r.cars).join('\n')
+    expect(lines).toContain('🔑 ตรงกับลูกค้าที่จองรอรถ 1 คน')
+    expect(lines).toContain('ก (เซลส์ บี) ← DEEPAL S07 Pro · สีPearl White · ตัวถัง …9ABCDE · ถึง 28/12/2569')
+    expect(stockMatchNotice(p.matches[0]).body).toContain('ใบจอง BK1')
+  })
+  it('receivingRows', () => {
+    const rows = receivingRows(r.cars.slice(0, 2), { today: '2026-12-21' })
+    expect(rows[0]).toMatchObject({ status: 'transit', eta: '2026-12-28', pdiStatus: 'pending', source: 'ai-doc', year: 2026 })
+    expect(rows[1]).toMatchObject({ status: 'arrived', arrivedDate: '2026-12-21' })
+  })
 })

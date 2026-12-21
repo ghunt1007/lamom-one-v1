@@ -24,12 +24,13 @@ export const DOC_CATEGORIES = {
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
+  stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['customer_doc', 'receipt', 'stock_list', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -38,6 +39,8 @@ export const MAX_INLINE_BYTES = 7 * 1024 * 1024
 export const MAX_TEXT_CHARS = 60000
 
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
+import { modelKey, needsBooking } from './orderNeeds.js'
+import { colorMatch } from './stockLeads.js'
 
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
 
@@ -206,6 +209,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '' } = {}) {
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
+- "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
 
@@ -245,6 +249,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
+14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -361,6 +366,12 @@ export function parseDocReply(text) {
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600) }
   }
+  let cars = []
+  if (category === 'stock_list' && Array.isArray(raw.cars)) {
+    const seen = new Set()
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: x.arrived === true }))
+      .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
+  }
   let receipt = null
   if (category === 'receipt') {
     const v = raw.receipt && typeof raw.receipt === 'object' ? raw.receipt : {}
@@ -387,6 +398,7 @@ export function parseDocReply(text) {
     insurance,
     chat,
     receipt,
+    cars,
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
   }
@@ -434,6 +446,7 @@ export function defaultSavePlan(r = {}) {
     knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
     customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
     ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : {}),
+    ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
   }
 }
 
@@ -1016,4 +1029,48 @@ export function receiptClaimDup(claim, claims) {
 export function receiptLine(rc) {
   if (!rc) return ''
   return `🧾 ${[rc.vendor, rc.what].filter(Boolean).join(' · ') || 'ใบเสร็จ'}${rc.amount ? ` · ${rc.amount.toLocaleString('en-US')} บาท` : ''}${rc.date ? ` · ${dmy(rc.date)}` : ''}${rc.vat ? ' · ใบกำกับภาษีเต็มรูป' : ''}`
+}
+
+// (v1.0.2637) 🚚 ใบแจ้งรถเข้า → รถคันไหนตรงกับลูกค้าที่จองรอ (รุ่น+สี · จองก่อนได้ก่อน) + คันไหนยังไม่อยู่ในรายการรถเข้า/สต็อก
+// ไม่ผูกเลขตัวถังกับใบจองเอง — แจ้งเซลส์ให้ใส่เอง (เหมือนหน้าตารางสีรถ)
+export function stockListPlan(cars = [], { bookings = [], vehicles = [], receiving = [] } = {}) {
+  const vn = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const known = new Set([...vehicles, ...receiving].filter(v => v && !v.deleted).map(v => vn(v.vin)).filter(x => x.length >= 6))
+  const takenVin = new Set(bookings.filter(b => b && !b.deleted).map(b => vn(b.vin)).filter(Boolean))
+  const waiting = bookings.filter(b => b && !b.deleted && needsBooking(b))
+    .sort((a, b) => String(a.bookingDate || a.createdAt || '9').localeCompare(String(b.bookingDate || b.createdAt || '9')))
+  const used = new Set()
+  const matches = []
+  for (const c of cars) {
+    if (c.vin && takenVin.has(c.vin)) continue
+    const mk = modelKey(c)
+    if (!mk) continue
+    const b = waiting.find(x => !used.has(x) && modelKey(x) === mk && (!(x.colorOut || x.color) || !c.color || colorMatch(c.color, x.colorOut || x.color)))
+    if (b) { used.add(b); matches.push({ car: c, booking: b }) }
+  }
+  const fresh = cars.filter(c => !(c.vin && known.has(c.vin)))
+  return { matches, fresh, known: cars.length - fresh.length }
+}
+export function stockCarText(c = {}) {
+  return [[c.brand && !String(c.model).toLowerCase().includes(String(c.brand).toLowerCase()) ? c.brand : '', c.model, c.variant].filter(Boolean).join(' '), c.color ? `สี${String(c.color).replace(/^สี/, '')}` : '', c.vin ? `ตัวถัง …${c.vin.slice(-6)}` : ''].filter(Boolean).join(' · ')
+}
+export function stockListLines(plan, cars = []) {
+  if (!plan) return []
+  const when = c => c.arrived ? 'ถึงแล้ว' : c.eta ? `ถึง ${dmy(c.eta)}` : 'กำลังมา'
+  const out = [`🚚 รถในเอกสาร ${cars.length} คัน${plan.known ? ` · อยู่ในรายการรถเข้า/สต็อกแล้ว ${plan.known} คัน` : ''}`]
+  if (plan.matches.length) out.push(`🔑 ตรงกับลูกค้าที่จองรอรถ ${plan.matches.length} คน (จองก่อนได้ก่อน):`, ...plan.matches.slice(0, 15).map(m => `• ${String(m.booking.custName || 'ลูกค้า').trim()}${m.booking.salesName ? ` (เซลส์ ${m.booking.salesName})` : ''} ← ${stockCarText(m.car)} · ${when(m.car)}`), ...(plan.matches.length > 15 ? [`…อีก ${plan.matches.length - 15} คน`] : []))
+  else out.push('ไม่มีคันที่ตรงกับลูกค้าที่จองรอรถ (รุ่น+สี)')
+  if (plan.fresh.length) out.push(`➕ ยังไม่อยู่ในรายการรถเข้า ${plan.fresh.length} คัน`)
+  return out
+}
+// รถที่ยังไม่อยู่ในระบบ → รายการรถเข้า (vehicle_receiving) สถานะ กำลังขนส่ง/ถึงแล้ว รอตรวจ PDI
+export function receivingRows(fresh = [], { today = '', supplier = '' } = {}) {
+  return fresh.map(c => ({ orderId: '', brand: c.brand || '', model: c.model || '', variant: c.variant || '', color: c.color || '', year: Number(today.slice(0, 4)) || new Date().getFullYear(), vin: c.vin || '', cost: 0, supplier: String(supplier || '').slice(0, 60),
+    status: c.arrived ? 'arrived' : 'transit', eta: c.eta || '', arrivedDate: c.arrived ? (c.eta && c.eta <= today ? c.eta : today) : null, stockedDate: null, pdiStatus: 'pending', branch: 'สาขาหลัก',
+    checklist: { exterior: false, interior: false, mechanical: false, documents: false, keys: false }, source: 'ai-doc' }))
+}
+// ข้อความแจ้งเซลส์ทีละคน
+export function stockMatchNotice(m) {
+  const b = m.booking, c = m.car
+  return { title: `🚚 รถของ ${String(b.custName || 'ลูกค้า').trim()} ${c.arrived ? 'มาถึงแล้ว' : 'กำลังมา'}`, body: `${stockCarText(c)}${c.arrived ? '' : c.eta ? ` · คาดว่าถึง ${dmy(c.eta)}` : ''} — ตรงกับใบจอง ${b.bookingNo || ''} (จองก่อนได้ก่อน) ใส่เลขตัวถังในใบจอง/Sheet แล้วแจ้งลูกค้าได้เลย`.trim() }
 }

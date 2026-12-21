@@ -1007,7 +1007,10 @@ export const PAGE_COLLECTIONS = {
   "quotations",
   "sales_programs",
   "staff",
-  "trade_ins"
+  "stock",
+  "trade_ins",
+  "vehicle_receiving",
+  "vehicles"
  ],
  "/finance/bank-recon": [
   "bank_transactions",
