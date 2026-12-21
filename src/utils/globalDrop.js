@@ -65,10 +65,27 @@ export function initGlobalDrop({ navigate, canOpen = () => true } = {}) {
     const files = Array.from(e.dataTransfer?.files || [])
     e.preventDefault() // กันเบราว์เซอร์เปิดไฟล์ทับแอป
     if (!files.length) return
+    hand(files)
+  })
+  // (v1.0.2721) แคปหน้าจอแล้วกด Ctrl+V หน้าไหนก็ได้ (ไม่ได้อยู่ในช่องพิมพ์) → AI อ่านเหมือนลากมาวาง
+  window.addEventListener('paste', e => {
+    if (e.defaultPrevented || !allowed()) return
+    if (e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
+    const files = pastedFiles(e.clipboardData)
+    if (!files.length) return
+    e.preventDefault()
+    hand(files)
+  })
+  function hand(files) {
     if (target && target(files) !== false) return
     pending = { files, at: Date.now() }
     const to = dropRoute(location.pathname, location.search)
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove()) // ปิดหน้าต่างที่เปิดค้าง (เช่น แฟ้มลูกค้า) ก่อนไปหน้าโยนเอกสาร
     navigate(to)
-  })
+  }
+}
+
+/** ไฟล์/รูปใน clipboard (รูปแคปจอชื่อ image.png → ตั้งชื่อใหม่ให้ไม่ซ้ำ) */
+export function pastedFiles(cd, now = Date.now()) {
+  return Array.from(cd?.files || []).map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `รูปที่วาง-${now}-${i + 1}.png`, { type: f.type || 'image/png' }))
 }

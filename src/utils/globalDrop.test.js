@@ -18,3 +18,13 @@ describe('v1.0.2712 globalDrop', () => {
     setDropTarget('x'); setDropTarget(null)
   })
 })
+
+import { pastedFiles } from './globalDrop.js'
+describe('v1.0.2721 pastedFiles', () => {
+  it('renames screenshots, keeps real names, empty when none', () => {
+    const a = new File(['x'], 'image.png', { type: 'image/png' }), b = new File(['y'], 'บัตร.jpg', { type: 'image/jpeg' })
+    const out = pastedFiles({ files: [a, b] }, 111)
+    expect(out[0].name).toBe('รูปที่วาง-111-1.png'); expect(out[1]).toBe(b)
+    expect(pastedFiles(null)).toEqual([])
+  })
+})
