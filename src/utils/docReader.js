@@ -1566,3 +1566,11 @@ export function rivalPromoText(list = []) {
   if (!list.length) return '📢 ยังไม่มีโปรของคู่แข่งที่ยังไม่หมด — เห็นโปสเตอร์/โพสต์โปรยี่ห้ออื่น ส่งรูปมาในแชตนี้ได้เลย AI จะเก็บไว้เทียบให้'
   return [`📢 โปรคู่แข่งที่ยังไม่หมด ${list.length} รายการ`, ...list.map(p => `• ${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ': ' : ''}${p.title}${p.validTo ? ` (ถึง ${dmy(p.validTo)})` : ''}${p.summary ? `\n   ${p.summary.slice(0, 140)}` : ''}`)].join('\n')
 }
+// (v1.0.2690) 09:00 บอกทีม: โปรคู่แข่งที่เพิ่งอ่านเมื่อวาน/วันนี้ (ยังไม่หมด)
+export function rivalPromoNewLine(docs = [], today = '') {
+  if (!today) return ''
+  const yest = new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10)
+  const fresh = rivalPromoList(docs, today, { days: 2, max: 4 }).filter(p => p.date >= yest)
+  if (!fresh.length) return ''
+  return `📢 คู่แข่งออกโปรใหม่ (เตรียมคำตอบลูกค้าไว้): ${fresh.map(p => `${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ' ' : ''}${p.title}${p.validTo ? ` ถึง ${dmy(p.validTo)}` : ''}`).join(' · ')}`
+}

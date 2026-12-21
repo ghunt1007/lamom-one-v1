@@ -148,7 +148,7 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
-import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion } from '../src/utils/docReader.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoNewLine } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
@@ -3461,7 +3461,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
   // (v1.0.2521) ใบเสนอคู่แข่งที่โยนให้ AI อ่าน (14 วัน) → ลูกค้าที่ยังไม่มีใบเสนอของเรา
-  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title', 'pending']).catch(() => [])
+  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title', 'pending', 'brand', 'models', 'validTo', 'summary']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3914,6 +3914,7 @@ export function buildMorningReminder(data, opts) {
   try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings }) } catch {}
   // (v1.0.2456) 1–15 ม.ค.: รถปีเก่าที่ยังพร้อมขาย (ปีรถ < ปีนี้) — เร่งระบายก่อนลูกค้าต่อราคา
   try { const oy = oldYearStockLine(data.vehicles, today); if (oy) holLines = [...holLines, oy] } catch {}
+  try { const rp = rivalPromoNewLine((data.rivalDocs || []).filter(d => d && !d.deleted), today); if (rp) holLines = [...holLines, rp] } catch {} // (v1.0.2690)
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
