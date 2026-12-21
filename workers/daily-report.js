@@ -2876,6 +2876,8 @@ async function buildReportText(env, accessToken) {
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted', 'shareLastViewAt', 'shareFirstViewAt', 'shareReply', 'bookingId']).catch(() => [])
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
+  // (v1.0.2678) เอกสาร/เสียงคุยที่ทีมโยนให้ AI อ่านวันนี้ — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'kind', 'status', 'createdAt', 'deleted']).catch(() => [])
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
   // (v1.0.2433) ธ.ค.: เป้าทั้งปีสำหรับบรรทัด "อีก N วันปิดปี"
   const budgets = todayBangkok().slice(5, 7) === '12' ? await runQuery(env, accessToken, 'sales_budgets', null, null, 50, ['year', 'units', 'deleted']).catch(() => []) : []
@@ -2898,7 +2900,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
+  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps, aiDocs }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -3343,6 +3345,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
     visitNoQuoteLine(data.appointments, data.quotes, today),
+    aiDocDayLine(data.aiDocs, today),
     apptTomorrowLine(data.testDrives, data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
@@ -4069,6 +4072,19 @@ export function apptTomorrowLine(testDrives = [], appointments = [], today = '')
   const bits = [ok ? `ยืนยันแล้ว ${ok}` : '', mv ? `⚠️ ขอเลื่อน/ให้โทร ${mv}` : '', nolink ? `ยังไม่ได้ส่งลิงก์ยืนยัน ${nolink}` : ''].filter(Boolean)
   return `  • 📅 นัดพรุ่งนี้ ${rows.length} ราย${bits.length ? ` — ${bits.join(' · ')}` : ''}`
 }
+// (v1.0.2678) 📥 วันนี้ทีมใช้ AI อ่านเอกสาร/เสียงคุยกี่ฉบับ บันทึกแล้วกี่ฉบับ (ไม่มี = ไม่ใส่บรรทัด)
+export function aiDocDayLine(docs = [], today = '') {
+  const bkk = t => { const ms = Date.parse(t || ''); return Number.isFinite(ms) ? new Date(ms + 7 * 36e5).toISOString().slice(0, 10) : '' }
+  const day = (docs || []).filter(d => d && !d.deleted && bkk(d.createdAt) === today)
+  if (!day.length) return null
+  const voice = day.filter(d => d.kind === 'audio').length
+  const chat = day.filter(d => d.category === 'chat_capture' && d.kind !== 'audio').length
+  const cust = day.filter(d => ['customer_doc', 'finance_result', 'payment_slip', 'rival_quote', 'own_quote', 'trade_in', 'insurance_policy'].includes(d.category)).length
+  const saved = day.filter(d => d.status === 'saved').length
+  const parts = [voice ? `🎙 เสียงคุย ${voice}` : '', chat ? `💬 แชต ${chat}` : '', cust ? `🪪 เอกสารลูกค้า ${cust}` : ''].filter(Boolean).join(' · ')
+  return `  • 📥 ให้ AI อ่านวันนี้: ${day.length} ฉบับ${parts ? ` (${parts})` : ''} · บันทึกแล้ว ${saved}${day.length - saved > 0 ? ` · ยังไม่บันทึก ${day.length - saved}` : ''}`
+}
+
 export function visitNoQuoteLine(appointments = [], quotes = [], today = '') {
   if (!today) return null
   const qs = (quotes || []).filter(q => q && !q.deleted)
