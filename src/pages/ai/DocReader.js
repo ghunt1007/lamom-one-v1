@@ -342,6 +342,8 @@ export default async function DocReaderPage(container) {
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
+          // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
+          it.cut = !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName }) })
           it.res = parseDocReply(raw, { shop: shopName })
@@ -724,6 +726,7 @@ export default async function DocReaderPage(container) {
       body = `<div class="dr-badge">${cat.icon} ${esc(cat.label)}</div>
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
+        ${it.cut ? '<div class="dr-warn" style="margin-bottom:6px">✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ถ้าข้อมูลที่ต้องการอยู่ท้ายไฟล์ ให้แยกชีต/ไฟล์แล้วโยนใหม่</div>' : ''}
         ${r.partial ? '<div class="dr-err" style="margin-bottom:6px">⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลด้านล่างอาจไม่ครบ ตรวจก่อนบันทึก หรือแบ่งไฟล์ (เช่น ทีละหน้า/ทีละชีต) แล้วโยนใหม่</div>' : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}

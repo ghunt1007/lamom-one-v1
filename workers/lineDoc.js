@@ -142,6 +142,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
   if (meta) lines.push(meta)
+  if (res.cut) lines.push('✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ข้อมูลท้ายไฟล์แยกไฟล์แล้วส่งใหม่')
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
@@ -450,6 +451,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
     const shop = deps.shopName ? await deps.shopName(env, token).catch(() => '') : ''
     try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
     res = parseDocReply(raw, { shop })
+    if (inp?.text && (inp.text.length >= MAX_TEXT_CHARS - 200 || inp.text.includes('ตัดส่วนที่เหลือ'))) res.cut = true // (v1.0.2655)
     if (bound) res = bindResult(res, bound)
     code = newDocCode()
     const docId = await fsCreate(env, token, 'ai_documents', {
