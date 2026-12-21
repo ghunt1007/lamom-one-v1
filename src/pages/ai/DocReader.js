@@ -175,18 +175,20 @@ export default async function DocReaderPage(container) {
       <div class="page-subtitle">โยนรูป PDF Excel Word หรือเสียงคุยลูกค้า เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
-      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · 🎙 ไฟล์เสียงคุยกับลูกค้า (mp3/m4a) · .zip ทั้งโฟลเดอร์ · 📧 อีเมล (.eml) พร้อมไฟล์แนบ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · 🎙 ไฟล์เสียงคุยกับลูกค้า (mp3/m4a) · 🎬 วิดีโอ (ดึงภาพให้ AI ดู) · .zip ทั้งโฟลเดอร์ · 📧 อีเมล (.eml) พร้อมไฟล์แนบ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
     <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
     <div class="dr-forced" id="dr-forced" hidden></div>
-    <div class="dr-tools">
+    <div class="dr-tools" data-wrap>
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
       <label title="ถ่ายเอกสารหลายหน้าเป็นหลายรูป — เลือกพร้อมกันแล้ว AI อ่านเป็นฉบับเดียว"><input type="checkbox" id="dr-merge" ${merge ? 'checked' : ''}> 📑 หลายรูปที่เลือกพร้อมกัน = เอกสารเดียว</label>
       <button class="btn btn-secondary btn-sm" id="dr-cam" type="button">📷 ถ่ายรูปเอกสาร</button>
       <button class="btn btn-secondary btn-sm" id="dr-rec" type="button" title="อัดเสียงคุยกับลูกค้า (ขออนุญาตลูกค้าก่อน) ครั้งละไม่เกิน 7 นาที แล้ว AI สรุปเข้าแฟ้มลูกค้า">🎙 อัดเสียงคุยลูกค้า</button>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
+      <button class="btn btn-secondary btn-sm" id="dr-vid" type="button" title="ถ่ายวิดีโอรถรอบคัน (รถเทิร์น) — แอปดึงภาพให้ AI ดูสภาพรถ">🎬 ถ่ายวิดีโอรถ</button>
       <input type="file" id="dr-cam-in" accept="image/*" capture="environment" hidden>
+      <input type="file" id="dr-vid-in" accept="video/*" capture="environment" hidden>
     </div>
     <div class="dr-tray" id="dr-tray" hidden></div>
     <div class="dr-paste" id="dr-paste" hidden>
@@ -266,6 +268,10 @@ export default async function DocReaderPage(container) {
   let tray = []
   const camIn = $('#dr-cam-in')
   $('#dr-cam').addEventListener('click', () => camIn.click())
+  // (v1.0.2743) 🎬 ถ่ายวิดีโอรถรอบคัน → อ่านเป็นภาพนิ่ง (ในแฟ้มลูกค้า = เข้ารถเทิร์นของคนนั้น)
+  const vidIn = $('#dr-vid-in')
+  $('#dr-vid').addEventListener('click', () => vidIn.click())
+  vidIn.addEventListener('change', () => { const f = vidIn.files?.[0]; vidIn.value = ''; if (f) addFiles([new File([f], f.name && !/^video\./i.test(f.name) ? f.name : 'วิดีโอรถ.mp4', { type: f.type || 'video/mp4' })]) })
   camIn.addEventListener('change', () => {
     const f = camIn.files?.[0]; camIn.value = ''
     if (!f) return
