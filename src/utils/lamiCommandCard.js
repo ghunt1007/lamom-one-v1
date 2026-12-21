@@ -245,6 +245,12 @@ export async function loadCustomerBrief(q, customersPromise) {
     const rv = dr.rivalForCustomer(aiDocs, { customerId: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' '), today })
     docText = [rv && dr.rivalLine(rv.rival), dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' }), had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
+  // (v1.0.2746) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
+  try {
+    const [cs, { formatDate }] = await Promise.all([import('./csatStats.js'), import('./format.js')])
+    const line = cs.csatCustomerLine(cs.csatOfCustomer(await listDocs('csat', [], 'date', 'desc', 500).catch(() => []), c), formatDate)
+    if (line) docText = [docText, line].filter(Boolean).join('\n')
+  } catch { /* ไม่มีผลประเมิน */ }
   return { text: [cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), docText, careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
