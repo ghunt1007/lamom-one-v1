@@ -781,3 +781,12 @@ describe('chatFollowup (v1.0.2639)', () => {
     expect(chatFollowup(v, c, { today: '2026-12-21', followups: [{ customerId: 'c1', status: 'pending', dueDate: '2026-12-30' }] })).not.toBe(null)
   })
 })
+
+describe('birthDate from ID card (v1.0.2640)', () => {
+  const y = new Date().getFullYear()
+  it('keeps adult birth dates (BE → CE), drops implausible', () => {
+    expect(parseDocReply(JSON.stringify({ category: 'customer_doc', customer: { name: 'มานี', birthDate: `${y - 30 + 543}-05-17` } })).customer.birthDate).toBe(`${y - 30}-05-17`)
+    expect(parseDocReply(JSON.stringify({ category: 'customer_doc', customer: { name: 'มานี', birthDate: `${y - 2}-05-17` } })).customer.birthDate).toBe('')
+    expect(parseDocReply(JSON.stringify({ category: 'customer_doc', customer: { name: 'มานี' } })).customer.birthDate).toBe('')
+  })
+})

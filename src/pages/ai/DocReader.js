@@ -442,7 +442,9 @@ export default async function DocReaderPage(container) {
           const occ = occupationFromText(r.customer?.occupation || '')
           if (!c.occupation && occ) patch.occupation = occ
           if (!c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
+          if (!c.birthDate && r.customer?.birthDate) patch.birthDate = r.customer.birthDate // (v1.0.2640) หน้าวันเกิดลูกค้าใช้ส่งคำอวยพร
           Object.assign(patch, chatCustomerPatch(r.chat, c))
+          if (patch.birthDate) saved.lines.push(`🎂 เก็บวันเกิด ${esc(r.customer.birthDate.slice(8, 10))}/${esc(r.customer.birthDate.slice(5, 7))} ไว้ส่งคำอวยพร <a data-go="/crm/birthdays">วันเกิดลูกค้า</a>`)
           if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch {} }
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)
           if (r.chat) {

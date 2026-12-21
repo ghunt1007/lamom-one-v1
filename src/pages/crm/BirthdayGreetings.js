@@ -47,7 +47,7 @@ export default async function BirthdayGreetingsPage(container) {
     if (container.__routerGen !== myGen) return
     const delivered = sales.filter(s => s.status === 'ส่งมอบแล้ว' || s.status === 'delivered')
     // แสดงเฉพาะวันครบรอบจากใบจองจริงเมื่อมีจริง — ห้ามเอา DEMO_EVENTS มาปนกับข้อมูลจริง
-    // (ระบบยังไม่มีฟิลด์วันเกิดลูกค้า จึงคำนวณได้เฉพาะ "ครบรอบซื้อรถ" จากวันที่ส่งมอบจริงเท่านั้น
+    // (ครบรอบซื้อรถจากวันที่ส่งมอบจริง · วันเกิดมาจาก customers.birthDate ด้านล่าง (v1.0.2640)
     // DEMO_EVENTS ใช้เป็นตัวอย่างก็ต่อเมื่อยังไม่มีใบจองที่ส่งมอบแล้วเลย)
     if (delivered.length) {
       // เช็คว่าครบรอบปีนี้ของลูกค้าคนนี้ ส่งไปแล้วจริงหรือยัง (greeting_sends) — เดิมเป็น sent:false
@@ -73,6 +73,24 @@ export default async function BirthdayGreetingsPage(container) {
       }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date))
       dataSource = 'live'
     }
+    // (v1.0.2640) วันเกิดจริงจากแฟ้มลูกค้า (เก็บจากบัตรประชาชนที่โยนให้ AI อ่าน) — 60 วันข้างหน้า
+    const custs = (await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(c => c && !c.deleted && /^\d{4}-\d{2}-\d{2}$/.test(String(c.birthDate || '')))
+    if (container.__routerGen !== myGen) return
+    if (custs.length) {
+      const sentLog = await listDocs('greeting_sends', companyScopeFilters(), 'sentAt', 'desc', 1000).catch(() => [])
+      const until = addDays(t0.iso, 60)
+      const bdays = custs.map((c, i) => {
+        const nb = nextAnniversary(c.birthDate, t0.iso)
+        if (!nb || nb.date > until) return null
+        const customer = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || 'ลูกค้า'
+        const done = sentLog.find(l => l.customer === customer && l.eventDate === nb.date)
+        return { id: `BD${i + 1}`, customer, phone: c.phone || '', type: 'birthday', date: nb.date, model: c.interestedModel || '', sent: !!done, channel: done?.channel || 'SMS', note: '' }
+      }).filter(Boolean)
+      if (bdays.length) {
+        events = (dataSource === 'live' ? events : []).concat(bdays).sort((a, b) => a.date.localeCompare(b.date))
+        dataSource = 'live'
+      }
+    }
   } catch {}
 
   function groupOf(e) {
@@ -93,7 +111,7 @@ export default async function BirthdayGreetingsPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎂 วันเกิด & วันครบรอบลูกค้า</div>
-            <div class="page-subtitle">ส่งคำอวยพร — รักษาความสัมพันธ์ลูกค้า${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ครบรอบจากใบจองจริง</span>' : ' <span style="color:var(--warning);font-size:0.75rem">● ยังไม่มีใบจองที่ส่งมอบแล้ว</span>'}</div>
+            <div class="page-subtitle">ส่งคำอวยพร — รักษาความสัมพันธ์ลูกค้า${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง: ครบรอบจากใบจอง + วันเกิดจากแฟ้มลูกค้า</span>' : ' <span style="color:var(--warning);font-size:0.75rem">● ยังไม่มีใบจองที่ส่งมอบแล้ว</span>'}</div>
           </div>
           <div class="page-actions">
             ${unsentToday > 0 ? `<button class="btn btn-primary" id="send-all-btn">📤 ส่งทั้งหมดวันนี้ (${unsentToday})</button>` : ''}
@@ -124,7 +142,7 @@ export default async function BirthdayGreetingsPage(container) {
               <div>
                 <div style="font-weight:700;font-size:0.85rem">${et?.icon ?? ''} ${escHtml(e.customer)}</div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">
-                  ${et?.label ?? '-'}${e.note ? ' (' + escHtml(e.note) + ')' : ''} · ${formatDate(e.date)} · 🚗 ${escHtml(e.model)}${e.phone ? ' · ' + callLink(e.phone, e.customer) : ''}
+                  ${et?.label ?? '-'}${e.note ? ' (' + escHtml(e.note) + ')' : ''} · ${formatDate(e.date)}${e.model ? ' · 🚗 ' + escHtml(e.model) : ''}${e.phone ? ' · ' + callLink(e.phone, e.customer) : ''}
                 </div>
               </div>
               <div style="display:flex;gap:6px;align-items:center">

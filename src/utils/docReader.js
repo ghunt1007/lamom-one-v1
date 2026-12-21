@@ -226,7 +226,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
-{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด"}
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่"}
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
@@ -259,6 +259,8 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 const str = v => String(v ?? '').trim()
 const num = v => { const n = Number(String(v ?? '').replace(/[,\s฿%บาท]/g, '')); return Number.isFinite(n) ? n : 0 }
 const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? fixBE(str(v)) : ''
+// (v1.0.2640) วันเกิดจากบัตร — ต้องเป็นผู้ใหญ่ (อายุ 15–100 ปี) ไม่งั้นทิ้ง (AI อ่านผิด/วันออกบัตร)
+const okBirth = d => { const y = Number(String(d).slice(0, 4)), now = new Date().getFullYear(); return d && y >= now - 100 && y <= now - 15 ? d : '' }
 // AI บางทีตอบปี พ.ศ. มาในช่อง YYYY-MM-DD → แปลงเป็น ค.ศ.
 function fixBE(s) { const y = Number(s.slice(0, 4)); return y > 2400 ? `${y - 543}${s.slice(4)}` : s }
 
@@ -314,6 +316,7 @@ export function parseDocReply(text) {
       income: num(c.income),
       employer: str(c.employer),
       province: str(c.province),
+      birthDate: okBirth(ymd(c.birthDate)),
     }
   }
   let rival = null
