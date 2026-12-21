@@ -484,6 +484,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(c[0].body.fields.assignedTo.stringValue).toBe('บี')
   })
 
+  it('booth sheet while a booth event runs → leads tagged with that event (v1.0.2646)', async () => {
+    const L = (n, ph) => ({ mapValue: { fields: { name: S(n), phone: S(ph), model: S('S07') } } })
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, leads: { arrayValue: { values: [L('มานี ดีใจ', '0811112222')] } } } } }
+    const t = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    mock({ ai_documents: [['D6', { code: S('lead6'), status: S('read'), category: S('lead_list'), title: S('ใบลงทะเบียนบูธ'), lineUserId: S('U_B'), pending: pend }]], marketing_events: [['EV1', { title: S('บูธเวสต์เกต'), type: S('booth'), startDate: S(t), endDate: S(t), status: S('planned') }]] }, { sellers: { U_B: 'บี' } })
+    await send({ type: 'text', text: 'บันทึกเอกสาร lead6' }, 'U_B')
+    const c = calls.filter(x => x.method === 'POST' && /\/documents\/customers\?documentId=/.test(x.url))
+    expect(c[0].body.fields.eventId.stringValue).toBe('EV1')
+    expect(c[0].body.fields.eventName.stringValue).toBe('บูธเวสต์เกต')
+    expect(c[0].body.fields.source.stringValue).toBe('event')
+  })
+
   it('unsaved read older than 3 days → pending (customer phone) wiped, code says expired (v1.0.2516)', async () => {
     const pend = { mapValue: { fields: { customer: { mapValue: { fields: { name: S('วิภา'), phone: S('0812345678') } } } } } }
     mock({ ai_documents: [['OLD', { code: S('old77'), status: S('read'), category: S('customer_doc'), lineUserId: S('U_B'), createdAt: S('2026-12-01T03:00:00.000Z'), pending: pend }]] }, { sellers: { U_B: 'บี' } }); aiText = JSON.stringify({ category: 'knowledge', title: 'x', summary: 'y' })

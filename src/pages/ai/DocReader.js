@@ -9,6 +9,7 @@ import { showToast } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
 import { isManagerRole } from '../../utils/managerRole.js'
+import { eventsForLeadTag, onBoothToday } from '../../utils/marketingEvents.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { todayBangkok, formatDateTime, formatDate, dmy } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
@@ -140,7 +141,11 @@ export default async function DocReaderPage(container) {
   const forcedId = new URLSearchParams(location.search || '').get('customer') || ''
   // (v1.0.2645) ชื่อโชว์รูมเรา → AI แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
   let shopName = ''
+  // (v1.0.2646) ใบลงทะเบียนที่บูธ → ผูกลีดกับงาน/บูธที่จัดอยู่ (นับผลงานบูธได้) · เลือกงานที่ตัวเองอยู่บูธวันนี้ไว้ให้
+  let leadEvents = []
+  listDocs('marketing_events', [], 'startDate', 'desc', 60).then(r => { leadEvents = eventsForLeadTag(r, today).slice(0, 4) }).catch(() => {})
   listDocs('company_profile', [], 'createdAt', 'asc', 10).then(r => { const d = (r || []).find(x => x && !x.deleted); shopName = String(d?.nameTh || d?.name || '').trim() }).catch(() => {})
+  const leadEvOf = it => it.leadEv ?? (leadEvents.find(e => onBoothToday(e, me, today)) || (leadEvents.length === 1 ? leadEvents[0] : null))?.id ?? ''
   const seenHash = new Map() // hash → item ที่อ่านในรอบนี้แล้ว
 
   container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
@@ -556,12 +561,14 @@ export default async function DocReaderPage(container) {
           // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลได้ (เช่น เซลส์ที่อยู่บูธ) → ลีดเข้าบริษัทของเซลส์คนนั้น + นัดติดตาม 3 ครั้งให้
           const owner = isManager ? (it.leadTo || '') : (me || '')
           const cid = (owner && findStaffCompany(staffList || [], owner)) || myEffectiveCompanyId() || null
-          const lp = planLeadImport(leadRowsFromDoc(r, 'walk-in'), await loadCustomers(), { assignedTo: owner })
+          const ev = leadEvents.find(e => e.id === leadEvOf(it)) || null
+          const lp = planLeadImport(leadRowsFromDoc(r, ev ? 'event' : 'walk-in'), await loadCustomers(), { assignedTo: owner })
           saved.leadIds = []
           let fu = 0
-          for (const d of lp.creates) { try { const doc = { ...d, stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch {} }
+          for (const d of lp.creates) { try { const doc = { ...d, ...(ev ? { source: 'event', eventId: ev.id, eventName: ev.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch {} }
           saved.lines.push(`👥 เพิ่มลีดใหม่ ${saved.leadIds.length} คน${lp.duplicates.length ? ` · มีอยู่แล้ว ${lp.duplicates.length} คน (ไม่เพิ่มซ้ำ)` : ''} <a data-go="/crm/customers">เปิดรายชื่อ</a>`)
           if (fu) saved.lines.push(`📅 นัดติดตามให้ ${esc(owner)} แล้ว ${fu} นัด (ขึ้นในงานวันนี้)`)
+          if (ev && saved.leadIds.length) saved.lines.push(`🎪 นับเป็นลีดจากงาน ${esc(ev.title || 'งาน/บูธ')} (ดูผลงานบูธได้ที่หน้างาน/อีเวนต์) <a data-go="/marketing/events">เปิดดู</a>`)
         } catch {}
       }
       // (v1.0.2637) 🚚 รถเข้า → รายการรถเข้า (ผู้จัดการ) + แจ้งเซลส์ที่ลูกค้าจองรอรุ่น/สีนี้
@@ -709,6 +716,7 @@ export default async function DocReaderPage(container) {
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
     el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
+    el.querySelector('[data-leadev]')?.addEventListener('change', e => { it.leadEv = e.target.value })
     el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
   }
 
@@ -742,6 +750,7 @@ export default async function DocReaderPage(container) {
     if (r.category === 'lead_list' && r.leads?.length) {
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 เพิ่มเป็นลีดใหม่ ${r.leads.length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ</span></label>
         ${isManager ? `<div class="dr-cust"><select class="input" data-leadto aria-label="เซลส์ผู้ดูแลลีด"><option value="">— ยังไม่มีผู้ดูแล (แจกทีหลัง) —</option>${(staffList || []).map(x => `<option value="${esc(x.name)}" ${x.name === it.leadTo ? 'selected' : ''}>${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</option>`).join('')}</select></div>` : ''}
+        ${leadEvents.length ? `<div class="dr-cust"><select class="input" data-leadev aria-label="ลีดจากงาน/บูธไหน"><option value="">— ไม่ได้มาจากงาน/บูธ (walk-in) —</option>${leadEvents.map(e => `<option value="${esc(e.id)}" ${e.id === leadEvOf(it) ? 'selected' : ''}>🎪 ${esc(String(e.title || 'งาน/บูธ').slice(0, 40))}</option>`).join('')}</select></div>` : ''}
         <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} · ${esc(x.phone || x.lineId)}${x.model ? ` · ${esc(x.model)}` : ''}</div>`).join('')}</div>`)
     }
     if (r.category === 'stock_list' && it.stockPlan) {

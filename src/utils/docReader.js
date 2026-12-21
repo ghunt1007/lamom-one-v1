@@ -1209,7 +1209,7 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
     vehicleLabel: [brand, v.model].filter(Boolean).join(' ').trim(), brand, model: String(v.model || '').replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim(), variant: '',
     basePrice: Math.round(v.price), regFee: 0, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
     gifts: (v.gifts || []).slice(0, 8), programIds: [], financeCo: '', status: 'sent', createdDate: today, sentDate: today, validUntil,
-    salesperson: c.assignedTo || sales || v.sales || '', notes: `จากใบเสนอที่โยนให้ AI อ่าน${fileName ? ` (${fileName})` : ''}`.slice(0, 200), via: 'ai-doc',
+    salesperson: c.assignedTo || sales || v.sales || '', notes: `จากใบเสนอที่โยนให้ AI อ่าน${fileName ? ` (${fileName})` : ''}${v.gifts?.length ? ` · แถม ${v.gifts.join(', ')}` : ''}`.slice(0, 200), via: 'ai-doc',
   } }
 }
 export function ownQuoteLine(v = {}) {

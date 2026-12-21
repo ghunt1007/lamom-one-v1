@@ -17,6 +17,7 @@ const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
 import { matchCustomers } from '../src/utils/customerPick.js'
 import { toFsValue } from './handoffAck.js'
+import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
 export const DOC_MODEL = 'gemini-2.5-flash'
 export const DOC_FALLBACK_MODEL = 'gemini-flash-latest'
@@ -695,10 +696,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
   // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → ลีดใหม่ทีละคน ผ่านตัวเพิ่มลีดเดิมของ LINE (กันซ้ำ + นัดติดตามให้)
   if (plan.leads && deps.addLead) {
     let added = 0, dup = 0, fail = 0
+    // (v1.0.2646) ใบลงทะเบียนที่บูธ → ผูกกับงาน/บูธที่จัดอยู่ (คนส่งอยู่บูธวันนี้ หรือมีงานเดียว)
+    const evs = eventsForLeadTag(await runQuery(env, token, 'marketing_events', 'startDate', 'DESCENDING', 60, ['title', 'type', 'startDate', 'endDate', 'days', 'status', 'deleted', 'shifts', 'staff']).catch(() => []), today)
+    const ev = evs.find(e => onBoothToday(e, who.isOwner ? leadTo : who.name, today)) || (evs.length === 1 ? evs[0] : null)
     for (const x of (res.leads || []).slice(0, 50)) {
       const t = leadLineCommand(x)
       if (!t) continue
-      const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name).catch(() => '⚠️')
+      const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name, ev ? { event: { id: ev.id, title: ev.title || '' } } : {}).catch(() => '⚠️')
       if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
     }
     lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? (leadTo ? ` — ผู้ดูแล ${leadTo} (นัดติดตามให้แล้ว)` : ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้ หรือพิมพ์ "บันทึกเอกสาร <รหัส> ให้ <ชื่อเซลส์>" ตอนบันทึก') : ''}`)
