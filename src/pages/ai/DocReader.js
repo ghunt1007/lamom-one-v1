@@ -109,6 +109,7 @@ const CSS = `
   .dr-custhits { display:flex; flex-wrap:wrap; gap:4px; flex-basis:100%; }
   .dr-custhits .btn { max-width:100%; white-space:normal; text-align:left; }
   .dr-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .dr-card .btn { max-width:100%; white-space:normal; overflow-wrap:anywhere; } /* (v1.0.2727) ปุ่มข้อความยาวในจอแคบ ขึ้นบรรทัดใหม่ ไม่ล้นกล่อง */
   .dr-done { margin-top:10px; font-size:0.84rem; color:var(--success); line-height:1.6; overflow-wrap:anywhere; }
   .dr-done a { cursor:pointer; text-decoration:underline; }
   .dr-err { margin-top:10px; font-size:0.84rem; color:var(--danger); overflow-wrap:anywhere; }
@@ -1088,7 +1089,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     // (v1.0.2719) เทียบ 2 ที่: รายการที่ใบเสนอราคาใช้ (Master Data) + ร้านของแต่ง
     const lines = [...accDiffLines(q, 'ในใบเสนอราคา'), ...accDiffLines(d, 'ในร้านของแต่ง')].map(esc).join('<br>')
     if (!n(d) && !n(q)) return `<div class="dr-rival">${lines}</div>`
-    return `<div class="dr-close">${lines}${isManager ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="acc-apply">✅ อัปเดตของแต่งในแอป (ใบเสนอราคา ${n(q)} · ร้าน ${n(d)})</button></div>` : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
+    return `<div class="dr-close">${lines}${isManager ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="acc-apply" style="white-space:normal;max-width:100%;text-align:left">✅ อัปเดตของแต่งในแอป (ใบเสนอราคา ${n(q)} · ร้าน ${n(d)})</button></div>` : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
   }
   async function loadAccDiff(it) {
     if (!it.res?.accs?.length || it.accDiff) return
