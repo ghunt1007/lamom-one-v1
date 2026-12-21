@@ -42,7 +42,7 @@ import {
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
-  RETAKE_HINT, otherPersonDoc, otherPersonLine,
+  RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -631,6 +631,7 @@ export default async function DocReaderPage(container) {
             } catch {}
           }
           Object.assign(patch, chatCustomerPatch(r.chat, c))
+          if (!other) { const ln = lastNameFill(r.category, r.customer, c); if (ln) { Object.assign(patch, ln); saved.lines.push(`✍️ เติมนามสกุล "${esc(ln.lastName)}" ในแฟ้มลูกค้าให้แล้ว`) } }
           if (patch.birthDate) saved.lines.push(`🎂 เก็บวันเกิด ${esc(r.customer.birthDate.slice(8, 10))}/${esc(r.customer.birthDate.slice(5, 7))} ไว้ส่งคำอวยพร <a data-go="/crm/birthdays">วันเกิดลูกค้า</a>`)
           if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch {} }
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)

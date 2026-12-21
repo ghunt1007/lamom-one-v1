@@ -522,6 +522,17 @@ export function otherPersonDoc(dc = null, c = null) {
   if (nick && df === nick) return ''
   return nm
 }
+// (v1.0.2705) ลีดที่มีแต่ชื่อ (ยังไม่มีนามสกุล) + เอกสารทางการของคนเดียวกัน → เติมนามสกุลให้ (ไม่ทับที่มีอยู่)
+const NAME_DOCS = ['customer_doc', 'booking_form', 'testdrive_form', 'finance_result', 'insurance_policy']
+export function lastNameFill(category, dc = null, c = null) {
+  if (!NAME_DOCS.includes(category) || !c || String(c.lastName || '').trim() || !String(c.firstName || '').trim()) return null
+  const parts = String(dc?.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)
+  if (parts.length < 2) return null
+  const last = parts.slice(1).join(' ').slice(0, 60)
+  if (!/^[\u0E00-\u0E7Fa-zA-Z][\u0E00-\u0E7Fa-zA-Z .'-]*$/.test(last)) return null
+  if (simi(parts[0].toLowerCase(), String(c.firstName).replace(/\s+/g, '').toLowerCase()) < 0.75) return null
+  return { lastName: last }
+}
 export const otherPersonLine = (who, name) => `👥 เอกสารนี้เป็นของ ${who} (ไม่ใช่ชื่อ ${name}) — เก็บในแฟ้มเป็นเอกสารประกอบ (ผู้ค้ำ/ผู้กู้ร่วม/คู่สมรส) · ไม่เอาวันเกิด/รายได้/อาชีพ/ใบขับขี่ไปใส่ข้อมูลลูกค้า และไม่ติ๊กเอกสารผู้กู้หลัก`
 
 // (v1.0.2698) 📷 รูปไม่ชัด — AI บอกเหตุผลให้ถ่ายใหม่ · "ไม่มี/ชัด/-" = ไม่ต้องถ่ายใหม่

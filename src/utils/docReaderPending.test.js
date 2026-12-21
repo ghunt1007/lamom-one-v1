@@ -288,3 +288,15 @@ describe('v1.0.2701 doc of another person', async () => {
     expect(otherPersonDoc({ name: 'นางสาวมานี มีนา' }, c)).toBe('มานี มีนา')
   })
 })
+
+describe('v1.0.2705 last name fill', async () => {
+  const { lastNameFill } = await import('./docReader.js')
+  it('fills only when empty + same first name + official doc', () => {
+    expect(lastNameFill('customer_doc', { name: 'นางสาววิภา ทองดี' }, { firstName: 'วิภา' })).toEqual({ lastName: 'ทองดี' })
+    expect(lastNameFill('customer_doc', { name: 'วิภา ทองดี' }, { firstName: 'วิภา', lastName: 'เดิม' })).toBeNull()
+    expect(lastNameFill('chat_capture', { name: 'วิภา ทองดี' }, { firstName: 'วิภา' })).toBeNull()
+    expect(lastNameFill('customer_doc', { name: 'มานี ทองดี' }, { firstName: 'วิภา' })).toBeNull()
+    expect(lastNameFill('customer_doc', { name: 'วิภา' }, { firstName: 'วิภา' })).toBeNull()
+    expect(lastNameFill('booking_form', { name: 'วิภา 0812345678' }, { firstName: 'วิภา' })).toBeNull()
+  })
+})
