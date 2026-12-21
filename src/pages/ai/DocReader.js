@@ -40,7 +40,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -52,6 +52,8 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 const ACCEPT = 'image/*,audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip'
 
 const CSS = `
+.dr-askrow{display:flex;gap:6px;margin-top:6px}.dr-askrow input{flex:1;min-width:0}
+.dr-qa{margin:6px 0;padding:6px 8px;border-radius:8px;background:var(--bg-secondary,rgba(127,127,127,.08));font-size:.85rem;overflow-wrap:anywhere}.dr-q{font-weight:600;margin-bottom:2px}
 .dr-reply-box summary{cursor:pointer;font-weight:600;font-size:.85rem;padding:4px 0}
 .dr-reply{margin-top:6px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);white-space:normal;overflow-wrap:anywhere}
 
@@ -410,6 +412,7 @@ export default async function DocReaderPage(container) {
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
+          it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
           it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
@@ -859,11 +862,14 @@ export default async function DocReaderPage(container) {
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
           ${it.saved ? '' : '<button class="btn btn-ghost btn-sm" data-act="retry">🔄 อ่านใหม่</button>'}
           <button class="btn btn-ghost btn-sm" data-act="remove">✕</button>
-        </div>`
+        </div>
+        ${askBox(it)}`
     }
     el.innerHTML = `<div class="dr-head"><div class="dr-name">${esc(it.name)}<small>${esc(KIND_LABEL[it.kind] || 'ไฟล์')}</small></div><div class="dr-state">${state}</div></div>${body}`
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(it, b.dataset.act)))
     el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    el.querySelector('.dr-ask-in')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askIt(it) } })
+    el.querySelector('.dr-askbox')?.addEventListener('toggle', e => { it.askOpen = e.target.open })
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
     el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
@@ -954,8 +960,37 @@ export default async function DocReaderPage(container) {
       try { if (x.had) await saveOverride(x.id, { price: x.oldPrice }, me); else await clearOverride(x.id) } catch { /* ข้าม */ }
     }
   }
+  // (v1.0.2681) 💬 ถามต่อเกี่ยวกับเอกสารนี้
+  function askBox(it) {
+    const asks = it.asks || []
+    const list = asks.map(h => `<div class="dr-qa"><div class="dr-q">🙋 ${esc(h.q)}</div><div class="dr-a">${h.a ? esc(h.a).replace(/\n/g, '<br>') : '🔎 AI กำลังหาคำตอบ...'}</div></div>`).join('')
+    const busy = asks.some(h => !h.a)
+    const full = asks.length >= DOC_ASK_MAX
+    return `<details class="dr-reply-box dr-askbox" ${asks.length || it.askOpen ? 'open' : ''}><summary>💬 ถามเกี่ยวกับเอกสารนี้</summary>${list}
+      ${full ? '<small>ถามครบ 8 ข้อแล้ว — โยนไฟล์ใหม่ถ้าต้องการถามต่อ</small>' : `<div class="dr-askrow"><input class="form-control dr-ask-in" maxlength="300" placeholder="${it.input ? 'เช่น ดาวน์ 25% ผ่อน 72 งวดเท่าไร / โปรนี้หมดวันไหน' : 'ถามจากสรุปที่อ่านไว้ (ไม่มีไฟล์แล้ว)'}" ${busy ? 'disabled' : ''}><button class="btn btn-primary btn-sm" data-act="ask" ${busy ? 'disabled' : ''}>ถาม</button></div>`}</details>`
+  }
+  async function askIt(it) {
+    const el = $(`#dr-it-${it.id}`)
+    const q = el?.querySelector('.dr-ask-in')?.value?.trim()
+    if (!q) return
+    it.asks = it.asks || []
+    if (it.asks.length >= DOC_ASK_MAX || it.asks.some(h => !h.a)) return
+    const h = { q, a: '' }
+    const history = it.asks.slice()
+    it.asks.push(h); renderItem(it)
+    try {
+      const fromSummary = !it.input
+      const input_ = it.input || { text: docAskContext(it.res) }
+      h.a = parseAskReply(await readDocumentAi({ ...input_, prompt: docAskPrompt({ question: q, today, history, fromSummary }) }))
+    } catch (err) {
+      h.a = '❌ ' + (err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'ถามไม่สำเร็จ'))
+    }
+    if (alive()) { renderItem(it); $(`#dr-it-${it.id} .dr-ask-in`)?.focus() }
+  }
+
   function act(it, a) {
-    if (a === 'save') saveItem(it)
+    if (a === 'ask') askIt(it)
+    else if (a === 'save') saveItem(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)

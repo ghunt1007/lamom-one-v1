@@ -134,3 +134,22 @@ describe('v1.0.2680 แชต/เสียง → นัดทดลองขั
     expect(pdr(JSON.stringify({ category: 'chat_capture', chat: { model: 'Seal' } })).chat.tdDate).toBeUndefined()
   })
 })
+
+describe('v1.0.2681 ถามต่อเกี่ยวกับเอกสาร', async () => {
+  const { docAskContext, docAskPrompt, parseAskReply } = await import('./docReader.js')
+  it('context จากสรุป + โปร', () => {
+    const t = docAskContext({ title: 'โปรธันวา', summary: 'ดาวน์ 0%', keyPoints: ['ฟรีประกัน'], programs: [{ name: 'ดอกเบี้ย 0%', models: 'S07' }] })
+    expect(t).toContain('โปรธันวา'); expect(t).toContain('- ฟรีประกัน'); expect(t).toContain('ดอกเบี้ย 0% · S07')
+  })
+  it('prompt มีคำถาม + ประวัติ 3 ข้อล่าสุด + โหมดสรุป', () => {
+    const p = docAskPrompt({ question: 'ผ่อน 72 งวดเท่าไร', today: '2026-12-22', history: [{ q: 'a', a: '1' }, { q: 'b', a: '2' }, { q: 'c', a: '3' }, { q: 'd', a: '4' }], fromSummary: true })
+    expect(p).toContain('คำถาม: ผ่อน 72 งวดเท่าไร'); expect(p).not.toContain('ถาม: a'); expect(p).toContain('ถาม: d'); expect(p).toContain('มีแค่สรุป')
+  })
+  it('parse JSON / ตัดกลาง / ข้อความเปล่า / ปิดเลขบัตร', () => {
+    expect(parseAskReply('{"answer":"งวดละ 9,900 บาท"}')).toBe('งวดละ 9,900 บาท')
+    expect(parseAskReply('{"answer":"งวดละ 9,9')).toBe('งวดละ 9,9')
+    expect(parseAskReply('ตอบตรงๆ')).toBe('ตอบตรงๆ')
+    expect(parseAskReply('{}')).toContain('ลองถามใหม่')
+    expect(parseAskReply('{"answer":"บัตร 1234567890123"}')).not.toContain('1234567890123')
+  })
+})

@@ -1483,3 +1483,35 @@ export function chatTdPrefill(res = {}, c = null, today = '') {
     date: ch.tdDate, ...(ch.tdTime ? { time: ch.tdTime } : {}),
   }
 }
+
+// (v1.0.2681) 💬 ถามต่อเกี่ยวกับเอกสารที่ AI เพิ่งอ่าน — ส่งไฟล์เดิม (ยังอยู่ในเครื่อง) + คำถาม
+// เปิดจากประวัติ (ไม่มีไฟล์แล้ว) → ใช้สรุป/ประเด็นสำคัญที่อ่านไว้แทน
+export const DOC_ASK_MAX = 8
+export function docAskContext(res = {}) {
+  const lines = [res.title, res.summary, ...(res.keyPoints || []).map(k => `- ${k}`)]
+  for (const p of res.programs || []) lines.push(`- โปร: ${[p.name, p.brand, p.models, p.detail].filter(Boolean).join(' · ')}`)
+  for (const p of res.prices || []) lines.push(`- ราคา: ${[p.model, p.variant, p.price].filter(v => v !== undefined && v !== '').join(' ')}`)
+  return lines.filter(Boolean).join('\n').slice(0, 12000)
+}
+export function docAskPrompt({ question = '', today = '', history = [], fromSummary = false } = {}) {
+  const prev = (history || []).filter(h => h?.q && h?.a).slice(-3).map(h => `ถาม: ${h.q}\nตอบ: ${h.a}`).join('\n')
+  return [
+    `วันนี้ ${today}. คุณคือผู้ช่วยฝ่ายขายรถในโชว์รูม ตอบคำถามของพนักงานเกี่ยวกับเอกสารข้างบน`,
+    fromSummary ? 'ตอนนี้มีแค่สรุปของเอกสาร (ไม่มีไฟล์ต้นฉบับ) — ถ้าข้อมูลในสรุปไม่พอ ให้บอกตรงๆ ว่าในสรุปไม่มี และแนะนำให้โยนไฟล์ใหม่' : 'ตอบจากเนื้อหาเอกสารเท่านั้น ถ้าเอกสารไม่มีข้อมูลนั้น ให้บอกตรงๆ ว่าไม่มีในเอกสาร ห้ามเดา',
+    'ตอบภาษาไทย สั้น ชัด ใช้ตัวเลขจริงจากเอกสาร วันที่เป็น DD/MM/YYYY เวลา 24 ชั่วโมง ไม่เกิน 6 บรรทัด',
+    'ห้ามใส่เลขบัตรประชาชนหรือเลขบัญชีเต็ม (ปิดให้เหลือ 4 ตัวท้าย)',
+    prev ? `คำถามก่อนหน้า:\n${prev}` : '',
+    `คำถาม: ${String(question).trim().slice(0, 500)}`,
+    'ตอบเป็น JSON เท่านั้น: {"answer": "..."}',
+  ].filter(Boolean).join('\n')
+}
+export function parseAskReply(raw = '') {
+  const t = String(raw || '').trim()
+  let a = ''
+  try { a = JSON.parse(t)?.answer } catch {
+    const m = t.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/)
+    if (m) { try { a = JSON.parse(`"${m[1]}"`) } catch { a = m[1] } } else if (!t.startsWith('{')) a = t
+  }
+  a = maskSensitive(String(a || '').trim())
+  return a || 'AI ตอบไม่ได้ ลองถามใหม่อีกครั้ง'
+}
