@@ -27,7 +27,7 @@ import { openQuickLead } from '../../utils/quickLead.js'
 import { planLeadImport } from '../../utils/leadImport.js'
 import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
-import { customerFullName } from '../../utils/customerPick.js'
+import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
@@ -101,7 +101,9 @@ const CSS = `
   .dr-progs label { display:flex; gap:6px; align-items:flex-start; font-size:0.78rem; color:var(--text-2); cursor:pointer; }
   .dr-progs label span { min-width:0; overflow-wrap:anywhere; }
   .dr-cust { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 0 24px; }
-  .dr-cust select { flex:1 1 220px; min-width:0; }
+  .dr-cust select, .dr-cust input[data-custq] { flex:1 1 220px; min-width:0; }
+  .dr-custhits { display:flex; flex-wrap:wrap; gap:4px; flex-basis:100%; }
+  .dr-custhits .btn { max-width:100%; white-space:normal; text-align:left; }
   .dr-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .dr-done { margin-top:10px; font-size:0.84rem; color:var(--success); line-height:1.6; overflow-wrap:anywhere; }
   .dr-done a { cursor:pointer; text-decoration:underline; }
@@ -928,6 +930,17 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
     el.querySelector('[data-leadev]')?.addEventListener('change', e => { it.leadEv = e.target.value })
     el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
+    // (v1.0.2699) 🔎 AI อ่านชื่อผิด/ไม่มีในตัวเลือก → ค้นหาลูกค้าทั้งหมดเอง (ชื่อ ชื่อเล่น เบอร์) แตะเลือก = ผูกเอกสารกับคนนั้น ไม่ต้องสร้างลูกค้าซ้ำ
+    const q = el.querySelector('[data-custq]'), hitsBox = el.querySelector('[data-custhits]')
+    q?.addEventListener('input', () => {
+      const hits = matchCustomers(customers || [], q.value, 6)
+      hitsBox.innerHTML = !q.value.trim() ? '' : hits.length ? hits.map(x => `<button type="button" class="btn btn-ghost btn-sm" data-pickc="${esc(x.id)}">👤 ${esc(customerFullName(x))}${x.nickname ? ` (${esc(x.nickname)})` : ''}${x.phone ? ` · ${esc(x.phone)}` : ''}</button>`).join('') : '<span class="dr-warn">ไม่เจอ — ลองพิมพ์เบอร์ 4 ตัวท้าย หรือเพิ่มเป็นลูกค้าใหม่</span>'
+      hitsBox.querySelectorAll('[data-pickc]').forEach(b => b.addEventListener('click', () => {
+        const x = (customers || []).find(y => y.id === b.dataset.pickc); if (!x) return
+        it.cust = { best: x, candidates: [x, ...(it.cust?.candidates || []).filter(y => y.id !== x.id)].slice(0, 6), sure: true, picked: true }
+        it.custId = x.id; it.plan.customer = true; renderItem(it)
+      }))
+    })
   }
 
   function closeBox(s) {
@@ -955,6 +968,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
+        <div class="dr-cust"><input class="input" data-custq type="search" placeholder="🔎 ชื่อในเอกสารอ่านผิด? พิมพ์ชื่อ/ชื่อเล่น/เบอร์ หาลูกค้าในระบบ" aria-label="ค้นหาลูกค้าในระบบ"><div class="dr-custhits" data-custhits></div></div>
         <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
     }
     if (r.category === 'lead_list' && r.leads?.length) {
