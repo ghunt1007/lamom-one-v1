@@ -52,3 +52,17 @@ describe('topChunks', () => {
     expect(topChunks([1, 0, 0], chunks, 1)).toEqual(['SOP ส่งมอบรถ'])
   })
 })
+
+describe('v1.0.2644 topChunks expired', () => {
+  it('labels expired chunks and ranks them below current', () => {
+    const chunks = [
+      { text: 'โปรเก่า S07 ลด 50,000', embedding: [1, 0, 0], validTo: '2026-11-30' },
+      { text: 'โปรใหม่ S07 ลด 30,000', embedding: [0.95, 0.31, 0], validTo: '2026-12-31' },
+      { text: 'SOP', embedding: [0.9, 0.43, 0] },
+    ]
+    const out = topChunks([1, 0, 0], chunks, 3, '2026-12-22')
+    expect(out[0]).toBe('โปรใหม่ S07 ลด 30,000')
+    expect(out.find(t => t.includes('โปรเก่า'))).toContain('หมดเขตแล้วตั้งแต่ 30/11/2569')
+    expect(topChunks([1, 0, 0], chunks, 1)).toEqual(['โปรเก่า S07 ลด 50,000'])
+  })
+})

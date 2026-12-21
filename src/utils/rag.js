@@ -6,6 +6,7 @@
 // อัปเกรดเป็น vector search จริงได้ทีหลังถ้าคลังความรู้โตขึ้นมากจนวิธีนี้ช้า
 import { auth, db } from '../core/firebase.js'
 import { collection, doc, setDoc, deleteDoc, getDocs, query, where, serverTimestamp } from 'firebase/firestore'
+import { todayBangkok } from './format.js'
 
 const PROXY_URL = import.meta.env.VITE_AI_PROXY_URL || 'https://lamom-ai-proxy.ghunt1007.workers.dev'
 
@@ -66,15 +67,23 @@ export async function syncRagChunk(colName, id, data) {
     if (!embedding) return
     await setDoc(doc(db, 'rag_chunks', `${colName}_${id}`), {
       sourceCollection: colName, sourceId: id, text: text.slice(0, 2000), embedding, updatedAt: serverTimestamp(),
+      ...(/^\d{4}-\d{2}-\d{2}$/.test(data?.validTo || '') ? { validTo: data.validTo } : {}), // (v1.0.2644) โปรหมดเขต → บอก AI
     })
   } catch { /* indexing พลาดได้ ไม่กระทบการบันทึกข้อมูลหลัก */ }
 }
 
 // คะแนนความเกี่ยวข้อง → ข้อความ chunk ที่ใกล้คำถามที่สุด (มากสุด topK) · ตัดที่ไม่เกี่ยวข้องจริงทิ้ง (score ≤ 0.3)
 // กันไม่ให้ AI ได้ context สุ่มๆ ที่ทำให้ตอบสับสน
-export function topChunks(qEmbed, chunks, topK = 5) {
+// (v1.0.2644) ความรู้ที่มีวันหมดเขต (โปร/ดอกเบี้ยจากเอกสารที่โยนให้ AI) เลยวันแล้ว → ติดป้ายบอก AI ว่าหมดเขต
+// และลดอันดับลงนิดหน่อย ให้ของที่ยังใช้ได้ขึ้นก่อน (ไม่ตัดทิ้ง — ถามถึงโปรเก่าก็ยังตอบได้ว่าหมดแล้ว)
+export function topChunks(qEmbed, chunks, topK = 5, today = '') {
+  const dmy = s => `${s.slice(8, 10)}/${s.slice(5, 7)}/${Number(s.slice(0, 4)) + 543}`
   return chunks
-    .map(c => ({ text: c.text, score: cosineSimilarity(qEmbed, c.embedding) }))
+    .map(c => {
+      const old = !!(today && /^\d{4}-\d{2}-\d{2}$/.test(c.validTo || '') && c.validTo < today)
+      const score = cosineSimilarity(qEmbed, c.embedding)
+      return { text: old ? `[⚠️ หมดเขตแล้วตั้งแต่ ${dmy(c.validTo)} — ห้ามเสนอลูกค้าเป็นโปรที่ใช้ได้ตอนนี้]\n${c.text}` : c.text, score: old && score > 0 ? score * 0.9 : score }
+    })
     .filter(c => c.score > 0.3)
     .sort((a, b) => b.score - a.score)
     .slice(0, topK)
@@ -101,5 +110,5 @@ export async function retrieveRagContext(queryText, sourceCollections = RAG_SOUR
   if (!qEmbed) return []
   let docs
   try { docs = await loadChunks(sourceCollections) } catch { return [] }
-  return topChunks(qEmbed, docs, topK)
+  return topChunks(qEmbed, docs, topK, todayBangkok())
 }

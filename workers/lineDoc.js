@@ -243,7 +243,7 @@ async function fsGet(env, token, col, id, decode) {
 }
 
 // ความรู้ใหม่ → ให้ LAMI ค้นเจอ (rag_chunks แบบเดียวกับ src/utils/rag.js — แอปทำเองตอนสร้างในแอป แต่จาก LINE ต้องทำที่นี่)
-async function indexKb(env, token, id, title, content, now) {
+async function indexKb(env, token, id, title, content, now, validTo = '') {
   const text = [title, content].filter(Boolean).join('\n')
   try {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent', {
@@ -253,7 +253,7 @@ async function indexKb(env, token, id, title, content, now) {
     if (!res.ok) return false
     const values = (await res.json()).embedding?.values
     if (!Array.isArray(values) || !values.length) return false
-    const fields = { sourceCollection: { stringValue: 'kb_articles' }, sourceId: { stringValue: id }, text: { stringValue: text.slice(0, 2000) }, embedding: { arrayValue: { values: values.map(v => ({ doubleValue: Number(v) })) } }, updatedAt: { timestampValue: now } }
+    const fields = { sourceCollection: { stringValue: 'kb_articles' }, sourceId: { stringValue: id }, text: { stringValue: text.slice(0, 2000) }, embedding: { arrayValue: { values: values.map(v => ({ doubleValue: Number(v) })) } }, updatedAt: { timestampValue: now }, ...(validTo ? { validTo: { stringValue: validTo } } : {}) }
     const r2 = await fetch(`${fsBase(env)}/rag_chunks/kb_articles_${encodeURIComponent(id)}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
     return r2.ok
   } catch { return false }
@@ -601,10 +601,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const cat = DOC_CATEGORIES[res.category]
     const content = knowledgeContent(res, { fileName: d.fileName || '', today })
     const title = `${cat.icon} ${res.title}`
-    const kbId = await fsCreate(env, token, 'kb_articles', { title, cat: 'ai-doc', author: `${who.name} (AI อ่านเอกสาร ทาง LINE)`, views: 0, helpful: 0, updated: now, content, excerpt: (res.summary || content).slice(0, 120), aiDocId: d.id, companyId: d.companyId || null }, now)
+    const kbId = await fsCreate(env, token, 'kb_articles', { title, cat: 'ai-doc', author: `${who.name} (AI อ่านเอกสาร ทาง LINE)`, views: 0, helpful: 0, updated: now, content, excerpt: (res.summary || content).slice(0, 120), aiDocId: d.id, ...(res.validTo ? { validTo: res.validTo } : {}), companyId: d.companyId || null }, now)
     if (kbId) {
       savedTo.kbId = kbId
-      const ok = await indexKb(env, token, kbId, title, content, now)
+      const ok = await indexKb(env, token, kbId, title, content, now, res.validTo || '')
       lines.push(ok ? '🧠 LAMI จำไว้แล้ว — ถาม LAMI หรือถามในแชตนี้ได้เลย' : '🧠 เก็บเข้าคลังความรู้แล้ว (LAMI จะค้นเจอหลังเปิดแอปครั้งถัดไป)')
     }
   }

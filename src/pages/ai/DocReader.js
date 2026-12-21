@@ -436,7 +436,7 @@ export default async function DocReaderPage(container) {
       if (plan.knowledge) {
         const content = knowledgeContent(r, { fileName: it.name, today })
         try {
-          saved.kbId = await createDoc('kb_articles', { title: `${DOC_CATEGORIES[r.category].icon} ${r.title}`, cat: 'ai-doc', author: me ? `${me} (AI อ่านเอกสาร)` : 'AI อ่านเอกสาร', views: 0, helpful: 0, updated: new Date().toISOString(), content, excerpt: (r.summary || content).slice(0, 120), aiDocId: it.histId || null, companyId: myEffectiveCompanyId() || null })
+          saved.kbId = await createDoc('kb_articles', { title: `${DOC_CATEGORIES[r.category].icon} ${r.title}`, cat: 'ai-doc', author: me ? `${me} (AI อ่านเอกสาร)` : 'AI อ่านเอกสาร', views: 0, helpful: 0, updated: new Date().toISOString(), content, excerpt: (r.summary || content).slice(0, 120), aiDocId: it.histId || null, ...(r.validTo ? { validTo: r.validTo } : {}), companyId: myEffectiveCompanyId() || null })
           saved.lines.push('🧠 LAMI จำไว้แล้ว — ถามได้เลย <a data-go="/ai/ask">ถาม LAMI</a>')
         } catch {}
       }
