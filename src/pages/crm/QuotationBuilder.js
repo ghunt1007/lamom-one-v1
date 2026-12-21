@@ -842,7 +842,9 @@ export default async function QuotationBuilderPage(container) {
       const ourFree = collectCatalogAcc(currentVehicleId()).free.reduce((a, i) => a + (Number(i.price) || 0), 0)
       const b = n => Math.round(n).toLocaleString('en-US')
       const cmpTxt = ourFree ? (ourFree >= gv.sum ? ` · ✅ ใบนี้แถม ${b(ourFree)} บาท ไม่น้อยกว่า` : ` · ⚠️ ใบนี้แถม ${b(ourFree)} บาท น้อยกว่าอยู่ ${b(gv.sum - ourFree)} บาท`) : ' · ใบนี้ยังไม่ได้ติ๊กของแถม'
-      return `<br>${escHtml(giftValueLine(gv) + cmpTxt)}`
+      // (v1.0.2730) แตะเดียว: ติ๊ก "แถมฟรี" ของแต่งชิ้นเดียวกับที่ร้านอื่นแถม
+      const ids = [...new Set(gv.hits.map(h => h.id).filter(Boolean))].filter(id => document.querySelector(`.modal .acc-row[data-id="${CSS.escape(id)}"] .acc-mode`)?.value !== 'free')
+      return `<br>${escHtml(giftValueLine(gv) + cmpTxt)}${ids.length ? ` <button type="button" class="btn btn-xs btn-secondary" data-giftmatch="${escHtml(ids.join(','))}">🎁 แถมให้เท่าร้านอื่น (${ids.length} ชิ้น)</button>` : ''}`
     }
     const showRival = async () => {
       const box = document.getElementById('qf-rival'); if (!box) return
@@ -854,7 +856,10 @@ export default async function QuotationBuilderPage(container) {
       const askUrl = ask > 0 ? `/crm/price-negotiation?new=1&c=${encodeURIComponent(document.getElementById('qf-name')?.value || '')}&m=${encodeURIComponent([veh?.brand, veh?.model, veh?.variant].filter(Boolean).join(' '))}&d=${ask}` : ''
       const html = d ? `<div class="qf-appr">${escHtml(rivalLine(d.rival))}${gap ? `<br><b>${escHtml(gap)}</b>` : ''}${giftHtml(d)}${askUrl ? ` <button type="button" class="btn btn-xs btn-secondary" data-ask="${escHtml(askUrl)}">🙏 ขอส่วนลดเพิ่ม ${ask.toLocaleString('en-US')}</button>` : ''}</div>` : customerId ? `<div style="font-size:.78rem;color:var(--text-muted)">🥊 ลูกค้าเอาใบเสนอร้านอื่นมาด้วย? <button type="button" class="btn btn-xs btn-ghost" data-rdoc="1">📎 ถ่ายให้ AI อ่าน แล้วเทียบให้</button></div>` : ''
       // (v1.0.2695) 📎 ยังไม่มีใบร้านอื่นในแฟ้ม → เปิดหน้าโยนเอกสาร ผูกลูกค้านี้ (คอม: หน้าต่างใหม่ ฟอร์มนี้ยังอยู่)
-      if (box.__html !== html) { box.innerHTML = html; box.__html = html; box.querySelector('[data-rdoc]')?.addEventListener('click', async () => {
+      if (box.__html !== html) { box.innerHTML = html; box.__html = html; box.querySelector('[data-giftmatch]')?.addEventListener('click', e => {
+        e.currentTarget.dataset.giftmatch.split(',').forEach(id => { const sel = document.querySelector(`.modal .acc-row[data-id="${CSS.escape(id)}"] .acc-mode`); if (sel) { sel.value = 'free'; sel.dispatchEvent(new Event('change', { bubbles: true })) } })
+        showToast('🎁 ติ๊กแถมฟรีให้แล้ว — ดูยอดรวมด้านล่าง', 'success')
+      }); box.querySelector('[data-rdoc]')?.addEventListener('click', async () => {
         const url = `/ai/doc-reader?customer=${encodeURIComponent(customerId || '')}`
         if (document.documentElement.dataset.device !== 'mobile') { const { openInNewWindow } = await import('../../utils/multiWindow.js'); openInNewWindow(url); rivalDocs = null; window.addEventListener('focus', () => { rivalDocs = null; showRival().catch(() => {}) }, { once: true }); return }
         if (await confirmDialog({ title: '📎 ให้ AI อ่านใบเสนอร้านอื่น', message: 'ใบเสนอที่ยังไม่กดบันทึกจะปิดไป — กดบันทึกร่างก่อนก็ได้ แล้วค่อยกลับมาทำใบสู้', confirmText: 'ไปถ่ายใบร้านอื่น', cancelText: 'อยู่ต่อ' })) navigate(url)

@@ -780,7 +780,7 @@ export function giftValue(gifts = [], accs = []) {
     const w = GIFT_WORDS.find(x => gk.includes(x))
     if (!w) continue
     const m = items.filter(a => k(a.name).includes(w)).sort((a, b) => Number(a.price) - Number(b.price))[0]
-    if (m) hits.push({ gift: String(g).slice(0, 40), name: m.name, price: Math.round(Number(m.price)) })
+    if (m) hits.push({ gift: String(g).slice(0, 40), name: m.name, price: Math.round(Number(m.price)), ...(m.id ? { id: m.id } : {}) })
   }
   return { hits, sum: hits.reduce((s, h) => s + h.price, 0) }
 }
