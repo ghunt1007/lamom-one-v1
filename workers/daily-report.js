@@ -4098,9 +4098,10 @@ export function aiDocDayLine(docs = [], today = '') {
   if (!day.length) return null
   const voice = day.filter(d => d.kind === 'audio').length
   const chat = day.filter(d => d.category === 'chat_capture' && d.kind !== 'audio').length
-  const cust = day.filter(d => ['customer_doc', 'finance_result', 'payment_slip', 'rival_quote', 'own_quote', 'trade_in', 'insurance_policy'].includes(d.category)).length
+  const cust = day.filter(d => ['customer_doc', 'finance_result', 'payment_slip', 'rival_quote', 'own_quote', 'trade_in', 'insurance_policy', 'booking_form', 'testdrive_form'].includes(d.category)).length
+  const dlv = day.filter(d => ['delivery_form', 'delivery_plan'].includes(d.category)).length, svy = day.filter(d => d.category === 'csat_form').length // (v1.0.2739)
   const saved = day.filter(d => d.status === 'saved').length
-  const parts = [voice ? `🎙 เสียงคุย ${voice}` : '', chat ? `💬 แชต ${chat}` : '', cust ? `🪪 เอกสารลูกค้า ${cust}` : ''].filter(Boolean).join(' · ')
+  const parts = [voice ? `🎙 เสียงคุย ${voice}` : '', chat ? `💬 แชต ${chat}` : '', cust ? `🪪 เอกสารลูกค้า ${cust}` : '', dlv ? `📦 ส่งมอบ ${dlv}` : '', svy ? `⭐ แบบประเมิน ${svy}` : ''].filter(Boolean).join(' · ')
   return `  • 📥 ให้ AI อ่านวันนี้: ${day.length} ฉบับ${parts ? ` (${parts})` : ''} · บันทึกแล้ว ${saved}${day.length - saved > 0 ? ` · ยังไม่บันทึก ${day.length - saved}` : ''}`
 }
 

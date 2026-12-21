@@ -13,3 +13,12 @@ describe('aiDocDayLine', () => {
     expect(aiDocDayLine([], '2026-12-22')).toBe(null)
   })
 })
+
+describe('v1.0.2739 18:00 counts delivery + survey docs', async () => {
+  const { aiDocDayLine } = await import('./daily-report.js')
+  it('adds parts', () => {
+    const t = '2026-12-22T03:00:00Z'
+    const out = aiDocDayLine([{ createdAt: t, category: 'delivery_form', status: 'saved' }, { createdAt: t, category: 'delivery_plan' }, { createdAt: t, category: 'csat_form', status: 'saved' }, { createdAt: t, category: 'booking_form', status: 'saved' }], '2026-12-22')
+    expect(out).toContain('🪪 เอกสารลูกค้า 1 · 📦 ส่งมอบ 2 · ⭐ แบบประเมิน 1')
+  })
+})
