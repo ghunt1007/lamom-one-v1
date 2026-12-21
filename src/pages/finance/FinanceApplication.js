@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -309,8 +309,15 @@ export default async function FinanceApplicationPage(container) {
     bankSel.addEventListener('change', showBankRate); showBankRate()
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
-    const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
+    // (v1.0.2685) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตอนเปิดใบ (ไม่ต้องขอซ้ำ)
+    let aiDocTexts = []
+    const aiHave = () => Array.isArray(prefill?.documents) ? prefill.documents : aiDocTexts.length ? matchDocNames(aiDocTexts.join(' '), docsFor(occSel.value)) : []
+    const showOccDocs = () => { const have = aiHave(); occDocs.textContent = '📄 ' + docsFor(occSel.value).map(d => have.includes(d) ? `✅ ${d}` : d).join(' · ') + (have.length && !Array.isArray(prefill?.documents) ? ' (✅ = ลูกค้าส่งให้ AI อ่านแล้ว)' : '') }
     occSel.addEventListener('change', showOccDocs); showOccDocs()
+    if (prefill?.customerId && !Array.isArray(prefill?.documents)) listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(list => {
+      aiDocTexts = (list || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === prefill.customerId).map(d => `${d.title || ''} ${d.summary || ''}`)
+      showOccDocs()
+    }).catch(() => {})
     // (v1.0.2077) มาจากใบจองที่ผูกลูกค้าไว้ → ใช้อาชีพที่บันทึกในข้อมูลลูกค้า
     if (prefill?.customerId && !prefill.occupation) readDoc('customers', prefill.customerId).then(c => { if (c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() } }).catch(() => {})
     el.querySelector('#fa-c').addEventListener('click', close)
@@ -330,7 +337,7 @@ export default async function FinanceApplicationPage(container) {
       try {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: Array.isArray(prefill?.documents) ? prefill.documents : [], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: aiHave(), bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
         showToast('📤 ส่งขอสินเชื่อแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

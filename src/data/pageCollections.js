@@ -346,6 +346,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/finance/application": [
+  "ai_documents",
   "bank_partner_info",
   "bookings",
   "customers",
