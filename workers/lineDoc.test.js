@@ -757,3 +757,19 @@ describe('v1.0.2703 ลบเอกสาร CODE', async () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2710 LINE save customer doc, no finance app → missing list + button', async () => {
+  const { vi } = await import('vitest')
+  const { lineDocCommand } = await import('./lineDoc.js')
+  const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: 'customer_doc', title: 'บัตรประชาชน', summary: 'สำเนาบัตรประชาชน', pending: { boundId: 'a', customer: { name: 'สมชาย ใจดี', phone: '', docTypes: ['บัตรประชาชน'] } } }
+  const custs = [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'เอ' }]
+  it('says what is still missing', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => (!o?.method ? { ok: false, status: 404, json: async () => ({}) } : { ok: true, json: async () => ({ name: 'x/y/n1' }) })))
+    const deps = { runQuery: async (e, t, col) => col === 'ai_documents' ? [doc] : col === 'customers' ? custs : [], decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U1', name: 'เอ', isOwner: false }, finDocsGot: async () => '📄 ยังไม่มีใบยื่นไฟแนนซ์ของ สมชาย ใจดี ในแอปครับ' }
+    const r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0 }, deps)
+    expect(r.text).toContain('📥 จากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว 1 ไฟล์: ✅ บัตรประชาชน')
+    expect(r.text).toContain('⏳ ยังขาด')
+    expect(r.quick.some(q => q.text === 'ยื่นไฟแนนซ์ สมชาย')).toBe(true)
+    vi.unstubAllGlobals()
+  })
+})

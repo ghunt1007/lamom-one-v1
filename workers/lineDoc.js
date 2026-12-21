@@ -12,7 +12,7 @@ import {
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
-import { occupationFromText, finRetryHint } from '../src/utils/finDocList.js'
+import { occupationFromText, finRetryHint, aiDocsHaveLines } from '../src/utils/finDocList.js'
 // แยกเป็นกล่องข้อความใหม่ใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า
 const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
@@ -623,7 +623,7 @@ export async function lineDocRefetch(env, d) {
 
 export async function lineDocCommand(env, token, cmd, deps) {
   const { runQuery, decode, today, now, who, finDocsGot } = deps
-  let tdQuick = null // (v1.0.2696)
+  let tdQuick = null, finQuick = null // (v1.0.2696, 2710)
   const d = (await runQuery(env, token, 'ai_documents', null, null, 3, null, ['code', cmd.code]).catch(() => [])).find(x => !x.deleted)
   if (!d) return { text: `❓ ไม่พบเอกสารรหัส ${cmd.code} — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
   if (!who.isOwner && d.lineUserId !== who.userId) return { text: '🔒 เอกสารนี้คนอื่นส่งมา — ให้คนที่ส่ง หรือเจ้าของ เป็นคนบันทึกครับ', quick: [] }
@@ -832,6 +832,16 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (said && finDocsGot) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')
       if (/^✅/.test(t)) lines.push(...t.split('\n').slice(0, 3))
+      // (v1.0.2710) ยังไม่มีใบยื่นไฟแนนซ์ → บอกว่าได้อะไรแล้ว/ยังขาดอะไร (รวมไฟล์นี้) + ปุ่มเปิดใบยื่น
+      else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(t)) {
+        const earlier = await runQuery(env, token, 'ai_documents', null, null, 50, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted'], ['savedTo.customerId', c.id]).catch(() => [])
+        const al = aiDocsHaveLines(c, [...earlier.filter(x => x.id !== d.id), { id: d.id, category: 'customer_doc', status: 'saved', savedTo: { customerId: c.id }, title: res.title, summary: res.summary }])
+        if (al.length) {
+          lines.push(...al.slice(0, 2))
+          const first = String(c.firstName || name).split(/\s+/)[0]
+          finQuick = { label: '🏦 เปิดใบยื่นไฟแนนซ์', text: `ยื่นไฟแนนซ์ ${first}` }
+        }
+      }
     }
     // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม
     if (res.category === 'customer_doc' && !other && res.customer?.income > 0) {
@@ -861,7 +871,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   }
   if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
   await fsPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: null, closeList }, now)
-  const quick = tdQuick ? [tdQuick] : []
+  const quick = [tdQuick, finQuick].filter(Boolean)
   if (closeList.length) {
     lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
     quick.push({ label: '🔁 ปิดโปรเดิม', text: `ปิดโปรเดิม ${cmd.code}` })
