@@ -60,6 +60,10 @@ const CSS = `
   .dr-drop b { display:block; font-size:1.05rem; margin:8px 0 4px; }
   .dr-drop small { color:var(--text-2); font-size:0.8rem; display:block; overflow-wrap:anywhere; }
   .dr-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
+  .dr-tray { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-4px 0 14px; padding:10px 12px; border-radius:12px; border:1.5px dashed var(--primary, #4f8cff); }
+  .dr-tray[hidden] { display:none; }
+  .dr-tray b { flex:1 1 100%; font-size:0.88rem; }
+  .dr-tray img { width:48px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--border, #333); }
   .dr-tools label { display:flex; gap:6px; align-items:center; font-size:0.84rem; cursor:pointer; }
   .dr-paste { margin:0 0 14px; }
   .dr-paste textarea { width:100%; min-height:90px; }
@@ -146,8 +150,11 @@ export default async function DocReaderPage(container) {
     <div class="dr-tools">
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
       <label title="ถ่ายเอกสารหลายหน้าเป็นหลายรูป — เลือกพร้อมกันแล้ว AI อ่านเป็นฉบับเดียว"><input type="checkbox" id="dr-merge" ${merge ? 'checked' : ''}> 📑 หลายรูปที่เลือกพร้อมกัน = เอกสารเดียว</label>
+      <button class="btn btn-secondary btn-sm" id="dr-cam" type="button">📷 ถ่ายรูปเอกสาร</button>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
+      <input type="file" id="dr-cam-in" accept="image/*" capture="environment" hidden>
     </div>
+    <div class="dr-tray" id="dr-tray" hidden></div>
     <div class="dr-paste" id="dr-paste" hidden>
       <textarea class="input" id="dr-paste-text" placeholder="วางข้อความประกาศ/ตารางที่ก๊อปจาก LINE หรืออีเมล"></textarea>
       <div class="dr-paste-row"><input class="input" id="dr-paste-name" placeholder="ตั้งชื่อ (ไม่ใส่ก็ได้)"><button class="btn btn-primary btn-sm" id="dr-paste-go" type="button">✨ ให้ AI อ่าน</button></div>
@@ -175,6 +182,30 @@ export default async function DocReaderPage(container) {
   document.addEventListener('paste', onPaste)
   $('#dr-auto').addEventListener('change', e => { auto = e.target.checked; lsSet(AUTO_KEY, auto ? '1' : '0') })
   $('#dr-merge').addEventListener('change', e => { merge = e.target.checked; lsSet(MERGE_KEY, merge ? '1' : '0') })
+  // (v1.0.2636) 📷 ถ่ายรูปเอกสารจากกล้องมือถือ · ติ๊ก 📑 ไว้ = ถ่ายทีละหน้าเก็บในถาด แล้วกด ✨ อ่านรวม ครั้งเดียว
+  let tray = []
+  const camIn = $('#dr-cam-in')
+  $('#dr-cam').addEventListener('click', () => camIn.click())
+  camIn.addEventListener('change', () => {
+    const f = camIn.files?.[0]; camIn.value = ''
+    if (!f) return
+    const named = new File([f], f.name && !/^image\.(?:jpe?g|png)$/i.test(f.name) ? f.name : `ถ่ายเอกสาร-${tray.length + 1}.jpg`, { type: f.type || 'image/jpeg' })
+    if (!merge) { addFiles([named]); return }
+    tray.push(named); renderTray()
+  })
+  function renderTray() {
+    const box = $('#dr-tray')
+    tray.forEach(f => { if (!f._url) f._url = URL.createObjectURL(f) })
+    box.hidden = !tray.length
+    if (!tray.length) { box.innerHTML = ''; return }
+    box.innerHTML = `<b>📑 ถ่ายไว้ ${tray.length} หน้า${tray.length >= 6 ? ' (ครบ 6 หน้าต่อครั้งแล้ว)' : ''}</b>${tray.map(f => `<img src="${esc(f._url)}" alt="">`).join('')}
+      ${tray.length < 6 ? '<button class="btn btn-secondary btn-sm" type="button" data-tray="more">📷 ถ่ายหน้าถัดไป</button>' : ''}<button class="btn btn-primary btn-sm" type="button" data-tray="go">✨ อ่านรวม ${tray.length} หน้า</button><button class="btn btn-ghost btn-sm" type="button" data-tray="clear">✕ ทิ้ง</button>`
+    box.querySelectorAll('[data-tray]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.tray
+      if (a === 'more') camIn.click()
+      else { const list = tray; tray = []; list.forEach(f => f._url && URL.revokeObjectURL(f._url)); renderTray(); if (a === 'go') addFiles(list) }
+    }))
+  }
   $('#dr-paste-btn').addEventListener('click', () => { const p = $('#dr-paste'); p.hidden = !p.hidden; if (!p.hidden) $('#dr-paste-text').focus() })
   $('#dr-paste-go').addEventListener('click', () => {
     const text = $('#dr-paste-text').value.trim()
