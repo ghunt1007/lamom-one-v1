@@ -913,3 +913,16 @@ describe('v1.0.2654 zip of documents', () => {
     expect(isZipFile({ name: 'a.pdf', type: 'application/pdf' })).toBe(false)
   })
 })
+
+import { chunkText } from './docReader.js'
+describe('v1.0.2656 chunkText', () => {
+  it('splits long tables keeping sheet + header row', () => {
+    const rows = ['=== ชีต: ราคา (900 แถว) ===', 'รุ่น | ราคา', ...Array.from({ length: 900 }, (_, i) => `รุ่น${i} | ${i * 1000}`)].join('\n')
+    const p = chunkText(rows, 4000)
+    expect(p.length).toBeGreaterThan(2)
+    expect(p.every(x => x.length <= 4100)).toBe(true)
+    expect(p[1].split('\n').slice(0, 2)).toEqual(['=== ชีต: ราคา (900 แถว) ===', 'รุ่น | ราคา'])
+    expect(chunkText('สั้น')).toEqual(['สั้น'])
+    expect(chunkText(rows, 4000, 2).length).toBe(2)
+  })
+})

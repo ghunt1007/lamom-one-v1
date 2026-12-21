@@ -1327,3 +1327,25 @@ export async function zipDocFiles(buf, { max = 20, maxBytes = 40 * 1024 * 1024 }
   }
   return { files: out, skipped: z.names.filter(n => !n.endsWith('/')).length - out.length }
 }
+
+// ── (v1.0.2656) ตาราง/ข้อความยาวเกินที่ AI อ่านได้ครั้งเดียว → แบ่งเป็นส่วนๆ (ทุกส่วนมีชื่อชีต + แถวหัวตาราง) ──
+export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
+  const t = String(text || '')
+  if (t.length <= max) return [t]
+  const lines = t.split('\n')
+  const parts = []
+  let cur = [], len = 0, sheet = '', head = ''
+  const ctx = () => [sheet, head].filter(Boolean)
+  for (const l of lines) {
+    if (/^=== ชีต: /.test(l)) { sheet = l; head = ''; if (len) { parts.push(cur.join('\n')); cur = []; len = 0 } cur.push(l); len += l.length + 1; continue }
+    if (sheet && !head && l.trim()) head = l
+    if (len + l.length + 1 > max && cur.length) {
+      parts.push(cur.join('\n'))
+      if (parts.length >= maxParts) break
+      cur = [...ctx().filter(x => x !== l), '(ต่อ)']; len = cur.join('\n').length + 1
+    }
+    cur.push(l.slice(0, max)); len += Math.min(l.length, max) + 1
+  }
+  if (cur.length && parts.length < maxParts) parts.push(cur.join('\n'))
+  return parts.filter(x => x.replace(/^=== ชีต: .*$|^\(ต่อ\)$/gm, '').trim())
+}

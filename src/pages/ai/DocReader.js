@@ -28,7 +28,7 @@ import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/finDocList.js'
 import {
-  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, sheetsToText, legacyOfficeText,
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
@@ -305,9 +305,9 @@ export default async function DocReaderPage(container) {
       const wb = new ExcelJS.Workbook()
       await wb.xlsx.load(await f.arrayBuffer())
       const sheets = wb.worksheets.map(ws => { const rows = []; ws.eachRow({ includeEmpty: false }, r => { rows.push((r.values || []).slice(1)) }); return { name: ws.name, rows } })
-      const text = sheetsToText(sheets)
+      const text = sheetsToText(sheets, MAX_TEXT_CHARS * 8)
       if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
-      return { text }
+      return { text: splitLong(it, text) }
     }
     if (it.kind === 'xls' || it.kind === 'doc') return { text: needText(await legacyOfficeText(it.kind, await f.arrayBuffer())) } // (v1.0.2626)
     if (it.kind === 'word' || it.kind === 'pptx') {
@@ -326,7 +326,22 @@ export default async function DocReaderPage(container) {
       if (!files.length) return { text: needText(text) }
       return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
     }
-    return { text: needText((await f.text()).slice(0, MAX_TEXT_CHARS)) }
+    return { text: splitLong(it, needText((await f.text()).slice(0, MAX_TEXT_CHARS * 8))) }
+  }
+  // (v1.0.2656) ยาวเกิน → อ่านส่วนแรกในรายการนี้ ส่วนที่เหลือเพิ่มเป็นรายการ "(ส่วน 2/3)" … ต่อท้ายคิว
+  function splitLong(it, text) {
+    const parts = chunkText(text)
+    if (parts.length <= 1) return text.slice(0, MAX_TEXT_CHARS)
+    const n = parts.length, base = it.name
+    it.split = true
+    it.cutAll = parts.reduce((k, x) => k + x.length, 0) < text.length * 0.9
+    it.name = `${base} (ส่วน 1/${n})`
+    const at = items.indexOf(it)
+    const more = parts.slice(1).map((t, i) => ({ id: ++seq, name: `${base} (ส่วน ${i + 2}/${n})`, kind: 'paste', text: t, status: 'wait' }))
+    if (at >= 0) items.splice(at, 0, ...more.reverse())
+    renderList()
+    showToast(`📄 ${base} ยาวมาก — แบ่งอ่าน ${n} ส่วน`, 'info')
+    return parts[0]
   }
   const needText = t => { if (!String(t).trim()) throw new Error('ไฟล์นี้ไม่มีตัวหนังสือ — ถ้าเป็นรูปสแกน ลองส่งเป็นรูปหรือ PDF แทน'); return t }
   const toBase64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f) })
@@ -343,7 +358,7 @@ export default async function DocReaderPage(container) {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
-          it.cut = !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
+          it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName }) })
           it.res = parseDocReply(raw, { shop: shopName })
