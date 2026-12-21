@@ -773,3 +773,15 @@ describe('v1.0.2710 LINE save customer doc, no finance app → missing list + bu
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2711 own sold car in LINE read reply', () => {
+  it('shows own-car lines and hides trade-in line', async () => {
+    const { docReadReply } = await import('./lineDoc.js')
+    const res = { category: 'trade_in', title: 'เล่มทะเบียน', summary: '', keyPoints: [], programs: [], customer: { name: 'สมชาย ใจดี', phone: '', docTypes: ['เล่มทะเบียนรถ'] }, car: { brand: 'DEEPAL', model: 'S07', plate: '3ขข 789', province: 'นนทบุรี', own: { id: 'b1', bookingNo: 'BK-1', custName: 'สมชาย', model: 'S07', plate: '3ขข 789 นนทบุรี', whiteMissing: true } } }
+    const out = docReadReply(res, { code: 'AB12', match: { sure: true, best: { id: 'c1', firstName: 'สมชาย', lastName: 'ใจดี' } } })
+    expect(out.text).toMatch(/ร้านเราขายเอง/)
+    expect(out.text).toMatch(/ข้อความแจ้งลูกค้า/)
+    expect(out.text).not.toMatch(/🔄 รถเทิร์น:/)
+    expect(out.text).not.toMatch(/รายการรถเทิร์น \(รอประเมิน\)/)
+  })
+})

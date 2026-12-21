@@ -287,7 +287,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
 5.1) ถ้า category เป็น own_quote ให้ใส่ rival แบบเดียวกับข้อ 5 (dealer = ชื่อร้านเรา) และ customer แบบเดียวกัน (docTypes ["ใบเสนอราคา"]) + rival.sales = ชื่อเซลส์ที่ลงชื่อในใบถ้ามี + rival.signed = true ถ้าลูกค้าเซ็นชื่อในช่องยอมรับ/ตกลงซื้อแล้ว (เห็นลายเซ็นจริง ไม่ใช่ช่องว่าง)
 6) ถ้า category เป็น trade_in ให้ใส่ car:
-{"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี","offer":ราคารับซื้อที่เสนอ (ถ้าเป็นใบประเมินราคา) บาท,"market":ราคากลางตลาดถ้ามี,"loanLeft":ยอดหนี้ไฟแนนซ์คงเหลือถ้ามี,"grade":"เกรดสภาพรถ A/B/C/D ถ้ามี"}
+{"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี","offer":ราคารับซื้อที่เสนอ (ถ้าเป็นใบประเมินราคา) บาท,"market":ราคากลางตลาดถ้ามี,"loanLeft":ยอดหนี้ไฟแนนซ์คงเหลือถ้ามี,"grade":"เกรดสภาพรถ A/B/C/D ถ้ามี","vin":"เลขตัวถัง 17 หลัก (ใช้เทียบกับรถที่ร้านขายเท่านั้น)"}
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
@@ -403,7 +403,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const v = raw.car && typeof raw.car === 'object' ? raw.car : {}
     let year = num(v.year); if (year > 2400) year -= 543
     car = { brand: str(v.brand), model: str(v.model), year: year > 1950 && year < 2100 ? year : 0, color: str(v.color), plate: str(v.plate), province: str(v.province), mileage: num(v.mileage), loan: v.loan === true || /^(true|yes|ใช่|มี)$/i.test(str(v.loan)), financeCo: str(v.financeCo),
-      ...(num(v.offer) > 1000 && num(v.offer) < 2e7 ? { offer: Math.round(num(v.offer)) } : {}), ...(num(v.market) > 1000 && num(v.market) < 2e7 ? { market: Math.round(num(v.market)) } : {}), ...(num(v.loanLeft) > 0 && num(v.loanLeft) < 2e7 ? { loanLeft: Math.round(num(v.loanLeft)) } : {}), ...(/^[A-D][+-]?$/i.test(str(v.grade)) ? { grade: str(v.grade).toUpperCase() } : {}) }
+      ...(num(v.offer) > 1000 && num(v.offer) < 2e7 ? { offer: Math.round(num(v.offer)) } : {}), ...(num(v.market) > 1000 && num(v.market) < 2e7 ? { market: Math.round(num(v.market)) } : {}), ...(num(v.loanLeft) > 0 && num(v.loanLeft) < 2e7 ? { loanLeft: Math.round(num(v.loanLeft)) } : {}), ...(/^[A-D][+-]?$/i.test(str(v.grade)) ? { grade: str(v.grade).toUpperCase() } : {}),
+      ...(/^[A-Z0-9]{11,17}$/.test(str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '')) ? { vin: str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17) } : {}) }
   }
   let finance = null
   if (category === 'finance_result') {
@@ -771,8 +772,32 @@ export function tradeInCarText(car = {}) {
   return [car.brand, car.model, car.year ? String(car.year) : '', car.color].filter(Boolean).join(' ') || 'รถเดิม'
 }
 // rows = trade_ins ทั้งหมด · c = ลูกค้า → { create } (ยังไม่มีรายการ) | { id, patch } (มีที่ยังเปิดอยู่ เติมช่องที่ว่าง) | null (ไม่มีอะไรต้องทำ)
+// (v1.0.2711) 🪪 เล่มทะเบียนของรถที่ร้านเราขายเอง (ได้ป้ายขาวแล้ว) ≠ รถเทิร์น
+// จับคู่ด้วยเลขตัวถัง (หรือเลขทะเบียนที่ตรงกับป้ายแดง/ป้ายขาวในใบจอง) → { id, bookingNo, custName, model, plate, whiteMissing }
+const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const plateK = v => String(v || '').replace(/[\s-]/g, '')
+export function ownSoldCar(car = null, bookings = []) {
+  if (!car) return null
+  const vin = vinK(car.vin), pl = plateK(car.plate)
+  const b = (bookings || []).find(x => x && !x.deleted && !x.rightsOnly && (
+    (vin.length >= 11 && vinK(x.vin).length >= 11 && (vinK(x.vin) === vin || vinK(x.vin).endsWith(vin) || vin.endsWith(vinK(x.vin)))) ||
+    (pl.length >= 4 && (plateK(x.whitePlate) === pl || plateK(x.redPlate) === pl))))
+  if (!b) return null
+  const plate = [car.plate, car.province].filter(Boolean).join(' ')
+  return { id: b.id || '', bookingNo: String(b.bookingNo || ''), custName: String(b.custName || b.customerName || ''), model: String(b.model || ''), plate,
+    whiteMissing: !String(b.whitePlate || '').trim() && !!plate && plateK(b.redPlate) !== pl }
+}
+export function ownSoldCarLines(o) {
+  if (!o) return []
+  return [`🪪 เป็นรถที่ร้านเราขายเอง (ใบจอง ${o.bookingNo || '-'} · ${o.custName || 'ลูกค้า'}${o.model ? ' · ' + o.model : ''}) — ไม่ใช่รถเทิร์น จะไม่เพิ่มในรายการรถเทิร์น`,
+    o.whiteMissing ? `📝 ได้ทะเบียน "${o.plate}" แล้ว แต่ใบจองยังไม่มีป้ายขาว — ใส่ใน Google Sheet ช่อง "ป้ายขาว" แล้วซิงก์ จากนั้นแจ้งลูกค้ามารับป้าย` : '✅ ใบจองมีป้ายขาวแล้ว']
+}
+export function plateReadyMsg(o) {
+  return o?.plate ? `ป้ายทะเบียน ${o.plate}${o.model ? ` ของรถ ${o.model}` : ''} มาถึงโชว์รูมแล้วครับ สะดวกเข้ามารับวันไหน แจ้งได้เลยครับ` : ''
+}
 export function tradeInPlan(car = null, c = {}, rows = [], { today = '', by = '' } = {}) {
   if (!car || !(car.brand || car.model || car.plate)) return null
+  if (car.own) return null // (v1.0.2711) รถที่เราขายเอง
   const name = customerFullName(c)
   const nm = x => String(x || '').replace(/\s+/g, '')
   const open = (rows || []).filter(t => t && !t.deleted && !['declined', 'sold'].includes(t.status) && ((c.id && t.customerId === c.id) || (!t.customerId && nm(t.customer) && nm(t.customer) === nm(name))))

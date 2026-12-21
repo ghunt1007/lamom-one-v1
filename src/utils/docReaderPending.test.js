@@ -316,3 +316,30 @@ describe('v1.0.2708 duplicate slip', async () => {
     expect(r.text).toContain('⚠️ สลิปนี้เคยส่งให้ AI อ่านแล้ว')
   })
 })
+
+// (v1.0.2711) เล่มทะเบียนรถที่ร้านเราขายเอง ≠ รถเทิร์น
+import { ownSoldCar as _own2711, ownSoldCarLines as _ownL2711, plateReadyMsg as _plm2711, tradeInPlan as _tip2711, parseDocReply as _pdr2711 } from './docReader.js'
+describe('v1.0.2711 ownSoldCar', () => {
+  const bks = [{ id: 'b1', bookingNo: 'BK-1', custName: 'สมชาย', model: 'DEEPAL S07', vin: 'LVTDB21B0RD000123', redPlate: 'ป้ายแดง 1234', whitePlate: '' }, { id: 'b2', bookingNo: 'BK-2', custName: 'ก', vin: 'X', whitePlate: '2กข 555' }]
+  it('matches by VIN and flags missing white plate', () => {
+    const o = _own2711({ vin: 'LVTDB21B0RD000123', plate: '3ขข 789', province: 'นนทบุรี' }, bks)
+    expect(o).toMatchObject({ id: 'b1', bookingNo: 'BK-1', plate: '3ขข 789 นนทบุรี', whiteMissing: true })
+    expect(_ownL2711(o).join('\n')).toMatch(/ไม่ใช่รถเทิร์น/)
+    expect(_plm2711(o)).toMatch(/3ขข 789 นนทบุรี/)
+  })
+  it('matches by plate equal to white plate, no missing', () => {
+    expect(_own2711({ plate: '2กข-555' }, bks)).toMatchObject({ id: 'b2', whiteMissing: false })
+  })
+  it('no match → null; deleted ignored', () => {
+    expect(_own2711({ vin: 'ZZZZZZZZZZZZZZZZZ', plate: '9ฮฮ 1' }, bks)).toBeNull()
+    expect(_own2711({ vin: 'LVTDB21B0RD000123' }, [{ ...bks[0], deleted: true }])).toBeNull()
+  })
+  it('tradeInPlan skips own car', () => {
+    expect(_tip2711({ brand: 'DEEPAL', model: 'S07', own: { id: 'b1' } }, { id: 'c1' }, [])).toBeNull()
+    expect(_tip2711({ brand: 'Honda', model: 'City' }, { id: 'c1' }, [])).toHaveProperty('create')
+  })
+  it('parser keeps vin', () => {
+    const r = _pdr2711(JSON.stringify({ category: 'trade_in', title: 'เล่ม', summary: 's', keyPoints: [], car: { brand: 'DEEPAL', vin: 'lvtdb21b0rd-000123' }, customer: { name: 'สมชาย ใจดี' } }))
+    expect(r.car.vin).toBe('LVTDB21B0RD000123')
+  })
+})
