@@ -356,3 +356,22 @@ describe('v1.0.2713 car photo trade-in', () => {
     expect(_tip2711({ brand: 'Honda', model: 'City', photo: true, issues: ['ยางสึก'] }, { id: 'c1', firstName: 'ก' }, []).create.note).toMatch(/ดูจากรูป \(ต้องตรวจจริง\): ยางสึก/)
   })
 })
+
+import { idExpiryLine as _iel2715, finDocSaid as _fds2715 } from './docReader.js'
+describe('v1.0.2715 ID card expiry', () => {
+  it('parses idExpiry; lifetime ignored', () => {
+    const r = _pdr2711(JSON.stringify({ category: 'customer_doc', title: 'บัตร', summary: 's', keyPoints: [], customer: { name: 'สมชาย ใจดี', docTypes: ['บัตรประชาชน'], idExpiry: '2026-12-01' } }))
+    expect(r.customer.idExpiry).toBe('2026-12-01')
+    const r2 = _pdr2711(JSON.stringify({ category: 'customer_doc', title: 'บัตร', summary: 's', keyPoints: [], customer: { name: 'สมชาย ใจดี', docTypes: ['บัตรประชาชน'], idExpiry: 'lifetime' } }))
+    expect(r2.customer.idExpiry).toBeUndefined()
+  })
+  it('expired → warning + no ID tick; soon → heads-up; far → nothing', () => {
+    const c = { docTypes: ['บัตรประชาชน', 'ทะเบียนบ้าน'], idExpiry: '2026-12-01' }
+    expect(_iel2715(c, '2026-12-22')).toMatch(/หมดอายุแล้ว/)
+    expect(_fds2715(c, '2026-12-22')).toBe('ทะเบียนบ้าน')
+    expect(_fds2715(c)).toBe('บัตรประชาชน ทะเบียนบ้าน')
+    expect(_iel2715({ idExpiry: '2027-01-21' }, '2026-12-22')).toMatch(/อีก 30 วัน/)
+    expect(_iel2715({ idExpiry: '2028-01-21' }, '2026-12-22')).toBe('')
+    expect(_iel2715({}, '2026-12-22')).toBe('')
+  })
+})

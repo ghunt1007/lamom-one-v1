@@ -281,7 +281,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
-{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่"}
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่","idExpiry":"วันบัตรหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะบัตรประชาชน (บัตรตลอดชีพ ใส่ \"lifetime\")"}
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
@@ -383,6 +383,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       province: str(c.province),
       birthDate: okBirth(ymd(c.birthDate)),
       ...(ymd(c.licenseExpiry) ? { licenseExpiry: ymd(c.licenseExpiry) } : {}),
+      ...(ymd(c.idExpiry) ? { idExpiry: ymd(c.idExpiry) } : {}),
     }
   }
   let rival = null
@@ -632,8 +633,21 @@ export function pickCustomerForDoc(customers = [], c = null) {
 }
 
 // เอกสารลูกค้า → ข้อความที่ finDocList.matchDocNames เข้าใจ (ใช้ติ๊กเอกสารไฟแนนซ์)
-export function finDocSaid(c = {}) {
-  return (c.docTypes || []).join(' ')
+export function finDocSaid(c = {}, today = '') {
+  // (v1.0.2715) บัตรประชาชนหมดอายุ = ไฟแนนซ์ไม่รับ → ยังไม่ติ๊กบัตรให้
+  const idDead = idExpired(c, today)
+  return (c.docTypes || []).filter(t => !(idDead && /บัตร\s*(?:ประชาชน|ปชช)|สำเนาบัตร$/.test(t))).join(' ')
+}
+export function idExpired(c = {}, today = '') {
+  return !!(c?.idExpiry && today && c.idExpiry < today)
+}
+// (v1.0.2715) 🪪 วันบัตรประชาชนหมดอายุ → เตือนก่อนยื่นไฟแนนซ์ (หมดแล้ว / เหลือไม่ถึง 60 วัน)
+export function idExpiryLine(c = {}, today = '') {
+  const e = c?.idExpiry
+  if (!e || !today) return ''
+  if (e < today) return `⚠️ บัตรประชาชนหมดอายุแล้ว (${dmy(e)}) — ไฟแนนซ์ไม่รับ ให้ลูกค้าทำบัตรใหม่ก่อนยื่น (ยังไม่ติ๊กบัตรประชาชนให้)`
+  const days = Math.round((Date.UTC(+e.slice(0, 4), +e.slice(5, 7) - 1, +e.slice(8, 10)) - Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))) / 86400000)
+  return days <= 60 ? `⏳ บัตรประชาชนจะหมดอายุ ${dmy(e)} (อีก ${days} วัน) — ถ้าจะยื่นไฟแนนซ์ ยื่นก่อนวันนั้น หรือให้ลูกค้าต่อบัตรก่อน` : ''
 }
 
 // (v1.0.2506) ลายนิ้วมือไฟล์ (SHA-256) — โยนไฟล์เดิมซ้ำ จะรู้ว่าเคยอ่านแล้ว ไม่เสียค่า AI และไม่บันทึกซ้ำ
