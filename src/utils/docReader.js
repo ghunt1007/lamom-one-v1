@@ -656,6 +656,14 @@ export function hintFromName(name = '') {
   if (/แคมเปญ|campaign|โปร|promo|bulletin|บูโร/.test(s)) return 'น่าจะเป็นประกาศแคมเปญ'
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
   if (/ราคา|price|spec|สเปค/.test(s)) return 'น่าจะเป็นราคา/สเปครถ'
+  if (/ส่งมอบ|delivery|รับรถ/.test(s)) return 'น่าจะเป็นใบส่งมอบรถ (คันเดียว = delivery_form) หรือตารางนัดส่งมอบ (หลายคัน = delivery_plan)' // (v1.0.2741)
+  if (/ประเมิน|ความพึงพอใจ|survey|csat|แบบสอบถาม/.test(s)) return 'น่าจะเป็นแบบประเมินความพึงพอใจของลูกค้า (csat_form)'
+  return ''
+}
+// (v1.0.2741) ไฟล์ข้อความที่ export จาก LINE ("[LINE] ประวัติการแชท…" / "[LINE] Chat history…") → แชตกับลูกค้า
+export function hintFromText(text = '') {
+  const head = String(text || '').slice(0, 400)
+  if (/^\uFEFF?\[LINE\]\s*(?:Chat history|ประวัติการแช[ทต])/i.test(head)) return 'ไฟล์นี้คือประวัติแชต LINE ที่ export มา — ถ้าคุยกับลูกค้า ให้เป็น chat_capture (สรุปความต้องการ คำถามที่ยังค้าง ร่างข้อความตอบ) ดูข้อความล่าสุดท้ายไฟล์เป็นหลัก'
   return ''
 }
 

@@ -24,3 +24,14 @@ describe('v1.0.2740 video → frames', () => {
     expect(lineDocProblem(lineDocInfo({ type: 'file', fileName: 'car.mp4', fileSize: 100 }))).toContain('🎬')
   })
 })
+
+describe('v1.0.2741 hints', async () => {
+  const { hintFromText, hintFromName } = await import('./docReader.js')
+  it('LINE chat export + new doc names', () => {
+    expect(hintFromText('\uFEFF[LINE] ประวัติการแชทกับ วิภา\nบันทึกเมื่อ: 22/12/2569')).toContain('chat_capture')
+    expect(hintFromText('[LINE] Chat history with A')).toContain('chat_capture')
+    expect(hintFromText('ข้อความทั่วไป')).toBe('')
+    expect(hintFromName('ใบส่งมอบ_วิภา.jpg')).toContain('delivery_form')
+    expect(hintFromName('แบบประเมิน.pdf')).toContain('csat_form')
+  })
+})
