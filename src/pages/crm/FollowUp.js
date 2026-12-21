@@ -367,10 +367,13 @@ export default async function FollowUpPage(container) {
         ${rowD('กำหนดวันที่', formatDate(f.dueDate) + (/^\d{2}:\d{2}$/.test(f.time || '') ? ' ' + f.time + ' น.' : ''))}
         ${rowD('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}
         ${f.note ? rowD('หมายเหตุ', escHtml(f.note)) : ''}
+        ${f.draft ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem"><strong>💬 ข้อความที่ AI ร่างไว้:</strong><div style="white-space:pre-wrap;margin-top:4px">${escHtml(f.draft)}</div><button class="btn btn-secondary btn-xs fu-draft-copy" style="margin-top:6px">📋 คัดลอกข้อความ</button></div>` : ''}
         ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
       `,
       footer: f.status === 'pending' ? `${String(f.dueDate || '').slice(0, 10) >= todayBangkok() ? calButton({ title: `${tp.label} ${f.customerName || ''}${f.vehicleModel ? ' · ' + f.vehicleModel : ''}`, date: String(f.dueDate).slice(0, 10), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', minutes: 15, details: [f.purpose, f.phone && 'โทร ' + f.phone].filter(Boolean).join('\n') }, '📅 ลงปฏิทิน') : ''}<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
     })
+    // (v1.0.2672) นัดที่มาจากแชต/เสียงคุย → คัดลอกข้อความที่ AI ร่างไว้ส่งลูกค้า
+    setTimeout(() => { document.querySelector('.modal .fu-draft-copy')?.addEventListener('click', () => import('../../utils/copyText.js').then(m => m.copyText(f.draft || ''))) }, 50)
     setTimeout(() => { document.querySelector('.modal .fu-modal-done')?.addEventListener('click', () => { document.querySelector('.modal .fu-modal-done')?.closest('.modal-overlay')?.remove(); openResultForm(f) }) }, 50)
   }
 

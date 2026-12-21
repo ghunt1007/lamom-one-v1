@@ -1187,7 +1187,8 @@ export function chatFollowup(v, c = {}, { today = '', followups = [], voice = fa
   const ic = voice ? '🎙' : '💬'
   const note = ask.length ? `${ic} ตอบคำถามลูกค้า: ${ask.join(' / ')}${v.nextStep ? ` · ${v.nextStep}` : ''}` : `${ic} ${v.nextStep}`
   return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: v.model || c.interestedModel || '',
-    salesperson: c.assignedTo || '', type: voice ? 'call' : 'line', purpose: voice ? 'ติดตามหลังคุย' : 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+    salesperson: c.assignedTo || '', type: voice ? 'call' : 'line', purpose: voice ? 'ติดตามหลังคุย' : 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc',
+    ...(v.reply ? { draft: String(v.reply).slice(0, 1000) } : {}) } // (v1.0.2672) ข้อความที่ AI ร่าง → คัดลอกจากหน้านัดติดตาม
 }
 
 // ── (v1.0.2643) เป้าขายจากแบรนด์/บริษัท → หน้าเป้าทั้งปี (sales_budgets { year, units[12], targets[12] }) ──
