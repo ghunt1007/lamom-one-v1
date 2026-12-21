@@ -35,3 +35,17 @@ describe('v1.0.2741 hints', async () => {
     expect(hintFromName('แบบประเมิน.pdf')).toContain('csat_form')
   })
 })
+
+describe('v1.0.2742 chatTail', async () => {
+  const { chatTail } = await import('./docReader.js')
+  it('keeps header + latest lines for long LINE exports only', () => {
+    const lines = Array.from({ length: 4000 }, (_, i) => `10:${String(i % 60).padStart(2, '0')}\tวิภา\tข้อความที่ ${i}`)
+    const s = '[LINE] ประวัติการแชทกับ วิภา\n' + lines.join('\n')
+    const out = chatTail(s, 2000)
+    expect(out.length).toBeLessThanOrEqual(2000)
+    expect(out.startsWith('[LINE] ประวัติการแชทกับ วิภา\n(ตัดข้อความเก่าออก')).toBe(true)
+    expect(out).toContain('ข้อความที่ 3999')
+    expect(out).not.toContain('ข้อความที่ 5\n')
+    expect(chatTail('x'.repeat(3000), 2000).length).toBe(3000)
+  })
+})

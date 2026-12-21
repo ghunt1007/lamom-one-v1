@@ -32,7 +32,7 @@ import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -419,7 +419,9 @@ export default async function DocReaderPage(container) {
       if (!files.length) return { text: needText(text) }
       return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
     }
-    return { text: splitLong(it, needText((await f.text()).slice(0, MAX_TEXT_CHARS * 8))) }
+    const raw = await f.text()
+    if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด
+    return { text: splitLong(it, needText(raw.slice(0, MAX_TEXT_CHARS * 8))) }
   }
   // (v1.0.2656) ยาวเกิน → อ่านส่วนแรกในรายการนี้ ส่วนที่เหลือเพิ่มเป็นรายการ "(ส่วน 2/3)" … ต่อท้ายคิว
   function splitLong(it, text) {

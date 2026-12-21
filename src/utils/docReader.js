@@ -660,6 +660,15 @@ export function hintFromName(name = '') {
   if (/ประเมิน|ความพึงพอใจ|survey|csat|แบบสอบถาม/.test(s)) return 'น่าจะเป็นแบบประเมินความพึงพอใจของลูกค้า (csat_form)'
   return ''
 }
+// (v1.0.2742) แชต LINE ยาวเกิน → เก็บหัวไฟล์ (ชื่อห้อง) + ข้อความล่าสุด (ท้ายไฟล์สำคัญกว่าต้นไฟล์)
+export function chatTail(text = '', max = MAX_TEXT_CHARS) {
+  const s = String(text || '')
+  if (s.length <= max || !hintFromText(s)) return s
+  const head = s.slice(0, s.indexOf('\n') > 0 && s.indexOf('\n') < 200 ? s.indexOf('\n') : 120)
+  let tail = s.slice(s.length - (max - head.length - 80))
+  const nl = tail.indexOf('\n'); if (nl >= 0 && nl < 400) tail = tail.slice(nl + 1)
+  return `${head}\n(ตัดข้อความเก่าออก — เหลือช่วงล่าสุด)\n${tail}`
+}
 // (v1.0.2741) ไฟล์ข้อความที่ export จาก LINE ("[LINE] ประวัติการแชท…" / "[LINE] Chat history…") → แชตกับลูกค้า
 export function hintFromText(text = '') {
   const head = String(text || '').slice(0, 400)
