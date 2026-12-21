@@ -843,3 +843,19 @@ describe('v1.0.2645 own_quote', () => {
     expect(ownQuoteLine(v)).toMatch(/^📄 ใบเสนอของเรา · DEEPAL S07/)
   })
 })
+
+import { tradeInPlan as tradeInPlan2647 } from './docReader.js'
+describe('v1.0.2647 trade-in appraisal price', () => {
+  const tradeInPlan = tradeInPlan2647
+  it('appraisal sheet fills offer on open appraisal, creates offered when none', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'trade_in', car: { brand: 'Honda', model: 'City', year: 2018, offer: '320,000', market: 350000, loanLeft: 80000, grade: 'b' }, customer: { name: 'มานี ใจดี' } }))
+    expect(r.car).toMatchObject({ offer: 320000, market: 350000, loanLeft: 80000, grade: 'B' })
+    const c = { id: 'c1', firstName: 'มานี', lastName: 'ใจดี' }
+    const p1 = tradeInPlan(r.car, c, [{ id: 't1', customerId: 'c1', oldCar: 'Honda City', status: 'appraisal', offerPrice: 0 }], { today: '2026-12-21' })
+    expect(p1).toMatchObject({ id: 't1', offered: true, patch: { offerPrice: 320000, marketPrice: 350000, outstandingLoan: 80000, status: 'offered', grade: 'B' } })
+    const p2 = tradeInPlan(r.car, c, [{ id: 't1', customerId: 'c1', oldCar: 'Honda City', status: 'offered', offerPrice: 300000 }], { today: '2026-12-21' })
+    expect(p2?.patch?.offerPrice).toBeUndefined()
+    const p3 = tradeInPlan(r.car, c, [], { today: '2026-12-21' })
+    expect(p3.create).toMatchObject({ offerPrice: 320000, status: 'offered', grade: 'B' })
+  })
+})
