@@ -45,3 +45,13 @@ describe('v1.0.2687 LINE โปรคู่แข่ง', () => {
     expect(r.text).toContain('📢 ยี่ห้อ MG'); expect(r.text).not.toContain('พบแคมเปญ'); expect(r.text).toContain('LAMI จำ')
   })
 })
+
+describe('v1.0.2691 LINE ใบจองกระดาษ', () => {
+  it('แสดงจุดที่ไม่ตรง', async () => {
+    const { bookingFormCheck } = await import('../src/utils/docReader.js')
+    const res = { category: 'booking_form', title: 'ใบจอง', summary: 's', keyPoints: [], programs: [], booking: { bookingNo: 'BK-1', price: 1000000 }, customer: { name: 'วิภา' } }
+    const bk = bookingFormCheck(res.booking, null, [{ id: 'b', bookingNo: 'BK-1', price: 1099000 }])
+    const r = docReadReply(res, { code: 'ab3cd', bk })
+    expect(r.text).toContain('ไม่ตรงกับใบจอง BK-1'); expect(r.text).toContain('ราคารถ: กระดาษ 1,000,000 / ในแอป 1,099,000')
+  })
+})

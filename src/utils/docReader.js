@@ -20,6 +20,7 @@ export const DOC_CATEGORIES = {
   own_quote:    { icon: '📄', label: 'ใบเสนอราคาของร้านเรา (ทำนอกแอป)', to: 'แฟ้มลูกค้า + รายการใบเสนอราคา (ตามต่อ/เตือนโปรหมด)' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   rival_promo:  { icon: '📢', label: 'โปรของคู่แข่ง (ยี่ห้อ/ร้านอื่น)', to: 'คลังความรู้ LAMI (ไม่เข้าศูนย์แคมเปญ)' },
+  booking_form: { icon: '📝', label: 'ใบจอง / สัญญาจอง (กระดาษ)', to: 'เทียบกับใบจองในแอป + แฟ้มลูกค้า' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
@@ -33,9 +34,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -251,6 +252,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "own_quote" ใบเสนอราคาที่โชว์รูมของเราออกให้ลูกค้าเอง (หัวกระดาษเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของเรา) — ทำจากระบบอื่น/เขียนมือ
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
+- "booking_form" ใบจองรถ/สัญญาจอง/ใบสั่งซื้อรถของโชว์รูมเรา ที่กรอกให้ลูกค้าคนหนึ่ง (มีเลขที่ใบจอง เงินจอง ลายเซ็น) — ไม่ใช่ใบเสนอราคา
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
@@ -303,6 +305,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 15) ถ้า category เป็น sales_target ให้ใส่ target:
 {"year":ปี ค.ศ.,"months":[{"month":1-12,"units":เป้าคัน,"amount":เป้ายอดเงินบาทถ้ามี}],"total":เป้าคันทั้งปีถ้าเอกสารให้แค่ยอดรวม,"byModel":[{"model":"รุ่น","units":คัน}],"kind":"retail" (ส่งมอบ/ขายปลีก) | "booking" (ยอดจอง) | "wholesale" (สั่งรถจากแบรนด์)}
 ใส่เฉพาะเดือนที่มีตัวเลขในเอกสาร (ไตรมาส = แบ่ง 3 เดือนเท่าๆ กันได้ถ้าเอกสารไม่ได้แยก)
+16) ถ้า category เป็น booking_form ให้ใส่ booking:
+{"bookingNo":"เลขที่ใบจอง","date":"YYYY-MM-DD วันที่จอง","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"deposit":เงินจอง,"down":เงินดาวน์,"financeCo":"ไฟแนนซ์ (ว่าง = เงินสด)","months":งวด,"sales":"ชื่อพนักงานขาย","signed":true ถ้ามีลายเซ็นลูกค้า}
+และ customer = {"name":"ชื่อผู้จอง","phone":"เบอร์","docTypes":["ใบจอง"]}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -439,6 +444,13 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const c = str(v.cat).toLowerCase()
     receipt = { vendor: str(v.vendor).slice(0, 80), amount: Math.round(num(v.amount) * 100) / 100, date: ymd(v.date), cat: RECEIPT_CATS.includes(c) ? c : 'other', what: str(v.what).slice(0, 120), vat: v.vat === true }
   }
+  // (v1.0.2691) 📝 ใบจองกระดาษ
+  let booking = null
+  if (category === 'booking_form' && raw.booking && typeof raw.booking === 'object') {
+    const v = raw.booking
+    booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
+      price: num(v.price), discount: num(v.discount), deposit: num(v.deposit), down: num(v.down), financeCo: str(v.financeCo).slice(0, 60), months: num(v.months), sales: str(v.sales).slice(0, 60), signed: v.signed === true }
+  }
   // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
   const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category
   const out = {
@@ -464,6 +476,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     receipt,
     cars,
     target,
+    ...(booking ? { booking } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
   }
@@ -1379,7 +1392,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1573,4 +1586,37 @@ export function rivalPromoNewLine(docs = [], today = '') {
   const fresh = rivalPromoList(docs, today, { days: 2, max: 4 }).filter(p => p.date >= yest)
   if (!fresh.length) return ''
   return `📢 คู่แข่งออกโปรใหม่ (เตรียมคำตอบลูกค้าไว้): ${fresh.map(p => `${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ' ' : ''}${p.title}${p.validTo ? ` ถึง ${dmy(p.validTo)}` : ''}`).join(' · ')}`
+}
+
+// (v1.0.2691) 📝 ใบจองกระดาษ → เทียบกับใบจองในแอป (ตรวจอย่างเดียว ไม่แก้ใบจอง — Sheet ยังเป็นที่คีย์หลัก)
+const bkNorm = s => String(s || '').toLowerCase().replace(/[\s\-_/.]/g, '')
+export function bookingFormCheck(bf, c, bookings = []) {
+  if (!bf) return null
+  const full = nm([c?.firstName, c?.lastName].filter(Boolean).join(' ') || c?.name || '')
+  const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
+  let b = bf.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(bf.bookingNo)) : null
+  if (!b && c) {
+    const mine = live.filter(x => !['ถอนจอง', 'ยกเลิก'].includes(x.status) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
+      .sort((a, z) => String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))
+    b = mine[0] || null
+  }
+  if (!b) return { booking: null, diffs: [] }
+  const diffs = []
+  const money = (label, paper, app) => { if (paper > 0 && Number(app) > 0 && Math.abs(paper - Number(app)) >= 1) diffs.push({ label, paper: paper.toLocaleString('en-US'), app: Number(app).toLocaleString('en-US') }) }
+  const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
+  text('รุ่น', [bf.model, bf.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
+  text('สี', bf.color, b.color)
+  money('ราคารถ', bf.price, b.price)
+  money('ส่วนลด', bf.discount, b.discount)
+  money('เงินจอง', bf.deposit, b.bookingDeposit)
+  money('เงินดาวน์', bf.down, b.down)
+  if (bf.bookingNo && b.bookingNo && bkNorm(bf.bookingNo) !== bkNorm(b.bookingNo)) diffs.push({ label: 'เลขที่ใบจอง', paper: bf.bookingNo, app: b.bookingNo })
+  return { booking: b, diffs }
+}
+export function bookingCheckLines(chk, bf = {}) {
+  if (!chk) return []
+  if (!chk.booking) return [`ℹ️ ยังไม่พบใบจอง${bf.bookingNo ? ` ${bf.bookingNo}` : ''} ในแอป — ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน แล้วโยนใหม่เพื่อเทียบ`]
+  const no = chk.booking.bookingNo || ''
+  if (!chk.diffs.length) return [`✅ ใบจองกระดาษตรงกับใบจอง ${no} ในแอป${bf.signed ? ' · ลูกค้าเซ็นแล้ว' : ''}`]
+  return [`⚠️ ใบจองกระดาษไม่ตรงกับใบจอง ${no} ในแอป ${chk.diffs.length} จุด — แก้ใน Google Sheet ให้ถูกต้อง:`, ...chk.diffs.map(d => `• ${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`)]
 }

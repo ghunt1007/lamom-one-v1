@@ -205,3 +205,28 @@ describe('v1.0.2688 โปรคู่แข่งที่ยังไม่ห
     for (const q of ['โปรเรามีอะไร', 'ใบเสนอคู่แข่ง', 'โปร']) expect(isRivalPromoQuestion(q), q).toBe(false)
   })
 })
+
+describe('v1.0.2691 ใบจองกระดาษ', async () => {
+  const { bookingFormCheck, bookingCheckLines, parseDocReply, defaultSavePlan } = await import('./docReader.js')
+  const bookings = [
+    { id: 'b1', bookingNo: 'BK-1001', custName: 'วิภา ใจดี', phone: '0812345678', model: 'S07', variant: 'Max', color: 'ขาว', price: 1099000, bookingDeposit: 10000, down: 200000, bookingDate: '2026-12-01' },
+    { id: 'b2', bookingNo: 'BK-0900', custName: 'วิภา ใจดี', phone: '0812345678', model: 'S05', status: 'ถอนจอง', bookingDate: '2026-12-10' },
+  ]
+  it('parse booking', () => {
+    const r = parseDocReply('{"category":"booking_form","title":"ใบจอง","booking":{"bookingNo":"BK-1001","price":"1,099,000","deposit":10000,"signed":true},"customer":{"name":"วิภา ใจดี","phone":"0812345678"}}')
+    expect(r.booking.price).toBe(1099000); expect(r.booking.signed).toBe(true); expect(r.customer.name).toBe('วิภา ใจดี')
+    expect(defaultSavePlan(r).knowledge).toBe(false); expect(defaultSavePlan(r).customer).toBe(true)
+  })
+  it('ตรงกัน (หาด้วยเลขที่ใบจอง)', () => {
+    const chk = bookingFormCheck({ bookingNo: 'bk 1001', model: 'S07', variant: 'Max', color: 'ขาว', price: 1099000, deposit: 10000, signed: true }, null, bookings)
+    expect(chk.booking.id).toBe('b1'); expect(chk.diffs).toEqual([])
+    expect(bookingCheckLines(chk, { signed: true })[0]).toContain('✅ ใบจองกระดาษตรงกับใบจอง BK-1001 ในแอป · ลูกค้าเซ็นแล้ว')
+  })
+  it('ไม่ตรง (หาด้วยลูกค้า ข้ามใบถอนจอง)', () => {
+    const chk = bookingFormCheck({ color: 'ดำ', price: 1050000, deposit: 10000 }, { id: 'cX', firstName: 'วิภา', lastName: 'ใจดี', phone: '0812345678' }, bookings)
+    expect(chk.booking.id).toBe('b1')
+    expect(chk.diffs.map(d => d.label)).toEqual(['สี', 'ราคารถ'])
+    const l = bookingCheckLines(chk); expect(l[0]).toContain('2 จุด'); expect(l[2]).toBe('• ราคารถ: กระดาษ 1,050,000 / ในแอป 1,099,000')
+  })
+  it('ไม่พบ', () => { expect(bookingCheckLines(bookingFormCheck({ bookingNo: 'X9' }, null, bookings), { bookingNo: 'X9' })[0]).toContain('ยังไม่พบใบจอง X9') })
+})
