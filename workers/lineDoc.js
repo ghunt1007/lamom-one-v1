@@ -60,7 +60,7 @@ export function lineDocProblem(info) {
   if (!info) return ''
   const why = unsupportedReason(info.kind)
   if (why) return `📄 ${why}`
-  if ((info.kind === 'pdf' || info.kind === 'image') && info.size > MAX_INLINE_BYTES) return `📄 ไฟล์ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ส่งเฉพาะหน้าที่สำคัญ หรือถ่ายรูปหน้านั้นส่งมาแทนครับ`
+  if ((info.kind === 'pdf' || info.kind === 'image') && info.size > MAX_INLINE_BYTES) return `📄 ไฟล์ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ${info.kind === 'pdf' ? 'โยนไฟล์นี้ในแอปหน้า 📥 โยนเอกสารให้ AI (ระบบแบ่งหน้าอ่านให้เอง) หรือ' : ''}ส่งเฉพาะหน้าที่สำคัญ / ถ่ายรูปหน้านั้นส่งมาแทนครับ`
   if (info.size > 20 * 1048576) return '📄 ไฟล์ใหญ่เกิน 20MB — ส่งเฉพาะส่วนที่สำคัญมาแทนครับ'
   return ''
 }

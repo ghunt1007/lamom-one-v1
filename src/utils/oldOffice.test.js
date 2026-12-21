@@ -58,7 +58,7 @@ describe('legacyOfficeText (v1.0.2626)', () => {
 })
 
 import { xlsRowsToImport } from './importExport.js'
-describe('Excel import accepts old .xls (v1.0.2627)', () => {
+describe('Excel import accepts old .xls (v1.0.2626)', () => {
   it('first row = headers', () => {
     const r = xlsRowsToImport(xlsSheets(xls)[0])
     expect(r.headers).toEqual(['รุ่น', 'ราคา', 'ดาวน์ %', 'วันที่มีผล'])

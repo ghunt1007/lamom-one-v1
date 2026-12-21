@@ -115,7 +115,7 @@ export async function importFromExcel(file) {
   const ExcelJS = await getXlsx()
   const wb      = new ExcelJS.Workbook()
   const buf     = await file.arrayBuffer()
-  // (v1.0.2627) .xls แบบเก่า (Excel 97–2003) — exceljs อ่านไม่ได้ ใช้ตัวอ่านของเราเอง (ชีตแรก, แถวแรก = หัวคอลัมน์)
+  // (v1.0.2626) .xls แบบเก่า (Excel 97–2003) — exceljs อ่านไม่ได้ ใช้ตัวอ่านของเราเอง (ชีตแรก, แถวแรก = หัวคอลัมน์)
   const { isCfb, xlsSheets } = await import('./oldOffice.js')
   if (isCfb(buf)) return xlsRowsToImport(xlsSheets(buf)[0])
   try { await wb.xlsx.load(buf) } catch { throw new Error('อ่านไฟล์ Excel ไม่ได้ กรุณาตรวจสอบรูปแบบ') }

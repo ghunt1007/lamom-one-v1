@@ -178,8 +178,27 @@ export default async function DocReaderPage(container) {
 
   function addFiles(files) {
     if (!files.length) return
-    for (const f of files.slice(0, 20)) items.unshift({ id: ++seq, name: f.name || 'ไฟล์', kind: fileKind(f), file: f, status: 'wait' })
+    for (const f of files.slice(0, 20)) {
+      const it = { id: ++seq, name: f.name || 'ไฟล์', kind: fileKind(f), file: f, status: 'wait' }
+      // (v1.0.2627) PDF ใหญ่เกิน → แบ่งเป็นช่วงหน้าแล้วอ่านทีละช่วง (แทนการปฏิเสธ)
+      if (it.kind === 'pdf' && f.size > MAX_INLINE_BYTES) { it.status = 'split'; splitBig(it) }
+      items.unshift(it)
+    }
     if (files.length > 20) showToast('รับครั้งละ 20 ไฟล์ — ที่เหลือโยนเข้ามาใหม่อีกรอบนะครับ', 'info')
+    renderList(); pump()
+  }
+  async function splitBig(it) {
+    try {
+      const { splitPdf, partName } = await import('../../utils/pdfSplit.js')
+      const { parts, total, rest } = await splitPdf(await it.file.arrayBuffer(), MAX_INLINE_BYTES)
+      const at = items.indexOf(it)
+      if (at < 0) return
+      const made = parts.map(p => ({ id: ++seq, name: partName(it.name, p), kind: 'pdf', file: new File([p.bytes], partName(it.name, p).replace(/[\\/:*?"<>|]/g, '-') + '.pdf', { type: 'application/pdf' }), status: p.tooBig ? 'error' : 'wait', ...(p.tooBig ? { err: `หน้า ${p.from} ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB (รูปความละเอียดสูงมาก) — ถ่ายรูปหน้านี้โยนเข้ามาแทน` } : {}) }))
+      items.splice(at, 1, ...made.reverse())
+      showToast(`📄 ${it.name} ใหญ่ ${(it.file.size / 1048576).toFixed(1)}MB — แบ่งอ่าน ${parts.length} ช่วง (${total} หน้า)${rest ? ` · อีก ${rest} หน้าท้ายยังไม่อ่าน โยนแยกเข้ามาได้` : ''}`, 'info')
+    } catch (e) {
+      it.status = 'error'; it.err = `PDF ใหญ่เกิน 7MB และแบ่งหน้าไม่ได้ (${e?.message || 'ไฟล์อาจล็อกไว้'}) — แยกเฉพาะหน้าที่ต้องการ หรือถ่ายรูปหน้าสำคัญโยนเข้ามาแทน`
+    }
     renderList(); pump()
   }
 
@@ -508,7 +527,7 @@ export default async function DocReaderPage(container) {
   function renderItem(it) {
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     if (it.status === 'dup') {
