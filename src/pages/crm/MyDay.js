@@ -540,7 +540,7 @@ export default async function MyDayPage(container) {
           `${formatDate(t.date)}${t.model ? ' · ' + escHtml(t.model) : ''}${ownerTag(t.staff)}`,
           `<button class="btn btn-primary btn-xs md-tdres" data-id="${escHtml(t.id)}">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
-          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
+          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}${t.licenseOk === false ? ' <span class="badge badge-danger" style="font-size:0.62rem" title="AI อ่านจากรูปใบขับขี่">ใบขับขี่หมดอายุ</span>' : t.licenseOk === true ? ' <span class="badge badge-success" style="font-size:0.62rem">🪪✓</span>' : ''}`,
           `${escHtml(t.model || '')}${ownerTag(t.staff)}${mdReply(t)}`,
           `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>${hasRecentQuote(t, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(t.customerId || '')}" data-name="${escHtml(t.customerName || '')}" data-model="${escHtml(t.model || '')}" data-sales="${escHtml(t.staff || '')}" data-phone="${escHtml(t.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
