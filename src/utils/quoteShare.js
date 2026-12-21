@@ -7,6 +7,7 @@ import { quoteValidThru } from './quoteQuestions.js'
 import { carLabel } from './carLabel.js'
 import { greetFirst } from '../../workers/greetName.js'
 import { PUBLIC_ORIGIN } from './publicLinks.js'
+import { OCC_DOCS, docsFor } from './finDocList.js'
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
 // รหัสสุ่ม 22 ตัว (เดาไม่ได้) — ใครมีลิงก์เท่านั้นที่เปิดได้
@@ -281,4 +282,14 @@ export function quoteLinkBySeller(quotes = [], today = '', days = 7) {
   const list = [...by.values()].sort((a, b) => a.link / a.n - b.link / b.n || b.n - a.n)
   if (list.length < 2) return null
   return `🔗 ส่งลิงก์ใบเสนอ ${days} วัน ตามเซลส์: ${list.slice(0, 6).map(x => `${x.name.split(/\s+/)[0]} ${x.link}/${x.n}${x.link === 0 ? ' ⚠️' : ''}`).join(' · ')}`
+}
+
+// (v1.0.2635) หน้าใบเสนอแบบผ่อน: "ถ้าผ่อน ต้องเตรียมเอกสารอะไรบ้าง" ตามอาชีพ (ลูกค้าเตรียมไว้ก่อน มาจองแล้วยื่นได้ทันที)
+// occ = อาชีพในแฟ้มลูกค้า (ไม่รู้ = '') · lists = ทุกอาชีพ ให้ลูกค้าแตะเลือกเอง · ไม่ส่งชื่อ/เบอร์/อะไรส่วนตัว
+export function quoteDocsInfo(q = {}, customer = null) {
+  if (!(Number(q.monthlyPayment) > 0 && Number(q.term) > 0) || q.bookingId || q.status === 'accepted') return null
+  const occs = Object.keys(OCC_DOCS)
+  const lists = Object.fromEntries(occs.map(o => [o, docsFor(o)]))
+  const occ = occs.includes(customer?.occupation) ? customer.occupation : ''
+  return { occ, lists }
 }

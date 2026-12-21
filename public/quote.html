@@ -82,6 +82,13 @@
   #ask label { font-weight:600; font-size:0.95rem; }
   .stock { margin:12px 0 0; padding:10px 12px; border-radius:12px; background:var(--soft); font-weight:700; overflow-wrap:anywhere; }
   .stock.ok { color:var(--ok); }
+  /* (v1.0.2635) เอกสารที่ต้องเตรียมถ้าผ่อน */
+  .occ { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .occ button { font:inherit; font-size:0.85rem; min-height:36px; padding:4px 10px; border-radius:999px; border:1.5px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
+  .occ button[aria-pressed="true"] { border-color:var(--pri); color:var(--pri); font-weight:700; }
+  #docList { margin:6px 0 0; padding-left:20px; }
+  #docList li { margin:3px 0; overflow-wrap:anywhere; }
+  @media print { #docs { display:block !important; } #docs .occ { display:none; } }
 </style>
 </head>
 <body>
@@ -103,6 +110,11 @@
       <p class="hint">ใช้ดอกเบี้ยเท่าในใบเสนอ ตัวเลขจริงขึ้นกับไฟแนนซ์ — พนักงานขายจะเช็กแล้วส่งใบใหม่ให้</p>
     </details>
     <div id="gift" class="gift" hidden></div>
+    <details id="docs" class="calc" hidden><summary>📄 ถ้าผ่อน ต้องเตรียมเอกสารอะไรบ้าง</summary>
+      <div class="occ" id="occ" role="group" aria-label="เลือกอาชีพ"></div>
+      <ul id="docList"></ul>
+      <p class="hint" style="margin:6px 0 0;color:var(--muted);font-size:0.85rem">เตรียมมาวันจอง ยื่นไฟแนนซ์ได้ทันที รู้ผลเร็วขึ้น · ส่งรูปเอกสารให้พนักงานขายทาง LINE ก็ได้</p>
+    </details>
     <div id="cmp" class="box cmp" hidden><b>🔀 เทียบกับรุ่นอื่นที่เสนอไว้</b><ul id="cmpList"></ul></div>
     <div id="valid" class="valid" hidden></div>
     <div id="acts" class="acts" hidden></div>
@@ -238,6 +250,22 @@
         $('cmp').hidden = false
       }
       if (q.free && q.free.length) { $('gift').textContent = '🎁 ของแถม: ' + q.free.join(', '); $('gift').hidden = false }
+      // (v1.0.2635) เอกสารไฟแนนซ์ตามอาชีพ — อาชีพจากแฟ้มลูกค้าเลือกไว้ให้ แตะเปลี่ยนได้
+      if (r.docs && r.docs.lists && typeof r.docs.lists === 'object') {
+        var occs = Object.keys(r.docs.lists).filter(function (k) { return Array.isArray(r.docs.lists[k]) })
+        if (occs.length) {
+          var showOcc = function (o) {
+            var ul2 = $('docList'); ul2.innerHTML = ''
+            r.docs.lists[o].slice(0, 12).forEach(function (x) { var li = document.createElement('li'); li.textContent = String(x).slice(0, 120); ul2.appendChild(li) })
+            Array.prototype.forEach.call($('occ').children, function (b) { b.setAttribute('aria-pressed', b.dataset.o === o ? 'true' : 'false') })
+          }
+          occs.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.dataset.o = o; b.textContent = o; b.addEventListener('click', function () { showOcc(o) }); $('occ').appendChild(b) })
+          var pre = occs.indexOf(r.docs.occ) >= 0 ? r.docs.occ : occs[1] || occs[0]
+          showOcc(pre)
+          $('docs').hidden = false
+          if (r.docs.occ) $('docs').open = true
+        }
+      }
       if (q.validThru) {
         var v = $('valid'); v.hidden = false
         if (q.expired) { v.className = 'valid exp'; v.textContent = 'ราคานี้หมดอายุแล้ว (' + d(q.validThru) + ') — สอบถามราคาและโปรล่าสุดได้เลย' }

@@ -51,3 +51,20 @@ describe('weekly quote link line (v1.0.2550)', () => {
       .toBe('🔗 ลิงก์ใบเสนอ 7 วัน: ส่ง 4 ใบ · ลูกค้าเปิดดู 3 (75%) · กด อยากจอง 1 · ขอนัดดูรถ/ทดลองขับ 1 · ตกลง/จองแล้ว 1')
   })
 })
+
+import { quoteDocsInfo } from './quoteShare.js'
+describe('quoteDocsInfo (v1.0.2635)', () => {
+  const fin = { monthlyPayment: 15000, term: 60 }
+  it('finance quote → lists for every occupation; occ from customer', () => {
+    const d = quoteDocsInfo(fin, { occupation: 'เกษตรกร', phone: '0811111111' })
+    expect(d.occ).toBe('เกษตรกร')
+    expect(d.lists['เกษตรกร']).toContain('ทะเบียนเกษตรกร หรือเอกสารสิทธิ์ที่ดิน')
+    expect(Object.keys(d.lists).length).toBe(5)
+    expect(JSON.stringify(d)).not.toContain('0811111111')
+  })
+  it('cash / booked quote → null; unknown occupation → ""', () => {
+    expect(quoteDocsInfo({ monthlyPayment: 0, term: 0 })).toBe(null)
+    expect(quoteDocsInfo({ ...fin, bookingId: 'b1' })).toBe(null)
+    expect(quoteDocsInfo(fin, { occupation: 'นักบินอวกาศ' }).occ).toBe('')
+  })
+})

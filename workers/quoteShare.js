@@ -4,7 +4,7 @@
 //   shop() → { name, phone }, notifySeller(salesName, text) → bool, now (ms), today 'YYYY-MM-DD'
 import { cleanTestDrive, mapUrl } from './leadIntake.js'
 import { needsBooking } from '../src/utils/orderNeeds.js'
-import { quoteStock, quoteShareUrl, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes } from '../src/utils/quoteShare.js'
+import { quoteStock, quoteShareUrl, publicQuote, validShareToken, quoteShareClosed, shouldNotifyView, quoteViewedText, quoteReplyText, SHARE_REPLIES, planMonthly, viewedFollowText, compareQuotes, quoteDocsInfo } from '../src/utils/quoteShare.js'
 
 // (v1.0.2561) กล่องแยกใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — ข้อความทักลูกค้าพร้อมคัดลอกต่อท้ายแจ้งเตือน
 const BOX = '\n\u2063\n'
@@ -41,10 +41,14 @@ export async function handleQuoteView(url, deps = {}, ip = '') {
   if (deps.shopRating) { try { const sr = await deps.shopRating(); if (sr && sr.n >= 5 && sr.avg >= 1 && sr.avg <= 5) body.rating = { avg: sr.avg, n: sr.n } } catch { /* ไม่มีก็ได้ */ } }
   // (v1.0.2562) ใบเสนอรุ่นอื่นของลูกค้าคนเดียวกัน → ตารางเทียบ
   if (deps.customerQuotes) { try { const cmp = compareQuotes(q, await deps.customerQuotes(q), deps.today || ''); if (cmp.length) body.compare = cmp } catch { /* ไม่มีตารางเทียบก็ได้ */ } }
+  // (v1.0.2635) ผ่อน → เอกสารที่ต้องเตรียมตามอาชีพ (อาชีพจากแฟ้มลูกค้า ถ้ามี)
+  let cust = null
+  const getCust = async () => (cust ??= q.customerId && deps.getCustomer ? await deps.getCustomer(q.customerId).catch(() => null) || false : false) || null
+  try { const dc = quoteDocsInfo(q, await getCust()); if (dc) body.docs = dc } catch { /* ไม่มีก็ได้ */ }
   // พนักงานกด "ดูตัวอย่าง" จากในแอป (?p=1) → ไม่นับ ไม่แจ้ง
   if (url.searchParams.get('p') === '1') return { status: 200, body }
   // (v1.0.2559) ลูกค้าในระบบยังไม่ผูก LINE → ปุ่มรับแจ้งทาง LINE
-  if (q.customerId && deps.lineInvite && deps.getCustomer) { try { const line = await deps.lineInvite('customers', await deps.getCustomer(q.customerId)); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
+  if (q.customerId && deps.lineInvite && deps.getCustomer) { try { const line = await deps.lineInvite('customers', await getCust()); if (line) body.line = line } catch { /* ไม่มีปุ่มก็ได้ */ } }
   const iso = new Date(nowMs).toISOString()
   const views = (Number(q.shareViews) || 0) + 1
   const notify = shouldNotifyView(q, nowMs)
