@@ -118,3 +118,15 @@ describe('quote asks waiting for a quote (v1.0.2624)', () => {
     expect(quoteAskNeed(rows, quotes, today, hasRecentQuote).map(r => r.customerName)).toEqual(['วิภา'])
   })
 })
+
+describe('09:00 seller: quote asked on appointment link (v1.0.2625)', () => {
+  it('lists and focuses', () => {
+    const td = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    const testDrives = [{ id: 't1', customerName: 'วิภา สุขใจ', staff: 'สมศรี', date: td, status: 'done', quoteAskAt: td + 'T03:00:00Z', model: 'S07', phone: '0812345678' }]
+    const secs = buildMorningSections({ bookings: [], customers: [], followups: [], testDrives, programs: [], events: [], appointments: [], quotes: [], rivalDocs: [] }, { today: td })
+    const t = secs.map(s => s.text).join('\n')
+    expect(t).toContain('📄 ลูกค้ากดขอใบเสนอราคาในลิงก์นัด: 1 ราย')
+    expect(t).toContain('วิภา สุขใจ (S07) · 📞 0812345678')
+    expect(JSON.stringify(secs.map(s => s.focus))).toContain('ส่งใบเสนอให้ วิภา สุขใจ')
+  })
+})
