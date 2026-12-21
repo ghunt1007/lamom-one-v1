@@ -64,16 +64,17 @@ export function fileKind(file = {}) {
   if (e === 'docx' || t.includes('wordprocessingml')) return 'word'
   if (e === 'doc' || e === 'rtf' || t === 'application/msword' || t === 'application/rtf' || t === 'text/rtf') return 'doc'
   if (e === 'pptx' || t.includes('presentationml')) return 'pptx'
+  if (e === 'eml' || t === 'message/rfc822') return 'eml' // (v1.0.2702) อีเมล — แอปแตกเป็นเนื้อความ + ไฟล์แนบก่อนอ่าน
   if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log'].includes(e) || t.startsWith('text/')) return 'text'
   return 'unknown'
 }
 
-export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', unknown: 'ไฟล์' }
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
 export function unsupportedReason(kind) {
-  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), ข้อความ (ไฟล์ .zip ทั้งโฟลเดอร์ โยนในหน้า 📥 โยนเอกสารให้ AI ในแอป)'
+  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), ข้อความ (ไฟล์ .zip และอีเมล .eml ทั้งโฟลเดอร์ โยนในหน้า 📥 โยนเอกสารให้ AI ในแอป)'
   return ''
 }
 

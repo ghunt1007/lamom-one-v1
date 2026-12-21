@@ -17,6 +17,7 @@ import { occupationFromText, finRetryHint } from '../src/utils/finDocList.js'
 const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
 import { matchCustomers } from '../src/utils/customerPick.js'
+import { parseEml } from '../src/utils/emlReader.js'
 import { toFsValue } from './handoffAck.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
@@ -91,6 +92,15 @@ export async function docInput(info, bytes) {
   else if (info.kind === 'excel') text = await xlsxText(u8)
   else if (info.kind === 'word') text = await docxText(u8)
   else if (info.kind === 'pptx') text = await pptxText(u8)
+  else if (info.kind === 'eml') {
+    // (v1.0.2702) อีเมล → เนื้อความ + รูป/PDF ที่แนบ (รวมไม่เกิน 6MB, สูงสุด 6 ไฟล์)
+    const m = parseEml(u8)
+    let left = 6 * 1048576
+    const att = m.files.filter(f => /^image\/|pdf/i.test(f.type) || /\.(jpe?g|png|webp|pdf)$/i.test(f.name)).filter(f => (left -= f.bytes.length) >= 0).slice(0, 6)
+    const other = m.files.length - att.length
+    const t = String(m.text || '').slice(0, MAX_TEXT_CHARS) + (other > 0 ? `\n(ไฟล์แนบอื่นอีก ${other} ไฟล์ ไม่ได้อ่าน — ส่งแยกมาได้)` : '')
+    return att.length ? { text: t, inlines: att.map(f => ({ mimeType: /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'application/pdf' : (f.type || 'image/jpeg'), data: bytesToBase64(f.bytes) })) } : { text: t }
+  }
   else text = new TextDecoder().decode(u8)
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
   // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
