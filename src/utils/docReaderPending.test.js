@@ -189,3 +189,19 @@ describe('v1.0.2687 โปรของคู่แข่ง', async () => {
   })
   it('prompt บอกยี่ห้อเรา', () => { expect(docReaderPrompt({ brands: ours })).toContain('ยี่ห้อที่โชว์รูมเราขาย: DEEPAL, Changan') })
 })
+
+describe('v1.0.2688 โปรคู่แข่งที่ยังไม่หมด', async () => {
+  const { rivalPromoList, rivalPromoText, isRivalPromoQuestion } = await import('./docReader.js')
+  const docs = [
+    { id: 'a', category: 'rival_promo', title: 'โปรคู่แข่ง BYD: Seal ลด 1 แสน', brand: 'BYD', models: 'Seal', validTo: '2026-12-31', createdAt: '2026-12-20T03:00:00Z', summary: 'ลด 100,000' },
+    { id: 'b', category: 'rival_promo', title: 'หมดแล้ว', validTo: '2026-12-01', createdAt: '2026-11-20T03:00:00Z' },
+    { id: 'c', category: 'campaign', title: 'ของเรา', createdAt: '2026-12-20T03:00:00Z' },
+    { id: 'd', category: 'rival_promo', title: 'เก่าเกิน', createdAt: '2026-09-01T03:00:00Z' },
+  ]
+  it('list', () => { const l = rivalPromoList(docs, '2026-12-22'); expect(l.map(x => x.id)).toEqual(['a']); expect(l[0].title).toBe('Seal ลด 1 แสน') })
+  it('text', () => { expect(rivalPromoText(rivalPromoList(docs, '2026-12-22'))).toContain('BYD Seal: Seal ลด 1 แสน (ถึง 31/12/2569)'); expect(rivalPromoText([])).toContain('ยังไม่มี') })
+  it('question', () => {
+    for (const q of ['โปรคู่แข่ง', 'คู่แข่งมีโปรอะไร', 'คู่แข่งมีโปรอะไรบ้าง?', 'โปรโมชั่นของคู่แข่ง', '📢 โปรคู่แข่งล่าสุด']) expect(isRivalPromoQuestion(q), q).toBe(true)
+    for (const q of ['โปรเรามีอะไร', 'ใบเสนอคู่แข่ง', 'โปร']) expect(isRivalPromoQuestion(q), q).toBe(false)
+  })
+})

@@ -1550,3 +1550,19 @@ export function undoRivalPromo(res = {}) {
   const { rivalAuto, ...rest } = res
   return { ...rest, category: 'campaign', title: rivalAuto.title, memory: rivalAuto.memory, programs: rivalAuto.programs }
 }
+
+// (v1.0.2688) 📢 โปรคู่แข่งที่ยังไม่หมด (ล่าสุดก่อน) — การ์ดสรุปคู่แข่ง + LINE "โปรคู่แข่ง"
+export function rivalPromoList(docs = [], today = '', { days = 60, max = 8 } = {}) {
+  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  return (docs || []).filter(d => d && !d.deleted && d.category === 'rival_promo' && d.status !== 'expired' && (!since || day(d) >= since) && !(d.validTo && today && String(d.validTo).slice(0, 10) < today))
+    .sort((a, b) => day(b).localeCompare(day(a))).slice(0, max)
+    .map(d => ({ id: d.id, title: String(d.title || '').replace(/^โปรคู่แข่ง\s*[^:]*:\s*/, '') || '-', brand: d.brand || '', models: d.models || '', validTo: String(d.validTo || '').slice(0, 10), date: day(d), summary: d.summary || '' }))
+}
+export function isRivalPromoQuestion(t = '') {
+  return /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:มี|ออก|จัด)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร(?:บ้าง)?|ล่าสุด|ตอนนี้)?\s*\??$/.test(String(t || '').trim())
+}
+export function rivalPromoText(list = []) {
+  if (!list.length) return '📢 ยังไม่มีโปรของคู่แข่งที่ยังไม่หมด — เห็นโปสเตอร์/โพสต์โปรยี่ห้ออื่น ส่งรูปมาในแชตนี้ได้เลย AI จะเก็บไว้เทียบให้'
+  return [`📢 โปรคู่แข่งที่ยังไม่หมด ${list.length} รายการ`, ...list.map(p => `• ${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ': ' : ''}${p.title}${p.validTo ? ` (ถึง ${dmy(p.validTo)})` : ''}${p.summary ? `\n   ${p.summary.slice(0, 140)}` : ''}`)].join('\n')
+}

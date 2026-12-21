@@ -40,7 +40,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -1089,17 +1089,21 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   async function loadRivalSummary() {
     if (!isManager) return
     try {
-      const [docs, custs] = await Promise.all([listDocs(COL, [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300), loadCustomers()])
+      const [docs, custs, promoDocs] = await Promise.all([listDocs(COL, [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300), loadCustomers(), listDocs(COL, [...companyScopeFilters(), ['category', '==', 'rival_promo']], 'createdAt', 'desc', 100).catch(() => [])])
       const sm = rivalSummary(docs.filter(d => !d.deleted), custs || [], { today })
+      const promos = rivalPromoList(promoDocs, today)
       const box = $('#dr-rivals')
-      if (!sm || !box || !alive()) return
+      if ((!sm && !promos.length) || !box || !alive()) return
       const b = n => Number(n || 0).toLocaleString('th-TH')
       box.hidden = false
+      // (v1.0.2688) 📢 โปรคู่แข่งที่ยังไม่หมด
+      const promoHtml = promos.length ? `<div class="dr-card dr-rsum" style="margin-top:8px"><div><b>📢 โปรคู่แข่งที่ยังไม่หมด</b></div>${promos.map(p => `<div>• ${esc([p.brand, p.models].filter(Boolean).join(' '))}${p.brand || p.models ? ': ' : ''}${esc(p.title)}${p.validTo ? ` <small>(ถึง ${esc(formatDate(p.validTo))})</small>` : ''}</div>`).join('')}</div>` : ''
+      if (!sm) { box.innerHTML = `<div class="dr-hist"><h3>🥊 คู่แข่ง</h3>${promoHtml}</div>`; return }
       box.innerHTML = `<div class="dr-hist"><h3>🥊 คู่แข่งที่ลูกค้าเอาใบเสนอมา (90 วัน)</h3><div class="dr-card dr-rsum">
         <div>ลูกค้า <b>${sm.customers}</b> คน · จองกับเราแล้ว <b>${sm.won}</b> · เสียลูกค้า <b>${sm.lost}</b> · ยังตัดสินใจ <b>${sm.open}</b></div>
         <div>🏪 ร้านที่เจอบ่อย: ${sm.dealers.map(d => `${esc(d.name)} (${d.n})`).join(' · ')}</div>
         <div>🚗 รุ่นที่โดนเทียบ: ${sm.models.map(m => `${esc(m.name)} (${m.n}${m.avgDiscount ? ` · ร้านอื่นลดเฉลี่ย ${b(m.avgDiscount)}` : ''})`).join(' · ')}</div>
-        ${sm.open ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-go="/crm/my-day">📋 ดูลูกค้าที่ยังไม่มีใบเสนอเรา (งานวันนี้)</button></div>' : ''}</div></div>`
+        ${sm.open ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-go="/crm/my-day">📋 ดูลูกค้าที่ยังไม่มีใบเสนอเรา (งานวันนี้)</button></div>' : ''}</div>${promoHtml}</div>`
       box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     } catch { /* ไม่โชว์การ์ด */ }
   }
