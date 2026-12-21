@@ -270,7 +270,8 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 {"category":"...","title":"ชื่อเอกสารสั้นๆ","summary":"สรุปใจความ 2-5 ประโยค ภาษาไทยอ่านง่าย","keyPoints":["ข้อสำคัญ (ตัวเลข เงื่อนไข วันที่) ข้อละบรรทัด สูงสุด 10 ข้อ"],
 "brand":"ยี่ห้อ","models":"รุ่นคั่นด้วย ,","validFrom":"YYYY-MM-DD","validTo":"YYYY-MM-DD",
 "programs":[],"customer":null,
-"memory":"ความรู้ที่ควรจำไว้ตอบคำถามภายหลัง เขียนครบในตัว (ใคร อะไร รุ่นไหน กี่บาท กี่% เงื่อนไข ใช้ได้ถึงวันไหน) ไม่เกิน 1500 ตัวอักษร"}
+"memory":"ความรู้ที่ควรจำไว้ตอบคำถามภายหลัง เขียนครบในตัว (ใคร อะไร รุ่นไหน กี่บาท กี่% เงื่อนไข ใช้ได้ถึงวันไหน) ไม่เกิน 1500 ตัวอักษร",
+"retake":"ถ้าเป็นรูปถ่ายที่เบลอ/มืด/แสงสะท้อน/ถูกตัดขอบ จนชื่อ ตัวเลข หรือวันที่สำคัญอ่านไม่ชัด ให้บอกสั้นๆ ว่าควรถ่ายใหม่เพราะอะไร (เช่น \"รูปเบลอ ยอดเงินอ่านไม่ชัด\") ถ้าอ่านได้ชัดให้เว้นว่าง \"\""}
 
 3) ถ้า category เป็น campaign หรือ finance_rate ให้ใส่ programs = รายการแคมเปญ 1 รายการต่อ 1 แคมเปญ ฟิลด์:
 type ("finance" ดอกเบี้ย/ไฟแนนซ์ · "brand" จากแบรนด์/มอเตอร์ · "showroom" จากโชว์รูม/ดีลเลอร์ · "team" ทีมขาย · "sales" เซลส์ · "margin" มาร์จิ้นโชว์รูม · "mgmtfee" ค่าบริหารผู้จัดการ · "bonus" เงินรางวัล/อินเซนทีฟ),
@@ -490,10 +491,19 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(td ? { td } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
+    ...(retakeText(raw.retake) ? { retake: retakeText(raw.retake) } : {}),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
   return out
 }
+
+// (v1.0.2698) 📷 รูปไม่ชัด — AI บอกเหตุผลให้ถ่ายใหม่ · "ไม่มี/ชัด/-" = ไม่ต้องถ่ายใหม่
+export function retakeText(v) {
+  const t = str(v).replace(/\s+/g, ' ').slice(0, 120)
+  if (!t || t.length < 4 || /^(?:-|ไม่มี|ไม่ต้อง|ชัด(?:เจน)?(?:ดี)?|อ่านได้(?:ชัด)?|none|n\/a|null|ok|false)\.?$/i.test(t)) return ''
+  return t
+}
+export const RETAKE_HINT = 'ถ่ายใหม่ให้เต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน แล้วโยนอีกครั้ง'
 
 // ข้อความที่จะเก็บเข้าคลังความรู้ (kb_articles → LAMI ค้นเจอเมื่อถามเรื่องที่เกี่ยวข้อง)
 export function knowledgeContent(r = {}, { fileName = '', today = '' } = {}) {

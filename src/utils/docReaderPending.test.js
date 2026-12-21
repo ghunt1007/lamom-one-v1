@@ -248,3 +248,26 @@ describe('v1.0.2696 ใบขอทดลองขับ', async () => {
     expect(chatTdPrefill({ td: { model: 'S07', date: '', time: '09:30' } }, c, '2026-12-22')).toMatchObject({ customerId: 'c1', model: 'S07', date: '2026-12-22', time: '09:30' })
   })
 })
+
+describe('v1.0.2698 retake (blurry photo)', async () => {
+  const { parseDocReply, retakeText, docReaderPrompt } = await import('./docReader.js')
+  it('keeps a real reason, drops empty/none', () => {
+    expect(retakeText('รูปเบลอ ยอดเงินอ่านไม่ชัด')).toBe('รูปเบลอ ยอดเงินอ่านไม่ชัด')
+    for (const v of ['', '-', 'ไม่มี', 'ชัดเจน', 'none', 'N/A', null, false]) expect(retakeText(v)).toBe('')
+  })
+  it('parser sets res.retake only when given', () => {
+    expect(parseDocReply('{"category":"payment_slip","retake":"แสงสะท้อน อ่านเวลาโอนไม่ได้","customer":{"name":"ทดสอบ"}}').retake).toBe('แสงสะท้อน อ่านเวลาโอนไม่ได้')
+    expect(parseDocReply('{"category":"payment_slip","retake":""}').retake).toBeUndefined()
+  })
+  it('prompt asks for retake', () => { expect(docReaderPrompt({})).toMatch(/"retake"/) })
+})
+
+describe('v1.0.2698 LINE reply tells to retake', async () => {
+  const { docReadReply } = await import('../../workers/lineDoc.js')
+  const { parseDocReply } = await import('./docReader.js')
+  it('adds 📷 line', () => {
+    const res = parseDocReply('{"category":"other","title":"x","retake":"รูปเบลอ"}')
+    const out = JSON.stringify(docReadReply(res, { code: 'AB123' }))
+    expect(out).toMatch(/📷 รูปเบลอ/)
+  })
+})
