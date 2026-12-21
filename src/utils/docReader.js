@@ -16,6 +16,7 @@ export const DOC_CATEGORIES = {
   finance_rate: { icon: '🏦', label: 'ตารางดอกเบี้ยไฟแนนซ์', to: 'ศูนย์แคมเปญ (ดอกเบี้ย) + คลังความรู้ LAMI' },
   customer_doc: { icon: '🪪', label: 'เอกสารลูกค้า', to: 'แฟ้มลูกค้า + เอกสารไฟแนนซ์' },
   price_list:   { icon: '🏷️', label: 'ราคา / สเปครถ', to: 'คลังความรู้ LAMI + เทียบ/อัปเดตราคารถในแอป' },
+  accessory_list: { icon: '🧩', label: 'ราคาของแต่ง / อุปกรณ์เสริม', to: 'คลังความรู้ LAMI + เทียบ/อัปเดตรายการของแต่งในแอป' },
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   own_quote:    { icon: '📄', label: 'ใบเสนอราคาของร้านเรา (ทำนอกแอป)', to: 'แฟ้มลูกค้า + รายการใบเสนอราคา (ตามต่อ/เตือนโปรหมด)' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
@@ -250,6 +251,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "finance_rate" ตารางดอกเบี้ย/เงื่อนไขไฟแนนซ์ (ดาวน์ งวด ดอกเบี้ย ซับซิดี้ คอมไฟแนนซ์)
 - "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส ใบจอง/สัญญา)
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
+- "accessory_list" ราคาของแต่ง/อุปกรณ์เสริม/แพ็กเกจของแต่ง (ฟิล์ม เคลือบแก้ว ที่ชาร์จ พรม ฯลฯ) — ไม่ใช่ราคารถ
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
 - "own_quote" ใบเสนอราคาที่โชว์รูมของเราออกให้ลูกค้าเอง (หัวกระดาษเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของเรา) — ทำจากระบบอื่น/เขียนมือ
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
@@ -291,6 +293,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ถ้าเป็นรูปถ่ายตัวรถ: เดายี่ห้อ/รุ่น/ปีจากรูปได้ อ่านเลขไมล์จากหน้าปัด ให้ grade ตามสภาพที่เห็น ห้ามเดาราคา (offer/market ไม่ต้องใส่) และ customer = null ถ้าไม่มีชื่อในรูป
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
+8.1) ถ้า category เป็น accessory_list ให้ใส่ accs = [{"name":"ชื่อของแต่งตามเอกสาร","price":ราคาขาย (บาท),"cost":ราคาทุนถ้ามี,"cat":"charging" (ที่ชาร์จ/สายชาร์จ) | "protect" (ฟิล์ม เคลือบ กันชน พรม) | "comfort" (ความสะดวก ภายใน) | "exterior" (ภายนอก ล้อ สปอยเลอร์),"model":"รุ่นรถที่ใช้ได้ถ้าระบุ"}] ทุกแถวที่มีราคา (สูงสุด 60)
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
 {"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี"}
@@ -396,6 +399,12 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
         .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
     : []
+  // (v1.0.2718) 🧩 ราคาของแต่ง
+  const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']
+  const accs = category === 'accessory_list' && Array.isArray(raw.accs)
+    ? raw.accs.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).slice(0, 80), price: Math.round(num(x.price)), cost: Math.round(num(x.cost)) || 0, cat: ACC_CAT_KEYS.includes(str(x.cat)) ? str(x.cat) : 'comfort', model: str(x.model).slice(0, 60) }))
+        .filter(x => x.name && x.price >= 50 && x.price <= 2000000).slice(0, 60)
+    : []
   const prices = category === 'price_list' && Array.isArray(raw.prices)
     ? raw.prices.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand), model: str(x.model), variant: str(x.variant), price: Math.round(num(x.price)) }))
         .filter(x => x.model && x.price >= 100000 && x.price <= 50000000).slice(0, 60)
@@ -486,6 +495,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     car,
     leads,
     prices,
+    ...(accs.length ? { accs } : {}),
     finance,
     slip,
     insurance,
@@ -899,6 +909,32 @@ export function matchPriceRow(row = {}, vehicles = []) {
   return same.length === 1 ? same[0] : null
 }
 // → { changes: [{ id, name, oldPrice, newPrice, diff }], same, unknown: [แถวที่ไม่พบ] }
+// (v1.0.2718) 🧩 ราคาของแต่งในเอกสาร เทียบกับรายการของแต่งในแอป (accessories) — จับคู่ด้วยชื่อ (ไม่สนช่องว่าง/ตัวเล็กใหญ่)
+// คืน { add:[{name,cat,price,cost}], change:[{id,name,oldPrice,newPrice}], same }
+export const accKey = s => String(s || '').toLowerCase().replace(/[\s\-_/().,'"]+/g, '')
+export function accListDiff(accs = [], items = []) {
+  const by = new Map((items || []).filter(a => a && !a.deleted && accKey(a.name)).map(a => [accKey(a.name), a]))
+  const out = { add: [], change: [], same: 0 }, seen = new Set()
+  for (const x of accs || []) {
+    const k = accKey(x.name)
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    const a = by.get(k)
+    if (!a) out.add.push({ name: x.name, cat: x.cat || 'comfort', price: x.price, cost: x.cost || 0 })
+    else if (Math.round(Number(a.price) || 0) !== x.price) out.change.push({ id: a.id, name: a.name, oldPrice: Math.round(Number(a.price) || 0), newPrice: x.price })
+    else out.same++
+  }
+  return out
+}
+export function accDiffLines(d) {
+  if (!d) return []
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  if (!d.add.length && !d.change.length) return [`🧩 ราคาของแต่งในแอปตรงกับเอกสาร${d.same ? ` (${d.same} รายการ)` : ''}`]
+  return [
+    ...(d.change.length ? [`🧩 ราคาไม่ตรงกับในแอป ${d.change.length} รายการ:`, ...d.change.slice(0, 10).map(c => `- ${c.name}: ${b(c.oldPrice)} → ${b(c.newPrice)}`), ...(d.change.length > 10 ? [`…อีก ${d.change.length - 10} รายการ`] : [])] : []),
+    ...(d.add.length ? [`🆕 ยังไม่มีในแอป ${d.add.length} รายการ: ${d.add.slice(0, 8).map(x => `${x.name} ${b(x.price)}`).join(' · ')}${d.add.length > 8 ? ' …' : ''}`] : []),
+  ]
+}
 export function priceListDiff(prices = [], vehicles = []) {
   const changes = [], unknown = [], seen = new Set()
   let same = 0
@@ -1501,7 +1537,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1537,7 +1573,7 @@ export function resultFromHistory(h = {}) {
     summary: str(h.summary), keyPoints: arr(h.keyPoints).map(str).filter(Boolean),
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
     programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
-    car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), finance: p.finance || null, slip: p.slip || null,
+    car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), ...(arr(p.accs).length ? { accs: arr(p.accs) } : {}), finance: p.finance || null, slip: p.slip || null,
     insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}),
     memory: str(h.memory || p.memory),
   }

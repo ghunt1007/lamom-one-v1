@@ -375,3 +375,24 @@ describe('v1.0.2715 ID card expiry', () => {
     expect(_iel2715({}, '2026-12-22')).toBe('')
   })
 })
+
+import { accListDiff as _ald2718, accDiffLines as _adl2718, resultFromHistory as _rfh2718, docPending as _dp2718 } from './docReader.js'
+describe('v1.0.2718 accessory price list', () => {
+  const raw = { category: 'accessory_list', title: 'ราคาของแต่ง', summary: 's', keyPoints: [], accs: [{ name: 'ฟิล์มกรองแสง 3M', price: 12900, cat: 'protect' }, { name: 'Wall Charger 7kW', price: 25000, cat: 'charging' }, { name: 'พรม', price: 10 }, { name: 'ถาดท้าย', price: '2,500', cat: 'xx' }] }
+  it('parses accs (drops tiny price, bad cat → comfort) and persists in pending/history', () => {
+    const r = _pdr2711(JSON.stringify(raw))
+    expect(r.category).toBe('accessory_list')
+    expect(r.accs.map(x => x.name)).toEqual(['ฟิล์มกรองแสง 3M', 'Wall Charger 7kW', 'ถาดท้าย'])
+    expect(r.accs[2]).toMatchObject({ price: 2500, cat: 'comfort' })
+    const p = _dp2718(r); expect(p.accs).toHaveLength(3)
+    expect(_rfh2718({ category: 'accessory_list', title: 't', pending: p }).accs).toHaveLength(3)
+  })
+  it('diff: add / change / same by name ignoring spaces & case', () => {
+    const d = _ald2718([{ name: 'ฟิล์มกรองแสง 3M', price: 12900 }, { name: 'wall charger 7 kW', price: 25000 }, { name: 'ถาดท้าย', price: 2500, cat: 'comfort' }],
+      [{ id: 'a1', name: 'ฟิล์มกรองแสง3M', price: 11900 }, { id: 'a2', name: 'Wall Charger 7kW', price: 25000 }, { id: 'a3', name: 'old', price: 1, deleted: true }])
+    expect(d.change).toEqual([{ id: 'a1', name: 'ฟิล์มกรองแสง3M', oldPrice: 11900, newPrice: 12900 }])
+    expect(d.add.map(x => x.name)).toEqual(['ถาดท้าย']); expect(d.same).toBe(1)
+    expect(_adl2718(d).join('\n')).toMatch(/11,900 → 12,900/)
+    expect(_adl2718({ add: [], change: [], same: 2 })[0]).toMatch(/ตรงกับเอกสาร \(2 รายการ\)/)
+  })
+})

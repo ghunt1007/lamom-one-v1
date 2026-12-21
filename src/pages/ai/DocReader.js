@@ -41,7 +41,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
@@ -492,6 +492,7 @@ export default async function DocReaderPage(container) {
   // ไฟล์เดิม (เนื้อหาเหมือนกันทุกไบต์) เคยอ่านแล้ว → ไม่ส่ง AI ซ้ำ ไม่บันทึกซ้ำ · กด 🔄 อ่านใหม่ได้
   // ข้อมูลประกอบหลัง AI อ่าน (เทียบโปร/สต็อก/เป้า/หาลูกค้า) — ใช้ทั้งตอนอ่านใหม่และตอนเปิดจากประวัติ
   async function afterRead(it) {
+    if (it.res.accs?.length) loadAccDiff(it) // (v1.0.2718)
     // (v1.0.2708) 💸 สลิปเดิมส่งซ้ำ (ถ่าย/แคปใหม่) → เตือนก่อนแจ้งการเงิน
     if (it.res.slip && slipKey(it.res.slip)) {
       try { it.slipDup = slipDupOf(slipKey(it.res.slip), await listDocs(COL, [...companyScopeFilters(), ['slipKey', '==', slipKey(it.res.slip)]], 'createdAt', 'desc', 5), it.histId || '') } catch { it.slipDup = null }
@@ -962,6 +963,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${r.receipt ? `<div class="dr-rival">${esc(receiptLine(r.receipt))}${it.claim ? `<br>✅ ส่งเบิกแล้ว รออนุมัติ <a data-go="/hr/expense">ดูใบเบิก</a>` : r.receipt.amount > 0 ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="claim" ${it.claiming ? 'disabled' : ''}>🧾 ส่งเบิกค่าใช้จ่าย ${esc(r.receipt.amount.toLocaleString('en-US'))} บาท</button></div>` : ''}</div>` : ''}
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
         ${priceBox(it)}
+        ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
         ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
@@ -1074,6 +1076,38 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     showToast(done.length ? `💰 อัปเดตราคา ${done.length} รุ่นแล้ว` : 'อัปเดตไม่สำเร็จ', done.length ? 'success' : 'error')
     renderItem(it)
   }
+  // (v1.0.2718) 🧩 ราคาของแต่ง → รายการของแต่งในแอป (หน้าร้านของแต่ง / ใบเสนอราคา) — ผู้จัดการแตะอัปเดตทีเดียว
+  function accBox(it) {
+    const r = it.res
+    if (!r?.accs?.length) return ''
+    if (it.accDone) return `<div class="dr-done">🧩 อัปเดตรายการของแต่งแล้ว ${it.accDone.length} รายการ <a data-go="/dms/accessories">เปิดร้านของแต่ง</a> <button class="btn btn-ghost btn-sm" data-act="acc-undo">↩️ ยกเลิก</button></div>`
+    if (!it.accDiff) return '<div class="dr-rival">🧩 กำลังเทียบกับรายการของแต่งในแอป...</div>'
+    const d = it.accDiff
+    const lines = accDiffLines(d).map(esc).join('<br>')
+    if (!d.add.length && !d.change.length) return `<div class="dr-rival">${lines}</div>`
+    return `<div class="dr-close">${lines}${isManager ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="acc-apply">✅ อัปเดตรายการของแต่งในแอป (${d.add.length + d.change.length})</button></div>` : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
+  }
+  async function loadAccDiff(it) {
+    if (!it.res?.accs?.length || it.accDiff) return
+    try { it.accDiff = accListDiff(it.res.accs, await listDocs('accessories', [], 'sold30', 'desc', 500)) } catch { it.accDiff = accListDiff(it.res.accs, []) }
+    if (alive()) renderItem(it)
+  }
+  async function applyAccs(it) {
+    const d = it.accDiff
+    if (!d || !isManager || (!d.add.length && !d.change.length)) return
+    const ok = await confirmDialog({ title: '🧩 อัปเดตรายการของแต่ง', message: `เพิ่มใหม่ ${d.add.length} · เปลี่ยนราคา ${d.change.length} รายการ ตามเอกสาร "${it.res.title || it.name}"?`, confirmText: 'อัปเดต' })
+    if (!ok) return
+    const done = []
+    for (const c of d.change) { try { await updateDocData('accessories', c.id, { price: c.newPrice }); done.push({ id: c.id, oldPrice: c.oldPrice }) } catch { /* ข้าม */ } }
+    for (const a of d.add) { try { const id = await createDoc('accessories', { name: a.name, cat: a.cat, stock: 99, cost: a.cost || 0, price: a.price, popular: false, sold30: 0 }); if (id) done.push({ id, created: true }) } catch { /* ข้าม */ } }
+    it.accDone = done
+    if (it.histId) updateDocData(COL, it.histId, { accUpdates: done }).catch(() => {})
+    showToast(done.length ? `🧩 อัปเดตของแต่ง ${done.length} รายการแล้ว` : 'อัปเดตไม่สำเร็จ', done.length ? 'success' : 'error')
+    renderItem(it)
+  }
+  async function undoAccs(list) {
+    for (const x of list || []) { try { await updateDocData('accessories', x.id, x.created ? { deleted: true } : { price: x.oldPrice }) } catch { /* ข้าม */ } }
+  }
   async function undoPrices(list) {
     for (const x of list || []) {
       try { if (x.had) await saveOverride(x.id, { price: x.oldPrice }, me); else await clearOverride(x.id) } catch { /* ข้าม */ }
@@ -1116,6 +1150,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
     else if (a === 'price-apply') applyPrices(it)
+    else if (a === 'acc-apply') applyAccs(it)
+    else if (a === 'acc-undo') { undoAccs(it.accDone).then(() => { it.accDone = null; it.accDiff = null; if (it.histId) updateDocData(COL, it.histId, { accUpdates: [] }).catch(() => {}); showToast('↩️ ยกเลิกการอัปเดตของแต่งแล้ว', 'info'); loadAccDiff(it) }) }
     else if (a === 'price-undo') { undoPrices(it.priceDone).then(() => { it.priceDone = null; it.priceDiff = null; if (it.histId) updateDocData(COL, it.histId, { priceUpdates: [] }).catch(() => {}); showToast('↩️ คืนราคาเดิมแล้ว', 'info'); renderItem(it) }) }
     else if (a === 'rival-ask') {
       // (v1.0.2525) ร้านอื่นลดมากกว่าโปรเรา → เปิดคำขอส่วนลด (ชื่อ รุ่น ส่วนต่าง กรอกให้) ส่งผู้จัดการอนุมัติ
@@ -1246,11 +1282,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     box.innerHTML = rows.map(h => {
       const cat = DOC_CATEGORIES[h.category] || DOC_CATEGORIES.other
       const to = h.savedTo || {}
-      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : canReopenDoc(h) ? '⏳ ยังไม่ได้บันทึก (เปิดมาบันทึกได้ภายใน 3 วัน)' : 'ยังไม่ได้บันทึก')
+      const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : '', h.accUpdates?.length ? `🧩 ของแต่ง ${h.accUpdates.length} รายการ` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : canReopenDoc(h) ? '⏳ ยังไม่ได้บันทึก (เปิดมาบันทึกได้ภายใน 3 วัน)' : 'ยังไม่ได้บันทึก')
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && h.priceUpdates?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1326,7 +1362,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.finResult?.id && to.finResult.before) await updateDocData('finance_applications', to.finResult.id, to.finResult.before).catch(() => {})
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (h.priceUpdates?.length && isManager) await undoPrices(h.priceUpdates)
-    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [] }).catch(() => {})
+    if (h.accUpdates?.length && isManager) await undoAccs(h.accUpdates)
+    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [], accUpdates: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
     showToast('↩️ ยกเลิกการบันทึกแล้ว', 'info')
     loadHistory()
