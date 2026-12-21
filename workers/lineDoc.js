@@ -582,6 +582,9 @@ export function bindResult(res, bound) {
   if (bound && res.category === 'payment_slip') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['สลิปโอนเงิน'] }), name: bound.name } }
   if (bound && res.category === 'finance_result') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ผลพิจารณาไฟแนนซ์'] }), name: bound.name } }
   if (bound && res.category === 'rival_quote') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }), name: bound.name } }
+  // (v1.0.2732) ใบจอง/ใบขอทดลองขับ/ใบส่งมอบ/ใบเสนอของเรา ที่ส่งตอนผูกลูกค้าไว้ → ของลูกค้าคนนั้น (AI อ่านชื่อไม่ออกก็ยังเข้าแฟ้มถูกคน)
+  const BIND_DOC = { booking_form: 'ใบจอง', testdrive_form: 'ใบขอทดลองขับ', delivery_form: 'ใบส่งมอบรถ', own_quote: 'ใบเสนอราคาของเรา' }
+  if (bound && BIND_DOC[res.category]) return { ...res, customer: { ...(res.customer || { phone: '', docTypes: [BIND_DOC[res.category]] }), name: bound.name } }
   if (!bound || !['customer_doc', 'receipt', 'other'].includes(res.category)) return res
   const c = res.customer || { name: '', phone: '', docTypes: [], occupation: '', income: 0, employer: '', province: '' }
   return { ...res, category: 'customer_doc', programs: [], memory: '', summary: maskSensitive(res.summary), keyPoints: (res.keyPoints || []).map(maskSensitive), customer: { ...c, name: bound.name } }

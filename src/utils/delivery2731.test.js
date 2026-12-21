@@ -65,3 +65,14 @@ describe('v1.0.2731 delivery_form', () => {
     expect(note).toContain('ค้างส่ง: ฟิล์ม')
   })
 })
+
+describe('v1.0.2732 LINE bound customer for paper forms', () => {
+  it('binds delivery/booking/td forms without a readable name', async () => {
+    const { bindResult } = await import('../../workers/lineDoc.js')
+    const r = bindResult({ category: 'delivery_form', customer: null, booking: { bookingNo: 'BK-1' } }, { id: 'C1', name: 'วิภา สุขใจ' })
+    expect(r.category).toBe('delivery_form')
+    expect(r.customer).toMatchObject({ name: 'วิภา สุขใจ', docTypes: ['ใบส่งมอบรถ'] })
+    expect(bindResult({ category: 'testdrive_form', customer: { name: 'x', phone: '081', docTypes: ['ใบขอทดลองขับ'] } }, { id: 'C1', name: 'วิภา' }).customer.name).toBe('วิภา')
+    expect(bindResult({ category: 'booking_form', customer: null }, null).customer).toBeNull()
+  })
+})
