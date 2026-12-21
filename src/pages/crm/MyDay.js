@@ -7,7 +7,7 @@ import { listAllDocs, listDocs, updateDocData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { showToast, getState } from '../../core/store.js'
-import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
+import { formatDate, formatDateTime, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { festiveGreeting } from '../../utils/festiveGreeting.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
@@ -53,11 +53,13 @@ import { cancelRisk } from '../../utils/cancelRisk.js'
 import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalProgress, CALL_GOAL_OPTIONS } from '../../utils/callStats.js'
+import { myName } from '../../utils/myName.js'
+import { canReopenDoc } from '../../utils/docReader.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ', '🎂': 'วันเกิด' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ', '🎂': 'วันเกิด', '📥': 'เอกสารรอบันทึก' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -75,6 +77,7 @@ export default async function MyDayPage(container) {
   let programs = []
   let events = []
   let quotes = []
+  let unsavedDocs = [] // (v1.0.2659) เอกสารที่ฉันโยนให้ AI อ่านแล้วยังไม่บันทึก
   let rivalDocs = [] // (v1.0.2521) ใบเสนอราคาคู่แข่งที่โยนให้ AI อ่าน
   let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
@@ -99,6 +102,7 @@ export default async function MyDayPage(container) {
       events: listDocs('marketing_events', [], 'startDate', 'desc', 100).then(v => ({ v }), e => ({ e })),
       quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
       rivals: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      unsaved: listDocs('ai_documents', [...companyScopeFilters(), ['status', '==', 'read']], 'createdAt', 'desc', 100).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
       ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
@@ -138,6 +142,7 @@ export default async function MyDayPage(container) {
     try { readyCars = await got('cars') } catch { readyCars = null }
     try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
     try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
+    try { const myN = myName(''); unsavedDocs = myN ? (await got('unsaved')).filter(d => d && d.byName === myN && canReopenDoc(d)) : [] } catch { unsavedDocs = [] }
     try { rivalDocs = (await got('rivals')).filter(x => x && x.category === 'rival_quote') } catch { rivalDocs = [] }
     try { staff = staffChoices(await got('staff')) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
@@ -594,6 +599,10 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pg.need.length}/${x.pg.need.length}</span>`,
           `${x.a.bank ? escHtml(x.a.bank) : 'ยังไม่เลือกธนาคาร'}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 ส่งไฟแนนซ์</button>`), 'success') : '' })()}
+        ${unsavedDocs.length ? section('📥', 'เอกสารที่ AI อ่านแล้ว ยังไม่ได้บันทึก', 'ตรวจแล้วกดบันทึก ข้อมูลจะเข้าแฟ้มลูกค้า/แคมเปญ — เกิน 3 วันระบบล้างทิ้งเอง', unsavedDocs.slice(0, 8), d => line(
+          `${escHtml(d.title || d.fileName || 'เอกสาร')}`,
+          `${escHtml([d.customerName ? `ลูกค้า ${d.customerName}` : '', d.lineUserId ? 'ส่งทาง LINE' : '', formatDateTime(d.createdAt)].filter(Boolean).join(' · '))}`,
+          `<button class="btn btn-primary btn-xs md-docopen" data-id="${escHtml(d.id)}">✅ เปิดมาบันทึก</button>`), 'info') : ''}
         ${(() => {
           // (v1.0.2641) วันเกิดลูกค้าวันนี้ (จากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → อวยพร
           const md = today.slice(5, 10)
@@ -822,6 +831,7 @@ export default async function MyDayPage(container) {
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
     $$('.md-bday').forEach(b => b.addEventListener('click', () => navigate('/crm/birthdays')))
+    $$('.md-docopen').forEach(b => b.addEventListener('click', () => navigate(`/ai/doc-reader?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))

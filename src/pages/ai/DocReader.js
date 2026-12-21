@@ -141,6 +141,7 @@ export default async function DocReaderPage(container) {
   // (v1.0.2506) เปิดจากแฟ้มลูกค้า (?customer=id) → ทุกไฟล์ผูกกับลูกค้าคนนี้
   let forcedCust = null
   const forcedId = new URLSearchParams(location.search || '').get('customer') || ''
+  let openId = new URLSearchParams(location.search || '').get('open') || ''
   // (v1.0.2649) เปิดจากใบจองที่ยังไม่ผูกแฟ้มลูกค้า → หาลูกค้าจากเบอร์ (ต้องเจอคนเดียว)
   const forcedPhone = String(new URLSearchParams(location.search || '').get('phone') || '').replace(/\D/g, '').slice(-9)
   // (v1.0.2645) ชื่อโชว์รูมเรา → AI แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
@@ -951,6 +952,8 @@ export default async function DocReaderPage(container) {
       const h = history.find(x => x.id === id); if (h) { h.pending = null; h.customerName = ''; h.status = 'expired' }
     }
     if (alive()) renderHistory()
+    // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
+    if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h) reopenHistory(h) }
   }
   function renderHistory() {
     const cats = ['all', ...Object.keys(DOC_CATEGORIES).filter(k => history.some(h => h.category === k))]
