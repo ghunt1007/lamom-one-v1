@@ -183,6 +183,7 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(ad.status.stringValue).toBe('read')
     expect(ad.code.stringValue).toBe(save.text.split(' ')[1])
     expect(ad.hash.stringValue).toMatch(/^[0-9a-f]{64}$/)
+    expect(ad.lineMsgIds.arrayValue.values.map(v => v.stringValue)).toEqual(['m1']) // (v1.0.2697) เก็บแค่รหัสข้อความ ไม่เก็บไฟล์
     // inline image went to Gemini
     const g = calls.find(c => c.url.includes(':generateContent'))
     expect(g.body.contents[0].parts[0].inlineData.mimeType).toBe('image/jpeg')

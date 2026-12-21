@@ -333,7 +333,7 @@ async function lineDocSet(env, token, ev, set, deps) {
   if (!pages.length) return { text: '⚠️ ดาวน์โหลดรูปจาก LINE ไม่สำเร็จ (รูปอาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
   if (size > MAX_INLINE_BYTES) return { text: `📄 ${pages.length} รูปรวมกันใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ส่งทีละ 2–3 รูป หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อรูปให้เอง) ครับ`, quick: [] }
   const name = pages.length > 1 ? `รูปจาก LINE ${pages.length} หน้า` : 'รูปจาก LINE.jpg'
-  return processDoc(env, token, { info: { kind: 'image', name, mime: 'image/jpeg', size }, hash: pages.length > 1 ? await docHash(hashes.join('|')) : hashes[0], input: async () => (pages.length > 1 ? { inlines: pages } : { inline: pages[0] }), pages: pages.length }, deps)
+  return processDoc(env, token, { info: { kind: 'image', name, mime: 'image/jpeg', size }, hash: pages.length > 1 ? await docHash(hashes.join('|')) : hashes[0], input: async () => (pages.length > 1 ? { inlines: pages } : { inline: pages[0] }), pages: pages.length, msgIds: ids.map(String) }, deps)
 }
 
 export async function lineDocIncoming(env, token, ev, deps) {
@@ -349,7 +349,7 @@ export async function lineDocIncoming(env, token, ev, deps) {
   if (!dl?.ok) return { text: '⚠️ ดาวน์โหลดไฟล์จาก LINE ไม่สำเร็จ (ไฟล์อาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
   const bytes = new Uint8Array(await dl.arrayBuffer())
   if ((info.kind === 'pdf' || info.kind === 'image' || info.kind === 'audio') && bytes.length > MAX_INLINE_BYTES) return { text: lineDocProblem({ ...info, size: bytes.length }), quick: [] }
-  return processDoc(env, token, { info, hash: await docHash(bytes), input: () => docInput(info, bytes) }, deps)
+  return processDoc(env, token, { info, hash: await docHash(bytes), input: () => docInput(info, bytes), msgIds: [String(ev.message.id)] }, deps)
 }
 
 // (v1.0.2508) "อ่าน <ข้อความยาว>" — ประกาศแคมเปญ/เรทที่ส่งกันเป็นข้อความ LINE → อ่านแบบเดียวกับไฟล์
@@ -448,7 +448,7 @@ export async function lineRecentDocs(env, token, deps) {
 }
 
 // อ่าน + เก็บผล + ตอบ (ใช้ร่วมกันทั้งไฟล์และข้อความที่วาง)
-async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
+async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [] }, deps) {
   const { runQuery, decode, today, now, who } = deps
   await clearStalePending(env, token, deps).catch(() => 0)
   const bindDoc = await fsGet(env, token, 'line_doc_binds', who.userId, decode).catch(() => null)
@@ -481,7 +481,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
     if (bound) res = bindResult(res, bound)
     code = newDocCode()
     const docId = await fsCreate(env, token, 'ai_documents', {
-      fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
+      fileName: info.name, kind: info.kind, hash, ...(msgIds.length ? { lineMsgIds: msgIds.slice(0, 6) } : {}), category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: deps.companyOf ? await deps.companyOf(who.name).catch(() => null) : null, via: 'line', code, lineUserId: who.userId,
       pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, quote: res.quote || null, car: res.car || null, leads: res.leads || [], cars: res.cars || [], target: res.target || null, prices: res.prices || [], finance: res.finance || null, slip: res.slip || null, insurance: res.insurance || null, chat: res.chat || null, receipt: res.receipt || null, booking: res.booking || null, td: res.td || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
@@ -567,9 +567,26 @@ export async function lineDocAsk(env, token, cmd, deps) {
   const d = cmd.code ? docs.find(x => x.code === cmd.code) : docs.find(mine)
   if (!d) return { text: cmd.code ? `❓ ไม่พบเอกสารรหัส ${cmd.code}` : '📥 ยังไม่มีเอกสารที่ AI อ่าน — ส่งรูป/ไฟล์มาก่อน แล้วค่อยพิมพ์ "ถามเอกสาร ..." ครับ', quick: [] }
   if (!mine(d)) return { text: '🔒 เอกสารนี้คนอื่นส่งมา — ถามได้เฉพาะคนที่ส่ง หรือเจ้าของครับ', quick: [] }
+  // (v1.0.2697) ไฟล์ที่ส่งทาง LINE ยังดาวน์โหลดได้ (LINE เก็บไว้ช่วงหนึ่ง) → ถามจากไฟล์จริง · ไม่ได้ = ถามจากสรุป
+  const input = await lineDocRefetch(env, d).catch(() => null)
   let raw
-  try { raw = await (deps.askAi || askGeminiDoc)(env, geminiDocBody(docAskPrompt({ question: cmd.q, today, fromSummary: true }), { text: lineDocAskContext(d) })) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
-  return { text: `💬 ${d.title || d.fileName || 'เอกสาร'}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}\n🙋 ${cmd.q}\n\n${parseAskReply(raw)}`, quick: [] }
+  try { raw = await (deps.askAi || askGeminiDoc)(env, geminiDocBody(docAskPrompt({ question: cmd.q, today, fromSummary: !input }), input || { text: lineDocAskContext(d) })) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+  return { text: `💬 ${d.title || d.fileName || 'เอกสาร'}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}${input ? '' : ' · ตอบจากสรุป'}\n🙋 ${cmd.q}\n\n${parseAskReply(raw)}`, quick: [] }
+}
+export async function lineDocRefetch(env, d) {
+  const ids = Array.isArray(d?.lineMsgIds) ? d.lineMsgIds.slice(0, 6) : []
+  if (!ids.length || !env.LINE_CHANNEL_ACCESS_TOKEN) return null
+  const got = []
+  for (const id of ids) {
+    const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
+    if (!dl?.ok) return null
+    got.push({ bytes: new Uint8Array(await dl.arrayBuffer()), mime: dl.headers?.get?.('content-type') || '' })
+  }
+  if (got.reduce((a, g) => a + g.bytes.length, 0) > MAX_INLINE_BYTES * 1.5) return null
+  if (got.length > 1) return { inlines: got.map(g => ({ mimeType: g.mime || 'image/jpeg', data: bytesToBase64(g.bytes) })) }
+  const kind = d.kind || fileKind({ name: d.fileName || '' }) || 'image'
+  const mime = kind === 'pdf' ? 'application/pdf' : kind === 'audio' ? (audioDirectMime({ name: d.fileName || '' }) || got[0].mime || 'audio/mp4') : (got[0].mime || 'image/jpeg')
+  return docInput({ kind, name: d.fileName || '', mime }, got[0].bytes)
 }
 
 export async function lineDocCommand(env, token, cmd, deps) {

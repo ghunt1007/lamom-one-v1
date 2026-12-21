@@ -55,3 +55,19 @@ describe('v1.0.2691 LINE ใบจองกระดาษ', () => {
     expect(r.text).toContain('ไม่ตรงกับใบจอง BK-1'); expect(r.text).toContain('ราคารถ: กระดาษ 1,000,000 / ในแอป 1,099,000')
   })
 })
+
+describe('v1.0.2697 LINE ถามเอกสาร จากไฟล์จริง', () => {
+  it('ดาวน์โหลดได้ → ส่งไฟล์ให้ AI · ไม่ได้ → ตอบจากสรุป', async () => {
+    const { vi } = await import('vitest')
+    const docs = [{ id: 'b', code: 'ab3cd', title: 'โปรธันวา', summary: 'ดาวน์ 0%', lineUserId: 'U1', kind: 'image', fileName: 'รูปจาก LINE.jpg', lineMsgIds: ['m1'], createdAt: '2026-12-21T01:00:00Z' }]
+    const seen = []
+    const deps = { runQuery: async () => docs, today: '2026-12-22', who: { userId: 'U1', name: 'เอ', isOwner: false }, askAi: async (env, body) => { seen.push(body.contents[0].parts); return '{"answer":"ok"}' } }
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer })))
+    let r = await lineDocAsk({ LINE_CHANNEL_ACCESS_TOKEN: 't' }, 't', { code: '', q: 'x?' }, deps)
+    expect(seen[0][0].inlineData.mimeType).toBe('image/jpeg'); expect(r.text).not.toContain('ตอบจากสรุป')
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404 })))
+    r = await lineDocAsk({ LINE_CHANNEL_ACCESS_TOKEN: 't' }, 't', { code: '', q: 'x?' }, deps)
+    expect(seen[1][0].text).toContain('ดาวน์ 0%'); expect(r.text).toContain('ตอบจากสรุป')
+    vi.unstubAllGlobals()
+  })
+})
