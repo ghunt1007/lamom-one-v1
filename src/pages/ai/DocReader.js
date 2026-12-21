@@ -636,6 +636,7 @@ export default async function DocReaderPage(container) {
           const occ = occupationFromText(r.customer?.occupation || '')
           if (!other && !c.occupation && occ) patch.occupation = occ
           if (!other && !c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
+          if (!other && r.customer?.idExpiry && r.customer.idExpiry > String(c.idExpiry || '')) patch.idExpiry = r.customer.idExpiry // (v1.0.2716) หน้าใบยื่นไฟแนนซ์เตือนบัตรหมดอายุ
           if (!other && !c.birthDate && r.customer?.birthDate) patch.birthDate = r.customer.birthDate // (v1.0.2640) หน้าวันเกิดลูกค้าใช้ส่งคำอวยพร
           if (!other && r.customer?.licenseExpiry) {
             // (v1.0.2667) ใบขับขี่ → นัดทดลองขับที่จะถึงของลูกค้าคนนี้ ติ๊กเช็คใบขับขี่แล้ว

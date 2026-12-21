@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -310,8 +310,8 @@ export default async function FinanceApplicationPage(container) {
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
     // (v1.0.2685) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตอนเปิดใบ (ไม่ต้องขอซ้ำ)
-    let aiDocTexts = []
-    const aiHave = () => Array.isArray(prefill?.documents) ? prefill.documents : aiDocTexts.length ? matchDocNames(aiDocTexts.join(' '), docsFor(occSel.value)) : []
+    let aiDocTexts = [], idDead = false
+    const aiHave = () => (Array.isArray(prefill?.documents) ? prefill.documents : aiDocTexts.length ? matchDocNames(aiDocTexts.join(' '), docsFor(occSel.value)) : []).filter(d => !(idDead && /บัตรประชาชน/.test(d)))
     const showOccDocs = () => { const have = aiHave(); occDocs.textContent = '📄 ' + docsFor(occSel.value).map(d => have.includes(d) ? `✅ ${d}` : d).join(' · ') + (have.length && !Array.isArray(prefill?.documents) ? ' (✅ = ลูกค้าส่งให้ AI อ่านแล้ว)' : '') }
     occSel.addEventListener('change', showOccDocs); showOccDocs()
     if (prefill?.customerId && !Array.isArray(prefill?.documents)) listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(list => {
@@ -319,7 +319,12 @@ export default async function FinanceApplicationPage(container) {
       showOccDocs()
     }).catch(() => {})
     // (v1.0.2077) มาจากใบจองที่ผูกลูกค้าไว้ → ใช้อาชีพที่บันทึกในข้อมูลลูกค้า
-    if (prefill?.customerId && !prefill.occupation) readDoc('customers', prefill.customerId).then(c => { if (c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() } }).catch(() => {})
+    if (prefill?.customerId) readDoc('customers', prefill.customerId).then(c => {
+      if (!prefill.occupation && c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() }
+      // (v1.0.2716) บัตรประชาชนหมดอายุ/ใกล้หมด (AI อ่านจากบัตรที่โยนเข้าแฟ้ม) → เตือนก่อนยื่น
+      const line = idExpiryLine(c || {}, todayBangkok())
+      if (line && occDocs.isConnected) { idDead = idExpired(c, todayBangkok()); showOccDocs(); occDocs.insertAdjacentHTML('afterend', `<div class="fa-idexp" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--warning-dim, #fff7ed);color:var(--text);font-size:0.82rem;overflow-wrap:anywhere">${escHtml(line)}</div>`) }
+    }).catch(() => {})
     el.querySelector('#fa-c').addEventListener('click', close)
     el.querySelector('#fa-s').addEventListener('click', async (e) => {
       const custName = el.querySelector('#fa-cust').value.trim()

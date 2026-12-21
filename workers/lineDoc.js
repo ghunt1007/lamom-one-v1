@@ -321,7 +321,7 @@ async function indexKb(env, token, id, title, content, now, validTo = '') {
 
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
-const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'companyId', 'deleted']
+const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'deleted']
 const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
@@ -767,6 +767,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const occ = occupationFromText(res.customer?.occupation || '')
     if (!other && !c.occupation && occ) patch.occupation = occ
     if (!other && !c.monthlyIncome && res.customer?.income > 0) patch.monthlyIncome = Math.round(res.customer.income)
+    if (!other && res.customer?.idExpiry && res.customer.idExpiry > String(c.idExpiry || '')) patch.idExpiry = res.customer.idExpiry // (v1.0.2716)
     if (!other && !c.birthDate && res.customer?.birthDate) patch.birthDate = res.customer.birthDate // (v1.0.2640)
     Object.assign(patch, chatCustomerPatch(res.chat, c))
     if (!other) Object.assign(patch, lastNameFill(res.category, res.customer, c) || {}) // (v1.0.2705)

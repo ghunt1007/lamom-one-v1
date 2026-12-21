@@ -564,3 +564,17 @@ export function aiDocsReadyNoApp(customers = [], docs = [], apps = [], { today =
   }
   return out
 }
+
+// (v1.0.2715) วันบัตรประชาชนหมดอายุ (AI อ่านจากบัตร) — ใช้ทั้งหน้าโยนเอกสาร LINE และหน้าใบยื่นไฟแนนซ์
+const dmyTh = d => /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : ''
+export function idExpired(c = {}, today = '') {
+  return !!(c?.idExpiry && today && c.idExpiry < today)
+}
+// (v1.0.2715) 🪪 วันบัตรประชาชนหมดอายุ → เตือนก่อนยื่นไฟแนนซ์ (หมดแล้ว / เหลือไม่ถึง 60 วัน)
+export function idExpiryLine(c = {}, today = '') {
+  const e = c?.idExpiry
+  if (!e || !today) return ''
+  if (e < today) return `⚠️ บัตรประชาชนหมดอายุแล้ว (${dmyTh(e)}) — ไฟแนนซ์ไม่รับ ให้ลูกค้าทำบัตรใหม่ก่อนยื่น (ยังไม่ติ๊กบัตรประชาชนให้)`
+  const days = Math.round((Date.UTC(+e.slice(0, 4), +e.slice(5, 7) - 1, +e.slice(8, 10)) - Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))) / 86400000)
+  return days <= 60 ? `⏳ บัตรประชาชนจะหมดอายุ ${dmyTh(e)} (อีก ${days} วัน) — ถ้าจะยื่นไฟแนนซ์ ยื่นก่อนวันนั้น หรือให้ลูกค้าต่อบัตรก่อน` : ''
+}
