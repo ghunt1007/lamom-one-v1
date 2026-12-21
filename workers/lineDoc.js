@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, docAskContext, docAskPrompt, parseAskReply,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -233,6 +233,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   } else if (plan.customer && !needPick && !match?.best) {
     quick.unshift({ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${code}` })
   } else if (!where.length && !needPick) lines.push('', '📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้วครับ')
+  if (code) lines.push('', '💬 ถามเพิ่มได้ เช่น "ถามเอกสาร ผ่อน 72 งวดเท่าไร"')
   // (v1.0.2541) แคปแชต → ร่างข้อความตอบเป็นกล่องแยก กดค้างคัดลอกไปตอบลูกค้าได้เลย
   return { text: lines.join('\n').trim() + (res.chat?.reply ? `${SPLIT}💬 ร่างข้อความตอบลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${res.chat.reply}` : ''), quick }
 }
@@ -525,6 +526,32 @@ export async function clearStalePending(env, token, deps) {
 }
 
 // ── "บันทึกเอกสาร CODE [เลข]" / "ปิดโปรเดิม CODE" ──
+// (v1.0.2682) 💬 "ถามเอกสาร <คำถาม>" / "ถามเอกสาร CODE <คำถาม>" — ถามต่อจากเอกสารล่าสุดที่ตัวเองส่ง
+// LINE ไม่เก็บไฟล์ต้นฉบับ → ตอบจากสรุป + ข้อมูลที่ AI แยกไว้ (โปร ดอกเบี้ย ราคา ใบเสนอ)
+export function parseDocAsk(text) {
+  const m = String(text || '').trim().match(/^(?:💬\s*)?ถาม\s*(?:เอกสาร|ไฟล์)(?:\s*ล่าสุด)?\s*(?:([a-z2-9]{5})\s+)?(\S[\s\S]{1,300})$/iu)
+  if (!m) return null
+  return { code: m[1] ? m[1].toLowerCase() : '', q: m[2].trim() }
+}
+export function lineDocAskContext(d = {}) {
+  const r = DOC_RESULT(d)
+  const extra = []
+  const pick = (k, v) => { if (v && (!Array.isArray(v) || v.length)) extra.push(`${k}: ${JSON.stringify(v).slice(0, 3000)}`) }
+  pick('ไฟแนนซ์', r.finance); pick('ราคา', r.prices); pick('ใบเสนอ', r.quote); pick('ร้านอื่น', r.rival); pick('รถเทิร์น', r.car); pick('ประกัน', r.insurance); pick('ใบเสร็จ', r.receipt); pick('แชต', r.chat); pick('ความรู้', r.memory)
+  return maskSensitive([docAskContext(r), ...extra].join('\n')).slice(0, 16000)
+}
+export async function lineDocAsk(env, token, cmd, deps) {
+  const { runQuery, today, who } = deps
+  const docs = (await runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 40, null).catch(() => [])).filter(d => d && !d.deleted && d.status !== 'expired')
+  const mine = d => who.isOwner || d.lineUserId === who.userId || (who.name && d.byName === who.name)
+  const d = cmd.code ? docs.find(x => x.code === cmd.code) : docs.find(mine)
+  if (!d) return { text: cmd.code ? `❓ ไม่พบเอกสารรหัส ${cmd.code}` : '📥 ยังไม่มีเอกสารที่ AI อ่าน — ส่งรูป/ไฟล์มาก่อน แล้วค่อยพิมพ์ "ถามเอกสาร ..." ครับ', quick: [] }
+  if (!mine(d)) return { text: '🔒 เอกสารนี้คนอื่นส่งมา — ถามได้เฉพาะคนที่ส่ง หรือเจ้าของครับ', quick: [] }
+  let raw
+  try { raw = await (deps.askAi || askGeminiDoc)(env, geminiDocBody(docAskPrompt({ question: cmd.q, today, fromSummary: true }), { text: lineDocAskContext(d) })) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+  return { text: `💬 ${d.title || d.fileName || 'เอกสาร'}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}\n🙋 ${cmd.q}\n\n${parseAskReply(raw)}`, quick: [] }
+}
+
 export async function lineDocCommand(env, token, cmd, deps) {
   const { runQuery, decode, today, now, who, finDocsGot } = deps
   const d = (await runQuery(env, token, 'ai_documents', null, null, 3, null, ['code', cmd.code]).catch(() => [])).find(x => !x.deleted)

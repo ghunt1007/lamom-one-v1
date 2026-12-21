@@ -149,7 +149,7 @@ import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad } from '../src/utils/docReader.js'
-import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -816,7 +816,8 @@ async function handleLineWebhook(request, env, cors) {
       const paste = tx && !docCmd && !bindCmd ? parsePasteDoc(tx) : ''
       const recent = tx && !docCmd && !bindCmd && !paste && isRecentDocsQuestion(tx)
       const rivals = tx && !docCmd && !bindCmd && !paste && !recent && isRivalListQuestion(tx)
-      if (docCmd || bindCmd || paste || recent || rivals || lineDocInfo(ev.message)) {
+      const docAsk = tx && !docCmd && !bindCmd && !paste && !recent && !rivals ? parseDocAsk(tx) : null // (v1.0.2682)
+      if (docCmd || bindCmd || paste || recent || rivals || docAsk || lineDocInfo(ev.message)) {
         const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
         const isOwner = !!owner && owner === userId
         const name = isOwner ? 'เจ้าของ' : ((await readSalesTarget(env, accessToken, userId))?.name || '')
@@ -827,7 +828,7 @@ async function handleLineWebhook(request, env, cors) {
             tellSeller: async (sales, text) => { if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false; const to = salesLineId(await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) || [], sales); if (!to || to === userId) return false; return !!(await pushLine(env, to, text).catch(() => null))?.sent },
             // (v1.0.2520) บริษัทของคนส่ง → ai_documents.companyId (คนที่เห็นเฉพาะบริษัทตัวเองในแอปก็เห็นเอกสารจาก LINE)
             companyOf: async n => staffCompanyFor(await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []), n) || env.LINE_LEAD_COMPANY_ID || null }
-          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : rivals ? lineRivalList(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
+          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : rivals ? lineRivalList(env, accessToken, deps) : docAsk ? lineDocAsk(env, accessToken, docAsk, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
           if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
             const rr = await fetch('https://api.line.me/v2/bot/message/reply', {
               method: 'POST',

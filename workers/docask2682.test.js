@@ -1,0 +1,38 @@
+import { describe, it, expect } from 'vitest'
+import { parseDocAsk, lineDocAsk, lineDocAskContext, docReadReply } from './lineDoc.js'
+
+describe('v1.0.2682 LINE ถามเอกสาร', () => {
+  it('parse', () => {
+    expect(parseDocAsk('ถามเอกสาร ผ่อน 72 งวดเท่าไร')).toEqual({ code: '', q: 'ผ่อน 72 งวดเท่าไร' })
+    expect(parseDocAsk('ถามเอกสาร ab3cd โปรหมดวันไหน')).toEqual({ code: 'ab3cd', q: 'โปรหมดวันไหน' })
+    expect(parseDocAsk('ถามไฟล์ล่าสุด ดาวน์เท่าไร').q).toBe('ดาวน์เท่าไร')
+    expect(parseDocAsk('ถามเอกสาร')).toBeNull()
+    expect(parseDocAsk('ถามลูกค้า สมชาย')).toBeNull()
+  })
+  it('context ใส่ข้อมูลไฟแนนซ์ + ปิดเลขบัตร', () => {
+    const t = lineDocAskContext({ title: 'ตารางดอกเบี้ย', summary: 'บัตร 1234567890123', pending: { finance: { rate: 1.99 } } })
+    expect(t).toContain('ตารางดอกเบี้ย'); expect(t).toContain('1.99'); expect(t).not.toContain('1234567890123')
+  })
+  const docs = [
+    { id: 'a', code: 'zzzzz', title: 'ของคนอื่น', lineUserId: 'U2', createdAt: '2026-12-22T01:00:00Z' },
+    { id: 'b', code: 'ab3cd', title: 'โปรธันวา', summary: 'ดาวน์ 0%', lineUserId: 'U1', createdAt: '2026-12-21T01:00:00Z' },
+  ]
+  const deps = (who, seen) => ({ runQuery: async () => docs, today: '2026-12-22', who, askAi: async (env, body) => { seen.push(body.contents[0].parts.map(p => p.text).join('|')); return '{"answer":"ดาวน์ 0% ถึง 31/12/2026"}' } })
+  it('เซลส์ได้เอกสารล่าสุดของตัวเอง', async () => {
+    const seen = []
+    const r = await lineDocAsk({}, 't', { code: '', q: 'ดาวน์เท่าไร' }, deps({ userId: 'U1', name: 'เอ', isOwner: false }, seen))
+    expect(r.text).toContain('โปรธันวา'); expect(r.text).toContain('ดาวน์ 0% ถึง 31/12/2026'); expect(seen[0]).toContain('ดาวน์ 0%')
+  })
+  it('รหัสของคนอื่น → ล็อก', async () => {
+    const r = await lineDocAsk({}, 't', { code: 'zzzzz', q: 'x?' }, deps({ userId: 'U1', name: 'เอ', isOwner: false }, []))
+    expect(r.text).toContain('🔒')
+  })
+  it('เจ้าของได้ล่าสุดของทั้งร้าน', async () => {
+    const r = await lineDocAsk({}, 't', { code: '', q: 'x?' }, deps({ userId: 'U0', name: 'เจ้าของ', isOwner: true }, []))
+    expect(r.text).toContain('ของคนอื่น')
+  })
+  it('ผลอ่านมีคำแนะนำถามเพิ่ม', () => {
+    const r = docReadReply({ category: 'knowledge', title: 't', summary: 's', keyPoints: [], programs: [], memory: 'm' }, { code: 'ab3cd' })
+    expect(r.text).toContain('ถามเอกสาร')
+  })
+})
