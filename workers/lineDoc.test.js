@@ -685,3 +685,41 @@ describe('LINE: test-drive consent form (v1.0.2696)', () => {
     expect(r.quick.find(q => q.label === '🚗 ลงทดลองขับ').text).toMatch(/^นัดทดลองขับ วิภา \d{2}\/\d{2}$/)
   })
 })
+
+describe('v1.0.2700 บันทึกเอกสาร CODE ของ <ชื่อ/เบอร์>', async () => {
+  const { parseDocCmd, pickByQuery } = await import('./lineDoc.js')
+  const cs = [
+    { id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'ต้น', phone: '0811111111', assignedTo: 'บี' },
+    { id: 'b', firstName: 'สมชาย', lastName: 'รักดี', phone: '0822222222', assignedTo: 'บี' },
+    { id: 'c', firstName: 'มานี', lastName: 'มีนา', phone: '0833333333', assignedTo: 'เอ' },
+  ]
+  it('parses', () => {
+    expect(parseDocCmd('บันทึกเอกสาร ab3cd ของ คุณต้น')).toEqual({ act: 'save', code: 'ab3cd', pick: 0, custQ: 'ต้น' })
+    expect(parseDocCmd('บันทึกเอกสาร ab3cd ให้ บี').to).toBe('บี')
+  })
+  it('picks', () => {
+    expect(pickByQuery(cs, 'ต้น', 'บี').one.id).toBe('a')
+    expect(pickByQuery(cs, 'สมชาย', 'บี').one).toBeNull()
+    expect(pickByQuery(cs, 'สมชาย', 'บี').list.length).toBe(2)
+    expect(pickByQuery(cs, '0822222222', 'บี').one.id).toBe('b')
+    expect(pickByQuery(cs, 'มานี', 'บี').one.id).toBe('c') // ไม่ใช่ของตัวเอง แต่ทั้งร้านเจอคนเดียว
+  })
+})
+
+describe('v1.0.2700 save with ของ <name> end-to-end', async () => {
+  const { vi } = await import('vitest')
+  const { lineDocCommand } = await import('./lineDoc.js')
+  const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: 'customer_doc', title: 'สลิปเงินเดือน', summary: 's', pending: { customer: { name: 'สมชายย อ่านผิด', phone: '', docTypes: ['สลิปเงินเดือน'] } } }
+  const custs = [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'ต้น', phone: '0811111111', assignedTo: 'เอ' }, { id: 'b', firstName: 'สมชาย', lastName: 'รักดี', phone: '0822222222', assignedTo: 'เอ' }]
+  const deps = { runQuery: async (e, t, col) => col === 'ai_documents' ? [doc] : col === 'customers' ? custs : [], decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U1', name: 'เอ', isOwner: false }, finDocsGot: async () => ({}) }
+  it('one match → saved to that customer; many → pick list', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { calls.push([String(url), o?.method, String(o?.body || '')]); return { ok: true, json: async () => ({ name: 'x/y/n1', fields: {} }) } }))
+    let r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0, custQ: 'สมชาย' }, deps)
+    expect(r.text).toContain('ตรงหลายคน'); expect(r.quick[1].text).toBe('บันทึกเอกสาร ab3cd ของ 0822222222')
+    r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0, custQ: 'ต้น' }, deps)
+    expect(r.text).toContain('บันทึกในแฟ้ม')
+    expect(calls.some(([u, m, b]) => u.includes('customer_notes') && b.includes('"stringValue":"a"'))).toBe(true)
+    vi.unstubAllGlobals()
+  })
+})

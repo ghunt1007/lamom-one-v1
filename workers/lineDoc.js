@@ -49,6 +49,9 @@ export function parseDocCmd(text) {
   const t = String(text || '').trim().replace(/^[✅🔁]\s*/u, '')
   let m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})(?:\s+(\d{1,2}))?(?:\s+(?:ให้|ผู้ดูแล)\s*(\S.{0,30}))?$/i)
   if (m) return { act: 'save', code: m[1].toLowerCase(), pick: m[2] ? Number(m[2]) : 0, ...(m[3] ? { to: m[3].trim() } : {}) }
+  // (v1.0.2700) AI อ่านชื่อผิด → "บันทึกเอกสาร CODE ของ <ชื่อ/ชื่อเล่น/เบอร์>" เลือกลูกค้าเอง
+  m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})\s+(?:ของ|ลูกค้า)\s*(?:คุณ\s*)?(\S.{0,40})$/i)
+  if (m) return { act: 'save', code: m[1].toLowerCase(), pick: 0, custQ: m[2].trim() }
   m = t.match(/^ปิด\s*(?:โปร|แคมเปญ)\s*เดิม\s*([a-z2-9]{5})$/i)
   if (m) return { act: 'close', code: m[1].toLowerCase() }
   m = t.match(/^(?:💰\s*)?อัป?เดต\s*ราคา(?:รถ)?\s*([a-z2-9]{5})$/iu)
@@ -141,6 +144,18 @@ export function matchDocCustomer(customers = [], c = null, seller = '') {
   return own.candidates.length ? own : { best: null, candidates: [], sure: false }
 }
 
+// (v1.0.2700) ค้นลูกค้าจากคำที่พิมพ์ (ชื่อ ชื่อเล่น เบอร์) — เซลส์: ลูกค้าตัวเองก่อน ไม่เจอค่อยทั้งร้าน
+// one = มั่นใจคนเดียว (เบอร์ตรง 9 หลัก หรือเจอคนเดียว) · list = ตัวเลือกให้แตะ (≤4)
+export function pickByQuery(customers = [], q = '', seller = '') {
+  const own = seller ? (customers || []).filter(x => x && normSeller(x.assignedTo) === normSeller(seller)) : customers
+  let list = matchCustomers(own, q, 5)
+  if (!list.length && seller) list = matchCustomers(customers, q, 5)
+  const d = String(q || '').replace(/\D/g, '')
+  const exact = d.length >= 9 ? list.filter(x => String(x.phone || '').replace(/\D/g, '').slice(-9) === d.slice(-9)) : []
+  const one = exact.length === 1 ? exact[0] : list.length === 1 ? list[0] : null
+  return { one, list: one ? [one] : list.slice(0, 4) }
+}
+
 // หมวดใบเสร็จ → คำนำหน้าที่ "ขอเบิก" เดิมแยกหมวดได้ถูก (CLAIM_WORDS ใน leaveNotice.js)
 const CLAIM_HINT = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอาหาร', transport: 'ค่าเดินทาง', phone: 'ค่าโทรศัพท์', accom: 'ค่าที่พัก', marketing: 'ค่าการตลาด', office: 'ค่าเครื่องเขียน' }
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
@@ -224,9 +239,11 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     else if (match?.candidates?.length) {
       lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))
       match.candidates.slice(0, 4).forEach((x, i) => quick.push({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${code} ${i + 1}` }))
+      if (code) lines.push(`ไม่มีในนี้? พิมพ์ "บันทึกเอกสาร ${code} ของ <ชื่อเล่น/เบอร์>"`)
     } else {
       lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — ${c.name && c.phone ? 'แตะ ➕ เพิ่มเป็นลีดใหม่' : `เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}"`} แล้วแตะ ✅ บันทึก อีกครั้ง`)
       if (c.name && c.phone) quick.push({ label: '➕ เพิ่มเป็นลีดใหม่', text: `ลีดใหม่ ${c.name} ${c.phone}` })
+      if (code) lines.push(`ชื่ออ่านผิด/เป็นลูกค้าเดิม? พิมพ์ "บันทึกเอกสาร ${code} ของ <ชื่อเล่น/เบอร์>"`)
     }
   }
   const needPick = plan.customer && !(match?.sure && match.best) && match?.candidates?.length
@@ -649,7 +666,12 @@ export async function lineDocCommand(env, token, cmd, deps) {
   if (plan.customer) {
     const custs = await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
     const m = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
-    if (d.pending?.boundId && !cmd.pick) cust = (await fsGet(env, token, 'customers', d.pending.boundId, decode).catch(() => null)) || custs.find(x => x.id === d.pending.boundId) || null
+    if (cmd.custQ) {
+      const r = pickByQuery(custs, cmd.custQ, who.isOwner ? '' : who.name)
+      if (!r.one) return { text: r.list.length ? `🤔 "${cmd.custQ}" ตรงหลายคน — แตะเลือก:\n${r.list.map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`).join('\n')}` : `❓ ไม่พบลูกค้า "${cmd.custQ}" — ลองพิมพ์เบอร์ หรือเพิ่มก่อน: "ลีดใหม่ ชื่อ เบอร์"`,
+        quick: r.list.filter(x => String(x.phone || '').replace(/\D/g, '').length >= 9).map((x, i) => ({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${cmd.code} ของ ${String(x.phone).replace(/\D/g, '')}` })) }
+      cust = r.one
+    } else if (d.pending?.boundId && !cmd.pick) cust = (await fsGet(env, token, 'customers', d.pending.boundId, decode).catch(() => null)) || custs.find(x => x.id === d.pending.boundId) || null
     if (cust) { /* ผูกไว้ก่อนส่งรูป */ } else if (cmd.pick) cust = m.candidates[cmd.pick - 1] || null
     else if (m.sure) cust = m.best
     if (!cust) {
