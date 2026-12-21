@@ -45,6 +45,7 @@ import {
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
+import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
 
 const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
@@ -1319,8 +1320,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     loadHistory()
   }
 
-  if (forcedId || forcedPhone.length === 9) {
-    loadCustomers().then(list => {
+  const forcedP = !(forcedId || forcedPhone.length === 9) ? Promise.resolve() : (() => {
+    return loadCustomers().then(list => {
       const byPhone = forcedPhone.length === 9 ? list.filter(c => !c.deleted && String(c.phone || '').replace(/\D/g, '').slice(-9) === forcedPhone) : []
       forcedCust = (forcedId && list.find(c => c.id === forcedId)) || (byPhone.length === 1 ? byPhone[0] : null)
       const box = $('#dr-forced')
@@ -1336,7 +1337,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         box.insertAdjacentHTML('beforeend', `<div class="dr-had">📂 เคยได้แล้ว: ${had.map(x => `${x.icon} ${esc(x.what)}${x.date ? ` <small>(${esc(x.date)})</small>` : ''}`).join(' · ')}</div>`)
       })
     })
-  }
+  })().catch(() => {})
+  // (v1.0.2712) ไฟล์ที่ลากมาวางจากหน้าอื่น / วางนอกกล่องในหน้านี้
+  setDropTarget(files => { if (!alive()) { setDropTarget(null); return false } addFiles(files) })
+  const dropped = takeDropped()
+  if (dropped.length) forcedP.finally(() => { if (alive()) { showToast(`📥 รับไฟล์ที่ลากมาวาง ${dropped.length} ไฟล์ — AI กำลังอ่าน`, 'success'); addFiles(dropped) } })
   loadHistory()
   loadRivalSummary()
 }

@@ -168,6 +168,7 @@ async function bootstrapShell() {
   initAutoLabels()     // ช่องกรอกที่ไม่มีป้าย ใส่ aria-label จาก placeholder/ป้ายข้างๆ (โปรแกรมอ่านจอ)
   initEmptyActions()   // หน้าว่างมีปุ่ม "+ เพิ่ม/สร้าง" ให้กดได้ทันที
   initKpiQuiet()       // แถวการ์ดตัวเลขที่เป็น 0 ทั้งแถว ย่อให้เล็กลง
+  import('./utils/globalDrop.js').then(m => m.initGlobalDrop({ navigate, canOpen: canOpenPath })).catch(() => {}) // (v1.0.2712) ลากไฟล์มาวางที่ไหนก็ได้ → AI อ่าน
   initViewTabs({ navigate, canOpen: canOpenPath })  // หน้าที่รวมกันแล้ว: แท็บสลับมุมมองใต้หัวหน้า
   initIconTitles()     // ปุ่มไอคอนล้วน (✏️ 🗑 ◀ ▶) มีคำอธิบายไทยเวลาชี้
   // หัวข้อหน้าภาษาอังกฤษ → ชื่อไทยตามเมนู (เฉพาะตอนใช้ภาษาไทย)
