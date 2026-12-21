@@ -226,6 +226,8 @@ export default async function DocReaderPage(container) {
     const tick = () => { const s = Math.round((Date.now() - t0) / 1000); recBtn.textContent = `⏹ หยุดอัด ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 900 && rec) rec.stop() }
     tick(); recTimer = setInterval(() => { if (!alive() && rec) { rec.stop(); return } tick() }, 1000)
   })
+  // (v1.0.2668) เปิดจากแฟ้มลูกค้า ปุ่ม 🎙 อัดเสียงคุย (?rec=1) → เริ่มอัดเลย
+  if (new URLSearchParams(location.search || '').get('rec') === '1' && !recBtn.hidden) setTimeout(() => { if (alive() && !rec) recBtn.click() }, 300)
   // (v1.0.2636) 📷 ถ่ายรูปเอกสารจากกล้องมือถือ · ติ๊ก 📑 ไว้ = ถ่ายทีละหน้าเก็บในถาด แล้วกด ✨ อ่านรวม ครั้งเดียว
   let tray = []
   const camIn = $('#dr-cam-in')

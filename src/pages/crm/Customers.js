@@ -700,6 +700,7 @@ export default async function CustomersPage(container) {
               ${/* ลูกค้า walk-in จองเลยได้ตั้งแต่เป็น Lead ไม่ต้องย้ายเป็น Prospect ก่อน */ ''}${!c.bookingId && !c.isLost ? `<button class="btn btn-primary btn-sm" id="wk-booking-btn">📝 สร้างใบจอง</button>` : ''}
               <button class="btn btn-secondary btn-sm" id="wk-jobcard-btn">🔧 เปิด Job Card</button>
               <button class="btn btn-secondary btn-sm" id="wk-docai-btn" title="ถ่ายรูป/โยนไฟล์เอกสารของลูกค้าคนนี้ ให้ AI อ่านแล้วบันทึกในแฟ้ม + ติ๊กเอกสารไฟแนนซ์">📎 ให้ AI อ่านเอกสาร</button>
+              ${typeof MediaRecorder !== 'undefined' ? '<button class="btn btn-secondary btn-sm" id="wk-rec-btn" title="อัดเสียงคุยกับลูกค้าคนนี้ (แจ้งลูกค้าก่อน) AI สรุปความต้องการเข้าแฟ้ม + ร่างข้อความตาม">🎙 อัดเสียงคุย</button>' : ''}
             </div>
 
             <div id="wk-booking-panel">
@@ -909,6 +910,11 @@ export default async function CustomersPage(container) {
       navigate('/service/jobs')
     })
     // (v1.0.2506) เอกสารของลูกค้าคนนี้ → หน้าโยนเอกสาร ผูกลูกค้าให้แล้ว (ไม่ต้องเลือกซ้ำ)
+    // (v1.0.2668) 🎙 คุยกับลูกค้าคนนี้ → หน้าโยนเอกสาร ผูกลูกค้า แล้วเริ่มอัดเสียงทันที
+    el.querySelector('#wk-rec-btn')?.addEventListener('click', () => {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate(`/ai/doc-reader?customer=${encodeURIComponent(c.id)}&rec=1`)
+    })
     el.querySelector('#wk-docai-btn')?.addEventListener('click', () => {
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
       navigate(`/ai/doc-reader?customer=${encodeURIComponent(c.id)}`)
