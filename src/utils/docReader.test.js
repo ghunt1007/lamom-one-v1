@@ -39,8 +39,9 @@ describe('fileKind', () => {
     expect(fileKind({ name: 'x.zip', type: 'application/zip' })).toBe('unknown')
   })
   it('บอกวิธีแก้ไฟล์ที่อ่านไม่ได้', () => {
-    expect(unsupportedReason('xls')).toMatch(/xlsx/)
-    expect(unsupportedReason('doc')).toMatch(/docx/)
+    expect(unsupportedReason('xls')).toBe('') // (v1.0.2626) อ่านได้แล้ว
+    expect(unsupportedReason('doc')).toBe('')
+    expect(unsupportedReason('unknown')).toMatch(/\.xls/)
     expect(unsupportedReason('pdf')).toBe('')
   })
 })

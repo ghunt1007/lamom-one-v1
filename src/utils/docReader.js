@@ -37,6 +37,8 @@ export const PERSON_CATEGORIES = ['customer_doc', 'rival_quote', 'trade_in', 'fi
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
 export const MAX_TEXT_CHARS = 60000
 
+import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
+
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
 
 // ชนิดไฟล์ → วิธีอ่าน · 'image' 'pdf' ส่งไฟล์ให้ AI ดูตรงๆ · ที่เหลือแปลงเป็นข้อความในเครื่องก่อน
@@ -49,7 +51,7 @@ export function fileKind(file = {}) {
   if (e === 'xls' || t === 'application/vnd.ms-excel') return 'xls'
   if (e === 'csv' || t === 'text/csv') return 'csv'
   if (e === 'docx' || t.includes('wordprocessingml')) return 'word'
-  if (e === 'doc' || t === 'application/msword') return 'doc'
+  if (e === 'doc' || e === 'rtf' || t === 'application/msword' || t === 'application/rtf' || t === 'text/rtf') return 'doc'
   if (e === 'pptx' || t.includes('presentationml')) return 'pptx'
   if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log'].includes(e) || t.startsWith('text/')) return 'text'
   return 'unknown'
@@ -58,11 +60,30 @@ export function fileKind(file = {}) {
 export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
+// (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
 export function unsupportedReason(kind) {
-  if (kind === 'xls') return 'ไฟล์ Excel แบบเก่า (.xls) — เปิดใน Excel แล้ว "บันทึกเป็น" .xlsx ก่อน หรือถ่ายรูปหน้าจอโยนเข้ามาแทน'
-  if (kind === 'doc') return 'ไฟล์ Word แบบเก่า (.doc) — เปิดใน Word แล้ว "บันทึกเป็น" .docx หรือ PDF ก่อน'
-  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx), CSV, Word (.docx), PowerPoint (.pptx), ข้อความ'
+  if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), ข้อความ'
   return ''
+}
+
+/** (v1.0.2626) ไฟล์ .xls/.doc → ข้อความ: แบบเก่าจริง (CFB) / จริงๆ เป็น .xlsx/.docx (zip) / HTML / RTF / ข้อความ */
+export async function legacyOfficeText(kind, buf, max = MAX_TEXT_CHARS) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf)
+  const head = String.fromCharCode(...u8.subarray(0, 8))
+  let text = ''
+  try {
+    if (isCfb(u8)) text = kind === 'xls' ? sheetsToText(xlsSheets(u8), max) : docText(u8)
+    else if (head.startsWith('PK')) text = kind === 'xls' ? await xlsxText(u8, max) : await docxText(u8)
+    else {
+      const raw = bytesText(u8)
+      text = /^\s*\{\\rtf/.test(raw) ? rtfToText(raw) : /<(table|html|body|tr|p|div)[\s>]/i.test(raw) ? htmlToText(raw) : raw
+    }
+  } catch (e) {
+    const msg = String(e?.message || '')
+    if (/รหัสผ่าน|รุ่นเก่ามาก/.test(msg)) throw e
+    throw new Error(kind === 'xls' ? 'อ่านไฟล์ Excel แบบเก่านี้ไม่สำเร็จ — เปิดใน Excel แล้ว "บันทึกเป็น" .xlsx หรือถ่ายรูปหน้าจอโยนเข้ามาแทน' : 'อ่านไฟล์ Word แบบเก่านี้ไม่สำเร็จ — เปิดใน Word แล้ว "บันทึกเป็น" .docx หรือ PDF ก่อน')
+  }
+  return String(text || '').slice(0, max)
 }
 
 // ── อ่านไฟล์ zip (docx / pptx / xlsx เป็น zip ข้างใน) ──

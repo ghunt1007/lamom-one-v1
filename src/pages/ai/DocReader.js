@@ -26,7 +26,7 @@ import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName } from '../../utils/customerPick.js'
 import { finDocsGotApply, occupationFromText, finRetryHint } from '../../utils/finDocList.js'
 import {
-  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText,
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../../utils/docReader.js'
@@ -36,7 +36,7 @@ const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.pptx,.txt,.md,.json,.tsv'
+const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html'
 
 const CSS = `
 .dr-reply{margin-top:6px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2);white-space:normal;overflow-wrap:anywhere}
@@ -132,7 +132,7 @@ export default async function DocReaderPage(container) {
       <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
-      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx) · CSV · Word (.docx) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
     <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
@@ -209,6 +209,7 @@ export default async function DocReaderPage(container) {
       if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
       return { text }
     }
+    if (it.kind === 'xls' || it.kind === 'doc') return { text: needText(await legacyOfficeText(it.kind, await f.arrayBuffer())) } // (v1.0.2626)
     if (it.kind === 'word') return { text: needText((await docxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
     if (it.kind === 'pptx') return { text: needText((await pptxText(await f.arrayBuffer())).slice(0, MAX_TEXT_CHARS)) }
     return { text: needText((await f.text()).slice(0, MAX_TEXT_CHARS)) }

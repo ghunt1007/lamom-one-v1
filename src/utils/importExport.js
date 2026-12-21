@@ -101,10 +101,23 @@ export function importFromCSV(file) {
   })
 }
 
+export function xlsRowsToImport(sheet) {
+  if (!sheet) throw new Error('ไม่พบ Sheet ในไฟล์')
+  const all = (sheet.rows || []).map(r => r.map(v => String(v ?? '')))
+  const hi = all.findIndex(r => r.some(v => v.trim()))
+  if (hi < 0) return { headers: [], rows: [], total: 0, sheetName: sheet.name }
+  const headers = all[hi]
+  const rows = all.slice(hi + 1).filter(r => r.some(v => v.trim())).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ''])))
+  return { headers, rows, total: rows.length, sheetName: sheet.name }
+}
+
 export async function importFromExcel(file) {
   const ExcelJS = await getXlsx()
   const wb      = new ExcelJS.Workbook()
   const buf     = await file.arrayBuffer()
+  // (v1.0.2627) .xls แบบเก่า (Excel 97–2003) — exceljs อ่านไม่ได้ ใช้ตัวอ่านของเราเอง (ชีตแรก, แถวแรก = หัวคอลัมน์)
+  const { isCfb, xlsSheets } = await import('./oldOffice.js')
+  if (isCfb(buf)) return xlsRowsToImport(xlsSheets(buf)[0])
   try { await wb.xlsx.load(buf) } catch { throw new Error('อ่านไฟล์ Excel ไม่ได้ กรุณาตรวจสอบรูปแบบ') }
 
   const ws      = wb.worksheets[0]

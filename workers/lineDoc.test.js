@@ -27,7 +27,8 @@ describe('lineDoc pure helpers', () => {
     expect(parseDocCmd(`บันทึกเอกสาร ${c}`).code).toBe(c)
   })
   it('lineDocProblem: old formats / too big', () => {
-    expect(lineDocProblem({ kind: 'xls' })).toContain('.xlsx')
+    expect(lineDocProblem({ kind: 'xls' })).toBe('') // (v1.0.2626) อ่านได้แล้ว
+    expect(lineDocProblem({ kind: 'unknown' })).toContain('.xlsx')
     expect(lineDocProblem({ kind: 'pdf', size: 9 * 1048576 })).toContain('ใหญ่เกิน')
     expect(lineDocProblem({ kind: 'pdf', size: 1000 })).toBe('')
   })
@@ -260,9 +261,9 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(calls.some(c => c.url.includes('api-data.line.me') && c.url.includes('m9'))).toBe(false)
   })
 
-  it('old .xls file → tells how to fix, no download', async () => {
+  it('unknown file type → tells how to fix, no download', async () => {
     mock({})
-    const r = await send({ type: 'file', id: 'm3', fileName: 'rate.xls', fileSize: 2000 })
+    const r = await send({ type: 'file', id: 'm3', fileName: 'rate.exe', fileSize: 2000 })
     expect(r.text).toContain('.xlsx')
     expect(calls.some(c => c.url.includes('api-data.line.me'))).toBe(false)
   })
