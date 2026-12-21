@@ -702,6 +702,7 @@ export default async function CustomersPage(container) {
               <button class="btn btn-secondary btn-sm" id="wk-docai-btn" title="ถ่ายรูป/โยนไฟล์เอกสารของลูกค้าคนนี้ ให้ AI อ่านแล้วบันทึกในแฟ้ม + ติ๊กเอกสารไฟแนนซ์">📎 ให้ AI อ่านเอกสาร</button>
               ${typeof MediaRecorder !== 'undefined' ? '<button class="btn btn-secondary btn-sm" id="wk-rec-btn" title="อัดเสียงคุยกับลูกค้าคนนี้ (แจ้งลูกค้าก่อน) AI สรุปความต้องการเข้าแฟ้ม + ร่างข้อความตาม">🎙 อัดเสียงคุย</button>' : ''}
             </div>
+            <div id="wk-aidocs" style="display:none;font-size:0.78rem;color:var(--text-muted);margin-top:-10px;overflow-wrap:anywhere"></div>
 
             <div id="wk-booking-panel">
               <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
@@ -920,6 +921,7 @@ export default async function CustomersPage(container) {
       navigate(`/ai/doc-reader?customer=${encodeURIComponent(c.id)}`)
     })
 
+    refreshAiDocs(c)
     refreshTimeline(c)
     refreshFollowup(c)
     refreshFollowupList(c)
@@ -1247,6 +1249,18 @@ export default async function CustomersPage(container) {
       </div>`
     el.querySelector('#wk-fin-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
     el.querySelector('#wk-ti-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/dms/tradein') })
+  }
+
+  // (v1.0.2686) เอกสารที่ลูกค้าคนนี้ส่งให้ AI อ่านเข้าแฟ้มแล้ว (บัตร สลิป ใบขับขี่ ใบเสนอร้านอื่น ...) — รู้ทันทีว่าไม่ต้องขอซ้ำ
+  async function refreshAiDocs(c) {
+    const docs = await listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
+    const box = document.getElementById('wk-aidocs')
+    if (!box) return
+    const { customerDocsHad } = await import('../../utils/docReader.js')
+    const had = customerDocsHad(docs, c.id, 8)
+    if (!had.length) return
+    box.innerHTML = `📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}`
+    box.style.display = ''
   }
 
   async function refreshQuotePanel(c) {
