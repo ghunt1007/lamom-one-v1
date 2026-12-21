@@ -1293,6 +1293,15 @@ export async function loadRivalAnswer(q, custPromise) {
   return { text: qq.rivalListText(all, need, { isOwner: boss }), go: { path: '/crm/my-day', label: '📋 เปิดงานวันนี้' } }
 }
 
+// (v1.0.2689) "โปรคู่แข่ง" / "คู่แข่งมีโปรอะไร" → โปรยี่ห้ออื่นที่ยังไม่หมด (จากโปสเตอร์ที่โยนให้ AI อ่าน)
+export async function loadRivalPromoAnswer(q) {
+  const dr = await import('./docReader.js')
+  if (!dr.isRivalPromoQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
+  const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_promo']], 'createdAt', 'desc', 100).catch(() => [])
+  return { text: dr.rivalPromoText(dr.rivalPromoList(docs, todayBangkok())), go: { path: '/ai/doc-reader', label: '📥 โยนโปสเตอร์คู่แข่งเพิ่ม' } }
+}
+
 // (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ใบเสนอ (3 วัน) / กดปุ่มตอบ (7 วัน) ยังไม่จอง (สูตรเดียวกับ LINE)
 export async function loadQuoteViewsAnswer(q) {
   const qs = await import('./quoteShare.js')
