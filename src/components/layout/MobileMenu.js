@@ -24,6 +24,8 @@ export const QUICK_CREATE = [
   { icon: '🏦', label: 'ยื่นไฟแนนซ์', hint: 'ใบสมัครใหม่', path: '/finance/application', prefill: 'lamom_finance_prefill' },
   { icon: '🚗', label: 'นัดทดลองขับ', hint: 'จองคิวรถ', path: '/crm/testdrive?new=1' },
   { icon: '📞', label: 'นัดติดตาม', hint: 'โทร/นัดลูกค้า', path: '/crm/followup?new=1' },
+  // (v1.0.2720) ถ่ายรูป/เลือกไฟล์เอกสาร ให้ AI อ่านและเก็บเข้าแฟ้มเอง
+  { icon: '📥', label: 'โยนเอกสาร', hint: 'ถ่ายรูป AI อ่านให้', path: '/ai/doc-reader' },
   { icon: '🧮', label: 'คำนวณค่างวด', hint: 'ดาวน์ · งวด · ดอก', path: '/finance/loan-calc' },
   { icon: '🤖', label: 'สั่ง LAMI', hint: 'พิมพ์/พูดสั่งงาน', path: '/ai/ask' },
 ]
