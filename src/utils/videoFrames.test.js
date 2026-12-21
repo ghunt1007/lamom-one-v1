@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { frameTimes } from './videoFrames.js'
+import { fileKind, KIND_LABEL } from './docReader.js'
+import { lineDocInfo, lineDocProblem } from '../../workers/lineDoc.js'
+
+describe('v1.0.2740 video → frames', () => {
+  it('frame times spread, short clips fewer', () => {
+    expect(frameTimes(60)).toEqual([3, 13.8, 24.6, 35.4, 46.2, 57])
+    expect(frameTimes(3).length).toBe(2)
+    expect(frameTimes(1)).toEqual([0.5])
+    expect(frameTimes(NaN)).toEqual([0])
+  })
+  it('file kind video, audio stays audio', () => {
+    expect(fileKind({ name: 'รถ.mp4' })).toBe('video')
+    expect(fileKind({ name: 'x.MOV', type: 'video/quicktime' })).toBe('video')
+    expect(fileKind({ name: 'a.webm', type: 'audio/webm' })).toBe('audio')
+    expect(fileKind({ name: 'a.m4a' })).toBe('audio')
+    expect(KIND_LABEL.video).toBe('วิดีโอ')
+  })
+  it('LINE video → use-the-app message', () => {
+    const info = lineDocInfo({ type: 'video', duration: 5000 })
+    expect(info.kind).toBe('video')
+    expect(lineDocProblem(info)).toContain('📥 โยนเอกสารให้ AI')
+    expect(lineDocProblem(lineDocInfo({ type: 'file', fileName: 'car.mp4', fileSize: 100 }))).toContain('🎬')
+  })
+})

@@ -62,6 +62,7 @@ export function fileKind(file = {}) {
   const e = EXT(file.name)
   if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
   if (t === 'application/pdf' || e === 'pdf') return 'pdf'
+  if (t.startsWith('video/') || ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm'].includes(e) && !t.startsWith('audio/')) return 'video' // (v1.0.2740) แอปดึงภาพนิ่งจากวิดีโอให้ AI ดู
   if (t.startsWith('audio/') || AUDIO_EXT.includes(e)) return 'audio' // (v1.0.2660) เสียงคุยกับลูกค้า/ประชุม
   if (['xlsx', 'xlsm'].includes(e) || t.includes('spreadsheetml')) return 'excel'
   if (e === 'xls' || t === 'application/vnd.ms-excel') return 'xls'
@@ -74,7 +75,7 @@ export function fileKind(file = {}) {
   return 'unknown'
 }
 
-export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', unknown: 'ไฟล์' }
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', video: 'วิดีโอ', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก

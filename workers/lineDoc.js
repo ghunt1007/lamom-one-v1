@@ -32,6 +32,8 @@ export function lineDocInfo(message = {}) {
     if (message.contentProvider?.type && message.contentProvider.type !== 'line') return null
     return { kind: 'audio', name: 'เสียงจาก LINE.m4a', mime: 'audio/mp4', size: 0, sec: Math.round((Number(message.duration) || 0) / 1000) }
   }
+  // (v1.0.2740) 🎬 วิดีโอ → บอกให้โยนในแอป (แอปดึงภาพนิ่งจากวิดีโอให้ AI ดู)
+  if (message?.type === 'video') return { kind: 'video', name: 'วิดีโอจาก LINE.mp4', mime: 'video/mp4', size: 0 }
   if (message?.type === 'image') {
     if (message.contentProvider?.type && message.contentProvider.type !== 'line') return null
     return { kind: 'image', name: 'รูปจาก LINE.jpg', mime: 'image/jpeg', size: 0 }
@@ -77,6 +79,7 @@ export function lineDocProblem(info) {
   if (!info) return ''
   const why = unsupportedReason(info.kind)
   if (why) return `📄 ${why}`
+  if (info.kind === 'video') return '🎬 วิดีโอส่งในแชตนี้ยังอ่านไม่ได้ — เปิดแอป LAMOM One เมนู 📥 โยนเอกสารให้ AI แล้วโยนวิดีโอเข้าไป แอปจะดึงภาพจากวิดีโอให้ AI ดู (เช่น วิดีโอรถเทิร์นรอบคัน) หรือส่งเป็นรูปถ่ายมาในแชตนี้แทนได้เลยครับ'
   if (info.kind === 'audio' && (info.size > MAX_INLINE_BYTES || info.sec > 20 * 60)) return '🎙 เสียงยาวเกินไป (เกิน ~20 นาที / 7MB) — ตัดเฉพาะช่วงที่คุยกับลูกค้า หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อเสียงให้เอง) ครับ'
   if ((info.kind === 'pdf' || info.kind === 'image') && info.size > MAX_INLINE_BYTES) return `📄 ไฟล์ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ${info.kind === 'pdf' ? 'โยนไฟล์นี้ในแอปหน้า 📥 โยนเอกสารให้ AI (ระบบแบ่งหน้าอ่านให้เอง) หรือ' : ''}ส่งเฉพาะหน้าที่สำคัญ / ถ่ายรูปหน้านั้นส่งมาแทนครับ`
   if (info.size > 20 * 1048576) return '📄 ไฟล์ใหญ่เกิน 20MB — ส่งเฉพาะส่วนที่สำคัญมาแทนครับ'
