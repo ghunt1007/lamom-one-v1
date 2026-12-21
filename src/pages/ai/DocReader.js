@@ -168,6 +168,12 @@ export default async function DocReaderPage(container) {
   listDocs('sales_programs', companyScopeFilters(), 'dateFrom', 'desc', 500).then(r => { ourBrands = ourBrandsFrom(r) }).catch(() => {})
   listDocs('company_profile', [], 'createdAt', 'asc', 10).then(r => { const d = (r || []).find(x => x && !x.deleted); shopName = String(d?.nameTh || d?.name || '').trim() }).catch(() => {})
   const leadEvOf = it => it.leadEv ?? (leadEvents.find(e => onBoothToday(e, me, today)) || (leadEvents.length === 1 ? leadEvents[0] : null))?.id ?? ''
+  // (v1.0.2744) ใบจองใช้เทียบตอนอ่าน (ใบจอง/ใบส่งมอบ/ตารางส่งมอบ/รถที่เราขายเอง/ใบแจ้งรถเข้า) — โหลดครั้งเดียวต่อ 2 นาที ไม่โหลด 3,000 ใบทุกไฟล์
+  let bkCache = null
+  const bookingsCached = () => {
+    if (!bkCache || Date.now() - bkCache.at > 120000) bkCache = { at: Date.now(), p: listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => { bkCache = null; return [] }) }
+    return bkCache.p
+  }
   const seenHash = new Map() // hash → item ที่อ่านในรอบนี้แล้ว
 
   container.innerHTML = `<div class="page-content animate-slide fx-page"><style>${CSS}</style>
@@ -523,13 +529,13 @@ export default async function DocReaderPage(container) {
     // (v1.0.2637) 🚚 ใบแจ้งรถเข้า → เทียบลูกค้าที่จองรอรถ + รถที่ยังไม่อยู่ในรายการรถเข้า/สต็อก
     if (it.res.category === 'stock_list' && it.res.cars.length) {
       try {
-        const [bookings, vehicles, receiving] = await Promise.all([listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => []), listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 2000).catch(() => []), listDocs('vehicle_receiving', companyScopeFilters(), 'eta', 'desc', 1000).catch(() => [])])
+        const [bookings, vehicles, receiving] = await Promise.all([bookingsCached(), listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 2000).catch(() => []), listDocs('vehicle_receiving', companyScopeFilters(), 'eta', 'desc', 1000).catch(() => [])])
         it.stockPlan = stockListPlan(it.res.cars, { bookings, vehicles, receiving })
       } catch { it.stockPlan = null }
     }
     // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
     if (it.res.category === 'delivery_plan' && it.res.cars.length) {
-      try { it.dplan = deliveryPlanCheck(it.res.cars, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.dplan = null }
+      try { it.dplan = deliveryPlanCheck(it.res.cars, await bookingsCached()) } catch { it.dplan = null }
     }
     // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
     if (it.res.category === 'sales_target' && it.res.target) {
@@ -544,15 +550,15 @@ export default async function DocReaderPage(container) {
     if (PERSON_CATEGORIES.includes(it.res.category) && it.res.customer) await matchCustomer(it)
     // (v1.0.2711) 🪪 เล่มทะเบียนรถที่เราขายเอง → ไม่ใช่รถเทิร์น
     if (it.res.category === 'trade_in' && it.res.car && (it.res.car.vin || it.res.car.plate)) {
-      try { const o = ownSoldCar(it.res.car, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])); if (o) it.res.car = { ...it.res.car, own: o } } catch {}
+      try { const o = ownSoldCar(it.res.car, await bookingsCached()); if (o) it.res.car = { ...it.res.car, own: o } } catch {}
     }
     // (v1.0.2691) 📝 ใบจองกระดาษ → เทียบกับใบจองในแอป (ตรวจอย่างเดียว)
     if (it.res.category === 'booking_form' && it.res.booking) {
-      try { it.bkCheck = bookingFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.bkCheck = null }
+      try { it.bkCheck = bookingFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await bookingsCached()) } catch { it.bkCheck = null }
     }
     // (v1.0.2731) 📦 ใบส่งมอบรถ → ในแอปปิดส่งมอบหรือยัง
     if (it.res.category === 'delivery_form' && it.res.booking) {
-      try { it.bkCheck = deliveryFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.bkCheck = null }
+      try { it.bkCheck = deliveryFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await bookingsCached()) } catch { it.bkCheck = null }
     }
   }
 
