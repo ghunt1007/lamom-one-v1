@@ -1902,7 +1902,8 @@ export function backAnswer(customers, { today, days = 7 }) {
 }
 
 // ระบบยังไม่มีวันเกิดลูกค้า → บอกตรงๆ แล้วให้วันครบรอบซื้อรถแทน (จากใบจองที่ส่งมอบแล้ว)
-export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false }) {
+// (v1.0.2652) customers ที่มี birthDate (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ตอบวันเกิดจริงด้วย
+export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, customers = null }) {
   // (v1.0.1094) "เดือนหน้า" = วันที่ 1 ถึงสิ้นเดือนหน้า (เดิมนับ 30 วันจากวันนี้)
   const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : today
   const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(today, range)
@@ -1911,10 +1912,15 @@ export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth 
     .map(b => ({ b, nx: nextAnniversary(b.deliveryDate || b.bookingDate || '', from) }))
     .filter(x => x.nx && x.nx.date >= from && x.nx.date <= end)
     .sort((a, b) => a.nx.date.localeCompare(b.nx.date))
-  const head = /เกิด/.test(asked) ? 'ℹ️ ระบบยังไม่ได้เก็บวันเกิดลูกค้า — ดูวันครบรอบซื้อรถแทนได้\n\n' : ''
   const when = range ? `${dmy(from)}–${dmy(end)}` : `วันนี้ ${dmy(today)}`
-  if (!list.length) return { text: `${head}🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`, n: 0 }
-  return { n: list.length, text: [`${head}🎉 ลูกค้าครบรอบซื้อรถ (${when}) ${list.length} ราย`, ...list.slice(0, MAX).map(({ b, nx }) => `• ${dmy(nx.date)} ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''} · ครบ ${nx.years} ปี`), ...more(list.length)].join('\n') }
+  const withBd = alive(customers || []).filter(c => /^\d{4}-\d{2}-\d{2}/.test(String(c.birthDate || '')))
+  const askBd = /เกิด/.test(asked)
+  const bd = withBd.map(c => ({ c, nx: nextAnniversary(c.birthDate, from) })).filter(x => x.nx && x.nx.date >= from && x.nx.date <= end).sort((a, b) => a.nx.date.localeCompare(b.nx.date))
+  const bdLines = bd.length ? [`🎂 วันเกิดลูกค้า (${when}) ${bd.length} ราย`, ...bd.slice(0, MAX).map(({ c, nx }) => `• ${dmy(nx.date)} ${[c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า'} · อายุ ${nx.years} ปี${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(bd.length), ''] : (askBd && withBd.length ? [`🎂 ไม่มีลูกค้าวันเกิด (${when})`, ''] : [])
+  const head = askBd && !withBd.length ? 'ℹ️ ระบบยังไม่ได้เก็บวันเกิดลูกค้า (โยนบัตรประชาชนให้ AI แล้วจะเก็บให้) — ดูวันครบรอบซื้อรถแทนได้\n\n' : ''
+  if (!list.length && !bd.length) return { text: `${head}${bdLines.join('\n')}🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`, n: 0 }
+  if (!list.length) return { n: bd.length, text: [...bdLines, `🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`].join('\n') }
+  return { n: list.length + bd.length, text: [...bdLines, `${head}🎉 ลูกค้าครบรอบซื้อรถ (${when}) ${list.length} ราย`, ...list.slice(0, MAX).map(({ b, nx }) => `• ${dmy(nx.date)} ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''} · ครบ ${nx.years} ปี`), ...more(list.length)].join('\n') }
 }
 
 const DONE = ['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก']

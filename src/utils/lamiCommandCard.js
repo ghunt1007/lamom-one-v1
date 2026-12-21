@@ -1014,7 +1014,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'unassigned') {
     // ลูกค้าในขอบเขตที่มองเห็นอยู่แล้ว (ไม่กรองตามผู้ดูแล เพราะคำถามคือคนที่ยังไม่มีผู้ดูแล)
     res = oq.unassignedAnswer(await (customersPromise || visibleCustomersForCommands()) || [])
-  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth })
+  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth, customers: (await listAllDocs('customers', f, 'createdAt', 'desc').catch(() => [])).filter(c => mine(c.assignedTo, c)) })
   if (!res) return null
   if (spec.asOf) res = { ...res, text: oq.asOfText(res.text, spec) }
   if (sellerHead && !res.locked) res = { ...res, text: sellerHead + res.text }

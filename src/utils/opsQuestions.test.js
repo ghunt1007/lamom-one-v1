@@ -340,3 +340,16 @@ describe('v1.0.1636 delivered-this-month and LINE chats phrasing', () => {
 describe('v1.0.1638 red plate expiry', () => {
   it('routes to plate list', () => { expect(parseOpsSpec('ป้ายแดงหมดอายุ')).toEqual({ kind: 'plate' }) })
 })
+
+import { annivAnswer as annivAnswer2652 } from './opsQuestions.js'
+describe('v1.0.2652 birthdays in anniv answer', () => {
+  it('lists real birthdays when customers have birthDate', () => {
+    const cs = [{ id: 'c1', firstName: 'มานี', lastName: 'ใจดี', birthDate: '1990-12-22', assignedTo: 'วิภา' }, { id: 'c2', firstName: 'ปิติ', birthDate: '1985-03-01' }]
+    const r = annivAnswer2652([], { today: '2026-12-22', asked: 'ใครเกิดวันนี้', customers: cs })
+    expect(r.text).toContain('🎂 วันเกิดลูกค้า')
+    expect(r.text).toContain('มานี ใจดี · อายุ 36 ปี')
+    expect(r.text).not.toContain('ระบบยังไม่ได้เก็บวันเกิด')
+    expect(r.n).toBe(1)
+    expect(annivAnswer2652([], { today: '2026-12-22', asked: 'ใครเกิดวันนี้', customers: [] }).text).toContain('ระบบยังไม่ได้เก็บวันเกิด')
+  })
+})
