@@ -53,6 +53,8 @@ export function parseDocCmd(text) {
   // (v1.0.2700) AI อ่านชื่อผิด → "บันทึกเอกสาร CODE ของ <ชื่อ/ชื่อเล่น/เบอร์>" เลือกลูกค้าเอง
   m = t.match(/^(?:บันทึก|เก็บ)\s*เอกสาร\s*([a-z2-9]{5})\s+(?:ของ|ลูกค้า)\s*(?:คุณ\s*)?(\S.{0,40})$/i)
   if (m) return { act: 'save', code: m[1].toLowerCase(), pick: 0, custQ: m[2].trim() }
+  m = t.match(/^(?:🗑\s*)?ลบ\s*เอกสาร\s*([a-z2-9]{5})$/iu) // (v1.0.2703)
+  if (m) return { act: 'del', code: m[1].toLowerCase() }
   m = t.match(/^ปิด\s*(?:โปร|แคมเปญ)\s*เดิม\s*([a-z2-9]{5})$/i)
   if (m) return { act: 'close', code: m[1].toLowerCase() }
   m = t.match(/^(?:💰\s*)?อัป?เดต\s*ราคา(?:รถ)?\s*([a-z2-9]{5})$/iu)
@@ -623,6 +625,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const d = (await runQuery(env, token, 'ai_documents', null, null, 3, null, ['code', cmd.code]).catch(() => [])).find(x => !x.deleted)
   if (!d) return { text: `❓ ไม่พบเอกสารรหัส ${cmd.code} — ส่งรูป/ไฟล์ใหม่อีกครั้งได้เลยครับ`, quick: [] }
   if (!who.isOwner && d.lineUserId !== who.userId) return { text: '🔒 เอกสารนี้คนอื่นส่งมา — ให้คนที่ส่ง หรือเจ้าของ เป็นคนบันทึกครับ', quick: [] }
+  // (v1.0.2703) 🗑 ลบออกจากประวัติ — ล้างสรุป/ผลอ่านที่รอบันทึก/รหัสไฟล์ LINE (ที่บันทึกเข้าแฟ้มไปแล้วยังอยู่ ยกเลิกในแอป)
+  if (cmd.act === 'del') {
+    const ok = await fsPatch(env, token, 'ai_documents', d.id, { deleted: true, deletedBy: who.name || '', deletedAt: now, summary: '', keyPoints: [], memory: '', pending: null, lineMsgIds: null, customerName: '' }, now)
+    return { text: ok ? `🗑 ลบเอกสาร "${d.title || cmd.code}" ออกจากประวัติแล้ว${d.status === 'saved' ? '\nℹ️ ที่บันทึกเข้าแฟ้ม/แคมเปญ/LAMI ไปแล้วยังอยู่ — เอาออกได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️ ยกเลิกการบันทึก (ทำก่อนลบ)' : ''}` : '⚠️ ลบไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  }
   if (cmd.act === 'close') {
     const list = Array.isArray(d.closeList) ? d.closeList : []
     if (!who.isOwner) return { text: '🔒 ปิดแคมเปญเดิมได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ ศูนย์แคมเปญ', quick: [] }

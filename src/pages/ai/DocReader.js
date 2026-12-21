@@ -1219,7 +1219,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && h.priceUpdates?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && h.priceUpdates?.length) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1229,6 +1229,24 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     box.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); undoHistory(history.find(h => h.id === b.dataset.undo)) }))
     box.querySelectorAll('[data-reopen]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); reopenHistory(history.find(h => h.id === b.dataset.reopen), b) }))
+    box.querySelectorAll('[data-hdel]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteHistory(history.find(h => h.id === b.dataset.hdel)) }))
+  }
+
+  // (v1.0.2703) 🗑 ลบเอกสารออกจากประวัติ (เช่น ลูกค้าขอให้ลบข้อมูล / อ่านผิดไฟล์) — ล้างสรุป ผลอ่านที่รอบันทึก และรหัสไฟล์ใน LINE
+  // ที่บันทึกเข้าแฟ้ม/แคมเปญ/LAMI ไปแล้วยังอยู่ (กด ↩️ ยกเลิกการบันทึก ก่อน ถ้าจะเอาออกด้วย)
+  async function deleteHistory(h) {
+    if (!h) return
+    const to = h.savedTo || {}
+    const filed = h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length)
+    const ok = await confirmDialog({ title: '🗑 ลบออกจากประวัติ', message: `ลบ "${esc(h.title || h.fileName || 'เอกสาร')}" ออกจากประวัติ — สรุปและข้อมูลที่อ่านได้จะถูกล้างทิ้ง${filed ? '<br><br>⚠️ ที่บันทึกเข้าแฟ้มลูกค้า/แคมเปญ/LAMI ไปแล้วยังอยู่ — ถ้าจะเอาออกด้วย กด ↩️ ยกเลิกการบันทึก ก่อน' : ''}`, confirmText: '🗑 ลบ', danger: true })
+    if (!ok) return
+    try {
+      await updateDocData(COL, h.id, { deleted: true, deletedBy: me || '', deletedAt: new Date().toISOString(), summary: '', keyPoints: [], memory: '', pending: null, lineMsgIds: null, customerName: '' })
+      history = history.filter(x => x.id !== h.id)
+      items.filter(x => x.histId === h.id).forEach(x => { x.histId = null })
+      renderHistory()
+      showToast('🗑 ลบออกจากประวัติแล้ว', 'success')
+    } catch { showToast('❗ ลบไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
   }
 
   // (v1.0.2658) เอกสารที่อ่านแล้วยังไม่บันทึก (เว็บหรือ LINE) → เปิดกลับขึ้นมาบนหน้า ตรวจแล้วกด ✅ บันทึก

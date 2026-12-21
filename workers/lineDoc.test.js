@@ -740,3 +740,20 @@ describe('v1.0.2701 LINE save: spouse doc does not overwrite customer data', asy
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2703 ลบเอกสาร CODE', async () => {
+  const { vi } = await import('vitest')
+  const { parseDocCmd, lineDocCommand } = await import('./lineDoc.js')
+  it('parse + delete own, lock others', async () => {
+    expect(parseDocCmd('ลบเอกสาร AB3CD')).toEqual({ act: 'del', code: 'ab3cd' })
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { calls.push([String(url), o?.method, String(o?.body || '')]); return { ok: true, json: async () => ({}) } }))
+    const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', title: 'บัตร', status: 'read' }
+    const deps = who => ({ runQuery: async () => [doc], decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who })
+    let r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'del', code: 'ab3cd' }, deps({ userId: 'U2', name: 'บี', isOwner: false }))
+    expect(r.text).toContain('🔒'); expect(calls.length).toBe(0)
+    r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'del', code: 'ab3cd' }, deps({ userId: 'U1', name: 'เอ', isOwner: false }))
+    expect(r.text).toContain('🗑 ลบเอกสาร "บัตร"'); expect(calls[0][1]).toBe('PATCH'); expect(calls[0][0]).toContain('deleted')
+    vi.unstubAllGlobals()
+  })
+})
