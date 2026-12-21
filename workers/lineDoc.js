@@ -458,7 +458,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
       fileName: info.name, kind: info.kind, hash, category: res.category, title: res.title, summary: res.summary, keyPoints: res.keyPoints,
       brand: res.brand, models: res.models, validFrom: res.validFrom, validTo: res.validTo, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory,
       customerName: res.customer?.name || '', ...(res.rival ? { rival: res.rival } : {}), status: 'read', savedTo: {}, byName: who.name, companyId: deps.companyOf ? await deps.companyOf(who.name).catch(() => null) : null, via: 'line', code, lineUserId: who.userId,
-      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, car: res.car || null, leads: res.leads || [], prices: res.prices || [], finance: res.finance || null, slip: res.slip || null, insurance: res.insurance || null, chat: res.chat || null, receipt: res.receipt || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
+      pending: { programs: res.programs, customer: res.customer, rival: res.rival || null, quote: res.quote || null, car: res.car || null, leads: res.leads || [], cars: res.cars || [], target: res.target || null, prices: res.prices || [], finance: res.finance || null, slip: res.slip || null, insurance: res.insurance || null, chat: res.chat || null, receipt: res.receipt || null, memory: PERSON_CATEGORIES.includes(res.category) ? '' : res.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
     docRef = docId

@@ -1349,3 +1349,47 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
   if (cur.length && parts.length < maxParts) parts.push(cur.join('\n'))
   return parts.filter(x => x.replace(/^=== ชีต: .*$|^\(ต่อ\)$/gm, '').trim())
 }
+
+// ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
+export const DOC_PENDING_DAYS = 3
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target']
+export function docPending(r = {}) {
+  const p = {}
+  for (const k of PENDING_KEYS) {
+    const v = r[k]
+    if (v == null || (Array.isArray(v) && !v.length)) continue
+    p[k] = v
+  }
+  if (r.memory && !PERSON_CATEGORIES.includes(r.category)) p.memory = r.memory
+  return p
+}
+const msOf = t => {
+  if (!t) return 0
+  if (typeof t.toDate === 'function') return t.toDate().getTime()
+  if (typeof t.seconds === 'number') return t.seconds * 1000
+  const n = Date.parse(t)
+  return Number.isFinite(n) ? n : 0
+}
+export function canReopenDoc(h, now = Date.now(), days = DOC_PENDING_DAYS) {
+  if (!h || h.deleted || !h.pending || typeof h.pending !== 'object' || h.status === 'saved' || h.status === 'expired') return false
+  const at = msOf(h.createdAt)
+  return !!at && now - at < days * 86400000
+}
+// ผลอ่านที่ค้างเกิน 3 วัน → ลบข้อมูลลูกค้าออก (ความเป็นส่วนตัว)
+export function stalePendingIds(docs = [], now = Date.now(), days = DOC_PENDING_DAYS) {
+  return (docs || []).filter(h => h && h.id && h.pending && h.status !== 'saved' && msOf(h.createdAt) && now - msOf(h.createdAt) >= days * 86400000).map(h => h.id)
+}
+export function resultFromHistory(h = {}) {
+  const p = h.pending || {}
+  const arr = v => Array.isArray(v) ? v : []
+  return {
+    category: DOC_CATEGORIES[h.category] ? h.category : 'other',
+    title: str(h.title) || DOC_CATEGORIES[DOC_CATEGORIES[h.category] ? h.category : 'other'].label,
+    summary: str(h.summary), keyPoints: arr(h.keyPoints).map(str).filter(Boolean),
+    brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
+    programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
+    car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), finance: p.finance || null, slip: p.slip || null,
+    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null,
+    memory: str(h.memory || p.memory),
+  }
+}
