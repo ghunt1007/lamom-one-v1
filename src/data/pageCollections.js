@@ -1000,6 +1000,7 @@ export const PAGE_COLLECTIONS = {
   "ai_documents",
   "bookings",
   "company_profile",
+  "csat",
   "customer_notes",
   "customers",
   "expense_claims",

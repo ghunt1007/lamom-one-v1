@@ -28,6 +28,7 @@ export const DOC_CATEGORIES = {
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
+  csat_form:    { icon: '⭐', label: 'แบบประเมินความพึงพอใจ (กระดาษ)', to: 'หน้าความพึงพอใจ CSAT + แฟ้มลูกค้า (คะแนนต่ำแจ้งผู้จัดการ)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
@@ -37,9 +38,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'delivery_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -260,6 +261,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
 - "booking_form" ใบจองรถ/สัญญาจอง/ใบสั่งซื้อรถของโชว์รูมเรา ที่กรอกให้ลูกค้าคนหนึ่ง (มีเลขที่ใบจอง เงินจอง ลายเซ็น) — ไม่ใช่ใบเสนอราคา
 - "delivery_form" ใบส่งมอบรถ/ใบรับรถใหม่/ใบตรวจรับรถ ที่ลูกค้าเซ็นรับรถใหม่จากโชว์รูมเรา (มีเลขตัวถัง วันที่รับรถ รายการของที่ได้รับ) — ไม่ใช่ใบจอง
+- "csat_form" แบบประเมิน/แบบสอบถามความพึงพอใจที่ลูกค้ากรอก (ให้ดาว/คะแนน ติชม) หลังรับรถหรือหลังเข้าศูนย์
 - "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น — รวมถึง "รูปถ่ายตัวรถจริง" (รอบคัน ภายใน หน้าปัดเลขไมล์) ของรถมือสอง/รถที่จะเทิร์น (ไม่ใช่รูปโฆษณารถใหม่)
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย)
@@ -322,6 +324,8 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 16.1) ถ้า category เป็น delivery_form ให้ใส่ booking:
 {"bookingNo":"เลขที่ใบจองถ้ามี","date":"YYYY-MM-DD วันที่รับรถ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","plate":"ทะเบียน (ป้ายแดง/ขาว) ถ้ามี","signed":true ถ้าลูกค้าเซ็นรับรถแล้ว,"owed":["ของที่ยังค้างส่ง/ยังไม่ได้รับ ตามที่เขียนในใบ"]}
 และ customer = {"name":"ชื่อผู้รับรถ","phone":"เบอร์","docTypes":["ใบส่งมอบรถ"]}
+16.2) ถ้า category เป็น csat_form ให้ใส่ survey = {"csat":คะแนนรวม 1-5 (ถ้าเป็นคะแนนเต็ม 10 หรือ 100 ให้แปลงเป็น 1-5),"nps":0-10 ถ้ามีข้อ "จะแนะนำเพื่อนไหม","comment":"คำติชมของลูกค้าตามที่เขียน","model":"รุ่นรถ","date":"YYYY-MM-DD","kind":"delivery" (หลังรับรถ) | "service" (หลังเข้าศูนย์),"staff":"ชื่อพนักงานที่ลูกค้าพูดถึง"}
+และ customer = {"name":"ชื่อลูกค้า","phone":"เบอร์","docTypes":["แบบประเมินความพึงพอใจ"]}
 17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
 และ customer = {"name":"ชื่อผู้ขับ","phone":"เบอร์","docTypes":["ใบขอทดลองขับ"],"licenseExpiry":"YYYY-MM-DD วันหมดอายุใบขับขี่ถ้ามี"} (ห้ามใส่เลขใบขับขี่/เลขบัตรเต็ม)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
@@ -484,6 +488,14 @@ export function parseDocReply(text, { shop = '' } = {}) {
       vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: v.signed === true,
       owed: (Array.isArray(v.owed) ? v.owed : []).map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
   }
+  // (v1.0.2734) ⭐ แบบประเมินความพึงพอใจกระดาษ
+  let survey = null
+  if (category === 'csat_form' && raw.survey && typeof raw.survey === 'object') {
+    const v = raw.survey
+    const sc = Math.round(num(v.csat)), np = v.nps === '' || v.nps == null ? null : Math.round(num(v.nps))
+    survey = { csat: sc >= 1 && sc <= 5 ? sc : 0, nps: np != null && np >= 0 && np <= 10 ? np : null, comment: str(v.comment).slice(0, 500), model: str(v.model).slice(0, 80), date: ymd(v.date),
+      kind: v.kind === 'service' ? 'service' : 'delivery', staff: str(v.staff).slice(0, 60) }
+  }
   // (v1.0.2696) 🚗 ใบขอทดลองขับ
   let td = null
   if (category === 'testdrive_form') {
@@ -518,6 +530,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     target,
     ...(booking ? { booking } : {}),
     ...(td ? { td } : {}),
+    ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
     ...(retakeText(raw.retake) ? { retake: retakeText(raw.retake) } : {}),
@@ -601,6 +614,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.insurance) bits.push(insuranceLine(r.insurance))
   if (r.chat) bits.push(chatLines(r.chat).join('\n'))
   if (r.category === 'delivery_form' && r.booking) bits.push(deliveryNoteLine(r.booking))
+  if (r.survey) bits.push(surveyLine(r.survey))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -1583,7 +1597,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1620,7 +1634,7 @@ export function resultFromHistory(h = {}) {
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
     programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
     car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), ...(arr(p.accs).length ? { accs: arr(p.accs) } : {}), finance: p.finance || null, slip: p.slip || null,
-    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}),
+    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}),
     memory: str(h.memory || p.memory),
   }
 }
@@ -1858,6 +1872,20 @@ export function owedFollowup(dv, c = {}, { today = '', followups = [] } = {}) {
   const due = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 864e5).toISOString().slice(0, 10)
   return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: dv.model || c.interestedModel || '',
     salesperson: c.assignedTo || '', type: 'call', purpose: 'ส่งของค้าง', note: `🧾 นัดส่งของค้างหลังรับรถ: ${owed.join(', ')}`.slice(0, 300), dueDate: due, status: 'pending', result: '', via: 'ai-doc' }
+}
+
+// (v1.0.2734) ⭐ แบบประเมินกระดาษ → แถวในหน้า CSAT (วันเดียวกัน ลูกค้าคนเดียวกัน = ไม่ซ้ำ) · คะแนน ≤ 3 = แจ้งผู้จัดการ
+export const CSAT_LOW = 3
+export function surveyLine(sv = {}) {
+  if (!sv) return ''
+  return `⭐ ความพึงพอใจ${sv.kind === 'service' ? 'หลังเข้าศูนย์' : 'หลังรับรถ'} ${sv.csat ? `${'★'.repeat(sv.csat)}${'☆'.repeat(5 - sv.csat)} (${sv.csat}/5)` : 'ไม่เห็นคะแนน'}${sv.nps != null ? ` · แนะนำเพื่อน ${sv.nps}/10` : ''}${sv.staff ? ` · พูดถึง ${sv.staff}` : ''}${sv.comment ? ` · "${sv.comment.slice(0, 160)}"` : ''}`
+}
+export function csatRecord(sv, c = {}, { today = '', rows = [] } = {}) {
+  if (!sv?.csat || !c?.id) return null
+  const day = sv.date || today
+  if ((rows || []).some(x => x && !x.deleted && (x.customerId === c.id) && String(x.date || '').slice(0, 10) === day)) return { dup: true }
+  return { customer: customerFullName(c) || 'ลูกค้า', customerId: c.id, phone: c.phone || '', model: sv.model || c.interestedModel || '', date: `${day}T12:00:00.000Z`,
+    csat: sv.csat, ...(sv.nps != null ? { nps: sv.nps } : {}), comment: sv.comment || '', surveyed: true, via: 'ai-doc', kind: sv.kind || 'delivery', ...(sv.staff ? { staff: sv.staff } : {}), low: sv.csat <= CSAT_LOW }
 }
 
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
