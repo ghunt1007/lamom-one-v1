@@ -3456,7 +3456,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
   // (v1.0.2521) ใบเสนอคู่แข่งที่โยนให้ AI อ่าน (14 วัน) → ลูกค้าที่ยังไม่มีใบเสนอของเรา
-  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title']).catch(() => [])
+  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title', 'pending']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3779,7 +3779,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.tqask?.length) out.push(`  ❓ ลูกค้าที่จองแล้วถามมา (หน้าติดตามรถ): ${p.tqask.length} ราย`, ...list(p.tqask.map(x => `${x.name} · "${x.text}"${x.phone ? ` · 📞 ${x.phone}` : ''}`)))
       if (p.dwish?.length) out.push(`  📅 ลูกค้าเลือกวันรับรถแล้ว รอคุณโทรยืนยัน: ${p.dwish.length} ราย`, ...list(p.dwish.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · ${x.when}${x.phone ? ` · 📞 ${x.phone}` : ''}`)))
       if (p.qview?.length) out.push(`  👀 ลูกค้าเปิดดูลิงก์ใบเสนอ/กดปุ่มตอบ ยังไม่จอง: ${p.qview.length} ราย · โทรตอนนี้ กำลังสนใจ`, ...list(p.qview.map(viewedQuoteLine)))
-      if (p.docq?.length) out.push(`  📥 เอกสารที่ส่งให้ AI อ่านแล้ว ยังไม่กดบันทึก: ${p.docq.length} ฉบับ (ผลอ่านเก็บไว้ 3 วัน) · พิมพ์: บันทึกเอกสาร <รหัส>`, ...list(p.docq.map(x => `${x.icon} ${x.title}${x.name ? ` · ${x.name}` : ''} · รหัส ${x.code}${x.left === 0 ? ' · หมดอายุวันนี้' : ''}`)))
+      if (p.docq?.length) out.push(`  📥 เอกสารที่ส่งให้ AI อ่านแล้ว ยังไม่กดบันทึก: ${p.docq.length} ฉบับ (ผลอ่านเก็บไว้ 3 วัน) · ${p.docq.some(x => x.code) ? 'พิมพ์: บันทึกเอกสาร <รหัส>' : 'เปิดแอป หน้า 📥 โยนเอกสารให้ AI → ✅ เปิดมาบันทึก'}`, ...list(p.docq.map(x => `${x.icon} ${x.title}${x.name ? ` · ${x.name}` : ''} · ${x.code ? `รหัส ${x.code}` : 'อ่านในแอป'}${x.left === 0 ? ' · หมดอายุวันนี้' : ''}`)))
       if (p.rivq?.length) out.push(`  🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา: ${p.rivq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.rivq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}${x.discount ? ` · ร้านอื่นลด ${Number(x.discount).toLocaleString('en-US')}` : ''}`)))
       if (p.hotq?.length) {
         out.push(`  🔥 ลูกค้า Hot ยังไม่มีใบเสนอราคา: ${p.hotq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.hotq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}`)))
@@ -3842,7 +3842,7 @@ export function focusLines(p, limit = 3) {
   ;(p.tqask || []).forEach(x => push(87, `ตอบคำถาม ${x.name} — "${x.text.slice(0, 40)}"`, x.name))
   ;(p.dwish || []).forEach(x => push(86, `โทรยืนยันวันรับรถกับ ${x.name} — ลูกค้าเลือก ${x.when}`, x.name))
   ;(p.qview || []).forEach(x => push(x.act && x.act !== 'think' ? 89 : x.act ? 60 : 79, x.act && x.act !== 'think' ? `โทรหา ${x.name} — กด "${SHARE_REPLIES[x.act].say}" ในใบเสนอราคา` : x.act ? `ถาม ${x.name} ว่าติดเรื่องอะไร — กด "ขอคิดดูก่อน" ในใบเสนอ` : `โทรหา ${x.name} — เพิ่งเปิดดูใบเสนอราคา${x.car ? ' ' + x.car : ''}`, x.name))
-  ;(p.docq || []).forEach(x => push(x.left === 0 ? 70 : 55, `กดบันทึกเอกสาร ${x.title}${x.name ? ` (${x.name})` : ''} — พิมพ์ "บันทึกเอกสาร ${x.code}"`, x.name || x.title))
+  ;(p.docq || []).forEach(x => push(x.left === 0 ? 70 : 55, `กดบันทึกเอกสาร ${x.title}${x.name ? ` (${x.name})` : ''} — ${x.code ? `พิมพ์ "บันทึกเอกสาร ${x.code}"` : 'เปิดในแอป หน้า 📥 โยนเอกสารให้ AI'}`, x.name || x.title))
   ;(p.rivq || []).forEach(x => push(64, `ส่งใบเสนอราคาสู้ให้ ${x.name}${x.model ? ` (${x.model})` : ''} — กำลังเทียบกับ${x.dealer || 'ร้านอื่น'}`, x.name))
   ;(p.hotq || []).forEach(x => push(62, `ส่งใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ลูกค้า Hot ยังไม่เห็นตัวเลข`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))

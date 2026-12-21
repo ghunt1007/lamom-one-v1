@@ -995,10 +995,11 @@ export function finResultFollowup(plan, c = {}, { today = '' } = {}) {
 export function unsavedLineDocs(docs = [], nowIso = '', days = 3) {
   const now = Date.parse(nowIso)
   if (!Number.isFinite(now)) return []
-  return (docs || []).filter(d => d && !d.deleted && d.via === 'line' && d.status === 'read' && d.code && d.byName)
+  // (v1.0.2664) รวมเอกสารที่อ่านในแอปแล้วยังไม่กดบันทึก (มีผลอ่านเก็บไว้ = pending) → code '' = เปิดในแอป
+  return (docs || []).filter(d => d && !d.deleted && d.status === 'read' && d.byName && ((d.via === 'line' && d.code) || (d.via !== 'line' && d.pending && typeof d.pending === 'object')))
     .map(d => ({ d, t: Date.parse(d.createdAt || '') }))
     .filter(x => Number.isFinite(x.t) && now - x.t < days * 86400000)
-    .map(({ d, t }) => ({ by: String(d.byName).trim(), code: d.code, title: String(d.title || DOC_CATEGORIES[d.category]?.label || 'เอกสาร').slice(0, 40), icon: DOC_CATEGORIES[d.category]?.icon || '📄', name: d.customerName || '', left: Math.max(0, days - Math.floor((now - t) / 86400000) - 1) }))
+    .map(({ d, t }) => ({ by: String(d.byName).trim(), code: d.via === 'line' ? d.code : '', title: String(d.title || DOC_CATEGORIES[d.category]?.label || 'เอกสาร').slice(0, 40), icon: DOC_CATEGORIES[d.category]?.icon || '📄', name: d.customerName || '', left: Math.max(0, days - Math.floor((now - t) / 86400000) - 1) }))
 }
 
 // ── (v1.0.2536) 🛡️ กรมธรรม์ประกันรถ → รายการต่อประกัน (insurance_renewals) เตือนก่อนหมด + แฟ้มลูกค้า ──
