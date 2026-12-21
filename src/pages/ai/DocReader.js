@@ -170,7 +170,7 @@ export default async function DocReaderPage(container) {
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
       <label title="ถ่ายเอกสารหลายหน้าเป็นหลายรูป — เลือกพร้อมกันแล้ว AI อ่านเป็นฉบับเดียว"><input type="checkbox" id="dr-merge" ${merge ? 'checked' : ''}> 📑 หลายรูปที่เลือกพร้อมกัน = เอกสารเดียว</label>
       <button class="btn btn-secondary btn-sm" id="dr-cam" type="button">📷 ถ่ายรูปเอกสาร</button>
-      <button class="btn btn-secondary btn-sm" id="dr-rec" type="button" title="อัดเสียงคุยกับลูกค้า (ขออนุญาตลูกค้าก่อน) แล้ว AI สรุปเข้าแฟ้มลูกค้า">🎙 อัดเสียงคุยลูกค้า</button>
+      <button class="btn btn-secondary btn-sm" id="dr-rec" type="button" title="อัดเสียงคุยกับลูกค้า (ขออนุญาตลูกค้าก่อน) ครั้งละไม่เกิน 7 นาที แล้ว AI สรุปเข้าแฟ้มลูกค้า">🎙 อัดเสียงคุยลูกค้า</button>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
       <input type="file" id="dr-cam-in" accept="image/*" capture="environment" hidden>
     </div>
@@ -225,7 +225,7 @@ export default async function DocReaderPage(container) {
     rec.start(1000)
     showToast('🔴 กำลังอัดเสียง — แจ้งลูกค้าก่อนว่าอัดไว้ให้ AI สรุปงาน (ไม่เก็บไฟล์เสียง) · กดปุ่มอีกครั้งเพื่อหยุด', 'info')
     recBtn.classList.add('btn-danger')
-    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); recBtn.textContent = `⏹ หยุดอัด ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 900 && rec) rec.stop() }
+    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); recBtn.textContent = `⏹ หยุดอัด ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 7:00`; if (s >= 420 && rec) rec.stop() } // AI ฟังได้ ~7 นาทีต่อครั้ง (ไฟล์ส่งได้ไม่เกิน 7MB) — ยาวกว่านั้นอัดเป็นช่วงๆ
     tick(); recTimer = setInterval(() => { if (!alive() && rec) { rec.stop(); return } tick() }, 1000)
   })
   // (v1.0.2668) เปิดจากแฟ้มลูกค้า ปุ่ม 🎙 อัดเสียงคุย (?rec=1) → เริ่มอัดเลย
