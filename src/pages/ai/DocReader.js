@@ -84,6 +84,7 @@ const CSS = `
   .dr-paste-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
   .dr-paste-row input { flex:1 1 200px; min-width:0; }
   .dr-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:14px; margin-bottom:12px; min-width:0; }
+  .dr-card.dr-flash { box-shadow:0 0 0 3px var(--primary, #2563eb); transition:box-shadow .3s; }
   .dr-head { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
   .dr-name { font-weight:700; overflow-wrap:anywhere; min-width:0; flex:1 1 220px; }
   .dr-name small { display:block; font-weight:400; color:var(--text-muted); font-size:0.74rem; }
@@ -895,11 +896,19 @@ export default async function DocReaderPage(container) {
   function renderBulk() {
     const bar = $('#dr-bulk')
     if (!bar) return
-    const ready = items.filter(quickSaveOk), waiting = items.filter(x => x.status === 'done' && !x.saved && !quickSaveOk(x)).length
-    const off = ready.length < 2 && !bulkBusy
+    const ready = items.filter(quickSaveOk), waitList = items.filter(x => x.status === 'done' && !x.saved && !x.saving && !quickSaveOk(x)), waiting = waitList.length
+    // (v1.0.2714) โยนหลายไฟล์: มีไฟล์ที่ต้องตรวจ/เลือกลูกค้า → ปุ่มพาไปไฟล์นั้นเลย (ไม่ต้องเลื่อนหาเอง)
+    const off = ready.length < 2 && !bulkBusy && !(waiting && items.length >= 2)
     bar.style.display = off ? 'none' : ''
     if (off) return
-    bar.innerHTML = `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>${waiting ? `<small style="align-self:center;color:var(--text-muted)">อีก ${waiting} ไฟล์ต้องเปิดตรวจ/เลือกลูกค้าก่อน</small>` : ''}`
+    bar.innerHTML = `${ready.length >= 2 || bulkBusy ? `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>` : ''}${waiting ? `<button class="btn btn-secondary btn-sm" id="dr-gowait">👉 ไฟล์ที่ต้องตรวจ/เลือกลูกค้า ${waiting} ไฟล์</button>` : ''}`
+    $('#dr-gowait')?.addEventListener('click', () => {
+      const el = $(`#dr-it-${waitList[0]?.id}`)
+      if (!el) return
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      el.classList.add('dr-flash'); setTimeout(() => el.classList.remove('dr-flash'), 1600)
+      setTimeout(() => el.querySelector('select, input[data-custq], button')?.focus({ preventScroll: true }), 400)
+    })
     $('#dr-saveall')?.addEventListener('click', async () => {
       if (bulkBusy) return
       bulkBusy = true; renderBulk()
