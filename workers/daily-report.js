@@ -98,7 +98,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE, orderNeeds as orderNeedsRows } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, accAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
@@ -1973,6 +1973,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(journeyStuckText(rows, todayBangkok(), { keep: isOwner ? null : b => normSalesName(b.salesName) === normSalesName(me.name) }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'acc') {
+      // (v1.0.2722) ราคาของแต่ง (รายการที่ใบเสนอราคาใช้ใน Master Data) — พนักงานที่ลงทะเบียน/เจ้าของ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (!!owner && owner === userId)) {
+        const md = await runQuery(env, accessToken, 'master_data', null, null, 5, ['accessories']).catch(() => [])
+        reply = accAnswer((md || []).find(x => Array.isArray(x?.accessories) && x.accessories.length)?.accessories || [], { all: cmd.all, words: cmd.words }).text
+      }
     } else if (cmd.type === 'plate') {
       // (v1.0.1567) ป้ายขาว — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง (มีชื่อ/เบอร์ลูกค้า ส่งให้คนในทีมเท่านั้น)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -2745,6 +2753,7 @@ export function parseLineCommand(text) {
       if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
+    if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
     if (o?.kind === 'ccdept') return o.mine ? { type: 'tasks' } : { type: 'command', dept: o.dept || '' }

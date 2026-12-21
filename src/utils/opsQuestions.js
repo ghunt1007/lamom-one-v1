@@ -88,6 +88,8 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
+  // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
+  { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
@@ -1247,6 +1249,27 @@ export function plateNotifyAnswer(bookings, { today, days = 180 }) {
     '💡 โทรแจ้ง/นัดรับ แล้วติ๊ก Y ในช่อง แจ้งลูกค้า / รับป้ายขาว ใน Sheet'].join('\n') }
 }
 
+// (v1.0.2722) ราคาของแต่ง/อุปกรณ์เสริม — คำที่ต้องมี: ชื่อของแต่ง + คำถามราคา (ไม่ใช่เรื่องโปร/แถม)
+const ACC_WORDS = /ของแต่ง|อุปกรณ์เสริม|อุปกรณ์ตกแต่ง|ฟิล์ม|เคลือบแก้ว|เคลือบเซรามิก|ceramic|wall\s*charger|ที่ชาร์จ|สายชาร์จ|พรม|ถาดท้าย|กล้องหน้า|กล้องติดรถ|แผ่นยาง|กันรอย/i
+export function accQuestion(q) {
+  const s = String(q || '').trim()
+  if (!ACC_WORDS.test(s) || /แถม|โปร|ฟรี|แคมเปญ|ส่วนลด/.test(s)) return null
+  const all = /(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)).{0,12}(?:มีอะไร|ทั้งหมด|รายการ|อะไรบ้าง)|(?:มีอะไร|อะไรบ้าง).{0,12}(?:ของแต่ง|อุปกรณ์)/.test(s)
+  if (!all && !/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ค่า(?:ติด|ฟิล์ม|เคลือบ)/.test(s)) return null
+  const words = s.replace(/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|มีอะไรบ้าง|อะไรบ้าง|มีอะไร|ทั้งหมด|รายการ|ครับ|ค่ะ|คะ|หน่อย|ขอ|บอก|ดู|ของ|ตัว|ชุด|ติดตั้ง|\?/gi, ' ').split(/\s+/).filter(w => w.length >= 2)
+  return { all, words }
+}
+export function accAnswer(list = [], spec = {}, { car = '' } = {}) {
+  const items = (list || []).filter(a => a && a.name && Number(a.price) > 0)
+  if (!items.length) return { n: 0, text: 'ℹ️ ยังไม่มีรายการของแต่งในแอป — ตั้งได้ที่ Master Data (อุปกรณ์เสริม) หรือโยนใบราคาของแต่งให้ AI ที่ 📥 โยนเอกสารให้ AI' }
+  const k = x => String(x || '').toLowerCase().replace(/\s+/g, '')
+  const hit = spec.all || !(spec.words || []).length ? items : items.filter(a => spec.words.some(w => k(a.name).includes(k(w))))
+  const list2 = hit.length ? hit : items
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  const MAX = 15
+  const line = a => { const pv = a.priceByVehicle && Object.keys(a.priceByVehicle).length; return `• ${a.name} — ${b(a.price)} บาท${pv ? ' (บางรุ่นราคาต่าง ดูในใบเสนอราคา)' : ''}` }
+  return { n: list2.length, text: [hit.length ? `🧩 ราคาของแต่ง${spec.all ? 'ทั้งหมด' : ''} ${list2.length} รายการ` : `🧩 ไม่เจอ "${(spec.words || []).join(' ')}" — รายการของแต่งที่มี ${items.length} รายการ`, ...list2.slice(0, MAX).map(line), list2.length > MAX ? `…อีก ${list2.length - MAX} รายการ` : '', '💡 ใส่ในใบเสนอราคาได้ที่ช่อง "อุปกรณ์เสริม"'].filter(Boolean).join('\n') }
+}
 export function plateAnswer(bookings, { today, days = 180 }) {
   const list = plateRows(bookings, { today, days }).filter(r => !r.white)
   if (!list.length) return { n: 0, text: `✅ ลูกค้าที่รับรถใน ${days} วันนี้ได้ป้ายขาวครบแล้ว (หรือยังไม่มีใครรับรถ)` }

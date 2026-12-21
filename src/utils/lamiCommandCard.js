@@ -907,6 +907,9 @@ export async function loadOpsAnswer(q, customersPromise) {
       res = oq.topScoreAnswer(customers, { scoreOf: c => heuristicScore(c, Date.now(), { sales: { finApps, quotes, testDrives, tradeIns } }) })
     }
     else res = spec.kind === 'mycust' ? oq.myCustomersAnswer(customers, { today }) : oq.noPhoneAnswer(customers)
+  } else if (spec.kind === 'acc') {
+    const { getAccessories } = await import('../data/masterData.js')
+    res = oq.accAnswer(getAccessories(), spec)
   } else if (spec.kind === 'plate') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.notify ? oq.plateNotifyAnswer(bks, { today }) : oq.plateAnswer(bks, { today })
