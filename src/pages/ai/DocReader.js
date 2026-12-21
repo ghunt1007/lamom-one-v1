@@ -613,7 +613,8 @@ export default async function DocReaderPage(container) {
           if (r.quote) {
             try {
               const qr = ownQuoteRecord(r.quote, c, { today, sales: me || '', quotes: await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), fileName: it.name })
-              if (qr?.record) { saved.quoteId = await createDoc('quotations', { ...qr.record, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (ส่งแล้ว · ใช้ได้ถึง ${esc(dmy(qr.record.validUntil))}) — ระบบเตือนให้ตามต่อเอง <a data-go="/crm/quotation?open=${esc(saved.quoteId)}">เปิดใบเสนอ</a>`) }
+              if (qr?.accept) { await updateDocData('quotations', qr.dup.id, qr.accept); saved.quoteAccept = { id: qr.dup.id, before: qr.dup.status || 'sent' }; saved.lines.push(`✍️ ลูกค้าเซ็นยอมรับแล้ว — ใบเสนอ ${esc(dmy(qr.dup.createdDate || ''))} ของ ${esc(name)} เปลี่ยนเป็น "ตกลงแล้ว" รอทำใบจอง <a data-go="/crm/quotation?open=${esc(qr.dup.id)}">เปิดใบเสนอ</a>`) }
+              else if (qr?.record) { saved.quoteId = await createDoc('quotations', { ...qr.record, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · รอทำใบจอง' : 'ส่งแล้ว'} · ใช้ได้ถึง ${esc(dmy(qr.record.validUntil))}) — ระบบเตือนให้ตามต่อเอง <a data-go="/crm/quotation?open=${esc(saved.quoteId)}">เปิดใบเสนอ</a>`) }
               else if (qr?.dup) saved.lines.push(`📄 มีใบเสนอรุ่นนี้ของ ${esc(name)} ในแอปแล้ว (${esc(dmy(qr.dup.createdDate || ''))}) — ไม่เพิ่มซ้ำ`)
               else saved.lines.push('ℹ️ ใบเสนอไม่มีราคารถ — เก็บไว้ในแฟ้มลูกค้าอย่างเดียว')
             } catch {}
@@ -723,7 +724,7 @@ export default async function DocReaderPage(container) {
       }
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}) } }).catch(() => {})
       if (!isAuto) showToast('✅ บันทึกแล้ว', 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -773,6 +774,7 @@ export default async function DocReaderPage(container) {
     if (s.chatFollowupId) await softDelete('followups', s.chatFollowupId).catch(() => {})
     if (s.budget?.id) await updateDocData('sales_budgets', s.budget.id, s.budget.before).catch(() => {})
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
+    if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
@@ -1128,6 +1130,7 @@ export default async function DocReaderPage(container) {
     for (const id of to.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
     if (to.quoteId) await softDelete('quotations', to.quoteId).catch(() => {})
+    if (to.quoteAccept?.id) await updateDocData('quotations', to.quoteAccept.id, { status: to.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
     if (to.budget?.id && to.budget.before && isManager) await updateDocData('sales_budgets', to.budget.id, to.budget.before).catch(() => {})
     if (to.insId) await softDelete('insurance_renewals', to.insId).catch(() => {})
     if (to.insPatch?.id && to.insPatch.before) await updateDocData('insurance_renewals', to.insPatch.id, to.insPatch.before).catch(() => {})

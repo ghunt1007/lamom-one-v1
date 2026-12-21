@@ -277,7 +277,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
-5.1) ถ้า category เป็น own_quote ให้ใส่ rival แบบเดียวกับข้อ 5 (dealer = ชื่อร้านเรา) และ customer แบบเดียวกัน (docTypes ["ใบเสนอราคา"]) + rival.sales = ชื่อเซลส์ที่ลงชื่อในใบถ้ามี
+5.1) ถ้า category เป็น own_quote ให้ใส่ rival แบบเดียวกับข้อ 5 (dealer = ชื่อร้านเรา) และ customer แบบเดียวกัน (docTypes ["ใบเสนอราคา"]) + rival.sales = ชื่อเซลส์ที่ลงชื่อในใบถ้ามี + rival.signed = true ถ้าลูกค้าเซ็นชื่อในช่องยอมรับ/ตกลงซื้อแล้ว (เห็นลายเซ็นจริง ไม่ใช่ช่องว่าง)
 6) ถ้า category เป็น trade_in ให้ใส่ car:
 {"brand":"ยี่ห้อ","model":"รุ่น","year":ปีรถ ค.ศ.,"color":"สี","plate":"เลขทะเบียน","province":"จังหวัดทะเบียน","mileage":เลขไมล์ถ้ามี,"loan":true ถ้าผู้ครอบครองเป็นบริษัทไฟแนนซ์/ลีสซิ่ง (ยังผ่อนอยู่),"financeCo":"ชื่อไฟแนนซ์ผู้ครอบครองถ้ามี","offer":ราคารับซื้อที่เสนอ (ถ้าเป็นใบประเมินราคา) บาท,"market":ราคากลางตลาดถ้ามี,"loanLeft":ยอดหนี้ไฟแนนซ์คงเหลือถ้ามี,"grade":"เกรดสภาพรถ A/B/C/D ถ้ามี"}
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
@@ -375,7 +375,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'rival_quote' || category === 'own_quote') {
     const v = raw.rival && typeof raw.rival === 'object' ? raw.rival : {}
     rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
-      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}) }
+      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(v.signed === true ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
@@ -1270,7 +1270,8 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
     && String(q.createdDate || '') >= since && (nm(q.model) && nm(v.model) ? (nm(q.model).includes(nm(v.model)) || nm(v.model).includes(nm(q.model))) : true)
     && Math.abs((Number(q.basePrice) || 0) - v.price) <= Math.max(1000, v.price * 0.02)
   const dup = (quotes || []).find(same)
-  if (dup) return { dup }
+  // (v1.0.2674) ลูกค้าเซ็นยอมรับในใบ → ใบเดิมในแอปเปลี่ยนเป็น "ตกลงแล้ว" (รอทำใบจอง)
+  if (dup) return { dup, ...(v.signed && !['accepted', 'rejected'].includes(dup.status) && !dup.bookingId ? { accept: { status: 'accepted', acceptedAt: today ? `${today}T12:00:00.000Z` : new Date().toISOString(), acceptedVia: 'ai-doc' } } : {}) }
   const brand = v.brand || modelMatches(`${v.brand} ${v.model}`, VEHICLES, 1)[0]?.brand || ''
   const discount = v.discount > 0 && v.discount < v.price ? Math.round(v.discount) : 0
   const finalPrice = Math.round(v.price - discount)
@@ -1285,12 +1286,12 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
     customerId: c.id, customerName: name, phone: c.phone || '',
     vehicleLabel: [brand, v.model].filter(Boolean).join(' ').trim(), brand, model: (brand && String(v.model || '').toLowerCase().startsWith(brand.toLowerCase()) ? String(v.model).slice(brand.length) : String(v.model || '')).trim(), variant: '',
     basePrice: Math.round(v.price), regFee: 0, downPayment, term, rate, accessories: [], discount, tradeIn: 0, finalPrice, monthlyPayment,
-    gifts: (v.gifts || []).slice(0, 8), programIds: [], financeCo: '', status: 'sent', createdDate: today, sentDate: today, validUntil,
+    gifts: (v.gifts || []).slice(0, 8), programIds: [], financeCo: '', status: v.signed ? 'accepted' : 'sent', ...(v.signed ? { acceptedAt: new Date().toISOString(), acceptedVia: 'ai-doc' } : {}), createdDate: today, sentDate: today, validUntil,
     salesperson: c.assignedTo || sales || v.sales || '', notes: `จากใบเสนอที่โยนให้ AI อ่าน${fileName ? ` (${fileName})` : ''}${v.gifts?.length ? ` · แถม ${v.gifts.join(', ')}` : ''}`.slice(0, 200), via: 'ai-doc',
   } }
 }
 export function ownQuoteLine(v = {}) {
-  return rivalLine(v).replace(/^🥊 [^·]*·?\s*/, '📄 ใบเสนอของเรา · ')
+  return rivalLine(v).replace(/^🥊 [^·]*·?\s*/, '📄 ใบเสนอของเรา · ') + (v.signed ? ' · ✍️ ลูกค้าเซ็นยอมรับแล้ว' : '')
 }
 
 // ── (v1.0.2648) เอกสารรายได้ (สลิปเงินเดือน/Statement) → ผ่อนไหวไหม เทียบใบเสนอล่าสุด (หรือรุ่นที่สนใจ) ──

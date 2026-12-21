@@ -687,9 +687,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2645) 📄 ใบเสนอของร้านเราที่ทำนอกแอป → รายการใบเสนอราคา
     if (res.quote) {
-      const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'model', 'basePrice', 'createdDate', 'deleted']).catch(() => [])
+      const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'model', 'basePrice', 'createdDate', 'deleted', 'status', 'bookingId']).catch(() => [])
       const qr = ownQuoteRecord(res.quote, c, { today, sales: who.isOwner ? '' : who.name, quotes: qs, fileName: d.fileName || '' })
-      if (qr?.record) { const qid = await fsCreate(env, token, 'quotations', { ...qr.record, companyId: c.companyId ?? null }, now); if (qid) { savedTo.quoteId = qid; lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (ใช้ได้ถึง ${dmy(qr.record.validUntil)}) — ระบบเตือนให้ตามต่อเอง`) } }
+      if (qr?.accept) { if (await fsPatch(env, token, 'quotations', qr.dup.id, qr.accept, now)) lines.push(`✍️ ลูกค้าเซ็นยอมรับแล้ว — ใบเสนอของ ${name} เปลี่ยนเป็น "ตกลงแล้ว" รอทำใบจอง`) }
+      else if (qr?.record) { const qid = await fsCreate(env, token, 'quotations', { ...qr.record, companyId: c.companyId ?? null }, now); if (qid) { savedTo.quoteId = qid; lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · ' : ''}ใช้ได้ถึง ${dmy(qr.record.validUntil)}) — ระบบเตือนให้ตามต่อเอง`) } }
       else if (qr?.dup) lines.push(`📄 มีใบเสนอรุ่นนี้ของ ${name} ในแอปแล้ว — ไม่เพิ่มซ้ำ`)
     }
     // (v1.0.2536) 🛡️ กรมธรรม์ → รายการต่อประกัน

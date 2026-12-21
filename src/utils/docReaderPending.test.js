@@ -103,3 +103,23 @@ describe('v1.0.2667 ใบขับขี่', () => {
     expect(docReadReply(r, { code: 'abcde', today: '2026-12-22' }).text).toMatch(/ใบขับขี่หมดอายุแล้ว/)
   })
 })
+
+import { ownQuoteRecord, ownQuoteLine } from './docReader.js'
+describe('v1.0.2674 ใบเสนอที่ลูกค้าเซ็นแล้ว', () => {
+  const c = { id: 'c1', firstName: 'ก', phone: '0811111111' }
+  it('parse signed only for true', () => {
+    const r = pdr(JSON.stringify({ category: 'own_quote', rival: { dealer: 'เรา', model: 'Seal', price: 1000000, signed: true }, customer: { name: 'ก' } }))
+    expect(r.quote.signed).toBe(true)
+    expect(pdr(JSON.stringify({ category: 'own_quote', rival: { model: 'Seal', price: 1, signed: 'no' } })).quote.signed).toBeUndefined()
+    expect(ownQuoteLine(r.quote)).toMatch(/เซ็นยอมรับ/)
+  })
+  it('new signed quote → accepted', () => {
+    expect(ownQuoteRecord({ model: 'Seal', price: 1000000, signed: true }, c, { today: '2026-12-22' }).record.status).toBe('accepted')
+  })
+  it('dup signed → accept patch; already accepted → none', () => {
+    const q = { id: 'q1', customerId: 'c1', model: 'Seal', basePrice: 1000000, createdDate: '2026-12-20', status: 'sent' }
+    expect(ownQuoteRecord({ model: 'Seal', price: 1000000, signed: true }, c, { today: '2026-12-22', quotes: [q] }).accept.status).toBe('accepted')
+    expect(ownQuoteRecord({ model: 'Seal', price: 1000000, signed: true }, c, { today: '2026-12-22', quotes: [{ ...q, status: 'accepted' }] }).accept).toBeUndefined()
+    expect(ownQuoteRecord({ model: 'Seal', price: 1000000 }, c, { today: '2026-12-22', quotes: [q] }).accept).toBeUndefined()
+  })
+})
