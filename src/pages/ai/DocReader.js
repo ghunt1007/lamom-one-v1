@@ -177,6 +177,7 @@ export default async function DocReaderPage(container) {
       <textarea class="input" id="dr-paste-text" placeholder="วางข้อความประกาศ/ตารางที่ก๊อปจาก LINE หรืออีเมล"></textarea>
       <div class="dr-paste-row"><input class="input" id="dr-paste-name" placeholder="ตั้งชื่อ (ไม่ใส่ก็ได้)"><button class="btn btn-primary btn-sm" id="dr-paste-go" type="button">✨ ให้ AI อ่าน</button></div>
     </div>
+    <div class="dr-acts" id="dr-bulk" style="margin:8px 0;display:none"></div>
     <div id="dr-list"></div>
     <div id="dr-rivals" hidden></div>
     <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><input class="input" id="dr-q" type="search" placeholder="🔍 ค้นเอกสาร เช่น ชื่อลูกค้า รุ่นรถ ไฟแนนซ์ ดอกเบี้ย" aria-label="ค้นเอกสารที่อ่านแล้ว" style="width:100%;margin:0 0 8px"><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
@@ -418,7 +419,7 @@ export default async function DocReaderPage(container) {
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
           // รายชื่อลายมือ (ใบลงทะเบียน) ให้ตรวจชื่อ/เบอร์ก่อนกดบันทึกเสมอ
           // (v1.0.2633) AI อ่านไม่จบ (คำตอบถูกตัด) → ให้คนตรวจก่อนกดบันทึกเอง
-          if (auto && alive() && !it.res.partial && !(PERSON_CATEGORIES.includes(it.res.category) && !it.plan.customer) && it.res.category !== 'lead_list' && it.res.category !== 'stock_list' && it.res.category !== 'sales_target') await saveItem(it, { auto: true })
+          if (auto && alive() && quickSaveOk(it)) await saveItem(it, { auto: true })
         } catch (err) {
           it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
         }
@@ -767,6 +768,27 @@ export default async function DocReaderPage(container) {
   }
 
   // ── แสดงผล ──
+  // บันทึกได้โดยไม่ต้องตรวจทีละใบ (เงื่อนไขเดียวกับ ⚡ บันทึกให้เลย) — รายชื่อลีด/รถเข้า/เป้าขาย/อ่านไม่จบ/ลูกค้าไม่ชัด ต้องเปิดดูเอง
+  function quickSaveOk(it) {
+    const r = it.res
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'sales_target'].includes(r.category)
+  }
+  // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
+  let bulkBusy = false
+  function renderBulk() {
+    const bar = $('#dr-bulk')
+    if (!bar) return
+    const ready = items.filter(quickSaveOk), waiting = items.filter(x => x.status === 'done' && !x.saved && !quickSaveOk(x)).length
+    const off = ready.length < 2 && !bulkBusy
+    bar.style.display = off ? 'none' : ''
+    if (off) return
+    bar.innerHTML = `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>${waiting ? `<small style="align-self:center;color:var(--text-muted)">อีก ${waiting} ไฟล์ต้องเปิดตรวจ/เลือกลูกค้าก่อน</small>` : ''}`
+    $('#dr-saveall')?.addEventListener('click', async () => {
+      if (bulkBusy) return
+      bulkBusy = true; renderBulk()
+      try { for (const it of items.filter(quickSaveOk)) { if (!alive()) break; await saveItem(it) } } finally { bulkBusy = false; if (alive()) renderBulk() }
+    })
+  }
   function renderList() {
     const list = $('#dr-list')
     if (!list) return
@@ -775,6 +797,7 @@ export default async function DocReaderPage(container) {
   }
 
   function renderItem(it) {
+    if (!bulkBusy) queueMicrotask(renderBulk)
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
     const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
