@@ -1032,11 +1032,14 @@ export default async function DocReaderPage(container) {
     if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h) reopenHistory(h) }
   }
   function renderHistory() {
-    const cats = ['all', ...Object.keys(DOC_CATEGORIES).filter(k => history.some(h => h.category === k))]
-    $('#dr-chips').innerHTML = cats.length > 2 ? cats.map(k => `<button class="btn btn-sm ${k === histCat ? 'btn-primary' : 'btn-secondary'}" data-cat="${k}">${k === 'all' ? 'ทั้งหมด' : `${DOC_CATEGORIES[k].icon} ${esc(DOC_CATEGORIES[k].label)}`}</button>`).join('') : ''
+    // (v1.0.2666) ชิป ⏳ รอบันทึก = เอกสารที่อ่านแล้วยังเปิดมาบันทึกได้ (3 วัน)
+    const nWait = history.filter(h => canReopenDoc(h)).length
+    if (histCat === 'wait' && !nWait) histCat = 'all'
+    const cats = ['all', ...(nWait ? ['wait'] : []), ...Object.keys(DOC_CATEGORIES).filter(k => history.some(h => h.category === k))]
+    $('#dr-chips').innerHTML = cats.length > 2 || nWait ? cats.map(k => `<button class="btn btn-sm ${k === histCat ? 'btn-primary' : 'btn-secondary'}" data-cat="${k}">${k === 'all' ? 'ทั้งหมด' : k === 'wait' ? `⏳ รอบันทึก ${nWait}` : `${DOC_CATEGORIES[k].icon} ${esc(DOC_CATEGORIES[k].label)}`}</button>`).join('') : ''
     $('#dr-chips').querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => { histCat = b.dataset.cat; renderHistory() }))
     const q = ($('#dr-q')?.value || '').trim()
-    const rows = history.filter(h => (histCat === 'all' || h.category === histCat) && docHistMatch(h, q))
+    const rows = history.filter(h => (histCat === 'all' || (histCat === 'wait' ? canReopenDoc(h) : h.category === histCat)) && docHistMatch(h, q))
     const box = $('#dr-hist')
     if (!rows.length) { box.innerHTML = q ? `<div class="empty-desc">ไม่เจอเอกสารที่มีคำว่า "${esc(q)}"</div>` : '<div class="empty-desc">ยังไม่มี — โยนไฟล์แรกเข้ามาด้านบนได้เลย</div>'; return }
     box.innerHTML = rows.map(h => {
