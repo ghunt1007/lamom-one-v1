@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice, docOwnerNotice,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice, docOwnerNotice, chatFollowup,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -766,5 +766,18 @@ describe('docOwnerNotice (v1.0.2638)', () => {
   it('same seller or no owner → null', () => {
     expect(docOwnerNotice(r, { assignedTo: 'คุณวิภา' }, 'วิภา')).toBe(null)
     expect(docOwnerNotice(r, {}, 'วิภา')).toBe(null)
+  })
+})
+
+describe('chatFollowup (v1.0.2639)', () => {
+  const c = { id: 'c1', firstName: 'มานี', lastName: 'ใจดี', phone: '081', assignedTo: 'วิภา' }
+  const v = { model: 'S07', questions: ['ดาวน์ต่ำสุดเท่าไหร่'], nextStep: 'ส่งตารางค่างวด' }
+  it('creates today follow-up for open questions', () => {
+    expect(chatFollowup(v, c, { today: '2026-12-21' })).toMatchObject({ customerId: 'c1', salesperson: 'วิภา', dueDate: '2026-12-21', type: 'line', note: '💬 ตอบคำถามลูกค้า: ดาวน์ต่ำสุดเท่าไหร่ · ส่งตารางค่างวด' })
+  })
+  it('skips when nothing to do or an open follow-up exists', () => {
+    expect(chatFollowup({ model: 'S07' }, c, { today: '2026-12-21' })).toBe(null)
+    expect(chatFollowup(v, c, { today: '2026-12-21', followups: [{ customerId: 'c1', status: 'pending', dueDate: '2026-12-22' }] })).toBe(null)
+    expect(chatFollowup(v, c, { today: '2026-12-21', followups: [{ customerId: 'c1', status: 'pending', dueDate: '2026-12-30' }] })).not.toBe(null)
   })
 })

@@ -1085,3 +1085,15 @@ export function docOwnerNotice(r = {}, c = {}, me = '', { lines = [] } = {}) {
   const extra = lines.map(l => String(l).replace(/<[^>]+>/g, '').trim()).filter(l => l && !/^🪪 บันทึกในแฟ้ม/.test(l)).slice(0, 3)
   return { names: [owner], title: `📥 ${me || 'ทีม'} บันทึก${cat.label}ของ ${name}`, body: [r.title, String(r.summary || '').slice(0, 160), ...extra].filter(Boolean).join('\n'), link: `/crm/customers?id=${encodeURIComponent(c.id || '')}` }
 }
+
+// (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง / มีขั้นต่อไป → นัดติดตามวันนี้ (ขึ้นในงานวันนี้ + 09:00) · มีนัดค้างของลูกค้าคนนี้อยู่แล้ว (ถึงพรุ่งนี้) = ไม่สร้างซ้ำ
+export function chatFollowup(v, c = {}, { today = '', followups = [] } = {}) {
+  if (!v || !today || !c?.id) return null
+  const ask = (v.questions || []).filter(Boolean)
+  if (!ask.length && !v.nextStep) return null
+  const tmr = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10)
+  if ((followups || []).some(f => f && !f.deleted && f.customerId === c.id && f.status !== 'done' && String(f.dueDate || '') <= tmr)) return null
+  const note = ask.length ? `💬 ตอบคำถามลูกค้า: ${ask.join(' / ')}${v.nextStep ? ` · ${v.nextStep}` : ''}` : `💬 ${v.nextStep}`
+  return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: v.model || c.interestedModel || '',
+    salesperson: c.assignedTo || '', type: 'line', purpose: 'ตอบแชต', note: note.slice(0, 300), dueDate: today, status: 'pending', result: '', via: 'ai-doc' }
+}

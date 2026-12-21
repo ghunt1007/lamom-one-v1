@@ -423,6 +423,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.quick[0].label).toBe('✅ บันทึก')
   })
 
+  it('saving a chat screenshot with open questions → follow-up today (v1.0.2639)', async () => {
+    const { toFsValue } = await import('./handoffAck.js')
+    const pend = toFsValue({ programs: [], customer: { name: 'วิภา สุขใจ', phone: '', docTypes: ['แคปแชต'] }, chat: { model: 'DEEPAL S07', interest: 'hot', questions: ['ดาวน์ต่ำสุด'], nextStep: 'ส่งตารางค่างวด' } })
+    mock({ ai_documents: [['D7', { code: S('chat7'), status: S('read'), category: S('chat_capture'), title: S('แชต'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร chat7' }, 'U_B')
+    expect(r.text).toContain('📅 นัดตอบแชตวันนี้ให้ บี แล้ว')
+    const f = posted('followups')[0].body.fields
+    expect(f.note.stringValue).toBe('💬 ตอบคำถามลูกค้า: ดาวน์ต่ำสุด · ส่งตารางค่างวด')
+    expect(f.customerId.stringValue).toBe('C1')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],
