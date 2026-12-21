@@ -1074,3 +1074,14 @@ export function stockMatchNotice(m) {
   const b = m.booking, c = m.car
   return { title: `🚚 รถของ ${String(b.custName || 'ลูกค้า').trim()} ${c.arrived ? 'มาถึงแล้ว' : 'กำลังมา'}`, body: `${stockCarText(c)}${c.arrived ? '' : c.eta ? ` · คาดว่าถึง ${dmy(c.eta)}` : ''} — ตรงกับใบจอง ${b.bookingNo || ''} (จองก่อนได้ก่อน) ใส่เลขตัวถังในใบจอง/Sheet แล้วแจ้งลูกค้าได้เลย`.trim() }
 }
+
+// (v1.0.2638) คนอื่นบันทึกเอกสารลงแฟ้มลูกค้าของเรา (เช่น แอดมินรับสลิป/ผลไฟแนนซ์) → แจ้งเซลส์ผู้ดูแล
+export function docOwnerNotice(r = {}, c = {}, me = '', { lines = [] } = {}) {
+  const owner = String(c?.assignedTo || '').trim()
+  const nm = s => String(s || '').replace(/^คุณ\s*/, '').replace(/\s+/g, '').toLowerCase()
+  if (!owner || nm(owner) === nm(me)) return null
+  const cat = DOC_CATEGORIES[r.category] || DOC_CATEGORIES.other
+  const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || 'ลูกค้า'
+  const extra = lines.map(l => String(l).replace(/<[^>]+>/g, '').trim()).filter(l => l && !/^🪪 บันทึกในแฟ้ม/.test(l)).slice(0, 3)
+  return { names: [owner], title: `📥 ${me || 'ทีม'} บันทึก${cat.label}ของ ${name}`, body: [r.title, String(r.summary || '').slice(0, 160), ...extra].filter(Boolean).join('\n'), link: `/crm/customers?id=${encodeURIComponent(c.id || '')}` }
+}

@@ -6,7 +6,7 @@
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -606,8 +606,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
       lines.push(ok ? '🧠 LAMI จำไว้แล้ว — ถาม LAMI หรือถามในแชตนี้ได้เลย' : '🧠 เก็บเข้าคลังความรู้แล้ว (LAMI จะค้นเจอหลังเปิดแอปครั้งถัดไป)')
     }
   }
+  let ownerC = null
   if (plan.customer && cust) {
     const c = (await fsGet(env, token, 'customers', cust.id, decode)) || cust
+    ownerC = c
     const name = custName(c)
     savedTo.customerId = c.id; savedTo.customerName = name
     savedTo.noteId = await fsCreate(env, token, 'customer_notes', { customerId: c.id, customer: name, type: 'internal', text: customerNoteText(res, d.fileName || ''), staff: who.name, time: now, pinned: false, via: 'line', companyId: c.companyId ?? null }, now)
@@ -665,6 +667,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')
       if (/^✅/.test(t)) lines.push(...t.split('\n').slice(0, 3))
     }
+  }
+  // (v1.0.2638) แฟ้มของเซลส์คนอื่น → แจ้งเซลส์ผู้ดูแลทาง LINE/แอป
+  if (ownerC && deps.tellSeller) {
+    const on = docOwnerNotice(res, ownerC, who.isOwner ? 'เจ้าของ' : who.name, { lines })
+    if (on && await deps.tellSeller(on.names[0], `${on.title}\n${on.body}`, on).catch(() => false)) lines.push(`🔔 แจ้ง ${on.names[0]} (ผู้ดูแลลูกค้า) แล้ว`)
   }
   // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → ลีดใหม่ทีละคน ผ่านตัวเพิ่มลีดเดิมของ LINE (กันซ้ำ + นัดติดตามให้)
   if (plan.leads && deps.addLead) {

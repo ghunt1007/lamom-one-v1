@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice, docOwnerNotice,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -752,5 +752,19 @@ describe('stock_list (v1.0.2637)', () => {
     const rows = receivingRows(r.cars.slice(0, 2), { today: '2026-12-21' })
     expect(rows[0]).toMatchObject({ status: 'transit', eta: '2026-12-28', pdiStatus: 'pending', source: 'ai-doc', year: 2026 })
     expect(rows[1]).toMatchObject({ status: 'arrived', arrivedDate: '2026-12-21' })
+  })
+})
+
+describe('docOwnerNotice (v1.0.2638)', () => {
+  const r = { category: 'payment_slip', title: 'สลิปเงินจอง', summary: 'โอน 20,000 บาท' }
+  it('tells the assigned seller when someone else saves', () => {
+    const n = docOwnerNotice(r, { id: 'c1', firstName: 'มานี', lastName: 'ใจดี', assignedTo: 'วิภา' }, 'แอดมินฝน', { lines: ['💸 แจ้งการเงินแล้ว <a data-go="/x">เปิด</a>', '🪪 บันทึกในแฟ้ม มานี'] })
+    expect(n.names).toEqual(['วิภา'])
+    expect(n.title).toBe('📥 แอดมินฝน บันทึกสลิปโอนเงิน (เงินจอง/ดาวน์)ของ มานี ใจดี')
+    expect(n.body).toBe('สลิปเงินจอง\nโอน 20,000 บาท\n💸 แจ้งการเงินแล้ว เปิด')
+  })
+  it('same seller or no owner → null', () => {
+    expect(docOwnerNotice(r, { assignedTo: 'คุณวิภา' }, 'วิภา')).toBe(null)
+    expect(docOwnerNotice(r, {}, 'วิภา')).toBe(null)
   })
 })

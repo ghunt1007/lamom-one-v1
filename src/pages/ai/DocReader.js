@@ -34,6 +34,7 @@ import {
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
   stockListPlan, stockListLines, receivingRows, stockMatchNotice,
+  docOwnerNotice,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -506,6 +507,9 @@ export default async function DocReaderPage(container) {
             } catch {}
           }
           saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
+          // (v1.0.2638) แฟ้มของเซลส์คนอื่น → แจ้งเซลส์ผู้ดูแลว่ามีเอกสารใหม่
+          const on = docOwnerNotice(r, c, me || '', { lines: saved.lines })
+          if (on) { notifyTeam({ type: 'customer', title: on.title, body: on.body, link: on.link, names: on.names }).catch(() => {}); saved.lines.push(`🔔 แจ้ง ${esc(on.names[0])} (ผู้ดูแลลูกค้า) แล้ว`) }
           // (v1.0.2512) เล่มทะเบียนรถเก่า → รายการรถเทิร์นรอประเมิน (มีอยู่แล้ว = เติมช่องที่ว่าง)
           if (r.car) {
             try {
