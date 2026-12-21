@@ -148,6 +148,8 @@ import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBo
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
+import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
+import { dmy } from '../src/utils/format.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoNewLine } from '../src/utils/docReader.js'
 import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos } from './lineDoc.js'
 
@@ -935,6 +937,8 @@ async function handleLineWebhook(request, env, cors) {
                   // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม)
                   const had = customerDocsHad(aiDocs, c1.id, 5); if (had.length) reply = clipLine(reply + '\n📂 เอกสารที่ได้แล้ว: ' + had.map(x => `${x.icon} ${x.what}`).join(' · '))
                 } catch {}
+                // (v1.0.2747) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
+                try { const cl = csatCustomerLine(csatOfCustomer(await runQuery(env, accessToken, 'csat', null, null, 1000, ['customerId', 'phone', 'csat', 'nps', 'comment', 'date', 'deleted']).catch(() => []), c1), dmy); if (cl) reply = clipLine(reply + '\n' + cl) } catch {}
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
                 let fa1 = null
                 try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'bookingId', 'deleted']), c1, { withRejected: true }); fa1 = fa; const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
