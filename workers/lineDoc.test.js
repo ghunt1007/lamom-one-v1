@@ -621,3 +621,26 @@ describe('receipt quick claim (v1.0.2631)', () => {
     expect(r.quick.some(x => x.label === '🧾 ขอเบิก')).toBe(false)
   })
 })
+
+describe('LINE voice + licence (v1.0.2669/2671)', () => {
+  it('owner voice message → audio/mp4 inline to Gemini, chat summary reply', async () => {
+    mock({}); aiText = JSON.stringify({ category: 'chat_capture', title: 'คุยลูกค้า', summary: 'สนใจ Seal', chat: { model: 'Seal', interest: 'hot', reply: 'ขอบคุณครับ' }, customer: { name: 'มานี' } })
+    const r = await send({ type: 'audio', id: 'a1', duration: 30000, contentProvider: { type: 'line' } })
+    const g = calls.find(c => c.url.includes(':generateContent'))
+    expect(g.body.contents[0].parts[0].inlineData.mimeType).toBe('audio/mp4')
+    expect(r.text).toContain('Seal')
+  })
+  it('save licence doc → upcoming test drive patched licenseOk', async () => {
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), phone: S('0899998888'), docTypes: { arrayValue: { values: [S('ใบขับขี่')] } }, licenseExpiry: S('2030-05-01') } } } } } }
+    const soon = new Date(Date.now() + 3 * 864e5 + 7 * 36e5).toISOString().slice(0, 10)
+    mock({
+      ai_documents: [['D7', { code: S('lic77'), status: S('read'), category: S('customer_doc'), title: S('ใบขับขี่'), lineUserId: S('U_B'), fileName: S('lic.jpg'), pending: pend }]],
+      customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('089-999-8888'), assignedTo: S('บี') }]],
+      test_drives: [['T1', { customerId: S('C1'), date: S(soon), status: S('scheduled') }]],
+    }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร lic77' }, 'U_B')
+    expect(r.text).toContain('🪪 ใบขับขี่ใช้ได้ถึง')
+    const tp = calls.find(c => c.method === 'PATCH' && c.url.includes('/test_drives/T1'))
+    expect(tp.body.fields.licenseOk.booleanValue).toBe(true)
+  })
+})

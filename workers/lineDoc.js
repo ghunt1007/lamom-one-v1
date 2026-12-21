@@ -4,7 +4,7 @@
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import {
-  audioDirectMime,
+  audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
@@ -650,6 +650,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
     Object.assign(patch, chatCustomerPatch(res.chat, c))
     if (Object.keys(patch).length && await fsPatch(env, token, 'customers', c.id, patch, now)) Object.assign(c, patch)
     lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
+    // (v1.0.2671) ใบขับขี่ → ติ๊กเช็คใบขับขี่ในนัดทดลองขับที่จะถึง (เหมือนในแอป)
+    if (res.customer?.licenseExpiry) {
+      const lp = licensePlan(res.customer, c, await runQuery(env, token, 'test_drives', 'date', 'DESCENDING', 300, ['customerId', 'phone', 'date', 'status', 'deleted']).catch(() => []), today)
+      if (lp) { for (const id of lp.tdIds) await fsPatch(env, token, 'test_drives', id, { licenseOk: lp.ok, licenseExpiry: lp.expiry }, now).catch(() => false); lines.push(licenseLine(lp)) }
+    }
     // (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง → นัดตอบวันนี้
     if (res.chat) {
       const fu = chatFollowup(res.chat, c, { today, voice: d.kind === 'audio', followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
