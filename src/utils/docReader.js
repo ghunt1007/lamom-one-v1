@@ -45,6 +45,7 @@ import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
+const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
 
 // ชนิดไฟล์ → วิธีอ่าน · 'image' 'pdf' ส่งไฟล์ให้ AI ดูตรงๆ · ที่เหลือแปลงเป็นข้อความในเครื่องก่อน
@@ -53,6 +54,7 @@ export function fileKind(file = {}) {
   const e = EXT(file.name)
   if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
   if (t === 'application/pdf' || e === 'pdf') return 'pdf'
+  if (t.startsWith('audio/') || AUDIO_EXT.includes(e)) return 'audio' // (v1.0.2660) เสียงคุยกับลูกค้า/ประชุม
   if (['xlsx', 'xlsm'].includes(e) || t.includes('spreadsheetml')) return 'excel'
   if (e === 'xls' || t === 'application/vnd.ms-excel') return 'xls'
   if (e === 'csv' || t === 'text/csv') return 'csv'
@@ -63,7 +65,7 @@ export function fileKind(file = {}) {
   return 'unknown'
 }
 
-export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', unknown: 'ไฟล์' }
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
@@ -251,7 +253,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
-- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
+- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
@@ -514,6 +516,7 @@ export function defaultSavePlan(r = {}) {
 // เดาว่าเป็นเอกสารประเภทอะไรจากชื่อไฟล์ (บอกใบ้ AI เฉยๆ)
 export function hintFromName(name = '') {
   const s = String(name).toLowerCase()
+  if (fileKind({ name }) === 'audio') return AUDIO_HINT
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
   if (/เป้าขาย|เป้ายอด|เป้าส่งมอบ|sales ?target|target 25|target 20/.test(s)) return 'น่าจะเป็นเป้าขายจากแบรนด์/บริษัท'
   if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
@@ -1392,4 +1395,36 @@ export function resultFromHistory(h = {}) {
     insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null,
     memory: str(h.memory || p.memory),
   }
+}
+
+// ── (v1.0.2660) ไฟล์เสียง: เซลส์อัดเสียงคุยกับลูกค้า/โทร/ประชุมทีม → AI ฟังแล้วสรุปเข้าแฟ้มลูกค้า
+export const AUDIO_HINT = 'ไฟล์นี้เป็นเสียง — ฟังให้จบ ถ้าเป็นการคุย/โทรกับลูกค้าเรื่องซื้อรถ ให้เป็น chat_capture (summary = ใจความที่คุย ลูกค้าต้องการอะไร ตกลงอะไรไว้ · reply = ข้อความส่งลูกค้าหลังคุย) ถ้าเป็นประชุม/อบรม/ประกาศโปร ให้เลือกหมวดตามเนื้อหา (campaign / finance_rate / knowledge) และใส่ keyPoints ให้ครบ'
+// Gemini รับตรง: mp3 wav aiff aac ogg flac · ที่เหลือ (m4a ไลน์/iPhone, webm, amr) แปลงเป็น WAV ในเครื่องก่อน
+export function audioDirectMime(file = {}) {
+  const e = EXT(file.name), t = String(file.type || '').toLowerCase()
+  if (e === 'mp3' || t === 'audio/mpeg' || t === 'audio/mp3') return 'audio/mp3'
+  if (e === 'wav' || t === 'audio/wav' || t === 'audio/x-wav') return 'audio/wav'
+  if (e === 'aiff' || e === 'aif') return 'audio/aiff'
+  if (e === 'aac' || t === 'audio/aac') return 'audio/aac'
+  if (e === 'ogg' || e === 'oga' || t === 'audio/ogg') return 'audio/ogg'
+  if (e === 'flac' || t === 'audio/flac') return 'audio/flac'
+  return ''
+}
+// อัตราสุ่ม (Hz) ที่ทำให้ WAV mono 16-bit ยาว sec วินาที ไม่เกิน maxBytes · คำพูดชัดพอที่ 8–16 kHz · ยาวเกิน = ตัด (cut)
+export function wavPlan(sec, maxBytes = MAX_INLINE_BYTES) {
+  const s = Math.max(1, Number(sec) || 1)
+  const fit = Math.floor((maxBytes - 64) / (2 * s))
+  const rate = Math.max(8000, Math.min(16000, fit))
+  const keep = Math.min(s, Math.floor((maxBytes - 64) / (2 * rate)))
+  return { rate, sec: keep, cut: keep < s - 0.5 }
+}
+// Float32 mono → ไฟล์ WAV (PCM 16-bit)
+export function wavBytes(samples, rate) {
+  const n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf)
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true)
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, samples[i] || 0)); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true) }
+  return new Uint8Array(buf)
 }

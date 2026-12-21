@@ -36,3 +36,28 @@ describe('v1.0.2658 เปิดเอกสารที่ยังไม่บ
     expect(stalePendingIds([{ id: 'a', pending: {}, status: 'read', createdAt: at(4) }, { id: 'b', pending: {}, status: 'read', createdAt: at(1) }, { id: 'c', pending: {}, status: 'saved', createdAt: at(9) }, { id: 'd', pending: null, createdAt: at(9) }], NOW)).toEqual(['a'])
   })
 })
+
+import { fileKind, audioDirectMime, wavPlan, wavBytes, hintFromName, AUDIO_HINT, unsupportedReason } from './docReader.js'
+import { lineDocProblem } from '../../workers/lineDoc.js'
+describe('v1.0.2660 ไฟล์เสียง', () => {
+  it('kind + mime', () => {
+    expect(fileKind({ name: 'คุยลูกค้า.m4a' })).toBe('audio')
+    expect(fileKind({ name: 'x', type: 'audio/webm' })).toBe('audio')
+    expect(unsupportedReason('audio')).toBe('')
+    expect(audioDirectMime({ name: 'a.mp3' })).toBe('audio/mp3')
+    expect(audioDirectMime({ name: 'a.m4a' })).toBe('')
+    expect(hintFromName('voice.m4a')).toBe(AUDIO_HINT)
+    expect(lineDocProblem({ kind: 'audio', size: 1 })).toMatch(/แอป/)
+  })
+  it('wavPlan fits 7MB', () => {
+    expect(wavPlan(60)).toEqual({ rate: 16000, sec: 60, cut: false })
+    const p = wavPlan(300); expect(p.rate).toBeLessThan(16000); expect(p.rate).toBeGreaterThanOrEqual(8000); expect(p.cut).toBe(false)
+    const q = wavPlan(3600); expect(q.rate).toBe(8000); expect(q.cut).toBe(true); expect(q.sec * 2 * 8000).toBeLessThanOrEqual(7 * 1024 * 1024)
+  })
+  it('wav header', () => {
+    const b = wavBytes(new Float32Array([0, 1, -1]), 8000)
+    expect(b.length).toBe(50)
+    expect(String.fromCharCode(...b.slice(0, 4))).toBe('RIFF')
+    const v = new DataView(b.buffer); expect(v.getUint32(24, true)).toBe(8000); expect(v.getInt16(46, true)).toBe(32767); expect(v.getInt16(48, true)).toBe(-32768)
+  })
+})

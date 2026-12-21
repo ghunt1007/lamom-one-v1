@@ -38,6 +38,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
+  audioDirectMime, wavPlan, wavBytes,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 
@@ -46,7 +47,7 @@ const AUTO_KEY = 'lamom.docReader.auto'
 const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip'
+const ACCEPT = 'image/*,audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip'
 
 const CSS = `
 .dr-reply-box summary{cursor:pointer;font-weight:600;font-size:.85rem;padding:4px 0}
@@ -158,7 +159,7 @@ export default async function DocReaderPage(container) {
       <div class="page-subtitle">โยนรูป PDF Excel Word เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
-      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · .zip ทั้งโฟลเดอร์ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · 🎙 ไฟล์เสียงคุยกับลูกค้า (mp3/m4a) · .zip ทั้งโฟลเดอร์ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
     <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
@@ -167,6 +168,7 @@ export default async function DocReaderPage(container) {
       <label><input type="checkbox" id="dr-auto" ${auto ? 'checked' : ''}> ⚡ อ่านเสร็จแล้วบันทึกให้เลย</label>
       <label title="ถ่ายเอกสารหลายหน้าเป็นหลายรูป — เลือกพร้อมกันแล้ว AI อ่านเป็นฉบับเดียว"><input type="checkbox" id="dr-merge" ${merge ? 'checked' : ''}> 📑 หลายรูปที่เลือกพร้อมกัน = เอกสารเดียว</label>
       <button class="btn btn-secondary btn-sm" id="dr-cam" type="button">📷 ถ่ายรูปเอกสาร</button>
+      <button class="btn btn-secondary btn-sm" id="dr-rec" type="button" title="อัดเสียงคุยกับลูกค้า (ขออนุญาตลูกค้าก่อน) แล้ว AI สรุปเข้าแฟ้มลูกค้า">🎙 อัดเสียงคุยลูกค้า</button>
       <button class="btn btn-secondary btn-sm" id="dr-paste-btn" type="button">📋 วางข้อความแทน</button>
       <input type="file" id="dr-cam-in" accept="image/*" capture="environment" hidden>
     </div>
@@ -198,6 +200,30 @@ export default async function DocReaderPage(container) {
   document.addEventListener('paste', onPaste)
   $('#dr-auto').addEventListener('change', e => { auto = e.target.checked; lsSet(AUTO_KEY, auto ? '1' : '0') })
   $('#dr-merge').addEventListener('change', e => { merge = e.target.checked; lsSet(MERGE_KEY, merge ? '1' : '0') })
+  // (v1.0.2660) 🎙 อัดเสียงคุยกับลูกค้า → กดอีกครั้งเพื่อหยุด → เข้าคิวให้ AI ฟังสรุป (ไม่เก็บไฟล์เสียง)
+  let rec = null, recTimer = 0
+  const recBtn = $('#dr-rec')
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) recBtn.hidden = true
+  recBtn.addEventListener('click', async () => {
+    if (rec) { rec.stop(); return }
+    let stream
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { showToast('เปิดไมค์ไม่ได้ — อนุญาตไมโครโฟนในเบราว์เซอร์ก่อน', 'warning'); return }
+    const chunks = [], t0 = Date.now()
+    rec = new MediaRecorder(stream)
+    rec.ondataavailable = e => { if (e.data?.size) chunks.push(e.data) }
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); clearInterval(recTimer); rec = null
+      recBtn.textContent = '🎙 อัดเสียงคุยลูกค้า'; recBtn.classList.remove('btn-danger')
+      if (!alive() || !chunks.length || Date.now() - t0 < 1500) return
+      const type = chunks[0].type || 'audio/webm', ext = /mp4|aac/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm'
+      const d = new Date(), hhmm = `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+      addFiles([new File(chunks, `อัดเสียงคุยลูกค้า-${hhmm}.${ext}`, { type: type.startsWith('audio/') ? type : 'audio/webm' })])
+    }
+    rec.start(1000)
+    recBtn.classList.add('btn-danger')
+    const tick = () => { const s = Math.round((Date.now() - t0) / 1000); recBtn.textContent = `⏹ หยุดอัด ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 900 && rec) rec.stop() }
+    tick(); recTimer = setInterval(() => { if (!alive() && rec) { rec.stop(); return } tick() }, 1000)
+  })
   // (v1.0.2636) 📷 ถ่ายรูปเอกสารจากกล้องมือถือ · ติ๊ก 📑 ไว้ = ถ่ายทีละหน้าเก็บในถาด แล้วกด ✨ อ่านรวม ครั้งเดียว
   let tray = []
   const camIn = $('#dr-cam-in')
@@ -298,6 +324,7 @@ export default async function DocReaderPage(container) {
       }
       return { file: { mimeType: 'image/jpeg', data: await imageToJpegBase64(f, 2200, 0.85) } }
     }
+    if (it.kind === 'audio') return { file: await audioInput(it, f) }
     if (it.kind === 'pdf') {
       if (f.size > MAX_INLINE_BYTES) throw new Error(`PDF ใหญ่เกิน 7MB (ไฟล์นี้ ${(f.size / 1048576).toFixed(1)}MB) — แยกเฉพาะหน้าที่ต้องการ หรือถ่ายรูปหน้าสำคัญโยนเข้ามาแทน`)
       return { file: { mimeType: 'application/pdf', data: await toBase64(f) } }
@@ -345,6 +372,24 @@ export default async function DocReaderPage(container) {
     showToast(`📄 ${base} ยาวมาก — แบ่งอ่าน ${n} ส่วน`, 'info')
     return parts[0]
   }
+  // (v1.0.2660) 🎙 ไฟล์เสียง: mp3/wav/ogg/aac/flac เล็กพอ = ส่งตรง · อื่นๆ (m4a, webm, amr) หรือใหญ่ = แปลงเป็น WAV mono 8–16 kHz ในเครื่อง (ยาวมาก = ตัดเหลือส่วนแรก)
+  async function audioInput(it, f) {
+    const direct = audioDirectMime(f)
+    if (direct && f.size <= MAX_INLINE_BYTES) return { mimeType: direct, data: await toBase64(f) }
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC || !window.OfflineAudioContext) throw new Error('เครื่องนี้แปลงไฟล์เสียงไม่ได้ — ลองเปิดใน Chrome หรือแปลงเป็น MP3 ก่อน')
+    let decoded
+    const ctx = new AC()
+    try { decoded = await ctx.decodeAudioData((await f.arrayBuffer()).slice(0)) } catch { throw new Error('เปิดไฟล์เสียงนี้ไม่ได้ — ลองแปลงเป็น MP3 หรือ M4A แล้วโยนใหม่') } finally { ctx.close?.().catch?.(() => {}) }
+    const plan = wavPlan(decoded.duration)
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(plan.sec * plan.rate)), plan.rate)
+    const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start(0)
+    const out = await off.startRendering()
+    it.audioCut = plan.cut
+    it.audioSec = Math.round(decoded.duration)
+    return { mimeType: 'audio/wav', data: bytesB64(wavBytes(out.getChannelData(0), plan.rate)) }
+  }
+  const bytesB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s) }
   const needText = t => { if (!String(t).trim()) throw new Error('ไฟล์นี้ไม่มีตัวหนังสือ — ถ้าเป็นรูปสแกน ลองส่งเป็นรูปหรือ PDF แทน'); return t }
   const toBase64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f) })
 
