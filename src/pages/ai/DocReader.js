@@ -452,7 +452,15 @@ export default async function DocReaderPage(container) {
             const before = {}
             try {
               const res = await finDocsGotApply({ got: { q: name, said }, c, apps: finApps, save: async (id, data) => { const a = finApps.find(x => x.id === id); before.id = id; before.documents = a?.documents || []; await updateDocData('finance_applications', id, data); if (a) Object.assign(a, data) } })
-              if (res.saved?.documents) { saved.finApp = before; saved.lines.push(`🏦 ${esc(res.text.split('\n')[0].replace(/^✅\s*/, ''))}`) }
+              if (res.saved?.documents) {
+                saved.finApp = before
+                const tl = res.text.split('\n')
+                saved.lines.push(`🏦 ${esc(tl[0].replace(/^✅\s*/, ''))}`)
+                // (v1.0.2630) บอกต่อทันทีว่ายังขาดอะไร / ครบแล้วส่งไฟแนนซ์ได้ + ปุ่มคัดลอกข้อความขอเอกสารที่ขาดส่งลูกค้า
+                const last = tl[tl.length - 1] || ''
+                if (/^ยังขาด|ครบแล้ว/.test(last.replace(/^🎉\s*/, ''))) saved.lines.push(`${/ครบแล้ว/.test(last) ? '' : '📌 '}${esc(last)} <a data-go="/finance/application">ใบยื่นไฟแนนซ์</a>`)
+                if (res.copy && !saved.finCopy) saved.finCopy = res.copy
+              } else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(res.text || '')) saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป — เปิดใบยื่นแล้วเอกสารที่ส่งมาจะติ๊กให้ครั้งต่อไป <a data-go="/finance/application">ยื่นไฟแนนซ์</a>`)
             } catch {}
           }
           saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
