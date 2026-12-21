@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -59,6 +59,8 @@ export function parseDocCmd(text) {
   if (m) return { act: 'close', code: m[1].toLowerCase() }
   m = t.match(/^(?:💰\s*)?อัป?เดต\s*ราคา(?:รถ)?\s*([a-z2-9]{5})$/iu)
   if (m) return { act: 'price', code: m[1].toLowerCase() }
+  m = t.match(/^(?:🧩\s*)?อัป?เดต\s*ของแต่ง\s*([a-z2-9]{5})$/iu) // (v1.0.2729)
+  if (m) return { act: 'acc', code: m[1].toLowerCase() }
   return null
 }
 
@@ -230,7 +232,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (idExpiryLine(res.customer, today)) lines.push('', idExpiryLine(res.customer, today)) // (v1.0.2715)
   if (res.customer?.licenseExpiry) lines.push('', today && res.customer.licenseExpiry < today ? `⚠️ ใบขับขี่หมดอายุแล้ว (${dmy(res.customer.licenseExpiry)}) — ให้คนที่มีใบขับขี่ขับแทน` : `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(res.customer.licenseExpiry)}`)
   if (res.chat) lines.push('', ...chatLines(res.chat))
-  if (res.accs?.length) lines.push('', `🧩 ของแต่ง ${res.accs.length} รายการ: ${res.accs.slice(0, 6).map(x => `${x.name} ${Number(x.price).toLocaleString('en-US')}`).join(' · ')}${res.accs.length > 6 ? ' …' : ''}`, `👉 อัปเดตรายการของแต่งในแอป: เปิด 📥 โยนเอกสารให้ AI → ประวัติ → ${code || ''} ✅ เปิดมาบันทึก (ผู้จัดการ)`) // (v1.0.2718)
+  if (res.accs?.length) lines.push('', `🧩 ของแต่ง ${res.accs.length} รายการ: ${res.accs.slice(0, 6).map(x => `${x.name} ${Number(x.price).toLocaleString('en-US')}`).join(' · ')}${res.accs.length > 6 ? ' …' : ''}`, isOwner && code ? `👉 อัปเดตรายการของแต่งในแอป: พิมพ์ "อัปเดตของแต่ง ${code}" (หรือแตะปุ่มด้านล่าง)` : '👉 ให้เจ้าของ/ผู้จัดการอัปเดตรายการของแต่งในแอป') // (v1.0.2718/2729)
+  if (res.accs?.length && isOwner && code) quick.push({ label: '🧩 อัปเดตของแต่ง', text: `อัปเดตของแต่ง ${code}` }) // (v1.0.2729)
   if (res.car?.photo) lines.push('', ...carPhotoLines(res.car), ...(res.customer ? [] : ['👉 จะเก็บเป็นรถเทิร์นของใคร พิมพ์ "บันทึกเอกสาร ' + (code || '') + ' ของ <ชื่อ/เบอร์ลูกค้า>"'])) // (v1.0.2713)
   else if (res.car && !res.car.own) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
   if (plan.customer) {
@@ -652,6 +655,24 @@ export async function lineDocCommand(env, token, cmd, deps) {
     for (const x of list) if (await fsPatch(env, token, 'sales_programs', x.id, { dateTo: x.end }, now)) n++
     await fsPatch(env, token, 'ai_documents', d.id, { closeList: [], closed: list.map(x => ({ id: x.id, oldTo: x.oldTo || '' })) }, now)
     return { text: n ? `✅ ปิดแคมเปญเดิม ${n} รายการ (สิ้นสุดวันก่อนรอบใหม่เริ่ม) — เซลส์จะเห็นเฉพาะรอบใหม่\n${list.map(x => `- ${x.title || ''} → ${dmy(x.end)}`).join('\n')}` : '⚠️ ปิดไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  }
+  // (v1.0.2729) 🧩 เจ้าของ/ผู้จัดการอัปเดตรายการของแต่งจาก LINE: รายการที่ใบเสนอราคาใช้ (Master Data) + ร้านของแต่ง
+  if (cmd.act === 'acc') {
+    if (!who.isOwner) return { text: '🔒 อัปเดตรายการของแต่งได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ 📥 โยนเอกสารให้ AI', quick: [] }
+    if (Array.isArray(d.accUpdates) && d.accUpdates.length) return { text: 'ℹ️ อัปเดตของแต่งจากเอกสารนี้ไปแล้วครับ', quick: [] }
+    const accs = Array.isArray(d.pending?.accs) ? d.pending.accs : []
+    if (!accs.length) return { text: `ℹ️ เอกสาร ${cmd.code} ไม่มีรายการราคาของแต่ง (หรือหมดอายุแล้ว)`, quick: [] }
+    const done = []
+    const mds = (await runQuery(env, token, 'master_data', null, null, 5, ['accessories']).catch(() => [])) || []
+    const md = mds.find(x => Array.isArray(x?.accessories) && x.accessories.length) || mds[0]
+    const q = md ? accListDiff(accs, md.accessories || []) : null
+    if (md && q && (q.add.length || q.change.length) && await fsPatch(env, token, 'master_data', md.id, { accessories: accMasterNext(md.accessories || [], q) }, now)) done.push({ master: true, before: md.accessories || [] })
+    const shop = accListDiff(accs, await runQuery(env, token, 'accessories', null, null, 500, ['name', 'price', 'deleted']).catch(() => []))
+    for (const c of shop.change) if (await fsPatch(env, token, 'accessories', c.id, { price: c.newPrice }, now)) done.push({ id: c.id, oldPrice: c.oldPrice })
+    for (const a of shop.add) { const id = await fsCreate(env, token, 'accessories', { name: a.name, cat: a.cat, stock: 99, cost: a.cost || 0, price: a.price, popular: false, sold30: 0 }, now); if (id) done.push({ id, created: true }) }
+    if (done.length) await fsPatch(env, token, 'ai_documents', d.id, { accUpdates: done }, now)
+    const qn = q ? q.add.length + q.change.length : 0
+    return { text: done.length ? `✅ อัปเดตของแต่งแล้ว — ใบเสนอราคา: เพิ่ม ${q?.add.length || 0} · เปลี่ยนราคา ${q?.change.length || 0} / ร้านของแต่ง: เพิ่ม ${shop.add.length} · เปลี่ยนราคา ${shop.change.length}${qn ? '\nใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน) · ยกเลิกได้ในแอป: 📥 ประวัติ → ↩️' : ''}` : 'ℹ️ ราคาของแต่งในแอปตรงกับเอกสารอยู่แล้วครับ', quick: [] }
   }
   if (cmd.act === 'price') {
     if (!who.isOwner) return { text: '🔒 อัปเดตราคารถได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ 📥 โยนเอกสารให้ AI หรือ ฐานข้อมูลรถ', quick: [] }

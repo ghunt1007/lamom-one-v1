@@ -807,3 +807,27 @@ describe('v1.0.2713 car photos → trade-in of customer named in command', async
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2729 LINE อัปเดตของแต่ง CODE', async () => {
+  const { vi } = await import('vitest')
+  const { parseDocCmd, lineDocCommand, docReadReply } = await import('./lineDoc.js')
+  const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: 'accessory_list', title: 'ราคาของแต่ง', status: 'saved', pending: { accs: [{ name: 'ฟิล์มกรองแสง 4 ประตู', price: 8900, cat: 'protect' }, { name: 'ถาดท้าย', price: 2500, cat: 'comfort' }] } }
+  it('parse + owner quick button in read reply', () => {
+    expect(parseDocCmd('อัปเดตของแต่ง AB3CD')).toEqual({ act: 'acc', code: 'ab3cd' })
+    const r = docReadReply({ category: 'accessory_list', title: 't', summary: '', keyPoints: [], programs: [], accs: doc.pending.accs }, { code: 'ab3cd', isOwner: true })
+    expect(r.quick.some(q => q.text === 'อัปเดตของแต่ง ab3cd')).toBe(true)
+  })
+  it('owner updates master data + shop; seller locked', async () => {
+    const calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { calls.push([String(url), o?.method, String(o?.body || '')]); return { ok: true, json: async () => ({ name: 'x/y/new1', fields: {} }) } }))
+    const rq = async (e, t, col) => col === 'ai_documents' ? [doc] : col === 'master_data' ? [{ id: 'md1', accessories: [{ id: 'A007', name: 'ฟิล์มกรองแสง 4 ประตู', price: 7800, priceByVehicle: {} }] }] : col === 'accessories' ? [{ id: 's1', name: 'ถาดท้าย', price: 2500 }] : []
+    let r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'acc', code: 'ab3cd' }, { runQuery: rq, decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U2', name: 'บี', isOwner: false } })
+    expect(r.text).toContain('🔒')
+    r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'acc', code: 'ab3cd' }, { runQuery: rq, decode: x => x, today: '2026-12-22', now: '2026-12-22T00:00:00Z', who: { userId: 'U1', name: 'เจ้าของ', isOwner: true } })
+    expect(r.text).toMatch(/ใบเสนอราคา: เพิ่ม 1 · เปลี่ยนราคา 1 \/ ร้านของแต่ง: เพิ่ม 1 · เปลี่ยนราคา 0/)
+    expect(calls.some(([u, m, b]) => u.includes('/master_data/md1') && m === 'PATCH' && b.includes('8900') && b.includes('ถาดท้าย'))).toBe(true)
+    expect(calls.some(([u, m, b]) => u.includes('/accessories') && m === 'POST' && b.includes('ฟิล์มกรองแสง'))).toBe(true)
+    expect(calls.some(([u, m, b]) => u.includes('/ai_documents/d1') && b.includes('accUpdates'))).toBe(true)
+    vi.unstubAllGlobals()
+  })
+})
