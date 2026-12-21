@@ -293,7 +293,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 {"insurer":"บริษัทประกัน","policyNo":"เลขกรมธรรม์","type":"class1|class2|class2plus|class3|class3plus|compulsory (พ.ร.บ.)","premium":เบี้ยรวม,"coverAmount":ทุนประกัน,"startDate":"YYYY-MM-DD","expiryDate":"YYYY-MM-DD","plate":"ทะเบียน","province":"จังหวัด","model":"ยี่ห้อรุ่นรถ","year":ปีรถ ค.ศ.}
 และ customer = {"name":"ชื่อผู้เอาประกัน","phone":"เบอร์ถ้ามี","docTypes":["กรมธรรม์ประกันรถ"]}
 12) ถ้า category เป็น chat_capture ให้ใส่ chat:
-{"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
+{"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
@@ -420,7 +420,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const arr = x => (Array.isArray(x) ? x : str(x) ? [x] : []).map(str).filter(Boolean).slice(0, 5).map(t => t.slice(0, 120))
     const it = str(v.interest).toLowerCase()
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
-      interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600) }
+      interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
+      ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(/^\d{1,2}[:.]\d{2}$/.test(str(v.tdTime)) ? { tdTime: str(v.tdTime).replace('.', ':').padStart(5, '0') } : {}) } : {}) }
   }
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
@@ -1467,4 +1468,18 @@ export function licenseLine(lp) {
   if (!lp) return ''
   if (!lp.ok) return `⚠️ ใบขับขี่หมดอายุ ${dmy(lp.expiry)}${lp.first ? ` — ก่อนวันนัดทดลองขับ ${dmy(lp.first.date)}` : ''} ให้ลูกค้าต่ออายุ หรือให้คนที่มีใบขับขี่ขับแทน`
   return `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(lp.expiry)}${lp.tdIds.length ? ` — ติ๊ก "เช็คใบขับขี่แล้ว" ในนัดทดลองขับ ${dmy(lp.first.date)} ให้แล้ว` : ''}`
+}
+
+// ── (v1.0.2680) 🚗 ลูกค้าบอกในแชต/เสียงคุยว่าจะมาทดลองขับวันไหน → ฟอร์มนัดทดลองขับพร้อมวัน/เวลา/รุ่น
+export function chatTdPrefill(res = {}, c = null, today = '') {
+  const ch = res.chat || {}
+  if (!ch.tdDate || (today && ch.tdDate < today)) return null
+  return {
+    ...(c?.id ? { customerId: c.id } : {}),
+    name: c ? customerFullName(c) : (res.customer?.name || ''),
+    phone: c?.phone || res.customer?.phone || '',
+    model: ch.model || c?.interestedModel || '',
+    staff: c?.assignedTo || '',
+    date: ch.tdDate, ...(ch.tdTime ? { time: ch.tdTime } : {}),
+  }
 }

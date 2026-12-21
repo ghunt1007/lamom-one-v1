@@ -123,3 +123,14 @@ describe('v1.0.2674 ใบเสนอที่ลูกค้าเซ็นแ
     expect(ownQuoteRecord({ model: 'Seal', price: 1000000 }, c, { today: '2026-12-22', quotes: [q] }).accept).toBeUndefined()
   })
 })
+
+import { chatTdPrefill } from './docReader.js'
+describe('v1.0.2680 แชต/เสียง → นัดทดลองขับ', () => {
+  it('parse + prefill', () => {
+    const r = pdr(JSON.stringify({ category: 'chat_capture', chat: { model: 'Seal', tdDate: '2026-12-26', tdTime: '9.30' }, customer: { name: 'ก', phone: '081' } }))
+    expect(r.chat).toMatchObject({ tdDate: '2026-12-26', tdTime: '09:30' })
+    expect(chatTdPrefill(r, null, '2026-12-22')).toMatchObject({ name: 'ก', phone: '081', model: 'Seal', date: '2026-12-26', time: '09:30' })
+    expect(chatTdPrefill(r, null, '2026-12-27')).toBe(null)
+    expect(pdr(JSON.stringify({ category: 'chat_capture', chat: { model: 'Seal' } })).chat.tdDate).toBeUndefined()
+  })
+})

@@ -454,6 +454,9 @@ export default async function TestDrivePage(container) {
       const st = pre.staff && [...el.querySelectorAll('#nf-staff option')].find(o => o.value === pre.staff)
       if (st) el.querySelector('#nf-staff').value = st.value
       if (pre.now) { const t = new Date(Date.now() + 7 * 3600e3); el.querySelector('#nf-time').value = t.toISOString().slice(11, 16) }
+      // (v1.0.2680) วัน/เวลาที่ลูกค้าบอกในแชต/เสียงคุย (AI อ่าน)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(pre.date || '') && el.querySelector('#nf-date')) el.querySelector('#nf-date').value = pre.date
+      if (/^\d{2}:\d{2}$/.test(pre.time || '') && el.querySelector('#nf-time')) el.querySelector('#nf-time').value = pre.time
       if (pre.result) el.querySelector('#nfs').textContent = '🚙 ลงทดลองขับ แล้วบันทึกผล'
     }
     el.querySelector('#nfs').addEventListener('click', async (e) => {

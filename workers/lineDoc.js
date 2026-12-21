@@ -215,6 +215,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
       if (cmp?.ourModel && res.rival?.model) quick.push({ label: '📄 ออกใบเสนอสู้', text: `ออกใบเสนอ ${first} ${res.rival.model}` })
       // (v1.0.2661) แชต/เสียงคุยที่ลูกค้าสนใจรุ่นชัด → ออกใบเสนอราคาเลย
       if (res.chat?.model && res.chat.interest !== 'cold') quick.push({ label: '📄 ออกใบเสนอ', text: `ออกใบเสนอ ${first} ${res.chat.model}`.slice(0, 300) })
+      // (v1.0.2680) ลูกค้าบอกวันจะมาทดลองขับ → ลงนัดแตะเดียว
+      if (res.chat?.tdDate && (!today || res.chat.tdDate >= today)) quick.push({ label: '🚗 นัดทดลองขับ', text: `นัดทดลองขับ ${first} ${res.chat.tdDate.slice(8, 10)}/${res.chat.tdDate.slice(5, 7)}${res.chat.tdTime ? ` ${res.chat.tdTime}` : ''}` })
     }
     else if (match?.candidates?.length) {
       lines.push('🤔 ไม่แน่ใจว่าเป็นลูกค้าคนไหน — แตะเลือก:', ...match.candidates.slice(0, 4).map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`))
