@@ -36,3 +36,12 @@ describe('v1.0.2735 low score follow-up', async () => {
     expect(csatFollowup({ csat: 1 }, c, { today: '2026-12-22', followups: [{ customerId: 'c1', purpose: 'ลูกค้าให้คะแนนต่ำ', status: 'pending' }] })).toBeNull()
   })
 })
+
+describe('v1.0.2736 LINE read reply shows survey', async () => {
+  const { docReadReply } = await import('../../workers/lineDoc.js')
+  it('has star line', () => {
+    const res = parseDocReply(JSON.stringify({ category: 'csat_form', title: 't', summary: 's', customer: { name: 'วิภา' }, survey: { csat: 3, comment: 'โอเค' } }))
+    const out = docReadReply(res, { code: 'AB12' })
+    expect(JSON.stringify(out)).toContain('★★★☆☆ (3/5)')
+  })
+})

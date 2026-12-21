@@ -185,6 +185,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.retake) lines.push(`📷 ${res.retake} — ถ่ายใหม่ให้เต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน แล้วส่งมาอีกครั้งจะแม่นกว่า`) // (v1.0.2698)
   if (res.car?.own) lines.push(...ownSoldCarLines(res.car.own), ...(res.car.own.whiteMissing ? [`💬 ข้อความแจ้งลูกค้า: ${plateReadyMsg(res.car.own)}`] : [])) // (v1.0.2711)
   if (bk) lines.push(...(res.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้อัปเดตใน Google Sheet แล้ว'] : [])) // (v1.0.2691/2731)
+  if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
