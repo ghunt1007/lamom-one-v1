@@ -57,7 +57,7 @@ import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalPr
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ', '🎂': 'วันเกิด' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -595,6 +595,14 @@ export default async function MyDayPage(container) {
           `${x.a.bank ? escHtml(x.a.bank) : 'ยังไม่เลือกธนาคาร'}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 ส่งไฟแนนซ์</button>`), 'success') : '' })()}
         ${(() => {
+          // (v1.0.2641) วันเกิดลูกค้าวันนี้ (จากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → อวยพร
+          const md = today.slice(5, 10)
+          const bd = (data.customers || []).filter(c => !c.deleted && /^\d{4}-\d{2}-\d{2}/.test(c.birthDate || '') && c.birthDate.slice(5, 10) === md && mine(c.assignedTo || '', c))
+          return bd.length ? section('🎂', 'วันเกิดลูกค้าวันนี้', 'ส่งคำอวยพรสั้นๆ ทางไลน์หรือโทรหา ลูกค้าจำได้นาน', bd, c => line(
+          `${escHtml([c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า')} <span class="badge badge-info" style="font-size:0.62rem">${+today.slice(0, 4) - +c.birthDate.slice(0, 4)} ปี</span>`,
+          `${c.interestedModel ? escHtml(c.interestedModel) : 'วันเกิดวันนี้'}${ownerTag(c.assignedTo)}`,
+          `${callBtn(c.phone, c.id)}<button class="btn btn-primary btn-xs md-bday">🎂 อวยพร</button>`), 'info') : '' })()}
+        ${(() => {
           // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
           const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
@@ -813,6 +821,7 @@ export default async function MyDayPage(container) {
     }))
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
+    $$('.md-bday').forEach(b => b.addEventListener('click', () => navigate('/crm/birthdays')))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
