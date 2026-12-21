@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -697,4 +697,26 @@ describe('receipt → expense claim (v1.0.2631)', () => {
     expect(receiptClaimDup(c, [{ id: 'x', staffName: 'วิภา', amount: 1200, date: '2026-12-20', status: 'pending' }]).id).toBe('x')
   })
   it('receiptLine', () => { expect(receiptLine({ vendor: 'PTT', what: 'น้ำมัน', amount: 1200, date: '2026-12-20', vat: true })).toBe('🧾 PTT · น้ำมัน · 1,200 บาท · 20/12/2569 · ใบกำกับภาษีเต็มรูป') })
+})
+
+describe('truncated AI reply (v1.0.2633)', () => {
+  const full = { category: 'lead_list', title: 'ใบลงทะเบียนบูธ', summary: 'รายชื่อ', leads: [{ name: 'ก ข', phone: '0811111111' }, { name: 'ค ง', phone: '0822222222' }, { name: 'จ ฉ', phone: '0833333333' }] }
+  const txt = JSON.stringify(full)
+  it('repairJson keeps complete items before the cut', () => {
+    const cut = txt.slice(0, txt.indexOf('0833') + 2)
+    const r = repairJson(cut)
+    expect(r.title).toBe('ใบลงทะเบียนบูธ')
+    expect(r.leads.slice(0, 2).map(x => x.phone)).toEqual(['0811111111', '0822222222'])
+    expect(r.leads[2]?.phone).toBeUndefined()
+  })
+  it('cut inside a string with escaped quote', () => {
+    expect(repairJson('{"category":"knowledge","title":"a \\"b\\" c","summary":"ยาวมากก')).toEqual({ category: 'knowledge', title: 'a "b" c' })
+  })
+  it('parseDocReply marks partial; full reply not partial', () => {
+    const r = parseDocReply('```json\n' + txt.slice(0, txt.length - 40))
+    expect(r.category).toBe('lead_list')
+    expect(r.partial).toBe(true)
+    expect(parseDocReply(txt).partial).toBeUndefined()
+  })
+  it('garbage → null', () => { expect(repairJson('no json')).toBe(null) })
 })

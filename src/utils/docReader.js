@@ -265,9 +265,33 @@ export function maskSensitive(s) {
 }
 
 // ตัดคำตอบ AI → object ที่ปลอดภัยใช้ต่อได้เสมอ (AI ตอบเพี้ยน/ไม่ครบ ก็ไม่พัง)
+// (v1.0.2633) คำตอบ AI ถูกตัดกลางทาง (เอกสารยาวมาก ตอบเกินโควตา) → ซ่อม JSON ให้ได้ส่วนที่อ่านมาแล้ว
+// ถอยกลับไปที่ค่าสุดท้ายที่สมบูรณ์ แล้วปิดวงเล็บที่ค้าง · คืน null ถ้าซ่อมไม่ได้
+export function repairJson(text) {
+  const t = String(text || '')
+  const start = t.indexOf('{')
+  if (start < 0) return null
+  const stack = [], cuts = []
+  let inStr = false, esc = false
+  for (let i = start; i < t.length; i++) {
+    const ch = t[i]
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue }
+    if (ch === '"') inStr = true
+    else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']')
+    else if (ch === '}' || ch === ']') { stack.pop(); cuts.push({ at: i + 1, close: stack.slice() }); if (!stack.length) break }
+    else if (ch === ',') cuts.push({ at: i, close: stack.slice() })
+  }
+  for (let k = cuts.length - 1; k >= 0 && k >= cuts.length - 400; k--) {
+    const c = cuts[k]
+    try { const v = JSON.parse(t.slice(start, c.at) + c.close.reverse().join('')); if (v && typeof v === 'object' && !Array.isArray(v)) return v } catch { /* ถอยต่อ */ }
+  }
+  return null
+}
+
 export function parseDocReply(text) {
-  let raw = {}
-  try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = {} }
+  let raw = {}, partial = false
+  try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = repairJson(text) || {}; partial = !!Object.keys(raw).length }
+  if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r) { raw = r; partial = true } }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
   const category = DOC_CATEGORIES[raw.category] ? raw.category : 'other'
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
@@ -364,6 +388,7 @@ export function parseDocReply(text) {
     chat,
     receipt,
     memory: str(raw.memory).slice(0, 3000),
+    ...(partial ? { partial: true } : {}),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }
   return out

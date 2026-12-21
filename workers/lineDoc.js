@@ -91,7 +91,7 @@ export function geminiDocBody(prompt, input) {
   if (input.inline) parts.push({ inlineData: input.inline })
   if (input.text) parts.push({ text: `เนื้อหาเอกสาร:\n${input.text}` })
   parts.push({ text: prompt })
-  return { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 12000, temperature: 0.1, responseMimeType: 'application/json' } }
+  return { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 24000, temperature: 0.1, responseMimeType: 'application/json' } }
 }
 
 export async function askGeminiDoc(env, body, fetchImpl = fetch) {
@@ -135,6 +135,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
   if (meta) lines.push(meta)
+  if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
   const plan = defaultSavePlan(res)

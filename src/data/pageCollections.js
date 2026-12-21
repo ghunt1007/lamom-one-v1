@@ -998,6 +998,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customer_notes",
   "customers",
+  "expense_claims",
   "finance_applications",
   "finance_banks",
   "followups",
