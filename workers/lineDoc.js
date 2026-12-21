@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -184,7 +184,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
   if (res.retake) lines.push(`📷 ${res.retake} — ถ่ายใหม่ให้เต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน แล้วส่งมาอีกครั้งจะแม่นกว่า`) // (v1.0.2698)
   if (res.car?.own) lines.push(...ownSoldCarLines(res.car.own), ...(res.car.own.whiteMissing ? [`💬 ข้อความแจ้งลูกค้า: ${plateReadyMsg(res.car.own)}`] : [])) // (v1.0.2711)
-  if (bk) lines.push(...bookingCheckLines(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้แก้ใน Google Sheet แล้ว'] : [])) // (v1.0.2691)
+  if (bk) lines.push(...(res.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้อัปเดตใน Google Sheet แล้ว'] : [])) // (v1.0.2691/2731)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
@@ -562,6 +562,15 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
       if (ok) bk = { ...bk, told: true }
     }
   }
+  // (v1.0.2731) 📦 ใบส่งมอบรถ → ปิดส่งมอบในแอปหรือยัง (ยังไม่ปิด/ไม่ตรง → บอกเจ้าของ)
+  if (res.category === 'delivery_form' && res.booking) {
+    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'color', 'vin', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
+    bk = deliveryFormCheck(res.booking, match?.sure ? match.best : null, bks)
+    if (bk?.booking && (!bk.delivered || bk.diffs.length || bk.vinMissing) && !who.isOwner && deps.tellOwner) {
+      const ok = await deps.tellOwner(`📦 ใบส่งมอบรถ ${bk.booking.bookingNo || ''} ${res.customer?.name || bk.booking.custName || ''} (ส่งโดย ${who.name})\n${deliveryCheckLines(bk, res.booking).join('\n')}`).catch(() => false)
+      if (ok) bk = { ...bk, told: true }
+    }
+  }
   return docReadReply(res, { code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk })
 }
 
@@ -813,6 +822,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (res.chat) {
       const fu = chatFollowup(res.chat, c, { today, voice: d.kind === 'audio', followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
       if (fu) { const fid = await fsCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้${fu.salesperson ? `ให้ ${fu.salesperson} ` : ''}แล้ว (ขึ้นในงานวันนี้)`) } }
+    }
+    // (v1.0.2731) 📦 ใบส่งมอบมีของค้างส่ง → นัดส่งของอีก 3 วัน
+    if (res.category === 'delivery_form' && res.booking && !savedTo.chatFollowupId) {
+      const fu = owedFollowup(res.booking, c, { today, followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'purpose', 'deleted'], ['customerId', c.id]).catch(() => []) })
+      if (fu) { const fid = await fsCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 นัดส่งของค้าง (${res.booking.owed.join(', ')}) วันที่ ${dmy(fu.dueDate)}${fu.salesperson ? ` ให้ ${fu.salesperson}` : ''} แล้ว`) } }
     }
     if (res.car) {
       const tp = tradeInPlan(res.car, c, await runQuery(env, token, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'plate', 'mileage', 'status', 'date', 'offerPrice', 'marketPrice', 'outstandingLoan', 'grade', 'deleted']).catch(() => []), { today, by: who.name })

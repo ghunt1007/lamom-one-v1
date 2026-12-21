@@ -41,7 +41,7 @@ import {
   docOwnerNotice,
   chatFollowup,
   docPending, canReopenDoc, stalePendingIds, resultFromHistory,
-  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
+  audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
@@ -531,6 +531,10 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'booking_form' && it.res.booking) {
       try { it.bkCheck = bookingFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.bkCheck = null }
     }
+    // (v1.0.2731) 📦 ใบส่งมอบรถ → ในแอปปิดส่งมอบหรือยัง
+    if (it.res.category === 'delivery_form' && it.res.booking) {
+      try { it.bkCheck = deliveryFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => [])) } catch { it.bkCheck = null }
+    }
   }
 
   async function checkDuplicate(it) {
@@ -662,6 +666,13 @@ export default async function DocReaderPage(container) {
               if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
             } catch {}
           }
+          // (v1.0.2731) 📦 ใบส่งมอบมีของค้างส่ง → นัดติดตามส่งของอีก 3 วัน
+          if (r.category === 'delivery_form' && r.booking && !saved.chatFollowupId) {
+            try {
+              const fu = owedFollowup(r.booking, c, { today, followups: await listDocs('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
+              if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดส่งของค้าง (${esc(r.booking.owed.join(', '))}) วันที่ ${dmy(fu.dueDate)}${fu.salesperson ? ` ให้ ${esc(fu.salesperson)}` : ''} แล้ว <a data-go="/crm/followup">นัดติดตาม</a>`) }
+            } catch {}
+          }
           if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)
           // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → อัปเดตใบยื่นของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้า + ทางไปต่อ
           if (r.finance) {
@@ -735,6 +746,13 @@ export default async function DocReaderPage(container) {
             const b = it.bkCheck.booking
             notifyTeam({ type: 'sales', title: `📝 ใบจองกระดาษไม่ตรงกับในแอป ${b.bookingNo || ''} ${name}`.trim(), body: it.bkCheck.diffs.map(d => `${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`).join(' · ') + ' — แก้ใน Google Sheet แล้วซิงก์', link: `/crm/bookings?id=${b.id}` }).catch(() => {})
             saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการให้แก้ใน Google Sheet แล้ว')
+          }
+          // (v1.0.2731) 📦 รับรถแล้วแต่ในแอปยังไม่ปิดส่งมอบ / ไม่ตรง → แจ้งคนคีย์ Sheet
+          if (r.category === 'delivery_form' && it.bkCheck?.booking && (!it.bkCheck.delivered || it.bkCheck.diffs?.length || it.bkCheck.vinMissing) && !it.bkNotified) {
+            it.bkNotified = true
+            const b = it.bkCheck.booking
+            notifyTeam({ type: 'sales', title: `📦 ใบส่งมอบรถ ${b.bookingNo || ''} ${name}: ${it.bkCheck.delivered ? 'ข้อมูลไม่ตรง' : 'ลูกค้ารับรถแล้ว แต่ในแอปยังไม่ปิดส่งมอบ'}`.trim(), body: deliveryCheckLines(it.bkCheck, r.booking).join(' · ') , link: `/crm/bookings?id=${b.id}` }).catch(() => {})
+            saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการให้อัปเดตใน Google Sheet แล้ว')
           }
           const said = r.category === 'customer_doc' && !other ? finDocSaid(r.customer, today) : ''
           if (said) {
@@ -952,7 +970,7 @@ ${r.retake && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📷 $
 ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📢 ยี่ห้อ ${esc(r.brand || '')} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ (${esc(ourBrands.join(', '))}) — AI จัดเป็นโปรของคู่แข่ง: ให้ LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ <button class="btn btn-ghost btn-sm" data-act="rival-undo">🎁 เป็นโปรของเรา</button></div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car?.own ? `<div class="${r.car.own.whiteMissing ? 'dr-warn' : 'dr-rival'}">${ownSoldCarLines(r.car.own).map(esc).join('<br>')}${r.car.own.id ? ` <a data-go="/crm/bookings?id=${esc(r.car.own.id)}">เปิดใบจอง</a>` : ''}${r.car.own.whiteMissing ? `<div class="dr-reply">💬 ข้อความแจ้งลูกค้า:<br>${esc(plateReadyMsg(r.car.own))}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="plate-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>` : ''}</div>` : ''}
-        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length ? 'dr-warn' : 'dr-rival'}">${bookingCheckLines(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>` : ''}</div>` : ''}
+        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length || (r.category === 'delivery_form' && it.bkCheck.booking && !it.bkCheck.delivered) ? 'dr-warn' : 'dr-rival'}">${(r.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>` : ''}</div>` : ''}
         ${idExpiryLine(r.customer, today) ? `<div class="dr-warn">${esc(idExpiryLine(r.customer, today))}</div>` : ''}
         ${r.car?.photo ? `<div class="dr-rival">${carPhotoLines(r.car).map(esc).join('<br>')}${r.customer ? '' : '<br>👉 อยากเก็บเป็นรถเทิร์นของลูกค้า: เปิดแฟ้มลูกค้าแล้วลากรูปมาวางอีกครั้ง หรือกด 📎 ในแฟ้ม'}</div>` : ''}
         ${r.car && !r.car.photo ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
@@ -1021,7 +1039,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (PERSON_CATEGORIES.includes(r.category) && r.customer) {
       const c = r.customer || {}
       const cands = it.cust?.candidates || []
-      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' && !r.car?.own ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' && !r.car?.own ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : r.category === 'delivery_form' ? ' (ใบส่งมอบ + ของค้างส่ง)' : r.category === 'customer_doc' && c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
         <div class="dr-cust"><input class="input" data-custq type="search" placeholder="🔎 หาลูกค้า: ชื่อ ชื่อเล่น หรือเบอร์" aria-label="ค้นหาลูกค้าในระบบ"><div class="dr-custhits" data-custhits></div></div>

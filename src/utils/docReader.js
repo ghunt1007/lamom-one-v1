@@ -22,6 +22,7 @@ export const DOC_CATEGORIES = {
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
   rival_promo:  { icon: '📢', label: 'โปรของคู่แข่ง (ยี่ห้อ/ร้านอื่น)', to: 'คลังความรู้ LAMI (ไม่เข้าศูนย์แคมเปญ)' },
   booking_form: { icon: '📝', label: 'ใบจอง / สัญญาจอง (กระดาษ)', to: 'เทียบกับใบจองในแอป + แฟ้มลูกค้า' },
+  delivery_form: { icon: '📦', label: 'ใบส่งมอบรถ / ใบรับรถ (ลูกค้าเซ็น)', to: 'เทียบใบจองในแอป (ปิดส่งมอบ/เลขตัวถัง/ป้าย) + แฟ้มลูกค้า' },
   testdrive_form: { icon: '🚗', label: 'ใบขอทดลองขับ / ใบยินยอม (กระดาษ)', to: 'นัดทดลองขับ + แฟ้มลูกค้า' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
@@ -36,9 +37,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'delivery_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -47,6 +48,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
+import { isCancelled, isDelivered } from './bookingStatus.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -257,6 +259,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
 - "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
 - "booking_form" ใบจองรถ/สัญญาจอง/ใบสั่งซื้อรถของโชว์รูมเรา ที่กรอกให้ลูกค้าคนหนึ่ง (มีเลขที่ใบจอง เงินจอง ลายเซ็น) — ไม่ใช่ใบเสนอราคา
+- "delivery_form" ใบส่งมอบรถ/ใบรับรถใหม่/ใบตรวจรับรถ ที่ลูกค้าเซ็นรับรถใหม่จากโชว์รูมเรา (มีเลขตัวถัง วันที่รับรถ รายการของที่ได้รับ) — ไม่ใช่ใบจอง
 - "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น — รวมถึง "รูปถ่ายตัวรถจริง" (รอบคัน ภายใน หน้าปัดเลขไมล์) ของรถมือสอง/รถที่จะเทิร์น (ไม่ใช่รูปโฆษณารถใหม่)
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
@@ -316,6 +319,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 16) ถ้า category เป็น booking_form ให้ใส่ booking:
 {"bookingNo":"เลขที่ใบจอง","date":"YYYY-MM-DD วันที่จอง","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"deposit":เงินจอง,"down":เงินดาวน์,"financeCo":"ไฟแนนซ์ (ว่าง = เงินสด)","months":งวด,"sales":"ชื่อพนักงานขาย","signed":true ถ้ามีลายเซ็นลูกค้า}
 และ customer = {"name":"ชื่อผู้จอง","phone":"เบอร์","docTypes":["ใบจอง"]}
+16.1) ถ้า category เป็น delivery_form ให้ใส่ booking:
+{"bookingNo":"เลขที่ใบจองถ้ามี","date":"YYYY-MM-DD วันที่รับรถ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","plate":"ทะเบียน (ป้ายแดง/ขาว) ถ้ามี","signed":true ถ้าลูกค้าเซ็นรับรถแล้ว,"owed":["ของที่ยังค้างส่ง/ยังไม่ได้รับ ตามที่เขียนในใบ"]}
+และ customer = {"name":"ชื่อผู้รับรถ","phone":"เบอร์","docTypes":["ใบส่งมอบรถ"]}
 17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
 และ customer = {"name":"ชื่อผู้ขับ","phone":"เบอร์","docTypes":["ใบขอทดลองขับ"],"licenseExpiry":"YYYY-MM-DD วันหมดอายุใบขับขี่ถ้ามี"} (ห้ามใส่เลขใบขับขี่/เลขบัตรเต็ม)
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
@@ -471,6 +477,13 @@ export function parseDocReply(text, { shop = '' } = {}) {
     booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
       price: num(v.price), discount: num(v.discount), deposit: num(v.deposit), down: num(v.down), financeCo: str(v.financeCo).slice(0, 60), months: num(v.months), sales: str(v.sales).slice(0, 60), signed: v.signed === true }
   }
+  // (v1.0.2731) 📦 ใบส่งมอบรถ (ใช้ช่อง booking เดียวกับใบจอง)
+  if (category === 'delivery_form' && raw.booking && typeof raw.booking === 'object') {
+    const v = raw.booking
+    booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
+      vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: v.signed === true,
+      owed: (Array.isArray(v.owed) ? v.owed : []).map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
+  }
   // (v1.0.2696) 🚗 ใบขอทดลองขับ
   let td = null
   if (category === 'testdrive_form') {
@@ -538,7 +551,7 @@ export function otherPersonDoc(dc = null, c = null) {
   return nm
 }
 // (v1.0.2705) ลีดที่มีแต่ชื่อ (ยังไม่มีนามสกุล) + เอกสารทางการของคนเดียวกัน → เติมนามสกุลให้ (ไม่ทับที่มีอยู่)
-const NAME_DOCS = ['customer_doc', 'booking_form', 'testdrive_form', 'finance_result', 'insurance_policy']
+const NAME_DOCS = ['customer_doc', 'booking_form', 'delivery_form', 'testdrive_form', 'finance_result', 'insurance_policy']
 export function lastNameFill(category, dc = null, c = null) {
   if (!NAME_DOCS.includes(category) || !c || String(c.lastName || '').trim() || !String(c.firstName || '').trim()) return null
   const parts = String(dc?.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)
@@ -587,6 +600,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.slip) bits.push(slipLine(r.slip))
   if (r.insurance) bits.push(insuranceLine(r.insurance))
   if (r.chat) bits.push(chatLines(r.chat).join('\n'))
+  if (r.category === 'delivery_form' && r.booking) bits.push(deliveryNoteLine(r.booking))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
   return maskSensitive(bits.join('\n')).slice(0, 1500)
@@ -1797,6 +1811,53 @@ export function bookingCheckLines(chk, bf = {}) {
   const no = chk.booking.bookingNo || ''
   if (!chk.diffs.length) return [`✅ ใบจองกระดาษตรงกับใบจอง ${no} ในแอป${bf.signed ? ' · ลูกค้าเซ็นแล้ว' : ''}`]
   return [`⚠️ ใบจองกระดาษไม่ตรงกับใบจอง ${no} ในแอป ${chk.diffs.length} จุด — แก้ใน Google Sheet ให้ถูกต้อง:`, ...chk.diffs.map(d => `• ${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`)]
+}
+
+// (v1.0.2731) 📦 ใบส่งมอบรถ → หาใบจอง (เลขใบจอง > เลขตัวถัง > ลูกค้า) แล้วบอกว่าในแอปปิดส่งมอบหรือยัง (ตรวจอย่างเดียว — Sheet เป็นที่คีย์หลัก)
+export function deliveryFormCheck(dv, c, bookings = []) {
+  if (!dv) return null
+  const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
+  const vin = vinK(dv.vin)
+  let b = dv.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(dv.bookingNo)) : null
+  if (!b && vin.length >= 11) b = live.find(x => { const v = vinK(x.vin); return v.length >= 11 && (v === vin || v.endsWith(vin) || vin.endsWith(v)) }) || null
+  if (!b && c) {
+    const full = nm([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '')
+    b = live.filter(x => !isCancelled(x) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
+      .sort((a, z) => (isDelivered(a) ? 1 : 0) - (isDelivered(z) ? 1 : 0) || String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))[0] || null
+  }
+  if (!b) return { booking: null, delivered: false, diffs: [] }
+  const diffs = []
+  const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
+  text('รุ่น', [dv.model, dv.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
+  text('สี', dv.color, b.color)
+  const bv = vinK(b.vin)
+  if (vin.length >= 11 && bv.length >= 11 && !(bv === vin || bv.endsWith(vin) || vin.endsWith(bv))) diffs.push({ label: 'เลขตัวถัง', paper: dv.vin, app: String(b.vin) })
+  return { booking: b, delivered: isDelivered(b), diffs, vinMissing: vin.length >= 11 && !bv }
+}
+export function deliveryCheckLines(chk, dv = {}) {
+  if (!chk) return []
+  const owed = (dv.owed || []).length ? [`🧾 ของค้างส่งลูกค้า: ${dv.owed.join(', ')} — อย่าลืมนัดส่งให้ครบ`] : []
+  if (!chk.booking) return [`ℹ️ ยังไม่พบใบจอง${dv.bookingNo ? ` ${dv.bookingNo}` : ''}${dv.vin ? ` (ตัวถัง ${dv.vin})` : ''} ในแอป — ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน แล้วโยนใหม่เพื่อเทียบ`, ...owed]
+  const b = chk.booking, no = b.bookingNo || ''
+  const out = [chk.delivered ? `✅ ใบจอง ${no} ปิดส่งมอบในแอปแล้ว${b.status ? ` (${b.status})` : ''}${dv.signed ? ' · ลูกค้าเซ็นรับรถแล้ว' : ''}`
+    : `📦 ลูกค้ารับรถแล้ว${dv.date ? ` (${dmy(dv.date)})` : ''} แต่ใบจอง ${no} ในแอปยังเป็น "${b.status || '-'}" — เปลี่ยนสถานะเป็น "ส่งมอบแล้ว" ใน Google Sheet แล้วซิงก์ (ยอดส่งมอบ/ค่าคอมจะนับให้)`]
+  if (chk.diffs.length) out.push(`⚠️ ใบส่งมอบไม่ตรงกับใบจอง ${chk.diffs.length} จุด:`, ...chk.diffs.map(d => `• ${d.label}: ใบส่งมอบ ${d.paper} / ในแอป ${d.app}`))
+  if (chk.vinMissing) out.push(`📝 ใบจองยังไม่มีเลขตัวถัง — ใส่ "${dv.vin}" ใน Google Sheet`)
+  return [...out, ...owed]
+}
+
+export function deliveryNoteLine(dv = {}) {
+  return [`📦 รับรถใหม่${dv.date ? ` ${dmy(dv.date)}` : ''}${[dv.model, dv.variant].filter(Boolean).length ? ` ${[dv.model, dv.variant].filter(Boolean).join(' ')}` : ''}${dv.color ? ` สี${dv.color}` : ''}`,
+    dv.vin && `ตัวถัง ${dv.vin}`, dv.plate && `ทะเบียน ${dv.plate}`, dv.signed && 'ลูกค้าเซ็นรับแล้ว', (dv.owed || []).length && `ค้างส่ง: ${dv.owed.join(', ')}`].filter(Boolean).join(' · ')
+}
+// ของค้างส่งในใบส่งมอบ → นัดติดตาม "ส่งของค้าง" อีก 3 วัน (มีนัดแบบนี้ค้างอยู่แล้ว = ไม่ซ้ำ)
+export function owedFollowup(dv, c = {}, { today = '', followups = [] } = {}) {
+  const owed = (dv?.owed || []).filter(Boolean)
+  if (!owed.length || !today || !c?.id) return null
+  if ((followups || []).some(f => f && !f.deleted && f.customerId === c.id && f.status !== 'done' && f.purpose === 'ส่งของค้าง')) return null
+  const due = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 864e5).toISOString().slice(0, 10)
+  return { customerId: c.id, customerName: customerFullName(c) || 'ลูกค้า', phone: c.phone || '', vehicleModel: dv.model || c.interestedModel || '',
+    salesperson: c.assignedTo || '', type: 'call', purpose: 'ส่งของค้าง', note: `🧾 นัดส่งของค้างหลังรับรถ: ${owed.join(', ')}`.slice(0, 300), dueDate: due, status: 'pending', result: '', via: 'ai-doc' }
 }
 
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
