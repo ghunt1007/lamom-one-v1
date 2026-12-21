@@ -1258,7 +1258,17 @@ export default async function CustomersPage(container) {
     if (!box) return
     const { customerDocsHad } = await import('../../utils/docReader.js')
     const had = customerDocsHad(docs, c.id, 8)
-    if (!had.length) return
+    // (v1.0.2745) ⭐ ความพึงพอใจล่าสุดของลูกค้าคนนี้
+    let csatLine = '', csatLow = false
+    try {
+      const cs = await import('../../utils/csatStats.js')
+      const x = cs.csatOfCustomer(await listDocs('csat', [], 'date', 'desc', 500).catch(() => []), c)
+      if (x) { csatLine = cs.csatCustomerLine(x, formatDate); csatLow = x.low }
+    } catch { csatLine = '' }
+    if (!had.length) {
+      if (csatLine && document.getElementById('wk-aidocs')) { box.innerHTML = `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'}">${escHtml(csatLine)}</div>`; box.style.display = '' }
+      return
+    }
     // (v1.0.2709) ยังไม่มีใบยื่นไฟแนนซ์ → บอกว่ายังขาดเอกสารอะไร (ตามอาชีพ) + ปุ่มเปิดใบยื่น (ติ๊กเอกสารให้)
     let missLine = '', pre = null
     try {
@@ -1271,7 +1281,7 @@ export default async function CustomersPage(container) {
       }
     } catch { missLine = '' }
     if (!document.getElementById('wk-aidocs')) return
-    box.innerHTML = `📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine ? `<div style="margin-top:4px">${escHtml(missLine)} <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button></div>` : ''}`
+    box.innerHTML = `${csatLine ? `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'};margin-bottom:2px">${escHtml(csatLine)}</div>` : ''}📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine ? `<div style="margin-top:4px">${escHtml(missLine)} <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button></div>` : ''}`
     box.style.display = ''
     document.getElementById('wk-aidocs-fin')?.addEventListener('click', () => { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre || {})) } catch {} document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
   }
