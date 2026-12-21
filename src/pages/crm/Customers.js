@@ -1259,8 +1259,21 @@ export default async function CustomersPage(container) {
     const { customerDocsHad } = await import('../../utils/docReader.js')
     const had = customerDocsHad(docs, c.id, 8)
     if (!had.length) return
-    box.innerHTML = `📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}`
+    // (v1.0.2709) ยังไม่มีใบยื่นไฟแนนซ์ → บอกว่ายังขาดเอกสารอะไร (ตามอาชีพ) + ปุ่มเปิดใบยื่น (ติ๊กเอกสารให้)
+    let missLine = '', pre = null
+    try {
+      const fd = await import('../../utils/finDocList.js')
+      const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => null)
+      if (apps && !fd.pickFinApp(apps, c, { withRejected: true })) {
+        const al = fd.aiDocsHaveLines(c, docs)
+        const miss = al.find(l => /^⏳|^🎉/.test(l))
+        if (miss) { missLine = miss; pre = fd.finAppPrefillFromDoc(c, '', docs.filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)) }
+      }
+    } catch { missLine = '' }
+    if (!document.getElementById('wk-aidocs')) return
+    box.innerHTML = `📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine ? `<div style="margin-top:4px">${escHtml(missLine)} <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button></div>` : ''}`
     box.style.display = ''
+    document.getElementById('wk-aidocs-fin')?.addEventListener('click', () => { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre || {})) } catch {} document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
   }
 
   async function refreshQuotePanel(c) {
