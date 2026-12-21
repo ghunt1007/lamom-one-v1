@@ -29,3 +29,13 @@ describe('v1.0.2707 docs complete but no finance app', async () => {
   })
   it('old docs ignored', () => { expect(aiDocsReadyNoApp(cs, docs, [], { today: '2027-03-01' })).toEqual([]) })
 })
+
+describe('v1.0.2717 expired ID not counted from AI docs', async () => {
+  const { aiDocsHaveLines, finAppPrefillFromDoc } = await import('./finDocList.js')
+  const docs = [{ id: 'd1', category: 'customer_doc', status: 'saved', savedTo: { customerId: 'c1' }, title: 'บัตรประชาชน', summary: '' }]
+  it('drops บัตรประชาชน when customers.idExpiry passed', () => {
+    expect(finAppPrefillFromDoc({ id: 'c1' }, '', ['บัตรประชาชน']).documents).toContain('บัตรประชาชน')
+    expect(finAppPrefillFromDoc({ id: 'c1', idExpiry: '2020-01-01' }, '', ['บัตรประชาชน']).documents).not.toContain('บัตรประชาชน')
+    expect(aiDocsHaveLines({ id: 'c1', idExpiry: '2020-01-01' }, docs)[1]).toMatch(/ยังขาด: บัตรประชาชน/)
+  })
+})

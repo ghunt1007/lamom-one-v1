@@ -518,7 +518,9 @@ export function finRejectedOpen(apps = [], today = '', days = 14) {
 export function finAppPrefillFromDoc(c = {}, said = '', earlier = [], occupation = '') {
   const occ = c.occupation || occupation || ''
   const need = docsFor(occ)
-  const documents = matchDocNames([said, ...(earlier || [])].filter(Boolean).join(' '), need)
+  // (v1.0.2717) บัตรประชาชนในแฟ้มหมดอายุแล้ว (customers.idExpiry) → ไม่นับว่าได้บัตรแล้ว
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  const documents = matchDocNames([said, ...(earlier || [])].filter(Boolean).join(' '), need).filter(d => !(idExpired(c, today) && d === 'บัตรประชาชน'))
   const custName = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || ''
   return {
     custName, phone: c.phone || '', customerId: c.id || null, occupation: occ, vehicle: c.interestedModel || '',
