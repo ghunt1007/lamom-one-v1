@@ -5,7 +5,7 @@
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import {
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
-  docxText, pptxText, xlsxText, legacyOfficeText, docHash, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
+  docxText, pptxText, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
@@ -89,6 +89,7 @@ export async function docInput(info, bytes) {
 export function geminiDocBody(prompt, input) {
   const parts = []
   if (input.inline) parts.push({ inlineData: input.inline })
+  for (const x of input.inlines || []) parts.push({ inlineData: x }) // (v1.0.2634) หลายหน้า (รูปชุดเดียวกันจาก LINE)
   if (input.text) parts.push({ text: `เนื้อหาเอกสาร:\n${input.text}` })
   parts.push({ text: prompt })
   return { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: 24000, temperature: 0.1, responseMimeType: 'application/json' } }
@@ -132,7 +133,7 @@ const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
 export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '' } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
-  const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : ''}`, `📌 ${res.title}`]
+  const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
   if (meta) lines.push(meta)
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
@@ -217,6 +218,11 @@ async function fsCreate(env, token, col, data, now) {
   const d = await res.json().catch(() => ({}))
   return String(d.name || '').split('/').pop() || 'ok'
 }
+// สร้างเอกสารด้วย id ที่กำหนด — มีอยู่แล้ว (409) = false (ใช้เป็นล็อกกันทำซ้ำ)
+async function fsCreateOnce(env, token, col, id, data, now) {
+  const res = await fetch(`${fsBase(env)}/${col}?documentId=${encodeURIComponent(id)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: fsFields(data, now) }) }).catch(() => null)
+  return !!res?.ok
+}
 async function fsPatch(env, token, col, id, data, now) {
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)]))
   if (now) fields.updatedAt = { timestampValue: now }
@@ -256,12 +262,57 @@ const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || ''
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
+// (v1.0.2634) ส่งรูปหลายรูปพร้อมกันใน LINE (เลือกหลายรูปทีเดียว) → LINE ติด imageSet { id, index, total }
+// = เอกสารหลายหน้าฉบับเดียว → รอให้ครบชุดแล้ว AI อ่านรวมครั้งเดียว ตอบครั้งเดียว
+export function imageSetOf(message) {
+  const s = message?.type === 'image' ? message.imageSet : null
+  const total = Number(s?.total) || 0, index = Number(s?.index) || 0
+  return s?.id && total >= 2 && total <= MERGE_MAX_IMAGES && index >= 1 && index <= total ? { id: String(s.id), index, total } : null
+}
+export function imageSetIds(doc, total) {
+  const ids = []
+  for (let i = 1; i <= total; i++) if (doc?.[`m${i}`]) ids.push(String(doc[`m${i}`]))
+  return ids
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+async function lineDocSet(env, token, ev, set, deps) {
+  const { who, now, decode } = deps
+  const key = `${who.userId}_${set.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 200)
+  await fsPatch(env, token, 'line_doc_sets', key, { [`m${set.index}`]: String(ev.message.id), total: set.total, userId: who.userId }, now)
+  let ids = imageSetIds(await fsGet(env, token, 'line_doc_sets', key, decode).catch(() => null), set.total)
+  if (ids.length < set.total) {
+    if (set.index !== set.total) return { text: '', quick: [] } // ยังไม่ครบชุด — รูปสุดท้ายเป็นคนอ่าน
+    await sleep(2500)
+    ids = imageSetIds(await fsGet(env, token, 'line_doc_sets', key, decode).catch(() => null), set.total)
+    if (!ids.length) ids = [String(ev.message.id)]
+  }
+  // กันอ่านซ้ำ: คนแรกที่สร้างล็อกได้เท่านั้นที่อ่าน
+  if (!await fsCreateOnce(env, token, 'line_doc_sets', `${key}_go`, { userId: who.userId }, now)) return { text: '', quick: [] }
+  loadingDots(env, who.userId)
+  const pages = [], hashes = []
+  let size = 0
+  for (const id of ids) {
+    const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
+    if (!dl?.ok) continue
+    const bytes = new Uint8Array(await dl.arrayBuffer())
+    size += bytes.length
+    hashes.push(await docHash(bytes))
+    pages.push({ mimeType: dl.headers?.get?.('content-type') || 'image/jpeg', data: bytesToBase64(bytes) })
+  }
+  if (!pages.length) return { text: '⚠️ ดาวน์โหลดรูปจาก LINE ไม่สำเร็จ (รูปอาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
+  if (size > MAX_INLINE_BYTES) return { text: `📄 ${pages.length} รูปรวมกันใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB — ส่งทีละ 2–3 รูป หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อรูปให้เอง) ครับ`, quick: [] }
+  const name = pages.length > 1 ? `รูปจาก LINE ${pages.length} หน้า` : 'รูปจาก LINE.jpg'
+  return processDoc(env, token, { info: { kind: 'image', name, mime: 'image/jpeg', size }, hash: pages.length > 1 ? await docHash(hashes.join('|')) : hashes[0], input: async () => (pages.length > 1 ? { inlines: pages } : { inline: pages[0] }), pages: pages.length }, deps)
+}
+
 export async function lineDocIncoming(env, token, ev, deps) {
   const info = lineDocInfo(ev.message)
   if (!info) return null
   const problem = lineDocProblem(info)
   if (problem) return { text: problem, quick: [] }
   const { who } = deps
+  const set = imageSetOf(ev.message)
+  if (set) return lineDocSet(env, token, ev, set, deps)
   loadingDots(env, who.userId)
   const dl = await fetch(`https://api-data.line.me/v2/bot/message/${encodeURIComponent(ev.message.id)}/content`, { headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}` } }).catch(() => null)
   if (!dl?.ok) return { text: '⚠️ ดาวน์โหลดไฟล์จาก LINE ไม่สำเร็จ (ไฟล์อาจหมดอายุ) — ส่งใหม่อีกครั้งครับ', quick: [] }
@@ -360,7 +411,7 @@ export async function lineRecentDocs(env, token, deps) {
 }
 
 // อ่าน + เก็บผล + ตอบ (ใช้ร่วมกันทั้งไฟล์และข้อความที่วาง)
-async function processDoc(env, token, { info, hash, input }, deps) {
+async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
   const { runQuery, decode, today, now, who } = deps
   await clearStalePending(env, token, deps).catch(() => 0)
   const bindDoc = await fsGet(env, token, 'line_doc_binds', who.userId, decode).catch(() => null)
@@ -382,7 +433,7 @@ async function processDoc(env, token, { info, hash, input }, deps) {
     let inp
     try { inp = await input() } catch (e) { return { text: `📄 ${e.message || 'อ่านไฟล์ไม่ได้'}`, quick: [] } }
     let raw
-    const hint = [bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', hintFromName(info.name)].filter(Boolean).join(' · ')
+    const hint = [bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', pages > 1 ? `เอกสารนี้มี ${pages} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(info.name)].filter(Boolean).join(' · ')
     try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
     res = parseDocReply(raw)
     if (bound) res = bindResult(res, bound)
