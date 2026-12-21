@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, docAskContext, docAskPrompt, parseAskReply,
+  programsToClose, hintFromName, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, docAskContext, docAskPrompt, parseAskReply,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -153,6 +153,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (meta) lines.push(meta)
   if (res.cut) lines.push('✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ข้อมูลท้ายไฟล์แยกไฟล์แล้วส่งใหม่')
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
+  if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
   const plan = defaultSavePlan(res)
@@ -465,8 +466,10 @@ async function processDoc(env, token, { info, hash, input, pages = 0 }, deps) {
     const hint = [bound ? `เป็นเอกสารของลูกค้าชื่อ ${bound.name}` : '', pages > 1 ? `เอกสารนี้มี ${pages} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(info.name)].filter(Boolean).join(' · ')
     // (v1.0.2645) ชื่อโชว์รูมเรา → แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
     const shop = deps.shopName ? await deps.shopName(env, token).catch(() => '') : ''
-    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
-    res = parseDocReply(raw, { shop })
+    // (v1.0.2687) ยี่ห้อที่เรามีแคมเปญ → โปสเตอร์ยี่ห้ออื่น = โปรของคู่แข่ง (ไม่เข้าศูนย์แคมเปญ)
+    const brands = ourBrandsFrom(await runQuery(env, token, 'sales_programs', null, null, 500, ['brand', 'deleted']).catch(() => []))
+    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+    res = rivalPromoFix(parseDocReply(raw, { shop }), brands)
     if (inp?.text && (inp.text.length >= MAX_TEXT_CHARS - 200 || inp.text.includes('ตัดส่วนที่เหลือ'))) res.cut = true // (v1.0.2655)
     if (bound) res = bindResult(res, bound)
     code = newDocCode()

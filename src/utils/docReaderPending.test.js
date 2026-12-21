@@ -167,3 +167,25 @@ describe('v1.0.2683 เปิดใบยื่นไฟแนนซ์จาก
     expect(p.documents).toEqual([]); expect(p.note).toBe('')
   })
 })
+
+describe('v1.0.2687 โปรของคู่แข่ง', async () => {
+  const { ourBrandsFrom, rivalPromoFix, undoRivalPromo, docReaderPrompt, defaultSavePlan, parseDocReply } = await import('./docReader.js')
+  const ours = ourBrandsFrom([{ brand: 'DEEPAL' }, { brand: 'Changan, Deepal' }, { brand: '' }, { brand: 'BYD', deleted: true }])
+  it('ยี่ห้อของเรา', () => { expect(ours).toEqual(['DEEPAL', 'Changan']) })
+  it('แคมเปญยี่ห้ออื่น → rival_promo ไม่เข้าศูนย์แคมเปญ + undo', () => {
+    const r = rivalPromoFix({ category: 'campaign', brand: 'BYD', title: 'BYD ลด 1 แสน', memory: 'BYD Seal ลด 100,000', programs: [{ type: 'brand', brand: 'BYD', title: 'x' }] }, ours)
+    expect(r.category).toBe('rival_promo'); expect(r.programs).toEqual([]); expect(r.memory).toContain('คู่แข่ง'); expect(r.title).toContain('โปรคู่แข่ง BYD')
+    const p = defaultSavePlan(r); expect(p.programs).toBe(false); expect(p.knowledge).toBe(true)
+    const u = undoRivalPromo(r); expect(u.category).toBe('campaign'); expect(u.programs.length).toBe(1); expect(u.title).toBe('BYD ลด 1 แสน')
+  })
+  it('ยี่ห้อเรา / ไม่มีข้อมูลยี่ห้อเรา / โปรไฟแนนซ์ → เหมือนเดิม', () => {
+    expect(rivalPromoFix({ category: 'campaign', brand: 'Deepal S07', programs: [] }, ours).category).toBe('campaign')
+    expect(rivalPromoFix({ category: 'campaign', brand: 'BYD', programs: [] }, []).category).toBe('campaign')
+    expect(rivalPromoFix({ category: 'campaign', brand: 'กรุงศรี', programs: [{ type: 'finance' }] }, ours).category).toBe('campaign')
+  })
+  it('AI ตอบ rival_promo เอง', () => {
+    const r = rivalPromoFix(parseDocReply('{"category":"rival_promo","title":"MG ลดแรง","brand":"MG","summary":"MG4 ลด 50,000"}'), ours)
+    expect(r.category).toBe('rival_promo'); expect(r.memory).toContain('MG4 ลด 50,000'); expect(r.rivalAuto).toBeUndefined()
+  })
+  it('prompt บอกยี่ห้อเรา', () => { expect(docReaderPrompt({ brands: ours })).toContain('ยี่ห้อที่โชว์รูมเราขาย: DEEPAL, Changan') })
+})

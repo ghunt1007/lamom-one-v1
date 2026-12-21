@@ -36,3 +36,12 @@ describe('v1.0.2682 LINE ถามเอกสาร', () => {
     expect(r.text).toContain('ถามเอกสาร')
   })
 })
+
+describe('v1.0.2687 LINE โปรคู่แข่ง', () => {
+  it('บอกว่าเป็นโปรคู่แข่ง + ไม่มีแคมเปญให้บันทึก', async () => {
+    const { rivalPromoFix } = await import('../src/utils/docReader.js')
+    const res = rivalPromoFix({ category: 'campaign', title: 'MG ลด', brand: 'MG', summary: 's', keyPoints: [], memory: 'm', programs: [{ type: 'brand', brand: 'MG' }] }, ['DEEPAL'])
+    const r = docReadReply(res, { code: 'ab3cd' })
+    expect(r.text).toContain('📢 ยี่ห้อ MG'); expect(r.text).not.toContain('พบแคมเปญ'); expect(r.text).toContain('LAMI จำ')
+  })
+})

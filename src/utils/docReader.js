@@ -19,6 +19,7 @@ export const DOC_CATEGORIES = {
   knowledge:    { icon: '📘', label: 'ประกาศ / คู่มือ / ความรู้', to: 'คลังความรู้ LAMI' },
   own_quote:    { icon: '📄', label: 'ใบเสนอราคาของร้านเรา (ทำนอกแอป)', to: 'แฟ้มลูกค้า + รายการใบเสนอราคา (ตามต่อ/เตือนโปรหมด)' },
   rival_quote:  { icon: '🥊', label: 'ใบเสนอราคาร้านอื่น', to: 'แฟ้มลูกค้า + เทียบโปรของเรา' },
+  rival_promo:  { icon: '📢', label: 'โปรของคู่แข่ง (ยี่ห้อ/ร้านอื่น)', to: 'คลังความรู้ LAMI (ไม่เข้าศูนย์แคมเปญ)' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
@@ -237,9 +238,9 @@ export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
 }
 
 // ── คำสั่งให้ AI ── (คำตอบ JSON เดียว: ประเภท + สรุป + ข้อมูลที่เอาไปใช้ต่อได้)
-export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '' } = {}) {
+export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '', brands = [] } = {}) {
   return `คุณคือผู้ช่วยฝ่ายขายโชว์รูมรถยนต์ (ประเทศไทย) หน้าที่: อ่านเอกสารที่แนบมา ทำความเข้าใจ สรุป และดึงข้อมูลที่เอาไปใช้งานได้
-วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${shop && shopKey(shop).length >= 4 ? `\nโชว์รูมของเรา (ผู้ใช้ทำงานที่นี่): ${shop}` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
+วันนี้: ${today || '-'}${fileName ? ` · ชื่อไฟล์: ${fileName}` : ''}${shop && shopKey(shop).length >= 4 ? `\nโชว์รูมของเรา (ผู้ใช้ทำงานที่นี่): ${shop}` : ''}${(brands || []).length ? `\nยี่ห้อที่โชว์รูมเราขาย: ${brands.join(', ')} — โปรของยี่ห้ออื่น = rival_promo` : ''}${hint ? `\nผู้ใช้บอกว่า: ${hint}` : ''}
 
 1) category เลือก 1 อย่าง:
 - "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
@@ -249,6 +250,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
 - "own_quote" ใบเสนอราคาที่โชว์รูมของเราออกให้ลูกค้าเอง (หัวกระดาษเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของเรา) — ทำจากระบบอื่น/เขียนมือ
 - "rival_quote" ใบเสนอราคา/ข้อเสนอจากโชว์รูมหรือดีลเลอร์อื่น (ลูกค้าเอามาให้ดูเพื่อต่อรอง) — ไม่ใช่ประกาศแคมเปญทั่วไป
+- "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
@@ -1514,4 +1516,37 @@ export function parseAskReply(raw = '') {
   }
   a = maskSensitive(String(a || '').trim())
   return a || 'AI ตอบไม่ได้ ลองถามใหม่อีกครั้ง'
+}
+
+// (v1.0.2687) 📢 โปรของคู่แข่ง — กันโปสเตอร์ยี่ห้ออื่นหลุดเข้าศูนย์แคมเปญของเรา
+// ยี่ห้อที่เรามีแคมเปญอยู่ (จาก sales_programs) = ยี่ห้อที่เราขาย
+const brandKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, '')
+export function ourBrandsFrom(programs = []) {
+  const out = new Map()
+  for (const p of programs || []) {
+    if (!p || p.deleted) continue
+    for (const b of String(p.brand || '').split(/[,/]/)) { const k = brandKey(b); if (k.length >= 2 && !out.has(k)) out.set(k, b.trim()) }
+  }
+  return [...out.values()].slice(0, 12)
+}
+const sameBrand = (a, b) => { const x = brandKey(a), y = brandKey(b); return !!x && !!y && (x === y || (x.length >= 3 && y.includes(x)) || (y.length >= 3 && x.includes(y))) }
+export function rivalPromoFix(res = {}, ourBrands = []) {
+  if (!res) return res
+  const tag = r => {
+    const b = r.brand || ''
+    const mem = String(r.memory || r.summary || '')
+    return { ...r, programs: [], title: /คู่แข่ง/.test(r.title || '') ? r.title : `โปรคู่แข่ง${b ? ` ${b}` : ''}: ${r.title || ''}`.trim(), memory: /คู่แข่ง/.test(mem) ? mem : `[โปรโมชั่นของคู่แข่ง${b ? ` ยี่ห้อ ${b}` : ''} — ไม่ใช่โปรของร้านเรา] ${mem}`.trim() }
+  }
+  if (res.category === 'rival_promo') return tag(res)
+  if (res.category !== 'campaign' || !(ourBrands || []).length) return res
+  const brands = [res.brand, ...(res.programs || []).map(p => p.brand)].flatMap(b => String(b || '').split(/[,/]/)).map(b => b.trim()).filter(Boolean)
+  if (!brands.length || brands.some(b => ourBrands.some(o => sameBrand(o, b)))) return res
+  if ((res.programs || []).length && res.programs.every(p => p.type === 'finance')) return res // โปรไฟแนนซ์/ธนาคาร ไม่ใช่ยี่ห้อรถ
+  return { ...tag({ ...res, category: 'rival_promo' }), rivalAuto: { title: res.title || '', memory: res.memory || '', programs: res.programs || [] } }
+}
+// กด "🎁 เป็นโปรของเรา" → คืนเป็นแคมเปญเดิม
+export function undoRivalPromo(res = {}) {
+  if (!res?.rivalAuto) return res
+  const { rivalAuto, ...rest } = res
+  return { ...rest, category: 'campaign', title: rivalAuto.title, memory: rivalAuto.memory, programs: rivalAuto.programs }
 }
