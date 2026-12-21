@@ -32,7 +32,7 @@ import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -74,6 +74,9 @@ const CSS = `
   .dr-drop .dr-big { font-size:2.4rem; line-height:1; }
   .dr-drop b { display:block; font-size:1.05rem; margin:8px 0 4px; }
   .dr-drop small { color:var(--text-2); font-size:0.8rem; display:block; overflow-wrap:anywhere; }
+  .dr-recat { margin:2px 0 6px; font-size:0.78rem; color:var(--text-muted); }
+  .dr-recat summary { cursor:pointer; display:inline-block; }
+  .dr-recat select { margin-top:6px; max-width:100%; font-size:0.84rem; }
   .dr-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 14px; }
   .dr-tray { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-4px 0 14px; padding:10px 12px; border-radius:12px; border:1.5px dashed var(--primary, #4f8cff); }
   .dr-tray[hidden] { display:none; }
@@ -491,7 +494,7 @@ export default async function DocReaderPage(container) {
           it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
           it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
-          const hint = [it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
+          const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) })
           it.res = rivalPromoFix(parseDocReply(raw, { shop: shopName }), ourBrands)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
@@ -1012,7 +1015,7 @@ export default async function DocReaderPage(container) {
       const r = it.res, cat = DOC_CATEGORIES[r.category]
       const kp = r.keyPoints.length ? `<ul class="dr-kp">${r.keyPoints.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''
       const meta = [r.brand || r.models ? `🚗 ${esc([r.brand, r.models].filter(Boolean).join(' '))}` : '', r.validFrom || r.validTo ? `📅 ${esc(formatDate(r.validFrom))} – ${esc(formatDate(r.validTo))}` : ''].filter(Boolean).join(' · ')
-      body = `<div class="dr-badge">${cat.icon} ${esc(cat.label)}</div>
+      body = `<div class="dr-badge">${cat.icon} ${esc(cat.label)}</div>${it.saved ? '' : `<details class="dr-recat"><summary>🏷 AI จัดประเภทผิด?</summary><select class="input" data-recat aria-label="เลือกประเภทเอกสารที่ถูก แล้วให้ AI อ่านใหม่"><option value="">— เลือกประเภทที่ถูก แล้วอ่านใหม่ —</option>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== r.category && k !== 'other').map(([k, v]) => `<option value="${esc(k)}">${v.icon} ${esc(v.label)}</option>`).join('')}</select></details>`}
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
         ${it.cut ? '<div class="dr-warn" style="margin-bottom:6px">✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ถ้าข้อมูลที่ต้องการอยู่ท้ายไฟล์ ให้แยกชีต/ไฟล์แล้วโยนใหม่</div>' : ''}
@@ -1055,6 +1058,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
     el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
     el.querySelector('[data-leadev]')?.addEventListener('change', e => { it.leadEv = e.target.value })
+    // (v1.0.2748) เลือกประเภทที่ถูก → อ่านใหม่โดยบอก AI ว่าเป็นประเภทนั้น
+    el.querySelector('[data-recat]')?.addEventListener('change', e => { const k = e.target.value; if (!k) return; Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null, catHint: k }); renderItem(it); pump() })
     el.querySelector('[data-cust]')?.addEventListener('change', e => { it.custId = e.target.value; it.plan.customer = !!it.custId; const box = el.querySelector('[data-plan="customer"]'); if (box) box.checked = it.plan.customer })
     // (v1.0.2699) 🔎 AI อ่านชื่อผิด/ไม่มีในตัวเลือก → ค้นหาลูกค้าทั้งหมดเอง (ชื่อ ชื่อเล่น เบอร์) แตะเลือก = ผูกเอกสารกับคนนั้น ไม่ต้องสร้างลูกค้าซ้ำ
     const q = el.querySelector('[data-custq]'), hitsBox = el.querySelector('[data-custhits]')

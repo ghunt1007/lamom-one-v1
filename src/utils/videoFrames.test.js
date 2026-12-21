@@ -49,3 +49,11 @@ describe('v1.0.2742 chatTail', async () => {
     expect(chatTail('x'.repeat(3000), 2000).length).toBe(3000)
   })
 })
+
+describe('v1.0.2748 catHintText', async () => {
+  const { catHintText } = await import('./docReader.js')
+  it('names category key', () => {
+    expect(catHintText('delivery_form')).toContain('category เป็น "delivery_form"')
+    expect(catHintText('nope')).toBe('')
+  })
+})
