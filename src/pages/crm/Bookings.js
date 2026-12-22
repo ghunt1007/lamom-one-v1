@@ -1025,7 +1025,7 @@ export default async function BookingsPage(container) {
       },
       onToggleEmpty: () => { sheetHideEmpty = !sheetHideEmpty; render() },
       onAddRow: () => {
-        if (!sheetDraft) sheetDraft = { __draft: true, bookingNo: newBookingNo(), status: 'ยอดจองคงค้าง', bookingDate: todayBangkok(), salesName: myDisplayName || '' }
+        if (!sheetDraft) sheetDraft = { __draft: true, bookingNo: newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo)), status: 'ยอดจองคงค้าง', bookingDate: todayBangkok(), salesName: myDisplayName || '' }
         sheetDraft.__focus = true
         render()
       },
@@ -1328,7 +1328,7 @@ export default async function BookingsPage(container) {
   function openWizard(pre = null) {
     let step = 1
     const w = { custName: '', phone: '', salesName: '', brand: '', model: '', variant: '', price: 0, discount: 0, accessories: 0, bookingDeposit: 0, down: 0, installments: 60, interestRate: 2.99, customerId: null, ...(pre || {}) }
-    const bkNo = newBookingNo()
+    const bkNo = newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const stepLabels = ['ข้อมูลลูกค้า', 'ราคา & รุ่น', 'ไฟแนนซ์', 'ยืนยัน']
     // (v1.0.915) พิมพ์เบอร์ที่ตรงกับลูกค้าในระบบ → เชื่อมลูกค้าเดิมให้เอง (ไม่ต้องกด 🔍 ค้นหา และสถานะลูกค้าเปลี่ยนเป็น "จองแล้ว" อัตโนมัติ)
     let wzCustomers = null
@@ -1893,7 +1893,7 @@ export default async function BookingsPage(container) {
     const isEdit = !!existing
     const e = existing || {}
     let linkedCustomerId = e.customerId || null
-    const bkNo = e.bookingNo || newBookingNo()
+    const bkNo = e.bookingNo || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const inp = (id, label, val, type) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" ' + (type ? 'type="' + type + '"' : '') + ' value="' + (val == null ? '' : String(val).replace(/"/g, '&quot;')) + '"></div>'
     const selOf = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select></div>'
     const datalist = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" list="' + id + '-l" value="' + (val || '') + '"><datalist id="' + id + '-l">' + list.map(o => '<option value="' + o + '">').join('') + '</datalist></div>'

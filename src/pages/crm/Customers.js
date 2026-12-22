@@ -1523,7 +1523,8 @@ export default async function CustomersPage(container) {
       if (!deposit) { el.querySelector('#cb-err').textContent = '⚠️ กรุณาระบุเงินจอง'; return }
       const btn = el.querySelector('#cb-s'); btn.disabled = true
       try {
-        const bookingNo = newBookingNo()
+        const used = await readFresh(() => listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 100)) || [] // ใบล่าสุดพอ — เลขขึ้นต้นด้วยวันที่
+        const bookingNo = newBookingNo(undefined, undefined, used.map(b => b.bookingNo))
         const bookingData = {
           // (v1.0.518) สร้างจากหน้า Customer Workspace เป็น flow แบบเร็ว เก็บแค่เงินจองตอนนี้ ยังไม่รู้เงินดาวน์
           // (จะกำหนดตอนเซ็นสัญญา) financeAmount จึงเท่ากับราคาเต็มไปก่อน แก้ไขยอดจัดไฟแนนซ์ได้อีกทีตอนกรอกเงินดาวน์จริง
