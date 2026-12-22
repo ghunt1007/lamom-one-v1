@@ -42,7 +42,7 @@ describe('lineDoc pure helpers', () => {
   it('docReadReply: customer doc not sure → pick buttons, no save button', () => {
     const res = { category: 'customer_doc', title: 'บัตร', summary: '', keyPoints: [], programs: [], customer: { name: 'สมชาย ใจดี', docTypes: ['บัตรประชาชน'] } }
     const r = docReadReply(res, { code: 'ab3cd', match: { best: { id: 'a', firstName: 'สมชาย' }, candidates: [{ id: 'a', firstName: 'สมชาย', lastName: 'ใจงาม' }, { id: 'b', firstName: 'สมชาย', lastName: 'ดีมาก' }], sure: false } })
-    expect(r.quick.map(q => q.text)).toEqual(['บันทึกเอกสาร ab3cd 1', 'บันทึกเอกสาร ab3cd 2'])
+    expect(r.quick.filter(q => !q.text.startsWith('ถามเอกสาร')).map(q => q.text)).toEqual(['บันทึกเอกสาร ab3cd 1', 'บันทึกเอกสาร ab3cd 2'])
     expect(r.quick.every(q => q.label.length <= 20)).toBe(true)
     const none = docReadReply(res, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
     expect(none.text).toContain('ลีดใหม่ สมชาย ใจดี')
@@ -354,7 +354,7 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.text).toContain('🥊 ร้าน X · DEEPAL S07 · ลด 50,000 บาท')
     expect(r.text).toContain('💪 โปรเราวันนี้: ส่วนลด 30,000 บาท')
     expect(r.text).toContain('ร้านอื่นลดมากกว่าเรา 20,000 บาท')
-    expect(r.quick.map(q => q.label)).toEqual(['✅ บันทึก', '🙏 ขอส่วนลดเพิ่ม', '📄 ออกใบเสนอสู้'])
+    expect(r.quick.filter(q => !q.label.startsWith('💬')).map(q => q.label)).toEqual(['✅ บันทึก', '🙏 ขอส่วนลดเพิ่ม', '📄 ออกใบเสนอสู้'])
     expect(r.quick[1].text).toBe('ขอส่วนลด วิภา 20000')
     expect(r.quick[2].text).toBe('ออกใบเสนอ วิภา S07')
     const { parseLineCommand } = await import('./daily-report.js')

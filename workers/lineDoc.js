@@ -7,7 +7,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -282,7 +282,12 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   } else if (plan.customer && !needPick && !match?.best) {
     quick.unshift({ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${code}` })
   } else if (!where.length && !needPick) lines.push('', '📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้วครับ')
-  if (code) lines.push('', '💬 ถามเพิ่มได้ เช่น "ถามเอกสาร ผ่อน 72 งวดเท่าไร"')
+  // (v1.0.2751) คำถามที่ถามบ่อยของประเภทนี้ → ปุ่มแตะถามได้เลย (2 ข้อแรก)
+  if (code) {
+    const sug = askSuggest(res.category)
+    lines.push('', `💬 ถามเพิ่มได้ เช่น "ถามเอกสาร ${sug[0]}"`)
+    quick.push(...askQuick(res.category, code).slice(0, 2))
+  }
   // (v1.0.2541) แคปแชต → ร่างข้อความตอบเป็นกล่องแยก กดค้างคัดลอกไปตอบลูกค้าได้เลย
   return { text: lines.join('\n').trim() + (res.chat?.reply ? `${SPLIT}💬 ร่างข้อความตอบลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${res.chat.reply}` : ''), quick }
 }
@@ -643,7 +648,12 @@ export async function lineDocAsk(env, token, cmd, deps) {
   const input = await lineDocRefetch(env, d).catch(() => null)
   let raw
   try { raw = await (deps.askAi || askGeminiDoc)(env, geminiDocBody(docAskPrompt({ question: cmd.q, today, fromSummary: !input }), input || { text: lineDocAskContext(d) })) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
-  return { text: `💬 ${d.title || d.fileName || 'เอกสาร'}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}${input ? '' : ' · ตอบจากสรุป'}\n🙋 ${cmd.q}\n\n${parseAskReply(raw)}`, quick: [] }
+  return { text: `💬 ${d.title || d.fileName || 'เอกสาร'}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}${input ? '' : ' · ตอบจากสรุป'}\n🙋 ${cmd.q}\n\n${parseAskReply(raw)}`, quick: askQuick(d.category, d.code, cmd.q) }
+}
+// (v1.0.2751) ปุ่มคำถามที่ถามบ่อย (ไม่ซ้ำข้อที่เพิ่งถาม)
+export function askQuick(category, code, asked = '') {
+  if (!code) return []
+  return askSuggest(category).filter(q => q !== asked).slice(0, 3).map(q => ({ label: `💬 ${q}`.length > 20 ? `${`💬 ${q}`.slice(0, 19)}…` : `💬 ${q}`, text: `ถามเอกสาร ${code} ${q}` }))
 }
 export async function lineDocRefetch(env, d) {
   const ids = Array.isArray(d?.lineMsgIds) ? d.lineMsgIds.slice(0, 6) : []

@@ -33,3 +33,27 @@ describe('v1.0.2749 LINE อ่านใหม่ CODE เป็น <ประ�
     vi.unstubAllGlobals()
   })
 })
+
+describe('v1.0.2751 LINE read reply ask buttons', async () => {
+  const { docReadReply } = await import('./lineDoc.js')
+  it('adds suggested ask quick replies with code', () => {
+    const r = docReadReply({ category: 'rival_quote', title: 'ใบเสนอร้านอื่น', summary: 'x' }, { code: 'ab3cd' })
+    const asks = r.quick.filter(q => q.text.startsWith('ถามเอกสาร ab3cd '))
+    expect(asks.length).toBe(2)
+    expect(asks.every(q => q.label.length <= 20)).toBe(true)
+    expect(r.text).toContain('ร้านนี้ให้ของแถมอะไรบ้าง')
+  })
+  it('no buttons without code', () => {
+    const r = docReadReply({ category: 'rival_quote', title: 't', summary: 'x' }, { code: '' })
+    expect(r.quick.some(q => q.text.startsWith('ถามเอกสาร'))).toBe(false)
+  })
+})
+
+describe('v1.0.2751 askQuick', async () => {
+  const { askQuick } = await import('./lineDoc.js')
+  it('skips the asked question', () => {
+    const q = askQuick('rival_quote', 'ab3cd', 'ร้านนี้ให้ของแถมอะไรบ้าง')
+    expect(q.map(x => x.text)).toEqual(['ถามเอกสาร ab3cd ราคาสุทธิที่ลูกค้าจ่ายจริงเท่าไร', 'ถามเอกสาร ab3cd ควรตอบลูกค้ายังไงให้ปิดได้'])
+    expect(askQuick('rival_quote', '')).toEqual([])
+  })
+})
