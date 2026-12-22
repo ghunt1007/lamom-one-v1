@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sellerFromPaper, vehicleFromPaper, paperBookingPrefill, paperStartStep, mergeQuoteIntoPaper } from './paperBooking.js'
+import { slipBookingPrefill, finBookingPrefill, sellerFromPaper, vehicleFromPaper, paperBookingPrefill, paperStartStep, mergeQuoteIntoPaper } from './paperBooking.js'
 
 const V = [
   { brand: 'Deepal', model: 'S07 (2026)', variant: 'Standard', price: 1199000 },
@@ -35,5 +35,20 @@ describe('ใบจองกระดาษ → ฟอร์มจอง (2774)'
     const f = { model: 'S07', quotationId: 'q1', price: 1250000, discount: 50000, down: 1, interestRate: 2.5, sale: { items: [{ name: 'ฟิล์ม' }], discount: 50000 } }
     expect(mergeQuoteIntoPaper(w, f)).toMatchObject({ quotationId: 'q1', price: 1299000, discount: 20000, down: 200000, interestRate: 2.5, sale: { discount: 20000, items: [{ name: 'ฟิล์ม' }] } })
     expect(mergeQuoteIntoPaper(w, { ...f, model: 'S05' })).toBe(null)
+  })
+  it('สลิปเงินจองที่ยังไม่มีใบจอง → เงินจอง + คิวการเงินตรวจยอด (2775)', () => {
+    const c = { id: 'c1', firstName: 'ก', phone: '08', interestedModel: 'DEEPAL S07 Max', interestedColor: 'ดำ', assignedTo: 'นิด' }
+    const p = slipBookingPrefill({ amount: 5000, paidAt: '2026-12-21T10:00', ref: '1234' }, c, { vehicles: V, today: '2026-12-22' })
+    expect(p).toMatchObject({ bookingDeposit: 5000, bookingDate: '2026-12-21', model: 'S07', variant: 'Max', price: 1299000, colorOut: 'ดำ', salesName: 'นิด', extra: { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentSlip: { amount: 5000, ref: '1234' } } })
+    expect(paperStartStep(p)).toBe(2); expect(paperStartStep({ ...p, quotationId: 'q' })).toBe(4)
+    const q = slipBookingPrefill({ amount: 5000 }, { id: 'c1', firstName: 'ก' }, { today: '2026-12-22' })
+    expect(q.bookingDeposit).toBe(5000); expect(paperStartStep(q)).toBe(2)
+    expect(mergeQuoteIntoPaper(q, { brand: 'Deepal', model: 'S05', variant: 'Pro', price: 899000, quotationId: 'q' })).toMatchObject({ model: 'S05', variant: 'Pro', price: 899000 })
+    expect(slipBookingPrefill({ amount: 0 }, c)).toBe(null)
+  })
+  it('ไฟแนนซ์อนุมัติ → ใบจองจากใบยื่น (2775)', () => {
+    const app = { id: 'f1', vehicle: 'DEEPAL S07 Standard', vehiclePrice: 1199000, downPayment: 300000, tenure: 72, rate: 2.25, bank: 'TTB' }
+    expect(finBookingPrefill(app, { id: 'c1', firstName: 'ก' }, { vehicles: V, today: '2026-12-22' })).toMatchObject({ model: 'S07', variant: 'Standard', price: 1199000, down: 300000, installments: 72, interestRate: 2.25, financeCo: 'TTB', finAppId: 'f1' })
+    expect(finBookingPrefill({ ...app, bookingId: 'b' }, { id: 'c1' })).toBe(null)
   })
 })

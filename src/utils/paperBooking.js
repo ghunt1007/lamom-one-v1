@@ -67,22 +67,46 @@ export function paperBookingPrefill(bf, { customer = null, docCustomer = null, v
 /** เปิดฟอร์มที่ขั้นไหน: ข้อมูลครบ = ขั้นยืนยันเลย (กดครั้งเดียวจบ) */
 export function paperStartStep(w = {}) {
   if (!w.custName) return 1
-  if (!w.model || !(w.price > 0)) return 2
+  if (!w.model || !(w.price > 0) || (w.askCar && !w.quotationId)) return 2 // รุ่นมาจาก "รุ่นที่สนใจ" ไม่ใช่เอกสาร → ให้ดูรุ่น/ราคาก่อน
   if (!(w.bookingDeposit > 0) && !w.rightsOnly) return 3
   return 4
 }
 
 /** ลูกค้ามีใบเสนอราคารุ่นเดียวกันค้างอยู่ → ผูกใบเสนอ + เก็บของแถม/ค่าจดทะเบียน/ดอกเบี้ย แต่ราคา ส่วนลด ดาวน์ ยึดตามกระดาษที่ลูกค้าเซ็น */
 export function mergeQuoteIntoPaper(w, f) {
-  if (!f?.model || !w?.model || w.quotationId) return null
-  const a = flat(f.model), b = flat(w.model)
-  if (!a.includes(b) && !b.includes(a)) return null
+  if (!f?.model || !w || w.quotationId) return null
+  if (w.model) {
+    const a = flat(f.model), b = flat(w.model)
+    if (!a.includes(b) && !b.includes(a)) return null
+  }
   const color = w.colorOut && f.colorOut && colorMatch(w.colorOut, f.colorOut) ? w.colorOut : (w.colorOut || f.colorOut || '')
   const discount = w.discount || f.discount || 0
   return {
+    ...(w.model ? {} : { brand: f.brand || '', model: f.model }),
     quotationId: f.quotationId || null, colorOut: color, variant: w.variant || f.variant || '',
     price: w.price || f.price || 0, discount, down: w.down || f.down || 0, accessories: f.accessories || 0,
     installments: w.installments || f.installments || 60, interestRate: f.interestRate || w.interestRate || 2.99,
     sale: { ...(f.sale || { items: [] }), discount: discount || '' },
   }
+}
+
+/** (v1.0.2775) สลิปเงินจองที่ยังไม่มีใบจอง → ฟอร์มจอง + แจ้งการเงินตรวจยอดในทีเดียว */
+export function slipBookingPrefill(slip, c, opts = {}) {
+  if (!slip || !c?.id || !(slip.amount > 0)) return null
+  const today = opts.today || ''
+  const day = String(slip.paidAt || '').slice(0, 10)
+  const pre = paperBookingPrefill({ model: c.interestedModel || '', color: c.interestedColor || '', price: 0, deposit: slip.amount, date: day, bookingNo: '' }, { ...opts, customer: c })
+    || { fromPaper: true, custName: [c.firstName, c.lastName].filter(Boolean).join(' ').trim(), phone: c.phone || '', customerId: c.id, salesName: c.assignedTo || opts.me || '', brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, down: 0, bookingDeposit: Math.round(slip.amount) }
+  return { ...pre, paperFrom: 'สลิปเงินจอง', askCar: true, extra: {
+    paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: today,
+    paymentSlip: { amount: Number(slip.amount) || 0, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' },
+  } }
+}
+
+/** (v1.0.2775) ไฟแนนซ์อนุมัติแล้วแต่ยังไม่มีใบจอง → ฟอร์มจองจากใบยื่น (รุ่น ราคา ดาวน์ งวด ดอกเบี้ย ธนาคาร) */
+export function finBookingPrefill(app, c, opts = {}) {
+  if (!app || app.bookingId || !c?.id) return null
+  const pre = paperBookingPrefill({ model: app.vehicle || c.interestedModel || '', color: c.interestedColor || '', price: Number(app.vehiclePrice) || 0, down: Number(app.downPayment) || 0, months: Number(app.tenure) || 0, financeCo: app.bank || '' }, { ...opts, customer: c })
+  if (!pre) return null
+  return { ...pre, ...(Number(app.rate) > 0 ? { interestRate: Number(app.rate) } : {}), paperFrom: 'ใบยื่นไฟแนนซ์', finAppId: app.id || '' }
 }

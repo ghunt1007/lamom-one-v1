@@ -1343,6 +1343,7 @@ export default async function BookingsPage(container) {
     let step = 1
     const w = { custName: '', phone: '', salesName: '', brand: '', model: '', variant: '', price: 0, discount: 0, accessories: 0, bookingDeposit: 0, down: 0, installments: 60, interestRate: 2.99, customerId: null, ...(pre || {}) }
     if (w.fromPaper) { step = paperStartStep(w); w.salesAsk = !w.salesName }
+    else if (w.quotationId && w.salesName) step = paperStartStep(w) // (v1.0.2775) จองจากใบเสนอที่ข้อมูลครบ → ไปขั้นที่ยังขาดเลย (ปกติคือเงินจอง)
     // เลขที่จากใบจองกระดาษ (ถ้ายังไม่มีใครใช้) — ตรงกับ Google Sheet ตอนซิงก์
     const bkNo = (w.bookingNo && !bookings.some(b => !b.deleted && String(b.bookingNo || '').trim() === w.bookingNo) && w.bookingNo) || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const stepLabels = ['ข้อมูลลูกค้า', 'ราคา & รุ่น', 'ไฟแนนซ์', 'ยืนยัน']
@@ -1439,7 +1440,7 @@ export default async function BookingsPage(container) {
       const rows = [...(w.fromPaper ? [['เลขที่ใบจอง', bkNo], ['วันที่จอง', formatDate(w.bookingDate || todayBangkok())]] : []), ['ลูกค้า', w.custName], ['เบอร์', w.phone], ...(w.salesAsk ? [] : [['พนักงานขาย', w.salesName]]), ['รุ่นรถ', carOf(w, true)], ...(w.colorOut ? [['สี', w.colorOut]] : []),
         ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)],
         ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())], ...(w.financeCo ? [['ไฟแนนซ์', w.financeCo]] : [])]
-      return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจากใบจองกระดาษ${w.quotationId ? ' + ของแถมจากใบเสนอราคาเดิม' : ''} — เทียบกับกระดาษก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (อ่านจากกระดาษไม่ได้ — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
+      return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจาก${escHtml(w.paperFrom || 'ใบจองกระดาษ')}${w.quotationId ? (w.paperFrom ? ' + ใบเสนอราคาเดิม' : ' + ของแถมจากใบเสนอราคาเดิม') : ''} — ตรวจให้ตรงกับเอกสารก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (ในเอกสารไม่มี — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
     }
 
     function footerHtml() {
@@ -1524,7 +1525,7 @@ export default async function BookingsPage(container) {
           ...(w.quotationId ? { quotationId: w.quotationId } : {}),
           ...(w.sale ? { sale: w.sale } : {}),
           ...(w.financeCo ? { financeCo: w.financeCo } : {}),
-          ...(w.fromPaper ? { via: 'ai-doc' } : {}),
+          ...(w.fromPaper ? { via: 'ai-doc', ...(w.extra || {}) } : {}),
         }
         const btn = m.el.querySelector('#wz-save')
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
@@ -1541,8 +1542,11 @@ export default async function BookingsPage(container) {
             await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
             closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
           }
+          // (v1.0.2775) จากใบยื่นไฟแนนซ์ → ผูกใบยื่นกับใบจองนี้ · จากสลิป → แจ้งการเงินตรวจยอด
+          if (w.finAppId) await updateDocData('finance_applications', w.finAppId, { bookingId: id }).catch(() => {})
+          if (data.paymentSlip) notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง)', body: `${data.custName} ใบจอง ${bkNo} · ${formatCurrency(data.paymentSlip.amount)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
           m.close()
-          showToast(`✅ สร้างใบจอง ${bkNo} สำเร็จ!`, 'success')
+          showToast(`✅ สร้างใบจอง ${bkNo} สำเร็จ!${data.paymentSlip ? ' แจ้งการเงินตรวจยอดแล้ว' : ''}`, 'success')
           render()
         } catch { btn.disabled = false; btn.textContent = '✅ บันทึกการจอง'; showToast('บันทึกไม่สำเร็จ', 'error') }
       })
