@@ -42,6 +42,7 @@ export async function closeAutoLeadFollowups(customerId, reason) {
 }
 
 // (v1.0.1950) ทำใบจองจากใบเสนอราคาแล้ว → ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนั้น (เดิมค้างถ้าใบเสนอไม่ได้ผูกรหัสลูกค้า)
+export const QUOTE_DELETED_RESULT = 'ลบใบเสนอราคาแล้ว' // กู้คืนใบเสนอแล้วเปิดนัดกลับ (trash.js)
 export async function closeQuoteFollowupsFor(quotationId, result = 'ลูกค้าจองแล้ว') {
   if (!quotationId) return 0
   let rows = []

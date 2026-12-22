@@ -18,6 +18,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
 import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
+import { openTrash } from '../../utils/trash.js'
 
 const APP_STATUS = {
   draft:     { label: 'ฉบับร่าง', color: 'primary' },
@@ -119,6 +120,7 @@ export default async function FinanceApplicationPage(container) {
             <div class="page-subtitle">ยื่นขอสินเชื่อและติดตามสถานะ</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-ghost btn-sm" id="fa-trash-btn" title="ดูรายการที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
             <button class="btn btn-secondary" id="fa-export">📥 ส่งออก</button>
             <button class="btn btn-primary" id="new-app-btn">+ ยื่นไฟแนนซ์ใหม่</button>
           </div>
@@ -160,6 +162,7 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('new-app-btn')?.addEventListener('click', () => openAppForm())
     document.getElementById('new-app-empty')?.addEventListener('click', () => openAppForm()) // (v1.0.2341)
     if (prefillData) { openAppForm(prefillData); prefillData = null }
+    document.getElementById('fa-trash-btn')?.addEventListener('click', () => openTrash('finance_applications', { onDone: () => loadData() }))
     document.getElementById('fa-export')?.addEventListener('click', () => exportToExcel(filtered.map(a => ({ ลูกค้า:a.custName, รถ:a.vehicle, วงเงิน:a.loanAmount, งวด:a.tenure, ธนาคาร:a.bank, ผ่อน:a.monthlyPayment, สถานะ:(APP_STATUS[a.status]?.label || a.status || "") })), 'FinanceApps'))
     document.querySelectorAll('.app-card').forEach(card => {
       card.addEventListener('click', () => { const a = apps.find(x => x.id === card.dataset.id); if (a) openAppDetail(a) })
@@ -200,7 +203,7 @@ export default async function FinanceApplicationPage(container) {
         e.stopPropagation()
         const a = apps.find(x => x.id === btn.dataset.id)
         if (!a) return
-        const ok = await confirmDialog({ title: '🗑️ ลบรายการยื่นไฟแนนซ์', message: `ยืนยันลบรายการของ "${escHtml(a.custName)}" — ${escHtml(a.vehicle)}? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบ', danger: true })
+        const ok = await confirmDialog({ title: '🗑️ ลบรายการยื่นไฟแนนซ์', message: `ยืนยันลบรายการของ "${escHtml(a.custName)}" — ${escHtml(a.vehicle)}? (กู้คืนได้ที่ ♻️ รายการที่ลบ)`, confirmText: 'ลบ', danger: true })
         if (!ok) return
         try {
           await softDelete('finance_applications', a.id)

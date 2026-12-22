@@ -8,6 +8,7 @@ import { dmy, hm } from './format.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { syncStockForBookings, markCustomerBooked, vinOwner } from './bookingSync.js'
 import { CUSTOMER_DELETED_RESULT } from './afterDelete.js'
+import { QUOTE_DELETED_RESULT } from './leadFollowups.js'
 
 const ms = v => { const t = typeof v?.toMillis === 'function' ? v.toMillis() : v?.seconds ? v.seconds * 1000 : Date.parse(v || ''); return Number.isFinite(t) ? t : 0 }
 
@@ -38,7 +39,21 @@ export async function restoreBooking(b, live = []) {
   return { clash }
 }
 
+// (v1.0.2818) ใบเสนอ / ใบยื่นไฟแนนซ์ / รถในสต็อก
+export async function restoreQuote(q) {
+  await updateDocData('quotations', q.id, { deleted: false, deletedAt: null, deletedBy: null })
+  let calls = 0
+  const rows = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', q.id]], 'dueDate', 'asc', 50).catch(() => [])
+  for (const f of rows) if (f.sourceQuotationId === q.id && !f.deleted && f.status === 'done' && f.result === QUOTE_DELETED_RESULT) { try { await updateDocData('followups', f.id, { status: 'pending', result: '' }); calls++ } catch { /* ข้าม */ } }
+  return { calls }
+}
+const restorePlain = col => async d => { await updateDocData(col, d.id, { deleted: false, deletedAt: null, deletedBy: null }); return {} }
+const RESTORE = { customers: restoreCustomer, bookings: restoreBooking, quotations: restoreQuote, finance_applications: restorePlain('finance_applications'), vehicles: restorePlain('vehicles') }
+
 const KIND = {
+  quotations: { title: '♻️ ใบเสนอราคาที่ลบ', name: q => `${q.quoteNo || q.id} · ${q.customerName || 'ไม่มีชื่อ'}`, sub: q => [q.phone, [q.brand, q.model].filter(Boolean).join(' '), q.salesperson && `เซลส์ ${q.salesperson}`] },
+  finance_applications: { title: '♻️ ใบยื่นไฟแนนซ์ที่ลบ', name: a => a.custName || 'ไม่มีชื่อ', sub: a => [a.phone, a.vehicle] },
+  vehicles: { title: '♻️ รถที่ลบ', name: v => [v.brand, v.model, v.color].filter(Boolean).join(' ') || 'ไม่ระบุรุ่น', sub: v => [v.vin && `เลขถัง ${v.vin}`] },
   customers: { title: '♻️ ลูกค้าที่ลบ', name: c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ', sub: c => [c.phone, c.interestedModel, c.assignedTo && `ผู้ดูแล ${c.assignedTo}`, c.mergedInto && 'รวมกับลูกค้าอีกรายการแล้ว'] },
   bookings: { title: '♻️ ใบจองที่ลบ', name: b => `${b.bookingNo || '-'} · ${b.custName || 'ไม่มีชื่อ'}`, sub: b => [b.model, b.salesName && `เซลส์ ${b.salesName}`, b.status] },
 }
@@ -52,12 +67,12 @@ export async function openTrash(col, { canSee, live = [], onDone } = {}) {
   let q = '', shown = 30
   const m = openModal({
     title: k.title, size: 'md',
-    body: '<input class="input" id="tr-q" type="search" placeholder="🔍 ค้นชื่อ เบอร์ หรือเลขจอง" aria-label="ค้นรายการที่ลบ" style="margin-bottom:12px"><div id="tr-list" style="display:grid;gap:8px"></div>',
+    body: '<input class="input" id="tr-q" type="search" placeholder="🔍 ค้นชื่อ เบอร์ หรือเลขที่" aria-label="ค้นรายการที่ลบ" style="margin-bottom:12px"><div id="tr-list" style="display:grid;gap:8px"></div>',
     footer: '<button class="btn btn-secondary" id="tr-x">ปิด</button>',
   })
   const list = m.el.querySelector('#tr-list')
   const paint = () => {
-    const hit = rows.filter(d => !q || [k.name(d), d.phone, d.bookingNo].join(' ').toLowerCase().replace(/[\s-]/g, '').includes(q))
+    const hit = rows.filter(d => !q || [k.name(d), d.phone, d.bookingNo, d.vin].join(' ').toLowerCase().replace(/[\s-]/g, '').includes(q))
     list.innerHTML = hit.slice(0, shown).map(d => { const t = ms(d.deletedAt), at = t ? new Date(t).toISOString() : ''
       return `<div class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between">
         <div style="min-width:0"><div style="font-weight:700;overflow-wrap:anywhere">${escHtml(k.name(d))}</div>
@@ -70,7 +85,7 @@ export async function openTrash(col, { canSee, live = [], onDone } = {}) {
       const d = rows.find(x => x.id === b.dataset.r)
       b.disabled = true; b.textContent = '⏳ ...'
       try {
-        const r = col === 'customers' ? await restoreCustomer(d) : await restoreBooking(d, live)
+        const r = await RESTORE[col](d, live)
         rows = rows.filter(x => x !== d)
         if (r.clash) showToast(`⚠️ กู้คืนแล้ว แต่เลขถังนี้อยู่ในใบจอง ${r.clash.bookingNo || '-'} ของ ${r.clash.custName || '-'} ด้วย — ตรวจอีกครั้ง`, 'warning')
         else showToast(`↩️ กู้คืน ${k.name(d)} แล้ว${r.calls ? ` · นัดโทร ${r.calls} นัดกลับมาด้วย` : ''}`, 'success')

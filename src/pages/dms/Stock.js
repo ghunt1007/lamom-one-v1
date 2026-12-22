@@ -15,6 +15,7 @@ import { isOldYearStock } from '../../utils/stockYear.js'
 import { bookingForVehicle, modelKey } from '../../utils/orderNeeds.js'
 import { leadsForCar, leadCountByModel } from '../../utils/stockLeads.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
+import { openTrash } from '../../utils/trash.js'
 import { callLink } from '../../utils/callLink.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -341,7 +342,7 @@ export default async function StockPage(container) {
     document.querySelectorAll('.del-v').forEach(btn => btn.addEventListener('click', async e => {
       e.stopPropagation()
       const v = stock.find(x => x.id === btn.dataset.id)
-      if (!await confirmDialog({ title:'ลบรถ', message:`ลบ ${v?.brand} ${v?.model} สี${v?.color ?? 'secondary'}?`, confirmText:'ลบ', danger:true })) return
+      if (!await confirmDialog({ title:'ลบรถ', message:`ลบ ${escHtml([v?.brand, v?.model, v?.color && `สี${v.color}`].filter(Boolean).join(' '))} ออกจากสต็อก? (กู้คืนได้ที่ ♻️ รายการที่ลบ)`, confirmText:'ลบ', danger:true })) return
       try {
         await softDelete('vehicles', btn.dataset.id)
         stock = stock.filter(x => x.id !== btn.dataset.id)
@@ -716,6 +717,7 @@ export default async function StockPage(container) {
         </div>
         <div class="page-actions">
           <button class="btn btn-ghost btn-sm" id="view-toggle-btn">${viewMode === 'table' ? '🃏 แบบการ์ด' : '📋 แบบตาราง'}</button>
+          <button class="btn btn-ghost btn-sm" id="stock-trash-btn" title="ดูรายการที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
           <button class="btn btn-secondary btn-sm" id="stock-import-btn">📂 นำเข้า Excel</button>
           <button class="btn btn-secondary btn-sm" id="stock-export-btn">📥 ส่งออก</button>
           <button class="btn btn-primary" id="add-stock-btn">+ เพิ่มรถ</button>
@@ -813,6 +815,7 @@ export default async function StockPage(container) {
     })
   })
 
+  document.getElementById('stock-trash-btn').addEventListener('click', () => openTrash('vehicles'))
   document.getElementById('stock-export-btn').addEventListener('click', () => {
     if (!stock.length) return
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่

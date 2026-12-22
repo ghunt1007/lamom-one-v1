@@ -8,7 +8,7 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
-import { closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
+import { closeQuoteFollowupsFor, QUOTE_DELETED_RESULT } from '../../utils/leadFollowups.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -17,6 +17,7 @@ import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
+import { openTrash } from '../../utils/trash.js'
 import './quoteCampaigns.css'
 import { exportToExcel } from '../../utils/importExport.js'
 import { navigate } from '../../core/router.js'
@@ -211,6 +212,7 @@ export default async function QuotationBuilderPage(container) {
             <div class="page-subtitle">สร้าง ส่ง และติดตามใบเสนอราคาให้ลูกค้า</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-ghost btn-sm" id="qt-trash-btn" title="ดูรายการที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
             ${quotes.length ? '<button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>' : ''}
             <button class="btn btn-primary" id="add-qt-btn">+ สร้างใบเสนอราคา</button>
           </div>
@@ -309,6 +311,7 @@ export default async function QuotationBuilderPage(container) {
     })
     document.getElementById('add-qt-btn')?.addEventListener('click', () => openCreateForm())
     document.getElementById('add-qt-empty')?.addEventListener('click', () => openCreateForm())
+    document.getElementById('qt-trash-btn')?.addEventListener('click', () => openTrash('quotations', { canSee: q => scopeIncludesRecord(visScope, q.salesperson, q), onDone: () => loadData() }))
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(quotes.map(q => ({
         เลขที่: q.id, ลูกค้า: q.customerName, customerId: q.customerId || '', รถ: q.vehicleLabel,
@@ -342,11 +345,11 @@ export default async function QuotationBuilderPage(container) {
     container.querySelectorAll('.del-qt-btn').forEach(b => b.addEventListener('click', async () => {
       const q = quotes.find(x => x.id === b.dataset.id)
       if (!q) return
-      const ok = await confirmDialog({ title: '🗑 ลบใบเสนอราคา', message: `ลบใบเสนอราคา ${q.id} ของ "${escHtml(q.customerName)}" ออกจากระบบ? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบ', danger: true })
+      const ok = await confirmDialog({ title: '🗑 ลบใบเสนอราคา', message: `ลบใบเสนอราคา ${q.id} ของ "${escHtml(q.customerName)}" ออกจากระบบ? (กู้คืนได้ที่ ♻️ รายการที่ลบ)`, confirmText: 'ลบ', danger: true })
       if (!ok) return
       try {
         await softDelete('quotations', q.id)
-        closeQuoteFollowups(q.id, 'ลบใบเสนอราคาแล้ว') // (v1.0.2797) ไม่ต้องเตือนให้ตามใบที่ลบ
+        closeQuoteFollowups(q.id, QUOTE_DELETED_RESULT) // (v1.0.2797) ไม่ต้องเตือนให้ตามใบที่ลบ
         showToast('🗑 ลบใบเสนอราคาแล้ว', 'warning')
         if (container.__routerGen !== myGen) return
         await loadData()

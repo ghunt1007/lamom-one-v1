@@ -9,7 +9,7 @@ vi.mock('../core/db.js', () => {
   }
 })
 vi.mock('../core/companyScope.js', () => ({ companyScopeFilters: () => [], myEffectiveCompanyId: () => 'co' }))
-const { trashRows, restoreCustomer, restoreBooking } = await import('./trash.js')
+const { trashRows, restoreCustomer, restoreBooking, restoreQuote } = await import('./trash.js')
 const { CUSTOMER_DELETED_RESULT } = await import('./afterDelete.js')
 const w = col => db.writes.filter(x => x[0] === col).map(x => x.slice(1))
 beforeEach(() => { db.writes = []; db.rows = {} })
@@ -39,6 +39,11 @@ describe('รายการที่ลบ', () => {
     const r = await restoreBooking({ id: 'b', vin: VIN, status: 'ยอดจองคงค้าง' }, [{ id: 'z', bookingNo: 'BK-Z', vin: VIN, status: 'ยอดจองคงค้าง' }])
     expect(r.clash.bookingNo).toBe('BK-Z')
     expect(w('vehicles')).toEqual([])
+  })
+  it('กู้คืนใบเสนอ → นัดตามใบนี้เปิดกลับ เฉพาะที่ปิดเพราะลบ', async () => {
+    db.rows.followups = [{ id: 'f1', sourceQuotationId: 'q', status: 'done', result: 'ลบใบเสนอราคาแล้ว' }, { id: 'f2', sourceQuotationId: 'q', status: 'done', result: 'รับสาย' }]
+    expect(await restoreQuote({ id: 'q' })).toEqual({ calls: 1 })
+    expect(w('followups').map(x => x[0])).toEqual(['f1'])
   })
   it('ใบที่ถอนจองแล้ว → กู้แค่ใบ ไม่แตะรถและลูกค้า', async () => {
     await restoreBooking({ id: 'b', vin: VIN, customerId: 'c', status: 'ถอนจอง' }, [])
