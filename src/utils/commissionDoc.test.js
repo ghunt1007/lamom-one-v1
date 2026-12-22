@@ -15,6 +15,10 @@ describe('ใบแจ้งค่าคอม เทียบใบจอง', 
     const c = run([{ bookingNo: 'BK-1', amount: 12000 }, { bookingNo: 'BK-2', amount: 9000 }, { bookingNo: 'BK-3', amount: 7000 }])
     expect(commissionLines(c).at(-1)).toContain('✅'); expect(commissionAskText(c)).toBe('')
   })
+  it('อ่านใบได้แค่บางส่วน → ไม่บอกว่าคันไหนตกหล่น และไม่มีข้อความทวง', () => {
+    const c = commissionCheck(cleanCommissionRows([{ bookingNo: 'BK-1', amount: 12000 }, { bookingNo: 'BK-2', amount: 8000 }]), bk, { whole: false })
+    expect(c.omitted).toEqual([]); expect(commissionAskText(c)).toBe(''); expect(commissionLines(c).join('\n')).toContain('บางส่วน'); expect(commissionLines(c).join('\n')).not.toContain('✅')
+  })
   it('ไม่เก็บตัวเลขลงประวัติ/คลังความรู้', () => {
     const r = parseDocReply(JSON.stringify({ category: 'commission_list', title: 'ค่าคอม วิภา', summary: 'ได้ 12,000', memory: 'ได้ 12,000', keyPoints: ['12,000'], cars: [{ custName: 'สมชาย', amount: 12000 }] }))
     expect(r.cars).toHaveLength(1); expect(NO_KB_CATEGORIES).toContain('commission_list')

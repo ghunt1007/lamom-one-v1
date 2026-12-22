@@ -611,7 +611,7 @@ export default async function DocReaderPage(container) {
     }
     // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
     if (it.res.category === 'commission_list' && it.res.cars.length) {
-      try { const scope = await getVisibilityScope(); it.comm = commissionCheck(it.res.cars, (await bookingsCached()).filter(b => scopeIncludesRecord(scope, b.salesName, b))) } catch { it.comm = null }
+      try { const scope = await getVisibilityScope(); it.comm = commissionCheck(it.res.cars, (await bookingsCached()).filter(b => scopeIncludesRecord(scope, b.salesName, b)), { whole: !it.cut && !it.res.partial && !/\(ส่วน \d+\/\d+\)|\(หน้า .+ จาก \d+\)/.test(it.name) }) } catch { it.comm = null }
     }
     if (it.res.category === 'booking_list' && it.res.cars.length) {
       try { it.blist = bookingListCheck(it.res.cars, await bookingsCached()) } catch { it.blist = null }

@@ -16,8 +16,9 @@ export function cleanCommissionRows(rows = []) {
   })).filter(x => (x.custName || x.bookingNo || x.vin) && x.amount).slice(0, 120)
 }
 
-/** month = เดือนของใบค่าคอม (ไม่รู้ → เดือนที่รถในใบส่งมอบมากที่สุด) */
-export function commissionCheck(rows = [], bookings = [], { month = '' } = {}) {
+/** whole = false: AI อ่านใบได้แค่บางส่วน → ไม่ฟันธงว่าคันไหน "ตกหล่น" (อาจอยู่ส่วนที่ยังไม่ได้อ่าน)
+ *  month = เดือนของใบค่าคอม (ไม่รู้ → เดือนที่รถในใบส่งมอบมากที่สุด) */
+export function commissionCheck(rows = [], bookings = [], { month = '', whole = true } = {}) {
   const all = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
   // ลูกค้าคนเดียวกันมีหลายบรรทัดในใบ (คอมขาย/คอมไฟแนนซ์) → รวมเป็นคันเดียว
   const byCar = new Map(), out = []
@@ -36,9 +37,9 @@ export function commissionCheck(rows = [], bookings = [], { month = '' } = {}) {
   let m = month || rows.find(r => r.month)?.month || ''
   if (!m) { const c = {}; for (const x of out) { const k = x.b && deliveredMonth(x.b); if (k) c[k] = (c[k] || 0) + 1 } m = Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] || '' }
   const sellers = new Set(out.map(x => x.b?.salesName).filter(Boolean)), inDoc = new Set(out.filter(x => x.b).map(x => x.b.id))
-  const omitted = m && sellers.size ? all.filter(b => DELIVERED_STATUSES.includes(b.status) && deliveredMonth(b) === m && sellers.has(b.salesName) && !inDoc.has(b.id) && String(b.comPaid || '').trim().toUpperCase() !== 'Y') : []
+  const omitted = whole && m && sellers.size ? all.filter(b => DELIVERED_STATUSES.includes(b.status) && deliveredMonth(b) === m && sellers.has(b.salesName) && !inDoc.has(b.id) && String(b.comPaid || '').trim().toUpperCase() !== 'Y') : []
   const n = st => out.filter(x => x.state === st).length
-  return { rows: out, month: m, omitted, total: out.reduce((t, x) => t + x.amount, 0), short: -out.reduce((t, x) => t + (x.state === 'less' ? x.delta : 0), 0), same: n('same'), less: n('less'), more: n('more'), many: n('many'), missing: n('missing'), noincome: n('noincome') }
+  return { rows: out, month: m, whole, omitted, total: out.reduce((t, x) => t + x.amount, 0), short: -out.reduce((t, x) => t + (x.state === 'less' ? x.delta : 0), 0), same: n('same'), less: n('less'), more: n('more'), many: n('many'), missing: n('missing'), noincome: n('noincome') }
 }
 
 const thMonth = m => m ? `${m.slice(5, 7)}/${Number(m.slice(0, 4)) + 543}` : ''
@@ -51,14 +52,15 @@ export function commissionLines(cc, { max = 15 } = {}) {
   if (cc.omitted.length) lines.push(`❗ ส่งมอบแล้วเดือนนี้แต่ไม่มีในใบค่าคอม ${cc.omitted.length} คัน:`, ...cc.omitted.slice(0, max).map(b => `• ${[b.custName, b.model, b.bookingNo].filter(Boolean).join(' · ')}${Number(b.totalIncome) ? ` — ลงไว้ ${baht(Number(b.totalIncome))}` : ''}${b.salesName ? ` · 👤 ${b.salesName}` : ''}`))
   lines.push(...show.slice(0, max).map(x => `• ${nm(x)} — ${what(x)}`))
   if (show.length > max) lines.push(`…อีก ${show.length - max} คัน`)
-  if (!cc.omitted.length && !show.length) lines.push('✅ ตรงกับในแอปทุกคัน')
+  if (cc.whole === false) lines.push('✂️ อ่านใบนี้ได้แค่บางส่วน จึงยังไม่บอกว่ามีคันไหนตกหล่น — ยอดที่ขาดอาจอยู่ในส่วนอื่น')
+  else if (!cc.omitted.length && !show.length) lines.push('✅ ตรงกับในแอปทุกคัน')
   return lines
 }
 
 /** ข้อความส่งบัญชี/ผู้จัดการ เฉพาะเรื่องที่ต้องตรวจ */
 export function commissionAskText(cc) {
   const less = (cc?.rows || []).filter(x => x.state === 'less'), om = cc?.omitted || []
-  if (!less.length && !om.length) return ''
+  if (cc?.whole === false || (!less.length && !om.length)) return ''
   return [`รบกวนตรวจค่าคอม${cc.month ? `เดือน ${thMonth(cc.month)}` : ''} ให้หน่อยครับ/ค่ะ`,
     ...(om.length ? [`ส่งมอบแล้วแต่ยังไม่มีในใบ ${om.length} คัน`, ...om.map(b => `• ${[b.custName, b.model, b.bookingNo].filter(Boolean).join(' · ')}`)] : []),
     ...(less.length ? [`ยอดไม่ตรง ${less.length} คัน`, ...less.map(x => `• ${nm(x)}: ในใบ ${baht(x.amount)} ควรได้ ${baht(x.app)} (ขาด ${baht(-x.delta)})`)] : [])].join('\n')
