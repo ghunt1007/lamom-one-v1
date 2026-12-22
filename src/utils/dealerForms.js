@@ -1,3 +1,4 @@
+import { bookingRate } from './installment.js'
 import { carOf } from './carLabel.js'
 // (2026-11-02) แบบฟอร์มเอกสารขายรถ ตามตัวอย่างจริงของโชว์รูม (DEEPAL / CHANGAN บางบัวทอง)
 // ทุกแผ่นดึงข้อมูลจากใบจอง + bookings.sale (utils/saleDoc.js) และข้อมูลบริษัทจาก org_companies
@@ -104,7 +105,7 @@ export function jobOrderHtml(b, co) {
     <div class="row"><span class="lb">รหัสมอเตอร์</span>${f(b.motorNo, 55)}<span class="lb">รหัสเครื่องยนต์</span>${f(b.engineNo || '-', 40)}</div>
     <div class="band">รายละเอียดการเช่าซื้อ</div>
     ${t.cash ? `<div class="row"><span class="lb">ซื้อสด</span></div>` : `
-    <div class="row"><span class="lb">ชื่อไฟแนนซ์</span>${f(b.financeCo, 55)}<span class="lb">อัตราดอกเบี้ย</span>${f(b.interestRate ? b.interestRate + '%' : '', 16)}<span class="lb">เงินดาวน์</span>${f(t.downPct ? t.downPct + '%' : '', 12)}<span class="lb">เป็นจำนวน</span>${f(n(t.down), 24)}<span>บาท</span></div>
+    <div class="row"><span class="lb">ชื่อไฟแนนซ์</span>${f(b.financeCo, 55)}<span class="lb">อัตราดอกเบี้ย</span>${f(bookingRate(b) != null ? bookingRate(b) + '%' : '', 16)}<span class="lb">เงินดาวน์</span>${f(t.downPct ? t.downPct + '%' : '', 12)}<span class="lb">เป็นจำนวน</span>${f(n(t.down), 24)}<span>บาท</span></div>
     <div class="row"><span class="lb">ยอดจัด</span>${f(n(t.financeAmount), 28)}<span>บาท</span><span class="lb">จำนวนงวด</span>${f(b.installments, 14)}<span>งวด</span><span class="lb">ผ่อนงวดละ</span>${f(n(b.monthly), 22)}<span>บาท</span><span class="lb">จำนวน</span>${f(b.installments ? Math.round(b.installments / 12 * 10) / 10 : '', 10)}<span>ปี</span></div>`}
     <div style="font-weight:800;text-decoration:underline;margin-top:8px">Purchase Order</div>
     <table class="t"><thead><tr><th style="width:10mm">No.</th><th>รายละเอียดของแถม+ตกแต่งเพิ่มเติม</th><th style="width:27mm">ราคาทุนไม่รวม VAT</th><th style="width:24mm">ราคารวม VAT</th><th style="width:24mm">ราคาขายรวม VAT</th><th style="width:20mm">ผู้ตรวจสอบ</th></tr></thead><tbody>
@@ -148,7 +149,7 @@ function contractPage(b, co, stamp, breakAfter) {
     <div class="row"><span class="lb">หมายเหตุ :</span>${f(s.note, 150, 'l')}</div>
     <div class="band" style="border:1px solid #333;background:#e5e7eb">รายละเอียดการเช่าซื้อ</div>
     ${t.cash ? '<div class="row">ซื้อสด</div>' : `
-    <div class="row"><span class="lb">ชื่อไฟแนนซ์</span>${f(b.financeCo, 55)}<span class="lb">ดอกเบี้ย</span>${f(b.interestRate ? b.interestRate + '%' : '', 18)}<span class="lb">เงินดาวน์</span>${f(t.downPct ? t.downPct + '%' : '', 12)}<span class="lb">จำนวน</span>${f(n(t.down) + ' ฿', 28)}</div>
+    <div class="row"><span class="lb">ชื่อไฟแนนซ์</span>${f(b.financeCo, 55)}<span class="lb">ดอกเบี้ย</span>${f(bookingRate(b) != null ? bookingRate(b) + '%' : '', 18)}<span class="lb">เงินดาวน์</span>${f(t.downPct ? t.downPct + '%' : '', 12)}<span class="lb">จำนวน</span>${f(n(t.down) + ' ฿', 28)}</div>
     <div class="row"><span class="lb">ยอดจัด</span>${f(n(t.financeAmount) + ' ฿', 32)}<span class="lb">ผ่อนงวดละ</span>${f(n(b.monthly) + ' ฿', 26)}<span class="lb">จำนวนงวด</span>${f(b.installments, 12)}<span>งวด</span></div>`}
     <div style="text-align:center;font-weight:800;margin-top:8px">(อากรแสตมป์ในการซื้อ-ขายจะติดเมื่อไปทำการโอนกรรมสิทธิ์ในครั้งเดียว)</div>`, breakAfter, true)
 }

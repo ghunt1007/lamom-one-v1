@@ -1,5 +1,6 @@
 // (v1.0.2774) 📝 ใบจองกระดาษที่ AI อ่านแล้ว แต่ในแอปยังไม่มีใบจอง → ฟอร์มจองที่เติมให้ครบ ตรวจแล้วกดบันทึกครั้งเดียว
 // ใช้เลขที่ใบจองจากกระดาษ เพื่อให้จับคู่กับ Google Sheet ได้ตอนซิงก์ (ไม่เกิดใบซ้ำ)
+import { knownRate } from './installment.js'
 import { modelMatches } from './salesAi.js'
 import { colorMatch } from './stockLeads.js'
 
@@ -85,7 +86,7 @@ export function mergeQuoteIntoPaper(w, f) {
     ...(w.model ? {} : { brand: f.brand || '', model: f.model }),
     quotationId: f.quotationId || null, colorOut: color, variant: w.variant || f.variant || '',
     price: w.price || f.price || 0, discount, down: w.down || f.down || 0, accessories: f.accessories || 0,
-    installments: w.installments || f.installments || 60, interestRate: f.interestRate || w.interestRate || 2.99,
+    installments: w.installments || f.installments || 60, interestRate: f.interestRate ?? w.interestRate ?? 2.99,
     sale: { ...(f.sale || { items: [] }), discount: discount || '' },
   }
 }
@@ -108,5 +109,6 @@ export function finBookingPrefill(app, c, opts = {}) {
   if (!app || app.bookingId || !c?.id) return null
   const pre = paperBookingPrefill({ model: app.vehicle || c.interestedModel || '', color: c.interestedColor || '', price: Number(app.vehiclePrice) || 0, down: Number(app.downPayment) || 0, months: Number(app.tenure) || 0, financeCo: app.bank || '' }, { ...opts, customer: c })
   if (!pre) return null
-  return { ...pre, ...(Number(app.rate) > 0 ? { interestRate: Number(app.rate) } : {}), paperFrom: 'ใบยื่นไฟแนนซ์', finAppId: app.id || '' }
+  const rate = knownRate({ rate: app.rate, loan: app.loanAmount, months: app.tenure || app.term, monthly: app.monthlyPayment }) // ผ่อน 0% ก็เป็น 0 จริง
+  return { ...pre, ...(rate != null ? { interestRate: rate } : {}), paperFrom: 'ใบยื่นไฟแนนซ์', finAppId: app.id || '' }
 }

@@ -1,3 +1,4 @@
+import { quoteRate } from './installment.js'
 // (2026-11-02) ใบเสนอราคา → ใบจอง โดยไม่ต้องพิมพ์ซ้ำ
 // เดิมเซลส์ทำใบเสนอราคาแล้วต้องกรอกลูกค้า/รุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ใหม่หมดตอนจอง และกรอกอีกรอบในข้อมูลเอกสารขาย
 // ตอนนี้กด "📝 จองเลย" ในใบเสนอราคา → ฟอร์มจองเปิดพร้อมค่าครบ และของแถม/ส่วนลด/ค่าจดทะเบียนลง bookings.sale ให้เลย
@@ -37,7 +38,7 @@ export function quoteToWizard(q, vehicles = []) {
     accessories: paid.reduce((s, a) => s + num(a.price), 0),
     down: num(q.downPayment),
     ...(q.term ? { installments: num(q.term) } : {}),
-    ...(q.rate ? { interestRate: num(q.rate) } : {}),
+    ...(quoteRate(q) != null ? { interestRate: quoteRate(q) } : {}),
     quotationId: q.id || null,
     sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', note },
   }
@@ -59,7 +60,7 @@ export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}
 /** (v1.0.2773) จองเร็วจากหน้าลูกค้า: ช่องที่ได้จากใบเสนอ (f = quoteToWizard) คิดยอดจัด/ค่างวดแบบเดียวกับฟอร์มจอง 4 ขั้น */
 export function quickBookingFields(f, price) {
   const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories), fin = Math.max(net - num(f.down), 0)
-  const term = f.installments || 60, rate = f.interestRate || 2.99
+  const term = f.installments || 60, rate = f.interestRate ?? 2.99
   return {
     brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
     price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,

@@ -1,3 +1,4 @@
+import { knownRate, quoteRate } from './installment.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
@@ -918,10 +919,15 @@ export function promoLeadsLine(rows = [], max = 5) {
 
 // (v1.0.2511) 🥊 ใบเสนอราคาร้านอื่น — สรุปข้อเสนอคู่แข่งบรรทัดเดียว + เทียบกับโปรของเราที่ใช้ได้วันนี้
 const baht = n => `${Math.round(n).toLocaleString('en-US')} บาท`
+// ใบร้านอื่นมักเขียนแค่ค่างวด หรือเป็นโปรผ่อน 0% → คิดดอกเบี้ยย้อนให้ จะได้เทียบกับเราได้
+export function rivalRate(v = {}) {
+  const net = (v.price || 0) - (v.discount || 0), down = v.down > 0 ? v.down : v.downPct > 0 ? net * v.downPct / 100 : 0
+  return v.rate > 0 ? v.rate : down > 0 ? knownRate({ loan: net - down, months: v.months, monthly: v.monthly }) : null
+}
 export function rivalLine(v = {}) {
   const car = [v.brand, v.model].filter(Boolean).join(' ')
   const bits = [v.dealer ? `🥊 ${v.dealer}` : '🥊 ร้านอื่น', car, v.price > 0 ? `ราคา ${baht(v.price)}` : '', v.discount > 0 ? `ลด ${baht(v.discount)}` : '',
-    v.gifts?.length ? `แถม ${v.gifts.join(', ')}` : '', v.rate > 0 || v.months > 0 ? `ดอกเบี้ย ${v.rate || '-'}% ${v.months || '-'} งวด${v.downPct > 0 ? ` ดาวน์ ${v.downPct}%` : v.down > 0 ? ` ดาวน์ ${baht(v.down)}` : ''}` : '',
+    v.gifts?.length ? `แถม ${v.gifts.join(', ')}` : '', v.rate > 0 || v.months > 0 ? `ดอกเบี้ย ${rivalRate(v) ?? '-'}% ${v.months || '-'} งวด${v.downPct > 0 ? ` ดาวน์ ${v.downPct}%` : v.down > 0 ? ` ดาวน์ ${baht(v.down)}` : ''}` : '',
     v.monthly > 0 ? `งวดละ ${baht(v.monthly)}` : '', v.validTo ? `ถึง ${dmy(v.validTo)}` : '']
   return bits.filter(Boolean).join(' · ')
 }
@@ -959,8 +965,9 @@ export function rivalCompare(v = {}, programs = [], { today = '', name = '', acc
   lines.push(`💪 โปรเราวันนี้: ${[ours.customerCash ? `ส่วนลด ${baht(ours.customerCash)}` : '', ours.bestRate ? `ดอกเบี้ย ${ours.bestRate.rate}% ${ours.bestRate.months} งวด ดาวน์ ${ours.bestRate.down}%${ours.bestRate.financeCo ? ` (${ours.bestRate.financeCo})` : ''}` : '', ...[...new Set(ours.gifts)].map(g => `แถม ${g}`)].filter(Boolean).join(' · ') || 'มีโปร (ดูในศูนย์แคมเปญ)'}`)
   if (v.discount > 0 && gap > 0) lines.push(`⚠️ ร้านอื่นลดมากกว่าเรา ${baht(gap)} — ขอส่วนลดเพิ่มจากผู้จัดการได้ (LINE: "ขอส่วนลด ${String(name || '').trim().split(/\s+/)[0] || '<ชื่อลูกค้า>'} ${Math.round(gap)}")`)
   else if (v.discount > 0) lines.push(`✅ ส่วนลดเงินสดเราเท่าหรือมากกว่า${gap < 0 ? ` (มากกว่า ${baht(-gap)})` : ''}`)
-  if (v.rate > 0 && ours.bestRate && ours.bestRate.rate < v.rate) lines.push(`✅ ดอกเบี้ยเราต่ำกว่า (${ours.bestRate.rate}% กับ ${v.rate}%)`)
-  else if (v.rate > 0 && ours.bestRate && ours.bestRate.rate > v.rate) lines.push(`⚠️ ดอกเบี้ยร้านอื่นต่ำกว่า (${v.rate}% กับ ${ours.bestRate.rate}%) — เทียบค่างวดรวมให้ลูกค้าดู หรือหาเรทไฟแนนซ์อื่น`)
+  const vr = rivalRate(v)
+  if (vr != null && ours.bestRate && ours.bestRate.rate < vr) lines.push(`✅ ดอกเบี้ยเราต่ำกว่า (${ours.bestRate.rate}% กับ ${vr}%)`)
+  else if (vr != null && ours.bestRate && ours.bestRate.rate > vr) lines.push(`⚠️ ดอกเบี้ยร้านอื่นต่ำกว่า (${vr}% กับ ${ours.bestRate.rate}%) — เทียบค่างวดรวมให้ลูกค้าดู หรือหาเรทไฟแนนซ์อื่น`)
   return { lines, ours, gap, ourModel: true }
 }
 
@@ -1629,8 +1636,9 @@ export function ownQuoteRecord(v = {}, c = {}, { today = '', sales = '', quotes 
   const finalPrice = Math.round(v.price - discount)
   const downPayment = v.down > 0 && v.down < finalPrice ? Math.round(v.down) : v.downPct > 0 && v.downPct < 100 ? Math.round(finalPrice * v.downPct / 100) : 0
   const term = v.months > 0 && v.months <= 96 ? Math.round(v.months) : 0
-  const rate = v.rate > 0 && v.rate < 30 ? v.rate : 0
-  const monthlyPayment = v.monthly > 0 ? Math.round(v.monthly) : (term && downPayment ? Math.round((finalPrice - downPayment) * (1 + rate / 100 * term / 12) / term) : 0)
+  // ใบไม่ได้เขียนดอกเบี้ย → คิดย้อนจากค่างวด · คิดไม่ได้ = ไม่ระบุ (เดิมลงเป็น 0% แล้วค่างวดต่ำเกินจริง)
+  const rate = v.rate > 0 && v.rate < 30 ? v.rate : knownRate({ loan: finalPrice - downPayment, months: term, monthly: v.monthly })
+  const monthlyPayment = v.monthly > 0 ? Math.round(v.monthly) : (term && downPayment && rate != null ? Math.round((finalPrice - downPayment) * (1 + rate / 100 * term / 12) / term) : 0)
   const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
   const validUntil = v.validTo && v.validTo >= today ? v.validTo : (today ? addDays(today, 30) : '')
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
@@ -1660,7 +1668,7 @@ export function affordForDoc(r = {}, c = {}, quotes = [], { today = '' } = {}) {
   if (q) {
     const fp = Number(q.finalPrice)
     const dp = Number(q.downPayment) > 0 ? Math.round(Number(q.downPayment) / fp * 100) : 20
-    spec = { price: fp, downPct: dp, months: Number(q.term) || 84, ...(Number(q.rate) > 0 ? { rate: Number(q.rate) } : {}) }
+    spec = { price: fp, downPct: dp, months: Number(q.term) || 84, ...(quoteRate(q) != null ? { rate: quoteRate(q) } : {}) }
     label = `ตามใบเสนอ ${q.vehicleLabel || [q.brand, q.model].filter(Boolean).join(' ')}`.trim()
   } else if (c.interestedModel) {
     const v = modelMatches(String(c.interestedModel), VEHICLES, 1)[0]

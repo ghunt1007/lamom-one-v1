@@ -33,3 +33,19 @@ export function replanText(rows, ratePct = 2.79) {
     ...rows.map(r => `• ดาวน์ ${r.pct}% (${fmt(r.down)} บาท) ยอดจัด ${fmt(r.loan)} บาท → ผ่อน 72 งวด ${fmt(r.m72)} บาท/เดือน หรือ 84 งวด ${fmt(r.m84)} บาท/เดือน`),
   ].join('\n')
 }
+
+// (v1.0.2825) ดอกเบี้ย 0% มีจริง (โปรผ่อน 0%) แต่ช่องที่เป็น 0 ก็แปลว่า "ไม่ได้ระบุ" ได้ → แยกด้วยค่างวด
+// คิดย้อนจากยอดจัด/งวด/ค่างวด · คืน % ต่อปีแบบคงที่ (0 = ผ่อน 0% จริง) · null = ตัวเลขไม่พอ/ไม่สมเหตุผล
+export function inferRate(loan, months, monthly) {
+  const l = Number(loan) || 0, n = Number(months) || 0, m = Number(monthly) || 0
+  if (l <= 0 || n <= 0 || m <= 0) return null
+  const r = (m * n / l - 1) / (n / 12) * 100
+  if (r < -0.15 || r > 20) return null
+  return r < 0.15 ? 0 : Math.round(r * 100) / 100
+}
+/** ดอกเบี้ยที่ใช้ได้: ระบุมา > 0 ใช้เลย · ว่าง/0 → คิดย้อนจากค่างวด · null = ไม่รู้ (ให้ผู้เรียกใช้ค่าเริ่มต้นเอง) */
+export function knownRate({ rate, loan, months, monthly } = {}) {
+  return Number(rate) > 0 ? Number(rate) : inferRate(loan, months, monthly)
+}
+export const bookingRate = (b = {}) => knownRate({ rate: b.interestRate, loan: b.financeAmount, months: b.installments, monthly: b.monthly })
+export const quoteRate = (q = {}) => knownRate({ rate: q.rate, loan: (Number(q.finalPrice) || 0) - (Number(q.downPayment) || 0), months: q.term, monthly: q.monthlyPayment })
