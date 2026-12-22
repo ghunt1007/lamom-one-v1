@@ -1,6 +1,7 @@
 // นำเข้า Lead จาก Excel/CSV — แทนลูปเดิมในหน้าลูกค้าที่ (1) รู้จักแค่หัวคอลัมน์ตรงตาม Template เป๊ะๆ (2) ไม่เช็คซ้ำเลย
 // นำเข้าไฟล์เดิมสองรอบได้ลูกค้าซ้ำสองชุด และ (3) ไม่ใส่ผู้ดูแล ทำให้เซลส์ที่ถูกจำกัดสิทธิ์มองไม่เห็นรายชื่อที่ตัวเองนำเข้า
 // ตัวนี้เป็นฟังก์ชันล้วน (ไม่แตะ Firestore) — หน้า Customers.js เรียกแล้วค่อย createDoc เฉพาะรายการ creates
+import { loosePhones, withSparePhone } from './looseRead.js'
 import { deriveInitialStage } from '../core/customerInsights.js'
 import { digitsOnly, findDuplicate } from './quickLead.js'
 
@@ -31,10 +32,7 @@ function pick(row, aliases) {
 
 // Excel ชอบตัด 0 หน้าเบอร์มือถือทิ้ง (812345678) — เติมกลับให้ และแปลง +66 เป็น 0
 export function normalizePhone(raw) {
-  let d = digitsOnly(raw)
-  if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2)
-  if (d.length === 9 && !d.startsWith('0')) d = '0' + d
-  return d
+  return digitsOnly(loosePhones(raw).phone)
 }
 
 // ข้อความที่มาแบบพิมพ์เอง → key ที่หน้าลูกค้าใช้ (ไม่รู้จัก = other)
@@ -76,7 +74,7 @@ export function planLeadImport(rows, existing, { assignedTo = '' } = {}) {
       interestedModel: pick(row, LEAD_COLUMNS.interestedModel),
       source: mapSource(pick(row, LEAD_COLUMNS.source)),
       assignedTo: pick(row, LEAD_COLUMNS.assignedTo) || assignedTo,
-      notes: pick(row, LEAD_COLUMNS.notes),
+      notes: withSparePhone(pick(row, LEAD_COLUMNS.notes), loosePhones(pick(row, LEAD_COLUMNS.phone)).others),
       temperature: null, vip: false, budget: 0, occupation: '', monthlyIncome: 0,
     }
     const name = [firstName, lastName].filter(Boolean).join(' ')

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { planLeadImport } from './leadImport.js'
 import { normalizeProgram } from './salesPrograms.js'
 import { parseDocReply, parseTarget, DOC_CATEGORIES } from './docReader.js'
 import { looseFinResult, looseCategory, looseInterest, looseYes, looseMonth } from './looseRead.js'
@@ -40,5 +41,11 @@ describe('AI ตอบตามที่พิมพ์ในเอกสาร 
     expect(t.year).toBe(2026)
     expect([t.units[0], t.units[2], t.units[11]]).toEqual([12, 5, 20])
     expect(['13', '0', 'รวม', '', 'Jan', 'มี.ค. 69'].map(looseMonth)).toEqual([0, 0, 0, 0, 1, 3])
+  })
+  it('รายชื่อที่มีสองเบอร์: เบอร์แรกโทรได้ เบอร์สองอยู่ในหมายเหตุ', () => {
+    const r = parse(JSON.stringify({ category: 'lead_list', summary: 'x', leads: [{ name: 'คุณ ก', phone: '081-234-5678, 089-111-2222', note: 'สนใจ S07' }, { name: 'ข', phone: 812345679 }] }))
+    expect(r.leads.map(l => [l.phone, l.note])).toEqual([['0812345678', 'สนใจ S07 · เบอร์สำรอง 0891112222'], ['0812345679', '']])
+    const p = planLeadImport([{ 'ชื่อ': 'ก', 'เบอร์โทร': '081-234-5678 / 089-111-2222' }], [])
+    expect([p.creates[0].phone, p.creates[0].notes]).toEqual(['0812345678', 'เบอร์สำรอง 0891112222'])
   })
 })

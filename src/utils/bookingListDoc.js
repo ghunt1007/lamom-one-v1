@@ -1,7 +1,7 @@
 // (v1.0.2785) 📋 เอกสาร "รายการจองรถหลายคัน" (รายงานจากแบรนด์/ผู้จัดการ/รูปแคปตาราง) → เทียบกับใบจองในแอปทีละคัน
 // บอกว่าคันไหนยังไม่มีในแอป ไม่ตรงตรงไหน และเติมเลขตัวถัง/วันนัดส่งมอบที่ใบจองยังว่างให้ (ไม่ทับค่าที่มีอยู่)
 // ฟังก์ชันล้วน ใช้ทั้งหน้าโยนเอกสารในเว็บและ LINE
-import { looseNum, looseDate } from './looseRead.js'
+import { looseNum, looseDate, loosePhones } from './looseRead.js'
 import { isCancelled } from './bookingStatus.js'
 import { dmy } from './format.js'
 
@@ -15,7 +15,7 @@ const money = v => Math.max(0, looseNum(v))
 
 export function cleanBookingRows(rows = []) {
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object').map(x => ({
-    custName: s(x.custName, 80), phone: telK(x.phone).slice(0, 10), bookingNo: s(x.bookingNo, 40), model: s(x.model, 60), color: s(x.color, 40),
+    custName: s(x.custName, 80), phone: telK(loosePhones(x.phone).phone).slice(0, 10), bookingNo: s(x.bookingNo, 40), model: s(x.model, 60), color: s(x.color, 40),
     vin: vinK(x.vin).slice(0, 17), date: ymd(x.date), delivery: ymd(x.delivery), status: s(x.status, 40), price: money(x.price), sales: s(x.sales, 60),
   })).filter(x => x.custName || x.bookingNo || x.phone.length >= 9).slice(0, 120)
 }

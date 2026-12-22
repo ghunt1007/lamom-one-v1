@@ -56,7 +56,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
-import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
+import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, loosePhones, withSparePhone, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
 import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -429,11 +429,13 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
     : []
   let customer = null
+  const spare = loosePhones(raw.customer?.phone).others
+  if (spare.length && PERSON_CATEGORIES.includes(category)) keyPoints.push(`เบอร์สำรอง: ${spare.join(', ')}`)
   if (PERSON_CATEGORIES.includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
     const c = raw.customer
     customer = {
       name: str(c.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, ''),
-      phone: str(c.phone).replace(/[^\d+]/g, ''),
+      phone: loosePhones(c.phone).phone, // (v1.0.2809)
       docTypes: (Array.isArray(c.docTypes) ? c.docTypes : str(c.docTypes).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
       occupation: str(c.occupation),
       income: num(c.income),
@@ -451,7 +453,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(looseYes(v.signed) ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
-    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
+    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200) }))
         .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
     : []
   // (v1.0.2718) 🧩 ราคาของแต่ง

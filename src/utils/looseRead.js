@@ -90,3 +90,24 @@ export function looseCategory(v, cats) {
   const hits = t ? Object.keys(cats).filter(k => flat(cats[k].label) === flat(t) || flat(cats[k].label.replace(/\(.*$/, '')) === flat(t)) : []
   return hits.length === 1 ? hits[0] : ''
 }
+
+// (v1.0.2809) เบอร์โทร: เลขไทย · +66 · Excel ตัด 0 หน้าทิ้ง · หลายเบอร์ในช่องเดียว (เดิมต่อกันเป็นเบอร์เดียว 20 หลักที่โทรไม่ได้)
+// → { phone: เบอร์แรกที่ใช้ได้ (มือถือก่อน), others: เบอร์ที่เหลือ }
+export function loosePhones(v) {
+  const s = text(v).replace(/(ต่อ|ext\.?|#)\s*\d+/gi, ' ')
+  const one = p => {
+    let d = p.replace(/\D/g, '')
+    if (/^66\d{8,9}$/.test(d)) d = `0${d.slice(2)}`
+    else if (/^660\d{8,9}$/.test(d)) d = d.slice(2)
+    else if (/^[2-9]\d{8}$/.test(d)) d = `0${d}`
+    return d
+  }
+  const valid = d => /^0\d{8,9}$/.test(d)
+  let parts = s.split(/[,/;|\n]|หรือ|และ/).map(one).filter(Boolean)
+  if (!parts.some(valid) || parts.some(d => d.length > 13)) parts = s.split(/[,/;|\n\s]+(?=\+?66|0)|หรือ|และ/).map(one).filter(Boolean)
+  const good = [...new Set(parts.filter(valid))].sort((a, b) => /^0[689]\d{8}$/.test(b) - /^0[689]\d{8}$/.test(a))
+  if (good.length) return { phone: good[0], others: good.slice(1) }
+  return { phone: s.replace(/[^\d+]/g, ''), others: [] } // เบอร์ต่างประเทศ/ไม่ครบ → คงไว้ตามเดิม
+}
+// เบอร์ที่สองไม่หาย — ต่อท้ายหมายเหตุ
+export const withSparePhone = (note, others = []) => [String(note || '').trim(), others.length ? `เบอร์สำรอง ${others.join(', ')}` : ''].filter(Boolean).join(' · ')
