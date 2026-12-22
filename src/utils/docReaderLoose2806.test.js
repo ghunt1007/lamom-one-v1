@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { parseDocReply, DOC_CATEGORIES } from './docReader.js'
-import { looseFinResult, looseCategory, looseInterest, looseYes } from './looseRead.js'
+import { normalizeProgram } from './salesPrograms.js'
+import { parseDocReply, parseTarget, DOC_CATEGORIES } from './docReader.js'
+import { looseFinResult, looseCategory, looseInterest, looseYes, looseMonth } from './looseRead.js'
 const parse = parseDocReply
 describe('AI ตอบตามที่พิมพ์ในเอกสาร (ไม่ใช่รูปแบบที่ขอ)', () => {
   it('สลิป: ยอด ".-" และเวลาไทยยังเข้าครบ', () => {
@@ -30,5 +31,14 @@ describe('AI ตอบตามที่พิมพ์ในเอกสาร 
     for (const k of Object.keys(DOC_CATEGORIES)) expect(c(k)).toBe(k)
     expect(['hot', 'สนใจมาก', 'อุ่น', 'ไม่สนใจ', ''].map(looseInterest)).toEqual(['hot', 'hot', 'warm', 'cold', ''])
     expect([true, 'มี', 'ไม่มี', '', false, null].map(looseYes)).toEqual([true, true, false, false, false, false])
+  })
+  it('แคมเปญปี พ.ศ. และเป้าขายที่บอกชื่อเดือน', () => {
+    const p = normalizeProgram({ type: 'brand', title: 'โปร', dateFrom: '2569-12-01', dateTo: '31 ธ.ค. 69', amount: '10,000.-' })
+    expect([p.dateFrom, p.dateTo, p.amount]).toEqual(['2026-12-01', '2026-12-31', 10000])
+    expect(normalizeProgram({ type: 'finance', rates: [{ down: '25% ขึ้นไป', months: '60 งวด', rate: '2.79%' }] }).rates).toEqual([{ down: 25, months: 60, rate: 2.79 }])
+    const t = parseTarget({ year: '69', months: [{ month: 'ม.ค.', units: '12 คัน' }, { month: 'ธันวาคม', units: 20 }, { month: 3, units: 5 }] })
+    expect(t.year).toBe(2026)
+    expect([t.units[0], t.units[2], t.units[11]]).toEqual([12, 5, 20])
+    expect(['13', '0', 'รวม', '', 'Jan', 'มี.ค. 69'].map(looseMonth)).toEqual([0, 0, 0, 0, 1, 3])
   })
 })

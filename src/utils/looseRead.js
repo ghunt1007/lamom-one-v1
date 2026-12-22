@@ -24,6 +24,11 @@ const monthOf = w => {
   const k = plain(w)
   return k ? MONTHS.findIndex(([a, b, e]) => k === plain(a) || k === b || (/^[a-z]+$/.test(k) && k.startsWith(e))) + 1 : 0
 }
+// เดือนจากเลข 1–12 หรือชื่อเดือน ("ม.ค." "มกราคม 2569" "Jan") → 1–12 · ไม่รู้ = 0
+export function looseMonth(v) {
+  const s = text(v), n = Number(s)
+  return s && Number.isInteger(n) ? (n >= 1 && n <= 12 ? n : 0) : monthOf(s.replace(/[\d\s'’/-]+$/, ''))
+}
 // ปี 2 หลัก: 50 ขึ้นไป = พ.ศ. (69 → 2569) ต่ำกว่านั้น = ค.ศ. (26 → 2026)
 const yearOf = y => { const n = Number(y), full = y.length === 2 ? (n >= 50 ? 2500 + n : 2000 + n) : n; return full > 2400 ? full - 543 : full }
 const iso = (y, m, d) => {

@@ -56,7 +56,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
-import { looseNum, looseDate, looseDateTime, looseTime, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
+import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
 import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -1545,12 +1545,13 @@ export function chatFollowup(v, c = {}, { today = '', followups = [], voice = fa
 export function parseTarget(v, dateHint = '') {
   if (!v || typeof v !== 'object') return null
   let year = Math.round(num(v.year))
+  if (year >= 50 && year < 100) year += 2500 // "69"
   if (year > 2400) year -= 543
   if (!(year >= 2000 && year <= 2100)) year = Number(String(dateHint || '').slice(0, 4)) || 0
   if (!year) return null
   const units = Array(12).fill(0), amounts = Array(12).fill(0)
   ;(Array.isArray(v.months) ? v.months : []).forEach(m => {
-    const i = Math.round(num(m?.month)) - 1
+    const i = looseMonth(m?.month) - 1
     if (i < 0 || i > 11) return
     const u = Math.round(num(m.units)), a = Math.round(num(m.amount))
     if (u > 0 && u < 100000) units[i] = u
