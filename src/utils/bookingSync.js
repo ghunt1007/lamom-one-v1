@@ -44,3 +44,24 @@ export function customerStageAfterSave(newStatus, prevStatus, isNew) {
   if (isNew || prevStatus === 'ถอนจอง' || prevStatus === 'ยกเลิก') return 'booking'
   return null
 }
+
+const vinKey = v => String(v || '').trim().toUpperCase()
+const holds = b => b && !b.deleted && b.status !== 'ถอนจอง' && b.status !== 'ยกเลิก'
+
+/** (v1.0.2769) ใบจองอื่นที่ยังใช้เลขถังนี้อยู่ (ไม่นับที่ถอนจอง/ลบ) — กันให้รถคันเดียวกับลูกค้าสองคน */
+export function vinOwner(vin, bookings, selfId) {
+  const k = vinKey(vin)
+  return k ? (bookings || []).find(b => holds(b) && b.id !== selfId && vinKey(b.vin) === k) || null : null
+}
+
+/** (v1.0.2769) เปลี่ยนคันในใบจอง → คันเดิมกลับเป็นพร้อมขาย (เดิมค้าง "จองแล้ว" ตลอดไป) · คืน true ถ้าปล่อยแล้ว */
+export async function releaseSwappedVin(oldVin, newVin, bookings, selfId) {
+  const k = vinKey(oldVin)
+  if (!k || k === vinKey(newVin) || vinOwner(k, bookings, selfId)) return false
+  try {
+    const v = (await listAllDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500)).find(x => !x.deleted && vinKey(x.vin) === k)
+    if (v?.status !== 'reserved') return false
+    await updateDocData('vehicles', v.id, { status: 'available' })
+    return true
+  } catch { return false }
+}
