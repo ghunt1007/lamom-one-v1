@@ -19,7 +19,19 @@ export const getDocs = async r => { const docs = docsFor(r).map(snapOf); return 
 export const getDoc = async r => { const parts = String(r.__path).split('/'); const d = (FIX()[parts[0]] || []).find(x => x.id === parts[1]); return d ? snapOf(d) : { id: parts[1], exists: () => false, data: () => undefined } }
 export const onSnapshot = (r, cb) => { (async () => { if (String(r.__path).split('/').length % 2 === 0) cb(await getDoc(r)); else cb(await getDocs(r)) })(); return () => {} }
 export const getCountFromServer = async r => ({ data: () => ({ count: docsFor(r).length }) })
-export const addDoc = async () => ref('x/new'); export const setDoc = async () => {}; export const updateDoc = async () => {}; export const deleteDoc = async () => {}
+// __DENY(op, collection, data) → true = เหมือนกฎความปลอดภัยไม่ให้เขียน (ลองเป็นเซลส์) · __PERSIST = เขียนแล้วจำไว้ใน fixture · __WRITES = บันทึกการเขียนไว้ตรวจ
+let seq = 0
+const write = (op, r, data) => {
+  const [col, id] = String(r.__path).split('/')
+  if (globalThis.__DENY?.(op, col, data)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
+  globalThis.__WRITES?.push({ op, col, id, data })
+  if (!globalThis.__PERSIST) return
+  const rows = FIX()[col] ||= [], row = rows.find(x => x.id === id)
+  if (op === 'delete') FIX()[col] = rows.filter(x => x.id !== id)
+  else if (row) Object.assign(row, data); else rows.unshift({ id, ...data })
+}
+export const addDoc = async (r, data) => { const id = globalThis.__PERSIST ? 'new' + ++seq : 'new'; const d = ref(r.__path + '/' + id); write('create', d, data); return d }
+export const setDoc = async (r, data) => write('set', r, data); export const updateDoc = async (r, data) => write('update', r, data); export const deleteDoc = async r => write('delete', r)
 export const serverTimestamp = () => new Date().toISOString(); export const increment = n => n; export const deleteField = () => null; export const arrayUnion = (...a) => a
 export const writeBatch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} })
 export class Timestamp { constructor(s) { this.seconds = s } toDate() { return new Date(this.seconds * 1000) } static now() { return new Timestamp(Date.now() / 1000) } static fromDate(d) { return new Timestamp(d.getTime() / 1000) } }
