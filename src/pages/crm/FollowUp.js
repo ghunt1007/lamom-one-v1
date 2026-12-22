@@ -7,7 +7,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { FOLLOWUP_PURPOSES, followupWindowFilters } from '../../utils/customerFollowups.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
@@ -62,10 +62,10 @@ export default async function FollowUpPage(container) {
     try {
       const fuWindow = followupWindowFilters(todayBangkok())
       const windowFrom = fuWindow[0][2]
-      const stored = await listDocs('followups', [...companyScopeFilters(), ...fuWindow], 'dueDate', 'asc', 2000)
+      const stored = await listLive('followups', [...companyScopeFilters(), ...fuWindow], 'dueDate', 'asc', 2000)
       let virtual = []
       try {
-        const bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 200)
+        const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 200)
         const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
         virtual = delivered
           // ข้ามใบที่ระบบสร้างนัดหลังส่งมอบจริงไว้แล้ว (afterSalesScheduled) และใบที่ส่งมอบนานเกินช่วงที่โหลดนัดมา
@@ -377,7 +377,7 @@ export default async function FollowUpPage(container) {
     setTimeout(() => {
       const box = document.getElementById('ff-cust-sug'); if (!box) return
       picker = attachCustomerPicker({ nameEl: document.getElementById('ff-name'), phoneEl: document.getElementById('ff-phone'), box,
-        load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+        load: () => listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
         onPick: c => { const car = document.getElementById('ff-car'); if (car && !car.value && c.interestedModel) car.value = c.interestedModel } })
     }, 0)
     openModal({

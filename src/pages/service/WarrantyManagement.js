@@ -3,7 +3,7 @@ import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../u
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
@@ -51,10 +51,10 @@ const daysLeft = endDate => daysFromToday(endDate)
 // WarrantyExpiry.js เรียกใช้ข้อมูลจริงชุดเดียวกันได้ ไม่ต้องมีคอลเลกชัน warranty_expiry_vehicles แยกที่ไม่มี
 // ใครเขียนจริงอีกต่อไป (เดิมเป็นข้อมูล seed ตายตัว ไม่ sync กับใบจองจริงเลยเหมือนไฟล์นี้ทำอยู่แล้ว)
 export async function loadWarranties() {
-  const stored = await listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
+  const stored = await listLive('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
   let bookings = []
   try {
-    bookings = await listDocs('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
+    bookings = await listLive('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
   } catch (e) {}
   return warrantyRows(stored, bookings)
 }
@@ -90,7 +90,7 @@ export default async function WarrantyManagementPage(container) {
   function normPlate(p) { return String(p || '').replace(/\s/g, '').toLowerCase() }
   async function loadMfgClaims() {
     try {
-      const rows = await listDocs('warranty_claims', [], 'submitted', 'desc', 500)
+      const rows = await listLive('warranty_claims', [], 'submitted', 'desc', 500)
       mfgClaimsByPlate = {}
       rows.forEach(c => { const p = normPlate(c.plate); if (p && !mfgClaimsByPlate[p]) mfgClaimsByPlate[p] = c })
     } catch { mfgClaimsByPlate = {} }
@@ -100,7 +100,7 @@ export default async function WarrantyManagementPage(container) {
     loading = true
     try {
       warranties = await loadWarranties()
-      claims = await listDocs('warranty_service_claims', [], 'date', 'desc', 500)
+      claims = await listLive('warranty_service_claims', [], 'date', 'desc', 500)
       await loadMfgClaims()
     } catch (e) { warranties = []; claims = [] }
     loading = false

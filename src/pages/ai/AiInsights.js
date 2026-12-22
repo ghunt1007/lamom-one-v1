@@ -44,7 +44,7 @@ export default async function AiInsightsPage(container) {
         listAllDocs('bookings', f, 'createdAt', 'desc'),
         listAllDocs('customers', f, 'createdAt', 'desc'),
         listDocs('followups', f, 'dueDate', 'desc', 3000).catch(() => []),
-        listAllDocs('vehicles', f, 'createdAt', 'desc').catch(() => []),
+        listAllDocs('vehicles', f, 'arrivedAt', 'desc').catch(() => []),
         listDocs('ai_insight_actions', [], 'createdAt', 'desc', 500).catch(() => []),
         import('../../utils/quickLead.js').catch(() => ({ QUICK_SOURCES: [] })),
       ])

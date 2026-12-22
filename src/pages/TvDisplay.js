@@ -8,7 +8,7 @@
  * เรนเดอร์ทับทั้งจอ (append ตรงเข้า document.body, bypass container/sidebar/topbar)
  * ตามแพทเทิร์นเดียวกับ pages/ai/PersonalAI.js (full-screen overlay)
  */
-import { listDocs, getSalesData, getCommissionData, seedDemoData } from '../core/db.js'
+import { listLive, getSalesData, getCommissionData, seedDemoData } from '../core/db.js'
 import { carOf } from '../utils/carLabel.js'
 import { formatCurrency, todayBangkok, toDateStr } from '../utils/format.js'
 import { companyScopeFilters } from '../core/companyScope.js'
@@ -389,7 +389,7 @@ export default async function TvDisplayPage(container) {
     let bookings = [], sales = [], commission = []
     try {
       ;[bookings, sales, commission] = await Promise.all([
-        listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+        listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         getSalesData().catch(() => []),
         getCommissionData().catch(() => []),
       ])

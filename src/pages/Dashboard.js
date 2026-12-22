@@ -613,7 +613,7 @@ export default async function DashboardPage(container) {
       })
     }
     const [customers, sales, pdi, allCustomersForLeads, vehicles, teamTargets] = await Promise.all([
-      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5).catch(() => []),
+      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 30).then(r => r.filter(c => !c.deleted).slice(0, 5)).catch(() => []),
       getSalesData().catch(() => []),
       listDocs('pdi', companyScopeFilters(), 'createdAt', 'desc', 50).catch(() => []),
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),

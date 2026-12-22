@@ -6,7 +6,7 @@ import { carOf, colorLabel } from '../../utils/carLabel.js'
 import { formatDate, todayBangkok, isMonthBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch } from '../../utils/deliveryIncome.js'
 import { scheduleAfterSales } from '../../utils/afterSales.js'
@@ -46,7 +46,7 @@ export default async function DeliveryCalendarPage(container) {
   async function loadData() {
     loading = true
     try {
-      const docs = await listDocs('bookings', companyScopeFilters(), 'deliveryDate', 'asc', 200)
+      const docs = await listLive('bookings', companyScopeFilters(), 'deliveryDate', 'asc', 200)
       const pending = docs.filter(d => d.deliveryDate && ['จองแล้ว','รอส่งมอบ','ตัดตัวเลขรอส่งมอบ','ส่งมอบแล้ว'].includes(d.status))
       deliveries = pending.map(d => ({
         id: d.id,

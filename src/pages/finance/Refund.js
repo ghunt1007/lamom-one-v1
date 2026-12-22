@@ -10,7 +10,7 @@ import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
@@ -43,8 +43,8 @@ export default async function RefundPage(container) {
   async function loadData() {
     loading = true
     try {
-      bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
-      refunds = await listDocs('refund_requests', companyScopeFilters(), 'date', 'desc', 200)
+      bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
+      refunds = await listLive('refund_requests', companyScopeFilters(), 'date', 'desc', 200)
     } catch (e) { /* keep whatever loaded */ }
     loading = false
     if (container.__routerGen === myGen) render()

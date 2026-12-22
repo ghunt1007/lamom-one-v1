@@ -1,6 +1,6 @@
 // (v1.0.1657) 🏁 ส่งมอบรายเซลส์ — เซลส์แต่ละคนส่งมอบปีไหน เดือนไหน กี่คัน · Route: /analytics/seller-deliveries
 // ตัวเลขจาก utils/sellerDeliveries.js (ฟังก์ชันล้วน มีเทส) · แตะเดือน = ดูรายชื่อรถที่ส่งมอบ
-import { listDocs } from '../../core/db.js'
+import { listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -48,7 +48,7 @@ export default async function SellerDeliveriesPage(container) {
   const alive = () => container.__routerGen === myGen && container.isConnected
   const [scope, all] = await Promise.all([
     getVisibilityScope().catch(() => null),
-    listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => null),
+    listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => null),
   ])
   if (!alive()) return
   if (!all) { $('#sdv-body').innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">อ่านใบจองไม่ได้ ลองรีเฟรชอีกครั้ง</div></div>'; return }

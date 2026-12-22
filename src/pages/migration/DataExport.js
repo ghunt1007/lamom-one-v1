@@ -22,7 +22,7 @@
  * ไปเลยตามคำแนะนำ (ไม่ใส่ของปลอมไว้แทน)
  */
 import { showToast } from '../../core/store.js'
-import { listDocs, getSalesData } from '../../core/db.js'
+import { listLive, getSalesData } from '../../core/db.js'
 import { exportToExcel, exportToCSV } from '../../utils/importExport.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -49,7 +49,7 @@ function toRows(moduleId, docs, sales) {
     return docs.map(c => ({ 'ชื่อ': `${c.firstName||''} ${c.lastName||''}`.trim(), 'โทรศัพท์': c.phone||'', 'สถานะ': c.stage||'', 'รถที่สนใจ': c.interestedModel||'' }))
   }
   if (moduleId === 'dms') {
-    return docs.map(v => ({ 'VIN': v.vin||'', 'รุ่น': `${v.brand||''} ${v.model||''}`.trim(), 'สี': v.color||'', 'สถานะ': v.status||'', 'ราคา': v.listPrice||v.salePrice||v.cost||0 }))
+    return docs.map(v => ({ 'VIN': v.vin||'', 'รุ่น': `${v.brand||''} ${v.model||''}`.trim(), 'สี': v.color||'', 'สถานะ': v.status||'', 'ราคา': v.price||v.listPrice||v.salePrice||0 }))
   }
   if (moduleId === 'service') {
     return docs.map(j => ({ 'เลขงาน': j.jobNo||'', 'ลูกค้า': j.custName||'', 'รถ': `${j.brand||''} ${j.model||''}`.trim(), 'ประเภทงาน': j.type||'', 'สถานะ': j.status||'' }))
@@ -78,7 +78,7 @@ export default async function DataExportPage(container) {
     for (const m of EXPORT_MODULES) {
       try {
         if (m.id === 'finance') { counts[m.id] = (await getSalesData().catch(() => [])).length }
-        else { counts[m.id] = (await listDocs(m.col, [], 'createdAt', 'desc', 2000).catch(() => [])).length }
+        else { counts[m.id] = (await listLive(m.col, [], 'createdAt', 'desc', 2000).catch(() => [])).length }
       } catch { counts[m.id] = 0 }
     }
     loading = false
@@ -150,7 +150,7 @@ export default async function DataExportPage(container) {
         if (!mod) continue
         let docs = []
         if (id === 'finance') { sales = sales || await getSalesData().catch(() => []); docs = sales }
-        else { docs = await listDocs(mod.col, [], 'createdAt', 'desc', 2000).catch(() => []) }
+        else { docs = await listLive(mod.col, [], 'createdAt', 'desc', 2000).catch(() => []) }
         toRows(id, docs, sales || []).forEach(row => allRows.push({ 'โมดูล': mod.label, ...row }))
       }
       const mods = [...selected].map(id => EXPORT_MODULES.find(m => m.id === id)?.label).join(', ')

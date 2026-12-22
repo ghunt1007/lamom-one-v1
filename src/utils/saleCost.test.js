@@ -21,3 +21,13 @@ describe('saleCost', () => {
     expect(costEstimateNote([{ salePrice: 2 }, { salePrice: 3 }, { cost: 1, salePrice: 2 }])).toContain('2 คัน')
   })
 })
+
+import { hasCost, costedNote } from './saleCost.js'
+describe('hasCost / costedNote (v1.0.2819)', () => {
+  it('ไม่มีต้นทุนหรือราคา → ไม่คิดกำไร และบอกว่านับกี่คัน', () => {
+    expect([hasCost(0, 900000), hasCost(800000, 0), hasCost(800000, 900000), hasCost(undefined, 1)]).toEqual([false, false, true, false])
+    expect(costedNote([{ cost: 1, salePrice: 2 }, { salePrice: 2 }])).toContain('1/2')
+    expect(costedNote([{ cost: 1, salePrice: 2 }])).toBe('')
+    expect(costedNote([{ salePrice: 2 }])).toContain('ยังไม่ได้กรอกต้นทุน')
+  })
+})

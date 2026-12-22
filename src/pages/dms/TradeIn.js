@@ -6,7 +6,7 @@ import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -59,7 +59,7 @@ export default async function TradeInPage(container) {
 
   async function loadData() {
     loading = true
-    try { items = await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { items = [] }
+    try { items = await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { items = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

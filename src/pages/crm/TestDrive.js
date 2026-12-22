@@ -3,7 +3,7 @@ import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { carOf } from '../../utils/carLabel.js'
 import { calButton } from '../../utils/calLink.js'
-import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -84,14 +84,14 @@ export default async function TestDrivePage(container) {
 
   async function loadData() {
     loading = true
-    try { testdrives = await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 500) } catch (e) { testdrives = [] }
+    try { testdrives = await listLive('test_drives', companyScopeFilters(), 'date', 'desc', 500) } catch (e) { testdrives = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
     // (v1.0.1431) ขับแล้วจองจริง — ดูจากใบจองของลูกค้าคนเดียวกัน (อ่านไม่ได้ = ไม่แสดง ใช้ตัวเลขจากช่องผลแทน)
-    Promise.all([listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1500).catch(() => [])])
+    Promise.all([listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000), /* ต้องรู้ว่าใครถูกลบ */ listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1500).catch(() => [])])
       .then(([bookings, customers]) => { conv = testDriveConversion({ testDrives: testdrives, bookings, customers, today: todayBangkok() }); if (container.__routerGen === myGen) renderPage() })
       .catch(() => {})
-    listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)
+    listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)
       .then(rows => { quotesOf = quotesByCustomer(rows || []); if (container.__routerGen === myGen) renderPage() })
       .catch(() => {})
     if (canMigrate) checkLegacy()
@@ -382,7 +382,7 @@ export default async function TestDrivePage(container) {
 
   // (v1.0.2477) โปรของรุ่นที่ลูกค้าขับ (โหลดครั้งเดียวตอนเปิดหน้า) → ต่อท้ายข้อความขอบคุณ
   let tdPrograms = []
-  listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(rows => { tdPrograms = rows.filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) }).catch(() => {})
+  listLive('sales_programs', [], 'dateFrom', 'desc', 1000).then(rows => { tdPrograms = rows.filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })) }).catch(() => {})
   function tdPromo(t) {
     try {
       const v = getVehicles().find(x => String(x.model || '').toLowerCase() === String(t.model || '').toLowerCase())
@@ -446,7 +446,7 @@ export default async function TestDrivePage(container) {
     el.querySelector('#nfc').addEventListener('click', close)
     // (v1.0.1990) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกนัดกับลูกค้า + เลือกรุ่นที่สนใจให้
     const picker = pre?.customerId ? null : attachCustomerPicker({ nameEl: el.querySelector('#nf-name'), phoneEl: el.querySelector('#nf-phone'), box: el.querySelector('#nf-cust-sug'),
-      load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+      load: () => listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
       onPick: c => { const k = x => String(x || '').toLowerCase().replace(/\s+/g, ''); const opt = c.interestedModel && [...el.querySelectorAll('#nf-vehicle option')].find(o => k(o.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(o.value))); if (opt) el.querySelector('#nf-vehicle').value = opt.value } })
     // (v1.0.1927) มาจากหน้า Walk-in (ลูกค้าอยู่ที่โชว์รูม) → ใส่ชื่อ/เบอร์/รุ่น/เซลส์ + เวลาตอนนี้ให้
     if (pre) {

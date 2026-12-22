@@ -58,7 +58,7 @@ export default async function CommandCenterPage(container) {
       if (rows.some(r => r.dept === 'stock')) {
         try {
           const f = companyScopeFilters()
-          const [vehicles, orders] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 1000).catch(() => [])])
+          const [vehicles, orders] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 1000).catch(() => [])])
           if (vehicles.length || orders.length) eta = etaForBookings({ bookings: all, vehicles, orders, today })
         } catch { eta = new Map() }
       }

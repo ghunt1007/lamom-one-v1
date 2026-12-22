@@ -427,6 +427,10 @@ export async function listDocs(colName, filters = [], sortBy = 'createdAt', sort
   }
 }
 
+// (v1.0.2819) เหมือน listDocs แต่ตัดรายการที่ลบแล้วออก — softDelete แค่ตั้ง deleted:true หน้าที่ใช้ listDocs ตรงๆ แล้วลืมกรอง
+// จะยังโชว์/นับรายการที่ลบไปแล้ว · หน้าใหม่ให้ใช้ตัวนี้ (ใช้ listDocs เมื่อต้องรู้ว่าอะไรถูกลบ)
+export const listLive = async (...args) => (await listDocs(...args)).filter(d => !d.deleted)
+
 // ดึงเอกสาร "ทั้งหมด" จริงๆ ไม่ใช่แค่ N แถวล่าสุดแบบ listDocs — วนดึงเป็นก้อนด้วย cursor (startAfter) จนกว่า
 // จะหมดจริง เหมาะกับข้อมูลที่ใช้คำนวณสถิติ "รวมทั้งหมด/ตลอดเวลา" ที่ต้องถูกครบทุกแถว (เช่น getSalesData()
 // ด้านล่าง — เดิมใช้ listDocs cap 1000 แถว ทำให้ตัวเลข "ยอดขายรวม/กำไรสุทธิรวม" ผิดเงียบๆทันทีที่มีใบจอง

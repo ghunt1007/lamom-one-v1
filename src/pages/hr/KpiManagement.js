@@ -2,7 +2,7 @@ import { formatCurrency } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, getCommissionData } from '../../core/db.js'
+import { listLive, getCommissionData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -85,7 +85,7 @@ export default async function KpiManagementPage(container) {
 
   try {
     const [staffDocs, coms] = await Promise.all([
-      listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 200).catch(() => []),
+      listLive('staff', companyScopeFilters(), 'startDate', 'asc', 200).catch(() => []),
       getCommissionData().catch(() => []),
     ])
     if (container.__routerGen !== myGen) return

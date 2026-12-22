@@ -6,7 +6,7 @@
  * และ `vehicle_orders` (คำสั่งซื้อจริง — ดู src/pages/dms/VehicleOrders.js) — ไม่มีข้อมูล mock
  */
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { listDocs, createDoc } from '../../core/db.js'
+import { listLive, createDoc } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -57,12 +57,12 @@ export default async function ColorMatrixPage(container) {
 
   async function loadData() {
     loading = true
-    try { vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000) } catch { vehicles = [] }
-    try { orders = await listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500) } catch { orders = [] }
+    try { vehicles = await listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000) } catch { vehicles = [] }
+    try { orders = await listLive('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500) } catch { orders = [] }
     // (v1.0.1224) ใบจองที่ลูกค้ายังรอรถ — ใช้คำนวณว่าต้องสั่งรุ่นไหน สีอะไร กี่คัน
-    try { bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { bookings = [] }
+    try { bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { bookings = [] }
     // (v1.0.1233) ลีดร้อน/อุ่น ใช้คาดการณ์ยอดจองที่น่าจะเข้ามา
-    try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] }
+    try { customers = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] }
     needs = orderNeeds({ bookings, vehicles, orders })
     pairs = matchReadyCars({ bookings, vehicles })
     computeForecast()

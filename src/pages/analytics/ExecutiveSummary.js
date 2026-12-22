@@ -5,7 +5,7 @@
 import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { openModal } from '../../utils/modal.js'
-import { getSalesData, getCommissionData, listDocs } from '../../core/db.js'
+import { getSalesData, getCommissionData, listLive } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { saleCost } from '../../utils/saleCost.js'
@@ -44,7 +44,7 @@ async function computeRealSignals(currSales, growth) {
   }
 
   try {
-    const csat = await listDocs('csat', [], 'createdAt', 'desc', 500)
+    const csat = await listLive('csat', [], 'createdAt', 'desc', 500)
     const thisMo = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`
     const moCsat = csat.filter(f => !f.deleted && toDateStr(f.createdAt).startsWith(thisMo) && Number(f.csat || f.csatScore) >= 1) // ไม่มีคะแนน = ไม่นับ
     if (moCsat.length >= 3) {
@@ -55,7 +55,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'asc', 500)
+    const vehicles = await listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'asc', 500)
     const aging = vehicles.filter(v => !v.deleted && (v.status === 'available' || v.status === 'demo') && v.arrivedAt && (now - new Date(v.arrivedAt)) / 86400000 > 90)
     if (aging.length) {
       const value = aging.reduce((a,v) => a + (v.price || 0), 0)
@@ -64,7 +64,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500)
+    const jobs = await listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500)
     // j.createdAt คือ Firestore serverTimestamp() object — new Date() ตรงๆ ได้ Invalid Date เงียบๆ (ไม่ throw)
     // ทำให้เงื่อนไขนี้เป็น false เสมอ (เทียบกับ NaN ได้ false ทุกครั้ง) งานค้างนานแค่ไหนก็ไม่เคยถูกนับว่า "เกิน 5 วัน"
     const overdue = jobs.filter(j => {
@@ -76,7 +76,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const debts = await listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 500)
+    const debts = await listLive('debts', companyScopeFilters(), 'dueDate', 'asc', 500)
     const critical = debts.filter(d => d.status === 'overdue90')
     if (critical.length) {
       const amt = critical.reduce((a,d) => a + (d.amount || 0), 0)
@@ -85,7 +85,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const orders = await listDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 200)
+    const orders = await listLive('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 200)
     const pending = orders.filter(o => o.status === 'pending')
     if (pending.length) {
       const amt = pending.reduce((a,o) => a + (o.amount || 0), 0)
@@ -94,7 +94,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const policies = await listDocs('insurance_policies', [], 'endDate', 'asc', 200)
+    const policies = await listLive('insurance_policies', [], 'endDate', 'asc', 200)
     const soon = policies.filter(p => p.status !== 'cancelled' && p.endDate && (new Date(p.endDate) - now) / 86400000 <= 30 && (new Date(p.endDate) - now) / 86400000 >= 0)
     if (soon.length) decisions.push({ title: `ต่อประกันที่ใกล้หมดอายุ ${soon.length} กรมธรรม์`, detail: soon.slice(0,3).map(p => escHtml(p.vehiclePlate || p.policyNo || '-')).join(', '), deadline: 'ภายใน 30 วัน' })
   } catch {}
@@ -114,18 +114,18 @@ export default async function ExecutiveSummaryPage(container) {
   summary.month = `${THAI_MO[+ym.slice(5)]} ${+ym.slice(0, 4) + 543}`
   // ศูนย์บริการ/ทีมงาน/ลูกหนี้ จากข้อมูลจริง (อ่านไม่ได้ = คงเป็น "-")
   await Promise.all([
-    listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).then(jobs => {
+    listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).then(jobs => {
       summary.service.jobs = jobs.filter(j => !j.deleted && toDateStr(j.createdAt).startsWith(ym)).length
     }).catch(() => {}),
-    listDocs('csat', [], 'createdAt', 'desc', 500).then(rows => {
+    listLive('csat', [], 'createdAt', 'desc', 500).then(rows => {
       const sc = rows.filter(f => !f.deleted && toDateStr(f.createdAt).startsWith(ym)).map(f => Number(f.csat || f.csatScore)).filter(n => n >= 1 && n <= 5)
       if (sc.length) summary.service.csat = (sc.reduce((a, n) => a + n, 0) / sc.length).toFixed(1)
     }).catch(() => {}),
-    listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500).then(st => {
+    listLive('staff', companyScopeFilters(), 'createdAt', 'desc', 500).then(st => {
       const live = st.filter(x => !x.deleted && x.status !== 'resigned' && x.status !== 'inactive')
       if (live.length) summary.people.headcount = live.length
     }).catch(() => {}),
-    listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 500).then(ds => {
+    listLive('debts', companyScopeFilters(), 'dueDate', 'asc', 500).then(ds => {
       summary.finance.ar = ds.filter(d => !d.deleted && d.status !== 'paid').reduce((a, d) => a + (Number(d.amount) || 0), 0)
     }).catch(() => {}),
   ])

@@ -1,4 +1,4 @@
-import { listDocs, seedDemoData } from '../../core/db.js'
+import { listLive, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -79,9 +79,9 @@ export default async function HrDashboard(container) {
   const thisMonth = todayBangkok().slice(0, 7)
   try {
     ;[staff, leaves, payrollRecs] = await Promise.all([
-      listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
-      listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
-      listDocs('payroll_records', [['month', '==', thisMonth]], 'createdAt', 'asc', 500).catch(() => []),
+      listLive('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
+      listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
+      listLive('payroll_records', [['month', '==', thisMonth]], 'createdAt', 'asc', 500).catch(() => []),
     ])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันพนักงานที่ลบไปแล้วปนในสถิติ HR
     staff = staff.filter(x => !x.deleted)
@@ -129,7 +129,7 @@ export default async function HrDashboard(container) {
     // เงินเดือนย้ายไปเก็บที่ staff_salaries แยกต่างหากแล้ว (v1.0.303) — เอกสารเก่าที่ยังไม่ได้ย้ายข้อมูลออก
     // จะ fallback ไปใช้ค่าเดิมที่ฝังใน staff doc ต่อไป
     let salaryMap = {}
-    try { salaryMap = Object.fromEntries((await listDocs('staff_salaries', [], 'updatedAt', 'desc', 500)).map(d => [d.id, d.salary])) } catch {}
+    try { salaryMap = Object.fromEntries((await listLive('staff_salaries', [], 'updatedAt', 'desc', 500)).map(d => [d.id, d.salary])) } catch {}
     const salaryTotal = staff.filter(s => s.status !== 'inactive').reduce((t, s) => t + (salaryMap[s.id] != null ? salaryMap[s.id] : (s.salary || 0)), 0)
     salaryCard = kCard('💰', 'เงินเดือนรวม', formatCurrency(salaryTotal), 'accent', '/finance/payroll')
   }

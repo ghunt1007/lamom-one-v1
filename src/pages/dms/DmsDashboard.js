@@ -1,4 +1,4 @@
-import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
+import { listLive, seedDemoData, getSalesData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency } from '../../utils/format.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -87,11 +87,11 @@ export default async function DmsDashboard(container) {
   let stock = [], orders = [], pdis = [], sales = [], tradeIns = []
   try {
     ;[stock, orders, pdis, sales, tradeIns] = await Promise.all([
-      listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
-      listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 100).catch(() => []),
-      listDocs('pdi', companyScopeFilters(), 'startDate', 'desc', 100).catch(() => []),
+      listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
+      listLive('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 100).catch(() => []),
+      listLive('pdi', companyScopeFilters(), 'startDate', 'desc', 100).catch(() => []),
       getSalesData().catch(() => []),
-      listDocs('trade_ins', [], 'date', 'desc', 200).catch(() => []),
+      listLive('trade_ins', [], 'date', 'desc', 200).catch(() => []),
     ])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันรถที่ลบไปแล้วปนในสถิติสต็อก
     stock = stock.filter(x => !x.deleted)

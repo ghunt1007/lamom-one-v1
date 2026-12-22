@@ -5,7 +5,7 @@
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, on } from '../../core/store.js'
-import { watchDocs, listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { watchDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { scheduleTestDriveFollowup } from '../../utils/testDriveFollowup.js'
@@ -66,7 +66,7 @@ export default async function TestDriveSchedulerPage(container) {
 
   // (v1.0.537) เดิม STAFF_LIST hardcode รายชื่อปลอม 4 คนเสมอ — การนัดทดลองขับจริงที่บันทึกผ่านฟอร์มนี้จะผูก
   // กับพนักงานปลอมเสมอ ไม่ตรงกับใครจริง
-  try { staffNames = (await listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(s => !s.deleted).map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน') } catch { staffNames = [] }
+  try { staffNames = (await listLive('staff', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(s => !s.deleted).map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน') } catch { staffNames = [] }
 
   // (v1.0.477) เปลี่ยนจาก listDocs เป็น watchDocs (real-time) — คนขายสองคนอาจจองรถคันเดียวกันในช่วงเวลาเดียวกัน
   // ซ้อนกันได้ถ้าไม่เห็นการจองล่าสุดของกันและกันทันที
@@ -75,7 +75,7 @@ export default async function TestDriveSchedulerPage(container) {
     unsubBookings()
     unsubBookings = watchDocs('test_drives', companyScopeFilters(), 'date', 'asc', 200, docs => {
       if (container.__routerGen !== myGen) { unsubBookings(); return }
-      bookings = docs
+      bookings = docs.filter(d => !d.deleted)
       loading = false
       renderPage()
     })

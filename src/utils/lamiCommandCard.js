@@ -402,7 +402,7 @@ export async function loadStockAnswer(q) {
   const sq = await import('./stockQuestions.js')
   if (!sq.maybeStockQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
-  const vehicles = await listDocs('vehicles', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])
+  const vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 3000).catch(() => [])
   const catalog = await import('../data/vehicleDatabase.js').then(m => m.getVehicles().map(v => v.model)).catch(() => [])
   const spec = sq.parseStockSpec(q, vehicles, catalog)
   if (!spec) return null
@@ -800,15 +800,15 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: '👥 ข้อมูลการลาของพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — เปิดหน้าการลาเพื่อดูของตัวเอง' }
     else { const rows = await listDocs('leave_requests', f, 'from', 'desc', 500).catch(() => []); res = oq.leaveAnswer(whole ? rows : rows.filter(r => mine(r.staff, r)), { today, day: spec.day, wd: spec.wd, next: spec.next, rank: !!spec.rank, prev: !!spec.prev }) }
   } else if (spec.kind === 'arrived') {
-    res = oq.arrivedAnswer(await listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), { today, days: spec.days })
+    res = oq.arrivedAnswer(await listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), { today, days: spec.days })
   } else if (spec.kind === 'incoming') {
-    const [vs, ords] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
+    const [vs, ords] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = oq.incomingAnswer(vs, ords, { today })
   } else if (spec.kind === 'lowstock') {
-    const [vs, bks, ords] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
+    const [vs, bks, ords] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = oq.lowStockAnswer(vs, bks, ords)
   } else if (spec.kind === 'waiteta') {
-    const [vs, bks, ords] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
+    const [vs, bks, ords] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = oq.waitEtaAnswer(vs, bks, ords, { today, mine: b => mine(b.salesName, b) })
   } else if (spec.kind === 'sboard') {
     // (v1.0.1395) สถานะใบจอง — กระดานเดียวกับหน้าภาพรวม (เซลส์เห็นเฉพาะของตัวเองตามสิทธิ์ mine)
@@ -875,7 +875,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const swingTxt = swing.length ? ['', '🟡 ใบที่ลุ้นได้ — เร่งแล้วเพิ่มยอดเดือนนี้:', ...swing.map(i => `• ${String(i.name).split(/\s+/)[0]} · ${i.car} · ${Math.round(i.p * 100)}%${i.sales && i.sales !== 'ไม่ระบุ' ? ` · ${i.sales}` : ''}`)].join('\n') : ''
     res = { n: Math.max(1, fc.expected), text: deliveryForecastText(fc, ymThai(fc.ym)) + swingTxt }
   } else if (spec.kind === 'forecast') {
-    const [vs, bks, ords, customers] = await Promise.all([listDocs('vehicles', f, 'createdAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => []), customersPromise || visibleCustomersForCommands()])
+    const [vs, bks, ords, customers] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => []), customersPromise || visibleCustomersForCommands()])
     let leadDays = 45
     try { leadDays = Number(localStorage.getItem('cm_lead_days')) || 45 } catch { /* ค่าเริ่มต้น */ }
     res = oq.forecastAnswer(vs, bks, ords, customers || [], { today, leadDays })
