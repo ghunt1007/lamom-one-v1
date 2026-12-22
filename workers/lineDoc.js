@@ -4,6 +4,7 @@
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
+import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../src/utils/plateDoc.js'
 import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
@@ -70,6 +71,8 @@ export function parseDocCmd(text) {
   if (m) return { act: 'recat', code: m[1].toLowerCase(), cat: catFromWords(m[2]), said: m[2].trim() }
   m = t.match(/^(?:🔔\s*)?แจ้งเซลส์\s*(?:นัด)?ส่งมอบ\s*([a-z2-9]{5})$/iu) // (v1.0.2738)
   if (m) return { act: 'dplan', code: m[1].toLowerCase() }
+  m = t.match(/^(?:🪪\s*)?ใส่\s*ป้าย(?:ขาว|ทะเบียน)?\s*([a-z2-9]{5})$/iu) // (v1.0.2779)
+  if (m) return { act: 'plates', code: m[1].toLowerCase() }
   return null
 }
 
@@ -191,7 +194,7 @@ const CLAIM_HINT = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอ�
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
 
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
-export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, openUrl = '' } = {}) {
+export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, openUrl = '' } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
@@ -206,6 +209,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.category === 'withdraw_form' && bk?.booking && !bk.withdrawn && openUrl) lines.push(`📤 กดถอนจองในแอป (เติมเหตุผล/ยอดคืนให้):\n${openUrl}`)
   if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (dplan) lines.push(...deliveryPlanLines(dplan)) // (v1.0.2737)
+  if (plates) lines.push(...plateListLines(plates)) // (v1.0.2779)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
@@ -254,6 +258,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.customer?.licenseExpiry) lines.push('', today && res.customer.licenseExpiry < today ? `⚠️ ใบขับขี่หมดอายุแล้ว (${dmy(res.customer.licenseExpiry)}) — ให้คนที่มีใบขับขี่ขับแทน` : `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(res.customer.licenseExpiry)}`)
   if (res.chat) lines.push('', ...chatLines(res.chat))
   if (res.accs?.length) lines.push('', `🧩 ของแต่ง ${res.accs.length} รายการ: ${res.accs.slice(0, 6).map(x => `${x.name} ${Number(x.price).toLocaleString('en-US')}`).join(' · ')}${res.accs.length > 6 ? ' …' : ''}`, isOwner && code ? `👉 อัปเดตรายการของแต่งในแอป: พิมพ์ "อัปเดตของแต่ง ${code}" (หรือแตะปุ่มด้านล่าง)` : '👉 ให้เจ้าของ/ผู้จัดการอัปเดตรายการของแต่งในแอป') // (v1.0.2718/2729)
+  if (code && (plates?.fill?.length || res.car?.own?.whiteMissing)) quick.push({ label: '🪪 ใส่ป้ายขาว', text: `ใส่ป้ายขาว ${code}` })
   if (dplan && Object.keys(dplan.bySeller || {}).length && code) quick.push({ label: '🔔 แจ้งเซลส์', text: `แจ้งเซลส์ส่งมอบ ${code}` }) // (v1.0.2738)
   if (res.accs?.length && isOwner && code) quick.push({ label: '🧩 อัปเดตของแต่ง', text: `อัปเดตของแต่ง ${code}` }) // (v1.0.2729)
   if (res.car?.photo) lines.push('', ...carPhotoLines(res.car), ...(res.customer ? [] : ['👉 จะเก็บเป็นรถเทิร์นของใคร พิมพ์ "บันทึกเอกสาร ' + (code || '') + ' ของ <ชื่อ/เบอร์ลูกค้า>"'])) // (v1.0.2713)
@@ -612,7 +617,9 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
   let dplan = null
   if (res.category === 'delivery_plan' && res.cars?.length) dplan = deliveryPlanCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'vin', 'model', 'status', 'deliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']).catch(() => []))
-  return docReadReply(res, { code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
+  let plates = null
+  if (res.category === 'plate_list' && res.cars?.length) plates = plateListCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS).catch(() => []))
+  return docReadReply(res, { plates, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
 }
 
 // ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น
@@ -694,6 +701,7 @@ export async function lineDocRefetch(env, d) {
   return docInput({ kind, name: d.fileName || '', mime }, got[0].bytes)
 }
 
+const PLATE_DOC_FIELDS = ['bookingNo', 'custName', 'customerName', 'vin', 'model', 'phone', 'status', 'whitePlate', 'salesName', 'rightsOnly', 'deleted']
 export async function lineDocCommand(env, token, cmd, deps) {
   const { runQuery, decode, today, now, who, finDocsGot } = deps
   let tdQuick = null, finQuick = null // (v1.0.2696, 2710)
@@ -739,6 +747,25 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     if (told.length) await fsPatch(env, token, 'ai_documents', d.id, { dplanToldAt: now }, now)
     return { text: [told.length ? `🔔 แจ้งเซลส์แล้ว ${told.length} คน: ${told.join(', ')}` : '', miss.length ? `⚠️ ส่งไม่ถึง (ยังไม่ผูก LINE หรือเป็นตัวคุณเอง): ${miss.join(', ')} — บอกเองนะครับ` : '', !told.length && !miss.length ? 'ℹ️ ไม่มีเซลส์ที่ต้องแจ้ง (ไม่พบใบจองที่มีชื่อเซลส์)' : ''].filter(Boolean).join('\n'), quick: [] }
+  }
+  // (v1.0.2779) 🪪 ป้ายทะเบียนมาแล้ว → เติมช่องป้ายขาวที่ยังว่างในใบจอง + บอกเซลส์
+  if (cmd.act === 'plates') {
+    if (d.savedTo?.plates?.length) return { text: 'ℹ️ ใส่ป้ายขาวจากเอกสารนี้ไปแล้วครับ', quick: [] }
+    const rows = d.category === 'plate_list' && Array.isArray(d.pending?.cars) ? d.pending.cars : ownCarPlateRows(d.pending?.car?.own)
+    if (!rows.length) return { text: `ℹ️ เอกสาร ${cmd.code} ไม่มีเลขทะเบียนที่ต้องใส่ (หรือหมดอายุแล้ว)`, quick: [] }
+    const pc = plateListCheck(rows, await runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS).catch(() => []))
+    if (!pc.fill.length) return { text: plateListLines(pc).join('\n') + '\nℹ️ ไม่มีใบจองที่ต้องเติมป้ายขาว', quick: [] }
+    const done = []
+    for (const x of pc.fill) if (await fsPatch(env, token, 'bookings', x.b.id, { whitePlate: x.row.plate }, now)) done.push(x)
+    if (done.length) await fsPatch(env, token, 'ai_documents', d.id, { savedTo: { ...(d.savedTo || {}), plates: done.map(x => ({ id: x.b.id, plate: x.row.plate })) }, ...(d.category === 'plate_list' ? { status: 'saved', pending: null } : {}) }, now)
+    const told = [], miss = []
+    for (const [seller, list] of Object.entries(pc.bySeller)) {
+      const mine = list.filter(x => done.includes(x))
+      if (!mine.length) continue
+      const ok = deps.tellSeller ? await deps.tellSeller(seller, `${plateSellerNotice(mine).title}\n${mine.map(x => `• ${x.b.custName || '-'} · ${x.row.plate}${x.b.phone ? ` · โทร ${x.b.phone}` : ''}`).join('\n')}\n(ส่งโดย ${who.name})`).catch(() => false) : false
+      ;(ok ? told : miss).push(seller)
+    }
+    return { text: [done.length ? `✅ ใส่ป้ายขาวในใบจองแล้ว ${done.length} ใบ\n${done.map(x => `• ${x.b.custName || x.b.bookingNo} · ${x.row.plate}`).join('\n')}` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ', done.length < pc.fill.length && done.length ? `⚠️ บันทึกไม่ได้ ${pc.fill.length - done.length} ใบ` : '', told.length ? `🔔 แจ้งเซลส์แล้ว: ${told.join(', ')}` : '', miss.length && done.length ? `👤 บอก ${miss.join(', ')} เองนะครับ (ยังไม่ผูก LINE หรือเป็นตัวคุณเอง)` : ''].filter(Boolean).join('\n'), quick: [] }
   }
   if (cmd.act === 'acc') {
     if (!who.isOwner) return { text: '🔒 อัปเดตรายการของแต่งได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ 📥 โยนเอกสารให้ AI', quick: [] }
@@ -796,7 +823,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   // (v1.0.2713) รูปรถ/เอกสารที่ไม่มีชื่อลูกค้า + "บันทึกเอกสาร CODE ของ X" → เก็บเข้าแฟ้ม X
   const res = cmd.custQ && PERSON_CATEGORIES.includes(res0.category) && !res0.customer ? { ...res0, customer: { name: '', phone: '', docTypes: [res0.car?.photo ? 'รูปรถเทิร์น' : DOC_CATEGORIES[res0.category]?.label || 'เอกสาร'] } } : res0
   const plan = defaultSavePlan(res)
-  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '' }
+  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '', ...(d.savedTo?.plates?.length ? { plates: d.savedTo.plates } : {}) }
   let closeList = [], finCopy = '', promoBox = false
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
