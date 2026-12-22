@@ -1970,7 +1970,14 @@ export default async function CustomersPage(container) {
         else setTimeout(() => openCreateBookingModal(c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
       }
     }
-    else showToast('ไม่พบลูกค้ารายนี้ (อาจถูกลบไปแล้ว)', 'warning')
+    else {
+      // (v1.0.2811) ลิงก์เก่าของลูกค้าที่ถูกรวมแล้ว → เปิดเรคคอร์ดที่รวมเข้าไป
+      const into = (await readDoc('customers', deepLinkId).catch(() => null))?.mergedInto
+      const kept = into && customers.find(x => x.id === into)
+      if (container.__routerGen !== myGen) { unsubCustomers(); return }
+      if (kept) { showToast('ลูกค้ารายนี้ถูกรวมกับเรคคอร์ดนี้แล้ว', 'info'); openDetail(kept) }
+      else showToast('ไม่พบลูกค้ารายนี้ (อาจถูกลบไปแล้ว)', 'warning')
+    }
   }
 
   return function cleanupCustomers() { unsubCustomers(); offCompanyFilter() }

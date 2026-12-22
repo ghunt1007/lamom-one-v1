@@ -1032,7 +1032,6 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/crm/duplicates": [
-  "bookings",
   "customers"
  ],
  "/settings/health": [
