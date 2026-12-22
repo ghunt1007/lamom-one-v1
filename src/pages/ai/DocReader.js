@@ -7,7 +7,7 @@
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
-import { commissionCheck, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
+import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
@@ -391,7 +391,7 @@ export default async function DocReaderPage(container) {
       const { parts, total, rest } = await splitPdf(await it.file.arrayBuffer(), MAX_INLINE_BYTES)
       const at = items.indexOf(it)
       if (at < 0) return
-      const made = parts.map(p => ({ id: ++seq, name: partName(it.name, p), kind: 'pdf', file: new File([p.bytes], partName(it.name, p).replace(/[\\/:*?"<>|]/g, '-') + '.pdf', { type: 'application/pdf' }), status: p.tooBig ? 'error' : 'wait', ...(p.tooBig ? { err: `หน้า ${p.from} ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB (รูปความละเอียดสูงมาก) — ถ่ายรูปหน้านี้โยนเข้ามาแทน` } : {}) }))
+      const made = parts.map(p => ({ id: ++seq, name: partName(it.name, p), grp: it.id, grpN: parts.length + (rest ? 1 : 0), kind: 'pdf', file: new File([p.bytes], partName(it.name, p).replace(/[\\/:*?"<>|]/g, '-') + '.pdf', { type: 'application/pdf' }), status: p.tooBig ? 'error' : 'wait', ...(p.tooBig ? { err: `หน้า ${p.from} ใหญ่เกิน ${Math.round(MAX_INLINE_BYTES / 1048576)}MB (รูปความละเอียดสูงมาก) — ถ่ายรูปหน้านี้โยนเข้ามาแทน` } : {}) }))
       items.splice(at, 1, ...made.reverse())
       showToast(`📄 ${it.name} ใหญ่ ${(it.file.size / 1048576).toFixed(1)}MB — แบ่งอ่าน ${parts.length} ช่วง (${total} หน้า)${rest ? ` · อีก ${rest} หน้าท้ายยังไม่อ่าน โยนแยกเข้ามาได้` : ''}`, 'info')
     } catch (e) {
@@ -508,9 +508,9 @@ export default async function DocReaderPage(container) {
     const n = parts.length, base = it.name
     it.split = true
     it.cutAll = parts.reduce((k, x) => k + x.length, 0) < text.length * 0.9
-    it.name = `${base} (ส่วน 1/${n})`
+    it.name = `${base} (ส่วน 1/${n})`; it.grp = it.id; it.grpN = n
     const at = items.indexOf(it)
-    const more = parts.slice(1).map((t, i) => ({ id: ++seq, name: `${base} (ส่วน ${i + 2}/${n})`, kind: 'paste', text: t, status: 'wait' }))
+    const more = parts.slice(1).map((t, i) => ({ id: ++seq, name: `${base} (ส่วน ${i + 2}/${n})`, kind: 'paste', text: t, status: 'wait', grp: it.id, grpN: n, cut: it.cutAll }))
     if (at >= 0) items.splice(at, 0, ...more.reverse())
     renderList()
     showToast(`📄 ${base} ยาวมาก — แบ่งอ่าน ${n} ส่วน`, 'info')
@@ -585,12 +585,29 @@ export default async function DocReaderPage(container) {
           it.status = 'error'; it.net = isTransientAi(err); it.err = err?.message ? aiErrorText(err) : 'อ่านไม่สำเร็จ'
         }
         if (alive()) renderItem(it)
+        refreshComm()
       }
     }
   }
 
   // ไฟล์เดิม (เนื้อหาเหมือนกันทุกไบต์) เคยอ่านแล้ว → ไม่ส่ง AI ซ้ำ ไม่บันทึกซ้ำ · กด 🔄 อ่านใหม่ได้
   // ข้อมูลประกอบหลัง AI อ่าน (เทียบโปร/สต็อก/เป้า/หาลูกค้า) — ใช้ทั้งตอนอ่านใหม่และตอนเปิดจากประวัติ
+  // (v1.0.2796) 💰 ใบค่าคอมหลายหน้า: รวมทุกการ์ดของเดือนเดียวกันแล้วเทียบครั้งเดียว แสดงที่การ์ดบนสุด
+  let commBks = []
+  function refreshComm(cur = null) {
+    const list = items.filter(x => x.commMonth != null && x.res?.category === 'commission_list' && (x === cur || x.status === 'done'))
+    if (!list.length) return
+    const busy = items.some(x => x !== cur && ['wait', 'read', 'split'].includes(x.status))
+    for (const g of mergeCommission(list.map(x => ({ id: x.id, rows: x.res.cars, month: x.commMonth, ok: !x.cut && !x.res.partial, grp: x.grp, grpN: x.grpN })))) {
+      const mine = list.filter(x => g.ids.includes(x.id)), lead = mine.find(x => !x.saved) || mine[0]
+      for (const x of mine) {
+        if (x.saved) continue
+        x.comm = x === lead ? commissionCheck(g.rows, commBks, { month: g.month, whole: g.whole && !busy }) : null
+        x.commIn = x === lead ? '' : lead.name; x.commN = x === lead ? mine.length : 0
+        if (x !== cur && alive()) renderItem(x)
+      }
+    }
+  }
   async function afterRead(it) {
     if (it.res.accs?.length) loadAccDiff(it) // (v1.0.2718)
     // (v1.0.2708) 💸 สลิปเดิมส่งซ้ำ (ถ่าย/แคปใหม่) → เตือนก่อนแจ้งการเงิน
@@ -612,7 +629,7 @@ export default async function DocReaderPage(container) {
     }
     // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
     if (it.res.category === 'commission_list' && it.res.cars.length) {
-      try { const scope = await getVisibilityScope(); it.comm = commissionCheck(it.res.cars, (await bookingsCached()).filter(b => scopeIncludesRecord(scope, b.salesName, b)), { whole: !it.cut && !it.res.partial && !/\(ส่วน \d+\/\d+\)|\(หน้า .+ จาก \d+\)/.test(it.name) }) } catch { it.comm = null }
+      try { const scope = await getVisibilityScope(); commBks = (await bookingsCached()).filter(b => scopeIncludesRecord(scope, b.salesName, b)); it.commMonth = commissionCheck(it.res.cars, commBks).month; refreshComm(it) } catch { it.comm = null; it.commMonth = null }
     }
     if (it.res.category === 'booking_list' && it.res.cars.length) {
       try { it.blist = bookingListCheck(it.res.cars, await bookingsCached()) } catch { it.blist = null }
@@ -1380,9 +1397,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       if (nRecv || sp.matches.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="stock" ${plan.stock ? 'checked' : ''}><span>🚚 ${[nRecv ? `เพิ่ม ${nRecv} คันในรายการรถเข้า (รอตรวจ PDI)` : '', sp.matches.length ? `แจ้งเซลส์ของลูกค้าที่รถตรง ${sp.matches.length} คน` : ''].filter(Boolean).join(' + ')}</span></label>`)
       else if (!isManager && sp.fresh.length) opts.push('<div class="dr-warn">รถที่ยังไม่อยู่ในรายการรถเข้า — ให้ผู้จัดการเพิ่ม (หรือโยนเอกสารนี้จากบัญชีผู้จัดการ)</div>')
     }
+    if (r.category === 'commission_list' && it.commIn) opts.push(`<div class="dr-rival">🔗 รวมไปเทียบพร้อมกันในการ์ด "${esc(it.commIn)}" แล้ว</div>`)
     if (r.category === 'commission_list' && it.comm) {
       const cc = it.comm
-      opts.push(`<div class="${cc.less || cc.omitted.length ? 'dr-warn' : 'dr-rival'}">${commissionLines(cc).map(esc).join('<br>')}${commissionAskText(cc) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="cm-copy">📋 คัดลอกข้อความขอให้ตรวจ</button></div>' : ''}</div><div class="dr-meta">🔒 ตัวเลขค่าคอมไม่เก็บไว้ในประวัติ เห็นเฉพาะหน้าจอนี้</div>`)
+      opts.push(`${it.commN > 1 ? `<div class="dr-meta">🔗 รวม ${it.commN} หน้า/ไฟล์เข้าด้วยกันแล้ว</div>` : ''}<div class="${cc.less || cc.omitted.length ? 'dr-warn' : 'dr-rival'}">${commissionLines(cc).map(esc).join('<br>')}${commissionAskText(cc) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="cm-copy">📋 คัดลอกข้อความขอให้ตรวจ</button></div>' : ''}</div><div class="dr-meta">🔒 ตัวเลขค่าคอมไม่เก็บไว้ในประวัติ เห็นเฉพาะหน้าจอนี้</div>`)
     }
     if (r.category === 'booking_list' && it.blist) {
       const bc = it.blist
@@ -1643,7 +1661,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
     else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
     else if (a === 'sheet-sync') { it.file.arrayBuffer().then(async buf => (await import('../../utils/sheetReconcileModal.js')).reconcileFromBuffer(buf, { name: it.name })).catch(() => showToast('❌ เปิดไฟล์ไม่สำเร็จ', 'error')) }
-    else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
+    else if (a === 'remove') { items = items.filter(x => x !== it); renderList(); if (it.commMonth != null) refreshComm() }
     else if (a === 'retake') { items = items.filter(x => x !== it); renderList(); camIn.click() } // (v1.0.2698) ทิ้งผลเดิม แล้วเปิดกล้องถ่ายใหม่
   }
 

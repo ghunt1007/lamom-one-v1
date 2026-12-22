@@ -42,6 +42,21 @@ export function commissionCheck(rows = [], bookings = [], { month = '', whole = 
   return { rows: out, month: m, whole, omitted, total: out.reduce((t, x) => t + x.amount, 0), short: -out.reduce((t, x) => t + (x.state === 'less' ? x.delta : 0), 0), same: n('same'), less: n('less'), more: n('more'), many: n('many'), missing: n('missing'), noincome: n('noincome') }
 }
 
+/** (v1.0.2796) ใบค่าคอมหลายหน้า/หลายไฟล์ของเดือนเดียวกัน → รวมเป็นชุดเดียวก่อนเทียบ (ไม่งั้นหน้า 1 จะบอกว่าคันในหน้า 2 ตกหล่น)
+ *  parts: { id, rows, month, ok (อ่านครบทั้งส่วน), grp, grpN (แบ่งจากไฟล์เดียวกันกี่ส่วน) } → [{ ids, rows, month, whole }] */
+export function mergeCommission(parts = []) {
+  const monthOf = p => p.month || (p.grp ? parts.find(x => x.grp === p.grp && x.month)?.month : '') || ''
+  const by = new Map()
+  for (const p of parts) { const m = monthOf(p), k = m ? `m${m}` : p.grp ? `g${p.grp}` : `i${p.id}`; if (!by.has(k)) by.set(k, { month: m, parts: [] }); by.get(k).parts.push(p) }
+  const rowK = x => [x.custName.replace(/\s+/g, ''), x.bookingNo, x.vin, x.sales, x.amount].join('|')
+  return [...by.values()].map(g => {
+    const seen = new Set(), rows = []
+    for (const p of g.parts) { const add = p.rows.filter(x => !seen.has(rowK(x))); rows.push(...add); add.forEach(x => seen.add(rowK(x))) } // ถ่ายหน้าเดิมซ้ำ = ไม่นับยอดซ้ำ
+    const whole = g.parts.every(p => p.ok && (!p.grp || g.parts.filter(x => x.grp === p.grp).length >= p.grpN))
+    return { ids: g.parts.map(p => p.id), rows, month: g.month, whole }
+  })
+}
+
 const thMonth = m => m ? `${m.slice(5, 7)}/${Number(m.slice(0, 4)) + 543}` : ''
 const nm = x => [x.b?.custName || x.row.custName || x.row.bookingNo, x.b?.model || x.row.model].filter(Boolean).join(' · ')
 export function commissionLines(cc, { max = 15 } = {}) {
