@@ -5,7 +5,9 @@
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
+import { sellerView } from '../../utils/sellerView.js'
+import { visibleTradeIns } from '../../utils/tradeInOwner.js'
 import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -59,7 +61,13 @@ export default async function TradeInPage(container) {
 
   async function loadData() {
     loading = true
-    try { items = await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { items = [] }
+    try {
+      const f = companyScopeFilters()
+      // เซลส์เห็นเฉพาะรถของลูกค้าตัวเอง · ตำแหน่งอื่นไม่ต้องโหลดรายชื่อลูกค้าเพิ่ม
+      const isSales = (getState('role') || getState('user')?.role) === 'sales'
+      const [rows, custs, see] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 200), isSales ? listLive('customers', f, 'createdAt', 'desc', 5000) : [], sellerView()])
+      items = visibleTradeIns(rows, custs, c => see(c.assignedTo, c))
+    } catch (e) { items = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

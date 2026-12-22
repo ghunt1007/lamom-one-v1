@@ -815,6 +815,7 @@ export const PAGE_COLLECTIONS = {
   "greeting_sends"
  ],
  "/dms/tradein": [
+  "customers",
   "documents",
   "trade_ins"
  ],

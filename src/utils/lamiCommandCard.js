@@ -1,4 +1,5 @@
 // การ์ด "🪄 สั่งงาน" ใต้คำสั่งที่พิมพ์ให้ LAMI — กด ✅ ทำเลย ครั้งเดียวจบ (ใช้ทั้งหน้าแชท LAMI และแผง 🤖)
+import { visibleTradeIns } from './tradeInOwner.js'
 import { runLamiCommand, commandHref } from './lamiCommands.js'
 import { escHtml as esc } from './escape.js'
 
@@ -889,7 +890,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'stale') {
     res = oq.staleProspectAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { today, ...(spec.min ? { min: spec.min } : {}), silent: !!spec.silent })
   } else if (spec.kind === 'tradein') {
-    res = oq.tradeInAnswer(await listDocs('trade_ins', f, 'date', 'desc', 300).catch(() => []), { today, month: !!spec.month })
+    const [tiRows, tiCusts] = await Promise.all([listDocs('trade_ins', f, 'date', 'desc', 300).catch(() => []), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])])
+    res = oq.tradeInAnswer(visibleTradeIns(tiRows, tiCusts, c => !c.assignedTo || mine(c.assignedTo, c)), { today, month: !!spec.month })
   } else if (spec.kind === 'closerate') {
     const [customers, bks] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
     res = oq.closeRateAnswer((customers || []).filter(c => mine(c.assignedTo, c)), bks.filter(b => mine(b.salesName, b)), { today, prev: spec.prev, bySeller: spec.bySeller, fast: spec.fast, bySource: spec.bySource, sourceLabel: spec.bySource ? { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries((await import('./quickLead.js')).QUICK_SOURCES) } : {} })

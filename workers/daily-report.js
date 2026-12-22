@@ -44,6 +44,7 @@ import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
+import { clashWho } from '../src/utils/tradeInOwner.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
@@ -5622,7 +5623,7 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
       // ทดลองขับ: รถคันเดียว ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน
       const clash = (tds || []).find(x => x && !x.deleted && x.date === due && x.time === cmd.time && !['cancelled', 'no_show', 'noshow'].includes(x.status) && (cmd.kind !== 'show' || normSalesName(x.salesperson) === normSalesName(String(c?.assignedTo || '').trim() || me?.name)))
       if (!c) reply = pick.reply.replace('"โทรแล้ว 0812345678"', '"นัดทดลองขับ 0812345678 พรุ่งนี้ 14:00"')
-      else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัด${cmd.kind === 'show' ? '' : 'ทดลองขับ'}ของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+      else if (clash) reply = `❗ ${formatThaiDate(due)} ${cmd.time} มีนัด${cmd.kind === 'show' ? '' : 'ทดลองขับ'}ของ ${clashWho(clash, isOwner || normSalesName(clash.staff || clash.salesperson) === normSalesName(me?.name))} อยู่แล้ว — เลือกเวลาอื่นครับ`
       else if (cmd.kind === 'show') {
         const seller = String(c.assignedTo || '').trim() || me?.name || ''
         const companyId = c.companyId || staffCompanyFor(staff, seller) || null
@@ -6071,7 +6072,7 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const owner = x => x._col === 'appointments' ? x.salesperson : x.staff
   // ทดลองขับ: ห้ามซ้อนทั้งร้าน · นัดโชว์รูม: ห้ามซ้อนเฉพาะเซลส์คนเดียวกัน (กติกาเดียวกับตอนลงนัด)
   const clash = all.find(x => x._col === r._col && x.id !== r.id && !x.deleted && x.date === due && x.time === time && !APPT_DONE.includes(x.status) && (r._col !== 'appointments' || normSalesName(owner(x)) === normSalesName(owner(r))))
-  if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
+  if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clashWho(clash, !myName || normSalesName(owner(clash)) === normSalesName(myName))} อยู่แล้ว — เลือกเวลาอื่นครับ`
   const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
   // (v1.0.1890) + ข้อความยืนยันวันเวลาใหม่ แยกกล่องให้คัดลอกส่งลูกค้า
   const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today) + (validShareToken(r.shareToken) ? tdLinkLine(tdShareUrl(r.shareToken)) : '') // (v1.0.2617) + ลิงก์นัด

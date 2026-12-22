@@ -26,6 +26,7 @@ import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalGapAmount, giftValue, giftValueLine } from '../../utils/docReader.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
+import { mineRows } from '../../utils/sellerView.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
@@ -887,7 +888,7 @@ export default async function QuotationBuilderPage(container) {
       const suggest = async e => {
         if (customerId && prefill?.customerId) return
         const txt = e.target.value
-        const list = matchCustomers(await loadCusts(), txt, 4)
+        const list = matchCustomers(await mineRows(loadCusts(), 'assignedTo'), txt, 4) // แนะนำเฉพาะลูกค้าของตัวเอง (ผูกด้วยเบอร์ตอนบันทึกยังเทียบทั้งร้าน กันลูกค้าซ้ำ)
         if (customerId) return
         if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return }
         box.style.display = ''

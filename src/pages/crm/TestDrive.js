@@ -1,4 +1,5 @@
 import { mineRows } from '../../utils/sellerView.js'
+import { clashWho } from '../../utils/tradeInOwner.js'
 import { tapToOpen } from '../../utils/tapCard.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
@@ -473,7 +474,7 @@ export default async function TestDrivePage(container) {
       // (v1.0.523) รวมเข้า collection เดียวกับ TestDriveScheduler.js แล้ว — เพิ่มเช็คจองซ้อนเหมือนกัน
       // (เดิมหน้านี้ไม่เคยเช็คเลย ต่างจาก Scheduler ที่กันไว้แล้ว ตอนนี้ใช้ข้อมูลร่วมกันต้องกันให้ตรงกันทั้ง 2 ทาง)
       const conflict = [...testdrives, ...allDrives].find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
-      if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${conflict.customerName} อยู่แล้ว`, 'error'); return }
+      if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${clashWho(conflict, testdrives.some(x => x.id === conflict.id))} อยู่แล้ว`, 'error'); return }
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆจะสร้างนัด Test Drive ซ้ำ 2 รายการ
       const btn = e.currentTarget
       btn.disabled = true

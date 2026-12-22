@@ -206,7 +206,7 @@ describe('LINE เลื่อน/ยกเลิกนัด (v1.0.1841)', () =
   const data = () => ({ test_drives: [['Td1', { customerName: S('สมชาย ใจดี'), date: S(day(1)), time: S('10:00'), staff: S('เอ'), status: S('scheduled') }], ['Td2', { customerName: S('วิภา'), date: S(day(2)), time: S('15:00'), staff: S('บี'), status: S('scheduled') }]], appointments: [] })
   it('moves own test drive, keeps shop-wide clash rule', async () => {
     mock(data()); seller()
-    expect(await say('เลื่อนนัด สมชาย มะรืน 15:00', 'SELLER')).toContain('มีนัดของ วิภา อยู่แล้ว')
+    expect(await say('เลื่อนนัด สมชาย มะรืน 15:00', 'SELLER')).toContain('มีนัดของ ลูกค้าของบี อยู่แล้ว')
     const rr = await say('เลื่อนนัด สมชาย มะรืน 16:00', 'SELLER')
     expect(rr).toContain('📅 เลื่อนนัดแล้ว: 🚙 สมชาย ใจดี')
     expect(rr).toMatch(/คุณสมชาย .*16:00 น\./)
