@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows, sellerView } from '../../utils/sellerView.js'
 import { syncFinBooking } from '../../utils/finBookingSync.js'
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
@@ -267,7 +268,7 @@ export default async function FinanceApplicationPage(container) {
           <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="fa-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone||'')}"></div>
         </div>
         <div class="input-group"><label class="input-label">อาชีพลูกค้า (ใช้บอกเอกสารที่ต้องเตรียม)</label>
-          <select class="input" id="fa-occ"><option value="">— ไม่ระบุ —</option>${OCCUPATIONS.map(o => `<option ${prefill?.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          <select class="input" id="fa-occ"><option value="">— ไม่ระบุ —</option>${keepOpt(prefill?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option ${prefill?.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
           <div id="fa-occ-docs" style="font-size:0.74rem;color:var(--text-muted);margin-top:4px"></div>
         </div>
         <div class="grid-2">
@@ -385,7 +386,7 @@ export default async function FinanceApplicationPage(container) {
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <div style="font-size:0.8rem;font-weight:600">เอกสารที่มี (${docsProgress(a.documents, a.occupation).have.length}/${docsFor(a.occupation).length})</div>
-            <select class="input" id="fa-d-occ" style="max-width:220px;padding:4px 8px;font-size:0.78rem"><option value="">อาชีพ: ไม่ระบุ</option>${OCCUPATIONS.map(o => `<option ${a.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+            <select class="input" id="fa-d-occ" style="max-width:220px;padding:4px 8px;font-size:0.78rem"><option value="">อาชีพ: ไม่ระบุ</option>${keepOpt(a.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option ${a.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             ${docsFor(a.occupation).map(doc => `<span style="font-size:0.75rem;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'transparent'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'};cursor:pointer" class="doc-toggle" data-doc="${doc}">${(a.documents||[]).includes(doc)?'✅ ':''} ${doc}</span>`).join('')}
@@ -459,7 +460,7 @@ export default async function FinanceApplicationPage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         ${matchedCustomer ? `<div style="font-size:0.76rem;color:var(--success)">🔗 พบข้อมูลลูกค้า "${escHtml(prefillName)}" ในระบบ — ดึงอาชีพ/รายได้มาให้แล้ว (แก้ไขได้)</div>` : `<div style="font-size:0.76rem;color:var(--text-muted)">ไม่พบข้อมูลลูกค้านี้ในระบบ — กรอกอาชีพ/รายได้เองเพื่อคำนวณ</div>`}
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fr-occ"><option value="">-</option>${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${matchedCustomer?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fr-occ"><option value="">-</option>${keepOpt(matchedCustomer?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${matchedCustomer?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fr-income" value="${__escA(matchedCustomer?.monthlyIncome || '')}"></div>
         </div>
         <div class="input-group"><label class="input-label">เงินดาวน์ที่ตั้งใจจะลง (%)</label><input class="input" type="number" id="fr-down" value="${__escA(prefillDownPct || '')}"></div>

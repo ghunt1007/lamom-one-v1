@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -205,7 +206,7 @@ export default async function InvoicePage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ประเภทเอกสาร</label>
             <select class="input" id="dc-type">
-              ${Object.entries(DOC_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${(doc?.type||'invoice')===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(doc?.type, Object.keys(DOC_TYPES))}${Object.entries(DOC_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${(doc?.type||'invoice')===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="dc-cust" value="${escHtml(doc?.custName||'')}" placeholder="ชื่อลูกค้า"></div>

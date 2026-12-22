@@ -1,3 +1,4 @@
+import { reloanPatch, withFinRecheck } from './bookingMoney.js'
 import { dmy } from './format.js'
 // (v1.0.954) คอลัมน์ทั้งหมดของไฟล์ "DATA Booking" (แท็บ Booking) เรียงตามลำดับเดียวกับใน Sheet
 //
@@ -158,10 +159,9 @@ export function patchForCell(b, col, value) {
     patch.totalIncome = left + (Number(next.com70) || 0) + (Number(next.comFinance) || 0)
   }
   if (col.f === 'price' || col.f === 'down') {
-    const price = Number(next.price) || 0
-    patch.financeAmount = price ? Math.max(price - (Number(next.down) || 0), 0) : 0
+    Object.assign(patch, reloanPatch(b, patch)) // (v1.0.2832) ค่างวดตามยอดจัดใหม่
   }
-  return patch
+  return withFinRecheck(b || {}, patch)
 }
 
 // ผลรวมท้ายตาราง: เฉพาะคอลัมน์ตัวเลขที่เป็นเงิน (ไม่รวม "คันที่")

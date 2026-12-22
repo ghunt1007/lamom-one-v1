@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -287,7 +288,7 @@ export default async function ShowroomAppointmentPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">วัตถุประสงค์</label>
             <select class="input" id="sa-purpose">
-              ${APPT_PURPOSE.map(p => `<option value="${__escA(p)}" ${appt?.purpose===p?'selected':''}>${p}</option>`).join('')}
+              ${keepOpt(appt?.purpose, APPT_PURPOSE, appt)}${APPT_PURPOSE.map(p => `<option value="${__escA(p)}" ${appt?.purpose===p?'selected':''}>${p}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">รุ่นรถที่สนใจ</label><input class="input" id="sa-interest" value="${escHtml(appt?.interestedIn||'')}" placeholder="เช่น DEEPAL S07"></div>
@@ -304,7 +305,7 @@ export default async function ShowroomAppointmentPage(container) {
           </div>
           <div class="input-group"><label class="input-label">ช่องทางที่มา</label>
             <select class="input" id="sa-source">
-              ${['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'].map(s => `<option value="${__escA(s)}" ${appt?.source===s?'selected':''}>${s}</option>`).join('')}
+              ${keepOpt(appt?.source, ['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'], appt)}${['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'].map(s => `<option value="${__escA(s)}" ${appt?.source===s?'selected':''}>${s}</option>`).join('')}
             </select>
           </div>
         </div>

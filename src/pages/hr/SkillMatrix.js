@@ -2,6 +2,7 @@
  * Skill Matrix — ตารางทักษะพนักงาน
  * Route: /hr/skills
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -192,7 +193,7 @@ export default async function SkillMatrixPage(container) {
           <div class="input-group"><label class="input-label">ชื่อทักษะ *</label><input class="input" id="sk-name" value="${esc(existing?.name || '')}"></div>
           <div class="input-group"><label class="input-label">ไอคอน (emoji)</label><input class="input" id="sk-icon" value="${esc(existing?.icon || '🔹')}" maxlength="4"></div>
           <div class="input-group"><label class="input-label">หมวดหมู่</label>
-            <select class="input" id="sk-cat">${SKILL_CATEGORIES.map(c => `<option ${existing?.category===c?'selected':''}>${c}</option>`).join('')}</select>
+            <select class="input" id="sk-cat">${keepOpt(existing?.category, SKILL_CATEGORIES, existing)}${SKILL_CATEGORIES.map(c => `<option ${existing?.category===c?'selected':''}>${c}</option>`).join('')}</select>
           </div>
         </div>
       `,

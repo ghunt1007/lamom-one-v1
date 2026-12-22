@@ -1,4 +1,5 @@
 // Action Plan — แผนปฏิบัติการขาย: กิจกรรมที่เซลส์ต้องทำเพื่อปิดเป้า
+import { keepOpt } from '../../utils/keepOpt.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -141,8 +142,8 @@ export default async function ActionPlanPage(container) {
     const e = existing || {}
     const isEdit = !!existing
     const inp = (id, label, val, type) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" ' + (type ? 'type="' + type + '"' : '') + ' value="' + esc(val) + '"></div>'
-    const sel = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>'
-    const selKV = (id, label, obj, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + Object.entries(obj).map(([k, v]) => '<option value="' + k + '" ' + (k === val ? 'selected' : '') + '>' + v.label + '</option>').join('') + '</select></div>'
+    const sel = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, list) + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>'
+    const selKV = (id, label, obj, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, Object.keys(obj)) + Object.entries(obj).map(([k, v]) => '<option value="' + k + '" ' + (k === val ? 'selected' : '') + '>' + v.label + '</option>').join('') + '</select></div>'
 
     const { el, close } = openModal({
       title: isEdit ? '✏️ แก้ไขกิจกรรม' : '➕ กิจกรรมใหม่', size: 'md',

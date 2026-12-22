@@ -14,6 +14,7 @@ export function bookingNextStep(b, today) {
   const toDelivery = dayDiff(today, b.deliveryDate)
   const fin = b.financeCo ? `ไฟแนนซ์ ${b.financeCo}` : 'ไฟแนนซ์'
   if (toDelivery != null && toDelivery < 0) return { tone: 'danger', text: `เลยกำหนดส่งมอบมา ${-toDelivery} วัน — โทรแจ้งลูกค้าและนัดวันส่งมอบใหม่` }
+  if (b.finRecheck) return { tone: 'warning', text: `${b.finRecheck} หลังไฟแนนซ์ผ่านแล้ว — แจ้งไฟแนนซ์ยืนยันอีกครั้งก่อนเซ็นสัญญา` }
   switch (st) {
     case 'ตัดตัวเลขรอส่งมอบ':
     case 'รอส่งมอบ':
@@ -47,6 +48,7 @@ export function bookingNextAction(b, today) {
   const st = b.status || ''
   const toDelivery = dayDiff(today, b.deliveryDate)
   if (toDelivery != null && toDelivery < 0) return { key: 'edit', label: '📅 นัดวันส่งมอบใหม่' }
+  if (b.finRecheck) return { key: 'finok', label: '✅ ไฟแนนซ์ยืนยันแล้ว' }
   switch (st) {
     case 'ตัดตัวเลขรอส่งมอบ':
     case 'รอส่งมอบ':

@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -173,12 +174,12 @@ export default async function ComplaintsPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">หมวดหมู่</label>
             <select class="input" id="cp-cat">
-              ${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}" ${comp?.category===k?'selected':''}>${v}</option>`).join('')}
+              ${keepOpt(comp?.category, Object.keys(CATEGORIES))}${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}" ${comp?.category===k?'selected':''}>${v}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">ความเร่งด่วน</label>
             <select class="input" id="cp-pri">
-              ${Object.entries(PRIORITY).map(([k,v]) => `<option value="${__escA(k)}" ${(comp?.priority||'medium')===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(comp?.priority, Object.keys(PRIORITY))}${Object.entries(PRIORITY).map(([k,v]) => `<option value="${__escA(k)}" ${(comp?.priority||'medium')===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
         </div>

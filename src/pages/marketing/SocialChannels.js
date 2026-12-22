@@ -3,6 +3,7 @@
  * แชตรวม (LINE OA + Messenger + IG) · โพสต์ลงเพจ/IG · โฆษณา Meta · บัญชีของทีม/โชว์รูม/เซลส์ · วิธีเชื่อม
  * token ทุกตัวอยู่ฝั่งเซิร์ฟเวอร์ (workers/social.js) — หน้านี้ไม่เห็นและไม่เก็บ token เลย
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { publicOrigin } from '../../utils/publicLinks.js'
 import './channels.css'
 import { watchDocs, createDoc, updateDocData, softDelete, listDocs } from '../../core/db.js'
@@ -507,7 +508,7 @@ export default async function SocialChannelsPage(container) {
     const { el, close } = openModal({
       title: a.id ? 'แก้ไขบัญชี' : '➕ เพิ่มบัญชีโซเชียล', size: 'sm',
       body: `<div class="ch-form">
-        <label class="input-label">ช่องทาง</label><select class="input" id="af-pf">${Object.entries(ACCOUNT_PLATFORMS).map(([k, v]) => `<option value="${k}" ${a.platform === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <label class="input-label">ช่องทาง</label><select class="input" id="af-pf">${keepOpt(a.platform, Object.keys(ACCOUNT_PLATFORMS))}${Object.entries(ACCOUNT_PLATFORMS).map(([k, v]) => `<option value="${k}" ${a.platform === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <label class="input-label">ของใคร</label><select class="input" id="af-lv">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${(a.level || 'team') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <label class="input-label">ชื่อบัญชี/เพจ <span class="required">*</span></label><input class="input" id="af-name" value="${esc(a.name || '')}" placeholder="เช่น DEEPAL บางบัวทอง">
         <label class="input-label">ผู้ดูแล</label><input class="input" id="af-owner" list="af-sales" value="${esc(a.owner || '')}" placeholder="ชื่อเซลส์/แอดมิน"><datalist id="af-sales">${sales.map(s => `<option value="${esc(s)}">`).join('')}</datalist>

@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -1508,6 +1509,7 @@ export default async function CustomersPage(container) {
   }
 
   function openCreateBookingModal(c, onDone) {
+    const cbSales = c.assignedTo || (getState('user')?.role === 'sales' ? myDisplayName : '')
     const { el, close } = openModal({
       title: `📝 สร้างใบจอง — ${escHtml(fullName(c))}`, size: 'sm',
       body: `
@@ -1520,7 +1522,7 @@ export default async function CustomersPage(container) {
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เงินจอง (บาท) *</label>
             <input class="input" id="cb-deposit" type="number" placeholder="5000" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">พนักงานขาย</label>
-            <select class="input" id="cb-sales" style="width:100%;margin-top:4px">${getSalesStaff().map(s => `<option ${s === c.assignedTo ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
+            <select class="input" id="cb-sales" style="width:100%;margin-top:4px">${keepOpt(cbSales, getSalesStaff(), c)}${getSalesStaff().map(s => `<option ${s === cbSales ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
           <span class="input-error" id="cb-err"></span>
         </div>
       `,
@@ -1647,14 +1649,14 @@ export default async function CustomersPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">งบประมาณ (บาท)</label><input class="input" type="number" id="fb" value="${__escA(pre?.budget || '')}" placeholder="1000000"></div>
-            <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fo"><option value="">-</option>${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${pre?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fo"><option value="">-</option>${keepOpt(pre?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${pre?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fic" value="${__escA(pre?.monthlyIncome || '')}" placeholder="30000"></div>
-            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE))}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${keepOpt(pre?.temperature, Object.keys(TEMP))}${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
             <div class="input-group"><label class="input-label">ผู้ดูแล</label><select class="input" id="fa">${salesOptionsHtml(getSalesStaff(), existing ? { current: existing.assignedTo || '', blank: true } : { me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>
           </div>
           <div>

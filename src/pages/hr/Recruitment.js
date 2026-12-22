@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -332,12 +333,12 @@ export default async function RecruitmentPage(container) {
       size: 'lg',
       body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อตำแหน่ง *</label><input class="input" id="jf-title" value="${escHtml(j?.title||'')}"></div>
-        <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="jf-dept">${DEPARTMENTS.map(d=>`<option ${j?.dept===d?'selected':''}>${escHtml(d)}</option>`).join('')}</select></div>
+        <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="jf-dept">${keepOpt(j?.dept, DEPARTMENTS, j)}${DEPARTMENTS.map(d=>`<option ${j?.dept===d?'selected':''}>${escHtml(d)}</option>`).join('')}</select></div>
         <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="jf-loc" value="${escHtml(j?.location||'กรุงเทพฯ')}"></div>
         <div class="input-group"><label class="input-label">เงินเดือนต่ำสุด</label><input type="number" class="input" id="jf-min" value="${__escA(j?.salaryMin||20000)}"></div>
         <div class="input-group"><label class="input-label">เงินเดือนสูงสุด</label><input type="number" class="input" id="jf-max" value="${__escA(j?.salaryMax||40000)}"></div>
         <div class="input-group"><label class="input-label">ปิดรับสมัคร</label><input type="date" class="input" id="jf-dead" value="${__escA(j?.deadline||'')}"></div>
-        <div class="input-group"><label class="input-label">สถานะ</label><select class="input" id="jf-status">${Object.entries(JOB_STATUS).map(([k,v])=>`<option value="${__escA(k)}" ${j?.status===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
+        <div class="input-group"><label class="input-label">สถานะ</label><select class="input" id="jf-status">${keepOpt(j?.status, Object.keys(JOB_STATUS))}${Object.entries(JOB_STATUS).map(([k,v])=>`<option value="${__escA(k)}" ${j?.status===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายละเอียดงาน</label><textarea class="input" id="jf-desc" rows="3">${escHtml(j?.description||'')}</textarea></div>
       </div>`,
       async onConfirm() {

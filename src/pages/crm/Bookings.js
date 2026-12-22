@@ -45,6 +45,8 @@ import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { readBookingSheet, planBookingImport, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
+import { keepOpt } from '../../utils/keepOpt.js'
+import { withFinRecheck } from '../../utils/bookingMoney.js'
 import { bookingNextStep, bookingNextAction } from '../../utils/bookingNext.js'
 import { bookingOutlook, deliveryForecast } from '../../utils/deliveryForecast.js'
 import { TIER_META } from '../../utils/deliveryForecastView.js'
@@ -1886,6 +1888,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-next-act')?.addEventListener('click', e => {
       const k = e.currentTarget.dataset.act
       if (k.startsWith('print:')) return printBookingForm(b, k.slice(6))
+      if (k === 'finok') return updateDocData('bookings', b.id, { finRecheck: '' }).then(() => { b.finRecheck = ''; document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); render(); openDetail(b); showToast('✅ บันทึกว่าไฟแนนซ์ยืนยันแล้ว', 'success') }).catch(() => showToast('บันทึกไม่สำเร็จ', 'error'))
       if (k === 'finance') return document.getElementById('bk-finance-btn')?.click()
       document.getElementById('bk-edit2')?.click()
     })
@@ -1968,7 +1971,7 @@ export default async function BookingsPage(container) {
     let linkedCustomerId = e.customerId || null
     const bkNo = e.bookingNo || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const inp = (id, label, val, type) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" ' + (type ? 'type="' + type + '"' : '') + ' value="' + (val == null ? '' : String(val).replace(/"/g, '&quot;')) + '"></div>'
-    const selOf = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select></div>'
+    const selOf = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, list, isEdit ? e : null) + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select></div>'
     const datalist = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" list="' + id + '-l" value="' + (val || '') + '"><datalist id="' + id + '-l">' + list.map(o => '<option value="' + o + '">').join('') + '</datalist></div>'
     const sec = (t) => '<div style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:6px 0 2px;border-bottom:1px solid var(--border-subtle);padding-bottom:3px">' + t + '</div>'
 
@@ -2113,6 +2116,11 @@ export default async function BookingsPage(container) {
       }
     }
     const snap = { ...existing }, opened = isEdit ? collect() : null
+    // (v1.0.2832) แก้ราคา/ดาวน์ → ยอดจัดตามเอง (เฉพาะใบที่ยอดจัด = ราคา − ดาวน์ ± ส่วนต่างตอนจอง · พิมพ์ยอดจัดเองแล้วไม่ทับ)
+    const gap0 = num('bf-finamount') - (num('bf-price') - num('bf-down')), shift0 = Number(e.sale?.loanShift) || 0
+    let autoLoan = g('bf-finco').value !== 'ซื้อสด' && (Math.abs(gap0) < 1 || (shift0 && Math.abs(gap0 - shift0) < 1))
+    g('bf-finamount').addEventListener('input', () => { autoLoan = false })
+    ;['bf-price', 'bf-down'].forEach(id => g(id).addEventListener('input', () => { if (autoLoan && g('bf-finco').value !== 'ซื้อสด') g('bf-finamount').value = Math.max(num('bf-price') - num('bf-down') + gap0, 0) }))
     const openedNid = isEdit && canViewNid ? g('bf-nid').value.trim() : ''
     // (v1.0.472) เดิมโค้ดสร้างเก็บ data object (บรรทัด g('...').value หลายสิบช่อง) อยู่นอก try/catch — ถ้ามี
     // ช่องไหนอ่านค่าไม่ได้ (เช่น element หาย/undefined จากเหตุผลใดก็ตาม) จะโยน exception ที่ไม่มีใครจับเลย ปุ่ม
@@ -2152,6 +2160,8 @@ export default async function BookingsPage(container) {
         }
         const had = isEdit ? null : openBookingOf(data, bookings)
         if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
+        if (isEdit) withFinRecheck(existing, data) // (v1.0.2832) เปลี่ยนรุ่น/ยอดจัดหลังไฟแนนซ์ผ่าน
+        const recheck = isEdit && data.finRecheck
         const oldVin = existing?.vin || ''
         const clash = String(data.vin || '').toUpperCase() !== String(oldVin).trim().toUpperCase() ? vinOwner(data.vin, bookings, existing?.id) : null
         if (clash && !(await confirmDialog({ title: '⚠️ รถคันนี้มีคนจองแล้ว', message: `เลขถัง <b>${escHtml(data.vin)}</b> อยู่ในใบจอง <b>${escHtml(clash.bookingNo || '-')}</b> ของ ${escHtml(clash.custName || '-')} (${escHtml(clash.status || '-')})<br>ใช้เลขถังนี้กับใบนี้ด้วยหรือไม่?`, confirmText: 'ใช้เลขนี้', danger: true }))) {
@@ -2188,6 +2198,7 @@ export default async function BookingsPage(container) {
         if (undo) await undoDelivery(existing, data.status)
         if (data.status === 'ส่งมอบแล้ว' && !wasDelivered) await scheduleAfterSales(existing || bookings.find(x => x.id === bookingId) || { ...data, id: bookingId })
         showToast(isEdit ? '✏️ แก้ไขใบจองแล้ว' : '✅ สร้างใบจองแล้ว', 'success')
+        if (recheck) showToast(`🏦 ${recheck} — ไฟแนนซ์ผ่านแล้ว แจ้งไฟแนนซ์ยืนยันอีกครั้ง`, 'warning')
         close(); render()
       } catch (err) {
         console.error('Bookings openForm save failed:', err)

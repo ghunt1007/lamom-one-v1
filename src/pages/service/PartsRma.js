@@ -2,6 +2,7 @@
  * Parts Return & RMA — คืนอะไหล่ / ส่งคืน Supplier
  * Route: /service/parts-rma
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -139,7 +140,7 @@ export default async function PartsRmaPage(container) {
         <hr style="border-color:var(--border)">
         <label style="font-size:0.72rem;color:var(--text-muted)">อัปเดตสถานะ</label>
         <select class="input" id="status-upd" style="width:100%">
-          ${Object.entries(STATUS_CONFIG).map(([k,v])=>`<option value="${__escA(k)}" ${k===r.status?'selected':''}>${v.label}</option>`).join('')}
+          ${keepOpt(r.status, Object.keys(STATUS_CONFIG))}${Object.entries(STATUS_CONFIG).map(([k,v])=>`<option value="${__escA(k)}" ${k===r.status?'selected':''}>${v.label}</option>`).join('')}
         </select>
       </div>`,
       confirmText:'💾 บันทึก',

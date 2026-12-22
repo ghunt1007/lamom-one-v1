@@ -2,6 +2,7 @@
  * Customer Lifecycle — วงจรชีวิตลูกค้า
  * Route: /crm/lifecycle
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, fullName, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -314,7 +315,7 @@ export default async function CustomerLifecyclePage(container) {
         <div><strong>${escHtml(customer.name)}</strong></div>
         <div class="input-group"><label class="input-label">Stage ใหม่</label>
           <select class="input" id="new-stage">
-            ${Object.entries(LIFECYCLE_STAGES).map(([k,v]) => `<option value="${__escA(k)}" ${customer.stage===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+            ${keepOpt(customer.stage, Object.keys(LIFECYCLE_STAGES))}${Object.entries(LIFECYCLE_STAGES).map(([k,v]) => `<option value="${__escA(k)}" ${customer.stage===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
           </select>
         </div>
         <div class="input-group"><label class="input-label">Action ต่อไป</label><input class="input" id="new-action" value="${escHtml(customer.nextAction)}"></div>

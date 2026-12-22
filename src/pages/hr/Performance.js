@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -271,9 +272,9 @@ export default async function PerformancePage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="prf-name" placeholder="ชื่อ-นามสกุล" value="${escHtml(existing?.name || '')}"></div>
-          <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="prf-dept">${DEPARTMENTS_LIST.map(d => `<option ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}</select></div>
+          <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="prf-dept">${keepOpt(existing?.dept, DEPARTMENTS_LIST, existing)}${DEPARTMENTS_LIST.map(d => `<option ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="prf-role" placeholder="เซลส์ / ช่าง / บัญชี..." value="${escHtml(existing?.role || '')}"></div>
-          <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${REVIEW_PERIODS.map(p => `<option ${p===(existing?.period||period)?'selected':''}>${p}</option>`).join('')}</select></div>
+          <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${keepOpt(existing?.period, REVIEW_PERIODS, existing)}${REVIEW_PERIODS.map(p => `<option ${p===(existing?.period||period)?'selected':''}>${p}</option>`).join('')}</select></div>
           ${[['prf-kpi','🎯 คะแนน KPI (0-100)','kpiScore'],['prf-beh','🤝 คะแนนพฤติกรรม (0-100)','behaviorScore'],['prf-att','⏰ คะแนนเข้างาน (0-100)','attendanceScore']].map(([id,l,f]) => `<div class="input-group"><label class="input-label">${l}</label><input type="number" class="input" id="${id}" min="0" max="100" value="${existing?.[f] ?? 80}"></div>`).join('')}
         </div>
       `,

@@ -2,6 +2,7 @@
  * Succession Planning — วางแผนสืบทอดตำแหน่ง
  * Route: /hr/succession
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -241,7 +242,7 @@ export default async function SuccessionPlanningPage(container) {
         <div style="display:flex;gap:8px">
           <div class="input-group" style="flex:1"><label class="input-label">แผนก</label><input class="input" id="sp-dept" value="${escHtml(s.dept)}"></div>
           <div class="input-group" style="flex:1"><label class="input-label">ความพร้อม</label>
-            <select class="input" id="sp-ready">${Object.entries(READINESS).map(([k,v])=>`<option value="${__escA(k)}" ${s.readiness===k?'selected':''}>${v.label}</option>`).join('')}</select>
+            <select class="input" id="sp-ready">${keepOpt(s.readiness, Object.keys(READINESS))}${Object.entries(READINESS).map(([k,v])=>`<option value="${__escA(k)}" ${s.readiness===k?'selected':''}>${v.label}</option>`).join('')}</select>
           </div>
         </div>
         <div class="input-group"><label class="input-label">ช่องว่างที่ต้องพัฒนา</label><input class="input" id="sp-gaps" value="${escHtml(s.gaps || '')}"></div>

@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { carOf } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, getSalesData } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -592,7 +593,7 @@ export default async function StockPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ยี่ห้อ *</label>
               <select class="input" id="vf-brand">
-                ${BRANDS.map(b => `<option value="${__escA(b)}" ${existing?.brand===b?'selected':''}>${b}</option>`).join('')}
+                ${keepOpt(existing?.brand, BRANDS, existing)}${BRANDS.map(b => `<option value="${__escA(b)}" ${existing?.brand===b?'selected':''}>${b}</option>`).join('')}
                 <option value="other" ${(existing && !BRANDS.includes(existing.brand))?'selected':''}>อื่นๆ</option>
               </select>
               <input class="input" id="vf-brand-other" value="${escHtml((existing && !BRANDS.includes(existing.brand)) ? existing.brand : '')}" placeholder="ระบุยี่ห้อ..." style="margin-top:6px;display:${(existing && !BRANDS.includes(existing.brand)) ? 'block' : 'none'}">
@@ -614,7 +615,7 @@ export default async function StockPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">สถานะ</label>
               <select class="input" id="vf-status">
-                ${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
+                ${keepOpt(existing?.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="vf-loc" list="vf-locs" value="${escHtml(existing?.location||getBranches()[0]||'โชว์รูมหลัก')}"><datalist id="vf-locs">${getBranches().map(b => `<option value="${__escA(b)}">`).join('')}<option value="ห้อง PDI"><option value="-"></datalist></div>

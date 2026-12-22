@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -174,12 +175,12 @@ export default async function CampaignBuilderPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="cn-type">
-              ${Object.entries(CAMPAIGN_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${camp?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+              ${keepOpt(camp?.type, Object.keys(CAMPAIGN_TYPES))}${Object.entries(CAMPAIGN_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${camp?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="cn-status">
-              ${Object.entries(CAMPAIGN_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${(camp?.status||'draft')===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(camp?.status, Object.keys(CAMPAIGN_STATUS))}${Object.entries(CAMPAIGN_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${(camp?.status||'draft')===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
         </div>

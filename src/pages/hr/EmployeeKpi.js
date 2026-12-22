@@ -2,6 +2,7 @@
  * Employee KPI Evaluation — ประเมินผลงานพนักงานรายบุคคล (รายวัน/รายสัปดาห์/รายเดือน/รายปี)
  * Route: /hr/employee-kpi
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -171,7 +172,7 @@ export default async function EmployeeKpiPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">พนักงาน *</label>
-            <select class="input" id="ev-staff">${staffList.map(s => `<option value="${__escA(s.id)}" ${existing?.staffId===s.id?'selected':''}>${esc(s.firstName)} ${esc(s.lastName)} (${esc(s.dept)})</option>`).join('')}</select>
+            <select class="input" id="ev-staff">${keepOpt(existing?.staffId, staffList.map(z => z.id), existing)}${staffList.map(s => `<option value="${__escA(s.id)}" ${existing?.staffId===s.id?'selected':''}>${esc(s.firstName)} ${esc(s.lastName)} (${esc(s.dept)})</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ช่วงเวลาประเมิน</label>
             <select class="input" id="ev-ptype">${Object.entries(PERIOD_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${evPtype===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>

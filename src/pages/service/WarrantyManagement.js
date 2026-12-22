@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
@@ -384,7 +385,7 @@ export default async function WarrantyManagementPage(container) {
         <div class="input-group"><label class="input-label">ทะเบียนรถ *</label><input class="input" id="wf-plate" value="${escHtml(w?.vehiclePlate||'')}"></div>
         <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="wf-model" value="${escHtml(w?.model||'')}"></div>
         <div class="input-group"><label class="input-label">ประเภทรับประกัน</label>
-          <select class="input" id="wf-type">${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+          <select class="input" id="wf-type">${keepOpt(w?.type, Object.keys(WARRANTY_TYPES))}${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km||100000)}"></div>
         <div class="input-group"><label class="input-label">วันเริ่ม</label><input type="date" class="input" id="wf-start" value="${w?.startDate||todayBangkok()}"></div>

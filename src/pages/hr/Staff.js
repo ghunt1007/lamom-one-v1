@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openHandover, customersHeldBy, renameSellerWork } from '../../utils/handoverModal.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, migrateStaffSalaries, hardDeleteDoc } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -459,7 +460,7 @@ export default async function StaffPage(container) {
             <div class="input-group"><label class="input-label">ชื่อเล่น</label><input class="input" id="sf-nn" value="${escHtml(existing?.nickname||'')}"></div>
             <div class="input-group"><label class="input-label">ระดับสิทธิ์ในระบบ</label>
               <select class="input" id="sf-role">
-                ${Object.entries(ROLES).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.role===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.role, Object.keys(ROLES))}${Object.entries(ROLES).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.role===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -484,12 +485,12 @@ export default async function StaffPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">แผนก</label>
               <select class="input" id="sf-dept">
-                ${DEPARTMENTS.map(d => `<option value="${__escA(d)}" ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}
+                ${keepOpt(existing?.dept, DEPARTMENTS, existing)}${DEPARTMENTS.map(d => `<option value="${__escA(d)}" ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">สถานะ</label>
               <select class="input" id="sf-status">
-                ${Object.entries(STATUS_EMP).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.status, Object.keys(STATUS_EMP))}${Object.entries(STATUS_EMP).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -505,7 +506,7 @@ export default async function StaffPage(container) {
             <div class="input-group"><label class="input-label">เพศ</label>
               <select class="input" id="sf-gender">
                 <option value="">— ไม่ระบุ —</option>
-                ${Object.entries(GENDERS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.gender===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.gender, Object.keys(GENDERS))}${Object.entries(GENDERS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.gender===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">วุฒิการศึกษา</label>

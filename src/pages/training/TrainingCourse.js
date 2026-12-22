@@ -2,6 +2,7 @@
  * Training Course Management
  * Route: /training/courses
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -252,14 +253,14 @@ export default async function TrainingCoursePage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อหลักสูตร *</label><input class="input" id="cef-title" value="${escHtml(c.title)}"></div>
           <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="cef-type">${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${c.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+            <select class="input" id="cef-type">${keepOpt(c.type, Object.keys(COURSE_TYPES))}${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${c.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">วิทยากร</label><input class="input" id="cef-inst" value="${escHtml(c.instructor)}"></div>
           <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cef-date" value="${c.startDate||addDays(14)}"></div>
           <div class="input-group"><label class="input-label">ระยะเวลา</label><input class="input" id="cef-dur" value="${escHtml(c.duration)}"></div>
           <div class="input-group"><label class="input-label">รูปแบบ</label>
             <select class="input" id="cef-format">
-              ${['Classroom','Online','Workshop','Hands-on Lab'].map(f => `<option ${c.format===f?'selected':''}>${f}</option>`).join('')}
+              ${keepOpt(c.format, ['Classroom','Online','Workshop','Hands-on Lab'], c)}${['Classroom','Online','Workshop','Hands-on Lab'].map(f => `<option ${c.format===f?'selected':''}>${f}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">จำนวนสูงสุด</label><input type="number" class="input" id="cef-max" value="${__escA(c.maxEnroll)}"></div>

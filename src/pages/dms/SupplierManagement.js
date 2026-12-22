@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -293,7 +294,7 @@ export default async function SupplierManagementPage(container) {
       body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อบริษัท *</label><input class="input" id="sf-name" value="${escHtml(s?.name||'')}"></div>
         <div class="input-group"><label class="input-label">ชื่อย่อ</label><input class="input" id="sf-short" value="${escHtml(s?.shortName||'')}"></div>
-        <div class="input-group"><label class="input-label">หมวดหมู่</label><select class="input" id="sf-cat">${Object.entries(SUPPLIER_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${s?.category===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select></div>
+        <div class="input-group"><label class="input-label">หมวดหมู่</label><select class="input" id="sf-cat">${keepOpt(s?.category, Object.keys(SUPPLIER_CATS))}${Object.entries(SUPPLIER_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${s?.category===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select></div>
         <div class="input-group"><label class="input-label">ผู้ติดต่อ</label><input class="input" id="sf-contact" value="${escHtml(s?.contact||'')}"></div>
         <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="sf-phone" value="${escHtml(s?.phone||'')}"></div>
         <div class="input-group"><label class="input-label">อีเมล</label><input class="input" id="sf-email" value="${escHtml(s?.email||'')}"></div>

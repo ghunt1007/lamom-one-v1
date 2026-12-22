@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -338,12 +339,12 @@ export default async function JobCardsPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ประเภทงาน</label>
               <select class="input" id="jf-type">
-                ${Object.entries(JOB_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.type===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.type, Object.keys(JOB_TYPE))}${Object.entries(JOB_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.type===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">เบย์</label>
               <select class="input" id="jf-bay">
-                ${BAYS.map(b => `<option value="${__escA(b)}" ${existing?.bay===b?'selected':''}>${b}</option>`).join('')}
+                ${keepOpt(existing?.bay, BAYS, existing)}${BAYS.map(b => `<option value="${__escA(b)}" ${existing?.bay===b?'selected':''}>${b}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -354,7 +355,7 @@ export default async function JobCardsPage(container) {
           <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="jf-status">
-              ${Object.entries(JOB_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(existing?.status, Object.keys(JOB_STATUS))}${Object.entries(JOB_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
         </div>

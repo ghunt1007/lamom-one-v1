@@ -2,6 +2,7 @@
  * Knowledge Base — คลังความรู้ภายใน
  * Route: /training/knowledge
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { timeAgo } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -178,7 +179,7 @@ export default async function KnowledgeBasePage(container) {
       body: `<div style="display:grid;gap:10px">
         <div class="input-group"><label class="input-label">หัวข้อ *</label><input class="input" id="kb-e-title" value="${escHtml(a.title)}"></div>
         <div class="input-group"><label class="input-label">หมวด</label>
-          <select class="input" id="kb-e-cat">${Object.entries(KB_CATS).map(([k,v])=>`<option value="${__escA(k)}" ${a.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+          <select class="input" id="kb-e-cat">${keepOpt(a.cat, Object.keys(KB_CATS))}${Object.entries(KB_CATS).map(([k,v])=>`<option value="${__escA(k)}" ${a.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">เนื้อหา *</label><textarea class="input" id="kb-e-content" rows="5">${escHtml(a.content || a.excerpt)}</textarea></div>
       </div>`,

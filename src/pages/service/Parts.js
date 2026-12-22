@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { showToast, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -214,7 +215,7 @@ export default async function PartsPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">หมวดหมู่</label>
               <select class="input" id="pf-cat">
-                ${PART_CATEGORIES.map(c => `<option value="${__escA(c)}" ${existing?.category===c?'selected':''}>${c}</option>`).join('')}
+                ${keepOpt(existing?.category, PART_CATEGORIES, existing)}${PART_CATEGORIES.map(c => `<option value="${__escA(c)}" ${existing?.category===c?'selected':''}>${c}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">ยี่ห้อ</label><input class="input" id="pf-brand" value="${escHtml(existing?.brand||'')}"></div>

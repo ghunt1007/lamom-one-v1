@@ -2,6 +2,7 @@
  * Vendor Management — ซัพพลายเออร์ สัญญา ประวัติ
  * Route: /finance/vendor
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -48,13 +49,13 @@ export default async function VendorManagementPage(container) {
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">หมวดหมู่</label>
               <select id="vm-cat" class="input">
-                ${CATEGORIES.map(c=>`<option value="${__escA(c)}" ${v?.category===c?'selected':''}>${c}</option>`).join('')}
+                ${keepOpt(v?.category, CATEGORIES, v)}${CATEGORIES.map(c=>`<option value="${__escA(c)}" ${v?.category===c?'selected':''}>${c}</option>`).join('')}
               </select>
             </div>
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">เงื่อนไขชำระ</label>
               <select id="vm-terms" class="input">
-                ${PAY_TERMS.map(t=>`<option value="${__escA(t)}" ${v?.payTerms===t?'selected':''}>${t}</option>`).join('')}
+                ${keepOpt(v?.payTerms, PAY_TERMS, v)}${PAY_TERMS.map(t=>`<option value="${__escA(t)}" ${v?.payTerms===t?'selected':''}>${t}</option>`).join('')}
               </select>
             </div>
           </div>

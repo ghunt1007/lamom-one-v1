@@ -2,6 +2,7 @@
  * Accessory Shop — ขายอุปกรณ์เสริม
  * Route: /dms/accessories
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -137,7 +138,7 @@ export default async function AccessoryShopPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">หมวดหมู่</label>
               <select class="input" id="af-cat">
-                ${Object.entries(ACC_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+                ${keepOpt(existing?.cat, Object.keys(ACC_CATS))}${Object.entries(ACC_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">สต็อก (99 = สั่งตามออเดอร์)</label><input class="input" type="number" id="af-stock" value="${existing?.stock ?? 0}"></div>

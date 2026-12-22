@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -144,7 +145,7 @@ export default async function PdiPage(container) {
             <div class="input-group"><label class="input-label">ช่างตรวจ</label><input class="input" id="pdi-tech" value="${escHtml(p.techName||'')}" ${isReadOnly?'disabled':''}></div>
             <div class="input-group"><label class="input-label">สถานะ</label>
               <select class="input" id="pdi-status" ${isReadOnly?'disabled':''}>
-                ${Object.entries(PDI_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${p.status===k?'selected':''}>${v.label}</option>`).join('')}
+                ${keepOpt(p.status, Object.keys(PDI_STATUS))}${Object.entries(PDI_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${p.status===k?'selected':''}>${v.label}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">ข้อบกพร่อง (กรอกแล้ว Enter)</label>

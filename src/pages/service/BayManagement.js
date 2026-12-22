@@ -2,6 +2,7 @@
  * Bay Management — บริหารช่องซ่อม ไม่ให้งานล้น
  * Route: /service/bay
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -203,7 +204,7 @@ export default async function BayManagementPage(container) {
         <div class="input-group" style="margin-bottom:10px">
           <label class="input-label">สถานะ</label>
           <select class="input" id="bm-status">
-            ${Object.entries(STATUS).map(([k, v]) => `<option value="${__escA(k)}" ${b.status===k?'selected':''}>${v.label}</option>`).join('')}
+            ${keepOpt(b.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k, v]) => `<option value="${__escA(k)}" ${b.status===k?'selected':''}>${v.label}</option>`).join('')}
           </select>
         </div>
         ${b.job ? `<div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);font-size:0.78rem">

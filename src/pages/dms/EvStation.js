@@ -2,6 +2,7 @@
  * EV Station Management — สถานีชาร์จและ Battery Health
  * Route: /dms/ev-station
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -56,13 +57,13 @@ export default async function EvStationPage(container) {
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">ประเภท Charger</label>
               <select id="ev-type" class="input">
-                ${STATION_TYPES.map(t=>`<option value="${__escA(t)}" ${st?.type===t?'selected':''}>${t}</option>`).join('')}
+                ${keepOpt(st?.type, STATION_TYPES, st)}${STATION_TYPES.map(t=>`<option value="${__escA(t)}" ${st?.type===t?'selected':''}>${t}</option>`).join('')}
               </select>
             </div>
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">กำลังไฟ</label>
               <select id="ev-power" class="input">
-                ${POWER_OPTIONS.map(p=>`<option value="${__escA(p)}" ${st?.power===p?'selected':''}>${p}</option>`).join('')}
+                ${keepOpt(st?.power, POWER_OPTIONS, st)}${POWER_OPTIONS.map(p=>`<option value="${__escA(p)}" ${st?.power===p?'selected':''}>${p}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -80,7 +81,7 @@ export default async function EvStationPage(container) {
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">สถานะ</label>
               <select id="ev-status" class="input">
-                ${STATUS_OPTIONS.map(s=>`<option value="${__escA(s)}" ${st?.status===s?'selected':''}>${STATUS_LABELS[s]}</option>`).join('')}
+                ${keepOpt(st?.status, STATUS_OPTIONS, st)}${STATUS_OPTIONS.map(s=>`<option value="${__escA(s)}" ${st?.status===s?'selected':''}>${STATUS_LABELS[s]}</option>`).join('')}
               </select>
             </div>
             <div>
