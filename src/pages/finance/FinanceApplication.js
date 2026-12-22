@@ -419,8 +419,8 @@ export default async function FinanceApplicationPage(container) {
         const documents = [...(a.documents || [])]
         const idx = documents.indexOf(doc)
         if (idx >= 0) documents.splice(idx, 1); else documents.push(doc)
-        a.documents = documents
         await updateDocData('finance_applications', a.id, { documents })
+        a.documents = documents
         document.querySelector('.modal-overlay')?.remove(); openAppDetail(a)
       })
     })

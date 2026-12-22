@@ -1,4 +1,5 @@
 // Firestore helpers — thin wrapper with offline demo support
+import { tagWrite } from './writeError.js'
 import { db } from './firebase.js'
 import { makeChangeFilter, deliverWhenIdle, cancelPending } from './snapshotGate.js'
 import { trackPageWatcher } from './pageWatchers.js'
@@ -215,7 +216,7 @@ export async function createDoc(colName, data, actorOverride) {
   }
   // ใบจองที่สร้างมาในสถานะรอรถ/รอส่งมอบ/ส่งมอบแล้ว = ไฟแนนซ์ผ่านแล้ว (ดู utils/finance.js)
   if (colName === 'bookings') Object.assign(clean, finPassPatch(clean) || {})
-  const ref = await addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+  const ref = await tagWrite(addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }), colName)
   logAction('create', colName, ref.id, `สร้างข้อมูลใหม่ใน ${colName}`, actorOverride)
   awardGamePoints('create', colName, ref.id, clean).catch(() => {})
   syncRagChunk(colName, ref.id, clean).catch(() => {})
@@ -232,7 +233,7 @@ export async function readDoc(colName, id) {
 // staff/{staffId} ตัวเดียวกันแบบ 1:1 โดยไม่ต้องเก็บ field อ้างอิงแยกต่างหาก)
 export async function setDocData(colName, id, data) {
   const clean = deepSanitize(data)
-  await setDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }, { merge: true })
+  await tagWrite(setDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }, { merge: true }), colName)
   logAction('update', colName, id, `บันทึกข้อมูลใน ${colName}`)
 }
 
@@ -367,7 +368,7 @@ export async function updateDocData(colName, id, data, actorOverride) {
   // ฟอร์มใบจองส่งทั้งสถานะและสถานะไฟแนนซ์มาพร้อมกัน → แก้ให้ก่อนบันทึกเลย
   const finFix = colName === 'bookings' && !isDelete && 'finStatus' in clean ? finPassPatch(clean) : null
   if (finFix) Object.assign(clean, finFix)
-  await updateDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() })
+  await tagWrite(updateDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }), colName)
   logAction(action, colName, id, detail, actorOverride)
   // เปลี่ยนแค่สถานะ (ปฏิทินส่งมอบ/ป็อปอัพเปลี่ยนสถานะ) → อ่านใบจองจริงแล้วแก้สถานะไฟแนนซ์ตามหลัง
   if (colName === 'bookings' && !isDelete && !('finStatus' in clean) && FIN_PASSED_STATUSES.includes(clean.status)) {
