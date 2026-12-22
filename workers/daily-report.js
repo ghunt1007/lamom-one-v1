@@ -946,7 +946,7 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
                 let fa1 = null
                 try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'bookingId', 'deleted']), c1, { withRejected: true }); fa1 = fa; const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
-                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'sentDate', 'validUntil', 'promoUntil', 'shareViews', 'shareLastViewAt', 'shareReply']
+                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'payType', 'term', 'sentDate', 'validUntil', 'promoUntil', 'shareViews', 'shareLastViewAt', 'shareReply']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
                   open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
@@ -2225,7 +2225,7 @@ async function handleLineWebhook(request, env, cors) {
           // (v1.0.2478) "โปรใกล้หมด" → ใบเสนอที่แคมเปญจะหมดใน 7 วัน (ของฉัน / เจ้าของเห็นทั้งร้าน) = ลูกค้าที่ต้องรีบปิด
           if (promoLineSpec(cmd.q).ending) {
             const today = todayBangkok()
-            const qs = (await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => []))
+            const qs = (await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'payType', 'promoUntil', 'bookingId', 'salesperson', 'deleted']).catch(() => []))
               .filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent'].includes(q.status) && (!me?.name || normSalesName(q.salesperson) === normSalesName(me.name)))
               .map(q => ({ q, pl: quotePromoLeft(q, today) })).filter(x => x.pl != null && x.pl >= 0 && x.pl <= 7 && String(x.q.validUntil || '9999').slice(0, 10) >= today).sort((a, b) => a.pl - b.pl)
             if (qs.length) extra = `\n\n👥 ใบเสนอที่แคมเปญจะหมดใน 7 วัน — ${qs.length} ราย (โทรชวนจองก่อน)\n` + qs.slice(0, 8).map(({ q, pl }) => `• ${q.customerName || 'ลูกค้า'}${q.vehicleLabel || q.model ? ` (${String(q.vehicleLabel || q.model).trim()})` : ''} · ${pl === 0 ? 'หมดวันนี้' : `อีก ${pl} วัน`}${!me?.name && q.salesperson ? ` · ${q.salesperson}` : ''}`).join('\n') + (qs.length > 8 ? `\n…และอีก ${qs.length - 8} ราย` : '')
@@ -3473,7 +3473,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['dueDate', 'booked', 'deleted']).catch(() => []),
   ])
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'shareViews', 'shareLastViewAt', 'shareReply']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'payType', 'promoUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'shareViews', 'shareLastViewAt', 'shareReply']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'createdAt', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา

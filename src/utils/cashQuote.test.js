@@ -1,3 +1,5 @@
+import { salesSteps } from './salesBoost.js'
+import { parseLamiCommand, quotePrefill } from './lamiCommands.js'
 import { describe, it, expect } from 'vitest'
 import { parseQuoteCreate, quoteRecordFromLine } from './quoteLineCmd.js'
 import { quoteToWizard, quickBookingFields } from './quoteToBooking.js'
@@ -36,5 +38,16 @@ describe('ซื้อเงินสด (v1.0.2826)', () => {
     expect(paperBookingPrefill({ ...bf, financeCo: 'ซื้อสด' })).toMatchObject({ cash: true, down: 0 })
     expect(paperBookingPrefill({ ...bf, financeCo: 'เงินสด' }).financeCo).toBeUndefined()
     expect(paperBookingPrefill({ ...bf, financeCo: 'TTB' })).toMatchObject({ financeCo: 'TTB' })
+  })
+  it('sales journey skips finance for the latest cash quote', () => {
+    const c = { id: 'c1', stage: 'pp', lastContactAt: 'x' }, base = { customerId: 'c1', status: 'accepted' }, td = [{ customerId: 'c1', status: 'done' }]
+    const cashQ = { ...base, payType: 'cash', createdDate: '2026-12-20' }, finQ = { ...base, monthlyPayment: 9000, createdDate: '2026-12-22' }
+    expect(salesSteps(c, { quotes: [cashQ], testDrives: td }).next.key).toBe('book')
+    expect(salesSteps(c, { quotes: [cashQ, finQ], testDrives: td }).next.key).toBe('fin')
+  })
+  it('LAMI opens the form with cash ticked', () => {
+    const custs = [{ id: 'c1', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111' }]
+    expect(quotePrefill(parseLamiCommand('ทำใบเสนอราคาให้สมชาย S07 เงินสด', custs)[0]).payType).toBe('cash')
+    expect(quotePrefill(parseLamiCommand('ทำใบเสนอราคาให้สมชาย S07', custs)[0]).payType).toBeUndefined()
   })
 })

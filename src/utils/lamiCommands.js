@@ -275,7 +275,7 @@ export function parseLamiCommand(q, customers = [], today) {
     const dm = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i)
     const discount = dm ? Math.round(Number(dm[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[dm[2]] || 1)) : 0
     return hits.map(c => { const model = mm ? mm[0].trim() : (c.interestedModel || '')
-      return { kind: 'quote', customer: c, model, discount, label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
+      return { kind: 'quote', customer: c, model, discount, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
   // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
@@ -551,7 +551,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 // (v1.0.1529) ข้อมูลตั้งต้นของฟอร์มใบเสนอราคา (รูปแบบเดียวกับปุ่ม 📄 ในหน้าลูกค้า → sessionStorage 'lamom_quote_prefill')
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
-  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}) }
+  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}) }
 }
 
 // (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)
