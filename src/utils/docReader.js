@@ -1746,6 +1746,15 @@ const msOf = t => {
   const n = Date.parse(t)
   return Number.isFinite(n) ? n : 0
 }
+// (v1.0.2823) ประวัติเอกสาร: เซลส์เห็นเอกสารส่วนตัวลูกค้าเฉพาะที่ตัวเอง/ลูกทีมโยน หรือเป็นของลูกค้าตัวเอง
+// โปร/ราคา/สต็อก/ความรู้ (ไม่มีชื่อลูกค้า) เห็นทั้งทีม · see(ชื่อ, รายการ) มาจาก sellerView() (ตำแหน่งอื่น = เห็นหมด)
+export function docSeen(h, see, customerOf = () => null) {
+  if (!h) return false
+  if (!PERSON_CATEGORIES.includes(h.category) && !h.customerName && !h.savedTo?.customerId) return true
+  if (h.byName && see(h.byName, h)) return true
+  const c = h.savedTo?.customerId ? customerOf(h.savedTo.customerId) : null
+  return c ? !!see(c.assignedTo, c) : !h.byName
+}
 export function canReopenDoc(h, now = Date.now(), days = DOC_PENDING_DAYS) {
   if (!h || h.deleted || !h.pending || typeof h.pending !== 'object' || h.status === 'saved' || h.status === 'expired') return false
   const at = msOf(h.createdAt)

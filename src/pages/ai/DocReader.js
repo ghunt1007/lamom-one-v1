@@ -6,6 +6,7 @@
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
+import { sellerView } from '../../utils/sellerView.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
@@ -54,7 +55,7 @@ import {
   stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
   docOwnerNotice,
   chatFollowup,
-  docPending, canReopenDoc, stalePendingIds, resultFromHistory,
+  docPending, docSeen, canReopenDoc, stalePendingIds, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
@@ -166,6 +167,9 @@ export default async function DocReaderPage(container) {
   const alive = () => container.__routerGen === myGen && container.isConnected
   const today = todayBangkok()
   const isManager = isManagerRole()
+  const isSales = (getState('role') || getState('user')?.role) === 'sales'
+  let seeCust = () => !isSales // ช่องค้นหาลูกค้าเอง: เซลส์เห็นเฉพาะของตัวเอง
+  if (isSales) sellerView().then(see => { seeCust = c => see(c.assignedTo, c) }).catch(() => {})
   const canSyncSheet = ['owner', 'admin'].includes(getState('role') || getState('user')?.role) || isProgramOwner()
   const me = myName()
   let auto = lsGet(AUTO_KEY, '1') === '1'
@@ -1358,7 +1362,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     // (v1.0.2699) 🔎 AI อ่านชื่อผิด/ไม่มีในตัวเลือก → ค้นหาลูกค้าทั้งหมดเอง (ชื่อ ชื่อเล่น เบอร์) แตะเลือก = ผูกเอกสารกับคนนั้น ไม่ต้องสร้างลูกค้าซ้ำ
     const q = el.querySelector('[data-custq]'), hitsBox = el.querySelector('[data-custhits]')
     q?.addEventListener('input', () => {
-      const hits = matchCustomers(customers || [], q.value, 6)
+      const hits = matchCustomers((customers || []).filter(c => seeCust(c)), q.value, 6)
       hitsBox.innerHTML = !q.value.trim() ? '' : hits.length ? hits.map(x => `<button type="button" class="btn btn-ghost btn-sm" data-pickc="${esc(x.id)}">👤 ${esc(customerFullName(x))}${x.nickname ? ` (${esc(x.nickname)})` : ''}${x.phone ? ` · ${esc(x.phone)}` : ''}</button>`).join('') : '<span class="dr-warn">ไม่เจอ — ลองพิมพ์เบอร์ 4 ตัวท้าย หรือเพิ่มเป็นลูกค้าใหม่</span>'
       hitsBox.querySelectorAll('[data-pickc]').forEach(b => b.addEventListener('click', () => {
         const x = (customers || []).find(y => y.id === b.dataset.pickc); if (!x) return
@@ -1737,6 +1741,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       updateDocData(COL, id, { pending: null, customerName: '', status: 'expired', lineMsgIds: null }).catch(() => {})
       const h = history.find(x => x.id === id); if (h) { h.pending = null; h.customerName = ''; h.status = 'expired' }
     }
+    // เซลส์: ซ่อนเอกสารลูกค้าของเซลส์คนอื่น (ลิงก์ ?open= ของเอกสารตัวเองยังเปิดได้แม้ชื่อใน LINE สะกดต่างกัน)
+    if (isSales) { const [see, cs] = await Promise.all([sellerView(), loadCustomers()]); const byId = new Map((cs || []).map(c => [c.id, c])); history = history.filter(h => h.id === openId || docSeen(h, see, id => byId.get(id))) }
     try { requests = await listLive(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
     if (alive()) { renderHistory(); renderConfirm() }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
