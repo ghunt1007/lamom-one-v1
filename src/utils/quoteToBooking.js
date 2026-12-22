@@ -42,3 +42,16 @@ export function quoteToWizard(q, vehicles = []) {
     sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', note },
   }
 }
+
+// (v1.0.2759) จองลูกค้าที่มีใบเสนอราคาค้างอยู่ → ใบล่าสุดที่ยังไม่จอง/ไม่ปฏิเสธ (ภายใน 60 วัน) เอามาเติมให้เอง
+const digits = p => String(p || '').replace(/\D/g, '').slice(-9)
+const dayOf = q => String(q.createdDate || (typeof q.createdAt === 'string' ? q.createdAt : q.createdAt?.seconds ? new Date(q.createdAt.seconds * 1000).toISOString() : '')).slice(0, 10)
+export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}, today = '', days = 60) {
+  const k = digits(phone)
+  const from = today ? new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10) : ''
+  return (quotes || [])
+    .filter(q => q && !q.deleted && !q.bookingId && q.status !== 'rejected'
+      && ((customerId && q.customerId === customerId) || (k.length === 9 && digits(q.phone) === k))
+      && (!from || !dayOf(q) || dayOf(q) >= from))
+    .sort((a, b) => dayOf(b).localeCompare(dayOf(a)))[0] || null
+}

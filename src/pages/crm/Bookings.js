@@ -1319,6 +1319,25 @@ export default async function BookingsPage(container) {
     // (v1.0.915) พิมพ์เบอร์ที่ตรงกับลูกค้าในระบบ → เชื่อมลูกค้าเดิมให้เอง (ไม่ต้องกด 🔍 ค้นหา และสถานะลูกค้าเปลี่ยนเป็น "จองแล้ว" อัตโนมัติ)
     let wzCustomers = null
     listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).then(rows => { wzCustomers = rows.filter(c => !c.deleted) }).catch(() => { wzCustomers = [] })
+    // (v1.0.2759) ลูกค้าคนนี้มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์จากใบล่าสุดให้เอง (เอาออกได้ปุ่มเดียว)
+    let wzQuotes = [], quoteTools = null, quoteSkip = false, quoteTag = null
+    if (!w.quotationId) Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js'), import('../../utils/quoteQuestions.js')])
+      .then(([rows, m1, vdb, m2]) => { wzQuotes = rows; quoteTools = { ...m1, quoteValidThru: m2.quoteValidThru, vehicles: vdb.getVehicles() } }).catch(() => {})
+    function fillFromQuote() {
+      if (quoteSkip || !quoteTools || w.quotationId || w.model) return false
+      const q = quoteTools.openQuoteFor(wzQuotes, w, todayBangkok())
+      const f = q && quoteTools.quoteToWizard(q, quoteTools.vehicles)
+      if (!f?.model) return false
+      const { custName: _n, phone: _p, customerId: cid, salesName: _s, ...rest } = f
+      Object.assign(w, rest, { customerId: w.customerId || cid || null })
+      const till = quoteTools.quoteValidThru(q).date
+      quoteTag = { text: q.createdDate ? 'วันที่ ' + formatDate(q.createdDate) : '', old: till && till < todayBangkok() ? formatDate(till) : '' }
+      return true
+    }
+    function dropQuote() {
+      quoteSkip = true
+      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, quotationId: null, sale: null })
+    }
     const phoneKey = p => String(p || '').replace(/\D/g, '')
     function autoLinkByPhone() {
       if (w.customerId || !wzCustomers) return null
@@ -1363,7 +1382,7 @@ export default async function BookingsPage(container) {
           </div>`
       }
       if (step === 2) {
-        return `<button type="button" class="btn btn-secondary btn-sm" id="wz-pick" style="margin-bottom:10px">🚘 เลือกรถจาก Catalog</button>
+        return `${quoteTag && w.quotationId ? `<div id="wz-fromquote" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:0.78rem"><span>📄 เติมจากใบเสนอราคา${quoteTag.text ? ' ' + escHtml(quoteTag.text) : ''} ให้แล้ว${quoteTag.old ? `<br><b style="color:var(--warning)">⚠️ ราคาในใบหมดอายุ ${escHtml(quoteTag.old)} ตรวจราคาก่อน</b>` : ''}</span><button type="button" class="btn btn-ghost btn-xs" id="wz-noquote">✕ ไม่ใช้</button></div>` : ''}<button type="button" class="btn btn-secondary btn-sm" id="wz-pick" style="margin-bottom:10px">🚘 เลือกรถจาก Catalog</button>
           <div style="font-size:0.8rem;margin-bottom:8px">${w.model ? `<b>${escHtml(carLabel(w.brand, w.model))}</b> ${escHtml(w.variant || '')}` : '<span style="color:var(--text-muted)">ยังไม่ได้เลือกรถ</span>'}</div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ราคาขาย (บาท)</label><input class="input" type="number" id="wz-price" value="${__escA(w.price)}"></div>
@@ -1441,10 +1460,12 @@ export default async function BookingsPage(container) {
         readStep()
         if (step === 1) { const linked = autoLinkByPhone(); if (linked) showToast(`🔗 เชื่อมกับลูกค้าเดิม ${linked.firstName || ''} ${linked.lastName || ''}`.trim(), 'success') }
         if (step === 1 && !w.custName) { showToast('กรุณาใส่ชื่อลูกค้า', 'error'); return }
+        if (step === 1) fillFromQuote()
         if (step === 2 && !w.model) { showToast('กรุณาเลือกรุ่นรถ', 'error'); return }
         if (step === 3 && !w.bookingDeposit && !w.rightsOnly) { const e = m.el.querySelector('#wz-deposit-e'); if (e) e.textContent = '⚠️ กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์" หากยังไม่จ่าย)'; return }
         step++; rerender()
       })
+      m.el.querySelector('#wz-noquote')?.addEventListener('click', () => { dropQuote(); rerender() })
       m.el.querySelector('#wz-back')?.addEventListener('click', () => { readStep(); step--; rerender() })
       m.el.querySelector('#wz-save')?.addEventListener('click', async () => {
         if (!w.bookingDeposit && !w.rightsOnly) { showToast('กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์")', 'error'); return }

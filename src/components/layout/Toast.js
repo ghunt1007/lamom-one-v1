@@ -18,7 +18,10 @@ export function ToastContainer(container) {
 
   const unsub = on('toast', (toast) => {
     if (!toast) return
+    // (v1.0.2759) ข้อความเดิมซ้ำ → แทนที่อันเก่า ไม่ซ้อนกันจนบังจอมือถือ
+    for (const old of wrap.children) if (old.__msg === toast.message) { old.remove(); break }
     const el = document.createElement('div')
+    el.__msg = toast.message
     el.className = `toast ${toast.type || 'info'} animate-fade`
     const { icon, text } = toastParts(toast.type, toast.message)
     el.innerHTML = `
