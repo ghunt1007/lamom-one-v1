@@ -28,7 +28,7 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { isCashQuote } from '../../utils/installment.js'
 import { mineRows } from '../../utils/sellerView.js'
-import { pickVehicle, quoteEditable, quotePrefill, splitAccessories } from '../../utils/quoteCopy.js'
+import { pickVehicle, quoteEditable, quotePrefill, splitAccessories, earlierQuote, reuseQuote } from '../../utils/quoteCopy.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
@@ -690,11 +690,13 @@ export default async function QuotationBuilderPage(container) {
       renderPrograms()
     }
 
-    openModal({
+    const old = earlierQuote(prefill, quotes)
+    const { el: formEl } = openModal({
       title: (prefill?.editId ? '✏️ แก้ใบเสนอราคา' : prefill?.fromQuote ? '✏️ ใบใหม่จากใบเดิม' : '+ สร้างใบเสนอราคา') + (customerId ? ' (ลิงค์กับลูกค้า)' : ''),
       size: 'lg',
       body: `
         <div id="qf-live" class="qf-live" aria-live="polite"></div>
+        ${old ? `<div class="qf-appr" style="margin-bottom:10px">📄 ลูกค้ามีใบเสนอ <b>${escHtml(old.vehicleLabel || old.model || '')}</b> ${old.status === 'draft' ? '(ร่าง) ' : ''}เมื่อ ${formatDate(old.createdDate)} ${formatCurrency(old.finalPrice)} <button type="button" class="btn btn-xs btn-primary" id="qf-reuse">ใช้ตัวเลขใบเดิม</button></div>` : ''}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="qf-name" placeholder="ชื่อลูกค้า" value="${escHtml(prefill?.customerName || '')}"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="qf-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone || '')}"></div>
@@ -806,6 +808,9 @@ export default async function QuotationBuilderPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+
+    // (v1.0.2830) ลูกค้ามีใบเดิม → ยกดาวน์ งวด เทิร์น อุปกรณ์มา เหลือแค่ส่วนที่เปลี่ยน (เช่น ส่วนลดที่เพิ่งอนุมัติ)
+    document.getElementById('qf-reuse')?.addEventListener('click', () => { formEl.remove(); openCreateForm(reuseQuote(old, prefill)) })
 
     // ── wire up interactivity หลังจาก modal ถูกแทรกเข้า DOM แล้ว ──────────────────
     document.getElementById('qf-vehicle')?.addEventListener('change', () => { refreshAllAccRows(); updateSummary(); showStock() })

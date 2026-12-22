@@ -146,7 +146,7 @@ export default async function PriceNegotiationPage(container) {
     container.querySelectorAll('.qt-btn').forEach(b=>b.addEventListener('click', ()=>{
       const n=NEGOTIATIONS.find(x=>x.id===b.dataset.id)
       if (!n) return
-      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerName: n.customer || '', interestedModel: n.model || '', discount: Number(n.discount) || 0, salesperson: n.sales || '' })) } catch (e) { /* เปิดหน้าเปล่าแทน */ }
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: n.customerId || '', phone: n.phone || '', customerName: n.customer || '', interestedModel: n.model || '', discount: Number(n.discount) || 0, salesperson: n.sales || '' })) } catch (e) { /* เปิดหน้าเปล่าแทน */ }
       navigate('/crm/quotation')
     }))
     document.getElementById('new-neg-btn')?.addEventListener('click',()=>openNewModal())

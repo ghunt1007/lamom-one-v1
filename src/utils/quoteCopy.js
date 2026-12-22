@@ -1,6 +1,8 @@
 // (v1.0.2829) แก้ใบเสนอเดิม / ออกใบใหม่จากใบเดิม — ยกทุกช่องของใบเดิมมาใส่ฟอร์ม ไม่ต้องพิมพ์ใหม่
 const num = v => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : 0
 const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ')
+// "S07 (2024)" ในรายการรถ = "S07" ที่คนพิมพ์
+const noYear = m => norm(String(m || '').replace(/\(\d{4}\)/g, ''))
 
 // แก้ทับใบเดิมได้เฉพาะร่างที่ลูกค้ายังไม่เคยเห็น — ใบที่ส่ง/มีลิงก์แล้วต้องออกใบใหม่ ใบเดิมจะได้ไม่เปลี่ยนตัวเลขเอง
 export const quoteEditable = q => !!q && q.status === 'draft' && !q.shareToken && !q.bookingId
@@ -13,7 +15,8 @@ export function pickVehicle(vehicles = [], label = '') {
   const short = v => norm(`${v.brand} ${v.model}`)
   return vehicles.find(v => full(v) === q) || vehicles.find(v => full(v).includes(q))
     || vehicles.filter(v => q.includes(full(v))).sort((a, b) => full(b).length - full(a).length)[0]
-    || vehicles.find(v => q.includes(short(v)) || short(v).includes(q)) || null
+    || vehicles.find(v => q.includes(short(v)) || short(v).includes(q))
+    || vehicles.find(v => { const m = noYear(v.model); return !!m && q.split(' ').includes(m) }) || null
 }
 
 export function quotePrefill(q = {}, over = {}) {
@@ -38,4 +41,27 @@ export function splitAccessories(list = [], catalog = []) {
     else custom.push({ name: a.name, price: num(a.price), free: !!a.free })
   }
   return { modes, custom }
+}
+
+// ลูกค้าคนนี้มีใบเสนอรุ่นเดียวกันอยู่แล้ว → ให้กดใช้ตัวเลขใบเดิมได้ (ใบล่าสุดที่ไม่ได้ปฏิเสธและยังไม่เป็นใบจอง)
+const ph = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+export function earlierQuote(prefill, quotes = []) {
+  if (!prefill || prefill.fromQuote) return null
+  const id = prefill.customerId, phone = ph(prefill.phone), name = norm(prefill.customerName), model = norm(prefill.interestedModel)
+  const same = q => id && q.customerId ? q.customerId === id : phone && ph(q.phone) ? ph(q.phone) === phone : !!name && norm(q.customerName) === name
+  const car = q => { const m = noYear(q.model); return !model || (!!m && model.includes(m)) }
+  const at = q => `${String(q.createdDate || '').slice(0, 10)}|${typeof q.createdAt === 'string' ? q.createdAt : ''}`
+  return quotes.filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent', 'accepted'].includes(q.status) && same(q) && car(q)).sort((a, b) => at(b).localeCompare(at(a)))[0] || null
+}
+// ของใบเดิมทุกช่อง + ส่วนลดที่เพิ่งอนุมัติ/เงื่อนไขใหม่ที่ส่งมากับฟอร์ม · ร่างที่ยังไม่ส่ง = แก้ใบเดิม ไม่เพิ่มใบซ้ำ
+export function reuseQuote(q, prefill = {}) {
+  const over = quoteEditable(q) ? { editId: q.id } : {}
+  if (!q.customerId && prefill.customerId) over.customerId = prefill.customerId
+  if (!q.phone && prefill.phone) over.phone = prefill.phone
+  if (prefill.discount > 0) over.discount = num(prefill.discount)
+  if (prefill.payType === 'cash') over.payType = 'cash'
+  for (const k of ['downPayment', 'term']) if (num(prefill[k]) > 0) over[k] = num(prefill[k])
+  if (prefill.rate != null && prefill.rate !== '' && Number.isFinite(Number(prefill.rate))) over.rate = Number(prefill.rate)
+  if (prefill.interestedColor) over.interestedColor = prefill.interestedColor
+  return quotePrefill(q, over)
 }
