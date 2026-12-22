@@ -1,6 +1,7 @@
 // (v1.0.2785) 📋 เอกสาร "รายการจองรถหลายคัน" (รายงานจากแบรนด์/ผู้จัดการ/รูปแคปตาราง) → เทียบกับใบจองในแอปทีละคัน
 // บอกว่าคันไหนยังไม่มีในแอป ไม่ตรงตรงไหน และเติมเลขตัวถัง/วันนัดส่งมอบที่ใบจองยังว่างให้ (ไม่ทับค่าที่มีอยู่)
 // ฟังก์ชันล้วน ใช้ทั้งหน้าโยนเอกสารในเว็บและ LINE
+import { looseNum, looseDate } from './looseRead.js'
 import { isCancelled } from './bookingStatus.js'
 import { dmy } from './format.js'
 
@@ -9,8 +10,8 @@ const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const bkK = v => String(v || '').toUpperCase().replace(/[\s-]/g, '')
 const telK = v => String(v || '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/, '0')
 const nameK = v => String(v || '').trim().replace(/^(นางสาว|นาง|นาย|น\.ส\.|นส\.|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').replace(/\s+/g, '').toLowerCase()
-const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : ''
-const money = v => { const n = Number(String(v ?? '').replace(/[,฿\s]/g, '')); return Number.isFinite(n) && n > 0 ? n : 0 }
+const ymd = looseDate
+const money = v => Math.max(0, looseNum(v))
 
 export function cleanBookingRows(rows = []) {
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object').map(x => ({

@@ -4,15 +4,16 @@
 import { DELIVERED_STATUSES } from './bookingStatus.js'
 import { deliveredMonth } from './salesIncome.js'
 import { findBooking } from './bookingListDoc.js'
+import { looseNum, looseDate } from './looseRead.js'
 
 const s = (v, n) => String(v ?? '').trim().slice(0, n)
-const num = v => { const n = Number(String(v ?? '').replace(/[,฿\s]/g, '')); return Number.isFinite(n) ? n : 0 }
+const num = looseNum
 const baht = n => Math.round(n).toLocaleString('th-TH')
 
 export function cleanCommissionRows(rows = []) {
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object').map(x => ({
     custName: s(x.custName, 80), bookingNo: s(x.bookingNo, 40), vin: s(x.vin, 30).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), model: s(x.model, 60), phone: '', date: '',
-    sales: s(x.sales, 60), amount: num(x.amount), month: /^\d{4}-\d{2}/.test(s(x.month, 10)) ? s(x.month, 7) : '',
+    sales: s(x.sales, 60), amount: num(x.amount), month: (looseDate(`${s(x.month, 7)}-01`) || looseDate(`1/${s(x.month, 10)}`) || looseDate(`1 ${s(x.month, 24)}`)).slice(0, 7),
   })).filter(x => (x.custName || x.bookingNo || x.vin) && x.amount).slice(0, 120)
 }
 

@@ -56,6 +56,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
+import { looseNum, looseDate, looseDateTime, looseTime } from './looseRead.js'
 import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -362,12 +363,10 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 }
 
 const str = v => v && typeof v === 'object' && !Array.isArray(v) ? '' : String(v ?? '').trim() // object หลุดมา → ไม่ขึ้น [object Object]
-const num = v => { const n = Number(String(v ?? '').replace(/[,\s฿%บาท]/g, '')); return Number.isFinite(n) ? n : 0 }
-const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? fixBE(str(v)) : ''
+const num = looseNum // (v1.0.2806) "5,000.-" "1.2 ล้าน" เลขไทย
+const ymd = looseDate // (v1.0.2806) "22/12/2569" "22 ธ.ค. 69" · ปี พ.ศ. → ค.ศ.
 // (v1.0.2640) วันเกิดจากบัตร — ต้องเป็นผู้ใหญ่ (อายุ 15–100 ปี) ไม่งั้นทิ้ง (AI อ่านผิด/วันออกบัตร)
 const okBirth = d => { const y = Number(String(d).slice(0, 4)), now = new Date().getFullYear(); return d && y >= now - 100 && y <= now - 15 ? d : '' }
-// AI บางทีตอบปี พ.ศ. มาในช่อง YYYY-MM-DD → แปลงเป็น ค.ศ.
-function fixBE(s) { const y = Number(s.slice(0, 4)); return y > 2400 ? `${y - 543}${s.slice(4)}` : s }
 
 // ปิดเลขบัตรประชาชน 13 หลัก / เลขบัญชียาว ในข้อความที่จะเก็บ (เหลือ 4 ตัวท้าย)
 export function maskSensitive(s) {
@@ -484,9 +483,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let slip = null
   if (category === 'payment_slip') {
     const v = raw.slip && typeof raw.slip === 'object' ? raw.slip : {}
-    let at = str(v.paidAt).replace(' ', 'T').slice(0, 16)
-    if (/^\d{4}/.test(at) && Number(at.slice(0, 4)) > 2400) at = `${Number(at.slice(0, 4)) - 543}${at.slice(4)}`
-    slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: /^\d{4}-\d{2}-\d{2}/.test(at) ? at : '', bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40) }
+    const at = looseDateTime(v.paidAt)
+    slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: at, bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40) }
   }
   let insurance = null
   if (category === 'insurance_policy') {
@@ -504,7 +502,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const it = str(v.interest).toLowerCase()
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
-      ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(/^\d{1,2}[:.]\d{2}$/.test(str(v.tdTime)) ? { tdTime: str(v.tdTime).replace('.', ':').padStart(5, '0') } : {}) } : {}) }
+      ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(looseTime(v.tdTime) ? { tdTime: looseTime(v.tdTime) } : {}) } : {}) }
   }
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
@@ -515,7 +513,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
   if (category === 'delivery_plan' && Array.isArray(raw.cars)) {
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17),
-      model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: /^\d{1,2}[:.]\d{2}$/.test(str(x.time)) ? str(x.time).replace('.', ':').padStart(5, '0') : '', sales: str(x.sales).slice(0, 60) }))
+      model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: looseTime(x.time), sales: str(x.sales).slice(0, 60) }))
       .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, 60)
   }
   if (category === 'plate_list') cars = cleanPlateRows(raw.cars) // (v1.0.2779)
@@ -560,7 +558,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let td = null
   if (category === 'testdrive_form') {
     const v = raw.td && typeof raw.td === 'object' ? raw.td : {}
-    td = { model: str(v.model).slice(0, 80), date: ymd(v.date), time: /^\d{1,2}:\d{2}$/.test(str(v.time)) ? str(v.time).padStart(5, '0') : '', signed: v.signed === true }
+    td = { model: str(v.model).slice(0, 80), date: ymd(v.date), time: looseTime(v.time), signed: v.signed === true }
   }
   // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
   const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category
