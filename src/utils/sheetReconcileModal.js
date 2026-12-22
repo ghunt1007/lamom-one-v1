@@ -19,7 +19,7 @@ import { settleAfterBooking } from './leadFollowups.js'
 import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from './sheetStatusSync.js'
 import { isProgramOwner } from '../core/hierarchy.js'
 import { fetchSheetFile } from './dailyReport.js'
-import { planSheetReconcile, splitUpdatesByRecency, sheetRowsForBookings, sheetRowsForUpdates, sheetDiffText, customerFullName, normPhone, normPersonName } from './sheetReconcile.js'
+import { planAppFills, appFillRows, appFillSummary, planSheetReconcile, splitUpdatesByRecency, sheetRowsForBookings, sheetRowsForUpdates, sheetDiffText, customerFullName, normPhone, normPersonName } from './sheetReconcile.js'
 import { copyText } from './copyText.js'
 import { SHEET_FILE_COLUMNS } from './sheetColumns.js'
 import { escHtml as esc } from './escape.js'
@@ -187,6 +187,7 @@ export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null
     // ข้อมูลไม่ตรงกัน: ฝั่งที่แก้ล่าสุดชนะ (แก้ในแอปหลังจาก Sheet → ใช้ค่าในแอป ไม่ทับ)
     const { sheetWins: updates, appNewer } = splitUpdatesByRecency(imp.updates, sheetModifiedAt)
     const closedInApp = appNewer.filter(u => u.closedInApp)
+    const appFills = planAppFills(sheet.rows, allBookings), nFill = appFills.reduce((n, f) => n + f.cells.length, 0)
     const nidTodo = canNid ? [...imp.updates, ...unchanged].filter(x => x.nid && nidMap[x.id] !== x.nid) : []
     const box = (n, label, color) => `<div style="background:var(--surface-2);border-radius:8px;padding:8px 10px;min-width:0"><div style="font-size:1.3rem;font-weight:800;color:${color}">${n}</div><div style="font-size:0.75rem">${label}</div></div>`
     const bkLine = x => `<b>${esc(x.booking.bookingNo || '(ไม่มีเลข)')}</b> · ${esc(x.booking.custName)} ${x.booking.phone ? '· ' + esc(x.booking.phone) : ''} · ${esc(x.booking.status || '')} <span style="color:var(--text-muted)">— ${esc(x.note)}</span>`
@@ -233,6 +234,10 @@ export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null
           ${section('fx', '✏️ ลูกค้าที่ชื่อ/เบอร์/สถานะไม่ตรงไฟล์', customerFixes, fixLine)}
           ${section('mc', '➕ สร้างลูกค้าให้ใบจองที่ยังไม่มีลูกค้า', missingCustomers, missLine)}
           ${appOnlyBookings.length ? `<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--info, var(--border));border-radius:8px;font-size:0.8rem">📝 ทีมคีย์ใบจองในแอป ยังไม่อยู่ใน Sheet <b>${appOnlyBookings.length}</b> ใบ (เก็บไว้ ไม่ลบ) <button type="button" class="btn btn-ghost btn-sm" id="srm-ao-xlsx">📥 ดาวน์โหลดไปวางใน Sheet</button></div>` : ''}
+          ${nFill ? `<details style="margin-top:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.8rem;line-height:1.6;overflow-wrap:anywhere"><summary style="cursor:pointer;font-weight:700">📤 แอปมีข้อมูลแล้ว แต่ Sheet ยังว่าง ${nFill} ช่อง <span style="color:var(--text-muted);font-weight:400">(${appFills.length} ใบ)</span></summary>
+            <div style="color:var(--text-muted)">${esc(appFillSummary(appFills))}</div>
+            <button type="button" class="btn btn-secondary btn-sm" id="srm-fill-xlsx" style="margin:6px 0">📥 ดาวน์โหลดรายการไว้ลง Sheet</button>
+            <div style="max-height:240px;overflow:auto">${appFills.slice(0, 60).map(f => `<div>• แถว ${f.row} · <b>${esc(f.bookingNo)}</b> ${esc(f.custName || '')} — ${f.cells.map(c => `${esc(c.h)}: <b>${esc(c.v)}</b>`).join(' · ')}</div>`).join('')}${appFills.length > 60 ? `<div>…อีก ${appFills.length - 60} ใบ อยู่ในไฟล์ดาวน์โหลด</div>` : ''}</div></details>` : ''}
           ${section('an', '📱 แก้ในแอปล่าสุด (ใช้ค่าในแอป ไม่ทับ)', appNewer, u => updLine(u) + ` <span style="color:var(--text-muted)">· แอปแก้ ${esc(fmtWhen(u.existing.appEditedAt))}</span><div style="color:var(--text-muted);overflow-wrap:anywhere">${esc(sheetDiffText(u))}</div>`, { checked: false, hint: `ทีมแก้ใบจองเหล่านี้ในแอปหลังจาก Sheet${sheetModifiedAt ? ` (ไฟล์บันทึกล่าสุด ${esc(fmtWhen(sheetModifiedAt))})` : ''} จึงเก็บค่าในแอปไว้ · ติ๊กใบที่อยากใช้ค่าจาก Sheet แทน · <a href="#" id="srm-an-xlsx">📥 ดาวน์โหลดค่าล่าสุดไปแก้ใน Sheet</a>` })}
           ${section('ao', '📝 ใบจองที่คีย์ในแอป รอลง Sheet', appOnlyBookings, bkLine, { checked: false, hint: `เก็บไว้ทั้งหมด${appOnlyCustomers.length ? ` (ลูกค้าที่ผูกอยู่ ${appOnlyCustomers.length} คนก็เก็บไว้)` : ''} · ติ๊กเฉพาะใบที่อยากลบจริง` })}
           ${section('ld', '🧲 Lead ที่ยังไม่จอง (เก็บไว้ ไม่ลบ)', lists.ld, x => leadLine(x.customer), { checked: false, hint: 'ไฟล์ DATA Booking มีแต่ลูกค้าที่จองแล้ว Lead จึงไม่อยู่ในไฟล์เป็นปกติ จะลบก็ต่อเมื่อติ๊กเอง' })}
@@ -349,6 +354,10 @@ export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null
     el.querySelector('#srm-an-xlsx')?.addEventListener('click', async e => {
       e.preventDefault()
       try { await exportToExcel(sheetRowsForUpdates(appNewer), `แก้ใน-Sheet-${todayBangkok()}.xlsx`, 'Booking') }
+      catch { showToast('❌ สร้างไฟล์ไม่สำเร็จ', 'error') }
+    })
+    el.querySelector('#srm-fill-xlsx')?.addEventListener('click', async () => {
+      try { await exportToExcel(appFillRows(appFills), `ช่องที่ Sheet ยังว่าง-${todayBangkok()}.xlsx`, 'เติมใน Sheet') }
       catch { showToast('❌ สร้างไฟล์ไม่สำเร็จ', 'error') }
     })
     el.querySelector('#srm-ao-xlsx')?.addEventListener('click', async e => {

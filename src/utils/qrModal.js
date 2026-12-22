@@ -9,11 +9,13 @@ import { showToast } from '../core/store.js'
 // sms = ลิงก์ sms: ที่ทำไว้แล้ว (มีปุ่ม "📱 ส่งทาง SMS") — (v1.0.1235)
 export function openQrModal({ title = 'QR', url = '', filename = 'QR', note = '', poster = null, sms = '' } = {}) {
   if (!url) return null
+  let qr = ''
+  try { qr = qrSvg(url, { size: '100%' }) } catch { showToast('ลิงก์ยาวเกินไป ทำ QR ไม่ได้ — ย่อชื่อแคมเปญให้สั้นลง', 'warning', 6000); return null }
   if (poster) prefetchCompanyLine()
   const { el, close } = openModal({
     title: '🔳 ' + esc(title), size: 'sm',
     body: `<div style="text-align:center">
-      <div style="width:min(240px,100%);margin:0 auto 8px;background:#fff;border-radius:8px;line-height:0">${qrSvg(url, { size: '100%' })}</div>
+      <div style="width:min(240px,100%);margin:0 auto 8px;background:#fff;border-radius:8px;line-height:0">${qr}</div>
       <div style="font-size:0.68rem;color:var(--text-muted);overflow-wrap:anywhere;margin-bottom:10px">${esc(url)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
         ${poster ? '<button type="button" class="btn btn-primary btn-sm" data-qr-print>🖨 พิมพ์ป้าย</button>' : ''}

@@ -240,3 +240,30 @@ export function planSheetReconcile(sheetRows, bookings, customers) {
     keptBookingCount: keptBookings.length, keptCustomerCount: keptCustomers.length,
   }
 }
+
+// (v1.0.2787) แอปมีข้อมูลแล้ว แต่ช่องใน Sheet ยังว่าง (เลขถัง/ป้ายขาว/ผลไฟแนนซ์ที่ลงจากเอกสารหรือทีมกรอกในแอป)
+// → บอกแถว+ช่อง+ค่า ให้ลงใน Sheet ตามได้ · ไม่รวมช่องคำนวณ เลขบัตร และค่า "N"
+const isBlank = v => v == null || v === '' || v === 0
+export function planAppFills(sheetRows, bookings) {
+  const byNo = new Map()
+  for (const b of bookings || []) if (b && !b.deleted && b.bookingNo && !byNo.has(String(b.bookingNo).trim())) byNo.set(String(b.bookingNo).trim(), b)
+  const cols = SHEET_FILE_COLUMNS.filter(c => !c.ro && c.t !== 'nid' && c.f !== 'status' && c.f !== 'bookingNo')
+  const out = [], seen = new Set()
+  for (const raw of sheetRows || []) {
+    const m = mapBookingRow(raw), b = m.bookingNo && !seen.has(m.bookingNo) ? byNo.get(m.bookingNo) : null
+    if (!b) continue
+    seen.add(m.bookingNo)
+    const closed = CLOSED_STATUS[0] === b.status || b.status === 'ยกเลิก'
+    const cells = cols.filter(c => isBlank(m[c.f]) && !isBlank(b[c.f]) && !(c.t === 'yn' && String(b[c.f]).trim().toUpperCase() !== 'Y') && !(c.f === 'otherReason') && (!closed || /cancel|refund/i.test(c.f)))
+      .map(c => ({ h: c.h, v: displayCell(c, b[c.f]) })).filter(x => x.v)
+    if (cells.length) out.push({ row: raw.__row, bookingNo: m.bookingNo, custName: b.custName || m.custName, cells })
+  }
+  return out
+}
+export function appFillRows(fills) {
+  return (fills || []).flatMap(f => f.cells.map(c => ({ 'แถวใน Sheet': f.row, 'เลขใบจอง': f.bookingNo, 'ชื่อลูกค้า': f.custName, 'ช่อง': c.h, 'ค่าที่ต้องใส่': c.v })))
+}
+export function appFillSummary(fills) {
+  const n = {}; for (const f of fills || []) for (const c of f.cells) n[c.h] = (n[c.h] || 0) + 1
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([h, k]) => `${h} ${k}`).join(' · ')
+}
