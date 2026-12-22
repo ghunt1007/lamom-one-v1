@@ -727,6 +727,8 @@ export default async function DocReaderPage(container) {
     const saved = { programIds: [], kbId: '', noteId: '', customerId: '', customerName: '', finApp: null, lines: [], needOk: [], failed: [] }
     // (v1.0.2752) เขียนไม่ผ่าน → สิทธิ์ไม่ถึง = ฝากผู้จัดการยืนยัน · อย่างอื่น = บอกตรงๆ ว่าไม่สำเร็จ (เดิมเงียบ)
     const miss = (e, label, handoff = null) => { if (handoff && isDenied(e)) saved.needOk.push({ ...handoff, label }); else saved.failed.push(label) }
+    // (v1.0.2801) อ่านข้อมูลเดิมไม่ได้เพราะเน็ต ≠ "ไม่มี" (เดิมสร้างใบซ้ำ/บอกว่าไม่พบใบจอง) · สิทธิ์ไม่ถึง = ถือว่าไม่มีเหมือนเดิม
+    const orFail = e => { if (isDenied(e)) return []; throw e }
     try {
       const newProgs = []
       if (plan.programs) {
@@ -783,7 +785,7 @@ export default async function DocReaderPage(container) {
           saved.customerId = c.id; saved.customerName = name
           const other = otherPersonDoc(r.customer, c) // (v1.0.2701) เอกสารผู้ค้ำ/คู่สมรส
           if (other) { saved.lines.push(esc(otherPersonLine(other, name))); saved.other = other }
-          try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: (other ? `👥 เอกสารของ ${other} (ผู้เกี่ยวข้อง ไม่ใช่ตัวลูกค้า)\n` : '') + customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch {}
+          try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: (other ? `👥 เอกสารของ ${other} (ผู้เกี่ยวข้อง ไม่ใช่ตัวลูกค้า)\n` : '') + customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch (e) { miss(e, 'สรุปในแฟ้มลูกค้า') }
           const patch = {}
           const occ = occupationFromText(r.customer?.occupation || '')
           if (!other && !c.occupation && occ) patch.occupation = occ
@@ -803,20 +805,20 @@ export default async function DocReaderPage(container) {
           Object.assign(patch, chatCustomerPatch(r.chat, c))
           if (!other) { const ln = lastNameFill(r.category, r.customer, c); if (ln) { Object.assign(patch, ln); saved.lines.push(`✍️ เติมนามสกุล "${esc(ln.lastName)}" ในแฟ้มลูกค้าให้แล้ว`) } }
           if (patch.birthDate) saved.lines.push(`🎂 เก็บวันเกิด ${esc(r.customer.birthDate.slice(8, 10))}/${esc(r.customer.birthDate.slice(5, 7))} ไว้ส่งคำอวยพร <a data-go="/crm/birthdays">วันเกิดลูกค้า</a>`)
-          if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch {} }
+          if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch (e) { miss(e, 'เติมข้อมูลในแฟ้มลูกค้า') } }
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)
           if (r.chat) {
             try {
               const fu = chatFollowup(r.chat, c, { today, voice: it.kind === 'audio', followups: await listDocs('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
               if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
-            } catch {}
+            } catch (e) { miss(e, 'นัดตอบลูกค้า') }
           }
           // (v1.0.2731) 📦 ใบส่งมอบมีของค้างส่ง → นัดติดตามส่งของอีก 3 วัน
           if (r.category === 'delivery_form' && r.booking && !saved.chatFollowupId) {
             try {
               const fu = owedFollowup(r.booking, c, { today, followups: await listDocs('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
               if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดส่งของค้าง (${esc(r.booking.owed.join(', '))}) วันที่ ${dmy(fu.dueDate)}${fu.salesperson ? ` ให้ ${esc(fu.salesperson)}` : ''} แล้ว <a data-go="/crm/followup">นัดติดตาม</a>`) }
-            } catch {}
+            } catch (e) { miss(e, 'นัดส่งของค้าง') }
           }
           // (v1.0.2734) ⭐ แบบประเมินกระดาษ → หน้า CSAT · คะแนนต่ำแจ้งผู้จัดการ
           if (r.category === 'csat_form' && r.survey) {
@@ -831,7 +833,7 @@ export default async function DocReaderPage(container) {
                   if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรแก้ไขวันนี้${fu.salesperson ? ` ให้ ${esc(fu.salesperson)}` : ''} แล้ว <a data-go="/crm/followup">นัดติดตาม</a>`) }
                 }
               }
-            } catch {}
+            } catch (e) { miss(e, 'ผลความพึงพอใจ') }
           }
           if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)
           // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → อัปเดตใบยื่นของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้า + ทางไปต่อ
@@ -844,7 +846,7 @@ export default async function DocReaderPage(container) {
                 const fuOk = finResultFollowup(fp, c, { today })
                 try { await updateDocData('finance_applications', fp.app.id, fp.data) } catch (e) {
                   miss(e, d.line.replace(/^🏦\s*/u, ''), { kind: 'fin', id: fp.app.id, data: fp.data, before: { ...fp.before, status: fp.app.status || '' }, ...(fuOk ? { followup: { ...fuOk, companyId: c.companyId ?? myEffectiveCompanyId() ?? null } } : {}) })
-                  throw e
+                  e.told = true; throw e
                 }
                 saved.finResult = { id: fp.app.id, before: fp.before }
                 const fb = await syncFinBooking(fp.app.id, fp.data.status, c)
@@ -854,38 +856,38 @@ export default async function DocReaderPage(container) {
                 if (d.copy) saved.finCopy = d.copy
                 // (v1.0.2534) นัดโทรวันนี้ให้เซลส์ผู้ดูแล
                 const fu = finResultFollowup(fp, c, { today })
-                if (fu) { try { saved.finFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรวันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)} ` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) } catch {} }
+                if (fu) { try { saved.finFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรวันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)} ` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) } catch (e) { miss(e, 'นัดโทรแจ้งผลไฟแนนซ์') } }
                 const first = String(c.firstName || c.nickname || name).split(/\s+/)[0]
                 if (fp.result === 'approved') saved.lines.push(`👉 ขั้นต่อไป: นัด${esc(first)}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
                 if (fp.result === 'approved' && !openBookingOf({ customerId: c.id, phone: c.phone }, await bookingsCached())) saved.bookPre = finBookingPrefill(fp.app, c, bookOpts())
                 if (fp.result === 'rejected') { const banks = await listDocs('finance_banks', [], 'name', 'asc', 50).catch(() => []); saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
               } else if (fp) saved.lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${r.finance.bank ? ` ${esc(r.finance.bank)}` : ''} ของ ${esc(name)} ในแอป — เก็บผลไว้ในแฟ้มแล้ว <a data-go="/finance/application">เปิดใบยื่น</a>`)
-            } catch {}
+            } catch (e) { if (!e?.told) miss(e, 'ผลไฟแนนซ์') }
           }
           // (v1.0.2645) 📄 ใบเสนอของร้านเราที่ทำนอกแอป → รายการใบเสนอราคา (09:00 ตามต่อ / เตือนใกล้หมดอายุ)
           if (r.quote) {
             try {
-              const qr = ownQuoteRecord(r.quote, c, { today, sales: me || '', quotes: await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), fileName: it.name })
+              const qr = ownQuoteRecord(r.quote, c, { today, sales: me || '', quotes: await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(orFail), fileName: it.name })
               if (qr?.accept) { await updateDocData('quotations', qr.dup.id, qr.accept); saved.quoteAccept = { id: qr.dup.id, before: qr.dup.status || 'sent' }; saved.lines.push(`✍️ ลูกค้าเซ็นยอมรับแล้ว — ใบเสนอ ${esc(dmy(qr.dup.createdDate || ''))} ของ ${esc(name)} เปลี่ยนเป็น "ตกลงแล้ว" รอทำใบจอง <a data-go="/crm/quotation?open=${esc(qr.dup.id)}">เปิดใบเสนอ</a>`); saved.bookQuote = qr.dup.id }
               else if (qr?.record) { saved.quoteId = await createDoc('quotations', { ...qr.record, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); if (await reviveIfLost(c.id)) saved.lines.push(REVIVED_LINE); saved.lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · รอทำใบจอง' : 'ส่งแล้ว'} · ใช้ได้ถึง ${esc(dmy(qr.record.validUntil))}) — ระบบเตือนให้ตามต่อเอง <a data-go="/crm/quotation?open=${esc(saved.quoteId)}">เปิดใบเสนอ</a>`); if (qr.record.status === 'accepted') saved.bookQuote = saved.quoteId }
               else if (qr?.dup) saved.lines.push(`📄 มีใบเสนอรุ่นนี้ของ ${esc(name)} ในแอปแล้ว (${esc(dmy(qr.dup.createdDate || ''))}) — ไม่เพิ่มซ้ำ`)
               else saved.lines.push('ℹ️ ใบเสนอไม่มีราคารถ — เก็บไว้ในแฟ้มลูกค้าอย่างเดียว')
-            } catch {}
+            } catch (e) { miss(e, 'ใบเสนอราคา') }
           }
           // (v1.0.2536) 🛡️ กรมธรรม์ → รายการต่อประกัน (หน้า ต่อประกัน เตือนก่อนหมด 60 วัน)
           if (r.insurance) {
             try {
-              const ip = insurancePlan(r.insurance, c, await listDocs('insurance_renewals', companyScopeFilters(), 'expiryDate', 'desc', 2000).catch(() => []), { by: me || '' })
+              const ip = insurancePlan(r.insurance, c, await listDocs('insurance_renewals', companyScopeFilters(), 'expiryDate', 'desc', 2000).catch(orFail), { by: me || '' })
               if (ip?.create) { saved.insId = await createDoc('insurance_renewals', { ...ip.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🛡️ เพิ่มในรายการต่อประกันแล้ว (หมด ${esc(formatDate(ip.create.expiryDate))} — เตือนก่อนหมด) <a data-go="/insurance/renewal">เปิดดู</a>`) }
               else if (ip?.patch) { await updateDocData('insurance_renewals', ip.id, ip.patch); saved.insPatch = { id: ip.id, before: ip.before }; saved.lines.push(`🛡️ อัปเดตรายการต่อประกันเดิมเป็นปีใหม่ (หมด ${esc(formatDate(ip.patch.expiryDate))}) <a data-go="/insurance/renewal">เปิดดู</a>`) }
               else if (ip?.same) saved.lines.push('🛡️ มีกรมธรรม์นี้ในรายการต่อประกันอยู่แล้ว')
               else saved.lines.push('ℹ️ ไม่เห็นวันหมดอายุในกรมธรรม์ — ยังไม่เพิ่มในรายการต่อประกัน')
-            } catch {}
+            } catch (e) { miss(e, 'รายการต่อประกัน') }
           }
           // (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนี้ขึ้นคิว "รอการเงินยืนยัน" พร้อมรายละเอียดสลิป + แจ้งฝ่ายการเงิน
           if (r.slip) {
             try {
-              const sp = slipBookingPlan(r.slip, c, await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), { today })
+              const sp = slipBookingPlan(r.slip, c, await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(orFail), { today })
               if (sp?.booking) {
                 await updateDocData('bookings', sp.booking.id, sp.data)
                 saved.slip = { id: sp.booking.id, before: sp.before }
@@ -894,7 +896,7 @@ export default async function DocReaderPage(container) {
               } else if (sp?.verified) saved.lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${esc(name)} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
               else if (sp?.many) saved.lines.push(`ℹ️ ${esc(name)} มีหลายใบจองและยอดไม่ตรงใบไหน — เปิดใบจองแล้วกด 💸 แจ้งการเงินตรวจยอด เอง <a data-go="/crm/bookings">ใบจอง</a>`)
               else if (sp) saved.lines.push(`ℹ️ ยังไม่พบใบจองของ ${esc(name)} ในแอป (ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน) — เก็บสลิปไว้ในแฟ้มแล้ว`), saved.bookPre = slipBookingPrefill(r.slip, c, bookOpts())
-            } catch {}
+            } catch (e) { miss(e, 'ส่งสลิปให้การเงินตรวจ') }
           }
           // (v1.0.2696) 🚗 ใบขอทดลองขับ → ติ๊กว่ามีใบเซ็นแล้วในนัดทดลองขับวันนั้น · ยังไม่มีนัด = ปุ่มลงทดลองขับ (เติมให้)
           if (r.category === 'testdrive_form' && r.td) {
@@ -905,7 +907,7 @@ export default async function DocReaderPage(container) {
                 saved.tdForm = { id: m.drive.id }
                 saved.lines.push(`🚗 แนบใบขอทดลองขับในนัด ${esc(formatDate(m.drive.date))}${m.drive.time ? ` ${esc(m.drive.time)}` : ''}${r.td.signed ? ' — ลูกค้าเซ็นแล้ว ✓' : ' — ⚠️ ยังไม่เห็นลายเซ็นลูกค้า'} <a data-go="/crm/testdrive">นัดทดลองขับ</a>`)
               } else saved.lines.push(`🚗 ยังไม่มีนัดทดลองขับของ ${esc(name)} วันที่ ${esc(formatDate(m?.day || today))} — กด 🚗 ลงทดลองขับ (เติมชื่อ/รุ่น/เวลาให้)`)
-            } catch {}
+            } catch (e) { miss(e, 'แนบใบขอทดลองขับในนัด') }
           }
           // (v1.0.2692) 📝 ใบจองกระดาษไม่ตรงกับในแอป → แจ้งเจ้าของ/คนคีย์ Sheet ให้แก้ (ครั้งเดียวต่อไฟล์)
           if (r.category === 'booking_form' && it.bkCheck?.booking && it.bkCheck.diffs?.length && !it.bkNotified) {
@@ -948,7 +950,7 @@ export default async function DocReaderPage(container) {
                 saved.finNew = finAppPrefillFromDoc(c, said, earlier, occupationFromText(r.customer?.occupation || ''))
                 saved.lines.push(`💡 ${esc(name)} ยังไม่มีใบยื่นไฟแนนซ์ในแอป${saved.finNew.documents.length ? ` — เอกสารที่ได้แล้ว: ${esc(saved.finNew.documents.join(' · '))}` : ''}`)
               }
-            } catch {}
+            } catch (e) { miss(e, 'ติ๊กเอกสารในใบยื่นไฟแนนซ์') }
           }
           // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม (เทียบใบเสนอล่าสุด หรือรุ่นที่สนใจ)
           if (r.category === 'customer_doc' && !other && r.customer?.income > 0) { try { const t = affordForDoc(r, c, await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
@@ -959,13 +961,13 @@ export default async function DocReaderPage(container) {
           // (v1.0.2512) เล่มทะเบียนรถเก่า → รายการรถเทิร์นรอประเมิน (มีอยู่แล้ว = เติมช่องที่ว่าง)
           if (r.car) {
             try {
-              const tp = tradeInPlan(r.car, c, await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => []), { today, by: me || '' })
+              const tp = tradeInPlan(r.car, c, await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(orFail), { today, by: me || '' })
               if (tp?.create) { saved.tradeInId = await createDoc('trade_ins', { ...tp.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🔄 เพิ่มรถเทิร์น ${esc(tp.create.oldCar)} (${tp.create.offerPrice ? `เสนอรับซื้อ ${Number(tp.create.offerPrice).toLocaleString('en-US')} บาท` : 'รอประเมิน'}) <a data-go="/dms/tradein">เปิดดู</a>`) }
               else if (tp?.id) {
                 let okT = true
                 try { await updateDocData('trade_ins', tp.id, tp.patch) } catch (e) { okT = false; miss(e, `${tp.offered ? `ราคารับซื้อรถเทิร์น ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท` : 'เติมข้อมูลรถเทิร์น'} ของ ${name}`, { kind: 'trade', id: tp.id, data: tp.patch, before: tp.patch.offerPrice ? { offerPrice: '' } : {} }) }
                 if (okT) saved.lines.push(tp.offered ? `🔄 ได้ราคารถเทิร์นแล้ว: เสนอรับซื้อ ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท — บอกลูกค้า/ใส่ในใบเสนอราคาได้เลย <a data-go="/dms/tradein">เปิดดู</a>` : `🔄 เติมข้อมูลรถเทิร์นที่มีอยู่ <a data-go="/dms/tradein">เปิดดู</a>`) }
-            } catch {}
+            } catch (e) { miss(e, 'รถเทิร์น') }
           }
         }
       }
@@ -979,7 +981,7 @@ export default async function DocReaderPage(container) {
           const lp = planLeadImport(leadRowsFromDoc(r, ev ? 'event' : 'walk-in'), await loadCustomers(), { assignedTo: owner })
           saved.leadIds = []
           let fu = 0
-          for (const d of lp.creates) { try { const doc = { ...d, ...(ev ? { source: 'event', eventId: ev.id, eventName: ev.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch {} }
+          for (const d of lp.creates) { try { const doc = { ...d, ...(ev ? { source: 'event', eventId: ev.id, eventName: ev.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch (e) { miss(e, `ลีด ${d.firstName || d.phone || ''}`) } }
           saved.lines.push(`👥 เพิ่มลีดใหม่ ${saved.leadIds.length} คน${lp.duplicates.length ? ` · มีอยู่แล้ว ${lp.duplicates.length} คน (ไม่เพิ่มซ้ำ)` : ''} <a data-go="/crm/customers">เปิดรายชื่อ</a>`)
           if (fu) saved.lines.push(`📅 นัดติดตามให้ ${esc(owner)} แล้ว ${fu} นัด (ขึ้นในงานวันนี้)`)
           if (ev && saved.leadIds.length) saved.lines.push(`🎪 นับเป็นลีดจากงาน ${esc(ev.title || 'งาน/บูธ')} (ดูผลงานบูธได้ที่หน้างาน/อีเวนต์) <a data-go="/marketing/events">เปิดดู</a>`)
@@ -1048,7 +1050,7 @@ export default async function DocReaderPage(container) {
       for (const x of saved.needOk) { try { await askManager(x, { title: r.title || it.name, aiDocId: it.histId || '' }); asked.push(x) } catch { saved.failed.push(x.label) } }
       saved.needOk = asked
       if (asked.length) saved.lines.push(`⏳ ส่งให้ผู้จัดการยืนยันแล้ว:<br>${asked.map(x => `${HANDOFF_ICON[x.kind]} ${esc(x.label)}`).join('<br>')}`)
-      if (saved.failed.length) saved.lines.push(`⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')} — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้`)
+      if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
       if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
@@ -1100,10 +1102,16 @@ export default async function DocReaderPage(container) {
       try { await askManager({ kind: 'kb', id, data: { deleted: true, deletedAt: new Date().toISOString() }, label: `ลบความรู้: ${title || 'จากเอกสาร'} (ยกเลิกการบันทึก)` }, { title }); return ' · ⏳ ส่งผู้จัดการยืนยันลบความรู้แล้ว' } catch { return ' · ⚠️ ลบความรู้ไม่สำเร็จ แจ้งผู้จัดการลบให้' }
     }
   }
-  async function undoItem(it) {
+  // (v1.0.2801) บันทึกได้บางส่วน → เอาส่วนที่เข้าแล้วออก แล้วบันทึกใหม่ทั้งใบ (ไม่ซ้ำ)
+  async function retrySave(it) {
+    if (!it.saved?.failed?.length || it.saving) return
+    await undoItem(it, true)
+    if (!it.saved) await saveItem(it)
+  }
+  async function undoItem(it, quiet = false) {
     const s = it.saved
     if (!s) return
-    const ok = await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: 'เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่เพิ่งบันทึกจากไฟล์นี้ออก?', confirmText: 'ยกเลิกการบันทึก', danger: true })
+    const ok = quiet || await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: 'เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่เพิ่งบันทึกจากไฟล์นี้ออก?', confirmText: 'ยกเลิกการบันทึก', danger: true })
     if (!ok) return
     for (const id of s.programIds) await softDelete('sales_programs', id).catch(() => {})
     const askKb = await undoKb(s.kbId, it.res?.title || it.name)
@@ -1139,6 +1147,7 @@ export default async function DocReaderPage(container) {
     }
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
+    if (quiet) return
     showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')
     renderItem(it); loadHistory()
   }
@@ -1282,7 +1291,7 @@ export default async function DocReaderPage(container) {
     if (!bulkBusy) queueMicrotask(renderBulk)
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { sheet: '🔄 ไฟล์ Sheet', split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again === 'busy' ? '⏳ อ่านหลายไฟล์ติดกัน พักสักครู่แล้วอ่านต่อให้เอง...' : it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { sheet: '🔄 ไฟล์ Sheet', split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again === 'busy' ? '⏳ อ่านหลายไฟล์ติดกัน พักสักครู่แล้วอ่านต่อให้เอง...' : it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? (it.saved.failed?.length ? '⚠️ บันทึกได้บางส่วน' : '✅ บันทึกแล้ว') : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     if (it.status === 'sheet') {
@@ -1605,6 +1614,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'bk-deliver') openDeliver(it)
     else if (a === 'bk-vin') fillVin(it)
     else if (a === 'undo') undoItem(it)
+    else if (a === 'retry-save') saveSerial(() => retrySave(it))
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
     else if (a === 'price-apply') applyPrices(it)

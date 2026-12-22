@@ -153,6 +153,7 @@ function mock(data, { sellers = {}, binds = {} } = {}) {
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
     if (opt.method === 'POST' && /\/documents\/customers\?documentId=/.test(u)) return ok({ name: 'projects/p/databases/(default)/documents/customers/NEWC' })
     if (opt.method === 'POST' && /\/documents\/[a-z_]+$/.test(u)) { const col = u.split('/').pop(); return ok({ name: `projects/p/databases/(default)/documents/${col}/NEW_${col}` }) }
+    if (opt.method === 'PATCH' && globalThis.__failPatch && u.includes(globalThis.__failPatch)) return { ok: false, status: 503, json: async () => ({}), text: async () => '' }
     if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
     return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
   }))
@@ -419,6 +420,21 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/bookings/BK1')).body.fields
     expect(p.paymentVerifyStatus.stringValue).toBe('รอการเงินยืนยัน')
     expect(p.paymentSlip.mapValue.fields.ref.stringValue).toBe('ABCD')
+  })
+
+  it('a failed write is said out loud, not hidden behind "saved" (v1.0.2801)', async () => {
+    const slip = { mapValue: { fields: { amount: { integerValue: '5000' }, paidAt: S('2026-12-20T14:05'), bank: S('กสิกร'), ref: S('ABCD') } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, slip, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D7', { code: S('slp78'), status: S('read'), category: S('payment_slip'), title: S('สลิปโอน'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      bookings: [['BK1', { custName: S('วิภา สุขใจ'), bookingNo: S('BK-001'), status: S('จอง'), bookingDeposit: { integerValue: '5000' } }]] }, { sellers: { U_B: 'บี' } })
+    globalThis.__failPatch = '/bookings/'
+    try {
+      const r = await send({ type: 'text', text: 'บันทึกเอกสาร slp78' }, 'U_B')
+      expect(r.text).toContain('⚠️ บันทึกได้บางส่วน')
+      expect(r.text).toContain('บันทึกไม่สำเร็จ: ใบจอง')
+      expect(r.text).not.toContain('แจ้งการเงินตรวจยอดโอนแล้ว')
+      expect(r.text).not.toContain('ยังไม่พบใบจอง')
+    } finally { globalThis.__failPatch = '' }
   })
 
   it('insurance policy → renewal list entry (v1.0.2536)', async () => {
