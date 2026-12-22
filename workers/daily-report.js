@@ -5370,7 +5370,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
   const lines = [`✅ บันทึกผล${cmd.via === 'line' ? 'ทัก LINE' : 'โทร'} ${name} แล้วครับ${note ? `\n📝 ${note}` : ''}`]
   await fetch(`${base}/comm_logs`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), type: s(cmd.via === 'line' ? 'line' : 'call'), note: s((note || 'ติดต่อแล้ว') + ' (บันทึกผ่าน LINE)'), createdBy: s(staff), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now } } }) }).catch(() => null)
   const patch = (id, f) => fetch(`${base}/followups/${encodeURIComponent(id)}?${[...Object.keys(f).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).then(r => !!r?.ok).catch(() => false)
-  const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'time', 'deleted'], ['status', 'pending']).catch(() => []) || [])
+  const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'time', 'sourceQuotationId', 'deleted'], ['status', 'pending']).catch(() => []) || [])
     .filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate)
   // นัดที่ถึงกำหนดแล้ว (วันนี้/เลยมา) = โทรรอบนี้ทำแล้ว
   let closed = 0
@@ -5389,10 +5389,11 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
   }
   const time = extractThaiTime(note.replace(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/g, ' '))?.time || ''
   if (due) {
+    const qid = fus.find(f => f.sourceQuotationId && String(f.dueDate).slice(0, 10) <= today)?.sourceQuotationId // (v1.0.2798) นัดตามใบเสนอ → นัดถัดไปผูกใบเดิม
     const later = fus.filter(f => String(f.dueDate).slice(0, 10) > today).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
     let ok
     if (later) ok = await patch(later.id, { dueDate: s(due), ...(time ? { time: s(time) } : {}), note: s(note.slice(0, 200)), updatedAt: { timestampValue: now } })
-    else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: s(note.slice(0, 200) || 'นัดผ่าน LINE') } }) }).catch(() => null))?.ok
+    else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: s(note.slice(0, 200) || 'นัดผ่าน LINE'), ...(qid ? { sourceQuotationId: s(qid) } : {}) } }) }).catch(() => null))?.ok
     lines.push(ok ? `📅 นัดครั้งถัดไป ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''}` : '⚠️ ลงนัดถัดไปไม่สำเร็จ — พิมพ์: นัด' + first + ' ' + cmd.when)
   } else if (cmd.when) lines.push(`⚠️ อ่านวันนัด "${cmd.when}" ไม่ออก — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)
   else if (!fus.some(f => String(f.dueDate).slice(0, 10) > today)) lines.push(`💡 ยังไม่มีนัดครั้งถัดไป — พิมพ์: นัด${first} พรุ่งนี้ บ่าย 2`)

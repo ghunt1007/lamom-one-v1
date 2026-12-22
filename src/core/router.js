@@ -606,6 +606,12 @@ export function navigate(path) {
   if (target) render(target)
 }
 
+// (v1.0.2798) วาดหน้าปัจจุบันใหม่ (ข้ามวันแล้ว) — ไม่เพิ่มประวัติย้อนกลับ
+export function refreshPage() {
+  const target = document.getElementById('main-content')
+  if (target && getState('user')) render(target)
+}
+
 let lastRenderedPath = null
 
 async function render(appEl) {

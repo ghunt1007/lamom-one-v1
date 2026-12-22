@@ -414,7 +414,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     if (cmd.next) {
       const { buildManualFollowup } = await import('./customerFollowups.js')
       const f = buildManualFollowup(c, { dueDate: cmd.next.dueDate, type: cmd.type === 'line' ? 'line' : 'call', note: cmd.text.slice(0, 120), me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
-      await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), companyId: c.companyId ?? companyId ?? null })
+      await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), ...(due.find(x => x.sourceQuotationId) ? { sourceQuotationId: due.find(x => x.sourceQuotationId).sourceQuotationId } : {}), companyId: c.companyId ?? companyId ?? null })
     }
     return `✅ บันทึกแล้ว: ${fullName(c)}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
   }

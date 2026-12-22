@@ -441,7 +441,7 @@ export default async function CalendarPage(container) {
         // เสนอนัดครั้งถัดไปจากผลที่พิมพ์ (ใช้ตัวเดียวกับหน้างานของฉันวันนี้)
         const c = f.customerId ? await readDoc('customers', f.customerId).catch(() => null) : null
         if (c) offerNextFollowup({ id: f.customerId, ...c }, result, {
-          me: getState('user')?.displayName || '',
+          me: getState('user')?.displayName || '', quoteId: f.sourceQuotationId,
           hasPending: data.followups.some(x => x.customerId === f.customerId && x.status === 'pending' && !x.deleted && x.id !== f.id),
           onSaved: () => {},
         })

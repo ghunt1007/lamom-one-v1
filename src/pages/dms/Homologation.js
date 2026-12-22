@@ -11,8 +11,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 
-const today = new Date()
-const daysLeft = (ds) => Math.ceil((new Date(ds)-today)/(1000*60*60*24))
+const daysLeft = (ds) => Math.ceil((new Date(ds)-new Date())/(1000*60*60*24))
 
 const ST = {
   valid:    { label:'ใช้ได้', color:'var(--success)' },

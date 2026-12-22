@@ -990,7 +990,7 @@ export default async function CustomersPage(container) {
             await updateDocData('followups', f.id, { status: 'done', result })
             touchCustomerContact(f.customerId)
             showToast('✅ บันทึกผลแล้ว', 'success'); refreshFollowupList(c)
-            offerNextFollowup(c, result, { me: myDisplayName, hasPending: list.some(x => x.id !== f.id), onSaved: () => refreshFollowupList(c) })
+            offerNextFollowup(c, result, { me: myDisplayName, quoteId: f.sourceQuotationId, hasPending: list.some(x => x.id !== f.id), onSaved: () => refreshFollowupList(c) })
           } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })

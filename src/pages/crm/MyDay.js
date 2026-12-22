@@ -1046,6 +1046,7 @@ export default async function MyDayPage(container) {
             showToast('✅ บันทึกผล Follow-up แล้ว', 'success'); render()
             offerNextFollowup(fc, result, {
               me: me.displayName || '',
+              quoteId: [f, ...(btn.dataset.also || '').split(',').map(id => data.followups.find(x => x.id === id))].find(x => x?.sourceQuotationId)?.sourceQuotationId,
               hasPending: data.followups.some(x => x.customerId === f.customerId && x.status === 'pending' && !x.deleted),
               onSaved: nf => { data.followups.push(nf); render() },
             })

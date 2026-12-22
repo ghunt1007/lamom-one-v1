@@ -43,10 +43,9 @@ import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
 import { attachSwipe } from '../../utils/swipeActions.js'
 
-const today = addDays(0)
-
 export default async function FollowUpPage(container) {
   const myGen = container.__routerGen
+  const today = addDays(0) // ในฟังก์ชัน: เปิดแอปค้างข้ามวันแล้วเข้าหน้านี้ใหม่ต้องได้วันนี้จริง
   seedDemoData()
 
   let tab = 'today'
@@ -82,7 +81,7 @@ export default async function FollowUpPage(container) {
               const d = new Date(deliveryDate); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10)
             })()
             return {
-              id: 'FU-' + b.id, customerId: b.id, sourceBookingId: b.id,
+              id: 'FU-' + b.id, customerId: b.customerId || '', sourceBookingId: b.id,
               customerName: b.custName || 'ลูกค้า', phone: b.custPhone || b.phone || '',
               vehicleModel: carOf(b) || 'รถ',
               salesperson: b.salesName || '', type: 'call',
@@ -331,10 +330,10 @@ export default async function FollowUpPage(container) {
             await createDoc('followups', { ...rest, status: 'done', result, companyId: myEffectiveCompanyId() })
           } else {
             await updateDocData('followups', f.id, { status: 'done', result })
-            touchCustomerContact(f.customerId) // นัดเสมือนจากใบจองใช้ id ใบจองเป็น customerId จึงไม่แตะ
           }
+          if (f.customerId) touchCustomerContact(f.customerId)
           if (nextDate && nextPurpose) {
-            await createDoc('followups', { customerId: f.customerId, customerName: f.customerName, phone: f.phone, vehicleModel: f.vehicleModel, salesperson: f.salesperson, type: f.type, purpose: nextPurpose, dueDate: nextDate, status: 'pending', note: '', result: '', companyId: myEffectiveCompanyId() })
+            await createDoc('followups', { customerId: f.customerId, customerName: f.customerName, phone: f.phone, vehicleModel: f.vehicleModel, salesperson: f.salesperson, type: f.type, purpose: nextPurpose, dueDate: nextDate, status: 'pending', note: '', result: '', ...(f.sourceQuotationId ? { sourceQuotationId: f.sourceQuotationId } : {}), companyId: myEffectiveCompanyId() })
           }
           showToast('✅ บันทึกผล Follow-up แล้ว!', 'success')
           f.status = 'done'
