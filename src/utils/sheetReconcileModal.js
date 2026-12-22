@@ -15,6 +15,7 @@ import { todayBangkok } from './format.js'
 import { readBookingSheet, planBookingImport, sheetImportWarnings, planDepositFix, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from './bookingImport.js'
 import { syncStockForBookings, unlostPatch } from './bookingSync.js'
 import { scheduleAfterSales } from './afterSales.js'
+import { afterBookingDeleted, afterCustomerDeleted } from './afterDelete.js'
 import { settleAfterBooking } from './leadFollowups.js'
 import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from './sheetStatusSync.js'
 import { isProgramOwner } from '../core/hierarchy.js'
@@ -340,7 +341,11 @@ export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null
         // สต็อกรถให้ตรงกับสถานะใบจอง (ส่งมอบแล้ว → ขายแล้ว ฯลฯ)
         const patched = new Map([...sel.ub, ...sel.an].map(u => [u.id, { ...u.existing, ...u.patch }]))
         const dropped = new Set([...sel.xb, ...sel.ao].map(x => x.booking.id))
-        const stock = await syncStockForBookings([...sel.nb, ...allBookings.filter(b => !b.deleted && !dropped.has(b.id)).map(b => patched.get(b.id) || b)], vehicles).catch(() => 0)
+        const finalBookings = [...sel.nb, ...allBookings.filter(b => !b.deleted && !dropped.has(b.id)).map(b => patched.get(b.id) || b)]
+        const stock = await syncStockForBookings(finalBookings, vehicles).catch(() => 0)
+        // (v1.0.2814) แถวที่ถูกลบจาก Sheet: คืนรถ · ลูกค้าไม่ค้าง "จองแล้ว" · ปิดนัดโทรของลูกค้าที่ลบ (ทำท้ายสุด หลังใบใหม่ที่มาแทนถูกสร้างแล้ว)
+        for (const x of [...sel.xb, ...sel.ao]) await afterBookingDeleted(x.booking, finalBookings)
+        for (const id of deletedCustIds) await afterCustomerDeleted({ id })
         await stampAll()
         rememberSynced(modifiedAt)
         showToast(`✅ ซิงก์กับ Sheet เสร็จ ${done} รายการ${stock ? ` · สต็อก ${stock} คัน` : ''}${sheetStatusNote(after)}${errors ? ` · พลาด ${errors}` : ''}`, errors ? 'warning' : 'success', 8000)
