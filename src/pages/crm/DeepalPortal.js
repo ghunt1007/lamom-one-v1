@@ -3,6 +3,7 @@
 // 2) บนเว็บดีลเลอร์ (ล็อกอินอยู่) กดปุ่ม → คัดลอกใบจองของตัวเอง
 // 3) กลับมาหน้านี้ วางข้อมูล → ดูสรุป → ยืนยันบันทึก (ผูกใบจองเดิม/สร้างใบจองใหม่/เติมช่องที่ว่าง)
 // ไม่เก็บรหัสผ่าน ไม่ล็อกอินแทน ไม่ส่งข้อมูลลูกค้าผ่านเซิร์ฟเวอร์อื่น
+import { settleAfterBooking } from '../../utils/leadFollowups.js'
 import { listAllDocs, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -182,7 +183,9 @@ export default async function DeepalPortalPage(container) {
                   newCust++
                 }
               }
-              const id = await createDoc('bookings', newBookingFromPortal(m, { companyId, customerId, today: todayBangkok(), syncedAt }))
+              const nb = newBookingFromPortal(m, { companyId, customerId, today: todayBangkok(), syncedAt })
+              const id = await createDoc('bookings', nb)
+              await settleAfterBooking({ ...nb, id })
               if (customerId) await updateDocData('customers', customerId, { bookingId: id }).catch(() => {})
               cr++
             } catch { err++ }

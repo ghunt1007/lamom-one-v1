@@ -15,6 +15,7 @@ import { todayBangkok } from './format.js'
 import { readBookingSheet, planBookingImport, sheetImportWarnings, planDepositFix, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from './bookingImport.js'
 import { syncStockForBookings, unlostPatch } from './bookingSync.js'
 import { scheduleAfterSales } from './afterSales.js'
+import { settleAfterBooking } from './leadFollowups.js'
 import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from './sheetStatusSync.js'
 import { isProgramOwner } from '../core/hierarchy.js'
 import { fetchSheetFile } from './dailyReport.js'
@@ -311,6 +312,7 @@ async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null, onDon
               const stagePatch = want && cust?.stage !== want && cust?.stage !== 'delivered' ? { stage: want, stageChangedAt: now, ...unlostPatch(cust, now) } : {}
               await updateDocData('customers', customerId, { bookingId: id, ...stagePatch }).catch(() => {})
             }
+            await settleAfterBooking({ ...m, customerId, id })
             if (m.status === 'ส่งมอบแล้ว') after.followups += await scheduleAfterSales({ ...newBookingDoc(m, { companyId, customerId }), id })
             if (canNid && m.nid) await setDocData('booking_national_ids', id, { nid: m.nid, companyId }).catch(() => {})
           })

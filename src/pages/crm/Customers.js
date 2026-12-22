@@ -48,7 +48,7 @@ import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { openLineLinkQr, lineLinkState } from '../../utils/lineLink.js'
 import { myName } from '../../utils/myName.js'
 import { planLeadImport } from '../../utils/leadImport.js'
-import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
+import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { pendingFollowupsFor, followupWindowFilters, followupStatusByCustomer, matchFollowupFilter, QUIET_DAYS, quietDays } from '../../utils/customerFollowups.js'
 import { reasonChipsHtml, bindReasonChips } from '../../utils/lostReason.js'
 import { mailHref } from '../../utils/callLink.js'
@@ -1560,7 +1560,7 @@ export default async function CustomersPage(container) {
         if (bookingData.quotationId) {
           await updateDocData('quotations', bookingData.quotationId, { status: 'accepted', bookingId }).catch(() => {})
           closeQuoteFollowupsFor(bookingData.quotationId, 'ลูกค้าจองแล้ว (' + bookingNo + ')')
-        }
+        } else settleAfterBooking({ ...bookingData, id: bookingId })
         Object.assign(c, await markCustomerBooked(c.id, bookingId) || {})
         closeAutoLeadFollowups(c.id, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         close()

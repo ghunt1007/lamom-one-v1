@@ -33,7 +33,7 @@ import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../util
 import { splitUpdatesByRecency } from '../../utils/sheetReconcile.js'
 import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils/sheetStatusSync.js'
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
-import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
+import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
@@ -300,6 +300,7 @@ export default async function BookingsPage(container) {
               }
               const id = await createDoc('bookings', { ...newBookingDoc(m, { companyId, customerId }), __fromSheet: true })
               if (customerId) await updateDocData('customers', customerId, { bookingId: id }).catch(() => {})
+              await settleAfterBooking({ ...m, customerId, id })
               if (m.status === 'ส่งมอบแล้ว') after.followups += await scheduleAfterSales({ ...newBookingDoc(m, { companyId, customerId }), id })
               if (canViewNid && m.nid) await setDocData('booking_national_ids', id, { nid: m.nid, companyId }).catch(() => {})
               created++
@@ -1563,7 +1564,7 @@ export default async function BookingsPage(container) {
           if (data.quotationId) {
             await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
             closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
-          }
+          } else settleAfterBooking({ ...data, id })
           // (v1.0.2775) จากใบยื่นไฟแนนซ์ → ผูกใบยื่นกับใบจองนี้ · จากสลิป → แจ้งการเงินตรวจยอด
           if (w.finAppId) await updateDocData('finance_applications', w.finAppId, { bookingId: id }).catch(() => {})
           if (data.paymentSlip) notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง)', body: `${data.custName} ใบจอง ${bkNo} · ${formatCurrency(data.paymentSlip.amount)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
@@ -2151,6 +2152,7 @@ export default async function BookingsPage(container) {
           else if (nextStage === 'booking') await markCustomerBooked(data.customerId, bookingId)
           if (nextStage) closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         }
+        if (!isEdit) settleAfterBooking({ ...data, id: bookingId })
         await syncStockForBookings([{ ...existing, ...data, id: bookingId }], undefined, bookings)
         if (isEdit && await releaseSwappedVin(oldVin, data.vin, bookings, existing.id)) showToast(`🚗 คันเดิม ${oldVin} กลับเป็นพร้อมขายแล้ว`, 'info')
         if (undo) await undoDelivery(existing, data.status)
