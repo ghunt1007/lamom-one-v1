@@ -11,6 +11,7 @@
 import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
 import { parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
+import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -281,7 +282,7 @@ export function parseLamiCommand(q, customers = [], today) {
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
   for (const c of hits) {
     const name = fullName(c)
-    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
+    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, ...(finRes === 'approved' && finAmountFromText(s) ? { said: s } : {}), label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
     if (finRes && !(stage && c.bookingId)) { if (isLog) { /* โทรแล้ว + ผลไฟแนนซ์ = บันทึกการติดต่อด้วย */ } else continue }
     if (stage && c.bookingId) out.push({ kind: 'stage', customer: c, status: stage, label: `📝 ${name} → ${stage}`,
       desc: stage === 'ถอนจอง' ? 'เปิดใบจองแล้วถามเหตุผลการถอนจอง' : 'เปิดใบจองแล้วเปลี่ยนสถานะ ลงวันที่ อัปเดตสต็อก/ลูกค้าให้ครบ' })
@@ -504,10 +505,10 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const first = String(c.firstName || c.nickname || '').trim()
     if (!app) return `ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${cmd.result === 'submitted' ? 'ที่เป็นร่าง' : ''}ของ ${fullName(c)} ในแอป — พิมพ์ "ยื่นไฟแนนซ์ ${first}" เพื่อเปิดฟอร์ม`
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
-    const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
+    const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day, ...typedLoanPatch(cmd.said || '', app) } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
     if (await ask(db, 'finance_applications', app.id, data, `ผลไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : cmd.result === 'rejected' ? 'ไม่ผ่าน' : 'ส่งแล้ว'}`, { status: app.status || '' })) return ASKED
     const fb = db.updateDocData ? await import('./finBookingSync.js').then(m => m.syncFinBooking(app.id, data.status, c)).catch(() => null) : null
-    const fbLine = fb?.line ? `\n${fb.line}` : ''
+    const fbLine = `${data.askedLoan ? `\n${shortLoanLine({ ...app, ...data })}` : ''}${fb?.line ? `\n${fb.line}` : ''}`
     if (cmd.result === 'submitted') { const pg = fd.docsProgress(app.documents, app.occupation); return `📤 ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ส่งแล้ว รอผล${pg.missing.length ? `\n⚠️ เอกสารยังขาด ${pg.missing.join(', ')}` : ''}${fbLine}` }
     const msg = cmd.result === 'approved' ? fd.finApprovedText({ ...app, ...data }) : fd.finRejectedText({ ...app, ...data })
     let copied = false

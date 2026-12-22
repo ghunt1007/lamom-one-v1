@@ -71,6 +71,7 @@ import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep, guessLostReason } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
+import { typedLoanPatch, shortLoanLine } from '../src/utils/shortLoan.js'
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -5492,15 +5493,17 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     const fr = finResultFromText(rest)
     if (fr) {
       finBubble = { custName: [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
-      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'deleted']).catch(() => [])
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'rate', 'downPayment', 'deleted']).catch(() => [])
       const app = pickFinApp((apps || []).filter(a => a && a.status !== 'approved'), c)
       if (app) {
-        const f = { status: s(fr), updatedAt: { timestampValue: now }, ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
+        const typed = fr === 'approved' ? typedLoanPatch(rest, app) : {} // (v1.0.2836) "ผ่านแล้ว 7 แสน" = ยอดที่ไฟแนนซ์ให้
+        const f = { status: s(fr), updatedAt: { timestampValue: now }, ...Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, toFsValue(v)])), ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
         const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
         const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
-        finBubble = { ...app, custName: app.custName || [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
-        const fb = ok ? await lineFinBooking(env, accessToken, fr, app, { c, apps, runQuery, today, now }) : null
+        finBubble = { ...app, ...typed, custName: app.custName || [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
+        const fb = ok ? await lineFinBooking(env, accessToken, fr, { ...app, ...typed }, { c, apps, runQuery, today, now }) : null
         if (fb) finSheetNote = fb.line
+        if (ok && typed.askedLoan) lines.push(shortLoanLine({ ...app, ...typed }))
         if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
       }
       // (v1.0.2124) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่
