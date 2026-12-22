@@ -21,7 +21,7 @@ export default async function EscalationRulesPage(container) {
   }
 
   function ruleRow(r) {
-    const channelColor = r.channel.includes('SMS')?'var(--danger)':r.channel.includes('LINE')?'var(--success)':'var(--primary)'
+    const channelColor = (r.channel || '').includes('SMS')?'var(--danger)':(r.channel || '').includes('LINE')?'var(--success)':'var(--primary)'
     return '<tr style="border-bottom:1px solid var(--border-subtle)">' +
       '<td style="padding:9px 10px">' +
         '<div style="font-weight:600;font-size:0.78rem">'+escHtml(r.name)+'</div>' +

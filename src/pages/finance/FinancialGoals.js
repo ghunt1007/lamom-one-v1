@@ -87,7 +87,7 @@ export default async function FinancialGoalsPage(container) {
             const cat = GOAL_CATS[g.cat]
             const p = pct(g)
             const barColor = p >= 80 ? 'var(--success)' : p >= 60 ? 'var(--warning)' : 'var(--danger)'
-            const fmt = g.unit === 'บาท' ? formatCurrency : v => v.toLocaleString() + ' ' + g.unit
+            const fmt = g.unit === 'บาท' ? formatCurrency : v => (Number(v) || 0).toLocaleString() + ' ' + (g.unit || '')
             return `<div class="card" style="padding:16px;--tone:${barColor}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px">
                 <div>
@@ -130,7 +130,7 @@ export default async function FinancialGoalsPage(container) {
 
   function openUpdateForm(g) {
     const cat = GOAL_CATS[g.cat]
-    const fmt = g.unit === 'บาท' ? formatCurrency : v => v.toLocaleString() + ' ' + g.unit
+    const fmt = g.unit === 'บาท' ? formatCurrency : v => (Number(v) || 0).toLocaleString() + ' ' + (g.unit || '')
     openModal({
       title: '📊 อัปเดต — ' + escHtml(g.title),
       size: 'sm',

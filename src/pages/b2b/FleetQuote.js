@@ -88,7 +88,7 @@ export default async function FleetQuotePage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.92rem">${esc(q.company)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${esc(q.contact)} · 🚗 ${q.units} × ${q.model}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${esc(q.contact)} · 🚗 ${q.units} × ${esc(q.model)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">📅 สร้าง ${formatDate(q.created)} · หมดอายุ ${formatDate(q.expiry)}${isExpiringSoon?' ⚠️':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">

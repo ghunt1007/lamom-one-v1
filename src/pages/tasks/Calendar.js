@@ -3,6 +3,7 @@
 // ไฟแนนซ์ (ส่งเคส/ตามผล/เซ็นสัญญา/หาใหม่) · นัดเข้าศูนย์ · งาน · นัดหมายอื่นๆ — กดรายการเพื่อจดโน้ต/บันทึกการติดตาม/นัดต่อ
 // ข้อมูลอ่านสด (watchDocs) ไม่สร้างข้อมูลซ้ำ ยกเว้น "นัดหมายอื่นๆ" ที่เพิ่มเองในหน้านี้ (calendar_events)
 import './calendar.css'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { watchDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -174,7 +175,7 @@ export default async function CalendarPage(container) {
 
   // ── วาด ──
   function itemRow(it, { showDate = false } = {}) {
-    const k = KINDS[it.kind]
+    const k = KINDS[it.kind] || UNKNOWN_STATUS
     const evType = it.kind === 'event' && EVENT_TYPES[it.rec?.type]
     const kLabel = evType ? evType.replace(/^\S+\s/, '') : k.label
     const late = it.overdue ? -daysFromToday(it.date, today) : 0
@@ -264,7 +265,7 @@ export default async function CalendarPage(container) {
       const cls = ['wc-cell', hols.has(key) ? 'is-hol' : '', key === today ? 'is-today' : '', key === selected ? 'is-sel' : '', its.some(it => it.overdue) ? 'has-late' : '', its.length ? '' : 'is-empty'].filter(Boolean).join(' ')
       cells.push(`<button type="button" class="${cls}" data-date="${key}" aria-label="${d} ${MONTH_NAMES[viewMonth]} ${its.length} รายการ">
         <span class="wc-dn"${hols.has(key) ? ` title="🎌 ${escHtml(hols.get(key))}"` : ''}>${d}${hols.has(key) ? ' 🎌' : ''}</span>
-        <span class="wc-pills">${its.slice(0, 3).map(it => `<span class="wc-pill k-${it.kind}${it.done ? ' is-done' : ''}">${it.tag ? '✂️' : KINDS[it.kind].icon} ${escHtml(it.title)}</span>`).join('')}${its.length > 3 ? `<span class="wc-pill-more">+${its.length - 3}</span>` : ''}</span>
+        <span class="wc-pills">${its.slice(0, 3).map(it => `<span class="wc-pill k-${it.kind}${it.done ? ' is-done' : ''}">${it.tag ? '✂️' : (KINDS[it.kind] || UNKNOWN_STATUS).icon} ${escHtml(it.title)}</span>`).join('')}${its.length > 3 ? `<span class="wc-pill-more">+${its.length - 3}</span>` : ''}</span>
         <span class="wc-dots">${its.slice(0, 5).map(it => `<i class="k-${it.kind}${it.done ? ' is-done' : ''}"></i>`).join('')}</span>
         ${open.length ? `<span class="wc-n">${open.length}</span>` : ''}
       </button>`)
@@ -307,7 +308,7 @@ export default async function CalendarPage(container) {
       <span>${escHtml(shortDT(n.at))}${n.by ? ' · ' + escHtml(n.by) : ''}${n.itemTitle && n.itemTitle !== it.title ? ' · ' + escHtml(n.itemTitle) : ''}</span></div>`).join('')
   }
   function openSheet(it) {
-    const k = KINDS[it.kind]
+    const k = KINDS[it.kind] || UNKNOWN_STATUS
     const tel = String(it.phone || '').replace(/[^\d+]/g, '')
     const when = `${dayLabel(it.date, today)}${it.time ? ' · ' + it.time : ''}`
     const { el, close } = openModal({

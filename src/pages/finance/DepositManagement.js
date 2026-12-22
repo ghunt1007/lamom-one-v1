@@ -2,6 +2,7 @@
  * Deposit Management — มัดจำ รับ/คืน/ตัดยอด
  * Route: /finance/deposit
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -72,7 +73,7 @@ export default async function DepositManagementPage(container) {
                   <td style="text-align:right;font-weight:700">${formatCurrency(d.amount)}</td>
                   <td style="text-align:center;font-size:0.74rem">${escHtml(d.method)}</td>
                   <td style="text-align:center;font-size:0.74rem">${formatDate(d.date)}</td>
-                  <td style="text-align:center"><span style="font-size:0.66rem;background:${ST[d.status].color};color:#fff;padding:2px 8px;border-radius:10px">${ST[d.status].label}</span></td>
+                  <td style="text-align:center"><span style="font-size:0.66rem;background:${(ST[d.status] || UNKNOWN_STATUS).color};color:#fff;padding:2px 8px;border-radius:10px">${(ST[d.status] || UNKNOWN_STATUS).label}</span></td>
                   <td style="text-align:right;padding-right:12px">${d.status==='held'?`
                     <button class="btn btn-xs btn-secondary apply-btn" data-id="${escHtml(d.id)}">ตัดค่ารถ</button>
                     <button class="btn btn-xs btn-secondary refund-btn" data-id="${escHtml(d.id)}" style="color:var(--danger)">คืน</button>`:''}</td>

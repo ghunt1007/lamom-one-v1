@@ -93,7 +93,7 @@ export default async function PartsOrderPage(container) {
                 const isOverdue = ['ordered','partial'].includes(o.status) && o.expectedDate < today
                 return `<tr>
                   <td style="font-family:monospace;font-weight:700;font-size:0.82rem">${o.id}</td>
-                  <td style="font-size:0.85rem">${o.supplier}</td>
+                  <td style="font-size:0.85rem">${esc(o.supplier)}</td>
                   <td style="font-size:0.82rem">${formatDate(o.createdDate)}</td>
                   <td>
                     <div style="font-size:0.82rem;color:${isOverdue?'var(--danger)':'inherit'}">${o.expectedDate ? formatDate(o.expectedDate) : '-'}</div>
@@ -159,7 +159,7 @@ export default async function PartsOrderPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
-            ${row('ซัพพลายเออร์', o.supplier)}${row('สร้างโดย', o.createdBy)}${row('วันที่สร้าง', formatDate(o.createdDate))}
+            ${row('ซัพพลายเออร์', esc(o.supplier))}${row('สร้างโดย', o.createdBy)}${row('วันที่สร้าง', formatDate(o.createdDate))}
             ${row('วันที่สั่ง', o.orderDate ? formatDate(o.orderDate) : '-')}${row('กำหนดรับ', o.expectedDate ? formatDate(o.expectedDate) : '-')}
             ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>

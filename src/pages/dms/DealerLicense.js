@@ -2,6 +2,7 @@
  * Dealer License Tracking — ต่ออายุใบอนุญาตตัวแทนจำหน่าย
  * Route: /dms/licenses
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -96,7 +97,7 @@ export default async function DealerLicensePage(container) {
             </tr></thead>
             <tbody>
               ${licenses.map(l => {
-                const d = daysLeft(l.expiry); const s = SMAP[l.status]
+                const d = daysLeft(l.expiry); const s = SMAP[l.status] || UNKNOWN_STATUS
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                   <td style="padding:9px 12px;font-weight:600;max-width:240px">${escHtml(l.name)}<div style="font-size:0.66rem;color:var(--text-muted)">${escHtml(l.dept)}</div></td>
                   <td style="font-size:0.74rem">${escHtml(l.issuer)}</td>

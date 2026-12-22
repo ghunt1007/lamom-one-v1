@@ -118,7 +118,7 @@ export default async function ChargingStationPage(container) {
                 </div>
               ` : c.status === 'reserved' ? `
                 <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">🚗 ${escHtml(c.vehicle)}<br>🕐 ETA ${timeAgo(c.estFinish)}</div>
-              ` : `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${c.power} kW</div>`}
+              ` : `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${escHtml(c.power)} kW</div>`}
 
               <div style="display:flex;gap:4px">
                 ${c.status === 'available' ? `<button class="btn btn-xs btn-success start-btn" data-id="${c.id}" style="flex:1">⚡ เริ่มชาร์จ</button>` : ''}

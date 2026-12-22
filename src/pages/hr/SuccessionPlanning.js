@@ -2,6 +2,7 @@
  * Succession Planning — วางแผนสืบทอดตำแหน่ง
  * Route: /hr/succession
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -43,7 +44,7 @@ export default async function SuccessionPlanningPage(container) {
       return
     }
     const criticalGaps = plans.filter(p => !(p.successors||[]).length)
-    const highRisk = plans.filter(p => p.current.risk === 'high')
+    const highRisk = plans.filter(p => p.current?.risk === 'high')
     const readyNow = plans.reduce((s, p) => s + (p.successors||[]).filter(x => x.readiness === 'ready').length, 0)
 
     container.innerHTML = `
@@ -71,7 +72,7 @@ export default async function SuccessionPlanningPage(container) {
         ${criticalGaps.length ? `
           <div class="card" style="padding:12px 14px;margin-bottom:12px;--tone:var(--danger)">
             <div style="font-size:0.76rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚨 ตำแหน่งที่ยังไม่มีผู้สืบทอด</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">${criticalGaps.map(p=>`${escHtml(p.role)} (ปัจจุบัน: ${escHtml(p.current.name)})`).join(' · ')} — ต้องเร่งระบุและพัฒนาผู้สืบทอด</div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">${criticalGaps.map(p=>`${escHtml(p.role)} (ปัจจุบัน: ${escHtml(p.current?.name)})`).join(' · ')} — ต้องเร่งระบุและพัฒนาผู้สืบทอด</div>
           </div>` : ''}
 
         <div style="display:flex;flex-direction:column;gap:12px">
@@ -89,12 +90,12 @@ export default async function SuccessionPlanningPage(container) {
     document.getElementById('add-btn')?.addEventListener('click', addRole)
     document.getElementById('report-btn')?.addEventListener('click', () => {
       const rows = plans.flatMap(p => {
-        if (!(p.successors||[]).length) return [{ 'ตำแหน่ง': p.role, 'ผู้ดำรง': p.current.name, 'อายุงาน': p.current.tenure, 'ความเสี่ยง': RISK[p.current.risk]?.label || p.current.risk, 'ผู้สืบทอด': 'ยังไม่ระบุ', 'แผนก': '', 'ความพร้อม': '', 'ช่องว่างทักษะ': '' }]
+        if (!(p.successors||[]).length) return [{ 'ตำแหน่ง': p.role, 'ผู้ดำรง': p.current?.name, 'อายุงาน': p.current?.tenure, 'ความเสี่ยง': RISK[p.current?.risk]?.label || p.current?.risk, 'ผู้สืบทอด': 'ยังไม่ระบุ', 'แผนก': '', 'ความพร้อม': '', 'ช่องว่างทักษะ': '' }]
         return p.successors.map(s => ({
           'ตำแหน่ง': p.role,
-          'ผู้ดำรง': p.current.name,
-          'อายุงาน': p.current.tenure,
-          'ความเสี่ยง': RISK[p.current.risk]?.label || p.current.risk,
+          'ผู้ดำรง': p.current?.name,
+          'อายุงาน': p.current?.tenure,
+          'ความเสี่ยง': RISK[p.current?.risk]?.label || p.current?.risk,
           'ผู้สืบทอด': s.name,
           'แผนก': s.dept,
           'ความพร้อม': READINESS[s.readiness]?.label || s.readiness,
@@ -107,14 +108,14 @@ export default async function SuccessionPlanningPage(container) {
   }
 
   function planCard(p) {
-    const r = RISK[p.current.risk]
+    const r = RISK[p.current?.risk] || { color: 'var(--text-muted)', label: 'ยังไม่ประเมิน' }
     const successors = p.successors || []
     return `
       <div class="card" style="padding:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
           <div>
             <div style="font-size:0.95rem;font-weight:700">🎭 ${escHtml(p.role)}</div>
-            <div style="font-size:0.76rem;color:var(--text-muted)">ปัจจุบัน: ${escHtml(p.current.name)} (${escHtml(p.current.tenure)})
+            <div style="font-size:0.76rem;color:var(--text-muted)">ปัจจุบัน: ${escHtml(p.current?.name)} (${escHtml(p.current?.tenure)})
               <span style="font-size:0.64rem;background:${r.color};color:#fff;padding:1px 7px;border-radius:10px;margin-left:6px">${r.label}</span>
             </div>
           </div>
@@ -131,7 +132,7 @@ export default async function SuccessionPlanningPage(container) {
           </div>` : `
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px">
             ${successors.map((s, i) => {
-              const rd = READINESS[s.readiness]
+              const rd = READINESS[s.readiness] || UNKNOWN_STATUS
               return `<div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px">
                 <div style="display:flex;justify-content:space-between;align-items:center">
                   <span style="font-weight:600;font-size:0.82rem">${i===0?'🥇 ':'🥈 '}${escHtml(s.name)}</span>
@@ -187,14 +188,14 @@ export default async function SuccessionPlanningPage(container) {
       size: 'sm',
       body: `<div style="display:grid;gap:10px">
         <div class="input-group"><label class="input-label">ชื่อตำแหน่ง *</label><input class="input" id="sp-role" value="${escHtml(plan.role)}"></div>
-        <div class="input-group"><label class="input-label">ผู้ดำรงตำแหน่งปัจจุบัน *</label><input class="input" id="sp-current" value="${escHtml(plan.current.name)}"></div>
+        <div class="input-group"><label class="input-label">ผู้ดำรงตำแหน่งปัจจุบัน *</label><input class="input" id="sp-current" value="${escHtml(plan.current?.name)}"></div>
         <div style="display:flex;gap:8px">
-          <div class="input-group" style="flex:1"><label class="input-label">อายุงาน</label><input class="input" id="sp-tenure" value="${escHtml(plan.current.tenure)}"></div>
+          <div class="input-group" style="flex:1"><label class="input-label">อายุงาน</label><input class="input" id="sp-tenure" value="${escHtml(plan.current?.tenure)}"></div>
           <div class="input-group" style="flex:1"><label class="input-label">ความเสี่ยง</label>
             <select class="input" id="sp-risk">
-              <option value="low" ${plan.current.risk==='low'?'selected':''}>ต่ำ</option>
-              <option value="medium" ${plan.current.risk==='medium'?'selected':''}>ปานกลาง</option>
-              <option value="high" ${plan.current.risk==='high'?'selected':''}>สูง</option>
+              <option value="low" ${plan.current?.risk==='low'?'selected':''}>ต่ำ</option>
+              <option value="medium" ${plan.current?.risk==='medium'?'selected':''}>ปานกลาง</option>
+              <option value="high" ${plan.current?.risk==='high'?'selected':''}>สูง</option>
             </select>
           </div>
         </div>

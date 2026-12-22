@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -162,8 +163,8 @@ export default async function VehicleInspectionPage(container) {
   }
 
   function renderCard(ins) {
-    const tp = INSPECTION_TYPES[ins.type]
-    const st = INS_STATUS[ins.status]
+    const tp = INSPECTION_TYPES[ins.type] || UNKNOWN_STATUS
+    const st = INS_STATUS[ins.status] || UNKNOWN_STATUS
     const all = Object.values(ins.items).flat()
     const checked = all.filter(i => i.status !== 'na').length
     const failed = all.filter(i => i.status === 'fail').length
@@ -180,7 +181,7 @@ export default async function VehicleInspectionPage(container) {
             <span class="badge badge-${st.color}">${st.label}</span>
             ${ins.overallResult === 'pass' ? '<span class="badge badge-success">✅ ผ่าน</span>' : ins.overallResult === 'fail' ? '<span class="badge badge-danger">❌ ไม่ผ่าน</span>' : ''}
           </div>
-          <div style="font-size:0.8rem;color:var(--text-muted)">${ins.tp?.label || INSPECTION_TYPES[ins.type]?.label} · ลูกค้า: ${escHtml(ins.customerName)} · ช่าง: ${escHtml(ins.techName)} · ${formatDate(ins.date)} · ${ins.mileage.toLocaleString()} กม.</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">${ins.tp?.label || INSPECTION_TYPES[ins.type]?.label} · ลูกค้า: ${escHtml(ins.customerName)} · ช่าง: ${escHtml(ins.techName)} · ${formatDate(ins.date)} · ${(Number(ins.mileage) || 0).toLocaleString()} กม.</div>
           <!-- Progress -->
           <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
             <div style="flex:1;height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden">
@@ -198,7 +199,7 @@ export default async function VehicleInspectionPage(container) {
   }
 
   function openChecklist(ins) {
-    const tp = INSPECTION_TYPES[ins.type]
+    const tp = INSPECTION_TYPES[ins.type] || UNKNOWN_STATUS
     const buildChecklist = () => {
       return Object.entries(CHECKLIST_TEMPLATE).map(([sectionKey, section]) => {
         const sectionItems = ins.items[sectionKey] || []

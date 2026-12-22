@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { DELIVERY_PREFILL_KEY, deliveryExtra, deliveryDocConfirm } from '../../utils/deliveryDoc.js'
 import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
@@ -1643,13 +1644,13 @@ export default async function BookingsPage(container) {
     try { st = stagesInContext(b, bookings, todayBangkok()) } catch { return '' }
     if (!st.length || b.status === 'ถอนจอง' || b.status === 'ยกเลิก') return ''
     const cur = st.find(s => !s.done)
-    const chip = s => '<span title="' + escHtml(DEPTS[s.dept].label + (s.note ? ' — ' + s.note : '')) + '" style="font-size:0.7rem;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
+    const chip = s => '<span title="' + escHtml((DEPTS[s.dept] || UNKNOWN_STATUS).label + (s.note ? ' — ' + s.note : '')) + '" style="font-size:0.7rem;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb, var(--success) 18%, transparent);color:var(--success)' : s.late ? 'background:color-mix(in srgb, var(--danger) 15%, transparent);color:var(--danger);font-weight:700' : s === cur ? 'border:1px solid var(--primary);color:var(--primary);font-weight:700' : 'color:var(--text-muted);border:1px dashed var(--border)') +
       '">' + (s.done ? '✓ ' : s.late ? '! ' : '') + escHtml(s.label) + '</span>'
     const h = cur ? lastHandoffFor({ b, dept: cur.dept }) : null
     return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">' +
       '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
-      (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
+      (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml((DEPTS[cur.dept] || UNKNOWN_STATUS).label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
         (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button><button class="btn btn-ghost btn-sm" id="bk-ack-note" style="padding:2px 8px;font-size:0.74rem" title="รับเรื่อง พร้อมตอบกลับคนที่แจ้ง">💬 รับ + ตอบกลับ</button>') : '') +
         '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>' +
         '<button class="btn btn-ghost btn-sm" id="bk-msg-btn" style="padding:2px 8px;font-size:0.74rem" title="ส่งข้อความถึงฝ่ายที่เกี่ยวข้องและเซลส์ เก็บในประวัติใบจองนี้">💬 ข้อความ</button>' +

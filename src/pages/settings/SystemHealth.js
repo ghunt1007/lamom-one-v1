@@ -149,10 +149,10 @@ export default async function SystemHealthPage(container) {
             ${errors.length ? errors.map(e => `
               <div style="padding:7px 0;border-bottom:1px solid var(--border)">
                 <div style="display:flex;justify-content:space-between;font-size:0.73rem">
-                  <span style="font-weight:600">⚠️ ${(e.message || 'Unknown error').slice(0, 40)}</span>
+                  <span style="font-weight:600">⚠️ ${escHtml((e.message || 'Unknown error').slice(0, 40))}</span>
                   <span style="color:var(--text-muted);font-size:0.65rem">${e.createdAt ? timeAgo(e.createdAt) : '-'}</span>
                 </div>
-                <div style="font-size:0.7rem;color:var(--text-muted)">${e.url || '-'} · ${e.userName || 'unknown'}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(e.url || '-')} · ${e.userName || 'unknown'}</div>
               </div>
             `).join('') : `<div style="text-align:center;padding:20px;color:var(--success);font-size:0.85rem">✅ ไม่พบ Error — ดูรายละเอียดที่ /settings/errors</div>`}
           </div>

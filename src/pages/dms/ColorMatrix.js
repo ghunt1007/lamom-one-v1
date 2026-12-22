@@ -5,6 +5,7 @@
  * ข้อมูลคำนวณจริงจาก collection `vehicles` (สต็อกจริง — ดู src/pages/dms/Stock.js)
  * และ `vehicle_orders` (คำสั่งซื้อจริง — ดู src/pages/dms/VehicleOrders.js) — ไม่มีข้อมูล mock
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { listDocs, createDoc } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -148,7 +149,7 @@ export default async function ColorMatrixPage(container) {
   }
 
   function colorChip(r) {
-    const meta = STATUS_META[r.status]
+    const meta = STATUS_META[r.status] || UNKNOWN_STATUS
     const detail = r.status === 'stock' ? r.stockQty + ' คัน' : r.status === 'order' ? r.leadDays + ' วัน (รอรับ)' : '-'
     const borderStyle = colorDot(r.color) === '#f5f5f5' ? 'border:2px solid var(--border)' : 'border:2px solid transparent'
     return `<div class="card" style="padding:12px;display:flex;align-items:center;gap:10px">

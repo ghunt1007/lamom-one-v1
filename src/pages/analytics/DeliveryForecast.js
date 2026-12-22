@@ -1,5 +1,6 @@
 // (v1.0.1381) 🚚 คาดการณ์ส่งมอบเดือนนี้ — เดือนนี้จะส่งมอบ (ตัดตัวเลข) ได้กี่คัน ช่วงแย่–ดี เทียบเป้า
 // ใบไหนเสี่ยงหลุด แยกตามรุ่น/เซลส์ · ตัวเลขมาจาก utils/deliveryForecast.js (ฟังก์ชันล้วน มีเทส)
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -93,7 +94,7 @@ export default async function DeliveryForecastPage(container) {
   const avg3 = months.slice(-3).reduce((s, m) => s + m.n, 0) / 3
 
   function itemRow(i) {
-    const meta = TIER_META[i.tier]
+    const meta = TIER_META[i.tier] || UNKNOWN_STATUS
     const pct = Math.round(i.p * 100)
     return `<div class="dfp-row" data-id="${escHtml(i.id)}" role="group" aria-label="${escHtml(i.name)} ${pct}% — กด Enter เปิดใบจอง" tabindex="0">
       <div class="dfp-pct" style="--p:${pct};--c:var(--${meta.color})"><span>${pct}%</span></div>

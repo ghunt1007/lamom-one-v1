@@ -2,6 +2,7 @@
  * Consignment Vehicle — รถฝากขาย (ผู้ฝากนำรถมาฝากโชว์รูมขาย รับค่าคอม)
  * Route: /dms/consignment
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -74,7 +75,7 @@ export default async function ConsignmentVehiclePage(container) {
                   <td style="text-align:right;font-weight:700">${formatCurrency(i.ask)}<div style="font-size:0.68rem;color:var(--text-muted);font-weight:400">ขั้นต่ำ ${formatCurrency(i.floor)}</div></td>
                   <td style="text-align:center">${i.commPct}%<div style="font-size:0.68rem;color:var(--success)">${formatCurrency(Math.round((i.status==='sold'?i.soldAt:i.ask)*i.commPct/100))}</div></td>
                   <td style="text-align:center;${daysOn(i.start)>60&&i.status==='selling'?'color:var(--danger);font-weight:700':''}">${daysOn(i.start)} วัน</td>
-                  <td style="text-align:center"><span style="font-size:0.66rem;background:${ST[i.status].color};color:#fff;padding:2px 8px;border-radius:10px">${ST[i.status].label}</span></td>
+                  <td style="text-align:center"><span style="font-size:0.66rem;background:${(ST[i.status] || UNKNOWN_STATUS).color};color:#fff;padding:2px 8px;border-radius:10px">${(ST[i.status] || UNKNOWN_STATUS).label}</span></td>
                   <td style="text-align:right;padding-right:12px">${i.status==='selling'?`<button class="btn btn-xs btn-secondary sell-btn" data-id="${i.id}">ปิดการขาย</button>`:''}</td>
                 </tr>`).join('')}
             </tbody>

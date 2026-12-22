@@ -2,6 +2,7 @@
  * Fleet & Corporate Sales — ดีลใหญ่หลายคัน เงื่อนไขพิเศษ
  * Route: /crm/fleet
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -91,7 +92,7 @@ export default async function FleetCorporatePage(container) {
   }
 
   function dealCard(d) {
-    const s = ST[d.status]; const val = dealValue(d); const disc = discountAmt(d)
+    const s = ST[d.status] || UNKNOWN_STATUS; const val = dealValue(d); const disc = discountAmt(d)
     const nextStage = { prospect: 'proposal', proposal: 'negotiation', negotiation: 'won' }[d.status]
     return `
       <div class="card" style="padding:14px;--tone:${s.color}">

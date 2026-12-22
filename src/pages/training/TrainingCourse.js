@@ -90,10 +90,10 @@ export default async function TrainingCoursePage(container) {
                 <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.label ?? '-'}</span>
               </div>
               <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">${escHtml(c.title)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${c.description||''}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(c.description||'')}</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.75rem">
-                <span>👨‍🏫 ${c.instructor}</span>
-                <span>⏱ ${c.duration}</span>
+                <span>👨‍🏫 ${escHtml(c.instructor)}</span>
+                <span>⏱ ${escHtml(c.duration)}</span>
                 <span>📅 ${formatDate(c.startDate)}</span>
                 <span>🏫 ${c.format}</span>
               </div>
@@ -153,8 +153,8 @@ export default async function TrainingCoursePage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
           <div>
             ${row('ประเภท', `<span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>`)}
-            ${row('วิทยากร', c.instructor)}${row('รูปแบบ', c.format)}
-            ${row('ระยะเวลา', c.duration)}${row('วันที่', formatDate(c.startDate))}
+            ${row('วิทยากร', escHtml(c.instructor))}${row('รูปแบบ', c.format)}
+            ${row('ระยะเวลา', escHtml(c.duration))}${row('วันที่', formatDate(c.startDate))}
             ${row('คะแนนผ่าน', c.passScore + '%')}
           </div>
           <div>
@@ -172,7 +172,7 @@ export default async function TrainingCoursePage(container) {
             ${!enrolled.length ? '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่มีผู้ลงทะเบียน</div>' : ''}
           </div>
         </div>
-        <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📖 ${c.description||''}</div>
+        <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📖 ${escHtml(c.description||'')}</div>
       `
     })
   }

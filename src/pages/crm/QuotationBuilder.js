@@ -8,6 +8,7 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { tapToOpen } from '../../utils/tapCard.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -571,7 +572,7 @@ export default async function QuotationBuilderPage(container) {
       if (!st || !st.list.length) { box.innerHTML = programs.length ? '<div class="qf-pg-empty">ยังไม่มีแคมเปญที่ใช้ได้วันนี้สำหรับรุ่นนี้</div>' : ''; return }
       const { list, s, best } = st
       const html = `<div class="qf-pg-h">🎯 แคมเปญที่ใช้ได้วันนี้ <small>${list.length} รายการ</small></div>
-        ${list.map(p => `<div class="qf-pg-i"><span>${PROGRAM_TYPES[p.type].icon}</span><div><b>${escHtml(p.title)}</b><small>${[p.amount && p.type !== 'finance' ? 'ลด ' + formatCurrency(p.amount) : '', p.gift ? 'แถม ' + escHtml(p.gift) : '', p.type === 'finance' && p.rates?.length ? escHtml(p.financeCo) + ' ' + p.rates.map(r => `${r.rate}% (ดาวน์ ${r.down}% ${r.months} งวด)`).slice(0, 3).join(', ') : '', escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}
+        ${list.map(p => `<div class="qf-pg-i"><span>${(PROGRAM_TYPES[p.type] || UNKNOWN_STATUS).icon}</span><div><b>${escHtml(p.title)}</b><small>${[p.amount && p.type !== 'finance' ? 'ลด ' + formatCurrency(p.amount) : '', p.gift ? 'แถม ' + escHtml(p.gift) : '', p.type === 'finance' && p.rates?.length ? escHtml(p.financeCo) + ' ' + p.rates.map(r => `${r.rate}% (ดาวน์ ${r.down}% ${r.months} งวด)`).slice(0, 3).join(', ') : '', escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}
         <div class="qf-pg-sum">${s.customerCash ? `ส่วนลดรวม <b>${formatCurrency(s.customerCash)}</b>` : ''}${best ? ` · ดอกเบี้ยดีสุด <b>${best.rate}%</b> ${escHtml(best.financeCo || '')}` : ''}${s.gifts.length ? ` · แถม ${escHtml(s.gifts.join(', '))}` : ''}</div>
 `
       // ปุ่มสร้างครั้งเดียว วาดใหม่แค่ส่วนรายละเอียด — ไม่งั้นกดปุ่มหลังพิมพ์ช่องดาวน์ ปุ่มถูกแทนที่ตอน blur แล้วกดไม่ติด

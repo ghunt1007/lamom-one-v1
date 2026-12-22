@@ -1,5 +1,6 @@
 // (v1.0.1701) 🛰️ ศูนย์บัญชาการ — ใบจองทุกใบที่ยังเดินอยู่ในหน้าจอเดียว: ค้างที่ฝ่ายไหน เลยกำหนดไหม
 // ตรรกะทั้งหมดอยู่ใน utils/commandCenter.js · หน้านี้แค่โหลดข้อมูล กรอง และแสดง
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { listAllDocs, listDocs, updateDocData } from '../../core/db.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { getState } from '../../core/store.js'
@@ -116,7 +117,7 @@ export default async function CommandCenterPage(container) {
     if (!d || !d.phases.some(p => p.n)) return ''
     const maxMed = Math.max(1, ...d.phases.map(p => p.median || 0))
     const bar = p => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:6px 0">
-        <div style="font-size:0.8rem;min-width:0;overflow-wrap:anywhere">${DEPTS[p.dept].icon} ${escHtml(p.label)}</div>
+        <div style="font-size:0.8rem;min-width:0;overflow-wrap:anywhere">${(DEPTS[p.dept] || UNKNOWN_STATUS).icon} ${escHtml(p.label)}</div>
         <div style="font-size:0.8rem;font-weight:700;white-space:nowrap;color:${d.slowest?.key === p.key ? 'var(--danger)' : 'var(--text-primary)'}">${p.n ? '~' + p.median + ' วัน' : '-'}</div>
         <div style="grid-column:1/-1;height:6px;border-radius:3px;background:var(--border);overflow:hidden"><div style="height:100%;width:${p.n ? Math.max(4, Math.round(p.median / maxMed * 100)) : 0}%;background:${d.slowest?.key === p.key ? 'var(--danger)' : 'var(--primary)'}"></div></div>
         <div style="grid-column:1/-1;font-size:0.7rem;color:var(--text-muted)">${p.n ? `จาก ${p.n} คัน · เฉลี่ย ${p.avg} · นานสุด ${p.max} วัน` : 'ยังไม่มีวันที่ครบพอให้คำนวณ'}</div>
@@ -141,7 +142,7 @@ export default async function CommandCenterPage(container) {
     const offLine = off.length ? `<div id="cc-off" style="font-size:0.78rem;margin-bottom:6px;overflow-wrap:anywhere">🏖 <b>ลาวันนี้ ${off.length} คน:</b> ${off.map(o => `${escHtml(o.staff)} <span style="color:var(--text-muted)">(${escHtml(o.label)}${o.pending ? ' · รออนุมัติ' : ''})</span>`).join(', ')}</div>` : ''
     return `<div class="card" id="cc-agenda" style="padding:10px 14px;margin-bottom:12px;--tone:var(--primary)">${offLine}
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px"><b>📅 วันนี้ทั้งร้าน ${it.length} นัด</b>${(agenda?.counts || []).filter(c => c.n).map(c => `<button class="btn btn-ghost btn-sm cc-appr" data-path="${escHtml(c.path)}" style="padding:2px 8px;font-size:0.74rem">${c.icon} ${escHtml(c.label)} <b>${c.n}</b></button>`).join('')}${tdPend ? `<button id="cc-tdpend" class="btn btn-ghost btn-sm cc-appr" data-path="/crm/testdrive?filter=nores" title="ทดลองขับ 7 วันล่าสุดที่ยังไม่บันทึกผล — บันทึกแล้วระบบนัดโทรตามให้" style="padding:2px 8px;font-size:0.74rem;color:var(--warning)">📝 ยังไม่บันทึกผลลองขับ <b>${tdPend}</b></button>` : ''}</div>
-      ${it.slice(0, 10).map(x => `<div${x.id ? ` class="cc-row" data-id="${escHtml(x.id)}"` : ''} style="${x.id ? 'cursor:pointer;' : ''}display:flex;gap:8px;padding:4px 0;border-top:1px dashed var(--border);font-size:0.8rem"><span style="width:40px;flex-shrink:0;color:var(--text-muted)">${escHtml(x.time || '—')}</span><span style="min-width:0;overflow-wrap:anywhere">${AGENDA_KINDS[x.kind].icon} ${escHtml(x.text)}${x.who ? ` <span style="color:var(--text-muted);font-size:0.74rem">· ${escHtml(x.who)}</span>` : ''}</span></div>`).join('')}
+      ${it.slice(0, 10).map(x => `<div${x.id ? ` class="cc-row" data-id="${escHtml(x.id)}"` : ''} style="${x.id ? 'cursor:pointer;' : ''}display:flex;gap:8px;padding:4px 0;border-top:1px dashed var(--border);font-size:0.8rem"><span style="width:40px;flex-shrink:0;color:var(--text-muted)">${escHtml(x.time || '—')}</span><span style="min-width:0;overflow-wrap:anywhere">${(AGENDA_KINDS[x.kind] || UNKNOWN_STATUS).icon} ${escHtml(x.text)}${x.who ? ` <span style="color:var(--text-muted);font-size:0.74rem">· ${escHtml(x.who)}</span>` : ''}</span></div>`).join('')}
       ${it.length > 10 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${it.length - 10} นัด</div>` : ''}
     </div>`
   }
@@ -237,7 +238,7 @@ export default async function CommandCenterPage(container) {
                 <div style="text-align:right;white-space:nowrap;flex-shrink:0"><b style="color:${(r.stuck || 0) >= 7 ? 'var(--danger)' : (r.stuck || 0) >= 3 ? 'var(--warning)' : 'var(--text-primary)'}">${r.stuck != null ? 'ค้าง ' + r.stuck + ' วัน' : '-'}</b><div style="font-size:0.7rem;color:var(--text-muted)">จอง ${r.age != null ? r.age + ' วัน' : '-'}</div></div>
               </div>
               <div style="display:flex;gap:3px;margin:6px 0;flex-wrap:wrap">${r.stages.map(dot).join('')}</div>
-              <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
+              <div style="font-size:0.8rem"><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${(DEPTS[r.dept] || UNKNOWN_STATUS).icon} ${escHtml((DEPTS[r.dept] || UNKNOWN_STATUS).label)}</span> · ${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
               ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
               <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>${((h) => h && !h.ackAt ? ` <button class="btn btn-ghost btn-sm cc-ack" data-id="${escHtml(r.b.id)}" title="บันทึกว่าฝ่ายนี้รับเรื่องแล้ว (คนที่แจ้งได้รับแจ้งกลับ)" style="margin-top:4px;padding:2px 8px;font-size:0.74rem;color:var(--success)">✋ รับเรื่อง</button>` : '')(lastHandoffFor(r))}
             </div>`).join('')}</div>
@@ -248,7 +249,7 @@ export default async function CommandCenterPage(container) {
                 <td>${r.b.ccUrgent ? '<span title="ด่วน">🔥</span> ' : ''}<b>${escHtml(r.b.bookingNo || '-')}</b><div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.status || '')}</div></td>
                 <td>${escHtml(r.b.custName || '-')}<div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.b.model || '')}${r.b.salesName ? ' · ' + escHtml(r.b.salesName) : ''} · ${formatCurrency(r.b.price || 0)}</div></td>
                 <td style="white-space:nowrap">${r.stages.map(dot).join('<span style="display:inline-block;width:6px;height:2px;background:var(--border);vertical-align:middle"></span>')}</td>
-                <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${DEPTS[r.dept].icon} ${escHtml(DEPTS[r.dept].label)}</span>
+                <td><span style="font-weight:700;color:${r.current.late ? 'var(--danger)' : 'var(--text-primary)'}">${(DEPTS[r.dept] || UNKNOWN_STATUS).icon} ${escHtml((DEPTS[r.dept] || UNKNOWN_STATUS).label)}</span>
                   <div style="font-size:0.74rem">${escHtml(r.current.label)}${r.current.note ? ' — ' + escHtml(r.current.note) : ''}</div>${etaLine(r)}
                   ${((h) => h ? `<div style="font-size:0.7rem;color:${h.ackAt ? 'var(--success)' : 'var(--text-muted)'}">${escHtml(handoffStatusText(h))}</div>` : '')(lastHandoffFor(r))}
                   <button class="btn btn-ghost btn-sm cc-handoff" data-id="${escHtml(r.b.id)}" style="margin-top:4px;padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>${((h) => h && !h.ackAt ? ` <button class="btn btn-ghost btn-sm cc-ack" data-id="${escHtml(r.b.id)}" title="บันทึกว่าฝ่ายนี้รับเรื่องแล้ว (คนที่แจ้งได้รับแจ้งกลับ)" style="margin-top:4px;padding:2px 8px;font-size:0.74rem;color:var(--success)">✋ รับเรื่อง</button>` : '')(lastHandoffFor(r))}</td>

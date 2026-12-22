@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { carOf } from '../../utils/carLabel.js'
 /**
  * Upsell / Cross-sell AI Advisor — แนะนำ Upsell สินค้าและบริการต่อลูกค้า
@@ -165,7 +166,7 @@ export default async function UpsellAdvisorPage(container) {
           <p style="color:var(--text-muted);margin-bottom:10px">ส่งข้อความแจ้งโอกาส Priority สูงทั้งหมด ${targets.length} รายการ (ต้องมีเบอร์โทรจริง) · ${viaSummary(targets.filter(t => t.c.phone && !blocked.has(phoneKey(t.c.phone))), prefs, t => t.c.phone) || '-'} — ผูก LINE แล้วส่งทาง LINE</p>
           ${targets.map(({c,o})=>`
             <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:0.76rem">
-              <b>${esc(c.name)}</b> — ${OPP_TYPES[o.type].label} ${!c.phone ? '<span style="color:var(--danger)">(ไม่มีเบอร์โทร)</span>' : blocked.has(phoneKey(c.phone)) ? '<span style="color:var(--warning)">(ไม่ยินยอมรับข่าวสาร — ข้าม)</span>' : ''}
+              <b>${esc(c.name)}</b> — ${(OPP_TYPES[o.type] || UNKNOWN_STATUS).label} ${!c.phone ? '<span style="color:var(--danger)">(ไม่มีเบอร์โทร)</span>' : blocked.has(phoneKey(c.phone)) ? '<span style="color:var(--warning)">(ไม่ยินยอมรับข่าวสาร — ข้าม)</span>' : ''}
             </div>`).join('')}`,
         confirmText:'📤 ส่งทุกราย',
         async onConfirm() {
@@ -187,7 +188,7 @@ export default async function UpsellAdvisorPage(container) {
   }
 
   function buildMsg(c, o) {
-    return `สวัสดีคุณ${stripTitle(c.name)} ทีม LAMOM แจ้งว่า${OPP_TYPES[o.type].label}สำหรับ ${c.model} ของคุณ เพราะ ${o.reason} สนใจให้เจ้าหน้าที่ติดต่อกลับไหมครับ?`
+    return `สวัสดีคุณ${stripTitle(c.name)} ทีม LAMOM แจ้งว่า${(OPP_TYPES[o.type] || UNKNOWN_STATUS).label}สำหรับ ${c.model} ของคุณ เพราะ ${o.reason} สนใจให้เจ้าหน้าที่ติดต่อกลับไหมครับ?`
   }
 
   function customerBlock(c) {
@@ -209,8 +210,8 @@ export default async function UpsellAdvisorPage(container) {
   }
 
   function upsellRow(c, o, i) {
-    const t = OPP_TYPES[o.type]
-    const p = PRIORITY[t.priority]
+    const t = OPP_TYPES[o.type] || UNKNOWN_STATUS
+    const p = PRIORITY[t.priority] || UNKNOWN_STATUS
     return `
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);--tone:${p.color}">
         <span style="font-size:1.3rem">${t.icon}</span>
@@ -227,7 +228,7 @@ export default async function UpsellAdvisorPage(container) {
   }
 
   function openOfferModal(c, o) {
-    const t = OPP_TYPES[o.type]
+    const t = OPP_TYPES[o.type] || UNKNOWN_STATUS
     openModal({
       title: `${t.icon} เสนอ ${t.label}`,
       size: 'sm',

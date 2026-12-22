@@ -32,7 +32,7 @@ export default async function ModelConfigPage(container) {
         '<div style="font-size:1.6rem">🚗</div>' +
         '<div style="flex:1">' +
           '<div style="font-weight:700;font-size:0.88rem;margin-bottom:3px">' + escHtml(m.brand) + ' ' + escHtml(m.model) + '</div>' +
-          '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">' + m.variants.length + ' variant · ' + m.options.length + ' options · ' + m.colors.length + ' สี</div>' +
+          '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">' + (m.variants || []).length + ' variant · ' + m.options.length + ' options · ' + m.colors.length + ' สี</div>' +
           '<div style="font-size:0.72rem;color:var(--success);font-weight:700;margin-bottom:6px">ราคาเริ่ม ฿' + activeVariant.price.toLocaleString() + '</div>' +
           '<div style="display:flex;gap:4px;flex-wrap:wrap">' + colorDots + '</div>' +
         '</div>' +
@@ -74,7 +74,7 @@ export default async function ModelConfigPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const totalVariants = modelsCfg.reduce((s,m)=>s+m.variants.length,0)
+    const totalVariants = modelsCfg.reduce((s,m)=>s+(m.variants || []).length,0)
     const totalColors   = modelsCfg.reduce((s,m)=>s+m.colors.length,0)
     const activeVariants = modelsCfg.reduce((s,m)=>s+m.variants.filter(v=>v.active).length,0)
 

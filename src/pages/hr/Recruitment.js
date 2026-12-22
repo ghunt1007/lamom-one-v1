@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -131,7 +132,7 @@ export default async function RecruitmentPage(container) {
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         ${filtered.map(j => {
-          const st = JOB_STATUS[j.status]
+          const st = JOB_STATUS[j.status] || UNKNOWN_STATUS
           const jApps = applicants.filter(a => a.jobId === j.id)
           return `<div class="card" style="padding:16px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -141,7 +142,7 @@ export default async function RecruitmentPage(container) {
                   <span class="badge badge-${st.color}">${st.label}</span>
                 </div>
                 <div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(j.dept)} · ${escHtml(j.location)} · ${j.type === 'fulltime' ? 'เต็มเวลา' : 'พาร์ทไทม์'}</div>
-                <div style="font-size:0.82rem;margin-top:6px">💰 ${j.salaryMin.toLocaleString()} – ${j.salaryMax.toLocaleString()} บาท/เดือน</div>
+                <div style="font-size:0.82rem;margin-top:6px">💰 ${(Number(j.salaryMin) || 0).toLocaleString()} – ${(Number(j.salaryMax) || 0).toLocaleString()} บาท/เดือน</div>
                 <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">ปิดรับ: ${formatDate(j.deadline)} · ผู้สมัคร: <strong>${jApps.length}</strong> คน</div>
               </div>
               <div style="display:flex;gap:6px;flex-shrink:0">
@@ -172,7 +173,7 @@ export default async function RecruitmentPage(container) {
           <tbody>
             ${applicants.map(a => {
               const job = jobs.find(j => j.id === a.jobId)
-              const st = APP_STATUS[a.status]
+              const st = APP_STATUS[a.status] || UNKNOWN_STATUS
               return `<tr>
                 <td>
                   <div style="font-weight:600;font-size:0.85rem">${escHtml(a.name)}</div>
@@ -247,13 +248,13 @@ export default async function RecruitmentPage(container) {
 
   function openJobDetail(j) {
     const jApps = applicants.filter(a => a.jobId === j.id)
-    const st = JOB_STATUS[j.status]
+    const st = JOB_STATUS[j.status] || UNKNOWN_STATUS
     openModal({
       title: '📋 ' + escHtml(j.id) + ' — ' + escHtml(j.title),
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${row('แผนก', escHtml(j.dept))}${row('ที่ตั้ง', escHtml(j.location))}${row('รูปแบบ', j.type==='fulltime'?'เต็มเวลา':'พาร์ทไทม์')}${row('เงินเดือน', `${j.salaryMin.toLocaleString()} – ${j.salaryMax.toLocaleString()} บาท`)}</div>
+          <div>${row('แผนก', escHtml(j.dept))}${row('ที่ตั้ง', escHtml(j.location))}${row('รูปแบบ', j.type==='fulltime'?'เต็มเวลา':'พาร์ทไทม์')}${row('เงินเดือน', `${(Number(j.salaryMin) || 0).toLocaleString()} – ${(Number(j.salaryMax) || 0).toLocaleString()} บาท`)}</div>
           <div>${row('เปิดรับ', formatDate(j.openDate))}${row('ปิดรับ', formatDate(j.deadline))}${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}${row('ผู้สมัคร', `${jApps.length} คน`)}</div>
         </div>
         <div style="font-size:0.83rem;line-height:1.6;margin-bottom:10px">${escHtml(j.description)}</div>
@@ -266,7 +267,7 @@ export default async function RecruitmentPage(container) {
 
   function openApplicantDetail(a) {
     const job = jobs.find(j => j.id === a.jobId)
-    const st = APP_STATUS[a.status]
+    const st = APP_STATUS[a.status] || UNKNOWN_STATUS
     openModal({
       title: '👤 ' + escHtml(a.name),
       size: 'md',

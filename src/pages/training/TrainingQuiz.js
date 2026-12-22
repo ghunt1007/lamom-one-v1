@@ -126,7 +126,7 @@ export default async function TrainingQuizPage(container) {
             ${history.map(h => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
                 <div>
-                  <div style="font-weight:600">${h.staffName || '-'} <span style="color:var(--text-muted);font-weight:400">· ${h.quizTitle || ''}</span></div>
+                  <div style="font-weight:600">${escHtml(h.staffName || '-')} <span style="color:var(--text-muted);font-weight:400">· ${escHtml(h.quizTitle || '')}</span></div>
                   <div style="font-size:0.68rem;color:var(--text-muted)">${h.passedAt ? formatDate(h.passedAt) : ''}</div>
                 </div>
                 <div style="text-align:right">

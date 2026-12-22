@@ -98,7 +98,7 @@ export default async function CorporateQuotePage(container) {
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.company)}</div>
                     <div style="font-size:0.7rem;color:var(--text-muted)">${q.id} · ${escHtml(q.contact)}</div>
                   </td>
-                  <td style="padding:10px 10px;text-align:center;font-size:0.8rem">🚗 ${q.model}<br><span style="font-size:0.72rem">${q.qty} คัน</span></td>
+                  <td style="padding:10px 10px;text-align:center;font-size:0.8rem">🚗 ${escHtml(q.model)}<br><span style="font-size:0.72rem">${q.qty} คัน</span></td>
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">${q.discount > 0 ? '-' + q.discount + '%' : '-'}</td>
                   <td style="padding:10px 10px;text-align:right;font-weight:700;font-size:0.85rem;color:var(--success)">${formatCurrency(total)}</td>
                   <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
@@ -154,7 +154,7 @@ export default async function CorporateQuotePage(container) {
       body: `
         <span class="badge badge-${st?.color ?? 'secondary'}" style="margin-bottom:12px">${st?.label ?? '-'}</span>
         ${row('ผู้ติดต่อ', escHtml(q.contact))}
-        ${row('รุ่นรถ', '🚗 ' + q.model)}
+        ${row('รุ่นรถ', '🚗 ' + escHtml(q.model))}
         ${row('จำนวน', q.qty + ' คัน')}
         ${row('ราคาต่อคัน', formatCurrency(q.unitPrice))}
         ${row('ส่วนลด', q.discount + '%')}

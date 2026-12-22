@@ -83,7 +83,7 @@ export default async function TechnicianSchedulePage(container) {
       return
     }
     const list = techs.filter(t =>
-      skillFilter === 'all' || t.skills.includes(skillFilter)
+      skillFilter === 'all' || (t.skills || []).includes(skillFilter)
     )
     const todayIdx = weekDatesOf(selectedWeekStart).indexOf(todayBangkok())
     const onDuty = techs.filter(t => todayIdx >= 0 && shiftsFor(t.id)[todayIdx] && shiftsFor(t.id)[todayIdx] !== 'leave').length
@@ -174,7 +174,7 @@ export default async function TechnicianSchedulePage(container) {
                 <div style="font-size:1.3rem;font-weight:900;color:${effColor}">${eff}%</div>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">
-                ${t.skills.map(s => {
+                ${(t.skills || []).map(s => {
                   const sk = TECH_SKILLS[s]
                   return `<span class="badge badge-${sk?.color ?? 'secondary'}" style="font-size:0.6rem">${sk?.icon ?? ''} ${sk?.label ?? '-'}</span>`
                 }).join('')}

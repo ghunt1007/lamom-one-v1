@@ -2,6 +2,7 @@
  * Equipment Maintenance Schedule — ตารางบำรุงรักษาอุปกรณ์โชว์รูม
  * Route: /quality/maintenance
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
@@ -42,7 +43,7 @@ export default async function MaintenancePage(container) {
   }
 
   function eqRow(eq) {
-    const cfg   = STATUS_CFG[eq.status]
+    const cfg   = STATUS_CFG[eq.status] || UNKNOWN_STATUS
     const days  = daysUntil(eq.nextService)
     const daysStr = days < 0 ? 'เกิน '+Math.abs(days)+' วัน' : days===0 ? 'วันนี้!' : 'อีก '+days+' วัน'
     const daysColor = days < 0 ? 'var(--danger)' : days <= 7 ? 'var(--warning)' : 'var(--text-muted)'
@@ -194,7 +195,7 @@ export default async function MaintenancePage(container) {
       title: '🔧 บำรุงรักษา: ' + escHtml(eq.name), size:'sm',
       body: `<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
         <div style="background:var(--surface-2);border-radius:8px;padding:10px;font-size:0.76rem">
-          <div>📋 รอบบำรุงรักษา: ทุก <strong>${eq.cycle} วัน</strong></div>
+          <div>📋 รอบบำรุงรักษา: ทุก <strong>${escHtml(eq.cycle)} วัน</strong></div>
           <div style="margin-top:4px">👷 ช่างผู้รับผิดชอบ: <strong>${escHtml(eq.technician)}</strong></div>
           <div style="margin-top:4px">📅 ครั้งถัดไปจะเป็น: <strong>${fmtDMY(new Date())}</strong></div>
         </div>

@@ -226,7 +226,7 @@ export default async function VendorManagementPage(container) {
       </div>
       <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted)">
         <span style="color:var(--warning)">${stars(v.rating)}</span>
-        <span>฿${v.ytdSpend.toLocaleString()} YTD</span>
+        <span>฿${(Number(v.ytdSpend) || 0).toLocaleString()} YTD</span>
       </div>
     </div>`
   }

@@ -66,7 +66,7 @@ export default async function KnowledgeBasePage(container) {
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
           ${kpi('📚 บทความ', articles.length, 'primary')}
           ${kpi('👁 อ่านรวม', totalViews.toLocaleString() + ' ครั้ง', 'success')}
-          ${kpi('🔥 ยอดนิยม', list[0] ? escHtml(list[0].title.slice(0, 22)) + '…' : '—', 'secondary')}
+          ${kpi('🔥 ยอดนิยม', list[0] ? escHtml((list[0].title || '').slice(0, 22)) + '…' : '—', 'secondary')}
         </div>
 
         <!-- Search + filter -->

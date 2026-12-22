@@ -2,6 +2,7 @@
  * Expense Receipt OCR — สแกนใบเสร็จ AI อ่าน ขออนุมัติ
  * Route: /hr/expense-ocr
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -143,7 +144,7 @@ export default async function ExpenseOcrPage(container) {
   }
 
   function receiptCard(r) {
-    const s = ST[r.status]
+    const s = ST[r.status] || UNKNOWN_STATUS
     return `
       <div class="card" style="padding:14px">
         <div style="display:flex;align-items:center;gap:12px">
@@ -180,7 +181,7 @@ export default async function ExpenseOcrPage(container) {
   }
 
   function openDetailModal(r) {
-    const s = ST[r.status]
+    const s = ST[r.status] || UNKNOWN_STATUS
     // เฉพาะ URL ที่ขึ้นต้น https:// เท่านั้นที่ปล่อยให้เป็น src ได้ (กัน javascript:/data: URI แปลกๆ ที่แอบปนมากับข้อมูล)
     const safeImageUrl = /^https:\/\//i.test(r.imageUrl || '') ? r.imageUrl : ''
     const { el } = openModal({

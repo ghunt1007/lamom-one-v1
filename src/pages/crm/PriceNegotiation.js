@@ -2,6 +2,7 @@
  * Price Negotiation Log — บันทึกประวัติการต่อราคา / อนุมัติส่วนลด
  * Route: /crm/price-negotiation
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
 import { showToast, getState } from '../../core/store.js'
@@ -47,7 +48,7 @@ export default async function PriceNegotiationPage(container) {
   }
 
   function negRow(n) {
-    const cfg        = STATUS_CFG[n.status]
+    const cfg        = STATUS_CFG[n.status] || UNKNOWN_STATUS
     const approveBtn = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-primary appr-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">✅ อนุมัติ</button>' : ''
     const rejectBtn  = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-secondary rej-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">❌ ปฏิเสธ</button>' : ''
     // (v1.0.1907) อนุมัติแล้ว → ทำใบเสนอราคาต่อได้ทันที (ชื่อ/รุ่น/ส่วนลดกรอกให้)

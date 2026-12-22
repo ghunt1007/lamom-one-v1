@@ -2,6 +2,7 @@
  * Badges — ตราสัญลักษณ์ความสำเร็จ
  * Route: /gamification/badges
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -71,7 +72,7 @@ export default async function BadgesPage(container) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
           ${list.map(b => {
             const cat = BADGE_CATEGORIES[b.cat]
-            const rar = BADGE_RARITY[b.rarity]
+            const rar = BADGE_RARITY[b.rarity] || UNKNOWN_STATUS
             const owned = MY_BADGES.includes(b.id)
             return `<div class="card badge-card" data-id="${b.id}" style="padding:16px;text-align:center;cursor:pointer;${!owned?'opacity:0.5;filter:grayscale(0.7)':''}border-top:3px solid ${rar.color}">
               <div style="font-size:2.5rem;margin-bottom:6px">${b.icon}</div>
@@ -96,7 +97,7 @@ export default async function BadgesPage(container) {
 
   function openBadgeDetail(b) {
     const cat = BADGE_CATEGORIES[b.cat]
-    const rar = BADGE_RARITY[b.rarity]
+    const rar = BADGE_RARITY[b.rarity] || UNKNOWN_STATUS
     const owned = !!b.unlocked
     const trackable = typeof b.check === 'function'
     openModal({

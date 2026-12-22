@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -125,7 +126,7 @@ export default async function LoanerCarPage(container) {
   function renderFleet() {
     return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px, 100%),1fr));gap:12px">
       ${cars.map(c => {
-        const st = CAR_STATUS[c.status]
+        const st = CAR_STATUS[c.status] || UNKNOWN_STATUS
         return `<div class="card" style="padding:16px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
             <div>
@@ -139,7 +140,7 @@ export default async function LoanerCarPage(container) {
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.78rem;margin-bottom:10px">
             <div>⛽ ${c.fuel}</div>
-            <div>📏 ${c.km.toLocaleString()} km</div>
+            <div>📏 ${(Number(c.km) || 0).toLocaleString()} km</div>
             <div style="grid-column:1/-1">
               <div style="display:flex;justify-content:space-between;margin-bottom:2px"><span>เชื้อเพลิง</span><span>${c.fuelLevel}%</span></div>
               <div style="height:5px;background:var(--surface-3);border-radius:99px"><div style="height:100%;width:${c.fuelLevel}%;background:${c.fuelLevel>50?'var(--success)':c.fuelLevel>20?'var(--warning)':'var(--danger)'};border-radius:99px"></div></div>

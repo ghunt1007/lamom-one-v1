@@ -2,6 +2,7 @@
  * Parts Return & RMA — คืนอะไหล่ / ส่งคืน Supplier
  * Route: /service/parts-rma
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -121,7 +122,7 @@ export default async function PartsRmaPage(container) {
   }
 
   function openDetailModal(r) {
-    const cfg = STATUS_CONFIG[r.status]
+    const cfg = STATUS_CONFIG[r.status] || UNKNOWN_STATUS
     openModal({
       title:`↩️ RMA — ${esc(r.partNo)}`,
       size:'sm',
@@ -129,11 +130,11 @@ export default async function PartsRmaPage(container) {
         <div style="display:flex;justify-content:space-between"><b>${esc(r.partName)}</b><span style="font-size:0.62rem;background:${cfg.bg};color:${cfg.fg};padding:2px 8px;border-radius:10px">${cfg.label}</span></div>
         ${dr('Part No.', esc(r.partNo))}
         ${dr('จำนวน', r.qty+' '+r.unit)}
-        ${dr('Supplier', r.supplier)}
+        ${dr('Supplier', esc(r.supplier))}
         ${dr('มูลค่า', formatCurrency(r.cost))}
         ${dr('เหตุผล', r.reason)}
         ${dr('วันที่', formatDate(r.date))}
-        ${r.refNo?dr('Ref No.', r.refNo):''}
+        ${r.refNo?dr('Ref No.', esc(r.refNo)):''}
         <hr style="border-color:var(--border)">
         <label style="font-size:0.72rem;color:var(--text-muted)">อัปเดตสถานะ</label>
         <select class="input" id="status-upd" style="width:100%">

@@ -4,6 +4,7 @@
 // "ขายรุ่นไหน?" ด้านบนบอกทันทีว่ารถรุ่นนั้นวันนี้ได้อะไรบ้าง + ข้อความพร้อมส่งลูกค้า
 // มาร์จิ้น/ค่าบริหาร เห็นเฉพาะผู้จัดการขึ้นไป (ซ่อนจากเซลส์) · ข้อมูลอยู่ใน sales_programs
 import './salesPrograms.css'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { watchDocs, createDoc, updateDocData, softDelete, listDocs } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { isManagerRole } from '../../utils/managerRole.js'
@@ -259,7 +260,7 @@ export default async function SalesProgramsPage(container) {
           <div class="sp-f-tile"><span>ของแถม</span><b class="sp-f-small">${s.gifts.length ? escHtml(s.gifts.join(', ')) : '—'}</b></div>
           ${isManager ? `<div class="sp-f-tile is-internal"><span>มาร์จิ้น / ค่าบริหาร (ภายใน)</span><b>${baht(s.margin)}${s.marginPct ? ` + ${s.marginPct}%` : ''}</b><small>${[s.mgmt.teamManager ? 'ค่าบริหาร ผจก.ทีม ' + baht(s.mgmt.teamManager) : '', s.mgmt.salesManager ? 'ผจก.ฝ่าย ' + baht(s.mgmt.salesManager) : '', s.bonus ? 'รางวัล ' + baht(s.bonus) : ''].filter(Boolean).join(' · ') || 'ยังไม่มีค่าบริหาร/รางวัล'}</small></div>` : ''}
         </div>
-        <div class="sp-f-list">${list.map(p => `<div class="sp-f-item t-${p.type}"><span>${PROGRAM_TYPES[p.type].icon}</span><div><b>${escHtml(p.title)}</b><small>${[valueLine(p), escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}</div>
+        <div class="sp-f-list">${list.map(p => `<div class="sp-f-item t-${p.type}"><span>${(PROGRAM_TYPES[p.type] || UNKNOWN_STATUS).icon}</span><div><b>${escHtml(p.title)}</b><small>${[valueLine(p), escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}</div>
         <div class="sp-f-acts"><button class="btn btn-primary btn-sm" id="sp-f-copy">📋 คัดลอกข้อความส่งลูกค้า</button></div>`
     out.querySelector('#sp-f-copy')?.addEventListener('click', () => {
       const cust = list.filter(p => CUSTOMER_TYPES.includes(p.type))

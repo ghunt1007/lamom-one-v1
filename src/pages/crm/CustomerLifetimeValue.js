@@ -2,6 +2,7 @@
  * Customer Lifetime Value (CLV) — มูลค่าตลอดชีวิตลูกค้า
  * Route: /crm/clv
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData } from '../../core/db.js'
@@ -116,7 +117,7 @@ export default async function CustomerLifetimeValuePage(container) {
             </tr></thead>
             <tbody>
               ${data.map((c, i) => {
-                const s = SEGMENTS[c.seg]
+                const s = SEGMENTS[c.seg] || UNKNOWN_STATUS
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                   <td style="padding:9px 12px;color:var(--text-muted);font-weight:700">${i+1}</td>
                   <td style="font-weight:600">${escHtml(c.name)}</td>

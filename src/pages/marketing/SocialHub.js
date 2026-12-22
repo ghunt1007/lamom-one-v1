@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, softDelete, seedDemoData } from '../../core/db.js'
@@ -150,7 +151,7 @@ export default async function SocialHubPage(container) {
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
         ${filtered.map(p => {
-          const st = POST_STATUS[p.status]
+          const st = POST_STATUS[p.status] || UNKNOWN_STATUS
           return `<div class="post-card" data-id="${p.id}" style="
             display:flex;gap:12px;padding:14px 16px;background:var(--surface);
             border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer;
@@ -383,7 +384,7 @@ export default async function SocialHubPage(container) {
   }
 
   function openPostDetail(p) {
-    const st = POST_STATUS[p.status]
+    const st = POST_STATUS[p.status] || UNKNOWN_STATUS
     openModal({
       title: '📱 Post Detail', size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">

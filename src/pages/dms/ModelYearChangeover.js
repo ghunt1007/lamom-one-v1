@@ -178,7 +178,7 @@ export default async function ModelYearChangeoverPage(container) {
   }
 
   function changeCard(c) {
-    const s = ST[c.status]
+    const s = ST[c.status] || { color: 'var(--text-muted)', label: 'ไม่ระบุ' }
     const diff = c.newPrice - c.oldPrice
     return `
       <div class="card" style="padding:14px;--tone:${s.color}">
@@ -200,7 +200,7 @@ export default async function ModelYearChangeoverPage(container) {
         <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start">
           <div>
             <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">✨ สิ่งที่เปลี่ยนใน MY${c.newYear}:</div>
-            ${c.changes.map(ch => `<div style="font-size:0.76rem;padding:2px 0">• ${escHtml(ch)}</div>`).join('')}
+            ${(c.changes || []).map(ch => `<div style="font-size:0.76rem;padding:2px 0">• ${escHtml(ch)}</div>`).join('')}
           </div>
           <div style="text-align:right">
             ${c.oldStockLeft > 0 ? `

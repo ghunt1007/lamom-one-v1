@@ -120,6 +120,7 @@ export function formatPhone(phone) {
 export function formatCurrency(num) {
   if (num == null || num === '') return '-'
   const n = Number(num)
+  if (Number.isNaN(n)) return '-' // ข้อมูลไม่ครบ → ขีด ดีกว่าโชว์ ฿NaN
   // ติดลบ: เครื่องหมายลบอยู่หน้า ฿ (−฿4,604,000) ไม่ใช่ ฿-4,604,000
   return (n < 0 ? '-฿' : '฿') + Math.abs(n).toLocaleString('th-TH')
 }
@@ -127,6 +128,7 @@ export function formatCurrency(num) {
 export function formatNumber(num, decimals) {
   if (num == null || num === '') return '-'
   const n = Number(num)
+  if (Number.isNaN(n)) return '-'
   return decimals != null ? n.toFixed(decimals) : n.toLocaleString('th-TH')
 }
 

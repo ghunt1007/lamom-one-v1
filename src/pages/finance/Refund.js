@@ -5,6 +5,7 @@
  * - คำขอคืนเงินทั่วไป (workflow ขออนุมัติ → อนุมัติ → โอน)
  * Route: /finance/refund
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -243,7 +244,7 @@ export default async function RefundPage(container) {
   }
 
   function refundRow(r) {
-    const cfg        = STATUS_CFG[r.status]
+    const cfg        = STATUS_CFG[r.status] || UNKNOWN_STATUS
     const txLine     = r.txDate ? ' · โอน ' + formatDate(r.txDate) : ''
     const approvLine = r.approvedBy ? ' · อนุมัติโดย ' + escHtml(r.approvedBy) : ''
     const actionBtns = r.status === 'pending'

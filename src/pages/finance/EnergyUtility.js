@@ -111,9 +111,9 @@ export default async function EnergyUtilityPage(container) {
         </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${sc('⚡ ค่าไฟ', '฿'+cur.elec.toLocaleString(), 'var(--warning)')}
-          ${sc('💧 ค่าน้ำ', '฿'+cur.water.toLocaleString(), 'var(--primary)')}
-          ${sc('📡 ค่าเน็ต', '฿'+cur.net.toLocaleString(), 'var(--success)')}
+          ${sc('⚡ ค่าไฟ', '฿'+(Number(cur.elec) || 0).toLocaleString(), 'var(--warning)')}
+          ${sc('💧 ค่าน้ำ', '฿'+(Number(cur.water) || 0).toLocaleString(), 'var(--primary)')}
+          ${sc('📡 ค่าเน็ต', '฿'+(Number(cur.net) || 0).toLocaleString(), 'var(--success)')}
           ${sc('💰 รวมทั้งหมด', '฿'+totalUtil.toLocaleString(), 'var(--text)')}
         </div>
 
@@ -147,9 +147,9 @@ export default async function EnergyUtilityPage(container) {
             <tbody>
               ${READINGS.map(r=>'<tr style="border-bottom:1px solid var(--border-subtle);' + (r.month===selMonth?'background:var(--surface-2)':'') + '">' +
                 '<td style="padding:6px 8px;font-weight:' + (r.month===selMonth?'700':'400') + '">' + r.month + '</td>' +
-                '<td style="padding:6px 8px;text-align:right">฿' + r.elec.toLocaleString() + '</td>' +
-                '<td style="padding:6px 8px;text-align:right">฿' + r.water.toLocaleString() + '</td>' +
-                '<td style="padding:6px 8px;text-align:right">฿' + r.net.toLocaleString() + '</td>' +
+                '<td style="padding:6px 8px;text-align:right">฿' + (Number(r.elec) || 0).toLocaleString() + '</td>' +
+                '<td style="padding:6px 8px;text-align:right">฿' + (Number(r.water) || 0).toLocaleString() + '</td>' +
+                '<td style="padding:6px 8px;text-align:right">฿' + (Number(r.net) || 0).toLocaleString() + '</td>' +
                 '<td style="padding:6px 8px;text-align:right;font-weight:700">฿' + (r.elec+r.water+r.net).toLocaleString() + '</td>' +
               '</tr>').join('')}
             </tbody>

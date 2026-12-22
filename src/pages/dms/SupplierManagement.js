@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -165,7 +166,7 @@ export default async function SupplierManagementPage(container) {
                   <div style="font-size:0.82rem">${escHtml(s.contact)}</div>
                   <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(s.phone, '', { icon: '' })}</div>
                 </td>
-                <td style="font-size:0.83rem">${s.paymentTerms} วัน</td>
+                <td style="font-size:0.83rem">${escHtml(s.paymentTerms)} วัน</td>
                 <td class="text-right" style="font-size:0.83rem">${formatCurrency(s.creditLimit)}</td>
                 <td class="text-right" style="font-size:0.83rem;font-weight:600;color:var(--success)">${formatCurrency(s.totalAmount)}</td>
                 <td style="font-size:0.82rem">${stars} ${s.rating}</td>
@@ -195,7 +196,7 @@ export default async function SupplierManagementPage(container) {
           <thead><tr><th>PO#</th><th>ซัพพลายเออร์</th><th>วันที่</th><th>กำหนดรับ</th><th>จำนวนรายการ</th><th>มูลค่ารวม</th><th>สถานะ</th><th></th></tr></thead>
           <tbody>
             ${pos.map(p => {
-              const st = PO_STATUS[p.status]
+              const st = PO_STATUS[p.status] || UNKNOWN_STATUS
               return `<tr>
                 <td><span style="font-family:monospace;font-weight:700">${escHtml(p.id)}</span></td>
                 <td style="font-size:0.85rem">${escHtml(p.supplierName)}</td>
@@ -278,7 +279,7 @@ export default async function SupplierManagementPage(container) {
           </div>
         </div>
         ${s.notes ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">${escHtml(s.notes)}</div>` : ''}
-        ${sPOs.length ? `<div style="margin-top:14px"><div style="font-size:0.78rem;font-weight:700;margin-bottom:8px">PO ล่าสุด</div><table class="table" style="font-size:0.8rem"><thead><tr><th>PO#</th><th>วันที่</th><th>มูลค่า</th><th>สถานะ</th></tr></thead><tbody>${sPOs.map(p => `<tr><td>${escHtml(p.id)}</td><td>${formatDate(p.date)}</td><td class="text-right">${formatCurrency(p.total)}</td><td><span class="badge badge-${PO_STATUS[p.status].color}">${PO_STATUS[p.status].label}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${sPOs.length ? `<div style="margin-top:14px"><div style="font-size:0.78rem;font-weight:700;margin-bottom:8px">PO ล่าสุด</div><table class="table" style="font-size:0.8rem"><thead><tr><th>PO#</th><th>วันที่</th><th>มูลค่า</th><th>สถานะ</th></tr></thead><tbody>${sPOs.map(p => `<tr><td>${escHtml(p.id)}</td><td>${formatDate(p.date)}</td><td class="text-right">${formatCurrency(p.total)}</td><td><span class="badge badge-${(PO_STATUS[p.status] || UNKNOWN_STATUS).color}">${(PO_STATUS[p.status] || UNKNOWN_STATUS).label}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       `,
       footer: `<button class="btn btn-secondary edit-detail-btn">✏️ แก้ไข</button>`
     })
@@ -321,7 +322,7 @@ export default async function SupplierManagementPage(container) {
   }
 
   function openPODetail(p) {
-    const st = PO_STATUS[p.status]
+    const st = PO_STATUS[p.status] || UNKNOWN_STATUS
     openModal({
       title: '📋 ' + escHtml(p.id) + ' — Purchase Order',
       size: 'lg',

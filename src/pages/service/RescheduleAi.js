@@ -2,6 +2,7 @@
  * Appointment Rescheduler AI — AI จัดตารางนัดใหม่อัตโนมัติเมื่อมีการยกเลิก
  * Route: /service/reschedule-ai
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -126,7 +127,7 @@ export default async function RescheduleAiPage(container) {
   }
 
   function apptCard(a) {
-    const s = ST[a.status]
+    const s = ST[a.status] || UNKNOWN_STATUS
     return `
       <div class="card" style="padding:14px;--tone:${s.color}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
@@ -137,7 +138,7 @@ export default async function RescheduleAiPage(container) {
               ${a.aiSuggested ? '<span style="font-size:0.62rem;background:var(--primary);color:#fff;padding:2px 7px;border-radius:10px">🤖 AI แนะนำ</span>' : ''}
             </div>
             <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(a.model)} · ${escHtml(a.service)}</div>
-            <div style="font-size:0.76rem;margin-top:4px">📅 ${formatDate(a.date)} · ⏰ ${a.slot} · 🏗 Bay ${a.bay}</div>
+            <div style="font-size:0.76rem;margin-top:4px">📅 ${formatDate(a.date)} · ⏰ ${escHtml(a.slot)} · 🏗 Bay ${escHtml(a.bay)}</div>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0">
             ${a.status==='confirmed' ? `<button class="btn btn-xs btn-secondary cancel-btn" data-id="${a.id}" style="font-size:0.7rem;color:var(--danger)">ยกเลิก</button>` : ''}
@@ -181,7 +182,7 @@ export default async function RescheduleAiPage(container) {
       body: `<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
         <div style="background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm);font-size:0.76rem">
           ${escHtml(a.model)} · ${escHtml(a.service)}<br>
-          <span style="color:var(--text-muted)">เดิม: ${formatDate(a.date)} ${a.slot}</span>
+          <span style="color:var(--text-muted)">เดิม: ${formatDate(a.date)} ${escHtml(a.slot)}</span>
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">วันที่ใหม่</label>
           <input class="input" id="new-date" type="date" value="${new Date(Date.now()+86400000*3).toISOString().slice(0,10)}" style="width:100%;margin-top:4px"></div>

@@ -11,6 +11,7 @@
  * โทรถามคนขับแล้วมาอัปเดตในระบบ) เพิ่ม "+ เพิ่มรถเข้า Fleet" ที่ header และ "✏️ อัปเดตตำแหน่งเอง" ที่
  * การ์ดรายละเอียดรถที่เลือกไว้
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -104,7 +105,7 @@ export default async function FleetGpsPage(container) {
                 </svg>
                 <!-- Vehicle pins -->
                 ${FLEET.map((f,i) => {
-                  const s = STATUS_MAP[f.status]
+                  const s = STATUS_MAP[f.status] || UNKNOWN_STATUS
                   const x = 40 + (i * 70)
                   const y = 60 + (i % 3) * 80
                   const isSelected = f.id === selectedId
@@ -278,7 +279,7 @@ export default async function FleetGpsPage(container) {
   }
 
   function fleetRow(f) {
-    const s = STATUS_MAP[f.status]
+    const s = STATUS_MAP[f.status] || UNKNOWN_STATUS
     const isSelected = f.id === selectedId
     return `<div class="fleet-row" data-id="${f.id}" style="background:${isSelected?'var(--primary)11':'var(--surface-2)'};border:1px solid ${isSelected?'var(--primary)':'transparent'};border-radius:var(--radius-sm);padding:10px;cursor:pointer;transition:all .2s">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">

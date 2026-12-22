@@ -140,7 +140,7 @@ export default async function FileLibraryPage(container) {
 
   function fileRow(f) {
     const cat = CATEGORIES[f.category] || CATEGORIES.general
-    const linked = [f.linkedCustomer, f.linkedBooking].filter(Boolean).join(' · ') || '<span style="color:var(--text-muted)">—</span>'
+    const linked = [f.linkedCustomer, f.linkedBooking].filter(Boolean).map(escHtml).join(' · ') || '<span style="color:var(--text-muted)">—</span>'
     return `<tr>
       <td style="font-size:1.1rem;text-align:center">${fileIcon(f.name)}</td>
       <td style="font-weight:600;font-size:0.82rem">${escHtml(f.name)}${f.note ? `<div style="font-size:0.68rem;color:var(--text-muted);font-weight:400">${escHtml(f.note)}</div>` : ''}</td>

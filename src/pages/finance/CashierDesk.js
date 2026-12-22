@@ -2,6 +2,7 @@
  * Cashier Desk — จุดรับชำระเงิน
  * Route: /finance/cashier
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -106,7 +107,7 @@ export default async function CashierDeskPage(container) {
           <div class="card" style="padding:14px">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 แยกตามช่องทาง</div>
             ${byMethod.map(m => {
-              const pm = PAY_METHODS[m.k]
+              const pm = PAY_METHODS[m.k] || UNKNOWN_STATUS
               const pct = todayTotal > 0 ? Math.round(m.total / todayTotal * 100) : 0
               return `<div style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:3px">

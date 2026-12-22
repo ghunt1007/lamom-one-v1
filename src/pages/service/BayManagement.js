@@ -2,6 +2,7 @@
  * Bay Management — บริหารช่องซ่อม ไม่ให้งานล้น
  * Route: /service/bay
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { watchDocs, createDoc, setDocData, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -175,7 +176,7 @@ export default async function BayManagementPage(container) {
   }
 
   function bayCard(b) {
-    const s = STATUS[b.status]
+    const s = STATUS[b.status] || UNKNOWN_STATUS
     return `
       <div class="bay-card" data-id="${escHtml(b.id)}" style="border:2px solid ${s.color};border-radius:var(--radius-sm);padding:11px;cursor:pointer;background:var(--surface)">
         <div style="display:flex;justify-content:space-between;align-items:center">

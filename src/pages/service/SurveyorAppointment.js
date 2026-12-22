@@ -2,6 +2,7 @@
  * Surveyor Appointment — นัดช่างประกันตรวจรถ
  * Route: /service/surveyor
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatDateTime, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -82,8 +83,8 @@ export default async function SurveyorAppointmentPage(container) {
                   <td>${escHtml(a.customer)}<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(a.model)} · ${escHtml(a.plate)}</div></td>
                   <td style="font-size:0.76rem">${escHtml(a.insurer)}${a.surveyor?`<div style="font-size:0.68rem;color:var(--text-muted)">ช่าง: ${escHtml(a.surveyor)}</div>`:''}</td>
                   <td style="font-size:0.74rem;max-width:180px">${escHtml(a.damage)}${a.estimateApproved?`<div style="color:var(--success);font-weight:700">อนุมัติ ฿${a.estimateApproved.toLocaleString()}</div>`:''}</td>
-                  <td style="text-align:center;font-size:0.74rem">${formatDate(a.date)}<div>${a.time} น.</div></td>
-                  <td style="text-align:center"><span style="font-size:0.66rem;background:${ST[a.status].color};color:#fff;padding:2px 8px;border-radius:10px">${ST[a.status].label}</span></td>
+                  <td style="text-align:center;font-size:0.74rem">${formatDate(a.date)}<div>${escHtml(a.time)} น.</div></td>
+                  <td style="text-align:center"><span style="font-size:0.66rem;background:${(ST[a.status] || UNKNOWN_STATUS).color};color:#fff;padding:2px 8px;border-radius:10px">${(ST[a.status] || UNKNOWN_STATUS).label}</span></td>
                   <td style="padding-right:12px;white-space:nowrap">
                     ${a.status==='pending'?`<button class="btn btn-xs btn-secondary confirm-btn" data-id="${a.id}">ยืนยัน</button> `:''}
                     ${a.status==='confirmed'?`<button class="btn btn-xs btn-secondary done-btn" data-id="${a.id}">บันทึกผล</button> `:''}

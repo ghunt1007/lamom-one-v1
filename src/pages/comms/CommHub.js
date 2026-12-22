@@ -23,7 +23,7 @@ const CHANNELS = [
 
 const AVATAR_COLORS = ['primary', 'accent', 'success', 'warning', 'danger']
 function avatarColor(name) {
-  let sum = 0; for (const c of name) sum += c.charCodeAt(0)
+  let sum = 0; for (const c of String(name || '')) sum += c.charCodeAt(0)
   return AVATAR_COLORS[sum % AVATAR_COLORS.length]
 }
 

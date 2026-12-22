@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -262,7 +263,7 @@ export default async function WarrantyManagementPage(container) {
           </tr></thead>
           <tbody>
             ${claims.map(c => {
-              const st = CLAIM_STATUS[c.status]
+              const st = CLAIM_STATUS[c.status] || UNKNOWN_STATUS
               const mfg = mfgClaimsByPlate[normPlate(c.vehiclePlate)]
               return `<tr>
                 <td style="font-family:monospace;font-size:0.8rem">${escHtml(c.id)}</td>

@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -147,10 +148,10 @@ export default async function InvoicePage(container) {
             <thead><tr><th>เลขที่</th><th>ประเภท</th><th>ลูกค้า</th><th>วันที่</th><th>ครบกำหนด</th><th class="text-right">มูลค่า</th><th>สถานะ</th><th></th></tr></thead>
             <tbody>
               ${filtered.map(d => {
-                const dt = DOC_TYPES[d.type]
+                const dt = DOC_TYPES[d.type] || UNKNOWN_STATUS
                 const today = todayBangkok()
                 const effStatus = d.status === 'sent' && d.dueDate < today ? 'overdue' : d.status
-                const st = DOC_STATUS[effStatus]
+                const st = DOC_STATUS[effStatus] || UNKNOWN_STATUS
                 const { total } = calcDoc(d)
                 const isOverdue = effStatus === 'overdue'
                 return `<tr class="doc-row" data-id="${d.id}" style="cursor:pointer">
@@ -247,7 +248,7 @@ export default async function InvoicePage(container) {
   }
 
   function openDocDetail(d) {
-    const dt = DOC_TYPES[d.type]; const st = DOC_STATUS[d.status]
+    const dt = DOC_TYPES[d.type] || UNKNOWN_STATUS; const st = DOC_STATUS[d.status] || UNKNOWN_STATUS
     const { subtotal, vat, total } = calcDoc(d)
     openModal({
       title: '🧾 ' + dt.label + ' ' + escHtml(d.no), size: 'md',
