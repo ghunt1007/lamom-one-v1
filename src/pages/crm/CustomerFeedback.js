@@ -1,3 +1,4 @@
+import { bookingPhone } from '../../utils/bookingFields.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -42,7 +43,7 @@ export default async function CustomerFeedbackPage(container) {
       feedbacks = delivered.map(b => ({
         id: 'FB-' + b.id, type: 'csat',
         customerId: b.id, customerName: b.custName || 'ลูกค้า',
-        phone: b.custPhone || '', department: 'delivery',
+        phone: bookingPhone(b), department: 'delivery',
         score: 0, maxScore: 5, comment: '',
         date: (b.actualDeliveryDate || b.updatedAt?.toDate?.()?.toISOString() || addDays(0)).slice(0, 10),
         salesperson: b.salesName || '', responded: false, response: '', pending: true, _live: true,

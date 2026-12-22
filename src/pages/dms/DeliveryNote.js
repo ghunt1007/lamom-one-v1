@@ -1,3 +1,4 @@
+import { bookingColor, bookingPhone, bookingPlate } from '../../utils/bookingFields.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -63,13 +64,13 @@ export default async function DeliveryNotePage(container) {
           bookingId: b.bookingNo || b.id,
           _fbId: b.id,
           customerName: b.custName || '',
-          phone: b.custPhone || '',
+          phone: bookingPhone(b),
           brand: b.brand || '',
           model: b.model || '',
           variant: b.variant || '',
-          color: b.color || '',
+          color: bookingColor(b),
           vin: b.vin || '',
-          plate: b.plate || '',
+          plate: bookingPlate(b),
           price: b.price || 0,
           salesperson: b.salesName || '',
           deliveryDate: b.deliveryDate || b.actualDeliveryDate || addDays(7),

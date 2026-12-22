@@ -1,3 +1,4 @@
+import { bookingPlate, bookingPhone } from './bookingFields.js'
 // (v1.0.1687) รวมประกันรถ: เอกสารจริง (vehicle_warranties) + คำนวณสดจากใบจองที่ส่งมอบแล้ว (รับประกันโรงงาน 3 ปี)
 // ฟังก์ชันล้วน — ใช้ร่วมกันทั้งหน้า WarrantyManagement (เว็บ) และ LINE (worker)
 export const EV_BRANDS = ['BYD', 'MG', 'Neta', 'ORA', 'AION', 'Tesla', 'Ora', 'DEEPAL']
@@ -10,8 +11,8 @@ export function warrantyRows(stored = [], deliveredBookings = []) {
     const isEV = EV_BRANDS.some(br => (b.brand || '').includes(br))
     return {
       id: 'W-' + b.id, customerId: b.id, sourceBookingId: b.id,
-      customerName: b.custName || 'ลูกค้า', phone: b.phone || '',
-      vehiclePlate: b.plate || '', brand: b.brand || '', model: b.model || '',
+      customerName: b.custName || 'ลูกค้า', phone: bookingPhone(b),
+      vehiclePlate: bookingPlate(b), brand: b.brand || '', model: b.model || '',
       year: new Date(startDate || new Date()).getFullYear(), vin: b.vin || '',
       type: 'factory', startDate, endDate: startDate ? addYears(startDate, 3) : '',
       km: 100000, status: 'active', salesName: b.salesName || '',

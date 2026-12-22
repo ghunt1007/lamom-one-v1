@@ -579,7 +579,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   }
   let bk = null
   if (res.category === 'booking_form' && res.booking) {
-    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'color', 'price', 'discount', 'bookingDeposit', 'down', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
+    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'colorOut', 'color', 'price', 'discount', 'sale.discount', 'bookingDeposit', 'down', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
     bk = bookingFormCheck(res.booking, match?.sure ? match.best : null, bks)
     // (v1.0.2692) ไม่ตรง → บอกเจ้าของ (คนคีย์ Sheet) ให้แก้
     if (bk?.booking && bk.diffs.length && !who.isOwner && deps.tellOwner) {
@@ -589,7 +589,7 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   }
   // (v1.0.2731) 📦 ใบส่งมอบรถ → ปิดส่งมอบในแอปหรือยัง (ยังไม่ปิด/ไม่ตรง → บอกเจ้าของ)
   if (res.category === 'delivery_form' && res.booking) {
-    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'color', 'vin', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
+    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'colorOut', 'color', 'vin', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
     bk = deliveryFormCheck(res.booking, match?.sure ? match.best : null, bks)
     if (bk?.booking && (!bk.delivered || bk.diffs.length || bk.vinMissing) && !who.isOwner && deps.tellOwner) {
       const ok = await deps.tellOwner(`📦 ใบส่งมอบรถ ${bk.booking.bookingNo || ''} ${res.customer?.name || bk.booking.custName || ''} (ส่งโดย ${who.name})\n${deliveryCheckLines(bk, res.booking).join('\n')}`).catch(() => false)

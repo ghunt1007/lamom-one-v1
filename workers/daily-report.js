@@ -1382,7 +1382,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'color', 'brand'])).filter(b => !b.deleted)
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'colorOut', 'color', 'brand'])).filter(b => !b.deleted)
           // (v1.0.1669) เจ้าของถามยอดของเซลส์รายคน "วิภาส่งมอบปีนี้กี่คัน" → เฉพาะคนนั้น (เดิมได้ยอดทั้งโชว์รูม)
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
@@ -3134,7 +3134,7 @@ export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'a
 export const REFUND_BOOKING_FIELDS = ['status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
 async function teamBoardReply(env, accessToken) {
   const [rows, targets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'totalIncome', 'color']),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'totalIncome', 'colorOut', 'color']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']).catch(() => []),
   ])
   return clipLine(teamBoardText(rows, todayBangkok(), targets))

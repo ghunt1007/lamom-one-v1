@@ -1,3 +1,4 @@
+import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
@@ -1899,9 +1900,9 @@ export function bookingFormCheck(bf, c, bookings = []) {
   const money = (label, paper, app) => { if (paper > 0 && Number(app) > 0 && Math.abs(paper - Number(app)) >= 1) diffs.push({ label, paper: paper.toLocaleString('en-US'), app: Number(app).toLocaleString('en-US') }) }
   const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
   text('รุ่น', [bf.model, bf.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
-  text('สี', bf.color, b.color)
+  if (bf.color && bookingColor(b) && !colorMatch(bf.color, bookingColor(b))) diffs.push({ label: 'สี', paper: bf.color, app: bookingColor(b) })
   money('ราคารถ', bf.price, b.price)
-  money('ส่วนลด', bf.discount, b.discount)
+  money('ส่วนลด', bf.discount, bookingDiscount(b))
   money('เงินจอง', bf.deposit, b.bookingDeposit)
   money('เงินดาวน์', bf.down, b.down)
   if (bf.bookingNo && b.bookingNo && bkNorm(bf.bookingNo) !== bkNorm(b.bookingNo)) diffs.push({ label: 'เลขที่ใบจอง', paper: bf.bookingNo, app: b.bookingNo })
@@ -1931,7 +1932,7 @@ export function deliveryFormCheck(dv, c, bookings = []) {
   const diffs = []
   const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
   text('รุ่น', [dv.model, dv.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
-  text('สี', dv.color, b.color)
+  if (dv.color && bookingColor(b) && !colorMatch(dv.color, bookingColor(b))) diffs.push({ label: 'สี', paper: dv.color, app: bookingColor(b) })
   const bv = vinK(b.vin)
   if (vin.length >= 11 && bv.length >= 11 && !(bv === vin || bv.endsWith(vin) || vin.endsWith(bv))) diffs.push({ label: 'เลขตัวถัง', paper: dv.vin, app: String(b.vin) })
   return { booking: b, delivered: isDelivered(b), diffs, vinMissing: vin.length >= 11 && !bv }

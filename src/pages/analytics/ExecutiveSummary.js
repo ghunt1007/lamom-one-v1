@@ -46,9 +46,9 @@ async function computeRealSignals(currSales, growth) {
   try {
     const csat = await listDocs('csat', [], 'createdAt', 'desc', 500)
     const thisMo = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`
-    const moCsat = csat.filter(f => toDateStr(f.createdAt).startsWith(thisMo))
+    const moCsat = csat.filter(f => !f.deleted && toDateStr(f.createdAt).startsWith(thisMo) && Number(f.csat || f.csatScore) >= 1) // ไม่มีคะแนน = ไม่นับ
     if (moCsat.length >= 3) {
-      const avg = Math.round(moCsat.reduce((a,f) => a + (f.csat || f.csatScore || 4), 0) / moCsat.length / 5 * 100)
+      const avg = Math.round(moCsat.reduce((a,f) => a + Number(f.csat || f.csatScore), 0) / moCsat.length / 5 * 100)
       if (avg >= 85) highlights.push({ icon: '⭐', text: `CSAT เดือนนี้ ${avg}% จาก ${moCsat.length} รีวิว` })
       else if (avg < 70) concerns.push({ icon: '⭐', text: `CSAT เดือนนี้ ${avg}% ต่ำกว่าปกติ (${moCsat.length} รีวิว)`, action: 'ตรวจสอบรีวิวล่าสุดที่หน้า CSAT / NPS' })
     }

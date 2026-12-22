@@ -1,3 +1,4 @@
+import { bookingPhone } from '../../utils/bookingFields.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, toDateStr } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -52,7 +53,7 @@ export default async function LostDealAnalysisPage(container) {
       .map(b => ({
         id: b.bookingNo || b.id,
         custName: b.custName || '',
-        phone: b.custPhone || '',
+        phone: bookingPhone(b),
         interestedIn: carOf(b),
         budget: b.price || 0,
         // เหตุผลเป็นข้อความที่พิมพ์เอง → จัดกลุ่ม ส่วนข้อความเต็มไปอยู่ในหมายเหตุ

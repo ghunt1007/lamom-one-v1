@@ -1,3 +1,4 @@
+import { bookingColor } from './bookingFields.js'
 import { toDateStr } from './format.js'
 import { carLabel } from './carLabel.js'
 // (v1.0.913) LAMI ตอบเรื่องลูกค้า/ใบจอง "รายคน" ได้ — เช่น "มานีถึงไหนแล้ว" "ใบจอง SKT2605 สถานะอะไร"
@@ -64,7 +65,7 @@ export function customersByPhone(question, customers = []) {
 
 function bookingLine(b, today, all = []) {
   const parts = [`ใบจอง ${b.bookingNo || '(ไม่มีเลข)'}`]
-  if (b.model) parts.push(`${carLabel(b.brand, b.model)}${b.color ? ' สี' + b.color : ''}`)
+  if (b.model) parts.push(`${carLabel(b.brand, b.model)}${bookingColor(b) ? ' สี' + bookingColor(b) : ''}`)
   if (b.status) parts.push(`สถานะ "${b.status}"`)
   if (b.bookingDate) parts.push(`จองเมื่อ ${thaiDate(b.bookingDate)}`)
   if (b.deliveryDate && !['ถอนจอง', 'ยกเลิก'].includes(b.status)) {

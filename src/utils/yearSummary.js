@@ -1,12 +1,13 @@
 // (v1.0.2428) 🎆 สรุปทั้งปี — ตัวเลขทั้งปีจากใบจองจริง (สูตรเดียวกับหน้าภาพรวม/LAMI: dashStats)
 // ปีที่ยังไม่จบ = ถึงวันนี้ และเทียบช่วงเดียวกันของปีก่อน · ฟังก์ชันล้วน ทดสอบได้
+import { bookingColor } from './bookingFields.js'
 import { rangeStats, salesBoard, statRows, openBookings } from './dashStats.js'
 import { modelBoard } from './monthBrief.js'
 import { carOf } from './carLabel.js'
 
 export const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const ymOf = (y, i) => `${y}-${String(i + 1).padStart(2, '0')}`
-const colorOf = b => String(b.color || '').trim() || 'ไม่ระบุสี'
+const colorOf = b => bookingColor(b) || 'ไม่ระบุสี'
 
 function addStats(a, b) {
   return { booked: a.booked + b.booked, active: a.active + b.active, withdrawn: a.withdrawn + b.withdrawn, delivered: a.delivered + b.delivered, value: a.value + b.value, margin: a.margin + b.margin }

@@ -52,7 +52,7 @@ export default async function CsatPage(container) {
         phone: f.phone || f.custPhone || '',
         model: f.model || '',
         date: f.date || toDateStr(f.createdAt),
-        csat: f.csat || f.csatScore || 4,
+        csat: Number(f.csat || f.csatScore) || 0, // (v1.0.2773) ไม่มีคะแนน = ไม่นับ (เดิมเดาเป็น 4 ดาว)
         nps: typeof f.nps === 'number' ? f.nps : typeof f.npsScore === 'number' ? f.npsScore : null, // (v1.0.2588) คะแนนจากหน้าติดตามรถมีแค่ดาว — ไม่เดา NPS 7
         comment: f.comment || f.feedback || '',
         surveyed: f.surveyed || false,
@@ -72,14 +72,14 @@ export default async function CsatPage(container) {
     liveRecent.forEach(r => {
       const key = (r.date || '').slice(0, 7)
       if (!key) return
-      if (!byMonth[key]) byMonth[key] = { csatSum: 0, npsSum: 0, npsN: 0, count: 0 }
-      byMonth[key].csatSum += r.csat
+      if (!byMonth[key]) byMonth[key] = { csatSum: 0, csatN: 0, npsSum: 0, npsN: 0, count: 0 }
+      byMonth[key].csatSum += r.csat; if (r.csat) byMonth[key].csatN++
       if (typeof r.nps === 'number') { byMonth[key].npsSum += r.nps; byMonth[key].npsN++ }
       byMonth[key].count++
     })
     const data = months.map(mo => {
       const b = byMonth[mo.key]
-      return { month: mo.month, csat: b ? Math.round(b.csatSum / b.count / 5 * 100) : 0, nps: b && b.npsN ? Math.round(b.npsSum / b.npsN) : 0, responses: b ? b.count : 0 }
+      return { month: mo.month, csat: b?.csatN ? Math.round(b.csatSum / b.csatN / 5 * 100) : 0, nps: b && b.npsN ? Math.round(b.npsSum / b.npsN) : 0, responses: b ? b.count : 0 }
     })
     return { data, isReal: liveRecent.length > 0 }
   }
@@ -174,7 +174,7 @@ export default async function CsatPage(container) {
                       <span style="font-size:0.68rem;color:var(--text-muted)"> · ${escHtml(r.model)}</span>
                     </div>
                     <div style="display:flex;gap:6px;align-items:center">
-                      <span style="color:#f59e0b;font-size:0.8rem">${starStr(r.csat)}</span>
+                      <span style="color:#f59e0b;font-size:0.8rem">${r.csat ? starStr(r.csat) : 'ไม่ได้ให้ดาว'}</span>
                       ${typeof r.nps === 'number' ? `<span style="font-size:0.6rem;background:${npt.c};color:#fff;padding:1px 6px;border-radius:8px">NPS ${r.nps} ${npt.label}</span>` : ''}
                       <button class="btn btn-xs btn-secondary del-csat-btn" data-id="${r.id}" title="ลบ" style="color:var(--danger)">🗑</button>
                     </div>
