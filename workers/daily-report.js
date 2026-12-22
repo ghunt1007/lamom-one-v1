@@ -6319,7 +6319,12 @@ export async function lineDecideOther(env, accessToken, code, ok) {
           if (!res2.ok) throw new Error('read')
           return { id, ...Object.fromEntries(Object.entries((await res2.json()).fields || {}).map(([k, v]) => [k, decodeFsValue(v)])) }
         },
-        update: async (c, id, data) => must(await fsPatch(env, accessToken, c, id, data, nowTs)),
+        update: async (c, id, data) => {
+          const ok2 = must(await fsPatch(env, accessToken, c, id, data, nowTs))
+          // (v1.0.2763) ลบความรู้ → เอาออกจากดัชนีที่ LAMI ใช้ค้นด้วย (ในแอป updateDocData ทำให้เอง)
+          if (c === 'kb_articles' && data.deleted) await fetch(`${base}/rag_chunks/kb_articles_${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => {})
+          return ok2
+        },
         create: async (c, data) => { const id = must(await fsCreate(env, accessToken, c, data, nowTs)); if (c === 'kb_articles') await indexKb(env, accessToken, id, data.title, data.content, nowTs, data.validTo || '').catch(() => {}); return id },
       })
     } catch { return '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือยืนยันในแอปที่ศูนย์บัญชาการ' }

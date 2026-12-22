@@ -43,3 +43,16 @@ describe('docHandoff (v1.0.2753)', () => {
     expect(handoffDetail({ kind: 'trade', data: { deleted: true } })).toBe('ลบรายการนี้')
   })
 })
+
+describe('delete confirmed knowledge (v1.0.2763)', () => {
+  const req = { kind: 'kb', targetId: 'K1', data: { deleted: true, deletedAt: 't', role: 'x' }, label: 'ลบความรู้: ก' }
+  it('updates the article instead of creating one, and says so to the manager', async () => {
+    const w = []
+    const out = await performHandoff(req, { create: async () => { w.push('create'); return 'n' }, update: async (...a) => w.push(a), load: async () => ({ id: 'K1', title: 'ก' }) })
+    expect(out.done).toBe(true); expect(w).toEqual([['kb_articles', 'K1', { deleted: true, deletedAt: 't' }]])
+    expect(handoffDetail(req)).toContain('ลบความรู้')
+  })
+  it('already gone → nothing written', async () => {
+    expect((await performHandoff(req, { create: async () => 'n', update: async () => { throw new Error('no') }, load: async () => ({ deleted: true }) })).done).toBe(false)
+  })
+})

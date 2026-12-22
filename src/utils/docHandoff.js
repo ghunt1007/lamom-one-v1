@@ -20,7 +20,7 @@ export function handoffNotice(rec = {}) {
 
 // คำขอมาจากเอกสารที่พนักงานเขียนได้ แต่ตอนยืนยันเขียนด้วยสิทธิ์ผู้จัดการ → รับเฉพาะช่องที่เกี่ยว และโชว์ค่าจริงที่จะถูกเขียน
 const FIELDS = {
-  kb: ['title', 'cat', 'author', 'views', 'helpful', 'updated', 'content', 'excerpt', 'aiDocId', 'validTo', 'companyId'],
+  kb: ['title', 'cat', 'author', 'views', 'helpful', 'updated', 'content', 'excerpt', 'aiDocId', 'validTo', 'companyId', 'deleted', 'deletedAt'],
   fin: ['status', 'approvedDate', 'rejectedDate', 'loanAmount', 'monthlyPayment', 'tenure', 'rate', 'downPayment', 'note', 'bank'],
   trade: ['oldCar', 'plate', 'mileage', 'customerId', 'offerPrice', 'marketPrice', 'outstandingLoan', 'grade', 'accidentHistory', 'checklist', 'status', 'deleted', 'deletedAt'],
 }
@@ -28,7 +28,7 @@ const only = (kind, data) => Object.fromEntries(Object.entries(data || {}).filte
 const baht = n => `${Number(n).toLocaleString('en-US')} บาท`
 export function handoffDetail(x = {}) {
   const d = x.data || {}
-  if (x.kind === 'kb') return d.excerpt || ''
+  if (x.kind === 'kb') return d.deleted ? 'ลบความรู้นี้ (LAMI เลิกใช้ตอบ)' : d.excerpt || ''
   if (x.kind === 'fin') return [{ approved: 'อนุมัติ', rejected: 'ไม่อนุมัติ' }[d.status], d.loanAmount > 0 && `ยอดจัด ${baht(d.loanAmount)}`, d.monthlyPayment > 0 && `งวดละ ${baht(d.monthlyPayment)}`, d.tenure > 0 && `${d.tenure} งวด`].filter(Boolean).join(' · ')
   if (x.kind === 'trade') return d.deleted ? 'ลบรายการนี้' : [d.oldCar, d.plate, d.offerPrice > 0 && `เสนอรับซื้อ ${baht(d.offerPrice)}`].filter(Boolean).join(' · ')
   return ''
@@ -41,7 +41,7 @@ export async function performHandoff(req, { create, update, load }) {
   if (!FIELDS[kind]) return { done: false, line: 'ℹ️ คำขอแบบนี้ทำอัตโนมัติไม่ได้' }
   const data = only(kind, req.data)
   let saved
-  if (kind === 'kb') {
+  if (kind === 'kb' && !targetId) {
     saved = { kbId: await create('kb_articles', data) }
     if (!saved.kbId) throw new Error('kb')
   } else {

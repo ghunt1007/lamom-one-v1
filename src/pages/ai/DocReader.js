@@ -972,13 +972,21 @@ export default async function DocReaderPage(container) {
       try { await askManager({ kind: 'trade', id, data: { deleted: true, deletedAt: new Date().toISOString() }, label: `ลบรถเทิร์น${name ? ` ของ ${name}` : ''} (ยกเลิกการบันทึก)` }, { title }); return ' · รถเทิร์นรอผู้จัดการยืนยันลบ' } catch { return ' · ⚠️ ลบรถเทิร์นไม่สำเร็จ — แจ้งผู้จัดการ' }
     }
   }
+  // (v1.0.2763) ความรู้ที่ผู้จัดการยืนยันแล้ว เซลส์ลบเองไม่ได้ — เดิมบอกว่ายกเลิกแล้วทั้งที่ LAMI ยังใช้ตอบอยู่
+  async function undoKb(id, title) {
+    if (!id) return ''
+    try { await softDelete('kb_articles', id); return '' } catch (e) {
+      if (!isDenied(e)) return ' · ⚠️ ลบความรู้ไม่สำเร็จ ลบเองได้ที่คลังความรู้'
+      try { await askManager({ kind: 'kb', id, data: { deleted: true, deletedAt: new Date().toISOString() }, label: `ลบความรู้: ${title || 'จากเอกสาร'} (ยกเลิกการบันทึก)` }, { title }); return ' · ⏳ ส่งผู้จัดการยืนยันลบความรู้แล้ว' } catch { return ' · ⚠️ ลบความรู้ไม่สำเร็จ แจ้งผู้จัดการลบให้' }
+    }
+  }
   async function undoItem(it) {
     const s = it.saved
     if (!s) return
     const ok = await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: 'เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่เพิ่งบันทึกจากไฟล์นี้ออก?', confirmText: 'ยกเลิกการบันทึก', danger: true })
     if (!ok) return
     for (const id of s.programIds) await softDelete('sales_programs', id).catch(() => {})
-    if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
+    const askKb = await undoKb(s.kbId, it.res?.title || it.name)
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
     const ask = await undoTradeIn(s.tradeInId, s.customerName, it.histId, it.res?.title || it.name)
     for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
@@ -999,7 +1007,7 @@ export default async function DocReaderPage(container) {
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
-    showToast('↩️ ยกเลิกการบันทึกแล้ว' + ask, 'info')
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')
     renderItem(it); loadHistory()
   }
 
@@ -1520,7 +1528,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     const ok = await confirmDialog({ title: '↩️ ยกเลิกการบันทึก', message: `เอาแคมเปญ ความรู้ และบันทึกในแฟ้มลูกค้าที่บันทึกจาก "${h.title || h.fileName || 'เอกสารนี้'}" ออก?`, confirmText: 'ยกเลิกการบันทึก', danger: true })
     if (!ok) return
     for (const id of to.programIds || []) await softDelete('sales_programs', id).catch(() => {})
-    if (to.kbId) await softDelete('kb_articles', to.kbId).catch(() => {})
+    const askKb = await undoKb(to.kbId, h.title || h.fileName)
     if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
     const ask = await undoTradeIn(to.tradeInId, to.customerName, h.id, h.title || h.fileName)
     for (const id of to.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
@@ -1540,7 +1548,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (h.accUpdates?.length && isManager) await undoAccs(h.accUpdates)
     await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [], accUpdates: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
-    showToast('↩️ ยกเลิกการบันทึกแล้ว' + ask, 'info')
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')
     loadHistory()
   }
 
