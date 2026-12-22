@@ -7,6 +7,7 @@ import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Collection: `customers` — single source of truth, stage-based pipeline (lead → pp → booking → delivered)
 import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
+import { afterCustomerDeleted, openBookingsOf } from '../../utils/afterDelete.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
 import { markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
@@ -482,11 +483,12 @@ export default async function CustomersPage(container) {
     tbody.querySelectorAll('.del-btn').forEach(btn =>
       btn.addEventListener('click', async () => {
         const c = customers.find(x => x.id === btn.dataset.id)
-        const ok = await confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${fullName(c)}"? (กู้คืนได้ใน 30 วัน)`, confirmText: 'ลบ', danger: true })
+        const ok = await askDeleteCustomer(c)
         if (!ok) return
         try {
           await softDelete('customers', c.id)
-          showToast(`ลบ ${fullName(c)} แล้ว`, 'success')
+        const calls = await afterCustomerDeleted(c)
+          showToast(`ลบ ${fullName(c)} แล้ว${calls ? ` · ปิดนัดโทรที่ค้าง ${calls} นัด` : ''}`, 'success')
           await loadData()
         } catch { showToast('เกิดข้อผิดพลาด', 'error') }
       })
@@ -860,11 +862,12 @@ export default async function CustomersPage(container) {
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })
     el.querySelector('#wk-delete-btn')?.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${fullName(c)}"? (กู้คืนได้ใน 30 วัน)`, confirmText: 'ลบ', danger: true })
+      const ok = await askDeleteCustomer(c)
       if (!ok) return
       try {
         await softDelete('customers', c.id)
-        showToast(`ลบ ${fullName(c)} แล้ว`, 'success')
+        const calls = await afterCustomerDeleted(c)
+        showToast(`ลบ ${fullName(c)} แล้ว${calls ? ` · ปิดนัดโทรที่ค้าง ${calls} นัด` : ''}`, 'success')
         close(); await loadData()
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })
@@ -1981,6 +1984,13 @@ export default async function CustomersPage(container) {
   }
 
   return function cleanupCustomers() { unsubCustomers(); offCompanyFilter() }
+}
+
+// (v1.0.2812) ลบลูกค้าที่ยังมีใบจองเปิดอยู่ = ใบจองไม่มีเจ้าของ → เตือน และชี้ไปหน้ารวมลูกค้าซ้ำ
+async function askDeleteCustomer(c) {
+  const open = await openBookingsOf(c)
+  const warn = open.length ? `<br><br>⚠️ ลูกค้าคนนี้มีใบจองที่ยังไม่ถอน: <b>${open.slice(0, 3).map(b => escHtml(b.bookingNo || b.model || '-')).join(', ')}</b><br>ถ้าเป็นลูกค้าซ้ำ ให้ใช้เมนู "ลูกค้าซ้ำ" รวมกันแทน ประวัติจะไม่หาย` : ''
+  return confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${escHtml(fullName(c))}"? (กู้คืนได้ใน 30 วัน)${warn}`, confirmText: 'ลบ', danger: true })
 }
 
 function avatarColor(c) {

@@ -190,14 +190,14 @@ export default async function DuplicateManagerPage(container) {
       title: '🔗 รวมข้อมูลลูกค้า',
       size: 'sm',
       body: `<div style="font-size:0.82rem;line-height:1.7">
-        <p>จะรวม <strong>${g.records.length} เรคคอร์ด</strong> เป็น <strong>${escHtml(winner.id)} — ${escHtml(winner.name)}</strong></p>
-        <p style="color:var(--text-muted);font-size:0.75rem">· ข้อมูลที่ขาดเติมจากเรคคอร์ดรอง เบอร์ที่สองเก็บในหมายเหตุ<br>· ใบจอง นัดโทร ใบเสนอ ทดลองขับ ใบยื่นไฟแนนซ์ และบันทึกต่างๆ ย้ายมาด้วยทั้งหมด<br>· เรคคอร์ดรอง ${losers.map(r => escHtml(r.id)).join(', ')} จะถูกลบแบบ soft-delete (กู้คืนได้)</p>
+        <p>จะรวม <strong>${g.records.length} รายการ</strong> เป็น <strong>${escHtml(winner.name)}</strong></p>
+        <p style="color:var(--text-muted);font-size:0.75rem">· ข้อมูลที่ขาดเติมจากรายการซ้ำ เบอร์ที่สองเก็บในหมายเหตุ<br>· ใบจอง นัดโทร ใบเสนอ ทดลองขับ ใบยื่นไฟแนนซ์ และบันทึกต่างๆ ย้ายมาด้วยทั้งหมด<br>· รายการซ้ำอีก ${losers.length} รายการจะถูกลบออก (กู้คืนได้)</p>
       </div>`,
       confirmText: '🔗 รวมข้อมูล',
       async onConfirm() {
         const ok = await confirmDialog({
           title: 'ยืนยันการรวมข้อมูล',
-          message: `ต้องการรวม ${g.records.length} เรคคอร์ดเป็น "${winner.name}" จริงหรือไม่? เรคคอร์ดรองจะถูกลบ (กู้คืนได้ภายหลัง)`,
+          message: `ต้องการรวม ${g.records.length} รายการเป็น "${winner.name}" จริงหรือไม่? รายการซ้ำจะถูกลบ (กู้คืนได้ภายหลัง)`,
           confirmText: '🔗 ยืนยันรวม',
           danger: true,
         })
@@ -209,7 +209,7 @@ export default async function DuplicateManagerPage(container) {
             // ย้ายงานหลักไม่ครบ → เรคคอร์ดนั้นยังอยู่ (ไม่ลบทิ้งพร้อมประวัติ)
             Object.assign(winner._raw || {}, res.patch)
             g.records = [winner, ...losers.filter(l => res.kept.some(k => k.id === l.id))]
-            showToast('⚠️ ย้ายประวัติลูกค้าไม่ครบ จึงยังไม่ลบเรคคอร์ดซ้ำ — กดรวมอีกครั้ง หรือให้ผู้จัดการกด', 'warning')
+            showToast('⚠️ ย้ายประวัติลูกค้าไม่ครบ จึงยังไม่ลบรายการซ้ำ — กดรวมอีกครั้ง หรือให้ผู้จัดการกด', 'warning')
           } else {
             groups = groups.filter(x => x.id !== g.id); resolved++
             showToast(`🔗 รวมข้อมูลเป็น ${winner.name} แล้ว${res.moved ? ` · ย้ายประวัติ ${res.moved} รายการ` : ''}`, 'success')

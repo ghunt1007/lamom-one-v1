@@ -4,6 +4,7 @@ import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
+import { afterBookingDeleted } from '../../utils/afterDelete.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
@@ -857,7 +858,8 @@ export default async function BookingsPage(container) {
     const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? การลบนี้ไม่สามารถย้อนกลับได้ ข้อมูลจะไม่ปรากฏในระบบอีกต่อไป (รวมถึงหน้า Dashboard/รายงานอื่นๆ)`, confirmText: 'ลบถาวร', danger: true })
     if (!ok) return
     await softDelete('bookings', b.id)
-    showToast('🗑️ ลบใบจองแล้ว', 'success')
+    const after = await afterBookingDeleted(b, bookings) // (v1.0.2812)
+    showToast(`🗑️ ลบใบจองแล้ว${after.car ? ' · รถกลับเป็นพร้อมขาย' : ''}${after.quote ? ' · ใบเสนอราคากลับไปรอตาม' : ''}`, 'success')
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
     await loadData()
   }
