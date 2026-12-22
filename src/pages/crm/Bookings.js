@@ -1007,6 +1007,12 @@ export default async function BookingsPage(container) {
   }
 
   // เปลี่ยนสถานะ 1 ใบ (ใช้ทั้งป็อปอัพสถานะและตารางแบบ Sheet) — เติมวันที่ อัปเดตลูกค้า/สต็อก/นัดหลังการขายให้ครบ
+  // เลขบัตรเก็บแยกที่ booking_national_ids — ไม่ throw (ใบจองบันทึกไปแล้ว) แต่บอกเมื่อไม่เข้า
+  async function saveNid(bookingId, nid, companyId) {
+    try { await setDocData('booking_national_ids', bookingId, { nid, companyId: companyId || myEffectiveCompanyId() }); return true }
+    catch { showToast('⚠️ ใบจองบันทึกแล้ว แต่เลขบัตรประชาชนยังไม่เข้า — เปิดใบจองแล้วกรอกเลขบัตรอีกครั้ง', 'warning'); return false }
+  }
+
   async function applyStatusChange(b, newStatus, { quiet = false, extra = {} } = {}) {
     if (!b || newStatus === b.status) return
     if (newStatus === 'ถอนจอง') { if (!quiet) openWithdrawModal(b); return }
@@ -1129,7 +1135,7 @@ export default async function BookingsPage(container) {
     }
     try {
       const id = await createDoc('bookings', data)
-      if (canViewNid && nid) await setDocData('booking_national_ids', id, { nid, companyId: data.companyId }).catch(() => {})
+      if (canViewNid && nid) await saveNid(id, nid, data.companyId)
       if (!bookings.some(x => x.id === id)) bookings.unshift({ ...data, id, nid: nid || '' })
       sheetDraft = null
       showToast(`✅ เพิ่มใบจอง ${data.bookingNo} แล้ว — กรอกช่องอื่นต่อในแถวเดียวกันได้เลย`, 'success')
@@ -1557,8 +1563,8 @@ export default async function BookingsPage(container) {
         try {
           const id = await createDoc('bookings', data)
           // เลขบัตรจากการถ่ายบัตร เก็บแยกที่ booking_national_ids เหมือนฟอร์มเต็ม
-          if (canViewNid && w.nid) await setDocData('booking_national_ids', id, { nid: w.nid, companyId: data.companyId }).catch(() => {})
-          bookings.unshift({ ...data, id, ...(w.nid ? { nid: w.nid } : {}) })
+          const nidSaved = canViewNid && w.nid ? await saveNid(id, w.nid, data.companyId) : false
+          bookings.unshift({ ...data, id, ...(nidSaved ? { nid: w.nid } : {}) })
           if (data.customerId) {
             await markCustomerBooked(data.customerId, id)
             closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
@@ -2091,6 +2097,7 @@ export default async function BookingsPage(container) {
       }
     }
     const snap = { ...existing }, opened = isEdit ? collect() : null
+    const openedNid = isEdit && canViewNid ? g('bf-nid').value.trim() : ''
     // (v1.0.472) เดิมโค้ดสร้างเก็บ data object (บรรทัด g('...').value หลายสิบช่อง) อยู่นอก try/catch — ถ้ามี
     // ช่องไหนอ่านค่าไม่ได้ (เช่น element หาย/undefined จากเหตุผลใดก็ตาม) จะโยน exception ที่ไม่มีใครจับเลย ปุ่ม
     // "บันทึก" จะดูเหมือนกดไม่ติด (ไม่ disable, ไม่ toast, ไม่มีอะไรเกิดขึ้นให้เห็นเลย) — ย้าย try ให้ครอบตั้งแต่
@@ -2144,10 +2151,14 @@ export default async function BookingsPage(container) {
         const wasStatus = existing?.status
         if (isEdit) { await updateDocData('bookings', existing.id, data); Object.assign(existing, data) }
         else { bookingId = await createDoc('bookings', data); bookings.unshift({ ...data, id: bookingId }) }
-        if (newNid != null) {
-          await setDocData('booking_national_ids', bookingId, { nid: newNid, companyId: data.companyId || existing?.companyId || myEffectiveCompanyId() })
-          const rec = bookings.find(x => x.id === bookingId); if (rec) rec.nid = newNid
-          if (existing) existing.nid = newNid
+        // (v1.0.2804) เขียนเลขบัตรเฉพาะเมื่อแก้ช่องนี้จริง (เดิมเขียนทุกครั้ง — เลขที่ยังโหลดไม่มาถูกทับเป็นว่าง)
+        // และถ้าเลขบัตรไม่เข้า ใบจองบันทึกไปแล้ว → บอกเฉพาะเลขบัตร ไม่ใช่ "บันทึกไม่สำเร็จ" (เดิมกดซ้ำได้ใบจองซ้ำ)
+        if (newNid != null && newNid !== openedNid) {
+          const saved = await saveNid(bookingId, newNid, data.companyId || existing?.companyId)
+          if (saved) {
+            const rec = bookings.find(x => x.id === bookingId); if (rec) rec.nid = newNid
+            if (existing) existing.nid = newNid
+          }
         }
         if (data.customerId) {
           const nextStage = customerStageAfterSave(data.status, isEdit ? wasStatus : undefined, !isEdit)
