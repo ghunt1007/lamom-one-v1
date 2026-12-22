@@ -70,6 +70,7 @@ import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep, guessLostReason } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
+import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { latestNegFor, negLine, negQuoteTip, quoteStatusLine, quotesByCustomer } from '../src/utils/customerSalesLines.js'
@@ -5009,6 +5010,8 @@ async function lineRevive(env, accessToken, c) {
   return p.revivedAt && c.id && await fsPatch(env, accessToken, 'customers', c.id, p, now).catch(() => false) ? `\n${REVIVED_LINE}` : ''
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
+// พิมพ์ชื่อรุ่นย่อยมาเองไหม (พิมพ์มา = ไม่ใช้รุ่นย่อยของใบเดิม)
+const typedVariant = (catalog, sp) => { const n = s => String(s || '').toLowerCase().replace(/\s+/g, ''), t = n(sp.modelText); return catalog.some(x => x && x.model === sp.model && n(x.variant).length >= 3 && t.includes(n(x.variant))) }
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
     lineCatalog(env, accessToken),
@@ -5016,7 +5019,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'lostReason', 'interestedModel', 'interestedColor', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'brand', 'model', 'variant', 'color', 'regFee', 'accessories', 'discount', 'tradeIn', 'payType', 'downPayment', 'term', 'rate', 'promoUntil', 'createdDate', 'createdAt', 'bookingId', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
   ])
   let sp = cmd.nameOnly ? null : splitNameModel(cmd.words, catalog, findModels)
@@ -5028,10 +5031,14 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     if (im) sp = splitNameModel(`${cmd.words} ${im}`, catalog, findModels)
     if (!sp) return one.length === 1 ? `🔍 ยังไม่รู้ว่า ${custFullName(one[0])} สนใจรุ่นไหน — พิมพ์รุ่นด้วย: ออกใบเสนอ ${cmd.words} S07` : one.length > 1 ? `🔍 ชื่อ "${cmd.words}" มี ${one.length} คน — พิมพ์ชื่อ-นามสกุลหรือเบอร์ + รุ่น: ออกใบเสนอ 0812345678 S07` : cmd.nameOnly ? `🔍 ไม่พบลูกค้า "${cmd.words}" — พิมพ์รุ่นด้วยได้: ออกใบเสนอ ${cmd.words} S07` : `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
   }
-  const v = pickVariant(catalog, sp.model, sp.modelText)
   const mine = myName ? customers.filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(myName)) : customers.filter(c => c && !c.deleted)
   const hit = matchCustomers(mine, sp.name)
   const c = hit.length === 1 ? hit[0] : null
+  // (v1.0.2831) ลูกค้ามีใบเดิมรุ่นนี้ (60 วัน) → ไม่พิมพ์รุ่นย่อย = รุ่นย่อยเดิม · ช่องที่ไม่ได้พิมพ์ใช้ของใบเดิม
+  const since = new Date(Date.parse(todayBangkok() + 'T00:00:00Z') - 60 * 864e5).toISOString().slice(0, 10)
+  const old = c ? earlierQuote({ customerId: c.id, phone: c.phone, customerName: custFullName(c), interestedModel: sp.model }, (oldQuotes || []).filter(q => String(q.createdDate || '') >= since)) : null
+  const v0 = pickVariant(catalog, sp.model, sp.modelText)
+  const v = (old?.variant && v0 && pickVariant(catalog, sp.model, sp.modelText + ' ' + old.variant)?.variant === old.variant && !typedVariant(catalog, sp) ? catalog.find(x => x.model === v0.model && x.variant === old.variant && Number(x.price) > 0) : null) || v0
   const term = cmd.months || 60
   const today = todayBangkok()
   // (v1.0.2470) แคมเปญที่ใช้ได้วันนี้กับรุ่นนี้ (หน้า "แคมเปญ & เงื่อนไขขาย") → ใส่ส่วนลด/ดอกเบี้ยดีสุด/ของแถมให้เหมือนกด ✨ ในแอป
@@ -5046,7 +5053,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const discount = cmd.discount == null && appr ? appr.discount : cmd.discount == null && campCash ? campCash : cmd.discount
   // (v1.0.2110) ลูกค้ามีรถเทิร์นที่ประเมินราคาแล้ว → หักมูลค่าเทิร์น (สุทธิหลังหักหนี้) ในใบเสนอ
   const ti = c ? tradeInForCustomer(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']).catch(() => []), { customerId: c.id, name: custFullName(c) }) : null
-  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0, cash: !!cmd.cash })
+  let rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0, cash: !!cmd.cash })
   if (!rec && cmd.downAmount) return `⚠️ ดาวน์ ฿${cmd.downAmount.toLocaleString('en-US')} ต้องน้อยกว่าราคารถหลังหักส่วนลด — ลองใหม่ เช่น ดาวน์ 2 แสน หรือ ดาวน์ 20%`
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
   if (rec && camp) {
@@ -5055,6 +5062,8 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     if (camp.s.gifts.length) rec.notes = `ออกจาก LINE · แถม ${camp.s.gifts.join(', ')}`
     rec._campLine = `🎯 แคมเปญ: ${camp.list.slice(0, 3).map(p => p.title).join(', ')}${camp.list.length > 3 ? ' …' : ''}${until ? ` (ถึง ${until.slice(8, 10)}/${until.slice(5, 7)})` : ''}${campCash ? ` · ลด ${'฿' + campCash.toLocaleString('en-US')}` : ''}${rate === camp.best?.rate && !cmd.cash ? ` · ดอกเบี้ย ${rate}%${camp.best.financeCo ? ' ' + camp.best.financeCo : ''}` : ''}${camp.s.gifts.length ? ` · แถม ${camp.s.gifts.join(', ')}` : ''}`
   }
+  let kept = []
+  if (old) ({ rec, kept } = inheritQuote(rec, old, { cmd, today, keepDiscount: cmd.discount == null && !appr && !campCash }))
   const campLine = rec?._campLine || ''
   if (rec) delete rec._campLine
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
@@ -5075,14 +5084,15 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   } catch { rivalTxt = '' }
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
-    cmd.cash ? '💵 ชำระเงินสด (ไม่คิดค่างวด)' : `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    rec.payType === 'cash' ? '💵 ชำระเงินสด (ไม่คิดค่างวด)' : `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    kept.length ? `📄 ใช้ตามใบเดิม ${formatThaiDate(String(old.createdDate || '').slice(0, 10))}: ${kept.join(' · ')}` : '',
     campLine,
     rivalTxt,
     c ? (await lineRevive(env, accessToken, c)).trim() : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
-  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}\n📄 ดูใบเสนอออนไลน์ กดจอง/นัดดูรถได้: ${quoteShareUrl(rec.shareToken)}`
+  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, rec.accessories || [])}\n📄 ดูใบเสนอออนไลน์ กดจอง/นัดดูรถได้: ${quoteShareUrl(rec.shareToken)}`
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล

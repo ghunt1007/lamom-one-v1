@@ -65,3 +65,35 @@ export function reuseQuote(q, prefill = {}) {
   if (prefill.interestedColor) over.interestedColor = prefill.interestedColor
   return quotePrefill(q, over)
 }
+
+// (v1.0.2831) LINE "ออกใบเสนอ สมชาย S07 ลด 20000" ตอนมีใบเดิมรุ่นเดียวกัน → ช่องที่ไม่ได้พิมพ์ใช้ของใบเดิม
+// (เดิมดาวน์/งวด/อุปกรณ์ที่คุยไว้ถูกรีเซ็ตเป็นดาวน์ 25% 60 งวด) · rec = ใบที่คำนวณแล้ว · คืน { rec, kept: [ข้อความ] }
+export function inheritQuote(rec, old, { cmd = {}, today = '', keepDiscount = false } = {}) {
+  if (!rec || !old || noYear(old.model) !== noYear(rec.model)) return { rec, kept: [] }
+  const out = { ...rec }, kept = []
+  const promoOver = !!old.promoUntil && !!today && String(old.promoUntil).slice(0, 10) < today
+  const typedDown = cmd.downPct != null || !!cmd.downAmount
+  if (num(old.regFee) > 0) out.regFee = num(old.regFee)
+  if (!out.color && old.color) out.color = old.color
+  const acc = quotePrefill(old).accessories
+  if (acc.length) { out.accessories = acc.map(a => ({ ...a, source: a.id ? 'catalog' : 'custom' })); kept.push(`อุปกรณ์/ของแถม ${acc.length} รายการ`) }
+  if (!(out.tradeIn > 0) && num(old.tradeIn) > 0) { out.tradeIn = num(old.tradeIn); kept.push('รถเทิร์น') }
+  if (keepDiscount && num(old.discount) > 0 && !promoOver) { out.discount = num(old.discount); kept.push('ส่วนลด') }
+  out.finalPrice = num(out.basePrice) + num(out.regFee) + acc.reduce((s, a) => s + (a.free ? 0 : a.price), 0) - num(out.discount) - num(out.tradeIn)
+  if (cmd.cash || (old.payType === 'cash' && !typedDown && !cmd.months)) {
+    if (!cmd.cash) kept.push('เงินสด')
+    return { rec: { ...out, payType: 'cash', downPayment: 0, term: 0, rate: null, monthlyPayment: 0 }, kept }
+  }
+  if (old.payType !== 'cash') {
+    if (!typedDown && num(old.downPayment) > 0) { out.downPayment = num(old.downPayment); kept.push('ดาวน์') }
+    if (!cmd.months && num(old.term) > 0) {
+      out.term = num(old.term); kept.push('งวด')
+      if (old.rate != null && old.rate !== '' && Number.isFinite(Number(old.rate)) && !promoOver) out.rate = Number(old.rate)
+    }
+  }
+  if (cmd.downPct != null) out.downPayment = Math.round(out.finalPrice * cmd.downPct / 100 / 1000) * 1000
+  const loan = out.finalPrice - out.downPayment
+  if (loan < 0) return { rec, kept: [] } // ตัวเลขเดิมใช้กับราคาใหม่ไม่ได้ → ใช้ค่าที่คำนวณปกติ
+  out.monthlyPayment = loan > 0 ? Math.round(loan * (1 + out.rate / 100 * out.term / 12) / out.term) : 0
+  return { rec: out, kept }
+}
