@@ -1,3 +1,4 @@
+import { openHandover, customersHeldBy } from '../../utils/handoverModal.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, migrateStaffSalaries, hardDeleteDoc } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -304,6 +305,14 @@ export default async function StaffPage(container) {
     showToast('🗑️ ลบข้อมูลพนักงานแล้ว', 'success')
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
     updateStats(); applyFilter()
+    offerHandover(s)
+  }
+
+  // (v1.0.2815) ลาออก/ลบ แต่ยังมีลูกค้าอยู่ในมือ → ชวนโอนเลย (ไม่งั้นไม่มีใครตามลูกค้ากลุ่มนี้)
+  async function offerHandover(s) {
+    const name = `${s.firstName || ''} ${s.lastName || ''}`.trim(), held = await customersHeldBy(name, s.nickname)
+    if (!held) return
+    if (await confirmDialog({ title: '🤝 ยังมีลูกค้าอยู่ในมือ', message: `${escHtml(name)} ยังดูแลลูกค้า <b>${held.n} คน</b> — โอนให้คนอื่นดูแลต่อเลยไหม`, confirmText: '🤝 เลือกคนรับช่วง', cancelText: 'ไว้ทีหลัง' })) openHandover({ name, nickname: s.nickname })
   }
 
   function staffCard(s) {
@@ -702,6 +711,7 @@ export default async function StaffPage(container) {
       } : null
       try {
         let staffId = existing?.id
+        const justLeft = isEdit && data.status === 'inactive' && existing.status !== 'inactive'
         if (isEdit) { await updateDocData('staff', existing.id, data); Object.assign(existing, data) }
         else {
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี) พนักงานเดิม
@@ -758,6 +768,7 @@ export default async function StaffPage(container) {
         }
         showToast((isEdit ? 'แก้ไขแล้ว' : '✅ เพิ่มพนักงานแล้ว') + accountMsg, accountMsg.includes('ไม่สำเร็จ') ? 'warning' : 'success', accountMsg ? 8000 : 4000)
         close(); updateStats(); applyFilter()
+        if (justLeft) offerHandover(existing)
       } catch (e) {
         // (v1.0.444) เดิมข้อความ error ทั่วไปเกินไป ("บันทึกไม่สำเร็จ") ไม่บอกสาเหตุจริงเลย — ถ้าเป็น
         // permission-denied จาก Firestore Rules หรือ error อื่นที่วินิจฉัยได้ ให้โชว์ข้อความจริงแทน
@@ -780,6 +791,7 @@ export default async function StaffPage(container) {
         </div>
         <div class="page-actions">
           ${canRunMigration ? `<button class="btn btn-secondary btn-sm" id="migrate-salary-btn" title="ย้ายเงินเดือนที่ยังฝังอยู่ใน staff doc เก่าไปเก็บที่ collection แยกต่างหาก">🔧 ย้ายข้อมูลเงินเดือน</button>` : ''}
+          <button class="btn btn-secondary btn-sm" id="staff-handover" title="โอนลูกค้าและนัดที่ค้างทั้งหมดของเซลส์คนหนึ่งให้คนอื่น">🤝 โอนลูกค้า</button>
           <button class="btn btn-secondary btn-sm" id="staff-export">📥 ส่งออก</button>
           <button class="btn btn-primary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
         </div>
@@ -830,6 +842,7 @@ export default async function StaffPage(container) {
   })
   document.getElementById('staff-search').addEventListener('input', e => { search = e.target.value.toLowerCase(); applyFilter() })
   document.getElementById('dept-filter').addEventListener('change', e => { deptFilter = e.target.value; applyFilter() })
+    document.getElementById('staff-handover')?.addEventListener('click', e => { const b = e.currentTarget; b.disabled = true; openHandover().finally(() => { b.disabled = false }) })
   document.getElementById('staff-export').addEventListener('click', () => {
     exportToExcel(staff.map(s => ({
       ชื่อ:s.firstName, นามสกุล:s.lastName, ชื่อเล่น:s.nickname, ระดับสิทธิ์:ROLES[s.role]||s.role, ตำแหน่งงาน:s.position||'', แผนก:s.dept,
