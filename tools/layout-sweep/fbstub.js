@@ -15,10 +15,11 @@ export const doc = (a, ...p) => ref(a && a.__path && !p.length ? a.__path + '/au
 export const query = (r) => r; export const where = () => ({}); export const orderBy = () => ({}); export const limit = () => ({}); export const startAfter = () => ({}); export const documentId = () => '__id'
 const snapOf = d => ({ id: d.id, ref: ref('x/' + d.id), exists: () => true, data: () => ({ ...d }), get: k => d[k] })
 const docsFor = r => { const col = String(r.__path || '').split('/').filter((_, i) => i % 2 === 0).pop(); return (FIX()[col] || []) }
-export const getDocs = async r => { const docs = docsFor(r).map(snapOf); return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) } }
-export const getDoc = async r => { const parts = String(r.__path).split('/'); const d = (FIX()[parts[0]] || []).find(x => x.id === parts[1]); return d ? snapOf(d) : { id: parts[1], exists: () => false, data: () => undefined } }
-export const onSnapshot = (r, cb) => { (async () => { if (String(r.__path).split('/').length % 2 === 0) cb(await getDoc(r)); else cb(await getDocs(r)) })(); return () => {} }
-export const getCountFromServer = async r => ({ data: () => ({ count: docsFor(r).length }) })
+const rdeny = r => { const c = String(r.__path).split('/')[0]; if (globalThis.__DENY?.('read', c)) { (globalThis.__RDENIED ||= []).push(c); throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }) } }
+export const getDocs = async r => { rdeny(r); const docs = docsFor(r).map(snapOf); return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f) } }
+export const getDoc = async r => { if (!String(r.__path).startsWith('users/')) rdeny(r); const parts = String(r.__path).split('/'); const d = (FIX()[parts[0]] || []).find(x => x.id === parts[1]); return d ? snapOf(d) : { id: parts[1], exists: () => false, data: () => undefined } }
+export const onSnapshot = (r, cb, err) => { (async () => { let v; try { v = String(r.__path).split('/').length % 2 === 0 ? await getDoc(r) : await getDocs(r) } catch (e) { if (typeof err === 'function') return err(e); throw e } cb(v) })(); return () => {} }
+export const getCountFromServer = async r => (rdeny(r), { data: () => ({ count: docsFor(r).length }) })
 // __DENY(op, collection, data) → true = เหมือนกฎความปลอดภัยไม่ให้เขียน (ลองเป็นเซลส์) · __PERSIST = เขียนแล้วจำไว้ใน fixture · __WRITES = บันทึกการเขียนไว้ตรวจ
 let seq = 0
 const write = (op, r, data) => {

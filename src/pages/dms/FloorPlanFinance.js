@@ -2,6 +2,7 @@
  * Floor Plan Finance — สินเชื่อสต็อกรถ (Stocking Loan)
  * Route: /dms/floorplan
  */
+import { isFinanceRole } from '../../utils/managerRole.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -47,6 +48,11 @@ export default async function FloorPlanFinancePage(container) {
   }
 
   function renderPage() {
+    // (v1.0.2755) กฎให้อ่านได้เฉพาะการเงิน/ผู้จัดการ — เดิมเซลส์เห็น "ยังไม่ได้ตั้งวงเงิน" ทั้งที่จริงคือไม่มีสิทธิ์ดู
+    if (!isFinanceRole()) {
+      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">🔒</div><div class="empty-title">หน้านี้ดูได้เฉพาะการเงินหรือผู้จัดการ</div><div style="margin-top:12px"><a class="btn btn-primary" href="/dms/stock">🚗 ไปหน้าสต็อกรถ</a></div></div></div>`
+      return
+    }
     if (loading) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return

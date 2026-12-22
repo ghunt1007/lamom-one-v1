@@ -3,6 +3,7 @@
  * เซลล์คีย์สั่งแต่ง → ส่งต่อแผนก → ธุรการออก PO → ซัพพลายเออร์ติดตั้ง → ตรวจสอบ/QC → พร้อมส่งมอบ → เอกสารการเงิน/ทะเบียน/ประกัน
  * Route: /dms/custom-orders
  */
+import { isManagerRole, isFinanceRole } from '../../utils/managerRole.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -183,16 +184,16 @@ export default async function CustomOrderPage(container) {
           ${o.poNo && !o.installDate ? `<button class="btn btn-xs btn-warning schedule-install-btn">📅 กำหนดวันติดตั้ง</button>` : ''}
           ${o.installDate && !['ready','delivered'].includes(o.status) ? `<button class="btn btn-xs btn-secondary update-install-btn">🔧 อัปเดตสถานะติดตั้ง</button>` : ''}
           ${o.status === 'qc' || o.status === 'issue_found' ? `<button class="btn btn-xs btn-success mark-ready-btn">✅ ยืนยันพร้อมส่งมอบ</button>` : ''}
-          ${o.status === 'ready' ? `<button class="btn btn-xs btn-primary mark-delivered-btn">🚗 ส่งมอบรถแล้ว</button>` : ''}
+          ${o.status === 'ready' ? (isManagerRole() ? `<button class="btn btn-xs btn-primary mark-delivered-btn">🚗 ส่งมอบรถแล้ว</button>` : '<span style="font-size:0.75rem;color:var(--text-muted)">⏳ รอผู้จัดการกดยืนยันส่งมอบ</span>') : ''}
         </div>
       </div>
 
       <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">📑 เอกสารที่เกี่ยวข้อง</div>
       <div class="card" style="padding:12px;background:var(--surface-2);margin-bottom:10px">
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+        ${isFinanceRole() ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${Object.entries(DOC_TYPES).map(([k,v]) => `<button class="btn btn-xs btn-secondary issue-doc-btn" data-type="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-        ${docHistoryList(o)}
+        </div>` : '<div data-finonly style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">🔒 ออกและดูเอกสารได้เฉพาะการเงินหรือผู้จัดการ</div>'}
+        ${isFinanceRole() ? docHistoryList(o) : ''}
       </div>
 
       ${(o.history||[]).length ? `

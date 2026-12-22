@@ -397,7 +397,7 @@ export async function softDelete(colName, id) {
 // cron ลบอัตโนมัติ (ตัดสินใจร่วมกับเจ้าของแล้วว่าเสี่ยงเกินไปสำหรับ MVP แรก) — ใช้ deleteDoc() ของ Firestore
 // SDK ตรงๆ (import ไว้อยู่แล้วแต่ไม่มีจุดไหนเรียกใช้มาก่อนเลย)
 export async function hardDeleteDoc(colName, id) {
-  await deleteDoc(doc(db, colName, id))
+  await tagWrite(deleteDoc(doc(db, colName, id)), colName)
   logAction('delete', colName, id, `ลบถาวรจาก ${colName} (Data Retention)`)
 }
 
