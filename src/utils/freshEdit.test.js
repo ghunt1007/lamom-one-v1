@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeFresh, readFresh, mergeText, mergeChecklist } from './freshEdit.js'
+import { mergeFresh, readFresh, mergeText, mergeChecklist, undoPatch } from './freshEdit.js'
 
 const snap = { finStatus: 'รอผล', notes: 'เดิม', price: 100 }
 const opened = { finStatus: 'รอผล', notes: 'เดิม', price: 100, vin: '' }
@@ -41,5 +41,11 @@ describe('mergeText / mergeChecklist (v1.0.2767)', () => {
     const mk = (a, b) => ({ x: [{ text: 'ไฟ', status: a }, { text: 'ยาง', status: b }] })
     expect(mergeChecklist(mk('', ''), mk('pass', ''), mk('fail', 'pass'))).toEqual(mk('pass', 'pass'))
     expect(mergeChecklist(mk('', ''), mk('pass', ''), null)).toEqual(mk('pass', ''))
+  })
+})
+describe('undoPatch (v1.0.2768)', () => {
+  it('restores only what is still ours', () => {
+    expect(undoPatch({ occupation: 'ค้าขาย', budget: 5 }, { occupation: '', budget: 3 }, { occupation: 'ข้าราชการ', budget: 5 })).toEqual({ budget: 3 })
+    expect(undoPatch({ occupation: 'ค้าขาย' }, null, null)).toEqual({ occupation: '' })
   })
 })

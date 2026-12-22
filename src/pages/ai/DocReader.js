@@ -4,7 +4,8 @@
 // · เอกสารลูกค้า → บันทึกแฟ้มลูกค้า (customer_notes) + ติ๊กเอกสารไฟแนนซ์ (finance_applications) · ประวัติทุกไฟล์ → ai_documents
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
-import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
+import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
@@ -625,6 +626,13 @@ export default async function DocReaderPage(container) {
     return false
   }
 
+  // ใบยื่นไฟแนนซ์: โหลดทั้งหมดครั้งเดียว แต่ใบของลูกค้าคนนี้อ่านล่าสุดเสมอ (LINE/เพื่อนอาจเพิ่งติ๊กเอกสาร)
+  async function loadFinApps(c) {
+    if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
+    const name = c ? customerFullName(c) : ''
+    const own = c ? finApps.filter(a => a.customerId === c.id || (name && a.custName === name)).slice(0, 5) : []
+    await Promise.all(own.map(async a => { const lv = await readFresh(() => readDoc('finance_applications', a.id)); if (lv) Object.assign(a, lv) }))
+  }
   async function loadCustomers() {
     if (!customers) customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])
     return customers
@@ -708,6 +716,8 @@ export default async function DocReaderPage(container) {
       if (plan.customer && it.custId) {
         const c = (customers || []).find(x => x.id === it.custId)
         if (c) {
+          // (v1.0.2768) รายชื่อโหลดไว้ตั้งแต่เปิดหน้า — ช่องที่เพื่อนร่วมทีมเพิ่งกรอก ห้ามคิดว่ายังว่าง
+          const lv = await readFresh(() => readDoc('customers', c.id)); if (lv) Object.assign(c, lv)
           const name = customerFullName(c)
           saved.customerId = c.id; saved.customerName = name
           const other = otherPersonDoc(r.customer, c) // (v1.0.2701) เอกสารผู้ค้ำ/คู่สมรส
@@ -766,7 +776,7 @@ export default async function DocReaderPage(container) {
           // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → อัปเดตใบยื่นของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้า + ทางไปต่อ
           if (r.finance) {
             try {
-              if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
+              await loadFinApps(c)
               const fp = finResultPlan(r.finance, c, finApps, { today })
               if (fp?.app) {
                 const d = finResultDone(fp, c)
@@ -849,10 +859,10 @@ export default async function DocReaderPage(container) {
           }
           const said = r.category === 'customer_doc' && !other ? finDocSaid(r.customer, today) : ''
           if (said) {
-            if (!finApps) finApps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
+            await loadFinApps(c)
             const before = {}
             try {
-              const res = await finDocsGotApply({ got: { q: name, said }, c, apps: finApps, save: async (id, data) => { const a = finApps.find(x => x.id === id); before.id = id; before.documents = a?.documents || []; await updateDocData('finance_applications', id, data); if (a) Object.assign(a, data) } })
+              const res = await finDocsGotApply({ got: { q: name, said }, c, apps: finApps, save: async (id, data) => { const a = finApps.find(x => x.id === id); before.id = id; before.documents = a?.documents || []; before.added = (data.documents || []).filter(d => !before.documents.includes(d)); await updateDocData('finance_applications', id, data); if (a) Object.assign(a, data) } })
               if (res.saved?.documents) {
                 saved.finApp = before
                 const tl = res.text.split('\n')
@@ -1012,7 +1022,11 @@ export default async function DocReaderPage(container) {
     const ask = await undoTradeIn(s.tradeInId, s.customerName, it.histId, it.res?.title || it.name)
     for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const id of s.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
-    if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
+    if (s.finApp?.id) { // เอาออกเฉพาะที่เอกสารนี้ติ๊กให้ — ที่คนอื่นติ๊กทีหลังอยู่ครบ
+      const lv = await readFresh(() => readDoc('finance_applications', s.finApp.id))
+      const documents = lv?.documents && s.finApp.added ? lv.documents.filter(d => !s.finApp.added.includes(d)) : s.finApp.documents
+      await updateDocData('finance_applications', s.finApp.id, { documents }).catch(() => {})
+    }
     if (s.tdForm?.id) await updateDocData('test_drives', s.tdForm.id, { formSigned: null, formAt: null }).catch(() => {})
     if (s.slip?.id) await updateDocData('bookings', s.slip.id, s.slip.before).catch(() => {})
     if (s.insId) await softDelete('insurance_renewals', s.insId).catch(() => {})
@@ -1025,7 +1039,11 @@ export default async function DocReaderPage(container) {
     if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
-    if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
+    if (s.custPatch && s.customerId) {
+      const back = undoPatch(s.custPatch, s.custBefore, await readFresh(() => readDoc('customers', s.customerId)))
+      if (Object.keys(back).length) await updateDocData('customers', s.customerId, back).catch(() => {})
+      const c = (customers || []).find(x => x.id === s.customerId); if (c) Object.assign(c, back)
+    }
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
     showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')

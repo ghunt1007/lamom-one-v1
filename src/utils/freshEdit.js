@@ -36,3 +36,8 @@ export function mergeChecklist(before, mine, live) {
     return l && l.text === it.text && it.status === before?.[k]?.[i]?.status ? { ...it, status: l.status } : it
   })]))
 }
+
+/** (v1.0.2768) ยกเลิกการบันทึก: คืนค่าเดิมเฉพาะช่องที่ยังเป็นค่าที่เราใส่ — มีคนแก้หลังจากนั้นแล้ว ไม่แตะ */
+export function undoPatch(patch, before, live) {
+  return Object.fromEntries(Object.keys(patch).filter(k => !live || same(live[k], patch[k])).map(k => [k, before?.[k] ?? '']))
+}
