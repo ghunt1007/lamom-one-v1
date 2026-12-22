@@ -206,6 +206,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (bk) lines.push(...(res.category === 'delivery_form' ? deliveryCheckLines : res.category === 'withdraw_form' ? withdrawCheckLines : bookingCheckLines)(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้อัปเดตใน Google Sheet แล้ว'] : [])) // (v1.0.2691/2731)
   // (v1.0.2774) ใบจองกระดาษที่ยังไม่มีในแอป → ลิงก์เปิดเอกสารนี้ในแอป กดปุ่มเดียวได้ใบจองที่เติมครบ
   if (res.category === 'booking_form' && bk && !bk.booking && openUrl && (res.booking?.model || res.booking?.price > 0)) lines.push(`📝 สร้างใบจองจากกระดาษใบนี้ (AI เติมให้ครบ ตรวจแล้วกดบันทึก):\n${openUrl}`)
+  if (res.category === 'delivery_form' && bk?.booking && !bk.delivered && openUrl) lines.push(`📦 กดปิดส่งมอบในแอป (เติมวันรับรถ/เลขตัวถังให้):\n${openUrl}`)
   if (res.category === 'withdraw_form' && bk?.booking && !bk.withdrawn && openUrl) lines.push(`📤 กดถอนจองในแอป (เติมเหตุผล/ยอดคืนให้):\n${openUrl}`)
   if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (dplan) lines.push(...deliveryPlanLines(dplan)) // (v1.0.2737)

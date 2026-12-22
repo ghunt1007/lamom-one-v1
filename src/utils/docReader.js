@@ -1966,9 +1966,9 @@ export function deliveryCheckLines(chk, dv = {}) {
   if (!chk.booking) return [`ℹ️ ยังไม่พบใบจอง${dv.bookingNo ? ` ${dv.bookingNo}` : ''}${dv.vin ? ` (ตัวถัง ${dv.vin})` : ''} ในแอป — ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน แล้วโยนใหม่เพื่อเทียบ`, ...owed]
   const b = chk.booking, no = b.bookingNo || ''
   const out = [chk.delivered ? `✅ ใบจอง ${no} ปิดส่งมอบในแอปแล้ว${b.status ? ` (${b.status})` : ''}${dv.signed ? ' · ลูกค้าเซ็นรับรถแล้ว' : ''}`
-    : `📦 ลูกค้ารับรถแล้ว${dv.date ? ` (${dmy(dv.date)})` : ''} แต่ใบจอง ${no} ในแอปยังเป็น "${b.status || '-'}" — เปลี่ยนสถานะเป็น "ส่งมอบแล้ว" ใน Google Sheet แล้วซิงก์ (ยอดส่งมอบ/ค่าคอมจะนับให้)`]
+    : `📦 ลูกค้ารับรถแล้ว${dv.date ? ` (${dmy(dv.date)})` : ''} แต่ใบจอง ${no} ในแอปยังเป็น "${b.status || '-'}" — กด "ปิดส่งมอบในแอป" (แล้วแก้ใน Google Sheet ด้วย) ยอดส่งมอบ/ค่าคอมจะนับให้`]
   if (chk.diffs.length) out.push(`⚠️ ใบส่งมอบไม่ตรงกับใบจอง ${chk.diffs.length} จุด:`, ...chk.diffs.map(d => `• ${d.label}: ใบส่งมอบ ${d.paper} / ในแอป ${d.app}`))
-  if (chk.vinMissing) out.push(`📝 ใบจองยังไม่มีเลขตัวถัง — ใส่ "${dv.vin}" ใน Google Sheet`)
+  if (chk.vinMissing) out.push(`📝 ใบจองยังไม่มีเลขตัวถัง — ในใบส่งมอบคือ "${dv.vin}"`)
   return [...out, ...owed]
 }
 
@@ -2034,7 +2034,7 @@ export function deliveryPlanLines(dp, { max = 12 } = {}) {
   const st = x => x.state === 'diff' ? `ในแอป ${dmy(x.app)}` : x.state === 'nodate' ? 'ใบจองยังไม่มีวันนัด' : x.state === 'missing' ? 'ไม่พบใบจองในแอป' : 'ส่งมอบแล้วในแอป'
   const lines = [head, ...odd.slice(0, max).map(x => `• ${x.row.custName || x.b?.custName || '-'}${x.row.model || x.b?.model ? ' · ' + (x.row.model || x.b.model) : ''} · ตาราง ${dpWhen(x.row)} · ${st(x)}${x.b?.salesName || x.row.sales ? ' · 👤 ' + (x.b?.salesName || x.row.sales) : ''}`)]
   if (odd.length > max) lines.push(`…อีก ${odd.length - max} คัน`)
-  if (dp.diff || dp.nodate) lines.push('📝 แก้ "วันนัดส่งมอบ" ใน Google Sheet ให้ตรงตาราง แล้วซิงก์')
+  if (dp.diff) lines.push('📝 วันที่ไม่ตรง: แก้ "วันนัดส่งมอบ" ใน Google Sheet ให้ตรงตาราง แล้วซิงก์')
   return lines
 }
 export function deliveryPlanNotice(seller, list = []) {

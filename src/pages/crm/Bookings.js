@@ -1,3 +1,4 @@
+import { DELIVERY_PREFILL_KEY, deliveryExtra, deliveryDocConfirm } from '../../utils/deliveryDoc.js'
 import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
@@ -433,7 +434,16 @@ export default async function BookingsPage(container) {
           // ?status= (คำสั่ง LAMI "สมชาย ตัดตัวเลขแล้ว") = เปลี่ยนสถานะด้วยขั้นตอนปกติ (ลงวันที่/สต็อก/ถามรายได้/ถอนจองถามเหตุผล)
           const want = new URLSearchParams(window.location.search).get('status')
           window.history.replaceState({}, '', window.location.pathname)
-          if (want && getBookingStatus().includes(want) && want !== target.status) {
+          let dp = null
+          try { dp = JSON.parse(sessionStorage.getItem(DELIVERY_PREFILL_KEY) || 'null'); sessionStorage.removeItem(DELIVERY_PREFILL_KEY) } catch { /* ไม่มีข้อมูลจากเอกสาร */ }
+          if (want === 'ส่งมอบแล้ว' && dp?.id === target.id && want !== target.status) {
+            // (v1.0.2780) มาจากใบส่งมอบที่ลูกค้าเซ็น → ยืนยันครั้งเดียว ลงวันรับรถจริง + เลขตัวถังที่ยังว่าง
+            const owner = dp.vin ? vinOwner(dp.vin, bookings, target.id) : null
+            const extra = deliveryExtra(dp, target, owner)
+            confirmDialog({ title: '📦 ปิดส่งมอบใบจองนี้?', message: deliveryDocConfirm(target, extra, dp, owner).map(escHtml).join('<br>'), confirmText: '✅ ส่งมอบแล้ว' })
+              .then(ok => ok ? applyStatusChange(target, want, { extra }) : openDetail(target))
+          }
+          else if (want && getBookingStatus().includes(want) && want !== target.status) {
             // ย้อนขั้น (เช่น ตัดตัวเลขแล้ว → รอส่งมอบ) มักพิมพ์ผิดคน/ผิดคำ → ถามก่อน 1 ครั้ง
             const order = getBookingStatus(), back = want !== 'ถอนจอง' && order.indexOf(want) < order.indexOf(target.status)
             Promise.resolve(!back || confirmDialog({ title: '↩️ ย้อนขั้นใบจอง?', message: `${escHtml(target.custName || '')} ตอนนี้ "${escHtml(target.status)}" — จะย้อนกลับเป็น "${escHtml(want)}" ใช่ไหม`, confirmText: 'ใช่ ย้อนขั้น' }))
@@ -994,7 +1004,7 @@ export default async function BookingsPage(container) {
   }
 
   // เปลี่ยนสถานะ 1 ใบ (ใช้ทั้งป็อปอัพสถานะและตารางแบบ Sheet) — เติมวันที่ อัปเดตลูกค้า/สต็อก/นัดหลังการขายให้ครบ
-  async function applyStatusChange(b, newStatus, { quiet = false } = {}) {
+  async function applyStatusChange(b, newStatus, { quiet = false, extra = {} } = {}) {
     if (!b || newStatus === b.status) return
     if (newStatus === 'ถอนจอง') { if (!quiet) openWithdrawModal(b); return }
     if (quiet) {
@@ -1011,7 +1021,7 @@ export default async function BookingsPage(container) {
     }
     try {
       const undo = isUndoDelivery(b.status, newStatus)
-      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}) }
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}), ...extra }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
