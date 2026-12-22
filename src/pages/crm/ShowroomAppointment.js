@@ -394,8 +394,10 @@ export default async function ShowroomAppointmentPage(container) {
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดเข้าโชว์รูม', message: `ส่งทาง ${via} ถึง ${a.custName || a.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
+        // (v1.0.2803) เก็บรหัสลิงก์ก่อนส่ง — เดิมส่งก่อน ถ้าเก็บไม่เข้า ลูกค้าได้ลิงก์ที่เปิดไม่ได้
+        if (!a.shareToken) { const s = { shareToken: tok, shareAt: new Date().toISOString() }; await updateDocData('appointments', a.id, s); Object.assign(a, s) }
         const used = await sendToCustomer(a.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(a.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
         if (String(a.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(a.date).slice(0, 10)
         await updateDocData('appointments', a.id, patch).catch(() => {})
         Object.assign(a, patch)

@@ -313,8 +313,10 @@ export default async function TestDrivePage(container) {
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดทดลองขับ', message: `ส่งทาง ${via} ถึง ${t.customerName || t.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
+        // (v1.0.2803) เก็บรหัสลิงก์ก่อนส่ง — เดิมส่งก่อน ถ้าเก็บไม่เข้า ลูกค้าได้ลิงก์ที่เปิดไม่ได้
+        if (!t.shareToken) { const s = { shareToken: tok, shareAt: new Date().toISOString() }; await updateDocData('test_drives', t.id, s); Object.assign(t, s) }
         const used = await sendToCustomer(t.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(t.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
         if (String(t.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(t.date).slice(0, 10)
         await updateDocData('test_drives', t.id, patch).catch(() => {})
         Object.assign(t, patch)

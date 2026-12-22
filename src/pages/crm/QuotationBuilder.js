@@ -365,7 +365,7 @@ export default async function QuotationBuilderPage(container) {
     if (q.phone) {
       try {
         const prefs = await loadContactPrefs()
-        if (lineUidFor(q.phone, prefs)) { await sendToCustomer(q.phone, txt, prefs); pushed = true }
+        if (lineUidFor(q.phone, prefs)) { if (!q.shareToken) { const s = { shareToken: tok, shareAt: new Date().toISOString() }; await updateDocData('quotations', q.id, s); Object.assign(q, s) } /* (v1.0.2803) เก็บรหัสลิงก์ก่อนส่ง */ await sendToCustomer(q.phone, txt, prefs); pushed = true }
       } catch { showToast('❌ ส่ง LINE ไม่สำเร็จ — คัดลอกข้อความให้แทน', 'error') }
     }
     const copied = pushed || await copyText(txt, '', '')
