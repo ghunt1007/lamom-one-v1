@@ -1,3 +1,4 @@
+import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { carOf } from '../../utils/carLabel.js'
 import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Unified Customer Workspace — merges the old Customers.js + Leads.js into one page/collection.
@@ -1560,6 +1561,7 @@ export default async function CustomersPage(container) {
         if (bookingData.quotationId) {
           await updateDocData('quotations', bookingData.quotationId, { status: 'accepted', bookingId }).catch(() => {})
           closeQuoteFollowupsFor(bookingData.quotationId, 'ลูกค้าจองแล้ว (' + bookingNo + ')')
+          linkFinToBooking({ ...bookingData, id: bookingId })
         } else settleAfterBooking({ ...bookingData, id: bookingId })
         Object.assign(c, await markCustomerBooked(c.id, bookingId) || {})
         closeAutoLeadFollowups(c.id, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')

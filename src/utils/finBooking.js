@@ -49,6 +49,24 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
   return { booking: b, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, b[k] ?? ''])) }
 }
 
+// (v1.0.2794) ยื่นไฟแนนซ์ก่อนจอง (ใบยื่นมีผลแล้ว/รอผลอยู่) → ใบจองที่เพิ่งสร้างต้องรู้ด้วย ไม่งั้นเตือนให้ส่งเคส/ตามผลซ้ำ
+const NEW_BOOKING_DAYS = 120
+/** ใบยื่นของลูกค้าคนนี้ที่ยังไม่ผูกใบจองอื่น: อนุมัติแล้วก่อน แล้วค่อยใบที่รอผล · ใบล่าสุดก่อน */
+export function finAppForNewBooking(b = {}, apps = [], today = '') {
+  const day = a => String(a.approvedDate || a.submittedDate || '').slice(0, 10)
+  const old = DAY.test(today) ? new Date(Date.parse(today + 'T00:00:00Z') - NEW_BOOKING_DAYS * 864e5).toISOString().slice(0, 10) : ''
+  return (apps || []).filter(a => a && !a.deleted && ['approved', 'submitted', 'pending'].includes(a.status) && (!a.bookingId || a.bookingId === b.id) && sameCust(a, b) && sameBank(b.financeCo, a.bank) && (!DAY.test(day(a)) || !old || day(a) >= old))
+    .sort((x, y) => (y.status === 'approved') - (x.status === 'approved') || day(y).localeCompare(day(x)))[0] || null
+}
+/** คืน { app, plan } — plan null = ใบจองไม่ต้องแก้ (แค่ผูกใบยื่น) · null = ไม่มีใบยื่น */
+export function newBookingFinPlan(b, apps, { today = '', now = new Date().toISOString() } = {}) {
+  if (!b?.id || b.rightsOnly || isCancelled(b) || isDelivered(b) || isCashBooking(b)) return null
+  const app = finAppForNewBooking(b, apps, today)
+  if (!app) return null
+  const ok = app.status === 'approved', on = String((ok ? app.approvedDate : app.submittedDate) || '').slice(0, 10)
+  return { app, plan: finBookingPlan(ok ? 'approved' : 'submitted', { ...app, bookingId: b.id }, { bookings: [b], today: DAY.test(on) ? on : today, now }) }
+}
+
 export function finBookingLine(plan) {
   if (!plan) return ''
   const st = plan.patch.finStatus

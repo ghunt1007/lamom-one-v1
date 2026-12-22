@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { finBookingPlan, finBookingLine } from './finBooking.js'
+import { finBookingPlan, finBookingLine, newBookingFinPlan } from './finBooking.js'
 import { planBookingImport } from './bookingImport.js'
 import { performHandoff } from './docHandoff.js'
 
@@ -46,5 +46,26 @@ describe('ผลไฟแนนซ์ → ใบจอง', () => {
     const r = await performHandoff({ kind: 'fin', targetId: 'a1', data: { status: 'approved' }, before: { status: 'pending' }, aiDocId: 'd1', label: 'x' }, { create: async () => 'n', update: async (...a) => w.push(a), load: async c => c === 'ai_documents' ? { savedTo: {} } : { status: 'pending' }, finBooking: async (id, st) => ({ undo: { id: 'b1', st } }) })
     expect(r.done).toBe(true)
     expect(w.at(-1)[2].savedTo.finResult.booking).toEqual({ id: 'b1', st: 'approved' })
+  })
+})
+
+describe('ยื่นไฟแนนซ์ก่อนจอง → ใบจองใหม่', () => {
+  const nb = (x = {}) => ({ id: 'n1', customerId: 'c1', phone: '0800000001', status: 'ยอดจองคงค้าง', finStatus: '', ...x })
+  const ap = (x = {}) => ({ id: 'a1', customerId: 'c1', bank: 'กสิกร', status: 'approved', approvedDate: '2026-12-20', submittedDate: '2026-12-18', ...x })
+  const go = (b, apps) => newBookingFinPlan(b, apps, { today, now })
+  it('อนุมัติแล้ว → ผ่าน + วันที่อนุมัติจริง + ธนาคาร', () => {
+    expect(go(nb(), [ap({ id: 'a0', status: 'submitted' }), ap()]).plan.patch).toEqual({ finStatus: 'ผ่าน', approveDate: '2026-12-20', financeCo: 'กสิกร', finResultAt: now })
+  })
+  it('ยังรอผล → รอผล + วันส่งเคสจริง', () => {
+    expect(go(nb(), [ap({ status: 'submitted' })]).plan.patch).toMatchObject({ finStatus: 'รอผล', submitDate: '2026-12-18' })
+  })
+  it('ไม่แตะ: ซื้อสด · คนละธนาคาร · ผูกใบจองอื่น · ไม่ผ่าน · ใบเก่ากว่า 120 วัน · คนละคน', () => {
+    expect(go(nb({ finStatus: 'ซื้อสด' }), [ap()])).toBe(null)
+    expect(go(nb({ financeCo: 'ทิสโก้' }), [ap()])).toBe(null)
+    for (const x of [{ bookingId: 'zz' }, { status: 'rejected' }, { approvedDate: '2026-05-01' }, { customerId: 'c9' }]) expect(go(nb(), [ap(x)])).toBe(null)
+  })
+  it('ใบจองจาก Sheet ที่ลงผลแล้ว → ผูกใบยื่นอย่างเดียว ไม่แก้ผล', () => {
+    const r = go(nb({ finStatus: 'ผ่าน', approveDate: '2026-12-21', financeCo: 'กสิกร' }), [ap()])
+    expect(r.app.id).toBe('a1'); expect(r.plan).toBe(null)
   })
 })

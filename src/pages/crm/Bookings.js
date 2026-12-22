@@ -12,6 +12,7 @@ import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
 import { carOf, carLabel } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, readDoc } from '../../core/db.js'
 import { mergeFresh, readFresh, mergeText } from '../../utils/freshEdit.js'
+import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { customerStatusMessage } from '../../utils/bookingNotify.js'
 import { needsBooking, etaForBookings, etaLabel, orderNeeds, altColorText } from '../../utils/orderNeeds.js'
 import { openLineLinkQr, lineLinkState, needsLineLink, pickLineInviteTargets, prepareLineLink, lineInviteSmsText, LINE_INVITE_COOLDOWN_DAYS } from '../../utils/lineLink.js'
@@ -1566,6 +1567,7 @@ export default async function BookingsPage(container) {
             await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
             closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
           } else settleAfterBooking({ ...data, id })
+          if (data.quotationId) linkFinToBooking({ ...data, id }).then(p => { const row = p && bookings.find(x => x.id === id); if (row) { Object.assign(row, p); render() } }) // (v1.0.2794)
           // (v1.0.2775) จากใบยื่นไฟแนนซ์ → ผูกใบยื่นกับใบจองนี้ · จากสลิป → แจ้งการเงินตรวจยอด
           if (w.finAppId) await updateDocData('finance_applications', w.finAppId, { bookingId: id }).catch(() => {})
           if (data.paymentSlip) notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง)', body: `${data.custName} ใบจอง ${bkNo} · ${formatCurrency(data.paymentSlip.amount)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})

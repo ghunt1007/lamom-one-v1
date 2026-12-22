@@ -467,9 +467,9 @@ export default async function DocReaderPage(container) {
         // (v1.0.2789) ไฟล์จาก WPS/ระบบบัญชีบางตัว exceljs เปิดไม่ได้ → ใช้ตัวอ่านของเราเอง (ตัวเดียวกับ LINE)
         try { text = await xlsxText(buf, MAX_TEXT_CHARS * 8) } catch { throw new Error('ไฟล์ Excel นี้เสียหรือดาวน์โหลดไม่ครบ — ดาวน์โหลดใหม่ หรือเปิดใน Excel แล้วบันทึกอีกครั้ง') }
       }
+      if (isBookingSheetText(text)) return { bookingSheet: true } // (v1.0.2784) ไฟล์ Sheet ใบจองทั้งร้าน → ไม่ส่ง AI พาไปซิงก์
       if (officeTextThin(text)) { const files = await embeddedPics(buf, 'excel'); if (files.length) return { text: String(text || '').trim() || `(Excel ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files } }
       if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
-      if (isBookingSheetText(text)) return { bookingSheet: true } // (v1.0.2784) ไฟล์ Sheet ใบจองทั้งร้าน → ไม่ส่ง AI พาไปซิงก์
       return { text: splitLong(it, text) }
     }
     if (it.kind === 'xls' || it.kind === 'doc') { const t = needText(await legacyOfficeText(it.kind, await f.arrayBuffer())); return isBookingSheetText(t) ? { bookingSheet: true } : { text: t } } // (v1.0.2626)
