@@ -5,6 +5,7 @@ import { createDoc, listDocs } from '../core/db.js'
 import { getState, showToast } from '../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../core/companyScope.js'
 import { openModal } from './modal.js'
+import { reviveIfLost } from './bookingSync.js'
 import { todayBangkok } from './format.js'
 import { suggestNextDue } from './nextFollowup.js'
 import { getVehicles } from '../data/vehicleDatabase.js'
@@ -94,6 +95,7 @@ export function openTestDriveForm(c = {}, { hint = '', onSaved } = {}) {
         companyId: c.companyId ?? myEffectiveCompanyId(),
       })
       forgetTestDriveCache()
+      reviveIfLost(c.id)
       close(); showToast('📅 นัดทดลองขับแล้ว — ดูได้ที่หน้า Test Drive', 'success')
       onSaved?.({ date: d, time: tm })
     } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }

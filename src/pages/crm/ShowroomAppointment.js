@@ -12,6 +12,8 @@ import { callLink } from '../../utils/callLink.js'
 import { calButton } from '../../utils/calLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { findDuplicate } from '../../utils/quickLead.js'
+import { reviveIfLost, customerIdByPhone } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { navigate } from '../../core/router.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
 import { scheduleNoShowFollowup } from '../../utils/showroomFollowup.js'
@@ -334,10 +336,15 @@ export default async function ShowroomAppointmentPage(container) {
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆตอนสร้างนัดใหม่จะสร้างนัดหมายซ้ำ 2 รายการ
       const btn = e.currentTarget
       btn.disabled = true
+      let back = false
       try {
         if (appt) await updateDocData('appointments', appt.id, data)
-        else await createDoc('appointments', { ...data, status: 'scheduled', email: '', companyId: myEffectiveCompanyId() })
-        showToast('📅 บันทึกนัดหมายแล้ว', 'success'); close()
+        else {
+          const customerId = await customerIdByPhone(phone)
+          await createDoc('appointments', { ...data, ...(customerId ? { customerId } : {}), status: 'scheduled', email: '', companyId: myEffectiveCompanyId() })
+          back = await reviveIfLost(customerId)
+        }
+        showToast(`📅 บันทึกนัดหมายแล้ว${back ? ' ' + REVIVED_LINE : ''}`, 'success'); close()
         await loadData()
       } catch (e) { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

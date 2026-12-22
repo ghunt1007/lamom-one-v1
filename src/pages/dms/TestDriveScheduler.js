@@ -12,6 +12,8 @@ import { scheduleTestDriveFollowup } from '../../utils/testDriveFollowup.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { reviveIfLost, customerIdByPhone } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { callLink } from '../../utils/callLink.js'
 
 const TD_STATUS = {
@@ -264,7 +266,9 @@ export default async function TestDriveSchedulerPage(container) {
         const conflict = bookings.find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
         if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${conflict.customerName} อยู่แล้ว`, 'error'); return false }
         try {
+          const customerId = await customerIdByPhone(document.getElementById('tf-phone')?.value)
           await createDoc('test_drives', {
+            ...(customerId ? { customerId } : {}),
             customerName: name,
             phone: document.getElementById('tf-phone')?.value||'',
             model: document.getElementById('tf-model')?.value||'',
@@ -272,7 +276,8 @@ export default async function TestDriveSchedulerPage(container) {
             staff: document.getElementById('tf-staff')?.value||staffNames[0]||'—',
             status: 'scheduled', notes: '', companyId: myEffectiveCompanyId()
           })
-          showToast('✅ นัดทดลองขับแล้ว!', 'success')
+          const back = await reviveIfLost(customerId)
+          showToast(`✅ นัดทดลองขับแล้ว!${back ? ' ' + REVIVED_LINE : ''}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

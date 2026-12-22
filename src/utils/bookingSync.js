@@ -1,6 +1,7 @@
 // ซิงก์ข้อมูลที่ผูกกับใบจองเมื่อสถานะเปลี่ยน — ใช้ทั้งหน้าใบจอง (Bookings.js) และปฏิทินส่งมอบ (DeliveryCalendar.js)
+import { uniqueByPhone } from './customerPick.js'
 import { unlostPatch } from './reviveCustomer.js'
-import { listAllDocs, updateDocData, readDoc } from '../core/db.js'
+import { listAllDocs, listDocs, updateDocData, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 
 // ── เมื่อใบจองถูกอัปเดตสถานะเป็น "ส่งมอบแล้ว" และมี customerId เชื่อมอยู่ → อัปเดตลูกค้าเป็น stage 'delivered' ──
@@ -84,6 +85,12 @@ export async function releaseSwappedVin(oldVin, newVin, bookings, selfId) {
 }
 
 export { unlostPatch }
+
+/** (v1.0.2802) เบอร์ตรงกับลูกค้าในระบบคนเดียว → id ของคนนั้น (นัดขึ้นในแฟ้มลูกค้า) · ไม่ throw */
+export async function customerIdByPhone(phone) {
+  if (String(phone || '').replace(/\D/g, '').length < 9) return ''
+  try { return uniqueByPhone(await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000), phone)?.id || '' } catch { return '' }
+}
 
 /** (v1.0.2797) ออกใบเสนอราคา/นัดทดลองขับให้ลูกค้าที่เคยเสียดีล = กลับมาสนใจแล้ว → เอากลับเข้ารายชื่อ
  *  เดิมยังเป็น "เสียดีล" รายงาน 09:00 จึงไม่เตือนให้ตามใบเสนอใบใหม่ · ไม่ throw · คืน true ถ้าเอากลับมา */
