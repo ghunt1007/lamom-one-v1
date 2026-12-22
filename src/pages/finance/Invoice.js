@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -53,7 +54,7 @@ export default async function InvoicePage(container) {
       // (v1.0.1112) เดิมเอาใบจองที่ยังไม่ส่งมอบมาทำเป็น "ใบแจ้งหนี้" ครบกำหนด 15 วันหลังจอง → ขึ้น "เกินกำหนด" เป็นล้าน
       // ทั้งที่ลูกค้ายังไม่ต้องจ่าย (จ่ายตอนรับรถ/ไฟแนนซ์โอน) และบวก VAT 7% ซ้ำบนราคารถที่รวม VAT แล้ว
       // → แสดงเฉพาะรถที่ส่งมอบ/ตัดตัวเลขแล้ว (ขายจบแล้ว) เป็น "ชำระแล้ว" และถอด VAT ออกจากราคาก่อน
-      const bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc')
+      const bookings = await mineRows(listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc'), 'salesName')
       const billable = bookings.filter(b => b && !b.deleted && isDelivered(b))
       bookingDocs = billable.map((b, i) => {
         // (v1.0.2460) ไม่มีเลขใบจอง: ใช้ปีของวันขาย (ไม่ใช่ปีปัจจุบัน — ขึ้นปีใหม่แล้วรถปีก่อนเคยกลายเป็น INV-ปีใหม่) + ท้าย id (เลขคงที่ ไม่เลื่อนตามลำดับรายการ)

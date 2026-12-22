@@ -2,6 +2,7 @@
  * Duplicate Manager — จัดการข้อมูลลูกค้าซ้ำ
  * Route: /crm/duplicates
  */
+import { sellerView } from '../../utils/sellerView.js'
 import { formatDate, todayBangkok, toDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -83,7 +84,10 @@ export default async function DuplicateManagerPage(container) {
     // แสดงเฉพาะกลุ่มซ้ำที่สแกนเจอจริงเมื่อมีลูกค้าจริงในระบบ
     // ถ้าลูกค้าจริงมีอยู่แต่สแกนไม่เจอซ้ำเลย ให้ถือเป็น "ฐานข้อมูลสะอาด" (groups ว่าง) ไม่ใช่ปนตัวอย่าง
     if (customers.length > 0) {
-      groups = findLiveDuplicates(customers)
+      const see = await sellerView()
+      const mineIds = new Set(customers.filter(c => see(c.assignedTo, c)).map(c => c.id))
+      if (container.__routerGen !== myGen) return
+      groups = findLiveDuplicates(customers).filter(g => g.records.some(x => mineIds.has(x.id))) // เซลส์เห็นเฉพาะกลุ่มที่มีลูกค้าของตัวเอง
       dataSource = 'live'
     }
   } catch {}

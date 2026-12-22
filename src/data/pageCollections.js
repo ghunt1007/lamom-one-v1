@@ -394,6 +394,7 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "quotations",
   "sales_programs",
+  "staff",
   "test_drive_records",
   "test_drives"
  ],

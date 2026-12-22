@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -59,7 +60,7 @@ export default async function CustomerLoyaltyPage(container) {
 
   try {
     const [sales, ledger] = await Promise.all([
-      getSalesData().catch(() => []),
+      mineRows(getSalesData().catch(() => []), 'salesName'),
       listDocs('loyalty_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return

@@ -2,6 +2,7 @@
  * AI Insights — ข้อมูลเชิงลึกจาก AI
  * Route: /ai/insights
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -41,8 +42,8 @@ export default async function AiInsightsPage(container) {
     const f = companyScopeFilters()
     try {
       const [bookings, customers, followups, vehicles, actions, { QUICK_SOURCES }] = await Promise.all([
-        listAllDocs('bookings', f, 'createdAt', 'desc'),
-        listAllDocs('customers', f, 'createdAt', 'desc'),
+        mineRows(listAllDocs('bookings', f, 'createdAt', 'desc'), 'salesName'),
+        mineRows(listAllDocs('customers', f, 'createdAt', 'desc'), 'assignedTo'),
         listDocs('followups', f, 'dueDate', 'desc', 3000).catch(() => []),
         listAllDocs('vehicles', f, 'arrivedAt', 'desc').catch(() => []),
         listDocs('ai_insight_actions', [], 'createdAt', 'desc', 500).catch(() => []),

@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { bookingPhone } from '../../utils/bookingFields.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -34,7 +35,7 @@ export default async function CustomerFeedbackPage(container) {
   let dataSource = 'demo'
 
   try {
-    const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
+    const bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
     const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
     // แสดงเฉพาะ Feedback จริงเมื่อมีจริง — ห้ามเอา DEMO_FEEDBACK มาปนกับข้อมูลจริง

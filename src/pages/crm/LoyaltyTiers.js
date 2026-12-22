@@ -2,6 +2,7 @@
  * Loyalty Tier Auto-upgrade — ระบบ Tier อัตโนมัติตามคะแนนสะสม
  * Route: /crm/loyalty-tiers
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -28,7 +29,7 @@ export default async function LoyaltyTiersPage(container) {
 
   try {
     const [sales, ledger] = await Promise.all([
-      getSalesData().catch(() => []),
+      mineRows(getSalesData().catch(() => []), 'salesName'),
       listDocs('loyalty_tier_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return

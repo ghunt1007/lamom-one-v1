@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { carOf } from '../../utils/carLabel.js'
 /**
@@ -45,7 +46,7 @@ export default async function UpsellAdvisorPage(container) {
   async function loadData() {
     loading = true
     let sales = [], policies = [], jobCards = []
-    try { sales = await getSalesData() } catch {}
+    try { sales = await mineRows(getSalesData(), 'salesName') } catch {}
     try { policies = await listDocs('insurance_policies', [], 'endDate', 'desc', 500) } catch {}
     try { jobCards = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
     if (container.__routerGen !== myGen) return

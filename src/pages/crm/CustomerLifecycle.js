@@ -2,6 +2,7 @@
  * Customer Lifecycle — วงจรชีวิตลูกค้า
  * Route: /crm/lifecycle
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, fullName, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -57,8 +58,8 @@ export default async function CustomerLifecyclePage(container) {
     // ไม่ปิดจาก complaints) มาจับคู่ด้วยชื่อลูกค้า (แพทเทิร์นเดียวกับ byName ที่ join sales อยู่แล้ว) ให้
     // คำแนะนำตรงสถานการณ์จริงของลูกค้าคนนั้นๆ ไม่ใช่แค่ label ตายตัวตาม stage
     const [realCustomersRaw, sales, warranties, openComplaints] = await Promise.all([
-      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-      getSalesData().catch(() => []),
+      mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []), 'assignedTo'),
+      mineRows(getSalesData().catch(() => []), 'salesName'),
       listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500).catch(() => []),
       listDocs('complaints', companyScopeFilters(), 'openDate', 'desc', 300).catch(() => []),
     ])

@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -54,7 +55,7 @@ export async function loadWarranties() {
   const stored = await listLive('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
   let bookings = []
   try {
-    bookings = await listLive('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
+    bookings = await mineRows(listLive('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500), 'salesName')
   } catch (e) {}
   return warrantyRows(stored, bookings)
 }

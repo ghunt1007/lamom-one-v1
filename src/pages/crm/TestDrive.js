@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { tapToOpen } from '../../utils/tapCard.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
@@ -73,6 +74,7 @@ export default async function TestDrivePage(container) {
   const canMigrate = isProgramOwner()
 
   let testdrives = []
+  let allDrives = [] // ของทุกคน ใช้เช็กคิวชนเท่านั้น
   let conv = null
   // (v1.0.1957) ใบเสนอราคาของลูกค้าแต่ละคัน (id/เบอร์) — มีใบที่ออกหลังวันขับแล้ว → ปุ่มเปิดใบนั้นแทนทำใหม่
   let quotesOf = () => []
@@ -84,7 +86,7 @@ export default async function TestDrivePage(container) {
 
   async function loadData() {
     loading = true
-    try { testdrives = await listLive('test_drives', companyScopeFilters(), 'date', 'desc', 500) } catch (e) { testdrives = [] }
+    try { allDrives = await listLive('test_drives', companyScopeFilters(), 'date', 'desc', 500); testdrives = await mineRows(allDrives, 'staff') } catch (e) { testdrives = []; allDrives = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
     // (v1.0.1431) ขับแล้วจองจริง — ดูจากใบจองของลูกค้าคนเดียวกัน (อ่านไม่ได้ = ไม่แสดง ใช้ตัวเลขจากช่องผลแทน)
@@ -446,7 +448,7 @@ export default async function TestDrivePage(container) {
     el.querySelector('#nfc').addEventListener('click', close)
     // (v1.0.1990) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกนัดกับลูกค้า + เลือกรุ่นที่สนใจให้
     const picker = pre?.customerId ? null : attachCustomerPicker({ nameEl: el.querySelector('#nf-name'), phoneEl: el.querySelector('#nf-phone'), box: el.querySelector('#nf-cust-sug'),
-      load: () => listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+      load: () => mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000), 'assignedTo'),
       onPick: c => { const k = x => String(x || '').toLowerCase().replace(/\s+/g, ''); const opt = c.interestedModel && [...el.querySelectorAll('#nf-vehicle option')].find(o => k(o.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(o.value))); if (opt) el.querySelector('#nf-vehicle').value = opt.value } })
     // (v1.0.1927) มาจากหน้า Walk-in (ลูกค้าอยู่ที่โชว์รูม) → ใส่ชื่อ/เบอร์/รุ่น/เซลส์ + เวลาตอนนี้ให้
     if (pre) {
@@ -470,7 +472,7 @@ export default async function TestDrivePage(container) {
       const time = el.querySelector('#nf-time').value
       // (v1.0.523) รวมเข้า collection เดียวกับ TestDriveScheduler.js แล้ว — เพิ่มเช็คจองซ้อนเหมือนกัน
       // (เดิมหน้านี้ไม่เคยเช็คเลย ต่างจาก Scheduler ที่กันไว้แล้ว ตอนนี้ใช้ข้อมูลร่วมกันต้องกันให้ตรงกันทั้ง 2 ทาง)
-      const conflict = testdrives.find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
+      const conflict = [...testdrives, ...allDrives].find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
       if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${conflict.customerName} อยู่แล้ว`, 'error'); return }
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆจะสร้างนัด Test Drive ซ้ำ 2 รายการ
       const btn = e.currentTarget

@@ -1,3 +1,4 @@
+import { mineRows, sellerView } from '../../utils/sellerView.js'
 import { syncFinBooking } from '../../utils/finBookingSync.js'
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -68,13 +69,15 @@ export default async function FinanceApplicationPage(container) {
 
   async function loadData() {
     loading = true
-    try { apps = (await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300)).filter(a => !a.deleted) } catch (e) { apps = [] }
+    try { apps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), 'salesperson')).filter(a => !a.deleted) } catch (e) { apps = [] }
     try { __recalcOk() } catch {}
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
   // (v1.0.2138) ผ่านแล้วยังไม่ทำใบจอง — ต้องรู้ใบจอง/ลูกค้า (โหลดเบื้องหลัง ชิปขึ้นเมื่อพร้อม)
+  let seeApp = () => false
+  sellerView().then(f => { seeApp = f })
   let okNoBook = new Set()
   let __recalcOk = () => {}
   Promise.all([listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => [])]).then(([bks, custs]) => {
@@ -162,7 +165,7 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('new-app-btn')?.addEventListener('click', () => openAppForm())
     document.getElementById('new-app-empty')?.addEventListener('click', () => openAppForm()) // (v1.0.2341)
     if (prefillData) { openAppForm(prefillData); prefillData = null }
-    document.getElementById('fa-trash-btn')?.addEventListener('click', () => openTrash('finance_applications', { onDone: () => loadData() }))
+    document.getElementById('fa-trash-btn')?.addEventListener('click', () => openTrash('finance_applications', { canSee: a => seeApp(a.salesperson, a), onDone: () => loadData() }))
     document.getElementById('fa-export')?.addEventListener('click', () => exportToExcel(filtered.map(a => ({ ลูกค้า:a.custName, รถ:a.vehicle, วงเงิน:a.loanAmount, งวด:a.tenure, ธนาคาร:a.bank, ผ่อน:a.monthlyPayment, สถานะ:(APP_STATUS[a.status]?.label || a.status || "") })), 'FinanceApps'))
     document.querySelectorAll('.app-card').forEach(card => {
       card.addEventListener('click', () => { const a = apps.find(x => x.id === card.dataset.id); if (a) openAppDetail(a) })
@@ -444,7 +447,7 @@ export default async function FinanceApplicationPage(container) {
   async function openFinanceRecommend(prefillName = '', prefillDownPct = 0) {
     let matchedCustomer = null
     try {
-      const customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500)
+      const customers = await mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500), 'assignedTo')
       if (prefillName) {
         matchedCustomer = customers.find(c => `${c.firstName || ''} ${c.lastName || ''}`.trim() === prefillName) || null
       }

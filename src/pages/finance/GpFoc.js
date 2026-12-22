@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { monShort } from '../../utils/monthShort.js'
 // GP & FOC Analysis — วิเคราะห์กำไรขั้นต้น (Gross Profit) และของแถม (Free of Charge)
@@ -28,7 +29,7 @@ export default async function GpFocPage(container) {
   let monthFilter = 'all'
 
   async function loadData() {
-    try { sales = await getSalesData() } catch {}
+    try { sales = await mineRows(getSalesData(), 'salesName') } catch {}
     sales = sales.filter(s => s.status !== 'ถอนจอง')
     applyFilter()
   }

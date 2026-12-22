@@ -2,6 +2,7 @@
  * Churn Prediction — AI ทำนายลูกค้าที่จะหนีไปคู่แข่ง
  * Route: /crm/churn
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
@@ -46,7 +47,7 @@ export default async function ChurnPredictionPage(container) {
   let filter = 'all'
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await mineRows(getSalesData().catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
     if (sales.length >= 2) {
       const today = Date.now()

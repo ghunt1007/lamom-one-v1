@@ -2,6 +2,7 @@
  * AI Lead Scoring — จัดอันดับ Lead อัตโนมัติ
  * Route: /ai/lead-scoring
  */
+import { sellerView } from '../../utils/sellerView.js'
 import { callLink } from '../../utils/callLink.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -32,6 +33,9 @@ export default async function LeadScoringPage(container) {
 
   container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
 
+  const see = await sellerView()
+  if (container.__routerGen !== myGen) return
+
   // Real-time: ลูกค้าที่ยังเป็น lead/pp — ไม่มีช่องค้นหาในหน้านี้จึงไม่ต้องกันโฟกัส
   let unsubLeads = () => {}
   let leadConv = null
@@ -48,7 +52,7 @@ export default async function LeadScoringPage(container) {
     unsubLeads = watchDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500, rows => {
       if (container.__routerGen !== myGen) { unsubLeads(); return }
       try { leadConv = sourceConversion(rows.filter(c => !c.deleted)) } catch { leadConv = null }
-      leads = rows.filter(c => !c.deleted && (c.stage === 'lead' || c.stage === 'pp') && c.status !== 'lost' && !c.isLost)
+      leads = rows.filter(c => !c.deleted && see(c.assignedTo, c) && (c.stage === 'lead' || c.stage === 'pp') && c.status !== 'lost' && !c.isLost)
       renderPage()
     })
   }

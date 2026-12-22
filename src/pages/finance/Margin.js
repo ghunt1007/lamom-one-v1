@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { monShort } from '../../utils/monthShort.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -24,7 +25,7 @@ export default async function MarginPage(container) {
   let monthFilter = 'all'
 
   async function loadData() {
-    try { sales = await getSalesData() } catch {}
+    try { sales = await mineRows(getSalesData(), 'salesName') } catch {}
     applyFilter()
   }
 

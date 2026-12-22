@@ -5,6 +5,7 @@
  * หมายเหตุ: การวิเคราะห์นี้เป็นแบบ Rule-based (ให้คะแนนจากคำสำคัญ) ไม่ใช่ AI จริง —
  * ทำงานคล้าย src/core/customerInsights.js (rules engine) แต่ให้คะแนน sentiment จากข้อความจริงแทน
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { listLive } from '../../core/db.js'
 import { fullName, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
@@ -40,7 +41,7 @@ export default async function SentimentPage(container) {
   async function loadData() {
     loading = true
     let customers = [], logs = [], notes = []
-    try { customers = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 1000) } catch {}
+    try { customers = await mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 1000), 'assignedTo') } catch {}
     try { logs = await listLive('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
     try { notes = await listLive('customer_notes', [], 'time', 'desc', 500) } catch {}
 

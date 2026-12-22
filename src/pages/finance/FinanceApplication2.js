@@ -2,6 +2,7 @@
  * Insurance & Finance Tracker — สถานะการยื่นไฟแนนซ์และประกัน
  * Route: /finance/tracker
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { syncFinBooking } from '../../utils/finBookingSync.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -72,7 +73,7 @@ export default async function FinanceTrackerPage(container) {
 
   async function loadData() {
     loading = true
-    try { apps = (await listDocs('finance_applications', companyScopeFilters(), 'createdAt', 'desc', 300)).filter(a => !a.deleted).map(fromShared) } catch (e) { apps = [] }
+    try { apps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'createdAt', 'desc', 300), 'salesperson')).filter(a => !a.deleted).map(fromShared) } catch (e) { apps = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
     if (canMigrate) checkLegacy()

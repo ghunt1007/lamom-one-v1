@@ -2,6 +2,7 @@
  * Customer Lifetime Value (CLV) — มูลค่าตลอดชีวิตลูกค้า
  * Route: /crm/clv
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
@@ -42,7 +43,7 @@ export default async function CustomerLifetimeValuePage(container) {
   let sort = 'clv'
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await mineRows(getSalesData().catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
     if (sales.length >= 2) {
       const byName = {}

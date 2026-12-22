@@ -30,6 +30,6 @@ export function salesRowsFromBookings(bookings = []) {
       // (v1.0.1159) "ขายแล้ว" = ส่งมอบแล้ว หรือ ตัดตัวเลขรอส่งมอบ — นิยามเดียวกับรายงาน LINE 18:00 และหน้ารายได้/ค่าคอม
       // เดิมนับแค่ 'ส่งมอบแล้ว' ทำให้แดชบอร์ด/KPI/จอทีวี/คอมมิชชั่นกลาง นับคันที่ตัดตัวเลขแล้วน้อยกว่ารายงาน
       delivered: isDelivered(b),
-      createdAt: b.createdAt,
+      createdAt: b.createdAt, createdByUid: b.createdByUid || '',
     }))
 }

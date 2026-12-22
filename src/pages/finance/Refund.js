@@ -5,6 +5,7 @@
  * - คำขอคืนเงินทั่วไป (workflow ขออนุมัติ → อนุมัติ → โอน)
  * Route: /finance/refund
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -43,7 +44,7 @@ export default async function RefundPage(container) {
   async function loadData() {
     loading = true
     try {
-      bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
+      bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500), 'salesName')
       refunds = await listLive('refund_requests', companyScopeFilters(), 'date', 'desc', 200)
     } catch (e) { /* keep whatever loaded */ }
     loading = false
