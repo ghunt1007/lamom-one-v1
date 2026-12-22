@@ -405,7 +405,7 @@ export default async function DocReaderPage(container) {
       const big = it.files.length > 3
       const pages = []
       for (const g of it.files) {
-        if (/heic|heif/i.test(g.type + g.name)) throw new Error(`รูป ${g.name} เป็น HEIC — รวมหลายหน้าไม่ได้ ปิดช่อง 📑 แล้วโยนใหม่ หรือแปลงเป็น JPG ก่อน`)
+        if (/heic|heif/i.test(g.type + g.name)) { pages.push({ mimeType: 'image/heic', data: await toBase64(g) }); continue } // (v1.0.2766) เบราว์เซอร์ย่อ HEIC ไม่ได้ แต่ AI อ่านได้ → ส่งตรง
         pages.push({ mimeType: 'image/jpeg', data: await imageToJpegBase64(g, big ? 1600 : 2000, big ? 0.8 : 0.85) })
       }
       const bytes = pages.reduce((n, p) => n + p.data.length * 0.75, 0)

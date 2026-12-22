@@ -5,6 +5,7 @@ import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBanks } from '../../data/masterData.js'
 import { listDocs, listAllDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
+import { readFresh } from '../../utils/freshEdit.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { OCCUPATIONS, rankFinanceMatches } from '../../utils/financeMatch.js'
 import { recommendFinance, isAiEnabled } from '../../utils/ai.js'
@@ -413,14 +414,21 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('fa-recommend-btn2')?.addEventListener('click', () => {
       openFinanceRecommend(a.custName, a.vehiclePrice ? Math.round((a.downPayment / a.vehiclePrice) * 100) : 0)
     })
+    let tickChain = Promise.resolve()
     document.querySelectorAll('.doc-toggle').forEach(tog => {
       tog.addEventListener('click', async () => {
         const doc = tog.dataset.doc
-        const documents = [...(a.documents || [])]
-        const idx = documents.indexOf(doc)
-        if (idx >= 0) documents.splice(idx, 1); else documents.push(doc)
-        await updateDocData('finance_applications', a.id, { documents })
-        a.documents = documents
+        const on = !(a.documents || []).includes(doc)
+        // (v1.0.2766) LINE/เพื่อนร่วมทีมอาจติ๊กรายการอื่นไว้แล้ว → ติ๊กบนรายการล่าสุด และติ๊กรัวๆ บันทึกทีละอัน
+        const save = async () => {
+          const live = await readFresh(() => readDoc('finance_applications', a.id))
+          const documents = (live?.documents || a.documents || []).filter(d => d !== doc)
+          if (on) documents.push(doc)
+          await updateDocData('finance_applications', a.id, { documents })
+          a.documents = documents
+        }
+        tickChain = tickChain.catch(() => {}).then(save)
+        await tickChain
         document.querySelector('.modal-overlay')?.remove(); openAppDetail(a)
       })
     })

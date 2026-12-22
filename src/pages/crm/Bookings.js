@@ -7,6 +7,7 @@ import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
 import { carOf, carLabel } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, readDoc } from '../../core/db.js'
+import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
 import { customerStatusMessage } from '../../utils/bookingNotify.js'
 import { needsBooking, etaForBookings, etaLabel, orderNeeds, altColorText } from '../../utils/orderNeeds.js'
 import { openLineLinkQr, lineLinkState, needsLineLink, pickLineInviteTargets, prepareLineLink, lineInviteSmsText, LINE_INVITE_COOLDOWN_DAYS } from '../../utils/lineLink.js'
@@ -1988,6 +1989,50 @@ export default async function BookingsPage(container) {
       el.querySelector('#bf-unpick-cust').style.display = 'none'
     })
     el.querySelector('#bfc').addEventListener('click', close)
+    // ค่าทุกช่องในฟอร์ม — อ่านตอนเปิดและตอนกดบันทึก เพื่อรู้ว่าผู้ใช้แตะช่องไหนจริง (v1.0.2766)
+    const g = id => el.querySelector('#' + id)
+    const num = id => Number(g(id).value) || 0
+    const collect = () => {
+      const financeAmount = num('bf-finamount'), installments = num('bf-install'), rate = num('bf-rate')
+      // (v1.0.524) รวมรายการ F&I ที่ติ๊ก/กรอกไว้จริงเท่านั้น (เก็บ type ไว้ทุกแถวเพื่อรู้ว่าแถวไหนคือชนิดไหน
+      // แม้ยังไม่ติ๊กขาย — ใช้ตอนแก้ไขครั้งถัดไปให้ค่าที่เคยกรอกไม่หาย) ถ้าไม่มีรายการไหนติ๊ก/กรอกเลย (ฟอร์ม
+      // เดิมก่อน v1.0.524 หรือใบจองที่ยังไม่เคยแตะส่วนนี้) ให้คงค่า insuranceAmount/accessoryAmount เดิมไว้
+      // ไม่ทับเป็น 0 (backward-compat กับใบจองเก่าที่กรอกยอดรวมแบบ manual ไว้ก่อนหน้านี้)
+      const fiItems = FI_TYPES.map((ft, i) => ({
+        type: ft.key,
+        sold: [...el.querySelectorAll('.fi-sold')][i]?.checked || false,
+        provider: [...el.querySelectorAll('.fi-provider')][i]?.value.trim() || '',
+        price: Number([...el.querySelectorAll('.fi-price')][i]?.value) || 0,
+        commission: Number([...el.querySelectorAll('.fi-comm')][i]?.value) || 0,
+      })).filter(x => x.sold || x.provider || x.price || x.commission)
+      const fiInsurance = fiItems.filter(x => x.type === 'insurance' || x.type === 'creditLife').reduce((s, x) => s + x.price, 0)
+      const fiAccessory = fiItems.filter(x => x.type === 'warranty' || x.type === 'accessory').reduce((s, x) => s + x.price, 0)
+      // (v1.0.472) จองใหม่ผ่านฟอร์มนี้ (ต่างจากตัว Wizard ที่มี companyId อยู่แล้ว) ไม่เคยติด companyId เลย
+      // มาตั้งแต่แรก — พนักงานที่ถูกจำกัดสิทธิ์ตามบริษัท (companyScopeFilters()) จะมองไม่เห็นใบจองที่ตัวเอง
+      // เพิ่งสร้างเองทันที เพราะ query กรอง companyId ออกไป (isEdit ไม่ต้องเติม เพราะ updateDocData merge
+      // ไม่ทับ companyId เดิมอยู่แล้วถ้าไม่ส่งไป)
+      return {
+        ...(isEdit ? {} : { companyId: myEffectiveCompanyId() }),
+        bookingNo: g('bf-bkno').value.trim() || bkNo,
+        rightsOnly: g('bf-rights').checked, customerId: linkedCustomerId || null,
+        custName: g('bf-cust').value.trim(), phone: g('bf-phone').value.trim(), address: g('bf-address').value.trim(), province: g('bf-province').value.trim(), source: g('bf-source').value.trim(),
+        brand: g('bf-brand').value.trim(), model: g('bf-model').value.trim(), variant: g('bf-variant').value.trim(),
+        colorOut: g('bf-colorout').value.trim(), colorIn: g('bf-colorin').value.trim(), vin: g('bf-vin').value.trim(), motorNo: g('bf-motor').value.trim(), batNo: g('bf-bat').value.trim(),
+        engineNo: g('bf-engineno').value.trim(), redPlate: g('bf-redplate').value.trim(), whitePlate: g('bf-whiteplate').value.trim(),
+        price: num('bf-price'), cost: num('bf-cost'), bookingDeposit: num('bf-deposit'), down: num('bf-down'), financeCo: g('bf-finco').value, financeAmount, finStatus: g('bf-finstatus').value,
+        installments, interestRate: rate, monthly: calcMonthly(financeAmount, installments, rate), campaign: g('bf-campaign').value,
+        margin: num('bf-margin'), budgetUsed: num('bf-budget'), com70: num('bf-com70'), comFinance: num('bf-comfin'),
+        fiItems,
+        insuranceAmount: fiItems.length ? fiInsurance : (e.insuranceAmount || 0),
+        accessoryAmount: fiItems.length ? fiAccessory : (e.accessoryAmount || 0),
+        marginLeft: num('bf-margin') - num('bf-budget'),
+        totalIncome: (num('bf-margin') - num('bf-budget')) + num('bf-com70') + num('bf-comfin'),
+        bookingDate: g('bf-bdate').value, submitDate: g('bf-submit').value, approveDate: g('bf-approve').value, signDate: g('bf-sign').value, cutDate: g('bf-cut').value, deliveryDate: g('bf-delivery').value, actualDeliveryDate: g('bf-actual').value,
+        salesName: g('bf-sales').value, status: g('bf-status').value, notes: g('bf-notes').value.trim(),
+        createdAt: existing?.createdAt || new Date().toISOString(),
+      }
+    }
+    const snap = { ...existing }, opened = isEdit ? collect() : null
     // (v1.0.472) เดิมโค้ดสร้างเก็บ data object (บรรทัด g('...').value หลายสิบช่อง) อยู่นอก try/catch — ถ้ามี
     // ช่องไหนอ่านค่าไม่ได้ (เช่น element หาย/undefined จากเหตุผลใดก็ตาม) จะโยน exception ที่ไม่มีใครจับเลย ปุ่ม
     // "บันทึก" จะดูเหมือนกดไม่ติด (ไม่ disable, ไม่ toast, ไม่มีอะไรเกิดขึ้นให้เห็นเลย) — ย้าย try ให้ครอบตั้งแต่
@@ -2005,51 +2050,24 @@ export default async function BookingsPage(container) {
         }
         const cust = el.querySelector('#bf-cust').value.trim()
         if (!cust) return invalid('bf-cust', '⚠️ กรุณาระบุชื่อลูกค้า')
-        const g = id => el.querySelector('#' + id)
-        const num = id => Number(g(id).value) || 0
         const rightsOnly = g('bf-rights').checked
         // ใบจองเดิม (เช่นที่ซิงก์มาจาก Google Sheet) มักไม่มียอดเงินจอง — ไม่บังคับตอนแก้ไข บังคับเฉพาะตอนจองใหม่
         if (!isEdit && !rightsOnly && !num('bf-deposit')) return invalid('bf-deposit', '⚠️ กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์" หากยังไม่จ่าย)')
-        const financeAmount = num('bf-finamount'), installments = num('bf-install'), rate = num('bf-rate')
-        // (v1.0.524) รวมรายการ F&I ที่ติ๊ก/กรอกไว้จริงเท่านั้น (เก็บ type ไว้ทุกแถวเพื่อรู้ว่าแถวไหนคือชนิดไหน
-        // แม้ยังไม่ติ๊กขาย — ใช้ตอนแก้ไขครั้งถัดไปให้ค่าที่เคยกรอกไม่หาย) ถ้าไม่มีรายการไหนติ๊ก/กรอกเลย (ฟอร์ม
-        // เดิมก่อน v1.0.524 หรือใบจองที่ยังไม่เคยแตะส่วนนี้) ให้คงค่า insuranceAmount/accessoryAmount เดิมไว้
-        // ไม่ทับเป็น 0 (backward-compat กับใบจองเก่าที่กรอกยอดรวมแบบ manual ไว้ก่อนหน้านี้)
-        const fiItems = FI_TYPES.map((ft, i) => ({
-          type: ft.key,
-          sold: [...el.querySelectorAll('.fi-sold')][i]?.checked || false,
-          provider: [...el.querySelectorAll('.fi-provider')][i]?.value.trim() || '',
-          price: Number([...el.querySelectorAll('.fi-price')][i]?.value) || 0,
-          commission: Number([...el.querySelectorAll('.fi-comm')][i]?.value) || 0,
-        })).filter(x => x.sold || x.provider || x.price || x.commission)
-        const fiInsurance = fiItems.filter(x => x.type === 'insurance' || x.type === 'creditLife').reduce((s, x) => s + x.price, 0)
-        const fiAccessory = fiItems.filter(x => x.type === 'warranty' || x.type === 'accessory').reduce((s, x) => s + x.price, 0)
         // เลขบัตรประชาชนเก็บแยกที่ booking_national_ids เสมอ (v1.0.304) ไม่เขียนลง bookings doc อีกต่อไปเลย
         // (Firestore Rules บล็อกไว้แล้วด้วย) — ช่อง #bf-nid ไม่ถูกสร้างใน DOM เลยถ้าไม่มีสิทธิ์เห็น
         const newNid = canViewNid ? g('bf-nid').value.trim() : null
-        // (v1.0.472) จองใหม่ผ่านฟอร์มนี้ (ต่างจากตัว Wizard ที่มี companyId อยู่แล้ว) ไม่เคยติด companyId เลย
-        // มาตั้งแต่แรก — พนักงานที่ถูกจำกัดสิทธิ์ตามบริษัท (companyScopeFilters()) จะมองไม่เห็นใบจองที่ตัวเอง
-        // เพิ่งสร้างเองทันที เพราะ query กรอง companyId ออกไป (isEdit ไม่ต้องเติม เพราะ updateDocData merge
-        // ไม่ทับ companyId เดิมอยู่แล้วถ้าไม่ส่งไป)
-        const data = {
-          ...(isEdit ? {} : { companyId: myEffectiveCompanyId() }),
-          bookingNo: g('bf-bkno').value.trim() || bkNo,
-          rightsOnly, customerId: linkedCustomerId || null,
-          custName: cust, phone: g('bf-phone').value.trim(), address: g('bf-address').value.trim(), province: g('bf-province').value.trim(), source: g('bf-source').value.trim(),
-          brand: g('bf-brand').value.trim(), model: g('bf-model').value.trim(), variant: g('bf-variant').value.trim(),
-          colorOut: g('bf-colorout').value.trim(), colorIn: g('bf-colorin').value.trim(), vin: g('bf-vin').value.trim(), motorNo: g('bf-motor').value.trim(), batNo: g('bf-bat').value.trim(),
-          engineNo: g('bf-engineno').value.trim(), redPlate: g('bf-redplate').value.trim(), whitePlate: g('bf-whiteplate').value.trim(),
-          price: num('bf-price'), cost: num('bf-cost'), bookingDeposit: num('bf-deposit'), down: num('bf-down'), financeCo: g('bf-finco').value, financeAmount, finStatus: g('bf-finstatus').value,
-          installments, interestRate: rate, monthly: calcMonthly(financeAmount, installments, rate), campaign: g('bf-campaign').value,
-          margin: num('bf-margin'), budgetUsed: num('bf-budget'), com70: num('bf-com70'), comFinance: num('bf-comfin'),
-          fiItems,
-          insuranceAmount: fiItems.length ? fiInsurance : (e.insuranceAmount || 0),
-          accessoryAmount: fiItems.length ? fiAccessory : (e.accessoryAmount || 0),
-          marginLeft: num('bf-margin') - num('bf-budget'),
-          totalIncome: (num('bf-margin') - num('bf-budget')) + num('bf-com70') + num('bf-comfin'),
-          bookingDate: g('bf-bdate').value, submitDate: g('bf-submit').value, approveDate: g('bf-approve').value, signDate: g('bf-sign').value, cutDate: g('bf-cut').value, deliveryDate: g('bf-delivery').value, actualDeliveryDate: g('bf-actual').value,
-          salesName: g('bf-sales').value, status: g('bf-status').value, notes: g('bf-notes').value.trim(),
-          createdAt: existing?.createdAt || new Date().toISOString(),
+        let data = collect()
+        if (isEdit) {
+          btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
+          const live = await readFresh(() => readDoc('bookings', existing.id))
+          const m = mergeFresh({ snap, opened, data, live })
+          if (live) Object.assign(existing, live) // สถานะล่าสุดจริง — ไม่ให้งานหลังส่งมอบถูกสร้างซ้ำ
+          if (m.kept.length) {
+            data = m.data
+            data.monthly = calcMonthly(data.financeAmount, data.installments, data.interestRate)
+            data.marginLeft = (data.margin || 0) - (data.budgetUsed || 0)
+            data.totalIncome = data.marginLeft + (data.com70 || 0) + (data.comFinance || 0)
+          }
         }
         // เพิ่งเปลี่ยนเป็นส่งมอบแล้ว/ตัดตัวเลข แต่เว้นวันที่ไว้ → เติมวันนี้ (ไม่งั้นไม่ถูกนับยอดของเดือนไหนเลย)
         if (data.status !== existing?.status) Object.assign(data, statusDatePatch(data, data.status, todayBangkok()))

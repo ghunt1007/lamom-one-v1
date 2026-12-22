@@ -6,6 +6,7 @@ import { quoteViewBadge } from '../../utils/quoteShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
+import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
@@ -1631,6 +1632,26 @@ export default async function CustomersPage(container) {
       footer: `<button class="btn btn-secondary" id="fc">ยกเลิก</button><button class="btn btn-primary" id="fok">💾 ${isEdit ? 'บันทึก' : 'เพิ่ม'}</button>`,
     })
     el.querySelector('#fc').addEventListener('click', close)
+    // อ่านทุกช่องตอนเปิดและตอนบันทึก เพื่อรู้ว่าผู้ใช้แตะช่องไหนจริง (v1.0.2766)
+    const collect = () => {
+      return {
+        firstName: el.querySelector('#ff').value.trim(), lastName: el.querySelector('#fl').value.trim(),
+        phone: el.querySelector('#fp').value.trim(),
+        lineId: el.querySelector('#fl2').value.trim(),
+        email: el.querySelector('#fe').value.trim(),
+        interestedModel: el.querySelector('#fm').value.trim(),
+        interestedColor: el.querySelector('#fcol').value.trim().replace(/^สี\s*/, ''),
+        budget: Number(el.querySelector('#fb').value) || 0,
+        occupation: el.querySelector('#fo').value || '',
+        monthlyIncome: Number(el.querySelector('#fic').value) || 0,
+        source: el.querySelector('#fso').value,
+        temperature: el.querySelector('#ft').value || null,
+        assignedTo: el.querySelector('#fa').value || '',
+        vip: el.querySelector('#fvip').checked,
+        notes: el.querySelector('#fn').value.trim(),
+      }
+    }
+    const snap = { ...existing }, opened = isEdit ? collect() : null
     el.querySelector('#fok').addEventListener('click', async () => {
       const first = document.getElementById('ff').value.trim()
       const last = document.getElementById('fl').value.trim()
@@ -1638,24 +1659,13 @@ export default async function CustomersPage(container) {
       if (!first) { document.getElementById('ff-e').textContent = 'กรุณาระบุชื่อ'; ok = false }
       if (!ok) return
       const btn = el.querySelector('#fok'); const btnHtml = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const fields = {
-        firstName: first, lastName: last,
-        phone: document.getElementById('fp').value.trim(),
-        lineId: document.getElementById('fl2').value.trim(),
-        email: document.getElementById('fe').value.trim(),
-        interestedModel: document.getElementById('fm').value.trim(),
-        interestedColor: document.getElementById('fcol').value.trim().replace(/^สี\s*/, ''),
-        budget: Number(document.getElementById('fb').value) || 0,
-        occupation: document.getElementById('fo').value || '',
-        monthlyIncome: Number(document.getElementById('fic').value) || 0,
-        source: document.getElementById('fso').value,
-        temperature: document.getElementById('ft').value || null,
-        assignedTo: document.getElementById('fa').value || '',
-        vip: document.getElementById('fvip').checked,
-        notes: document.getElementById('fn').value.trim(),
-      }
+      let fields = collect()
       try {
         if (isEdit) {
+          const live = await readFresh(() => readDoc('customers', existing.id))
+          const m = mergeFresh({ snap, opened, data: fields, live })
+          if (live) Object.assign(existing, live)
+          fields = m.data
           const promote = shouldAutoPromoteToPP(existing, fields)
           const patch = { ...fields }
           if (promote) { patch.stage = 'pp'; patch.stageChangedAt = new Date().toISOString() }
