@@ -26,7 +26,7 @@ import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { getSalesStaff, getColors, getFinanceCompanies, getFinanceStatus, getCampaigns, getBookingStatus, getLeadSources } from '../../data/masterData.js'
 import { printBooking } from '../../utils/bookingDocs.js'
 import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../utils/bookingDocsMenu.js'
-import { scheduleAfterSales } from '../../utils/afterSales.js'
+import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave } from '../../utils/bookingSync.js'
@@ -975,22 +975,26 @@ export default async function BookingsPage(container) {
     if (newStatus === 'ถอนจอง') { if (!quiet) openWithdrawModal(b); return }
     if (quiet) {
       // ใช้ตอนวางหลายช่อง: บันทึกครบเหมือนเดิม แต่ไม่เด้งถามรายได้/แจ้งลูกค้าทีละใบ (error ส่งต่อให้คนเรียกนับ)
-      const datePatch = statusDatePatch(b, newStatus, todayBangkok())
+      const undo = isUndoDelivery(b.status, newStatus)
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}) }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
+      if (undo) await undoDelivery(b, newStatus)
       await syncStockForBookings([b])
       return
     }
     try {
-      const datePatch = statusDatePatch(b, newStatus, todayBangkok())
+      const undo = isUndoDelivery(b.status, newStatus)
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}) }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
+      const undone = undo ? await undoDelivery(b, newStatus) : 0
       await syncStockForBookings([b])
-      showToast(`✅ อัปเดตเป็น "${newStatus}" แล้ว`, 'success')
+      showToast(`✅ อัปเดตเป็น "${newStatus}" แล้ว${undone ? ` · เอานัดหลังการขาย ${undone} นัดออกให้` : ''}`, 'success')
       render()
       // ส่งมอบ/ตัดตัวเลขแล้วแต่ยังไม่มีรายได้ → ถามมาร์จิ้น/ค่าคอมเลยตอนนี้ (ข้ามได้)
       if (needsIncome(b) && await askDeliveryIncome(b, { title: '🎉 ส่งมอบแล้ว — กรอกรายได้คันนี้' })) render()
@@ -1197,8 +1201,11 @@ export default async function BookingsPage(container) {
       })
       const refundAmount = patch.refundAmount
       const btn = el.querySelector('#wd-s'); btn.disabled = true
+      const undo = isUndoDelivery(b.status, 'ถอนจอง')
+      if (undo) Object.assign(patch, undoDeliveryPatch(b))
       try {
         await updateDocData('bookings', b.id, patch)
+        if (undo) await undoDelivery(b, 'ถอนจอง')
         Object.assign(b, patch)
         await syncStockForBookings([b])
         const wb = await afterWithdraw(b, reason)
@@ -2046,6 +2053,8 @@ export default async function BookingsPage(container) {
         }
         // เพิ่งเปลี่ยนเป็นส่งมอบแล้ว/ตัดตัวเลข แต่เว้นวันที่ไว้ → เติมวันนี้ (ไม่งั้นไม่ถูกนับยอดของเดือนไหนเลย)
         if (data.status !== existing?.status) Object.assign(data, statusDatePatch(data, data.status, todayBangkok()))
+        const undo = isEdit && isUndoDelivery(existing.status, data.status)
+        if (undo) Object.assign(data, undoDeliveryPatch({ ...existing, actualDeliveryDate: data.actualDeliveryDate ?? existing.actualDeliveryDate }))
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
         let bookingId = existing?.id
         const wasDelivered = existing?.status === 'ส่งมอบแล้ว'
@@ -2064,6 +2073,7 @@ export default async function BookingsPage(container) {
           if (nextStage) closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         }
         await syncStockForBookings([{ ...existing, ...data }])
+        if (undo) await undoDelivery(existing, data.status)
         if (data.status === 'ส่งมอบแล้ว' && !wasDelivered) await scheduleAfterSales(existing || bookings.find(x => x.id === bookingId) || { ...data, id: bookingId })
         showToast(isEdit ? '✏️ แก้ไขใบจองแล้ว' : '✅ สร้างใบจองแล้ว', 'success')
         close(); render()

@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 const calls = []
+let rows = {}
 vi.mock('../core/db.js', () => ({
   createDoc: vi.fn(async (c, d) => { calls.push(['create', c, d]); return 'x' }),
+  listDocs: vi.fn(async c => rows[c] || []),
+  softDelete: vi.fn(async (c, id) => { calls.push(['delete', c, id]) }),
   updateDocData: vi.fn(async (c, id, d) => { calls.push(['update', c, id, d]) }),
 }))
 vi.mock('../core/companyScope.js', () => ({ myEffectiveCompanyId: () => 'me', companyScopeFilters: () => [] }))
-const { buildAfterSalesFollowups, scheduleAfterSales } = await import('./afterSales.js')
+const { buildAfterSalesFollowups, scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } = await import('./afterSales.js')
 beforeEach(() => { calls.length = 0 })
 
 describe('after-sales follow-ups', () => {
@@ -40,5 +43,25 @@ describe('after-sales follow-ups', () => {
     await scheduleAfterSales(bk)
     expect(calls.length).toBe(0)
     vi.useRealTimers()
+  })
+})
+
+describe('undo a mistaken delivery (v1.0.2762)', () => {
+  it('clears only a recent delivery date', () => {
+    expect(undoDeliveryPatch({ actualDeliveryDate: '2026-12-22', afterSalesScheduled: true }, '2026-12-22')).toEqual({ actualDeliveryDate: '', afterSalesScheduled: false })
+    expect(undoDeliveryPatch({ actualDeliveryDate: '2026-10-01' }, '2026-12-22')).toEqual({})
+    expect([isUndoDelivery('ส่งมอบแล้ว', 'ยอดจองคงค้าง'), isUndoDelivery('ส่งมอบแล้ว', 'ส่งมอบแล้ว'), isUndoDelivery('รอรถ', 'ถอนจอง')]).toEqual([true, false, false])
+  })
+  it('removes this booking\'s pending after-sales calls only, frees the car, keeps finished calls', async () => {
+    rows = {
+      followups: [{ id: 'f1', sourceBookingId: 'B1', afterSales: true, status: 'pending' }, { id: 'f2', sourceBookingId: 'B1', afterSales: true, status: 'done' }, { id: 'f3', sourceBookingId: 'B9', afterSales: true, status: 'pending' }, { id: 'f4', sourceBookingId: 'B1', status: 'pending' }],
+      service_reminders: [{ id: 's1', fromBookingId: 'B1' }, { id: 's2', fromBookingId: 'B1', contacted: true }],
+      vehicles: [{ id: 'v1', vin: 'V1', status: 'sold' }, { id: 'v2', vin: 'V2', status: 'sold' }],
+    }
+    expect(await undoDelivery({ id: 'B1', vin: 'V1', customerId: 'C1' }, 'ยอดจองคงค้าง')).toBe(1)
+    expect(calls.filter(c => c[0] === 'delete').map(c => c[2])).toEqual(['f1', 's1'])
+    expect(calls.filter(c => c[0] === 'update').map(c => [c[1], c[2], c[3].status || c[3].stage])).toEqual([['vehicles', 'v1', 'reserved'], ['customers', 'C1', 'booking']])
+    calls.length = 0; await undoDelivery({ id: 'B1', vin: 'V1', customerId: 'C1' }, 'ถอนจอง')
+    expect(calls.filter(c => c[0] === 'update')).toEqual([['update', 'vehicles', 'v1', { status: 'available' }]])
   })
 })
