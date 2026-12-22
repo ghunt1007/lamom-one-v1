@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
@@ -377,7 +378,7 @@ export async function indexKb(env, token, id, title, content, now, validTo = '')
 
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
-const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'deleted']
+const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'isLost', 'lostReason', 'deleted']
 const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(d.pending?.survey ? { survey: d.pending.survey } : {}), memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
@@ -999,7 +1000,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
       const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'model', 'basePrice', 'createdDate', 'deleted', 'status', 'bookingId']).catch(() => [])
       const qr = ownQuoteRecord(res.quote, c, { today, sales: who.isOwner ? '' : who.name, quotes: qs, fileName: d.fileName || '' })
       if (qr?.accept) { if (await fsPatch(env, token, 'quotations', qr.dup.id, qr.accept, now)) lines.push(`✍️ ลูกค้าเซ็นยอมรับแล้ว — ใบเสนอของ ${name} เปลี่ยนเป็น "ตกลงแล้ว" รอทำใบจอง`) }
-      else if (qr?.record) { const qid = await fsCreate(env, token, 'quotations', { ...qr.record, companyId: c.companyId ?? null }, now); if (qid) { savedTo.quoteId = qid; lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · ' : ''}ใช้ได้ถึง ${dmy(qr.record.validUntil)}) — ระบบเตือนให้ตามต่อเอง`) } }
+      else if (qr?.record) { const qid = await fsCreate(env, token, 'quotations', { ...qr.record, companyId: c.companyId ?? null }, now); if (qid) { const back = unlostPatch(c, now); if (back.revivedAt && await fsPatch(env, token, 'customers', c.id, back, now).catch(() => false)) lines.push(REVIVED_LINE); savedTo.quoteId = qid; lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · ' : ''}ใช้ได้ถึง ${dmy(qr.record.validUntil)}) — ระบบเตือนให้ตามต่อเอง`) } }
       else if (qr?.dup) lines.push(`📄 มีใบเสนอรุ่นนี้ของ ${name} ในแอปแล้ว — ไม่เพิ่มซ้ำ`)
     }
     // (v1.0.2536) 🛡️ กรมธรรม์ → รายการต่อประกัน

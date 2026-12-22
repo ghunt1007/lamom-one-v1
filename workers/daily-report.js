@@ -47,6 +47,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
+import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { performHandoff } from '../src/utils/docHandoff.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -70,7 +71,7 @@ import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowu
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { latestNegFor, negLine, negQuoteTip, quoteStatusLine, quotesByCustomer } from '../src/utils/customerSalesLines.js'
-import { quoteRejectPatch } from '../src/utils/quoteQuestions.js'
+import { quoteRejectPatch, quotesReplacedBy } from '../src/utils/quoteQuestions.js'
 export { parseTdResult, pickTdForResult, TD_RESULT_LABEL } from '../src/utils/tdResultCmd.js'
 import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
 import { testDriveThanks, firstReplyMessage } from '../src/utils/bookingNotify.js'
@@ -975,7 +976,7 @@ async function handleLineWebhook(request, env, cors) {
         else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
         else {
           try {
-            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted'])
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             const t = pickTouchTarget(mine, cmd.q)
             if (t.customer) {
@@ -1163,7 +1164,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const [customers, catalog] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']),
             lineCatalog(env, accessToken)])
           const model = findModels(cmd.model, catalog)[0]
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
@@ -1305,7 +1306,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 ไม่รับสาย"')
@@ -4949,7 +4950,7 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   const label = r => `🚙 ${r.customerName || '-'}${r.model ? ` (${r.model})` : ''} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}`
   // (v1.0.2054) ไม่มีนัดไว้ก่อน (ลูกค้า walk-in ขับเลย) แต่เป็นลูกค้าในระบบคนเดียว → ลงทดลองขับวันนี้พร้อมผล
   if (!hits.length && cmd.status === 'done') {
-    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']).catch(() => [])
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']).catch(() => [])
     const pick = pickTouchTarget(myName ? (cs || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (cs || []), cmd.q)
     if (pick.customer) {
       const c = pick.customer, now = new Date()
@@ -4963,7 +4964,8 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
       let fuOk0 = false
       if (fu0) fuOk0 = !!(await fetch(`${base0}/followups`, { method: 'POST', headers: H0, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu0, companyId: rec.companyId, createdAt: rec.resultAt, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null))?.ok
       const first = String(c.firstName || cmd.q).trim().split(/\s+/)[0]
-      return `✅ ลงทดลองขับวันนี้ + ผลแล้ว: 🚙 ${rec.customerName}${rec.model ? ` (${rec.model})` : ''} · ${formatThaiDate(today)} ${hhmm}\nผล: ${TD_RESULT_LABEL[rec.result || 'interested']}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${fuOk0 ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu0.dueDate)})` : ''}${cmd.result !== 'notinterested' ? `\n📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ ${first} ${rec.model || '<รุ่น>'}` : ''}`
+      const revived = await lineRevive(env, accessToken, c)
+      return `✅ ลงทดลองขับวันนี้ + ผลแล้ว: 🚙 ${rec.customerName}${rec.model ? ` (${rec.model})` : ''} · ${formatThaiDate(today)} ${hhmm}\nผล: ${TD_RESULT_LABEL[rec.result || 'interested']}${cmd.note ? `\n📝 ${cmd.note.slice(0, 80)}` : ''}${fuOk0 ? `\n📞 นัดโทรตามพรุ่งนี้ให้แล้ว (${formatThaiDate(fu0.dueDate)})` : ''}${cmd.result !== 'notinterested' ? `\n📄 ออกใบเสนอต่อเลย พิมพ์: ออกใบเสนอ ${first} ${rec.model || '<รุ่น>'}` : ''}${revived}`
     }
   }
   if (!hits.length) return `🔍 ไม่พบทดลองขับที่ยังไม่บันทึกผลของ "${cmd.q}" (7 วันล่าสุด${myName ? ' · เฉพาะของคุณ' : ''})`
@@ -4999,12 +5001,17 @@ async function tdPromoFor(env, accessToken, r, today) {
     return { lines, until: list.map(p => p.dateTo).filter(Boolean).sort()[0] || '' }
   } catch { return null }
 }
+// (v1.0.2797) ออกใบเสนอ/นัดทดลองขับให้ลูกค้าที่เคยเสียดีล = กลับมาสนใจ → เอากลับเข้ารายชื่อที่ต้องตาม · คืนข้อความต่อท้าย
+async function lineRevive(env, accessToken, c) {
+  const now = new Date().toISOString(), p = unlostPatch(c, now)
+  return p.revivedAt && c.id && await fsPatch(env, accessToken, 'customers', c.id, p, now).catch(() => false) ? `\n${REVIVED_LINE}` : ''
+}
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'interestedModel', 'interestedColor', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'lostReason', 'interestedModel', 'interestedColor', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'createdDate', 'bookingId', 'deleted']).catch(() => []),
@@ -5069,7 +5076,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     campLine,
     rivalTxt,
-    c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
+    c ? (await lineRevive(env, accessToken, c)).trim() : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
@@ -5602,7 +5609,7 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
   else {
     try {
       const [customers, tds, staff, hols] = await Promise.all([
-        runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted']),
+        runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']),
         runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
         runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
         runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []),
@@ -5629,6 +5636,7 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
         reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}${tdLinkLine(tdShareUrl(rec.shareToken))}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
       }
+      if (c && /^(?:🏬 นัดเข้าโชว์รูมแล้ว|🚙 นัดทดลองขับแล้ว)/.test(reply)) reply += await lineRevive(env, accessToken, c)
       // (v1.0.2450) นัดตรงวันหยุด/โชว์รูมปิด → บอกท้ายคำตอบ
       if (/^(?:🏬 นัดเข้าโชว์รูมแล้ว|🚙 นัดทดลองขับแล้ว)/.test(reply)) { const hn = holidayNoteFor(hols, due); if (hn) reply += `\n${hn}` }
     } catch { reply = '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -5903,6 +5911,12 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   if (fu) {
     const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
     fuOk = !!res?.ok
+  }
+  // (v1.0.2797) ใบเก่ารุ่นเดียวกันของคนนี้ → ปิดนัดโทรถามผล (ตามใบล่าสุดใบเดียว)
+  const oldIds = new Set(fuOk ? quotesReplacedBy(r, rows || []).map(x => x.id) : [])
+  if (oldIds.size) {
+    const fus = await runQuery(env, accessToken, 'followups', null, null, 5000, ['sourceQuotationId', 'status', 'deleted'], ['status', 'pending']).catch(() => [])
+    await Promise.all((fus || []).filter(f => f && !f.deleted && oldIds.has(f.sourceQuotationId)).map(f => patch('followups', f.id, { status: 'done', result: 'ส่งใบเสนอราคาใบใหม่แล้ว' })))
   }
   return `✅ บันทึกว่าส่งใบเสนอราคาแล้ว: ${label(r)}${fuOk ? `\n📞 นัดโทรถามผลให้แล้ว ${formatThaiDate(fu.dueDate)}` : ''}\n💬 ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง / ไม่เอา ราคาสูง`
 }

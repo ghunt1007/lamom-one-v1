@@ -13,7 +13,8 @@ import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } fr
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
 import { syncFinBooking, undoFinBooking } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
-import { openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
+import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
@@ -866,7 +867,7 @@ export default async function DocReaderPage(container) {
             try {
               const qr = ownQuoteRecord(r.quote, c, { today, sales: me || '', quotes: await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), fileName: it.name })
               if (qr?.accept) { await updateDocData('quotations', qr.dup.id, qr.accept); saved.quoteAccept = { id: qr.dup.id, before: qr.dup.status || 'sent' }; saved.lines.push(`✍️ ลูกค้าเซ็นยอมรับแล้ว — ใบเสนอ ${esc(dmy(qr.dup.createdDate || ''))} ของ ${esc(name)} เปลี่ยนเป็น "ตกลงแล้ว" รอทำใบจอง <a data-go="/crm/quotation?open=${esc(qr.dup.id)}">เปิดใบเสนอ</a>`); saved.bookQuote = qr.dup.id }
-              else if (qr?.record) { saved.quoteId = await createDoc('quotations', { ...qr.record, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · รอทำใบจอง' : 'ส่งแล้ว'} · ใช้ได้ถึง ${esc(dmy(qr.record.validUntil))}) — ระบบเตือนให้ตามต่อเอง <a data-go="/crm/quotation?open=${esc(saved.quoteId)}">เปิดใบเสนอ</a>`); if (qr.record.status === 'accepted') saved.bookQuote = saved.quoteId }
+              else if (qr?.record) { saved.quoteId = await createDoc('quotations', { ...qr.record, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); if (await reviveIfLost(c.id)) saved.lines.push(REVIVED_LINE); saved.lines.push(`📄 เพิ่มในรายการใบเสนอราคาแล้ว (${qr.record.status === 'accepted' ? 'ลูกค้าเซ็นยอมรับแล้ว · รอทำใบจอง' : 'ส่งแล้ว'} · ใช้ได้ถึง ${esc(dmy(qr.record.validUntil))}) — ระบบเตือนให้ตามต่อเอง <a data-go="/crm/quotation?open=${esc(saved.quoteId)}">เปิดใบเสนอ</a>`); if (qr.record.status === 'accepted') saved.bookQuote = saved.quoteId }
               else if (qr?.dup) saved.lines.push(`📄 มีใบเสนอรุ่นนี้ของ ${esc(name)} ในแอปแล้ว (${esc(dmy(qr.dup.createdDate || ''))}) — ไม่เพิ่มซ้ำ`)
               else saved.lines.push('ℹ️ ใบเสนอไม่มีราคารถ — เก็บไว้ในแฟ้มลูกค้าอย่างเดียว')
             } catch {}

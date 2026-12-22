@@ -8,6 +8,9 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
+import { closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
+import { reviveIfLost } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { tapToOpen } from '../../utils/tapCard.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -26,7 +29,7 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
 import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
-import { QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked, quoteFollowItems, promoUntilOf } from '../../utils/quoteQuestions.js'
+import { quotesReplacedBy, QUOTE_LOST_REASONS, quoteRejectPatch, withoutBooked, quoteFollowItems, promoUntilOf } from '../../utils/quoteQuestions.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
@@ -118,12 +121,7 @@ export default async function QuotationBuilderPage(container) {
   let chase = new Map()
   let nextCall = new Map()
   // ปิดนัด "ติดตามใบเสนอราคา" ที่ค้างของใบนี้ (ลูกค้าตอบแล้ว ไม่ต้องโทรถามผลอีก) — ปิดไม่ได้ก็ไม่เป็นไร
-  async function closeQuoteFollowups(qid, result) {
-    try {
-      const fus = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', qid]], 'dueDate', 'asc', 20)
-      await Promise.all(fus.filter(f => f.status === 'pending').map(f => updateDocData('followups', f.id, { status: 'done', result })))
-    } catch { /* ไม่เป็นไร */ }
-  }
+  const closeQuoteFollowups = (qid, result) => closeQuoteFollowupsFor(qid, result)
   async function loadData() {
     loading = true
     // (v1.0.2327) ยิงพร้อมกัน 3 อย่าง (เดิมรอทีละอัน) — แต่ละอันพลาดแยกกันได้เหมือนเดิม
@@ -348,6 +346,7 @@ export default async function QuotationBuilderPage(container) {
       if (!ok) return
       try {
         await softDelete('quotations', q.id)
+        closeQuoteFollowups(q.id, 'ลบใบเสนอราคาแล้ว') // (v1.0.2797) ไม่ต้องเตือนให้ตามใบที่ลบ
         showToast('🗑 ลบใบเสนอราคาแล้ว', 'warning')
         if (container.__routerGen !== myGen) return
         await loadData()
@@ -374,6 +373,8 @@ export default async function QuotationBuilderPage(container) {
       if (q.status === 'draft') await updateDocData('quotations', q.id, { status: 'sent', sentDate: todayBangkok(), ...(pushed ? { sentVia: 'LINE' } : {}), ...(q.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) })
       else if (!q.shareToken) await updateDocData('quotations', q.id, { shareToken: tok, shareAt: new Date().toISOString() })
       const fu = q.status === 'draft' ? await scheduleQuoteFollowup(q) : null
+      // (v1.0.2797) ส่งใบใหม่รุ่นเดียวกันแล้ว → นัดตามของใบเก่าปิดเลย (ไม่งั้นเตือนให้โทรคนเดียว 2 ครั้ง)
+      if (fu) for (const x of quotesReplacedBy(q, quotes)) closeQuoteFollowups(x.id, 'ส่งใบเสนอราคาใบใหม่แล้ว')
       showToast(`${pushed ? `💚 ส่งใบเสนอราคาเข้า LINE ของ ${q.customerName || 'ลูกค้า'} แล้ว` : copied ? '📋 ลูกค้ายังไม่ได้ผูก LINE กับร้าน — คัดลอกใบเสนอราคาแล้ว วางใน LINE ส่งลูกค้าได้เลย' : '📤 บันทึกว่าส่งแล้ว (คัดลอกไม่สำเร็จ กดเปิดใบเสนอราคาเพื่อคัดลอกเอง)'}${fu ? ' · นัดโทรถามผลอีก 2 วัน' : ''}`, copied ? 'success' : 'warning')
       await loadData()
     } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -778,7 +779,8 @@ export default async function QuotationBuilderPage(container) {
             notes: document.getElementById('qf-notes')?.value || '',
             companyId: myEffectiveCompanyId()
           })
-          showToast('✅ สร้างใบเสนอราคาแล้ว!', 'success')
+          const back = await reviveIfLost(customerId)
+          showToast(`✅ สร้างใบเสนอราคาแล้ว!${back ? ' ' + REVIVED_LINE : ''}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

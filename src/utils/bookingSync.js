@@ -1,4 +1,5 @@
 // ซิงก์ข้อมูลที่ผูกกับใบจองเมื่อสถานะเปลี่ยน — ใช้ทั้งหน้าใบจอง (Bookings.js) และปฏิทินส่งมอบ (DeliveryCalendar.js)
+import { unlostPatch } from './reviveCustomer.js'
 import { listAllDocs, updateDocData, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 
@@ -82,9 +83,18 @@ export async function releaseSwappedVin(oldVin, newVin, bookings, selfId) {
   } catch { return false }
 }
 
-/** (v1.0.2772) ลูกค้าที่เคยบันทึก "เสียดีล" แล้วกลับมาจอง → เลิกนับเป็นเสียดีล (เดิมค้างอยู่ หายจากรายชื่อลูกค้าและยังนับในสถิติ) */
-export function unlostPatch(c, now = new Date().toISOString()) {
-  return c?.isLost ? { isLost: false, lostReason: '', lostAt: null, prevLostReason: c.lostReason || '', revivedAt: now } : {}
+export { unlostPatch }
+
+/** (v1.0.2797) ออกใบเสนอราคา/นัดทดลองขับให้ลูกค้าที่เคยเสียดีล = กลับมาสนใจแล้ว → เอากลับเข้ารายชื่อ
+ *  เดิมยังเป็น "เสียดีล" รายงาน 09:00 จึงไม่เตือนให้ตามใบเสนอใบใหม่ · ไม่ throw · คืน true ถ้าเอากลับมา */
+export async function reviveIfLost(customerId) {
+  if (!customerId) return false
+  try {
+    const p = unlostPatch(await readDoc('customers', customerId))
+    if (!p.revivedAt) return false
+    await updateDocData('customers', customerId, p)
+    return true
+  } catch { return false }
 }
 
 /** ลูกค้าจองแล้ว: ย้ายขั้น + ผูกใบจอง + ล้างเสียดีล · คืน patch ที่บันทึก (null = บันทึกไม่ได้ ไม่กระทบใบจอง) */

@@ -1,4 +1,6 @@
 import { tapToOpen } from '../../utils/tapCard.js'
+import { reviveIfLost } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { carOf } from '../../utils/carLabel.js'
 import { calButton } from '../../utils/calLink.js'
 import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -485,7 +487,8 @@ export default async function TestDrivePage(container) {
           companyId: myEffectiveCompanyId(),
         }
         const newId = await createDoc('test_drives', rec)
-        showToast(pre?.result ? '🚙 ลงทดลองขับแล้ว — บันทึกผลต่อได้เลย' : '📅 นัดทดลองขับแล้ว', 'success'); close()
+        const back = await reviveIfLost(cid)
+        showToast((pre?.result ? '🚙 ลงทดลองขับแล้ว — บันทึกผลต่อได้เลย' : '📅 นัดทดลองขับแล้ว') + (back ? ' ' + REVIVED_LINE : ''), 'success'); close()
         await loadData()
         // (v1.0.2055) มาจาก LAMI "วิภาทดลองขับแล้ว ชอบมาก" (ไม่ได้นัดไว้) → เปิดฟอร์มบันทึกผลของคันที่เพิ่งลงต่อทันที
         if (pre?.result) { const t = testdrives.find(x => x.id === newId) || { id: newId, ...rec }; openResultForm(t, { result: pre.result, status: 'done', note: pre.note || '' }) }
