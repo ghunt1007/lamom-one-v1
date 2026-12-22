@@ -7,6 +7,7 @@ export function mergeFresh({ snap, opened, data, live }) {
   const out = { ...data }, kept = []
   if (!live) return { data: out, kept }
   for (const k of Object.keys(data)) {
+    if (k === 'notes' && !same(data[k], opened[k])) { out[k] = mergeText(snap[k], data[k], live[k]); if (!same(out[k], data[k])) kept.push(k); continue }
     if (!same(data[k], opened[k]) || same(snap[k], live[k]) || live[k] === undefined || same(live[k], data[k])) continue
     out[k] = live[k]; kept.push(k)
   }
@@ -17,4 +18,21 @@ export function mergeFresh({ snap, opened, data, live }) {
 export async function readFresh(read, ms = 4000) {
   let t
   try { return await Promise.race([read(), new Promise(r => { t = setTimeout(() => r(null), ms) })]) } catch { return null } finally { clearTimeout(t) }
+}
+
+/** (v1.0.2767) โน้ต: ระหว่างที่พิมพ์อยู่ มีคนอื่นเขียนต่อท้าย → เก็บส่วนที่เขาเพิ่มไว้ด้วย · เขาแก้แบบอื่น = ใช้ของคนที่กดบันทึก */
+export function mergeText(before, mine, live) {
+  const b = String(before || '').trim(), m = String(mine || '').trim(), l = String(live || '').trim()
+  if (l === b || l === m || !l.startsWith(b)) return m
+  const added = l.slice(b.length).trim()
+  return m.includes(added) ? m : (m ? `${m}\n${added}` : added)
+}
+
+/** ผลตรวจรถ: ข้อที่ฉันไม่ได้แตะ ใช้ผลล่าสุดของคนอื่น */
+export function mergeChecklist(before, mine, live) {
+  if (!live) return mine
+  return Object.fromEntries(Object.entries(mine).map(([k, items]) => [k, items.map((it, i) => {
+    const l = live[k]?.[i]
+    return l && l.text === it.text && it.status === before?.[k]?.[i]?.status ? { ...it, status: l.status } : it
+  })]))
 }

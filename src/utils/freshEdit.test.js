@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeFresh, readFresh } from './freshEdit.js'
+import { mergeFresh, readFresh, mergeText, mergeChecklist } from './freshEdit.js'
 
 const snap = { finStatus: 'รอผล', notes: 'เดิม', price: 100 }
 const opened = { finStatus: 'รอผล', notes: 'เดิม', price: 100, vin: '' }
@@ -24,5 +24,22 @@ describe('readFresh', () => {
     expect(await readFresh(() => new Promise(() => {}), 10)).toBe(null)
     expect(await readFresh(async () => { throw new Error('offline') })).toBe(null)
     expect(await readFresh(async () => ({ a: 1 }))).toEqual({ a: 1 })
+  })
+})
+describe('mergeText / mergeChecklist (v1.0.2767)', () => {
+  it('keeps what both people added', () => {
+    expect(mergeText('เดิม', 'เดิม\nของฉัน', 'เดิม\nของเขา')).toBe('เดิม\nของฉัน\nของเขา')
+    expect(mergeText('', 'ของฉัน', 'ของเขา')).toBe('ของฉัน\nของเขา')
+    expect(mergeText('เดิม', 'ของฉัน', 'เดิม')).toBe('ของฉัน')
+    expect(mergeText('เดิม', 'ของฉัน', 'เขียนใหม่หมด')).toBe('ของฉัน')
+  })
+  it('works for the notes field of a full form', () => {
+    const r = mergeFresh({ snap: { notes: 'ก' }, opened: { notes: 'ก' }, data: { notes: 'ก ข' }, live: { notes: 'ก\nค' } })
+    expect(r.data.notes).toBe('ก ข\nค')
+  })
+  it('inspection items: mine where I tapped, theirs elsewhere', () => {
+    const mk = (a, b) => ({ x: [{ text: 'ไฟ', status: a }, { text: 'ยาง', status: b }] })
+    expect(mergeChecklist(mk('', ''), mk('pass', ''), mk('fail', 'pass'))).toEqual(mk('pass', 'pass'))
+    expect(mergeChecklist(mk('', ''), mk('pass', ''), null)).toEqual(mk('pass', ''))
   })
 })

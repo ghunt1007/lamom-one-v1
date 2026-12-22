@@ -5,7 +5,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { showToast } from '../../core/store.js'
-import { openHandoffModal, handoffStatusText, ackHandoff } from '../../utils/handoffModal.js'
+import { openHandoffModal, handoffStatusText, ackHandoff, freshHandoff } from '../../utils/handoffModal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, isProgramOwner } from '../../core/hierarchy.js'
 import { openModal } from '../../utils/modal.js'
@@ -464,7 +464,7 @@ export default async function CommandCenterPage(container) {
         let ok = 0
         for (const r of vr) {
           const lastHandoff = { dept, at, by, byUid: me?.uid || '', note, bulk: true }
-          const handoffLog = appendHandoffLog(r.b.handoffLog, { t: 'send', dept, at, by, note })
+          const handoffLog = appendHandoffLog((await freshHandoff(r.b)).log, { t: 'send', dept, at, by, note })
           try { await updateDocData('bookings', r.b.id, { lastHandoff, handoffLog }); r.b.lastHandoff = lastHandoff; r.b.handoffLog = handoffLog; ok++ } catch {}
         }
         showToast(`📣 แจ้งฝ่าย${d.label}แล้ว ${ok} ใบ`, 'success')

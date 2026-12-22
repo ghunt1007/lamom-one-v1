@@ -7,7 +7,7 @@ import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
 import { carOf, carLabel } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, readDoc } from '../../core/db.js'
-import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
+import { mergeFresh, readFresh, mergeText } from '../../utils/freshEdit.js'
 import { customerStatusMessage } from '../../utils/bookingNotify.js'
 import { needsBooking, etaForBookings, etaLabel, orderNeeds, altColorText } from '../../utils/orderNeeds.js'
 import { openLineLinkQr, lineLinkState, needsLineLink, pickLineInviteTargets, prepareLineLink, lineInviteSmsText, LINE_INVITE_COOLDOWN_DAYS } from '../../utils/lineLink.js'
@@ -1865,6 +1865,7 @@ export default async function BookingsPage(container) {
 
   // ── โน๊ตด่วน — เพิ่ม/แก้ไขหมายเหตุโดยไม่ต้องเปิดฟอร์มเต็ม ─────────────────
   function openNoteModal(b) {
+    const before = b.notes || ''
     const { el, close } = openModal({
       title: '📝 โน๊ตใบจอง ' + escHtml(b.bookingNo), size: 'sm',
       body: '<div class="input-group"><label class="input-label">ข้อมูลเพิ่มเติมของการจองนี้</label>' +
@@ -1873,8 +1874,9 @@ export default async function BookingsPage(container) {
     })
     el.querySelector('#qn-c').addEventListener('click', close)
     el.querySelector('#qn-s').addEventListener('click', async () => {
-      const notes = el.querySelector('#qn-notes').value.trim()
       try {
+        const live = await readFresh(() => readDoc('bookings', b.id))
+        const notes = mergeText(before, el.querySelector('#qn-notes').value, live ? live.notes : before)
         await updateDocData('bookings', b.id, { notes, updatedAt: new Date().toISOString() })
         b.notes = notes
         close(); showToast('📝 บันทึกโน๊ตแล้ว', 'success'); render()

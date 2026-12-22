@@ -2,6 +2,7 @@
 import { openModal, confirmDialog } from './modal.js'
 import { showToast, getState } from '../core/store.js'
 import { updateDocData, readDoc } from '../core/db.js'
+import { readFresh } from './freshEdit.js'
 import { uploadFile } from './storage.js'
 import { printBooking } from './bookingDocs.js'
 import { openSaleEditor } from './saleEditor.js'
@@ -126,17 +127,22 @@ export function openBookingDocs(b, { onChange } = {}) {
     body.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', async () => {
       const f = files[Number(btn.dataset.del)]
       if (!await confirmDialog({ title: 'เอาไฟล์ออก', message: `เอา "${f.name}" ออกจากใบจองนี้?`, confirmText: 'เอาออก', danger: true })) return
-      await save(files.filter((_, i) => i !== Number(btn.dataset.del)))
+      await save(list => list.filter(x => (x.key || x.url) !== (f.key || f.url)))
     }))
   }
 
-  async function save(next) {
+  // (v1.0.2767) เพิ่ม/ลบบนรายการล่าสุด — สองคนแนบพร้อมกัน ไฟล์ไม่หาย
+  async function save(change) {
+    let ok = false
     try {
+      const live = await readFresh(() => readDoc('bookings', b.id))
+      const next = change((live ? live.files : b.files) || [])
       await updateDocData('bookings', b.id, { files: next })
-      b.files = next
+      b.files = next; ok = true
       onChange?.(b)
     } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e.message || e), 'error') }
     render()
+    return ok
   }
 
   async function upload(list) {
@@ -149,7 +155,7 @@ export function openBookingDocs(b, { onChange } = {}) {
       try { added.push(fileEntry(ok[i], await uploadFile(ok[i], 'bookings'), me.displayName || me.email)) }
       catch (e) { showToast(`อัปโหลด ${ok[i].name} ไม่สำเร็จ: ${e.message || e}`, 'error') }
     }
-    if (added.length) { await save([...(b.files || []), ...added]); showToast(`📎 แนบแล้ว ${added.length} ไฟล์`, 'success') }
+    if (added.length) { if (await save(list => [...list, ...added])) showToast(`📎 แนบแล้ว ${added.length} ไฟล์`, 'success') }
     else render()
   }
 

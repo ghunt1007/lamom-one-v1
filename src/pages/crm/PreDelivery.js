@@ -1,6 +1,7 @@
 // เซลล์ตรวจรถก่อนส่งมอบ — Sales Pre-Delivery Check (ผูกกับใบจอง)
 // ต่างจาก PDI ของช่าง: เป็นเช็คลิสต์ฝั่งเซลส์ก่อนส่งมอบให้ลูกค้า + พิมพ์ใบตรวจรับมอบ
-import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, seedDemoData, readDoc } from '../../core/db.js'
+import { readFresh, mergeText, mergeChecklist } from '../../utils/freshEdit.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -233,6 +234,14 @@ export default async function PreDeliveryPage(container) {
   function openChecklist(b) {
     if (!b) return
     const car = carOf(b, true)
+    // (v1.0.2767) สองคนช่วยกันตรวจคันเดียวกัน → รวมผลของทั้งคู่ ไม่ทับกัน
+    let before = structuredClone({ items: b.pdItems, note: b.pdNote || '' })
+    const takeFresh = async note => {
+      const live = await readFresh(() => readDoc('bookings', b.id))
+      b.pdItems = mergeChecklist(before.items, b.pdItems, live?.pdItems)
+      b.pdNote = mergeText(before.note, note, live ? live.pdNote : before.note)
+      before = structuredClone({ items: live?.pdItems || before.items, note: live ? live.pdNote || '' : before.note })
+    }
     const build = () => Object.entries(CHECKLIST).map(([key, sec]) =>
       '<div style="margin-bottom:14px">' +
         '<div style="font-weight:700;font-size:0.85rem;margin-bottom:6px;color:var(--primary)">' + sec.label + '</div>' +
@@ -268,14 +277,14 @@ export default async function PreDeliveryPage(container) {
     bind()
 
     el.querySelector('#pd-save').addEventListener('click', async () => {
-      b.pdNote = el.querySelector('#pd-note').value
+      await takeFresh(el.querySelector('#pd-note').value)
       try {
         await updateDocData('bookings', b.id, { pdItems: b.pdItems, pdNote: b.pdNote })
         showToast('💾 บันทึกแล้ว', 'success'); close(); render()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     el.querySelector('#pd-ready').addEventListener('click', async () => {
-      b.pdNote = el.querySelector('#pd-note').value
+      await takeFresh(el.querySelector('#pd-note').value)
       const r = readiness(b)
       if (r.failed > 0) { showToast('⚠️ ยังมี ' + r.failed + ' รายการต้องแก้ไข', 'warning'); return }
       if (r.checked < r.total) { showToast('⚠️ ตรวจยังไม่ครบทุกข้อ', 'warning'); return }
