@@ -36,7 +36,7 @@ const sameCar = (a, b) => {
 export function finRecheck(b = {}, patch = {}) {
   const next = { ...b, ...patch }
   const changed = k => k in patch && String(patch[k] ?? '').trim() !== String(b[k] ?? '').trim()
-  if (b.finRecheck && (changed('finStatus') || changed('approveDate') || changed('financeCo') || isCashBooking(next))) return ''
+  if (b.finRecheck && (changed('finStatus') || changed('approveDate') || changed('financeCo') || isCashBooking(next) || (/เพิ่มดาวน์/.test(b.finRecheck) && num(next.financeAmount) < num(b.financeAmount)))) return '' // เพิ่มดาวน์แล้ว = ยอดจัดลดลง
   if (b.finStatus !== 'ผ่าน' || next.finStatus !== 'ผ่าน' || changed('approveDate') || changed('financeCo')) return undefined
   if (isCashBooking(next) || isCancelled(next) || isDelivered(next) || next.status === 'ตัดตัวเลขรอส่งมอบ') return undefined
   const why = []

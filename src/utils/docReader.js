@@ -1259,6 +1259,23 @@ export function finResultLine(f = {}) {
   const nums = [f.loanAmount > 0 && `ยอดจัด ${baht(f.loanAmount)}`, f.down > 0 && `ดาวน์ ${baht(f.down)}`, f.monthly > 0 && `งวดละ ${baht(f.monthly)}${f.months > 0 ? ` × ${f.months}` : ''}`, !(f.monthly > 0) && f.months > 0 && `${f.months} งวด`, f.rate > 0 && `ดอกเบี้ย ${f.rate}%`].filter(Boolean)
   return [`🏦 ผลไฟแนนซ์${f.bank ? ` ${f.bank}` : ''}: ${FIN_RESULT_LABEL[f.result] || FIN_RESULT_LABEL.pending}`, nums.join(' · '), f.conditions && `เงื่อนไข: ${f.conditions}`, f.result === 'rejected' && f.reason && `เหตุผล: ${f.reason}`].filter(Boolean).join('\n')
 }
+// (v1.0.2835) ไฟแนนซ์ให้ยอดจัดต่ำกว่าที่ขอ → ลูกค้าต้องดาวน์เพิ่ม · เอกสารไม่บอกดาวน์/ค่างวดใหม่ = คิดให้ (เดิมข้อความลูกค้ายังเป็นดาวน์/งวดเก่า)
+function shortLoan(fin, app) {
+  const ok = Number(fin.loanAmount) || 0, asked = Number(app.loanAmount) || 0
+  if (!ok) return null
+  const out = { approvedLoan: ok }, short = asked - ok
+  if (short < 1000) return out
+  out.askedLoan = asked
+  if (!(fin.down > 0) && Number(app.downPayment) > 0) out.downPayment = Number(app.downPayment) + short
+  const n = fin.months > 0 ? fin.months : Number(app.tenure) || 0
+  const rate = fin.rate > 0 ? fin.rate : knownRate({ rate: app.rate, loan: asked, months: app.tenure, monthly: app.monthlyPayment })
+  if (!(fin.monthly > 0) && n > 0 && rate != null) out.monthlyPayment = Math.round(ok * (1 + rate / 100 * n / 12) / n)
+  return out
+}
+export function shortLoanLine(a = {}) {
+  const short = (Number(a.askedLoan) || 0) - (Number(a.approvedLoan) || 0)
+  return a.approvedLoan > 0 && short >= 1000 ? `⚠️ ให้ยอดจัด ${baht(a.approvedLoan)} ต่ำกว่าที่ขอ ${baht(a.askedLoan)} — ลูกค้าต้องดาวน์เพิ่ม ${baht(short)}${Number(a.downPayment) > 0 ? ` (ดาวน์รวม ${baht(a.downPayment)})` : ''}` : ''
+}
 // หาใบยื่นที่ผลนี้ตอบ: ลูกค้าคนนี้ + ธนาคารเดียวกัน (ถ้าเอกสารบอกธนาคาร) · ไม่เจอ = app null (ไม่เดาใบของธนาคารอื่น)
 // คืน { app, data, before, result } — data = ช่องที่จะเขียน, before = ค่าเดิมไว้ย้อนกลับ · null = ผลยังไม่ชัด (รอผล)
 export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
@@ -1277,6 +1294,7 @@ export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
     if (fin.months > 0) data.tenure = fin.months
     if (fin.rate > 0) data.rate = fin.rate
     if (fin.down > 0) data.downPayment = fin.down
+    Object.assign(data, shortLoan(fin, app) || {})
   }
   const extra = [fin.conditions && `เงื่อนไขไฟแนนซ์: ${fin.conditions}`, fin.result === 'rejected' && fin.reason && `ไม่ผ่านเพราะ: ${fin.reason}`].filter(Boolean).join(' · ')
   if (extra) data.note = [String(app.note || '').trim(), `${extra} (AI อ่านเอกสาร ${dmy(today) || ''})`.trim()].filter(Boolean).join('\n').slice(0, 1000)
@@ -1289,7 +1307,7 @@ export function finResultDone(plan, c = {}) {
   if (!plan?.app) return { line: '', copy: '' }
   const a = { ...plan.app, ...plan.data }
   const name = customerFullName(c) || a.custName || ''
-  const line = `🏦 ใบยื่นไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}`
+  const line = `🏦 ใบยื่นไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}${plan.result !== 'rejected' && plan.data?.askedLoan ? `\n${shortLoanLine(a)}` : ''}`
   const copy = plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
   return { line, copy }
 }
@@ -1343,7 +1361,7 @@ export function finResultFollowup(plan, c = {}, { today = '' } = {}) {
   if (!plan?.app || !today) return null
   const a = { ...plan.app, ...plan.data }
   const bank = a.bank ? ` ${a.bank}` : ''
-  const note = plan.result === 'approved' ? `🏦 ไฟแนนซ์${bank} อนุมัติแล้ว — โทรแจ้งข่าวดี นัดวันเซ็นสัญญา${a.bookingId ? '' : ' + ทำใบจอง'}`
+  const note = plan.result === 'approved' ? `🏦 ไฟแนนซ์${bank} อนุมัติแล้ว — ${plan.data?.askedLoan ? shortLoanLine(a) + ' · คุยเรื่องดาวน์ก่อน' : 'โทรแจ้งข่าวดี'} นัดวันเซ็นสัญญา${a.bookingId ? '' : ' + ทำใบจอง'}`
     : plan.result === 'rejected' ? `🏦 ไฟแนนซ์${bank} ไม่ผ่าน — โทรแจ้งลูกค้า เสนอทางไปต่อ (ธนาคารอื่น / เพิ่มดาวน์ / ผู้กู้ร่วม)`
     : `🏦 ไฟแนนซ์${bank} ขอเพิ่ม: ${String(a.note || '').split('\n').pop().replace(/^เงื่อนไขไฟแนนซ์:\s*/, '').replace(/\s*\(AI อ่านเอกสาร.*$/, '') || 'เงื่อนไขเพิ่ม'} — แจ้งลูกค้าเตรียม`
   return { customerId: c.id || a.customerId || '', customerName: customerFullName(c) || a.custName || 'ลูกค้า', phone: c.phone || a.phone || '', vehicleModel: a.vehicle || c.interestedModel || '',

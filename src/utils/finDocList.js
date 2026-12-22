@@ -317,6 +317,8 @@ export function finApprovedText(a = {}) {
   const lines = [`${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 🎉 ข่าวดีครับ ไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}อนุมัติแล้วครับ`]
   const nums = [Number(a.loanAmount) > 0 && `วงเงิน ${bahtTxt(a.loanAmount)}`, Number(a.monthlyPayment) > 0 && `ค่างวด ${bahtTxt(a.monthlyPayment)}/เดือน${Number(a.tenure) > 0 ? ` × ${a.tenure} งวด` : ''}`].filter(Boolean)
   if (nums.length) lines.push(nums.join(' · '))
+  // (v1.0.2835) ให้วงเงินน้อยกว่าที่ขอ → บอกเงินดาวน์ที่ต้องเตรียมจริง
+  if (Number(a.askedLoan) - Number(a.approvedLoan) >= 1000 && Number(a.downPayment) > 0) lines.push(`เงินดาวน์ที่ต้องเตรียม ${bahtTxt(a.downPayment)} (เพิ่มจากเดิม ${bahtTxt(a.askedLoan - a.approvedLoan)} เพราะไฟแนนซ์ให้วงเงินต่ำกว่าที่ขอครับ)`)
   if (a.vehicle) lines.push(`รถ ${a.vehicle}`)
   lines.push('', 'ขั้นต่อไป: นัดวันเซ็นสัญญาไฟแนนซ์ (ใช้บัตรประชาชนตัวจริง) สะดวกวันไหนแจ้งผมได้เลยครับ 🙏')
   return lines.join('\n')
