@@ -14,7 +14,7 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { todayBangkok, formatDateTime, formatDate, dmy } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
-import { confirmDialog } from '../../utils/modal.js'
+import { confirmDialog, promptDialog } from '../../utils/modal.js'
 import { canPushLine, pushLineToCustomer } from '../../utils/customerLinePush.js'
 import { logLineSent } from '../../utils/customerContact.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
@@ -159,6 +159,7 @@ export default async function DocReaderPage(container) {
   let seq = 0
   let running = 0, saveChain = Promise.resolve()
   const READ_CONC = 2
+  const pdfPass = new Set(); let lockChain = Promise.resolve()
   let customers = null
   let staffList = null // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลลีดจากใบลงทะเบียน
   if (isManagerRole()) listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(r => { staffList = staffChoices(r) }).catch(() => { staffList = [] })
@@ -370,6 +371,8 @@ export default async function DocReaderPage(container) {
   }
   async function splitBig(it) {
     try {
+      // ไฟล์ล็อกรหัสแบ่งหน้าไม่ได้ → ไปทางถามรหัส (แปลงเป็นภาพ+ตัวหนังสือในเครื่อง)
+      if ((await import('../../utils/pdfLock.js')).isEncryptedPdf(await it.file.arrayBuffer())) { it.locked = true; it.status = 'wait'; renderList(); pump(); return }
       const { splitPdf, partName } = await import('../../utils/pdfSplit.js')
       const { parts, total, rest } = await splitPdf(await it.file.arrayBuffer(), MAX_INLINE_BYTES)
       const at = items.indexOf(it)
@@ -417,7 +420,17 @@ export default async function DocReaderPage(container) {
       return { files: frames.map(({ mimeType, data }) => ({ mimeType, data })) }
     }
     if (it.kind === 'pdf') {
-      if (f.size > MAX_INLINE_BYTES) throw new Error(`PDF ใหญ่เกิน 7MB (ไฟล์นี้ ${(f.size / 1048576).toFixed(1)}MB) — แยกเฉพาะหน้าที่ต้องการ หรือถ่ายรูปหน้าสำคัญโยนเข้ามาแทน`)
+      if (f.size > MAX_INLINE_BYTES && !it.locked) throw new Error(`PDF ใหญ่เกิน 7MB (ไฟล์นี้ ${(f.size / 1048576).toFixed(1)}MB) — แยกเฉพาะหน้าที่ต้องการ หรือถ่ายรูปหน้าสำคัญโยนเข้ามาแทน`)
+      // (v1.0.2764) 🔒 สเตทเมนต์/กรมธรรม์ที่ล็อกรหัส → ถามรหัส (จำไว้ใช้กับไฟล์ถัดไปในหน้านี้) เปิดในเครื่องแล้วส่งอ่าน
+      const { isEncryptedPdf, readLockedPdf } = await import('../../utils/pdfLock.js')
+      const buf = await f.arrayBuffer()
+      if (isEncryptedPdf(buf)) {
+        const open = () => readLockedPdf(buf, { known: pdfPass, maxBytes: MAX_INLINE_BYTES, ask: wrong => promptDialog({ title: '🔒 PDF นี้ล็อกรหัส', label: `${wrong ? '<b>❌ รหัสไม่ถูก ลองใหม่</b><br>' : ''}${esc(it.name)}<br>มักเป็นวันเกิดลูกค้า เช่น 12052530 หรือเลขท้ายบัตรประชาชน (ระบบไม่บันทึกรหัส)`, placeholder: 'รหัสเปิดไฟล์', confirmText: '🔓 เปิดอ่าน' }) })
+        const r = await (lockChain = lockChain.then(open, open)) // ทีละไฟล์ — ไม่ให้กล่องถามรหัสซ้อนกัน
+        if (!r.text && !r.files.length) throw new Error('เปิด PDF ได้แต่ไม่พบเนื้อหา')
+        it.lockCut = r.cut
+        return { ...(r.files.length ? { files: r.files } : {}), text: r.text.slice(0, MAX_TEXT_CHARS) }
+      }
       return { file: { mimeType: 'application/pdf', data: await toBase64(f) } }
     }
     if (it.kind === 'excel') {
@@ -512,7 +525,7 @@ export default async function DocReaderPage(container) {
           const input_ = await prepare(it)
           it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
-          it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
+          it.cut = it.lockCut ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
           const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })

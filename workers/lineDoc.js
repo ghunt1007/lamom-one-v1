@@ -9,6 +9,7 @@ import {
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
+import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
@@ -95,9 +96,11 @@ const bytesToBase64 = u8 => {
 }
 
 // bytes ของไฟล์ → ส่วนที่ส่งให้ AI ({ inline } หรือ { text })
+// (v1.0.2764) สเตทเมนต์/กรมธรรม์ล็อกรหัส — ไม่ให้พิมพ์รหัสในแชต ให้เปิดในแอป
+const LOCKED_TEXT = '🔒 PDF นี้ล็อกรหัส — โยนไฟล์ในแอปหน้า 📥 โยนเอกสารให้ AI แล้วใส่รหัส ระบบเปิดอ่านให้เลย (อย่าส่งรหัสในแชต)'
 export async function docInput(info, bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
-  if (info.kind === 'image' || info.kind === 'pdf' || info.kind === 'audio') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) } }
+  if (info.kind === 'image' || info.kind === 'pdf' || info.kind === 'audio') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) }, ...(info.kind === 'pdf' && isEncryptedPdf(u8) ? { locked: true } : {}) }
   let text = ''
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
   else if (info.kind === 'excel') text = await xlsxText(u8)
@@ -529,9 +532,9 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
     const shop = deps.shopName ? await deps.shopName(env, token).catch(() => '') : ''
     // (v1.0.2687) ยี่ห้อที่เรามีแคมเปญ → โปสเตอร์ยี่ห้ออื่น = โปรของคู่แข่ง (ไม่เข้าศูนย์แคมเปญ)
     const brands = ourBrandsFrom(await runQuery(env, token, 'sales_programs', null, null, 500, ['brand', 'deleted']).catch(() => []))
-    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
+    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${e.message}`, quick: [] } }
     const parsed = parseDocReply(raw, { shop })
-    if (parsed.unread) return { text: `⚠️ ${UNREAD_TEXT}`, quick: [] }
+    if (parsed.unread) return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${UNREAD_TEXT}`, quick: [] }
     res = rivalPromoFix(parsed, brands)
     if (inp?.text && (inp.text.length >= MAX_TEXT_CHARS - 200 || inp.text.includes('ตัดส่วนที่เหลือ'))) res.cut = true // (v1.0.2655)
     if (bound) res = bindResult(res, bound)

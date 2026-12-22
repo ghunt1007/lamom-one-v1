@@ -831,3 +831,11 @@ describe('v1.0.2729 LINE อัปเดตของแต่ง CODE', async ()
     vi.unstubAllGlobals()
   })
 })
+
+describe('locked PDF (v1.0.2764)', () => {
+  it('docInput marks encrypted PDFs only', async () => {
+    const e = t => new TextEncoder().encode(t)
+    expect((await docInput({ kind: 'pdf', mime: 'application/pdf' }, e('%PDF << /Encrypt 5 0 R >>'))).locked).toBe(true)
+    expect((await docInput({ kind: 'pdf', mime: 'application/pdf' }, e('%PDF << /Root 1 0 R >>'))).locked).toBeUndefined()
+  })
+})
