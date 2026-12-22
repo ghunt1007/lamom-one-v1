@@ -10,9 +10,11 @@ export function writeWhy(e) {
   return ''
 }
 // ครอบการเขียนใน db.js: ติดป้ายว่าเป็น error จากการบันทึก แล้วโยนต่อเหมือนเดิม
+const QUIET = ['notifications', 'error_log', 'audit_log']
 export function tagWrite(promise, col) {
+  if (!QUIET.includes(col)) watchWrite(promise)
   return promise.catch(e => {
-    if (!['notifications', 'error_log', 'audit_log'].includes(col)) {
+    if (!QUIET.includes(col)) {
       last = { why: writeWhy(e), at: Date.now() }
       try { e.dbWrite = col } catch { /* error บางชนิดแก้ไม่ได้ */ }
     }
@@ -24,3 +26,18 @@ export function explainToast(message, now = Date.now()) {
   return `${String(message).trim().replace(/\s*ลองใหม่(?:อีกครั้ง)?$/, '')} — ${last.why}`
 }
 export const unhandledWriteText = e => e?.dbWrite ? `⚠️ บันทึกไม่สำเร็จ — ${writeWhy(e) || 'ลองใหม่อีกครั้ง'}` : ''
+
+// (v1.0.2757) สัญญาณอ่อน: มือถือยังบอกว่า "ออนไลน์" แต่ข้อมูลส่งไม่ออก — Firestore จะค้างรอเงียบๆ ไม่ขึ้น error
+//   นับรายการที่กำลังส่ง ค้างเกิน SLOW_MS → แถบด้านบนบอก (netBanner) และเตือนก่อนปิดหน้า
+export const SLOW_MS = 6000
+const pending = new Set()
+let onChange = () => {}
+export const slowWrites = () => [...pending].filter(x => x.slow).length
+export function onSlowWrites(fn) { onChange = fn }
+export function watchWrite(promise, ms = SLOW_MS) {
+  const x = { slow: false }
+  pending.add(x)
+  const t = setTimeout(() => { x.slow = true; onChange(slowWrites()) }, ms)
+  const done = () => { clearTimeout(t); pending.delete(x); if (x.slow) onChange(slowWrites()) }
+  promise.then(done, done)
+}

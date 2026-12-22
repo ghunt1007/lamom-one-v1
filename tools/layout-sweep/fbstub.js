@@ -22,7 +22,8 @@ export const onSnapshot = (r, cb, err) => { (async () => { let v; try { v = Stri
 export const getCountFromServer = async r => (rdeny(r), { data: () => ({ count: docsFor(r).length }) })
 // __DENY(op, collection, data) → true = เหมือนกฎความปลอดภัยไม่ให้เขียน (ลองเป็นเซลส์) · __PERSIST = เขียนแล้วจำไว้ใน fixture · __WRITES = บันทึกการเขียนไว้ตรวจ
 let seq = 0
-const write = (op, r, data) => {
+const write = async (op, r, data) => {
+  if (globalThis.__HANG) await globalThis.__HANG // __HANG = Promise → เหมือนสัญญาณอ่อน เขียนค้างจนกว่าจะ resolve
   const [col, id] = String(r.__path).split('/')
   if (globalThis.__DENY?.(op, col, data)) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })
   globalThis.__WRITES?.push({ op, col, id, data })
@@ -31,7 +32,7 @@ const write = (op, r, data) => {
   if (op === 'delete') FIX()[col] = rows.filter(x => x.id !== id)
   else if (row) Object.assign(row, data); else rows.unshift({ id, ...data })
 }
-export const addDoc = async (r, data) => { const id = globalThis.__PERSIST ? 'new' + ++seq : 'new'; const d = ref(r.__path + '/' + id); write('create', d, data); return d }
+export const addDoc = async (r, data) => { const id = globalThis.__PERSIST ? 'new' + ++seq : 'new'; const d = ref(r.__path + '/' + id); await write('create', d, data); return d }
 export const setDoc = async (r, data) => write('set', r, data); export const updateDoc = async (r, data) => write('update', r, data); export const deleteDoc = async r => write('delete', r)
 export const serverTimestamp = () => new Date().toISOString(); export const increment = n => n; export const deleteField = () => null; export const arrayUnion = (...a) => a
 export const writeBatch = () => ({ set() {}, update() {}, delete() {}, commit: async () => {} })
