@@ -526,8 +526,15 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   }
   if (cmd.kind === 'assign') {
     await db.updateDocData('customers', c.id, { assignedTo: cmd.to })
+    const from = c.assignedTo || ''
     c.assignedTo = cmd.to
-    return `👤 ${fullName(c)} ให้ ${cmd.to} ดูแลแล้ว`
+    // (v1.0.2795) นัดที่ค้างย้ายตามไปให้คนใหม่ (เหมือนย้ายในหน้าลูกค้า/LINE)
+    let moved = 0
+    if (db.listDocs) try {
+      const { followupsToMove } = await import('./leadAssign.js')
+      for (const f of followupsToMove(await db.listDocs('followups', followupFilters, 'dueDate', 'asc', 2000), c.id, from, cmd.to)) { await db.updateDocData('followups', f.id, { salesperson: cmd.to }); moved++ }
+    } catch { /* ย้ายนัดไม่ได้ ยังแก้เองได้ในหน้า Follow-up */ }
+    return `👤 ${fullName(c)} ให้ ${cmd.to} ดูแลแล้ว${moved ? ` · ย้ายนัดติดตาม ${moved} นัดไปด้วย` : ''}`
   }
   if (cmd.kind === 'temp') {
     await db.updateDocData('customers', c.id, { temperature: cmd.temp })

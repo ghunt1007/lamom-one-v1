@@ -2,6 +2,7 @@
 import { listDocs, readDoc, updateDocData } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { todayBangkok } from './format.js'
+import { isCancelled } from './bookingStatus.js'
 import { finBookingPlan, finBookingLine, newBookingFinPlan } from './finBooking.js'
 
 /** คืน { line, undo } (undo เก็บไว้ยกเลิกทีหลัง) หรือ null */
@@ -27,10 +28,12 @@ export async function linkFinToBooking(booking) {
     const grab = async flt => { try { (await listDocs('finance_applications', [...companyScopeFilters(), flt], 'submittedDate', 'desc', 20)).forEach(a => a?.id && seen.set(a.id, a)) } catch { /* ข้าม */ } }
     if (booking.customerId) await grab(['customerId', '==', booking.customerId])
     if (booking.phone) await grab(['phone', '==', booking.phone])
-    const hit = newBookingFinPlan(booking, [...seen.values()], { today: todayBangkok() })
+    const apps = [...seen.values()], gone = new Set()
+    for (const id of new Set(apps.map(a => a.bookingId).filter(id => id && id !== booking.id))) { const old = await readDoc('bookings', id).catch(() => undefined); if (old === null || old?.deleted || isCancelled(old)) gone.add(id) }
+    const hit = newBookingFinPlan(booking, apps, { today: todayBangkok(), gone })
     if (!hit) return null
     if (hit.plan) await updateDocData('bookings', booking.id, { ...hit.plan.patch, __fromSheet: true })
-    if (!hit.app.bookingId) await updateDocData('finance_applications', hit.app.id, { bookingId: booking.id }).catch(() => {})
+    if (hit.app.bookingId !== booking.id) await updateDocData('finance_applications', hit.app.id, { bookingId: booking.id }).catch(() => {})
     return hit.plan?.patch || null
   } catch { return null }
 }

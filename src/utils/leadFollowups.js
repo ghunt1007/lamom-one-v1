@@ -20,10 +20,11 @@ export async function scheduleLeadFollowups(customer, customerId) {
   return n
 }
 
+// (v1.0.2795) รวมนัด "โทรตามลูกค้าถอนจอง" ด้วย — กลับมาจองแล้วไม่ต้องโทรตามกลับอีก
 // นัด Lead อัตโนมัติที่ค้างอยู่ของลูกค้ารายนี้ (ปิดเมื่อลูกค้าจองแล้ว/เสียดีล ไม่ให้ค้างในหน้า Follow-up)
 export function autoLeadFollowupsToClose(followups, customerId) {
   if (!customerId) return []
-  return (followups || []).filter(f => f && !f.deleted && f.autoLead && f.status === 'pending' && f.customerId === customerId)
+  return (followups || []).filter(f => f && !f.deleted && (f.autoLead || f.winBack) && f.status === 'pending' && f.customerId === customerId)
 }
 
 // ปิดจริงใน Firestore (status = skipped พร้อมเหตุผล) — ไม่ throw คืนจำนวนที่ปิดได้

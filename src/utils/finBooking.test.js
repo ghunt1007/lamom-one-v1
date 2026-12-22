@@ -64,6 +64,11 @@ describe('ยื่นไฟแนนซ์ก่อนจอง → ใบจ�
     expect(go(nb({ financeCo: 'ทิสโก้' }), [ap()])).toBe(null)
     for (const x of [{ bookingId: 'zz' }, { status: 'rejected' }, { approvedDate: '2026-05-01' }, { customerId: 'c9' }]) expect(go(nb(), [ap(x)])).toBe(null)
   })
+  it('ถอนใบเดิมแล้วจองใบใหม่ → ผลอนุมัติตามมาใบใหม่', () => {
+    expect(newBookingFinPlan(nb(), [ap({ bookingId: 'old' })], { today, now, gone: new Set(['old']) }).plan.patch.finStatus).toBe('ผ่าน')
+    const p = finBookingPlan('approved', ap({ bookingId: 'old' }), { bookings: [nb({ id: 'old', status: 'ถอนจอง' }), nb()], today, now })
+    expect(p.booking.id).toBe('n1')
+  })
   it('ใบจองจาก Sheet ที่ลงผลแล้ว → ผูกใบยื่นอย่างเดียว ไม่แก้ผล', () => {
     const r = go(nb({ finStatus: 'ผ่าน', approveDate: '2026-12-21', financeCo: 'กสิกร' }), [ap()])
     expect(r.app.id).toBe('a1'); expect(r.plan).toBe(null)
