@@ -7,6 +7,8 @@ import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Collection: `customers` — single source of truth, stage-based pipeline (lead → pp → booking → delivered)
 import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
+import { syncCustomerContact } from '../../utils/contactSyncDb.js'
+import { contactNote } from '../../utils/contactSync.js'
 import { afterCustomerDeleted, openBookingsOf } from '../../utils/afterDelete.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
@@ -543,9 +545,11 @@ export default async function CustomersPage(container) {
     const pend = pendingCell.get(key)
     pendingCell.delete(key)
     const patch = pend?.patch || customerPatch(c, col, value)
-    const prevOwner = pend ? pend.prevOwner : (c.assignedTo || '')
+    const prevOwner = pend ? pend.prevOwner : (c.assignedTo || ''), before = { ...c }
     await updateDocData('customers', c.id, patch)
     Object.assign(c, patch)
+    const synced = await syncCustomerContact(c.id, before, c)
+    if (synced) showToast(`📞${contactNote(synced)}`.replace(' · ', ' '), 'info')
     if (col.f === 'assignedTo' && value && normName(value) !== normName(prevOwner)) {
       const moved = await moveFollowupsOnReassign(c.id, prevOwner, value).catch(() => 0)
       if (moved) showToast(`ย้ายนัดติดตาม ${moved} นัดไปให้ ${value} แล้ว`, 'info')
@@ -1698,16 +1702,17 @@ export default async function CustomersPage(container) {
           const promote = shouldAutoPromoteToPP(existing, fields)
           const patch = { ...fields }
           if (promote) { patch.stage = 'pp'; patch.stageChangedAt = new Date().toISOString() }
-          const prevOwner = existing.assignedTo || ''
+          const prevOwner = existing.assignedTo || '', before = { ...existing }
           await updateDocData('customers', existing.id, patch)
           Object.assign(existing, patch)
           close()
+          const synced = await syncCustomerContact(existing.id, before, existing) // (v1.0.2813)
           if (fields.assignedTo && normName(fields.assignedTo) !== normName(prevOwner)) {
             const moved = await moveFollowupsOnReassign(existing.id, prevOwner, fields.assignedTo)
             if (moved) showToast(`ย้ายนัดติดตาม ${moved} นัดไปให้ ${fields.assignedTo} แล้ว`, 'info')
           }
           if (promote) showToast('🎉 อัปเกรดเป็น Prospect อัตโนมัติ (ได้เบอร์ติดต่อ/LINE แล้ว)', 'success')
-          else showToast(`แก้ไข ${first} ${last} แล้ว`, 'success')
+          else showToast(`แก้ไข ${first} ${last} แล้ว${contactNote(synced)}`, 'success')
           await loadData()
           onSaved?.(existing)
         } else {

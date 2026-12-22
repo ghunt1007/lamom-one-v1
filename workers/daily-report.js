@@ -48,6 +48,7 @@ import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
+import { CONTACT_COLS, contactDocPatch, contactNote } from '../src/utils/contactSync.js'
 import { performHandoff } from '../src/utils/docHandoff.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
@@ -5656,7 +5657,17 @@ export async function lineSetPhone(env, accessToken, cmd, myName) {
   if (dup) return `⚠️ เบอร์ ${cmd.phone} เป็นของ ${custFullName(dup)}${dup.assignedTo ? ` (ผู้ดูแล ${dup.assignedTo})` : ''} อยู่แล้ว — ไม่ได้เปลี่ยน ถ้าเป็นคนเดียวกันให้รวมรายชื่อในหน้า ลูกค้าซ้ำ ของแอปครับ`
   const now = new Date().toISOString()
   const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=phone&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { phone: { stringValue: cmd.phone }, updatedAt: { timestampValue: now } } }) }).catch(() => null)
-  return res?.ok ? `📞 บันทึกเบอร์ ${custFullName(c)} เป็น ${cmd.phone} แล้วครับ${c.phone ? ` (เดิม ${c.phone})` : ''}` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  // (v1.0.2813) นัด/ใบเสนอที่ยังค้างจำเบอร์เก่าไว้ → เปลี่ยนตาม (ไม่งั้น SMS ยืนยันนัดไปเบอร์เก่า)
+  let synced = 0
+  for (const col of Object.keys(CONTACT_COLS)) {
+    const rows = await runQuery(env, accessToken, col, null, null, 200, ['customerId', 'phone', 'status', 'deleted', CONTACT_COLS[col].name], ['customerId', c.id]).catch(() => [])
+    for (const d of rows || []) {
+      const p = d && d.customerId === c.id ? contactDocPatch(col, d, c, { ...c, phone: cmd.phone }) : null
+      if (p && await fsPatch(env, accessToken, col, d.id, p, now).catch(() => false)) synced++
+    }
+  }
+  return `📞 บันทึกเบอร์ ${custFullName(c)} เป็น ${cmd.phone} แล้วครับ${c.phone ? ` (เดิม ${c.phone})` : ''}${contactNote(synced)}`
 }
 
 export async function lineNoAnswer(env, accessToken, c, staff) {

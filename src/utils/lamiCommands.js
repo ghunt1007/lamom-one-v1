@@ -8,6 +8,7 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
 import { parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
@@ -462,9 +463,12 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})${nq ? `\n📄 ปิดใบเสนอราคาที่ค้างให้ด้วย ${nq} ใบ` : ''}`
   }
   if (cmd.kind === 'phone') {
+    const before = { ...c }
     await db.updateDocData('customers', c.id, { phone: cmd.phone })
     c.phone = cmd.phone
-    return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว`
+    let synced = 0
+    try { synced = await (await import('./contactSyncDb.js')).syncCustomerContact(c.id, before, c) } catch { /* เบอร์ลูกค้าบันทึกแล้ว */ }
+    return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว${contactNote(synced)}`
   }
   if (cmd.kind === 'tiresult') {
     let filters = []
