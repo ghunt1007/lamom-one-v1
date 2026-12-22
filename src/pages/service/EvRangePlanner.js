@@ -10,7 +10,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 
 // จุดชาร์จเริ่มต้น (seed ครั้งแรกเท่านั้นถ้ายังไม่มีข้อมูลใน Firestore) — ทีมงานแก้ไข/เพิ่ม/ลบได้เองภายหลัง
 const DEFAULT_CHARGING_POINTS = [

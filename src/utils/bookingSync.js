@@ -96,10 +96,5 @@ export async function markCustomerBooked(customerId, bookingId) {
   try { await updateDocData('customers', customerId, patch); return patch } catch { return null }
 }
 
-const telKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
-/** ใบจองที่ยังไม่ปิดของลูกค้าคนเดียวกัน (รหัสลูกค้าหรือเบอร์) — กันสร้างใบจองซ้ำ */
-export function openBookingOf({ customerId, phone } = {}, bookings, selfId) {
-  const t = telKey(phone)
-  return (bookings || []).find(b => holds(b) && b.status !== 'ส่งมอบแล้ว' && b.id !== selfId && ((customerId && b.customerId === customerId) || (t && telKey(b.phone || b.custPhone) === t))) || null
-}
+export { openBookingOf } from './bookingMatch.js'
 export const openBookingAsk = (b, esc) => ({ title: '⚠️ ลูกค้าคนนี้มีใบจองอยู่แล้ว', message: `ใบจอง <b>${esc(b.bookingNo || '-')}</b> ${esc([b.brand, b.model].filter(Boolean).join(' ') || '')} (${esc(b.status || '-')})<br>สร้างอีกใบ = ลูกค้าจอง 2 คัน ใช่หรือไม่?`, confirmText: 'สร้างอีกใบ' })

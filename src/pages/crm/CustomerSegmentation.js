@@ -56,7 +56,7 @@ export default async function CustomerSegmentationPage(container) {
       const occ = c.occupation || 'ไม่ระบุ'
       if (!byOcc[occ]) byOcc[occ] = { occupation: occ, count: 0, totalBudget: 0, withBudget: 0 }
       byOcc[occ].count++
-      if (c.budget) { byOcc[occ].totalBudget += c.budget; byOcc[occ].withBudget++ }
+      if (Number(c.budget) > 0) { byOcc[occ].totalBudget += Number(c.budget); byOcc[occ].withBudget++ }
     })
     occupationSegments = [...OCCUPATIONS, 'ไม่ระบุ']
       .map(o => byOcc[o])
@@ -89,11 +89,13 @@ export default async function CustomerSegmentationPage(container) {
         if (!byModel[key]) byModel[key] = { model: key, count: 0 }
         byModel[key].count++
       })
+      const byCustomer = {} // นับคันที่ซื้อต่อลูกค้า (หาคนที่กลับมาซื้อซ้ำ)
+      sales.forEach(x => { const k = x.custName || 'ไม่ระบุ'; (byCustomer[k] ||= { count: 0 }).count++ })
       const totalVeh = sales.length
       vehicleSegments = Object.values(byModel).map(v => ({
         ...v,
         pct: Math.round(v.count / totalVeh * 100),
-        repeat: sales.filter(s => carOf(s) === v.model && byCustomer[s.custName || 'ไม่ระบุ']?.count > 1).length,
+        repeat: sales.filter(s => carOf(s) === v.model && s.custName && byCustomer[s.custName]?.count > 1).length,
       })).sort((a, b) => b.count - a.count)
     }
   } catch {}

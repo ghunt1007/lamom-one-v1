@@ -1,0 +1,56 @@
+// (v1.0.2781) 🏦 ผลไฟแนนซ์ → ใบจองของลูกค้าคนเดียวกัน
+// เดิมผลอนุมัติ/ไม่ผ่าน (กดในหน้าไฟแนนซ์, โยนหนังสือแจ้งผล, พิมพ์ใน LINE/LAMI) บันทึกแค่ "ใบยื่น"
+// ใบจองยังค้าง "รอผล" → งานวันนี้/ปฏิทิน/รายงาน 09:00 เตือนให้ตามผลไฟแนนซ์ที่ออกแล้ว
+// ฟังก์ชันล้วน ใช้ทั้งเว็บและ LINE — ไม่แตะใบซื้อสด/ถอนจอง/ใบที่เลยขั้นไฟแนนซ์แล้ว
+import { FIN_PASSED_STATUSES, isCashBooking } from './finance.js'
+import { isCancelled, isDelivered } from './bookingStatus.js'
+import { matchBankOption } from './finDocList.js'
+import { openBookingOf } from './bookingMatch.js'
+
+const DAY = /^\d{4}-\d{2}-\d{2}/
+const EARLY = ['', 'รอส่ง', 'รอผล']
+export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'rightsOnly', 'deleted']
+const sameBank = (a, b) => !a || !b || String(a).trim() === String(b).trim() || !!matchBankOption(a, [b]) || !!matchBankOption(b, [a])
+const tel = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.customerId : !!tel(a.phone) && tel(a.phone) === tel(b.phone)
+
+/** ใบจองของใบยื่นนี้: ผูกไว้ตรงๆ → ใบที่ยังไม่ปิดของลูกค้าคนเดียวกัน */
+export function bookingOfFinApp(app = {}, c = {}, bookings = []) {
+  const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
+  const linked = app?.bookingId ? live.find(b => b.id === app.bookingId) : null
+  return linked || openBookingOf({ customerId: app?.customerId || c?.id, phone: app?.phone || c?.phone }, live)
+}
+
+/** result: approved | rejected | submitted · คืน { booking, patch, before } หรือ null (ไม่ต้องแก้ใบจอง) */
+export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps = [], today = '', now = new Date().toISOString() } = {}) {
+  if (!['approved', 'rejected', 'submitted'].includes(result)) return null
+  const b = bookingOfFinApp(app, c, bookings)
+  if (!b || isCancelled(b) || isDelivered(b) || isCashBooking(b)) return null
+  const fin = String(b.finStatus || '').trim(), bank = String(app?.bank || '').trim()
+  const patch = {}
+  if (result === 'approved') {
+    if ([...EARLY, 'ไม่ผ่าน'].includes(fin)) patch.finStatus = 'ผ่าน'
+    if (!DAY.test(b.approveDate || '') && today) patch.approveDate = today
+    if (bank && (!b.financeCo || (fin !== 'ผ่าน' && !sameBank(b.financeCo, bank)))) patch.financeCo = bank
+  } else if (FIN_PASSED_STATUSES.includes(b.status) || fin === 'ผ่าน') return null
+  else if (result === 'rejected') {
+    // ยังยื่นธนาคารอื่นค้างอยู่/ผ่านแล้ว หรือใบจองใช้ไฟแนนซ์เจ้าอื่น → ใบจองยังไม่ใช่ "ไม่ผ่าน"
+    if (!EARLY.includes(fin) || !sameBank(b.financeCo, bank)) return null
+    if ((apps || []).some(a => a && !a.deleted && a.id !== app.id && ['submitted', 'pending', 'approved'].includes(a.status) && ((app.bookingId && a.bookingId === app.bookingId) || sameCust({ customerId: app.customerId || c?.id, phone: app.phone || c?.phone }, a)))) return null
+    patch.finStatus = 'ไม่ผ่าน'
+    if (bank && !b.financeCo) patch.financeCo = bank
+  } else {
+    if (['', 'รอส่ง', 'ไม่ผ่าน'].includes(fin)) patch.finStatus = 'รอผล'
+    if ((!DAY.test(b.submitDate || '') || fin === 'ไม่ผ่าน') && today) patch.submitDate = today
+    if (bank && (!b.financeCo || fin === 'ไม่ผ่าน') && b.financeCo !== bank) patch.financeCo = bank
+  }
+  if (!Object.keys(patch).length) return null
+  patch.finResultAt = now // การซิงก์ Sheet จะไม่ย้อนเป็น "รอผล" (bookingImport.js)
+  return { booking: b, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, b[k] ?? ''])) }
+}
+
+export function finBookingLine(plan) {
+  if (!plan) return ''
+  const st = plan.patch.finStatus
+  return `📝 ใบจอง ${plan.booking.bookingNo || ''} ${st ? `ช่องไฟแนนซ์เป็น "${st}" แล้ว` : 'เติมข้อมูลไฟแนนซ์แล้ว'}${plan.patch.financeCo ? ` (${plan.patch.financeCo})` : ''} — แก้ใน Google Sheet ให้ตรงด้วย`
+}

@@ -4,6 +4,7 @@ import { getState } from '../core/store.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
 import { notifyTeam } from './teamNotify.js'
 import { myName } from './myName.js'
+import { syncFinBooking } from './finBookingSync.js'
 import { todayBangkok } from './format.js'
 import { HANDOFF_COL, handoffRecord, handoffNotice, performHandoff, isDenied, kindOfCol } from './docHandoff.js'
 
@@ -16,7 +17,11 @@ export async function askManager(item, { title = '', aiDocId = '' } = {}) {
 
 // คืน 'saved' หรือ 'asked' · error อื่น (เน็ตหลุด) โยนต่อให้หน้าเรียกบอกเอง
 export async function saveOrAsk(col, id, data, { label, before = {}, followup, title, aiDocId } = {}) {
-  try { await updateDocData(col, id, data); return 'saved' } catch (e) {
+  try {
+    await updateDocData(col, id, data)
+    if (col === 'finance_applications' && data?.status) await syncFinBooking(id, data.status)
+    return 'saved'
+  } catch (e) {
     if (!isDenied(e) || !kindOfCol(col)) throw e
     await askManager({ kind: kindOfCol(col), id, data, before, label, ...(followup ? { followup } : {}) }, { title, aiDocId })
     return 'asked'
@@ -24,4 +29,4 @@ export async function saveOrAsk(col, id, data, { label, before = {}, followup, t
 }
 export const ASKED_TEXT = '⏳ ส่งให้ผู้จัดการยืนยันแล้ว — ยืนยันเมื่อไหร่จะแจ้งกลับ'
 
-export const performRequest = req => performHandoff(req, { create: createDoc, update: updateDocData, load: readDoc })
+export const performRequest = req => performHandoff(req, { create: createDoc, update: updateDocData, load: readDoc, finBooking: (id, st) => syncFinBooking(id, st) })

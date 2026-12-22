@@ -36,7 +36,7 @@ export function handoffDetail(x = {}) {
 
 // อนุมัติแล้ว → เขียนข้อมูลจริง ก่อนเปลี่ยนสถานะคำขอ (เขียนไม่ผ่าน = โยน error คำขอยังค้างให้กดใหม่)
 // คืน { done, line } · done=false = ข้อมูลปลายทางเปลี่ยนไปแล้วระหว่างรอ ไม่เขียนทับ
-export async function performHandoff(req, { create, update, load }) {
+export async function performHandoff(req, { create, update, load, finBooking }) {
   const { kind, targetId } = req
   if (!FIELDS[kind]) return { done: false, line: 'ℹ️ คำขอแบบนี้ทำอัตโนมัติไม่ได้' }
   const data = only(kind, req.data)
@@ -52,7 +52,8 @@ export async function performHandoff(req, { create, update, load }) {
     if (kind === 'fin') {
       let followupId = ''
       if (req.followup) { try { followupId = await create('followups', req.followup) || '' } catch { /* นัดโทรพลาดได้ ผลไฟแนนซ์บันทึกแล้ว */ } }
-      saved = { finResult: { id: targetId, before: req.before || {}, followupId } }
+      const fb = finBooking && data.status ? await Promise.resolve(finBooking(targetId, data.status)).catch(() => null) : null // (v1.0.2781) ช่องไฟแนนซ์ในใบจอง
+      saved = { finResult: { id: targetId, before: req.before || {}, followupId, ...(fb?.undo ? { booking: fb.undo } : {}) } }
     }
   }
   // ให้ปุ่ม "ยกเลิกการบันทึก" ของเอกสารต้นทางย้อนรายการนี้ได้ด้วย

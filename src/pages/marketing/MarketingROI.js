@@ -7,7 +7,7 @@ import { showToast } from '../../core/store.js'
 import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { openModal } from '../../utils/modal.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 const BASE_CH = [

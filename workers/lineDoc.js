@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../src/utils/plateDoc.js'
 import {
@@ -330,6 +331,14 @@ export async function fsPatch(env, token, col, id, data, now) {
   const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&')
   const res = await fetch(`${fsBase(env)}/${col}/${encodeURIComponent(id)}?${mask}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
   return !!res?.ok
+}
+// (v1.0.2781) ผลไฟแนนซ์ → ช่องไฟแนนซ์ในใบจองของลูกค้าคนนั้น (LINE) · ไม่ throw
+export async function lineFinBooking(env, token, status, app, { c = {}, apps = [], runQuery, today, now }) {
+  try {
+    const plan = finBookingPlan(status, app, { c, apps, today, now, bookings: await runQuery(env, token, 'bookings', null, null, 5000, FIN_BOOKING_FIELDS) })
+    if (!plan || !await fsPatch(env, token, 'bookings', plan.booking.id, plan.patch, now)) return null
+    return { line: finBookingLine(plan), undo: { id: plan.booking.id, patch: plan.patch, before: plan.before } }
+  } catch { return null }
 }
 async function fsGet(env, token, col, id, decode) {
   const res = await fetch(`${fsBase(env)}/${col}/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
@@ -956,6 +965,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
         savedTo.finResult = { id: fp.app.id, before: fp.before }
         const dn = finResultDone(fp, c)
         lines.push(dn.line)
+        const fb = await lineFinBooking(env, token, fp.data.status, { ...fp.app, ...fp.data }, { c, apps, runQuery, today, now })
+        if (fb) { savedTo.finResult.booking = fb.undo; lines.push(fb.line) }
         if (fp.result === 'approved') lines.push(`👉 ขั้นต่อไป: นัด${first}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
         if (fp.result === 'rejected') {
           const banks = await runQuery(env, token, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => [])

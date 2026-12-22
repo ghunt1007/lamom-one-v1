@@ -2,6 +2,7 @@
  * Insurance & Finance Tracker — สถานะการยื่นไฟแนนซ์และประกัน
  * Route: /finance/tracker
  */
+import { syncFinBooking } from '../../utils/finBookingSync.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -278,6 +279,7 @@ export default async function FinanceTrackerPage(container) {
         if (newStatus === 'submitted') patch.submittedDate = addDays(0)
         try {
           await updateDocData('finance_applications', a.id, toSharedPatch(patch))
+          await syncFinBooking(a.id, toSharedPatch(patch).status)
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         try {
           // (v1.0.1006) ถึงเซลส์เจ้าของเคสจริง

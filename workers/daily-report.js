@@ -152,7 +152,7 @@ import { modelMatches } from '../src/utils/salesAi.js'
 import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
 import { dmy } from '../src/utils/format.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoNewLine } from '../src/utils/docReader.js'
-import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos, fsCreate, fsPatch, indexKb } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos, fsCreate, fsPatch, indexKb, lineFinBooking } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -5466,17 +5466,20 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   // (v1.0.2093) รับรถ/ส่งมอบ → วันส่งมอบ/สถานะใบจองแก้ที่ Google Sheet
   else if (/รับรถ|ออกรถ|ส่งมอบ/.test(rest)) lines.push(`📌 อย่าลืมแก้วันส่งมอบ/สถานะในใบจอง (Google Sheet) ด้วยครับ`)
   else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest)) {
-    // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอปให้ด้วย (ใบจองยังอยู่ที่ Sheet)
+    // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอป · (v1.0.2781) + ช่องไฟแนนซ์ในใบจอง
+    let finSheetNote = ''
     const fr = finResultFromText(rest)
     if (fr) {
       finBubble = { custName: [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
-      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'deleted']).catch(() => [])
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'deleted']).catch(() => [])
       const app = pickFinApp((apps || []).filter(a => a && a.status !== 'approved'), c)
       if (app) {
         const f = { status: s(fr), updatedAt: { timestampValue: now }, ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
         const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
         const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
         finBubble = { ...app, custName: app.custName || [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
+        const fb = ok ? await lineFinBooking(env, accessToken, fr, app, { c, apps, runQuery, today, now }) : null
+        if (fb) finSheetNote = fb.line
         if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
       }
       // (v1.0.2124) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่
@@ -5487,19 +5490,21 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     }
     // (v1.0.2102) "วิภาส่งไฟแนนซ์แล้ว" → ใบยื่นไฟแนนซ์ที่ยังเป็นร่าง = ส่งแล้ว (วันที่ยื่น = วันนี้)
     else if (finSubmitFromText(rest)) {
-      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'submittedDate', 'documents', 'occupation', 'deleted']).catch(() => [])
+      const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'submittedDate', 'documents', 'occupation', 'deleted']).catch(() => [])
       const app = pickFinApp((apps || []).filter(a => a && a.status === 'draft'), c)
       if (app) {
         const f = { status: s('submitted'), submittedDate: s(today), updatedAt: { timestampValue: now } }
         const mask = Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')
         const ok = (await fetch(`${base}/finance_applications/${encodeURIComponent(app.id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
         if (ok) {
+          const fb = await lineFinBooking(env, accessToken, 'submitted', app, { c, apps, runQuery, today, now })
+          if (fb) finSheetNote = fb.line
           const pg = docsProgress(app.documents, app.occupation)
           lines.push(`📤 อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ส่งแล้ว รอผล" ในแอปแล้ว${pg.missing.length ? `\n⚠️ เอกสารในแอปยังขาด ${pg.missing.join(', ')} — ได้แล้วพิมพ์ "${first}ได้${pg.missing[0]}แล้ว"` : ''}`)
         }
       } else if (!pickFinApp(apps || [], c)) lines.push(`💡 ยังไม่มีใบยื่นไฟแนนซ์ในแอป สร้างได้: "ยื่นไฟแนนซ์ ${first} กสิกร ดาวน์ 20% 60 งวด"`)
     }
-    lines.push(`🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
+    lines.push(finSheetNote || `🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
   }
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   // (v1.0.2104) ผลไฟแนนซ์ → ข้อความแจ้งลูกค้า (กล่องแยก กดค้างคัดลอก)
@@ -6312,6 +6317,11 @@ export async function lineDecideOther(env, accessToken, code, ok) {
     let out
     try {
       out = await performHandoff(doc, {
+        finBooking: async (id, st) => {
+          const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'deleted']).catch(() => [])
+          const app = apps.find(a => a.id === id)
+          return app ? lineFinBooking(env, accessToken, st, app, { apps, runQuery, today: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), now: nowTs }) : null
+        },
         // อ่านไม่ได้ชั่วคราว ≠ ไม่มีรายการ → โยน error ให้คำขอยังค้างอยู่
         load: async (c, id) => {
           const res2 = await fetch(`${base}/${c}/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${accessToken}` } })

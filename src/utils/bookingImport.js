@@ -203,6 +203,8 @@ export function planBookingImport(sheetRows, existingBookings, { companyFor, tod
     for (const f of UPDATABLE) {
       if (isEmpty(m[f])) continue
       if (same(m[f], ex[f])) continue
+      // (v1.0.2781) ธนาคารแจ้งผลแล้วในแอป แต่ Sheet ยังเป็น "รอผล" (ไฟแนนซ์เจ้าเดิม) → ไม่ย้อนกลับ
+      if (f === 'finStatus' && ex.finResultAt && ['ผ่าน', 'ไม่ผ่าน'].includes(ex.finStatus) && ['รอส่ง', 'รอผล'].includes(m.finStatus) && (isEmpty(m.financeCo) || same(m.financeCo, ex.financeCo))) continue
       patch[f] = m[f]
       changes.push(f)
     }

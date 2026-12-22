@@ -7,6 +7,7 @@
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
+import { syncFinBooking, undoFinBooking } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
 import { openBookingOf, vinOwner, syncStockForBookings } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
@@ -799,6 +800,8 @@ export default async function DocReaderPage(container) {
                   throw e
                 }
                 saved.finResult = { id: fp.app.id, before: fp.before }
+                const fb = await syncFinBooking(fp.app.id, fp.data.status, c)
+                if (fb) { saved.finResult.booking = fb.undo; saved.lines.push(esc(fb.line)); bkCache = null }
                 Object.assign(fp.app, fp.data)
                 saved.lines.push(`${esc(d.line)} <a data-go="/finance/application">เปิดดู</a>`)
                 if (d.copy) saved.finCopy = d.copy
@@ -1074,6 +1077,7 @@ export default async function DocReaderPage(container) {
     if (s.budget?.id) await updateDocData('sales_budgets', s.budget.id, s.budget.before).catch(() => {})
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
     if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
+    await undoFinBooking(s.finResult?.booking)
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) {
@@ -1740,6 +1744,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.insPatch?.id && to.insPatch.before) await updateDocData('insurance_renewals', to.insPatch.id, to.insPatch.before).catch(() => {})
     if (to.slip?.id && to.slip.before) await updateDocData('bookings', to.slip.id, to.slip.before).catch(() => {})
     if (to.finResult?.followupId) await softDelete('followups', to.finResult.followupId).catch(() => {})
+    await undoFinBooking(to.finResult?.booking)
     if (to.finResult?.id && to.finResult.before) await updateDocData('finance_applications', to.finResult.id, to.finResult.before).catch(() => {})
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (h.priceUpdates?.length && isManager) await undoPrices(h.priceUpdates)
