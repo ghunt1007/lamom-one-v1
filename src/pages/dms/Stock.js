@@ -618,7 +618,7 @@ export default async function StockPage(container) {
                 ${keepOpt(existing?.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
               </select>
             </div>
-            <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="vf-loc" list="vf-locs" value="${escHtml(existing?.location||getBranches()[0]||'โชว์รูมหลัก')}"><datalist id="vf-locs">${getBranches().map(b => `<option value="${__escA(b)}">`).join('')}<option value="ห้อง PDI"><option value="-"></datalist></div>
+            <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="vf-loc" list="vf-locs" value="${escHtml(existing ? (existing.location || '') : getBranches()[0]||'โชว์รูมหลัก')}"><datalist id="vf-locs">${getBranches().map(b => `<option value="${__escA(b)}">`).join('')}<option value="ห้อง PDI"><option value="-"></datalist></div>
           </div>
           <div class="grid-2">
             <!-- เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่

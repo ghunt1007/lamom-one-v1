@@ -460,7 +460,7 @@ export default async function StaffPage(container) {
             <div class="input-group"><label class="input-label">ชื่อเล่น</label><input class="input" id="sf-nn" value="${escHtml(existing?.nickname||'')}"></div>
             <div class="input-group"><label class="input-label">ระดับสิทธิ์ในระบบ</label>
               <select class="input" id="sf-role">
-                ${keepOpt(existing?.role, Object.keys(ROLES))}${Object.entries(ROLES).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.role===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.role, Object.keys(ROLES), existing)}${Object.entries(ROLES).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.role===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -476,7 +476,7 @@ export default async function StaffPage(container) {
           })() : ''}
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ตำแหน่งหลัก (ชื่อตำแหน่งจริง) <span style="font-size:0.65rem;color:var(--text-muted)">(เลือกจากรายชื่อมาตรฐาน หรือพิมพ์เองได้ — แก้รายชื่อมาตรฐานได้ที่ Settings > Master Data)</span></label>
-              ${positionSelectHtml('sf-position', existing?.position || '')}
+              ${positionSelectHtml('sf-position', existing?.position || '', isEdit && !existing?.position)}
             </div>
             <div class="input-group"><label class="input-label">ตำแหน่งรอง <span style="font-size:0.65rem;color:var(--text-muted)">(ถ้ามี — เช่น รักษาการตำแหน่งอื่นควบ)</span></label>
               ${positionSelectHtml('sf-position2', existing?.positionSecondary || '', true)}
@@ -499,7 +499,7 @@ export default async function StaffPage(container) {
             <div class="input-group"><label class="input-label">อีเมล</label><input class="input" type="email" id="sf-email" value="${escHtml(existing?.email||'')}"></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">วันเริ่มงาน</label><input class="input" type="date" id="sf-start" value="${existing?.startDate||todayBangkok()}"></div>
+            <div class="input-group"><label class="input-label">วันเริ่มงาน</label><input class="input" type="date" id="sf-start" value="${isEdit ? (existing.startDate || '') : todayBangkok()}"></div>
             <div class="input-group"><label class="input-label">สิ้นสุดสัญญา <span style="font-size:0.65rem;color:var(--text-muted)">(ถ้าเป็นสัญญาจ้างแบบมีกำหนดเวลา)</span></label><input class="input" type="date" id="sf-contract-end" value="${__escA(existing?.contractEndDate||'')}"></div>
           </div>
           <div class="grid-2">

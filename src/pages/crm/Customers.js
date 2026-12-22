@@ -1653,7 +1653,7 @@ export default async function CustomersPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fic" value="${__escA(pre?.monthlyIncome || '')}" placeholder="30000"></div>
-            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE))}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE), pre || {})}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${keepOpt(pre?.temperature, Object.keys(TEMP))}${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
