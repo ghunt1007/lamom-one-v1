@@ -1,12 +1,13 @@
 // ซิงก์ข้อมูลที่ผูกกับใบจองเมื่อสถานะเปลี่ยน — ใช้ทั้งหน้าใบจอง (Bookings.js) และปฏิทินส่งมอบ (DeliveryCalendar.js)
-import { listAllDocs, updateDocData } from '../core/db.js'
+import { listAllDocs, updateDocData, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 
 // ── เมื่อใบจองถูกอัปเดตสถานะเป็น "ส่งมอบแล้ว" และมี customerId เชื่อมอยู่ → อัปเดตลูกค้าเป็น stage 'delivered' ──
 export async function maybeMarkCustomerDelivered(booking) {
   if (!booking?.customerId) return
   try {
-    await updateDocData('customers', booking.customerId, { stage: 'delivered', stageChangedAt: new Date().toISOString() })
+    const c = await readDoc('customers', booking.customerId).catch(() => null)
+    await updateDocData('customers', booking.customerId, { stage: 'delivered', stageChangedAt: new Date().toISOString(), ...unlostPatch(c) })
   } catch { /* ไม่กระทบการบันทึกใบจองหลัก ถ้าอัปเดตลูกค้าไม่สำเร็จ */ }
 }
 
@@ -80,3 +81,25 @@ export async function releaseSwappedVin(oldVin, newVin, bookings, selfId) {
     return true
   } catch { return false }
 }
+
+/** (v1.0.2772) ลูกค้าที่เคยบันทึก "เสียดีล" แล้วกลับมาจอง → เลิกนับเป็นเสียดีล (เดิมค้างอยู่ หายจากรายชื่อลูกค้าและยังนับในสถิติ) */
+export function unlostPatch(c, now = new Date().toISOString()) {
+  return c?.isLost ? { isLost: false, lostReason: '', lostAt: null, prevLostReason: c.lostReason || '', revivedAt: now } : {}
+}
+
+/** ลูกค้าจองแล้ว: ย้ายขั้น + ผูกใบจอง + ล้างเสียดีล · คืน patch ที่บันทึก (null = บันทึกไม่ได้ ไม่กระทบใบจอง) */
+export async function markCustomerBooked(customerId, bookingId) {
+  if (!customerId) return null
+  const c = await readDoc('customers', customerId).catch(() => null)
+  const now = new Date().toISOString()
+  const patch = { stage: 'booking', stageChangedAt: now, bookingId, ...unlostPatch(c, now) }
+  try { await updateDocData('customers', customerId, patch); return patch } catch { return null }
+}
+
+const telKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
+/** ใบจองที่ยังไม่ปิดของลูกค้าคนเดียวกัน (รหัสลูกค้าหรือเบอร์) — กันสร้างใบจองซ้ำ */
+export function openBookingOf({ customerId, phone } = {}, bookings, selfId) {
+  const t = telKey(phone)
+  return (bookings || []).find(b => holds(b) && b.status !== 'ส่งมอบแล้ว' && b.id !== selfId && ((customerId && b.customerId === customerId) || (t && telKey(b.phone || b.custPhone) === t))) || null
+}
+export const openBookingAsk = (b, esc) => ({ title: '⚠️ ลูกค้าคนนี้มีใบจองอยู่แล้ว', message: `ใบจอง <b>${esc(b.bookingNo || '-')}</b> ${esc([b.brand, b.model].filter(Boolean).join(' ') || '')} (${esc(b.status || '-')})<br>สร้างอีกใบ = ลูกค้าจอง 2 คัน ใช่หรือไม่?`, confirmText: 'สร้างอีกใบ' })

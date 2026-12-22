@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-vi.mock('../core/db.js', () => ({ listAllDocs: vi.fn(), updateDocData: vi.fn() }))
+vi.mock('../core/db.js', () => ({ readDoc: vi.fn(async () => null), listAllDocs: vi.fn(), updateDocData: vi.fn() }))
 vi.mock('../core/companyScope.js', () => ({ companyScopeFilters: () => [] }))
 const db = await import('../core/db.js')
 const { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking } = await import('./bookingSync.js')

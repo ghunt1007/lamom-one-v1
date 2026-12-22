@@ -30,7 +30,7 @@ import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../util
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin } from '../../utils/bookingSync.js'
+import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { readBookingSheet, planBookingImport, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
@@ -1489,6 +1489,8 @@ export default async function BookingsPage(container) {
       m.el.querySelector('#wz-back')?.addEventListener('click', () => { readStep(); step--; rerender() })
       m.el.querySelector('#wz-save')?.addEventListener('click', async () => {
         if (!w.bookingDeposit && !w.rightsOnly) { showToast('กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์")', 'error'); return }
+        const had = openBookingOf(w, bookings)
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
         const t = total()
         const data = {
           bookingNo: bkNo, custName: w.custName, phone: w.phone, salesName: w.salesName, customerId: w.customerId || null,
@@ -1513,7 +1515,7 @@ export default async function BookingsPage(container) {
           if (canViewNid && w.nid) await setDocData('booking_national_ids', id, { nid: w.nid, companyId: data.companyId }).catch(() => {})
           bookings.unshift({ ...data, id, ...(w.nid ? { nid: w.nid } : {}) })
           if (data.customerId) {
-            await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId: id }).catch(() => {})
+            await markCustomerBooked(data.customerId, id)
             closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
           }
           if (data.quotationId) {
@@ -2076,6 +2078,8 @@ export default async function BookingsPage(container) {
             data.totalIncome = data.marginLeft + (data.com70 || 0) + (data.comFinance || 0)
           }
         }
+        const had = isEdit ? null : openBookingOf(data, bookings)
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
         const oldVin = existing?.vin || ''
         const clash = String(data.vin || '').toUpperCase() !== String(oldVin).trim().toUpperCase() ? vinOwner(data.vin, bookings, existing?.id) : null
         if (clash && !(await confirmDialog({ title: '⚠️ รถคันนี้มีคนจองแล้ว', message: `เลขถัง <b>${escHtml(data.vin)}</b> อยู่ในใบจอง <b>${escHtml(clash.bookingNo || '-')}</b> ของ ${escHtml(clash.custName || '-')} (${escHtml(clash.status || '-')})<br>ใช้เลขถังนี้กับใบนี้ด้วยหรือไม่?`, confirmText: 'ใช้เลขนี้', danger: true }))) {
@@ -2099,7 +2103,7 @@ export default async function BookingsPage(container) {
         if (data.customerId) {
           const nextStage = customerStageAfterSave(data.status, isEdit ? wasStatus : undefined, !isEdit)
           if (nextStage === 'delivered') await maybeMarkCustomerDelivered(data)
-          else if (nextStage === 'booking') await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId }).catch(() => {})
+          else if (nextStage === 'booking') await markCustomerBooked(data.customerId, bookingId)
           if (nextStage) closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         }
         await syncStockForBookings([{ ...existing, ...data, id: bookingId }], undefined, bookings)

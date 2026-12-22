@@ -13,7 +13,7 @@ import { openModal, confirmDialog } from './modal.js'
 import { exportMultiSheet, exportToExcel } from './importExport.js'
 import { todayBangkok } from './format.js'
 import { readBookingSheet, planBookingImport, sheetImportWarnings, planDepositFix, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from './bookingImport.js'
-import { maybeMarkCustomerDelivered, syncStockForBookings } from './bookingSync.js'
+import { maybeMarkCustomerDelivered, syncStockForBookings, unlostPatch } from './bookingSync.js'
 import { isProgramOwner } from '../core/hierarchy.js'
 import { fetchSheetFile } from './dailyReport.js'
 import { planSheetReconcile, splitUpdatesByRecency, sheetRowsForBookings, customerFullName, normPhone, normPersonName } from './sheetReconcile.js'
@@ -303,7 +303,7 @@ async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null, onDon
             if (customerId) {
               // ลูกค้าเดิมที่ยังเป็น Lead/Prospect → ขยับเป็นจองแล้ว/ส่งมอบแล้วตามไฟล์
               const want = m.status === 'ส่งมอบแล้ว' ? 'delivered' : m.status === 'ถอนจอง' ? null : 'booking'
-              const stagePatch = want && cust?.stage !== want && cust?.stage !== 'delivered' ? { stage: want, stageChangedAt: now } : {}
+              const stagePatch = want && cust?.stage !== want && cust?.stage !== 'delivered' ? { stage: want, stageChangedAt: now, ...unlostPatch(cust, now) } : {}
               await updateDocData('customers', customerId, { bookingId: id, ...stagePatch }).catch(() => {})
             }
             if (canNid && m.nid) await setDocData('booking_national_ids', id, { nid: m.nid, companyId }).catch(() => {})

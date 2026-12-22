@@ -7,6 +7,7 @@ import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
+import { markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
@@ -47,7 +48,7 @@ import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { openLineLinkQr, lineLinkState } from '../../utils/lineLink.js'
 import { myName } from '../../utils/myName.js'
 import { planLeadImport } from '../../utils/leadImport.js'
-import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer } from '../../utils/leadFollowups.js'
+import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { pendingFollowupsFor, followupWindowFilters, followupStatusByCustomer, matchFollowupFilter, QUIET_DAYS, quietDays } from '../../utils/customerFollowups.js'
 import { reasonChipsHtml, bindReasonChips } from '../../utils/lostReason.js'
 import { mailHref } from '../../utils/callLink.js'
@@ -1500,6 +1501,7 @@ export default async function CustomersPage(container) {
       title: `📝 สร้างใบจอง — ${escHtml(fullName(c))}`, size: 'sm',
       body: `
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
+          <div id="cb-quote" style="display:none;background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:0.76rem;line-height:1.6"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
             <input class="input" id="cb-model" value="${escHtml(c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาขาย (บาท)</label>
@@ -1514,6 +1516,20 @@ export default async function CustomersPage(container) {
       footer: `<button class="btn btn-secondary" id="cb-c">ยกเลิก</button><button class="btn btn-primary" id="cb-s">📝 สร้างใบจอง</button>`,
     })
     el.querySelector('#cb-c').addEventListener('click', close)
+    // (v1.0.2773) มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ให้ (เดิมเอางบลูกค้ามาเป็นราคาขาย และใบเสนอยังค้างให้โทรตามต่อ)
+    let fromQ = null
+    Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js')]).then(([rows, m, vdb]) => {
+      const q = m.openQuoteFor(rows, { customerId: c.id, phone: c.phone }, todayBangkok()), f = q && m.quoteToWizard(q, vdb.getVehicles())
+      const mo = el.querySelector('#cb-model'), pr = el.querySelector('#cb-price'), box = el.querySelector('#cb-quote')
+      if (!f?.model || !box?.isConnected || mo.value !== mo.defaultValue || pr.value !== pr.defaultValue) return
+      const old = [mo.value, pr.value]
+      mo.value = [f.brand, f.model, f.variant].filter(Boolean).join(' '); pr.value = f.price || ''
+      fromQ = { f, label: mo.value, fields: m.quickBookingFields }
+      const gifts = f.sale.items.filter(i => i.giftValue).length
+      box.innerHTML = `📄 เติมจากใบเสนอราคาล่าสุด${q.createdDate ? ' ' + formatDate(q.createdDate) : ''}${f.discount ? ` · ส่วนลด ${formatCurrency(f.discount)}` : ''}${gifts ? ` · ของแถม ${gifts} ชิ้น` : ''}${f.down ? ` · ดาวน์ ${formatCurrency(f.down)}` : ''} <button type="button" class="btn btn-ghost btn-xs" id="cb-noquote">ไม่ใช้</button>`
+      box.style.display = ''
+      box.querySelector('#cb-noquote').addEventListener('click', () => { fromQ = null; box.style.display = 'none'; mo.value = old[0]; pr.value = old[1] })
+    }).catch(() => {})
     el.querySelector('#cb-s').addEventListener('click', async () => {
       const model = el.querySelector('#cb-model').value.trim()
       const price = Number(el.querySelector('#cb-price').value) || 0
@@ -1524,6 +1540,8 @@ export default async function CustomersPage(container) {
       const btn = el.querySelector('#cb-s'); btn.disabled = true
       try {
         const used = await readFresh(() => listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 100)) || [] // ใบล่าสุดพอ — เลขขึ้นต้นด้วยวันที่
+        const had = openBookingOf({ customerId: c.id, phone: c.phone }, used) || openBookingOf({ customerId: c.id, phone: c.phone }, [c.bookingId ? await readFresh(() => readDoc('bookings', c.bookingId)) : null])
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) { btn.disabled = false; return }
         const bookingNo = newBookingNo(undefined, undefined, used.map(b => b.bookingNo))
         const bookingData = {
           // (v1.0.518) สร้างจากหน้า Customer Workspace เป็น flow แบบเร็ว เก็บแค่เงินจองตอนนี้ ยังไม่รู้เงินดาวน์
@@ -1536,11 +1554,14 @@ export default async function CustomersPage(container) {
           // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
           bookingDate: todayBangkok(), notes: `สร้างจาก Customer Workspace (${fullName(c)})`,
           companyId: myEffectiveCompanyId(),
+          ...(fromQ && fromQ.label === model ? fromQ.fields(fromQ.f, price) : {}),
         }
         const bookingId = await createDoc('bookings', bookingData)
-        const stageChangedAt = new Date().toISOString()
-        await updateDocData('customers', c.id, { stage: 'booking', stageChangedAt, bookingId })
-        Object.assign(c, { stage: 'booking', stageChangedAt, bookingId })
+        if (bookingData.quotationId) {
+          await updateDocData('quotations', bookingData.quotationId, { status: 'accepted', bookingId }).catch(() => {})
+          closeQuoteFollowupsFor(bookingData.quotationId, 'ลูกค้าจองแล้ว (' + bookingNo + ')')
+        }
+        Object.assign(c, await markCustomerBooked(c.id, bookingId) || {})
         closeAutoLeadFollowups(c.id, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         close()
         showToast(`📝 สร้างใบจอง ${bookingNo} แล้ว — อัปเดตสถานะลูกค้าเป็น "จองแล้ว"`, 'success')

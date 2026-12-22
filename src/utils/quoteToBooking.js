@@ -55,3 +55,15 @@ export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}
       && (!from || !dayOf(q) || dayOf(q) >= from))
     .sort((a, b) => dayOf(b).localeCompare(dayOf(a)))[0] || null
 }
+
+/** (v1.0.2773) จองเร็วจากหน้าลูกค้า: ช่องที่ได้จากใบเสนอ (f = quoteToWizard) คิดยอดจัด/ค่างวดแบบเดียวกับฟอร์มจอง 4 ขั้น */
+export function quickBookingFields(f, price) {
+  const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories), fin = Math.max(net - num(f.down), 0)
+  const term = f.installments || 60, rate = f.interestRate || 2.99
+  return {
+    brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
+    price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,
+    monthly: fin ? Math.round(fin * (1 + (rate / 100) * (term / 12)) / term) : 0,
+    quotationId: f.quotationId || null, sale: f.sale,
+  }
+}
