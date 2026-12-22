@@ -19,8 +19,23 @@ export function stockStatusForBooking(bookingStatus, vehicleStatus) {
   if (bookingStatus === 'ถอนจอง' || bookingStatus === 'ยกเลิก') return vehicleStatus === 'reserved' ? 'available' : null
   return vehicleStatus === 'available' ? 'reserved' : null
 }
-export async function syncStockForBookings(list, vehiclesCache) {
-  const withVin = (list || []).filter(b => String(b?.vin || '').trim())
+// (v1.0.2770) รถคันเดียวมีหลายใบจองได้ (ลูกค้าเดิมถอน แล้วยกให้คนใหม่) → ยึดใบเดียวต่อคัน: ส่งมอบแล้ว > ยังจองอยู่ > ถอนจอง
+// เดิมทำทีละใบ ถ้าใบที่ถอนอยู่ท้ายรายการ รถกลับเป็น "พร้อมขาย" ทั้งที่ลูกค้าคนใหม่จองอยู่
+const rank = b => (b.status === 'ส่งมอบแล้ว' ? 2 : b.status === 'ถอนจอง' || b.status === 'ยกเลิก' ? 0 : 1)
+export function onePerVin(list) {
+  const by = new Map()
+  for (const b of list || []) {
+    const k = String(b?.vin || '').trim().toUpperCase()
+    if (k && !b.deleted && (!by.has(k) || rank(b) > rank(by.get(k)))) by.set(k, b)
+  }
+  return [...by.values()]
+}
+
+/** others = ใบจองทั้งหมดที่หน้านั้นมี — ใช้ดูว่ารถคันนี้ยังมีลูกค้าคนอื่นจองอยู่ไหม */
+export async function syncStockForBookings(list, vehiclesCache, others = []) {
+  const vins = new Set((list || []).map(b => String(b?.vin || '').trim().toUpperCase()).filter(Boolean))
+  const ids = new Set((list || []).map(b => b?.id).filter(Boolean))
+  const withVin = onePerVin([...(list || []), ...others.filter(b => b && !ids.has(b.id))]).filter(b => vins.has(String(b.vin).trim().toUpperCase()))
   if (!withVin.length) return 0
   let vehicles = vehiclesCache
   if (!vehicles) { try { vehicles = (await listAllDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500)).filter(v => !v.deleted) } catch { return 0 } }

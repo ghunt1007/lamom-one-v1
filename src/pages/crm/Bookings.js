@@ -30,7 +30,7 @@ import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../util
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin } from '../../utils/bookingSync.js'
+import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { readBookingSheet, planBookingImport, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
@@ -249,7 +249,7 @@ export default async function BookingsPage(container) {
       // รถในสต็อกที่สถานะยังไม่ตรงกับใบจอง (นับไว้แสดง + ให้กดยืนยันได้แม้ข้อมูลใบจองจะตรงหมดแล้ว)
       const vinStatus = new Map(stockVehicles.filter(v => v.vin).map(v => [String(v.vin).trim().toUpperCase(), v.status]))
       const patchedAll = new Map(updates.map(u => [u.id, { ...u.existing, ...u.patch }]))
-      const stockTodo = [...creates, ...everyBooking.map(b => patchedAll.get(b.id) || b)].filter(b => b.vin && vinStatus.has(String(b.vin).trim().toUpperCase()) && stockStatusForBooking(b.status, vinStatus.get(String(b.vin).trim().toUpperCase()))).length
+      const stockTodo = onePerVin([...creates, ...everyBooking.map(b => patchedAll.get(b.id) || b)]).filter(b => b.vin && vinStatus.has(String(b.vin).trim().toUpperCase()) && stockStatusForBooking(b.status, vinStatus.get(String(b.vin).trim().toUpperCase()))).length
       const total = creates.length + updates.length + nidOnly.length + stockTodo
       const box = (n, label, color) => `<div style="background:var(--surface-2);border-radius:8px;padding:10px"><div style="font-size:1.4rem;font-weight:800;color:${color}">${n}</div>${label}</div>`
       openModal({
@@ -983,7 +983,7 @@ export default async function BookingsPage(container) {
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
       if (undo) await undoDelivery(b, newStatus)
-      await syncStockForBookings([b])
+      await syncStockForBookings([b], undefined, bookings)
       return
     }
     try {
@@ -994,7 +994,7 @@ export default async function BookingsPage(container) {
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
       const undone = undo ? await undoDelivery(b, newStatus) : 0
-      await syncStockForBookings([b])
+      await syncStockForBookings([b], undefined, bookings)
       showToast(`✅ อัปเดตเป็น "${newStatus}" แล้ว${undone ? ` · เอานัดหลังการขาย ${undone} นัดออกให้` : ''}`, 'success')
       render()
       // ส่งมอบ/ตัดตัวเลขแล้วแต่ยังไม่มีรายได้ → ถามมาร์จิ้น/ค่าคอมเลยตอนนี้ (ข้ามได้)
@@ -1047,7 +1047,7 @@ export default async function BookingsPage(container) {
     const patch = patchForCell(b, col, value), oldVin = b.vin || ''
     await updateDocData('bookings', b.id, { ...patch, updatedAt: new Date().toISOString() })
     Object.assign(b, patch)
-    if (['vin', 'model', 'colorOut'].includes(col.f)) syncStockForBookings([b]).catch(() => {})
+    if (['vin', 'model', 'colorOut'].includes(col.f)) syncStockForBookings([b], undefined, bookings).catch(() => {})
     if (col.f === 'vin') {
       const clash = vinOwner(b.vin, bookings, b.id)
       if (clash) showToast(`⚠️ เลขถังนี้อยู่ในใบจอง ${clash.bookingNo || '-'} ของ ${clash.custName || '-'} ด้วย — ตรวจอีกครั้ง`, 'warning')
@@ -1213,7 +1213,7 @@ export default async function BookingsPage(container) {
         await updateDocData('bookings', b.id, patch)
         if (undo) await undoDelivery(b, 'ถอนจอง')
         Object.assign(b, patch)
-        await syncStockForBookings([b])
+        await syncStockForBookings([b], undefined, bookings)
         const wb = await afterWithdraw(b, reason)
         if (refundAmount > 0) {
           await notifyDept('💸 ถอนจอง — รอคืนเงินจองลูกค้า',
@@ -2102,7 +2102,7 @@ export default async function BookingsPage(container) {
           else if (nextStage === 'booking') await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId }).catch(() => {})
           if (nextStage) closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         }
-        await syncStockForBookings([{ ...existing, ...data }])
+        await syncStockForBookings([{ ...existing, ...data, id: bookingId }], undefined, bookings)
         if (isEdit && await releaseSwappedVin(oldVin, data.vin, bookings, existing.id)) showToast(`🚗 คันเดิม ${oldVin} กลับเป็นพร้อมขายแล้ว`, 'info')
         if (undo) await undoDelivery(existing, data.status)
         if (data.status === 'ส่งมอบแล้ว' && !wasDelivered) await scheduleAfterSales(existing || bookings.find(x => x.id === bookingId) || { ...data, id: bookingId })
