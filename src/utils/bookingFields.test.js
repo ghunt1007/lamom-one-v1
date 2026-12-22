@@ -26,7 +26,7 @@ describe('bookingFields (2773)', () => {
     expect(deliveryFormCheck(f({ color: 'ดำ' }), null, [b]).diffs.map(d => d.label)).toContain('สี')
   })
   it('รับประกันแสดงทะเบียน', () => {
-    const rows = warrantyRows([], [{ ...b, status: 'delivered', actualDeliveryDate: '2026-12-10', vin: 'V1' }])
+    const rows = warrantyRows([], [{ ...b, status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-12-10', vin: 'V1' }])
     expect(JSON.stringify(rows)).toContain('1กก 1')
   })
 })

@@ -1910,7 +1910,7 @@ export function bookingFormCheck(bf, c, bookings = []) {
 }
 export function bookingCheckLines(chk, bf = {}) {
   if (!chk) return []
-  if (!chk.booking) return [`ℹ️ ยังไม่พบใบจอง${bf.bookingNo ? ` ${bf.bookingNo}` : ''} ในแอป — ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน แล้วโยนใหม่เพื่อเทียบ`]
+  if (!chk.booking) return [`ℹ️ ยังไม่พบใบจอง${bf.bookingNo ? ` ${bf.bookingNo}` : ''} ในแอป — ถ้าคีย์ใน Google Sheet แล้วให้ซิงก์ก่อน ถ้ายังไม่ได้คีย์ กดสร้างใบจองจากกระดาษได้เลย`]
   const no = chk.booking.bookingNo || ''
   if (!chk.diffs.length) return [`✅ ใบจองกระดาษตรงกับใบจอง ${no} ในแอป${bf.signed ? ' · ลูกค้าเซ็นแล้ว' : ''}`]
   return [`⚠️ ใบจองกระดาษไม่ตรงกับใบจอง ${no} ในแอป ${chk.diffs.length} จุด — แก้ใน Google Sheet ให้ถูกต้อง:`, ...chk.diffs.map(d => `• ${d.label}: กระดาษ ${d.paper} / ในแอป ${d.app}`)]

@@ -1,3 +1,4 @@
+import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
@@ -434,6 +435,19 @@ export default async function BookingsPage(container) {
         else if (deepId) { window.history.replaceState({}, '', window.location.pathname); showToast('ไม่พบใบจองนี้ในรายการ (อาจถูกลบหรือเป็นของบริษัทอื่น)', 'warning') }
         // ?new=1 (คำสั่ง "จองใหม่" จากช่องค้นหารวม) = เปิดฟอร์มจองทีละขั้นทันที
         else if (new URLSearchParams(window.location.search).get('new') === '1') { window.history.replaceState({}, '', window.location.pathname); openWizard() }
+        // (v1.0.2774) ?fromDoc=1 (ปุ่ม "📝 สร้างใบจอง" ในหน้าโยนเอกสาร) = ฟอร์มจองที่เติมจากใบจองกระดาษ
+        else if (new URLSearchParams(window.location.search).get('fromDoc') === '1') {
+          window.history.replaceState({}, '', window.location.pathname)
+          let pre = null
+          try { pre = JSON.parse(sessionStorage.getItem(PAPER_BOOKING_KEY) || 'null'); sessionStorage.removeItem(PAPER_BOOKING_KEY) } catch {}
+          if (!pre) { showToast('ไม่พบข้อมูลใบจองกระดาษ — โยนเอกสารใหม่อีกครั้ง', 'warning'); openWizard(); return }
+          // รอใบเสนอราคาที่ค้างอยู่ของลูกค้า (ของแถม/ดอกเบี้ย) ไม่เกิน 4 วิ แล้วเปิดฟอร์ม
+          Promise.race([
+            Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js')])
+              .then(([rows, m, vdb]) => mergeQuoteIntoPaper(pre, m.quoteToWizard(m.openQuoteFor(rows, pre, todayBangkok()), vdb.getVehicles()))),
+            new Promise(res => setTimeout(() => res(null), 4000)),
+          ]).catch(() => null).then(q => openWizard({ ...pre, ...(q || {}) }))
+        }
         // ?fromQuote=<id> (ปุ่ม "📝 จองเลย" ในใบเสนอราคา) = เปิดฟอร์มจองพร้อมข้อมูลจากใบเสนอราคา
         else if (new URLSearchParams(window.location.search).get('fromQuote')) {
           const qid = new URLSearchParams(window.location.search).get('fromQuote')
@@ -1328,7 +1342,9 @@ export default async function BookingsPage(container) {
   function openWizard(pre = null) {
     let step = 1
     const w = { custName: '', phone: '', salesName: '', brand: '', model: '', variant: '', price: 0, discount: 0, accessories: 0, bookingDeposit: 0, down: 0, installments: 60, interestRate: 2.99, customerId: null, ...(pre || {}) }
-    const bkNo = newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
+    if (w.fromPaper) { step = paperStartStep(w); w.salesAsk = !w.salesName }
+    // เลขที่จากใบจองกระดาษ (ถ้ายังไม่มีใครใช้) — ตรงกับ Google Sheet ตอนซิงก์
+    const bkNo = (w.bookingNo && !bookings.some(b => !b.deleted && String(b.bookingNo || '').trim() === w.bookingNo) && w.bookingNo) || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const stepLabels = ['ข้อมูลลูกค้า', 'ราคา & รุ่น', 'ไฟแนนซ์', 'ยืนยัน']
     // (v1.0.915) พิมพ์เบอร์ที่ตรงกับลูกค้าในระบบ → เชื่อมลูกค้าเดิมให้เอง (ไม่ต้องกด 🔍 ค้นหา และสถานะลูกค้าเปลี่ยนเป็น "จองแล้ว" อัตโนมัติ)
     let wzCustomers = null
@@ -1420,10 +1436,10 @@ export default async function BookingsPage(container) {
             <div style="font-size:1.1rem;font-weight:800;color:var(--accent);margin-top:4px">ผ่อนเดือนละ ${formatCurrency(monthly())}</div>
           </div>`
       }
-      const rows = [['ลูกค้า', w.custName], ['เบอร์', w.phone], ['พนักงานขาย', w.salesName], ['รุ่นรถ', carOf(w, true)],
+      const rows = [...(w.fromPaper ? [['เลขที่ใบจอง', bkNo], ['วันที่จอง', formatDate(w.bookingDate || todayBangkok())]] : []), ['ลูกค้า', w.custName], ['เบอร์', w.phone], ...(w.salesAsk ? [] : [['พนักงานขาย', w.salesName]]), ['รุ่นรถ', carOf(w, true)], ...(w.colorOut ? [['สี', w.colorOut]] : []),
         ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)],
-        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())]]
-      return `<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
+        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())], ...(w.financeCo ? [['ไฟแนนซ์', w.financeCo]] : [])]
+      return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจากใบจองกระดาษ${w.quotationId ? ' + ของแถมจากใบเสนอราคาเดิม' : ''} — เทียบกับกระดาษก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (อ่านจากกระดาษไม่ได้ — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
     }
 
     function footerHtml() {
@@ -1488,6 +1504,7 @@ export default async function BookingsPage(container) {
       m.el.querySelector('#wz-noquote')?.addEventListener('click', () => { dropQuote(); rerender() })
       m.el.querySelector('#wz-back')?.addEventListener('click', () => { readStep(); step--; rerender() })
       m.el.querySelector('#wz-save')?.addEventListener('click', async () => {
+        if (w.salesAsk) w.salesName = m.el.querySelector('#wz-sales')?.value || w.salesName
         if (!w.bookingDeposit && !w.rightsOnly) { showToast('กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์")', 'error'); return }
         const had = openBookingOf(w, bookings)
         if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
@@ -1497,7 +1514,7 @@ export default async function BookingsPage(container) {
           brand: w.brand, model: w.model, variant: w.variant, rightsOnly: w.rightsOnly || false,
           price: w.price, bookingDeposit: w.bookingDeposit, down: w.down, financeAmount: Math.max(t - w.down, 0), installments: w.installments, interestRate: w.interestRate, monthly: monthly(),
           margin: 0, budgetUsed: 0, com70: commission(), comFinance: 0, marginLeft: 0, totalIncome: commission(),
-          bookingDate: todayBangkok(), status: 'ยอดจองคงค้าง', notes: '',
+          bookingDate: w.bookingDate || todayBangkok(), status: 'ยอดจองคงค้าง', notes: '',
           createdAt: new Date().toISOString(),
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี)
           companyId: myEffectiveCompanyId(),
@@ -1506,6 +1523,8 @@ export default async function BookingsPage(container) {
           ...(w.colorOut ? { colorOut: w.colorOut } : {}),
           ...(w.quotationId ? { quotationId: w.quotationId } : {}),
           ...(w.sale ? { sale: w.sale } : {}),
+          ...(w.financeCo ? { financeCo: w.financeCo } : {}),
+          ...(w.fromPaper ? { via: 'ai-doc' } : {}),
         }
         const btn = m.el.querySelector('#wz-save')
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'

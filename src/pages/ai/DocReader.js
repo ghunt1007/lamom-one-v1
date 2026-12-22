@@ -4,6 +4,7 @@
 // · เอกสารลูกค้า → บันทึกแฟ้มลูกค้า (customer_notes) + ติ๊กเอกสารไฟแนนซ์ (finance_applications) · ประวัติทุกไฟล์ → ai_documents
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
+import { paperBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
@@ -51,7 +52,7 @@ import { askManager } from '../../utils/askManager.js'
 import { approvalItems, waitLabel } from '../../utils/approvals.js'
 import { decideFromNotice } from '../../utils/handoffNotice.js'
 import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
-import { getAccessories, setList } from '../../data/masterData.js'
+import { getAccessories, setList, getSalesStaff } from '../../data/masterData.js'
 
 const COL = 'ai_documents'
 const AUTO_KEY = 'lamom.docReader.auto'
@@ -1133,7 +1134,7 @@ ${r.retake && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📷 $
 ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📢 ยี่ห้อ ${esc(r.brand || '')} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ (${esc(ourBrands.join(', '))}) — AI จัดเป็นโปรของคู่แข่ง: ให้ LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ <button class="btn btn-ghost btn-sm" data-act="rival-undo">🎁 เป็นโปรของเรา</button></div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car?.own ? `<div class="${r.car.own.whiteMissing ? 'dr-warn' : 'dr-rival'}">${ownSoldCarLines(r.car.own).map(esc).join('<br>')}${r.car.own.id ? ` <a data-go="/crm/bookings?id=${esc(r.car.own.id)}">เปิดใบจอง</a>` : ''}${r.car.own.whiteMissing ? `<div class="dr-reply">💬 ข้อความแจ้งลูกค้า:<br>${esc(plateReadyMsg(r.car.own))}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="plate-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>` : ''}</div>` : ''}
-        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length || (r.category === 'delivery_form' && it.bkCheck.booking && !it.bkCheck.delivered) ? 'dr-warn' : 'dr-rival'}">${(r.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>` : ''}</div>` : ''}
+        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length || (r.category === 'delivery_form' && it.bkCheck.booking && !it.bkCheck.delivered) ? 'dr-warn' : 'dr-rival'}">${(r.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>` : r.category === 'booking_form' && (r.booking?.model || r.booking?.price > 0) ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-new" ${it.bkOpening || it.saving ? 'disabled' : ''}>${it.saved ? '📝 สร้างใบจองในแอป' : it.custId || it.cust?.candidates?.length ? '📝 บันทึก + สร้างใบจอง' : '📝 เพิ่มลูกค้า + สร้างใบจอง'}</button></div>` : ''}</div>` : ''}
         ${r.survey ? `<div class="${r.survey.csat && r.survey.csat <= 3 ? 'dr-warn' : 'dr-rival'}">${esc(surveyLine(r.survey))}</div>` : ''}
         ${idExpiryLine(r.customer, today) ? `<div class="dr-warn">${esc(idExpiryLine(r.customer, today))}</div>` : ''}
         ${r.car?.photo ? `<div class="dr-rival">${carPhotoLines(r.car).map(esc).join('<br>')}${r.customer ? '' : '<br>👉 อยากเก็บเป็นรถเทิร์นของลูกค้า: เปิดแฟ้มลูกค้าแล้วลากรูปมาวางอีกครั้ง หรือกด 📎 ในแฟ้ม'}</div>` : ''}
@@ -1340,11 +1341,38 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (alive()) { renderItem(it); $(`#dr-it-${it.id} .dr-ask-in`)?.focus() }
   }
 
+  // (v1.0.2774) 📝 ใบจองกระดาษที่ยังไม่มีในแอป → บันทึกแฟ้มลูกค้า (ถ้ายัง) แล้วเปิดฟอร์มจองที่เติมครบ
+  async function openPaperBooking(it) {
+    if (it.bkOpening) return
+    if (!it.saved && !it.custId) {
+      if (it.cust?.candidates?.length) { showToast('เลือกก่อนว่าเป็นลูกค้าคนไหน (หรือเพิ่มเป็นลูกค้าใหม่)', 'warning'); $(`#dr-it-${it.id} [data-cust]`)?.focus(); return }
+      addCustomer(it, () => openPaperBooking(it)); return
+    }
+    it.bkOpening = true; renderItem(it)
+    try {
+      if (!it.saved) await saveSerial(() => it.saved || !alive() ? null : saveItem(it))
+      if (!alive() || !it.saved) return
+      const cid = it.saved.customerId || it.custId || ''
+      const c = cid ? (customers || []).find(x => x.id === cid) || await readDoc('customers', cid).catch(() => null) : null
+      // เพิ่งมีคนคีย์/ซิงก์ Sheet เข้ามา → เปิดใบนั้น ไม่สร้างซ้ำ
+      const fresh = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null)
+      if (fresh) {
+        const chk = bookingFormCheck(it.res.booking, c, fresh)
+        if (chk?.booking) { it.bkCheck = chk; showToast('มีใบจองนี้ในแอปแล้ว', 'info'); return }
+      }
+      const pre = paperBookingPrefill(it.res.booking, { customer: c, docCustomer: it.res.customer, vehicles: getVehicles(), staff: getSalesStaff(), today, me: getState('user')?.role === 'sales' ? me : '' })
+      sessionStorage.setItem(PAPER_BOOKING_KEY, JSON.stringify(pre))
+      navigate('/crm/bookings?fromDoc=1')
+    } catch (e) { showToast('เปิดฟอร์มจองไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    finally { it.bkOpening = false; if (alive()) renderItem(it) }
+  }
+
   function act(it, a) {
     if (a === 'ask') askIt(it)
     else if (a === 'rival-undo') { it.res = undoRivalPromo(it.res); it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager)); it.plan = defaultSavePlan(it.res); it.pick = new Set(it.res.programs.map((_, i) => i)); renderItem(it) }
     else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
     else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
+    else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)
@@ -1421,13 +1449,14 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   }
 
   // เอกสารของคนที่ยังไม่มีในระบบ → แบบฟอร์มเพิ่มลูกค้าเร็ว (กรอกชื่อ/เบอร์/อาชีพจากเอกสารให้) → ผูกกับไฟล์นี้ทันที
-  function addCustomer(it) {
+  function addCustomer(it, then = null) {
     const d = newCustomerFromDoc(it.res?.customer || {})
     openQuickLead({ name: d.name, contact: d.contact, extra: Object.keys(d.extra).length ? d.extra : null, onSaved: c => {
       if (customers) customers.unshift(c)
       it.cust = { best: c, candidates: [c, ...(it.cust?.candidates || [])].slice(0, 6), sure: true }
       it.custId = c.id; it.plan.customer = true
       if (alive()) renderItem(it)
+      if (then && alive()) then()
     } })
   }
 
@@ -1466,7 +1495,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     try { requests = await listDocs(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
     if (alive()) { renderHistory(); renderConfirm() }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
-    if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h) reopenHistory(h) }
+    if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h && canReopenDoc(h)) reopenHistory(h); else showToast(h?.status === 'saved' ? 'เอกสารนี้บันทึกเข้าแฟ้มไปแล้ว — ดูได้ในประวัติด้านล่าง' : 'ไม่พบเอกสารนี้ (อาจเกิน 3 วันหรือถูกลบ) — โยนไฟล์ใหม่ได้เลย', 'info') }
   }
   // (v1.0.2752) ⏳ เรื่องจากทีมที่รอผู้จัดการยืนยัน — แตะครั้งเดียว (คิวเดียวกับศูนย์บัญชาการ/กระดิ่ง/LINE)
   let requests = []
