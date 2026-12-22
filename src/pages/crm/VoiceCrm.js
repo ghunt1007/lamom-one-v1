@@ -144,7 +144,7 @@ export default async function VoiceCrmPage(container) {
           dueDate: addDays(1), status: 'pending',
           note: n.summary || '', result: '', companyId: myEffectiveCompanyId(),
         })
-        await updateDocData('voice_notes', n.id, { savedToCrm: true })
+        await updateDocData('voice_notes', n.id, { savedToCrm: true }).catch(() => {})
         showToast(`💾 บันทึก Follow-up จาก ${n.customer} เข้าระบบ CRM แล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error') }

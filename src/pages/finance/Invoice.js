@@ -291,8 +291,8 @@ export default async function InvoicePage(container) {
           amount: total, invoiceId: d.id, createdAt: new Date().toISOString(), createdBy: (getState('user')||{}).displayName || '',
           companyId: myEffectiveCompanyId(),
         })
-        await updateDocData('invoices', d.id, { sentToCashier: true })
-        d.sentToCashier = true
+        d.sentToCashier = true // (v1.0.2805) บิลไปถึงแคชเชียร์แล้ว — ติดธงไม่เข้าก็ไม่ให้กดส่งซ้ำ
+        await updateDocData('invoices', d.id, { sentToCashier: true }).catch(() => {})
         document.querySelector('.modal-overlay')?.remove(); showToast('📤 ส่งไปเก็บที่แคชเชียร์แล้ว', 'success')
         await loadData()
       } catch (e) { showToast('ส่งไม่สำเร็จ', 'error') }

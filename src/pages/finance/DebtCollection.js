@@ -2,6 +2,7 @@
  * Debt Collection — ติดตามหนี้ค้างชำระ
  * Route: /finance/debt
  */
+import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, isMonthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -152,7 +153,7 @@ export default async function DebtCollectionPage(container) {
           <div class="input-group"><label class="input-label">จำนวนที่ชำระ (บาท)</label><input class="input" type="number" id="pp-amt" max="${d.amount}"></div>
         </div>`,
         async onConfirm() {
-          const amt = parseInt(document.getElementById('pp-amt')?.value) || 0
+          const amt = toMoney(document.getElementById('pp-amt')?.value)
           if (amt <= 0 || amt > d.amount) { showToast('❗ จำนวนไม่ถูกต้อง', 'error'); return false }
           const newAmount = d.amount - amt
           try {
@@ -182,7 +183,7 @@ export default async function DebtCollectionPage(container) {
           try {
             await createDoc('debts', {
               customer: name, type: document.getElementById('db-type')?.value||'อื่นๆ',
-              amount: parseInt(document.getElementById('db-amt')?.value)||0,
+              amount: toMoney(document.getElementById('db-amt')?.value),
               dueDate: document.getElementById('db-due')?.value||addDays(30),
               status: 'current', lastContact: null, contacts: 0, note: '',
               companyId: myEffectiveCompanyId(),

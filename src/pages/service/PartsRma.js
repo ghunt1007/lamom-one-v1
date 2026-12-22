@@ -2,6 +2,7 @@
  * Parts Return & RMA — คืนอะไหล่ / ส่งคืน Supplier
  * Route: /service/parts-rma
  */
+import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -180,7 +181,7 @@ export default async function PartsRmaPage(container) {
             qty:parseInt(document.getElementById('rma-qty')?.value)||1,
             unit:'ชิ้น', reason:document.getElementById('rma-reason')?.value||'',
             supplier:document.getElementById('rma-sup')?.value||'',
-            date:todayBangkok(), cost:parseInt(document.getElementById('rma-cost')?.value)||0,
+            date:todayBangkok(), cost:toMoney(document.getElementById('rma-cost')?.value),
             status:'pending', refNo:''
           })
           showToast(`📋 สร้าง RMA ${name} แล้ว`, 'success')

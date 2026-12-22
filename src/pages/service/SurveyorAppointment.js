@@ -2,6 +2,7 @@
  * Surveyor Appointment — นัดช่างประกันตรวจรถ
  * Route: /service/surveyor
  */
+import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatDateTime, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -131,7 +132,7 @@ export default async function SurveyorAppointmentPage(container) {
         <div class="input-group"><label class="input-label">หมายเหตุจากช่าง</label><textarea class="input" id="sa-remark" rows="2"></textarea></div>`,
       confirmText: '💾 บันทึกผล',
       async onConfirm() {
-        const amt = parseInt(document.getElementById('sa-amt').value) || 0
+        const amt = toMoney(document.getElementById('sa-amt').value)
         const remark = document.getElementById('sa-remark')?.value.trim() || ''
         const patch = { status: 'done', remark }
         if (amt) patch.estimateApproved = amt

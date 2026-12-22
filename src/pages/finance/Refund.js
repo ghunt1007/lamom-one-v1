@@ -5,6 +5,7 @@
  * - คำขอคืนเงินทั่วไป (workflow ขออนุมัติ → อนุมัติ → โอน)
  * Route: /finance/refund
  */
+import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -286,7 +287,7 @@ export default async function RefundPage(container) {
       confirmText:'📤 ส่งขออนุมัติ',
       async onConfirm() {
         const cust=document.getElementById('rf-cust')?.value?.trim()
-        const amount=parseInt(document.getElementById('rf-amount')?.value)||0
+        const amount=toMoney(document.getElementById('rf-amount')?.value)
         const reason=document.getElementById('rf-reason')?.value?.trim()
         if(!cust||!amount||!reason){showToast('กรุณากรอกข้อมูลให้ครบ','warning');return false}
         const type=document.getElementById('rf-type')?.value||'คืนมัดจำ'

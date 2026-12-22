@@ -2,6 +2,7 @@
  * Quick Lane — ช่อง Fast Service เปลี่ยนถ่ายน้ำมัน / ตรวจสภาพรวดเร็ว
  * Route: /service/quick-lane
  */
+import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -143,7 +144,7 @@ export default async function QuickLanePage(container) {
         if(!cust||!plate){showToast('กรอกชื่อและทะเบียน','warning');return false}
         const svc=document.getElementById('ql-svc')?.value||SERVICES[0]
         const bay=parseInt(document.getElementById('ql-bay')?.value)||1
-        const price=parseInt(document.getElementById('ql-price')?.value)||0
+        const price=toMoney(document.getElementById('ql-price')?.value)
         const now=new Date()
         const timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')
         try {

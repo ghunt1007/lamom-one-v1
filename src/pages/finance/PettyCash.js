@@ -2,6 +2,7 @@
  * Petty Cash — เงินสดย่อย
  * Route: /finance/petty-cash
  */
+import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -165,7 +166,7 @@ export default async function PettyCashPage(container) {
         confirmText: '📝 ส่งขออนุมัติ',
         async onConfirm() {
           const desc = document.getElementById('pt-desc')?.value?.trim()
-          const amount = parseInt(document.getElementById('pt-amount')?.value) || 0
+          const amount = toMoney(document.getElementById('pt-amount')?.value)
           if (!desc || amount <= 0) { showToast('❗ กรอกรายการและจำนวนเงิน', 'error'); return false }
           if (amount > balance()) { showToast('❗ เงินสดย่อยไม่พอ', 'error'); return false }
           try {
@@ -188,7 +189,7 @@ export default async function PettyCashPage(container) {
           <div class="input-group"><label class="input-label">จำนวนที่เติม</label><input class="input" type="number" id="rf-amount" value="${Math.max(need, 0)}"></div>
         </div>`,
         async onConfirm() {
-          const amount = parseInt(document.getElementById('rf-amount')?.value) || 0
+          const amount = toMoney(document.getElementById('rf-amount')?.value)
           if (amount <= 0) return false
           try {
             await createDoc('petty_cash', { type:'in', cat:'other', amount, desc:'เติมเงินสดย่อย (เบิกจากบัญชีหลัก)', by:'การเงิน', time:new Date().toISOString(), receipt:true, status:'approved', companyId: myEffectiveCompanyId() })

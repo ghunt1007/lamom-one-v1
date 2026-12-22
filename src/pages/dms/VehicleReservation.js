@@ -2,6 +2,7 @@
  * Vehicle Reservation — จองคิวรถ
  * Route: /dms/reservation
  */
+import { toMoney } from '../../utils/money.js'
 import { modelOptionsHtml } from '../../utils/modelOptions.js'
 import { formatDate, formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -122,7 +123,7 @@ export default async function VehicleReservationPage(container) {
         body: `<div class="input-group"><label class="input-label">จำนวนเงินมัดจำ (บาท) *</label><input class="input" type="number" id="dep-amount" value="10000" min="1"></div>`,
         confirmText: '💰 บันทึกมัดจำ',
         async onConfirm() {
-          const amount = parseInt(document.getElementById('dep-amount')?.value) || 0
+          const amount = toMoney(document.getElementById('dep-amount')?.value)
           if (!amount) { showToast('❗ กรุณาระบุจำนวนเงินมัดจำ', 'error'); return false }
           try { await updateDocData('vehicle_reservations', r.id, { status: 'deposit', deposit: amount }); showToast('💰 บันทึกมัดจำแล้ว','warning'); await loadData() }
           catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -163,7 +164,7 @@ export default async function VehicleReservationPage(container) {
       async onConfirm() {
         const name = document.getElementById('rs-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อ','error'); return false }
-        const dep = parseInt(document.getElementById('rs-deposit')?.value)||0
+        const dep = toMoney(document.getElementById('rs-deposit')?.value)
         const data = {
           customer:name, phone:document.getElementById('rs-phone')?.value||'',
           model:document.getElementById('rs-model')?.value||'',

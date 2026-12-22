@@ -2,6 +2,7 @@
  * Deposit Management — มัดจำ รับ/คืน/ตัดยอด
  * Route: /finance/deposit
  */
+import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -128,7 +129,7 @@ export default async function DepositManagementPage(container) {
       async onConfirm() {
         const customer = document.getElementById('dp-cust').value.trim()
         const model = document.getElementById('dp-model').value.trim()
-        const amount = parseInt(document.getElementById('dp-amt').value)
+        const amount = toMoney(document.getElementById('dp-amt').value)
         if (!customer || !model || !amount) { showToast('❗ กรอกข้อมูลที่จำเป็น', 'error'); return false }
         try {
           await createDoc('deposits', {
