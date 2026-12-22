@@ -44,7 +44,7 @@ import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
-  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
+  DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
@@ -457,10 +457,17 @@ export default async function DocReaderPage(container) {
     }
     if (it.kind === 'excel') {
       const mod = await import('exceljs'); const ExcelJS = mod.default || mod
-      const wb = new ExcelJS.Workbook()
-      await wb.xlsx.load(await f.arrayBuffer())
-      const sheets = wb.worksheets.map(ws => { const rows = []; ws.eachRow({ includeEmpty: false }, r => { rows.push((r.values || []).slice(1)) }); return { name: ws.name, rows } })
-      const text = sheetsToText(sheets, MAX_TEXT_CHARS * 8)
+      const wb = new ExcelJS.Workbook(), buf = await f.arrayBuffer()
+      let text = ''
+      try {
+        await wb.xlsx.load(buf)
+        const sheets = wb.worksheets.map(ws => { const rows = []; ws.eachRow({ includeEmpty: false }, r => { rows.push((r.values || []).slice(1)) }); return { name: ws.name, rows } })
+        text = sheetsToText(sheets, MAX_TEXT_CHARS * 8)
+      } catch {
+        // (v1.0.2789) ไฟล์จาก WPS/ระบบบัญชีบางตัว exceljs เปิดไม่ได้ → ใช้ตัวอ่านของเราเอง (ตัวเดียวกับ LINE)
+        try { text = await xlsxText(buf, MAX_TEXT_CHARS * 8) } catch { throw new Error('ไฟล์ Excel นี้เสียหรือดาวน์โหลดไม่ครบ — ดาวน์โหลดใหม่ หรือเปิดใน Excel แล้วบันทึกอีกครั้ง') }
+      }
+      if (officeTextThin(text)) { const files = await embeddedPics(buf, 'excel'); if (files.length) return { text: String(text || '').trim() || `(Excel ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files } }
       if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
       if (isBookingSheetText(text)) return { bookingSheet: true } // (v1.0.2784) ไฟล์ Sheet ใบจองทั้งร้าน → ไม่ส่ง AI พาไปซิงก์
       return { text: splitLong(it, text) }
@@ -470,15 +477,7 @@ export default async function DocReaderPage(container) {
       const buf = await f.arrayBuffer()
       const text = (await (it.kind === 'word' ? docxText(buf) : pptxText(buf))).slice(0, MAX_TEXT_CHARS)
       // (v1.0.2653) ข้อความน้อย = น่าจะเป็นโปสเตอร์/ตารางที่เป็นรูป → ส่งรูปที่ฝังไว้ให้ AI ดูด้วย
-      const files = []
-      if (officeTextThin(text)) {
-        try {
-          for (const g of await officeImages(buf, it.kind)) {
-            const data = await imageToJpegBase64(new Blob([g.bytes], { type: g.mimeType }), 1600, 0.82).catch(() => '')
-            if (data && files.reduce((n, x) => n + x.data.length * 0.75, 0) + data.length * 0.75 <= MAX_INLINE_BYTES) files.push({ mimeType: 'image/jpeg', data })
-          }
-        } catch { /* อ่านรูปไม่ได้ ใช้ข้อความอย่างเดียว */ }
-      }
+      const files = officeTextThin(text) ? await embeddedPics(buf, it.kind) : []
       if (!files.length) return { text: needText(text) }
       return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
     }
@@ -489,6 +488,17 @@ export default async function DocReaderPage(container) {
     if (/^\uFEFF?\s*BEGIN:VCARD/i.test(raw)) raw = vcfText(raw)
     if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด
     return { text: splitLong(it, needText(raw.slice(0, MAX_TEXT_CHARS * 8))) }
+  }
+  // (v1.0.2653) รูปที่ฝังในไฟล์ Office → JPEG ให้ AI ดู
+  async function embeddedPics(buf, kind) {
+    const files = []
+    try {
+      for (const g of await officeImages(buf, kind)) {
+        const data = await imageToJpegBase64(new Blob([g.bytes], { type: g.mimeType }), 1600, 0.82).catch(() => '')
+        if (data && files.reduce((n, x) => n + x.data.length * 0.75, 0) + data.length * 0.75 <= MAX_INLINE_BYTES) files.push({ mimeType: 'image/jpeg', data })
+      }
+    } catch { /* อ่านรูปไม่ได้ ใช้ข้อความอย่างเดียว */ }
+    return files
   }
   // (v1.0.2656) ยาวเกิน → อ่านส่วนแรกในรายการนี้ ส่วนที่เหลือเพิ่มเป็นรายการ "(ส่วน 2/3)" … ต่อท้ายคิว
   function splitLong(it, text) {

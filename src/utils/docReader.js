@@ -175,7 +175,7 @@ export function zipEntries(buf) {
 export const OFFICE_IMG_MAX = 6
 export async function officeImages(buf, kind, { max = OFFICE_IMG_MAX, minBytes = 15000, maxTotal = 6 * 1024 * 1024 } = {}) {
   const z = zipEntries(buf)
-  const dir = kind === 'pptx' ? 'ppt/media/' : 'word/media/'
+  const dir = { pptx: 'ppt/media/', excel: 'xl/media/' }[kind] || 'word/media/' // (v1.0.2789) Excel ที่แปะรูปตาราง/โปสเตอร์ไว้
   const num = n => Number((n.match(/(\d+)\.[a-z]+$/i) || [])[1]) || 0
   const names = z.names.filter(n => n.startsWith(dir) && /\.(png|jpe?g)$/i.test(n) && z.size(n) >= minBytes).sort((a, b) => num(a) - num(b) || a.localeCompare(b))
   const out = []

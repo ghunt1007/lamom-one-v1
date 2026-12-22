@@ -133,7 +133,7 @@ export async function docInput(info, bytes) {
   else text = chatTail(new TextDecoder().decode(u8)) // (v1.0.2742) แชต LINE ยาว → ช่วงล่าสุด
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
   // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
-  if ((info.kind === 'word' || info.kind === 'pptx') && officeTextThin(text)) {
+  if (['word', 'pptx', 'excel'].includes(info.kind) && officeTextThin(text)) {
     const imgs = await officeImages(u8, info.kind).catch(() => [])
     if (imgs.length) return { text: text.trim() ? text : `(ไฟล์ที่เนื้อหาเป็นรูป ${imgs.length} รูป)`, inlines: imgs.map(g => ({ mimeType: g.mimeType, data: bytesToBase64(g.bytes) })) }
   }
