@@ -29,6 +29,8 @@ import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { getSalesStaff, getColors, getFinanceCompanies, getFinanceStatus, getCampaigns, getBookingStatus, getLeadSources } from '../../data/masterData.js'
 import { printBooking } from '../../utils/bookingDocs.js'
 import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../utils/bookingDocsMenu.js'
+import { splitUpdatesByRecency } from '../../utils/sheetReconcile.js'
+import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils/sheetStatusSync.js'
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
@@ -238,7 +240,9 @@ export default async function BookingsPage(container) {
         showToast('❌ ' + (e?.message || 'อ่านไฟล์ไม่สำเร็จ'), 'error', 6000)
         return
       }
-      const { creates, updates, unchanged, skippedNoNumber, duplicates } = plan
+      const { creates, unchanged, skippedNoNumber, duplicates } = plan
+      // (v1.0.2778) ใบที่แก้/ปิดในแอปหลังไฟล์นี้ → เก็บค่าในแอป ไม่ให้ไฟล์เก่าเขียนทับ
+      const { sheetWins: updates, appNewer } = splitUpdatesByRecency(plan.updates, file.lastModified || null)
       const nidOnly = canViewNid ? unchanged.filter(x => x.nid && nidMap[x.id] !== x.nid) : []
       const nidCount = canViewNid ? creates.filter(x => x.nid).length + updates.filter(x => x.nid && nidMap[x.id] !== x.nid).length + nidOnly.length : 0
       const changeCount = {}
@@ -269,6 +273,7 @@ export default async function BookingsPage(container) {
             ${topChanges ? `<div style="margin-top:10px;font-size:0.78rem;color:var(--text-muted)">ช่องที่เปลี่ยน: ${topChanges}</div>` : ''}
             ${duplicates.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--warning)">⚠️ เลขใบจองซ้ำในไฟล์ ${duplicates.length} แถว (ใช้แถวแรก): ${duplicates.slice(0, 10).map(escHtml).join(', ')}</div>` : ''}
             ${skippedNoNumber.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">แถวที่ข้ามในไฟล์ (ยังไม่มีเลขใบจอง): แถวที่ ${skippedNoNumber.slice(0, 15).map(s => s.row).join(', ')}${skippedNoNumber.length > 15 ? ' …' : ''}</div>` : ''}
+            ${appNewer.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--warning)">📱 แก้ในแอปหลังไฟล์นี้ ${appNewer.length} ใบ เก็บค่าในแอปไว้: ${appNewer.slice(0, 10).map(u => escHtml(u.bookingNo)).join(', ')}${appNewer.length > 10 ? ' …' : ''}</div>` : ''}
             ${stockTodo ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">🚗 รถในสต็อก ${stockTodo} คัน จะอัปเดตสถานะให้ตรงกับใบจอง (ส่งมอบแล้ว → ขายแล้ว)</div>` : ''}
             ${nidCount ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">🔒 เลขบัตรประชาชน ${nidCount} รายการ เก็บแยกในที่ปลอดภัยเหมือนการกรอกในฟอร์มปกติ</div>` : ''}
             <div style="margin-top:10px;font-size:0.78rem;color:var(--text-muted)">ช่องที่ว่างในไฟล์จะไม่ลบข้อมูลที่มีในโปรแกรม และไม่แตะเงินจอง / F&amp;I / หมายเหตุที่แก้ในโปรแกรมแล้ว</div>
@@ -278,6 +283,7 @@ export default async function BookingsPage(container) {
         onConfirm: total ? async () => {
           const custByPhone = new Map(customers.filter(c => c.phone).map(c => [String(c.phone).replace(/\D/g, ''), c]))
           let created = 0, updated = 0, newCustomers = 0, errors = 0
+          const after = { followups: 0, winBack: 0 }
           for (const m of creates) {
             try {
               const companyId = companyForBrand(m.brand, companies, myEffectiveCompanyId(), learned)
@@ -293,14 +299,16 @@ export default async function BookingsPage(container) {
               }
               const id = await createDoc('bookings', { ...newBookingDoc(m, { companyId, customerId }), __fromSheet: true })
               if (customerId) await updateDocData('customers', customerId, { bookingId: id }).catch(() => {})
+              if (m.status === 'ส่งมอบแล้ว') after.followups += await scheduleAfterSales({ ...newBookingDoc(m, { companyId, customerId }), id })
               if (canViewNid && m.nid) await setDocData('booking_national_ids', id, { nid: m.nid, companyId }).catch(() => {})
               created++
             } catch { errors++ }
           }
           for (const u of updates) {
             try {
-              await updateDocData('bookings', u.id, { ...u.patch, updatedAt: new Date().toISOString(), __fromSheet: true })
-              if (u.patch.status === 'ส่งมอบแล้ว' && u.statusFrom !== 'ส่งมอบแล้ว') await maybeMarkCustomerDelivered(u.existing)
+              await updateDocData('bookings', u.id, { ...u.patch, ...sheetStatusExtra(u.existing, u.patch), updatedAt: new Date().toISOString(), __fromSheet: true })
+              const st = await afterSheetStatus(u.existing, u.patch)
+              after.followups += st.followups; after.winBack += st.winBack
               // ลูกค้าที่ถูกสร้างจากการนำเข้าครั้งก่อนพร้อมใบจองใบนี้ ต้องย้ายไปบริษัทเดียวกันด้วย ไม่งั้นคนในบริษัทนั้นมองไม่เห็นลูกค้า
               if (u.patch.companyId && u.existing.customerId) {
                 const cust = customers.find(c => c.id === u.existing.customerId)
@@ -319,7 +327,7 @@ export default async function BookingsPage(container) {
           // ซิงก์สต็อกจากใบจองทุกใบ (รวมใบที่ไม่เปลี่ยน) — ใบจองที่ส่งมอบไปก่อนมีการเชื่อมสต็อก จะได้ถูกแก้ไปในคราวเดียว
           const patched = new Map(updates.map(u => [u.id, { ...u.existing, ...u.patch }]))
           const stockSynced = await syncStockForBookings([...creates, ...everyBooking.map(b => patched.get(b.id) || b)], stockVehicles)
-          showToast(`✅ นำเข้าเสร็จ: ใบจองใหม่ ${created} · อัปเดต ${updated} · ลูกค้าใหม่ ${newCustomers}${stockSynced ? ` · อัปเดตสต็อก ${stockSynced} คัน` : ''}${errors ? ` · พลาด ${errors}` : ''}`, errors ? 'warning' : 'success', 8000)
+          showToast(`✅ นำเข้าเสร็จ: ใบจองใหม่ ${created} · อัปเดต ${updated} · ลูกค้าใหม่ ${newCustomers}${stockSynced ? ` · อัปเดตสต็อก ${stockSynced} คัน` : ''}${sheetStatusNote(after)}${errors ? ` · พลาด ${errors}` : ''}`, errors ? 'warning' : 'success', 8000)
           await loadData()
           return true
         } : undefined,

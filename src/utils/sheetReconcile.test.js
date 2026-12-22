@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { planSheetReconcile, splitUpdatesByRecency, sheetRowsForBookings, normPhone, normPersonName, splitFullName, isTempBookingNo } from './sheetReconcile.js'
+import { planSheetReconcile, splitUpdatesByRecency, sheetRowsForBookings, sheetRowsForUpdates, normPhone, normPersonName, splitFullName, isTempBookingNo } from './sheetReconcile.js'
 
 const row = (no, name, phone, status = 'ส่งมอบแล้ว', r = 4) => ({ 'เลขใบจอง': no, 'ชื่อลูกค้า-นามสกุล': name, 'หมายเลขโทรศัพท์': phone, 'สถานะ': status, 'รุ่นรถ': 'S07', __row: r })
 
@@ -114,6 +114,12 @@ describe('planSheetReconcile', () => {
     expect(r).toMatchObject({ 'เลขใบจอง': 'SK1', 'ชื่อลูกค้า-นามสกุล': 'ก ข', 'หมายเลขโทรศัพท์': '0811111111', 'รุ่นรถ': 'S07', 'ชื่อเซลล์': 'เอ' })
   })
 
+  it('sheetRowsForUpdates: full Sheet row plus what to change', () => {
+    const [r] = sheetRowsForUpdates([{ existing: { bookingNo: 'SK1', status: 'ถอนจอง', margin: 30000 }, patch: { status: 'รอรถ', marginLeft: 1 }, changes: ['status'] }])
+    expect(r['มาจิ้น']).toBe(30000)
+    expect(r['ช่องที่ต้องแก้ใน Sheet']).toBe('สถานะ: ถอนจอง ← รอรถ')
+  })
+
   it('splitUpdatesByRecency: the side edited last wins', () => {
     const u = (id, existing) => ({ id, existing, patch: { status: 'รอรถ' }, changes: ['status'] })
     const updates = [
@@ -127,6 +133,18 @@ describe('planSheetReconcile', () => {
     expect(r.sheetWins.map(x => x.id)).toEqual(['old', 'sheetNew', 'synced'])
     // ไม่รู้เวลาบันทึกไฟล์ → แก้ในแอปหลังซิงก์ครั้งล่าสุด = แอปชนะ
     expect(splitUpdatesByRecency(updates, null).appNewer.map(x => x.id)).toEqual(['appNew', 'sheetNew'])
+  })
+
+  it('splitUpdatesByRecency: a booking closed in the app is not reopened by an unrelated Sheet save', () => {
+    const at = { appEditedAt: '2026-11-01T05:00:00Z', sheetSyncedAt: '2026-10-30T00:00:00Z' }
+    const mk = (id, status, to, extra = {}) => ({ id, existing: { ...at, status, ...extra }, patch: to ? { status: to } : { margin: 1 }, changes: [] })
+    const r = splitUpdatesByRecency([
+      mk('wd', 'ถอนจอง', 'รอรถ'), mk('dl', 'ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ'),
+      mk('field', 'ถอนจอง', null), mk('both', 'ถอนจอง', 'ส่งมอบแล้ว'), mk('open', 'รอรถ', 'ถอนจอง'),
+      mk('synced', 'ถอนจอง', 'รอรถ', { sheetSyncedAt: '2026-11-01T09:00:00Z' }),
+    ], new Date('2026-11-02T01:00:00Z'))
+    expect(r.appNewer.map(x => [x.id, x.closedInApp])).toEqual([['wd', true], ['dl', true]])
+    expect(r.sheetWins.map(x => x.id)).toEqual(['field', 'both', 'open', 'synced'])
   })
 })
 
