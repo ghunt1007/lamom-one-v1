@@ -9,6 +9,7 @@ import {
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
+import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
@@ -101,6 +102,8 @@ const LOCKED_TEXT = '🔒 PDF นี้ล็อกรหัส — โยนไ
 export async function docInput(info, bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
   if (info.kind === 'image' || info.kind === 'pdf' || info.kind === 'audio') return { inline: { mimeType: info.mime || 'image/jpeg', data: bytesToBase64(u8) }, ...(info.kind === 'pdf' && isEncryptedPdf(u8) ? { locked: true } : {}) }
+  // (v1.0.2765) Excel/Word ล็อกรหัส หรือไฟล์ว่าง → บอกเหตุผลตรงๆ
+  if (['excel', 'word', 'pptx'].includes(info.kind)) { const { problem } = realKind(info.kind, u8); if (problem) throw new Error(problem) }
   let text = ''
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
   else if (info.kind === 'excel') text = await xlsxText(u8)

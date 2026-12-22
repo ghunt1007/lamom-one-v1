@@ -122,6 +122,7 @@ export function zipEntries(buf) {
   for (let n = 0; n < count && p + 46 <= u8.length; n++) {
     if (dv.getUint32(p, true) !== 0x02014b50) break
     const utf8 = !!(dv.getUint16(p + 8, true) & 0x800)
+    if (dv.getUint16(p + 8, true) & 1) throw new Error('🔒 ไฟล์ล็อกรหัส — แตกไฟล์ในเครื่องด้วยรหัสก่อน แล้วโยนไฟล์ข้างในเข้ามา')
     const method = dv.getUint16(p + 10, true)
     const csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true)
     const nameLen = dv.getUint16(p + 28, true), extraLen = dv.getUint16(p + 30, true), cmtLen = dv.getUint16(p + 32, true)

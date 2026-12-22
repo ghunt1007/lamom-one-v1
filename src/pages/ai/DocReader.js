@@ -388,6 +388,14 @@ export default async function DocReaderPage(container) {
 
   // ── แปลงไฟล์ → สิ่งที่ AI อ่านได้ ──
   async function prepare(it) {
+    let heic = null
+    // (v1.0.2765) ดูเนื้อไฟล์จริง — นามสกุลผิด/ไม่มีนามสกุล ก็อ่านได้
+    if (it.file && !it.files && !['audio', 'video'].includes(it.kind)) {
+      const { realKind } = await import('../../utils/fileSniff.js')
+      const real = realKind(it.kind, await it.file.arrayBuffer())
+      if (real.problem) throw new Error(real.problem)
+      it.kind = real.kind; heic = real.heic ?? null
+    }
     const bad = unsupportedReason(it.kind)
     if (bad) throw new Error(bad)
     if (it.kind === 'paste') return { text: it.text }
@@ -405,9 +413,9 @@ export default async function DocReaderPage(container) {
       return { files: pages }
     }
     if (it.kind === 'image') {
-      if (/heic|heif/i.test(f.type + f.name)) {
+      if (heic ?? /heic|heif/i.test(f.type + f.name)) {
         if (f.size > MAX_INLINE_BYTES) throw new Error('รูปใหญ่เกิน 7MB')
-        return { file: { mimeType: f.type || 'image/heic', data: await toBase64(f) } }
+        return { file: { mimeType: /hei[cf]/i.test(f.type) ? f.type : 'image/heic', data: await toBase64(f) } }
       }
       return { file: { mimeType: 'image/jpeg', data: await imageToJpegBase64(f, 2200, 0.85) } }
     }

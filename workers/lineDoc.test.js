@@ -839,3 +839,11 @@ describe('locked PDF (v1.0.2764)', () => {
     expect((await docInput({ kind: 'pdf', mime: 'application/pdf' }, e('%PDF << /Root 1 0 R >>'))).locked).toBeUndefined()
   })
 })
+
+describe('locked / empty Office files (v1.0.2765)', () => {
+  it('docInput says why', async () => {
+    const enc = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, ...[...'EncryptedPackage'].flatMap(c => [c.charCodeAt(0), 0])])
+    await expect(docInput({ kind: 'excel' }, enc)).rejects.toThrow('ล็อกรหัส')
+    await expect(docInput({ kind: 'word' }, new Uint8Array(0))).rejects.toThrow('ไฟล์ว่างเปล่า')
+  })
+})
