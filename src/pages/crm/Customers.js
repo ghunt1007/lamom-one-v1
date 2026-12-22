@@ -1,4 +1,5 @@
 import { linkFinToBooking } from '../../utils/finBookingSync.js'
+import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf } from '../../utils/carLabel.js'
 import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Unified Customer Workspace — merges the old Customers.js + Leads.js into one page/collection.
@@ -982,7 +983,7 @@ export default async function CustomersPage(container) {
       if (!f) return
       openModal({
         title: '✅ บันทึกผลการติดตาม', size: 'sm',
-        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="wk-fu-result" data-mic rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>`,
+        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="wk-fu-result" data-mic rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>${quickResultsHtml()}`,
         async onConfirm() {
           const result = document.getElementById('wk-fu-result')?.value?.trim()
           if (!result) { showToast('❗ กรุณากรอกผลการติดต่อ', 'error'); return false }
@@ -994,6 +995,7 @@ export default async function CustomersPage(container) {
           } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })
+      bindQuickResults(document.getElementById('wk-fu-result'))
       setTimeout(() => document.getElementById('wk-fu-result')?.focus(), 50)
     }))
   }

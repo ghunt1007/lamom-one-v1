@@ -1,4 +1,5 @@
 import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
+import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
@@ -1028,7 +1029,7 @@ export default async function MyDayPage(container) {
       if (!f) return
       openModal({
         title: `✅ ติดต่อ ${escHtml(f.customerName || 'ลูกค้า')} แล้ว`, size: 'sm',
-        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="md-fu-result" rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>`,
+        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="md-fu-result" rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>${quickResultsHtml()}`,
         async onConfirm() {
           const result = document.getElementById('md-fu-result')?.value?.trim()
           if (!result) { showToast('❗ กรุณากรอกผลการติดต่อ', 'error'); return false }
@@ -1053,6 +1054,7 @@ export default async function MyDayPage(container) {
           } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })
+      bindQuickResults(document.getElementById('md-fu-result'))
       setTimeout(() => document.getElementById('md-fu-result')?.focus(), 50)
     }))
   }
