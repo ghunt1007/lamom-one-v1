@@ -27,7 +27,7 @@ export function docRowClosed(status) {
   return /ส่งมอบ|รับรถแล้ว|deliver/.test(t) ? 'out' : ''
 }
 
-function findBooking(row, all) {
+export function findBooking(row, all) {
   const open = l => { if (l.length < 2) return l; const live = l.filter(b => !isCancelled(b)); return live.length ? live : l.slice(0, 1) }
   if (row.bookingNo) { const h = all.filter(b => [b.bookingNo, b.dealerPortalNo].some(n => bkK(n) && bkK(n) === bkK(row.bookingNo))); if (h.length) return open(h) }
   const byVin = row.vin.length >= 11 ? open(all.filter(b => vinK(b.vin) === row.vin)) : []

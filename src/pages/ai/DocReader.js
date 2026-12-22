@@ -6,7 +6,8 @@
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
-import { isProgramOwner } from '../../core/hierarchy.js'
+import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
+import { commissionCheck, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
@@ -594,6 +595,9 @@ export default async function DocReaderPage(container) {
       } catch { it.stockPlan = null }
     }
     // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
+    if (it.res.category === 'commission_list' && it.res.cars.length) {
+      try { const scope = await getVisibilityScope(); it.comm = commissionCheck(it.res.cars, (await bookingsCached()).filter(b => scopeIncludesRecord(scope, b.salesName, b))) } catch { it.comm = null }
+    }
     if (it.res.category === 'booking_list' && it.res.cars.length) {
       try { it.blist = bookingListCheck(it.res.cars, await bookingsCached()) } catch { it.blist = null }
     }
@@ -670,7 +674,7 @@ export default async function DocReaderPage(container) {
   }
 
   async function recordHistory(it) {
-    const r = it.res
+    const r = historySafe(it.res)
     try {
       it.histId = await createDoc(COL, {
         fileName: it.name, kind: it.kind, hash: it.hash || '', category: r.category, title: r.title, summary: r.summary, keyPoints: r.keyPoints,
@@ -986,6 +990,7 @@ export default async function DocReaderPage(container) {
       }
       // (v1.0.2779) 🪪 ป้ายทะเบียนมาแล้ว → เติมป้ายขาวในใบจอง + บอกเซลส์
       // (v1.0.2785) 📋 รายการจองหลายคัน → เติมเลขถัง/วันส่งมอบที่ยังว่าง
+      if (it.comm) saved.lines.push(...commissionLines(it.comm).map(esc))
       if (it.blist) saved.lines.push(...bookingListLines(it.blist).map(esc))
       if (plan.blist && it.blist?.fills.length) await saveBookingFills(it.blist, saved)
       if (it.plates) saved.lines.push(...plateListLines(it.plates).map(esc))
@@ -1192,7 +1197,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1358,6 +1363,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const sp = it.stockPlan, nRecv = isManager ? sp.fresh.length : 0
       if (nRecv || sp.matches.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="stock" ${plan.stock ? 'checked' : ''}><span>🚚 ${[nRecv ? `เพิ่ม ${nRecv} คันในรายการรถเข้า (รอตรวจ PDI)` : '', sp.matches.length ? `แจ้งเซลส์ของลูกค้าที่รถตรง ${sp.matches.length} คน` : ''].filter(Boolean).join(' + ')}</span></label>`)
       else if (!isManager && sp.fresh.length) opts.push('<div class="dr-warn">รถที่ยังไม่อยู่ในรายการรถเข้า — ให้ผู้จัดการเพิ่ม (หรือโยนเอกสารนี้จากบัญชีผู้จัดการ)</div>')
+    }
+    if (r.category === 'commission_list' && it.comm) {
+      const cc = it.comm
+      opts.push(`<div class="${cc.less || cc.omitted.length ? 'dr-warn' : 'dr-rival'}">${commissionLines(cc).map(esc).join('<br>')}${commissionAskText(cc) ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="cm-copy">📋 คัดลอกข้อความขอให้ตรวจ</button></div>' : ''}</div><div class="dr-meta">🔒 ตัวเลขค่าคอมไม่เก็บไว้ในประวัติ เห็นเฉพาะหน้าจอนี้</div>`)
     }
     if (r.category === 'booking_list' && it.blist) {
       const bc = it.blist
@@ -1612,6 +1621,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'promo-copy') copyText(it.saved?.promoCopy || '')
     else if (a === 'chat-copy') copyText(it.res?.chat?.reply || '')
     else if (a === 'plate-set') setOwnPlate(it)
+    else if (a === 'cm-copy') copyText(commissionAskText(it.comm))
     else if (a === 'bl-copy') copyText(missingBookingsText(it.blist), '📋 คัดลอกแล้ว ส่งให้ทีมคีย์ได้เลย')
     else if (a === 'plate-copy') copyText(plateReadyMsg(it.res?.car?.own))
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
