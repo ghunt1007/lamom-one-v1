@@ -36,6 +36,7 @@ export const DOC_CATEGORIES = {
   lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
   delivery_plan: { icon: '🗓️', label: 'ตารางนัดส่งมอบรถ (หลายคัน)', to: 'เทียบวันนัดส่งมอบในใบจอง + บอกเซลส์ให้แจ้งลูกค้า' },
   plate_list:   { icon: '🪪', label: 'รายการป้ายทะเบียน / เล่มทะเบียนที่มาแล้ว', to: 'เติมป้ายขาวในใบจอง + บอกเซลส์ให้นัดลูกค้ามารับ' },
+  booking_list: { icon: '📋', label: 'รายการจองรถ (หลายคัน)', to: 'เทียบกับใบจองในแอป + เติมเลขถัง/วันส่งมอบที่ยังว่าง' },
   stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
   sales_target: { icon: '🎯', label: 'เป้าขาย (จากแบรนด์/บริษัท)', to: 'หน้าเป้าทั้งปี (Sales Budget) — ผู้จัดการกดยืนยัน' },
   receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
@@ -43,7 +44,7 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'booking_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -53,6 +54,7 @@ export const MAX_TEXT_CHARS = 60000
 
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
+import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
@@ -280,6 +282,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "delivery_plan" ตาราง/รายการนัดส่งมอบรถหลายคัน (ชื่อลูกค้า วัน-เวลารับรถ) จากฝ่ายส่งมอบ/ทีม — ไม่ใช่ใบส่งมอบที่ลูกค้าเซ็นคันเดียว
 - "plate_list" รายการป้ายทะเบียน/ป้ายขาว/เล่มทะเบียนที่จดเสร็จหรือมาถึงแล้ว ของรถใหม่ที่ขายไป (จากคนรับจดทะเบียน/ขนส่ง มีเลขทะเบียนคู่กับชื่อลูกค้าหรือเลขตัวถัง หลายคัน) — เล่มทะเบียนคันเดียวให้เป็น trade_in
+- "booking_list" ตาราง/รายงานรายการจองรถของลูกค้าหลายคน (แต่ละแถวเป็นลูกค้าที่จองแล้ว: ชื่อ เลขใบจอง รุ่น วันที่จอง สถานะ อาจมีเลขตัวถัง) รวมรูปแคปหน้าจอระบบจองของแบรนด์ — ถ้าจุดประสงค์คือนัดวันรับรถให้เป็น delivery_plan ถ้าเป็นรายการรถที่ไม่มีชื่อลูกค้าให้เป็น stock_list
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
@@ -327,6 +330,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
 14.1) ถ้า category เป็น delivery_plan ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","model":"รุ่น","color":"สี","date":"YYYY-MM-DD วันนัดรับรถ","time":"HH:MM","sales":"ชื่อเซลส์ถ้ามี"}] ทุกคันในตาราง
 14.2) ถ้า category เป็น plate_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถัง (หรือเท่าที่เห็น)","plate":"เลขทะเบียน เช่น 1กข 1234","province":"จังหวัด","model":"รุ่น"}] เฉพาะคันที่มีเลขทะเบียนแล้ว
+14.3) ถ้า category เป็น booking_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","phone":"เบอร์ถ้ามี","bookingNo":"เลขใบจอง","model":"รุ่น","color":"สี","vin":"เลขตัวถังเต็มถ้ามี","date":"YYYY-MM-DD วันที่จอง","delivery":"YYYY-MM-DD วันนัด/กำหนดส่งมอบ","status":"สถานะตามเอกสาร","price":ราคารถ,"sales":"ชื่อเซลส์"}] ทุกแถว (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
 14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
 15) ถ้า category เป็น sales_target ให้ใส่ target:
 {"year":ปี ค.ศ.,"months":[{"month":1-12,"units":เป้าคัน,"amount":เป้ายอดเงินบาทถ้ามี}],"total":เป้าคันทั้งปีถ้าเอกสารให้แค่ยอดรวม,"byModel":[{"model":"รุ่น","units":คัน}],"kind":"retail" (ส่งมอบ/ขายปลีก) | "booking" (ยอดจอง) | "wholesale" (สั่งรถจากแบรนด์)}
@@ -508,6 +512,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, 60)
   }
   if (category === 'plate_list') cars = cleanPlateRows(raw.cars) // (v1.0.2779)
+  if (category === 'booking_list') cars = cleanBookingRows(raw.cars) // (v1.0.2785)
   let target = null
   if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
   let receipt = null
@@ -679,6 +684,7 @@ export function defaultSavePlan(r = {}) {
     ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'delivery_plan' ? { dplan: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'plate_list' ? { plates: (r.cars || []).length > 0 } : {}),
+    ...(r.category === 'booking_list' ? { blist: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
   }
 }
@@ -698,6 +704,7 @@ export function hintFromName(name = '') {
   if (/บัตร|idcard|id_card|ทะเบียนบ้าน|สลิป|slip|statement/.test(s)) return 'น่าจะเป็นเอกสารลูกค้า'
   if (/ราคา|price|spec|สเปค/.test(s)) return 'น่าจะเป็นราคา/สเปครถ'
   if (/ส่งมอบ|delivery|รับรถ/.test(s)) return 'น่าจะเป็นใบส่งมอบรถ (คันเดียว = delivery_form) หรือตารางนัดส่งมอบ (หลายคัน = delivery_plan)' // (v1.0.2741)
+  if (/รายการจอง|รายงานจอง|ยอดจอง|booking ?(?:list|report)/.test(s)) return 'น่าจะเป็นรายการจองรถหลายคัน (booking_list)'
   if (/ป้ายขาว|ป้ายทะเบียน|งานทะเบียน/.test(s)) return 'น่าจะเป็นรายการป้ายทะเบียนที่มาแล้ว (plate_list)'
   if (/ประเมิน|ความพึงพอใจ|survey|csat|แบบสอบถาม/.test(s)) return 'น่าจะเป็นแบบประเมินความพึงพอใจของลูกค้า (csat_form)'
   return ''
@@ -718,6 +725,7 @@ export function catHintText(key = '') {
 }
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
+  ['booking_list', /รายการ\s*(?:ใบ)?\s*จอง|รายงาน\s*(?:ยอด)?\s*จอง|ตาราง\s*จอง/],
   ['plate_list', /ป้ายขาว|ป้ายทะเบียน|รายการทะเบียน/],
   ['delivery_plan', /ตาราง\s*(?:นัด)?\s*ส่งมอบ|นัดส่งมอบหลาย/], ['delivery_form', /ใบ\s*(?:ส่งมอบ|รับรถ)|ส่งมอบ/], ['testdrive_form', /ทดลองขับ|ลองขับ/], ['csat_form', /ประเมิน|ความพึงพอใจ|แบบสอบถาม/],
   ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
@@ -747,6 +755,7 @@ const ASK_SUGGEST = {
   delivery_form: ['ยังค้างส่งของอะไร', 'เลขตัวถังอะไร', 'ลูกค้าเซ็นรับแล้วไหม'],
   withdraw_form: ['ลูกค้ายกเลิกเพราะอะไร', 'ต้องคืนเงินเท่าไร', 'ร่างข้อความชวนกลับมาจอง'],
   csat_form: ['ลูกค้าไม่พอใจเรื่องอะไร', 'ร่างข้อความขอบคุณ/ขอโทษลูกค้า', 'ชมพนักงานคนไหน'],
+  booking_list: ['มีคันไหนยังไม่ได้เลขตัวถัง', 'แต่ละรุ่นจองกี่คัน', 'ใครจองนานสุดแล้วยังไม่ได้รถ'],
   plate_list: ['คันไหนได้ป้ายแล้วบ้าง', 'มีคันไหนยังไม่ได้เลขทะเบียน', 'ร่างข้อความแจ้งลูกค้ามารับป้าย'],
   knowledge: ['สรุปสั้นๆ 3 ข้อ', 'ต้องทำอะไรบ้าง', 'มีผลกับงานขายยังไง'],
 }

@@ -6,6 +6,7 @@
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
+import { bookingListCheck, bookingListLines } from '../src/utils/bookingListDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../src/utils/plateDoc.js'
 import {
   audioDirectMime, licensePlan, licenseLine,
@@ -196,7 +197,7 @@ const CLAIM_HINT = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอ�
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
 
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
-export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, openUrl = '' } = {}) {
+export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, blist = null, openUrl = '' } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
@@ -213,6 +214,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (dplan) lines.push(...deliveryPlanLines(dplan)) // (v1.0.2737)
   if (plates) lines.push(...plateListLines(plates)) // (v1.0.2779)
+  if (blist) lines.push(...bookingListLines(blist), ...(blist.fills.length ? ['➕ เปิดในแอปแล้วกดบันทึก ระบบเติมเลขถัง/วันส่งมอบที่ว่างให้'] : [])) // (v1.0.2785)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
   if (res.summary) lines.push('', res.summary)
   if (res.keyPoints?.length) lines.push('', ...res.keyPoints.slice(0, 8).map(k => `• ${k}`))
@@ -630,7 +632,9 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   if (res.category === 'delivery_plan' && res.cars?.length) dplan = deliveryPlanCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'vin', 'model', 'status', 'deliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']).catch(() => []))
   let plates = null
   if (res.category === 'plate_list' && res.cars?.length) plates = plateListCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS).catch(() => []))
-  return docReadReply(res, { plates, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
+  let blist = null
+  if (res.category === 'booking_list' && res.cars?.length) blist = bookingListCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'price', 'deliveryDate', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => []))
+  return docReadReply(res, { plates, blist, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
 }
 
 // ผูกลูกค้าไว้แล้ว: เอกสารบุคคล (AI อาจจัดสลิป/Statement เป็นใบเสร็จหรืออื่นๆ) → ถือเป็นเอกสารของลูกค้าคนนั้น

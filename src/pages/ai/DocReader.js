@@ -7,11 +7,12 @@
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
+import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
 import { syncFinBooking, undoFinBooking } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
-import { openBookingOf, vinOwner, syncStockForBookings } from '../../utils/bookingSync.js'
+import { openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
@@ -593,6 +594,9 @@ export default async function DocReaderPage(container) {
       } catch { it.stockPlan = null }
     }
     // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
+    if (it.res.category === 'booking_list' && it.res.cars.length) {
+      try { it.blist = bookingListCheck(it.res.cars, await bookingsCached()) } catch { it.blist = null }
+    }
     if (it.res.category === 'delivery_plan' && it.res.cars.length) {
       try { it.dplan = deliveryPlanCheck(it.res.cars, await bookingsCached()) } catch { it.dplan = null }
     }
@@ -981,6 +985,9 @@ export default async function DocReaderPage(container) {
         if (told) saved.lines.push(`🔔 แจ้งเซลส์ ${told} คนให้บอกลูกค้าเรื่องวันรับรถแล้ว`)
       }
       // (v1.0.2779) 🪪 ป้ายทะเบียนมาแล้ว → เติมป้ายขาวในใบจอง + บอกเซลส์
+      // (v1.0.2785) 📋 รายการจองหลายคัน → เติมเลขถัง/วันส่งมอบที่ยังว่าง
+      if (it.blist) saved.lines.push(...bookingListLines(it.blist).map(esc))
+      if (plan.blist && it.blist?.fills.length) await saveBookingFills(it.blist, saved)
       if (it.plates) saved.lines.push(...plateListLines(it.plates).map(esc))
       if (plan.plates && it.plates?.fill.length) await savePlates(it.plates, saved)
       // (v1.0.2643) 🎯 เป้าขาย → หน้าเป้าทั้งปี (ผู้จัดการ) · เก็บค่าเดิมไว้ยกเลิกได้
@@ -1005,7 +1012,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')} — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1078,6 +1085,7 @@ export default async function DocReaderPage(container) {
     if (s.chatFollowupId) await softDelete('followups', s.chatFollowupId).catch(() => {})
     if (s.csatId) await softDelete('csat', s.csatId).catch(() => {})
     await undoPlates(s.plates)
+    await undoBookingFills(s.bkFills)
     await undoPlanDates(s.planDates)
     if (s.budget?.id) await updateDocData('sales_budgets', s.budget.id, s.budget.before).catch(() => {})
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
@@ -1128,6 +1136,40 @@ export default async function DocReaderPage(container) {
     saved.lines?.push(`🪪 ใส่ป้ายขาวในใบจองแล้ว ${done.length} ใบ${told ? ` · แจ้งเซลส์ ${told} คนแล้ว` : ''} <a data-go="/dms/plates">ดูติดตามป้าย</a>`)
     return done.length
   }
+  // (v1.0.2785) เติมเฉพาะช่องที่ยังว่าง ณ ตอนกดบันทึก · เลขถังที่ใบอื่นใช้อยู่ไม่เติม
+  async function saveBookingFills(bc, saved) {
+    const done = []; saved.bkFills = saved.bkFills || []
+    const all = await bookingsCached().catch(() => [])
+    for (const x of bc.fills) {
+      try {
+        const cur = await readDoc('bookings', x.b.id)
+        if (!cur || cur.deleted || isCancelled(cur)) continue
+        const patch = Object.fromEntries(Object.entries(x.fill).filter(([k]) => !String(cur[k] || '').trim()))
+        if (patch.vin && vinOwner(patch.vin, all, x.b.id)) delete patch.vin
+        if (!Object.keys(patch).length) continue
+        await updateDocData('bookings', x.b.id, { ...patch, __fromSheet: true })
+        Object.assign(x.b, patch); done.push({ b: { ...cur, ...patch, id: x.b.id }, patch })
+        saved.bkFills.push({ id: x.b.id, ...patch })
+      } catch { (saved.failed = saved.failed || []).push(`ใบจอง ${x.b.bookingNo || x.b.custName || ''}`) }
+    }
+    const vins = done.filter(d => d.patch.vin)
+    if (vins.length) syncStockForBookings(vins.map(d => d.b), undefined, all).catch(() => {})
+    const bySeller = {}
+    for (const d of vins) if (d.b.salesName) (bySeller[d.b.salesName] = bySeller[d.b.salesName] || []).push(d.b)
+    for (const [seller, list] of Object.entries(bySeller)) notifyTeam({ type: 'sales', title: `🚗 ลูกค้าได้เลขตัวถังแล้ว ${list.length} คัน`, body: list.map(b => `${b.custName || '-'} ${b.model || ''} …${String(b.vin).slice(-6)}`).join(' · '), link: list.length === 1 ? `/crm/bookings?id=${list[0].id}` : '/crm/bookings', names: [seller] }).catch(() => {})
+    if (done.length) saved.lines?.push(`➕ เติมข้อมูลในใบจองแล้ว ${done.length} ใบ${Object.keys(bySeller).length ? ` · แจ้งเซลส์ ${Object.keys(bySeller).length} คน` : ''}`)
+    return done.length
+  }
+  async function undoBookingFills(list) {
+    for (const x of list || []) {
+      const cur = await readDoc('bookings', x.id).catch(() => null)
+      if (!cur) continue
+      const back = Object.fromEntries(['vin', 'deliveryDate'].filter(k => x[k] && cur[k] === x[k]).map(k => [k, '']))
+      if (!Object.keys(back).length) continue
+      await updateDocData('bookings', x.id, { ...back, __fromSheet: true }).catch(() => {})
+      if (back.vin === '') releaseSwappedVin(x.vin, '', await bookingsCached().catch(() => []), x.id).catch(() => {})
+    }
+  }
   async function undoPlanDates(list) {
     for (const x of list || []) {
       const cur = await readDoc('bookings', x.id).catch(() => null)
@@ -1150,7 +1192,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1316,6 +1358,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const sp = it.stockPlan, nRecv = isManager ? sp.fresh.length : 0
       if (nRecv || sp.matches.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="stock" ${plan.stock ? 'checked' : ''}><span>🚚 ${[nRecv ? `เพิ่ม ${nRecv} คันในรายการรถเข้า (รอตรวจ PDI)` : '', sp.matches.length ? `แจ้งเซลส์ของลูกค้าที่รถตรง ${sp.matches.length} คน` : ''].filter(Boolean).join(' + ')}</span></label>`)
       else if (!isManager && sp.fresh.length) opts.push('<div class="dr-warn">รถที่ยังไม่อยู่ในรายการรถเข้า — ให้ผู้จัดการเพิ่ม (หรือโยนเอกสารนี้จากบัญชีผู้จัดการ)</div>')
+    }
+    if (r.category === 'booking_list' && it.blist) {
+      const bc = it.blist
+      opts.push(`<div class="${bc.diff || bc.many || bc.missing ? 'dr-warn' : 'dr-rival'}">${bookingListLines(bc).map(esc).join('<br>')}${bc.missing ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="bl-copy">📋 คัดลอกรายชื่อที่ยังไม่มีในแอป</button></div>' : ''}</div>`)
+      if (bc.fills.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="blist" ${plan.blist ? 'checked' : ''}><span>➕ เติมเลขถัง/วันส่งมอบที่ยังว่างในใบจอง ${bc.fills.length} ใบ + แจ้งเซลส์</span></label>`)
     }
     if (r.category === 'delivery_plan' && it.dplan) {
       opts.push(`<div class="${it.dplan.diff || it.dplan.nodate || it.dplan.missing ? 'dr-warn' : 'dr-rival'}">${deliveryPlanLines(it.dplan).map(esc).join('<br>')}</div>`)
@@ -1565,6 +1612,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'promo-copy') copyText(it.saved?.promoCopy || '')
     else if (a === 'chat-copy') copyText(it.res?.chat?.reply || '')
     else if (a === 'plate-set') setOwnPlate(it)
+    else if (a === 'bl-copy') copyText(missingBookingsText(it.blist), '📋 คัดลอกแล้ว ส่งให้ทีมคีย์ได้เลย')
     else if (a === 'plate-copy') copyText(plateReadyMsg(it.res?.car?.own))
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
     else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
@@ -1677,7 +1725,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length || to.plates?.length || to.planDates?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1746,6 +1794,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
     if (to.csatId) await softDelete('csat', to.csatId).catch(() => {})
     await undoPlates(to.plates)
+    await undoBookingFills(to.bkFills)
     await undoPlanDates(to.planDates)
     if (to.quoteId) await softDelete('quotations', to.quoteId).catch(() => {})
     if (to.quoteAccept?.id) await updateDocData('quotations', to.quoteAccept.id, { status: to.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
