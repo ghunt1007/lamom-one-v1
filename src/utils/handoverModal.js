@@ -22,6 +22,18 @@ export async function customersHeldBy(name, nickname = '') {
   try { return matchSeller(sellersWithCustomers(await listAllDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500)), name, nickname) } catch { return null }
 }
 
+/** พนักงานคนเดิมแต่แก้ชื่อ → ผู้ดูแลที่เป็นชื่อเดิมเป๊ะๆ เปลี่ยนตาม · ไม่ throw */
+export async function renameSellerWork(oldName, newName) {
+  if (!normName(oldName) || !normName(newName) || normName(oldName) === normName(newName)) return { done: 0, failed: 0 }
+  try {
+    const d = await load()
+    // มีพนักงานอีกคนใช้ชื่อเดิมนี้อยู่จริง → ไม่แตะ (ไม่รู้ว่าลูกค้าเป็นของใคร)
+    if (staffChoices(d.staff).some(s => normName(s.name) === normName(oldName))) return { done: 0, failed: 0 }
+    const r = await applyHandover(planHandover({ ...d, from: oldName, to: [newName] }).writes, updateDocData)
+    return { done: r.done.length, failed: r.failed }
+  } catch { return { done: 0, failed: 0 } }
+}
+
 export async function openHandover({ name = '', nickname = '', onDone } = {}) {
   let d
   try { d = await load() } catch { showToast('โหลดรายชื่อลูกค้าไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }

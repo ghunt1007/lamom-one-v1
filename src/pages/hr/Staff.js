@@ -1,4 +1,4 @@
-import { openHandover, customersHeldBy } from '../../utils/handoverModal.js'
+import { openHandover, customersHeldBy, renameSellerWork } from '../../utils/handoverModal.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, migrateStaffSalaries, hardDeleteDoc } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -313,6 +313,12 @@ export default async function StaffPage(container) {
     const name = `${s.firstName || ''} ${s.lastName || ''}`.trim(), held = await customersHeldBy(name, s.nickname)
     if (!held) return
     if (await confirmDialog({ title: '🤝 ยังมีลูกค้าอยู่ในมือ', message: `${escHtml(name)} ยังดูแลลูกค้า <b>${held.n} คน</b> — โอนให้คนอื่นดูแลต่อเลยไหม`, confirmText: '🤝 เลือกคนรับช่วง', cancelText: 'ไว้ทีหลัง' })) openHandover({ name, nickname: s.nickname })
+  }
+
+  // (v1.0.2816) แก้ชื่อพนักงาน → ลูกค้าและงานค้างที่เป็นชื่อเดิมเปลี่ยนตาม (ไม่งั้นลูกค้าหายจากหน้า "งานของฉัน" ของเขา)
+  async function followRename(oldName, newName) {
+    const n = await renameSellerWork(oldName, newName)
+    if (n.done) showToast(`👤 เปลี่ยนชื่อผู้ดูแลในลูกค้า/งานที่ค้างตามแล้ว ${n.done} รายการ${n.failed ? ` · ไม่สำเร็จ ${n.failed}` : ''}`, n.failed ? 'warning' : 'info')
   }
 
   function staffCard(s) {
@@ -711,6 +717,7 @@ export default async function StaffPage(container) {
       } : null
       try {
         let staffId = existing?.id
+        const oldName = isEdit ? `${existing.firstName || ''} ${existing.lastName || ''}`.trim() : ''
         const justLeft = isEdit && data.status === 'inactive' && existing.status !== 'inactive'
         if (isEdit) { await updateDocData('staff', existing.id, data); Object.assign(existing, data) }
         else {
@@ -768,6 +775,7 @@ export default async function StaffPage(container) {
         }
         showToast((isEdit ? 'แก้ไขแล้ว' : '✅ เพิ่มพนักงานแล้ว') + accountMsg, accountMsg.includes('ไม่สำเร็จ') ? 'warning' : 'success', accountMsg ? 8000 : 4000)
         close(); updateStats(); applyFilter()
+        if (isEdit && !justLeft) await followRename(oldName, `${fn} ${ln}`)
         if (justLeft) offerHandover(existing)
       } catch (e) {
         // (v1.0.444) เดิมข้อความ error ทั่วไปเกินไป ("บันทึกไม่สำเร็จ") ไม่บอกสาเหตุจริงเลย — ถ้าเป็น
