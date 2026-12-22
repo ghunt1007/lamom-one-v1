@@ -9,6 +9,7 @@ import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
 import { syncCustomerContact } from '../../utils/contactSyncDb.js'
 import { contactNote } from '../../utils/contactSync.js'
+import { openTrash } from '../../utils/trash.js'
 import { afterCustomerDeleted, openBookingsOf } from '../../utils/afterDelete.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
@@ -1751,6 +1752,7 @@ export default async function CustomersPage(container) {
           <button class="btn btn-ghost btn-sm pa-more" id="pipeline-link-btn">📋 ดูแบบไปป์ไลน์</button>
           <button class="btn btn-ghost btn-sm pa-more" id="import-cust-btn">📤 นำเข้า</button>
           <button class="btn btn-secondary btn-sm pa-more" id="export-cust-btn">📥 ส่งออก</button>
+          <button class="btn btn-ghost btn-sm pa-more" id="cust-trash-btn" title="ดูลูกค้าที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
           <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
           ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="sheet-reconcile-btn" title="ทำให้ลูกค้า/ใบจองตรงกับไฟล์ DATA Booking (Google Sheet) ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
           <button class="btn btn-primary" id="add-cust-btn" title="ฟอร์มสั้น กรอกแค่ชื่อกับเบอร์ก็บันทึกได้ · ต้องการกรอกครบทุกช่องกด 📝 กรอกแบบละเอียด ในฟอร์ม">+ เพิ่มลูกค้า</button>
@@ -1864,6 +1866,7 @@ export default async function CustomersPage(container) {
   // มือถือ: ปุ่มรอง (Pipeline/Sheet/Import/Export) ซ่อนไว้ใต้ ⋯ อื่นๆ หัวหน้าไม่รก
   container.querySelector('.pa-more-btn')?.addEventListener('click', e => e.currentTarget.closest('.page-actions').classList.toggle('pa-open'))
   document.getElementById('pipeline-link-btn').addEventListener('click', () => navigate('/crm/pipeline'))
+  document.getElementById('cust-trash-btn').addEventListener('click', () => openTrash('customers', { canSee: c => !ownScopeActive || scopeIncludesRecord(visScope, c.assignedTo, c), onDone: () => loadData() }))
 
   document.getElementById('sheet-reconcile-btn')?.addEventListener('click', () => openSheetReconcile({ onDone: () => loadData() }))
   document.getElementById('export-cust-btn').addEventListener('click', () => {
@@ -1995,7 +1998,7 @@ export default async function CustomersPage(container) {
 async function askDeleteCustomer(c) {
   const open = await openBookingsOf(c)
   const warn = open.length ? `<br><br>⚠️ ลูกค้าคนนี้มีใบจองที่ยังไม่ถอน: <b>${open.slice(0, 3).map(b => escHtml(b.bookingNo || b.model || '-')).join(', ')}</b><br>ถ้าเป็นลูกค้าซ้ำ ให้ใช้เมนู "ลูกค้าซ้ำ" รวมกันแทน ประวัติจะไม่หาย` : ''
-  return confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${escHtml(fullName(c))}"? (กู้คืนได้ใน 30 วัน)${warn}`, confirmText: 'ลบ', danger: true })
+  return confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${escHtml(fullName(c))}"? (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)${warn}`, confirmText: 'ลบ', danger: true })
 }
 
 function avatarColor(c) {

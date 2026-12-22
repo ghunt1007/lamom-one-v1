@@ -7,6 +7,7 @@ import { vinOwner, releaseSwappedVin } from './bookingSync.js'
 import { withdrawCustomerPatch } from './bookingWithdraw.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 
+export const CUSTOMER_DELETED_RESULT = 'ปิดอัตโนมัติ: ลบลูกค้าออกแล้ว' // กู้คืนลูกค้าแล้วเปิดนัดกลับ (trash.js)
 /** ปิดนัดโทรที่ค้างของลูกค้าที่ลบ → จำนวนที่ปิด */
 export async function afterCustomerDeleted(c) {
   if (!c?.id) return 0
@@ -14,7 +15,7 @@ export async function afterCustomerDeleted(c) {
   const rows = await listDocs('followups', [...companyScopeFilters(), ['customerId', '==', c.id]], 'dueDate', 'asc', 200).catch(() => [])
   for (const f of rows) {
     if (f.customerId !== c.id || f.deleted || f.status !== 'pending') continue
-    try { await updateDocData('followups', f.id, { status: 'skipped', result: 'ปิดอัตโนมัติ: ลบลูกค้าออกแล้ว' }); n++ } catch { /* ข้าม */ }
+    try { await updateDocData('followups', f.id, { status: 'skipped', result: CUSTOMER_DELETED_RESULT }); n++ } catch { /* ข้าม */ }
   }
   return n
 }

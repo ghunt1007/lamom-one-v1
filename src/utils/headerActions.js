@@ -22,7 +22,21 @@ export function pickOverflow(items, { ownMenu = false, mobile = false } = {}) {
   return idx.length >= (mobile ? 2 : MIN_TO_GROUP) ? idx : []
 }
 
+// (v1.0.2817) แผ่นเมนูต้องย้ายไปอยู่ใต้ body ตอนเปิด — หัวหน้าบางหน้ามีเอฟเฟกต์ที่ตัดส่วนเกินทิ้ง กด ⋯ แล้วเมนูไม่ขึ้นให้เห็น
+const SHEET = '(max-width: 640px), (max-height: 500px) and (pointer: coarse)'
+const floating = new Map() // แผ่นเมนู → เจ้าของ
+function dock(except) {
+  floating.forEach((menu, list) => {
+    if (menu === except && menu.isConnected) return
+    list.classList.remove('pa-float')
+    list.removeAttribute('style')
+    if (menu.isConnected) menu.appendChild(list); else list.remove()
+    floating.delete(list)
+  })
+}
+
 function closeAll(except) {
+  dock(except)
   document.querySelectorAll('.pa-menu.open').forEach(m => { if (m !== except) { m.classList.remove('open'); m.querySelector('.pa-menu-btn')?.setAttribute('aria-expanded', 'false') } })
 }
 
@@ -49,6 +63,15 @@ export function groupHeaderActions(actions) {
     closeAll(menu)
     menu.classList.toggle('open', open)
     btn.setAttribute('aria-expanded', String(open))
+    if (!open) dock()
+    else {
+      // มือถือ = แผ่นเต็มกว้างเหนือแถบล่าง (CSS) · จอใหญ่ = ใต้ปุ่ม ชิดขวาของปุ่ม และไม่เลยขอบล่าง
+      if (!globalThis.matchMedia?.(SHEET).matches) {
+        const r = btn.getBoundingClientRect(), top = Math.round(r.bottom + 6)
+        list.style.cssText = `position:fixed;top:${top}px;left:auto;right:${Math.max(12, Math.round(document.documentElement.clientWidth - r.right))}px;max-height:${Math.max(160, Math.min(460, innerHeight - top - 12))}px`
+      }
+      list.classList.add('pa-float'); document.body.appendChild(list); floating.set(list, menu)
+    }
   })
   // กดรายการแล้วปิดเมนู (ปุ่มเดิมทำงานต่อเองตามปกติ)
   list.addEventListener('click', () => setTimeout(() => closeAll(), 0))
@@ -65,11 +88,13 @@ export function initHeaderActions() {
   scan(document.body)
   document.addEventListener('click', () => closeAll())
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll() })
+  // จอใหญ่: เลื่อนหน้าแล้วเมนูจะลอยห่างจากปุ่ม → ปิด (เลื่อนในตัวเมนูเองไม่ปิด)
+  document.addEventListener('scroll', e => { if (floating.size && !e.target?.classList?.contains('pa-menu-list')) closeAll() }, { capture: true, passive: true })
   let pending = false
   observer = new MutationObserver(() => {
     if (pending) return
     pending = true
-    requestAnimationFrame(() => { pending = false; scan(document.body) })
+    requestAnimationFrame(() => { pending = false; floating.forEach(m => { if (!m.isConnected) dock() }); scan(document.body) })
   })
   observer.observe(document.body, { childList: true, subtree: true })
 }

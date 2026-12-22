@@ -4,6 +4,7 @@ import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
+import { openTrash } from '../../utils/trash.js'
 import { afterBookingDeleted } from '../../utils/afterDelete.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
@@ -674,6 +675,7 @@ export default async function BookingsPage(container) {
             <button class="btn btn-ghost btn-sm pa-more" id="bk-deepal-portal-btn" title="ซิงก์ใบจองกับเว็บดีลเลอร์ DEEPAL (dealer.infinite-automobile.com)">🔵 เว็บ DEEPAL</button>
             ${canImportExcel ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-import-excel-btn" title="นำเข้าใบจองจากไฟล์ Excel อื่น (ไฟล์ DATA Booking ใช้ปุ่มซิงก์ Sheet ได้เลย)">📤 นำเข้า Excel</button>` : ''}
             ${canFillDeposit ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-fill-deepal-deposit-btn" title="เครื่องมือครั้งเดียว: เติมเงินจอง 4,000 ให้ใบจอง DEEPAL ที่ยังว่าง">🔧 เติมเงินจอง</button>` : ''}
+            <button class="btn btn-ghost btn-sm pa-more" id="bk-trash-btn" title="ดูใบจองที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
             <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
             ${dataIssueN ? `<button class="btn btn-warning btn-sm" id="bk-datacheck-btn" title="ใบจองที่ข้อมูลไม่ครบ ทำให้รายงาน/ค่าคอมนับพลาด — ดูว่าต้องแก้คอลัมน์ไหนใน Sheet">🧹 ต้องแก้ใน Sheet ${dataIssueN}</button>` : ''}
             ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="bk-sheet-reconcile-btn" title="นำเข้า + ลบส่วนเกิน + แก้ข้อมูล ให้ตรงกับไฟล์ DATA Booking ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
@@ -742,6 +744,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-date-from').addEventListener('change', ev => { dateFrom = ev.target.value; render() })
     document.getElementById('bk-date-to').addEventListener('change', ev => { dateTo = ev.target.value; render() })
     document.getElementById('bk-refresh').addEventListener('click', () => loadData())
+    document.getElementById('bk-trash-btn').addEventListener('click', () => openTrash('bookings', { canSee: b => !ownScopeActive || scopeIncludesRecord(visScope, b.salesName, b), live: bookings, onDone: () => loadData() }))
     document.getElementById('bk-eod').addEventListener('click', () => openEodSummary())
     document.getElementById('bk-export').addEventListener('click', () => viewMode === 'sheet' ? exportSheet(filtered) : exportRows(filtered, 'bookings'))
     document.getElementById('bk-bulk-export')?.addEventListener('click', () => exportRows(bookings.filter(b => selectedIds.has(b.id)), 'bookings-selected'))
@@ -855,7 +858,7 @@ export default async function BookingsPage(container) {
   }
 
   async function deleteBooking(b) {
-    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? การลบนี้ไม่สามารถย้อนกลับได้ ข้อมูลจะไม่ปรากฏในระบบอีกต่อไป (รวมถึงหน้า Dashboard/รายงานอื่นๆ)`, confirmText: 'ลบถาวร', danger: true })
+    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? ใบนี้จะหายจากหน้า Dashboard และรายงานทั้งหมด (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)`, confirmText: 'ลบ', danger: true })
     if (!ok) return
     await softDelete('bookings', b.id)
     const after = await afterBookingDeleted(b, bookings) // (v1.0.2812)
