@@ -1382,7 +1382,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'colorOut', 'color', 'brand'])).filter(b => !b.deleted)
+          const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, [...DLVFC_BOOKING_FIELDS, 'colorOut', 'color', 'totalIncome', 'com70', 'comFinance'])).filter(b => !b.deleted)
           // (v1.0.1669) เจ้าของถามยอดของเซลส์รายคน "วิภาส่งมอบปีนี้กี่คัน" → เฉพาะคนนั้น (เดิมได้ยอดทั้งโชว์รูม)
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
@@ -1628,7 +1628,7 @@ async function handleLineWebhook(request, env, cors) {
       if (isOwner || me?.name) {
         try {
           const [customers, followups, vehicles] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lastContactAt', 'createdAt', 'deleted', 'score', 'source']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lastContactAt', 'createdAt', 'deleted', 'score', 'source', 'budget', 'occupation', 'monthlyIncome', 'lostReason', 'status', 'stageChangedAt', 'updatedAt']),
             runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'customerId', 'purpose', 'note', 'deleted'], ['status', 'pending']),
             runQuery(env, accessToken, 'vehicles', null, null, 2000, ['status', 'brand', 'model', 'deleted']).catch(() => []),
           ])
@@ -1808,7 +1808,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'salesName', 'deleted', 'deliveryPlace', ...PREP_FIELDS])
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'salesName', 'deleted', 'deliveryPlace', 'vin', ...PREP_FIELDS])
           const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
           reply = clipLine(deliveryWeekAnswer(rows, todayBangkok(), { mine }))
         } catch { reply = '⚠️ ดึงนัดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -1893,7 +1893,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'phone', 'price', 'finStatus', 'financeCo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'ccUrgent'])])
+          const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, CC_AUTO_FIELDS) // (v1.0.2776) เดิมไม่ขอ วันส่งเคส/อนุมัติ → "ค้าง N วัน" นับจากวันจอง
           const today = todayBangkok()
           const rows = commandRows(all, { today, isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me.name) })
           const pick = cmd.dept ? rows.filter(r => r.dept === cmd.dept) : rows
@@ -1945,7 +1945,7 @@ async function handleLineWebhook(request, env, cors) {
         try {
           if (cmd.what === 'ccurgent') {
             // (v1.0.1779) งานด่วนที่ยังค้าง — เซลส์เห็นเฉพาะใบของตัวเอง เจ้าของเห็นทั้งร้าน
-            const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, 'bookingNo', 'bookingDate', 'createdAt', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent'])])
+            const all = await runQuery(env, accessToken, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
             const isOwner = !!owner && owner === userId
             const crows = commandRows(all, { today: todayBangkok(), isMine: b => isOwner || normSalesName(b.salesName) === normSalesName(me?.name) })
             reply = clipLine(ccUrgentText(crows) || '✅ ตอนนี้ไม่มีงานด่วนค้าง (ตั้งด่วนได้: พิมพ์ ด่วน BK1234 เหตุผล)')
@@ -3428,7 +3428,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
 export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
 // ช่องของลูกค้าที่ buildMorningSections อ่าน — ขาดช่องไหน หัวข้อนั้นจะเงียบหายในรายงานจริง (เทสต์เช็กไว้)
 // (v1.0.1211) เดิมไม่มี autoLead → หัวข้อ "🆕 Lead ใหม่ที่ยังไม่มีใครโทร" ไม่เคยขึ้นในรายงานจริง
-export const MORNING_CUSTOMER_FIELDS = ['birthDate', 'idExpiry', 'stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor', 'occupation', 'deliveryDate']
+export const MORNING_CUSTOMER_FIELDS = ['birthDate', 'idExpiry', 'stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor', 'occupation', 'deliveryDate', 'budget', 'monthlyIncome', 'nickname']
 // (v1.0.2641) ลูกค้าที่วันนี้เป็นวันเกิด — birthDate 'YYYY-MM-DD' (29 ก.พ. ปีไม่อธิกสุรทิน = 28 ก.พ.)
 export function birthdaysToday(customers, today) {
   const [ty, tm, td] = String(today || '').split('-')

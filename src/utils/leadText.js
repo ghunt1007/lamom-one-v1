@@ -26,10 +26,12 @@ export function parseLeadText(text, models = []) {
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const inText = k => !!k && new RegExp(`(?:^|[^a-z0-9])${esc(k)}(?![a-z0-9])`).test(low)
   const keys = m => { const k = String(m || '').trim().toLowerCase(); const y = k.replace(/\s*\(\d{4}\)$/, ''); return y && y !== k ? [k, y] : [k] }
-  const hit = [...models].map(m => [m, keys(m).find(inText)]).filter(([, k]) => k).sort((a, b) => b[1].length - a[1].length)[0]?.[0]
+  // (v1.0.2776) ไม่บอกปี → ปีล่าสุด (เดิม "S07" ได้ "S07 (2024)" เพราะอยู่ก่อนในรายการ)
+  const yr = m => Number(String(m).match(/\((\d{4})\)/)?.[1]) || 0
+  const hit = [...models].map(m => [m, keys(m).find(inText)]).filter(([, k]) => k).sort((a, b) => b[1].length - a[1].length || yr(b[0]) - yr(a[0]))[0]?.[0]
   // พูด/พิมพ์แค่ชื่อรุ่นไม่มียี่ห้อ (เช่น "สนใจ S05") ก็ยังจับรุ่นเต็ม "DEEPAL S05" ได้
   const tail = m => String(m).trim().split(/\s+/).slice(1).join(' ').toLowerCase()
-  const hit2 = hit || [...models].filter(m => tail(m).length >= 3).sort((a, b) => tail(b).length - tail(a).length).find(m => inText(tail(m)))
+  const hit2 = hit || [...models].filter(m => tail(m).length >= 3).sort((a, b) => tail(b).length - tail(a).length || yr(b) - yr(a)).find(m => inText(tail(m)))
   if (hit2) out.model = hit2
   if (/facebook|เฟส|เฟซ|fb\b|เพจ/i.test(t)) out.source = 'facebook'
   else if (/tiktok|ติ๊กต็อก|ติ๊กตอก/i.test(t)) out.source = 'tiktok'
