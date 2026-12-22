@@ -1,4 +1,5 @@
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { CASH_BOOKING } from '../../utils/installment.js'
 import { DELIVERY_PREFILL_KEY, deliveryExtra, deliveryDocConfirm } from '../../utils/deliveryDoc.js'
 import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
@@ -1408,7 +1409,7 @@ export default async function BookingsPage(container) {
     }
     function dropQuote() {
       quoteSkip = true
-      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, quotationId: null, sale: null })
+      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, cash: false, quotationId: null, sale: null })
     }
     const phoneKey = p => String(p || '').replace(/\D/g, '')
     function autoLinkByPhone() {
@@ -1426,7 +1427,7 @@ export default async function BookingsPage(container) {
     function commission() { return Math.round(total() * 0.03) }
     function monthly() {
       const t = total()
-      if (t <= w.down) return 0
+      if (w.cash || t <= w.down) return 0
       return Math.round((t - w.down) * (1 + (w.interestRate / 100) * (w.installments / 12)) / w.installments)
     }
 
@@ -1465,22 +1466,24 @@ export default async function BookingsPage(container) {
           <div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-top:6px;font-size:0.8rem">ยอดสุทธิ: <b style="color:var(--accent)">${formatCurrency(total())}</b> · ค่าคอมประมาณ (3%): <b style="color:var(--success)">${formatCurrency(commission())}</b></div>`
       }
       if (step === 3) {
+        const fin = w.cash ? ' style="display:none"' : ''
         return `<div class="grid-2">
             <div class="input-group"><label class="input-label">เงินจอง (บาท) *</label><input class="input" type="number" id="wz-deposit" value="${__escA(w.bookingDeposit || '')}"></div>
-            <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input class="input" type="number" id="wz-down" value="${__escA(w.down || '')}"></div>
+            <div class="input-group"${fin}><label class="input-label">เงินดาวน์ (บาท)</label><input class="input" type="number" id="wz-down" value="${__escA(w.down || '')}"></div>
           </div>
-          <div class="input-group"><label class="input-label">ระยะผ่อน</label><select class="input" id="wz-install">${[24, 36, 48, 60, 72, 84].map(m => `<option value="${__escA(m)}" ${m === w.installments ? 'selected' : ''}>${m} เดือน</option>`).join('')}</select></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;min-height:36px"><input type="checkbox" id="wz-cash" ${w.cash ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px"> 💵 ลูกค้าซื้อเงินสด (ไม่จัดไฟแนนซ์)</label>
+          <div class="input-group"${fin}><label class="input-label">ระยะผ่อน</label><select class="input" id="wz-install">${[...new Set([12, 24, 36, 48, 60, 72, 84, Number(w.installments) || 60])].sort((a, b) => a - b).map(m => `<option value="${__escA(m)}" ${m === w.installments ? 'selected' : ''}>${m} เดือน</option>`).join('')}</select></div>
           <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;padding:2px 0"><input type="checkbox" id="wz-rights" ${w.rightsOnly ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px"> 🎫 จองสิทธิ์ — ยังไม่จ่ายเงินจอง (ไม่บังคับกรอกเงินจอง)</label>
           <span class="input-error" id="wz-deposit-e"></span>
-          <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" step="0.01" id="wz-rate" value="${__escA(w.interestRate)}"></div>
+          <div class="input-group"${fin}><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" step="0.01" id="wz-rate" value="${__escA(w.interestRate)}"></div>
           <div style="background:var(--surface-2);border-radius:8px;padding:12px;margin-top:8px">
-            <div style="font-size:0.7rem;color:var(--text-muted)">ยอดจัดไฟแนนซ์: ${formatCurrency(Math.max(total() - w.down, 0))}</div>
-            <div style="font-size:1.1rem;font-weight:800;color:var(--accent);margin-top:4px">ผ่อนเดือนละ ${formatCurrency(monthly())}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">${w.cash ? 'ชำระเงินสด' : `ยอดจัดไฟแนนซ์: ${formatCurrency(Math.max(total() - w.down, 0))}`}</div>
+            <div style="font-size:1.1rem;font-weight:800;color:var(--accent);margin-top:4px">${w.cash ? `ยอดสุทธิ ${formatCurrency(total())}` : `ผ่อนเดือนละ ${formatCurrency(monthly())}`}</div>
           </div>`
       }
       const rows = [...(w.fromPaper ? [['เลขที่ใบจอง', bkNo], ['วันที่จอง', formatDate(w.bookingDate || todayBangkok())]] : []), ['ลูกค้า', w.custName], ['เบอร์', w.phone], ...(w.salesAsk ? [] : [['พนักงานขาย', w.salesName]]), ['รุ่นรถ', carOf(w, true)], ...(w.colorOut ? [['สี', w.colorOut]] : []),
         ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)],
-        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())], ...(w.financeCo ? [['ไฟแนนซ์', w.financeCo]] : [])]
+        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ...(w.cash ? [['การชำระ', '💵 เงินสด']] : [['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())]]), ...(w.financeCo && !w.cash ? [['ไฟแนนซ์', w.financeCo]] : [])]
       return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจาก${escHtml(w.paperFrom || 'ใบจองกระดาษ')}${w.quotationId ? (w.paperFrom ? ' + ใบเสนอราคาเดิม' : ' + ของแถมจากใบเสนอราคาเดิม') : ''} — ตรวจให้ตรงกับเอกสารก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (ในเอกสารไม่มี — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
     }
 
@@ -1502,7 +1505,7 @@ export default async function BookingsPage(container) {
       const g = id => m.el.querySelector('#' + id)
       if (step === 1) { w.custName = g('wz-cust')?.value.trim() || ''; w.phone = g('wz-phone')?.value.trim() || ''; w.salesName = g('wz-sales')?.value || w.salesName }
       else if (step === 2) { w.price = Number(g('wz-price')?.value) || 0; w.discount = Number(g('wz-disc')?.value) || 0; w.accessories = Number(g('wz-acc')?.value) || 0 }
-      else if (step === 3) { w.bookingDeposit = Number(g('wz-deposit')?.value) || 0; w.down = Number(g('wz-down')?.value) || 0; w.rightsOnly = g('wz-rights')?.checked || false; w.installments = Number(g('wz-install')?.value) || 60; w.interestRate = Number(g('wz-rate')?.value) || 0 }
+      else if (step === 3) { w.cash = !!g('wz-cash')?.checked; w.bookingDeposit = Number(g('wz-deposit')?.value) || 0; w.down = Number(g('wz-down')?.value) || 0; w.rightsOnly = g('wz-rights')?.checked || false; w.installments = Number(g('wz-install')?.value) || 60; w.interestRate = Number(g('wz-rate')?.value) || 0 }
     }
     function bind() {
       m.el.querySelector('#wz-pick')?.addEventListener('click', () => pickVehicle(v => {
@@ -1543,6 +1546,7 @@ export default async function BookingsPage(container) {
         if (step === 3 && !w.bookingDeposit && !w.rightsOnly) { const e = m.el.querySelector('#wz-deposit-e'); if (e) e.textContent = '⚠️ กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์" หากยังไม่จ่าย)'; return }
         step++; rerender()
       })
+      m.el.querySelector('#wz-cash')?.addEventListener('change', () => { readStep(); rerender() })
       m.el.querySelector('#wz-noquote')?.addEventListener('click', () => { dropQuote(); rerender() })
       m.el.querySelector('#wz-back')?.addEventListener('click', () => { readStep(); step--; rerender() })
       m.el.querySelector('#wz-save')?.addEventListener('click', async () => {
@@ -1566,6 +1570,7 @@ export default async function BookingsPage(container) {
           ...(w.quotationId ? { quotationId: w.quotationId } : {}),
           ...(w.sale ? { sale: w.sale } : {}),
           ...(w.financeCo ? { financeCo: w.financeCo } : {}),
+          ...(w.cash ? CASH_BOOKING : {}),
           ...(w.fromPaper ? { via: 'ai-doc', ...(w.extra || {}) } : {}),
         }
         const btn = m.el.querySelector('#wz-save')

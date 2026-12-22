@@ -49,3 +49,7 @@ export function knownRate({ rate, loan, months, monthly } = {}) {
 }
 export const bookingRate = (b = {}) => knownRate({ rate: b.interestRate, loan: b.financeAmount, months: b.installments, monthly: b.monthly })
 export const quoteRate = (q = {}) => knownRate({ rate: q.rate, loan: (Number(q.finalPrice) || 0) - (Number(q.downPayment) || 0), months: q.term, monthly: q.monthlyPayment })
+
+// (v1.0.2826) ลูกค้าซื้อเงินสด: ใบเสนอเก็บ payType 'cash' · ใบจองใช้ 'ซื้อสด' เหมือนใน Sheet
+export const isCashQuote = q => q?.payType === 'cash'
+export const CASH_BOOKING = { finStatus: 'ซื้อสด', financeCo: 'ซื้อสด', down: 0, financeAmount: 0, installments: 0, interestRate: 0, monthly: 0 }

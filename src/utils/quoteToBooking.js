@@ -1,4 +1,4 @@
-import { quoteRate } from './installment.js'
+import { quoteRate, isCashQuote, CASH_BOOKING } from './installment.js'
 // (2026-11-02) ใบเสนอราคา → ใบจอง โดยไม่ต้องพิมพ์ซ้ำ
 // เดิมเซลส์ทำใบเสนอราคาแล้วต้องกรอกลูกค้า/รุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ใหม่หมดตอนจอง และกรอกอีกรอบในข้อมูลเอกสารขาย
 // ตอนนี้กด "📝 จองเลย" ในใบเสนอราคา → ฟอร์มจองเปิดพร้อมค่าครบ และของแถม/ส่วนลด/ค่าจดทะเบียนลง bookings.sale ให้เลย
@@ -39,6 +39,7 @@ export function quoteToWizard(q, vehicles = []) {
     down: num(q.downPayment),
     ...(q.term ? { installments: num(q.term) } : {}),
     ...(quoteRate(q) != null ? { interestRate: quoteRate(q) } : {}),
+    ...(isCashQuote(q) ? { cash: true, down: 0 } : {}),
     quotationId: q.id || null,
     sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', note },
   }
@@ -65,6 +66,7 @@ export function quickBookingFields(f, price) {
     brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
     price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,
     monthly: fin ? Math.round(fin * (1 + (rate / 100) * (term / 12)) / term) : 0,
+    ...(f.cash ? CASH_BOOKING : {}),
     quotationId: f.quotationId || null, sale: f.sale,
   }
 }

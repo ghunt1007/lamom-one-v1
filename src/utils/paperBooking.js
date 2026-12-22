@@ -58,7 +58,7 @@ export function paperBookingPrefill(bf, { customer = null, docCustomer = null, v
     price, discount, down,
     bookingDeposit: pos(bf.deposit),
     ...(months ? { installments: months } : {}),
-    ...(bf.financeCo ? { financeCo: String(bf.financeCo).trim() } : {}),
+    ...(/(?:ซื้อ|เงิน|จ่าย)\s*สด|^\s*สด\s*$|^cash$/i.test(bf.financeCo || '') ? { cash: true, down: 0 } : bf.financeCo ? { financeCo: String(bf.financeCo).trim() } : {}),
     ...(bf.bookingNo ? { bookingNo: String(bf.bookingNo).trim() } : {}),
     ...(date ? { bookingDate: date } : {}),
     ...(discount ? { sale: { items: [], discount } } : {}),
@@ -87,6 +87,7 @@ export function mergeQuoteIntoPaper(w, f) {
     quotationId: f.quotationId || null, colorOut: color, variant: w.variant || f.variant || '',
     price: w.price || f.price || 0, discount, down: w.down || f.down || 0, accessories: f.accessories || 0,
     installments: w.installments || f.installments || 60, interestRate: f.interestRate ?? w.interestRate ?? 2.99,
+    ...(f.cash && !w.down ? { cash: true } : {}),
     sale: { ...(f.sale || { items: [] }), discount: discount || '' },
   }
 }

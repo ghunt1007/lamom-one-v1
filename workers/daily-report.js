@@ -5046,14 +5046,14 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const discount = cmd.discount == null && appr ? appr.discount : cmd.discount == null && campCash ? campCash : cmd.discount
   // (v1.0.2110) ลูกค้ามีรถเทิร์นที่ประเมินราคาแล้ว → หักมูลค่าเทิร์น (สุทธิหลังหักหนี้) ในใบเสนอ
   const ti = c ? tradeInForCustomer(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']).catch(() => []), { customerId: c.id, name: custFullName(c) }) : null
-  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0 })
+  const rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0, cash: !!cmd.cash })
   if (!rec && cmd.downAmount) return `⚠️ ดาวน์ ฿${cmd.downAmount.toLocaleString('en-US')} ต้องน้อยกว่าราคารถหลังหักส่วนลด — ลองใหม่ เช่น ดาวน์ 2 แสน หรือ ดาวน์ 20%`
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
   if (rec && camp) {
     const until = camp.list.map(p => String(p.dateTo || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || ''
-    Object.assign(rec, { programIds: camp.list.map(p => p.id).filter(Boolean), ...(until ? { promoUntil: until } : {}), ...(rate === camp.best?.rate ? { financeCo: camp.best.financeCo || '' } : {}) })
+    Object.assign(rec, { programIds: camp.list.map(p => p.id).filter(Boolean), ...(until ? { promoUntil: until } : {}), ...(rate === camp.best?.rate && !cmd.cash ? { financeCo: camp.best.financeCo || '' } : {}) })
     if (camp.s.gifts.length) rec.notes = `ออกจาก LINE · แถม ${camp.s.gifts.join(', ')}`
-    rec._campLine = `🎯 แคมเปญ: ${camp.list.slice(0, 3).map(p => p.title).join(', ')}${camp.list.length > 3 ? ' …' : ''}${until ? ` (ถึง ${until.slice(8, 10)}/${until.slice(5, 7)})` : ''}${campCash ? ` · ลด ${'฿' + campCash.toLocaleString('en-US')}` : ''}${rate === camp.best?.rate ? ` · ดอกเบี้ย ${rate}%${camp.best.financeCo ? ' ' + camp.best.financeCo : ''}` : ''}${camp.s.gifts.length ? ` · แถม ${camp.s.gifts.join(', ')}` : ''}`
+    rec._campLine = `🎯 แคมเปญ: ${camp.list.slice(0, 3).map(p => p.title).join(', ')}${camp.list.length > 3 ? ' …' : ''}${until ? ` (ถึง ${until.slice(8, 10)}/${until.slice(5, 7)})` : ''}${campCash ? ` · ลด ${'฿' + campCash.toLocaleString('en-US')}` : ''}${rate === camp.best?.rate && !cmd.cash ? ` · ดอกเบี้ย ${rate}%${camp.best.financeCo ? ' ' + camp.best.financeCo : ''}` : ''}${camp.s.gifts.length ? ` · แถม ${camp.s.gifts.join(', ')}` : ''}`
   }
   const campLine = rec?._campLine || ''
   if (rec) delete rec._campLine
@@ -5075,7 +5075,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   } catch { rivalTxt = '' }
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
-    `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    cmd.cash ? '💵 ชำระเงินสด (ไม่คิดค่างวด)' : `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     campLine,
     rivalTxt,
     c ? (await lineRevive(env, accessToken, c)).trim() : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
