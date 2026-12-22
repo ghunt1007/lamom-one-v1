@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
@@ -199,9 +200,10 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.partial) lines.push('⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลอาจไม่ครบ ตรวจก่อนบันทึก หรือส่งทีละหน้า')
   if (res.retake) lines.push(`📷 ${res.retake} — ถ่ายใหม่ให้เต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน แล้วส่งมาอีกครั้งจะแม่นกว่า`) // (v1.0.2698)
   if (res.car?.own) lines.push(...ownSoldCarLines(res.car.own), ...(res.car.own.whiteMissing ? [`💬 ข้อความแจ้งลูกค้า: ${plateReadyMsg(res.car.own)}`] : [])) // (v1.0.2711)
-  if (bk) lines.push(...(res.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้อัปเดตใน Google Sheet แล้ว'] : [])) // (v1.0.2691/2731)
+  if (bk) lines.push(...(res.category === 'delivery_form' ? deliveryCheckLines : res.category === 'withdraw_form' ? withdrawCheckLines : bookingCheckLines)(bk, res.booking || {}), ...(bk.told ? ['🔔 แจ้งเจ้าของให้อัปเดตใน Google Sheet แล้ว'] : [])) // (v1.0.2691/2731)
   // (v1.0.2774) ใบจองกระดาษที่ยังไม่มีในแอป → ลิงก์เปิดเอกสารนี้ในแอป กดปุ่มเดียวได้ใบจองที่เติมครบ
   if (res.category === 'booking_form' && bk && !bk.booking && openUrl && (res.booking?.model || res.booking?.price > 0)) lines.push(`📝 สร้างใบจองจากกระดาษใบนี้ (AI เติมให้ครบ ตรวจแล้วกดบันทึก):\n${openUrl}`)
+  if (res.category === 'withdraw_form' && bk?.booking && !bk.withdrawn && openUrl) lines.push(`📤 กดถอนจองในแอป (เติมเหตุผล/ยอดคืนให้):\n${openUrl}`)
   if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (dplan) lines.push(...deliveryPlanLines(dplan)) // (v1.0.2737)
   if (res.rivalAuto) lines.push(`📢 ยี่ห้อ ${res.brand || '-'} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ → เก็บเป็นโปรของคู่แข่ง (LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ) · ถ้าเป็นโปรของเรา โยนในแอปแล้วกด 🎁 เป็นโปรของเรา`)
@@ -589,6 +591,15 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
       if (ok) bk = { ...bk, told: true }
     }
   }
+  // (v1.0.2777) 📤 ใบขอถอนจอง → ในแอปถอนแล้วหรือยัง (ยัง → บอกเจ้าของ)
+  if (res.category === 'withdraw_form' && res.booking) {
+    const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'status', 'bookingDate', 'cancelDate', 'refundStatus', 'refundAmount', 'deleted']).catch(() => [])
+    bk = withdrawFormCheck(res.booking, match?.sure ? match.best : null, bks)
+    if (bk?.booking && !bk.withdrawn && !who.isOwner && deps.tellOwner) {
+      const ok = await deps.tellOwner(`📤 ลูกค้าขอถอนจอง ${bk.booking.bookingNo || ''} ${res.customer?.name || bk.booking.custName || ''} (ส่งโดย ${who.name})\n${withdrawCheckLines(bk, res.booking).join('\n')}`).catch(() => false)
+      if (ok) bk = { ...bk, told: true }
+    }
+  }
   // (v1.0.2731) 📦 ใบส่งมอบรถ → ปิดส่งมอบในแอปหรือยัง (ยังไม่ปิด/ไม่ตรง → บอกเจ้าของ)
   if (res.category === 'delivery_form' && res.booking) {
     const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'custPhone', 'customerId', 'model', 'variant', 'colorOut', 'color', 'vin', 'status', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => [])
@@ -613,7 +624,7 @@ export function bindResult(res, bound) {
   if (bound && res.category === 'finance_result') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ผลพิจารณาไฟแนนซ์'] }), name: bound.name } }
   if (bound && res.category === 'rival_quote') return { ...res, customer: { ...(res.customer || { phone: '', docTypes: ['ใบเสนอราคาร้านอื่น'] }), name: bound.name } }
   // (v1.0.2732) ใบจอง/ใบขอทดลองขับ/ใบส่งมอบ/ใบเสนอของเรา ที่ส่งตอนผูกลูกค้าไว้ → ของลูกค้าคนนั้น (AI อ่านชื่อไม่ออกก็ยังเข้าแฟ้มถูกคน)
-  const BIND_DOC = { booking_form: 'ใบจอง', testdrive_form: 'ใบขอทดลองขับ', delivery_form: 'ใบส่งมอบรถ', own_quote: 'ใบเสนอราคาของเรา' }
+  const BIND_DOC = { booking_form: 'ใบจอง', withdraw_form: 'ใบถอนจอง', testdrive_form: 'ใบขอทดลองขับ', delivery_form: 'ใบส่งมอบรถ', own_quote: 'ใบเสนอราคาของเรา' }
   if (bound && BIND_DOC[res.category]) return { ...res, customer: { ...(res.customer || { phone: '', docTypes: [BIND_DOC[res.category]] }), name: bound.name } }
   if (!bound || !['customer_doc', 'receipt', 'other'].includes(res.category)) return res
   const c = res.customer || { name: '', phone: '', docTypes: [], occupation: '', income: 0, employer: '', province: '' }

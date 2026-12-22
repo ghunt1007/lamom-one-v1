@@ -1,3 +1,4 @@
+import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
@@ -1150,26 +1151,29 @@ export default async function BookingsPage(container) {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
     // (v1.0.1502) หมวดเหตุผล 1 หมวด + ยี่ห้อคู่แข่ง / เลขใบจองใหม่ + ยอดหักค่าดำเนินการ → ยอดคืนสุทธิ + ผู้ถอนจอง
-    const catNow = b.cancelCategory || (b.cancelReason ? classifyLostReason(b.cancelReason) : '')
+    // (v1.0.2777) มาจากใบถอนจองที่ AI อ่าน → เติมวันที่ เหตุผล คู่แข่ง ยอดหัก
+    let wp = null
+    try { const x = JSON.parse(sessionStorage.getItem(WITHDRAW_PREFILL_KEY) || 'null'); sessionStorage.removeItem(WITHDRAW_PREFILL_KEY); if (x?.id === b.id) wp = x } catch {}
+    const catNow = b.cancelCategory || wp?.category || (b.cancelReason ? classifyLostReason(b.cancelReason) : '')
     const { el, close } = openModal({
       title: '❌ ถอนจอง ' + escHtml(b.bookingNo),
       size: 'sm',
       body: `
         <div class="input-group"><label class="input-label">วันที่ถอนจอง *</label>
-          <input class="input" type="date" id="wd-date" value="${escHtml(b.cancelDate || today)}">
+          <input class="input" type="date" id="wd-date" value="${escHtml(b.cancelDate || wp?.date || today)}">
         </div>
         <div class="input-group"><label class="input-label">หมวดเหตุผล *</label>
           <select class="input" id="wd-cat"><option value="">— เลือก —</option>${WITHDRAW_CATEGORIES.map(([v, l]) => `<option value="${v}"${v === catNow ? ' selected' : ''}>${l}</option>`).join('')}</select>
         </div>
         <div class="input-group" id="wd-comp-g" style="display:none"><label class="input-label">ไปซื้อยี่ห้อ/รุ่นอะไร</label>
-          <input class="input" id="wd-comp" value="${escHtml(b.cancelCompetitor || '')}" placeholder="เช่น BYD ATTO 3">
+          <input class="input" id="wd-comp" value="${escHtml(b.cancelCompetitor || wp?.competitor || '')}" placeholder="เช่น BYD ATTO 3">
         </div>
         <div class="input-group" id="wd-new-g" style="display:none"><label class="input-label">เลขใบจองใหม่</label>
           <input class="input" id="wd-new" value="${escHtml(b.newBookingNo || '')}" placeholder="เลขใบจองที่ย้ายไป">
         </div>
         <div class="input-group"><label class="input-label">รายละเอียดเหตุผล *</label>
           ${reasonChipsHtml('wd-chip')}
-          <textarea class="input" id="wd-reason" rows="3" placeholder="เลือกเหตุผลด้านบน แล้วพิมพ์รายละเอียดต่อได้">${escHtml(b.cancelReason || '')}</textarea>
+          <textarea class="input" id="wd-reason" rows="3" placeholder="เลือกเหตุผลด้านบน แล้วพิมพ์รายละเอียดต่อได้">${escHtml(b.cancelReason || wp?.reason || '')}</textarea>
         </div>
         ${hasMoney ? `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
@@ -1177,7 +1181,7 @@ export default async function BookingsPage(container) {
               <input class="input" type="number" id="wd-dep" value="${__escA(downAmt)}" min="0">
             </div>
             <div class="input-group"><label class="input-label">หักค่าดำเนินการ</label>
-              <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || 0)}" min="0">
+              <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || wp?.deduct || 0)}" min="0">
             </div>
           </div>
           <div id="wd-net" style="font-size:0.8rem;font-weight:700;margin:-4px 0 8px"></div>
@@ -1187,7 +1191,7 @@ export default async function BookingsPage(container) {
           <div style="font-size:0.74rem;color:var(--text-muted);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             ${b.rightsOnly ? '🎫 ใบจองนี้เป็นการจองสิทธิ์ (ไม่มีเงินจอง)' : 'ไม่มีเงินจองที่ชำระไว้'} — ไม่ต้องคืนเงิน
           </div>`}
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:10px;cursor:pointer"><input type="checkbox" id="wd-print" checked> 🖨 พิมพ์ใบคำขอยกเลิกการสั่งจองให้ลูกค้าเซ็นทันที</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:10px;cursor:pointer"><input type="checkbox" id="wd-print" ${wp ? '' : 'checked'}> 🖨 พิมพ์ใบคำขอยกเลิกการสั่งจองให้ลูกค้าเซ็นทันที</label>
       `,
       footer: '<button class="btn btn-secondary" id="wd-c">ยกเลิก</button><button class="btn btn-danger" id="wd-s">❌ ยืนยันถอนจอง</button>',
     })

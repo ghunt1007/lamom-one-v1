@@ -4,6 +4,7 @@
 // · เอกสารลูกค้า → บันทึกแฟ้มลูกค้า (customer_notes) + ติ๊กเอกสารไฟแนนซ์ (finance_applications) · ประวัติทุกไฟล์ → ai_documents
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
+import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { openBookingOf } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
@@ -605,6 +606,10 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'booking_form' && it.res.booking) {
       try { it.bkCheck = bookingFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await bookingsCached()) } catch { it.bkCheck = null }
     }
+    // (v1.0.2777) 📤 ใบขอถอนจอง → ในแอปถอนแล้วหรือยัง
+    if (it.res.category === 'withdraw_form' && it.res.booking) {
+      try { it.bkCheck = withdrawFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await bookingsCached()) } catch { it.bkCheck = null }
+    }
     // (v1.0.2731) 📦 ใบส่งมอบรถ → ในแอปปิดส่งมอบหรือยัง
     if (it.res.category === 'delivery_form' && it.res.booking) {
       try { it.bkCheck = deliveryFormCheck(it.res.booking, it.custId ? (customers || []).find(x => x.id === it.custId) : null, await bookingsCached()) } catch { it.bkCheck = null }
@@ -859,6 +864,13 @@ export default async function DocReaderPage(container) {
             const b = it.bkCheck.booking
             notifyTeam({ type: 'sales', title: `📦 ใบส่งมอบรถ ${b.bookingNo || ''} ${name}: ${it.bkCheck.delivered ? 'ข้อมูลไม่ตรง' : 'ลูกค้ารับรถแล้ว แต่ในแอปยังไม่ปิดส่งมอบ'}`.trim(), body: deliveryCheckLines(it.bkCheck, r.booking).join(' · ') , link: `/crm/bookings?id=${b.id}` }).catch(() => {})
             saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการให้อัปเดตใน Google Sheet แล้ว')
+          }
+          // (v1.0.2777) 📤 ลูกค้าขอถอน แต่ในแอปยังไม่ถอน → แจ้งทีม (คนคีย์ Sheet)
+          if (r.category === 'withdraw_form' && it.bkCheck?.booking && !it.bkCheck.withdrawn && !it.bkNotified) {
+            it.bkNotified = true
+            const b = it.bkCheck.booking
+            notifyTeam({ type: 'sales', title: `📤 ลูกค้าขอถอนจอง ${b.bookingNo || ''} ${name}`.trim(), body: withdrawCheckLines(it.bkCheck, r.booking).join(' · ') + ' — ถอนในแอป และอัปเดตใน Google Sheet', link: `/crm/bookings?id=${b.id}` }).catch(() => {})
+            saved.lines.push('🔔 แจ้งเจ้าของ/ผู้จัดการแล้ว')
           }
           const said = r.category === 'customer_doc' && !other ? finDocSaid(r.customer, today) : ''
           if (said) {
@@ -1136,7 +1148,7 @@ ${r.retake && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📷 $
 ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📢 ยี่ห้อ ${esc(r.brand || '')} ไม่ใช่ยี่ห้อที่ร้านเรามีแคมเปญ (${esc(ourBrands.join(', '))}) — AI จัดเป็นโปรของคู่แข่ง: ให้ LAMI จำไว้เทียบ ไม่เข้าศูนย์แคมเปญ <button class="btn btn-ghost btn-sm" data-act="rival-undo">🎁 เป็นโปรของเรา</button></div>` : ''}
         <div class="dr-sum">${esc(r.summary || 'AI ไม่ได้สรุปมา')}</div>${kp}
         ${r.car?.own ? `<div class="${r.car.own.whiteMissing ? 'dr-warn' : 'dr-rival'}">${ownSoldCarLines(r.car.own).map(esc).join('<br>')}${r.car.own.id ? ` <a data-go="/crm/bookings?id=${esc(r.car.own.id)}">เปิดใบจอง</a>` : ''}${r.car.own.whiteMissing ? `<div class="dr-reply">💬 ข้อความแจ้งลูกค้า:<br>${esc(plateReadyMsg(r.car.own))}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="plate-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>` : ''}</div>` : ''}
-        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length || (r.category === 'delivery_form' && it.bkCheck.booking && !it.bkCheck.delivered) ? 'dr-warn' : 'dr-rival'}">${(r.category === 'delivery_form' ? deliveryCheckLines : bookingCheckLines)(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>` : r.category === 'booking_form' && (r.booking?.model || r.booking?.price > 0) ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-new" ${it.bkOpening || it.saving ? 'disabled' : ''}>${it.saved ? '📝 สร้างใบจองในแอป' : it.custId || it.cust?.candidates?.length ? '📝 บันทึก + สร้างใบจอง' : '📝 เพิ่มลูกค้า + สร้างใบจอง'}</button></div>` : ''}</div>` : ''}
+        ${it.bkCheck ? `<div class="${it.bkCheck.diffs?.length || (r.category === 'delivery_form' && it.bkCheck.booking && !it.bkCheck.delivered) || (r.category === 'withdraw_form' && !it.bkCheck.withdrawn) ? 'dr-warn' : 'dr-rival'}">${(r.category === 'delivery_form' ? deliveryCheckLines : r.category === 'withdraw_form' ? withdrawCheckLines : bookingCheckLines)(it.bkCheck, r.booking).map(esc).join('<br>')}${it.bkCheck.booking ? ` <a data-go="/crm/bookings?id=${esc(it.bkCheck.booking.id)}">เปิดใบจอง</a>${r.category === 'withdraw_form' && !it.bkCheck.withdrawn ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-withdraw">📤 ถอนจองในแอป (เติมให้)</button></div>` : ''}` : r.category === 'booking_form' && (r.booking?.model || r.booking?.price > 0) ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-new" ${it.bkOpening || it.saving ? 'disabled' : ''}>${it.saved ? '📝 สร้างใบจองในแอป' : it.custId || it.cust?.candidates?.length ? '📝 บันทึก + สร้างใบจอง' : '📝 เพิ่มลูกค้า + สร้างใบจอง'}</button></div>` : ''}</div>` : ''}
         ${r.survey ? `<div class="${r.survey.csat && r.survey.csat <= 3 ? 'dr-warn' : 'dr-rival'}">${esc(surveyLine(r.survey))}</div>` : ''}
         ${idExpiryLine(r.customer, today) ? `<div class="dr-warn">${esc(idExpiryLine(r.customer, today))}</div>` : ''}
         ${r.car?.photo ? `<div class="dr-rival">${carPhotoLines(r.car).map(esc).join('<br>')}${r.customer ? '' : '<br>👉 อยากเก็บเป็นรถเทิร์นของลูกค้า: เปิดแฟ้มลูกค้าแล้วลากรูปมาวางอีกครั้ง หรือกด 📎 ในแฟ้ม'}</div>` : ''}
@@ -1209,7 +1221,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (PERSON_CATEGORIES.includes(r.category) && r.customer) {
       const c = r.customer || {}
       const cands = it.cust?.candidates || []
-      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' && !r.car?.own ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : r.category === 'delivery_form' ? ' (ใบส่งมอบ + ของค้างส่ง)' : r.category === 'csat_form' ? ' + หน้าความพึงพอใจ CSAT' : r.category === 'customer_doc' && c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="customer" ${plan.customer ? 'checked' : ''}><span>🪪 บันทึกในแฟ้มลูกค้า${r.category === 'trade_in' && !r.car?.own ? ' + เพิ่มรายการรถเทิร์น (รอประเมิน)' : r.category === 'rival_quote' ? ' (ข้อเสนอร้านอื่น ไว้ต่อรอง)' : r.category === 'finance_result' ? ' + อัปเดตใบยื่นไฟแนนซ์ (ผล / ยอดจัด / ค่างวด)' : r.category === 'payment_slip' ? ' + แจ้งการเงินตรวจยอดโอนในใบจอง' : r.category === 'insurance_policy' ? ' + รายการต่อประกัน (เตือนก่อนหมด)' : r.category === 'chat_capture' ? ' (สรุปความต้องการ + เติมรุ่น/สี/งบที่ยังว่าง)' : r.category === 'delivery_form' ? ' (ใบส่งมอบ + ของค้างส่ง)' : r.category === 'withdraw_form' ? ' (ใบถอนจอง + เหตุผล)' : r.category === 'csat_form' ? ' + หน้าความพึงพอใจ CSAT' : r.category === 'customer_doc' && c.docTypes?.length ? ` + ติ๊กเอกสารไฟแนนซ์ (${esc(c.docTypes.join(', '))})` : ''}${c.name ? ` · ในเอกสาร: ${esc(c.name)}` : ''}</span></label>
         <div class="dr-cust"><select class="input" data-cust aria-label="เลือกลูกค้า"><option value="">— เลือกลูกค้า —</option>${cands.map(x => `<option value="${esc(x.id)}" ${x.id === it.custId ? 'selected' : ''}>${esc(customerFullName(x))}${x.phone ? ` · ${esc(x.phone)}` : ''}</option>`).join('')}</select></div>
         ${it.cust?.sure ? '' : `<div class="dr-warn" style="margin-left:24px">${cands.length ? 'ไม่แน่ใจว่าเป็นลูกค้าคนไหน — เลือกก่อนกดบันทึก หรือเพิ่มเป็นลูกค้าใหม่' : 'ยังไม่มีลูกค้าคนนี้ในระบบ'}</div>
         <div class="dr-cust"><input class="input" data-custq type="search" placeholder="🔎 หาลูกค้า: ชื่อ ชื่อเล่น หรือเบอร์" aria-label="ค้นหาลูกค้าในระบบ"><div class="dr-custhits" data-custhits></div></div>
@@ -1352,6 +1364,15 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     try { sessionStorage.setItem(PAPER_BOOKING_KEY, JSON.stringify(s.bookPre)) } catch { showToast('เปิดฟอร์มจองไม่สำเร็จ', 'error'); return }
     navigate('/crm/bookings?fromDoc=1')
   }
+  // (v1.0.2777) 📤 ใบขอถอนจอง → เก็บเข้าแฟ้ม (ถ้ายัง) แล้วเปิดฟอร์มถอนจองของใบนั้นที่เติมเหตุผล/วันที่/ยอดหัก
+  async function openWithdraw(it) {
+    const b = it.bkCheck?.booking
+    if (!b) return
+    if (!it.saved && it.custId) await saveSerial(() => it.saved || !alive() ? null : saveItem(it))
+    if (!alive()) return
+    try { sessionStorage.setItem(WITHDRAW_PREFILL_KEY, JSON.stringify(withdrawPrefill(it.res.booking, b, today))) } catch { /* เปิดฟอร์มเปล่า */ }
+    navigate(`/crm/bookings?id=${encodeURIComponent(b.id)}&status=${encodeURIComponent('ถอนจอง')}`)
+  }
   // (v1.0.2774) 📝 ใบจองกระดาษที่ยังไม่มีในแอป → บันทึกแฟ้มลูกค้า (ถ้ายัง) แล้วเปิดฟอร์มจองที่เติมครบ
   async function openPaperBooking(it) {
     if (it.bkOpening) return
@@ -1385,6 +1406,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
+    else if (a === 'bk-withdraw') openWithdraw(it)
     else if (a === 'undo') undoItem(it)
     else if (a === 'close-old') closeOld(it)
     else if (a === 'announce') announceIt(it)

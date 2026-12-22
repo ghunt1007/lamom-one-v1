@@ -1,3 +1,4 @@
+import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
@@ -24,6 +25,7 @@ export const DOC_CATEGORIES = {
   rival_promo:  { icon: '📢', label: 'โปรของคู่แข่ง (ยี่ห้อ/ร้านอื่น)', to: 'คลังความรู้ LAMI (ไม่เข้าศูนย์แคมเปญ)' },
   booking_form: { icon: '📝', label: 'ใบจอง / สัญญาจอง (กระดาษ)', to: 'เทียบกับใบจองในแอป + แฟ้มลูกค้า' },
   delivery_form: { icon: '📦', label: 'ใบส่งมอบรถ / ใบรับรถ (ลูกค้าเซ็น)', to: 'เทียบใบจองในแอป (ปิดส่งมอบ/เลขตัวถัง/ป้าย) + แฟ้มลูกค้า' },
+  withdraw_form: { icon: '📤', label: 'ใบขอยกเลิก / ถอนจอง (ลูกค้าเซ็น)', to: 'เทียบใบจองในแอป + เติมฟอร์มถอนจอง/คืนเงิน + แฟ้มลูกค้า' },
   testdrive_form: { icon: '🚗', label: 'ใบขอทดลองขับ / ใบยินยอม (กระดาษ)', to: 'นัดทดลองขับ + แฟ้มลูกค้า' },
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
@@ -40,9 +42,9 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
-export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
@@ -265,6 +267,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "rival_promo" โฆษณา/โปสเตอร์/โพสต์โปรโมชั่นของยี่ห้ออื่นหรือโชว์รูมอื่นที่ไม่ใช่ของเรา (คู่แข่ง) — ไม่ใช่แคมเปญของเรา ไม่ใช่ใบเสนอราคาของลูกค้าคนใด (ใส่ brand, models, validTo และ memory ให้ครบ: ยี่ห้อ รุ่น ส่วนลด ดอกเบี้ย ของแถม ถึงวันไหน)
 - "booking_form" ใบจองรถ/สัญญาจอง/ใบสั่งซื้อรถของโชว์รูมเรา ที่กรอกให้ลูกค้าคนหนึ่ง (มีเลขที่ใบจอง เงินจอง ลายเซ็น) — ไม่ใช่ใบเสนอราคา
 - "delivery_form" ใบส่งมอบรถ/ใบรับรถใหม่/ใบตรวจรับรถ ที่ลูกค้าเซ็นรับรถใหม่จากโชว์รูมเรา (มีเลขตัวถัง วันที่รับรถ รายการของที่ได้รับ) — ไม่ใช่ใบจอง
+- "withdraw_form" ใบคำขอยกเลิกการสั่งจอง/ใบถอนจอง/ใบขอคืนเงินจอง ของลูกค้าคนหนึ่ง — ไม่ใช่ใบจอง
 - "csat_form" แบบประเมิน/แบบสอบถามความพึงพอใจที่ลูกค้ากรอก (ให้ดาว/คะแนน ติชม) หลังรับรถหรือหลังเข้าศูนย์
 - "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น — รวมถึง "รูปถ่ายตัวรถจริง" (รอบคัน ภายใน หน้าปัดเลขไมล์) ของรถมือสอง/รถที่จะเทิร์น (ไม่ใช่รูปโฆษณารถใหม่)
@@ -330,6 +333,9 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 16.1) ถ้า category เป็น delivery_form ให้ใส่ booking:
 {"bookingNo":"เลขที่ใบจองถ้ามี","date":"YYYY-MM-DD วันที่รับรถ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","plate":"ทะเบียน (ป้ายแดง/ขาว) ถ้ามี","signed":true ถ้าลูกค้าเซ็นรับรถแล้ว,"owed":["ของที่ยังค้างส่ง/ยังไม่ได้รับ ตามที่เขียนในใบ"]}
 และ customer = {"name":"ชื่อผู้รับรถ","phone":"เบอร์","docTypes":["ใบส่งมอบรถ"]}
+16.3) ถ้า category เป็น withdraw_form ให้ใส่ booking:
+{"bookingNo":"เลขที่ใบจอง","date":"YYYY-MM-DD วันที่ขอยกเลิก","model":"รุ่น","deposit":เงินจองที่จ่ายไว้,"refund":ยอดที่ขอคืน/อนุมัติคืนถ้าเขียนไว้,"reason":"เหตุผลที่ยกเลิกตามที่เขียน","competitor":"ยี่ห้อ/รุ่นที่ไปซื้อแทนถ้าเขียนไว้","signed":true ถ้าลูกค้าเซ็นแล้ว}
+และ customer = {"name":"ชื่อผู้จอง","phone":"เบอร์","docTypes":["ใบถอนจอง"]} (ห้ามใส่เลขบัญชีรับเงินคืนเต็ม)
 16.2) ถ้า category เป็น csat_form ให้ใส่ survey = {"csat":คะแนนรวม 1-5 (ถ้าเป็นคะแนนเต็ม 10 หรือ 100 ให้แปลงเป็น 1-5),"nps":0-10 ถ้ามีข้อ "จะแนะนำเพื่อนไหม","comment":"คำติชมของลูกค้าตามที่เขียน","model":"รุ่นรถ","date":"YYYY-MM-DD","kind":"delivery" (หลังรับรถ) | "service" (หลังเข้าศูนย์),"staff":"ชื่อพนักงานที่ลูกค้าพูดถึง"}
 และ customer = {"name":"ชื่อลูกค้า","phone":"เบอร์","docTypes":["แบบประเมินความพึงพอใจ"]}
 17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
@@ -519,6 +525,11 @@ export function parseDocReply(text, { shop = '' } = {}) {
       vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: v.signed === true,
       owed: (Array.isArray(v.owed) ? v.owed : []).map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
   }
+  // (v1.0.2777) 📤 ใบขอถอนจอง (ใช้ช่อง booking เดียวกับใบจอง)
+  if (category === 'withdraw_form' && raw.booking && typeof raw.booking === 'object') {
+    const v = raw.booking
+    booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), deposit: num(v.deposit), refund: num(v.refund), reason: maskSensitive(str(v.reason)).slice(0, 200), competitor: str(v.competitor).slice(0, 60), signed: v.signed === true }
+  }
   // (v1.0.2734) ⭐ แบบประเมินความพึงพอใจกระดาษ
   let survey = null
   if (category === 'csat_form' && raw.survey && typeof raw.survey === 'object') {
@@ -646,6 +657,7 @@ export function customerNoteText(r = {}, fileName = '') {
   if (r.insurance) bits.push(insuranceLine(r.insurance))
   if (r.chat) bits.push(chatLines(r.chat).join('\n'))
   if (r.category === 'delivery_form' && r.booking) bits.push(deliveryNoteLine(r.booking))
+  if (r.category === 'withdraw_form' && r.booking) bits.push(withdrawNoteLine(r.booking))
   if (r.survey) bits.push(surveyLine(r.survey))
   if (r.car) bits.push(`🔄 รถเทิร์น: ${tradeInCarText(r.car)}${r.car.plate ? ` · ทะเบียน ${[r.car.plate, r.car.province].filter(Boolean).join(' ')}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${r.car.financeCo})` : ''}` : ''}`)
   if (fileName) bits.push(`(ไฟล์ ${fileName})`)
@@ -669,6 +681,7 @@ export function defaultSavePlan(r = {}) {
 export function hintFromName(name = '') {
   const s = String(name).toLowerCase()
   if (fileKind({ name }) === 'audio') return AUDIO_HINT
+  if (/ถอนจอง|ยกเลิก.*จอง|คืนเงินจอง/.test(s)) return 'น่าจะเป็นใบขอถอนจองของลูกค้า (withdraw_form)'
   if (/อนุมัติ|approv|ผลพิจารณา|ผลไฟแนน|ไม่ผ่าน|reject/.test(s)) return 'น่าจะเป็นผลพิจารณาไฟแนนซ์ของลูกค้า'
   if (/เป้าขาย|เป้ายอด|เป้าส่งมอบ|sales ?target|target 25|target 20/.test(s)) return 'น่าจะเป็นเป้าขายจากแบรนด์/บริษัท'
   if (/กรมธรรม์|policy|ต่อประกัน|ตารางประกัน/.test(s)) return 'น่าจะเป็นกรมธรรม์ประกันรถของลูกค้า'
@@ -699,7 +712,7 @@ export function catHintText(key = '') {
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
   ['delivery_plan', /ตาราง\s*(?:นัด)?\s*ส่งมอบ|นัดส่งมอบหลาย/], ['delivery_form', /ใบ\s*(?:ส่งมอบ|รับรถ)|ส่งมอบ/], ['testdrive_form', /ทดลองขับ|ลองขับ/], ['csat_form', /ประเมิน|ความพึงพอใจ|แบบสอบถาม/],
-  ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
+  ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
   ['rival_promo', /โปร\s*คู่แข่ง|โปร\s*ร้านอื่น|โปร\s*ยี่ห้ออื่น/], ['rival_quote', /ใบเสนอ\s*(?:ร้านอื่น|คู่แข่ง)|คู่แข่ง/], ['own_quote', /ใบเสนอ\s*(?:ของ)?\s*(?:เรา|ร้านเรา)|ใบเสนอราคา/],
   ['trade_in', /เล่มทะเบียน|รถเทิร์น|เทิร์น|รถเก่า/], ['chat_capture', /แชต|แชท|chat/i], ['lead_list', /ลีด|นามบัตร|รายชื่อ/], ['stock_list', /รถเข้า|ใบแจ้งรถ|สต็อก|สต๊อก/],
   ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|ใบแจ้งหนี้|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย/],
@@ -724,6 +737,7 @@ const ASK_SUGGEST = {
   accessory_list: ['ฟิล์มราคาเท่าไร', 'ชิ้นไหนแพงสุด', 'จัดชุดแถมลูกค้า 20,000 ได้อะไรบ้าง'],
   insurance_policy: ['หมดอายุวันไหน', 'ทุนประกันเท่าไร', 'ชั้นอะไร'],
   delivery_form: ['ยังค้างส่งของอะไร', 'เลขตัวถังอะไร', 'ลูกค้าเซ็นรับแล้วไหม'],
+  withdraw_form: ['ลูกค้ายกเลิกเพราะอะไร', 'ต้องคืนเงินเท่าไร', 'ร่างข้อความชวนกลับมาจอง'],
   csat_form: ['ลูกค้าไม่พอใจเรื่องอะไร', 'ร่างข้อความขอบคุณ/ขอโทษลูกค้า', 'ชมพนักงานคนไหน'],
   knowledge: ['สรุปสั้นๆ 3 ข้อ', 'ต้องทำอะไรบ้าง', 'มีผลกับงานขายยังไง'],
 }
