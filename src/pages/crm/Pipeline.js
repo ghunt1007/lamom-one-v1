@@ -224,11 +224,13 @@ export default async function PipelinePage(container) {
   function showCustomerQuick(c) {
     const stage = STAGES.find(s => s.key === c.stage)
     const nextStage = stage?.droppable ? STAGES[STAGES.findIndex(s => s.key === c.stage) + 1] : null
+    // (v1.0.2799) เดิมกด "→ จองแล้ว" แล้วเปลี่ยนสถานะเฉยๆ ไม่มีใบจอง (ลากการ์ดห้ามอยู่แล้ว) → เปิดฟอร์มจองให้แทน
+    const toBook = nextStage?.key === 'booking'
 
     // (v1.0.1945) ใบเสนอราคาล่าสุด + ปุ่มขั้นต่อไป: ตกลงแล้ว → จองเลย · มีใบที่ยังเปิด → เปิดใบ · ไม่มี/ไม่เอา → ทำใบใหม่
     const cq = quotesOf(c), lq = cq[0]
     const qline = quoteStatusLine(cq)
-    const qAct = lq && !lq.bookingId && lq.status === 'accepted' ? { label: '📝 จองเลย', go: () => navigate('/crm/bookings?fromQuote=' + encodeURIComponent(lq.id)) }
+    const qAct = lq && !lq.bookingId && lq.status === 'accepted' ? { label: '📝 จองเลย', book: true, go: () => navigate('/crm/bookings?fromQuote=' + encodeURIComponent(lq.id)) }
       : lq && !lq.bookingId && ['draft', 'sent'].includes(lq.status) ? { label: '📄 เปิดใบเสนอ', go: () => navigate('/crm/quotation?open=' + encodeURIComponent(lq.id)) }
       : { label: '📄 ทำใบเสนอ', go: () => { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ } navigate('/crm/quotation') } }
     const existing = document.getElementById('lead-quick-popup')
@@ -257,7 +259,7 @@ export default async function PipelinePage(container) {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${c.phone ? `<a class="btn btn-secondary btn-sm" id="qp-tel" href="tel:${escHtml(String(c.phone).replace(/[^\d+]/g, ''))}" style="flex:1;justify-content:center">📞 โทร</a>` : ''}
-        ${nextStage ? `<button class="btn btn-primary btn-sm" id="qp-next" style="flex:1;justify-content:center">→ ${nextStage.label}</button>` : ''}
+        ${nextStage && !(toBook && qAct.book) ? `<button class="btn btn-primary btn-sm" id="qp-next" style="flex:1;justify-content:center">${toBook ? '📝 สร้างใบจอง' : `→ ${nextStage.label}`}</button>` : ''}
         ${['lead', 'pp'].includes(c.stage) ? `<button class="btn btn-secondary btn-sm" id="qp-quote" style="flex:1;justify-content:center">${qAct.label}</button>` : ''}
         <button class="btn btn-secondary btn-sm" id="qp-detail" style="flex:1;justify-content:center">ดูรายละเอียด</button>
       </div>
@@ -273,12 +275,14 @@ export default async function PipelinePage(container) {
     popup.querySelector('#qp-detail').addEventListener('click', () => { closePopup(); navigate('/crm/customers?id=' + encodeURIComponent(c.id)) })
     popup.querySelector('#qp-next')?.addEventListener('click', async () => {
       if (!nextStage) return
+      if (toBook) { closePopup(); navigate('/crm/customers?id=' + encodeURIComponent(c.id) + '&book=1'); return }
+      const was = c.stage
       try {
         c.stage = nextStage.key
         await updateDocData('customers', c.id, { stage: nextStage.key, stageChangedAt: new Date().toISOString() })
         showToast(`✅ เลื่อนเป็น ${nextStage.label}`, 'success')
         closePopup(); renderBoard()
-      } catch { showToast('เกิดข้อผิดพลาด', 'error') }
+      } catch { c.stage = was; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     setTimeout(() => document.addEventListener('click', onDocClick), 100)
   }
@@ -332,7 +336,7 @@ export default async function PipelinePage(container) {
   document.getElementById('pipeline-board')?.addEventListener('scroll', markTab, { passive: true })
   document.getElementById('pl-list-btn').addEventListener('click', () => navigate('/crm/customers'))
   document.getElementById('pl-ask-lami')?.addEventListener('click', () => navigate('/ai/ask?q=' + encodeURIComponent('จากดีลที่กำลังคุยทั้งหมด ดีลไหนควรเร่งปิดภายในสัปดาห์นี้ 3 อันดับแรก เพราะอะไร และควรทำอะไรต่อ?')))
-  document.getElementById('pl-add-btn').addEventListener('click', () => navigate('/crm/customers'))
+  document.getElementById('pl-add-btn').addEventListener('click', () => import('../../utils/quickLead.js').then(m => m.openQuickLead()))
 
   // เซลส์เห็นเฉพาะลูกค้าของตัวเอง/ลูกทีม (นโยบายเดียวกับหน้าลูกค้า) — ผู้บริหาร/เจ้าของเห็นทั้งหมด
   const visScope = await getVisibilityScope()

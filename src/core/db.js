@@ -405,7 +405,8 @@ export async function hardDeleteDoc(colName, id) {
 // (v1.0.543) ข้อมูลหลักของธุรกิจ (ใบจอง/ลูกค้า/Job Card/สต็อกรถ) — หลายหน้าเรียกด้วย limit 300-500 ตายตัว พอข้อมูลจริง
 // เกินจำนวนนั้น ตัวเลขสรุปและตารางจะ "ไม่ครบ" แบบเงียบๆ ยกเพดานขั้นต่ำเป็น 3000 ให้ทุกจุดในที่เดียว (ยกเว้นการขอ
 // "N รายการล่าสุด" จำนวนน้อยๆ ≤ 50 ที่ตั้งใจดึงแค่ไม่กี่รายการ)
-const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles']
+// (v1.0.2799) + งานขาย: หน้าใบเสนอราคาเดิมเห็นแค่ 200 ใบล่าสุด ใบเก่ากว่านั้นหายจากรายการ/เปิดจากลิงก์ไม่ได้
+const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quotations', 'finance_applications', 'test_drives', 'trade_ins']
 function effectiveLimit(colName, maxDocs) {
   return CORE_COLLECTIONS.includes(colName) && maxDocs > 50 ? Math.max(maxDocs, 3000) : maxDocs
 }
