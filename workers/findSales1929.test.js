@@ -69,3 +69,21 @@ describe('LINE หา <ลูกค้า> finds quote by phone (v1.0.1955)', ()
     expect(r).not.toContain('S05')
   })
 })
+
+describe('LINE หา <ลูกค้า> shows deposit check status (v1.0.2538)', () => {
+  it('not yet sent to finance → hint to send the slip; verified → ✅', async () => {
+    const cust = [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), stage: S('booking'), assignedTo: S('เอ') }]]
+    mock({ customers: cust, bookings: [['b1', { customerId: S('c1'), custName: S('วิภา ทดสอบ'), status: S('จอง'), bookingDeposit: I(5000), bookingDate: S('2026-12-10') }]] })
+    expect(await say('หา วิภา')).toContain('💸 เงินจอง 5,000: ยังไม่แจ้งการเงินตรวจยอด — ส่งรูปสลิปโอนมาในแชตนี้')
+    mock({ customers: cust, bookings: [['b1', { custName: S('วิภา ทดสอบ'), status: S('จอง'), bookingDeposit: I(5000), paymentVerifyStatus: S('ยืนยันแล้ว'), paymentVerifiedAt: S('2026-12-12') }]] })
+    expect(await say('หา วิภา')).toContain('💸 เงินจอง 5,000: ✅ การเงินยืนยันแล้ว (12/12/2569)')
+  })
+})
+
+describe('LINE หา <ลูกค้า> lists docs already received (v1.0.2543)', () => {
+  it('shows saved AI docs of this customer', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0811111111'), stage: S('pp'), assignedTo: S('เอ') }]],
+      ai_documents: [['a1', { category: S('customer_doc'), title: S('บัตรประชาชน'), status: S('saved'), savedTo: { mapValue: { fields: { customerId: S('c1') } } }, createdAt: S('2026-12-19T03:00:00Z') }]] })
+    expect(await say('หา วิภา')).toContain('📂 เอกสารที่ได้แล้ว: 🪪 บัตรประชาชน')
+  })
+})

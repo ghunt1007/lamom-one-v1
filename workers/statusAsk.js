@@ -8,6 +8,9 @@ import { isCancelled } from '../src/utils/bookingStatus.js'
 // ยังไม่ได้รับรถ = ไม่ถอน และยังไม่ "ส่งมอบแล้ว" (ตัดตัวเลขรอส่งมอบ นับเป็นยอดขายแต่ลูกค้ายังรอรับรถ — ต้องตอบได้)
 const isOpenBooking = b => !isCancelled(b) && b?.status !== 'ส่งมอบแล้ว'
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
+import { bookingTrackUrl, plateStatus } from '../src/utils/bookingShare.js'
+import { quoteShareUrl, validShareToken } from '../src/utils/quoteShare.js'
+import { quoteValidThru } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 
 export const STATUS_ASK_RE = /(?:รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:มา|ถึง|เข้า)(?:ถึง)?(?:โชว์รูม)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|ได้รถ(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|สถานะ(?:รถ|การจอง|ใบจอง)|เช็ค?สถานะ|รับรถ(?:ได้)?(?:เมื่อ|วัน)?(?:ไหร่|ไร|ไหน)|รถ(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:มา|ถึง|เข้า)(?:โชว์รูม)?(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี)|ได้รถ(?:แล้ว)?(?:หรือ)?ยัง(?!ไง|งี้|ไม่|มี))/
@@ -68,6 +71,34 @@ export function apptAskReply({ items = [], name = '', today = '' } = {}) {
   return [`${n ? `สวัสดีครับคุณ${n}` : 'สวัสดีครับ'} นัดหมายของคุณที่มีในระบบครับ`, ...lines, 'ถ้าต้องการเลื่อนนัด พิมพ์บอกวันเวลาที่สะดวกมาได้เลย ทีมงานจะยืนยันกลับครับ 🙏'].join('\n')
 }
 
+// (v1.0.2564) "ป้ายทะเบียนได้ยัง" / "ป้ายขาวมาหรือยัง" / "ได้ป้ายเมื่อไหร่" → ตอบจากใบจองที่ส่งมอบแล้วของลูกค้าคนนี้
+export const PLATE_ASK_RE = /(?:ป้าย(?:ทะเบียน|ขาว)?(?:รถ)?(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:จะ)?(?:ได้|มา|ออก|เสร็จ|ถึง)(?:แล้ว)?(?:หรือ)?(?:ยัง|เมื่อ(?:ไหร่|ไร)|วันไหน)|ได้ป้าย(?:ทะเบียน|ขาว)?(?:แล้ว)?(?:หรือ)?(?:ยัง|เมื่อ(?:ไหร่|ไร)|วันไหน)|(?:รับ|ทำ)ป้าย(?:ทะเบียน|ขาว)?(?:ได้)?(?:เมื่อ(?:ไหร่|ไร)|วันไหน|หรือยัง|ยัง))/
+export const isPlateAsk = text => { const t = String(text || '').replace(/\s+/g, ''); return t.length > 0 && t.length <= 80 && PLATE_ASK_RE.test(t) && !/ป้ายแดง|ราคา|กี่บาท|ค่า/.test(t) }
+export function plateAskReply({ mine = [] } = {}) {
+  const done = mine.filter(b => b && !b.deleted && b.status === 'ส่งมอบแล้ว').sort((a, b) => String(b.actualDeliveryDate || b.deliveryDate || '').localeCompare(String(a.actualDeliveryDate || a.deliveryDate || '')))
+  if (!done.length) return null
+  const b = done[0], p = plateStatus(b)
+  if (!p) return null
+  const hi = greetFirst(b.custName) ? `สวัสดีครับคุณ${greetFirst(b.custName)}` : 'สวัสดีครับ'
+  const car = [b.brand, b.model].filter(Boolean).join(' ') || 'รถ'
+  const by = p.by && !p.ready && !p.done ? `\nโดยปกติได้ป้ายภายใน ${dmy(p.by)} — ได้แล้วเซลส์จะแจ้งทันทีครับ` : ''
+  const track = b.shareToken ? `\n📦 ดูความคืบหน้าได้ตลอด: ${bookingTrackUrl(b.shareToken)}` : ''
+  return `${hi} ป้ายทะเบียน${car}: ${p.text}${by}${track}\n\nสอบถามเพิ่มเติมพิมพ์มาได้เลย ทีมงานจะตอบกลับครับ 🙏`
+}
+
+// (v1.0.2576) ลูกค้าที่ผูก LINE ขอ "ใบเสนอราคา" อีกที → ส่งลิงก์ใบเสนอล่าสุดที่ยังเปิดอยู่ของตัวเอง (เฉพาะใบที่มีลิงก์แล้ว)
+export const QUOTE_ASK_RE = /^(?:ขอ|ส่ง|ขอดู|ดู)?(?:ใบ)?เสนอราคา(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:อีก(?:ที|ครั้ง|รอบ)|ใหม่|ให้หน่อย|หน่อย|ให้ด้วย|ด้วย|ได้ไหม|ได้มั้ย)*$|(?:ใบเสนอราคา|ราคาที่เสนอ)(?:ของ(?:ผม|ฉัน|หนู|เรา))?(?:อยู่)?(?:ไหน|ที่ไหน)|(?:ขอ|ส่ง)(?:ลิงก์|ลิงค์)ใบเสนอ(?:ราคา)?/
+export const isQuoteAsk = text => { const t = String(text || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|นะ|จ้า)+$/, ''); return t.length > 0 && t.length <= 60 && QUOTE_ASK_RE.test(t) }
+export function quoteAskReply(quotes = [], { name = '', today = '' } = {}) {
+  const open = quotes.filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent', 'accepted', undefined, ''].includes(q.status) && validShareToken(q.shareToken))
+    .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
+  if (!open.length) return null
+  const q = open[0], vt = quoteValidThru(q)
+  const hi = greetFirst(name || q.customerName) ? `สวัสดีครับคุณ${greetFirst(name || q.customerName)}` : 'สวัสดีครับ'
+  const exp = vt.date && today && vt.date < today
+  return `${hi} ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''} ล่าสุดของคุณ เปิดดูได้ที่นี่ครับ\n${quoteShareUrl(q.shareToken)}${exp ? '\n(ราคาในใบหมดอายุแล้ว กดปุ่ม "ขอราคาและโปรล่าสุด" ในลิงก์ได้เลยครับ)' : vt.date ? `\nราคานี้ใช้ได้ถึง ${dmy(vt.date)}` : ''}${open.length > 1 ? '\nในลิงก์มีตารางเทียบกับรุ่นอื่นที่เสนอไว้ด้วยครับ' : ''}\n\nสอบถามเพิ่มเติมพิมพ์มาได้เลย ทีมงานจะตอบกลับครับ 🙏`
+}
+
 export const isStatusAsk = text => { const t = String(text || '').replace(/\s+/g, ''); return t.length > 0 && t.length <= 80 && STATUS_ASK_RE.test(t) }
 
 const dmy = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}` : ''
@@ -79,13 +110,15 @@ export function statusAskReply({ mine = [], all = [], vehicles = [], orders = []
   const eta = open.some(needsBooking) ? etaForBookings({ bookings: all.length ? all : open, vehicles, orders, today }) : new Map()
   const parts = open.slice(0, 2).map(b => {
     const base = customerStatusMessage(b, b.status) || `${greetFirst(b.custName) ? `สวัสดีครับคุณ${greetFirst(b.custName)}` : 'สวัสดีครับ'} ใบจอง${[b.brand, b.model].filter(Boolean).join(' ') || 'รถ'}ของคุณอยู่ในสถานะ "${b.status || 'กำลังดำเนินการ'}" ครับ`
-    if (!needsBooking(b)) return base
+    // (v1.0.2558) มีลิงก์ติดตามรถแล้ว → แนบให้ ลูกค้าเปิดดูขั้นต่อไปเองได้
+    const track = b.shareToken ? `\n📦 ดูความคืบหน้ารถได้ตลอด: ${bookingTrackUrl(b.shareToken)}` : ''
+    if (!needsBooking(b)) return base + track
     const e = eta.get(b.id)
     const when = e?.date && e.date >= today ? dmy(e.date) : ''
     const line = e?.kind === 'ready' ? '🚗 ตอนนี้มีรถรุ่น/สีที่จองพร้อมแล้ว เซลส์จะติดต่อนัดวันรับรถเร็วๆ นี้ครับ'
       : (e?.kind === 'transit' || e?.kind === 'order') && when ? `🚚 รถคาดว่าจะถึงโชว์รูมประมาณ ${when} (เป็นวันประมาณการ อาจเลื่อนได้เล็กน้อย)`
         : '🚚 ทีมงานกำลังจัดสรรรถรุ่น/สีที่จองให้ เมื่อทราบวันรถเข้า เซลส์จะรีบแจ้งทันทีครับ'
-    return `${base}\n${line}`
+    return `${base}\n${line}${track}`
   })
   return [...parts, 'สอบถามเพิ่มเติมพิมพ์มาได้เลย ทีมงานจะตอบกลับครับ 🙏'].join('\n\n').slice(0, 4800)
 }
@@ -103,8 +136,28 @@ export async function handleStatusAsk(deps) {
   }
   if (isDueAsk(deps.text) && !isStatusAsk(deps.text)) return handleDueAsk(deps, q)
   if (isJobAsk(deps.text) && !isStatusAsk(deps.text)) return handleJobAsk(deps, q)
+  if (isQuoteAsk(deps.text)) {
+    const custs = (await q('customers', ['firstName', 'lastName', 'lineUserId', 'deleted'], ['lineUserId', deps.userId])).filter(c => !c.deleted)
+    if (!custs.length) return false
+    const QF = ['customerName', 'customerId', 'vehicleLabel', 'status', 'bookingId', 'shareToken', 'createdDate', 'validUntil', 'promoUntil', 'deleted']
+    const rows = (await Promise.all(custs.slice(0, 3).map(c => q('quotations', QF, ['customerId', c.id])))).flat()
+    const text = quoteAskReply(rows, { name: custs[0].firstName || '', today: deps.today })
+    if (!text) return false
+    if (!(await deps.send(text))) return false
+    await deps.record?.(text)
+    return true
+  }
+  if (isPlateAsk(deps.text)) {
+    const PF = ['status', 'custName', 'brand', 'model', 'actualDeliveryDate', 'deliveryDate', 'registration', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'customerId', 'lineUserId', 'deleted', 'shareToken']
+    const [byLine, custs] = await Promise.all([q('bookings', PF, ['lineUserId', deps.userId]), q('customers', ['lineUserId', 'deleted'], ['lineUserId', deps.userId])])
+    const viaCust = (await Promise.all(custs.filter(c => !c.deleted).slice(0, 3).map(c => q('bookings', PF, ['customerId', c.id])))).flat()
+    const seen = new Set(); const mine = [...byLine, ...viaCust].filter(b => b && b.id && !seen.has(b.id) && seen.add(b.id))
+    const text = plateAskReply({ mine })
+    if (text) { if (!(await deps.send(text))) return false; await deps.record?.(text); return true }
+    if (!isStatusAsk(deps.text)) return false
+  }
   if (!isStatusAsk(deps.text)) return false
-  const BK = ['status', 'custName', 'salesName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'customerId', 'lineUserId', 'deleted']
+  const BK = ['status', 'custName', 'salesName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'customerId', 'lineUserId', 'deleted', 'shareToken']
   const [byLine, custs] = await Promise.all([
     q('bookings', BK, ['lineUserId', deps.userId]),
     q('customers', ['bookingId', 'lineUserId', 'deleted'], ['lineUserId', deps.userId]),

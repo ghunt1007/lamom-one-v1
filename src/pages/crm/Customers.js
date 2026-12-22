@@ -1,4 +1,5 @@
 import { carOf } from '../../utils/carLabel.js'
+import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Unified Customer Workspace — merges the old Customers.js + Leads.js into one page/collection.
 // Route: /crm/customers (also aliased from /crm/leads — see router.js)
 // Collection: `customers` — single source of truth, stage-based pipeline (lead → pp → booking → delivered)
@@ -698,7 +699,10 @@ export default async function CustomersPage(container) {
               <button class="btn btn-primary btn-sm" id="wk-quote-btn">🧾 สร้างใบเสนอราคา</button>
               ${/* ลูกค้า walk-in จองเลยได้ตั้งแต่เป็น Lead ไม่ต้องย้ายเป็น Prospect ก่อน */ ''}${!c.bookingId && !c.isLost ? `<button class="btn btn-primary btn-sm" id="wk-booking-btn">📝 สร้างใบจอง</button>` : ''}
               <button class="btn btn-secondary btn-sm" id="wk-jobcard-btn">🔧 เปิด Job Card</button>
+              <button class="btn btn-secondary btn-sm" id="wk-docai-btn" title="ถ่ายรูป/โยนไฟล์เอกสารของลูกค้าคนนี้ ให้ AI อ่านแล้วบันทึกในแฟ้ม + ติ๊กเอกสารไฟแนนซ์">📎 ให้ AI อ่านเอกสาร</button>
+              ${typeof MediaRecorder !== 'undefined' ? '<button class="btn btn-secondary btn-sm" id="wk-rec-btn" title="อัดเสียงคุยกับลูกค้าคนนี้ (แจ้งลูกค้าก่อน) AI สรุปความต้องการเข้าแฟ้ม + ร่างข้อความตาม">🎙 อัดเสียงคุย</button>' : ''}
             </div>
+            <div id="wk-aidocs" style="display:none;font-size:0.78rem;color:var(--text-muted);margin-top:-10px;overflow-wrap:anywhere"></div>
 
             <div id="wk-booking-panel">
               <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
@@ -906,7 +910,18 @@ export default async function CustomersPage(container) {
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
       navigate('/service/jobs')
     })
+    // (v1.0.2506) เอกสารของลูกค้าคนนี้ → หน้าโยนเอกสาร ผูกลูกค้าให้แล้ว (ไม่ต้องเลือกซ้ำ)
+    // (v1.0.2668) 🎙 คุยกับลูกค้าคนนี้ → หน้าโยนเอกสาร ผูกลูกค้า แล้วเริ่มอัดเสียงทันที
+    el.querySelector('#wk-rec-btn')?.addEventListener('click', () => {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate(`/ai/doc-reader?customer=${encodeURIComponent(c.id)}&rec=1`)
+    })
+    el.querySelector('#wk-docai-btn')?.addEventListener('click', () => {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate(`/ai/doc-reader?customer=${encodeURIComponent(c.id)}`)
+    })
 
+    refreshAiDocs(c)
     refreshTimeline(c)
     refreshFollowup(c)
     refreshFollowupList(c)
@@ -1194,6 +1209,9 @@ export default async function CustomersPage(container) {
         ${detail('สถานะ', escHtml(booking.status || '-'))}
         ${detail('ไฟแนนซ์', escHtml(booking.finStatus || '-'))}
         ${detail('นัดส่งมอบ', formatDate(booking.deliveryDate))}
+        ${booking.deliveryWish?.date && !booking.deliveryDate ? detail('ลูกค้าเลือกรับรถ', `<b>${escHtml(formatDate(booking.deliveryWish.date))}${booking.deliveryWish.time ? ' ' + escHtml(booking.deliveryWish.time) : ''}</b> · รอโทรยืนยัน`) : ''}
+        ${Number(booking.rated?.score) >= 1 ? detail('คะแนนหลังรับรถ', `<span style="color:var(--warning)">${'★'.repeat(Math.min(5, Number(booking.rated.score)))}${'☆'.repeat(5 - Math.min(5, Number(booking.rated.score)))}</span> ${Number(booking.rated.score)}/5${booking.rated.comment ? ' · "' + escHtml(String(booking.rated.comment).slice(0, 200)) + '"' : ''}`) : ''}
+        ${Number(booking.shareViews) > 0 ? `<div class="wk-track-viewed" style="font-size:0.75rem;color:var(--primary);margin-top:4px">📦 ลูกค้าเปิดลิงก์ติดตามรถ ${Number(booking.shareViews)} ครั้ง${booking.trackCallAt ? ' · ขอให้โทรกลับ ' + escHtml(formatDate(booking.trackCallAt)) : ''}${booking.trackAsk?.text ? ' · ❓ ถาม: "' + escHtml(String(booking.trackAsk.text).slice(0, 200)) + '"' : ''}</div>` : ''}
         ${prepHtml}
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
@@ -1233,6 +1251,41 @@ export default async function CustomersPage(container) {
     el.querySelector('#wk-ti-open')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/dms/tradein') })
   }
 
+  // (v1.0.2686) เอกสารที่ลูกค้าคนนี้ส่งให้ AI อ่านเข้าแฟ้มแล้ว (บัตร สลิป ใบขับขี่ ใบเสนอร้านอื่น ...) — รู้ทันทีว่าไม่ต้องขอซ้ำ
+  async function refreshAiDocs(c) {
+    const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
+    const box = document.getElementById('wk-aidocs')
+    if (!box) return
+    const { customerDocsHad } = await import('../../utils/docReader.js')
+    const had = customerDocsHad(docs, c.id, 8)
+    // (v1.0.2745) ⭐ ความพึงพอใจล่าสุดของลูกค้าคนนี้
+    let csatLine = '', csatLow = false
+    try {
+      const cs = await import('../../utils/csatStats.js')
+      const x = cs.csatOfCustomer(await listDocs('csat', [], 'date', 'desc', 500).catch(() => []), c)
+      if (x) { csatLine = cs.csatCustomerLine(x, formatDate); csatLow = x.low }
+    } catch { csatLine = '' }
+    if (!had.length) {
+      if (csatLine && document.getElementById('wk-aidocs')) { box.innerHTML = `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'}">${escHtml(csatLine)}</div>`; box.style.display = '' }
+      return
+    }
+    // (v1.0.2709) ยังไม่มีใบยื่นไฟแนนซ์ → บอกว่ายังขาดเอกสารอะไร (ตามอาชีพ) + ปุ่มเปิดใบยื่น (ติ๊กเอกสารให้)
+    let missLine = '', pre = null
+    try {
+      const fd = await import('../../utils/finDocList.js')
+      const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => null)
+      if (apps && !fd.pickFinApp(apps, c, { withRejected: true })) {
+        const al = fd.aiDocsHaveLines(c, docs)
+        const miss = al.find(l => /^⏳|^🎉/.test(l))
+        if (miss) { missLine = miss; pre = fd.finAppPrefillFromDoc(c, '', docs.filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)) }
+      }
+    } catch { missLine = '' }
+    if (!document.getElementById('wk-aidocs')) return
+    box.innerHTML = `${csatLine ? `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'};margin-bottom:2px">${escHtml(csatLine)}</div>` : ''}📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine ? `<div style="margin-top:4px">${escHtml(missLine)} <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button></div>` : ''}`
+    box.style.display = ''
+    document.getElementById('wk-aidocs-fin')?.addEventListener('click', () => { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre || {})) } catch {} document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
+  }
+
   async function refreshQuotePanel(c) {
     const el = document.getElementById('wk-quote-panel')
     if (!el) return
@@ -1241,13 +1294,34 @@ export default async function CustomersPage(container) {
     const negOn = !c.isLost && ['lead', 'pp'].includes(c.stage)
     let negs = []
     let recent = []
-    ;[quotes, negs, recent] = await Promise.all([
+    let rivals = []
+    ;[quotes, negs, recent, rivals] = await Promise.all([
       listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => []),
       negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []) : [],
       // (v1.0.1954) ใบที่ออกจาก LINE/Walk-in โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (9 หลักท้าย) จากใบล่าสุด 300 ใบ
       c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
+      // (v1.0.2527) ใบเสนอราคาร้านอื่นที่ลูกค้าคนนี้เอามา (โยนให้ AI อ่าน / ส่งรูปทาง LINE)
+      c.isLost ? [] : listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => []),
     ])
     if (!document.getElementById('wk-quote-panel')) return
+    let rivalHtml = '', rivalModel = ''
+    if (rivals.length) {
+      try {
+        const dr = await import('../../utils/docReader.js')
+        const rv = dr.rivalForCustomer(rivals, { customerId: c.id, name: fullName(c), today: todayBangkok() })
+        if (rv) {
+          rivalModel = [rv.rival.brand, rv.rival.model].filter(Boolean).join(' ')
+          rivalHtml = `<div class="card" style="padding:8px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+            <div style="font-size:0.78rem;min-width:0;flex:1 1 180px;overflow-wrap:anywhere">${escHtml(dr.rivalLine(rv.rival))}</div>
+            <button type="button" class="btn btn-secondary btn-xs" id="wk-rival-quote">📄 ใบเสนอสู้</button></div>`
+        }
+      } catch { rivalHtml = '' }
+    }
+    const bindRival = () => el.querySelector('#wk-rival-quote')?.addEventListener('click', () => {
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: rivalModel || c.interestedModel || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+      navigate('/crm/quotation')
+    })
     quotes = quotesByCustomer([...quotes, ...recent])(c)
     const ng = negOn ? latestNegFor(negs, c, todayBangkok()) : null
     const ngTip = negQuoteTip(ng, quotes, c)
@@ -1255,6 +1329,12 @@ export default async function CustomersPage(container) {
         <div style="font-size:0.78rem;min-width:0;flex:1 1 180px">${escHtml(negLine(ng))}</div>
         ${ngTip ? `<button type="button" class="btn btn-primary btn-xs" id="wk-neg-quote">📄 ทำใบเสนอพร้อมส่วนลดนี้</button>` : ''}
       </div>` : ''
+    if (!quotes.length && !ng && rivalHtml) {
+      el.style.display = ''
+      el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคา — ลูกค้ากำลังเทียบกับร้านอื่น</div>${rivalHtml}`
+      bindRival()
+      return
+    }
     if (!quotes.length && !ng) {
       // (v1.0.2504) ลูกค้า Hot ที่ยังไม่มีใบเสนอราคา → ชวนทำใบเลย (กรอกชื่อ/เบอร์/รุ่นให้)
       if (negOn && c.temperature === 'hot') {
@@ -1276,19 +1356,20 @@ export default async function CustomersPage(container) {
     const QS = { draft: ['ร่าง', 'secondary'], sent: ['ส่งแล้ว', 'primary'], accepted: ['ลูกค้ายอมรับ', 'success'], rejected: ['ลูกค้าปฏิเสธ', 'danger'], expired: ['หมดอายุ', 'secondary'] }
     el.innerHTML = `
       <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🧾</span> ใบเสนอราคาที่เกี่ยวข้อง</div>
-      ${negHtml}
+      ${rivalHtml}${negHtml}
       <div style="display:flex;flex-direction:column;gap:6px">
         ${quotes.map(q => { const st = QS[q.status] || QS.draft; return `
           <button type="button" class="card wk-quote-open" data-id="${escHtml(q.id)}" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;cursor:pointer;width:100%">
             <div style="min-width:0">
               <div style="font-size:0.8rem;font-weight:600">${escHtml(q.vehicleLabel || q.model || '-')}</div>
-              <div style="font-size:0.7rem;color:var(--text-muted)">${q.createdDate ? formatDate(q.createdDate) + ' · ' : ''}<span class="badge badge-${st[1]}" style="font-size:0.62rem">${st[0]}</span>${q.status === 'rejected' && q.rejectReason ? ' · ' + escHtml(q.rejectReason) : ''}${q.bookingId ? ' · 📝 มีใบจองแล้ว' : ''}</div>
+              <div style="font-size:0.7rem;color:var(--text-muted)">${q.createdDate ? formatDate(q.createdDate) + ' · ' : ''}<span class="badge badge-${st[1]}" style="font-size:0.62rem">${st[0]}</span>${q.status === 'rejected' && q.rejectReason ? ' · ' + escHtml(q.rejectReason) : ''}${q.bookingId ? ' · 📝 มีใบจองแล้ว' : ''}</div>${!q.bookingId && quoteViewBadge(q) ? `<div class="wk-q-viewed" style="font-size:0.7rem;color:var(--primary);overflow-wrap:anywhere">${escHtml(quoteViewBadge(q))}</div>` : ''}
             </div>
             <div style="font-size:0.78rem;font-weight:700;color:var(--accent);white-space:nowrap">${q.finalPrice ? formatCurrency(q.finalPrice) : ''}</div>
           </button>`}).join('')}
       </div>
     `
     el.querySelectorAll('.wk-quote-open').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/quotation?open=' + encodeURIComponent(b.dataset.id)) }))
+    bindRival()
     el.querySelector('#wk-neg-quote')?.addEventListener('click', () => {
       try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: ng.model || c.interestedModel || '', interestedColor: c.interestedColor || '', discount: Number(ng.discount) || 0, salesperson: ng.sales || c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
       document.querySelectorAll('.modal-overlay').forEach(m => m.remove())

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ใบเสนอราคา</title>
+<link rel="icon" href="/favicon.svg">
+<meta property="og:title" content="📄 ใบเสนอราคารถยนต์ของคุณ">
+<meta property="og:description" content="แตะเพื่อดูราคา ส่วนลด ค่างวด ของแถม และกดจองหรือนัดดูรถได้เลย">
+<meta property="og:type" content="website">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.6; display:flex; align-items:flex-start; justify-content:center; padding:20px 12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; text-wrap:balance; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; }
+  table { width:100%; border-collapse:collapse; font-size:0.95rem; }
+  td { padding:7px 0; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+  td.n { text-align:right; white-space:nowrap; padding-left:10px; font-variant-numeric:tabular-nums; }
+  td.minus { color:var(--ok); }
+  tr.total td { border-bottom:0; font-weight:800; font-size:1.15rem; padding-top:10px; }
+  .box { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); }
+  .box b { font-size:1.05rem; }
+  .cmp ul { list-style:none; margin:8px 0 0; padding:0; }
+  .cmp li { padding:8px 0; border-top:1px solid var(--line, #e5e7eb); overflow-wrap:anywhere; }
+  .cmp li:first-child { border-top:0; }
+  .cmp .c1 { font-weight:700; }
+  .cmp .c2 { font-size:0.9rem; }
+  .cmp .c3 { font-size:0.85rem; color:var(--muted); }
+  .cmp a { display:inline-block; margin-top:4px; min-height:32px; line-height:32px; font-weight:600; }
+  .calc { margin-top:10px; padding:10px 12px; border:1.5px solid var(--line); border-radius:12px; }
+  .calc[hidden] { display:none; }
+  .calc summary { cursor:pointer; font-weight:700; color:var(--pri); min-height:32px; }
+  .calc .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .calc .row2 > div { min-width:0; }
+  @media (max-width:360px) { .calc .row2 { grid-template-columns:1fr; } }
+  .calc label { display:block; font-weight:600; font-size:0.88rem; margin:0 0 4px; }
+  .calc select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .calc .cOut { margin-top:10px; font-weight:800; font-size:1.1rem; overflow-wrap:anywhere; }
+  .calc .hint { margin:8px 0 0; color:var(--muted); font-size:0.82rem; }
+  .gift { margin-top:12px; font-size:0.93rem; overflow-wrap:anywhere; }
+  .valid { margin-top:12px; font-size:0.9rem; color:var(--muted); }
+  .valid.exp { color:var(--bad); font-weight:600; }
+  .acts { display:grid; gap:10px; margin-top:18px; }
+  .acts button, a.call { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; cursor:pointer; text-align:center; text-decoration:none; min-height:48px; }
+  .acts button.pri { color:var(--pri-text); background:var(--pri); border:0; }
+  .acts button.sec { color:var(--pri); background:transparent; border:2px solid var(--pri); }
+  .acts button:disabled { opacity:.6; cursor:default; }
+  a.call { color:var(--pri); border:2px solid var(--pri); margin-top:10px; }
+  a.call[hidden], .acts[hidden], #err[hidden], #wrap[hidden], .visit[hidden] { display:none; }
+  .visit { margin-top:10px; padding:12px; border:1.5px solid var(--line); border-radius:12px; }
+  .visit .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .visit .row2 > div { min-width:0; }
+  @media (max-width:360px) { .visit .row2 { grid-template-columns:1fr; } }
+  .visit label { display:block; font-weight:600; font-size:0.9rem; margin:0 0 4px; }
+  .visit input, .visit select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .visit .hint { margin:8px 0 0; color:var(--muted); font-size:0.85rem; }
+  .visit .hint.bad { color:var(--bad); }
+  .visit button.link { background:none; border:0; color:var(--pri); text-decoration:underline; font-weight:600; min-height:auto; padding:6px 0 0; }
+  .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
+  .msg.ok { color:var(--ok); font-weight:600; }
+  .msg.bad { color:var(--bad); }
+  .fine { margin-top:16px; color:var(--muted); font-size:0.8rem; }
+  .err { text-align:center; padding:18px 0 6px; }
+  .err .big { font-size:2.6rem; line-height:1; }
+  @media print { body { background:#fff; padding:0; } main { border:0; } .acts, a.call, .fine { display:none !important; } }
+  .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
+  .cal[hidden] { display:none; }
+  button.fam { width:100%; font:inherit; font-weight:600; background:transparent; cursor:pointer; }
+  a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
+  a.line[hidden] { display:none; }
+  .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
+  /* (v1.0.2584) พิมพ์/บันทึก PDF: เอาเฉพาะใบเสนอ ไม่เอาปุ่ม */
+  @media print { body { background:#fff; color:#000; } main { border:0; margin:0; max-width:none; } .acts, .visit, #calc, #msg, .cal, a.line, .line-note, a.call, .fine { display:none !important; } }
+  .rating { margin:0 0 6px; color:var(--muted); font-size:0.85rem; font-weight:600; }
+  #ask textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; margin-top:6px; }
+  #ask label { font-weight:600; font-size:0.95rem; }
+  .stock { margin:12px 0 0; padding:10px 12px; border-radius:12px; background:var(--soft); font-weight:700; overflow-wrap:anywhere; }
+  .stock.ok { color:var(--ok); }
+  /* (v1.0.2635) เอกสารที่ต้องเตรียมถ้าผ่อน */
+  .occ { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .occ button { font:inherit; font-size:0.85rem; min-height:36px; padding:4px 10px; border-radius:999px; border:1.5px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
+  .occ button[aria-pressed="true"] { border-color:var(--pri); color:var(--pri); font-weight:700; }
+  #docList { margin:6px 0 0; padding-left:20px; }
+  #docList li { margin:3px 0; overflow-wrap:anywhere; }
+  @media print { #docs { display:block !important; } #docs .occ { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="title">ใบเสนอราคา</h1>
+    <p id="sub" class="sub"></p>
+    <table><tbody id="rows"></tbody></table>
+    <div id="fin" class="box" hidden></div>
+    <details id="calc" class="calc" hidden>
+      <summary>🧮 ลองปรับเงินดาวน์ / จำนวนงวดเอง</summary>
+      <div class="row2">
+        <div><label for="cDown">เงินดาวน์</label><select id="cDown"></select></div>
+        <div><label for="cTerm">จำนวนงวด</label><select id="cTerm"><option>36</option><option>48</option><option>60</option><option>72</option><option>84</option></select></div>
+      </div>
+      <div class="cOut" id="cOut"></div>
+      <div class="acts" style="margin-top:8px"><button type="button" class="sec" id="cSend">💬 อยากได้ค่างวดแบบนี้</button></div>
+      <p class="hint">ใช้ดอกเบี้ยเท่าในใบเสนอ ตัวเลขจริงขึ้นกับไฟแนนซ์ — พนักงานขายจะเช็กแล้วส่งใบใหม่ให้</p>
+    </details>
+    <div id="gift" class="gift" hidden></div>
+    <details id="docs" class="calc" hidden><summary>📄 ถ้าผ่อน ต้องเตรียมเอกสารอะไรบ้าง</summary>
+      <div class="occ" id="occ" role="group" aria-label="เลือกอาชีพ"></div>
+      <ul id="docList"></ul>
+      <p class="hint" style="margin:6px 0 0;color:var(--muted);font-size:0.85rem">เตรียมมาวันจอง ยื่นไฟแนนซ์ได้ทันที รู้ผลเร็วขึ้น · ส่งรูปเอกสารให้พนักงานขายทาง LINE ก็ได้</p>
+    </details>
+    <div id="cmp" class="box cmp" hidden><b>🔀 เทียบกับรุ่นอื่นที่เสนอไว้</b><ul id="cmpList"></ul></div>
+    <div id="valid" class="valid" hidden></div>
+    <div id="acts" class="acts" hidden></div>
+    <div id="ask" class="visit" hidden>
+      <label for="aText">❓ มีคำถาม? พิมพ์ถามพนักงานขายได้เลย</label>
+      <textarea id="aText" maxlength="200" rows="3" placeholder="เช่น สีนี้มีรถพร้อมส่งไหม / ดาวน์ต่ำสุดเท่าไหร่"></textarea>
+      <div class="acts" style="margin-top:8px"><button type="button" class="sec" id="aSend">📨 ส่งคำถาม</button></div>
+    </div>
+    <div id="visit" class="visit" hidden>
+      <div class="row2">
+        <div><label for="vDate">วันที่สะดวก</label><input id="vDate" type="date"></div>
+        <div><label for="vTime">เวลา</label><select id="vTime"><option>09:00</option><option selected>10:00</option><option>11:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option></select></div>
+      </div>
+      <p id="vHint" class="hint">พนักงานขายจะโทรยืนยันวันเวลาและเตรียมรถให้</p>
+      <div class="acts" style="margin-top:10px"><button type="button" class="pri" id="vSend">📅 ส่งวันนัด</button></div>
+      <button type="button" class="link" id="vAny">ยังไม่แน่ใจวัน ให้พนักงานโทรนัด</button>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+    <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดลงปฏิทิน</a>
+    <button type="button" id="fam" class="cal fam" hidden>📤 ส่งให้คนในครอบครัวดูด้วย</button>
+    <button type="button" id="prt" class="cal fam" hidden>🖨 บันทึกเป็น PDF / พิมพ์</button>
+    <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
+    <a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a>
+    <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a>
+    <p class="fine">ราคารวม VAT · ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+  <div id="err" class="err" hidden>
+    <div class="big">📄</div>
+    <p id="err-text">กำลังเปิดใบเสนอราคา…</p>
+    <a id="call-err" class="call" hidden>📞 โทรหาโชว์รูม</a>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var t = (qs.get('t') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40)
+  var preview = qs.get('p') === '1'
+  var $ = function (id) { return document.getElementById(id) }
+  function baht(n) { return Math.round(Number(n) || 0).toLocaleString('en-US') }
+  // วันที่แบบไทย DD/MM/ปี พ.ศ.
+  function d(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + (Number(m[1]) + 543) : '' }
+  function tel(a, n) { if (!/^0\d{8,9}$/.test(n || '')) return; a.href = 'tel:' + n; a.textContent = '📞 โทรหาโชว์รูม ' + (n.length === 10 ? n.slice(0, 3) + '-' + n.slice(3, 6) + '-' + n.slice(6) : n.slice(0, 2) + '-' + n.slice(2, 5) + '-' + n.slice(5)); a.hidden = false }
+  function fail(text, n) { $('wrap').hidden = true; $('err').hidden = false; $('err-text').textContent = text; tel($('call-err'), n) }
+  function row(label, amount, cls) {
+    var tr = document.createElement('tr'); if (cls === 'total') tr.className = 'total'
+    var a = document.createElement('td'); a.textContent = label
+    var b = document.createElement('td'); b.className = 'n' + (cls === 'minus' ? ' minus' : ''); b.textContent = (cls === 'minus' ? '- ' : '') + baht(amount) + ' บาท'
+    tr.appendChild(a); tr.appendChild(b); $('rows').appendChild(tr)
+  }
+  var LABELS = { book: '✅ สนใจ อยากจอง', visit: '📅 ขอนัดดูรถ / ทดลองขับ', call: '📞 ขอให้โทรกลับ', think: '🤔 ขอคิดดูก่อน', plan: '💬 ขอปรับค่างวด', renew: '🔄 ขอราคาและโปรล่าสุด', ask: '❓ ถามพนักงานขาย' }
+  var DONE = { ask: 'ส่งคำถามให้พนักงานขายแล้ว จะรีบตอบกลับค่ะ/ครับ', renew: 'ส่งให้พนักงานขายแล้ว จะส่งราคาและโปรล่าสุดให้ค่ะ/ครับ', book: 'ส่งให้พนักงานขายแล้ว จะรีบติดต่อกลับเรื่องการจองค่ะ/ครับ', visit: 'ส่งให้พนักงานขายแล้ว จะติดต่อกลับเพื่อนัดวันเวลาค่ะ/ครับ', call: 'ส่งให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', think: 'ได้เลยค่ะ/ครับ มีคำถามเพิ่มเติมกดปุ่มด้านบนหรือโทรหาโชว์รูมได้ทุกเมื่อ', plan: 'ส่งค่างวดที่เลือกให้พนักงานขายแล้ว จะเช็กกับไฟแนนซ์แล้วส่งใบเสนอใหม่ให้ค่ะ/ครับ' }
+  function say(text, ok, scroll) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad'); if (scroll) try { $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) {} }
+  // (v1.0.2575) นัดดูรถ/ทดลองขับที่เลือกแล้ว → ปุ่มเพิ่มลงปฏิทิน Google (ymd = YYYY-MM-DD, hm = HH:MM)
+  var carName = '', shopName = '', shopTel = ''
+  function calLink(ymd, hm) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '') || !/^\d{2}:\d{2}$/.test(hm || '')) return
+    var dd = ymd.replace(/-/g, ''), end = ('0' + Math.min(23, Number(hm.slice(0, 2)) + 1)).slice(-2) + hm.slice(3)
+    var a = $('cal'); a.hidden = false
+    a.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia%2FBangkok&text=' + encodeURIComponent('ดูรถ/ทดลองขับ ' + carName + (shopName ? ' · ' + shopName : '')) + '&dates=' + dd + 'T' + hm.replace(':', '') + '00/' + dd + 'T' + end.replace(':', '') + '00&details=' + encodeURIComponent((shopTel ? 'โทร ' + shopTel + '\n' : '') + location.href)
+  }
+  function reply(act, btns, extra) {
+    if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือนใน LINE)', true); return }
+    btns.forEach(function (b) { b.disabled = true })
+    var body = { t: t, act: act }; if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k] })
+    fetch(API + '/quote/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {} }) })
+      .then(function (r) { if (r && r.ok) { say('✅ ' + (r.when ? 'ส่งวันนัด ' + d(r.when.slice(6, 10) + '-' + r.when.slice(3, 5) + '-' + r.when.slice(0, 2)) + ' ' + r.when.slice(11) + ' ให้พนักงานขายแล้ว จะโทรยืนยันอีกครั้งค่ะ/ครับ' : DONE[act]), true, true); if (act === 'visit' && extra && extra.date) calLink(extra.date, extra.time); if (act === 'visit') $('visit').hidden = true } else say((r && r.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false, true) })
+      .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+      .then(function () { btns.forEach(function (b) { b.disabled = false }) })
+  }
+  if (!t) { fail('ลิงก์ไม่ครบ — ขอลิงก์ใหม่จากพนักงานขายได้เลย'); return }
+  $('err').hidden = false
+  fetch(API + '/quote/view?t=' + encodeURIComponent(t) + (preview ? '&p=1' : ''))
+    .then(function (r) { return r.json().catch(function () { return {} }) })
+    .then(function (r) {
+      if (!r || !r.ok || !r.q) { fail((r && r.error) || 'เปิดใบเสนอราคาไม่ได้ ลองใหม่อีกครั้ง', r && r.tel); return }
+      var q = r.q
+      carName = q.car || ''; shopName = q.shop || ''; shopTel = q.tel || ''
+      $('err').hidden = true; $('wrap').hidden = false
+      if (q.shop) { $('shop').textContent = q.shop; $('shop').hidden = false }
+      // (v1.0.2609) มีรถพร้อมส่งไหม
+      if (r.stock && r.stock.text) { var sk = document.createElement('p'); sk.id = 'stock'; sk.className = 'stock' + (r.stock.ready ? ' ok' : ''); sk.textContent = String(r.stock.text).slice(0, 120); var vl = $('valid'); vl.parentNode.insertBefore(sk, vl) }
+      // (v1.0.2602) คะแนนจากลูกค้าที่รับรถแล้ว
+      if (r.rating && r.rating.n >= 5 && r.rating.avg >= 1 && r.rating.avg <= 5) { var rt = document.createElement('p'); rt.id = 'rating'; rt.className = 'rating'; rt.textContent = '⭐ ' + Number(r.rating.avg).toFixed(1) + '/5 จากลูกค้าที่รับรถแล้ว ' + Number(r.rating.n).toLocaleString('th-TH') + ' คน'; $('shop').parentNode.insertBefore(rt, $('shop').nextSibling) }
+      document.title = 'ใบเสนอราคา ' + q.car
+      $('title').textContent = 'ใบเสนอราคา ' + q.car + (q.color ? ' สี' + q.color : '')
+      $('sub').textContent = [q.name ? 'เรียนคุณ' + q.name : '', q.no ? 'เลขที่ ' + q.no : '', q.date ? 'วันที่ ' + d(q.date) : '', q.sales ? 'พนักงานขาย ' + q.sales : ''].filter(Boolean).join(' · ')
+      if (q.price > 0) row('ราคารถ (รวม VAT)', q.price)
+      if (q.reg) row('ค่าจดทะเบียน', q.reg)
+      ;(q.acc || []).forEach(function (a) { row(a.name, a.price) })
+      if (q.discount) row('ส่วนลด', q.discount, 'minus')
+      if (q.tradeIn) row('รถเทิร์น', q.tradeIn, 'minus')
+      if (q.extra < 0) row('ส่วนลดเพิ่มเติม', -q.extra, 'minus')
+      else if (q.extra > 0) row('ค่าใช้จ่ายอื่น', q.extra)
+      row('ราคาสุทธิ', q.total, 'total')
+      if (q.monthly > 0) {
+        var f = $('fin'); f.hidden = false
+        f.innerHTML = ''
+        var b = document.createElement('b'); b.textContent = '💳 ผ่อน ' + baht(q.monthly) + ' บาท/เดือน × ' + q.term + ' งวด'
+        var s = document.createElement('div'); s.textContent = (q.down > 0 ? 'เงินดาวน์ ' + baht(q.down) + ' บาท' : 'ไม่ใช้เงินดาวน์') + (q.rate != null ? ' · ดอกเบี้ย ' + q.rate + '% ต่อปี' : '')
+        f.appendChild(b); f.appendChild(s)
+      }
+      // (v1.0.2556) ลองปรับดาวน์/งวดเอง — สูตรเดียวกับใบเสนอ (flat rate บนยอดหลังหักดาวน์) ดอกเบี้ยตามใบเดิม
+      if (q.monthly > 0 && q.rate != null && q.total > 0 && !q.accepted) {
+        $('calc').hidden = false
+        var cd = $('cDown'), ct = $('cTerm'), seen = {}
+        var opts = [q.down].concat([0, 10, 15, 20, 25, 30, 40, 50].map(function (p) { return Math.round(q.total * p / 100 / 1000) * 1000 }))
+        opts.filter(function (v) { if (v < 0 || v >= q.total || seen[v]) return false; seen[v] = 1; return true }).sort(function (a, b) { return a - b }).forEach(function (v) {
+          var o = document.createElement('option'); o.value = v; o.textContent = v ? baht(v) + ' (' + Math.round(v / q.total * 100) + '%)' : 'ไม่ใช้เงินดาวน์'; if (v === q.down) o.selected = true; cd.appendChild(o)
+        })
+        if ([36, 48, 60, 72, 84].indexOf(q.term) >= 0) ct.value = String(q.term)
+        var calc = function () { var dn = Number(cd.value), n = Number(ct.value), loan = q.total - dn; var m = Math.round(loan * (1 + q.rate / 100 * n / 12) / n); $('cOut').textContent = '≈ ' + baht(m) + ' บาท/เดือน × ' + n + ' งวด'; return m }
+        cd.addEventListener('change', calc); ct.addEventListener('change', calc); calc()
+        $('cSend').addEventListener('click', function () { reply('plan', [$('cSend')], { down: Number(cd.value), term: Number(ct.value) }) })
+      }
+      // (v1.0.2562) ใบเสนอรุ่นอื่นของลูกค้าคนเดียวกัน — เทียบราคาสุทธิ/ค่างวดกับใบนี้
+      if (Array.isArray(r.compare) && r.compare.length) {
+        var ul = $('cmpList')
+        r.compare.slice(0, 3).forEach(function (c) {
+          var li = document.createElement('li')
+          var a1 = document.createElement('div'); a1.className = 'c1'; a1.textContent = String(c.car || 'รุ่นอื่น') + (c.color ? ' สี' + c.color : '')
+          var a2 = document.createElement('div'); a2.className = 'c2'; a2.textContent = 'ราคาสุทธิ ' + baht(c.total) + ' บาท' + (c.monthly > 0 ? ' · ผ่อน ' + baht(c.monthly) + '/เดือน × ' + c.term + ' งวด' : '')
+          li.appendChild(a1); li.appendChild(a2)
+          var diff = []
+          if (q.total > 0 && c.total > 0 && c.total !== q.total) diff.push((c.total < q.total ? 'ถูกกว่าใบนี้ ' : 'แพงกว่าใบนี้ ') + baht(Math.abs(c.total - q.total)) + ' บาท')
+          if (q.monthly > 0 && c.monthly > 0 && c.monthly !== q.monthly) diff.push('ค่างวด' + (c.monthly < q.monthly ? 'น้อยกว่า ' : 'มากกว่า ') + baht(Math.abs(c.monthly - q.monthly)) + '/เดือน')
+          if (c.expired) diff.push('ราคาหมดอายุแล้ว')
+          if (diff.length) { var a3 = document.createElement('div'); a3.className = 'c3'; a3.textContent = diff.join(' · '); li.appendChild(a3) }
+          if (/^https:\/\/[a-z0-9.-]+\/quote\.html\?t=[A-Za-z0-9]{16,40}$/.test(c.link || '')) { var a = document.createElement('a'); a.href = c.link; a.textContent = 'ดูใบนี้ ›'; li.appendChild(a) }
+          ul.appendChild(li)
+        })
+        $('cmp').hidden = false
+      }
+      if (q.free && q.free.length) { $('gift').textContent = '🎁 ของแถม: ' + q.free.join(', '); $('gift').hidden = false }
+      // (v1.0.2635) เอกสารไฟแนนซ์ตามอาชีพ — อาชีพจากแฟ้มลูกค้าเลือกไว้ให้ แตะเปลี่ยนได้
+      if (r.docs && r.docs.lists && typeof r.docs.lists === 'object') {
+        var occs = Object.keys(r.docs.lists).filter(function (k) { return Array.isArray(r.docs.lists[k]) })
+        if (occs.length) {
+          var showOcc = function (o) {
+            var ul2 = $('docList'); ul2.innerHTML = ''
+            r.docs.lists[o].slice(0, 12).forEach(function (x) { var li = document.createElement('li'); li.textContent = String(x).slice(0, 120); ul2.appendChild(li) })
+            Array.prototype.forEach.call($('occ').children, function (b) { b.setAttribute('aria-pressed', b.dataset.o === o ? 'true' : 'false') })
+          }
+          occs.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.dataset.o = o; b.textContent = o; b.addEventListener('click', function () { showOcc(o) }); $('occ').appendChild(b) })
+          var pre = occs.indexOf(r.docs.occ) >= 0 ? r.docs.occ : occs[1] || occs[0]
+          showOcc(pre)
+          $('docs').hidden = false
+          if (r.docs.occ) $('docs').open = true
+        }
+      }
+      if (q.validThru) {
+        var v = $('valid'); v.hidden = false
+        if (q.expired) { v.className = 'valid exp'; v.textContent = 'ราคานี้หมดอายุแล้ว (' + d(q.validThru) + ') — สอบถามราคาและโปรล่าสุดได้เลย' }
+        else v.textContent = 'ราคานี้ใช้ได้ถึง ' + d(q.validThru) + (q.promo ? ' (ตามแคมเปญ — จองก่อนวันนี้ได้ราคาโปร)' : '')
+      }
+      if (!q.accepted) {
+        var acts = $('acts'); acts.hidden = false
+        var btns = []
+        // (v1.0.2568) ราคาหมดอายุ → ปุ่มแรกเป็น "ขอราคาล่าสุด" แทน "อยากจอง"
+        ;(q.expired ? ['renew', 'visit', 'call'] : ['book', 'visit', 'call', 'think']).forEach(function (k, i) {
+          var bt = document.createElement('button'); bt.type = 'button'; bt.className = i === 0 ? 'pri' : 'sec'; bt.textContent = LABELS[k]; bt.dataset.act = k
+          bt.addEventListener('click', function () { if (k === 'visit') { $('visit').hidden = !$('visit').hidden; if (!$('visit').hidden) $('vDate').focus(); return } reply(k, btns) })
+          btns.push(bt); acts.appendChild(bt)
+        })
+        if (r.replied && DONE[r.replied]) say('คุณกด "' + LABELS[r.replied].replace(/^\S+\s/, '') + '" ไว้แล้ว — พนักงานขายได้รับเรื่องแล้วค่ะ/ครับ', true)
+        // (v1.0.2547) ขอนัดดูรถ: เลือกวันเวลาได้เลย (วันนี้–60 วัน · วันโชว์รูมปิดเลือกไม่ได้)
+        var closed = Array.isArray(r.closed) ? r.closed : []
+        function ymd(x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2) }
+        var t0 = new Date(), vd = $('vDate'), next = new Date(t0.getTime() + 864e5)
+        vd.min = ymd(t0); vd.max = ymd(new Date(t0.getTime() + 60 * 864e5))
+        for (var i = 0; i < 60 && closed.indexOf(ymd(next)) >= 0; i++) next = new Date(next.getTime() + 864e5)
+        vd.value = ymd(next)
+        function chk() { var bad = closed.indexOf(vd.value) >= 0; $('vHint').textContent = bad ? 'โชว์รูมปิดวันที่ ' + d(vd.value) + ' เลือกวันอื่นได้เลย' : 'พนักงานขายจะโทรยืนยันวันเวลาและเตรียมรถให้'; $('vHint').className = 'hint' + (bad ? ' bad' : ''); $('vSend').disabled = bad }
+        vd.addEventListener('change', chk); chk()
+        $('vSend').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')]), { date: vd.value, time: $('vTime').value }) })
+        $('vAny').addEventListener('click', function () { reply('visit', btns.concat([$('vSend')])) })
+        // (v1.0.2604) ถามพนักงานขาย (พิมพ์เอง)
+        $('ask').hidden = false
+        $('aSend').addEventListener('click', function () { var v = $('aText').value.trim(); if (v.length < 2) { say('พิมพ์คำถามก่อนส่งนะคะ/ครับ', false, true); $('aText').focus(); return } reply('ask', [$('aSend')], { text: v.slice(0, 200) }) })
+        if (r.replyWhen) calLink(r.replyWhen.slice(0, 10), r.replyWhen.slice(11, 16))
+        if (r.replyWhen) say('คุณขอนัดดูรถ ' + d(r.replyWhen) + ' ' + r.replyWhen.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
+      }
+      if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
+      // (v1.0.2580) ส่งต่อให้คนในครอบครัวช่วยตัดสินใจ (แชร์ของเครื่อง ไม่งั้นคัดลอกลิงก์)
+      if (!preview && !q.accepted) {
+        $('fam').hidden = false
+        $('fam').addEventListener('click', function () {
+          var url = location.href.replace(/[?&]p=1/, ''), txt = 'ช่วยดูใบเสนอราคา ' + (q.car || 'รถ') + ' ให้หน่อย'
+          if (navigator.share) { navigator.share({ title: 'ใบเสนอราคา ' + (q.car || ''), text: txt, url: url }).catch(function () {}); return }
+          var full = txt + '\n' + url
+          if (navigator.clipboard) navigator.clipboard.writeText(full).then(function () { say('📋 คัดลอกลิงก์แล้ว — วางในแชทครอบครัวได้เลย', true) }, function () { say(full, true) })
+          else say(full, true)
+        })
+      }
+      if (window.print) { $('prt').hidden = false; $('prt').addEventListener('click', function () { window.print() }) }
+      tel($('call'), q.tel)
+      // (v1.0.2612) ปุ่มเปิดแผนที่โชว์รูม
+      if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
+    })
+    .catch(function () { fail('เปิดใบเสนอราคาไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
+})()
+</script>
+</body>
+</html>

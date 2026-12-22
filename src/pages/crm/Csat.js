@@ -26,6 +26,10 @@ export function npsType(score) {
   return { label:'Detractor', c:'var(--danger)' }
 }
 
+// (v1.0.2599) คะแนนเฉลี่ยตามพนักงานขาย — ย้ายไป utils/csatStats.js (v1.0.2600) ใช้ร่วมกับ LAMI/LINE
+export { csatBySeller } from '../../utils/csatStats.js'
+import { csatBySeller } from '../../utils/csatStats.js'
+
 export function starStr(score, max=5) {
   return '★'.repeat(score)+'☆'.repeat(max-score)
 }
@@ -49,9 +53,10 @@ export default async function CsatPage(container) {
         model: f.model || '',
         date: f.date || toDateStr(f.createdAt),
         csat: f.csat || f.csatScore || 4,
-        nps: f.nps ?? f.npsScore ?? 7,
+        nps: typeof f.nps === 'number' ? f.nps : typeof f.npsScore === 'number' ? f.npsScore : null, // (v1.0.2588) คะแนนจากหน้าติดตามรถมีแค่ดาว — ไม่เดา NPS 7
         comment: f.comment || f.feedback || '',
         surveyed: f.surveyed || false,
+        salesName: f.salesName || '',
       }))
     } catch (e) { liveRecent = [] }
     loading = false
@@ -67,14 +72,14 @@ export default async function CsatPage(container) {
     liveRecent.forEach(r => {
       const key = (r.date || '').slice(0, 7)
       if (!key) return
-      if (!byMonth[key]) byMonth[key] = { csatSum: 0, npsSum: 0, count: 0 }
+      if (!byMonth[key]) byMonth[key] = { csatSum: 0, npsSum: 0, npsN: 0, count: 0 }
       byMonth[key].csatSum += r.csat
-      byMonth[key].npsSum += r.nps
+      if (typeof r.nps === 'number') { byMonth[key].npsSum += r.nps; byMonth[key].npsN++ }
       byMonth[key].count++
     })
     const data = months.map(mo => {
       const b = byMonth[mo.key]
-      return { month: mo.month, csat: b ? Math.round(b.csatSum / b.count / 5 * 100) : 0, nps: b ? Math.round(b.npsSum / b.count) : 0, responses: b ? b.count : 0 }
+      return { month: mo.month, csat: b ? Math.round(b.csatSum / b.count / 5 * 100) : 0, nps: b && b.npsN ? Math.round(b.npsSum / b.npsN) : 0, responses: b ? b.count : 0 }
     })
     return { data, isReal: liveRecent.length > 0 }
   }
@@ -86,8 +91,8 @@ export default async function CsatPage(container) {
     }
     const { data: MONTHLY_CSAT, isReal: monthlyIsReal } = computeMonthlyTrend()
     const m = MONTHLY_CSAT[selMonth] || MONTHLY_CSAT[MONTHLY_CSAT.length - 1]
-    const promoters  = liveRecent.filter(r => r.nps >= 9).length
-    const detractors = liveRecent.filter(r => r.nps <= 6).length
+    const promoters  = liveRecent.filter(r => typeof r.nps === 'number' && r.nps >= 9).length
+    const detractors = liveRecent.filter(r => typeof r.nps === 'number' && r.nps <= 6).length
     const maxCsat = Math.max(...MONTHLY_CSAT.map(x => x.csat), 1)
 
     container.innerHTML = `
@@ -134,6 +139,10 @@ export default async function CsatPage(container) {
               </div>
             </div>
 
+            ${(() => { const bs = csatBySeller(liveRecent); return bs.length ? `<div class="card csat-seller" style="padding:14px">
+              <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">👤 คะแนนตามพนักงานขาย (ลูกค้าที่รับรถแล้วให้)</div>
+              ${bs.map(x => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.8rem;flex-wrap:wrap"><span style="font-weight:700;overflow-wrap:anywhere;min-width:0">${escHtml(x.name)}</span><span><span style="color:var(--warning)">★</span> <b>${x.avg.toFixed(1)}</b>/5 · ${x.n} คน${x.low ? ` · <span style="color:var(--danger)">≤3 ดาว ${x.low}</span>` : ''}</span></div>`).join('')}
+            </div>` : '' })()}
           </div>
 
           <!-- Right: recent reviews -->
@@ -166,7 +175,7 @@ export default async function CsatPage(container) {
                     </div>
                     <div style="display:flex;gap:6px;align-items:center">
                       <span style="color:#f59e0b;font-size:0.8rem">${starStr(r.csat)}</span>
-                      <span style="font-size:0.6rem;background:${npt.c};color:#fff;padding:1px 6px;border-radius:8px">NPS ${r.nps} ${npt.label}</span>
+                      ${typeof r.nps === 'number' ? `<span style="font-size:0.6rem;background:${npt.c};color:#fff;padding:1px 6px;border-radius:8px">NPS ${r.nps} ${npt.label}</span>` : ''}
                       <button class="btn btn-xs btn-secondary del-csat-btn" data-id="${r.id}" title="ลบ" style="color:var(--danger)">🗑</button>
                     </div>
                   </div>

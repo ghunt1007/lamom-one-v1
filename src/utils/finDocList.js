@@ -193,6 +193,16 @@ export function finDocsPending(apps) {
     .filter(x => x.pg.missing.length)
 }
 
+// (v1.0.2632) ใบยื่นไฟแนนซ์ฉบับร่างที่เอกสารครบแล้ว (ติ๊กครบ เช่น จากการโยนเอกสารให้ AI) แต่ยังไม่ได้ส่งธนาคาร
+// days = ร่างมาแล้วกี่วัน (นับจาก submittedDate/createdAt)
+export function finDocsReady(apps, today = '') {
+  const day = v => { const t = typeof v === 'string' ? v.slice(0, 10) : v?.toDate ? v.toDate().toISOString().slice(0, 10) : v?.seconds ? new Date(v.seconds * 1000).toISOString().slice(0, 10) : ''; return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '' }
+  return (apps || []).filter(a => a && !a.deleted && (a.status || 'draft') === 'draft' && Array.isArray(a.documents) && a.documents.length)
+    .map(a => ({ a, pg: docsProgress(a.documents, a.occupation) }))
+    .filter(x => x.pg.need.length && !x.pg.missing.length)
+    .map(x => { const d = day(x.a.submittedDate) || day(x.a.createdAt); return { ...x, days: d && today ? Math.max(0, Math.round((Date.parse(today) - Date.parse(d)) / 86400000)) : 0 } })
+}
+
 // (v1.0.2081) LAMI ในแอป: ติ๊ก/ดูเอกสารของลูกค้าคนนี้ — save(id, data) เขียนจริง (แยกไว้ให้ทดสอบได้)
 export async function finDocsGotApply({ got, c, apps, save }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || got.q
@@ -304,7 +314,7 @@ const bahtTxt = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
 const whoOf = name => String(name || '').trim().replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0]
 export function finApprovedText(a = {}) {
   const who = whoOf(a.custName)
-  const lines = [`${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 🎉 ข่าวดีครับ ไฟแนนซ์${a.bank ? ' ' + a.bank : ''}อนุมัติแล้วครับ`]
+  const lines = [`${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 🎉 ข่าวดีครับ ไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}อนุมัติแล้วครับ`]
   const nums = [Number(a.loanAmount) > 0 && `วงเงิน ${bahtTxt(a.loanAmount)}`, Number(a.monthlyPayment) > 0 && `ค่างวด ${bahtTxt(a.monthlyPayment)}/เดือน${Number(a.tenure) > 0 ? ` × ${a.tenure} งวด` : ''}`].filter(Boolean)
   if (nums.length) lines.push(nums.join(' · '))
   if (a.vehicle) lines.push(`รถ ${a.vehicle}`)
@@ -313,7 +323,7 @@ export function finApprovedText(a = {}) {
 }
 export function finRejectedText(a = {}) {
   const who = whoOf(a.custName)
-  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} ผลไฟแนนซ์${a.bank ? ' ' + a.bank : ''}รอบนี้ยังไม่ผ่านครับ\nไม่ต้องกังวลครับ ผมยังมีทางเลือกให้ เช่น ยื่นธนาคารอื่น เพิ่มเงินดาวน์ หรือเพิ่มผู้กู้ร่วม/ผู้ค้ำ\nสะดวกคุยรายละเอียดช่วงไหน แจ้งผมได้เลยครับ 🙏`
+  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} ผลไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}รอบนี้ยังไม่ผ่านครับ\nไม่ต้องกังวลครับ ผมยังมีทางเลือกให้ เช่น ยื่นธนาคารอื่น เพิ่มเงินดาวน์ หรือเพิ่มผู้กู้ร่วม/ผู้ค้ำ\nสะดวกคุยรายละเอียดช่วงไหน แจ้งผมได้เลยครับ 🙏`
 }
 
 // (v1.0.2107) ส่งแล้ว/รออนุมัติมากี่วัน (null = ไม่ได้รอผล) — หน้าไฟแนนซ์: ชิป ⏳ รอผลนาน + ป้ายบนการ์ด
@@ -502,4 +512,71 @@ export function finRejectedOpen(apps = [], today = '', days = 14) {
   return live.filter(a => a.status === 'rejected').map(a => { const t = Date.parse(String(a.rejectedDate || a.submittedDate || '').slice(0, 10)); return { a, d: Number.isFinite(t) && Number.isFinite(n0) ? Math.round((n0 - t) / 864e5) : null } })
     .filter(({ a, d }) => d != null && d >= 0 && d <= days && !live.some(b => b !== a && b.id !== a.id && same(a, b) && String(b.submittedDate || '') >= String(a.submittedDate || '') && b.status !== 'rejected'))
     .sort((x, y) => x.d - y.d)
+}
+
+// (v1.0.2683) เอกสารลูกค้าเข้าแฟ้มแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → ปุ่มเดียวเปิดใบยื่น ติ๊กเอกสารที่ได้แล้ว (ไฟล์นี้ + ที่เคยส่งมา)
+export function finAppPrefillFromDoc(c = {}, said = '', earlier = [], occupation = '') {
+  const occ = c.occupation || occupation || ''
+  const need = docsFor(occ)
+  // (v1.0.2717) บัตรประชาชนในแฟ้มหมดอายุแล้ว (customers.idExpiry) → ไม่นับว่าได้บัตรแล้ว
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  const documents = matchDocNames([said, ...(earlier || [])].filter(Boolean).join(' '), need).filter(d => !(idExpired(c, today) && d === 'บัตรประชาชน'))
+  const custName = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || ''
+  return {
+    custName, phone: c.phone || '', customerId: c.id || null, occupation: occ, vehicle: c.interestedModel || '',
+    documents,
+    note: documents.length ? `เอกสารที่ได้แล้ว: ${documents.join(' · ')} (จาก 📥 โยนเอกสารให้ AI)` : '',
+  }
+}
+
+// (v1.0.2704) ยังไม่มีใบยื่นไฟแนนซ์ แต่ถาม "วิภาขาดเอกสารอะไร" → ดูจากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว (ai_documents)
+// ไม่นับเอกสารของคนอื่นที่แนบไว้ในแฟ้ม (ผู้ค้ำ/คู่สมรส: savedTo.other) · '' = ยังไม่มีเอกสารที่อ่านเข้าแฟ้ม
+export function aiDocsHaveLines(c = {}, docs = [], occupation = '') {
+  const texts = (docs || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === c.id && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)
+  if (!c.id || !texts.length) return []
+  const pre = finAppPrefillFromDoc(c, '', texts, occupation)
+  const need = docsFor(pre.occupation), have = pre.documents, missing = need.filter(d => !have.includes(d))
+  return [
+    `📥 จากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว ${texts.length} ไฟล์: ${have.length ? have.map(d => `✅ ${d}`).join(' · ') : 'ยังจับคู่กับรายการเอกสารไม่ได้'}`,
+    missing.length ? `⏳ ยังขาด: ${missing.join(' · ')}` : '🎉 ครบตามรายการแล้ว — เปิดใบยื่นไฟแนนซ์ได้เลย (ระบบติ๊กเอกสารให้)',
+    ...(pre.occupation ? [] : ['ℹ️ ยังไม่รู้อาชีพลูกค้า — รายการนี้เป็นแบบทั่วไป (บอกอาชีพได้ เช่น "วิภา อาชีพ พนักงานบริษัท")']),
+  ]
+}
+
+// (v1.0.2707) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มครบตามอาชีพแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → เปิดใบยื่นได้เลย (My Day + 09:00)
+// ไม่นับลูกค้าที่ปิดไม่ได้/ส่งมอบแล้ว และเอกสารเก่ากว่า days วัน · คืน [{ c, pre, n }] (pre = ค่าที่เติมให้ฟอร์มยื่นไฟแนนซ์)
+export function aiDocsReadyNoApp(customers = [], docs = [], apps = [], { today = '', days = 45 } = {}) {
+  const since = today ? new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10) : ''
+  const by = new Map()
+  for (const d of docs || []) {
+    const id = d?.savedTo?.customerId
+    if (!id || d.deleted || d.category !== 'customer_doc' || d.status !== 'saved' || d.savedTo.other) continue
+    const at = typeof d.createdAt === 'string' ? d.createdAt.slice(0, 10) : d.createdAt?.toDate ? d.createdAt.toDate().toISOString().slice(0, 10) : d.createdAt?.seconds ? new Date(d.createdAt.seconds * 1000).toISOString().slice(0, 10) : ''
+    if (since && at && at < since) continue
+    by.set(id, [...(by.get(id) || []), `${d.title || ''} ${d.summary || ''}`])
+  }
+  const out = []
+  for (const c of customers || []) {
+    const texts = c && by.get(c.id)
+    if (!texts || c.deleted || c.isLost || c.deliveryDate || c.deliveredAt) continue
+    if (pickFinApp(apps, c, { withRejected: true })) continue
+    const pre = finAppPrefillFromDoc(c, '', texts)
+    const need = docsFor(pre.occupation)
+    if (need.length && need.every(d => pre.documents.includes(d))) out.push({ c, pre, n: texts.length })
+  }
+  return out
+}
+
+// (v1.0.2715) วันบัตรประชาชนหมดอายุ (AI อ่านจากบัตร) — ใช้ทั้งหน้าโยนเอกสาร LINE และหน้าใบยื่นไฟแนนซ์
+const dmyTh = d => /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : ''
+export function idExpired(c = {}, today = '') {
+  return !!(c?.idExpiry && today && c.idExpiry < today)
+}
+// (v1.0.2715) 🪪 วันบัตรประชาชนหมดอายุ → เตือนก่อนยื่นไฟแนนซ์ (หมดแล้ว / เหลือไม่ถึง 60 วัน)
+export function idExpiryLine(c = {}, today = '') {
+  const e = c?.idExpiry
+  if (!e || !today) return ''
+  if (e < today) return `⚠️ บัตรประชาชนหมดอายุแล้ว (${dmyTh(e)}) — ไฟแนนซ์ไม่รับ ให้ลูกค้าทำบัตรใหม่ก่อนยื่น (ยังไม่ติ๊กบัตรประชาชนให้)`
+  const days = Math.round((Date.UTC(+e.slice(0, 4), +e.slice(5, 7) - 1, +e.slice(8, 10)) - Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))) / 86400000)
+  return days <= 60 ? `⏳ บัตรประชาชนจะหมดอายุ ${dmyTh(e)} (อีก ${days} วัน) — ถ้าจะยื่นไฟแนนซ์ ยื่นก่อนวันนั้น หรือให้ลูกค้าต่อบัตรก่อน` : ''
 }

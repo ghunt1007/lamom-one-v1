@@ -132,3 +132,11 @@ describe('customer brief shows campaign end of open quote', () => {
     expect(txt).toContain('🎯 แคมเปญในใบนี้ถึง')
   })
 })
+
+describe('rating in brief (v1.0.2598)', () => {
+  it('shows score and low-score tip', () => {
+    const r = customerBrief({ customer: { id: 'c1', firstName: 'วิภา' }, booking: { status: 'ส่งมอบแล้ว', rated: { score: 2, comment: 'รอนาน' } }, today: '2026-12-21' })
+    const txt = typeof r === 'string' ? r : JSON.stringify(r)
+    expect(txt).toContain('ให้คะแนนหลังรับรถ 2/5'); expect(txt).toContain('รอนาน'); expect(txt).toContain('คะแนนต่ำ')
+  })
+})

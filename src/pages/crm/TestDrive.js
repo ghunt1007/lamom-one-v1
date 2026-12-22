@@ -16,6 +16,8 @@ import { copyText } from '../../utils/copyText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { testDriveApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
+import { tdShareUrl, tdLinkLine, tdReplyBadge } from '../../utils/tdShare.js'
+import { newShareToken } from '../../utils/quoteShare.js'
 import { escHtml } from '../../utils/escape.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
@@ -203,7 +205,7 @@ export default async function TestDrivePage(container) {
                 <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--primary-dim);border-radius:var(--radius-md)">
                   <div style="font-size:1.3rem;flex-shrink:0">🚗</div>
                   <div style="flex:1">
-                    <div style="font-weight:600">${escHtml(t.customerName)} · ${escHtml(t.time)}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
+                    <div style="font-weight:600">${escHtml(t.customerName)} · ${escHtml(t.time)}${t.licenseOk === true ? ' <span title="เช็คใบขับขี่แล้ว (AI อ่านจากรูปใบขับขี่)" style="font-size:0.66rem;font-weight:600;color:var(--success)">🪪✓</span>' : t.licenseOk === false ? ' <span title="ใบขับขี่หมดอายุ" style="font-size:0.66rem;font-weight:600;color:var(--danger)">🪪 หมดอายุ</span>' : ''}${t.formSigned ? ' <span title="มีใบขอทดลองขับที่ลูกค้าเซ็นแล้ว (AI อ่านจากรูป)" style="font-size:0.66rem;font-weight:600;color:var(--success)">📝✓</span>' : ''}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(t.model)} · ${escHtml(t.staff)}</div>
                   </div>
                   <button class="btn btn-primary btn-sm start-td-btn" data-id="${t.id}">▶ เริ่ม</button>
@@ -234,8 +236,9 @@ export default async function TestDrivePage(container) {
                 const rs = TD_RESULT[t.result]
                 return `<tr>
                   <td>
-                    <div style="font-weight:600">${escHtml(t.customerName)}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
+                    <div style="font-weight:600">${escHtml(t.customerName)}${t.licenseOk === true ? ' <span title="เช็คใบขับขี่แล้ว" style="font-size:0.66rem;font-weight:600;color:var(--success)">🪪✓</span>' : t.licenseOk === false ? ' <span title="ใบขับขี่หมดอายุ" style="font-size:0.66rem;font-weight:600;color:var(--danger)">🪪 หมดอายุ</span>' : ''}${t.formSigned ? ' <span title="มีใบขอทดลองขับที่ลูกค้าเซ็นแล้ว (AI อ่านจากรูป)" style="font-size:0.66rem;font-weight:600;color:var(--success)">📝✓</span>' : ''}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(t.phone, t.customerName, { cid: t.customerId || '' })}</div>
+                    ${(rb => rb ? `<div class="td-reply" style="font-size:0.72rem;font-weight:600;color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'var(--text-muted)' : 'var(--warning-text,#b45309)'};overflow-wrap:anywhere">${escHtml(rb)}</div>` : '')(tdReplyBadge(t, todayBangkok()))}
                   </td>
                   <td style="font-size:0.83rem">${escHtml(t.model)}</td>
                   <td style="font-size:0.82rem;white-space:nowrap">📅 ${t.date ? formatDate(t.date) : '-'} ${escHtml(t.time)}</td>
@@ -302,12 +305,14 @@ export default async function TestDrivePage(container) {
       let prefs = null
       try { prefs = await loadContactPrefs() } catch { prefs = null }
       const via = lineUidFor(t.phone, prefs) ? 'LINE' : 'SMS'
-      const text = testDriveApptText(t, today)
+      // (v1.0.2616) แนบลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อนเอง (เซลส์ได้แจ้งเตือน LINE ทันที)
+      const tok = t.shareToken || newShareToken()
+      const text = testDriveApptText(t, today) + tdLinkLine(tdShareUrl(tok))
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดทดลองขับ', message: `ส่งทาง ${via} ถึง ${t.customerName || t.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
         const used = await sendToCustomer(t.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(t.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
         if (String(t.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(t.date).slice(0, 10)
         await updateDocData('test_drives', t.id, patch).catch(() => {})
         Object.assign(t, patch)
@@ -386,7 +391,7 @@ export default async function TestDrivePage(container) {
   function offerThanks(t) {
     const { el, close } = openModal({
       title: '💌 ส่งข้อความขอบคุณ ' + escHtml(t.customerName), size: 'sm',
-      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result, tdPromo(t)))}</textarea>`,
+      body: `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">แก้ข้อความได้ก่อนคัดลอกไปส่งทาง LINE</div><textarea class="input" id="td-thanks" data-no-mic rows="5" style="width:100%;font-size:16px">${escHtml(testDriveThanks(t, t.result, tdPromo(t)) + (['interested', 'maybe'].includes(t.result) && t.shareToken ? `\n\n📄 อยากได้ใบเสนอราคา กดขอได้ที่ลิงก์นี้ 👉 ${tdShareUrl(t.shareToken)}` : ''))}</textarea>`,
       footer: `<button class="btn btn-secondary" id="tdt-skip">ไม่ต้อง</button>${['interested', 'maybe'].includes(t.result) ? '<button class="btn btn-secondary" id="tdt-quote">📄 ทำใบเสนอต่อ</button>' : ''}<button class="btn btn-primary" id="tdt-copy">📋 คัดลอกไปส่ง</button>`,
     })
     el.querySelector('#tdt-skip').addEventListener('click', close)
@@ -449,6 +454,9 @@ export default async function TestDrivePage(container) {
       const st = pre.staff && [...el.querySelectorAll('#nf-staff option')].find(o => o.value === pre.staff)
       if (st) el.querySelector('#nf-staff').value = st.value
       if (pre.now) { const t = new Date(Date.now() + 7 * 3600e3); el.querySelector('#nf-time').value = t.toISOString().slice(11, 16) }
+      // (v1.0.2680) วัน/เวลาที่ลูกค้าบอกในแชต/เสียงคุย (AI อ่าน)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(pre.date || '') && el.querySelector('#nf-date')) el.querySelector('#nf-date').value = pre.date
+      if (/^\d{2}:\d{2}$/.test(pre.time || '') && el.querySelector('#nf-time')) el.querySelector('#nf-time').value = pre.time
       if (pre.result) el.querySelector('#nfs').textContent = '🚙 ลงทดลองขับ แล้วบันทึกผล'
     }
     el.querySelector('#nfs').addEventListener('click', async (e) => {

@@ -5,6 +5,7 @@ const CACHE_NAME = 'lamom-one-__SW_VERSION__'
 // (v1.0.2400) ไฟล์ /assets/ (ชื่อมี content-hash) เก็บใน cache แยกที่ไม่ล้างทุก deploy — เดิมล้างทั้งหมดทุกเวอร์ชัน
 // คืนที่อัปเดตหลายรอบ มือถือต้องโหลดทุกหน้าใหม่หมด ทั้งที่ไฟล์ส่วนใหญ่ไม่เปลี่ยน (ชื่อเดิม = เนื้อเดิม) · จำกัดจำนวนไว้กันโต
 const ASSET_CACHE = 'lamom-one-assets'
+const SHARE_CACHE = 'lamom-share' // (v1.0.2693) ไฟล์ที่แชร์เข้ามา (หน้า 📥 อ่านแล้วลบทิ้ง)
 const ASSET_MAX = 900
 function putAsset(request, response) {
   caches.open(ASSET_CACHE).then(cache => cache.put(request, response).then(() => cache.keys()).then(keys => {
@@ -29,7 +30,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== ASSET_CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== ASSET_CACHE && k !== SHARE_CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   )
 })
@@ -38,6 +39,26 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
 
+  // (v1.0.2693) แชร์จากแอปอื่น (POST /share): มีไฟล์ → เก็บไว้ชั่วคราวใน cache แล้วเปิดหน้า 📥 โยนเอกสารให้ AI
+  // ข้อความล้วน → ส่งต่อเป็น GET /share?title=&text=&url= แบบเดิม (เพิ่มลีดจากข้อความ)
+  if (event.request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share') {
+    event.respondWith((async () => {
+      try {
+        const fd = await event.request.formData()
+        const files = fd.getAll('files').filter(f => f && typeof f === 'object' && f.size > 0).slice(0, 20)
+        if (files.length) {
+          await caches.delete(SHARE_CACHE)
+          const c = await caches.open(SHARE_CACHE)
+          await Promise.all(files.map((f, i) => c.put(`/__shared/${i}`, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || `ไฟล์ ${i + 1}`), 'x-at': String(Date.now()) } }))))
+          return Response.redirect(`/ai/doc-reader?shared=${files.length}`, 303)
+        }
+        const q = new URLSearchParams()
+        for (const k of ['title', 'text', 'url']) { const v = fd.get(k); if (v) q.set(k, String(v)) }
+        return Response.redirect(`/share?${q}`, 303)
+      } catch { return Response.redirect('/', 303) }
+    })())
+    return
+  }
   // Skip non-GET and external requests
   if (event.request.method !== 'GET') return
   if (!url.origin.includes(self.location.origin)) return

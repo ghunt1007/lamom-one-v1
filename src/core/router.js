@@ -1,6 +1,6 @@
 import { rememberAfterLogin, takeAfterLogin } from '../utils/afterLogin.js'
 import { setState, getState, showToast } from './store.js'
-import { consumeModalBack } from '../utils/modalBack.js'
+import { consumeModalBack, modalBackPending, afterModalBack } from '../utils/modalBack.js'
 import { trackPageListeners, dropPageListeners } from './pageListeners.js'
 import { getModuleForPath, hasModuleAccess, loadRolePermissions } from './permissions.js'
 import { stopPageWatchers } from './pageWatchers.js'
@@ -598,6 +598,8 @@ export function initRouter(appEl) {
 }
 
 export function navigate(path) {
+  // (v1.0.2695) เพิ่งปิดหน้าต่าง (มือถือ) และกำลังถอยประวัติหลอกอยู่ → รอให้เสร็จก่อน ไม่งั้นถูกดึงกลับหน้าเดิม
+  if (modalBackPending()) { afterModalBack(() => navigate(path)); return }
   window.history.pushState({}, '', path)
   setState('currentRoute', path)
   const target = document.getElementById('main-content') || document.getElementById('app')

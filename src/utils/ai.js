@@ -713,16 +713,18 @@ export async function analyzeTradeInPhotos(images = [], prompt = '') {
 
 // (v1.0.2505) 📥 โยนเอกสารให้ AI — file = { mimeType, data(base64) } สำหรับรูป/PDF หรือ text = ข้อความที่แปลงจาก Excel/Word/PowerPoint
 // prompt มาจาก utils/docReader.docReaderPrompt · คืนข้อความ JSON ดิบ ให้ docReader.parseDocReply ตรวจ
-export async function readDocumentAi({ file = null, text = '', prompt = '' } = {}) {
+export async function readDocumentAi({ file = null, files = null, text = '', prompt = '' } = {}) {
   if (!isAiEnabled()) { const e = new Error('ต้องล็อกอินด้วยบัญชีจริงเพื่อให้ AI อ่านเอกสาร'); e.code = 'NOT_ENABLED'; throw e }
   const parts = []
   if (file?.data) parts.push({ inlineData: { mimeType: file.mimeType || 'application/pdf', data: file.data } })
+  // (v1.0.2629) เอกสารหลายหน้าที่ถ่ายเป็นหลายรูป → ส่งทุกหน้าใน request เดียว เรียงตามลำดับ
+  for (const f of files || []) if (f?.data) parts.push({ inlineData: { mimeType: f.mimeType || 'image/jpeg', data: f.data } })
   if (text) parts.push({ text: `เนื้อหาเอกสาร:\n${text}` })
   parts.push({ text: prompt })
   const data = await callProxy('/generate', {
     contents: [{ role: 'user', parts }],
     // เอกสารยาว/ตารางดอกเบี้ยหลายแถว + thinking tokens ของ gemini-2.5-flash → เผื่อสูง
-    generationConfig: { maxOutputTokens: 12000, temperature: 0.1, responseMimeType: 'application/json' },
+    generationConfig: { maxOutputTokens: 24000, temperature: 0.1, responseMimeType: 'application/json' }, // (v1.0.2633) 12000 → 24000 ตารางยาว/รายชื่อ 50 คนไม่ถูกตัด
   })
   return answerText(data) || '{}'
 }

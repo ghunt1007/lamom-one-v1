@@ -314,3 +314,48 @@ export function hasRecentQuote(who = {}, quotes = [], today, days = 30) {
   return (quotes || []).some(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || q.createdAt || '').slice(0, 10) >= since && (
     (who.customerId && q.customerId === who.customerId) || (p.length === 9 && ph(q.phone) === p) || (n && first(q.customerName) === n)))
 }
+
+// (v1.0.2521) 🥊 ลูกค้าเอาใบเสนอราคาร้านอื่นมาให้ดู (โยนเอกสารให้ AI / ส่งรูปทาง LINE) แต่เรายังไม่ออกใบเสนอให้
+// docs = ai_documents · ไม่นับใบเสนอของเราที่ออกก่อนวันที่ได้ใบคู่แข่ง · 1 แถวต่อลูกค้า (ใบล่าสุด)
+export function rivalNeedQuote(docs = [], quotes = [], customers = [], today, { days = 14, limit = 8 } = {}) {
+  if (!today) return []
+  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
+  const since = new Date((dn(today) - days) * 864e5).toISOString().slice(0, 10)
+  const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()
+  const seen = new Set(), out = []
+  const rows = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && day(d) >= since && day(d) <= today)
+    .sort((a, b) => day(b).localeCompare(day(a)))
+  for (const d of rows) {
+    const cid = d.savedTo?.customerId || ''
+    const name = d.savedTo?.customerName || d.customerName || ''
+    const c = (cid && customers.find(x => x && x.id === cid)) || (nm(name).length >= 3 && customers.find(x => x && !x.deleted && nm([x.firstName, x.lastName].filter(Boolean).join(' ')) === nm(name))) || null
+    const key = c?.id || nm(name)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    if (c && (c.status === 'lost' || c.isLost || c.bookingDate || c.deliveryDate)) continue
+    const who = { customerId: c?.id || '', phone: c?.phone || '', customerName: c ? [c.firstName, c.lastName].filter(Boolean).join(' ') : name }
+    const span = Math.max(0, dn(today) - dn(day(d)))
+    if (hasRecentQuote(who, quotes, today, span)) continue
+    out.push({ c, name: who.customerName || 'ลูกค้า', date: day(d), dealer: d.rival.dealer || '', model: [d.rival.brand, d.rival.model].filter(Boolean).join(' '), discount: Number(d.rival.discount) || 0, by: d.byName || '', docId: d.id })
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+// (v1.0.2522) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" (LINE + LAMI)
+export function isRivalListQuestion(text) {
+  const t = String(text || '').trim().replace(/\s+/g, ' ')
+  if (t.length > 50) return false
+  return /^(?:🥊\s*)?(?:ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|ดีลเลอร์อื่น|โชว์รูมอื่น)|(?:ใคร|ลูกค้า(?:คนไหน|ที่)?)\s*(?:เอา|ถือ|ได้)?\s*ใบเสนอ(?:ราคา)?\s*(?:คู่แข่ง|ร้านอื่น|ที่อื่น|โชว์รูมอื่น)(?:\s*มา)?|ลูกค้า\s*(?:กำลัง)?\s*เทียบ(?:ราคา)?\s*(?:กับ)?\s*(?:ร้าน|ที่|โชว์รูม)อื่น|คู่แข่ง\s*เสนอ(?:ราคา)?)(?:\s*(?:บ้าง|มีใคร(?:บ้าง)?|ใครบ้าง|มีไหม|มั้ย))?\s*[?？]?$/.test(t)
+}
+// all = rivalNeedQuote(ไม่นับใบเสนอเรา) · need = rivalNeedQuote(นับใบเสนอเรา) — 30 วัน
+export function rivalListText(all = [], need = [], { isOwner = false } = {}) {
+  if (!all.length) return '🥊 30 วันที่ผ่านมายังไม่มีใบเสนอราคาร้านอื่นที่ส่งให้ AI อ่าน\n💡 ลูกค้าเอาใบเสนอร้านอื่นมา ถ่ายรูปส่งใน LINE ของร้าน หรือโยนในหน้า 📥 โยนเอกสารให้ AI — เทียบโปรเราให้ทันที'
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  const d = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${Number(s.slice(0, 4)) + 543}` : ''
+  const lines = [`🥊 ลูกค้าที่เอาใบเสนอร้านอื่นมา (30 วัน): ${all.length} คน · มีใบเสนอเราแล้ว ${all.length - need.length} · ยังไม่มี ${need.length}`]
+  if (need.length) lines.push('', '❗ ยังไม่มีใบเสนอของเรา:', ...need.slice(0, 10).map(x => `- ${x.name}${x.model ? ` · ${x.model}` : ''}${x.dealer ? ` · ${x.dealer}` : ''}${x.discount ? ` ลด ${b(x.discount)}` : ''} · ${d(x.date)}${isOwner && (x.c?.assignedTo || x.by) ? ` · ${x.c?.assignedTo || x.by}` : ''}`), ...(need.length > 10 ? [`… อีก ${need.length - 10} คน`] : []), '', '📄 พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> · ขอส่วนลดเพิ่ม: ขอส่วนลด <ชื่อ> <บาท>')
+  else lines.push('', '✅ ออกใบเสนอของเราให้ครบทุกคนแล้ว')
+  return lines.join('\n')
+}

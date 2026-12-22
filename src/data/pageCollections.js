@@ -26,9 +26,11 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/crm/leads": [
+  "ai_documents",
   "bookings",
   "comm_logs",
   "complaints",
+  "csat",
   "customer_notes",
   "customers",
   "finance_applications",
@@ -45,6 +47,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/crm/pipeline": [
+  "ai_documents",
   "customers",
   "finance_applications",
   "followups",
@@ -64,9 +67,11 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/crm/customers": [
+  "ai_documents",
   "bookings",
   "comm_logs",
   "complaints",
+  "csat",
   "customer_notes",
   "customers",
   "finance_applications",
@@ -116,6 +121,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/crm/my-day": [
+  "ai_documents",
   "appointments",
   "bookings",
   "comm_logs",
@@ -342,6 +348,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/finance/application": [
+  "ai_documents",
   "bank_partner_info",
   "bookings",
   "customers",
@@ -522,6 +529,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/crm/quotation": [
+  "ai_documents",
   "bookings",
   "customers",
   "finance_applications",
@@ -662,6 +670,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/quality/satisfaction": [
+  "company_profile",
   "customer_reviews",
   "customers"
  ],
@@ -801,6 +810,7 @@ export const PAGE_COLLECTIONS = {
   "quiz_results"
  ],
  "/crm/birthdays": [
+  "customers",
   "greeting_sends"
  ],
  "/dms/tradein": [
@@ -988,12 +998,29 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/ai/doc-reader": [
+  "accessories",
   "ai_documents",
+  "bookings",
+  "company_profile",
+  "csat",
   "customer_notes",
   "customers",
+  "expense_claims",
   "finance_applications",
+  "finance_banks",
+  "followups",
+  "insurance_renewals",
   "kb_articles",
-  "sales_programs"
+  "marketing_events",
+  "quotations",
+  "sales_budgets",
+  "sales_programs",
+  "staff",
+  "stock",
+  "test_drives",
+  "trade_ins",
+  "vehicle_receiving",
+  "vehicles"
  ],
  "/finance/bank-recon": [
   "bank_transactions",
@@ -1230,6 +1257,7 @@ export const PAGE_COLLECTIONS = {
   "finance_rate_sheets"
  ],
  "/crm/anniversary": [
+  "customers",
   "greeting_sends"
  ],
  "/dms/reserve-lock": [

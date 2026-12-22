@@ -1,3 +1,4 @@
+import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
@@ -6,10 +7,12 @@ import { listAllDocs, listDocs, updateDocData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { showToast, getState } from '../../core/store.js'
-import { formatDate, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
+import { formatDate, formatDateTime, formatCurrency, todayBangkok, hm } from '../../utils/format.js'
 import { festiveGreeting } from '../../utils/festiveGreeting.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
+import { viewedQuotesToChase, SHARE_REPLIES, viewedFollowText } from '../../utils/quoteShare.js'
+import { canPickDelivery, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { commandRows, DEPTS, deptsFor, mySentHandoffs, lastHandoffFor } from '../../utils/commandCenter.js'
 import { ackHandoff } from '../../utils/handoffModal.js'
 import { askDeliveryIncome } from '../../utils/deliveryIncome.js'
@@ -32,17 +35,17 @@ import { canPushLine, pushLineToCustomer, lineSendBtnHtml } from '../../utils/cu
 import { escHtml } from '../../utils/escape.js'
 import { deliveryForecast } from '../../utils/deliveryForecast.js'
 import { incomeForecast, incomeForecastNote } from '../../utils/incomeForecast.js'
-import { openQuickDatePop } from '../../utils/quickDatePop.js'
+import { openQuickDatePop, QUICK_DAYS } from '../../utils/quickDatePop.js'
 import { normalizeProgram, nextMonthGap, monthLabelTh, programEarnings, myBonusProgress } from '../../utils/salesPrograms.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { campaignLeads, campaignMessage } from '../../utils/campaignLeads.js'
 import { modelMatches } from '../../utils/salesAi.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote } from '../../utils/quoteQuestions.js'
+import { quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote } from '../../utils/quoteQuestions.js'
 import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
-import { finDocsPending, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen } from '../../utils/finDocList.js'
+import { finDocsPending, finDocsReady, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen, aiDocsReadyNoApp } from '../../utils/finDocList.js'
 import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
@@ -50,11 +53,13 @@ import { cancelRisk } from '../../utils/cancelRisk.js'
 import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalProgress, CALL_GOAL_OPTIONS } from '../../utils/callStats.js'
+import { myName } from '../../utils/myName.js'
+import { canReopenDoc } from '../../utils/docReader.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
 // ชื่อสั้นบนแถบกระโดดไปหมวด (ตาม icon ของหมวด)
-const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ' }
+const JUMP_LABEL = { '✅': 'ไฟแนนซ์ผ่าน', '🔁': 'ไฟแนนซ์ไม่ผ่าน', '🗂': 'เอกสารไฟแนนซ์', '🚘': 'รถเทิร์น', '🔑': 'ได้รถแล้ว', '📞': 'นัดติดตาม', '🚙': 'ลองขับ', '🏬': 'นัดโชว์รูม', '🧲': 'Lead ใหม่', '🔴': 'Hot', '⏰': 'ไม่ได้ตาม', '🔄': 'ติดต่อใหม่', '📆': 'ยังไม่นัดส่ง', '🚗': 'ส่งมอบ', '🏦': 'ไฟแนนซ์', '💰': 'กรอกรายได้', '⏳': 'ใบจองค้าง', '🎁': 'โปรใกล้หมด', '💬': 'LINE รอตอบ', '📄': 'ใบเสนอราคา', '🆕': 'รถเข้าใหม่', '📝': 'บันทึกผลลองขับ', '🔥': 'Hot ไม่มีใบเสนอ', '🏪': 'มาแล้วไม่มีใบเสนอ', '🎂': 'วันเกิด', '📥': 'เอกสารรอบันทึก' }
 
 const UNASSIGNED = '(ยังไม่มีผู้ดูแล)'
 
@@ -72,6 +77,10 @@ export default async function MyDayPage(container) {
   let programs = []
   let events = []
   let quotes = []
+  let unsavedDocs = [] // (v1.0.2659) เอกสารที่ฉันโยนให้ AI อ่านแล้วยังไม่บันทึก
+  let aiReadyPre = new Map()
+  let aiCustDocs = [] // (v1.0.2707) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ครบแต่ยังไม่มีใบยื่นไฟแนนซ์
+  let rivalDocs = [] // (v1.0.2521) ใบเสนอราคาคู่แข่งที่โยนให้ AI อ่าน
   let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
@@ -94,6 +103,9 @@ export default async function MyDayPage(container) {
       programs: listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       events: listDocs('marketing_events', [], 'startDate', 'desc', 100).then(v => ({ v }), e => ({ e })),
       quotes: listDocs('quotations', f, 'createdDate', 'desc', 500).then(v => ({ v }), e => ({ e })),
+      rivals: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      unsaved: listDocs('ai_documents', [...companyScopeFilters(), ['status', '==', 'read']], 'createdAt', 'desc', 100).then(v => ({ v }), e => ({ e })),
+      custdocs: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'customer_doc']], 'createdAt', 'desc', 400).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
       ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
@@ -133,6 +145,9 @@ export default async function MyDayPage(container) {
     try { readyCars = await got('cars') } catch { readyCars = null }
     try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
     try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
+    try { const myN = myName(''); unsavedDocs = myN ? (await got('unsaved')).filter(d => d && d.byName === myN && canReopenDoc(d)) : [] } catch { unsavedDocs = [] }
+    try { aiCustDocs = (await got('custdocs')).filter(x => x && !x.deleted) } catch { aiCustDocs = [] }
+    try { rivalDocs = (await got('rivals')).filter(x => x && x.category === 'rival_quote') } catch { rivalDocs = [] }
     try { staff = staffChoices(await got('staff')) } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
@@ -208,6 +223,8 @@ export default async function MyDayPage(container) {
   // ⏱ Lead ใหม่รอมานานแค่ไหน (ยังไม่ได้ติดต่อ) — เขียว < 15 นาที, เหลือง < 1 ชม., แดง ชั่วโมงขึ้นไป
   const waitTag = c => { const w = leadWait(c); return w ? ` <span class="badge badge-${{ ok: 'success', warn: 'warning', late: 'danger' }[w.level]}" style="font-size:0.62rem">⏱ ${w.label}</span>` : '' }
   const ownerTag = n => seller === 'all' && canPick ? ` · 👤 ${escHtml((n || '').trim() || UNASSIGNED)}` : ''
+  // (v1.0.2620) ลูกค้าตอบอะไรในลิงก์นัด (ยืนยัน/ขอเลื่อน/ให้โทร/เปิดดู)
+  const mdReply = t => { const rb = tdReplyBadge(t, todayBangkok()); return rb ? ` · <b class="md-reply" style="color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'inherit' : 'var(--warning-text,#b45309)'}">${escHtml(rb)}</b>` : '' }
 
   // เป้าส่งมอบเดือนนี้ของคนที่เลือก (ตัวเอง ถ้าดูทุกคน) — ตั้งเป้าได้ที่หน้ารายได้รายเซลส์
   function goalCard(today) {
@@ -520,20 +537,20 @@ export default async function MyDayPage(container) {
         ${section('📞', 'นัดติดตามวันนี้/เลยกำหนด', 'กด ✅ เมื่อติดต่อแล้ว', d.followups, f => line(
           `${!(f.late > 0) && /^\d{2}:\d{2}$/.test(f.time || '') ? `<b>${escHtml(f.time)}</b> ` : ''}${escHtml(f.customerName || 'ลูกค้า')}${f.late > 0 ? ` <span class="badge badge-danger" style="font-size:0.62rem">เลย ${f.late} วัน</span>` : ''}${f.also?.length ? ` <span class="badge badge-secondary" style="font-size:0.62rem" title="ลูกค้าคนนี้มีนัดค้างอีก ${f.also.length} นัด — กดทำแล้วครั้งเดียวปิดทั้งหมด">+${f.also.length} นัด</span>` : ''}`,
           `${escHtml(f.purpose || '')}${f.vehicleModel ? ` · ${escHtml(f.vehicleModel)}` : ''}${(() => { const t = String(f.note || '').replace(/^ตามผล:\s*/, '').replace(/\s*\(บันทึกผ่าน LINE\)$/, '').trim(); return t && !/^(?:นัดผ่าน LINE|เลื่อนจาก)/.test(t) ? ` · 📝 ${escHtml(t.length > 60 ? t.slice(0, 60) + '…' : t)}` : '' })()}${ownerTag(f.salesperson)}`, // (v1.0.2046) โน้ตของนัด
-          `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
+          `${callBtn(f.phone, f.customerId)}${f.sourceQuotationId ? `<button class="btn btn-secondary btn-xs" data-nav-qt="${escHtml(f.sourceQuotationId)}" title="เปิดใบเสนอราคา บันทึกว่าลูกค้าตกลง/ไม่เอา (ปิดนัดนี้ให้)">📄 ผลใบเสนอ</button>` : ''}${f.draft ? `<button class="btn btn-secondary btn-xs md-fudraft" data-id="${escHtml(f.id)}" title="คัดลอกข้อความที่ AI ร่างไว้ส่งลูกค้า">📋 ข้อความ</button>` : ''}<button class="btn btn-success btn-xs md-fu" data-id="${escHtml(f.id)}" data-also="${escHtml((f.also || []).join(','))}">✅ ทำแล้ว</button>`), 'danger')}
 
         ${(d.tdNoResult || []).length ? section('📝', 'ทดลองขับแล้วยังไม่บันทึกผล', 'บันทึกผลแล้วระบบนัดโทรตามให้ + รู้ว่าขับแล้วจองไหม', d.tdNoResult, t => line(
           `${escHtml(t.customerName || 'ลูกค้า')}`,
           `${formatDate(t.date)}${t.model ? ' · ' + escHtml(t.model) : ''}${ownerTag(t.staff)}`,
           `<button class="btn btn-primary btn-xs md-tdres" data-id="${escHtml(t.id)}">✅ บันทึกผล</button>`), 'warning') : ''}
         ${d.testDrives.length ? section('🚙', 'นัดทดลองขับวันนี้', 'บันทึกผลที่หน้า Test Drive แล้วระบบนัดโทรตามให้', d.testDrives, t => line(
-          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
-          `${escHtml(t.model || '')}${ownerTag(t.staff)}`,
+          `${escHtml(t.time || '')} · ${escHtml(t.customerName || 'ลูกค้า')}${hasRecentQuote(t, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}${t.licenseOk === false ? ' <span class="badge badge-danger" style="font-size:0.62rem" title="AI อ่านจากรูปใบขับขี่">ใบขับขี่หมดอายุ</span>' : t.licenseOk === true ? ' <span class="badge badge-success" style="font-size:0.62rem">🪪✓</span>' : ''}`,
+          `${escHtml(t.model || '')}${ownerTag(t.staff)}${mdReply(t)}`,
           `${callBtn(t.phone)}<button class="btn btn-secondary btn-xs md-td">🚗 ทดลองขับ</button>${hasRecentQuote(t, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(t.customerId || '')}" data-name="${escHtml(t.customerName || '')}" data-model="${escHtml(t.model || '')}" data-sales="${escHtml(t.staff || '')}" data-phone="${escHtml(t.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
         ${d.appts.length ? section('🏬', 'นัดลูกค้าเข้าโชว์รูมวันนี้', 'ลูกค้ามาถึงแล้วกด 🏪 มาแล้ว (ใน LINE พิมพ์: มาแล้ว <ชื่อ>)', d.appts, a => line(
           `${escHtml(a.time || '')} · ${escHtml(a.custName || 'ลูกค้า')}${a.status === 'confirmed' ? ' <span class="badge badge-success" style="font-size:0.62rem">ยืนยันแล้ว</span>' : ''}${hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today) ? '' : ' <span class="badge badge-warning" style="font-size:0.62rem">ยังไม่มีใบเสนอ</span>'}`,
-          `${escHtml(a.purpose || '')}${a.interestedIn ? ` · ${escHtml(a.interestedIn)}` : ''}${ownerTag(a.salesperson)}`,
+          `${escHtml(a.purpose || '')}${a.interestedIn ? ` · ${escHtml(a.interestedIn)}` : ''}${ownerTag(a.salesperson)}${mdReply(apptAsTd(a))}`,
           `${callBtn(a.phone)}<button class="btn btn-success btn-xs md-arrive" data-id="${escHtml(a.id)}">🏪 มาแล้ว</button><button class="btn btn-secondary btn-xs md-appt">📅 นัดหมาย</button>${hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today) ? '' : `<button class="btn btn-ghost btn-xs md-tdq" title="เตรียมใบเสนอไว้ก่อนลูกค้ามา" data-cid="${escHtml(a.customerId || '')}" data-name="${escHtml(a.custName || '')}" data-model="${escHtml(a.interestedIn || '')}" data-sales="${escHtml(a.salesperson || '')}" data-phone="${escHtml(a.phone || '')}">📄 เตรียมใบเสนอ</button>`}`), 'primary') : ''}
 
         ${d.lineWaiting?.length ? section('💬', 'ลูกค้าทัก LINE รอตอบ', 'ตอบในแอปได้เลย (นับโควตา LINE OA)', d.lineWaiting, w => line(
@@ -578,6 +595,36 @@ export default async function MyDayPage(container) {
           `${escHtml(x.a.bank || '')}${x.a.vehicle ? (x.a.bank ? ' · ' : '') + escHtml(x.a.vehicle) : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
           `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 เปิด</button>`), 'warning') : '' })()}
         ${(() => {
+          // (v1.0.2632) ใบยื่นไฟแนนซ์ฉบับร่างที่เอกสารครบแล้ว → ส่งธนาคารได้วันนี้
+          const byId = new Map((data.customers || []).map(c => [c.id, c]))
+          const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
+          const fr = finDocsReady(finApps, today).map(x => ({ ...x, c: ownerOf(x.a) })).filter(x => mine(x.c?.assignedTo || x.a.salesperson || '', x.c || x.a))
+          return fr.length ? section('📨', 'เอกสารไฟแนนซ์ครบแล้ว ยังไม่ได้ส่งธนาคาร', 'ส่งวันนี้ ลูกค้าจะได้ผลเร็ว แล้วเปลี่ยนสถานะใบยื่นเป็น "ส่งแล้ว"', fr, x => line(
+          `${escHtml(x.a.custName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pg.need.length}/${x.pg.need.length}</span>`,
+          `${x.a.bank ? escHtml(x.a.bank) : 'ยังไม่เลือกธนาคาร'}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+          `${callBtn(x.a.phone || x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-fdopen">🏦 ส่งไฟแนนซ์</button>`), 'success') : '' })()}
+        ${(() => {
+          // (v1.0.2707) เอกสารที่ AI อ่านเข้าแฟ้มครบแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → เปิดใบยื่น (ติ๊กเอกสารให้)
+          let ar = []
+          try { ar = aiDocsReadyNoApp(data.customers, aiCustDocs, finApps, { today }).filter(x => mine(x.c.assignedTo || '', x.c)).slice(0, 8) } catch { ar = [] }
+          aiReadyPre = new Map(ar.map(x => [x.c.id, x.pre]))
+          return ar.length ? section('🏦', 'เอกสารครบแล้ว ยังไม่เปิดใบยื่นไฟแนนซ์', 'ลูกค้าส่งเอกสารให้ AI อ่านครบตามอาชีพแล้ว — เปิดใบยื่น ระบบติ๊กเอกสารให้ ส่งธนาคารได้เลย', ar, x => line(
+          `${escHtml([x.c.firstName, x.c.lastName].filter(Boolean).join(' ') || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">ครบ ${x.pre.documents.length} อย่าง</span>`,
+          `${x.c.interestedModel ? escHtml(x.c.interestedModel) : 'จาก 📥 โยนเอกสารให้ AI'}${ownerTag(x.c.assignedTo)}`,
+          `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-finnew" data-cid="${escHtml(x.c.id)}">🏦 เปิดใบยื่น</button>`), 'success') : '' })()}
+        ${unsavedDocs.length ? section('📥', 'เอกสารที่ AI อ่านแล้ว ยังไม่ได้บันทึก', 'ตรวจแล้วกดบันทึก ข้อมูลจะเข้าแฟ้มลูกค้า/แคมเปญ — เกิน 3 วันระบบล้างทิ้งเอง', unsavedDocs.slice(0, 8), d => line(
+          `${escHtml(d.title || d.fileName || 'เอกสาร')}`,
+          `${escHtml([d.customerName ? `ลูกค้า ${d.customerName}` : '', d.lineUserId ? 'ส่งทาง LINE' : '', formatDateTime(d.createdAt)].filter(Boolean).join(' · '))}`,
+          `<button class="btn btn-primary btn-xs md-docopen" data-id="${escHtml(d.id)}">✅ เปิดมาบันทึก</button>`), 'info') : ''}
+        ${(() => {
+          // (v1.0.2641) วันเกิดลูกค้าวันนี้ (จากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → อวยพร
+          const md = today.slice(5, 10)
+          const bd = (data.customers || []).filter(c => !c.deleted && /^\d{4}-\d{2}-\d{2}/.test(c.birthDate || '') && c.birthDate.slice(5, 10) === md && mine(c.assignedTo || '', c))
+          return bd.length ? section('🎂', 'วันเกิดลูกค้าวันนี้', 'ส่งคำอวยพรสั้นๆ ทางไลน์หรือโทรหา ลูกค้าจำได้นาน', bd, c => line(
+          `${escHtml([c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า')} <span class="badge badge-info" style="font-size:0.62rem">${+today.slice(0, 4) - +c.birthDate.slice(0, 4)} ปี</span>`,
+          `${c.interestedModel ? escHtml(c.interestedModel) : 'วันเกิดวันนี้'}${ownerTag(c.assignedTo)}`,
+          `${callBtn(c.phone, c.id)}<button class="btn btn-primary btn-xs md-bday">🎂 อวยพร</button>`), 'info') : '' })()}
+        ${(() => {
           // (v1.0.2088) ลูกค้าที่ยื่นไฟแนนซ์แล้วยังส่งเอกสารไม่ครบ — ผู้ดูแลหาจากลูกค้าที่ผูกกับใบ (customerId / ชื่อ / เบอร์)
           const byId = new Map((data.customers || []).map(c => [c.id, c]))
           const ownerOf = a => { if (a.customerId && byId.has(a.customerId)) return byId.get(a.customerId); return (data.customers || []).find(c => pickFinApp([a], c)) || null }
@@ -600,6 +647,22 @@ export default async function MyDayPage(container) {
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,
           `<button class="btn btn-primary btn-xs md-dq" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || '')}" data-disc="${x.discount}" data-sales="${escHtml(x.sales || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
+        ${(() => { const nowMs = Date.now(); const ta = data.bookings.filter(b => !b.deleted && b.trackAsk?.text && nowMs - Date.parse(b.trackAsk.at || '') <= 3 * 864e5 && mine(b.salesName, b)).sort((a, b) => String(b.trackAsk.at).localeCompare(String(a.trackAsk.at))); return ta.length ? section('❓', 'ลูกค้าที่จองแล้วถามมา (หน้าติดตามรถ)', 'ภายใน 3 วัน — โทรหรือทักตอบลูกค้า', ta, b => line(
+          escHtml(b.custName || 'ลูกค้า'),
+          `${escHtml([b.brand, b.model].filter(Boolean).join(' '))} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}<br><span style="font-weight:600">❓ "${escHtml(String(b.trackAsk.text).slice(0, 200))}"</span>`,
+          `${callBtn(b.phone, b.customerId)}<button class="btn btn-secondary btn-xs md-dwish" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>`), 'warning') : '' })()}
+        ${(() => { const dw = data.bookings.filter(b => !b.deleted && b.deliveryWish?.date && canPickDelivery(b) && mine(b.salesName, b)); return dw.length ? section('📅', 'ลูกค้าเลือกวันรับรถแล้ว รอโทรยืนยัน', 'เลือกจากลิงก์ติดตามรถ — ยืนยันแล้วใส่วันส่งมอบในใบจอง', dw, b => line(
+          escHtml(b.custName || 'ลูกค้า'),
+          `${escHtml([b.brand, b.model].filter(Boolean).join(' '))} · <b>${escHtml(formatDate(b.deliveryWish.date))}${b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) : ''}</b>${ownerTag(b.salesName)}`,
+          `${callBtn(b.phone, b.customerId)}<button class="btn btn-secondary btn-xs md-dwish" data-id="${escHtml(b.id)}">📝 เปิดใบจอง</button>`), 'primary') : '' })()}
+        ${(() => { const vq = viewedQuotesToChase(quotes.filter(q => mine(q.salesperson, q)), Date.now()); return vq.length ? section('👀', 'ลูกค้าเปิดดูใบเสนอราคา / กดปุ่มตอบ', 'ลูกค้ากำลังสนใจอยู่ตอนนี้ — โทรเลยได้ผลที่สุด', vq, x => line(
+          `${escHtml(x.name)}${x.act ? ` <span class="badge badge-${x.act === 'think' ? 'warning' : 'success'}" style="font-size:0.62rem">🙋 ${escHtml(SHARE_REPLIES[x.act].say)}</span>` : ''}`,
+          `${escHtml(x.car || '')}${x.views ? ` · เปิดดู ${x.views} ครั้ง` : ''}${ownerTag(x.q.salesperson)}${x.ask ? `<br><span style="font-weight:600">❓ "${escHtml(x.ask)}"</span>` : ''}`,
+          `${callBtn(x.q.phone, x.q.customerId)}<button class="btn btn-secondary btn-xs md-qmsg" data-id="${escHtml(x.q.id)}" title="คัดลอกข้อความทักลูกค้า">💬 ข้อความ</button><button class="btn btn-secondary btn-xs md-qopen" data-id="${escHtml(x.q.id)}">📄 เปิดใบ</button>`), 'success') : '' })()}
+        ${(() => { const qa = quoteAskNeed([...(data.testDrives || []).filter(t => mine(t.staff, t)), ...(data.appointments || []).filter(a => mine(a.salesperson, a)).map(apptAsTd)], quotes, today, hasRecentQuote); return qa.length ? section('📄', 'ลูกค้ากดขอใบเสนอราคาในลิงก์นัด', 'ลูกค้าขอเองหลังทดลองขับ/มาโชว์รูม — ส่งใบเสนอตอนยังอุ่น', qa, x => line(
+          `${escHtml(x.customerName || 'ลูกค้า')} <span class="badge badge-success" style="font-size:0.62rem">🙋 ขอใบเสนอ</span>`,
+          `${x.kind === 'showroom' ? 'มาโชว์รูม' : 'ทดลองขับ'} ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
+          `${callBtn(x.phone, x.customerId)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.customerId || '')}" data-name="${escHtml(x.customerName || '')}" data-model="${escHtml(x.kind === 'showroom' ? '' : (x.model || ''))}" data-sales="${escHtml(x.staff || '')}" data-phone="${escHtml(x.phone || '')}">📄 ออกใบเสนอ</button>`), 'success') : '' })()}
         ${(() => { const tq = tdNeedQuote((data.testDrives || []).filter(t => mine(t.staff, t)), quotes, today, { customers: data.customers, bookings: data.bookings }); return tq.length ? section('🧾', 'ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา', 'ออกใบเสนอตอนลูกค้ายังอุ่นอยู่ — กดแล้วกรอกชื่อ/รุ่นให้', tq, x => line(
           `${escHtml(x.name)}${x.result === 'interested' ? ' <span class="badge badge-success" style="font-size:0.62rem">สนใจมาก</span>' : ''}`,
           `ขับเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.staff)}`,
@@ -608,6 +671,10 @@ export default async function MyDayPage(container) {
           `${escHtml(String(x.c.firstName || x.c.name || '').trim() || 'ลูกค้า')} 🔥`,
           `${escHtml(x.c.interestedModel || 'ยังไม่ระบุรุ่น')}${x.since ? ' · ล่าสุด ' + formatDate(x.since) : ''}${ownerTag(x.c.assignedTo)}`,
           `${callBtn(x.c.phone, x.c.id)}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c.id)}" data-name="${escHtml(String(x.c.firstName || x.c.name || ''))}" data-model="${escHtml(x.c.interestedModel || '')}" data-sales="${escHtml(x.c.assignedTo || '')}">📄 ออกใบเสนอ</button>`), 'danger') : '' })()}
+        ${(() => { const rq = rivalNeedQuote(rivalDocs, quotes, data.customers || [], today).filter(x => x.c ? mine(x.c.assignedTo, x.c) : mine(x.by)); return rq.length ? section('🥊', 'ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา', 'กำลังเทียบราคาอยู่ — ส่งใบเสนอของเราก่อนลูกค้าตัดสินใจ', rq, x => line(
+          `${escHtml(x.name)} <span class="badge badge-danger" style="font-size:0.62rem">🥊 ${escHtml(x.dealer || 'ร้านอื่น')}</span>`,
+          `${escHtml(x.model || '')}${x.discount ? ' · ร้านอื่นลด ' + formatCurrency(x.discount) : ''} · ได้ใบเมื่อ ${formatDate(x.date)}${ownerTag(x.c?.assignedTo || x.by)}`,
+          `${x.c ? callBtn(x.c.phone, x.c.id) : ''}<button class="btn btn-primary btn-xs md-tdq" data-cid="${escHtml(x.c?.id || '')}" data-name="${escHtml(x.name)}" data-model="${escHtml(x.model || x.c?.interestedModel || '')}" data-sales="${escHtml(x.c?.assignedTo || '')}" data-phone="${escHtml(x.c?.phone || '')}">📄 ใบเสนอสู้</button>`), 'danger') : '' })()}
         ${(() => { const vq = (data.appointments || []).filter(a => a && !a.deleted && String(a.date || '').slice(0, 10) === today && ['arrived', 'done'].includes(a.status) && mine(a.salesperson, a) && !hasRecentQuote({ customerId: a.customerId, phone: a.phone, customerName: a.custName }, quotes, today)); return vq.length ? section('🏪', 'มาโชว์รูมวันนี้ ยังไม่มีใบเสนอราคา', 'ให้ใบเสนอก่อนลูกค้ากลับ หรือส่งตามไปวันนี้ ก่อนไปดูที่อื่น', vq, a => line(
           `${escHtml(a.custName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">${a.status === 'done' ? 'คุยเสร็จแล้ว' : 'มาถึงแล้ว'}</span>`,
           `${escHtml(a.interestedIn || a.purpose || '')}${ownerTag(a.salesperson)}`,
@@ -643,13 +710,13 @@ export default async function MyDayPage(container) {
 
         ${d.unscheduled.length ? section('📆', 'รถพร้อมส่งแต่ยังไม่ได้นัดวันส่งมอบ', 'โทรนัดลูกค้า แล้วกด 📅 นัดวันส่งมอบ ได้เลย', d.unscheduled, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
-          `${escHtml(b.status || '')}${b.missed ? ` · <b style="color:var(--danger)">เลยวันนัด ${formatDate(b.deliveryDate)}</b>` : ' · ยังไม่มีวันนัด'}${ownerTag(b.salesName)}`,
+          `${escHtml(b.status || '')}${b.missed ? ` · <b style="color:var(--danger)">เลยวันนัด ${formatDate(b.deliveryDate)}</b>` : b.deliveryWish?.date ? ` · <b style="color:var(--primary)">ลูกค้าเลือก ${escHtml(formatDate(b.deliveryWish.date))}${b.deliveryWish.time ? ' ' + escHtml(b.deliveryWish.time) : ''}</b>` : ' · ยังไม่มีวันนัด'}${ownerTag(b.salesName)}`,
           `${callBtn(b.phone || b.custPhone)}<button class="btn btn-primary btn-xs md-dlv" data-id="${escHtml(b.id)}" title="ลงวันส่งมอบได้เลย ไม่ต้องเปิดปฏิทิน">📅 นัดวันส่งมอบ</button>`), 'warning') : ''}
 
         ${section('🚗', `นัดส่งมอบ ${UPCOMING_DELIVERY_DAYS} วันข้างหน้า`, 'เตรียมรถ/เอกสารให้พร้อม', d.deliveries, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
           `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}`,
-          `${callBtn(b.phone || b.custPhone)}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
+          `${callBtn(b.phone || b.custPhone)}${b.inDays <= 3 ? `<button class="btn btn-success btn-xs md-dmsg" data-id="${escHtml(b.id)}" title="คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม ส่งลูกค้าทาง LINE">💬 ข้อความนัดรับรถ</button>` : ''}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
 
         ${d.finance.length ? section('🏦', `ไฟแนนซ์รอผลเกิน ${FINANCE_WAIT_DAYS} วัน / ไม่ผ่าน`, 'ตามผลกับไฟแนนซ์ หรือหาไฟแนนซ์ใหม่ให้ลูกค้า', d.finance, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')} ${b.rejected ? '<span class="badge badge-danger" style="font-size:0.62rem">ไม่ผ่าน</span>' : `<span class="badge badge-warning" style="font-size:0.62rem">รอ ${b.days} วัน</span>`}`,
@@ -776,11 +843,21 @@ export default async function MyDayPage(container) {
     }))
     $$('.md-quote').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-fdopen').forEach(b => b.addEventListener('click', () => navigate('/finance/application')))
+    $$('.md-bday').forEach(b => b.addEventListener('click', () => navigate('/crm/birthdays')))
+    // (v1.0.2673) นัดจากแชต/เสียงคุย → คัดลอกข้อความที่ AI ร่างไว้
+    $$('.md-fudraft').forEach(b => b.addEventListener('click', () => { const f = (data.followups || []).find(x => x.id === b.dataset.id); if (f?.draft) copyText(f.draft) }))
+    $$('.md-finnew').forEach(b => b.addEventListener('click', () => { const pre = aiReadyPre.get(b.dataset.cid); try { if (pre) sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre)) } catch {} navigate('/finance/application') }))
+    $$('.md-docopen').forEach(b => b.addEventListener('click', () => navigate(`/ai/doc-reader?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-tiopen').forEach(b => b.addEventListener('click', () => navigate('/dms/tradein')))
     $$('.md-qfin').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (!q) return; try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(quoteFinPrefill(q))) } catch {} navigate('/finance/application') }))
     $$('.md-fokmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); if (a) copyText(finApprovedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-fdmsg').forEach(b => b.addEventListener('click', () => { const a = finApps.find(x => x.id === b.dataset.id); const pg = a && finDocsPending([a])[0]; if (pg) copyText(finDocsMissingText(pg.pg.missing, a.custName), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
     $$('.md-open').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(b.dataset.id)}`)))
+    // (v1.0.2593) คัดลอกข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม
+    $$('.md-dmsg').forEach(b => b.addEventListener('click', () => { const x = (d.deliveries || []).find(y => y.id === b.dataset.id); if (x) copyText(deliveryConfirmText(x), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
+    $$('.md-qmsg').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (q) copyText(viewedFollowText(q, todayBangkok()), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย') }))
+    $$('.md-dwish').forEach(b => b.addEventListener('click', () => navigate(`/crm/bookings?id=${encodeURIComponent(b.dataset.id)}`)))
+    $$('.md-qopen').forEach(b => b.addEventListener('click', () => navigate(`/crm/quotation?open=${encodeURIComponent(b.dataset.id)}`)))
     $$('.md-call').forEach(a => a.addEventListener('click', () => {
       const c = data.customers.find(x => x.id === a.dataset.cid)
       if (c) armCallLog(c, {
@@ -797,11 +874,16 @@ export default async function MyDayPage(container) {
       e.stopPropagation()
       const id = b.dataset.id
       if (!id) { navigate('/dms/delivery-calendar'); return }
+      // (v1.0.2585) ลูกค้าเลือกวันรับรถจากลิงก์ไว้ → ตัวเลือกแรกคือวันนั้น (บันทึกเวลาที่ลูกค้าเลือกด้วย)
+      const bw = data.bookings.find(x => x.id === id)?.deliveryWish
+      const today0 = todayBangkok()
+      const wn = bw?.date && bw.date >= today0 ? Math.round((Date.parse(bw.date + 'T00:00:00Z') - Date.parse(today0 + 'T00:00:00Z')) / 864e5) : -1
       openQuickDatePop(b, {
+        options: wn >= 0 ? [[wn, `ที่ลูกค้าเลือก${bw.time ? ' ' + bw.time : ''}`], ...QUICK_DAYS.filter(([n]) => n !== wn)] : QUICK_DAYS,
         extra: { label: '🗓️ เลือกวันเอง (เปิดปฏิทินส่งมอบ)', onClick: () => navigate('/dms/delivery-calendar') },
         onPick: async to => {
           try {
-            await updateDocData('bookings', id, { deliveryDate: to, updatedAt: new Date().toISOString() })
+            await updateDocData('bookings', id, { deliveryDate: to, ...(bw?.date === to && bw.time ? { deliveryTime: bw.time } : {}), updatedAt: new Date().toISOString() })
             showToast(`🚗 นัดส่งมอบวันที่ ${formatDate(to)} แล้ว — แก้เวลาได้ในปฏิทินส่งมอบ`, 'success')
             const bk = data.bookings.find(x => x.id === id)
             if (bk) bk.deliveryDate = to

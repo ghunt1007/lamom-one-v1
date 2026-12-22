@@ -361,6 +361,7 @@ export default async function AiAssistantChatPage(container) {
         <!-- Input bar -->
         <div style="padding:10px 0;border-top:1px solid var(--border);display:flex;gap:8px">
           <input class="input" id="chat-input" placeholder="ถาม หรือสั่ง เช่น นัดสมชายพรุ่งนี้ 10 โมง · จด สมชาย ชอบสีขาว" title="ถาม: ยอดขายวันนี้ / Hot Lead · สั่ง: นัดสมชายพรุ่งนี้ 10 โมง / มานี hot / นัดลองขับปิติเสาร์บ่าย 2" style="flex:1" ${waiting?'disabled':''}>
+          <button class="btn btn-secondary" id="doc-btn" title="โยนรูป/ไฟล์เอกสารให้ AI อ่าน สรุป และจำไว้" aria-label="โยนเอกสารให้ AI" style="flex-shrink:0">📎</button>
           ${hasMic ? `<button class="btn btn-secondary" id="mic-btn" ${waiting?'disabled':''} title="พูดคำถาม (ภาษาไทย)" style="flex-shrink:0">🎤</button>` : ''}
           <button class="btn btn-primary" id="send-btn" ${waiting?'disabled':''} style="white-space:nowrap">📤 ส่ง</button>
         </div>
@@ -412,8 +413,9 @@ export default async function AiAssistantChatPage(container) {
       // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → สรุปงานวันนี้จากข้อมูลจริงทันที
       {
         const card = await import('../../utils/lamiCommandCard.js')
-        const tb = await card.loadHolidayAnswer(qn).catch(() => null) || await card.loadCallStatsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
+        const tb = await card.loadShareLinkAnswer(qn).catch(() => null) || await card.loadHolidayAnswer(qn).catch(() => null) || await card.loadRivalAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadRivalPromoAnswer(qn).catch(() => null) || await card.loadQuoteViewsAnswer(qn).catch(() => null) || await card.loadCallStatsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
         if (tb) {
+          if (!Array.isArray(tb.next)) tb.next = [] // (v1.0.2565) คำตอบบางแบบไม่มีปุ่มถามต่อ — กัน undefined ตอนบันทึกแชท
           pendingCmds = []
           try { await createDoc('chat_ai_assistant', { role:'ai', text: tb.text, next: tb.next, ...(tb.copy ? { copy: tb.copy } : {}), ...(tb.show ? { show: tb.show } : {}), ...(tb.go ? { links: [tb.go, tb.go2].filter(Boolean).map(g => ({ label: g.label, path: g.path })) } : {}), time:now(), uid }) } catch (e) {} // (v1.0.1055) ถามต่อเป็นปุ่มกดได้ ไม่ต้องพิมพ์เอง
           waiting = false
@@ -567,6 +569,7 @@ export default async function AiAssistantChatPage(container) {
       await copyText(m.copy || m.text, m.copy ? '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย' : '📋 คัดลอกแล้ว', 'คัดลอกไม่สำเร็จ') // (v1.0.1057) คำตอบค่างวดคัดลอกเป็นข้อความสำหรับลูกค้า
     }))
     document.getElementById('send-btn')?.addEventListener('click', () => send(document.getElementById('chat-input')?.value || ''))
+    document.getElementById('doc-btn')?.addEventListener('click', () => navigate('/ai/doc-reader'))
     document.getElementById('chat-input')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value) } })
     container.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => send(b.dataset.q)))
     // เปิดหน้าที่เกี่ยวกับคำถาม (เช่น ถามเรื่องลองขับ → ไปหน้านัดทดลองขับ)

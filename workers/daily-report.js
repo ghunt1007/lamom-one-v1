@@ -39,7 +39,7 @@ import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineT
 import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
-import { referralOwed } from '../src/utils/publicLinks.js'
+import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
@@ -53,7 +53,13 @@ import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthM
 import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
-import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields } from './leadIntake.js'
+import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
+import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
+import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish, tdReplyBadge, quoteAskNeed } from '../src/utils/tdShare.js'
+import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
+import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
+import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -71,7 +77,7 @@ import { testDriveApptText, showroomApptText } from '../src/utils/apptConfirmTex
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
 import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
-import { alertNewLead } from './leadAlert.js'
+import { alertNewLead, salesLineId } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
 import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './scheduledSend.js'
 import { runChatNudge } from './chatNudge.js'
@@ -91,23 +97,24 @@ import { orderForecast, forecastOrderMessage } from '../src/utils/orderForecast.
 import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
-import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
+import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE, orderNeeds as orderNeedsRows } from '../src/utils/orderNeeds.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, accAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
-import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS } from './lineLink.js'
+import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS, codeFresh } from './lineLink.js'
+import { makeLinkCode, lineLinkUrl } from '../src/utils/lineLinkCode.js'
 import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } from './scheduledPost.js'
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
 import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
@@ -140,6 +147,11 @@ import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecas
 import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBoard.js'
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
+import { modelMatches } from '../src/utils/salesAi.js'
+import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
+import { dmy } from '../src/utils/format.js'
+import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoNewLine } from '../src/utils/docReader.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -189,6 +201,15 @@ export default {
       // (v1.0.1129) ช่องรับลีดกลาง (TikTok/เว็บ/ฟอร์ม/อีเมลผ่าน Zapier) + Facebook/IG webhook — ดู workers/leadIntake.js
       if (request.method === 'POST' && url.pathname === '/lead/webhook') { const r = await handleLeadWebhook(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (request.method === 'GET' && url.pathname === '/lead/info') { const r = await handleLeadInfo(env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
+      // (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ (public/quote.html) — ดู workers/quoteShare.js
+      if (request.method === 'GET' && url.pathname === '/quote/view') { const r = await handleQuoteView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      // (v1.0.2551) ลิงก์ติดตามรถของลูกค้า (public/track.html)
+      if (request.method === 'GET' && url.pathname === '/track/view') { const r = await handleTrackView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/track/reply') { const r = await handleTrackReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ (public/td.html)
+      if (request.method === 'GET' && url.pathname === '/td/view') { const r = await handleTdView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/td/reply') { const r = await handleTdReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/quote/reply') { const r = await handleQuoteReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/lead/form') { const r = await handleLeadForm(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       if (url.pathname === '/meta/webhook') {
         if (request.method === 'GET') { const c = metaVerifyChallenge(url, env); return c === null ? new Response('Forbidden', { status: 403 }) : new Response(c, { status: 200, headers: { 'Content-Type': 'text/plain' } }) }
@@ -290,6 +311,7 @@ export default {
         await runApptRemindJob(e2, tok).catch(() => null)
         await runServiceDueJob(e2, tok).catch(() => null)
         await runJobReadyJob(e2, tok).catch(() => null)
+        await runRateAskJob(e2, tok).catch(() => null)
         await runCcAutoHandoffJob(e2, tok).catch(() => null)
         await runCcAckRemindJob(e2, tok).catch(() => null)
       })())
@@ -304,10 +326,175 @@ export default {
 // (v1.0.1144) ลีดใหม่เข้า → แจ้ง LINE (เซลส์ที่ดูแล + เจ้าของ) และแจ้งเตือนในแอป — ดู workers/leadAlert.js
 function leadDeps(env) {
   return {
+    shopRating: () => shopRatingFor(env, () => getFirestoreAccessToken(env)), // (v1.0.2603)
     onLead: async (lead, result) => {
       const token = await getFirestoreAccessToken(env)
       if (!token) return
       return alertNewLead(lead, result, await leadTools(env, token))
+    },
+  }
+}
+// (v1.0.2544) เครื่องมือของลิงก์ใบเสนอราคาออนไลน์ — หาใบจากรหัส, บันทึกการเปิด/ปุ่มที่ลูกค้ากด, แจ้ง LINE เซลส์เจ้าของใบ (ไม่เจอ = เจ้าของร้าน)
+let journeyCache = { at: 0, rows: [] }
+let shopRatingCache = { at: 0, v: null }
+let stockRowsCache = { at: 0, rows: [] }
+let etaCache = { at: 0, map: new Map() }
+async function shopRatingFor(env, tok) {
+  if (shopRatingCache.at && Date.now() - shopRatingCache.at < 6 * 3600e3) return shopRatingCache.v
+  const rows = await runQuery(env, await tok(), 'csat', null, null, 1000, ['csat', 'date', 'deleted']).catch(() => null)
+  if (!rows) return null
+  shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
+  return shopRatingCache.v
+}
+function quoteShareDeps(env) {
+  const tok = () => getFirestoreAccessToken(env)
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  return {
+    today: todayBangkok(),
+    // (v1.0.2562) ใบเสนออื่นของลูกค้าคนเดียวกัน (รหัสลูกค้า หรือเบอร์ตรงตัว)
+    customerQuotes: async q => { const token = await tok(); const by = q.customerId ? ['customerId', q.customerId] : q.phone ? ['phone', q.phone] : null; if (!by) return []; return (await runQuery(env, token, 'quotations', null, null, 30, null, by).catch(() => [])) || [] },
+    findByToken: async t => { const token = await tok(); const rows = await runQuery(env, token, 'quotations', null, null, 3, null, ['shareToken', t]); return (rows || []).find(r => r && r.shareToken === t) || null },
+    patch: async (id, data) => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/quotations/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    shop: async () => shopInfo(env, await tok(), fetch),
+    findBooking: async t => { const token = await tok(); const rows = await runQuery(env, token, 'bookings', null, null, 3, null, ['shareToken', t]); return (rows || []).map(cleanBookingDates).find(r => r && r.shareToken === t) || null },
+    patchBooking: async (id, data) => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    // (v1.0.2616) นัดทดลองขับจากรหัสลิงก์
+    findTd: async t => {
+      const token = await tok()
+      const td = ((await runQuery(env, token, 'test_drives', null, null, 3, null, ['shareToken', t])) || []).find(r => r && r.shareToken === t)
+      if (td) return { ...td, _col: 'test_drives' }
+      const a = ((await runQuery(env, token, 'appointments', null, null, 3, null, ['shareToken', t]).catch(() => [])) || []).find(r => r && r.shareToken === t)
+      return a ? { ...apptAsTd(a), _col: 'appointments' } : null
+    },
+    patchTd: async (id, data, col = 'test_drives') => {
+      const token = await tok()
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/${col === 'appointments' ? 'appointments' : 'test_drives'}/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    finApps: async () => runQuery(env, await tok(), 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'submittedDate', 'deleted']).catch(() => []),
+    journeyRows: async () => {
+      if (journeyCache.at && Date.now() - journeyCache.at < 6 * 3600e3) return journeyCache.rows
+      const rows = await runQuery(env, await tok(), 'bookings', null, null, 2000, ['submitDate', 'approveDate', 'signDate', 'allocateDate', 'cutDate', 'deleted']).catch(() => null)
+      if (rows) journeyCache = { at: Date.now(), rows: rows.filter(r => r && !r.deleted).map(cleanBookingDates) }
+      return journeyCache.rows
+    },
+    closedDays: async () => closedDays(env, await tok(), fetch),
+    // (v1.0.2559) ลูกค้ายังไม่ผูก LINE → ปุ่ม "รับแจ้งทาง LINE" ในหน้าลิงก์ (ใช้รหัสผูกเดิมถ้ายังไม่หมดอายุ ไม่งั้นสร้างใหม่ 30 วัน)
+    getCustomer: async id => {
+      if (!id) return null
+      const res = await fetch(`${base}/customers/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${await tok()}` } }).catch(() => null)
+      if (!res?.ok) return null
+      const d = await res.json().catch(() => null)
+      return d?.fields ? { id, ...Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, decodeFsValue(v)])) } : null
+    },
+    // (v1.0.2563) ลิงก์แนะนำเพื่อนของลูกค้าที่รับรถแล้ว: ใช้รหัสเดิม (ใบจอง/ผู้แนะนำเบอร์เดียวกัน) ไม่งั้นสร้างผู้แนะนำใหม่
+    referInvite: async b => {
+      if (!b?.id || b.deleted) return ''
+      if (/^R[A-Z0-9]{5}$/.test(String(b.referCode || ''))) return referralUrl(b.referCode)
+      const token = await tok()
+      let code = ''
+      if (b.phone) { const ex = await runQuery(env, token, 'referrers', null, null, 1, ['code'], ['phone', String(b.phone)]).catch(() => []); code = String(ex?.[0]?.code || '') }
+      if (!/^R[A-Z0-9]{5}$/.test(code)) {
+        code = newReferralCode()
+        const f = { name: String(b.custName || '').trim().slice(0, 80) || 'ลูกค้า', phone: String(b.phone || ''), code, qrUrl: referralUrl(code), clicks: 0, leads: 0, sales: 0, commission: 0, paid: 0, createdAt: todayBangkok(), companyId: String(b.companyId || ''), source: 'track', bookingId: b.id }
+        const res = await fetch(`${base}/referrers`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+        if (!res?.ok) return ''
+      }
+      await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=referCode&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { referCode: toFsValue(code) } }) }).catch(() => null)
+      return referralUrl(code)
+    },
+    lineInvite: async (col, doc) => {
+      if (!doc?.id || doc.deleted || doc.lineUserId || doc.lineOptOut === true || !['customers', 'bookings'].includes(col)) return ''
+      const oa = await lineBasicId(env, fetch).catch(() => '')
+      if (!oa) return ''
+      let code = doc.lineLinkCode && codeFresh(doc) ? String(doc.lineLinkCode) : ''
+      if (!code) {
+        code = makeLinkCode()
+        const f = { lineLinkCode: code, lineLinkCodeAt: new Date().toISOString() }
+        const res = await fetch(`${base}/${col}/${encodeURIComponent(doc.id)}?updateMask.fieldPaths=lineLinkCode&updateMask.fieldPaths=lineLinkCodeAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+        if (!res?.ok) return ''
+      }
+      return lineLinkUrl(oa, code)
+    },
+    // (v1.0.2549) 🔔 แจ้งในแอปด้วย (เซลส์ที่ไม่ได้ผูก LINE ก็ยังเห็น) — แตะแล้วเปิดใบเสนอนั้น
+    notifyApp: async (sales, title, body, quoteId) => {
+      if (!String(sales || '').trim()) return false
+      const r = await handleNotify({ title, body, link: String(quoteId || '').startsWith('/') ? quoteId : '/crm/quotation?open=' + encodeURIComponent(quoteId || ''), type: 'sales', names: [String(sales).trim()] }, { uid: '', projectId: env.FIREBASE_PROJECT_ID, fetch: (...a) => fetch(...a), getAccessToken: tok, runQuery: (t, c, f) => runQuery(env, t, c, null, null, 1000, f) }).catch(() => null)
+      return !!r && r.status === 200
+    },
+    // (v1.0.2547) ลูกค้าเลือกวันนัดจากหน้าใบเสนอ → ลงนัดทดลองขับ (สถานะ scheduled เหมือนฟอร์มลีด) ให้เซลส์เจ้าของใบ
+    createVisit: async (q, td) => {
+      const token = await tok(), now = new Date().toISOString()
+      const fields = Object.fromEntries(Object.entries({ customerName: String(q.customerName || '').trim(), phone: String(q.phone || ''), model: String(q.vehicleLabel || '').trim(), date: td.date, time: td.time, staff: String(q.salesperson || ''), status: 'scheduled', result: null, notes: 'ลูกค้าขอนัดเองจากลิงก์ใบเสนอราคา — โทรยืนยันวันเวลาและรถก่อน', km: 0, duration: 30, companyId: q.companyId || null, customerId: String(q.customerId || ''), source: 'quote-link', sourceQuotationId: q.id }).map(([k, v]) => [k, toFsValue(v)]))
+      fields.createdAt = { timestampValue: now }; fields.updatedAt = { timestampValue: now }
+      const res = await fetch(`${base}/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
+      return !!res?.ok
+    },
+    // (v1.0.2609) ตารางรถว่าง/กำลังมา เทียบลูกค้าจองรอ (จำ 30 นาที)
+    stockRows: async () => {
+      if (stockRowsCache.at && Date.now() - stockRowsCache.at < 1800e3) return stockRowsCache.rows
+      const token = await tok()
+      const [bookings, vehicles, orders] = await Promise.all([
+        runQuery(env, token, 'bookings', null, null, 5000, ['status', 'vin', 'colorOut', 'color', 'brand', 'model', 'custName', 'deleted']),
+        runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'vin', 'color', 'brand', 'model', 'deleted']),
+        runQuery(env, token, 'vehicle_orders', null, null, 1000, ['status', 'color', 'brand', 'model', 'qty', 'deleted']).catch(() => []),
+      ])
+      stockRowsCache = { at: Date.now(), rows: orderNeedsRows({ bookings, vehicles, orders }) }
+      return stockRowsCache.rows
+    },
+    // (v1.0.2610) คิวรถของใบจองนี้ (ข้อมูลทั้งร้าน จำ 30 นาที)
+    etaFor: async b => {
+      if (!etaCache.at || Date.now() - etaCache.at >= 1800e3) {
+        const token = await tok()
+        const BK = ['status', 'custName', 'brand', 'model', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'deliveryDate', 'deleted']
+        const [all, avail, transit, orders] = await Promise.all([
+          runQuery(env, token, 'bookings', null, null, 5000, BK),
+          runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'deleted'], ['status', 'available']),
+          runQuery(env, token, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'color', 'vin', 'arrivedAt', 'eta', 'expectedDate', 'deleted'], ['status', 'transit']),
+          runQuery(env, token, 'vehicle_orders', null, null, 1000, ['status', 'brand', 'model', 'color', 'qty', 'expectedDate', 'deleted']).catch(() => []),
+        ])
+        etaCache = { at: Date.now(), map: etaForBookings({ bookings: (all || []).map(cleanBookingDates), vehicles: [...(avail || []), ...(transit || [])], orders: orders || [], today: todayBangkok() }) }
+      }
+      return etaCache.map.get(b.id) || null
+    },
+    // (v1.0.2602) คะแนนรวมร้าน (จำ 6 ชม.)
+    shopRating: () => shopRatingFor(env, tok),
+    // (v1.0.2588) คะแนนจากหน้าติดตามรถ → csat
+    addCsat: async (f, iso) => {
+      const res = await fetch(`${base}/csat`, { method: 'POST', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])), createdAt: { timestampValue: iso } } }) }).catch(() => null)
+      return !!res?.ok
+    },
+    // (v1.0.2588) แจ้งเจ้าของ (คะแนนต่ำ) — ถ้าเซลส์ไม่มี LINE ข้อความเซลส์ก็ไปถึงเจ้าของอยู่แล้ว ไม่ส่งซ้ำ
+    notifyOwner: async (text, sales) => {
+      if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
+      const token = await tok()
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, token)
+      if (!owner) return false
+      const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const seller = salesLineId(targets || [], sales)
+      if (!seller || seller === owner) return false
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: owner, messages: lineMessages(text) }) }).catch(() => null)
+      return !!res?.ok
+    },
+    notifySeller: async (sales, text, quick = []) => {
+      if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false
+      const token = await tok()
+      const targets = await runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const to = salesLineId(targets || [], sales) || env.LINE_TARGET_ID || await readLineTarget(env, token)
+      if (!to) return false
+      const res = await fetch('https://api.line.me/v2/bot/message/push', { method: 'POST', headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, messages: lineMessages(text, { quickItems: quick }) }) }).catch(() => null) // (v1.0.2586) ปุ่มตอบด่วนท้ายข้อความ
+      return !!res?.ok
     },
   }
 }
@@ -394,14 +581,38 @@ async function runApptRemindJob(env, token) {
   if (!inbox?.apptLine) return null
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const tomorrow = new Date(now.getTime() + 864e5).toISOString().slice(0, 10)
+  const map = mapLink(await shopInfo(env, token, fetch).catch(() => ({}))) // (v1.0.2613) แนบแผนที่โชว์รูม
   return runApptRemind({
-    enabled: true, hour, tomorrow,
+    enabled: true, hour, tomorrow, map,
     list: (col, fields) => runQuery(env, token, col, null, null, 5000, fields).catch(() => []),
     pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? async (to, text) => (await pushLine(env, to, text)).sent : null,
     mark: async (col, id, fields) => {
       const mask = Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
       const res = await fetch(`${base}/${col}/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
+      }).catch(() => null)
+      return !!res?.ok
+    },
+  })
+}
+
+// (v1.0.2597) ขอคะแนนหลังรับรถทาง LINE ช่วง 11:00 — เฉพาะเมื่อเปิดสวิตช์ในแอป (workers/rateAsk.js)
+async function runRateAskJob(env, token) {
+  if (!token) return null
+  const now = new Date(Date.now() + 7 * 3600e3)
+  const hour = now.getUTCHours()
+  if (hour !== RATE_ASK_HOUR) return null
+  const inbox = await readInboxAuto(env, token).catch(() => null)
+  if (!inbox?.rateAskLine) return null
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  return runRateAsk({
+    enabled: true, hour, today: now.toISOString().slice(0, 10), newToken: newShareToken,
+    list: (col, fields) => runQuery(env, token, col, null, null, 5000, fields).catch(() => []),
+    pushLine: env.LINE_CHANNEL_ACCESS_TOKEN ? async (to, text) => (await pushLine(env, to, text)).sent : null,
+    mark: async (id, data) => {
+      const mask = Object.keys(data).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
+      const res = await fetch(`${base}/bookings/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, {
+        method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }),
       }).catch(() => null)
       return !!res?.ok
     },
@@ -507,9 +718,11 @@ async function runMorningReminder(env, accessToken) {
       runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => []),
     ])
     // (v1.0.1923) ใบเสนอราคา 90 วัน (มีผล/เหตุผล) — สรุปผลใบเสนอสัปดาห์ที่แล้ว
-    const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted']).catch(() => null)
+    const weekQuotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'createdDate', 'rejectReason', 'customerId', 'phone', 'bookingId', 'salesperson', 'deleted', 'shareAt', 'shareToken', 'shareViews', 'shareReply']).catch(() => null)
     const weekFinApps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['status', 'bank', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => null)
-    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps }, { today })
+    // (v1.0.2611) คะแนนหลังรับรถ (csat) — สรุปสัปดาห์
+    const weekCsat = await runQuery(env, accessToken, 'csat', null, null, 1000, ['csat', 'date', 'salesName', 'deleted']).catch(() => [])
+    const wText = buildWeeklyReport({ ...data, followupsDone, vehicles, vehicleOrders, jobCards, forecastLogs, weekQuotes, weekFinApps, weekCsat }, { today })
     const [wt, wl] = await Promise.all([sendTelegram(env, wText), sendLineTarget(env, accessToken, wText)])
     weekly = { text: wText, telegram: wt, line: wl }
   }
@@ -597,6 +810,42 @@ async function handleLineWebhook(request, env, cors) {
   for (const ev of events) {
     const userId = ev.source?.userId
     if (!userId || !accessToken) continue
+    // (v1.0.2507) 📥 ทีมส่งรูป/ไฟล์ (บูโรติน ตารางดอกเบี้ย เอกสารลูกค้า) → AI อ่าน สรุป + แตะ ✅ บันทึก — ลูกค้าส่งมา = แบบเดิม
+    if (ev.type === 'message' && (!ev.source?.type || ev.source.type === 'user') && !ev.deliveryContext?.isRedelivery) {
+      const tx = ev.message?.type === 'text' ? String(ev.message.text || '') : ''
+      const docCmd = tx ? parseDocCmd(tx) : null
+      const bindCmd = tx && !docCmd ? parseBindCmd(tx) : null
+      const paste = tx && !docCmd && !bindCmd ? parsePasteDoc(tx) : ''
+      const recent = tx && !docCmd && !bindCmd && !paste && isRecentDocsQuestion(tx)
+      const rivals = tx && !docCmd && !bindCmd && !paste && !recent && isRivalListQuestion(tx)
+      const docAsk = tx && !docCmd && !bindCmd && !paste && !recent && !rivals ? parseDocAsk(tx) : null // (v1.0.2682)
+      const rivalPromos = tx && !docCmd && !bindCmd && !paste && !recent && !rivals && !docAsk && isRivalPromoQuestion(tx) // (v1.0.2688)
+      if (docCmd || bindCmd || paste || recent || rivals || docAsk || rivalPromos || lineDocInfo(ev.message)) {
+        const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+        const isOwner = !!owner && owner === userId
+        const name = isOwner ? 'เจ้าของ' : ((await readSalesTarget(env, accessToken, userId))?.name || '')
+        if (isOwner || name) {
+          const deps = { runQuery, decode: decodeFsValue, today: todayBangkok(), now: new Date().toISOString(), who: { userId, name, isOwner }, finDocsGot: lineFinDocsGot, addLead: lineAddLead, catalog: lineCatalog, resetCatalog: () => { catalogCache = { at: 0, list: null } },
+            // (v1.0.2638) เอกสารลงแฟ้มลูกค้าของเซลส์คนอื่น → push บอกเซลส์คนนั้น (ไม่มี LINE = ข้าม)
+            shopName: async (e, t) => (await shopInfo(e, t, fetch)).name || '', // (v1.0.2645)
+            tellOwner: async text => { if (!env.LINE_CHANNEL_ACCESS_TOKEN || !owner || owner === userId) return false; return !!(await pushLine(env, owner, text).catch(() => null))?.sent }, // (v1.0.2692)
+            tellSeller: async (sales, text) => { if (!env.LINE_CHANNEL_ACCESS_TOKEN) return false; const to = salesLineId(await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []) || [], sales); if (!to || to === userId) return false; return !!(await pushLine(env, to, text).catch(() => null))?.sent },
+            // (v1.0.2520) บริษัทของคนส่ง → ai_documents.companyId (คนที่เห็นเฉพาะบริษัทตัวเองในแอปก็เห็นเอกสารจาก LINE)
+            companyOf: async n => staffCompanyFor(await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []), n) || env.LINE_LEAD_COMPANY_ID || null }
+          const r = await (docCmd ? lineDocCommand(env, accessToken, docCmd, deps) : bindCmd ? lineDocBind(env, accessToken, bindCmd, deps) : paste ? lineDocPaste(env, accessToken, paste, deps) : recent ? lineRecentDocs(env, accessToken, deps) : rivals ? lineRivalList(env, accessToken, deps) : docAsk ? lineDocAsk(env, accessToken, docAsk, deps) : rivalPromos ? lineRivalPromos(env, accessToken, deps) : lineDocIncoming(env, accessToken, ev, deps)).catch(e => ({ text: `⚠️ อ่านเอกสารไม่สำเร็จ: ${String(e?.message || e).slice(0, 120)}`, quick: [] }))
+          if (r?.text && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
+            const rr = await fetch('https://api.line.me/v2/bot/message/reply', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(r.text, { quickItems: r.quick }) }),
+            }).catch(() => null)
+            // (v1.0.2514) AI อ่าน PDF ยาวนานจน reply token หมดอายุ → ส่งผลแบบ push แทน (ผลการอ่านไม่หาย)
+            if (rr && !rr.ok && rr.status === 400 && !docCmd && !bindCmd && !recent && !rivals) await pushLine(env, userId, r.text, { quickItems: r.quick }).catch(() => null)
+          }
+          continue
+        }
+      }
+    }
     const cmd = parseLineCommand(ev.type === 'message' && ev.message?.type === 'text' ? ev.message.text : '')
     let reply = null
     let replyQuick = [] // (v1.0.1852) ปุ่มคำสั่งลัดใต้คำตอบ
@@ -659,7 +908,7 @@ async function handleLineWebhook(request, env, cors) {
               runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
-              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent'])]).catch(() => []),
+              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'customerId', 'bookingDate'])]).catch(() => []),
             ])
             // นโยบายการมองเห็นเดียวกับในแอป: เซลส์เห็นเฉพาะลูกค้าที่ตัวเองดูแล — เจ้าของเห็นทั้งหมด
             const isOwner = owner && owner === userId
@@ -679,10 +928,21 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2113) รถเทิร์นของลูกค้า
                 let tiTip1 = ''
                 try { const tiRows = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']); tiTip1 = tradeInTip(tiRows, c1); const tl = tradeInLine(tiRows, c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
+                // (v1.0.2538) 💸 เงินจองของใบจองล่าสุด: การเงินยืนยันยัง
+                try { const bk1 = (bookings || []).filter(b => b && !b.deleted && ((c1.bookingId && b.id === c1.bookingId) || (b.customerId && b.customerId === c1.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c1).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0]; const dl = depositLine(bk1); if (dl) reply = clipLine(reply + '\n' + dl) } catch {}
+                // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
+                try {
+                  const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
+                  const rd = rivalForCustomer(aiDocs, { customerId: c1.id, name: custFullName(c1), today: todayBangkok() }); if (rd) reply = clipLine(reply + '\n' + rivalLine(rd.rival))
+                  // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม)
+                  const had = customerDocsHad(aiDocs, c1.id, 5); if (had.length) reply = clipLine(reply + '\n📂 เอกสารที่ได้แล้ว: ' + had.map(x => `${x.icon} ${x.what}`).join(' · '))
+                } catch {}
+                // (v1.0.2747) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
+                try { const cl = csatCustomerLine(csatOfCustomer(await runQuery(env, accessToken, 'csat', null, null, 1000, ['customerId', 'phone', 'csat', 'nps', 'comment', 'date', 'deleted']).catch(() => []), c1), dmy); if (cl) reply = clipLine(reply + '\n' + cl) } catch {}
                 // (v1.0.2101) สถานะใบยื่นไฟแนนซ์ + เอกสารที่ยังขาด
                 let fa1 = null
                 try { const fa = pickFinApp(await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'bookingId', 'deleted']), c1, { withRejected: true }); fa1 = fa; const fl = finAppLine(fa); if (fl) reply = clipLine(reply + '\n' + fl) } catch {}
-                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'sentDate', 'validUntil', 'promoUntil']
+                const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'sentDate', 'validUntil', 'promoUntil', 'shareViews', 'shareLastViewAt', 'shareReply']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
                   open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
@@ -772,6 +1032,46 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         if (cmd.bad) reply = QUOTE_CREATE_HELP
         else try { reply = await lineCreateQuote(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ออกใบเสนอราคาไม่สำเร็จ ลองใหม่ หรือทำในหน้า ใบเสนอราคา' }
+      } else otherMessage = true
+    } else if (cmd.type === 'wishok') {
+      // (v1.0.2572) ใช้วันที่ลูกค้าเลือกจากลิงก์เป็นวันส่งมอบ — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineWishOk(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอป' }
+      } else otherMessage = true
+    } else if (cmd.type === 'tdlink') {
+      // (v1.0.2617) ลิงก์ยืนยันนัดทดลองขับ — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineTdLink(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
+      } else otherMessage = true
+    } else if (cmd.type === 'dlvmsg') {
+      // (v1.0.2594) ข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม — สิทธิ์เดียวกับลิงก์ติดตามรถ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineDeliveryMsg(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
+      } else otherMessage = true
+    } else if (cmd.type === 'tracklink') {
+      // (v1.0.2553) ลิงก์ติดตามรถ — เซลส์: ใบจองของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineTrackLink(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดใบจองในแอปกด 🔗 ลิงก์ติดตามรถ' }
+      } else otherMessage = true
+    } else if (cmd.type === 'quotelink' || cmd.type === 'quoteviews') {
+      // (v1.0.2546) เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = cmd.type === 'quotelink' ? await lineQuoteLink(env, accessToken, cmd, isOwner ? '' : me.name) : await lineQuoteViews(env, accessToken, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดหน้า ใบเสนอราคา ในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'quoteresult') {
       // (v1.0.1895) ผลใบเสนอราคา — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
@@ -883,7 +1183,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'idExpiry', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply
@@ -976,7 +1276,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'occupation', 'monthlyIncome', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'occupation', 'monthlyIncome', 'idExpiry', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply
@@ -1677,6 +1977,14 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(journeyStuckText(rows, todayBangkok(), { keep: isOwner ? null : b => normSalesName(b.salesName) === normSalesName(me.name) }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'acc') {
+      // (v1.0.2722) ราคาของแต่ง (รายการที่ใบเสนอราคาใช้ใน Master Data) — พนักงานที่ลงทะเบียน/เจ้าของ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name || (!!owner && owner === userId)) {
+        const md = await runQuery(env, accessToken, 'master_data', null, null, 5, ['accessories']).catch(() => [])
+        reply = accAnswer((md || []).find(x => Array.isArray(x?.accessories) && x.accessories.length)?.accessories || [], { all: cmd.all, words: cmd.words }).text
+      }
     } else if (cmd.type === 'plate') {
       // (v1.0.1567) ป้ายขาว — เจ้าของเห็นทั้งร้าน / เซลส์เห็นของตัวเอง (มีชื่อ/เบอร์ลูกค้า ส่งให้คนในทีมเท่านั้น)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -1789,9 +2097,12 @@ async function handleLineWebhook(request, env, cors) {
       } else otherMessage = true
     } else if (cmd.type === 'addlead') {
       // (v1.0.1831) เซลส์ที่ลงทะเบียนเพิ่มลีดเอง → ลูกค้า (ผู้ดูแล = คนพิมพ์) + นัดติดตาม 3 ครั้ง เหมือน + Lead ในแอป
+      // (v1.0.2516) เจ้าของเพิ่มได้ด้วย (เช่น แตะ ➕ จากเอกสารที่ AI อ่าน) → ลีดยังไม่มีผู้ดูแล ไปแจกต่อในแอป
       const me = await readSalesTarget(env, accessToken, userId)
-      if (me?.name) {
-        try { reply = await lineAddLead(env, accessToken, cmd.text, me.name) } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
+      const owner = me?.name ? '' : (env.LINE_TARGET_ID || await readLineTarget(env, accessToken))
+      if (me?.name || (owner && owner === userId)) {
+        try { reply = await lineAddLead(env, accessToken, cmd.text, me?.name || '') } catch { reply = '⚠️ เพิ่มลีดไม่สำเร็จ ลองใหม่ หรือกด + Lead ในแอป' }
+        if (!me?.name && /^✅/.test(String(reply))) { const note = '\n👤 ยังไม่มีเซลส์ดูแล — แจกงานได้ที่ ลูกค้า ในแอป', i = reply.indexOf(MSG_SPLIT); reply = i < 0 ? reply + note : reply.slice(0, i) + note + reply.slice(i) }
       } else otherMessage = true
     } else if (cmd.type === 'reqcancel') {
       // (v1.0.1839) ถอนคำขอของตัวเอง (status pending → cancelled) — ของคนอื่นถอนไม่ได้
@@ -1877,7 +2188,7 @@ async function handleLineWebhook(request, env, cors) {
         if (cmd.name) {
           try {
             const isOwner = owner && owner === userId
-            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'companyId', 'isLost', 'deleted'])
+            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'occupation', 'idExpiry', 'companyId', 'isLost', 'deleted'])
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             const pk = pickTouchTarget(mine, cmd.name)
             if (pk.customer) {
@@ -2018,6 +2329,12 @@ export function parseLineCommand(text) {
   const t = raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').replace(tail, '').trim() || raw
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
+  if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
+  // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
+  if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
+  // (v1.0.2617) "ลิงก์นัดทดลองขับ วิภา" — ข้อความยืนยันนัด + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อน
+  if (!/\n/.test(t)) { const r = parseTdLinkCmd(t); if (r) return { type: 'tdlink', ...r } }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
   if (!/\n/.test(t)) { const e = englishShorthand(t); if (e && e !== t) { const c = parseLineCommand(e); if (c && c.type !== 'none') return c } }
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
@@ -2162,6 +2479,10 @@ export function parseLineCommand(text) {
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1895) ผลใบเสนอราคา: ตกลง/ไม่เอา/ส่งแล้ว
   { const r = parseQuoteResult(t); if (r) return { type: 'quoteresult', ...r } }
+  // (v1.0.2546) ลิงก์ใบเสนอออนไลน์ / ใครเปิดใบเสนอ
+  { const r = parseQuoteLinkCmd(t); if (r) return { type: 'quotelink', ...r } }
+  { const r = parseTrackLinkCmd(t); if (r) return { type: 'tracklink', ...r } }
+  if (isQuoteViewsQuestion(t)) return { type: 'quoteviews' }
   // (v1.0.1898) ออกใบเสนอราคาจาก LINE
   { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
@@ -2436,6 +2757,7 @@ export function parseLineCommand(text) {
       if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
+    if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
     if (o?.kind === 'ccdept') return o.mine ? { type: 'tasks' } : { type: 'command', dept: o.dept || '' }
@@ -2551,25 +2873,27 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS, 'rated']),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff']),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted', 'shareLastViewAt', 'shareFirstViewAt', 'shareReply', 'bookingId']).catch(() => [])
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1500, ['custName', 'status', 'submittedDate', 'approvedDate', 'rejectedDate', 'deleted']).catch(() => [])
+  // (v1.0.2678) เอกสาร/เสียงคุยที่ทีมโยนให้ AI อ่านวันนี้ — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'kind', 'status', 'createdAt', 'deleted']).catch(() => [])
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
   // (v1.0.2433) ธ.ค.: เป้าทั้งปีสำหรับบรรทัด "อีก N วันปิดปี"
   const budgets = todayBangkok().slice(5, 7) === '12' ? await runQuery(env, accessToken, 'sales_budgets', null, null, 50, ['year', 'units', 'deleted']).catch(() => []) : []
@@ -2592,7 +2916,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps }, {
+  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps, aiDocs }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -3032,10 +3356,13 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     followUpOverdue ? `  • ⚠️ Follow-up เลยกำหนด: ${followUpOverdue} ราย` : null,
     tdTodayLine(testDrives, today, testDriveToday),
     quoteDayLine(data.quotes, today),
+    quoteLinkDayLine(data.quotes, today),
     finDayLine(data.finApps, today),
     tdNoQuoteLine(data.testDrives, data.quotes, data.bookings, data.customers, today),
     showroomVisitLine(data.appointments, today),
     visitNoQuoteLine(data.appointments, data.quotes, today),
+    aiDocDayLine(data.aiDocs, today),
+    apptTomorrowLine(data.testDrives, data.appointments, today),
     ...(() => { const b = boothTodayLines(data.events, customers, today); return b.length ? ['', '🎪 ออกบูธวันนี้', ...b] : [] })(),
     '',
     '📋 การจอง',
@@ -3053,6 +3380,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     `  • ส่งมอบวันนี้: ${dlvToday.length} คัน${dlvToday.length ? ' 🎉' : ''}`,
     `  • ส่งมอบเดือนนี้: ${dlvMonth.length} คัน${vsLast(dlvMonth.length, dlvLm, lm)}`,
     `  • ส่งมอบปีนี้: ${dlvYear.length} คัน`,
+    ratingDayLine(bookings, today),
     ...forecastReportLines(bookings, today, target),
     ...(r => r.length ? ['', ...r] : [])(monthRecapLines(monthRecap({ bookings, logs: data.forecastLogs || [], today }))),
   ]
@@ -3099,17 +3427,31 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
 export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
 // ช่องของลูกค้าที่ buildMorningSections อ่าน — ขาดช่องไหน หัวข้อนั้นจะเงียบหายในรายงานจริง (เทสต์เช็กไว้)
 // (v1.0.1211) เดิมไม่มี autoLead → หัวข้อ "🆕 Lead ใหม่ที่ยังไม่มีใครโทร" ไม่เคยขึ้นในรายงานจริง
-export const MORNING_CUSTOMER_FIELDS = ['stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor']
+export const MORNING_CUSTOMER_FIELDS = ['birthDate', 'idExpiry', 'stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor', 'occupation', 'deliveryDate']
+// (v1.0.2641) ลูกค้าที่วันนี้เป็นวันเกิด — birthDate 'YYYY-MM-DD' (29 ก.พ. ปีไม่อธิกสุรทิน = 28 ก.พ.)
+export function birthdaysToday(customers, today) {
+  const [ty, tm, td] = String(today || '').split('-')
+  if (!ty) return []
+  const leap = (+ty % 4 === 0 && +ty % 100 !== 0) || +ty % 400 === 0
+  return (customers || []).flatMap(c => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(c?.birthDate || ''))
+    if (!m || c.deleted) return []
+    const md = m[2] === '02' && m[3] === '29' && !leap ? '02-28' : `${m[2]}-${m[3]}`
+    if (md !== `${tm}-${td}`) return []
+    const age = +ty - +m[1]
+    return [{ ...c, age: age > 0 && age < 120 ? age : 0 }]
+  })
+}
 async function buildMorningData(env, accessToken) {
   const [bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'note', 'deleted'], ['status', 'pending']),
-    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'time', 'status', 'staff', 'customerName', 'model', 'customerId', 'phone', 'result', 'deleted', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt', 'shareLastViewAt', 'quoteAskAt', 'licenseOk']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
-    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted', 'customerId', 'phone']).catch(() => []),
+    runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted', 'customerId', 'phone', 'quoteAskAt']).catch(() => []),
     runQuery(env, accessToken, 'service_appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_threads', 'lastAt', 'DESCENDING', 300, ['platform', 'userId', 'unread', 'lastDirection', 'lastText', 'deleted', 'needsHuman', 'aiPaused', 'name', 'channelName']).catch(() => []),
     // (v1.0.1133) งานแผนกหลังบ้านให้ทีม AI สรุปท้ายข้อความเจ้าของ
@@ -3127,11 +3469,13 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['dueDate', 'booked', 'deleted']).catch(() => []),
   ])
   // (v1.0.1893) ใบเสนอราคาที่ต้องตาม (ตกลงแล้วยังไม่จอง/ใกล้หมดอายุ/ส่งแล้วเงียบ) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term']).catch(() => [])
+  const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'sentDate', 'createdDate', 'validUntil', 'promoUntil', 'bookingId', 'salesperson', 'deleted', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'shareViews', 'shareLastViewAt', 'shareReply']).catch(() => [])
   // (v1.0.2080) ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'deleted']).catch(() => [])
+  const finApps = await runQuery(env, accessToken, 'finance_applications', null, null, 1000, ['custName', 'status', 'documents', 'occupation', 'submittedDate', 'bank', 'customerId', 'phone', 'approvedDate', 'bookingId', 'vehicle', 'salesperson', 'createdAt', 'deleted']).catch(() => [])
   // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   const tradeIns = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'status', 'date', 'deleted']).catch(() => [])
+  // (v1.0.2521) ใบเสนอคู่แข่งที่โยนให้ AI อ่าน (14 วัน) → ลูกค้าที่ยังไม่มีใบเสนอของเรา
+  const rivalDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'byName', 'createdAt', 'deleted', 'via', 'code', 'title', 'pending', 'brand', 'models', 'validTo', 'summary']).catch(() => [])
   // (v1.0.1922) ส่วนลดที่อนุมัติแล้วแต่ยังไม่ออกใบเสนอ
   const discNegs = await runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => [])
   // แก้สถานะไฟแนนซ์ที่ค้าง "รอผล" ของใบจองที่ไปถึงรอรถ/รอส่งมอบ/ส่งมอบแล้ว ให้เป็น "ผ่าน" ในฐานข้อมูลจริงทุกเช้า
@@ -3144,7 +3488,7 @@ async function buildMorningData(env, accessToken) {
   const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
   // (v1.0.2419) วันหยุดข้างหน้า (หน้าปฏิทินวันหยุด) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
-  const data = { holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns }
+  const data = { holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -3199,12 +3543,18 @@ export function fuNoteShort(n) {
   if (!t || /^(?:นัดผ่าน LINE|โทรไม่ติด — โทรใหม่|นัดติดตาม|ติดตามผล|ติดตาม Lead|Lead ใหม่|ติดตามหลังส่งมอบ)/.test(t) || /^เลื่อนจาก/.test(t)) return ''
   return t.length > 40 ? t.slice(0, 40) + '…' : t
 }
+// (v1.0.2510) ยี่ห้อของรุ่นที่ลูกค้าสนใจจากแคตตาล็อก — เดิมไม่ส่งยี่ห้อ โปรไม่ระบุรุ่นของ DEEPAL ขึ้นให้ลูกค้าที่สนใจ AION ด้วย
+const catalogBrandMemo = new Map()
+export function catalogBrandOf(model) {
+  if (!catalogBrandMemo.has(model)) catalogBrandMemo.set(model, modelMatches(model, CATALOG, 1)[0]?.brand || '')
+  return catalogBrandMemo.get(model)
+}
 export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS, maxNames = 5 }) {
   const thisMonth = today.slice(0, 7)
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fdocs: [], tiw: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -3235,7 +3585,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // 🎁 Lead ที่สนใจรุ่นซึ่งโปรจะหมดใน 7 วัน/โปรเพิ่งเริ่ม → โทรบอกโปร (เกณฑ์เดียวกับหน้า "งานของฉันวันนี้")
   try {
     const progs = (data.programs || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id }))
-    if (progs.length) campaignLeads(progs, alive(data.customers), { today }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null, lost: r.reason === 'lost' ? r.lostWhy : '' }))
+    if (progs.length) campaignLeads(progs, alive(data.customers), { today, brandOf: catalogBrandOf }).forEach(r => person(r.c.assignedTo).promo.push({ name: r.name, model: r.model, left: r.reason === 'ending' ? r.left : null, lost: r.reason === 'lost' ? r.lostWhy : '' }))
   } catch (e) { console.error('promo leads', e) }
   // นัดติดตาม Lead อัตโนมัติ (autoLead) ของลูกค้าที่จองไปแล้ว/เสียดีลแล้ว ไม่ต้องเตือนต่อ
   const custById = new Map((data.customers || []).map(c => [c.id, c]))
@@ -3299,7 +3649,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   // นัดทดลองขับวันนี้ที่ยังไม่จบ
   alive(data.testDrives)
     .filter(t => (t.date || '').slice(0, 10) === today && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled'))
-    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time, noQ: !hasRecentQuote(t, alive(data.quotes), today) }))
+    .forEach(t => person(t.staff).td.push({ name: t.customerName || 'ลูกค้า', model: t.model, time: t.time, noQ: !hasRecentQuote(t, alive(data.quotes), today), rb: tdReplyBadge(t, today), link: !!t.shareToken, lic: t.licenseOk === false }))
   // (v1.0.1862) ทดลองขับ 1–7 วันที่แล้วที่ยังไม่บันทึกผล — ไม่บันทึก = ระบบนัดโทรตามให้ไม่ได้ และไม่รู้ว่าขับแล้วจองไหม
   alive(data.testDrives)
     .filter(t => { const d = (t.date || '').slice(0, 10); const ago = /^\d{4}-\d{2}-\d{2}$/.test(d) ? dayNum(today) - dayNum(d) : -1; return ago >= 1 && ago <= 7 && ['scheduled', 'confirmed', 'in_progress'].includes(t.status || 'scheduled') && !t.result })
@@ -3328,6 +3678,23 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       person(c?.assignedTo || a.salesperson).finok.push({ name: String(a.custName || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim(), bank: a.bank || '', days: d })
     })
   } catch (e) { console.error('finok', e) }
+  // (v1.0.2641) วันเกิดลูกค้าวันนี้ (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ส่งคำอวยพร
+  try {
+    birthdaysToday(alive(data.customers), today).forEach(({ assignedTo, firstName, lastName, age }) => person(assignedTo).bday.push({ name: [firstName, lastName].filter(Boolean).join(' ').trim() || 'ลูกค้า', age }))
+  } catch (e) { console.error('bday', e) }
+  // (v1.0.2632) ใบยื่นฉบับร่างที่เอกสารครบแล้ว → ส่งธนาคารวันนี้
+  try {
+    const custs = alive(data.customers)
+    const byId = new Map(custs.map(c => [c.id, c]))
+    finDocsReady(alive(data.finApps), today).forEach(({ a, days }) => {
+      const c = (a.customerId && byId.get(a.customerId)) || custs.find(x => pickFinApp([a], x))
+      person(c?.assignedTo || a.salesperson).fready.push({ name: String(a.custName || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim(), bank: a.bank || '', days })
+    })
+  } catch (e) { console.error('fready', e) }
+  // (v1.0.2707) เอกสารที่ AI อ่านเข้าแฟ้มครบแล้ว แต่ยังไม่มีใบยื่นไฟแนนซ์ → เปิดใบยื่น
+  try {
+    aiDocsReadyNoApp(alive(data.customers), alive(data.rivalDocs), alive(data.finApps), { today }).forEach(({ c }) => person(c.assignedTo).fnew.push({ name: [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || 'ลูกค้า', first: String(c.firstName || '').trim() }))
+  } catch (e) { console.error('fnew', e) }
   // (v1.0.2143) เอกสารไฟแนนซ์ที่ลูกค้ายังส่งไม่ครบ → เซลส์ผู้ดูแล (เดิมขึ้นเฉพาะภาพรวมท้ายข้อความ)
   try {
     const custs = alive(data.customers)
@@ -3348,6 +3715,23 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (c?.assignedTo) person(c.assignedTo).tiw.push({ name: String(t.customer || 'ลูกค้า').trim(), car: String(t.oldCar || '').replace(/^—$/, '').trim(), days })
     })
   } catch (e) { console.error('tiw', e) }
+  // (v1.0.2521) 🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา → เซลส์ผู้ดูแล (ไม่มีผู้ดูแล = คนที่ส่งเอกสาร)
+  try {
+    rivalNeedQuote(alive(data.rivalDocs), alive(data.quotes), alive(data.customers), today, { limit: 200 }).forEach(x => {
+      const who = x.c?.assignedTo || (x.by && x.by !== 'เจ้าของ' ? x.by : '')
+      if (who) person(who).rivq.push({ name: x.name, model: x.model, dealer: x.dealer, discount: x.discount })
+    })
+  } catch (e) { console.error('rivq', e) }
+  // (v1.0.2545) 👀 ลูกค้าเปิดลิงก์ใบเสนอ (36 ชม.) / กดปุ่มตอบ (3 วัน) ยังไม่จอง → เซลส์เจ้าของใบ
+  try { viewedQuotesToChase(alive(data.quotes), Date.now()).forEach(x => { if (x.q.salesperson) person(x.q.salesperson).qview.push(x) }) } catch (e) { console.error('qview', e) }
+  // (v1.0.2569/2570) 📅 ลูกค้าเลือกวันรับรถจากลิงก์ติดตามรถ ยังไม่ได้ใส่วันส่งมอบ → เซลส์โทรยืนยัน
+  // (v1.0.2608) ลูกค้าที่จองแล้วพิมพ์ถามในหน้าติดตามรถ (2 วันล่าสุด)
+  // (v1.0.2625) ลูกค้ากดขอใบเสนอราคาในลิงก์นัด (หลังทดลองขับ/มาโชว์รูม) ยังไม่ได้ออกใบ
+  try { quoteAskNeed([...alive(data.testDrives || []), ...alive(data.appointments || []).map(apptAsTd)], alive(data.quotes || []), today, hasRecentQuote).forEach(x => person(x.staff).tdqa.push({ name: String(x.customerName || '').trim() || 'ลูกค้า', model: x.kind === 'showroom' ? '' : String(x.model || '').trim(), phone: x.phone || '' })) } catch (e) { console.error('tdqa', e) }
+  try { const nowMs = Date.now(); alive(data.bookings).filter(b => b.trackAsk?.text && nowMs - Date.parse(b.trackAsk.at || '') <= 2 * 864e5).forEach(b => { if (b.salesName) person(b.salesName).tqask.push({ name: String(b.custName || '').trim() || 'ลูกค้า', text: String(b.trackAsk.text).replace(/\s+/g, ' ').slice(0, 100), phone: b.phone || '' }) }) } catch (e) { console.error('tqask', e) }
+  try { alive(data.bookings).filter(b => b.deliveryWish?.date && canPickDelivery(b)).forEach(b => { if (b.salesName) person(b.salesName).dwish.push({ name: String(b.custName || '').trim() || 'ลูกค้า', car: [b.brand, b.model].filter(Boolean).join(' '), when: `${formatThaiDate(b.deliveryWish.date)}${b.deliveryWish.time ? ' ' + b.deliveryWish.time : ''}`, phone: b.phone || '' }) }) } catch (e) { console.error('dwish', e) }
+  // (v1.0.2535) 📥 ส่งเอกสารให้บอทอ่านแล้ว ยังไม่กดบันทึก → คนที่ส่ง (เจ้าของไม่รวม — เห็นในแอป)
+  try { unsavedLineDocs(alive(data.rivalDocs), new Date().toISOString()).forEach(x => { if (x.by !== 'เจ้าของ') person(x.by).docq.push(x) }) } catch (e) { console.error('docq', e) }
 
   // (v1.0.1012) นัดลูกค้าเข้าโชว์รูมวันนี้ (หน้านัดหมายโชว์รูม) ที่ยังไม่มา/ไม่ยกเลิก
   alive(data.appointments)
@@ -3366,7 +3750,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + p.fdocs.length + p.tiw.length }))
+    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + (p.fready || []).length + p.fdocs.length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length + (p.qview || []).length + (p.dwish || []).length + (p.tqask || []).length + (p.tdqa || []).length + (p.bday || []).length + (p.fnew || []).length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -3376,14 +3760,19 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.deliver.length) {
         p.deliver.sort((a, b) => a.inDays - b.inDays || String(a.time || '').localeCompare(String(b.time || '')))
         out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}${d.miss?.length ? ` · ⛔ ยังขาด ${d.miss.join(', ')}` : ''}`)))
+        // (v1.0.2595) นัดพรุ่งนี้ → บอกคำสั่งส่งข้อความยืนยันนัด + สิ่งที่ต้องเตรียมให้ลูกค้า
+        const tmr = p.deliver.find(d => d.inDays === 1)
+        if (tmr) out.push(`    💬 ยืนยันนัดกับลูกค้า พิมพ์: ข้อความนัดรับรถ ${String(tmr.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || 'ชื่อลูกค้า'}`)
       }
       if (p.unsched.length) {
         out.push(`  📆 รถพร้อมส่งแต่ยังไม่นัดวันส่งมอบ: ${p.unsched.length} คัน`, ...list(p.unsched.map(d => `${d.name}${d.model ? ` (${d.model})` : ''}${d.missed ? ' · เลยวันนัดแล้ว' : ''}`)))
       }
       if (p.td.length) {
         p.td.sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}`)))
+        out.push(`  🚙 นัดทดลองขับวันนี้: ${p.td.length} ราย · ขับเสร็จพิมพ์: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.td.map(t => `${t.time ? t.time + ' · ' : ''}${t.name}${t.model ? ` (${t.model})` : ''}${t.noQ ? ' · ยังไม่มีใบเสนอ' : ''}${t.rb ? ' · ' + t.rb.replace(' ลูกค้า', ' ') : ''}${t.lic ? ' · ⚠️ ใบขับขี่หมดอายุ' : ''}`)))
         if (p.td.some(t => t.noQ)) out.push(`    📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา — พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`)
+        // (v1.0.2621) ยังไม่เคยส่งลิงก์ยืนยัน → บอกคำสั่ง (ลูกค้ากดยืนยัน/ขอเลื่อนเองได้)
+        { const nl = p.td.find(t => !t.link); if (nl) out.push(`    🔗 ส่งลิงก์ให้ลูกค้ากดยืนยันนัด พิมพ์: ลิงก์นัดทดลองขับ ${String(nl.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || 'ชื่อลูกค้า'}`) }
       }
       if (p.tdres.length) {
         out.push(`  📝 ทดลองขับแล้วยังไม่บันทึกผล: ${p.tdres.length} ราย · ตอบใน LINE: ผลทดลองขับ <ชื่อ> สนใจมาก`, ...list(p.tdres.map(t => `${t.name}${t.model ? ` (${t.model})` : ''} · ${formatThaiDate(t.date)}`)))
@@ -3394,6 +3783,9 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
         if (p.appt.some(t => t.noQ)) out.push(`    📄 เตรียมใบเสนอไว้ก่อนลูกค้ามา — พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`)
       }
       if (p.tiw.length) out.push(`  🚘 รถเทิร์นยังไม่ได้ให้ราคา: ${p.tiw.length} ราย · ได้ราคาแล้วพิมพ์: รถเทิร์น<ชื่อ> 3 แสน`, ...list(p.tiw.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · รอ ${x.days} วัน`)))
+      if ((p.bday || []).length) out.push(`  🎂 วันเกิดลูกค้าวันนี้: ${p.bday.length} ราย · ส่งคำอวยพรสั้นๆ ทางไลน์/โทรหา`, ...list(p.bday.map(x => `${x.name}${x.age ? ` (${x.age} ปี)` : ''}`)))
+      if ((p.fnew || []).length) out.push(`  🏦 เอกสารครบแล้ว (ส่งให้ AI อ่าน) ยังไม่เปิดใบยื่นไฟแนนซ์: ${p.fnew.length} ราย · พิมพ์: ยื่นไฟแนนซ์ <ชื่อ> <ธนาคาร>`, ...list(p.fnew.map(x => x.name)))
+      if ((p.fready || []).length) out.push(`  📨 เอกสารไฟแนนซ์ครบแล้ว ยังไม่ส่งธนาคาร: ${p.fready.length} ราย · ส่งวันนี้`, ...list(p.fready.map(x => `${x.name}${x.bank ? ` (${x.bank})` : ''}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}`)))
       if (p.fdocs.length) out.push(`  📄 เอกสารไฟแนนซ์ยังไม่ครบ: ${p.fdocs.length} ราย · ได้แล้วพิมพ์: <ชื่อ>ได้บัตรประชาชนแล้ว`, ...list(p.fdocs.map(x => `${x.name} ขาด ${x.missing.slice(0, 2).join(', ')}${x.missing.length > 2 ? ' …' : ''}`)))
       if (p.finok.length) out.push(`  ✅ ไฟแนนซ์ผ่านแล้ว ยังไม่ทำใบจอง: ${p.finok.length} ราย · โทรนัดเซ็นจองวันนี้`, ...list(p.finok.map(x => `${x.name}${x.bank ? ` (${x.bank})` : ''} · ผ่านมา ${x.days} วัน`)))
       if (p.quote.length) {
@@ -3407,6 +3799,12 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.tdq.length) {
         out.push(`  🧾 ทดลองขับแล้วสนใจ ยังไม่ได้ออกใบเสนอราคา: ${p.tdq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.tdq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''} · ขับเมื่อ ${x.ago === 0 ? 'วันนี้' : x.ago === 1 ? 'เมื่อวาน' : `${x.ago} วันก่อน`}${x.result === 'interested' ? ' · สนใจมาก' : ''}`)))
       }
+      if (p.tdqa?.length) out.push(`  📄 ลูกค้ากดขอใบเสนอราคาในลิงก์นัด: ${p.tdqa.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.tdqa.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}${x.phone ? ` · 📞 ${x.phone}` : ''}`)))
+      if (p.tqask?.length) out.push(`  ❓ ลูกค้าที่จองแล้วถามมา (หน้าติดตามรถ): ${p.tqask.length} ราย`, ...list(p.tqask.map(x => `${x.name} · "${x.text}"${x.phone ? ` · 📞 ${x.phone}` : ''}`)))
+      if (p.dwish?.length) out.push(`  📅 ลูกค้าเลือกวันรับรถแล้ว รอคุณโทรยืนยัน: ${p.dwish.length} ราย`, ...list(p.dwish.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · ${x.when}${x.phone ? ` · 📞 ${x.phone}` : ''}`)))
+      if (p.qview?.length) out.push(`  👀 ลูกค้าเปิดดูลิงก์ใบเสนอ/กดปุ่มตอบ ยังไม่จอง: ${p.qview.length} ราย · โทรตอนนี้ กำลังสนใจ`, ...list(p.qview.map(viewedQuoteLine)))
+      if (p.docq?.length) out.push(`  📥 เอกสารที่ส่งให้ AI อ่านแล้ว ยังไม่กดบันทึก: ${p.docq.length} ฉบับ (ผลอ่านเก็บไว้ 3 วัน) · ${p.docq.some(x => x.code) ? 'พิมพ์: บันทึกเอกสาร <รหัส>' : 'เปิดแอป หน้า 📥 โยนเอกสารให้ AI → ✅ เปิดมาบันทึก'}`, ...list(p.docq.map(x => `${x.icon} ${x.title}${x.name ? ` · ${x.name}` : ''} · ${x.code ? `รหัส ${x.code}` : 'อ่านในแอป'}${x.left === 0 ? ' · หมดอายุวันนี้' : ''}`)))
+      if (p.rivq?.length) out.push(`  🥊 ลูกค้าเอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอของเรา: ${p.rivq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.rivq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}${x.discount ? ` · ร้านอื่นลด ${Number(x.discount).toLocaleString('en-US')}` : ''}`)))
       if (p.hotq?.length) {
         out.push(`  🔥 ลูกค้า Hot ยังไม่มีใบเสนอราคา: ${p.hotq.length} ราย · พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น>`, ...list(p.hotq.map(x => `${x.name}${x.model ? ` (${x.model})` : ''}`)))
       }
@@ -3459,9 +3857,18 @@ export function focusLines(p, limit = 3) {
   p.stale.filter(s => !s.hot).forEach(s => push(40 + Math.min(10, s.days), `ทักลูกค้าที่เงียบไป ${s.name} (${s.days} วัน)`, s.name))
   ;(p.promo || []).forEach(x => push(x.left !== null && x.left <= 2 ? 72 : 48, `บอกโปร ${x.name}${x.left === null ? ' (โปรใหม่)' : x.left === 0 ? ' (โปรหมดวันนี้)' : ` (โปรหมดใน ${x.left} วัน)`}`, x.name))
   ;(p.tiw || []).forEach(x => push(58, `ให้ราคารถเทิร์น ${x.name} (รอ ${x.days} วัน)`, x.name))
+  ;(p.bday || []).forEach(x => push(40, `อวยพรวันเกิด ${x.name}`, x.name))
+  ;(p.fnew || []).forEach(x => push(84, `เปิดใบยื่นไฟแนนซ์ ${x.name} — เอกสารครบแล้ว`, x.name))
+  ;(p.fready || []).forEach(x => push(x.days >= 2 ? 88 : 82, `ส่งไฟแนนซ์ ${x.name}${x.bank ? ` (${x.bank})` : ''} — เอกสารครบแล้ว`, x.name))
   ;(p.fdocs || []).forEach(x => push(62, `ตามเอกสารไฟแนนซ์ ${x.name} (ขาด ${x.missing.length} อย่าง)`, x.name))
   ;(p.finok || []).forEach(x => push(93, `นัดเซ็นใบจอง ${x.name} (ไฟแนนซ์${x.bank ? ' ' + x.bank : ''}ผ่านแล้ว)`, x.name))
   ;(p.disc || []).forEach(x => push(84, `ออกใบเสนอราคาให้ ${x.name} พร้อมส่วนลดที่อนุมัติแล้ว ฿${x.discount.toLocaleString('en-US')}`, x.name))
+  ;(p.tdqa || []).forEach(x => push(86, `ส่งใบเสนอให้ ${x.name} (ลูกค้าขอเองในลิงก์นัด)`, x.name))
+  ;(p.tqask || []).forEach(x => push(87, `ตอบคำถาม ${x.name} — "${x.text.slice(0, 40)}"`, x.name))
+  ;(p.dwish || []).forEach(x => push(86, `โทรยืนยันวันรับรถกับ ${x.name} — ลูกค้าเลือก ${x.when}`, x.name))
+  ;(p.qview || []).forEach(x => push(x.act && x.act !== 'think' ? 89 : x.act ? 60 : 79, x.act && x.act !== 'think' ? `โทรหา ${x.name} — กด "${SHARE_REPLIES[x.act].say}" ในใบเสนอราคา` : x.act ? `ถาม ${x.name} ว่าติดเรื่องอะไร — กด "ขอคิดดูก่อน" ในใบเสนอ` : `โทรหา ${x.name} — เพิ่งเปิดดูใบเสนอราคา${x.car ? ' ' + x.car : ''}`, x.name))
+  ;(p.docq || []).forEach(x => push(x.left === 0 ? 70 : 55, `กดบันทึกเอกสาร ${x.title}${x.name ? ` (${x.name})` : ''} — ${x.code ? `พิมพ์ "บันทึกเอกสาร ${x.code}"` : 'เปิดในแอป หน้า 📥 โยนเอกสารให้ AI'}`, x.name || x.title))
+  ;(p.rivq || []).forEach(x => push(64, `ส่งใบเสนอราคาสู้ให้ ${x.name}${x.model ? ` (${x.model})` : ''} — กำลังเทียบกับ${x.dealer || 'ร้านอื่น'}`, x.name))
   ;(p.hotq || []).forEach(x => push(62, `ส่งใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ลูกค้า Hot ยังไม่เห็นตัวเลข`, x.name))
   ;(p.tdq || []).forEach(x => push(x.result === 'interested' ? 80 : 66, `ออกใบเสนอราคาให้ ${x.name}${x.model ? ` (${x.model})` : ''} — ทดลองขับแล้วสนใจ`, x.name))
   ;(p.quote || []).forEach(q => push(q.why === 'book' ? 87 : q.why === 'expiring' ? 73 : q.why === 'promo' ? 75 : 50, q.why === 'book' ? `ทำใบจอง ${q.name} (ตกลงตามใบเสนอราคาแล้ว)` : q.why === 'expiring' ? `โทรชวน ${q.name} จองก่อนใบเสนอราคาหมดอายุ` : q.why === 'promo' ? `โทรชวน ${q.name} จองก่อนแคมเปญหมด${q.pleft === 0 ? 'วันนี้' : ` (อีก ${q.pleft} วัน)`}` : q.why === 'expired' ? `ต่ออายุ/ถามผลใบเสนอราคา ${q.name} (หมดอายุแล้ว ${q.ago} วัน)` : `ตามผลใบเสนอราคา ${q.name} (ส่งไป ${q.days} วัน)`, q.name))
@@ -3527,6 +3934,7 @@ export function buildMorningReminder(data, opts) {
   try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings }) } catch {}
   // (v1.0.2456) 1–15 ม.ค.: รถปีเก่าที่ยังพร้อมขาย (ปีรถ < ปีนี้) — เร่งระบายก่อนลูกค้าต่อราคา
   try { const oy = oldYearStockLine(data.vehicles, today); if (oy) holLines = [...holLines, oy] } catch {}
+  try { const rp = rivalPromoNewLine((data.rivalDocs || []).filter(d => d && !d.deleted), today); if (rp) holLines = [...holLines, rp] } catch {} // (v1.0.2690)
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
@@ -3656,7 +4064,7 @@ export function withTdQuick(text, quick = []) {
 export const REPORT_QUICK = { seller: ['งาน', 'พรุ่งนี้', 'ยอด', 'คำขอของฉัน'], morning: ['ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'], evening: ['รออนุมัติ', 'ตารางพรุ่งนี้', 'คาดการณ์เดือนนี้', 'ใครขายดีสุด'] }
 // (v1.0.1871) MSG_SPLIT ในข้อความ = แยกเป็นอีกกล่องข้อความ (เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า) · รวมไม่เกิน 5 กล่อง
 export const MSG_SPLIT = '\n\u2063\n'
-export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
+export function lineMessages(text, { quick = false, quickTexts = [], quickItems = [] } = {}) {
   const chunks = String(text ?? '').split(MSG_SPLIT).map(x => x.trim()).filter(Boolean)
   const msgs = (chunks.length > 1 ? chunks.flatMap(c => splitLineText(c)).slice(0, 5) : splitLineText(text)).map(t => ({ type: 'text', text: t }))
   const codes = quick ? approvalCodesIn(text) : []
@@ -3666,6 +4074,7 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
       { type: 'action', action: { type: 'message', label: `❌ ไม่อนุมัติ ${c}`, text: `ไม่อนุมัติ ${c}` } },
     ]),
     ...[...new Set(quickTexts)].map(t => ({ type: 'action', action: { type: 'message', label: String(t).slice(0, 20), text: String(t) } })),
+    ...(quickItems || []).filter(q => q && q.text).map(q => ({ type: 'action', action: { type: 'message', label: String(q.label || q.text).slice(0, 20), text: String(q.text) } })),
   ].slice(0, 13)
   if (items.length) msgs[msgs.length - 1].quickReply = { items }
   return msgs
@@ -3674,6 +4083,32 @@ export function lineMessages(text, { quick = false, quickTexts = [] } = {}) {
 // (v1.0.1897) 📄 ใบเสนอราคาวันนี้: ออกใหม่ · ลูกค้าตกลง · ไม่เอา (เหตุผลที่เจอบ่อย) — ไม่มีอะไรเลย = ไม่ใส่บรรทัด
 // (v1.0.1919) เจ้าของเห็นภาพรวม: ทดลองขับแล้วสนใจ (10 วัน) แต่ยังไม่มีใบเสนอราคา — แยกรายเซลส์
 // (v1.0.2496) ลูกค้ามาโชว์รูมวันนี้ (มาถึง/เสร็จ) แต่ยังไม่มีใบเสนอราคาใน 30 วัน → กลับบ้านมือเปล่า ควรส่งใบตามไป
+// (v1.0.2619) 18:00 นัดพรุ่งนี้ (ทดลองขับ + โชว์รูม) ลูกค้ายืนยันในลิงก์กี่ราย ขอเลื่อน/ให้โทร กี่ราย ยังไม่ได้ส่งลิงก์กี่ราย
+export function apptTomorrowLine(testDrives = [], appointments = [], today = '') {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return null
+  const tmr = new Date(Date.parse(today + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)
+  const rows = [...(testDrives || []), ...(appointments || []).map(apptAsTd)].filter(t => t && !t.deleted && String(t.date || '').slice(0, 10) === tmr && ['scheduled', 'confirmed', ''].includes(String(t.status || '')))
+  if (!rows.length) return null
+  const ok = rows.filter(t => t.custConfirmedAt && !pendingWish(t)).length
+  const mv = rows.filter(t => pendingWish(t) || t.tdCallAt).length
+  const nolink = rows.filter(t => !t.shareToken).length
+  const bits = [ok ? `ยืนยันแล้ว ${ok}` : '', mv ? `⚠️ ขอเลื่อน/ให้โทร ${mv}` : '', nolink ? `ยังไม่ได้ส่งลิงก์ยืนยัน ${nolink}` : ''].filter(Boolean)
+  return `  • 📅 นัดพรุ่งนี้ ${rows.length} ราย${bits.length ? ` — ${bits.join(' · ')}` : ''}`
+}
+// (v1.0.2678) 📥 วันนี้ทีมใช้ AI อ่านเอกสาร/เสียงคุยกี่ฉบับ บันทึกแล้วกี่ฉบับ (ไม่มี = ไม่ใส่บรรทัด)
+export function aiDocDayLine(docs = [], today = '') {
+  const bkk = t => { const ms = Date.parse(t || ''); return Number.isFinite(ms) ? new Date(ms + 7 * 36e5).toISOString().slice(0, 10) : '' }
+  const day = (docs || []).filter(d => d && !d.deleted && bkk(d.createdAt) === today)
+  if (!day.length) return null
+  const voice = day.filter(d => d.kind === 'audio').length
+  const chat = day.filter(d => d.category === 'chat_capture' && d.kind !== 'audio').length
+  const cust = day.filter(d => ['customer_doc', 'finance_result', 'payment_slip', 'rival_quote', 'own_quote', 'trade_in', 'insurance_policy', 'booking_form', 'testdrive_form'].includes(d.category)).length
+  const dlv = day.filter(d => ['delivery_form', 'delivery_plan'].includes(d.category)).length, svy = day.filter(d => d.category === 'csat_form').length // (v1.0.2739)
+  const saved = day.filter(d => d.status === 'saved').length
+  const parts = [voice ? `🎙 เสียงคุย ${voice}` : '', chat ? `💬 แชต ${chat}` : '', cust ? `🪪 เอกสารลูกค้า ${cust}` : '', dlv ? `📦 ส่งมอบ ${dlv}` : '', svy ? `⭐ แบบประเมิน ${svy}` : ''].filter(Boolean).join(' · ')
+  return `  • 📥 ให้ AI อ่านวันนี้: ${day.length} ฉบับ${parts ? ` (${parts})` : ''} · บันทึกแล้ว ${saved}${day.length - saved > 0 ? ` · ยังไม่บันทึก ${day.length - saved}` : ''}`
+}
+
 export function visitNoQuoteLine(appointments = [], quotes = [], today = '') {
   if (!today) return null
   const qs = (quotes || []).filter(q => q && !q.deleted)
@@ -3690,6 +4125,35 @@ export function tdNoQuoteLine(drives = [], quotes = [], bookings = [], customers
   const by = {}
   list.forEach(x => { const k = String(x.staff || '').trim() || 'ไม่ระบุ'; by[k] = (by[k] || 0) + 1 })
   return `  • 🧾 ทดลองขับแล้วสนใจ ยังไม่มีใบเสนอราคา: ${list.length} ราย (${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`
+}
+// (v1.0.2583) 18:00: วันนี้ลูกค้าเปิดลิงก์ใบเสนอกี่ราย กดอะไรบ้าง (ยังไม่จอง) — ให้เจ้าของเห็นว่าลูกค้าสนใจแค่ไหน
+// (v1.0.2611) Monday: คะแนนความพึงพอใจสัปดาห์ที่แล้ว (เฉลี่ย + ตามเซลส์)
+export function ratingWeekLine(rows = [], range = null) {
+  const [a, z] = Array.isArray(range) ? range : []
+  if (!a || !z) return null
+  const wk = (rows || []).filter(r => r && !r.deleted && String(r.date || '').slice(0, 10) >= a && String(r.date || '').slice(0, 10) <= z && Number(r.csat) >= 1 && Number(r.csat) <= 5)
+  if (!wk.length) return null
+  const avg = wk.reduce((a, r) => a + Number(r.csat), 0) / wk.length
+  const low = wk.filter(r => Number(r.csat) <= 3).length
+  const bs = csatBySeller(wk)
+  return `⭐ ความพึงพอใจหลังรับรถสัปดาห์ที่แล้ว: ${wk.length} คน เฉลี่ย ${avg.toFixed(1)}/5${low ? ` · ≤3 ดาว ${low} คน` : ''}${bs.length > 1 ? ` · ${bs.slice(0, 4).map(x => `${String(x.name).split(/\s+/)[0]} ${x.avg.toFixed(1)}`).join(', ')}` : ''}`
+}
+// (v1.0.2589) ลูกค้าให้คะแนนหลังรับรถวันนี้ (หน้าติดตามรถ) — ≤3 ดาวบอกชื่อ ให้โทรตาม
+export function ratingDayLine(rows = [], today = '') {
+  const got = (rows || []).filter(b => b && !b.deleted && Number(b.rated?.score) >= 1 && toBangkokDate(b.rated.at) === today)
+  if (!got.length) return null
+  const avg = got.reduce((a, b) => a + Number(b.rated.score), 0) / got.length
+  const low = got.filter(b => Number(b.rated.score) <= 3)
+  return `  • ⭐ ลูกค้าให้คะแนนหลังรับรถวันนี้: ${got.length} ราย เฉลี่ย ${avg.toFixed(1)}/5${low.length ? ` · ⚠️ ต่ำ: ${low.slice(0, 3).map(b => `${String(b.custName || 'ลูกค้า').slice(0, 30)} ${b.rated.score}/5${b.salesName ? ` (${String(b.salesName).split(/\s+/)[0]})` : ''}`).join(', ')}${low.length > 3 ? ` +${low.length - 3}` : ''} — โทรถามแก้ไขด่วน` : ''}`
+}
+export function quoteLinkDayLine(rows = [], today = '') {
+  const live = (rows || []).filter(q => q && !q.deleted)
+  const opened = live.filter(q => toBangkokDate(q.shareLastViewAt) === today).length
+  const cnt = {}
+  live.filter(q => q.shareReply?.act && SHARE_REPLIES[q.shareReply.act] && toBangkokDate(q.shareReply.at) === today).forEach(q => { cnt[q.shareReply.act] = (cnt[q.shareReply.act] || 0) + 1 })
+  const said = Object.keys(SHARE_REPLIES).filter(k => cnt[k]).map(k => `${SHARE_REPLIES[k].say} ${cnt[k]}`).join(', ')
+  if (!opened && !said) return null
+  return `  • 🔗 ลูกค้าเปิดลิงก์ใบเสนอวันนี้: ${opened} ราย${said ? ` · กด ${said}` : ''}`
 }
 export function quoteDayLine(rows = [], today = '') {
   const live = (rows || []).filter(q => q && !q.deleted)
@@ -4006,13 +4470,28 @@ export function buildWeeklyReport(data, { today }) {
     tdConvWeekLine(data.testDrives, data.bookings, data.customers, today),
     ...quoteWeekLines(data.weekQuotes, { bookings, customers, range: weeks[0], prevRange: weeks[1], today }),
     ...finWeekLines(data.weekFinApps, { range: weeks[0], today }),
+    rivalWeekLine(data.rivalDocs, customers, today),
+    (() => { try { return quoteLinkWeekLine(data.weekQuotes || []) } catch { return null } })(),
+    (() => { try { return quoteLinkBySeller(data.weekQuotes || [], today) } catch { return null } })(),
+    (() => { try { return quoteLinkLift(markBooked(data.weekQuotes || [], { bookings: data.bookings || [], customers: data.customers || [] }), today)?.text || null } catch { return null } })(),
     discountWeekLine(data.bookings, today),
+    ratingWeekLine(data.weekCsat, weeks[0]),
     ...insightWeekLines(data.customers, today),
     ...(convLines.length ? ['', '🎯 ช่องทางที่ปิดจองได้ดี (Lead 90 วันล่าสุด)', ...convLines] : []),
     '',
     '─────────────────────',
     '🤖 LAMOM ONE Weekly Report',
   ].filter(l => l !== null).join('\n')
+}
+
+// (v1.0.2530) สรุปจันทร์: ใบเสนอราคาร้านอื่นที่ลูกค้าเอามา 7 วัน (ร้านไหน รุ่นไหน ลดเฉลี่ย) — ไม่มี = ไม่ขึ้นบรรทัด
+export function rivalWeekLine(docs, customers, today) {
+  try {
+    const sm = rivalSummary((docs || []).filter(d => d && !d.deleted), customers || [], { today, days: 7 })
+    if (!sm) return null
+    const b = n => Number(n || 0).toLocaleString('en-US')
+    return `🥊 คู่แข่ง 7 วัน: ลูกค้าเอาใบเสนอร้านอื่นมา ${sm.customers} คน (จองกับเราแล้ว ${sm.won}) · ร้านที่เจอบ่อย ${sm.dealers.slice(0, 3).map(d => `${d.name} ${d.n}`).join(', ')}${sm.models[0] ? ` · รุ่นที่โดนเทียบมากสุด ${sm.models[0].name}${sm.models[0].avgDiscount ? ` (ร้านอื่นลดเฉลี่ย ${b(sm.models[0].avgDiscount)})` : ''}` : ''}`
+  } catch { return null }
 }
 
 // (v1.0.1585) สรุปจันทร์: ใบจองค้างขั้นนานกว่าปกติของร้าน (ไม่มีชื่อลูกค้า) — ช่วงที่ค้างบ่อยสุด · ไม่มี/ข้อมูลไม่พอ = null
@@ -4225,6 +4704,7 @@ export const LINE_HELP_TEXT = [
   '',
   '📇 ลูกค้า',
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
+  '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย ราคารถ เอกสารลูกค้า ใบเสนอร้านอื่น เล่มทะเบียน สลิปโอนเงินจอง ผลไฟแนนซ์ กรมธรรม์ ใบลงทะเบียนบูธ ใบจองกระดาษ ใบส่งมอบรถ ตารางนัดส่งมอบ แบบประเมินความพึงพอใจ โปสเตอร์โปรคู่แข่ง ใบราคาของแต่ง รูปถ่ายรถเทิร์น ไฟล์เสียงคุยลูกค้า — รูป PDF Excel Word อีเมล .eml) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด · ใบเสนอคู่แข่ง — ลูกค้าที่เอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอเรา · ถามเอกสาร ผ่อน 72 งวดเท่าไร — ถามต่อจากเอกสารล่าสุด · โปรคู่แข่ง — โปรยี่ห้ออื่นที่ยังไม่หมด · ลบเอกสาร <รหัส> — ลบออกจากประวัติ · บันทึกเอกสาร <รหัส> ของ ต้น — AI อ่านชื่อผิด เลือกลูกค้าเอง (ชื่อเล่น/เบอร์) · อ่านใหม่ <รหัส> เป็น ใบส่งมอบ — AI จัดประเภทผิด · ฟิล์มราคาเท่าไหร่ — ราคาของแต่งในใบเสนอราคา',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
@@ -4248,7 +4728,12 @@ export const LINE_HELP_TEXT = [
   '• นัดโชว์รูม สมชาย พรุ่งนี้ 14:00 / นัดเซ็นสัญญา … / นัดคุยไฟแนนซ์ … — 🏬 ลงนัดหมายโชว์รูม',
   '• เลื่อนนัด สมชาย เสาร์นี้ บ่าย 2 / เลื่อนสมชายไปพรุ่งนี้ / ยกเลิกนัด สมชาย — 📅 แก้นัดทดลองขับ/นัดโชว์รูม (ไม่มีก็เลื่อนนัดโทรให้)',
   '• ผลทดลองขับ สมชาย สนใจมาก — 📝 บันทึกผลหลังลูกค้าขับเสร็จ · ลองขับค้างผล — ดูคันที่ยังไม่บันทึก',
-  '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า',
+  '• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด — 📄 ออกใบเสนอราคา + ข้อความส่งลูกค้า (มีลิงก์ให้ลูกค้าเปิดดู/กดจองได้)',
+  '• ลิงก์ติดตามรถ สมชาย (หรือเลขใบจอง/เบอร์) — 📦 ลิงก์ให้ลูกค้าที่จองแล้วเปิดดูว่ารถถึงขั้นไหน',
+  '• ตกลงวันรับรถ สมชาย — 📅 ใช้วันที่ลูกค้าเลือกจากลิงก์ติดตามรถเป็นวันส่งมอบ',
+  '• ข้อความนัดรับรถ สมชาย — 🚗 ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ ส่งต่อให้ลูกค้า',
+  '• ลิงก์นัดทดลองขับ สมชาย / ลิงก์นัดโชว์รูม สมชาย — 🚗 ข้อความยืนยันนัด + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อนเอง',
+  '• ลิงก์ใบเสนอ สมชาย — 🔗 ลิงก์ใบเสนอออนไลน์ส่งลูกค้า (ลูกค้าเปิด/กดอยากจอง บอทแจ้งทันที) · ใครเปิดใบเสนอบ้าง — ลูกค้าที่กำลังสนใจ',
   '• ใบเสนอ สมชาย ตกลง / ไม่เอา ราคาสูง / ส่งแล้ว / ต่ออายุ / ข้อความ — 📄 บันทึกผลใบเสนอราคา (ข้อความ = ขอข้อความส่งลูกค้าอีกรอบ) (ส่งแล้ว = นัดโทรถามผลอีก 2 วันให้) · ทดลองขับแล้วยังไม่ออกใบเสนอ — ดูใครยังไม่ได้ใบเสนอ',
   '• มาแล้ว สมชาย / ไม่มา สมชาย — 🏬 ลูกค้านัดวันนี้ (โชว์รูม/ทดลองขับ) มาถึง/ไม่มา',
   '• จด สมชาย ชอบสีขาว รอโบนัส — 📝 จดโน้ตลงไทม์ไลน์ลูกค้า',
@@ -4564,20 +5049,30 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   if (rec) delete rec._campLine
   const companyId = c?.companyId || staffCompanyFor(staff, sales) || null
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+  // (v1.0.2544) ลิงก์ใบเสนอออนไลน์ติดไปกับข้อความส่งลูกค้า — ลูกค้าเปิดเมื่อไหร่ LINE แจ้งเซลส์
+  Object.assign(rec, { shareToken: newShareToken(), shareAt: new Date().toISOString() })
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const fields = Object.fromEntries(Object.entries({ ...rec, ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }).map(([k, x]) => [k, toFsValue(x)]))
   const res = await fetch(`${base}/quotations?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
   if (!res?.ok) return '⚠️ บันทึกใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   const fmt = n => '฿' + Math.round(n).toLocaleString('en-US')
+  // (v1.0.2523) ลูกค้าเคยเอาใบเสนอร้านอื่นมา → เทียบราคาสุทธิใบนี้ให้ทันที
+  let rivalTxt = ''
+  try {
+    const rd = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'rival', 'status', 'savedTo', 'customerName', 'createdAt', 'deleted']).catch(() => [])
+    const rv = rivalForCustomer((rd || []).filter(d => d && !d.deleted), { customerId: c?.id || '', name: rec.customerName, today })
+    if (rv) rivalTxt = [rivalLine(rv.rival), rivalGapText(rv.rival, { price: rec.basePrice, discount: rec.discount })].filter(Boolean).join('\n')
+  } catch { rivalTxt = '' }
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
     `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     campLine,
+    rivalTxt,
     c ? '' : `ℹ️ ไม่ได้ผูกกับลูกค้าในระบบ${hit.length > 1 ? ' (ชื่อซ้ำหลายราย)' : ''} — เพิ่มลูกค้า: ลีดใหม่ ${sp.name} <เบอร์>`,
     // (v1.0.1970) ลูกค้าคนนี้มีใบที่ยังเปิดอยู่แล้ว → บอกไว้ (ใบเก่ายังขึ้นเตือนตาม) พร้อมวิธีปิด
     (o => o.length ? `ℹ️ มีใบเสนอเดิมที่ยังเปิดอยู่ ${o.length} ใบ (ล่าสุด${o[0].vehicleLabel ? ' ' + String(o[0].vehicleLabel).trim() : ''} ${formatThaiDate(String(o[0].createdDate || '').slice(0, 10))}) — ไม่ใช้แล้วเปิดในแอปกด ✗ ลูกค้าไม่เอา` : '')(c ? quotesByCustomer(oldQuotes || [])(c).filter(q => ['draft', 'sent'].includes(q.status || 'draft') && !q.bookingId) : []),
     `📤 ส่งให้ลูกค้าแล้วพิมพ์: ใบเสนอ ${rec.customerName.split(' ')[0]} ส่งแล้ว`].filter(Boolean).join('\n')
-  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}`
+  return head + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(id), 'พิมพ์/แก้ไขในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(rec, [])}\n📄 ดูใบเสนอออนไลน์ กดจอง/นัดดูรถได้: ${quoteShareUrl(rec.shareToken)}`
 }
 // (v1.0.1895) "ใบเสนอ <ลูกค้า> ตกลง|ไม่เอา [เหตุผล]|ส่งแล้ว" → PATCH quotations (+ ปิดนัดโทรตามใบนี้เมื่อไม่เอา)
 // (v1.0.1982) เสียดีลจาก LINE → ใบเสนอที่ยังเปิด (ร่าง/ส่งแล้ว/ตกลงแต่ยังไม่จอง) ของลูกค้าคนนั้น = ลูกค้าไม่เอา + ปิดนัดโทรถามผล
@@ -4622,10 +5117,12 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
-  const [apps, banks, catalog] = await Promise.all([
+  const [apps, banks, catalog, aiDocs] = await Promise.all([
     runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => (r || []).filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken).catch(() => []),
+    // (v1.0.2684) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตั้งแต่เปิดใบ
+    runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted']).catch(() => []),
   ])
   const open = pickFinApp(apps || [], c)
   if (open) return `ℹ️ ${name} มีใบยื่นไฟแนนซ์อยู่แล้ว${open.bank ? ` (${open.bank})` : ''} · สถานะ ${({ draft: 'ร่าง', submitted: 'ส่งแล้ว', pending: 'รออนุมัติ', approved: 'อนุมัติ' })[open.status] || open.status || '-'}\n💡 ดูเอกสาร: "${first}ขาดเอกสารอะไร" · ผลออกแล้ว: "${first}ไฟแนนซ์ผ่านแล้ว"` + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
@@ -4640,12 +5137,13 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const price = spec0.price
   const d = flatMonthly(price, downPct, months, rate)
   const occ = c.occupation || ''
+  const had = finAppPrefillFromDoc(c, '', (aiDocs || []).filter(x => x && !x.deleted && x.category === 'customer_doc' && x.status === 'saved' && x.savedTo?.customerId === c.id && !x.savedTo?.other).map(x => `${x.title || ''} ${x.summary || ''}`), occ).documents
   const today = todayBangkok(), now = new Date().toISOString()
   const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
   const fields = {
     custName: s(name), phone: s(c.phone || ''), vehicle: s(spec0.car ? spec0.car.replace(' (รุ่นเริ่มต้น)', '') : model), vehiclePrice: n(price), downPayment: n(d.down), loanAmount: n(d.loan), tenure: n(months),
     bank: s(bankRow?.name || cmd.bank || ''), monthlyPayment: n(d.monthly), rate: { doubleValue: rate }, occupation: occ ? s(occ) : { nullValue: null },
-    status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: [] } },
+    status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: had.map(s) } },
     bookingId: { nullValue: null }, customerId: s(c.id), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now }, via: s('line'),
   }
   const res = await fetch(`${base}/finance_applications`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
@@ -4654,8 +5152,11 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ดอก ${rate}% → ${fmt(d.monthly)}/เดือน${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
   const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome)
   if (aff) lines.push(aff)
-  lines.push('', `📄 เอกสาร${occ ? ` (${occ})` : ' (ยังไม่ระบุอาชีพ — บอกได้: "' + first + 'เป็นพนักงานบริษัท")'}: ${docsFor(occ).join(' · ')}`, `💡 ได้เอกสารแล้วพิมพ์: "${first}ได้บัตรประชาชนแล้ว" · ผลออก: "${first}ไฟแนนซ์ผ่านแล้ว"`)
-  return lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์') + `${MSG_SPLIT}💬 ข้อความขอเอกสาร (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finDocsCustomerText(occ, name)}`
+  const missing = docsFor(occ).filter(x => !had.includes(x))
+  if (had.length) lines.push('', `✅ ติ๊กเอกสารที่ส่งให้ AI อ่านแล้ว: ${had.join(' · ')}`, missing.length ? `📌 ยังขาด: ${missing.join(' · ')}` : '🎉 เอกสารครบแล้ว ส่งไฟแนนซ์ได้เลย')
+  else lines.push('', `📄 เอกสาร${occ ? ` (${occ})` : ' (ยังไม่ระบุอาชีพ — บอกได้: "' + first + 'เป็นพนักงานบริษัท")'}: ${docsFor(occ).join(' · ')}`)
+  lines.push(`💡 ได้เอกสารแล้วพิมพ์: "${first}ได้บัตรประชาชนแล้ว" · ผลออก: "${first}ไฟแนนซ์ผ่านแล้ว"`)
+  return lines.join('\n') + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์') + (had.length && !missing.length ? '' : `${MSG_SPLIT}💬 ข้อความขอเอกสาร (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${had.length ? finDocsMissingText(missing, name) : finDocsCustomerText(occ, name)}`)
 }
 
 // (v1.0.2079) เอกสารไฟแนนซ์ของลูกค้าคนนี้: ติ๊กที่ได้แล้วในใบยื่นไฟแนนซ์ (finance_applications.documents) / บอกว่ายังขาดอะไร
@@ -4665,6 +5166,11 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
   const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => [])
   const app = pickFinApp(apps || [], c)
+  if (!app && cmd.ask) {
+    const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted']).catch(() => [])
+    const al = aiDocsHaveLines(c, aiDocs)
+    if (al.length) return [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอป`, ...al, `💡 เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์>" — ติ๊กเอกสารที่ได้แล้วให้เอง`].join('\n') + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
+  }
   if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดใบเลย: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์> ดาวน์ 20% 60 งวด" แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   const occ = app.occupation || c.occupation || ''
   const need = docsFor(occ)
@@ -5105,17 +5611,17 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
       else if (cmd.kind === 'show') {
         const seller = String(c.assignedTo || '').trim() || me?.name || ''
         const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-        const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+        const rec = { custName: custFullName(c), phone: c.phone || '', date: due, time: cmd.time, purpose: cmd.purpose, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดทาง LINE', status: 'scheduled', email: '', customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString(), shareToken: newShareToken() }
         const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/appointments`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-        reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงพิมพ์: มาแล้ว ${String(rec.custName).split(/\s+/)[0]}${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${showroomApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        reply = res?.ok ? `🏬 นัดเข้าโชว์รูมแล้ว: ${rec.custName} · ${cmd.purpose} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า นัดหมายโชว์รูม/ตารางวันนี้ · ลูกค้ามาถึงพิมพ์: มาแล้ว ${String(rec.custName).split(/\s+/)[0]}${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${showroomApptText(rec, todayBangkok())}${tdLinkLine(tdShareUrl(rec.shareToken))}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
       } else {
         const seller = String(c.assignedTo || '').trim() || me?.name || ''
         const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString() }
+        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString(), shareToken: newShareToken() }
         const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-        reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}${tdLinkLine(tdShareUrl(rec.shareToken))}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
       }
       // (v1.0.2450) นัดตรงวันหยุด/โชว์รูมปิด → บอกท้ายคำตอบ
       if (/^(?:🏬 นัดเข้าโชว์รูมแล้ว|🚙 นัดทดลองขับแล้ว)/.test(reply)) { const hn = holidayNoteFor(hols, due); if (hn) reply += `\n${hn}` }
@@ -5202,6 +5708,117 @@ export async function closeOpenQuotesForLost(env, accessToken, customer, reason)
   return done
 }
 
+// (v1.0.2572) "ตกลงวันรับรถ <ชื่อ/เบอร์/เลขใบจอง>" → deliveryDate/deliveryTime = วันที่ลูกค้าเลือก (deliveryWish)
+export async function lineWishOk(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'deliveryDate', 'deliveryWish', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = (myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows).filter(r => r && r.deliveryWish?.date && canPickDelivery(r))
+  if (!mine.length) return `📅 ไม่มีลูกค้าที่เลือกวันรับรถรอยืนยัน${myName ? ' (ของคุณ)' : ''}\n💡 ส่งลิงก์ติดตามรถให้ลูกค้าที่รถพร้อมแล้ว พิมพ์: ลิงก์ติดตามรถ <ชื่อ>`
+  const hits = pickBookingsForTrack(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบ "${cmd.q}" ในรายการที่ลูกค้าเลือกวันรับรถไว้ — มี: ${mine.slice(0, 5).map(r => String(r.custName || '').trim()).join(', ')}`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0], w = b.deliveryWish
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  const f = { deliveryDate: w.date, ...(w.time ? { deliveryTime: w.time } : {}), updatedAt: new Date().toISOString() }
+  const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?${Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+  if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return `📅 ใส่วันส่งมอบ ${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''}: ${formatThaiDate(w.date)}${w.time ? ' ' + w.time : ''} แล้ว\n💡 เตรียมรถ/เอกสาร/ป้ายแดงให้พร้อมก่อนวันนัด`
+}
+// (v1.0.2553) "ลิงก์ติดตามรถ <ชื่อ/เบอร์/เลขใบจอง>" → ลิงก์ติดตามรถ + ข้อความพร้อมส่ง (ยังไม่มีรหัส = สร้างให้)
+export async function lineTrackLink(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'shareToken', 'shareViews', 'shareLastViewAt', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = pickBookingsForTrack(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบใบจองของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์ เช่น ลิงก์ติดตามรถ BK-1028`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0]
+  let tok = b.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const seen = Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
+  return `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''} · ${String(b.status || '').trim()}\n${seen}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเห็นขั้นปัจจุบันเองตลอด ไม่ต้องโทรถาม${MSG_SPLIT}${bookingShareMessage(b, bookingTrackUrl(tok))}`
+}
+// (v1.0.2617) "ลิงก์นัดทดลองขับ <ชื่อ>" → ข้อความยืนยันนัด + ลิงก์ td.html (ไม่มีรหัส = สร้างให้) กล่องที่ 2 ส่งต่อให้ลูกค้า
+export async function lineTdLink(env, accessToken, cmd, myName) {
+  const TF = ['phone', 'date', 'time', 'status', 'deleted', 'shareToken', 'shareViews', 'custConfirmedAt', 'moveWish', 'tdCallAt']
+  const tds = cmd.kind === 'showroom' ? [] : ((await runQuery(env, accessToken, 'test_drives', 'date', 'DESCENDING', 1500, [...TF, 'customerName', 'model', 'staff']).catch(() => [])) || []).map(r => ({ ...r, _col: 'test_drives' }))
+  const aps = cmd.kind === 'td' ? [] : ((await runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 1500, [...TF, 'custName', 'purpose', 'interestedIn', 'salesperson']).catch(() => [])) || []).map(r => ({ ...apptAsTd(r), _col: 'appointments' }))
+  const rows = [...tds, ...aps]
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.staff) === normSalesName(myName)) : (rows || [])
+  const hits = pickTdForLink(mine, cmd.q, todayBangkok())
+  if (!hits.length) return `🔍 ไม่พบนัด${cmd.kind === 'showroom' ? 'โชว์รูม' : cmd.kind === 'td' ? 'ทดลองขับ' : 'ทดลองขับ/นัดโชว์รูม'}ที่ยังมาไม่ถึงของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลงนัดพิมพ์: นัดทดลองขับ ${cmd.q} พรุ่งนี้ 10:00`
+  const names = [...new Set(hits.map(r => String(r.customerName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์`
+  const td = hits[0]
+  let tok = td.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/${td._col}/${encodeURIComponent(td.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const st = td.custConfirmedAt ? '✅ ลูกค้ายืนยันในลิงก์แล้ว' : Number(td.shareViews) > 0 ? `👀 ลูกค้าเปิดลิงก์แล้ว ${Number(td.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'
+  return `${td._col === 'appointments' ? '🏬 นัดเข้าโชว์รูม' : '🚗 นัดทดลองขับ'} ${String(td.customerName || '').trim()}${td.model ? ' · ' + String(td.model).trim() : ''} · ${formatThaiDate(String(td.date).slice(0, 10))}${td.time ? ' ' + String(td.time).slice(0, 5) + ' น.' : ''}\n${st}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า (ลูกค้ากดยืนยัน/ขอเลื่อนแล้วคุณจะได้แจ้งเตือนทันที)${MSG_SPLIT}${td._col === 'appointments' ? showroomApptText({ ...td, custName: td.customerName }, todayBangkok()) : testDriveApptText(td, todayBangkok())}${tdLinkLine(tdShareUrl(tok))}`
+}
+// (v1.0.2594) "ข้อความนัดรับรถ <ชื่อ>" → ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ (กล่องที่ 2 ส่งต่อให้ลูกค้า)
+export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'deliveryDate', 'deliveryTime', 'financeCo', 'financeAmount', 'shareToken', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = pickBookingsForTrack(mine, cmd.q).filter(b => b.status !== 'ส่งมอบแล้ว')
+  if (!hits.length) return `🔍 ไม่พบใบจองที่ยังไม่ส่งมอบของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
+  const b = hits[0]
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || ''))) return `📅 ใบจอง ${String(b.custName || '').trim()} ยังไม่มีวันนัดส่งมอบ — ลงวันในแอป (งานของฉัน → 📅 นัดวันส่งมอบ) แล้วพิมพ์คำสั่งนี้อีกครั้ง`
+  let tok = b.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) tok = ''
+  }
+  return `🚗 ข้อความยืนยันนัดรับรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า${MSG_SPLIT}${deliveryConfirmText({ ...b, shareToken: tok })}`
+}
+// (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
+const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']
+export async function lineQuoteLink(env, accessToken, cmd, myName) {
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const hits = pickQuoteForResult(mine, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ออกใบใหม่พิมพ์: ออกใบเสนอ ${cmd.q} <รุ่น> (มีลิงก์ให้ในตัว)`
+  const names = [...new Set(hits.map(r => String(r.customerName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับลูกค้า ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์ เช่น ลิงก์ใบเสนอ 0812345678`
+  const q = hits[0]
+  let tok = q.shareToken
+  if (!tok) {
+    tok = newShareToken()
+    const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+    const f = { shareToken: tok, shareAt: new Date().toISOString() }
+    const res = await fetch(`${base}/quotations/${encodeURIComponent(q.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
+    if (!res?.ok) return '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  }
+  const seen = quoteViewBadge(q)
+  return `🔗 ลิงก์ใบเสนอราคา ${String(q.customerName || '').trim()}${q.vehicleLabel ? ' · ' + String(q.vehicleLabel).trim() : ''}\n${seen || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเปิดหรือกดอยากจองเมื่อไหร่ บอทแจ้งคุณทันที${MSG_SPLIT}${quoteShareMessage(q, quoteShareUrl(tok))}`
+}
+// (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ 3 วัน / กดปุ่มตอบ 7 วัน ยังไม่จอง
+export async function lineQuoteViews(env, accessToken, myName) {
+  const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
+  const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  const list = viewedQuotesToChase(mine, Date.now(), { hours: 72, replyDays: 7 })
+  if (!list.length) return `👀 3 วันนี้ยังไม่มีลูกค้าเปิดลิงก์ใบเสนอ${myName ? 'ของคุณ' : ''}\n💡 ส่งลิงก์ให้ลูกค้า พิมพ์: ลิงก์ใบเสนอ <ชื่อ> (เปิดเมื่อไหร่บอทแจ้งทันที)`
+  return [`👀 ลูกค้าเปิดใบเสนอ/กดปุ่มตอบ ยังไม่จอง ${list.length} ราย — โทรตอนนี้ กำลังสนใจ`,
+    ...list.slice(0, 12).map((x, i) => `${i + 1}. ${viewedQuoteLine(x)}${!myName && x.q.salesperson ? ` · 👤 ${x.q.salesperson}` : ''}${x.q.phone ? ` · 📞 ${x.q.phone}` : ''}`),
+    list.length > 12 ? `…และอีก ${list.length - 12} ราย (ดูในแอป: งานของฉันวันนี้)` : ''].filter(Boolean).join('\n')
+}
+
 export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
@@ -5226,7 +5843,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     const acc = (Array.isArray(r.accessories) ? r.accessories : []).filter(a => a && typeof a === 'object')
     const fn = String(r.customerName || cmd.q).trim().split(/\s+/)[0]
     const stl = r.bookingId ? '📝 ทำใบจองแล้ว' : r.status === 'accepted' ? '✅ ลูกค้าตกลงแล้ว — ทำใบจองต่อ' : r.status === 'sent' ? `⏳ ส่งแล้ว รอลูกค้าตอบ · ตอบผล: ใบเสนอ ${fn} ตกลง / ไม่เอา / ยังคิดอยู่` : ''
-    return `${label(r)}${stl ? '\n' + stl : ''}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}`
+    return `${label(r)}${stl ? '\n' + stl : ''}${r.status === 'draft' ? `\n📤 ส่งแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ส่งแล้ว` : ''}` + appPageLine(env, '/crm/quotation?open=' + encodeURIComponent(r.id), 'เปิดใบในแอป') + `${validShareToken(r.shareToken) ? '' : `\n🔗 อยากรู้ว่าลูกค้าเปิดดูไหม พิมพ์: ลิงก์ใบเสนอ ${r.customerName || cmd.q}`}${MSG_SPLIT}💬 ข้อความส่งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${quoteText(r, acc)}${validShareToken(r.shareToken) ? `\n\n🔗 เปิดดูใบเสนอในมือถือ / กดจอง-นัดดูรถได้ที่: ${quoteShareUrl(r.shareToken)}` : ''}` // (v1.0.2579) แนบลิงก์ใบเสนอที่มีอยู่
   }
   if (cmd.act === 'sent' && r.status !== 'draft') return `ℹ️ ${label(r)}\nบันทึกว่าส่งแล้วอยู่แล้ว — ลูกค้าตอบแล้วพิมพ์: ใบเสนอ ${r.customerName || cmd.q} ตกลง`
   const now = new Date().toISOString()
@@ -5396,7 +6013,7 @@ export async function lineMoveFollowup(env, accessToken, cmd, myName) {
 export async function lineChangeAppt(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   const cols = cmd.kind === 'td' ? ['test_drives'] : cmd.kind === 'show' ? ['appointments'] : ['test_drives', 'appointments']
-  const got = await Promise.all(cols.map(col => runQuery(env, accessToken, col, 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'phone', 'staff', 'salesperson', 'purpose', 'deleted']).then(rs => (rs || []).map(r => ({ ...r, _col: col }))).catch(() => [])))
+  const got = await Promise.all(cols.map(col => runQuery(env, accessToken, col, 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'phone', 'staff', 'salesperson', 'purpose', 'deleted', 'shareToken', 'model']).then(rs => (rs || []).map(r => ({ ...r, _col: col }))).catch(() => [])))
   const all = got.flat()
   const mineOnly = rs => myName ? rs.filter(r => normSalesName(r._col === 'appointments' ? r.salesperson : r.staff) === normSalesName(myName)) : rs
   const hits = pickUpcomingAppt(mineOnly(all), cmd.q, today)
@@ -5425,10 +6042,10 @@ export async function lineChangeAppt(env, accessToken, cmd, myName) {
   if (clash) return `❗ ${formatThaiDate(due)} ${time} มีนัดของ ${clash.customerName || clash.custName || 'ลูกค้าอื่น'} อยู่แล้ว — เลือกเวลาอื่นครับ`
   const was = `${formatThaiDate(r.date)}${r.time ? ' ' + r.time : ''}`
   // (v1.0.1890) + ข้อความยืนยันวันเวลาใหม่ แยกกล่องให้คัดลอกส่งลูกค้า
-  const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today)
+  const confirm = (r._col === 'appointments' ? showroomApptText : testDriveApptText)({ ...r, date: due, time }, today) + (validShareToken(r.shareToken) ? tdLinkLine(tdShareUrl(r.shareToken)) : '') // (v1.0.2617) + ลิงก์นัด
   // (v1.0.2450) วันใหม่ตรงวันหยุด/โชว์รูมปิด → บอกด้วย
   const hn = holidayNoteFor(await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []), due)
-  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${hn ? `\n${hn}` : ''}${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return await patch({ date: due, time, rescheduledAt: nowIso, rescheduledVia: 'line', custConfirmedAt: '' }) ? `📅 เลื่อนนัดแล้ว: ${r._col === 'appointments' ? '🏬' : '🚙'} ${r.customerName || r.custName || '-'}\n${was} → ${formatThaiDate(due)} ${time} น.${hn ? `\n${hn}` : ''}${MSG_SPLIT}💬 ข้อความแจ้งลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก → ส่ง)${MSG_SPLIT}${confirm}` : '⚠️ เลื่อนนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 // (v1.0.1832) "นัดทดลองขับ <ลูกค้า> <วัน> [เวลา]" → { q, when, time }
 export function parseTdBooking(t = '') {
@@ -5729,7 +6346,7 @@ export async function lineCancelRequest(env, accessToken, code, myName) {
 }
 
 // (v1.0.1831) เพิ่มลีดจาก LINE — เบอร์/LINE ซ้ำ = ไม่เพิ่ม บอกผู้ดูแลเดิม · ใหม่ = customers + followups +1/+3/+7 วัน
-export async function lineAddLead(env, accessToken, text, seller) {
+export async function lineAddLead(env, accessToken, text, seller, { event = null } = {}) {
   const catalog = await lineCatalog(env, accessToken).catch(() => [])
   const models = [...new Set((catalog || []).map(v => String(v.model || '').trim()).filter(Boolean))]
   const lead = parseLineLead(text, models)
@@ -5751,6 +6368,8 @@ export async function lineAddLead(env, accessToken, text, seller) {
   f.via = { stringValue: 'line' }
   f.createdByName = { stringValue: seller }
   if (lead.hot) f.temperature = { stringValue: 'hot' }
+  // (v1.0.2646) ลีดจากใบลงทะเบียนบูธ (โยนเอกสารให้ AI ทาง LINE) → นับเป็นลีดของงานนั้น
+  if (event?.id) { f.source = { stringValue: 'event' }; f.eventId = { stringValue: String(event.id) }; f.eventName = { stringValue: String(event.title || '') } }
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const res = await fetch(`${base}/customers?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: f }) })

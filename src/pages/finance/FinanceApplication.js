@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking } from '../../utils/finDocList.js'
+import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 
 const APP_STATUS = {
@@ -180,6 +180,13 @@ export default async function FinanceApplicationPage(container) {
         await loadData()
       })
     })
+    // (v1.0.2663) เอกสารลูกค้า/ผลพิจารณาของใบนี้ → หน้าโยนเอกสารให้ AI ผูกลูกค้าคนนี้ไว้แล้ว
+    document.querySelectorAll('.app-doc-btn').forEach(btn => btn.addEventListener('click', e => {
+      e.stopPropagation()
+      const a = apps.find(x => x.id === btn.dataset.id)
+      if (!a) return
+      import('../../core/router.js').then(m => m.navigate(a.customerId ? `/ai/doc-reader?customer=${encodeURIComponent(a.customerId)}` : `/ai/doc-reader?phone=${encodeURIComponent(String(a.phone || '').replace(/\D/g, ''))}`))
+    }))
     document.querySelectorAll('.app-del-btn').forEach(btn => {
       btn.addEventListener('click', async e => {
         e.stopPropagation()
@@ -220,12 +227,13 @@ export default async function FinanceApplicationPage(container) {
         ${(() => { const pg = docsProgress(a.documents, a.occupation); return `<span style="font-size:0.7rem;font-weight:700;color:${pg.missing.length ? 'var(--warning)' : 'var(--success)'}">📄 ${pg.have.length}/${pg.need.length}</span>` })()}
         ${docsFor(a.occupation).map(doc => `<span style="font-size:0.7rem;padding:2px 6px;border-radius:99px;background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'var(--surface-3)'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'}">${(a.documents||[]).includes(doc)?'✅':''} ${doc}</span>`).join('')}
       </div>
-      <div style="display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" onclick="event.stopPropagation()">
         ${['submitted','pending'].includes(a.status) ? `
           <button class="btn btn-xs btn-success app-status-btn" data-id="${a.id}" data-s="approved">✅ อนุมัติ</button>
           <button class="btn btn-xs btn-danger app-status-btn" data-id="${a.id}" data-s="rejected">❌ ไม่อนุมัติ</button>
         ` : ''}
         ${a.status === 'draft' ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-s="submitted">📤 ส่งธนาคาร</button>` : ''}
+        ${['draft', 'submitted', 'pending'].includes(a.status) && (a.customerId || String(a.phone || '').replace(/\D/g, '').length >= 9) ? `<button class="btn btn-xs btn-secondary app-doc-btn" data-id="${a.id}" title="ถ่ายรูป/โยนเอกสารลูกค้าหรือใบแจ้งผลจากธนาคาร AI อ่านแล้วติ๊กเอกสาร/อัปเดตผลให้">📎 ให้ AI อ่านเอกสาร</button>` : ''}
         <button class="btn btn-xs btn-secondary app-del-btn" data-id="${a.id}" style="margin-left:auto">🗑️ ลบ</button>
       </div>
     </div>`
@@ -301,10 +309,22 @@ export default async function FinanceApplicationPage(container) {
     bankSel.addEventListener('change', showBankRate); showBankRate()
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
-    const showOccDocs = () => { occDocs.textContent = '📄 ' + docsFor(occSel.value).join(' · ') }
+    // (v1.0.2685) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตอนเปิดใบ (ไม่ต้องขอซ้ำ)
+    let aiDocTexts = [], idDead = false
+    const aiHave = () => (Array.isArray(prefill?.documents) ? prefill.documents : aiDocTexts.length ? matchDocNames(aiDocTexts.join(' '), docsFor(occSel.value)) : []).filter(d => !(idDead && /บัตรประชาชน/.test(d)))
+    const showOccDocs = () => { const have = aiHave(); occDocs.textContent = '📄 ' + docsFor(occSel.value).map(d => have.includes(d) ? `✅ ${d}` : d).join(' · ') + (have.length && !Array.isArray(prefill?.documents) ? ' (✅ = ลูกค้าส่งให้ AI อ่านแล้ว)' : '') }
     occSel.addEventListener('change', showOccDocs); showOccDocs()
+    if (prefill?.customerId && !Array.isArray(prefill?.documents)) listDocs('ai_documents', companyScopeFilters(), 'createdAt', 'desc', 300).then(list => {
+      aiDocTexts = (list || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === prefill.customerId && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)
+      showOccDocs()
+    }).catch(() => {})
     // (v1.0.2077) มาจากใบจองที่ผูกลูกค้าไว้ → ใช้อาชีพที่บันทึกในข้อมูลลูกค้า
-    if (prefill?.customerId && !prefill.occupation) readDoc('customers', prefill.customerId).then(c => { if (c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() } }).catch(() => {})
+    if (prefill?.customerId) readDoc('customers', prefill.customerId).then(c => {
+      if (!prefill.occupation && c?.occupation && !occSel.value && OCCUPATIONS.includes(c.occupation)) { occSel.value = c.occupation; showOccDocs() }
+      // (v1.0.2716) บัตรประชาชนหมดอายุ/ใกล้หมด (AI อ่านจากบัตรที่โยนเข้าแฟ้ม) → เตือนก่อนยื่น
+      const line = idExpiryLine(c || {}, todayBangkok())
+      if (line && occDocs.isConnected) { idDead = idExpired(c, todayBangkok()); showOccDocs(); occDocs.insertAdjacentHTML('afterend', `<div class="fa-idexp" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--warning-dim, #fff7ed);color:var(--text);font-size:0.82rem;overflow-wrap:anywhere">${escHtml(line)}</div>`) }
+    }).catch(() => {})
     el.querySelector('#fa-c').addEventListener('click', close)
     el.querySelector('#fa-s').addEventListener('click', async (e) => {
       const custName = el.querySelector('#fa-cust').value.trim()
@@ -322,7 +342,7 @@ export default async function FinanceApplicationPage(container) {
       try {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: Array.isArray(prefill?.documents) ? prefill.documents : [], bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: aiHave(), bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
         showToast('📤 ส่งขอสินเชื่อแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

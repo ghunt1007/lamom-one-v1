@@ -236,7 +236,22 @@ export async function loadCustomerBrief(q, customersPromise) {
       careText = careDueItems({ reminders, policies }, c.phone, today, formatDate).map(x => x.text).join('\n')
     } catch { careText = '' }
   }
-  return { text: [cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม) + 🥊 ใบเสนอร้านอื่น + 💸 เงินจอง
+  let docText = ''
+  try {
+    const dr = await import('./docReader.js')
+    const aiDocs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
+    const had = dr.customerDocsHad(aiDocs, c.id, 5)
+    const rv = dr.rivalForCustomer(aiDocs, { customerId: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' '), today })
+    docText = [rv && dr.rivalLine(rv.rival), dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' }), had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
+  } catch { docText = '' }
+  // (v1.0.2746) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
+  try {
+    const [cs, { formatDate }] = await Promise.all([import('./csatStats.js'), import('./format.js')])
+    const line = cs.csatCustomerLine(cs.csatOfCustomer(await listDocs('csat', [], 'date', 'desc', 500).catch(() => []), c), formatDate)
+    if (line) docText = [docText, line].filter(Boolean).join('\n')
+  } catch { /* ไม่มีผลประเมิน */ }
+  return { text: [cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), docText, careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
@@ -451,7 +466,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
+  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
@@ -647,6 +662,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const { deliveryPrepText, prepForQuestion } = await import('./deliveryPrep.js')
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.after ? (spec.focus && prepForQuestion(bks, q, { today, customers: ((await (customersPromise || visibleCustomersForCommands())) || []), focus: spec.focus })) || (await import('./deliveryPrep.js')).afterDeliveryText(bks, { today, focus: spec.focus || '' }) : spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : (await (async () => { const { prepNoBookingText } = await import('./deliveryPrep.js'); const all = ((await (customersPromise || visibleCustomersForCommands())) || []); return !spec.done && prepForQuestion(bks, q, { today, customers: all, focus: spec.focus || '' }) || prepNoBookingText(all.filter(c => c && !c.bookingId && !['booked', 'delivered'].includes(c.stage)), q, { sellers: bks.map(b => b.salesName) }) })()) || deliveryPrepText(bks, { today, focus: spec.focus || '', done: !!spec.done, day: spec.day || '' })
+  } else if (spec.kind === 'owed') {
+    const fus = await listDocs('followups', [...f, ['purpose', '==', 'ส่งของค้าง']], 'dueDate', 'asc', 500).catch(() => [])
+    res = oq.owedAnswer(fus.filter(x => mine(x.salesperson, x)), { today })
   } else if (spec.kind === 'aftersales') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
     const fus = await listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => [])
@@ -898,6 +916,9 @@ export async function loadOpsAnswer(q, customersPromise) {
       res = oq.topScoreAnswer(customers, { scoreOf: c => heuristicScore(c, Date.now(), { sales: { finApps, quotes, testDrives, tradeIns } }) })
     }
     else res = spec.kind === 'mycust' ? oq.myCustomersAnswer(customers, { today }) : oq.noPhoneAnswer(customers)
+  } else if (spec.kind === 'acc') {
+    const { getAccessories } = await import('../data/masterData.js')
+    res = oq.accAnswer(getAccessories(), spec)
   } else if (spec.kind === 'plate') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.notify ? oq.plateNotifyAnswer(bks, { today }) : oq.plateAnswer(bks, { today })
@@ -1005,7 +1026,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'unassigned') {
     // ลูกค้าในขอบเขตที่มองเห็นอยู่แล้ว (ไม่กรองตามผู้ดูแล เพราะคำถามคือคนที่ยังไม่มีผู้ดูแล)
     res = oq.unassignedAnswer(await (customersPromise || visibleCustomersForCommands()) || [])
-  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth })
+  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth, customers: (await listAllDocs('customers', f, 'createdAt', 'desc').catch(() => [])).filter(c => mine(c.assignedTo, c)) })
   if (!res) return null
   if (spec.asOf) res = { ...res, text: oq.asOfText(res.text, spec) }
   if (sellerHead && !res.locked) res = { ...res, text: sellerHead + res.text }
@@ -1123,6 +1144,12 @@ export async function loadFinDocsAnswer(q, customersPromise) {
     const c = hits[0]
     const [{ listDocs, updateDocData }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
     const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => [])
+    // (v1.0.2704) ยังไม่มีใบยื่น → บอกจากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว
+    if (got.ask && !fd.pickFinApp(apps, c)) {
+      const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
+      const al = fd.aiDocsHaveLines(c, docs)
+      if (al.length) return { text: [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${customerFullName(c)}`, ...al].join('\n'), go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
+    }
     const res = await fd.finDocsGotApply({ got, c, apps, save: (id, data) => updateDocData('finance_applications', id, data) })
     return { text: res.text, copy: res.copy || undefined, go: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' } }
   }
@@ -1262,4 +1289,92 @@ export async function loadHolidayAnswer(q) {
   const [{ listDocs }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('./format.js')])
   const rows = await listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])
   return { text: h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
+}
+
+// (v1.0.2524) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" → ลูกค้าที่กำลังเทียบราคา (30 วัน) ยังไม่มีใบเสนอของเรา (สูตรเดียวกับ LINE)
+// เซลส์: เฉพาะลูกค้าที่ตัวเองเห็น หรือเอกสารที่ตัวเองส่ง · ผู้จัดการ/เจ้าของ: ทั้งหมด + ชื่อเซลส์
+export async function loadRivalAnswer(q, custPromise) {
+  const qq = await import('./quoteQuestions.js')
+  if (!qq.isRivalListQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { todayBangkok }, { isManagerRole }, { myName }] = await Promise.all([
+    import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./managerRole.js'), import('./myName.js')])
+  const [docs, quotes, custs] = await Promise.all([
+    listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => []),
+    listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
+    Promise.resolve(custPromise).then(r => r || []).catch(() => []),
+  ])
+  const today = todayBangkok(), boss = isManagerRole(), me = String(myName('')).replace(/\s+/g, '')
+  const keep = x => boss || x.c || (me && String(x.by || '').replace(/\s+/g, '') === me)
+  const live = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote')
+  const all = qq.rivalNeedQuote(live, [], custs, today, { days: 30, limit: 500 }).filter(keep)
+  const need = qq.rivalNeedQuote(live, (quotes || []).filter(x => x && !x.deleted), custs, today, { days: 30, limit: 500 }).filter(keep)
+  return { text: qq.rivalListText(all, need, { isOwner: boss }), go: { path: '/crm/my-day', label: '📋 เปิดงานวันนี้' } }
+}
+
+// (v1.0.2689) "โปรคู่แข่ง" / "คู่แข่งมีโปรอะไร" → โปรยี่ห้ออื่นที่ยังไม่หมด (จากโปสเตอร์ที่โยนให้ AI อ่าน)
+export async function loadRivalPromoAnswer(q) {
+  const dr = await import('./docReader.js')
+  if (!dr.isRivalPromoQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
+  const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_promo']], 'createdAt', 'desc', 100).catch(() => [])
+  return { text: dr.rivalPromoText(dr.rivalPromoList(docs, todayBangkok())), go: { path: '/ai/doc-reader', label: '📥 โยนโปสเตอร์คู่แข่งเพิ่ม' } }
+}
+
+// (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ใบเสนอ (3 วัน) / กดปุ่มตอบ (7 วัน) ยังไม่จอง (สูตรเดียวกับ LINE)
+export async function loadQuoteViewsAnswer(q) {
+  const qs = await import('./quoteShare.js')
+  if (!qs.isQuoteViewsQuestion(q)) return null
+  const [{ listDocs }, { companyScopeFilters }, { isManagerRole }, { myName }] = await Promise.all([
+    import('../core/db.js'), import('../core/companyScope.js'), import('./managerRole.js'), import('./myName.js')])
+  const rows = await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => [])
+  const boss = isManagerRole(), me = String(myName('')).replace(/\s+/g, '')
+  const mine = (rows || []).filter(r => r && !r.deleted && (boss || (me && String(r.salesperson || '').replace(/\s+/g, '') === me)))
+  const list = qs.viewedQuotesToChase(mine, Date.now(), { hours: 72, replyDays: 7 })
+  const text = list.length
+    ? [`👀 ลูกค้าเปิดใบเสนอ/กดปุ่มตอบ ยังไม่จอง ${list.length} ราย — โทรตอนนี้ กำลังสนใจ`, ...list.slice(0, 12).map((x, i) => `${i + 1}. ${qs.viewedQuoteLine(x)}${boss && x.q.salesperson ? ` · 👤 ${x.q.salesperson}` : ''}`)].join('\n')
+    : '👀 3 วันนี้ยังไม่มีลูกค้าเปิดลิงก์ใบเสนอ\n💡 เปิดใบเสนอราคา กด 🔗 ลิงก์ให้ลูกค้า — ลูกค้าเปิดเมื่อไหร่ LINE แจ้งทันที'
+  return { text, go: { path: list.length ? '/crm/my-day' : '/crm/quotation', label: list.length ? '📋 เปิดงานวันนี้' : '📄 เปิดใบเสนอราคา' } }
+}
+
+// (v1.0.2565) LAMI/ค้นหา: "ลิงก์ใบเสนอ วิภา" / "ลิงก์ติดตามรถ 0812345678" → ลิงก์ให้ลูกค้า (ยังไม่มีรหัส = สร้างให้) + ปุ่มคัดลอกข้อความ
+// เซลส์: ของตัวเอง · ผู้จัดการ: ทุกใบ — เหมือนคำสั่งใน LINE
+export async function loadShareLinkAnswer(q, { create = true } = {}) {
+  const [qs, bs] = await Promise.all([import('./quoteShare.js'), import('./bookingShare.js')])
+  const qc = qs.parseQuoteLinkCmd(q), tc = qc ? null : bs.parseTrackLinkCmd(q)
+  if (!qc && !tc) return null
+  const [{ listDocs, updateDocData }, { companyScopeFilters }, { isManagerRole }, { myName }] = await Promise.all([
+    import('../core/db.js'), import('../core/companyScope.js'), import('./managerRole.js'), import('./myName.js')])
+  const boss = isManagerRole(), me = String(myName('')).replace(/\s+/g, '')
+  const isMine = n => boss || (me && String(n || '').replace(/\s+/g, '') === me)
+  if (qc) {
+    const { pickQuoteForResult } = await import('./quoteResultCmd.js')
+    const rows = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => [])).filter(r => r && isMine(r.salesperson))
+    const hits = pickQuoteForResult(rows, qc.q)
+    if (!hits.length) return { text: `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${qc.q}"${boss ? '' : ' (เฉพาะของคุณ)'} — ลองพิมพ์ชื่อเต็มหรือเบอร์`, go: { path: '/crm/quotation', label: '📄 เปิดใบเสนอราคา' } }
+    const names = [...new Set(hits.map(r => String(r.customerName || '').trim()))]
+    if (names.length > 1) return { text: `🔍 "${qc.q}" ตรงกับลูกค้า ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์` }
+    const x = hits[0]
+    let tok = x.shareToken
+    if (!qs.validShareToken(tok)) {
+      if (!create) return { text: `🔗 ลิงก์ใบเสนอราคา ${String(x.customerName || '').trim()}\nกด Enter ให้ LAMI สร้างลิงก์ส่งลูกค้า` }
+      tok = qs.newShareToken()
+      try { await updateDocData('quotations', x.id, { shareToken: tok, shareAt: new Date().toISOString() }) } catch { return { text: '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    }
+    const url = qs.quoteShareUrl(tok)
+    return { text: `🔗 ลิงก์ใบเสนอราคา ${String(x.customerName || '').trim()}${x.vehicleLabel ? ' · ' + String(x.vehicleLabel).trim() : ''}\n${qs.quoteViewBadge(x) || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\n${url}\n💡 กด 📋 คัดลอกส่งลูกค้า แล้ววางใน LINE — ลูกค้าเปิดเมื่อไหร่แจ้งเตือนทันที`, copy: qs.quoteShareMessage(x, url), go: { path: '/crm/quotation?open=' + encodeURIComponent(x.id), label: '📄 เปิดใบเสนอ' } }
+  }
+  const rows = (await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(r => r && isMine(r.salesName))
+  const hits = bs.pickBookingsForTrack(rows, tc.q)
+  if (!hits.length) return { text: `🔍 ไม่พบใบจองของ "${tc.q}"${boss ? '' : ' (เฉพาะของคุณ)'} — ลองพิมพ์เลขใบจองหรือเบอร์`, go: { path: '/crm/bookings', label: '📝 เปิดใบจอง' } }
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return { text: `🔍 "${tc.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง` }
+  const b = hits[0]
+  let tok = b.shareToken
+  if (!qs.validShareToken(tok)) {
+    if (!create) return { text: `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()}\nกด Enter ให้ LAMI สร้างลิงก์ส่งลูกค้า` }
+    tok = qs.newShareToken()
+    try { await updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }) } catch { return { text: '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+  }
+  const url = bs.bookingTrackUrl(tok)
+  return { text: `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''} · ${String(b.status || '').trim()}\n${Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'}\n${url}`, copy: bs.bookingShareMessage(b, url), go: { path: '/crm/bookings?id=' + encodeURIComponent(b.id), label: '📝 เปิดใบจอง' } }
 }

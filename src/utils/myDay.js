@@ -171,7 +171,7 @@ export function buildMyDay({ customers = [], followups = [], bookings = [], test
     if (!key) return true
     const first = fuByCust.get(key)
     if (!first) { fuByCust.set(key, f); f.also = []; return true }
-    first.also.push(f.id); return false
+    first.also.push(f.id); if (!first.draft && f.draft) first.draft = f.draft; return false // (v1.0.2673) ข้อความที่ AI ร่างไว้ไม่หาย
   })
   // ลูกค้า Hot ขึ้นก่อน (โอกาสปิดสูงสุด) แล้วค่อยเรียงตามจำนวนวันที่เงียบ
   out.stale.sort((a, b) => Number(b.temperature === 'hot') - Number(a.temperature === 'hot') || b.days - a.days)

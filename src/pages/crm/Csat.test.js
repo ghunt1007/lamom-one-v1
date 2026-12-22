@@ -35,3 +35,11 @@ describe('starStr', () => {
     expect(starStr(2)).toBe('★★☆☆☆')
   })
 })
+
+import { csatBySeller } from './Csat.js'
+describe('csatBySeller (v1.0.2599)', () => {
+  it('averages per seller, counts low scores, skips unnamed', () => {
+    const r = csatBySeller([{ salesName: 'ก', csat: 5 }, { salesName: 'ก', csat: 2 }, { salesName: 'ข', csat: 5 }, { csat: 1 }, { salesName: 'ค', csat: 9 }])
+    expect(r).toEqual([{ name: 'ข', n: 1, sum: 5, low: 0, avg: 5 }, { name: 'ก', n: 2, sum: 7, low: 1, avg: 3.5 }])
+  })
+})

@@ -14,7 +14,7 @@ const W = Number(process.argv[2] || 320)
   const chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ viewport: { width: W, height: 800 } })
-    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-20-docreader') } catch {} })
+    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-22-docs') } catch {} })
     const p = await ctx.newPage()
     const errs = []
     p.on('pageerror', e => errs.push(e.message))
@@ -24,7 +24,7 @@ const W = Number(process.argv[2] || 320)
       errs.length = 0
       await p.evaluate(r => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate')) }, r)
       await p.waitForTimeout(1600)
-      const res = await p.evaluate(() => {
+      const measure = () => p.evaluate(() => {
         const cw = document.documentElement.clientWidth
         const scrollAnc = el => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(e).overflowX)) return true } return false }
         const root = document.getElementById('main-content') || document.body
@@ -32,6 +32,14 @@ const W = Number(process.argv[2] || 320)
           .slice(0, 4).map(e => `${e.tagName}.${String(e.className || '').split(' ')[0]} "${(e.textContent || '').trim().slice(0, 30)}" r=${Math.round(e.getBoundingClientRect().right)}`)
         return { sw: document.documentElement.scrollWidth, cw, bad }
       })
+      let res
+      try { res = await measure() } catch (e) {
+        // บางหน้าเปลี่ยนหน้าเต็ม (location.href) ระหว่างวัด → รอแล้ววัดใหม่ และจดไว้
+        await p.waitForLoadState('domcontentloaded').catch(() => {})
+        await p.waitForTimeout(3000)
+        res = await measure()
+        res.navigated = p.url()
+      }
       if (res.sw > res.cw || res.bad.length || errs.length) out.push({ r, ...res, errs: errs.slice(0, 2) })
     }
     await ctx.close()

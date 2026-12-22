@@ -18,6 +18,8 @@ import { scheduleNoShowFollowup } from '../../utils/showroomFollowup.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { showroomApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
+import { tdShareUrl, tdLinkLine, tdReplyBadge, apptAsTd } from '../../utils/tdShare.js'
+import { newShareToken } from '../../utils/quoteShare.js'
 
 // (v1.0.1013) ลูกค้ามาถึงโชว์รูม → ถ้ามีในรายชื่อลูกค้าแล้ว บันทึกว่าติดต่อวันนี้ (หลุดจาก "Lead เงียบ") ·
 // ถ้ายังไม่มี เปิดฟอร์ม + Lead ที่กรอกชื่อ/เบอร์/รุ่นให้แล้ว กดบันทึกทีเดียว
@@ -229,6 +231,7 @@ export default async function ShowroomAppointmentPage(container) {
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(a.purpose)} · ${escHtml(a.interestedIn)}</div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${callLink(a.phone, a.custName)} · 👤 ${escHtml(a.salesperson)} · 📣 ${escHtml(a.source)}</div>
+          ${(rb => rb ? `<div class="sa-reply" style="font-size:0.72rem;font-weight:600;color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'var(--text-muted)' : 'var(--warning-text,#b45309)'};overflow-wrap:anywhere">${escHtml(rb)}</div>` : '')(tdReplyBadge(apptAsTd(a), todayBangkok()))}
           ${a.note ? `<div style="font-size:0.72rem;margin-top:4px;color:var(--primary)">📝 ${escHtml(a.note)}</div>` : ''}
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
@@ -250,7 +253,7 @@ export default async function ShowroomAppointmentPage(container) {
             const st = APPT_STATUS[a.status] || APPT_STATUS.scheduled
             return `<tr class="appt-row" data-id="${a.id}" style="cursor:pointer">
               <td style="font-size:0.8rem;white-space:nowrap">${formatDate(a.date)}<br><span style="color:var(--primary);font-weight:700">${escHtml(a.time)}</span></td>
-              <td><div style="font-weight:600;font-size:0.85rem">${escHtml(a.custName)}${a.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${a.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div><div style="font-size:0.72rem;color:var(--text-muted)">${callLink(a.phone, a.custName)}</div></td>
+              <td><div style="font-weight:600;font-size:0.85rem">${escHtml(a.custName)}${a.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${a.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div><div style="font-size:0.72rem;color:var(--text-muted)">${callLink(a.phone, a.custName)}</div>${(rb => rb ? `<div class="sa-reply" style="font-size:0.72rem;font-weight:600;color:${rb.startsWith('✅') ? 'var(--success,#15803d)' : rb.startsWith('👀') ? 'var(--text-muted)' : 'var(--warning-text,#b45309)'};overflow-wrap:anywhere">${escHtml(rb)}</div>` : '')(tdReplyBadge(apptAsTd(a), todayBangkok()))}</td>
               <td style="font-size:0.82rem">${escHtml(a.purpose)}</td>
               <td style="font-size:0.82rem">${escHtml(a.interestedIn)}</td>
               <td style="font-size:0.8rem">${escHtml(a.salesperson)}</td>
@@ -378,12 +381,14 @@ export default async function ShowroomAppointmentPage(container) {
       let prefs = null
       try { prefs = await loadContactPrefs() } catch { prefs = null }
       const via = lineUidFor(a.phone, prefs) ? 'LINE' : 'SMS'
-      const text = showroomApptText(a, today)
+      // (v1.0.2618) + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อนเอง (เซลส์ได้แจ้งเตือน LINE ทันที)
+      const tok = a.shareToken || newShareToken()
+      const text = showroomApptText(a, today) + tdLinkLine(tdShareUrl(tok))
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดเข้าโชว์รูม', message: `ส่งทาง ${via} ถึง ${a.custName || a.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
         const used = await sendToCustomer(a.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(a.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
         if (String(a.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(a.date).slice(0, 10)
         await updateDocData('appointments', a.id, patch).catch(() => {})
         Object.assign(a, patch)

@@ -27,7 +27,7 @@ export const LINE_OPS = {
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
-  anniv: { cols: B, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth }) },
+  anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
   newcust: { cols: C, run: (d, o, today) => oq.newCustomerAnswer(d.customers, { today, period: o.period, source: o.source, nofollow: !!o.nofollow, sourceLabel: SOURCE_LABEL }) },
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },
@@ -49,6 +49,7 @@ export const LINE_OPS = {
   complaint: { cols: { complaints: null }, run: (d, o, today) => oq.complaintAnswer(d.complaints, { today }) },
   csat: { cols: { csat: null }, run: (d, o, today) => oq.csatAnswer(d.csat, { today, prev: o.prev, low: o.low }) },
   debt: { cols: { debt_settlements: null }, ownerOnly: true, run: d => oq.debtAnswer(d.debt_settlements) },
+  owed: { cols: { followups: 'salesperson' }, run: (d, o, today) => oq.owedAnswer(d.followups, { today }) }, // (v1.0.2733)
   aftersales: { cols: { followups: 'salesperson' }, run: (d, o, today) => oq.afterSalesAnswer(d.followups, { today }) },
   wdcomp: { cols: B, run: (d, o, today) => oq.wdCompAnswer(d.bookings, { today }) },
   repeat: { cols: B, run: d => oq.repeatAnswer(d.bookings) },

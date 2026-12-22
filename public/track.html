@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ติดตามรถของคุณ</title>
+<link rel="icon" href="/favicon.svg">
+<meta property="og:title" content="🚗 ติดตามรถที่คุณจอง">
+<meta property="og:description" content="แตะเพื่อดูว่ารถถึงขั้นไหนแล้ว วันนัดรับรถ และเอกสารที่ต้องเตรียม">
+<meta property="og:type" content="website">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.6; display:flex; align-items:flex-start; justify-content:center; padding:20px 12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; text-wrap:balance; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; overflow-wrap:anywhere; }
+  .now { padding:12px 14px; border-radius:12px; background:var(--soft); font-weight:700; font-size:1.05rem; overflow-wrap:anywhere; }
+  .now small { display:block; font-weight:400; color:var(--muted); font-size:0.88rem; margin-top:2px; }
+  ol { list-style:none; margin:16px 0 0; padding:0; }
+  #steps li { position:relative; padding:0 0 14px 34px; overflow-wrap:anywhere; }
+  #steps li::before { content:""; position:absolute; left:10px; top:22px; bottom:-2px; width:2px; background:var(--line); }
+  #steps li:last-child::before { display:none; }
+  #steps li .dot { position:absolute; left:0; top:2px; width:22px; height:22px; border-radius:50%; border:2px solid var(--line); background:var(--card); display:flex; align-items:center; justify-content:center; font-size:0.75rem; }
+  #steps li.done .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
+  #steps li.next .dot { border-color:var(--pri); }
+  #steps li.next b { color:var(--pri); }
+  .d { color:var(--muted); font-size:0.88rem; }
+  .acts { margin-top:14px; display:grid; gap:10px; }
+  .acts button, a.call { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; cursor:pointer; text-align:center; text-decoration:none; min-height:48px; }
+  .acts button { color:var(--pri-text); background:var(--pri); border:0; }
+  .acts button:disabled { opacity:.6; cursor:default; }
+  a.call { color:var(--pri); border:2px solid var(--pri); }
+  a.call[hidden], #err[hidden], #wrap[hidden], .docs[hidden] { display:none; }
+  .docs { margin-top:12px; padding:12px 14px; border-radius:12px; border:1.5px dashed var(--pri); overflow-wrap:anywhere; }
+  .docs b { display:block; margin-bottom:4px; }
+  .docs ul { margin:0; padding-left:20px; }
+  .docs b { color:var(--text); }
+  #bring ul { list-style:none; padding-left:0; }
+  #bring li { margin:2px 0; }
+  .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
+  .msg.ok { color:var(--ok); font-weight:600; }
+  .msg.bad { color:var(--bad); }
+  .fine { margin-top:16px; color:var(--muted); font-size:0.8rem; }
+  .err { text-align:center; padding:18px 0 6px; }
+  .err .big { font-size:2.6rem; line-height:1; }
+  a.line { display:block; margin-top:10px; padding:12px; border-radius:12px; background:#047a38; color:#fff; font-weight:700; text-align:center; text-decoration:none; min-height:48px; }
+  a.line[hidden] { display:none; }
+  .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
+  .cal[hidden] { display:none; }
+  .plate { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft); overflow-wrap:anywhere; }
+  .plate[hidden] { display:none; }
+  .plate.ready { border:2px solid var(--ok); }
+  .plate small { display:block; margin-top:4px; color:var(--muted); font-size:0.85rem; }
+  .pick { margin-top:14px; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; }
+  .pick[hidden] { display:none; }
+  .pick .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .pick .row2 > div { min-width:0; }
+  @media (max-width:360px) { .pick .row2 { grid-template-columns:1fr; } }
+  .pick label { display:block; font-weight:600; font-size:0.9rem; margin:0 0 4px; }
+  .pick input, .pick select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .pick .hint { margin:8px 0 0; color:var(--muted); font-size:0.85rem; }
+  .pick .hint.bad { color:var(--bad); }
+  .refer { margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--soft, #eef3ff); }
+  .refer[hidden] { display:none; }
+  .refer p { margin:4px 0 10px; font-size:0.9rem; }
+  .refer button { display:block; width:100%; min-height:48px; font:inherit; font-weight:700; border-radius:12px; padding:12px; cursor:pointer; color:var(--pri); background:var(--card); border:2px solid var(--pri); }
+  .rate { margin-top:14px; padding:12px 14px; border-radius:12px; border:1.5px solid var(--line); }
+  .rate[hidden] { display:none; }
+  .rate .stars { display:flex; gap:6px; margin:8px 0; }
+  .rate .stars button { flex:1 1 0; min-width:0; min-height:48px; font-size:1.5rem; line-height:1; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; padding:0; }
+  .rate .stars button.on { border-color:#d97706; color:#d97706; background:var(--soft); }
+  .rate textarea { width:100%; min-height:64px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
+  .rate .acts { margin-top:8px; }
+  .line-note { margin:4px 0 0; color:var(--muted); font-size:0.8rem; text-align:center; }
+  #qbox textarea { width:100%; min-height:72px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; resize:vertical; }
+  #qbox label { display:block; font-weight:600; font-size:0.95rem; margin:0 0 6px; }
+  .eta { margin-top:8px; padding:10px 14px; border-radius:12px; border:1.5px solid var(--line); font-weight:600; overflow-wrap:anywhere; }
+  .eta.ok { border-color:var(--ok); color:var(--ok); }
+  .eta small { display:block; font-weight:400; color:var(--muted); font-size:0.82rem; }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="title">ติดตามรถของคุณ</h1>
+    <p id="sub" class="sub"></p>
+    <div id="now" class="now"></div>
+    <a id="cal" class="cal" hidden target="_blank" rel="noopener">🗓 เพิ่มวันนัดรับรถลงปฏิทิน</a>
+    <ol id="steps"></ol>
+    <div id="docs" class="docs" hidden></div>
+    <div id="bring" class="docs" hidden></div>
+    <div id="pick" class="pick" hidden>
+      <b>📅 รถพร้อมแล้ว — เลือกวันเวลาที่สะดวกรับรถ</b>
+      <div class="row2">
+        <div><label for="pDate">วันที่</label><input id="pDate" type="date"></div>
+        <div><label for="pTime">เวลา</label><select id="pTime"><option>09:00</option><option selected>10:00</option><option>11:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option></select></div>
+      </div>
+      <p id="pHint" class="hint">พนักงานขายจะโทรยืนยันวันเวลา และเตรียมเอกสารให้พร้อม</p>
+      <div class="acts"><button type="button" id="pSend">📅 ส่งวันที่สะดวกรับรถ</button></div>
+    </div>
+    <div id="plate" class="plate" hidden></div>
+    <div id="rate" class="rate" hidden>
+      <b id="rTitle">⭐ ให้คะแนนการบริการของเรา</b>
+      <div class="stars" id="rStars" role="group" aria-label="คะแนน 1 ถึง 5 ดาว"></div>
+      <label for="rNote" class="d">อยากบอกอะไรเราไหม (ไม่ใส่ก็ได้)</label>
+      <textarea id="rNote" maxlength="200"></textarea>
+      <div class="acts"><button type="button" id="rSend">ส่งคะแนน</button></div>
+    </div>
+    <div class="acts"><button type="button" id="ask">📞 ขอให้พนักงานขายโทรกลับ</button></div>
+    <div id="qbox" class="pick">
+      <label for="qText">❓ มีคำถาม? พิมพ์ถามพนักงานขายได้เลย</label>
+      <textarea id="qText" maxlength="200" rows="3" placeholder="เช่น รถจะมาถึงประมาณวันไหน / ต้องเตรียมเงินเท่าไหร่"></textarea>
+      <div class="acts" style="margin-top:8px"><button type="button" id="qSend">📨 ส่งคำถาม</button></div>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+    <div id="refer" class="refer" hidden><b>🎁 มีเพื่อนหรือคนรู้จักสนใจรถไหม?</b><p>ส่งลิงก์นี้ให้เพื่อน กรอกชื่อเบอร์ไว้ พนักงานขายจะรู้ว่าคุณเป็นคนแนะนำ</p><button type="button" id="rShare">📤 ส่งลิงก์แนะนำให้เพื่อน</button></div>
+    <a id="line" class="line" hidden target="_blank" rel="noopener">💚 รับแจ้งความคืบหน้าทาง LINE</a>
+    <div class="acts"><a id="call" class="call" hidden>📞 โทรหาโชว์รูม</a></div>
+    <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่โชว์รูม</a>
+    <p class="fine">ข้อมูลอัปเดตตามที่โชว์รูมบันทึก · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+  <div id="err" class="err">
+    <div class="big">🚗</div>
+    <p id="err-text">กำลังเปิดข้อมูลรถของคุณ…</p>
+    <a id="call-err" class="call" hidden>📞 โทรหาโชว์รูม</a>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var t = (qs.get('t') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40)
+  var preview = qs.get('p') === '1'
+  var $ = function (id) { return document.getElementById(id) }
+  // วันที่แบบไทย DD/MM/ปี พ.ศ.
+  function d(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + (Number(m[1]) + 543) : '' }
+  function tel(a, n) { if (!/^0\d{8,9}$/.test(n || '')) return; a.href = 'tel:' + n; a.textContent = '📞 โทรหาโชว์รูม ' + (n.length === 10 ? n.slice(0, 3) + '-' + n.slice(3, 6) + '-' + n.slice(6) : n.slice(0, 2) + '-' + n.slice(2, 5) + '-' + n.slice(5)); a.hidden = false }
+  function fail(text, n) { $('wrap').hidden = true; $('err').hidden = false; $('err-text').textContent = text; tel($('call-err'), n) }
+  function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad') }
+  if (!t) { fail('ลิงก์ไม่ครบ — ขอลิงก์ใหม่จากพนักงานขายได้เลย'); return }
+  fetch(API + '/track/view?t=' + encodeURIComponent(t) + (preview ? '&p=1' : ''))
+    .then(function (r) { return r.json().catch(function () { return {} }) })
+    .then(function (r) {
+      if (!r || !r.ok || !r.b) { fail((r && r.error) || 'เปิดข้อมูลไม่ได้ ลองใหม่อีกครั้ง', r && r.tel); return }
+      var b = r.b
+      $('err').hidden = true; $('wrap').hidden = false
+      if (b.shop) { $('shop').textContent = b.shop; $('shop').hidden = false }
+      $('title').textContent = 'ติดตามรถ ' + b.car + (b.color ? ' สี' + b.color : '')
+      $('sub').textContent = [b.name ? 'คุณ' + b.name : '', b.no ? 'ใบจอง ' + b.no : '', b.sales ? 'พนักงานขาย ' + b.sales : ''].filter(Boolean).join(' · ')
+      $('now').textContent = '📍 ตอนนี้: ' + b.now
+      var sm = document.createElement('small')
+      // (v1.0.2574) มีวันนัดรับรถ → ปุ่มเพิ่มลงปฏิทิน Google (ไม่มีเวลา = ทั้งวัน)
+      if (b.delivery && /^\d{4}-\d{2}-\d{2}$/.test(b.delivery)) {
+        var dd = b.delivery.replace(/-/g, ''), dates
+        if (/^\d{2}:\d{2}$/.test(b.deliveryAt || '')) { var hh = b.deliveryAt.replace(':', ''), end = ('0' + Math.min(23, Number(b.deliveryAt.slice(0, 2)) + 1)).slice(-2) + b.deliveryAt.slice(3); dates = dd + 'T' + hh + '00/' + dd + 'T' + end.replace(':', '') + '00' }
+        else { var nx2 = new Date(Date.UTC(+b.delivery.slice(0, 4), +b.delivery.slice(5, 7) - 1, +b.delivery.slice(8, 10) + 1)); dates = dd + '/' + nx2.toISOString().slice(0, 10).replace(/-/g, '') }
+        var cal = $('cal'); cal.hidden = false
+        cal.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia%2FBangkok&text=' + encodeURIComponent('รับรถ ' + (b.car || '') + (b.shop ? ' · ' + b.shop : '')) + '&dates=' + dates + '&details=' + encodeURIComponent('นำบัตรประชาชนตัวจริงมาด้วย' + (b.tel ? ' · โทร ' + b.tel : '') + '\n' + location.href)
+      }
+      sm.textContent = b.deliveredOn ? 'รับรถเมื่อ ' + d(b.deliveredOn) : b.delivery ? 'นัดรับรถ ' + d(b.delivery) + (b.deliveryAt ? ' ' + b.deliveryAt + ' น.' : '') : b.next ? 'ขั้นถัดไป: ' + b.next : ''
+      if (sm.textContent) $('now').appendChild(sm)
+      // (v1.0.2610) รถจะมาเมื่อไหร่ (ประมาณการ)
+      if (b.eta && b.eta.text) { var et = document.createElement('div'); et.id = 'eta'; et.className = 'eta' + (b.eta.ready ? ' ok' : ''); et.textContent = String(b.eta.text).slice(0, 140); if (b.eta.note) { var en = document.createElement('small'); en.textContent = String(b.eta.note).slice(0, 80); et.appendChild(en) } $('now').parentNode.insertBefore(et, $('now').nextSibling) }
+      ;(b.steps || []).forEach(function (s) {
+        var li = document.createElement('li'); li.className = s.done ? 'done' : (s.label === b.next ? 'next' : '')
+        var dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = s.done ? '✓' : ''
+        var name = document.createElement('b'); name.textContent = s.label
+        li.appendChild(dot); li.appendChild(name)
+        if (s.date) { var dd = document.createElement('div'); dd.className = 'd'; dd.textContent = d(s.date); li.appendChild(dd) }
+        $('steps').appendChild(li)
+      })
+      if (b.docs && b.docs.length) {
+        var dv = $('docs'); dv.hidden = false
+        var h = document.createElement('b'); h.textContent = '📄 เอกสารที่ยังต้องเตรียมให้ไฟแนนซ์'
+        var ul = document.createElement('ul')
+        b.docs.forEach(function (x) { var li = document.createElement('li'); li.textContent = x; ul.appendChild(li) })
+        var nt = document.createElement('div'); nt.className = 'd'; nt.style.marginTop = '4px'; nt.textContent = 'ส่งให้พนักงานขายทาง LINE ได้เลย เอกสารครบ ไฟแนนซ์พิจารณาได้เร็วขึ้น'
+        dv.appendChild(h); dv.appendChild(ul); dv.appendChild(nt)
+      }
+      // (v1.0.2591) สิ่งที่ต้องเตรียมมาวันรับรถ
+      if (b.bring && b.bring.length) {
+        var bv = $('bring'); bv.hidden = false
+        var bh = document.createElement('b'); bh.textContent = '🧳 สิ่งที่ต้องเตรียมมาวันรับรถ'
+        var bu = document.createElement('ul')
+        b.bring.slice(0, 8).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; bu.appendChild(li) })
+        bv.appendChild(bh); bv.appendChild(bu)
+      }
+      if (r.asked) say('ส่งเรื่องให้พนักงานขายโทรกลับแล้ว รอสักครู่นะคะ/ครับ', true)
+      $('ask').addEventListener('click', function () {
+        if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+        var bt = this; bt.disabled = true
+        fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t }) })
+          .then(function (x) { return x.json().catch(function () { return {} }) })
+          .then(function (x) { if (x && x.ok) say('✅ ส่งเรื่องให้พนักงานขายแล้ว จะโทรกลับโดยเร็วค่ะ/ครับ', true); else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+          .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+          .then(function () { bt.disabled = false })
+      })
+      // (v1.0.2605) พิมพ์คำถามถึงเซลส์
+      $('qSend').addEventListener('click', function () {
+        var v = $('qText').value.trim()
+        if (v.length < 2) { say('พิมพ์คำถามก่อนส่งนะคะ/ครับ', false); $('qText').focus(); return }
+        if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+        var bt = this; bt.disabled = true
+        fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'ask', text: v.slice(0, 200) }) })
+          .then(function (x) { return x.json().catch(function () { return {} }) })
+          .then(function (x) { if (x && x.ok) { say('✅ ส่งคำถามให้พนักงานขายแล้ว จะรีบตอบกลับค่ะ/ครับ', true); $('qText').value = '' } else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+          .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+          .then(function () { bt.disabled = false })
+      })
+      // (v1.0.2569) รถพร้อมแล้วยังไม่นัด → ลูกค้าเลือกวันเวลารับรถ (วันนี้+1 ถึง 60 วัน · วันโชว์รูมปิดเลือกไม่ได้)
+      if (b.pick) {
+        $('pick').hidden = false
+        var closed = Array.isArray(r.closed) ? r.closed : []
+        var ymd = function (x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2) }
+        var t0 = new Date(), pd = $('pDate'), nx = new Date(t0.getTime() + 864e5)
+        pd.min = ymd(t0); pd.max = ymd(new Date(t0.getTime() + 60 * 864e5))
+        for (var k = 0; k < 60 && closed.indexOf(ymd(nx)) >= 0; k++) nx = new Date(nx.getTime() + 864e5)
+        pd.value = ymd(nx)
+        var pchk = function () { var bad = closed.indexOf(pd.value) >= 0; $('pHint').textContent = bad ? 'โชว์รูมปิดวันที่ ' + d(pd.value) + ' เลือกวันอื่นได้เลย' : 'พนักงานขายจะโทรยืนยันวันเวลา และเตรียมเอกสารให้พร้อม'; $('pHint').className = 'hint' + (bad ? ' bad' : ''); $('pSend').disabled = bad }
+        pd.addEventListener('change', pchk); pchk()
+        if (b.wish) say('คุณเลือกรับรถ ' + d(b.wish) + ' ' + b.wish.slice(11) + ' ไว้แล้ว — พนักงานขายจะโทรยืนยันค่ะ/ครับ', true)
+        $('pSend').addEventListener('click', function () {
+          if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+          var bt = this; bt.disabled = true
+          fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'delivery', date: pd.value, time: $('pTime').value }) })
+            .then(function (x) { return x.json().catch(function () { return {} }) })
+            .then(function (x) { if (x && x.ok) say('✅ ส่งวันรับรถ ' + d(pd.value) + ' ' + $('pTime').value + ' ให้พนักงานขายแล้ว จะโทรยืนยันค่ะ/ครับ', true); else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+            .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+            .then(function () { pchk() })
+        })
+      }
+      // (v1.0.2564) หลังรับรถ: ป้ายทะเบียนถึงไหนแล้ว
+      if (b.plate && b.plate.text) {
+        var pl = $('plate'); pl.hidden = false; pl.className = 'plate' + (b.plate.ready ? ' ready' : '')
+        var pb = document.createElement('b'); pb.textContent = (b.plate.done ? '✅ ' : '🪪 ') + b.plate.text; pl.appendChild(pb)
+        if (b.plate.by && !b.plate.ready && !b.plate.done) { var ps = document.createElement('small'); ps.textContent = 'โดยปกติได้ป้ายภายใน ' + d(b.plate.by) + ' — ได้แล้วพนักงานขายจะแจ้งค่ะ/ครับ'; pl.appendChild(ps) }
+      }
+      // (v1.0.2588) รับรถแล้ว → ให้คะแนนการบริการ 1–5 ดาว (ครั้งเดียว)
+      if (b.rated) { $('rate').hidden = false; $('rTitle').textContent = '⭐ คุณให้คะแนนเรา ' + b.rated + '/5 แล้ว — ขอบคุณมากค่ะ/ครับ'; $('rStars').remove(); $('rNote').remove(); document.querySelector('#rate label').remove(); $('rSend').parentNode.remove() }
+      else if (b.rate) {
+        $('rate').hidden = false
+        var score = 0, rs = $('rStars')
+        for (var n = 1; n <= 5; n++) (function (n) {
+          var sb = document.createElement('button'); sb.type = 'button'; sb.textContent = '★'; sb.setAttribute('aria-label', n + ' ดาว'); sb.setAttribute('aria-pressed', 'false')
+          sb.addEventListener('click', function () { score = n; Array.prototype.forEach.call(rs.children, function (c, i) { c.className = i < n ? 'on' : ''; c.setAttribute('aria-pressed', i < n ? 'true' : 'false') }) })
+          rs.appendChild(sb)
+        })(n)
+        $('rSend').addEventListener('click', function () {
+          if (!score) { say('แตะเลือกดาวก่อนนะคะ/ครับ (1–5)', false); return }
+          if (preview) { say('(ตัวอย่างสำหรับพนักงาน — ลูกค้ากดแล้วเซลส์จะได้แจ้งเตือน)', true); return }
+          var bt = this; bt.disabled = true
+          fetch(API + '/track/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: 'rate', score: score, comment: $('rNote').value.slice(0, 200) }) })
+            .then(function (x) { return x.json().catch(function () { return {} }) })
+            .then(function (x) {
+              if (x && x.ok) { $('rTitle').textContent = '⭐ ขอบคุณสำหรับคะแนน ' + score + '/5 ค่ะ/ครับ'; rs.remove(); $('rNote').remove(); var lb = document.querySelector('#rate label'); if (lb) lb.remove(); bt.parentNode.remove(); say(score >= 4 ? '🙏 ขอบคุณมาก — ถ้ามีเพื่อนสนใจรถ แนะนำเราได้เลย' : '🙏 ขอบคุณที่บอกเรา พนักงานจะติดต่อกลับเพื่อแก้ไขให้ค่ะ/ครับ', true)
+                // (v1.0.2590) ให้ 4–5 ดาว → ปุ่มรีวิว Google ของโชว์รูม
+                if (/^https:\/\/[^\s<>"']+$/.test(x.review || '')) { var ra = document.createElement('a'); ra.className = 'cal'; ra.id = 'rReview'; ra.href = x.review; ra.target = '_blank'; ra.rel = 'noopener'; ra.textContent = '⭐ ช่วยรีวิวเราบน Google'; $('rate').appendChild(ra) } }
+              else { say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false); bt.disabled = false }
+            })
+            .catch(function () { say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false); bt.disabled = false })
+        })
+      }
+      // (v1.0.2563) รับรถแล้ว → ปุ่มส่งลิงก์แนะนำเพื่อน (แชร์ของเครื่อง ไม่งั้นคัดลอก)
+      if (/^https:\/\/[a-z0-9.-]+\/lead\.html\?ref=R[A-Z0-9]{5}$/.test(r.refer || '')) {
+        $('refer').hidden = false
+        $('rShare').addEventListener('click', function () {
+          var txt = 'ลองดูรถที่ ' + (b.shop || 'โชว์รูมนี้') + ' ได้นะ ฝากชื่อเบอร์ไว้ เดี๋ยวพนักงานขายติดต่อกลับ'
+          if (navigator.share) { navigator.share({ title: 'แนะนำโชว์รูมรถ', text: txt, url: r.refer }).catch(function () {}); return }
+          var full = txt + '\n' + r.refer
+          var done = function () { say('📋 คัดลอกลิงก์แล้ว — วางในแชทส่งเพื่อนได้เลย', true) }
+          if (navigator.clipboard) navigator.clipboard.writeText(full).then(done, function () { say(full, true) })
+          else say(full, true)
+        })
+      }
+      if (/^https:\/\/line\.me\//.test(r.line || '')) { $('line').href = r.line; $('line').hidden = false; var ln = document.createElement('p'); ln.className = 'line-note'; ln.textContent = 'แตะแล้วกด "ส่ง" ข้อความที่ขึ้นมา — พิมพ์ "เลิกรับ" ได้ทุกเมื่อ'; $('line').after(ln) }
+      tel($('call'), b.tel)
+      // (v1.0.2612) ปุ่มเปิดแผนที่โชว์รูม
+      if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { var mp = $('map'); mp.href = r.map; mp.hidden = false }
+    })
+    .catch(function () { fail('เปิดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
+})()
+</script>
+</body>
+</html>

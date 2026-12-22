@@ -35,7 +35,11 @@ export function quoteStatusLine(quotes = []) {
   const q = qs[0]
   if (!q) return ''
   const ST = { draft: 'ร่าง ยังไม่ส่ง', sent: 'ส่งแล้ว รอลูกค้าตอบ', accepted: '✅ ลูกค้าตกลง', rejected: `❌ ไม่เอา${q.rejectReason ? ' (' + q.rejectReason + ')' : ''}`, cancelled: 'ยกเลิก' }
-  return `🧾 ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''}: ${q.bookingId ? '📝 ทำใบจองแล้ว' : ST[q.status] || q.status || ''}${isDate(q.createdDate) ? ' · ออก ' + dmy(q.createdDate) : ''}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}`
+  // (v1.0.2545) ลูกค้าเปิดลิงก์ใบเสนอ / กดปุ่มตอบ → บอกในบรรทัดเดียวกัน
+  const RE = { book: 'อยากจอง', visit: 'ขอนัดดูรถ/ทดลองขับ', call: 'ขอให้โทรกลับ', think: 'ขอคิดดูก่อน' }
+  const seen = Number(q.shareViews) > 0 ? ` · 👀 ลูกค้าเปิดดู ${Number(q.shareViews)} ครั้ง${isDate(q.shareLastViewAt) ? ' ล่าสุด ' + dmy(q.shareLastViewAt) : ''}` : ''
+  const said = q.shareReply?.act && RE[q.shareReply.act] ? ` · 🙋 กด "${RE[q.shareReply.act]}"` : ''
+  return `🧾 ใบเสนอราคา${q.vehicleLabel ? ' ' + String(q.vehicleLabel).trim() : ''}: ${q.bookingId ? '📝 ทำใบจองแล้ว' : ST[q.status] || q.status || ''}${isDate(q.createdDate) ? ' · ออก ' + dmy(q.createdDate) : ''}${qs.length > 1 ? ` (รวม ${qs.length} ใบ)` : ''}${q.bookingId ? '' : seen + said}`
 }
 
 // (v1.0.1944) ป้ายใบเสนอราคาบนการ์ดลูกค้า (บอร์ด Pipeline) — ใบล่าสุดที่ผูกด้วย customerId หรือเบอร์ (9 หลักท้าย)
@@ -54,11 +58,18 @@ export function quotesByCustomer(quotes = []) {
     return out.sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
   }
 }
-export function quoteCardBadge(qs = [], today = '') {
+export function quoteCardBadge(qs = [], today = '', nowMs = Date.now()) {
   const q = (qs || [])[0]
   if (!q || q.bookingId || q.status === 'cancelled') return null
   const days = d => isDate(d) && isDate(today) ? Math.round((Date.parse(today.slice(0, 10)) - Date.parse(String(d).slice(0, 10))) / DAY) : null
   const label = q.vehicleLabel ? ` ${String(q.vehicleLabel).trim()}` : ''
+  // (v1.0.2548) ลูกค้าเพิ่งกดปุ่มตอบ (3 วัน) / เปิดลิงก์ใบเสนอ (36 ชม.) → สัญญาณร้อนสุด โชว์ก่อนสถานะอื่น
+  if (q.status !== 'rejected') {
+    const RE = { book: 'อยากจอง', visit: 'ขอนัดดูรถ', call: 'ให้โทรกลับ', think: 'ขอคิดดูก่อน' }
+    const ra = Date.parse(q.shareReply?.at || ''), va = Date.parse(q.shareLastViewAt || '')
+    if (RE[q.shareReply?.act] && Number.isFinite(ra) && nowMs - ra <= 3 * DAY) return { text: `🙋 ${RE[q.shareReply.act]}`, color: q.shareReply.act === 'think' ? 'warning' : 'success', title: `ลูกค้ากด "${RE[q.shareReply.act]}" ในลิงก์ใบเสนอราคา${label} — โทรเลย` }
+    if (Number.isFinite(va) && nowMs - va <= 36 * 3600e3) return { text: '👀 เพิ่งเปิดใบเสนอ', color: 'success', title: `ลูกค้าเปิดดูลิงก์ใบเสนอราคา${label} ${Number(q.shareViews) || 1} ครั้ง — กำลังสนใจ โทรตอนนี้` }
+  }
   if (q.status === 'draft') return { text: '📄 ร่างยังไม่ส่ง', color: 'warning', title: `ใบเสนอราคา${label} ยังไม่ได้ส่งให้ลูกค้า` }
   if (q.status === 'accepted') return { text: '✅ ตกลงแล้ว รอจอง', color: 'success', title: `ลูกค้าตกลงใบเสนอราคา${label} — ทำใบจองต่อ` }
   if (q.status === 'rejected') return { text: '✗ ไม่เอา', color: 'secondary', title: `ใบเสนอราคา${label}: ลูกค้าไม่เอา${q.rejectReason ? ' (' + q.rejectReason + ')' : ''}` }

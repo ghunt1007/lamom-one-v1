@@ -513,15 +513,16 @@ export function pickShopPhone(v) {
   if (d.startsWith('66')) d = '0' + d.slice(2)
   return /^0\d{8,9}$/.test(d) ? d : ''
 }
-let shopCache = { at: 0, phone: '', name: '', address: '' }
-export function __resetShopPhoneCache() { shopCache = { at: 0, phone: '', name: '', address: '' } }
+export function isReviewUrl(u) { const s = String(u || '').trim(); return s.length <= 300 && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i.test(s) }
+let shopCache = { at: 0, phone: '', name: '', address: '', reviewUrl: '' }
+export function __resetShopPhoneCache() { shopCache = { at: 0, phone: '', name: '', address: '', reviewUrl: '' } }
 // { phone, name, address } จาก company_profile (ชื่อไทยก่อน) · อ่านไม่ได้ = ค่าว่าง (ไม่จำ)
 export async function shopInfo(env, token, fetchImpl, now = Date.now()) {
-  if (shopCache.at && now - shopCache.at < 6 * 3600e3) return { phone: shopCache.phone, name: shopCache.name, address: shopCache.address }
-  let phone = '', name = '', address = ''
+  if (shopCache.at && now - shopCache.at < 6 * 3600e3) return { phone: shopCache.phone, name: shopCache.name, address: shopCache.address, reviewUrl: shopCache.reviewUrl }
+  let phone = '', name = '', address = '', reviewUrl = ''
   if (token) {
     const r = await call(fetchImpl, `${fsBase(env)}/company_profile?pageSize=10`, { headers: { Authorization: `Bearer ${token}` } })
-    if (!r?.ok) return { phone: '', name: '', address: '' } // อ่านไม่ได้ชั่วคราว — ไม่จำค่าว่าง
+    if (!r?.ok) return { phone: '', name: '', address: '', reviewUrl: '' } // อ่านไม่ได้ชั่วคราว — ไม่จำค่าว่าง
     const docs = (await r.json().catch(() => null))?.documents || []
     const ts = f => String(f.createdAt?.stringValue || f.createdAt?.timestampValue || '')
     const live = docs.map(d => d.fields || {}).filter(f => !f.deleted?.booleanValue).sort((a, b) => ts(a).localeCompare(ts(b)))
@@ -530,9 +531,12 @@ export async function shopInfo(env, token, fetchImpl, now = Date.now()) {
     if (nf) name = clip(String(nf.nameTh?.stringValue || nf.name?.stringValue).replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(), 80)
     const af = live.find(f => String(f.address?.stringValue || '').trim())
     if (af) address = clip(String(af.address.stringValue).replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(), 200)
+    // (v1.0.2590) ลิงก์รีวิว Google ของโชว์รูม (หน้าข้อมูลบริษัท) — https เท่านั้น
+    const rf = live.find(f => isReviewUrl(f.reviewUrl?.stringValue))
+    if (rf) reviewUrl = String(rf.reviewUrl.stringValue).trim()
   }
-  shopCache = { at: now, phone, name, address }
-  return { phone, name, address }
+  shopCache = { at: now, phone, name, address, reviewUrl }
+  return { phone, name, address, reviewUrl }
 }
 export async function shopPhone(env, token, fetchImpl, now = Date.now()) {
   return (await shopInfo(env, token, fetchImpl, now)).phone
@@ -579,14 +583,23 @@ export async function closedDays(env, token, fetchImpl, now = Date.now()) {
 
 // (v1.0.1193) GET /lead/info — หน้าฟอร์มถามก่อนว่าเปิดรับอยู่ไหม + ชื่อโชว์รูม/เบอร์โทร
 // ฟอร์มปิด → ลูกค้าเห็นทันทีพร้อมปุ่มโทร ไม่ต้องกรอกจนจบแล้วค่อยรู้ · ไม่มีข้อมูลลูกค้าใดๆ ในคำตอบ
+// (v1.0.2614) ลิงก์ Google Maps ของโชว์รูม (ชื่อ + ที่อยู่) — ไม่มีที่อยู่ = ''
+export function mapUrl(shop = {}) {
+  const addr = String(shop?.address || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (addr.length < 8) return ''
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${String(shop?.name || '').trim()} ${addr}`.trim().slice(0, 250))
+}
 export async function handleLeadInfo(env, getToken, deps = {}) {
   const fetchImpl = deps.fetch || fetch
   const nowMs = deps.now || Date.now()
   const token = await getToken()
   if (!token) return { status: 503, body: { ok: false } }
   const [inbox, info, models, line, closed] = await Promise.all([readInboxAuto(env, token, fetchImpl), shopInfo(env, token, fetchImpl, nowMs).catch(() => ({})), showroomModels(env, token, fetchImpl, nowMs).catch(() => []), lineBasicId(env, fetchImpl, nowMs).catch(() => ''), closedDays(env, token, fetchImpl, nowMs).catch(() => [])])
+  // (v1.0.2603) คะแนนจากลูกค้าที่รับรถแล้ว (≥5 คน) → โชว์บนฟอร์ม
+  let rating = null
+  if (deps.shopRating) { try { const r = await deps.shopRating(); if (r && r.n >= 5 && r.avg >= 1 && r.avg <= 5) rating = { avg: r.avg, n: r.n } } catch { rating = null } }
   // (v1.0.1230) line = @basicId ของ OA หลัก — แอปใช้สร้าง QR "🔗 ผูก LINE" (เปิดแชต OA พร้อมรหัส)
-  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}) } }
+  return { status: 200, body: { ok: true, open: !!inbox.publicForm, ...(info.name ? { shop: info.name } : {}), ...(info.phone ? { tel: info.phone } : {}), ...(models.length ? { models } : {}), ...(line ? { line } : {}), ...(closed.length ? { closed } : {}), ...(rating ? { rating } : {}), ...(mapUrl(info) ? { map: mapUrl(info) } : {}) } }
 }
 
 export async function handleLeadForm(request, env, getToken, deps = {}) {

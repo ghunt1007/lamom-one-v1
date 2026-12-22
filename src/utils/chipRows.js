@@ -3,6 +3,8 @@ import { isPhoneLayout } from './phoneLayout.js'
 // แบบเดียวกับที่ใส่มือให้ 13+ หน้าแล้ว แต่ทำอัตโนมัติทุกหน้า ไม่ต้องตามแก้ทีละหน้า
 export function isChipRow(el) {
   if (!el || el.classList.contains('chip-scroll') || el.closest('.modal-overlay, .page-actions, table')) return false
+  // (v1.0.2728) แถวปุ่มคำสั่ง (ไม่ใช่ปุ่มกรอง) ให้ขึ้นบรรทัดใหม่ตามเดิม — ใส่ data-wrap หรือเป็นแถวปุ่มของหน้าโยนเอกสาร
+  if (el.matches?.('[data-wrap], .dr-acts')) return false
   const kids = [...el.children]
   return kids.length >= 4 && kids.every(c => c.tagName === 'BUTTON' && /\bbtn-(sm|xs)\b/.test(c.className))
 }

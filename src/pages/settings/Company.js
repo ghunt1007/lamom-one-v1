@@ -111,6 +111,7 @@ export default async function CompanyPage(container) {
               <div class="input-group"><label class="input-label">Website</label><input class="input" id="co-web" value="${escHtml(data.website)}"></div>
               <div class="input-group"><label class="input-label">LINE OA</label><input class="input" id="co-line" value="${escHtml(data.lineOA)}"></div>
               <div class="input-group"><label class="input-label">Facebook Page</label><input class="input" id="co-fb" value="${escHtml(data.facebook)}"></div>
+              <div class="input-group"><label class="input-label" for="co-review">ลิงก์รีวิว Google ของโชว์รูม</label><input class="input" id="co-review" inputmode="url" placeholder="https://g.page/r/…/review" value="${escHtml(data.reviewUrl || '')}"><div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px">ลูกค้าที่ให้ 4–5 ดาวในหน้าติดตามรถ จะเห็นปุ่มรีวิวนี้ต่อทันที</div></div>
             </div>
           </div>
           <!-- Summary card -->
@@ -137,6 +138,7 @@ export default async function CompanyPage(container) {
         const taxCheck = validateTaxId(taxId)
         if (!taxCheck.valid) { showToast(taxCheck.error, 'error'); return }
       }
+      { const rv = String(document.getElementById('co-review')?.value || '').trim(); if (rv && !/^https:\/\/\S+$/.test(rv)) { showToast('❗ ลิงก์รีวิวต้องขึ้นต้นด้วย https://', 'error'); return } }
       const telRaw = document.getElementById('co-phone').value
       if (String(telRaw || '').trim() && !companyLineFrom({ phone: telRaw }).includes('📞')) showToast('⚠️ เบอร์นี้อ่านไม่ได้ จะไม่ขึ้นเป็นปุ่มโทรบนฟอร์มลูกค้า — ใส่แบบ 02-123-4567 หรือ 081-234-5678', 'warning')
 
@@ -151,6 +153,7 @@ export default async function CompanyPage(container) {
         website: document.getElementById('co-web').value,
         lineOA: document.getElementById('co-line').value,
         facebook: document.getElementById('co-fb').value,
+        reviewUrl: (v => /^https:\/\/\S+$/.test(v) ? v : '')(String(document.getElementById('co-review')?.value || '').trim()),
         brand: document.getElementById('co-brand').value,
       }
       const ok = await saveCompany(data)

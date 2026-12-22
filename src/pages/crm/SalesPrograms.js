@@ -55,6 +55,7 @@ export default async function SalesProgramsPage(container) {
           <div class="page-subtitle">ดอกเบี้ยไฟแนนซ์ · แคมเปญแบรนด์ / โชว์รูม / ทีม / เซลส์${isManager ? ' · มาร์จิ้น · ค่าบริหาร' : ''} · เงินรางวัล — 1 เดือนมีได้หลายแคมเปญ</div>
         </div>
         <div class="page-actions">
+          <button class="btn btn-secondary" id="sp-doc" title="โยนรูป PDF Excel Word ของบูโรติน/ตารางดอกเบี้ย ให้ AI อ่านและเพิ่มเข้าหน้านี้ให้">📥 โยนไฟล์ให้ AI</button>
           <button class="btn btn-secondary" id="sp-ai">✨ ให้ AI อ่านประกาศ</button>
           <button class="btn btn-primary" id="sp-add">＋ เพิ่มแคมเปญ</button>
         </div>
@@ -284,6 +285,7 @@ export default async function SalesProgramsPage(container) {
   $('#sp-now').addEventListener('click', () => { month = today.slice(0, 7); render() })
   $('#sp-add').addEventListener('click', () => openForm(null, typeFilter !== 'all' ? typeFilter : ''))
   $('#sp-ai').addEventListener('click', openAi)
+  $('#sp-doc')?.addEventListener('click', () => navigate('/ai/doc-reader'))
   $('#sp-chips').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { typeFilter = b.dataset.t; render() } })
   $('#sp-list').addEventListener('click', async e => {
     const nav = e.target.closest('[data-nav]')

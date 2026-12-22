@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -77,6 +78,21 @@ export function afterSalesAnswer(followups = [], { today = '', ahead = 3 } = {})
     ...due.slice(0, 10).map(f => `• ${f.customerName || 'ลูกค้า'}${f.vehicleModel ? ' · ' + f.vehicleModel : ''} · ${f.purpose || 'หลังการขาย'} · ${f.dueDate.slice(0, 10) < today ? '⚠️ ' : ''}${dmy(f.dueDate.slice(0, 10))}${f.phone ? ' · ' + f.phone : ''}`),
     ...(due.length > 10 ? [`…และอีก ${due.length - 10} ราย`] : []), '💡 โทรแล้วกด ✓ ในหน้าติดตามลูกค้า'].join('\n') }
 }
+// (v1.0.2733) "ใครค้างของ" / "ของค้างส่งลูกค้ามีอะไรบ้าง" → นัด "ส่งของค้าง" ที่ยังไม่ปิด (มาจากใบส่งมอบที่ AI อ่าน)
+export function isOwedQuestion(q = '') {
+  const s = String(q || '').replace(/\s+/g, '')
+  return /ค้างของ|ของค้าง|ค้างส่งของ|ยังไม่ได้ส่งของ|ส่งของไม่ครบ|ของแถมค้าง|ค้างของแถม/.test(s) && !/สต็อก|สต๊อก|อะไหล่|ร้านค้า|ซัพ/.test(s)
+}
+export function owedAnswer(followups = [], { today = '' } = {}) {
+  const rows = (followups || []).filter(f => f && !f.deleted && f.purpose === 'ส่งของค้าง' && (f.status || 'pending') === 'pending')
+    .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+  if (!rows.length) return { n: 0, text: '✅ ไม่มีของค้างส่งลูกค้า — ถ่ายรูปใบส่งมอบรถที่มีของค้างให้ AI (📥 โยนเอกสาร หรือส่งใน LINE) ระบบจะลงนัด "ส่งของค้าง" ให้เอง' }
+  const late = rows.filter(f => today && String(f.dueDate || '') < today).length
+  const items = f => String(f.note || '').replace(/^🧾\s*นัดส่งของค้าง(?:หลังรับรถ)?:\s*/, '')
+  return { n: rows.length, text: [`🧾 ของค้างส่งลูกค้า ${rows.length} ราย${late ? ` (เลยนัด ${late})` : ''}`,
+    ...rows.slice(0, 10).map(f => `• ${f.customerName || 'ลูกค้า'}${f.vehicleModel ? ' · ' + f.vehicleModel : ''} · ${items(f)} · ${today && String(f.dueDate || '') < today ? '⚠️ ' : ''}นัด ${dmy(f.dueDate)}${f.salesperson ? ' · 👤 ' + f.salesperson : ''}`),
+    ...(rows.length > 10 ? [`…และอีก ${rows.length - 10} ราย`] : []), '💡 ส่งของแล้วกด ✓ ในหน้าติดตามลูกค้า'].join('\n') }
+}
 // (v1.0.1651) "รถที่ส่งมอบวันนี้ขาดอะไร" / "ส่งมอบพรุ่งนี้ครบทุกขั้นยัง" → เตรียมส่งมอบเฉพาะคันที่นัดวันนั้น
 export function parseOpsSpec(q) {
   // (v1.0.1964) "…ครับ/ค่ะ" ท้ายคำสั่งไม่ใช่ส่วนของคำสั่ง (เดิม "ผลทดลองขับ วิภา สนใจมากค่ะ" ได้หมายเหตุ "ค่ะ")
@@ -87,6 +103,9 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
+  // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
+  { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
+  if (isOwedQuestion(q)) return { kind: 'owed' } // (v1.0.2733)
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
@@ -1246,6 +1265,27 @@ export function plateNotifyAnswer(bookings, { today, days = 180 }) {
     '💡 โทรแจ้ง/นัดรับ แล้วติ๊ก Y ในช่อง แจ้งลูกค้า / รับป้ายขาว ใน Sheet'].join('\n') }
 }
 
+// (v1.0.2722) ราคาของแต่ง/อุปกรณ์เสริม — คำที่ต้องมี: ชื่อของแต่ง + คำถามราคา (ไม่ใช่เรื่องโปร/แถม)
+const ACC_WORDS = /ของแต่ง|อุปกรณ์เสริม|อุปกรณ์ตกแต่ง|ฟิล์ม|เคลือบแก้ว|เคลือบเซรามิก|ceramic|wall\s*charger|ที่ชาร์จ|สายชาร์จ|พรม|ถาดท้าย|กล้องหน้า|กล้องติดรถ|แผ่นยาง|กันรอย/i
+export function accQuestion(q) {
+  const s = String(q || '').trim()
+  if (!ACC_WORDS.test(s) || /แถม|โปร|ฟรี|แคมเปญ|ส่วนลด/.test(s)) return null
+  const all = /(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)).{0,12}(?:มีอะไร|ทั้งหมด|รายการ|อะไรบ้าง)|(?:มีอะไร|อะไรบ้าง).{0,12}(?:ของแต่ง|อุปกรณ์)/.test(s)
+  if (!all && !/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ค่า(?:ติด|ฟิล์ม|เคลือบ)/.test(s)) return null
+  const words = s.replace(/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|มีอะไรบ้าง|อะไรบ้าง|มีอะไร|ทั้งหมด|รายการ|ครับ|ค่ะ|คะ|หน่อย|ขอ|บอก|ดู|ของ|ตัว|ชุด|ติดตั้ง|\?/gi, ' ').split(/\s+/).filter(w => w.length >= 2)
+  return { all, words }
+}
+export function accAnswer(list = [], spec = {}, { car = '' } = {}) {
+  const items = (list || []).filter(a => a && a.name && Number(a.price) > 0)
+  if (!items.length) return { n: 0, text: 'ℹ️ ยังไม่มีรายการของแต่งในแอป — ตั้งได้ที่ Master Data (อุปกรณ์เสริม) หรือโยนใบราคาของแต่งให้ AI ที่ 📥 โยนเอกสารให้ AI' }
+  const k = x => String(x || '').toLowerCase().replace(/\s+/g, '')
+  const hit = spec.all || !(spec.words || []).length ? items : items.filter(a => spec.words.some(w => k(a.name).includes(k(w))))
+  const list2 = hit.length ? hit : items
+  const b = n => Number(n || 0).toLocaleString('en-US')
+  const MAX = 15
+  const line = a => { const pv = a.priceByVehicle && Object.keys(a.priceByVehicle).length; return `• ${a.name} — ${b(a.price)} บาท${pv ? ' (บางรุ่นราคาต่าง ดูในใบเสนอราคา)' : ''}` }
+  return { n: list2.length, text: [hit.length ? `🧩 ราคาของแต่ง${spec.all ? 'ทั้งหมด' : ''} ${list2.length} รายการ` : `🧩 ไม่เจอ "${(spec.words || []).join(' ')}" — รายการของแต่งที่มี ${items.length} รายการ`, ...list2.slice(0, MAX).map(line), list2.length > MAX ? `…อีก ${list2.length - MAX} รายการ` : '', '💡 ใส่ในใบเสนอราคาได้ที่ช่อง "อุปกรณ์เสริม"'].filter(Boolean).join('\n') }
+}
 export function plateAnswer(bookings, { today, days = 180 }) {
   const list = plateRows(bookings, { today, days }).filter(r => !r.white)
   if (!list.length) return { n: 0, text: `✅ ลูกค้าที่รับรถใน ${days} วันนี้ได้ป้ายขาวครบแล้ว (หรือยังไม่มีใครรับรถ)` }
@@ -1601,6 +1641,8 @@ export function csatAnswer(rows, { today, prev = false, low = false }) {
   } else lines.push(`⭐ ${word}ยังไม่มีผลสำรวจ — แสดงคะแนนต่ำใน 90 วันล่าสุด`)
   if (lows.length) lines.push(`⚠️ ให้คะแนนต่ำ ${lows.length} คน`, ...lows.slice(0, MAX).map(r => `• ${r.customer || r.customerName || 'ลูกค้า'}${r.model ? ' · ' + r.model : ''} · ${Number(r.csat) > 0 ? '⭐' + r.csat + '/5' : ''}${typeof r.nps === 'number' ? ' NPS ' + r.nps : ''}${r.comment ? ` · "${String(r.comment).replace(/\s+/g, ' ').slice(0, 60)}"` : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), '💡 โทรขอโทษและถามว่าแก้อะไรได้ภายใน 24 ชม. — เปลี่ยนคนไม่พอใจเป็นคนบอกต่อได้')
   else if (list.length) lines.push('✅ ไม่มีลูกค้าให้คะแนนต่ำ')
+  // (v1.0.2600) ตามพนักงานขาย (ผลที่มีชื่อเซลส์ เช่น จากหน้าติดตามรถ) — ช่วงเดือนที่ถาม
+  { const bs = csatBySeller(list); if (bs.length >= 1) lines.push(`👤 ตามเซลส์: ${bs.slice(0, 6).map(x => `${String(x.name).split(/\s+/)[0]} ${x.avg.toFixed(1)} (${x.n})`).join(' · ')}`) }
   return { n: list.length, text: lines.filter(Boolean).join('\n') }
 }
 
@@ -1899,7 +1941,8 @@ export function backAnswer(customers, { today, days = 7 }) {
 }
 
 // ระบบยังไม่มีวันเกิดลูกค้า → บอกตรงๆ แล้วให้วันครบรอบซื้อรถแทน (จากใบจองที่ส่งมอบแล้ว)
-export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false }) {
+// (v1.0.2652) customers ที่มี birthDate (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ตอบวันเกิดจริงด้วย
+export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, customers = null }) {
   // (v1.0.1094) "เดือนหน้า" = วันที่ 1 ถึงสิ้นเดือนหน้า (เดิมนับ 30 วันจากวันนี้)
   const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : today
   const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(today, range)
@@ -1908,10 +1951,15 @@ export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth 
     .map(b => ({ b, nx: nextAnniversary(b.deliveryDate || b.bookingDate || '', from) }))
     .filter(x => x.nx && x.nx.date >= from && x.nx.date <= end)
     .sort((a, b) => a.nx.date.localeCompare(b.nx.date))
-  const head = /เกิด/.test(asked) ? 'ℹ️ ระบบยังไม่ได้เก็บวันเกิดลูกค้า — ดูวันครบรอบซื้อรถแทนได้\n\n' : ''
   const when = range ? `${dmy(from)}–${dmy(end)}` : `วันนี้ ${dmy(today)}`
-  if (!list.length) return { text: `${head}🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`, n: 0 }
-  return { n: list.length, text: [`${head}🎉 ลูกค้าครบรอบซื้อรถ (${when}) ${list.length} ราย`, ...list.slice(0, MAX).map(({ b, nx }) => `• ${dmy(nx.date)} ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''} · ครบ ${nx.years} ปี`), ...more(list.length)].join('\n') }
+  const withBd = alive(customers || []).filter(c => /^\d{4}-\d{2}-\d{2}/.test(String(c.birthDate || '')))
+  const askBd = /เกิด/.test(asked)
+  const bd = withBd.map(c => ({ c, nx: nextAnniversary(c.birthDate, from) })).filter(x => x.nx && x.nx.date >= from && x.nx.date <= end).sort((a, b) => a.nx.date.localeCompare(b.nx.date))
+  const bdLines = bd.length ? [`🎂 วันเกิดลูกค้า (${when}) ${bd.length} ราย`, ...bd.slice(0, MAX).map(({ c, nx }) => `• ${dmy(nx.date)} ${[c.firstName, c.lastName].filter(Boolean).join(' ') || 'ลูกค้า'} · อายุ ${nx.years} ปี${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(bd.length), ''] : (askBd && withBd.length ? [`🎂 ไม่มีลูกค้าวันเกิด (${when})`, ''] : [])
+  const head = askBd && !withBd.length ? 'ℹ️ ระบบยังไม่ได้เก็บวันเกิดลูกค้า (โยนบัตรประชาชนให้ AI แล้วจะเก็บให้) — ดูวันครบรอบซื้อรถแทนได้\n\n' : ''
+  if (!list.length && !bd.length) return { text: `${head}${bdLines.join('\n')}🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`, n: 0 }
+  if (!list.length) return { n: bd.length, text: [...bdLines, `🎉 ไม่มีลูกค้าครบรอบซื้อรถ (${when})`].join('\n') }
+  return { n: list.length + bd.length, text: [...bdLines, `${head}🎉 ลูกค้าครบรอบซื้อรถ (${when}) ${list.length} ราย`, ...list.slice(0, MAX).map(({ b, nx }) => `• ${dmy(nx.date)} ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''} · ครบ ${nx.years} ปี`), ...more(list.length)].join('\n') }
 }
 
 const DONE = ['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก']
@@ -2321,6 +2369,7 @@ export const OPS_LINKS = {
   ccurgent: { path: '/crm/command', label: '🛰️ เปิดศูนย์บัญชาการ' },
   ccmine: { path: '/crm/my-day', label: '☀️ เปิดงานของฉัน' },
   aftersales: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
+  owed: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   payroll: { path: '/finance/payroll', label: '💳 เปิดหน้าเงินเดือน' },
   mylink: { path: '/crm/my-day', label: '📇 เปิด My Day (QR ของฉัน)' },
   datacheck: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },

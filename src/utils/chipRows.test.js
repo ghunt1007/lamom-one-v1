@@ -19,3 +19,11 @@ describe('isChipRow', () => {
     expect(isChipRow(el(['btn-sm', 'btn-sm', 'btn-sm', 'btn-sm'], { inside: {} }))).toBe(false)
   })
 })
+
+describe('v1.0.2728 action rows opt out', () => {
+  it('dr-acts / data-wrap rows are not chip rows', () => {
+    const row = m => ({ ...el(['btn-sm', 'btn-sm', 'btn-sm', 'btn-sm']), matches: () => m })
+    expect(isChipRow(row(false))).toBe(true)
+    expect(isChipRow(row(true))).toBe(false)
+  })
+})

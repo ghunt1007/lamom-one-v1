@@ -100,6 +100,7 @@ export default async function RefundPage(container) {
               <div style="flex:1">
                 <div style="font-weight:700;font-size:0.85rem">${escHtml(b.custName || '—')} <span style="font-size:0.7rem;color:var(--primary)">${escHtml(b.bookingNo || '')}</span></div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml((b.brand || '') + ' ' + (b.model || ''))} · เซลส์ ${escHtml(b.salesName || '—')} · แจ้งเมื่อ ${formatDate(b.paymentVerifyRequestedAt) || '—'}</div>
+                ${b.paymentSlip?.amount ? `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(b.paymentSlip.amount).toLocaleString('en-US')} บาท${b.paymentSlip.paidAt ? ' · ' + formatDate(b.paymentSlip.paidAt.slice(0, 10)) + (b.paymentSlip.paidAt.length > 10 ? ' ' + escHtml(b.paymentSlip.paidAt.slice(11, 16)) : '') : ''}${b.paymentSlip.bank ? ' · ' + escHtml(b.paymentSlip.bank) : ''}${b.paymentSlip.ref ? ' · อ้างอิง …' + escHtml(b.paymentSlip.ref) : ''}${[Number(b.bookingDeposit) || 0, Number(b.down) || 0].some(v => v > 0 && Math.abs(v - Number(b.paymentSlip.amount)) < 1) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}</div>` : ''}
               </div>
               <div style="text-align:right;flex-shrink:0">
                 <div style="font-size:0.95rem;font-weight:900;color:var(--success)">+${formatCurrency(depositAmt(b))}</div>
@@ -157,7 +158,7 @@ export default async function RefundPage(container) {
     container.querySelectorAll('.verify-ok-btn').forEach(btn => btn.addEventListener('click', async () => {
       const b = bookings.find(x => x.id === btn.dataset.id)
       if (!b) return
-      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(depositAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
+      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
       if (!ok) return
       // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
       // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
@@ -165,7 +166,7 @@ export default async function RefundPage(container) {
       try {
         await updateDocData('bookings', b.id, { paymentVerifyStatus: 'ยืนยันแล้ว', paymentVerifiedAt: today })
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return }
-      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(depositAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
+      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
       showToast('✅ ยืนยันยอดโอนแล้ว — แจ้งเซลส์เรียบร้อย', 'success')
       await loadData()
     }))

@@ -8,7 +8,7 @@ import { isOpenBooking } from '../../utils/bookingStatus.js'
 const BACKUP_MAX_AGE_MS = 36 * 3600 * 1000
 export const CUSTOMER_LINE_SWITCHES = [
   ['statusLine', 'แจ้งสถานะรถ'], ['apptLine', 'เตือนนัดพรุ่งนี้'], ['serviceDueLine', 'เตือนถึงกำหนดเข้าศูนย์'],
-  ['jobReadyLine', 'แจ้งรถซ่อมเสร็จ'], ['statusAsk', 'ตอบลูกค้าถามสถานะรถ'],
+  ['jobReadyLine', 'แจ้งรถซ่อมเสร็จ'], ['rateAskLine', 'ขอคะแนนหลังรับรถ'], ['statusAsk', 'ตอบลูกค้าถามสถานะรถ'],
 ]
 
 /**

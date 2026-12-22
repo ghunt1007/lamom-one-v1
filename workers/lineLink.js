@@ -9,6 +9,8 @@
 //
 // ทุกฟังก์ชันรับ fetchImpl เพื่อเทสได้โดยไม่ยิงจริง
 import { customerStatusMessage } from '../src/utils/bookingNotify.js'
+import { newShareToken } from '../src/utils/quoteShare.js'
+import { bookingTrackUrl } from '../src/utils/bookingShare.js'
 import { greetFirst } from './greetName.js'
 
 const fsBase = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -182,7 +184,7 @@ export function pickStatusSends(bookings, customers, { max = STATUS_JOB_MAX } = 
   return { send, baseline }
 }
 
-export const STATUS_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'salesName', 'deliveryDate', 'lineUserId', 'lineLinkedAt', 'lineOptOut', 'lineBlockedAt', 'statusLineSent', 'createdAt', 'deleted']
+export const STATUS_BOOKING_FIELDS = ['status', 'customerId', 'custName', 'brand', 'model', 'salesName', 'deliveryDate', 'lineUserId', 'lineLinkedAt', 'lineOptOut', 'lineBlockedAt', 'statusLineSent', 'createdAt', 'deleted', 'shareToken']
 export const STATUS_CUSTOMER_FIELDS = ['lineUserId', 'lineLinkedAt', 'lineOptOut', 'lineBlockedAt', 'bookingId', 'deleted']
 
 /**
@@ -198,8 +200,11 @@ export async function runStatusLine(deps) {
   let sent = 0, failed = 0
   for (const s of send) {
     // จดก่อนส่ง: ถ้าจดไม่ได้ ไม่ส่ง (กันส่งซ้ำทุก 10 นาที)
-    if (!(await deps.mark(s.booking.id, { statusLineSent: str(s.booking.status), statusLineSentAt: str(nowIso) }))) continue
-    if (await deps.pushLine(s.to, s.text)) sent++
+    // (v1.0.2552) แนบลิงก์ติดตามรถ (ยังไม่มีรหัส = สร้างให้ จดไปพร้อมกัน) — ส่งมอบแล้วไม่ต้องแนบ
+    const tok = s.booking.status !== 'ส่งมอบแล้ว' ? (s.booking.shareToken || newShareToken()) : ''
+    const fresh = tok && !s.booking.shareToken ? { shareToken: str(tok), shareAt: str(nowIso) } : {}
+    if (!(await deps.mark(s.booking.id, { statusLineSent: str(s.booking.status), statusLineSentAt: str(nowIso), ...fresh }))) continue
+    if (await deps.pushLine(s.to, tok ? `${s.text}\n📦 ติดตามความคืบหน้ารถได้ตลอด: ${bookingTrackUrl(tok)}` : s.text)) sent++
     else failed++
   }
   return { sent, failed, baseline: baseline.length }
