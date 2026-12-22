@@ -111,10 +111,21 @@ function fire(el) {
   el.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
+// (v1.0.2837) ข้อมูลเก่าเก็บวันที่แบบมีเวลา ("2026-12-01T03:00:00Z") หรือ "1/12/2569" → เบราว์เซอร์ถือว่าช่องว่าง
+// แก้ช่องอื่นแล้วบันทึก วันที่เดิมหาย → อ่านจากค่าที่หน้าใส่มาเอง
+export function attrDate(kind, v) {
+  v = String(v || '').trim()
+  if (kind !== 'date' || !v) return ''
+  if (/^\d{4}-\d{2}-\d{2}T.*Z$/.test(v)) { const t = Date.parse(v); return isNaN(t) ? '' : new Date(t + 7 * 3600e3).toISOString().slice(0, 10) }
+  return parseDate(/^\d{4}-\d{2}-\d{2}[T ]/.test(v) ? v.slice(0, 10) : v)
+}
+
+export const commaNumber = v => { v = String(v || '').trim(); return /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(v) ? v.replace(/,/g, '') : '' }
+
 export function enhanceInput(inp) {
   const kind = inp.getAttribute('type')
   if (!KINDS.includes(kind) || inp._dtKind) return
-  const iso = rawGet(inp)
+  const iso = rawGet(inp) || attrDate(kind, inp.getAttribute('value'))
   inp._dtKind = kind
   inp.type = 'text'
   inp.dataset.dt = kind
@@ -320,6 +331,8 @@ function scan(root) {
   if (root.tagName === 'INPUT') { enhanceInput(root); return }
   if (!root.firstElementChild) return
   root.querySelectorAll('input[type="date"],input[type="time"],input[type="datetime-local"],input[type="month"]').forEach(enhanceInput)
+  // (v1.0.2837) ตัวเลขที่เก็บเป็นข้อความมีลูกน้ำ ("1,000,000") → ช่องตัวเลขของเบราว์เซอร์ว่าง บันทึกแล้วกลายเป็น 0
+  root.querySelectorAll('input[type="number"][value*=","]').forEach(i => { if (!i.value) { const n = commaNumber(i.getAttribute('value')); if (n) i.value = n } })
 }
 
 let started = false
