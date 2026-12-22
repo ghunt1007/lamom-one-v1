@@ -41,6 +41,7 @@ import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
+import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
@@ -69,7 +70,7 @@ const AUTO_KEY = 'lamom.docReader.auto'
 const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,message/rfc822'
+const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,.msg,.odt,.ods,.odp,.pages,.numbers,.key,.vcf,text/vcard,message/rfc822'
 
 const CSS = `
 .dr-askrow{display:flex;gap:6px;margin-top:6px}.dr-askrow input{flex:1;min-width:0}
@@ -208,7 +209,7 @@ export default async function DocReaderPage(container) {
       <div class="page-subtitle">โยนรูป PDF Excel Word หรือเสียงคุยลูกค้า เข้ามา AI อ่าน สรุป และเก็บให้เอง — แคมเปญ ดอกเบี้ย เอกสารลูกค้า สลิป ผลไฟแนนซ์ กรมธรรม์ ใช้ต่อได้ทันที</div></div></div></section>
     <div class="dr-drop" id="dr-drop" tabindex="0" role="button" aria-label="เลือกไฟล์ให้ AI อ่าน">
       <div class="dr-big">📥</div><b>แตะเพื่อเลือกไฟล์ หรือลากไฟล์มาวางตรงนี้</b>
-      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · ข้อความ · 🎙 ไฟล์เสียงคุยกับลูกค้า (mp3/m4a) · 🎬 วิดีโอ (ดึงภาพให้ AI ดู) · .zip ทั้งโฟลเดอร์ · 📧 อีเมล (.eml) พร้อมไฟล์แนบ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
+      <small>รูปถ่าย/สแกน · PDF · Excel (.xlsx/.xls) · CSV · Word (.docx/.doc) · PowerPoint (.pptx) · อีเมล (.eml/.msg) · ข้อความ · 🎙 ไฟล์เสียงคุยกับลูกค้า (mp3/m4a) · 🎬 วิดีโอ (ดึงภาพให้ AI ดู) · .zip ทั้งโฟลเดอร์ · 📧 อีเมล (.eml) พร้อมไฟล์แนบ — เลือกหลายไฟล์พร้อมกันได้ · กด Ctrl+V วางรูปที่ก๊อปไว้ก็ได้</small>
       <input type="file" id="dr-file" multiple accept="${ACCEPT}" hidden>
     </div>
     <details class="dr-what"><summary>📖 AI อ่านอะไรได้บ้าง แล้วเก็บไว้ที่ไหน</summary><ul>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== 'other').map(([, v]) => `<li><span>${v.icon} ${esc(v.label)}</span><small>→ ${esc(v.to)}</small></li>`).join('')}</ul></details>
@@ -355,7 +356,7 @@ export default async function DocReaderPage(container) {
       if (!isEmlFile(f)) { out.push(f); continue }
       try {
         const m = parseEml(await f.arrayBuffer())
-        const subj = (m.subject || f.name.replace(/\.eml$/i, '')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60).trim().replace(/\.+$/, '')
+        const subj = (m.subject || f.name.replace(/\.(eml|msg)$/i, '')).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 60).trim().replace(/\.+$/, '')
         const bodyLen = m.text.replace(/^(?:หัวเรื่อง|จาก|วันที่ส่ง|ไฟล์แนบ):.*$/gm, '').trim().length
         if (bodyLen >= 20) out.push(new File([m.text], `📧 ${subj || 'อีเมล'}.txt`, { type: 'text/plain' }))
         const att = m.files.filter(x => fileKind({ name: x.name, type: x.type }) !== 'unknown' || /\.zip$/i.test(x.name))
@@ -481,7 +482,11 @@ export default async function DocReaderPage(container) {
       if (!files.length) return { text: needText(text) }
       return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
     }
-    const raw = await f.text()
+    // (v1.0.2788) ไฟล์ LibreOffice / Pages-Numbers-Keynote / รายชื่อ .vcf
+    if (it.kind === 'odf') return { text: splitLong(it, needText(await odfText(await f.arrayBuffer(), MAX_TEXT_CHARS * 8))) }
+    if (it.kind === 'iwork') { const p = await iworkPreview(await f.arrayBuffer()); it.cut = true; return { file: { mimeType: p.type, data: await toBase64(new Blob([p.bytes], { type: p.type })) }, onlyFirst: true } }
+    let raw = await f.text()
+    if (/^\uFEFF?\s*BEGIN:VCARD/i.test(raw)) raw = vcfText(raw)
     if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด
     return { text: splitLong(it, needText(raw.slice(0, MAX_TEXT_CHARS * 8))) }
   }
@@ -548,7 +553,7 @@ export default async function DocReaderPage(container) {
           if (input_?.bookingSheet) { it.status = 'sheet'; if (alive()) renderItem(it); continue }
           it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
-          it.cut = it.lockCut ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
+          it.cut = it.lockCut || input_?.onlyFirst ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
           const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })

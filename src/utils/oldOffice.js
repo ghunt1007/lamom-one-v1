@@ -37,14 +37,16 @@ export function readCfb(buf) {
   }
   // ไดเรกทอรี
   const dirBytes = readBig(dir0, chain(dir0, fat, 1e5).length * ss)
-  const ents = []
+  const ents = [], slots = []
   for (let o = 0; o + 128 <= dirBytes.length; o += 128) {
     const ddv = new DataView(dirBytes.buffer, dirBytes.byteOffset + o, 128)
     const nl = ddv.getUint16(0x40, true), type = ddv.getUint8(0x42)
+    slots.push(null)
     if (!type || nl < 2) continue
     let name = ''
     for (let i = 0; i < nl / 2 - 1; i++) name += String.fromCharCode(ddv.getUint16(i * 2, true))
-    ents.push({ name, type, start: ddv.getUint32(0x74, true), size: ddv.getUint32(0x78, true) })
+    const e = { name, type, start: ddv.getUint32(0x74, true), size: ddv.getUint32(0x78, true), left: ddv.getUint32(0x44, true), right: ddv.getUint32(0x48, true), child: ddv.getUint32(0x4c, true) }
+    ents.push(e); slots[slots.length - 1] = e
   }
   const root = ents.find(e => e.type === 5)
   let mini = null, mfat = null
@@ -55,8 +57,8 @@ export function readCfb(buf) {
     mfat = new Uint32Array(ms.length * per)
     ms.forEach((s, i) => { const o = sec(s); for (let j = 0; j < per && o + j * 4 + 4 <= b.length; j++) mfat[i * per + j] = u32(o + j * 4) })
   }
-  const get = name => {
-    const e = ents.find(x => x.type === 2 && x.name.toLowerCase() === String(name).toLowerCase())
+  const get = name => readEnt(ents.find(x => x.type === 2 && x.name.toLowerCase() === String(name).toLowerCase()))
+  function readEnt(e) {
     if (!e) return null
     if (e.size >= cutoff) return readBig(e.start, e.size)
     miniStream()
@@ -65,7 +67,14 @@ export function readCfb(buf) {
     secs.forEach((s, i) => out.set(mini.subarray(s * mss, s * mss + mss), i * mss))
     return out.subarray(0, Math.min(e.size, out.length))
   }
-  return { streams: ents.filter(e => e.type === 2).map(e => e.name), get }
+  // (v1.0.2788) อ่านแบบแยกโฟลเดอร์ (อีเมล .msg มีชื่อ stream ซ้ำกันในแต่ละไฟล์แนบ) → [{ path, read }]
+  const walk = () => {
+    const out = [], seen = new Set()
+    const go = (i, dir) => { const e = slots[i]; if (!e || seen.has(i)) return; seen.add(i); go(e.left, dir); if (e.type === 2) out.push({ path: dir + e.name, read: () => readEnt(e) }); else go(e.child, `${dir}${e.name}/`); go(e.right, dir) }
+    if (root) go(root.child, '')
+    return out
+  }
+  return { walk, streams: ents.filter(e => e.type === 2).map(e => e.name), get }
 }
 
 // ── Excel 97–2003 (BIFF8) ──

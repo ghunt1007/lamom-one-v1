@@ -25,10 +25,10 @@ export function realKind(kind, buf) {
     if (hasBytes(u8, ENC_NAME)) return { kind, problem: LOCKED_OFFICE }
     return { kind: { excel: 'xls', word: 'doc' }[kind] || kind }
   }
-  if (s.startsWith('PK\x03\x04') && ['unknown', 'excel', 'word', 'pptx'].includes(kind)) {
+  if (s.startsWith('PK\x03\x04') && ['unknown', 'excel', 'word', 'pptx', 'odf', 'iwork'].includes(kind)) {
     let names = []
     try { names = zipEntries(u8).names } catch { return { kind } }
-    const k = names.some(n => n.startsWith('xl/')) ? 'excel' : names.some(n => n.startsWith('word/')) ? 'word' : names.some(n => n.startsWith('ppt/')) ? 'pptx' : ''
+    const k = names.some(n => n.startsWith('xl/')) ? 'excel' : names.some(n => n.startsWith('word/')) ? 'word' : names.some(n => n.startsWith('ppt/')) ? 'pptx' : names.includes('content.xml') ? 'odf' : names.some(n => /^Index\/.*\.iwa$|^Index\.zip$/.test(n)) ? 'iwork' : ''
     if (k) return { kind: k }
     if (kind === 'unknown') return { kind, problem: PLAIN_ZIP }
   }

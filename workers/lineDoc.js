@@ -26,6 +26,7 @@ const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
 import { matchCustomers } from '../src/utils/customerPick.js'
 import { parseEml } from '../src/utils/emlReader.js'
+import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
 import { toFsValue } from './handoffAck.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
@@ -116,6 +117,8 @@ export async function docInput(info, bytes) {
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
   else if (info.kind === 'excel') { text = await xlsxText(u8); if (isBookingSheetText(text)) throw new Error(BOOKING_SHEET_LINE) } // (v1.0.2784)
   else if (info.kind === 'word') text = await docxText(u8)
+  else if (info.kind === 'odf') text = await odfText(u8) // (v1.0.2788)
+  else if (info.kind === 'iwork') { const p = await iworkPreview(u8); return { inline: { mimeType: p.type, data: bytesToBase64(p.bytes) } } }
   else if (info.kind === 'pptx') text = await pptxText(u8)
   else if (info.kind === 'eml') {
     // (v1.0.2702) อีเมล → เนื้อความ + รูป/PDF ที่แนบ (รวมไม่เกิน 6MB, สูงสุด 6 ไฟล์)
@@ -126,6 +129,7 @@ export async function docInput(info, bytes) {
     const t = String(m.text || '').slice(0, MAX_TEXT_CHARS) + (other > 0 ? `\n(ไฟล์แนบอื่นอีก ${other} ไฟล์ ไม่ได้อ่าน — ส่งแยกมาได้)` : '')
     return att.length ? { text: t, inlines: att.map(f => ({ mimeType: /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'application/pdf' : (f.type || 'image/jpeg'), data: bytesToBase64(f.bytes) })) } : { text: t }
   }
+  else if (/^\uFEFF?\s*BEGIN:VCARD/i.test(new TextDecoder().decode(u8.subarray(0, 40)))) text = vcfText(new TextDecoder().decode(u8))
   else text = chatTail(new TextDecoder().decode(u8)) // (v1.0.2742) แชต LINE ยาว → ช่วงล่าสุด
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
   // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
