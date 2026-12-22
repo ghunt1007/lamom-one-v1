@@ -472,7 +472,7 @@ export default async function DocReaderPage(container) {
       if (isBookingSheetText(text)) return { bookingSheet: true } // (v1.0.2784) ไฟล์ Sheet ใบจองทั้งร้าน → ไม่ส่ง AI พาไปซิงก์
       return { text: splitLong(it, text) }
     }
-    if (it.kind === 'xls' || it.kind === 'doc') return { text: needText(await legacyOfficeText(it.kind, await f.arrayBuffer())) } // (v1.0.2626)
+    if (it.kind === 'xls' || it.kind === 'doc') { const t = needText(await legacyOfficeText(it.kind, await f.arrayBuffer())); return isBookingSheetText(t) ? { bookingSheet: true } : { text: t } } // (v1.0.2626)
     if (it.kind === 'word' || it.kind === 'pptx') {
       const buf = await f.arrayBuffer()
       const text = (await (it.kind === 'word' ? docxText(buf) : pptxText(buf))).slice(0, MAX_TEXT_CHARS)
@@ -482,10 +482,11 @@ export default async function DocReaderPage(container) {
       return { text: text.trim() ? text : `(${KIND_LABEL[it.kind]} ที่เนื้อหาเป็นรูป ${files.length} รูป)`, files }
     }
     // (v1.0.2788) ไฟล์ LibreOffice / Pages-Numbers-Keynote / รายชื่อ .vcf
-    if (it.kind === 'odf') return { text: splitLong(it, needText(await odfText(await f.arrayBuffer(), MAX_TEXT_CHARS * 8))) }
+    if (it.kind === 'odf') { const t = needText(await odfText(await f.arrayBuffer(), MAX_TEXT_CHARS * 8)); return isBookingSheetText(t) ? { bookingSheet: true } : { text: splitLong(it, t) } }
     if (it.kind === 'iwork') { const p = await iworkPreview(await f.arrayBuffer()); it.cut = true; return { file: { mimeType: p.type, data: await toBase64(new Blob([p.bytes], { type: p.type })) }, onlyFirst: true } }
     let raw = await f.text()
     if (/^\uFEFF?\s*BEGIN:VCARD/i.test(raw)) raw = vcfText(raw)
+    if (isBookingSheetText(raw)) return { bookingSheet: true } // (v1.0.2793) ดาวน์โหลดเป็น .csv ก็ข้อมูลลูกค้าทั้งร้านเหมือนกัน
     if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด
     return { text: splitLong(it, needText(raw.slice(0, MAX_TEXT_CHARS * 8))) }
   }
@@ -1267,8 +1268,8 @@ export default async function DocReaderPage(container) {
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     if (it.status === 'sheet') {
-      body = `<div class="dr-title">🔄 ไฟล์ Sheet ใบจองของทั้งร้าน</div><div class="dr-sum">ไฟล์นี้มีข้อมูลลูกค้าทุกคน จึงไม่ส่งให้ AI อ่าน — ${canSyncSheet ? 'กดซิงก์ได้เลย ระบบเทียบกับในแอปทุกแถวให้ดูก่อน แล้วค่อยยืนยัน' : 'ให้เจ้าของร้านเป็นคนกดซิงก์ในหน้าใบจอง'}</div>
-        <div class="dr-acts">${canSyncSheet ? '<button class="btn btn-primary btn-sm" data-act="sheet-sync">🔄 ซิงก์ให้ตรงกับไฟล์นี้</button>' : ''}<button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+      body = `<div class="dr-title">🔄 ไฟล์ Sheet ใบจองของทั้งร้าน</div><div class="dr-sum">ไฟล์นี้มีข้อมูลลูกค้าทุกคน จึงไม่ส่งให้ AI อ่าน — ${canSyncSheet && it.kind !== 'excel' ? 'ถ้าจะซิงก์ ให้ดาวน์โหลดจาก Google Sheet เป็น Microsoft Excel (.xlsx) แล้วโยนใหม่ (ไฟล์ชนิดนี้ซิงก์ไม่ได้)' : canSyncSheet ? 'กดซิงก์ได้เลย ระบบเทียบกับในแอปทุกแถวให้ดูก่อน แล้วค่อยยืนยัน' : 'ให้เจ้าของร้านเป็นคนกดซิงก์ในหน้าใบจอง'}</div>
+        <div class="dr-acts">${canSyncSheet && it.kind === 'excel' ? '<button class="btn btn-primary btn-sm" data-act="sheet-sync">🔄 ซิงก์ให้ตรงกับไฟล์นี้</button>' : ''}<button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     }
     if (it.status === 'dup') {
       const pv = it.prev || {}, to = pv.savedTo || {}

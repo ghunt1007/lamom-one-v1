@@ -115,7 +115,7 @@ export async function docInput(info, bytes) {
   if (['excel', 'word', 'pptx'].includes(info.kind)) { const { problem } = realKind(info.kind, u8); if (problem) throw new Error(problem) }
   let text = ''
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
-  else if (info.kind === 'excel') { text = await xlsxText(u8); if (isBookingSheetText(text)) throw new Error(BOOKING_SHEET_LINE) } // (v1.0.2784)
+  else if (info.kind === 'excel') text = await xlsxText(u8)
   else if (info.kind === 'word') text = await docxText(u8)
   else if (info.kind === 'odf') text = await odfText(u8) // (v1.0.2788)
   else if (info.kind === 'iwork') { const p = await iworkPreview(u8); return { inline: { mimeType: p.type, data: bytesToBase64(p.bytes) } } }
@@ -132,6 +132,7 @@ export async function docInput(info, bytes) {
   else if (/^\uFEFF?\s*BEGIN:VCARD/i.test(new TextDecoder().decode(u8.subarray(0, 40)))) text = vcfText(new TextDecoder().decode(u8))
   else text = chatTail(new TextDecoder().decode(u8)) // (v1.0.2742) แชต LINE ยาว → ช่วงล่าสุด
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
+  if (isBookingSheetText(text)) throw new Error(BOOKING_SHEET_LINE) // (v1.0.2784/2793) ทุกชนิดไฟล์ รวม .csv/.xls
   // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
   if (['word', 'pptx', 'excel'].includes(info.kind) && officeTextThin(text)) {
     const imgs = await officeImages(u8, info.kind).catch(() => [])
@@ -637,11 +638,13 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ → เทียบวันนัดในใบจอง
   let dplan = null
   if (res.category === 'delivery_plan' && res.cars?.length) dplan = deliveryPlanCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'vin', 'model', 'status', 'deliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']).catch(() => []))
+  // (v1.0.2793) อ่านใบจองไม่ได้ชั่วคราว ≠ ไม่มีใบจอง → ข้ามการเทียบ ไม่บอกว่า "ไม่มีในแอป"
+  const cmpWith = (load, fn) => load.then(fn, () => null)
   let plates = null
-  if (res.category === 'plate_list' && res.cars?.length) plates = plateListCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS).catch(() => []))
+  if (res.category === 'plate_list' && res.cars?.length) plates = await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS), l => plateListCheck(res.cars, l))
   let blist = null
-  if (res.category === 'booking_list' && res.cars?.length) blist = bookingListCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'price', 'deliveryDate', 'bookingDate', 'rightsOnly', 'deleted']).catch(() => []))
-  const comm = res.category === 'commission_list' && res.cars?.length ? commissionCheck(res.cars, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'totalIncome', 'comPaid', 'cutDate', 'actualDeliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']).then(l => who.isOwner ? l : l.filter(b => String(b.salesName || '').trim() === String(who.name || '').trim())).catch(() => []), { whole: !res.cut && !res.partial }) : null
+  if (res.category === 'booking_list' && res.cars?.length) blist = await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'price', 'deliveryDate', 'bookingDate', 'rightsOnly', 'deleted']), l => bookingListCheck(res.cars, l))
+  const comm = res.category === 'commission_list' && res.cars?.length ? await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'totalIncome', 'comPaid', 'cutDate', 'actualDeliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']), l => commissionCheck(res.cars, who.isOwner ? l : l.filter(b => String(b.salesName || '').trim() === String(who.name || '').trim()), { whole: !res.cut && !res.partial })) : null
   return docReadReply(res, { plates, blist, comm, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
 }
 
