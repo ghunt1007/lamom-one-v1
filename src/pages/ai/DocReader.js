@@ -5,6 +5,8 @@
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
+import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
 import { syncFinBooking, undoFinBooking } from '../../utils/finBookingSync.js'
@@ -160,6 +162,7 @@ export default async function DocReaderPage(container) {
   const alive = () => container.__routerGen === myGen && container.isConnected
   const today = todayBangkok()
   const isManager = isManagerRole()
+  const canSyncSheet = ['owner', 'admin'].includes(getState('role') || getState('user')?.role) || isProgramOwner()
   const me = myName()
   let auto = lsGet(AUTO_KEY, '1') === '1'
   let merge = lsGet(MERGE_KEY, '0') === '1'
@@ -456,6 +459,7 @@ export default async function DocReaderPage(container) {
       const sheets = wb.worksheets.map(ws => { const rows = []; ws.eachRow({ includeEmpty: false }, r => { rows.push((r.values || []).slice(1)) }); return { name: ws.name, rows } })
       const text = sheetsToText(sheets, MAX_TEXT_CHARS * 8)
       if (!text) throw new Error('ไฟล์ Excel นี้ไม่มีข้อมูล')
+      if (isBookingSheetText(text)) return { bookingSheet: true } // (v1.0.2784) ไฟล์ Sheet ใบจองทั้งร้าน → ไม่ส่ง AI พาไปซิงก์
       return { text: splitLong(it, text) }
     }
     if (it.kind === 'xls' || it.kind === 'doc') return { text: needText(await legacyOfficeText(it.kind, await f.arrayBuffer())) } // (v1.0.2626)
@@ -539,6 +543,7 @@ export default async function DocReaderPage(container) {
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
+          if (input_?.bookingSheet) { it.status = 'sheet'; if (alive()) renderItem(it); continue }
           it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
           it.cut = it.lockCut ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
@@ -1196,9 +1201,13 @@ export default async function DocReaderPage(container) {
     if (!bulkBusy) queueMicrotask(renderBulk)
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again === 'busy' ? '⏳ อ่านหลายไฟล์ติดกัน พักสักครู่แล้วอ่านต่อให้เอง...' : it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { sheet: '🔄 ไฟล์ Sheet', split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again === 'busy' ? '⏳ อ่านหลายไฟล์ติดกัน พักสักครู่แล้วอ่านต่อให้เอง...' : it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+    if (it.status === 'sheet') {
+      body = `<div class="dr-title">🔄 ไฟล์ Sheet ใบจองของทั้งร้าน</div><div class="dr-sum">ไฟล์นี้มีข้อมูลลูกค้าทุกคน จึงไม่ส่งให้ AI อ่าน — ${canSyncSheet ? 'กดซิงก์ได้เลย ระบบเทียบกับในแอปทุกแถวให้ดูก่อน แล้วค่อยยืนยัน' : 'ให้เจ้าของร้านเป็นคนกดซิงก์ในหน้าใบจอง'}</div>
+        <div class="dr-acts">${canSyncSheet ? '<button class="btn btn-primary btn-sm" data-act="sheet-sync">🔄 ซิงก์ให้ตรงกับไฟล์นี้</button>' : ''}<button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
+    }
     if (it.status === 'dup') {
       const pv = it.prev || {}, to = pv.savedTo || {}
       const where = [to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length} รายการ` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 แฟ้ม ${to.customerName}` : ''].filter(Boolean).join(' · ')
@@ -1559,6 +1568,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'plate-copy') copyText(plateReadyMsg(it.res?.car?.own))
     else if (a === 'copy') { const r = it.res; copyText([`${DOC_CATEGORIES[r.category].icon} ${r.title}`, r.summary, ...r.keyPoints.map(k => `• ${k}`)].filter(Boolean).join('\n')) }
     else if (a === 'retry') { Object.assign(it, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(it); pump() }
+    else if (a === 'sheet-sync') { it.file.arrayBuffer().then(async buf => (await import('../../utils/sheetReconcileModal.js')).reconcileFromBuffer(buf, { name: it.name })).catch(() => showToast('❌ เปิดไฟล์ไม่สำเร็จ', 'error')) }
     else if (a === 'remove') { items = items.filter(x => x !== it); renderList() }
     else if (a === 'retake') { items = items.filter(x => x !== it); renderList(); camIn.click() } // (v1.0.2698) ทิ้งผลเดิม แล้วเปิดกล้องถ่ายใหม่
   }

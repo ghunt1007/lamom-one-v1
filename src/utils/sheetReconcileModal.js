@@ -135,7 +135,7 @@ function rememberSynced(modifiedAt) {
   try { localStorage.setItem(SHEET_SYNCED_KEY, String(modifiedAt)) } catch {}
 }
 
-async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null, onDone } = {}) {
+export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null, onDone } = {}) {
   {
     const file = { name }
     showToast('⏳ กำลังอ่านไฟล์และเทียบกับข้อมูลในโปรแกรม...', 'info')

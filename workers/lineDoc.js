@@ -5,6 +5,7 @@
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
+import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../src/utils/plateDoc.js'
 import {
   audioDirectMime, licensePlan, licenseLine,
@@ -111,7 +112,7 @@ export async function docInput(info, bytes) {
   if (['excel', 'word', 'pptx'].includes(info.kind)) { const { problem } = realKind(info.kind, u8); if (problem) throw new Error(problem) }
   let text = ''
   if (info.kind === 'xls' || info.kind === 'doc') text = await legacyOfficeText(info.kind, u8) // (v1.0.2626)
-  else if (info.kind === 'excel') text = await xlsxText(u8)
+  else if (info.kind === 'excel') { text = await xlsxText(u8); if (isBookingSheetText(text)) throw new Error(BOOKING_SHEET_LINE) } // (v1.0.2784)
   else if (info.kind === 'word') text = await docxText(u8)
   else if (info.kind === 'pptx') text = await pptxText(u8)
   else if (info.kind === 'eml') {
