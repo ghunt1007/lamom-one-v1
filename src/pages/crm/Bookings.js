@@ -15,6 +15,7 @@ import { reasonChipsHtml, bindReasonChips, classifyLostReason } from '../../util
 import { showToast, getState, setState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, isProgramOwner, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { formatDate, formatCurrency, formatPhone, todayBangkok } from '../../utils/format.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
 import { openModal, confirmDialog, plusTitle } from '../../utils/modal.js'
@@ -1318,7 +1319,7 @@ export default async function BookingsPage(container) {
     const stepLabels = ['ข้อมูลลูกค้า', 'ราคา & รุ่น', 'ไฟแนนซ์', 'ยืนยัน']
     // (v1.0.915) พิมพ์เบอร์ที่ตรงกับลูกค้าในระบบ → เชื่อมลูกค้าเดิมให้เอง (ไม่ต้องกด 🔍 ค้นหา และสถานะลูกค้าเปลี่ยนเป็น "จองแล้ว" อัตโนมัติ)
     let wzCustomers = null
-    listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).then(rows => { wzCustomers = rows.filter(c => !c.deleted) }).catch(() => { wzCustomers = [] })
+    const wzCustReady = listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).then(rows => (wzCustomers = rows.filter(c => !c.deleted))).catch(() => (wzCustomers = []))
     // (v1.0.2759) ลูกค้าคนนี้มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์จากใบล่าสุดให้เอง (เอาออกได้ปุ่มเดียว)
     let wzQuotes = [], quoteTools = null, quoteSkip = false, quoteTag = null
     if (!w.quotationId) Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js'), import('../../utils/quoteQuestions.js')])
@@ -1372,6 +1373,7 @@ export default async function BookingsPage(container) {
         return `<div style="margin-bottom:8px"><button type="button" class="btn btn-secondary btn-sm" id="wz-idcard" title="ถ่ายรูปบัตรประชาชน AI กรอกชื่อ ที่อยู่ และเลขบัตรให้">📷 ถ่ายบัตรประชาชน ให้ AI กรอก</button>${idCardSummary(w.idc, canViewNid)}</div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="wz-cust" value="${escHtml(w.custName)}" placeholder="ชื่อ-นามสกุล"></div>
           <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="wz-phone" value="${escHtml(w.phone)}" placeholder="0XX-XXX-XXXX"></div>
+          <div id="wz-sug" class="cp-box"></div>
           <div class="input-group"><label class="input-label">พนักงานขาย</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales' })}</select></div>
           <div class="input-group"><label class="input-label">ลูกค้าเดิม (ถ้ามี — ไม่บังคับ)</label>
             <div style="display:flex;gap:6px;align-items:center">
@@ -1443,6 +1445,11 @@ export default async function BookingsPage(container) {
         if (!w.phone) w.phone = c.phone || ''
         rerender()
       }))
+      // (v1.0.2760) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม แตะแล้วผูกให้เลย (เหมือนฟอร์มนัด/ใบเสนอราคา)
+      if (step === 1 && !w.customerId) {
+        attachCustomerPicker({ nameEl: m.el.querySelector('#wz-cust'), phoneEl: m.el.querySelector('#wz-phone'), box: m.el.querySelector('#wz-sug'), load: () => wzCustReady,
+          onPick: c => { readStep(); w.customerId = c.id; rerender() } })
+      }
       m.el.querySelector('#wz-unpick-cust')?.addEventListener('click', () => { w.customerId = null; rerender() })
       m.el.querySelector('#wz-idcard')?.addEventListener('click', async e => {
         readStep()

@@ -44,7 +44,7 @@ export async function closeQuoteFollowupsFor(quotationId, result = 'ลูกค
   let rows = []
   try { rows = await listDocs('followups', [...companyScopeFilters(), ['sourceQuotationId', '==', quotationId]], 'dueDate', 'asc', 20) } catch { return 0 }
   let n = 0
-  for (const f of rows.filter(f => f && !f.deleted && f.status === 'pending')) {
+  for (const f of rows.filter(f => f && !f.deleted && f.status === 'pending' && f.sourceQuotationId === quotationId)) {
     try { await updateDocData('followups', f.id, { status: 'done', result }); n++ } catch { /* ข้าม */ }
   }
   return n
