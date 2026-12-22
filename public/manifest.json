@@ -111,7 +111,7 @@
       "files": [
         {
           "name": "files",
-          "accept": ["image/*", "application/pdf", "audio/*", ".pdf", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".pptx", ".txt", ".zip", ".m4a", ".mp3"]
+          "accept": ["image/*", "application/pdf", "audio/*", "video/*", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "application/zip", "text/csv", "text/x-vcard", "text/vcard", "message/rfc822", "application/vnd.ms-outlook", ".pdf", ".xlsx", ".xls", ".csv", ".docx", ".doc", ".pptx", ".txt", ".zip", ".m4a", ".mp3", ".eml", ".msg", ".rtf", ".odt", ".ods", ".odp", ".vcf", ".mp4", ".mov", ".pages", ".numbers", ".key"]
         }
       ]
     }
