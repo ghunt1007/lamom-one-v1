@@ -32,7 +32,7 @@ import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -494,7 +494,7 @@ export default async function DocReaderPage(container) {
     {
       let it
       while (alive() && (it = items.slice().reverse().find(x => x.status === 'wait'))) {
-        it.status = 'read'; renderItem(it)
+        it.status = 'read'; it.again = 0; it.net = false; renderItem(it)
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
           const input_ = await prepare(it)
@@ -502,8 +502,11 @@ export default async function DocReaderPage(container) {
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
           it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
-          const raw = await readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) })
-          it.res = rivalPromoFix(parseDocReply(raw, { shop: shopName }), ourBrands)
+          // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
+          const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: n => { it.again = n; if (alive()) renderItem(it) } })
+          const parsed = parseDocReply(raw, { shop: shopName })
+          if (parsed.unread) throw new Error(UNREAD_TEXT)
+          it.res = rivalPromoFix(parsed, ourBrands)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
           it.plan = defaultSavePlan(it.res)
           it.pick = new Set(it.res.programs.map((_, i) => i))
@@ -515,7 +518,7 @@ export default async function DocReaderPage(container) {
           // (v1.0.2633) AI อ่านไม่จบ (คำตอบถูกตัด) → ให้คนตรวจก่อนกดบันทึกเอง
           if (auto && alive() && quickSaveOk(it)) await saveSerial(() => alive() && quickSaveOk(it) ? saveItem(it, { auto: true }) : null)
         } catch (err) {
-          it.status = 'error'; it.err = err?.code === 'NOT_ENABLED' || /ล็อกอิน|AI Proxy|Unauthorized|บ่อยเกินไป|ใหญ่เกินไป/.test(err?.message || '') ? aiErrorText(err) : (err?.message || 'อ่านไม่สำเร็จ')
+          it.status = 'error'; it.net = isTransientAi(err); it.err = err?.message ? aiErrorText(err) : 'อ่านไม่สำเร็จ'
         }
         if (alive()) renderItem(it)
       }
@@ -1002,15 +1005,24 @@ export default async function DocReaderPage(container) {
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
+  // (v1.0.2756) ไฟล์ที่ล้มเพราะเน็ต/AI ล่ม: ปุ่มเดียวลองใหม่ทั้งหมด · เน็ตกลับมา → อ่านต่อให้เอง
+  function retryNet() {
+    for (const x of items) if (x.status === 'error' && x.net) { Object.assign(x, { status: 'wait', force: true, res: null, err: '', saved: null }); renderItem(x) }
+    pump()
+  }
+  const onOnline = () => { if (!alive()) return window.removeEventListener('online', onOnline); retryNet() }
+  window.addEventListener('online', onOnline)
   function renderBulk() {
     const bar = $('#dr-bulk')
     if (!bar) return
     const ready = items.filter(quickSaveOk), waitList = items.filter(x => x.status === 'done' && !x.saved && !x.saving && !quickSaveOk(x)), waiting = waitList.length
     // (v1.0.2714) โยนหลายไฟล์: มีไฟล์ที่ต้องตรวจ/เลือกลูกค้า → ปุ่มพาไปไฟล์นั้นเลย (ไม่ต้องเลื่อนหาเอง)
-    const off = ready.length < 2 && !bulkBusy && !(waiting && items.length >= 2)
+    const failed = items.filter(x => x.status === 'error' && x.net)
+    const off = ready.length < 2 && !bulkBusy && !(waiting && items.length >= 2) && failed.length < 2
     bar.style.display = off ? 'none' : ''
     if (off) return
-    bar.innerHTML = `${ready.length >= 2 || bulkBusy ? `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>` : ''}${waiting ? `<button class="btn btn-secondary btn-sm" id="dr-gowait">👉 ไฟล์ที่ต้องตรวจ/เลือกลูกค้า ${waiting} ไฟล์</button>` : ''}`
+    bar.innerHTML = `${ready.length >= 2 || bulkBusy ? `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>` : ''}${waiting ? `<button class="btn btn-secondary btn-sm" id="dr-gowait">👉 ไฟล์ที่ต้องตรวจ/เลือกลูกค้า ${waiting} ไฟล์</button>` : ''}${failed.length >= 2 ? `<button class="btn btn-secondary btn-sm" id="dr-retryall">🔄 ลองใหม่ทั้งหมด ${failed.length} ไฟล์</button>` : ''}`
+    $('#dr-retryall')?.addEventListener('click', retryNet)
     $('#dr-gowait')?.addEventListener('click', () => {
       const el = $(`#dr-it-${waitList[0]?.id}`)
       if (!el) return
@@ -1035,7 +1047,7 @@ export default async function DocReaderPage(container) {
     if (!bulkBusy) queueMicrotask(renderBulk)
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     if (it.status === 'dup') {

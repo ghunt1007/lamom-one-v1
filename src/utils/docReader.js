@@ -338,7 +338,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ถ้าเอกสารอ่านไม่ออก ให้ category "other" และ summary บอกว่าอ่านไม่ออกเพราะอะไร`
 }
 
-const str = v => String(v ?? '').trim()
+const str = v => v && typeof v === 'object' && !Array.isArray(v) ? '' : String(v ?? '').trim() // object หลุดมา → ไม่ขึ้น [object Object]
 const num = v => { const n = Number(String(v ?? '').replace(/[,\s฿%บาท]/g, '')); return Number.isFinite(n) ? n : 0 }
 const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v)) ? fixBE(str(v)) : ''
 // (v1.0.2640) วันเกิดจากบัตร — ต้องเป็นผู้ใหญ่ (อายุ 15–100 ปี) ไม่งั้นทิ้ง (AI อ่านผิด/วันออกบัตร)
@@ -377,10 +377,27 @@ export function repairJson(text) {
   return null
 }
 
+// (v1.0.2756) AI ตอบว่าง/ตอบเป็นคำพูด/ถูกบล็อก = ไม่ได้อ่านจริง → ห้ามขึ้นว่า "บันทึกแล้ว"
+const hasValue = v => Array.isArray(v) ? v.some(hasValue) : v && typeof v === 'object' ? Object.values(v).some(hasValue) : typeof v === 'number' ? true : !!v && !!String(v).trim()
+const emptyReply = raw => !Object.entries(raw).some(([k, v]) => k !== 'category' && hasValue(v))
+export const UNREAD_TEXT = 'AI อ่านเอกสารนี้ไม่ออก — ลองใหม่อีกครั้ง หรือถ่ายรูปให้ชัดขึ้น/ส่งเฉพาะหน้าที่สำคัญ'
+// ปัญหาชั่วคราว (เน็ตหลุด / AI คนใช้เยอะ / ระบบ AI ล่ม) → ลองใหม่เองได้ ไม่ต้องให้คนกด
+export const isTransientAi = e => /failed to fetch|networkerror|load failed|network request failed|429|quota|rate.?limit|resource.?exhausted|overloaded|unavailable|internal error|AI Proxy Error 5\d\d/i.test(String(e?.message || e || '')) || Number(e?.status) >= 500
+export async function withAiRetry(fn, { waits = [2500, 8000], onWait = () => {}, stop = () => false } = {}) {
+  for (let i = 0; ; i++) {
+    try { return await fn() } catch (e) {
+      if (i >= waits.length || !isTransientAi(e) || stop()) throw e
+      onWait(i + 1)
+      await new Promise(r => setTimeout(r, waits[i]))
+      if (stop()) throw e
+    }
+  }
+}
+
 export function parseDocReply(text, { shop = '' } = {}) {
   let raw = {}, partial = false
   try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = repairJson(text) || {}; partial = !!Object.keys(raw).length }
-  if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r) { raw = r; partial = true } }
+  if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r && Object.keys(r).length) { raw = r; partial = true } }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
   const category = DOC_CATEGORIES[raw.category] ? raw.category : 'other'
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
@@ -543,6 +560,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
+    ...(emptyReply(raw) ? { unread: true } : {}),
     ...(retakeText(raw.retake) ? { retake: retakeText(raw.retake) } : {}),
   }
   if (PERSON_CATEGORIES.includes(category)) { out.summary = maskSensitive(out.summary); out.keyPoints = out.keyPoints.map(maskSensitive); out.memory = maskSensitive(out.memory) }

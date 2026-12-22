@@ -5,7 +5,7 @@
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
 import {
   audioDirectMime, licensePlan, licenseLine,
-  fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply,
+  fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
   programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
@@ -143,6 +143,8 @@ export async function askGeminiDoc(env, body, fetchImpl = fetch) {
       })
     } catch { throw new Error('AI อ่านนานเกินไป — ลองส่งเฉพาะหน้าที่สำคัญ หรือถ่ายรูปส่งมาแทนครับ') }
     if (res.status === 404) continue
+    // (v1.0.2756) AI คนใช้เยอะ/ล่มชั่วคราว → ลองอีกโมเดลก่อนบอกว่าไม่สำเร็จ
+    if ((res.status === 429 || res.status >= 500) && model !== DOC_FALLBACK_MODEL) continue
     // (v1.0.2669) ไฟล์เสียงที่ AI ไม่รับ → ให้โยนในแอป (แปลงเป็น WAV ในเครื่องให้)
     if (!res.ok && res.status === 400 && (body?.contents?.[0]?.parts || []).some(p => String(p.inlineData?.mimeType || '').startsWith('audio/'))) throw new Error('AI ฟังไฟล์เสียงชนิดนี้ไม่ได้ — โยนไฟล์เสียงในแอปหน้า 📥 โยนเอกสารให้ AI (แปลงไฟล์ให้เอง) ครับ')
     if (!res.ok) throw new Error(`AI อ่านไม่สำเร็จ (${res.status}) — ลองส่งใหม่อีกครั้งครับ`)
@@ -528,7 +530,9 @@ async function processDoc(env, token, { info, hash, input, pages = 0, msgIds = [
     // (v1.0.2687) ยี่ห้อที่เรามีแคมเปญ → โปสเตอร์ยี่ห้ออื่น = โปรของคู่แข่ง (ไม่เข้าศูนย์แคมเปญ)
     const brands = ourBrandsFrom(await runQuery(env, token, 'sales_programs', null, null, 500, ['brand', 'deleted']).catch(() => []))
     try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: `⚠️ ${e.message}`, quick: [] } }
-    res = rivalPromoFix(parseDocReply(raw, { shop }), brands)
+    const parsed = parseDocReply(raw, { shop })
+    if (parsed.unread) return { text: `⚠️ ${UNREAD_TEXT}`, quick: [] }
+    res = rivalPromoFix(parsed, brands)
     if (inp?.text && (inp.text.length >= MAX_TEXT_CHARS - 200 || inp.text.includes('ตัดส่วนที่เหลือ'))) res.cut = true // (v1.0.2655)
     if (bound) res = bindResult(res, bound)
     code = newDocCode()
