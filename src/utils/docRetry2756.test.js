@@ -23,6 +23,11 @@ describe('ลองใหม่เองเมื่อสะดุดชั่�
     n = 0; await expect(withAiRetry(async () => { n++; throw new Error('ไฟล์ใหญ่เกินไป') }, { waits: [1, 1] })).rejects.toThrow('ใหญ่'); expect(n).toBe(1)
     n = 0; await expect(withAiRetry(async () => { n++; throw Object.assign(new Error('boom'), { status: 500 }) }, { waits: [1, 1] })).rejects.toThrow('boom'); expect(n).toBe(3)
   })
+  it('rate limit waits longer, then continues', async () => {
+    let n = 0; const got = []
+    expect(await withAiRetry(async () => { if (++n < 2) throw Object.assign(new Error('เรียกใช้ AI บ่อยเกินไป — จำกัด 30 ครั้ง/นาที'), { status: 429 }); return 'ok' }, { waits: [9e5, 9e5], busyWaits: [1, 1], onWait: (k, busy) => got.push([k, busy]) })).toBe('ok')
+    expect(got).toEqual([[1, true]])
+  })
   it('stops when the page is closed', async () => {
     let n = 0; await expect(withAiRetry(async () => { n++; throw new Error('429') }, { waits: [1, 1], stop: () => true })).rejects.toThrow(); expect(n).toBe(1)
   })

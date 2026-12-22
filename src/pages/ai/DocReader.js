@@ -5,7 +5,7 @@
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
 import { isManagerRole } from '../../utils/managerRole.js'
@@ -142,6 +142,10 @@ const CSS = `
   .dr-row.open .more { display:block; }
   @media (max-width: 520px) { .dr-drop { padding:22px 12px; } .dr-progs, .dr-cust { margin-left:0; } }
 `
+
+// (v1.0.2761) เปิดเมนูอื่นตอนยังอ่านไม่ครบ → จำไฟล์ที่เหลือไว้ในหน่วยความจำ (ไม่ส่งไปไหน) กลับมาหน้านี้อ่านต่อให้เอง
+let unfinished = null // { key: ผู้ใช้ + ลูกค้าที่ผูกไว้, get: () => รายการ }
+const leftOver = x => x.file && (x.status === 'wait' || (x.status === 'error' && x.net))
 
 export default async function DocReaderPage(container) {
   const myGen = container.__routerGen
@@ -348,11 +352,12 @@ export default async function DocReaderPage(container) {
     }
     return out
   }
+  const MAX_PICK = 100 // (v1.0.2761) เดิม 20 — ตอนนี้คิวพักเองเมื่อ AI จำกัดจำนวนครั้ง/นาที จึงโยนทั้งกองได้
   function addFiles(files) {
     if (!files.length) return
     if (files.some(isEmlFile)) { expandEmls(files).then(list => { if (alive() && list.length) addFiles(list) }); return }
     if (files.some(isZipFile)) { expandZips(files).then(list => { if (alive() && list.length) addFiles(list) }); return }
-    const groups = mergeImageGroups(files.slice(0, merge ? 40 : 20), merge, fileKind)
+    const groups = mergeImageGroups(files.slice(0, MAX_PICK), merge, fileKind)
     for (const g of groups) {
       const f = g.files[0]
       const it = { id: ++seq, name: mergedName(g.files), kind: fileKind(f), file: f, status: 'wait', ...(g.files.length > 1 ? { files: g.files } : {}) }
@@ -360,7 +365,7 @@ export default async function DocReaderPage(container) {
       if (it.kind === 'pdf' && f.size > MAX_INLINE_BYTES) { it.status = 'split'; splitBig(it) }
       items.unshift(it)
     }
-    if (files.length > (merge ? 40 : 20)) showToast('รับครั้งละ 20 ไฟล์ — ที่เหลือโยนเข้ามาใหม่อีกรอบนะครับ', 'info')
+    if (files.length > MAX_PICK) showToast(`รับครั้งละ ${MAX_PICK} ไฟล์ — อีก ${files.length - MAX_PICK} ไฟล์ท้ายโยนเข้ามาใหม่อีกรอบนะครับ`, 'warning', 8000)
     renderList(); pump()
   }
   async function splitBig(it) {
@@ -486,8 +491,15 @@ export default async function DocReaderPage(container) {
   function pump() {
     while (alive() && running < READ_CONC && items.some(x => x.status === 'wait')) {
       running++
-      readLoop().finally(() => { running--; if (alive() && items.some(x => x.status === 'wait')) pump() })
+      readLoop().finally(() => { running--; if (!alive()) noteLeft(); if (alive() && items.some(x => x.status === 'wait')) pump() })
     }
+  }
+  let leftNoted = false, mine = null
+  function noteLeft() {
+    const n = items.filter(leftOver).length
+    if (leftNoted || !n || unfinished !== mine) return
+    leftNoted = true
+    showToast(`⏸ พักอ่านไว้ เหลือ ${n} ไฟล์ — กลับมาหน้าโยนเอกสาร ระบบอ่านต่อให้เอง`, 'info', 7000)
   }
   const saveSerial = fn => (saveChain = saveChain.then(fn, fn))
   async function readLoop() {
@@ -503,7 +515,7 @@ export default async function DocReaderPage(container) {
           it.cut = it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
-          const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: n => { it.again = n; if (alive()) renderItem(it) } })
+          const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })
           const parsed = parseDocReply(raw, { shop: shopName })
           if (parsed.unread) throw new Error(UNREAD_TEXT)
           it.res = rivalPromoFix(parsed, ourBrands)
@@ -1012,16 +1024,21 @@ export default async function DocReaderPage(container) {
   }
   const onOnline = () => { if (!alive()) return window.removeEventListener('online', onOnline); retryNet() }
   window.addEventListener('online', onOnline)
+  const onLeave = e => { if (!alive()) return window.removeEventListener('beforeunload', onLeave); if (items.some(x => ['wait', 'read', 'split'].includes(x.status) || x.saving)) { e.preventDefault(); e.returnValue = '' } }
+  window.addEventListener('beforeunload', onLeave)
   function renderBulk() {
     const bar = $('#dr-bulk')
     if (!bar) return
     const ready = items.filter(quickSaveOk), waitList = items.filter(x => x.status === 'done' && !x.saved && !x.saving && !quickSaveOk(x)), waiting = waitList.length
     // (v1.0.2714) โยนหลายไฟล์: มีไฟล์ที่ต้องตรวจ/เลือกลูกค้า → ปุ่มพาไปไฟล์นั้นเลย (ไม่ต้องเลื่อนหาเอง)
     const failed = items.filter(x => x.status === 'error' && x.net)
-    const off = ready.length < 2 && !bulkBusy && !(waiting && items.length >= 2) && failed.length < 2
+    // (v1.0.2761) โยนหลายไฟล์ → บอกความคืบหน้า และให้เปิดหน้านี้ไว้จนอ่านครบ
+    const left = items.filter(x => ['wait', 'read', 'split'].includes(x.status)).length
+    const prog = left && items.length >= 4 ? `<div id="dr-prog" role="status" style="width:100%;font-size:0.8rem;color:var(--text-muted)">🔎 อ่านแล้ว ${items.length - left}/${items.length} ไฟล์ — เปิดหน้านี้ไว้จนครบ<div style="height:4px;border-radius:4px;background:var(--surface-2);margin-top:4px;overflow:hidden"><div style="height:100%;width:${Math.round((items.length - left) / items.length * 100)}%;background:var(--primary)"></div></div></div>` : ''
+    const off = !prog && ready.length < 2 && !bulkBusy && !(waiting && items.length >= 2) && failed.length < 2
     bar.style.display = off ? 'none' : ''
-    if (off) return
-    bar.innerHTML = `${ready.length >= 2 || bulkBusy ? `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>` : ''}${waiting ? `<button class="btn btn-secondary btn-sm" id="dr-gowait">👉 ไฟล์ที่ต้องตรวจ/เลือกลูกค้า ${waiting} ไฟล์</button>` : ''}${failed.length >= 2 ? `<button class="btn btn-secondary btn-sm" id="dr-retryall">🔄 ลองใหม่ทั้งหมด ${failed.length} ไฟล์</button>` : ''}`
+    if (off) { bar.innerHTML = ''; return }
+    bar.innerHTML = `${prog}${ready.length >= 2 || bulkBusy ? `<button class="btn btn-primary btn-sm" id="dr-saveall" ${bulkBusy ? 'disabled' : ''}>${bulkBusy ? '💾 กำลังบันทึก...' : `✅ บันทึกทั้งหมด ${ready.length} ไฟล์`}</button>` : ''}${waiting ? `<button class="btn btn-secondary btn-sm" id="dr-gowait">👉 ไฟล์ที่ต้องตรวจ/เลือกลูกค้า ${waiting} ไฟล์</button>` : ''}${failed.length >= 2 ? `<button class="btn btn-secondary btn-sm" id="dr-retryall">🔄 ลองใหม่ทั้งหมด ${failed.length} ไฟล์</button>` : ''}`
     $('#dr-retryall')?.addEventListener('click', retryNet)
     $('#dr-gowait')?.addEventListener('click', () => {
       const el = $(`#dr-it-${waitList[0]?.id}`)
@@ -1047,7 +1064,7 @@ export default async function DocReaderPage(container) {
     if (!bulkBusy) queueMicrotask(renderBulk)
     const el = $(`#dr-it-${it.id}`)
     if (!el) return
-    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
+    const state = { split: '✂️ ไฟล์ใหญ่ กำลังแบ่งหน้า...', dup: '♻️ เคยอ่านแล้ว', wait: '⏳ รอคิว', read: it.again === 'busy' ? '⏳ อ่านหลายไฟล์ติดกัน พักสักครู่แล้วอ่านต่อให้เอง...' : it.again ? '🔄 สัญญาณสะดุด กำลังลองใหม่ให้เอง...' : '🔎 AI กำลังอ่าน...', done: it.saving ? '💾 กำลังบันทึก...' : it.saved ? '✅ บันทึกแล้ว' : '✨ อ่านเสร็จ', error: '❌ อ่านไม่สำเร็จ' }[it.status]
     let body = ''
     if (it.status === 'error') body = `<div class="dr-err">${esc(it.err)}</div><div class="dr-acts"><button class="btn btn-secondary btn-sm" data-act="retry">🔄 ลองอีกครั้ง</button><button class="btn btn-ghost btn-sm" data-act="remove">✕ เอาออก</button></div>`
     if (it.status === 'dup') {
@@ -1547,6 +1564,15 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   })().catch(() => {})
   // (v1.0.2712) ไฟล์ที่ลากมาวางจากหน้าอื่น / วางนอกกล่องในหน้านี้
   setDropTarget(files => { if (!alive()) { setDropTarget(null); return false } addFiles(files) })
+  // ไฟล์ที่อ่านค้างจากรอบก่อน (คนเดิม ลูกค้าเดิมเท่านั้น)
+  mine = { key: `${getState('user')?.uid || ''}|${location.search || ''}`, get: () => items }
+  const rest = unfinished?.key === mine.key ? unfinished.get().filter(leftOver) : []
+  unfinished = mine
+  if (rest.length) {
+    items.unshift(...rest.map(x => ({ id: ++seq, name: x.name, kind: x.kind, file: x.file, files: x.files, status: 'wait' })))
+    showToast(`▶️ อ่านต่อจากเมื่อกี้อีก ${rest.length} ไฟล์`, 'info')
+    renderList(); pump()
+  }
   const dropped = takeDropped()
   if (dropped.length) forcedP.finally(() => { if (alive()) { showToast(`📥 รับไฟล์ที่ลากมาวาง ${dropped.length} ไฟล์ — AI กำลังอ่าน`, 'success'); addFiles(dropped) } })
   loadHistory()

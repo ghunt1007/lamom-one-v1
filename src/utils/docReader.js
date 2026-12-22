@@ -382,13 +382,15 @@ const hasValue = v => Array.isArray(v) ? v.some(hasValue) : v && typeof v === 'o
 const emptyReply = raw => !Object.entries(raw).some(([k, v]) => k !== 'category' && hasValue(v))
 export const UNREAD_TEXT = 'AI อ่านเอกสารนี้ไม่ออก — ลองใหม่อีกครั้ง หรือถ่ายรูปให้ชัดขึ้น/ส่งเฉพาะหน้าที่สำคัญ'
 // ปัญหาชั่วคราว (เน็ตหลุด / AI คนใช้เยอะ / ระบบ AI ล่ม) → ลองใหม่เองได้ ไม่ต้องให้คนกด
-export const isTransientAi = e => /failed to fetch|networkerror|load failed|network request failed|429|quota|rate.?limit|resource.?exhausted|overloaded|unavailable|internal error|AI Proxy Error 5\d\d/i.test(String(e?.message || e || '')) || Number(e?.status) >= 500
-export async function withAiRetry(fn, { waits = [2500, 8000], onWait = () => {}, stop = () => false } = {}) {
+// ถูกจำกัดจำนวนครั้ง/นาที (โยนหลายสิบไฟล์) → รอนานกว่าเน็ตสะดุด
+export const isBusyAi = e => Number(e?.status) === 429 || /บ่อยเกินไป/.test(String(e?.message || ''))
+export const isTransientAi = e => /failed to fetch|networkerror|load failed|network request failed|429|quota|rate.?limit|resource.?exhausted|overloaded|unavailable|internal error|AI Proxy Error 5\d\d/i.test(String(e?.message || e || '')) || isBusyAi(e) || Number(e?.status) >= 500
+export async function withAiRetry(fn, { waits = [2500, 8000], busyWaits = [15000, 35000], onWait = () => {}, stop = () => false } = {}) {
   for (let i = 0; ; i++) {
     try { return await fn() } catch (e) {
       if (i >= waits.length || !isTransientAi(e) || stop()) throw e
-      onWait(i + 1)
-      await new Promise(r => setTimeout(r, waits[i]))
+      onWait(i + 1, isBusyAi(e))
+      await new Promise(r => setTimeout(r, (isBusyAi(e) ? busyWaits : waits)[i] ?? waits[i]))
       if (stop()) throw e
     }
   }
