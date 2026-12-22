@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { healStage } from '../src/utils/customerStage.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
@@ -7256,7 +7257,7 @@ export async function runQuery(env, accessToken, collectionId, orderField, direc
     if (!res.ok) throw new Error(`Firestore runQuery(${collectionId}) ${res.status}`)
     const rows = await res.json()
     const docs = (Array.isArray(rows) ? rows : []).filter(r => r.document).map(r => r.document)
-    docs.forEach(d => out.push(cleanRow(docToObject(d))))
+    docs.forEach(d => { const o = cleanRow(docToObject(d)); out.push(collectionId === 'customers' ? healStage(o) : o) })
     if (docs.length < limit || !docs[docs.length - 1]?.name) break
     after = docs[docs.length - 1].name
   }

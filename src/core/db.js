@@ -1,4 +1,5 @@
 // Firestore helpers — thin wrapper with offline demo support
+import { healStage } from '../utils/customerStage.js'
 import { tagWrite } from './writeError.js'
 import { guardCreate } from './tapGuard.js'
 import { db } from './firebase.js'
@@ -226,7 +227,7 @@ export async function createDoc(colName, data, actorOverride) {
 
 export async function readDoc(colName, id) {
   const snap = await getDoc(doc(db, colName, id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  return snap.exists() ? toRow(colName, snap) : null
 }
 
 // สร้าง/แก้ไขเอกสารโดยกำหนด id เอง (upsert) — ต่างจาก createDoc() ที่ Firestore สุ่ม id ให้เสมอ ใช้ตอนต้องการ
@@ -417,13 +418,13 @@ export async function listDocs(colName, filters = [], sortBy = 'createdAt', sort
   q = query(q, ...constraints)
   try {
     const snap = await getDocs(q)
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    return snap.docs.map(d => toRow(colName, d))
   } catch (e) {
     // ยังไม่มี index สำหรับ กรอง+เรียง แบบนี้ → ดึงแบบกรองอย่างเดียวแล้วเรียงในเครื่องแทน (ไม่โชว์ว่าง)
     if (!filters.length || !isMissingIndexError(e)) throw e
     console.warn('[listDocs] missing index, sorting locally:', colName, filters.map(f => f[0]).join('+') + ' → ' + sortBy)
     const snap = await getDocs(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(effectiveLimit(colName, maxDocs), 500))))
-    return sortRows(snap.docs.map(d => ({ id: d.id, ...d.data() })), sortBy, sortDir).slice(0, effectiveLimit(colName, maxDocs))
+    return sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, effectiveLimit(colName, maxDocs))
   }
 }
 
@@ -444,7 +445,7 @@ export async function listAllDocs(colName, filters = [], sortBy = 'createdAt', s
     const constraints = cursor ? [...baseConstraints, startAfter(cursor), limit(batchSize)] : [...baseConstraints, limit(batchSize)]
     const snap = await getDocs(query(collection(db, colName), ...constraints))
     if (snap.empty) break
-    all.push(...snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    all.push(...snap.docs.map(d => toRow(colName, d)))
     if (snap.docs.length < batchSize) break
     cursor = snap.docs[snap.docs.length - 1]
   }
@@ -465,14 +466,14 @@ export function watchDocs(colName, filters = [], sortBy = 'createdAt', sortDir =
   const deliver = rows => deliverWhenIdle(gateKey, () => { if (!stopped) callback(rows) })
   inner = onSnapshot(q, snap => {
     if (!changed(snap)) return
-    deliver(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    deliver(snap.docs.map(d => toRow(colName, d)))
   }, err => {
     // ยังไม่มี index สำหรับ กรอง+เรียง → ฟังแบบกรองอย่างเดียวแล้วเรียงในเครื่อง (แทนการโชว์ว่าง)
     if (!stopped && filters.length && isMissingIndexError(err)) {
       console.warn('[watchDocs] missing index, sorting locally:', colName, filters.map(f => f[0]).join('+') + ' → ' + sortBy)
       const n = effectiveLimit(colName, maxDocs)
       inner = onSnapshot(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(n, 500))),
-        snap => { if (changed(snap)) deliver(sortRows(snap.docs.map(d => ({ id: d.id, ...d.data() })), sortBy, sortDir).slice(0, n)) },
+        snap => { if (changed(snap)) deliver(sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, n)) },
         e2 => { console.error('[watchDocs]', colName, e2); callback([]) })
       return
     }
@@ -504,6 +505,9 @@ export async function getSalesData() {
 // (v1.0.1159) แปลงใบจอง → แถวยอดขายกลาง (ฟังก์ชันล้วน ทดสอบได้)
 // (v1.0.1664) ย้ายไป utils/salesRows.js (ให้ LINE worker ใช้สูตรเดียวกันได้)
 import { salesRowsFromBookings } from '../utils/salesRows.js'
+
+// (v1.0.2834) แถวจากฐานข้อมูล → ข้อมูลที่หน้าใช้ (ลูกค้าที่ขั้นขายถูกเขียนผิดจากหน้า Lifecycle รุ่นก่อน ซ่อมให้ตอนอ่าน)
+const toRow = (colName, d) => { const r = { id: d.id, ...d.data() }; return colName === 'customers' ? healStage(r) : r }
 export { salesRowsFromBookings }
 
 // คอมมิชชั่นกลาง: สรุปจากใบจองที่ส่งมอบแล้ว แยกตามเซลส์/เดือน
