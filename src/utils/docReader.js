@@ -56,7 +56,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
-import { looseNum, looseDate, looseDateTime, looseTime } from './looseRead.js'
+import { looseNum, looseDate, looseDateTime, looseTime, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
 import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -423,7 +423,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = repairJson(text) || {}; partial = !!Object.keys(raw).length }
   if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r && Object.keys(r).length) { raw = r; partial = true } }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
-  const category = DOC_CATEGORIES[raw.category] ? raw.category : 'other'
+  const category = looseCategory(raw.category, DOC_CATEGORIES) || 'other'
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
   const programs = PROGRAM_CATEGORIES.includes(category) && Array.isArray(raw.programs)
     ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
@@ -448,7 +448,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'rival_quote' || category === 'own_quote') {
     const v = raw.rival && typeof raw.rival === 'object' ? raw.rival : {}
     rival = { dealer: str(v.dealer), brand: str(v.brand), model: str(v.model), price: num(v.price), discount: num(v.discount), gifts: (Array.isArray(v.gifts) ? v.gifts : str(v.gifts).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
-      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(v.signed === true ? { signed: true } : {}) }
+      down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(looseYes(v.signed) ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: str(x.phone).replace(/[^\d+]/g, ''), lineId: str(x.lineId), model: str(x.model), note: str(x.note).slice(0, 200) }))
@@ -477,8 +477,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let finance = null
   if (category === 'finance_result') {
     const v = raw.finance && typeof raw.finance === 'object' ? raw.finance : {}
-    const r = str(v.result).toLowerCase()
-    finance = { result: ['approved', 'rejected', 'conditional', 'pending'].includes(r) ? r : 'pending', bank: str(v.bank), loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200), car: str(v.car).slice(0, 80) }
+    finance = { result: looseFinResult(v.result), bank: str(v.bank), loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200), car: str(v.car).slice(0, 80) }
   }
   let slip = null
   if (category === 'payment_slip') {
@@ -499,9 +498,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'chat_capture') {
     const v = raw.chat && typeof raw.chat === 'object' ? raw.chat : {}
     const arr = x => (Array.isArray(x) ? x : str(x) ? [x] : []).map(str).filter(Boolean).slice(0, 5).map(t => t.slice(0, 120))
-    const it = str(v.interest).toLowerCase()
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
-      interest: ['hot', 'warm', 'cold'].includes(it) ? it : '', questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
+      interest: looseInterest(v.interest), questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
       ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(looseTime(v.tdTime) ? { tdTime: looseTime(v.tdTime) } : {}) } : {}) }
   }
   let cars = []
@@ -532,19 +530,19 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'booking_form' && raw.booking && typeof raw.booking === 'object') {
     const v = raw.booking
     booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
-      price: num(v.price), discount: num(v.discount), deposit: num(v.deposit), down: num(v.down), financeCo: str(v.financeCo).slice(0, 60), months: num(v.months), sales: str(v.sales).slice(0, 60), signed: v.signed === true }
+      price: num(v.price), discount: num(v.discount), deposit: num(v.deposit), down: num(v.down), financeCo: str(v.financeCo).slice(0, 60), months: num(v.months), sales: str(v.sales).slice(0, 60), signed: looseYes(v.signed) }
   }
   // (v1.0.2731) 📦 ใบส่งมอบรถ (ใช้ช่อง booking เดียวกับใบจอง)
   if (category === 'delivery_form' && raw.booking && typeof raw.booking === 'object') {
     const v = raw.booking
     booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
-      vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: v.signed === true,
+      vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: looseYes(v.signed),
       owed: (Array.isArray(v.owed) ? v.owed : []).map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
   }
   // (v1.0.2777) 📤 ใบขอถอนจอง (ใช้ช่อง booking เดียวกับใบจอง)
   if (category === 'withdraw_form' && raw.booking && typeof raw.booking === 'object') {
     const v = raw.booking
-    booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), deposit: num(v.deposit), refund: num(v.refund), reason: maskSensitive(str(v.reason)).slice(0, 200), competitor: str(v.competitor).slice(0, 60), signed: v.signed === true }
+    booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), deposit: num(v.deposit), refund: num(v.refund), reason: maskSensitive(str(v.reason)).slice(0, 200), competitor: str(v.competitor).slice(0, 60), signed: looseYes(v.signed) }
   }
   // (v1.0.2734) ⭐ แบบประเมินความพึงพอใจกระดาษ
   let survey = null
@@ -558,7 +556,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let td = null
   if (category === 'testdrive_form') {
     const v = raw.td && typeof raw.td === 'object' ? raw.td : {}
-    td = { model: str(v.model).slice(0, 80), date: ymd(v.date), time: looseTime(v.time), signed: v.signed === true }
+    td = { model: str(v.model).slice(0, 80), date: ymd(v.date), time: looseTime(v.time), signed: looseYes(v.signed) }
   }
   // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
   const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category

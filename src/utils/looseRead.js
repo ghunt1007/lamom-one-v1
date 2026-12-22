@@ -55,3 +55,33 @@ export function looseTime(v) {
   const m = text(v).match(/^(?:เวลา\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?::[0-5]\d)?\s*(?:น\.?)?$/)
   return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''
 }
+
+// (v1.0.2807) ช่องแบบตัวเลือก — AI ตอบเป็นภาษาไทยแทนรหัสที่ขอ
+// ผลไฟแนนซ์: ไม่ชัด = 'pending' (ไม่เดาว่าผ่านหรือไม่ผ่าน)
+export function looseFinResult(v) {
+  const t = text(v).toLowerCase().replace(/\s+/g, '')
+  if (/^(approved|rejected|conditional|pending)$/.test(t)) return t
+  if (!t || /^(รอ|กำลัง|pending)|อยู่ระหว่าง|ยังไม่/.test(t)) return 'pending'
+  if (/มีเงื่อนไข|ตามเงื่อนไข|conditional/.test(t)) return 'conditional'
+  if (/ไม่(ผ่าน)?(การ)?(อนุมัติ|ผ่าน)|ปฏิเสธ|reject|declin|notapprov/.test(t)) return 'rejected'
+  return /อนุมัติ|ผ่าน|approve/.test(t) && !/รอ(ผล|การ|อนุ|พิ)|ยัง|ระหว่าง/.test(t) ? 'approved' : 'pending'
+}
+
+export function looseInterest(v) {
+  const t = text(v).toLowerCase()
+  if (/^(hot|warm|cold)$/.test(t)) return t
+  if (!t) return ''
+  if (/ไม่สนใจ|เย็น|น้อย|ต่ำ/.test(t)) return 'cold'
+  return /ร้อน|สนใจมาก|สูง/.test(t) ? 'hot' : /อุ่น|ปานกลาง/.test(t) ? 'warm' : ''
+}
+
+export const looseYes = v => v === true || /^(true|yes|y|ใช่|มี|มีลายเซ็น|เซ็นแล้ว|ลงนามแล้ว|1)$/i.test(text(v))
+
+// ชนิดเอกสาร: ตัวใหญ่/เว้นวรรค/ขีด หรือตอบเป็นชื่อไทยเต็มๆ → รหัสที่ระบบใช้ · ไม่ตรง = ''
+export function looseCategory(v, cats) {
+  const t = text(v).toLowerCase(), key = t.replace(/[\s-]+/g, '_')
+  if (Object.hasOwn(cats, key)) return key
+  const flat = s => String(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}/]+/gu, '')
+  const hits = t ? Object.keys(cats).filter(k => flat(cats[k].label) === flat(t) || flat(cats[k].label.replace(/\(.*$/, '')) === flat(t)) : []
+  return hits.length === 1 ? hits[0] : ''
+}
