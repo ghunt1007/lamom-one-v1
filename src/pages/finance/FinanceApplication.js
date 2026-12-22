@@ -1,3 +1,4 @@
+import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -171,7 +172,12 @@ export default async function FinanceApplicationPage(container) {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         if (newStatus === 'approved') patch.approvedDate = todayBangkok()
-        await updateDocData('finance_applications', a.id, patch)
+        // (v1.0.2753) เซลส์กดอนุมัติ/ไม่ผ่าน → ส่งผู้จัดการยืนยัน (เดิมบันทึกไม่ผ่านแล้วเงียบ)
+        btn.disabled = true
+        try {
+          const how = await saveOrAsk('finance_applications', a.id, patch, { label: `ผลไฟแนนซ์ ${a.custName || '-'}${a.bank ? ` (${a.bank})` : ''} → ${APP_STATUS[newStatus]?.label || newStatus}`, before: { status: a.status || '' } })
+          if (how === 'asked') { showToast(ASKED_TEXT, 'success'); return }
+        } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
         try {
           // (v1.0.1006) ถึงเซลส์ที่ยื่นเรื่องนี้จริง
           await notifyTeam({ type: 'finance', title: newStatus === 'approved' ? 'ไฟแนนซ์อนุมัติแล้ว' : 'ไฟแนนซ์ไม่อนุมัติ', body: `${a.custName} — ${a.vehicle} (${a.bank})`, link: '/finance/application', uids: [a.createdByUid], names: [a.salesperson] })

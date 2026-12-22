@@ -295,7 +295,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
 // ── Firestore REST ──
 const fsBase = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
 const fsFields = (data, now) => ({ ...Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined).map(([k, v]) => [k, toFsValue(v)])), createdAt: { timestampValue: now }, updatedAt: { timestampValue: now } })
-async function fsCreate(env, token, col, data, now) {
+export async function fsCreate(env, token, col, data, now) {
   const res = await fetch(`${fsBase(env)}/${col}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: fsFields(data, now) }) }).catch(() => null)
   if (!res?.ok) return ''
   const d = await res.json().catch(() => ({}))
@@ -306,7 +306,7 @@ async function fsCreateOnce(env, token, col, id, data, now) {
   const res = await fetch(`${fsBase(env)}/${col}?documentId=${encodeURIComponent(id)}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: fsFields(data, now) }) }).catch(() => null)
   return !!res?.ok
 }
-async function fsPatch(env, token, col, id, data, now) {
+export async function fsPatch(env, token, col, id, data, now) {
   const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)]))
   if (now) fields.updatedAt = { timestampValue: now }
   const mask = Object.keys(fields).map(f => `updateMask.fieldPaths=${encodeURIComponent(f)}`).join('&')
@@ -322,7 +322,7 @@ async function fsGet(env, token, col, id, decode) {
 }
 
 // ความรู้ใหม่ → ให้ LAMI ค้นเจอ (rag_chunks แบบเดียวกับ src/utils/rag.js — แอปทำเองตอนสร้างในแอป แต่จาก LINE ต้องทำที่นี่)
-async function indexKb(env, token, id, title, content, now, validTo = '') {
+export async function indexKb(env, token, id, title, content, now, validTo = '') {
   const text = [title, content].filter(Boolean).join('\n')
   try {
     const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent', {

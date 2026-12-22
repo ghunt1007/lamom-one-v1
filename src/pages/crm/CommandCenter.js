@@ -337,6 +337,16 @@ export default async function CommandCenterPage(container) {
       btn.disabled = true
       const by = meName || 'ผู้จัดการ'
       const fields = decisionFields(x.key, ok, by)
+      if (x.key === 'mgr' && ok) {
+        try {
+          const out = await (await import('../../utils/askManager.js')).performRequest(x.doc)
+          if (!out.done) {
+            await updateDocData(x.col, x.id, { status: 'cancelled', approvedBy: by }); changed = true
+            el.querySelector(`.cc-ap-row[data-i="${btn.dataset.i}"]`).innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(out.line)}</div>`
+            return
+          }
+        } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
+      }
       try { await updateDocData(x.col, x.id, fields) } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ — ลองอนุมัติที่หน้า' + x.label, 'error'); return }
       changed = true
       const msg = approvalDecisionNotice(x.key, x.doc, ok, by)

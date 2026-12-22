@@ -313,3 +313,28 @@ describe('seller owner-only approvals (v1.0.1884)', () => {
     }
   })
 })
+
+describe('LINE อนุมัติคำขอให้บันทึกแทน (v1.0.2753)', () => {
+  const M = f => ({ mapValue: { fields: f } })
+  const req = (extra = {}) => ({ kind: S('fin'), label: S('ผลไฟแนนซ์ สมชาย → อนุมัติ'), targetId: S('FA1'), data: M({ status: S('approved'), loanAmount: I(900000), hacked: S('x') }), before: M({ status: S('submitted') }), by: S('เอ'), status: S('pending'), ...extra })
+  const withApp = status => { mock({ manager_requests: [['Mg11kZZ', req()]] }); const f = globalThis.fetch; vi.stubGlobal('fetch', vi.fn(async (u, o = {}) => { if (String(u).endsWith('/finance_applications/FA1') && !o.method) return status ? { ok: true, status: 200, json: async () => ({ fields: { status: S(status) } }) } : { ok: false, status: 503, json: async () => ({}) }; return f(u, o) })) }
+  it('writes the finance result, then closes the request', async () => {
+    withApp('submitted')
+    expect(await say('อนุมัติ mg11k')).toContain('✅ อนุมัติผลไฟแนนซ์ สมชาย')
+    const p = calls.filter(c => c.method === 'PATCH' && /FA1|Mg11kZZ/.test(c.url))
+    expect(p.map(c => /FA1/.test(c.url) ? 'app' : 'req')).toEqual(['app', 'req'])
+    expect(p[0].body.fields.status.stringValue).toBe('approved'); expect(p[0].body.fields.hacked).toBeUndefined()
+  })
+  it('already changed → no overwrite', async () => {
+    withApp('rejected'); expect(await say('อนุมัติ mg11k')).toContain('ไม่ได้เขียนทับ')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('FA1'))).toBe(false)
+  })
+  it('read error → request stays pending', async () => {
+    withApp(''); expect(await say('อนุมัติ mg11k')).toContain('บันทึกไม่สำเร็จ')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('Mg11kZZ'))).toBe(false)
+  })
+  it('reject only closes the request', async () => {
+    withApp('submitted'); expect(await say('ไม่อนุมัติ mg11k')).toContain('❌ ไม่อนุมัติ')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('FA1'))).toBe(false)
+  })
+})

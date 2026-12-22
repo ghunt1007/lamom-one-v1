@@ -376,6 +376,17 @@ export function scopedCommand(text, c, today) {
 }
 
 // ทำตามคำสั่ง (ปุ่ม ✅ ทำเลย) — คืนข้อความผลลัพธ์ · deps ส่งเข้ามาเพื่อทดสอบได้
+// (v1.0.2753) เซลส์สั่งเรื่องที่ต้องให้ผู้จัดการบันทึก → ส่งคำขอแทนขึ้นว่าบันทึกไม่สำเร็จเฉยๆ · true = ส่งคำขอแล้ว
+const ASKED = '⏳ ส่งให้ผู้จัดการยืนยันแล้ว — ยืนยันเมื่อไหร่จะแจ้งกลับ'
+async function ask(db, col, id, data, label, before) {
+  try { await db.updateDocData(col, id, data); return false } catch (e) {
+    const { isDenied, kindOfCol } = await import('./docHandoff.js')
+    if (!isDenied(e)) throw e
+    await (await import('./askManager.js')).askManager({ kind: kindOfCol(col), id, data, before, label })
+    return true
+  }
+}
+
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
   if (cmd.kind === 'fu') {
@@ -463,7 +474,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const open = (rows || []).filter(r => r && !r.deleted && ['appraisal', 'offered', 'accepted'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
     if (!open) return `ℹ️ ยังไม่มีรายการรถเทิร์นที่เปิดอยู่ของ ${fullName(c)} — บันทึกราคาก่อน: "รถเทิร์น${c.firstName || ''} 3 แสน"`
-    await db.updateDocData('trade_ins', open.id, { status: cmd.result })
+    if (await ask(db, 'trade_ins', open.id, { status: cmd.result }, `รถเทิร์นของ ${fullName(c)} → ${cmd.result === 'accepted' ? 'ลูกค้าตกลงราคา' : 'ลูกค้าไม่เอาราคา'}`, { status: open.status || '' })) return ASKED
     return cmd.result === 'accepted' ? `✅ ${fullName(c)} ตกลงราคารับเทิร์นแล้ว — ใบเสนอ/ใบจองหักให้เอง` : `❌ บันทึกว่า ${fullName(c)} ไม่เอาราคารับเทิร์นแล้ว`
   }
   if (cmd.kind === 'tiprice') {
@@ -474,7 +485,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const open = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold', 'received'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
-    if (open) await db.updateDocData('trade_ins', open.id, { offerPrice: cmd.offer, status: open.status === 'accepted' ? 'accepted' : 'offered', ...(cmd.loan != null ? { outstandingLoan: cmd.loan } : {}), ...(open.customerId ? {} : { customerId: c.id }) })
+    if (open) { if (await ask(db, 'trade_ins', open.id, { offerPrice: cmd.offer, status: open.status === 'accepted' ? 'accepted' : 'offered', ...(cmd.loan != null ? { outstandingLoan: cmd.loan } : {}), ...(open.customerId ? {} : { customerId: c.id }) }, `ราคารับเทิร์นของ ${fullName(c)} ฿${cmd.offer.toLocaleString('en-US')}`, { status: open.status || '', offerPrice: open.offerPrice || '' })) return ASKED }
     else await db.createDoc('trade_ins', { customer: fullName(c), customerId: c.id, oldCar: '—', plate: '—', mileage: 0, grade: '-', marketPrice: 0, offerPrice: cmd.offer, outstandingLoan: cmd.loan || 0, accidentHistory: false, status: 'offered', newCar: c.interestedModel || '—', date: day, createdBy: me || '', companyId: c.companyId ?? companyId ?? null })
     const loan = cmd.loan != null ? cmd.loan : Number(open?.outstandingLoan) || 0
     return `🔄 บันทึกราคารับเทิร์น ${fullName(c)} ฿${cmd.offer.toLocaleString('en-US')}${loan ? ` (สุทธิ ฿${Math.max(cmd.offer - loan, 0).toLocaleString('en-US')})` : ''} แล้ว — ออกใบเสนอราคาจะหักให้เอง`
@@ -490,7 +501,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     if (!app) return `ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${cmd.result === 'submitted' ? 'ที่เป็นร่าง' : ''}ของ ${fullName(c)} ในแอป — พิมพ์ "ยื่นไฟแนนซ์ ${first}" เพื่อเปิดฟอร์ม`
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
     const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
-    await db.updateDocData('finance_applications', app.id, data)
+    if (await ask(db, 'finance_applications', app.id, data, `ผลไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : cmd.result === 'rejected' ? 'ไม่ผ่าน' : 'ส่งแล้ว'}`, { status: app.status || '' })) return ASKED
     if (cmd.result === 'submitted') { const pg = fd.docsProgress(app.documents, app.occupation); return `📤 ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ส่งแล้ว รอผล${pg.missing.length ? `\n⚠️ เอกสารยังขาด ${pg.missing.join(', ')}` : ''}` }
     const msg = cmd.result === 'approved' ? fd.finApprovedText({ ...app, ...data }) : fd.finRejectedText({ ...app, ...data })
     let copied = false

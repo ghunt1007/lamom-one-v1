@@ -2,6 +2,7 @@
  * Trade-In — รับเทิร์นรถเก่า
  * Route: /dms/tradein
  */
+import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -144,15 +145,15 @@ export default async function TradeInPage(container) {
       if (!t) return
       const newStatus = NEXT[t.status]
       try {
-        await updateDocData('trade_ins', t.id, { status: newStatus })
-        showToast(`${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
+        const how = await saveOrAsk('trade_ins', t.id, { status: newStatus }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
+        showToast(how === 'asked' ? ASKED_TEXT : `${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.decline-btn').forEach(b => b.addEventListener('click', async () => {
       const t = items.find(x => x.id === b.dataset.id)
       if (!t) return
-      try { await updateDocData('trade_ins', t.id, { status: 'declined' }); await loadData() }
+      try { const how = await saveOrAsk('trade_ins', t.id, { status: 'declined' }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ไม่ขายแล้ว`, before: { status: t.status || '' } }); if (how === 'asked') showToast(ASKED_TEXT, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.regrade-btn').forEach(b => b.addEventListener('click', () => {
@@ -207,7 +208,8 @@ export default async function TradeInPage(container) {
         document.querySelectorAll('.ti-check').forEach(cb => { checklist[cb.dataset.k] = cb.checked })
         try {
           if (t) {
-            await updateDocData('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: 'offered' })
+            const how = await saveOrAsk('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: 'offered' }, { label: `ประเมินรถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} เสนอ ${formatCurrency(offer)}`, before: { status: t.status || '', offerPrice: t.offerPrice || '' } })
+            if (how === 'asked') { showToast(ASKED_TEXT, 'success'); return }
           } else {
             await createDoc('trade_ins', {
               customer:name, oldCar:document.getElementById('ti-car')?.value||'—', plate:document.getElementById('ti-plate')?.value||'—',

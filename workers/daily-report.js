@@ -47,6 +47,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
+import { performHandoff } from '../src/utils/docHandoff.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
@@ -151,7 +152,7 @@ import { modelMatches } from '../src/utils/salesAi.js'
 import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
 import { dmy } from '../src/utils/format.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoNewLine } from '../src/utils/docReader.js'
-import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos } from './lineDoc.js'
+import { lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos, fsCreate, fsPatch, indexKb } from './lineDoc.js'
 
 const FIRESTORE_SCOPE = 'https://www.googleapis.com/auth/datastore'
 const DELIVERED_STATUSES = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ']
@@ -6304,6 +6305,26 @@ export async function lineDecideOther(env, accessToken, code, ok) {
   const { key, doc } = hits[0]
   const col = srcs.find(s => s.key === key).col
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
+  // (v1.0.2753) คำขอให้บันทึกแทน (LAMI จำ/ผลไฟแนนซ์/รถเทิร์น): เขียนข้อมูลจริงก่อน แล้วค่อยปิดคำขอ
+  if (key === 'mgr' && ok) {
+    const nowTs = new Date().toISOString()
+    const must = r => { if (!r) throw new Error('write'); return r }
+    let out
+    try {
+      out = await performHandoff(doc, {
+        // อ่านไม่ได้ชั่วคราว ≠ ไม่มีรายการ → โยน error ให้คำขอยังค้างอยู่
+        load: async (c, id) => {
+          const res2 = await fetch(`${base}/${c}/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+          if (res2.status === 404) return null
+          if (!res2.ok) throw new Error('read')
+          return { id, ...Object.fromEntries(Object.entries((await res2.json()).fields || {}).map(([k, v]) => [k, decodeFsValue(v)])) }
+        },
+        update: async (c, id, data) => must(await fsPatch(env, accessToken, c, id, data, nowTs)),
+        create: async (c, data) => { const id = must(await fsCreate(env, accessToken, c, data, nowTs)); if (c === 'kb_articles') await indexKb(env, accessToken, id, data.title, data.content, nowTs, data.validTo || '').catch(() => {}); return id },
+      })
+    } catch { return '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือยืนยันในแอปที่ศูนย์บัญชาการ' }
+    if (!out.done) { await fsPatch(env, accessToken, col, doc.id, { status: 'cancelled', approvedBy: 'เจ้าของ (LINE)' }, nowTs); return out.line }
+  }
   const status = ok ? 'approved' : 'rejected', by = 'เจ้าของ (LINE)'
   const res = await fetch(`${base}/${col}/${encodeURIComponent(doc.id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=approvedBy&currentDocument.exists=true`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { status: toFsValue(status), approvedBy: toFsValue(by) } }),

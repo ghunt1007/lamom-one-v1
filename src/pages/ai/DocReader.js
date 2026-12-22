@@ -45,8 +45,10 @@ import {
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
-import { isDenied, docsToConfirm, handoffNotice, confirmHandoff, HANDOFF_ICON, handoffDetail } from '../../utils/docHandoff.js'
-import { getState } from '../../core/store.js'
+import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
+import { askManager } from '../../utils/askManager.js'
+import { approvalItems, waitLabel } from '../../utils/approvals.js'
+import { decideFromNotice } from '../../utils/handoffNotice.js'
 import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
 import { getAccessories, setList } from '../../data/masterData.js'
 
@@ -163,7 +165,6 @@ export default async function DocReaderPage(container) {
   let forcedCust = null
   const forcedId = new URLSearchParams(location.search || '').get('customer') || ''
   let openId = new URLSearchParams(location.search || '').get('open') || ''
-  let okId = new URLSearchParams(location.search || '').get('ok') || ''
   // (v1.0.2649) เปิดจากใบจองที่ยังไม่ผูกแฟ้มลูกค้า → หาลูกค้าจากเบอร์ (ต้องเจอคนเดียว)
   const forcedPhone = String(new URLSearchParams(location.search || '').get('phone') || '').replace(/\D/g, '').slice(-9)
   // (v1.0.2645) ชื่อโชว์รูมเรา → AI แยกใบเสนอของเราเอง (ทำนอกแอป) ออกจากใบเสนอร้านอื่น
@@ -845,7 +846,7 @@ export default async function DocReaderPage(container) {
               if (tp?.create) { saved.tradeInId = await createDoc('trade_ins', { ...tp.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🔄 เพิ่มรถเทิร์น ${esc(tp.create.oldCar)} (${tp.create.offerPrice ? `เสนอรับซื้อ ${Number(tp.create.offerPrice).toLocaleString('en-US')} บาท` : 'รอประเมิน'}) <a data-go="/dms/tradein">เปิดดู</a>`) }
               else if (tp?.id) {
                 let okT = true
-                try { await updateDocData('trade_ins', tp.id, tp.patch) } catch (e) { okT = false; miss(e, `${tp.offered ? `ราคารับซื้อรถเทิร์น ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท` : 'เติมข้อมูลรถเทิร์น'} ของ ${name}`, { kind: 'trade', id: tp.id, data: tp.patch }) }
+                try { await updateDocData('trade_ins', tp.id, tp.patch) } catch (e) { okT = false; miss(e, `${tp.offered ? `ราคารับซื้อรถเทิร์น ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท` : 'เติมข้อมูลรถเทิร์น'} ของ ${name}`, { kind: 'trade', id: tp.id, data: tp.patch, before: tp.patch.offerPrice ? { offerPrice: '' } : {} }) }
                 if (okT) saved.lines.push(tp.offered ? `🔄 ได้ราคารถเทิร์นแล้ว: เสนอรับซื้อ ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท — บอกลูกค้า/ใส่ในใบเสนอราคาได้เลย <a data-go="/dms/tradein">เปิดดู</a>` : `🔄 เติมข้อมูลรถเทิร์นที่มีอยู่ <a data-go="/dms/tradein">เปิดดู</a>`) }
             } catch {}
           }
@@ -907,13 +908,11 @@ export default async function DocReaderPage(container) {
           saved.lines.push(`🎯 ใส่เป้าปี ${tp.year + 543} แล้ว (${tp.changed.length} เดือน) <a data-go="/finance/sales-budget?y=${tp.year}">เปิดหน้าเป้าทั้งปี</a>`)
         } catch { saved.lines.push('⚠️ ใส่เป้าไม่สำเร็จ — ลองใหม่ หรือกรอกเองในหน้าเป้าทั้งปี') }
       }
-      if (saved.needOk.length) {
-        const nt = handoffNotice(saved.needOk, { by: me || '', title: r.title || it.name, docId: it.histId || '' })
-        if (it.histId) {
-          // เก็บคำขอให้สำเร็จก่อน ค่อยบอกว่าส่งแล้ว
-          try { await updateDocData(COL, it.histId, { needOk: saved.needOk }); notifyTeam({ type: 'approval', ...nt }).catch(() => {}); saved.lines.push(`⏳ ส่งให้ผู้จัดการยืนยันแล้ว:<br>${saved.needOk.map(x => `${HANDOFF_ICON[x.kind]} ${esc(x.label)}`).join('<br>')}`) } catch { saved.failed.push(...saved.needOk.map(x => x.label)); saved.needOk = [] }
-        } else { saved.failed.push(...saved.needOk.map(x => x.label)); saved.needOk = [] }
-      }
+      // สิทธิ์ไม่ถึง → ส่งคำขอให้ผู้จัดการยืนยัน (ส่งสำเร็จก่อน ค่อยบอกว่าส่งแล้ว)
+      const asked = []
+      for (const x of saved.needOk) { try { await askManager(x, { title: r.title || it.name, aiDocId: it.histId || '' }); asked.push(x) } catch { saved.failed.push(x.label) } }
+      saved.needOk = asked
+      if (asked.length) saved.lines.push(`⏳ ส่งให้ผู้จัดการยืนยันแล้ว:<br>${asked.map(x => `${HANDOFF_ICON[x.kind]} ${esc(x.label)}`).join('<br>')}`)
       if (saved.failed.length) saved.lines.push(`⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')} — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
@@ -948,14 +947,15 @@ export default async function DocReaderPage(container) {
   async function dropLeadFollowups(customerId) {
     try { for (const f of await listDocs('followups', [['customerId', '==', customerId]], 'dueDate', 'asc', 20)) if (f.status !== 'done') await softDelete('followups', f.id).catch(() => {}) } catch { /* ข้าม */ }
   }
-  // (v1.0.2752) เซลส์ลบรถเทิร์นเองไม่ได้ (กฎให้ผู้จัดการ) → ฝากผู้จัดการยืนยันการลบ แทนที่จะบอกว่ายกเลิกแล้วทั้งที่ยังอยู่
-  async function undoTradeIn(id, name) {
-    if (!id) return null
-    try { await softDelete('trade_ins', id); return null } catch (e) { return isDenied(e) ? [{ kind: 'trade', id, data: { deleted: true, deletedAt: new Date().toISOString() }, label: `ลบรถเทิร์น${name ? ` ของ ${name}` : ''} (ยกเลิกการบันทึก)` }] : null }
-  }
-  function undoneToast(ask, title, docId) {
-    if (ask?.length && docId) notifyTeam({ type: 'approval', ...handoffNotice(ask, { by: me || '', title, docId }) }).catch(() => {})
-    showToast(ask?.length ? '↩️ ยกเลิกแล้ว · รายการรถเทิร์นรอผู้จัดการยืนยันลบ' : '↩️ ยกเลิกการบันทึกแล้ว', 'info')
+  // (v1.0.2752) เซลส์ลบรถเทิร์นเองไม่ได้ (กฎให้ผู้จัดการ) → ขอผู้จัดการยืนยันการลบ แทนที่จะบอกว่ายกเลิกแล้วทั้งที่ยังอยู่
+  // + ถอนคำขอของเอกสารนี้ที่ยังรออยู่ (ไม่งั้นผู้จัดการกดยืนยันทีหลัง ของที่ยกเลิกจะกลับมา)
+  async function undoTradeIn(id, name, docId, title) {
+    for (const q of requests.filter(q => docId && q.aiDocId === docId && q.status === 'pending')) { try { await updateDocData(HANDOFF_COL, q.id, { status: 'cancelled' }); q.status = 'cancelled' } catch { /* ข้าม */ } }
+    if (!id) return ''
+    try { await softDelete('trade_ins', id); return '' } catch (e) {
+      if (!isDenied(e)) return ' · ⚠️ ลบรถเทิร์นไม่สำเร็จ ลบเองได้ที่หน้ารถเทิร์น'
+      try { await askManager({ kind: 'trade', id, data: { deleted: true, deletedAt: new Date().toISOString() }, label: `ลบรถเทิร์น${name ? ` ของ ${name}` : ''} (ยกเลิกการบันทึก)` }, { title }); return ' · รถเทิร์นรอผู้จัดการยืนยันลบ' } catch { return ' · ⚠️ ลบรถเทิร์นไม่สำเร็จ — แจ้งผู้จัดการ' }
+    }
   }
   async function undoItem(it) {
     const s = it.saved
@@ -965,7 +965,7 @@ export default async function DocReaderPage(container) {
     for (const id of s.programIds) await softDelete('sales_programs', id).catch(() => {})
     if (s.kbId) await softDelete('kb_articles', s.kbId).catch(() => {})
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
-    const ask = await undoTradeIn(s.tradeInId, s.customerName)
+    const ask = await undoTradeIn(s.tradeInId, s.customerName, it.histId, it.res?.title || it.name)
     for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const id of s.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (s.finApp?.id) await updateDocData('finance_applications', s.finApp.id, { documents: s.finApp.documents }).catch(() => {})
@@ -982,9 +982,9 @@ export default async function DocReaderPage(container) {
     if (s.finResult?.id) { await updateDocData('finance_applications', s.finResult.id, s.finResult.before).catch(() => {}); const a = finApps?.find(x => x.id === s.finResult.id); if (a) Object.assign(a, s.finResult.before) }
     for (const x of s.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (s.custPatch && s.customerId) await updateDocData('customers', s.customerId, s.custBefore || Object.fromEntries(Object.keys(s.custPatch).map(k => [k, '']))).catch(() => {})
-    if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [], needOk: ask }).catch(() => {})
+    if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
-    undoneToast(ask, it.res?.title || it.name, it.histId)
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + ask, 'info')
     renderItem(it); loadHistory()
   }
 
@@ -1387,44 +1387,26 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       updateDocData(COL, id, { pending: null, customerName: '', status: 'expired', lineMsgIds: null }).catch(() => {})
       const h = history.find(x => x.id === id); if (h) { h.pending = null; h.customerName = ''; h.status = 'expired' }
     }
+    try { requests = await listDocs(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
     if (alive()) { renderHistory(); renderConfirm() }
-    if (okId && alive()) { const el = [...container.querySelectorAll('[data-okdoc]')].find(x => x.dataset.okdoc === okId); okId = ''; el?.scrollIntoView({ block: 'center' }) }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
     if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h) reopenHistory(h) }
   }
-  // (v1.0.2752) ⏳ เอกสารจากทีมที่รอผู้จัดการ/การเงินยืนยัน — แตะครั้งเดียว
-  const okWho = { manager: isManager, finance: (getState('role') || getState('user')?.role) === 'finance' || (getState('user')?.extraGrants || []).includes('finance') }
+  // (v1.0.2752) ⏳ เรื่องจากทีมที่รอผู้จัดการยืนยัน — แตะครั้งเดียว (คิวเดียวกับศูนย์บัญชาการ/กระดิ่ง/LINE)
+  let requests = []
+  const waiting = h => requests.some(q => q.aiDocId === h.id && q.status === 'pending')
   function renderConfirm() {
     const box = $('#dr-ok'); if (!box) return
-    const list = docsToConfirm(history, okWho)
+    const list = isManager ? approvalItems({ mgr: requests }) : []
     box.hidden = !list.length
-    if (!list.length) { box.innerHTML = ''; return }
-    box.innerHTML = `<div class="dr-hist"><h3>⏳ รอยืนยัน ${list.reduce((n, x) => n + x.items.length, 0)} รายการ</h3>${list.map(({ doc, items: its }) => `<div class="dr-card dr-rsum" data-okdoc="${esc(doc.id)}"><div><b>${esc(doc.title || doc.fileName || 'เอกสาร')}</b><br><small>${esc([doc.byName, formatDateTime(doc.createdAt)].filter(Boolean).join(' · '))}</small></div>
-      ${its.map(x => `<div>${HANDOFF_ICON[x.kind] || '•'} ${esc(x.label)}${handoffDetail(x) ? `<br><small>${esc(handoffDetail(x))}</small>` : ''}</div>`).join('')}
-      <div class="dr-acts" data-wrap><button class="btn btn-primary btn-sm" data-okgo="${esc(doc.id)}">✅ ยืนยัน${its.length > 1 ? ` ${its.length} รายการ` : ''}</button><button class="btn btn-ghost btn-sm" data-okno="${esc(doc.id)}">✗ ไม่ใช้</button></div></div>`).join('')}</div>`
-    box.querySelectorAll('[data-okgo]').forEach(b => b.addEventListener('click', () => resolveConfirm(b.dataset.okgo, true, b)))
-    box.querySelectorAll('[data-okno]').forEach(b => b.addEventListener('click', () => resolveConfirm(b.dataset.okno, false, b)))
-  }
-  async function resolveConfirm(id, yes, btn) {
-    const h = history.find(x => x.id === id), row = docsToConfirm(h ? [h] : [], okWho)[0]
-    if (!row) return
-    if (!yes && !await confirmDialog({ title: '✗ ไม่ใช้รายการนี้', message: `ไม่บันทึก: ${row.items.map(x => esc(x.label)).join(' · ')}?`, confirmText: 'ไม่ใช้' })) return
-    btn.closest('.dr-acts')?.querySelectorAll('button').forEach(b => { b.disabled = true })
-    const done = new Set(), lines = []; let savedTo = h.savedTo || {}
-    for (const x of row.items) {
-      if (!yes) { done.add(x.i); continue }
-      try {
-        const out = await confirmHandoff(x, { createDoc, updateDocData, load: async (col, rid) => (await listDocs(col, companyScopeFilters(), col === 'trade_ins' ? 'date' : 'submittedDate', 'desc', 1000)).find(a => a.id === rid) })
-        savedTo = { ...savedTo, ...out.savedTo }; done.add(x.i); lines.push(out.line)
-      } catch { /* ค้างไว้ให้กดใหม่ */ }
-    }
-    const left = h.needOk.filter((_, i) => !done.has(i)), failed = row.items.length - done.size
-    if (done.size) {
-      try { await updateDocData(COL, id, { needOk: left.length ? left : null, savedTo }); h.needOk = left; h.savedTo = savedTo } catch { showToast('⚠️ บันทึกสถานะไม่สำเร็จ — เปิดหน้านี้ใหม่แล้วตรวจอีกครั้ง', 'error'); return }
-      if (h.byName && h.byName !== me) notifyTeam({ type: 'approval', title: yes ? '✅ ผู้จัดการยืนยันเอกสารแล้ว' : '✗ ผู้จัดการไม่ใช้รายการนี้', body: [h.title, ...(yes ? lines : row.items.map(x => x.label))].filter(Boolean).join('\n'), link: '/ai/doc-reader', names: [h.byName] }).catch(() => {})
-    }
-    showToast(failed ? `⚠️ ไม่สำเร็จ ${failed} รายการ ลองใหม่อีกครั้ง` : yes ? lines.join(' · ') : 'ไม่ใช้รายการนี้แล้ว', failed ? 'error' : lines.some(l => l.startsWith('ℹ️')) ? 'info' : 'success')
-    if (alive()) { renderConfirm(); renderHistory() }
+    box.innerHTML = list.length ? `<div class="dr-hist"><h3>⏳ รอคุณยืนยัน ${list.length} รายการ</h3>${list.map(x => `<div class="dr-card dr-rsum"><div><b>${HANDOFF_ICON[x.doc.kind] || ''} ${esc(x.what)}</b>${x.detail ? `<br><small>${esc(x.detail)}</small>` : ''}<br><small>${esc([x.who, waitLabel(x.since)].filter(Boolean).join(' · '))}</small></div>
+      <div class="dr-acts" data-wrap><button class="btn btn-primary btn-sm" data-okgo="${esc(x.id)}">✅ ยืนยัน</button><button class="btn btn-ghost btn-sm" data-okno="${esc(x.id)}">✗ ไม่ใช้</button></div></div>`).join('')}</div>` : ''
+    box.querySelectorAll('[data-okgo],[data-okno]').forEach(b => b.addEventListener('click', async () => {
+      const both = b.closest('.dr-acts').querySelectorAll('button'); both.forEach(x => { x.disabled = true })
+      const ok = await decideFromNotice(HANDOFF_COL, b.dataset.okgo || b.dataset.okno, !!b.dataset.okgo).catch(() => '')
+      if (!alive()) return
+      if (ok) loadHistory(); else both.forEach(x => { x.disabled = false })
+    }))
   }
   function renderHistory() {
     // (v1.0.2666) ชิป ⏳ รอบันทึก = เอกสารที่อ่านแล้วยังเปิดมาบันทึกได้ (3 วัน)
@@ -1444,11 +1426,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     box.innerHTML = rows.map(h => {
       const cat = DOC_CATEGORIES[h.category] || DOC_CATEGORIES.other
       const to = h.savedTo || {}
-      const where = [h.needOk?.length ? '⏳ รอผู้จัดการยืนยัน' : '', to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : '', h.accUpdates?.length ? `🧩 ของแต่ง ${h.accUpdates.length} รายการ` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : canReopenDoc(h) ? '⏳ ยังไม่ได้บันทึก (เปิดมาบันทึกได้ภายใน 3 วัน)' : 'ยังไม่ได้บันทึก')
+      const where = [waiting(h) ? '⏳ รอผู้จัดการยืนยัน' : '', to.programIds?.length ? `🎁 แคมเปญ ${to.programIds.length}` : '', to.kbId ? '🧠 LAMI จำแล้ว' : '', to.customerName ? `🪪 ${to.customerName}` : '', h.priceUpdates?.length ? `💰 ราคารถ ${h.priceUpdates.length} รุ่น` : '', h.accUpdates?.length ? `🧩 ของแต่ง ${h.accUpdates.length} รายการ` : ''].filter(Boolean).join(' · ') || (h.status === 'saved' ? 'เก็บในประวัติ' : canReopenDoc(h) ? '⏳ ยังไม่ได้บันทึก (เปิดมาบันทึกได้ภายใน 3 วัน)' : 'ยังไม่ได้บันทึก')
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (h.needOk?.length || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1467,10 +1449,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (!h) return
     const to = h.savedTo || {}
     const filed = h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length)
+    if (waiting(h)) { showToast('เอกสารนี้มีเรื่องรอผู้จัดการยืนยันอยู่ — กด ↩️ ยกเลิกการบันทึก ก่อนลบ', 'warning'); return }
     const ok = await confirmDialog({ title: '🗑 ลบออกจากประวัติ', message: `ลบ "${esc(h.title || h.fileName || 'เอกสาร')}" ออกจากประวัติ — สรุปและข้อมูลที่อ่านได้จะถูกล้างทิ้ง${filed ? '<br><br>⚠️ ที่บันทึกเข้าแฟ้มลูกค้า/แคมเปญ/LAMI ไปแล้วยังอยู่ — ถ้าจะเอาออกด้วย กด ↩️ ยกเลิกการบันทึก ก่อน' : ''}`, confirmText: '🗑 ลบ', danger: true })
     if (!ok) return
     try {
-      await updateDocData(COL, h.id, { deleted: true, deletedBy: me || '', deletedAt: new Date().toISOString(), summary: '', keyPoints: [], memory: '', pending: null, needOk: null, lineMsgIds: null, customerName: '' })
+      await updateDocData(COL, h.id, { deleted: true, deletedBy: me || '', deletedAt: new Date().toISOString(), summary: '', keyPoints: [], memory: '', pending: null, lineMsgIds: null, customerName: '' })
       history = history.filter(x => x.id !== h.id)
       items.filter(x => x.histId === h.id).forEach(x => { x.histId = null })
       renderHistory()
@@ -1510,7 +1493,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     for (const id of to.programIds || []) await softDelete('sales_programs', id).catch(() => {})
     if (to.kbId) await softDelete('kb_articles', to.kbId).catch(() => {})
     if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
-    const ask = await undoTradeIn(to.tradeInId, to.customerName)
+    const ask = await undoTradeIn(to.tradeInId, to.customerName, h.id, h.title || h.fileName)
     for (const id of to.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
     for (const id of to.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
@@ -1526,9 +1509,9 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     for (const x of h.closed || []) await updateDocData('sales_programs', x.id, { dateTo: x.oldTo || '' }).catch(() => {})
     if (h.priceUpdates?.length && isManager) await undoPrices(h.priceUpdates)
     if (h.accUpdates?.length && isManager) await undoAccs(h.accUpdates)
-    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [], accUpdates: [], needOk: ask }).catch(() => {})
+    await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [], accUpdates: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
-    undoneToast(ask, h.title || h.fileName, h.id)
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + ask, 'info')
     loadHistory()
   }
 
