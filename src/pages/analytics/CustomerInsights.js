@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate } from '../../utils/format.js'
+import { mineRows } from '../../utils/sellerView.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData } from '../../core/db.js'
@@ -39,6 +40,9 @@ export default async function CustomerInsightsPage(container) {
       }))
 
       const byCustomer = {}
+      const named = {} // รายชื่อผู้ซื้อ: เซลส์เห็นเฉพาะลูกค้าของตัวเอง (ตัวเลขรวมยังเป็นของทั้งร้าน)
+      ;(await mineRows(sales, 'salesName')).forEach(s => { named[s.custName || 'ไม่ระบุ'] = 1 })
+      if (container.__routerGen !== myGen) return
       sales.forEach(s => {
         const name = s.custName || 'ไม่ระบุ'
         if (!byCustomer[name]) byCustomer[name] = { name, purchases: 0, totalSpend: 0, lastDate: '' }
@@ -49,7 +53,7 @@ export default async function CustomerInsightsPage(container) {
       // "👥 ลูกค้าทั้งหมด" ควรนับจำนวนลูกค้าจริง (distinct) ไม่ใช่จำนวนธุรกรรม (liveTotalSales) — byCustomer
       // ด้านล่างนี้คำนวณอยู่แล้ว ใช้จำนวน key ของมันแทน
       liveDistinctCustomers = Object.keys(byCustomer).length
-      liveTopBuyers = Object.values(byCustomer).sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 10).map(c => ({
+      liveTopBuyers = Object.values(byCustomer).filter(c => named[c.name]).sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 10).map(c => ({
         ...c, type: 'Individual', tier: c.totalSpend >= 3000000 ? 'Platinum' : c.totalSpend >= 1500000 ? 'Gold' : 'Silver'
       }))
     }

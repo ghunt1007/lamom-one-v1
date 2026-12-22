@@ -1965,7 +1965,10 @@ export default async function CustomersPage(container) {
   // Deep-link จากหน้าอื่น (เช่น QuotationBuilder "ดูข้อมูลลูกค้า") — /crm/customers?id=xxx เปิดรายละเอียดลูกค้าคนนั้นทันที
   const deepLinkId = new URLSearchParams(window.location.search).get('id')
   if (deepLinkId) {
-    const c = customers.find(x => x.id === deepLinkId)
+    const c0 = customers.find(x => x.id === deepLinkId)
+    // (v1.0.2824) เปิดผ่านลิงก์: ลูกค้าของเซลส์คนอื่นไม่เปิดแฟ้มให้ บอกว่าใครดูแล (ไม่มีผู้ดูแล = เปิดได้)
+    const others = !!c0 && ownScopeActive && !!String(c0.assignedTo || '').trim() && !scopeIncludesRecord(visScope, c0.assignedTo, c0)
+    const c = others ? null : c0
     autoAiOnce = !!c && new URLSearchParams(window.location.search).get('ai') === '1' && isAiEnabled()
     if (c) {
       openDetail(c)
@@ -1981,6 +1984,7 @@ export default async function CustomersPage(container) {
         else setTimeout(() => openCreateBookingModal(c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
       }
     }
+    else if (others) showToast(`🔒 ลูกค้ารายนี้ ${c0.assignedTo} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')
     else {
       // (v1.0.2811) ลิงก์เก่าของลูกค้าที่ถูกรวมแล้ว → เปิดเรคคอร์ดที่รวมเข้าไป
       const into = (await readDoc('customers', deepLinkId).catch(() => null))?.mergedInto

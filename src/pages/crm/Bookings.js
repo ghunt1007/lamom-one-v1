@@ -435,7 +435,12 @@ export default async function BookingsPage(container) {
         // เปิดใบจองที่ระบุมาทันที (?id= จากช่องค้นหารวม / งานของฉันวันนี้) แล้วลบ ?id ออกกันเปิดซ้ำตอนรีเฟรช
         const deepId = new URLSearchParams(window.location.search).get('id')
         const target = deepId && bookings.find(b => b.id === deepId)
-        if (target) {
+        // (v1.0.2824) เปิดผ่านลิงก์: ใบจองของเซลส์คนอื่นไม่เปิดให้ บอกว่าใครดูแล
+        if (target && ownScopeActive && String(target.salesName || '').trim() && !scopeIncludesRecord(visScope, target.salesName, target)) {
+          window.history.replaceState({}, '', window.location.pathname)
+          showToast(`🔒 ใบจองนี้ ${target.salesName} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')
+        }
+        else if (target) {
           // ?status= (คำสั่ง LAMI "สมชาย ตัดตัวเลขแล้ว") = เปลี่ยนสถานะด้วยขั้นตอนปกติ (ลงวันที่/สต็อก/ถามรายได้/ถอนจองถามเหตุผล)
           const want = new URLSearchParams(window.location.search).get('status')
           window.history.replaceState({}, '', window.location.pathname)
