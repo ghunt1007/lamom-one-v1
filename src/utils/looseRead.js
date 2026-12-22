@@ -111,3 +111,13 @@ export function loosePhones(v) {
 }
 // เบอร์ที่สองไม่หาย — ต่อท้ายหมายเหตุ
 export const withSparePhone = (note, others = []) => [String(note || '').trim(), others.length ? `เบอร์สำรอง ${others.join(', ')}` : ''].filter(Boolean).join(' · ')
+
+// (v1.0.2810) ข้อความจาก AI: รายการ → คั่นด้วย ", " · คำบอกว่า "ไม่มีข้อมูล" → ว่าง (เดิมได้ลูกค้าชื่อ "ไม่ระบุ")
+const EMPTY = /^(?:-+|–|—|\.+|n\/?a|null|undefined|none|unknown|not (?:specified|available|found)|ไม่ระบุ|ไม่ได้ระบุ|ไม่มีข้อมูล|ไม่พบข้อมูล|ไม่พบ|ไม่ทราบ|ไม่ปรากฏ|ไม่แน่ใจ|\(?ว่าง\)?)$/i
+export function looseText(v) {
+  if (Array.isArray(v)) return v.map(looseText).filter(Boolean).join(', ')
+  if (v && typeof v === 'object') return looseText([v.name, v.model, v.title, v.text, v.label].find(x => typeof x === 'string') ?? '') // [{"name":"S07"}]
+  if (v == null) return ''
+  const s = String(v).trim()
+  return EMPTY.test(s) ? '' : s
+}

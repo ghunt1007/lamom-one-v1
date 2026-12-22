@@ -4,9 +4,9 @@
 import { DELIVERED_STATUSES } from './bookingStatus.js'
 import { deliveredMonth } from './salesIncome.js'
 import { findBooking } from './bookingListDoc.js'
-import { looseNum, looseDate } from './looseRead.js'
+import { looseNum, looseDate, looseText } from './looseRead.js'
 
-const s = (v, n) => String(v ?? '').trim().slice(0, n)
+const s = (v, n) => looseText(v).slice(0, n)
 const num = looseNum
 const baht = n => Math.round(n).toLocaleString('th-TH')
 

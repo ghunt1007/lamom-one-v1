@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { planLeadImport } from './leadImport.js'
 import { normalizeProgram } from './salesPrograms.js'
 import { parseDocReply, parseTarget, DOC_CATEGORIES } from './docReader.js'
-import { looseFinResult, looseCategory, looseInterest, looseYes, looseMonth } from './looseRead.js'
+import { looseFinResult, looseCategory, looseInterest, looseYes, looseMonth, looseText } from './looseRead.js'
 const parse = parseDocReply
 describe('AI ตอบตามที่พิมพ์ในเอกสาร (ไม่ใช่รูปแบบที่ขอ)', () => {
   it('สลิป: ยอด ".-" และเวลาไทยยังเข้าครบ', () => {
@@ -47,5 +47,12 @@ describe('AI ตอบตามที่พิมพ์ในเอกสาร 
     expect(r.leads.map(l => [l.phone, l.note])).toEqual([['0812345678', 'สนใจ S07 · เบอร์สำรอง 0891112222'], ['0812345679', '']])
     const p = planLeadImport([{ 'ชื่อ': 'ก', 'เบอร์โทร': '081-234-5678 / 089-111-2222' }], [])
     expect([p.creates[0].phone, p.creates[0].notes]).toEqual(['0812345678', 'เบอร์สำรอง 0891112222'])
+  })
+  it('คำว่า "ไม่ระบุ" ไม่กลายเป็นชื่อลูกค้า และรายการซ้อนไม่ขึ้น [object Object]', () => {
+    const a = parse(JSON.stringify({ category: 'customer_doc', summary: 'บัตร', customer: { name: 'ไม่ระบุ', phone: 'N/A' } }))
+    expect(a.customer).toBe(null)
+    const b = parse(JSON.stringify({ category: 'campaign', summary: ['บรรทัด 1', 'บรรทัด 2'], models: [{ name: 'S07' }, { model: 'L07' }], keyPoints: [{ text: 'ฟรีประกัน' }, null, '-'] }))
+    expect([b.summary, b.models, b.keyPoints]).toEqual(['บรรทัด 1, บรรทัด 2', 'S07, L07', ['ฟรีประกัน']])
+    expect(looseText('ไม่ระบุสีรถ แต่ขอสีขาว')).toBe('ไม่ระบุสีรถ แต่ขอสีขาว')
   })
 })

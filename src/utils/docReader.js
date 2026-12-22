@@ -56,7 +56,7 @@ export const MAX_TEXT_CHARS = 60000
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
-import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, loosePhones, withSparePhone, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
+import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, loosePhones, withSparePhone, looseText, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
 import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -362,7 +362,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ถ้าเอกสารอ่านไม่ออก ให้ category "other" และ summary บอกว่าอ่านไม่ออกเพราะอะไร`
 }
 
-const str = v => v && typeof v === 'object' && !Array.isArray(v) ? '' : String(v ?? '').trim() // object หลุดมา → ไม่ขึ้น [object Object]
+const str = looseText // object หลุดมา → ไม่ขึ้น [object Object] · "ไม่ระบุ" = ว่าง
 const num = looseNum // (v1.0.2806) "5,000.-" "1.2 ล้าน" เลขไทย
 const ymd = looseDate // (v1.0.2806) "22/12/2569" "22 ธ.ค. 69" · ปี พ.ศ. → ค.ศ.
 // (v1.0.2640) วันเกิดจากบัตร — ต้องเป็นผู้ใหญ่ (อายุ 15–100 ปี) ไม่งั้นทิ้ง (AI อ่านผิด/วันออกบัตร)
@@ -426,7 +426,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   const category = looseCategory(raw.category, DOC_CATEGORIES) || 'other'
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
   const programs = PROGRAM_CATEGORIES.includes(category) && Array.isArray(raw.programs)
-    ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
+    ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, title: str(p.title), models: str(p.models), financeCo: str(p.financeCo), gift: str(p.gift), conditions: str(p.conditions), note: str(p.note), type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
     : []
   let customer = null
   const spare = loosePhones(raw.customer?.phone).others
@@ -568,7 +568,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     summary: str(raw.summary).slice(0, 2000),
     keyPoints,
     brand: str(raw.brand),
-    models: str(Array.isArray(raw.models) ? raw.models.join(', ') : raw.models),
+    models: str(raw.models),
     validFrom: ymd(raw.validFrom),
     validTo: ymd(raw.validTo),
     programs,
