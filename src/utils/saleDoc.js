@@ -42,6 +42,7 @@ export function saleOf(b) {
     cashBack: s.cashBack ?? '', discount: s.discount ?? '', activityDiscount: s.activityDiscount ?? '',
     redPlateDeposit: s.redPlateDeposit ?? '', regFee: s.regFee ?? '', deliveryFee: s.deliveryFee ?? '',
     giftBudget: s.giftBudget ?? '', accessoryCommission: s.accessoryCommission ?? '',
+    tradeIn: s.tradeIn ?? '', ...(s.loanShift != null ? { loanShift: num(s.loanShift) } : {}),
     insuranceText: s.insuranceText || '', regOption: s.regOption || 'now', regOther: s.regOther || '',
     insuranceConsent: !!s.insuranceConsent, note: s.note || '',
   }
@@ -56,15 +57,21 @@ export function saleTotals(b, s = saleOf(b)) {
   const itemsSale = s.items.reduce((t, it) => t + num(it.salePrice), 0)
   const giftUsed = s.items.reduce((t, it) => t + num(it.giftValue), 0)
   const gross = (cash ? carPrice : down) + num(s.regFee) + num(s.redPlateDeposit) + num(s.deliveryFee) + itemsSale
+  const tradeIn = num(s.tradeIn)
   const discounts = num(s.discount) + num(s.activityDiscount)
+  // (v1.0.2827) ใบจองที่ทำจากใบเสนอราคา: ยอดจัดหักส่วนลด/รถเทิร์น และรวมของแต่งไว้แล้ว → ไม่คิดซ้ำตอนรับรถ
+  // (แบบของโชว์รูม ยอดจัด = ราคา − ดาวน์ แล้วหักส่วนลดวันรับรถ ยังคิดเหมือนเดิม) · ดูจากยอดจัดตรงเป๊ะเท่านั้น
+  // loanShift = ส่วนต่างที่อยู่ในยอดจัดตอนจอง → แก้ส่วนลดเพิ่มทีหลังก็หักเฉพาะส่วนที่เพิ่ม
+  const shift = s.loanShift != null ? num(s.loanShift) : itemsSale - num(s.discount) - tradeIn
+  const inLoan = !cash && num(b?.financeAmount) > 0 && shift !== 0 && Math.abs(num(b.financeAmount) - (price - down + shift)) < 1 ? shift : 0
   const deposit = num(b?.bookingDeposit)
-  const balance = gross - discounts - deposit
+  const balance = gross - discounts - tradeIn - inLoan - deposit
   const giftBudget = num(s.giftBudget)
   const giftLeft = giftBudget - giftUsed
   const financeCommission = num(b?.comFinance)
   return {
     price, cash, down, downPct: price && !cash ? Math.round((down / price) * 1000) / 10 : 0,
-    carPrice, itemsSale, giftUsed, gross, discounts, deposit, balance,
+    carPrice, itemsSale, giftUsed, gross, discounts, tradeIn, inLoan, deposit, balance,
     giftBudget, giftLeft, financeCommission, netCommission: giftLeft + financeCommission + num(s.accessoryCommission),
     financeAmount: cash ? 0 : num(b?.financeAmount) || Math.max(0, price - down),
   }

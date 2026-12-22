@@ -85,7 +85,7 @@ export function mergeQuoteIntoPaper(w, f) {
   return {
     ...(w.model ? {} : { brand: f.brand || '', model: f.model }),
     quotationId: f.quotationId || null, colorOut: color, variant: w.variant || f.variant || '',
-    price: w.price || f.price || 0, discount, down: w.down || f.down || 0, accessories: f.accessories || 0,
+    price: w.price || f.price || 0, discount, down: w.down || f.down || 0, accessories: f.accessories || 0, ...(f.tradeIn ? { tradeIn: f.tradeIn } : {}),
     installments: w.installments || f.installments || 60, interestRate: f.interestRate ?? w.interestRate ?? 2.99,
     ...(f.cash && !w.down ? { cash: true } : {}),
     sale: { ...(f.sale || { items: [] }), discount: discount || '' },

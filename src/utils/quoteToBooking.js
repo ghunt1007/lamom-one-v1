@@ -40,8 +40,9 @@ export function quoteToWizard(q, vehicles = []) {
     ...(q.term ? { installments: num(q.term) } : {}),
     ...(quoteRate(q) != null ? { interestRate: quoteRate(q) } : {}),
     ...(isCashQuote(q) ? { cash: true, down: 0 } : {}),
+    ...(num(q.tradeIn) > 0 ? { tradeIn: num(q.tradeIn) } : {}),
     quotationId: q.id || null,
-    sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', note },
+    sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', ...(num(q.tradeIn) > 0 ? { tradeIn: num(q.tradeIn) } : {}), note },
   }
 }
 
@@ -60,13 +61,21 @@ export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}
 
 /** (v1.0.2773) จองเร็วจากหน้าลูกค้า: ช่องที่ได้จากใบเสนอ (f = quoteToWizard) คิดยอดจัด/ค่างวดแบบเดียวกับฟอร์มจอง 4 ขั้น */
 export function quickBookingFields(f, price) {
-  const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories), fin = Math.max(net - num(f.down), 0)
+  const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories) - num(f.tradeIn), fin = Math.max(net - num(f.down), 0)
   const term = f.installments || 60, rate = f.interestRate ?? 2.99
   return {
     brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
     price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,
     monthly: fin ? Math.round(fin * (1 + (rate / 100) * (term / 12)) / term) : 0,
     ...(f.cash ? CASH_BOOKING : {}),
-    quotationId: f.quotationId || null, sale: f.sale,
+    quotationId: f.quotationId || null, sale: { ...f.sale, ...(f.cash ? {} : { loanShift: num(f.accessories) - num(f.discount) - num(f.tradeIn) }) },
   }
+}
+
+/** (v1.0.2827) ส่วนลด/ของแต่งที่พิมพ์ในฟอร์มจอง 4 ขั้น → เก็บลงข้อมูลเอกสารขาย (เดิมหักในยอดจัดแต่ไม่ได้บันทึกว่าลดเท่าไร) */
+export function wizardSale(w = {}) {
+  const items = [...(w.sale?.items || [])], extra = num(w.accessories) - items.reduce((t, i) => t + num(i.salePrice), 0)
+  if (extra > 0) items.push({ name: 'อุปกรณ์เสริม', detail: '', cost: '', giftValue: '', salePrice: extra, campaign: false })
+  if (!w.sale && !num(w.discount) && !items.length) return null
+  return { ...(w.sale || {}), items, discount: num(w.discount) || '', ...(w.cash ? {} : { loanShift: num(w.accessories) - num(w.discount) - num(w.tradeIn) }) }
 }

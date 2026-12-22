@@ -118,6 +118,10 @@ export function jobOrderHtml(b, co) {
 }
 export const printJobOrder = (b, co) => print(jobOrderHtml(b, co), 'Job Order ' + (b.bookingNo || ''))
 
+// ส่วนลด/ของแต่ง/รถเทิร์น ที่อยู่ในยอดจัดไฟแนนซ์แล้ว (saleTotals.inLoan) — แสดงให้เห็นว่าไม่ได้คิดซ้ำ
+const inLoanLabel = t => t.inLoan > 0 ? 'หัก ส่วนที่รวมในยอดจัดแล้ว' : 'บวกกลับ ส่วนลดที่หักในยอดจัดแล้ว'
+const inLoanValue = t => t.inLoan > 0 ? '(' + money(t.inLoan) + ')' : money(-t.inLoan)
+
 // ── 2. หนังสือสัญญาซื้อ-ขายรถยนต์ (ต้นฉบับ + สำเนา) ──
 function contractPage(b, co, stamp, breakAfter) {
   const s = saleOf(b), t = saleTotals(b, s), c = companyOf(co), a = s.addr
@@ -182,6 +186,8 @@ export function contractAttachmentHtml(b, co) {
         ${sold.map(it => line(esc(it.name), n(it.salePrice))).join('')}
         ${line('ยอดรวม', n(t.gross), { bold: true, dbl: true })}
         ${line('หัก ส่วนลดบริษัท', t.discounts ? '(' + money(t.discounts) + ')' : '-', { red: true })}
+        ${t.tradeIn ? line('หัก รถเทิร์น', '(' + money(t.tradeIn) + ')', { red: true }) : ''}
+        ${t.inLoan ? line(inLoanLabel(t), inLoanValue(t)) : ''}
         ${line('หัก เงินจอง', t.deposit ? '(' + money(t.deposit) + ')' : '-', { red: true })}
         ${line('ยอดคงเหลือ ณ วันรับรถ', n(t.balance), { bold: true, dbl: true })}
       </tbody></table>
@@ -202,6 +208,8 @@ export function expenseNoticeHtml(b, co) {
     ['หักส่วนลด', n(s.discount), ''],
     ['หักเงินจองรถ', n(t.deposit), ''],
     ['หักส่วนลดบริษัท', n(s.activityDiscount), ''],
+    ...(t.tradeIn ? [['หักรถเทิร์น', n(t.tradeIn), '']] : []),
+    ...(t.inLoan ? [[inLoanLabel(t), inLoanValue(t), '']] : []),
     ...s.items.filter(it => it.name && !/ประกันภัย|พรบ|ค่าจดทะเบียน/.test(it.name) && (it.salePrice !== '' || it.giftValue !== '' || it.campaign))
       .map(it => [esc(it.name + (it.detail ? ' ' + it.detail : '')), Number(it.salePrice) ? n(it.salePrice) : (Number(it.giftValue) || it.campaign ? 'แถม' : '-'), '']),
   ]
@@ -287,7 +295,7 @@ export function commissionSheetHtml(b, co) {
     ...s.items.filter(it => /^ค่าจดทะเบียน$/.test(it.name) && it.giftValue !== '').map(it => ['ค่าจดทะเบียน (แถม)', '', nOrBlank(it.giftValue)]),
   ]
   while (left.length < 15) left.push(['', '', ''])
-  const tail = [['ยอดรวม', n(t.gross)], ['หัก ส่วนลด แคมเปญ', n(s.discount)], ['หัก ส่วนลดกิจกรรม', n(s.activityDiscount)], ['หัก จ่ายเงินจองเพิ่ม', ''], ['หักเงินจอง', n(t.deposit)], ['ยอดคงเหลือ ณ วันรับรถ', n(t.balance)]]
+  const tail = [['ยอดรวม', n(t.gross)], ['หัก ส่วนลด แคมเปญ', n(s.discount)], ['หัก ส่วนลดกิจกรรม', n(s.activityDiscount)], ...(t.tradeIn ? [['หัก รถเทิร์น', n(t.tradeIn)]] : []), ...(t.inLoan ? [[inLoanLabel(t), inLoanValue(t)]] : []), ['หัก จ่ายเงินจองเพิ่ม', ''], ['หักเงินจอง', n(t.deposit)], ['ยอดคงเหลือ ณ วันรับรถ', n(t.balance)]]
   const right = [['มาจิ้นฝ่ายขาย<br>รายคัน', n(t.giftBudget)], ['ยอดที่ใช้ไป', n(t.giftUsed)], ['ยอดคงเหลือ', n(t.giftLeft)], ['ค่าคอม ไฟแนนซ์', n(t.financeCommission)], ['ค่าคอมของแต่ง', s.accessoryCommission ? money(s.accessoryCommission) : '']]
   return doc(`<div class="ttl" style="margin-top:14mm">ใบรายการจ่ายค่าคอมมิชชั่น</div>
     <div class="row"><span class="lb">ชื่อพนักงานขาย</span>${f(b.salesName, 55)}<span class="lb">วันที่</span>${f(thaiDateParts(today()).short, 36)}<span class="lb">คันที่</span>${f(s.carNo, 24)}</div>

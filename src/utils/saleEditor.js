@@ -8,7 +8,7 @@ import { saleOf, saleTotals } from './saleDoc.js'
 
 const ADDR = [['houseNo', 'บ้านเลขที่'], ['moo', 'หมู่'], ['soi', 'ซอย'], ['road', 'ถนน'], ['subdistrict', 'ตำบล/แขวง'], ['district', 'อำเภอ/เขต'], ['province', 'จังหวัด']]
 const MONEY = [
-  ['cashBack', 'Cash Back (หักจากราคารถ)'], ['discount', 'ส่วนลด'], ['activityDiscount', 'ส่วนลดกิจกรรม'],
+  ['cashBack', 'Cash Back (หักจากราคารถ)'], ['discount', 'ส่วนลด'], ['activityDiscount', 'ส่วนลดกิจกรรม'], ['tradeIn', 'มูลค่ารถเทิร์น'],
   ['redPlateDeposit', 'มัดจำป้ายแดง'], ['regFee', 'ค่าจดทะเบียน'], ['deliveryFee', 'ค่าขนส่ง/ส่งมอบ'],
   ['giftBudget', 'งบของแถม (ใบค่าคอม)'], ['accessoryCommission', 'คอมอุปกรณ์เสริม'],
 ]
@@ -94,6 +94,7 @@ export function openSaleEditor(b, { onSaved } = {}) {
       <div style="display:flex;flex-wrap:wrap;gap:4px 16px">
         <span>${t.cash ? 'ราคารถ (สด)' : 'ดาวน์'} <b>${money(t.cash ? t.carPrice : t.down)}</b></span>
         <span>ยอดรวม <b>${money(t.gross)}</b></span><span>หักส่วนลด <b>${money(t.discounts)}</b></span>
+        ${t.tradeIn ? `<span>หักรถเทิร์น <b>${money(t.tradeIn)}</b></span>` : ''}${t.inLoan ? `<span>${t.inLoan > 0 ? 'หักส่วนที่รวมในยอดจัด' : 'บวกส่วนที่หักในยอดจัดแล้ว'} <b>${money(Math.abs(t.inLoan))}</b></span>` : ''}
         <span>หักเงินจอง <b>${money(t.deposit)}</b></span><span>คงเหลือชำระ <b style="color:var(--primary)">${money(t.balance)}</b></span>
         <span>ใช้ของแถม <b>${money(t.giftUsed)}</b> / งบ ${money(t.giftBudget)}</span>
       </div>`

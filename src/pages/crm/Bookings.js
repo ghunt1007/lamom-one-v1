@@ -1,4 +1,5 @@
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { wizardSale } from '../../utils/quoteToBooking.js'
 import { CASH_BOOKING } from '../../utils/installment.js'
 import { DELIVERY_PREFILL_KEY, deliveryExtra, deliveryDocConfirm } from '../../utils/deliveryDoc.js'
 import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
@@ -1409,7 +1410,7 @@ export default async function BookingsPage(container) {
     }
     function dropQuote() {
       quoteSkip = true
-      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, cash: false, quotationId: null, sale: null })
+      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, cash: false, tradeIn: 0, quotationId: null, sale: null })
     }
     const phoneKey = p => String(p || '').replace(/\D/g, '')
     function autoLinkByPhone() {
@@ -1423,8 +1424,8 @@ export default async function BookingsPage(container) {
       return hits[0]
     }
 
-    function total() { return (Number(w.price) || 0) - (Number(w.discount) || 0) + (Number(w.accessories) || 0) }
-    function commission() { return Math.round(total() * 0.03) }
+    function total() { return (Number(w.price) || 0) - (Number(w.discount) || 0) + (Number(w.accessories) || 0) - (Number(w.tradeIn) || 0) } // รถเทิร์นหักเหมือนในใบเสนอราคา ค่างวดจึงตรงกัน
+    function commission() { return Math.round((total() + (Number(w.tradeIn) || 0)) * 0.03) }
     function monthly() {
       const t = total()
       if (w.cash || t <= w.down) return 0
@@ -1482,7 +1483,7 @@ export default async function BookingsPage(container) {
           </div>`
       }
       const rows = [...(w.fromPaper ? [['เลขที่ใบจอง', bkNo], ['วันที่จอง', formatDate(w.bookingDate || todayBangkok())]] : []), ['ลูกค้า', w.custName], ['เบอร์', w.phone], ...(w.salesAsk ? [] : [['พนักงานขาย', w.salesName]]), ['รุ่นรถ', carOf(w, true)], ...(w.colorOut ? [['สี', w.colorOut]] : []),
-        ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)],
+        ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)], ...(w.tradeIn ? [['หักรถเทิร์น', formatCurrency(w.tradeIn)]] : []),
         ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ...(w.cash ? [['การชำระ', '💵 เงินสด']] : [['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())]]), ...(w.financeCo && !w.cash ? [['ไฟแนนซ์', w.financeCo]] : [])]
       return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจาก${escHtml(w.paperFrom || 'ใบจองกระดาษ')}${w.quotationId ? (w.paperFrom ? ' + ใบเสนอราคาเดิม' : ' + ของแถมจากใบเสนอราคาเดิม') : ''} — ตรวจให้ตรงกับเอกสารก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (ในเอกสารไม่มี — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
     }
@@ -1568,7 +1569,7 @@ export default async function BookingsPage(container) {
           ...(w.province ? { province: w.province } : {}),
           ...(w.colorOut ? { colorOut: w.colorOut } : {}),
           ...(w.quotationId ? { quotationId: w.quotationId } : {}),
-          ...(w.sale ? { sale: w.sale } : {}),
+          ...(wizardSale(w) ? { sale: wizardSale(w) } : {}),
           ...(w.financeCo ? { financeCo: w.financeCo } : {}),
           ...(w.cash ? CASH_BOOKING : {}),
           ...(w.fromPaper ? { via: 'ai-doc', ...(w.extra || {}) } : {}),
