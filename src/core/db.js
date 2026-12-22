@@ -1,5 +1,6 @@
 // Firestore helpers — thin wrapper with offline demo support
 import { tagWrite } from './writeError.js'
+import { guardCreate } from './tapGuard.js'
 import { db } from './firebase.js'
 import { makeChangeFilter, deliverWhenIdle, cancelPending } from './snapshotGate.js'
 import { trackPageWatcher } from './pageWatchers.js'
@@ -216,7 +217,7 @@ export async function createDoc(colName, data, actorOverride) {
   }
   // ใบจองที่สร้างมาในสถานะรอรถ/รอส่งมอบ/ส่งมอบแล้ว = ไฟแนนซ์ผ่านแล้ว (ดู utils/finance.js)
   if (colName === 'bookings') Object.assign(clean, finPassPatch(clean) || {})
-  const ref = await tagWrite(addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }), colName)
+  const ref = await guardCreate(tagWrite(addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }), colName))
   logAction('create', colName, ref.id, `สร้างข้อมูลใหม่ใน ${colName}`, actorOverride)
   awardGamePoints('create', colName, ref.id, clean).catch(() => {})
   syncRagChunk(colName, ref.id, clean).catch(() => {})

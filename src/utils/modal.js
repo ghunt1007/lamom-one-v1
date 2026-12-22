@@ -1,5 +1,6 @@
 import { enhanceMics } from './micInput.js'
-import { validationToastCount } from '../core/store.js'
+import { validationToastCount, showToast } from '../core/store.js'
+import { unhandledWriteText } from '../core/writeError.js'
 // Modal & Dialog utilities
 
 // (v1.0.2354) หัวหน้าต่างที่ขึ้นต้นด้วย ➕ (อีโมจิสีเทาหม่น) → ไอคอน + สีขาวบนกล่องไล่สีธีม ดูชัดและทันสมัย
@@ -40,6 +41,9 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
       if (result !== false && !(result === undefined && validationToastCount() > warned)) div.remove()
     } catch (e) {
       // onConfirm threw — keep modal open so user can retry
+      // (v1.0.2758) เดิมเงียบ — บันทึกไม่ผ่านต้องบอก (หน้าต่างยังเปิดอยู่ ข้อมูลที่พิมพ์ไม่หาย)
+      console.error('[modal]', e)
+      showToast(unhandledWriteText(e) || '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง', 'error')
     } finally {
       if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = confirmText }
     }

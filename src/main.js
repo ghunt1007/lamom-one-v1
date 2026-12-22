@@ -9,7 +9,7 @@ import './styles/mobile.css'
 import { initAuth, logout } from './core/auth.js'
 import { captureShare, takeShared } from './utils/shareTarget.js'
 import { initRouter, navigate } from './core/router.js'
-import { getState, setState, on } from './core/store.js'
+import { getState, setState, on, showToast } from './core/store.js'
 import { applyMode, applyUi, loadUi, clearOldTheme } from './utils/appearance.js'
 import { seedDemoData } from './core/db.js'
 import { loadMasterData } from './data/masterData.js'
@@ -159,6 +159,7 @@ async function bootstrapShell() {
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
   import('./utils/modalBack.js').then(m => m.initModalBack()).catch(() => {}) // (v1.0.2171) ปุ่มย้อนกลับปิดหน้าต่างบนมือถือ
+  import('./core/tapGuard.js').then(m => m.initTapGuard(document, () => showToast('⏳ กำลังบันทึกอยู่ รอสักครู่', 'info'))).catch(() => {}) // (v1.0.2758) กันกดบันทึกซ้ำ
   import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
   import('./utils/callLogger.js').then(m => m.initCallLinkLogging()).catch(() => {}) // (v1.0.2215) โทรจากลิงก์ที่รู้รหัสลูกค้า → ถามผลโทร
   import('./utils/appUpdate.js').then(m => m.initAppUpdate()).catch(() => {}) // (v1.0.2188) แอปที่เปิดค้างไว้อัปเดตตัวเองเมื่อมีเวอร์ชันใหม่
