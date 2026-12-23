@@ -5,7 +5,7 @@
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
-import { todayBangkok } from '../../utils/format.js'
+import { todayBangkok, formatDate } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 
@@ -37,7 +37,7 @@ function actionRow(a) {
   return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border-subtle)">' +
     '<div>' +
       '<div style="font-size:0.76rem;font-weight:600;' + (a.done ? 'text-decoration:line-through;color:var(--text-muted)' : '') + '">' + escHtml(a.task) + '</div>' +
-      '<div style="font-size:0.64rem;color:var(--text-muted)">👤 ' + escHtml(a.owner) + ' · 📅 ' + escHtml(a.due) + '</div>' +
+      '<div style="font-size:0.64rem;color:var(--text-muted)">👤 ' + escHtml(a.owner) + ' · 📅 ' + escHtml(formatDate(a.due)) + '</div>' +
     '</div>' +
     (a.done ? '<span style="color:var(--success)">✅</span>' : '<span style="color:var(--warning)">⏳</span>') +
   '</div>'

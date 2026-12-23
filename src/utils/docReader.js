@@ -44,12 +44,14 @@ export const DOC_CATEGORIES = {
   stock_list:   { icon: '🚚', label: 'ใบแจ้งรถเข้า / รายการรถ (เลขตัวถัง)', to: 'เทียบลูกค้าที่จองรอรถ + รายการรถเข้า (รอตรวจ PDI)' },
   sales_target: { icon: '🎯', label: 'เป้าขาย (จากแบรนด์/บริษัท)', to: 'หน้าเป้าทั้งปี (Sales Budget) — ผู้จัดการกดยืนยัน' },
   commission_list: { icon: '💰', label: 'ใบแจ้งค่าคอม / เงินได้การขาย', to: 'เทียบกับใบจอง หาคันที่ตกหล่นหรือได้ไม่ครบ (ไม่เก็บตัวเลขไว้)' },
-  receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบแจ้งหนี้', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
+  // (v1.0.2902) งานอื่นๆ ในโชว์รูม → เข้าหน้าที่ใช้จริง (docLinks.js)
+  ...Object.fromEntries(Object.entries(DOC_LINKS).map(([k, d]) => [k, { icon: d.icon, label: d.label, to: d.to }])),
+  receipt:      { icon: '🧾', label: 'ใบเสร็จ / ใบกำกับภาษี (จ่ายแล้ว)', to: 'ประวัติเอกสาร + กดส่งเบิกค่าใช้จ่ายได้' },
   other:        { icon: '📄', label: 'เอกสารอื่นๆ', to: 'ประวัติเอกสาร' },
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
+export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture', ...LINK_CATEGORIES.filter(k => !DOC_LINKS[k].kb)]
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -57,6 +59,7 @@ export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
 export const MAX_TEXT_CHARS = 60000
 
+import { DOC_LINKS, LINK_CATEGORIES, LINK_CATS_PROMPT, LINK_PROMPT, cleanLinks } from './docLinks.js'
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
@@ -302,7 +305,8 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "commission_list" ใบแจ้ง/ตาราง "ค่าคอมมิชชั่นการขายรถ" ของเซลส์ในร้านเรา แยกรายคันหรือรายลูกค้า — ไม่ใช่สลิปเงินเดือนของลูกค้า (นั่นคือ customer_doc) และไม่ใช่ประกาศอัตราค่าคอม (นั่นคือ campaign)
-- "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
+- "receipt" ใบเสร็จ/ใบกำกับภาษีของที่จ่ายเงินไปแล้ว (น้ำมัน อาหาร ของใช้ ฯลฯ) — ยังไม่ได้จ่ายให้เป็น vendor_bill
+${LINK_CATS_PROMPT}
 - "other" อย่างอื่น
 ${OTHERS_PROMPT}
 
@@ -373,6 +377,7 @@ ${COMPLAINT_PROMPT}
 17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
 และ customer = {"name":"ชื่อผู้ขับ","phone":"เบอร์","docTypes":["ใบขอทดลองขับ"],"licenseExpiry":"YYYY-MM-DD วันหมดอายุใบขับขี่ถ้ามี"} (ห้ามใส่เลขใบขับขี่/เลขบัตรเต็ม)
 ${DATES_PROMPT}
+${LINK_PROMPT}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -623,6 +628,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(booking ? { booking } : {}),
     ...(td ? { td } : {}),
     ...(survey ? { survey } : {}),
+    ...(DOC_LINKS[category] ? { links: cleanLinks(category, raw.link ?? raw.links) } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial || (raw.table === true && raw.partial === true) ? { partial: true } : {}),
     ...(DATE_CATEGORIES.includes(category) && cleanDates(raw.dates, category).length ? { dates: cleanDates(raw.dates, category) } : {}), // (v1.0.2871)
@@ -729,6 +735,7 @@ export function defaultSavePlan(r = {}) {
     ...(r.category === 'booking_list' ? { blist: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
     ...(r.dates?.length ? { dates: true } : {}),
+    ...(r.links ? { links: r.links.length > 0 } : {}),
   }
 }
 
@@ -770,13 +777,17 @@ export function catHintText(key = '') {
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
   ['commission_list', /ค่าคอม|คอมมิช/],
+  ['vendor_bill', /บิลรอจ่าย|ใบวางบิล|ใบแจ้งหนี้|ใบเสนอราคาผู้ขาย|ซัพพลายเออร์/], ['fleet_request', /ขอราคา|ลูกค้าองค์กร|ลูกค้าบริษัท|ประกวดราคา|ประมูล|\btor\b|fleet/i], ['event_plan', /บูธ|อีเวนต์|อีเว้นท์|แผนงาน\s*(?:บูธ|อีเวนต์)|เช่าพื้นที่/],
+  ['review_capture', /รีวิว|review/i], ['meeting_notes', /ประชุม/], ['license_doc', /ใบอนุญาต/], ['accident_claim', /ใบเคลม|อุบัติเหตุ|แจ้งเคลม/], ['recall_notice', /recall|เรียกคืน/i], ['service_doc', /ใบนัดศูนย์|เข้าศูนย์|ใบรับรถเข้าซ่อม|ใบซ่อม/],
+  ['leave_form', /ใบลา|ใบรับรองแพทย์/], ['resume', /ใบสมัคร|เรซูเม่|resume|\bcv\b/i], ['holiday_notice', /วันหยุด/], ['shift_schedule', /ตารางเวร|ตารางกะ/], ['bank_statement', /เดินบัญชี\s*(?:ของ)?\s*(?:ร้าน|บริษัท)|กระทบยอด/], ['car_order', /ใบสั่งรถ|สั่งซื้อรถ/],
   ['booking_list', /รายการ\s*(?:ใบ)?\s*จอง|รายงาน\s*(?:ยอด)?\s*จอง|ตาราง\s*จอง/],
   ['plate_list', /ป้ายขาว|ป้ายทะเบียน|รายการทะเบียน/],
   ['delivery_plan', /ตาราง\s*(?:นัด)?\s*ส่งมอบ|นัดส่งมอบหลาย/], ['delivery_form', /ใบ\s*(?:ส่งมอบ|รับรถ)|ส่งมอบ/], ['testdrive_form', /ทดลองขับ|ลองขับ/], ['csat_form', /ประเมิน|ความพึงพอใจ|แบบสอบถาม/],
   ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
   ['rival_promo', /โปร\s*คู่แข่ง|โปร\s*ร้านอื่น|โปร\s*ยี่ห้ออื่น/], ['rival_quote', /ใบเสนอ\s*(?:ร้านอื่น|คู่แข่ง)|คู่แข่ง/], ['own_quote', /ใบเสนอ\s*(?:ของ)?\s*(?:เรา|ร้านเรา)|ใบเสนอราคา/],
   ['trade_in', /ยอดปิด|ปิดบัญชี|เล่มทะเบียน|รถเทิร์น|เทิร์น|รถเก่า/], ['chat_capture', /แชต|แชท|chat|โน้ตลูกค้า|จดเรื่องลูกค้า/i], ['lead_list', /ลีด|นามบัตร|รายชื่อ/], ['stock_list', /รถเข้า|ใบแจ้งรถ|สต็อก|สต๊อก/],
-  ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|ใบแจ้งหนี้|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย/],
+  ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย/],
+  ['contract_doc', /สัญญาเช่า(?!ซื้อ)|สัญญาบริการ|สัญญาของร้าน/],
   ['campaign', /แคมเปญ|โปร/], ['customer_doc', /เอกสารลูกค้า|บัตร|ทะเบียนบ้าน|สเตทเมนท์|statement|สลิปเงินเดือน/i], ['knowledge', /ประกาศ|คู่มือ|ความรู้/],
 ]
 export function catFromWords(t = '') {
@@ -803,6 +814,12 @@ const ASK_SUGGEST = {
   commission_list: ['รวมได้เท่าไร', 'คันไหนได้น้อยสุด', 'หักภาษีเท่าไร'],
   booking_list: ['มีคันไหนยังไม่ได้เลขตัวถัง', 'แต่ละรุ่นจองกี่คัน', 'ใครจองนานสุดแล้วยังไม่ได้รถ'],
   plate_list: ['คันไหนได้ป้ายแล้วบ้าง', 'มีคันไหนยังไม่ได้เลขทะเบียน', 'ร่างข้อความแจ้งลูกค้ามารับป้าย'],
+  fleet_request: ['ต้องส่งใบเสนอวันไหน', 'เขาต้องการรุ่นไหนกี่คัน', 'ร่างอีเมลตอบรับสั้นๆ'],
+  event_plan: ['ต้องเตรียมอะไรบ้าง', 'ค่าใช้จ่ายรวมเท่าไร', 'จัดวันไหนถึงวันไหน'],
+  review_capture: ['ลูกค้าไม่พอใจเรื่องอะไร', 'ร่างข้อความตอบอีกแบบ', 'ควรแก้ไขอะไรที่ร้าน'],
+  meeting_notes: ['ใครต้องทำอะไรบ้าง', 'สรุปส่งกลุ่มไลน์สั้นๆ', 'เรื่องไหนด่วนสุด'],
+  contract_doc: ['หมดสัญญาวันไหน', 'ยกเลิกก่อนกำหนดเสียค่าปรับไหม', 'มีข้อไหนที่ร้านเสียเปรียบ'],
+  vendor_bill: ['ต้องจ่ายวันไหน เท่าไร', 'มีรายการอะไรบ้าง', 'รวม VAT หรือยัง'],
   knowledge: ['สรุปสั้นๆ 3 ข้อ', 'ต้องทำอะไรบ้าง', 'มีผลกับงานขายยังไง'],
 }
 export function askSuggest(category = '') {
@@ -1840,7 +1857,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey', 'dates']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey', 'dates', 'links']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1886,7 +1903,7 @@ export function resultFromHistory(h = {}) {
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
     programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
     car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), ...(arr(p.accs).length ? { accs: arr(p.accs) } : {}), finance: p.finance || null, slip: p.slip || null,
-    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}), ...(arr(p.dates).length ? { dates: arr(p.dates) } : {}),
+    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}), ...(arr(p.dates).length ? { dates: arr(p.dates) } : {}), ...(DOC_LINKS[h.category] ? { links: arr(p.links) } : {}),
     memory: str(h.memory || p.memory),
   }
 }

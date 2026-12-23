@@ -35,7 +35,7 @@ export default async function RecruitmentPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let tab = 'jobs'
+  let tab = new URLSearchParams(location.search).get('tab') === 'applicants' ? 'applicants' : 'jobs'
   let jobFilter = 'all'
   let jobs = []
   let applicants = []

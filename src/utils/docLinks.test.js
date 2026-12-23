@@ -1,0 +1,109 @@
+// (v1.0.2902) 🔗 เอกสารงานอื่นๆ → หน้าที่ใช้จริง
+import { describe, it, expect } from 'vitest'
+import { DOC_LINKS, LINK_CATEGORIES, linkPlan, linkLines, linkDoneLines, linkAllowed, linkHistorySafe, linkCopy, linkPage, linkSaveLabel, findStaff, cleanLinks } from './docLinks.js'
+import { parseDocReply, defaultSavePlan, docReaderPrompt, docPending, resultFromHistory, DOC_CATEGORIES, NO_KB_CATEGORIES, catFromWords } from './docReader.js'
+import { LINK_SAMPLES as SAMPLES } from './docLinks.samples.js'
+import { historySafe } from './commissionDoc.js'
+
+const T = '2026-12-24', now = '2026-12-23T18:00:00.000Z'
+const staff = [{ id: 's1', firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'บี' }, { id: 's2', firstName: 'วิภา', lastName: 'สุขใจ' }]
+const ctx = { today: T, now, by: 'กอล์ฟ', byUid: 'u1', staff }
+const read = (category, link, more = {}) => parseDocReply(JSON.stringify({ category, title: 'เอกสาร', summary: 's', keyPoints: ['k'], link, ...more }))
+
+describe('docLinks', () => {
+  it('every kind: AI answer → rows → save plan → page data', () => {
+    expect(Object.keys(SAMPLES).sort()).toEqual([...LINK_CATEGORIES].sort())
+    for (const [k, link] of Object.entries(SAMPLES)) {
+      const r = read(k, link)
+      expect(r.category, k).toBe(k)
+      expect(r.links.length, k).toBeGreaterThan(0)
+      expect(defaultSavePlan(r).links, k).toBe(true)
+      const p = linkPlan(r, ctx)
+      expect(p.items.length, k).toBeGreaterThan(0)
+      for (const x of p.items) for (const [f, v] of Object.entries(x.data)) expect(v, `${k}.${f}`).not.toBeUndefined()
+      expect(linkLines(r).join('\n'), k).not.toMatch(/undefined|null|NaN|\[object/)
+      expect(linkPage(r)).toMatch(/^\//)
+      expect(linkSaveLabel(r)).not.toMatch(/undefined/)
+      // โยนใบเดิมอีกครั้ง → ไม่เพิ่มซ้ำ
+      const existing = {}; for (const x of p.items) (existing[x.col] = existing[x.col] || []).push({ id: 'x', ...x.data })
+      const again = linkPlan(r, { ...ctx, existing })
+      expect(again.items.length, `${k} dup`).toBe(0)
+      expect(again.tasks.length, `${k} dup tasks`).toBe(0)
+      expect(linkDoneLines(r, again).join(' ')).toContain('ไม่เพิ่มซ้ำ')
+      expect(docReaderPrompt()).toContain(`"${k}"`)
+    }
+  })
+  it('fleet: company deal + quote task · government tender goes to bidding', () => {
+    const p = linkPlan(read('fleet_request', SAMPLES.fleet_request), ctx)
+    expect(p.items[0]).toMatchObject({ col: 'fleet_deals', data: { units: 5, unitPrice: 900000, status: 'prospect', phone: '021234567' } })
+    expect(p.tasks[0]).toMatchObject({ dueDate: '2026-12-30', assignedTo: 'กอล์ฟ' })
+    const g = linkPlan(read('fleet_request', { ...SAMPLES.fleet_request, kind: 'gov', project: 'จัดซื้อรถตรวจการณ์' }), ctx)
+    expect(g.items[0]).toMatchObject({ col: 'gov_bids', data: { budget: 4500000, deadline: '2026-12-30', status: 'watching' } })
+    expect(g.items[0].data.docs).toHaveLength(6)
+  })
+  it('meeting: actions become tasks for the right person (nickname)', () => {
+    const p = linkPlan(read('meeting_notes', { ...SAMPLES.meeting_notes, actions: [{ what: 'ก', who: 'บี', due: '2026-12-26' }, { what: 'ข', who: 'วิภา' }, { what: 'ค' }] }), ctx)
+    expect(p.tasks.map(x => [x.assignedTo, x.dueDate])).toEqual([['สมชาย ใจดี', '2026-12-26'], ['วิภา สุขใจ', '2026-12-27'], ['กอล์ฟ', '2026-12-27']])
+    expect(p.items[0].data).toMatchObject({ status: 'completed', attendees: ['สมชาย', 'วิภา'] })
+  })
+  it('recall: only our sold cars whose VIN is listed', () => {
+    const bookings = [{ vin: 'LVTDB123456789012', custName: 'เอ', phone: '081' }, { vin: 'LVTDB0000X1234567', custName: 'บี' }, { vin: 'LVTDB999999999999', custName: 'ซี' }, { vin: 'LVTDB123456789012', custName: 'ลบ', deleted: true }]
+    const p = linkPlan(read('recall_notice', SAMPLES.recall_notice), { ...ctx, bookings })
+    expect(p.items[0].kids.map(k => k.data.owner)).toEqual(['เอ', 'บี'])
+    expect(p.items[0].data.total).toBe(2)
+  })
+  it('leave: medical reason is never kept, unknown staff is blocked, overlap is a duplicate', () => {
+    const r = read('leave_form', SAMPLES.leave_form)
+    const p = linkPlan(r, ctx)
+    expect(p.items[0].data).toMatchObject({ staff: 'สมชาย ใจดี', days: 2, status: 'pending', reason: 'ลาป่วย (มีใบรับรองแพทย์)' })
+    expect(JSON.stringify(p)).not.toContain('ไข้หวัด')
+    expect(linkPlan(r, { ...ctx, staff: [] }).blocked[0].why).toContain('ไม่พบพนักงาน')
+    expect(linkPlan(r, { ...ctx, existing: { leave_requests: [{ staff: 'สมชาย ใจดี', from: '2026-12-26', to: '2026-12-26', status: 'approved' }] } }).dups).toBe(1)
+  })
+  it('bank rows: account number masked, two equal transfers the same day stay two', () => {
+    const r = read('bank_statement', [{ date: T, desc: 'รับโอน', in: 5000 }, { date: T, desc: 'รับโอน', in: 5000 }, { date: T, desc: 'โอน 1234567890', out: 100 }])
+    expect(r.links[2]).toMatchObject({ amount: -100, desc: 'โอน xxxxxx7890' })
+    expect(linkPlan(r, { ...ctx, existing: { bank_transactions: [{ date: T, amount: 5000, desc: 'รับโอน' }] } }).items).toHaveLength(2)
+  })
+  it('secret kinds leave nothing in history or pending; roles follow the rules', () => {
+    const r = historySafe(read('leave_form', SAMPLES.leave_form))
+    expect(JSON.stringify(r)).not.toMatch(/สมชาย|ไข้/)
+    expect(docPending(r)).toEqual({})
+    expect(linkHistorySafe({ category: 'event_plan', summary: 'x' }).summary).toBe('x')
+    expect(linkAllowed('resume', 'sales')).toBe(false)
+    expect(linkAllowed('resume', 'sales', ['hr'])).toBe(true)
+    expect(linkAllowed('bank_statement', 'finance')).toBe(true)
+    expect(linkAllowed('resume', 'finance')).toBe(false)
+    expect(linkAllowed('event_plan', 'sales')).toBe(true)
+  })
+  it('review: draft reply to copy, low stars → task today', () => {
+    const r = read('review_capture', SAMPLES.review_capture)
+    expect(linkCopy(r).text).toBe('ขออภัยครับ')
+    expect(linkPlan(r, ctx).tasks[0].dueDate).toBe(T)
+    expect(linkCopy(read('review_capture', [{ author: 'A', rating: 5, text: 'ดี' }]))).toBeNull()
+  })
+  it('missing pieces: no expiry / no date is blocked, empty answer saves nothing', () => {
+    expect(linkPlan(read('license_doc', { name: 'ใบอนุญาต' }), ctx).blocked).toHaveLength(1)
+    expect(linkPlan(read('service_doc', { custName: 'ก' }), ctx).blocked).toHaveLength(1)
+    for (const k of LINK_CATEGORIES) for (const bad of [null, '', 'x', [], [null], {}, [{}], 5]) {
+      const l = cleanLinks(k, bad)
+      expect(Array.isArray(l), k).toBe(true); expect(l, k).toHaveLength(0)
+    }
+    expect(defaultSavePlan(read('event_plan', null)).links).toBe(false)
+  })
+  it('history round trip and labels', () => {
+    const r = read('vendor_bill', SAMPLES.vendor_bill)
+    expect(resultFromHistory({ category: r.category, title: r.title, pending: docPending(r) }).links).toEqual(r.links)
+    const labels = Object.values(DOC_CATEGORIES).map(c => c.label)
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(NO_KB_CATEGORIES).toContain('fleet_request'); expect(NO_KB_CATEGORIES).not.toContain('meeting_notes')
+    expect([catFromWords('บิลรอจ่าย'), catFromWords('ใบเสร็จ'), catFromWords('ประชุม'), catFromWords('สัญญาเช่าซื้อ'), catFromWords('ใบเสนอราคา'), catFromWords('ใบจอง')]).toEqual(['vendor_bill', 'receipt', 'meeting_notes', 'finance_result', 'own_quote', 'booking_form'])
+  })
+  it('findStaff: two people with the same first name → not guessed', () => {
+    expect(findStaff('สมชาย', [...staff, { id: 's3', firstName: 'สมชาย', lastName: 'รักไทย' }])).toBeNull()
+    expect(findStaff('สมชาย รักไทย', [...staff, { id: 's3', firstName: 'สมชาย', lastName: 'รักไทย' }]).id).toBe('s3')
+    expect(findStaff('พี่บี', staff).id).toBe('s1'); expect(findStaff('สมชาย (บี)', staff).id).toBe('s1')
+    expect(findStaff('สมชาย รักไทย', staff)).toBeNull() // คนละนามสกุล = ไม่ใช่คนนี้
+    expect(findStaff('น.ส.วิภา สุขใจ', staff).id).toBe('s2'); expect(findStaff('พี่', staff)).toBeNull()
+  })
+})

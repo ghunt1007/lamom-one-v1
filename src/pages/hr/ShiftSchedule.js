@@ -133,7 +133,7 @@ export default async function ShiftSchedulePage(container) {
             const isToday = d === today; const isWeekend = [5,6].includes(i)
             return `<div style="text-align:center;padding:4px;background:${isToday?'var(--primary-dim)':isWeekend?'var(--surface-2)':'transparent'};border-radius:var(--radius-sm)">
               <div style="font-size:0.75rem;color:${isToday?'var(--primary)':isWeekend?'var(--text-muted)':'var(--text)'};font-weight:${isToday?700:400}">${dayNames[i]}</div>
-              <div style="font-size:0.68rem;color:var(--text-muted)">${d.slice(5)}</div>
+              <div style="font-size:0.68rem;color:var(--text-muted)">${formatDate(d).slice(0, 5)}</div>
             </div>`
           }).join('')}
         </div>

@@ -1,6 +1,7 @@
 // (v1.0.2786) 💰 ใบแจ้งค่าคอม/เงินได้การขาย (จากบริษัท/บัญชี) → เทียบกับใบจองในแอปทีละคัน
 // จับ "ค่าคอมตกหล่น": คันที่ส่งมอบแล้วในเดือนนั้นแต่ไม่มีในใบ หรือยอดในใบน้อยกว่า "เงินได้รวม" ที่ลงไว้
 // อ่านอย่างเดียว ไม่แก้ใบจอง · ตัวเลขไม่เก็บลงประวัติเอกสาร (เพื่อนร่วมทีมเปิดดูได้) — ดูได้เฉพาะหน้าจอคนที่โยน
+import { linkHistorySafe } from './docLinks.js'
 import { DELIVERED_STATUSES } from './bookingStatus.js'
 import { deliveredMonth } from './salesIncome.js'
 import { findBooking } from './bookingListDoc.js'
@@ -84,5 +85,5 @@ export function commissionAskText(cc) {
 
 /** ประวัติเอกสารเปิดดูได้ทั้งทีม → ใบค่าคอมเก็บแค่ว่าเคยโยน ไม่เก็บตัวเลข */
 export function historySafe(r) {
-  return r?.category !== 'commission_list' ? r : { ...r, title: 'ใบแจ้งค่าคอม / เงินได้', summary: '💰 ไม่เก็บตัวเลขค่าคอมไว้ในประวัติ — อยากดูอีกครั้งให้โยนไฟล์เดิมใหม่', keyPoints: [], memory: '', cars: [] }
+  return r?.category !== 'commission_list' ? linkHistorySafe(r) : { ...r, title: 'ใบแจ้งค่าคอม / เงินได้', summary: '💰 ไม่เก็บตัวเลขค่าคอมไว้ในประวัติ — อยากดูอีกครั้งให้โยนไฟล์เดิมใหม่', keyPoints: [], memory: '', cars: [] }
 }
