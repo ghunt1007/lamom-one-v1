@@ -8,6 +8,7 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { parseNameHandoff, parseUrgentCommand, parsePlainHandoffCommand } from '../../workers/handoffAck.js'
 import { colorSaid, carSaid } from './quickBooking.js'
 import { splitInterest, carWanted, variantWord, wantedPrice } from './carWanted.js'
 import { contactNote } from './contactSync.js'
@@ -163,7 +164,12 @@ function storyNote(s, hits) {
 }
 
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
+const DEPT_TH = { finance: 'การเงิน', stock: 'สต็อก', admin: 'ธุรการ', prep: 'เตรียมส่งมอบ', registration: 'ทะเบียน' }
 export function parseLamiCommand(q, customers = [], today) {
+  // (v1.0.2939) 📣 "แจ้งการเงิน มานะ โอนแล้ว" / "แจ้งผู้จัดการ …" — แบบเดียวกับ LINE
+  { const h = parseNameHandoff(q) || [parseUrgentCommand(q), parsePlainHandoffCommand(q)].find(x => x?.on)
+    if (h?.boss) return [{ kind: 'handoff', ...h, label: '🙋 แจ้งผู้จัดการ', desc: h.note }]
+    if (h && (h.who || h.bookingNo)) return [{ kind: 'handoff', ...h, label: `${h.plain ? '📣 แจ้งฝ่าย' : '🔥 งานด่วน'}${h.dept ? DEPT_TH[h.dept] : ''} · ${h.who || h.bookingNo}`, desc: h.note || 'แจ้งฝ่ายที่งานค้างอยู่' }] }
   { const x = parseClaimRequest(q); if (x) return [{ kind: 'claimreq', ...x, date: today, label: `🧾 ขอเบิก ${CLAIM_LABEL[x.cat]} ฿${x.amount.toLocaleString('en-US')}`, desc: `${x.desc} · ส่งให้การเงิน/ผู้จัดการอนุมัติ` }] } // (v1.0.2932)
   const r = parseCustomerCommand(q, customers, today)
   if (r.length && !r[0].story) return r
@@ -510,6 +516,7 @@ async function saveFacts(db, c, f, me, companyId) {
 
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
+  if (cmd.kind === 'handoff') return (await import('./handoffSend.js')).sendNameHandoff(cmd, { me, db })
   if (cmd.kind === 'appt') {
     let filters = []
     try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }

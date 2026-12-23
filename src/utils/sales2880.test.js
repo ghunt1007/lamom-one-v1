@@ -49,7 +49,7 @@ describe('v1.0.2880 ยอดจัด', () => {
 describe('v1.0.2880 LINE ร่างคำตอบ', () => {
   it('ลูกค้าถามว่า…', () => {
     expect(parseLineCommand('ลูกค้าถามว่าชาร์จเต็มกี่บาท').type).toBe('draft')
-    expect(parseLineCommand('ข้อความอวยพรปีใหม่ลูกค้า').type).toBe('draft')
+    expect(parseLineCommand('ข้อความอวยพรปีใหม่ลูกค้า')).toMatchObject({ type: 'ops', kind: 'greeting' }) // (v1.0.2939) มีข้อความพร้อมส่ง ไม่ต้องรอ AI
     expect(parseLineCommand('ลูกค้าคนไหนควรโทร').type).not.toBe('draft')
   })
 })

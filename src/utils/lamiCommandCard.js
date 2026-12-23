@@ -52,6 +52,11 @@ export function mountCommandCard(slot, cmds, { onDone, multi = false } = {}) {
       return true
     } catch (e) {
       btn.disabled = false; btn.textContent = '✅ ทำเลย'
+      if (e?.say) { // (v1.0.2939) เหตุผลที่ทำไม่ได้ (เช่น มีหลายใบจอง) → บอกในการ์ดเลย
+        const box = btn.closest('.lami-cmd'); let w = box.querySelector('.lami-cmd-say')
+        if (!w) { w = document.createElement('div'); w.className = 'lami-cmd-say'; w.style.cssText = 'flex:1 1 100%;white-space:pre-line;font-size:0.78rem;color:var(--warning);margin-top:6px;overflow-wrap:anywhere'; box.style.flexWrap = 'wrap'; box.appendChild(w) }
+        w.textContent = e.message; return false
+      }
       if (!quiet) import('../core/store.js').then(m => m.showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'))
       return false
     }
@@ -614,6 +619,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'greeting') {
+    res = (await import('./festivalTemplates.js')).festivalAnswer(spec, await listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => []), today)
   } else if (spec.kind === 'finday') {
     const [{ finDayAnswer }, bks, apps] = await Promise.all([import('./finDay.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => [])])
     res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)) }, today)
@@ -1361,7 +1368,7 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1513) คำสั่งที่เอ่ยชื่อลูกค้าชัดเจน ("มานะไม่สนใจแล้ว" / "มานะเป็น hot" / "ย้ายมานะให้วิภา") ต้องได้ปุ่ม ✅ ทำเลย
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
-const PRIORITY_CMDS = new Set(['claimreq', 'svcset', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
 export async function priorityCommands(q, customersPromise) {
   if (/ไหม|มั้ย|มั๊ย|หรือเปล่า|หรือยัง|รึยัง|ใคร|บ้าง|กี่|[?？]/.test(String(q || ''))) return []
   const [{ parseLamiCommand }, { todayBangkok }] = await Promise.all([import('./lamiCommands.js'), import('./format.js')])
