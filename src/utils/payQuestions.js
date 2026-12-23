@@ -15,7 +15,7 @@ const INTENT = /ผ่อน|ค่างวด|งวดละ|เดือน�
 const LOAN_ASK = /(?:ยอดจัด|จัดไฟแนนซ์|ยอดกู้|กู้)\s*(?:ที่|ยอด)?\s*\d/
 export function maybePayQuestion(q) {
   const s = String(q || '')
-  return s.length <= 90 && (INTENT.test(s) || (LOAN_ASK.test(s) && /\d\s*(?:งวด|เดือน|ปี)/.test(s))) && !/สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
+  return s.length <= 90 && (INTENT.test(s) || (LOAN_ASK.test(s) && /\d\s*(?:งวด|เดือน|ปี)/.test(s))) && !/ค่าไฟ|ภาษี|สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
 }
 
 const num = s => Number(String(s).replace(/,/g, ''))

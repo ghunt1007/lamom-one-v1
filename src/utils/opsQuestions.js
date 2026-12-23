@@ -856,6 +856,17 @@ export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [
     `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
 }
 
+/** (v1.0.2893) "สีไหนขายดี" / "S05 สีอะไรขายดี" → อันดับสีตามใบจอง */
+export const isTopColorQuestion = z => { z = String(z || '').replace(/\s+/g, ''); return z.length <= 45 && /สี(?:ไหน|อะไร|ที่)?(?:คน|ลูกค้า)?(?:ขาย|จอง|ฮิต|ยอดนิยม)(?:กัน)?(?:ได้)?(?:ดี|เยอะ|มาก)?/.test(z) && !/สต็อก|สต๊อก|ใคร|กี่คัน|ว่าง|พร้อม/.test(z) }
+export function topColorAnswer(bookings, { today, period = '90d' }) {
+  const ym = today.slice(0, 7), [from, label] = { month: [ym + '-01', 'เดือนนี้'], year: [today.slice(0, 4) + '-01-01', 'ปีนี้'] }[period] || [addDays(today, -90), '90 วันล่าสุด']
+  const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return !CANCEL.test(b.status || '') && bookingColor(b) && d >= from && d <= today })
+  if (!rows.length) return { n: 0, text: `🎨 ยังไม่มีใบจองที่ระบุสี${label}` }
+  const rank = list => Object.entries(list.reduce((o, b) => { const c = bookingColor(b).replace(/^สี\s*/, ''); o[c] = (o[c] || 0) + 1; return o }, {})).sort((a, b) => b[1] - a[1])
+  const by = rows.reduce((o, b) => { const k = carOf(b) || '(ไม่ระบุรุ่น)'; (o[k] ||= []).push(b); return o }, {})
+  return { n: rows.length, text: [`🎨 สีที่จองมากสุด ${label} (${rows.length} คัน)`, ...rank(rows).slice(0, 6).map(([c, n], i) => `${['🥇', '🥈', '🥉'][i] || '•'} ${c}: ${n} คัน (${Math.round(n / rows.length * 100)}%)`), '', 'แยกรุ่น:',
+    ...Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, 8).map(([k, l]) => `• ${k}: ${rank(l).slice(0, 3).map(([c, n]) => `${c} ${n}`).join(' · ')}`)].join('\n') }
+}
 export function isTopModelQuestion(z = '') {
   z = String(z).replace(/\s+/g, '')
   return z.length <= 40 && /(?:รุ่น|รถ)(?:ไหน|อะไร)(?:ที่)?(?:ขาย|จอง)(?:ได้|ออก)?(?:ดี|เยอะ|มาก|เก่ง)|(?:ยอด(?:ขาย|จอง)|ขาย|จอง)(?:ได้)?(?:ราย|แต่ละ|ทุก)รุ่น|(?:ยอด(?:ขาย|จอง))?รุ่นขายดี/.test(z) && !/ทดลองขับ|ลองขับ|กำไร|สนใจ|เหลือ|สั่ง|ถอน|ส่วนลด/.test(z)

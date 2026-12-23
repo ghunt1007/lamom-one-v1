@@ -74,6 +74,7 @@ export const LINE_OPS = {
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: (d, o) => oq.noQuoteAnswer(d.customers, d.quotations, { hot: !!o.hot }) },
+  topcolor: { cols: { bookings: null }, run: (d, o, today) => oq.topColorAnswer(d.bookings, { today, period: o.period }) },
   topmodel: { cols: { bookings: null }, run: (d, o, today) => oq.topModelAnswer(d.bookings, { today, period: o.period }) },
   wake: { cols: { ...C }, run: (d, o, today) => oq.wakeAnswer(d.customers, { today }) },
   nofu: { cols: { ...C, followups: null }, run: (d, o, today) => oq.noFollowupAnswer(d.customers, d.followups, { today, hot: !!o.hot }) },

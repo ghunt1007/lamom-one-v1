@@ -34,8 +34,12 @@ const forCustomer = s => s.replace(/(?:ให้|สำหรับ)\s*ลูก
 /** "ลูกค้าอยากได้ SUV 7 ที่นั่ง" → "แนะนำ SUV 7 ที่นั่ง" */
 export const custWant = q => String(q || '').replace(/^(?:มี)?ลูกค้า\s*(?:อยากได้|ต้องการ|มองหา|หา|สนใจ|ถามหา)\s*(?=.*(?:suv|mpv|ที่นั่ง|ไฟฟ้า|ไฮบริด|เก๋ง|กระบะ|ครอบครัว))/i, 'แนะนำ ')
 
+// (v1.0.2893) "รถวิ่งได้เกิน 500 กม. มีรุ่นไหน" → ระยะวิ่งขั้นต่ำ
+const minRangeOf = s => { const m = String(s).match(/(?:รถ|ev|รุ่น|คัน).*?วิ่ง(?:ได้)?(?:ไกล)?\s*(?:เกิน|มากกว่า|อย่างน้อย|ถึง|สัก)?\s*(\d{3})\s*(?:กม|กิโล|โล|km)/i); return m && +m[1] >= 200 ? +m[1] : 0 }
+
 export function maybeCarPick(q) {
   const s = forCustomer(String(q || ''))
+  if (minRangeOf(s) && !OTHER.test(s) && s.length <= 90) return true
   if (s.length < 4 || s.length > 90 || OTHER.test(s)) return false
   return ASK.test(s) || (BUDGET.test(s) && /รถ|suv|ev|ไฟฟ้า|ไฮบริด|ที่นั่ง|เก๋ง|กระบะ|mpv/i.test(s)) || (FAR.test(s) && /รถ|รุ่น|ev|ไฟฟ้า|คัน/i.test(s))
 }
@@ -44,7 +48,8 @@ export function parseCarPick(q) {
   if (!maybeCarPick(q)) return null
   const s = forCustomer(thaiNumerals(String(q).trim()).replace(/[?？]+$/, ''))
   const far = FAR.test(s)
-  const fuel = FUEL.find(([re]) => re.test(s))?.[1] || (far ? ['BEV'] : null)
+  const minRange = minRangeOf(s)
+  const fuel = FUEL.find(([re]) => re.test(s))?.[1] || (far || minRange ? ['BEV'] : null)
   const body = BODY.find(([re]) => re.test(s))?.[1] || null
   const sm = s.match(/(\d)\s*ที่นั่ง/)
   const seats = sm ? +sm[1] : /ครอบครัวใหญ่|7 คน/.test(s) ? 7 : null
@@ -56,7 +61,7 @@ export function parseCarPick(q) {
     else { max = Math.round(amt * 1.1); min = Math.round(amt * 0.8) } // "งบ 1 ล้าน" = ราว 0.8–1.1 ล้าน
   }
   if (!fuel && !body && !seats && max == null && min == null) return null
-  return { fuel, body, seats, max, min, ...(far ? { sort: 'range' } : {}) }
+  return { fuel, body, seats, max, min, ...(far || minRange ? { sort: 'range' } : {}), ...(minRange ? { minRange } : {}) }
 }
 
 // สร้างคำถามกลับจากเงื่อนไข (ใช้เป็นปุ่มถามต่อ) — แปลงกลับด้วย parseCarPick ได้
@@ -77,12 +82,16 @@ const short = m => String(m || '').replace(/\s*\(\d{4}\)\s*$/, '')
 
 // vehicles มาจาก getVehicles() (เรียงยี่ห้อที่โชว์รูมขายก่อนแล้ว) · dealerRank บอกว่ายี่ห้อไหนโชว์รูมขาย (< 6)
 export function carPick(spec, vehicles = [], { dealerRank = () => 99, dealerCount = 6 } = {}) {
-  const fit = vehicles.filter(v => v && Number(v.price) > 0 && v.model
+  // (v1.0.2893) ปีล่าสุดของรุ่นนั้นไม่เข้าเงื่อนไข = ไม่หยิบสเปคปีเก่ามาแนะนำแทน
+  const latest = {}
+  vehicles.forEach(v => { if (v?.model && Number(v.price) > 0) { const k = v.brand + '|' + short(v.model); latest[k] = Math.max(latest[k] || 0, Number(v.year) || 0) } })
+  const fit = vehicles.filter(v => v && Number(v.price) > 0 && v.model && (Number(v.year) || 0) === latest[v.brand + '|' + short(v.model)]
     && (!spec.fuel || spec.fuel.includes(v.fuel))
     && (!spec.body || v.type === spec.body)
     && (!spec.seats || Number(v.seats) >= spec.seats)
     && (spec.max == null || v.price <= spec.max)
-    && (spec.min == null || v.price >= spec.min))
+    && (spec.min == null || v.price >= spec.min)
+    && (!spec.minRange || Number(v.range) >= spec.minRange))
   // รวมเป็นรายรุ่น (เอารุ่นย่อยที่เข้าเงื่อนไขทั้งหมด) · ตัดรุ่นปีเก่าถ้ามีปีใหม่ชื่อเดียวกัน
   const by = new Map()
   fit.forEach(v => {
@@ -101,7 +110,7 @@ export function carPick(spec, vehicles = [], { dealerRank = () => 99, dealerCoun
     spec.fuel ? (spec.fuel.includes('BEV') && spec.fuel.length === 1 ? 'รถไฟฟ้า' : spec.fuel.join('/')) : '',
     spec.body || '', spec.seats ? `${spec.seats} ที่นั่งขึ้นไป` : '',
     spec.max != null && spec.min != null ? `ราว ${baht(spec.min)}–${baht(spec.max)}` : spec.max != null ? `ไม่เกิน ${baht(spec.max)}` : spec.min != null ? `ตั้งแต่ ${baht(spec.min)}` : '',
-    byRange ? 'เรียงวิ่งได้ไกลสุดก่อน' : '',
+    spec.minRange ? `วิ่งได้ ${spec.minRange} กม. ขึ้นไป` : byRange ? 'เรียงวิ่งได้ไกลสุดก่อน' : '',
   ].filter(Boolean).join(' · ')
   if (byRange && groups.length && !ours.length && !others.length) return { text: `🔎 ${want}: ฐานข้อมูลรถยังไม่มีระยะวิ่งของรุ่นที่ตรงเงื่อนไข`, next: [], copy: '', top: [] }
   if (!groups.length) {
@@ -142,7 +151,7 @@ const RANKS = [
 export function parseRankPick(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
   if (s.length < 6 || s.length > 70 || /ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ขายดี|ยอด|สต็อก|สต๊อก|โปร|ผ่อน|ดาวน์|กำไร|ดอกเบี้ย|ดอก\s*(?:ถูก|ต่ำ)|ไฟแนนซ์/.test(s)) return null
-  if (!/(?:รุ่น|คัน|ตัว|รถ|ยี่ห้อ)\s*(?:ไหน|อะไร)|อันดับ/.test(s) || !/สุด|ที่สุด|มากสุด|อันดับ/.test(s)) return null
+  if (!/(?:รุ่น|คัน|ตัว|รถ|ยี่ห้อ)\s*(?:ไหน|อะไร|ที่)|อันดับ|^รถ/.test(s) || !/สุด|ที่สุด|มากสุด|อันดับ/.test(s)) return null
   const r = RANKS.find(([, re]) => re.test(s))
   if (!r) return null
   return { by: r[0], all: /ทุกยี่ห้อ|ในตลาด|ยี่ห้ออื่น|ทั้งตลาด/.test(s), fuel: FUEL.find(([re]) => re.test(s))?.[1] || null }

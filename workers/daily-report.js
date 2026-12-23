@@ -110,7 +110,7 @@ import { runApptRemind } from './apptRemind.js'
 import { runServiceDue, dueListAnswer, serviceDueMorningLine } from './serviceDueRemind.js'
 import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE, orderNeeds as orderNeedsRows } from '../src/utils/orderNeeds.js'
-import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, accAnswer, parseOpsSpec, isTopModelQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
+import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, accAnswer, parseOpsSpec, isTopModelQuestion, isTopColorQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
 import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
@@ -143,7 +143,7 @@ import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
 import { ourBrandsFrom } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
-import { custWant, maybeCarPick, parseCarPick, carPick } from '../src/utils/carPick.js'
+import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
 import { dueTasksText } from '../src/utils/docDates.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
@@ -1645,7 +1645,8 @@ async function handleLineWebhook(request, env, cors) {
           else if (cmd.type === 'budget') {
             const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
             const brands = ourBrandsFrom([...programs, ...stock]).map(x => String(x).toLowerCase())
-            reply = clipLine(cmd.pick ? carPick(cmd.pick, catalog, { dealerRank: b => brands.includes(String(b || '').toLowerCase()) ? 0 : 99, dealerCount: 1 }).text : budgetText(cmd.ask, catalog, { banks, brands }))
+            const own1 = { dealerRank: b => brands.includes(String(b || '').toLowerCase()) ? 0 : 99, dealerCount: 1 }
+            reply = clipLine(cmd.rank ? rankPick(cmd.rank, catalog, own1).text : cmd.pick ? carPick(cmd.pick, catalog, own1).text : budgetText(cmd.ask, catalog, { banks, brands }))
           }
           else if (cmd.type === 'leadtime') {
             const [bk, st] = await Promise.all([runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'brand', 'model', 'bookingDate', 'deliveryDate', 'actualDeliveryDate', 'deleted']), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'deleted']).catch(() => [])])
@@ -2473,7 +2474,8 @@ export function parseLineCommand(text) {
     { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
     { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
     { const bq = parseBudgetAsk(t); if (bq) return { type: 'budget', ask: bq } // (v1.0.2869)
-      const cw = custWant(t); if ((cw !== t || /^แนะนำรถ/.test(cw)) && maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
+      const cw = custWant(t); { const rk = parseRankPick(t); if (rk) return { type: 'budget', rank: rk } } // (v1.0.2893) "รถไฟฟ้ารุ่นไหนถูกสุด"
+      if (maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
     if (isUnhappyStory(t)) return { type: 'none' }
     { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true } }
     { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }
@@ -2865,6 +2867,7 @@ export function parseLineCommand(text) {
   // (v1.0.1874) "สรุปเบิกเดือนนี้" เคยตกเป็นยอดขายของฉัน → ค่าใช้จ่าย/เบิก (เจ้าของ)
   if (t.length <= 60 && /เบิก/.test(t) && !/ขอ/.test(t)) { let o = null; try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null } if (o?.kind === 'expense') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.1940) "รุ่นไหนขายดี / ยอดขายรายรุ่น" ก่อนตีความเป็นยอดของฉัน
+  if (isTopColorQuestion(t)) return { type: 'ops', kind: 'topcolor', spec: { period: /ปีนี้/.test(t) ? 'year' : /เดือนนี้/.test(t) ? 'month' : '90d' }, q: t } // (v1.0.2893)
   if (t.length <= 60 && isTopModelQuestion(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'topmodel') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   if (t.length <= 60 && currentMonthAsk(t, todayBangkok()) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ/.test(t)) return { type: 'mystats' } // (v1.0.1674) "ยอดพฤศจิกายน"
   // (v1.0.1659) ยอดทั้งช่วง: "ปีนี้ส่งมอบไปแล้วกี่คัน" / "ยอดไตรมาสนี้" → period · "เดือนนี้ส่งมอบกี่คัน" / "ส่งมอบไปกี่คันแล้ว" → ยอดเดือนนี้

@@ -5,9 +5,9 @@ import { carLabel } from './carLabel.js'
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.()]+/g, '')
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
 const COMPARE = /เทียบ|เปรียบเทียบ|\bvs\.?\b|ต่างกัน|ต่างจาก|ดีกว่า/i
-const INTENT = /ท้ายรถ|ท้ายกว้าง|กระโปรงหลัง|ช่องเก็บของ|ใต้ท้องรถ|ถุงลม|ขับ(?:เคลื่อน)?\s?(?:4|สี่|หน้า|หลัง)|ซันรูฟ|หลังคาแก้ว|carplay|คาร์เพลย์|ราคา|เท่าไหร่|เท่าไร|กี่บาท|สเปค|สเป็ค|spec|รุ่นย่อย|กี่รุ่น|รุ่นไหนบ้าง|วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล|กี่ กม|แบต|แรงม้า|กี่ที่นั่ง|รับประกัน|วารันตี|warranty|ชาร์จ|ขนาดตัวรถ|ยาวเท่า|กินน้ำมัน|อัตราสิ้นเปลือง|ข้อมูลรถ|รายละเอียดรถ|จุดเด่น|มีสี|สีอะไร|กี่สี|สีไหนบ้าง/i
+const INTENT = /ค่าไฟ|ท้ายรถ|ท้ายกว้าง|กระโปรงหลัง|ช่องเก็บของ|ใต้ท้องรถ|ถุงลม|ขับ(?:เคลื่อน)?\s?(?:4|สี่|หน้า|หลัง)|ซันรูฟ|หลังคาแก้ว|carplay|คาร์เพลย์|ราคา|เท่าไหร่|เท่าไร|กี่บาท|สเปค|สเป็ค|spec|รุ่นย่อย|กี่รุ่น|รุ่นไหนบ้าง|วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล|กี่ กม|แบต|แรงม้า|กี่ที่นั่ง|รับประกัน|วารันตี|warranty|ชาร์จ|ขนาดตัวรถ|ยาวเท่า|กินน้ำมัน|อัตราสิ้นเปลือง|ข้อมูลรถ|รายละเอียดรถ|จุดเด่น|มีสี|สีอะไร|กี่สี|สีไหนบ้าง/i
 // คำที่บอกว่าเป็นเรื่องอื่น (สั่งบันทึก/ลูกค้า/การเงิน/สต็อก) — ปล่อยให้ตัวตอบอื่นหรือ AI จัดการ
-const OTHER = /ลูกค้า|ลีด|lead|โทร|นัด|บันทึก|จด |แล้ว|ใบจอง|ส่งมอบ|ยอดขาย|เป้า|ค่าคอม|รายได้|ต้นทุน|กำไร|สต็อก|สต๊อก|พร้อมขาย|ผ่อน|ค่างวด|ดาวน์|ไฟแนนซ์|อะไหล่|ประกันภัย|มือสอง|เทิร์น|โปร/i
+const OTHER = /ภาษี|ประกันชั้น|เบี้ยประกัน|พ\.?ร\.?บ|ลูกค้า|ลีด|lead|โทร|นัด|บันทึก|จด |แล้ว|ใบจอง|ส่งมอบ|ยอดขาย|เป้า|ค่าคอม|รายได้|ต้นทุน|กำไร|สต็อก|สต๊อก|พร้อมขาย|ผ่อน|ค่างวด|ดาวน์|ไฟแนนซ์|อะไหล่|ประกันภัย|มือสอง|เทิร์น|โปร/i
 
 export function maybeModelQuestion(q) {
   const s = String(q || '')
@@ -48,10 +48,11 @@ export function findModels(q, vehicles = []) {
 // (v1.0.2892) ถามเจาะเรื่องเดียว ("S05 ชาร์จบ้านกี่ชั่วโมง") → ตอบเรื่องนั้นเป็นบรรทัดแรก แล้วค่อยตามด้วยสเปคทั้งหมด
 const FOCUS = [
   ['battery', /(?:ประกัน|รับประกัน|เสื่อม|วารันตี).*แบต|แบต.*(?:ประกัน|กี่ปี|เสื่อม)/i], ['warranty', /รับประกัน|วารันตี|warranty/i],
-  ['home', /ชาร์จ.*(?:บ้าน|ชั่วโมง|ชม)|(?:ที่)?บ้าน.*ชาร์จ/], ['fast', /ชาร์จ/], ['range', /วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล/],
+  ['elec', /ค่าไฟ|ชาร์จ.*(?:กี่บาท|เท่าไหร่.*บาท)/], ['home', /ชาร์จ.*(?:บ้าน|ชั่วโมง|ชม)|(?:ที่)?บ้าน.*ชาร์จ/], ['fast', /ชาร์จ/], ['range', /วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล/],
   ['boot', /ท้ายรถ|ท้ายกว้าง|กระโปรงหลัง|ช่องเก็บของ/], ['ground', /ใต้ท้องรถ/], ['airbags', /ถุงลม/], ['seats', /ที่นั่ง/],
   ['drive', /ขับ(?:เคลื่อน)?\s?(?:4|สี่|หน้า|หลัง)/], ['roof', /ซันรูฟ|หลังคาแก้ว/], ['carplay', /carplay|คาร์เพลย์/i], ['colors', /สีอะไร|กี่สี|มีสี/], ['power', /แรงม้า/],
 ]
+const UNIT_BAHT = 5 // ค่าไฟบ้านต่อหน่วยที่ใช้ประมาณ
 const uniq = l => [...new Set(l.filter(Boolean))]
 function focusLine(about, vs) {
   const v = vs[0], each = f => uniq(vs.map(f))
@@ -64,6 +65,12 @@ function focusLine(about, vs) {
     if (!rows.length) return ''
     const by = uniq(rows.map(r => `แบต ${r.k} kWh ราว ${r.h} ชม. (ไฟ ${r.a} kW)`))
     return `🔌 ชาร์จที่บ้าน 0→100%: ${by.join(' · ')} — คำนวณจากขนาดแบต`
+  }
+  if (about === 'elec') {
+    const rows = vs.filter(x => isEv(x) && parseFloat(x.battery) > 0 && Number(x.range) > 0).map(x => ({ k: parseFloat(x.battery), full: parseFloat(x.battery) * 1.1 * UNIT_BAHT, km: parseFloat(x.battery) * 1.1 * UNIT_BAHT / Number(x.range) }))
+    if (!rows.length) return ''
+    const r = rows[0]
+    return `💡 ชาร์จเต็มที่บ้านราว ${baht(r.full)} (แบต ${r.k} kWh) · ตกกม.ละ ${r.km.toFixed(2)} บาท · ขับเดือนละ 1,500 กม. ค่าไฟราว ${baht(r.km * 1500)} — คิดที่หน่วยละ ${UNIT_BAHT} บาท`
   }
   if (about === 'fast') { const l = uniq(vs.map(x => x.chargeTime && `${x.chargeTime}${uniq(vs.map(y => y.fuel)).length > 1 ? ` [${x.fuel}]` : ''}`)); return isEv(v) && l.length ? `⚡ ชาร์จเร็ว: ${l.join(' / ')}` : '' }
   if (about === 'range') return isEv(v) ? `🔋 วิ่งได้ ${rangeText(vs)} ต่อการชาร์จเต็ม` : ''
@@ -122,7 +129,7 @@ export function modelAnswer(spec, vehicles = []) {
   if (v.warranty) lines.push(`🛡️ รับประกัน ${v.warranty}`)
   if (v.colors?.length) lines.push(`🎨 ${v.colors.length} สี: ${v.colors.slice(0, 6).join(', ')}${v.colors.length > 6 ? ' …' : ''}`)
   lines.push('ℹ️ ราคาและสเปคจากฐานข้อมูลรถในระบบ ตรวจกับใบราคาล่าสุดก่อนยืนยันกับลูกค้า')
-  const copy = [`${name(vs)}${v.year ? ` ปี ${v.year}` : ''}`, focus.startsWith('ℹ️') ? '' : focus, `ราคา ${priceText(vs)}`,
+  const copy = [`${name(vs)}${v.year ? ` ปี ${v.year}` : ''}`, /เช็ค/.test(focus) ? '' : focus, `ราคา ${priceText(vs)}`,
     ...(vs.length > 1 ? vs.map(x => `- ${x.variant || 'รุ่นมาตรฐาน'} ${baht(x.price)}${isEv(x) ? ` (วิ่งได้ ${x.range} กม.)` : ''}`) : []),
     isEv(v) ? `วิ่งได้ ${rangeText(vs)} ต่อการชาร์จ` : (v.fuelEconomy ? `อัตราสิ้นเปลือง ${v.fuelEconomy}` : ''),
     v.warranty ? `รับประกัน ${v.warranty}` : '', 'สนใจนัดทดลองขับได้เลยค่ะ/ครับ'].filter(Boolean).join('\n')
