@@ -260,7 +260,7 @@ export async function loadCustomerBrief(q, customersPromise) {
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ask === 'notes' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
-      payTop = ca.custAskLine(ask, { drives, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
+      payTop = ca.custAskLine(ask, { drives, neg: ask === 'discreq' ? (await import('./customerSalesLines.js')).latestNegFor(negs || await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), c, today) : null, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -497,6 +497,12 @@ export async function loadQuoteAnswer(q) {
   const qq = await import('./quoteQuestions.js')
   const spec = qq.parseQuoteSpec(q)
   if (!spec) return null
+  // (v1.0.2926) "ใบเสนอมาลี" = ของลูกค้าคนนี้ ไม่ใช่ใบค้างทั้งหมด
+  const one = String(q).trim().match(/^(?:ขอ|ดู|เปิด)?\s*ใบ\s*เสนอ(?:ราคา)?\s*(?:ของ)?\s*(?:คุณ)?\s*([ก-๙]{2,20})$/)?.[1]
+  if (one && (await visibleCustomersForCommands().catch(() => []) || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(one))) {
+    const br = await loadCustomerBrief(`${one}เคยได้ใบเสนอเท่าไหร่`)
+    if (br?.customer) return { text: br.text, next: [], go: { path: `/crm/customers?id=${encodeURIComponent(br.customer.id)}`, label: '👤 เปิดหน้าลูกค้า' } }
+  }
   const [{ listDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const [all, vis, bookings] = await Promise.all([
@@ -523,7 +529,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   if (!spec) return null
   // (v1.0.2925) "มานะเช็คระยะเมื่อไหร่" = ถามรายคน ไม่ใช่คิวศูนย์ทั้งร้าน
   const svc = (await import('./custAsk.js')).custAsk(q)
-  if (svc?.topic === 'service' && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(svc.who))) return null
+  if (['service', 'pay', 'quote', 'discreq'].includes(svc?.topic) && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(svc.who))) return null
   // (v1.0.2913) "มานะเงินเดือนเท่าไหร่" — ชื่อลูกค้า ไม่ใช่ชื่อพนักงาน → การ์ดลูกค้า
   if (spec.kind === 'payroll') {
     const who = q.match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1]
@@ -1003,7 +1009,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = { n: 1, text: shopLocationText({ name, address, phone: String(p.phone || '').trim(), map: address.length >= 8 ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`.trim().slice(0, 250)) : '' }) }
   } else if (spec.kind === 'findocswho') {
     const [{ finDocsWhoAnswer }, apps] = await Promise.all([import('./docAsk.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 500).catch(() => [])])
-    res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)))
+    res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)), { ready: !!spec.ready, today })
   } else if (spec.kind === 'docask') {
     const [{ docAskAnswer }, { DOC_CATEGORIES }, { getState }] = await Promise.all([import('./docAsk.js'), import('./docReader.js'), import('../core/store.js')])
     const u = getState('user') || {}, boss = vis.unrestricted || vis.companyOnly
@@ -1108,7 +1114,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     }
   } else if (spec.kind === 'approvals' || spec.kind === 'staffcount') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
-    if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: spec.kind === 'approvals' ? '📥 คิวอนุมัติดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูใบลา/ใบเบิกของตัวเองได้ที่หน้าการลาและหน้าเบิกค่าใช้จ่าย' : '👥 ข้อมูลพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ' }
+    if (spec.only === 'discount') res = oq.approvalsAnswer({ only: 'discount', discounts: (await listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])).filter(n => whole || mine(n.sales, n)) }) // (v1.0.2926) เซลส์เห็นคำขอของตัวเอง
+    else if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: spec.kind === 'approvals' ? '📥 คิวอนุมัติดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูใบลา/ใบเบิกของตัวเองได้ที่หน้าการลาและหน้าเบิกค่าใช้จ่าย' : '👥 ข้อมูลพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ' }
     else if (spec.kind === 'staffcount') res = oq.staffCountAnswer((await listDocs('staff', f, 'startDate', 'asc', 500).catch(() => [])).filter(x => whole || mine([x.firstName, x.lastName].filter(Boolean).join(' '), x)), { today })
     else {
       const [leaves, claims, expenses, petty, discounts, ot, loans, refunds] = await Promise.all([listDocs('leave_requests', f, 'from', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []),

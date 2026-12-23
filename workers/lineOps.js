@@ -77,7 +77,7 @@ export const LINE_OPS = {
     const res = bookingTargets({ bookings: d.bookings, customers: d.bookings.map(b => ({ id: b.customerId || b.id, bookingId: b.id })), today, spec: o })
     return { n: res.total, text: [bookingListIntro(o, res).replace(' · กดเปิดใบจองได้เลย', '').replace(' ในใบจองที่คุณดูแลตอนนี้', 'ตอนนี้'), ...bookingListCommands(res.list).map(c => `• ${c.label.replace(/^📝\s*/u, '')} · ${c.desc}`)].join('\n') }
   } },
-  findocswho: { cols: { finance_applications: 'salesperson' }, run: d => finDocsWhoAnswer(d.finance_applications) },
+  findocswho: { cols: { finance_applications: 'salesperson' }, run: (d, o, today) => finDocsWhoAnswer(d.finance_applications, { ready: !!o?.ready, today }) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) },
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
