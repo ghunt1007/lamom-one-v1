@@ -44,3 +44,15 @@ it('paidTotal: ถอนจองหลังจ่ายดาวน์ ยอ�
   expect(paidTotal({ ...B, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [S1, S2] })).toBe(155000)
   expect(paidTotal({ ...B, ...add(B, S2).b })).toBe(5000)
 })
+it('การเงินไม่พบยอด → ออกจากคิว เงินที่ยืนยันแล้วยังอยู่ ส่งสลิปใหม่ได้', async () => {
+  const { rejectSlipsPatch, rejectText } = await import('./paySlips.js')
+  const { depositLine } = await import('./docReader.js')
+  let b = add(B, S1).b
+  b = { ...b, ...rejectSlipsPatch(b, '2026-12-23', 'ยอดไม่ตรง') }
+  expect(b.paymentVerifyStatus).toBe('ไม่พบยอดโอน'); expect(confirmedSlips(b)).toEqual([]); expect(rejectText(b)).toContain('5,000 บาท (ยอดไม่ตรง)')
+  expect(depositLine(b)).toContain('❌ การเงินไม่พบยอดโอน')
+  b = add(b, S1).b
+  expect(b.payReject).toBeNull(); expect(waitingSlips(b)).toHaveLength(1)
+  b = { ...b, ...confirmSlipsPatch(b, 'x') }; b = add(b, S2).b; b = { ...b, ...rejectSlipsPatch(b, 'x') }
+  expect(b.paymentVerifyStatus).toBe('ยืนยันแล้ว'); expect(slipSum(confirmedSlips(b))).toBe(5000)
+})

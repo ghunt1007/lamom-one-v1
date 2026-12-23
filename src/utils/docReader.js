@@ -67,7 +67,7 @@ import { bestCar } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
 import { refundStatusOf } from './financeQueue.js'
-import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText } from './paySlips.js'
+import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -1438,6 +1438,7 @@ export function depositLine(b, { hint = 'ส่งรูปสลิปโอน
   const dep = Number(b.bookingDeposit) || 0
   if (!(dep > 0) && !b.paymentSlip?.amount) return ''
   const amt = `${b.paymentSlip?.amount ? 'ยอดโอน' : 'เงินจอง'} ${Number(b.paymentSlip?.amount || dep).toLocaleString('en-US')}`
+  if (b.payReject && b.paymentVerifyStatus !== 'รอการเงินยืนยัน') return `💸 ❌ ${rejectText(b)} — ตรวจกับลูกค้าแล้วส่งสลิปใหม่`
   if (b.paymentVerifyStatus === 'ยืนยันแล้ว') return `💸 ${paidSlipsText(b) || amt}: ✅ การเงินยืนยันแล้ว${b.paymentVerifiedAt ? ` (${dmy(String(b.paymentVerifiedAt).slice(0, 10))})` : ''}`
   if (b.paymentVerifyStatus === 'รอการเงินยืนยัน') return `💸 ${amt}: ⏳ รอการเงินตรวจยอด${b.paymentVerifyRequestedAt ? ` (แจ้ง ${dmy(String(b.paymentVerifyRequestedAt).slice(0, 10))})` : ''}`
   return `💸 ${amt}: ยังไม่แจ้งการเงินตรวจยอด — ${hint}`

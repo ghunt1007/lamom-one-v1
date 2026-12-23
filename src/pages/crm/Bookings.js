@@ -44,7 +44,7 @@ import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { paidSlipsText, paidTotal } from '../../utils/paySlips.js'
+import { paidSlipsText, paidTotal, rejectText } from '../../utils/paySlips.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
@@ -1757,7 +1757,8 @@ export default async function BookingsPage(container) {
         })() : '') +
         (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' ? (function () {
           const ps = b.paymentVerifyStatus
-          return sec('💸 การตรวจสอบยอดโอน (เงินจอง/ดาวน์)') + (
+          return sec('💸 การตรวจสอบยอดโอน (เงินจอง/ดาวน์)') +
+            (b.payReject && ps !== 'รอการเงินยืนยัน' ? '<div style="font-size:0.78rem;color:var(--danger);font-weight:700;margin-bottom:4px">❌ ' + escHtml(rejectText(b)) + (b.payReject.at ? ' · ' + formatDate(b.payReject.at) : '') + ' — ตรวจกับลูกค้าแล้วส่งสลิปใหม่</div>' : '') + (
             ps === 'ยืนยันแล้ว' ? '<div style="font-size:0.78rem;color:var(--success);font-weight:700">✅ การเงินยืนยันแล้วว่ามีเงินโอนเข้ามาจริง' + (b.paymentVerifiedAt ? ' (' + formatDate(b.paymentVerifiedAt) + ')' : '') + (paidSlipsText(b) ? ' · ' + paidSlipsText(b) : '') + '</div>' :
             ps === 'รอการเงินยืนยัน' ? '<div style="font-size:0.78rem;color:var(--warning);font-weight:700">⏳ แจ้งการเงินแล้ว — รอตรวจสอบยอดโอน' + (b.paymentVerifyRequestedAt ? ' (แจ้งเมื่อ ' + formatDate(b.paymentVerifyRequestedAt) + ')' : '') + '</div>' :
             '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่ได้แจ้งการเงินตรวจสอบยอดโอน — กดปุ่ม "💸 แจ้งการเงินตรวจยอด" ด้านล่าง</div>'
@@ -1839,7 +1840,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-edit2')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openForm(b) })
     document.getElementById('bk-note2')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openNoteModal(b) })
     document.getElementById('bk-verify-pay')?.addEventListener('click', async () => {
-      const patch = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: todayBangkok() }
+      const patch = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: todayBangkok(), ...(b.payReject ? { payReject: null } : {}) }
       try {
         await updateDocData('bookings', b.id, patch)
         Object.assign(b, patch)

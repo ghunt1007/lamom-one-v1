@@ -9,7 +9,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { openModal, confirmDialog, promptDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { readFresh } from '../../utils/freshEdit.js'
 import { listLive, readDoc, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -19,7 +19,7 @@ import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
-import { waitingSlips, slipFits, confirmedSlips, slipSum, confirmSlipsPatch } from '../../utils/paySlips.js'
+import { waitingSlips, slipFits, confirmedSlips, slipSum, confirmSlipsPatch, rejectSlipsPatch, rejectText } from '../../utils/paySlips.js'
 
 // (v1.0.2840) ยอดที่ต้องตรวจ = สลิปที่รอทั้งหมด (ไม่มีสลิป = เงินจอง)
 const waitAmt = b => slipSum(waitingSlips(b)) || depositAmt(b)
@@ -115,6 +115,7 @@ export default async function RefundPage(container) {
               <div style="text-align:right;flex-shrink:0;margin-left:auto">
                 <div style="font-size:0.95rem;font-weight:900;color:var(--success)">+${formatCurrency(waitAmt(b))}</div>
                 <button class="btn btn-xs btn-primary verify-ok-btn" data-id="${b.id}" style="margin-top:4px;background:var(--success);border-color:var(--success)">✅ ยืนยันเงินเข้าจริง</button>
+                <button class="btn btn-xs btn-secondary verify-no-btn" data-id="${b.id}" style="margin-top:4px">❌ ไม่พบยอด</button>
               </div>
             </div>
           </div>`).join('')}
@@ -164,6 +165,19 @@ export default async function RefundPage(container) {
 
     document.getElementById('rf-refresh')?.addEventListener('click', () => loadData())
     document.getElementById('new-refund-btn')?.addEventListener('click', () => openNewRefundModal())
+
+    // (v1.0.2847) ตรวจแล้วเงินไม่เข้า → เดิมมีแต่ปุ่มยืนยัน เซลส์รอไปเรื่อยๆ โดยไม่รู้
+    container.querySelectorAll('.verify-no-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const b = bookings.find(x => x.id === btn.dataset.id)
+      if (!b) return
+      const why = await promptDialog({ title: '❌ ไม่พบยอดโอน', label: `แจ้งเซลส์ว่าไม่พบเงิน ${formatCurrency(waitAmt(b))} ของ ${b.custName || b.bookingNo || ''}`, placeholder: 'เหตุผล (ไม่ใส่ก็ได้)', confirmText: '❌ แจ้งเซลส์' })
+      if (why === null || why === undefined || why === false) return
+      const now = await readFresh(() => readDoc('bookings', b.id)) || b, patch = rejectSlipsPatch(now, todayBangkok(), why)
+      try { await updateDocData('bookings', b.id, patch) } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return }
+      await notifySales('❌ การเงินไม่พบยอดโอน', `ใบจอง ${b.bookingNo || ''} — ${b.custName || ''} · ${rejectText(patch)} — ตรวจกับลูกค้าแล้วส่งสลิปใหม่`, b)
+      showToast('❌ แจ้งเซลส์แล้วว่าไม่พบยอดโอน', 'success')
+      await loadData()
+    }))
 
     container.querySelectorAll('.verify-ok-btn').forEach(btn => btn.addEventListener('click', async () => {
       const b = bookings.find(x => x.id === btn.dataset.id)

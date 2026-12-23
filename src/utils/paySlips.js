@@ -34,6 +34,7 @@ export function addSlipPatch(b, slip, today = '') {
     paymentVerifyStatus: WAIT,
     paymentVerifyRequestedAt: b.paymentVerifyStatus === WAIT && b.paymentVerifyRequestedAt ? b.paymentVerifyRequestedAt : today,
     paymentSlip: slip,
+    ...(b.payReject ? { payReject: null } : {}),
     ...(wait.length || list(b.slipsWait).length ? { slipsWait: wait.slice(-10) } : {}),
     ...(done.length ? { paidSlips: done.slice(-20) } : {}),
   }
@@ -58,10 +59,20 @@ export function removeSlipPatch(b, slip, before = {}) {
 export function confirmSlipsPatch(b, today = '') {
   const wait = waitingSlips(b)
   return {
-    paymentVerifyStatus: OK, paymentVerifiedAt: today,
+    paymentVerifyStatus: OK, paymentVerifiedAt: today, ...(b?.payReject ? { payReject: null } : {}),
     ...(wait.length ? { paidSlips: [...confirmedSlips(b), ...wait.map(s => ({ ...s, okAt: today }))].slice(-20), slipsWait: [] } : {}),
   }
 }
+/** (v1.0.2847) การเงินไม่พบเงินเข้า → เอาสลิปที่รอออกจากคิว บอกเซลส์ · เงินก้อนที่ยืนยันไปแล้วยังอยู่ */
+export function rejectSlipsPatch(b, today = '', reason = '') {
+  const done = confirmedSlips(b), amount = slipSum(waitingSlips(b)) || n(b?.bookingDeposit)
+  return {
+    paymentVerifyStatus: done.length ? OK : 'ไม่พบยอดโอน', paymentSlip: done.length ? done[done.length - 1] : null, slipsWait: [],
+    payReject: { at: today, amount, reason: String(reason || '').trim().slice(0, 200) },
+  }
+}
+/** "การเงินไม่พบยอดโอน 5,000 บาท (เหตุผล)" — '' ถ้าไม่มี */
+export const rejectText = b => b?.payReject ? `การเงินไม่พบยอดโอน ${n(b.payReject.amount).toLocaleString('en-US')} บาท${b.payReject.reason ? ` (${b.payReject.reason})` : ''}` : ''
 /** "รับแล้ว ฿155,000 (2 ครั้ง)" — '' ถ้ามีไม่ถึง 2 ครั้ง */
 export function paidSlipsText(b) {
   const done = confirmedSlips(b)
