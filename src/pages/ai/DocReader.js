@@ -981,6 +981,7 @@ export default async function DocReaderPage(container) {
           const occ = occupationFromText(r.customer?.occupation || '')
           if (!other && !c.occupation && occ) patch.occupation = occ
           if (!other && !c.monthlyIncome && r.customer?.income > 0) patch.monthlyIncome = Math.round(r.customer.income)
+          if (!other && !c.monthlyDebt && r.customer?.debt > 0) patch.monthlyDebt = r.customer.debt
           if (!other && r.customer?.idExpiry && r.customer.idExpiry > String(c.idExpiry || '')) patch.idExpiry = r.customer.idExpiry // (v1.0.2716) หน้าใบยื่นไฟแนนซ์เตือนบัตรหมดอายุ
           if (!other && !c.birthDate && r.customer?.birthDate) patch.birthDate = r.customer.birthDate // (v1.0.2640) หน้าวันเกิดลูกค้าใช้ส่งคำอวยพร
           if (!other && r.customer?.licenseExpiry) {
@@ -1172,7 +1173,7 @@ export default async function DocReaderPage(container) {
             } catch (e) { miss(e, 'ติ๊กเอกสารในใบยื่นไฟแนนซ์') }
           }
           // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม (เทียบใบเสนอล่าสุด หรือรุ่นที่สนใจ)
-          if (r.category === 'customer_doc' && !other && r.customer?.income > 0) { try { const t = affordForDoc(r, c, await listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
+          if (r.category === 'customer_doc' && !other && (r.customer?.income > 0 || r.customer?.debt > 0)) { try { const t = affordForDoc(r, c, await listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), { today }); if (t) saved.lines.push(esc(t).replace(/\n/g, '<br>')) } catch {} }
           saved.lines.push(`🪪 บันทึกในแฟ้ม ${esc(name)} <a data-go="/crm/customers?id=${esc(c.id)}">เปิดแฟ้ม</a>`)
           // (v1.0.2638) แฟ้มของเซลส์คนอื่น → แจ้งเซลส์ผู้ดูแลว่ามีเอกสารใหม่
           const on = docOwnerNotice(r, c, me || '', { lines: saved.lines })

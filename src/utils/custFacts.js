@@ -5,6 +5,8 @@ import { parseOccupationCmd } from './finDocList.js'
 import { dmy } from './format.js'
 import { looseDate } from './looseRead.js'
 
+const OWES = '(?:มี|ติด)?\\s*(?:หนี้(?:เดิม)?|ภาระ(?:เดิม|หนี้)?|ผ่อน\\s*(?:บ้าน|คอนโด|รถเก่า|รถคันเก่า|มอเตอร์ไซค์|มอไซค์|บัตร|ของ|หนี้|สินเชื่อ|กยศ|สหกรณ์))'
+const DEBT = new RegExp(`${OWES}[^\\n\\d]{0,20}(?:เดือนละ|ต่อเดือน|/เดือน)\\s*([\\d,.]+\\s*(?:หมื่น|พัน|k)?)`, 'i')
 const QUESTION = /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|อะไร|ไหน|เท่าไหร่|เท่าไร|ยังไง|หรือยัง|รึยัง|หรือเปล่า/
 const DAYS = '(?:วันนี้|พรุ่งนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)|วันที่|อีก\\s*\\d+\\s*(?:วัน|สัปดาห์|อาทิตย์))'
 // คำที่บอกว่าเริ่มเรื่องใหม่
@@ -21,6 +23,7 @@ const reWhen = new RegExp(`นัด|โทร\\s*(?:กลับ|ใหม่|�
 export function factsIn(text = '') {
   const s = String(text).replace(/\s+/g, ' ').trim(), out = {}
   if (!s || QUESTION.test(s)) return out
+  { const ad = s.match(/^(?:บ้าน)?(?:ที่อยู่|อยู่บ้านเลขที่|บ้านเลขที่)\s*(?:คือ|ตามบัตร|ปัจจุบัน|:)?\s*(.{6,150})$/)?.[1]; if (ad && /\d/.test(ad) && /[ก-๙]{3}/.test(ad)) return { address: ad } } // (v1.0.2923)
   const pos = s.replace(/ไม่\s*(?:เกิน|ถึง)/g, ' ')
   const want = !/ไม่\s*(?:สนใจ|อยากได้|เอา|ชอบ|เลือก)|เลิกสนใจ/.test(pos)
   if (want) {
@@ -46,6 +49,9 @@ export function factsIn(text = '') {
   if (ln && !/^(?:line|official|oa)$/i.test(ln[1])) out.lineId = ln[1]
   const em = s.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/)
   if (em) { out.email = em[0].replace(/\.$/, ''); if (out.lineId && em[0].includes(out.lineId)) delete out.lineId }
+  // (v1.0.2923) ภาระผ่อนเดิม → ใช้หักตอนดูว่าผ่อนรถไหวไหม
+  const db = s.match(DEBT), debt = db ? Number(db[1].replace(/[^\d.]/g, '')) * (/หมื่น/.test(db[1]) ? 1e4 : /พัน|k/i.test(db[1]) ? 1e3 : 1) : 0
+  if (debt >= 500 && debt < 500000) out.monthlyDebt = Math.round(debt)
   const src = s.match(/^(?:เป็น)?(?:(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\S{0,12}\s*แนะนำมา|(?:มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก)\s*(?:เพจ|โฆษณา|ช่องทาง)?\s*(\S{2,20}))/)
   if (src) { const k = src[1] ? SRC.find(([re]) => re.test(src[1]))?.[1] : 'referral'; if (k) out.source = k }
   const tr = s.match(reTrade)?.[0]
@@ -56,9 +62,9 @@ export function factsIn(text = '') {
 
 const SRC = [[/facebook|\bfb\b|เฟส|เฟซ/i, 'facebook'], [/tiktok|ติ๊?กต[็๊]?อ[กค]/i, 'tiktok'], [/instagram|ไอจี|\big\b/i, 'instagram'], [/google|กูเกิ/i, 'google'], [/^(?:เพื่อน|ญาติ|ลูกค้าเก่า|คนรู้จัก)/, 'referral'], [/line|ไลน์/i, 'line'], [/เว็บ|web/i, 'website']]
 export const SOURCE_TH = { facebook: 'Facebook', tiktok: 'TikTok', instagram: 'Instagram', google: 'Google', referral: 'มีคนแนะนำ', line: 'LINE', website: 'เว็บไซต์' }
-export const PROFILE = ['birthDate', 'lineId', 'email', 'source']
+export const PROFILE = ['birthDate', 'lineId', 'email', 'source', 'monthlyDebt', 'address']
 const NOT_NAME = /^(?:ลูกค้า|ลีด|ใคร|คน|วัน$|วันนี้|ปี|เดือน|ร้าน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่$|น้อง$|โทร|ทัก|คุยกับ|ไม่|ทุก|เบอร์|ส่วนใหญ่|หลาย|รุ่น|รถ|นัด|งบ|สี|เอา|เป็น|ดาวน์|ผ่อน|ราคา|เซลส์|หา|เพิ่ม|จด|โน้ต|ใบ|ออก|ขอ|ส่ง|จอง|ยื่น|แจ้ง|เตือน|ช่วย|บันทึก|เลื่อน|ยกเลิก|วันนี้|พรุ่งนี้|โปร|แนะนำ|ถ้า)|แล้ว$/
-const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ|วันเกิด|เกิด|(?:ไลน์|line)\\s*(?:ไอดี|id)?\\s*(?:คือ|[:=])?\\s*@?[a-z]|อีเมล|email|(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\\S{0,12}\\s*แนะนำมา|มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก))`, 'i')
+const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ|${OWES}|(?:บ้าน)?ที่อยู่|(?:อยู่)?บ้านเลขที่|วันเกิด|เกิด|(?:ไลน์|line)\\s*(?:ไอดี|id)?\\s*(?:คือ|[:=])?\\s*@?[a-z]|อีเมล|email|(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\\S{0,12}\\s*แนะนำมา|มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก))`, 'i')
 
 /** ประโยคเล่าลูกค้า 1 คน ที่มีตั้งแต่ 2 เรื่องขึ้นไป → { q, rest, facts, when } · ไม่ใช่ = null (ใช้ตัวแยกเดิม) */
 export function parseCustFacts(t = '') {
@@ -79,6 +85,6 @@ const n = v => Number(v).toLocaleString('en-US')
 /** บรรทัดสรุปสิ่งที่บันทึก */
 export function factsLabel(f = {}) {
   return [f.model && `🚗 ${f.model}`, f.color && `สี${f.color}`, f.budget && `งบ ${n(f.budget)}`, f.occupation && `อาชีพ ${f.occupation}`, f.monthlyIncome && `รายได้ ${n(f.monthlyIncome)}/เดือน`,
-    f.birthDate && `🎂 เกิด ${dmy(f.birthDate)}`, f.lineId && `💚 ไลน์ ${f.lineId}`, f.email && `📧 ${f.email}`, f.source && `📣 ช่องทาง ${SOURCE_TH[f.source] || f.source}`,
+    f.birthDate && `🎂 เกิด ${dmy(f.birthDate)}`, f.lineId && `💚 ไลน์ ${f.lineId}`, f.email && `📧 ${f.email}`, f.monthlyDebt && `➖ ผ่อนอยู่เดิม ${n(f.monthlyDebt)}/เดือน`, f.address && `🏠 ${f.address}`, f.source && `📣 ช่องทาง ${SOURCE_TH[f.source] || f.source}`,
     f.trade && `รถเทิร์น${f.trade.car ? ' ' + f.trade.car : ''}${f.trade.year ? ' ' + f.trade.year : ''}`].filter(Boolean).join(' · ')
 }

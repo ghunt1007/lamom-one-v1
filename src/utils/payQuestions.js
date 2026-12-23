@@ -206,24 +206,28 @@ export function parsePayCustomer(t = '') {
   if (/^(?:ใคร|ผม|ฉัน|หนู|เรา|ถ้า|รถ|ราคา|ดาวน์|งวด|ต้อง|จะ|ยัง|อยาก|เดือน|ค่า|คิด|ช่วย|ขอ|ลอง|ถาม|กี่|ไฟแนนซ์|ธนาคาร|ดอก|เรท|โปร|เท่า|กี่|ไม่|ได้|หมด|ครบ)/.test(q) || /เดือน|งวด|ดาวน์|ละ$|ไหร่|ไร$/.test(q)) return null
   if (/[A-Za-z]/.test(q) && /\d|^(?:BYD|MG|AION|DEEPAL|NETA|ORA|GWM|ZEEKR|TESLA|ATTO|DOLPHIN|SEAL)/i.test(q)) return null
   const rest = String(m[2] || '').replace(/เดือนละ|เท่าไหร่|เท่าไร|กี่บาท|ต่อเดือน|ไหม|มั้ย|ยังไง|[?？]/g, ' ').replace(/\s+/g, ' ').trim()
+  // (v1.0.2923) "วิภาผ่อนได้เดือนละ 8000" = คิดย้อนว่าต้องดาวน์เท่าไหร่
+  const can = rest.match(/^(?:ได้|ไหว|แค่|ไม่เกิน|ประมาณ|ราว|\s)*([\d,]{4,7}|(?:\d(?:\.\d+)?)?\s*หมื่น)\s*(?:บาท|ได้|ไหว|\s)*$/)
+  if (can) return { q, rest: `ผ่อนได้ ${/^\s*หมื่น/.test(can[1]) ? '10000' : can[1].trim()} ต้องดาวน์เท่าไหร่` }
   return { q, rest }
 }
 
 // (v1.0.2087) ผ่อนไหวไหม — เทียบค่างวดกับรายได้ลูกค้า (ไฟแนนซ์ส่วนใหญ่ให้ค่างวดไม่เกิน ~40% ของรายได้)
 // income = รายได้/เดือน ที่บันทึกในข้อมูลลูกค้า · ไม่มีรายได้ = '' · ใช้ดาวน์/งวดที่ถาม (ไม่ระบุ = ดาวน์ 20% 84 งวด)
 export const AFFORD_PCT = 40
-export function affordLine(spec, income) {
-  const inc = Number(income) || 0
+export function affordLine(spec, income, debt = 0) {
+  const inc = Number(income) || 0, owe = Math.max(0, Math.round(Number(debt) || 0)) // (v1.0.2923) ภาระผ่อนเดิมต่อเดือน
   if (!spec || !spec.price || inc <= 0) return ''
-  const cap = Math.round(inc * AFFORD_PCT / 100)
+  const cap = Math.max(0, Math.round(inc * AFFORD_PCT / 100) - owe)
   const down = spec.downPct != null ? spec.downPct : 20
   const months = spec.months || 84
   const m = flatMonthly(spec.price, down, months, rateOf(spec, months)).monthly
   const pct = Math.round(m / inc * 100)
-  const head = `💵 รายได้ลูกค้า ${baht(inc)}/เดือน · ผ่อนไหวราว ${baht(cap)} (${AFFORD_PCT}%)`
+  const head = `💵 รายได้ลูกค้า ${baht(inc)}/เดือน · ผ่อนไหวราว ${baht(cap)} (${AFFORD_PCT}%${owe ? ` หักที่ผ่อนอยู่เดิม ${baht(owe)}` : ''})`
+  if (spec.wantMonthly) return `${head}\n${spec.wantMonthly <= cap ? `✅ ผ่อน ${baht(spec.wantMonthly)} อยู่ในเกณฑ์ที่ไฟแนนซ์ส่วนใหญ่รับได้` : `⚠️ ผ่อน ${baht(spec.wantMonthly)} เกินเกณฑ์ อาจต้องมีผู้ค้ำหรือกู้ร่วม`}`
   if (m <= cap) return `${head}\n✅ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — ผ่อนไหว`
   const alt = [25, 30, 35, 40, 50].filter(d => d > down).map(d => ({ d, m: flatMonthly(spec.price, d, 84, rateOf(spec, 84)).monthly })).find(x => x.m <= cap)
-  return `${head}\n⚠️ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — สูงไป` +
+  return `${head}\n⚠️ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้${owe ? ` (รวมภาระเดิม ${Math.round((m + owe) / inc * 100)}%)` : ''} — สูงไป` +
     (alt ? `\n💡 ลองดาวน์ ${alt.d}% 84 งวด = ${baht(alt.m)}/เดือน` : '\n💡 เกินรายได้มาก — ลองรุ่นราคาต่ำลง หรือเพิ่มผู้กู้ร่วม/คนค้ำ')
 }
 

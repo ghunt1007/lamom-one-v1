@@ -462,7 +462,7 @@ export async function indexKb(env, token, id, title, content, now, validTo = '')
 
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
-const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'isLost', 'lostReason', 'deleted']
+const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'monthlyDebt', 'birthDate', 'idExpiry', 'companyId', 'isLost', 'lostReason', 'deleted']
 const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(['finance_list', 'finance_payout'].includes(d.category) ? { cars: d.pending?.cars || [] } : {}), ...(d.pending?.survey ? { survey: d.pending.survey } : {}), ...(d.pending?.dates?.length ? { dates: d.pending.dates } : {}), ...(DOC_LINKS[d.category] ? { links: d.pending?.links || [] } : {}), memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
@@ -1189,12 +1189,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const occ = occupationFromText(res.customer?.occupation || '')
     if (!other && !c.occupation && occ) patch.occupation = occ
     if (!other && !c.monthlyIncome && res.customer?.income > 0) patch.monthlyIncome = Math.round(res.customer.income)
+    if (!other && !c.monthlyDebt && res.customer?.debt > 0) patch.monthlyDebt = res.customer.debt
     if (!other && res.customer?.idExpiry && res.customer.idExpiry > String(c.idExpiry || '')) patch.idExpiry = res.customer.idExpiry // (v1.0.2716)
     if (!other && !c.birthDate && res.customer?.birthDate) patch.birthDate = res.customer.birthDate // (v1.0.2640)
     Object.assign(patch, chatCustomerPatch(res.chat, c))
     if (!other) Object.assign(patch, lastNameFill(res.category, res.customer, c) || {}) // (v1.0.2705)
     if (Object.keys(patch).length && await wPatch(env, token, 'customers', c.id, patch, now)) { savedTo.filled = Object.keys(patch); Object.assign(c, patch) }
-    lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.lastName ? ` · เติมนามสกุล ${patch.lastName}` : ''}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
+    lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.lastName ? ` · เติมนามสกุล ${patch.lastName}` : ''}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.monthlyDebt ? ` · ผ่อนอยู่เดิม ${patch.monthlyDebt.toLocaleString('en-US')}/เดือน` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
     if (other) { lines.push(otherPersonLine(other, name)); savedTo.other = other }
     // (v1.0.2671) ใบขับขี่ → ติ๊กเช็คใบขับขี่ในนัดทดลองขับที่จะถึง (เหมือนในแอป)
     if (!other && res.customer?.licenseExpiry) {
@@ -1335,7 +1336,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
       }
     }
     // (v1.0.2648) สลิปเงินเดือน/Statement → ผ่อนไหวไหม
-    if (res.category === 'customer_doc' && !other && res.customer?.income > 0) {
+    if (res.category === 'customer_doc' && !other && (res.customer?.income > 0 || res.customer?.debt > 0)) {
       const qs = await runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 800, ['customerId', 'phone', 'finalPrice', 'downPayment', 'term', 'rate', 'vehicleLabel', 'brand', 'model', 'createdDate', 'status', 'deleted']).catch(() => [])
       const t = affordForDoc(res, c, qs, { today })
       if (t) lines.push(...t.split('\n'))
