@@ -54,6 +54,8 @@ export function parseTradeInCmd(t = '') {
   const y = rest.match(/(?:ปี\s*)?\b((?:19|20)\d{2}|25\d{2})\b/)
   let year = 0
   if (y) { year = Number(y[1]); if (year > 2400) year -= 543; rest = rest.replace(y[0], ' ') }
+  // (v1.0.2928) "จะเทิร์นรถกับ S07" / "เทิร์นซื้อ S07" / "มาเทิร์นพรุ่งนี้" = ยังไม่บอกรุ่นรถเก่า
+  if (/^(?:กับ|ซื้อ|เอา|แลก|เปลี่ยน|มา|ไป|ด้วย|แล้ว|นะ|วัน|พรุ่งนี้|มะรืน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)/.test(rest.trim())) rest = ''
   const car = rest.replace(/\s+/g, ' ').replace(/^(?:รุ่น|ยี่ห้อ)\s*/, '').trim().slice(0, 60)
   return { q: m[1], car, year, mileage }
 }

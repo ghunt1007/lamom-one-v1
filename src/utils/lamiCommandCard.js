@@ -1525,7 +1525,9 @@ export async function loadShareLinkAnswer(q, { create = true } = {}) {
     return { text: `🔗 ลิงก์ใบเสนอราคา ${String(x.customerName || '').trim()}${x.vehicleLabel ? ' · ' + String(x.vehicleLabel).trim() : ''}\n${qs.quoteViewBadge(x) || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\n${url}\n💡 กด 📋 คัดลอกส่งลูกค้า แล้ววางใน LINE — ลูกค้าเปิดเมื่อไหร่แจ้งเตือนทันที`, copy: qs.quoteShareMessage(x, url), go: { path: '/crm/quotation?open=' + encodeURIComponent(x.id), label: '📄 เปิดใบเสนอ' } }
   }
   const rows = (await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(r => r && isMine(r.salesName))
-  const hits = bs.pickBookingsForTrack(rows, tc.q).filter(b => !(here || dm) || b.status !== 'ส่งมอบแล้ว')
+  let found = bs.pickBookingsForTrack(rows, tc.q)
+  if (!found.length) found = bs.bookingsViaCustomer(rows, await visibleCustomersForCommands().catch(() => []), tc.q)
+  const hits = found.filter(b => !(here || dm) || b.status !== 'ส่งมอบแล้ว')
   if (!hits.length) return { text: `🔍 ไม่พบใบจองของ "${tc.q}"${boss ? '' : ' (เฉพาะของคุณ)'} — ลองพิมพ์เลขใบจองหรือเบอร์`, go: { path: '/crm/bookings', label: '📝 เปิดใบจอง' } }
   const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
   if (names.length > 1) return { text: `🔍 "${tc.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง` }

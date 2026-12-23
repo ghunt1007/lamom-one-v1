@@ -68,7 +68,7 @@ import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, h
 import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish, tdReplyBadge, quoteAskNeed } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
-import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingsViaCustomer, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { carOf } from '../src/utils/carLabel.js'
 import { parseRenameCmd, RENAME_SHEET_NOTE } from '../src/utils/renameCmd.js'
 import { callbackDay, afterNewYear } from '../src/utils/nextFollowup.js'
@@ -154,6 +154,7 @@ import { lineKbAnswer, isKbQuestion } from './lineKb.js'
 import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
 import { dueTasksText, morningTasks } from '../src/utils/docDates.js'
+import { parseDeliverySet } from '../src/utils/deliverySet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
@@ -1163,6 +1164,14 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try { reply = await lineTdLink(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
+      } else otherMessage = true
+    } else if (cmd.type === 'dlvset') {
+      // (v1.0.2928) ลงวันส่งมอบในใบจอง — เซลส์: ใบจองของตัวเอง · เจ้าของ: ทุกใบ
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineDeliverySet(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
       } else otherMessage = true
     } else if (cmd.type === 'dlvmsg') {
       // (v1.0.2594) ข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม — สิทธิ์เดียวกับลิงก์ติดตามรถ
@@ -2564,6 +2573,7 @@ export function parseCallBatch(text) {
   return { type: 'callbatch', items }
 }
 
+let rewriteDepth = 0 // (v1.0.2928) กันประโยคที่แปลงวนกันเอง
 export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
@@ -2575,6 +2585,7 @@ export function parseLineCommand(text) {
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  if (!/\n/.test(t)) { const r = parseDeliverySet(t, todayBangkok()); if (r) return { type: 'dlvset', ...r } } // (v1.0.2928)
   // (v1.0.2927) เตือนงานส่วนตัว / ปิดงานส่วนตัว
   if (!/\n/.test(t)) { const r = parseSelfRemind(t, todayBangkok()); if (r) return { type: 'remind', ...r }; const d = parseTaskDone(t); if (d) return { type: 'taskdone', q: d } }
   // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิว / ประชุม / Recall / ผลโฆษณา / ผู้สมัครงาน
@@ -2611,7 +2622,7 @@ export function parseLineCommand(text) {
     { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true, ...(bookingLinkTail(t) ? { tail: bookingLinkTail(t) } : {}) } }
     { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }
     { const cf = parseCustFacts(thaiCarWords(t)); if (cf) return { type: 'custfacts', ...cf } } // (v1.0.2912) หลายเรื่องของลูกค้าในประโยคเดียว
-    const sp = salesPhraseRewrite(t); if (sp && sp !== t) { const c = parseLineCommand(sp); if (c && c.type !== 'none') return c; if (/ขอเลื่อนวันรับรถเป็น|ไฟแนนซ์ออก PO แล้ว$/.test(sp) || /^จด\s*(?:ไว้)?ว่า/.test(t)) return { type: 'none' } }
+    const sp = rewriteDepth < 4 ? salesPhraseRewrite(t) : ''; if (sp && sp !== t) { rewriteDepth++; let c; try { c = parseLineCommand(sp) } finally { rewriteDepth-- } if (c && c.type !== 'none') return c; if (/ขอเลื่อนวันรับรถเป็น|ไฟแนนซ์ออก PO แล้ว$/.test(sp) || /^จด\s*(?:ไว้)?ว่า/.test(t)) return { type: 'none' } }
   }
   if (!/\n/.test(t)) { const rp = reminderToPlan(t); if (rp) { const c = parseLineCommand(rp); if (c && c.type === 'plan') return c } }
   // (v1.0.2083) ขึ้นต้นด้วยชื่อลูกค้า: "วิภาขอใบเสนอราคา S07" / "วิภาขอทดลองขับพรุ่งนี้ 10 โมง" / "วิภาเปลี่ยนเบอร์ 081…" → รูปคำสั่งเดิม
@@ -6166,16 +6177,43 @@ export async function lineWishOk(env, accessToken, cmd, myName) {
   if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
   const b = hits[0], w = b.deliveryWish
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
-  const f = { deliveryDate: w.date, ...(w.time ? { deliveryTime: w.time } : {}), updatedAt: new Date().toISOString() }
+  const f = { deliveryDate: w.date, ...(w.time ? { deliveryTime: w.time } : {}), updatedAt: new Date().toISOString(), appEditedAt: new Date().toISOString() }
   const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?${Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
   if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   return `📅 ใส่วันส่งมอบ ${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''}: ${formatThaiDate(w.date)}${w.time ? ' ' + w.time : ''} แล้ว\n💡 เตรียมรถ/เอกสาร/ป้ายแดงให้พร้อมก่อนวันนัด`
 }
 // (v1.0.2553) "ลิงก์ติดตามรถ <ชื่อ/เบอร์/เลขใบจอง>" → ลิงก์ติดตามรถ + ข้อความพร้อมส่ง (ยังไม่มีรหัส = สร้างให้)
-export async function lineTrackLink(env, accessToken, cmd, myName) {
-  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'shareToken', 'shareViews', 'shareLastViewAt', 'deleted']).catch(() => [])).map(cleanBookingDates)
+/** (v1.0.2928) "นัดส่งมอบ <ชื่อ> <วัน> [เวลา]" → deliveryDate/deliveryTime ในใบจองที่ยังไม่ส่งมอบ */
+export async function lineDeliverySet(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  if (cmd.date < today) return '⚠️ วันที่ผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'deliveryDate', 'deliveryTime', 'deleted'])).map(cleanBookingDates)
   const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
-  const hits = pickBookingsForTrack(mine, cmd.q)
+  const hits = (await bookingsForQ(env, accessToken, mine, cmd.q)).filter(b => b.status !== 'ส่งมอบแล้ว')
+  if (!hits.length) return `🔍 ไม่พบใบจองที่ยังไม่ส่งมอบของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์แทนชื่อ`
+  const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
+  if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจองแทนชื่อ`
+  if (hits.length > 1) return [`${names[0]} มีใบจองที่ยังไม่ส่งมอบ ${hits.length} ใบ — พิมพ์เลขใบจองแทนชื่อครับ`, ...hits.slice(0, 5).map(b => `• ${b.bookingNo || '-'} · ${b.model || '-'}`)].join('\n')
+  const b = hits[0], old = String(b.deliveryDate || '').slice(0, 10), now = new Date().toISOString()
+  const f = { deliveryDate: cmd.date, ...(cmd.time ? { deliveryTime: cmd.time } : {}), appEditedAt: now }
+  if (!await fsPatch(env, accessToken, 'bookings', b.id, f, now)) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  const name = String(b.custName || '').trim(), when = `${formatThaiDate(cmd.date)}${cmd.time ? ` ${cmd.time} น.` : ''}`
+  const same = rows.filter(r => r && !r.deleted && r.id !== b.id && r.status !== 'ส่งมอบแล้ว' && !['ถอนจอง', 'ยกเลิก'].includes(r.status) && String(r.deliveryDate || '').slice(0, 10) === cmd.date)
+  const clash = cmd.time ? same.find(r => r.deliveryTime === cmd.time) : null
+  const hn = holidayNoteFor(await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []), cmd.date)
+  return [`🚗 ${/^\d{4}-/.test(old) && old !== cmd.date ? `เลื่อนวันส่งมอบ ${name} จาก ${formatThaiDate(old)} เป็น` : `ลงวันส่งมอบ ${name}`} ${when} แล้ว${b.model ? ` · ${b.model}` : ''}`,
+    clash ? `⚠️ เวลานี้มีส่งมอบ ${String(clash.custName || '').trim()} อยู่แล้ว` : same.length ? `📅 วันนั้นมีส่งมอบคันอื่นอีก ${same.length} คัน` : '',
+    hn, `💬 ข้อความยืนยันให้ลูกค้า พิมพ์: ข้อความนัดรับรถ ${b.bookingNo || name}`, '📌 อย่าลืมแก้วันส่งมอบใน Google Sheet ด้วยครับ'].filter(Boolean).join('\n')
+}
+async function bookingsForQ(env, accessToken, rows, q) {
+  const hits = pickBookingsForTrack(rows, q)
+  if (hits.length) return hits
+  return bookingsViaCustomer(rows, await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'deleted']).catch(() => []), q)
+}
+export async function lineTrackLink(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'shareToken', 'shareViews', 'shareLastViewAt', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = await bookingsForQ(env, accessToken, mine, cmd.q)
   if (!hits.length) return `🔍 ไม่พบใบจองของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์ เช่น ลิงก์ติดตามรถ BK-1028`
   const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
   if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
@@ -6216,9 +6254,9 @@ export async function lineTdLink(env, accessToken, cmd, myName) {
 }
 // (v1.0.2594) "ข้อความนัดรับรถ <ชื่อ>" → ข้อความยืนยันนัด + สิ่งที่ต้องเตรียม + ลิงก์ติดตามรถ (กล่องที่ 2 ส่งต่อให้ลูกค้า)
 export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
-  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'deliveryDate', 'deliveryTime', 'financeCo', 'financeAmount', 'shareToken', 'deleted']).catch(() => [])).map(cleanBookingDates)
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'phone', 'brand', 'model', 'status', 'salesName', 'bookingDate', 'deliveryDate', 'deliveryTime', 'financeCo', 'financeAmount', 'shareToken', 'deleted']).catch(() => [])).map(cleanBookingDates)
   const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
-  const hits = pickBookingsForTrack(mine, cmd.q).filter(b => b.status !== 'ส่งมอบแล้ว')
+  const hits = (await bookingsForQ(env, accessToken, mine, cmd.q)).filter(b => b.status !== 'ส่งมอบแล้ว')
   if (!hits.length) return `🔍 ไม่พบใบจองที่ยังไม่ส่งมอบของ "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เลขใบจองหรือเบอร์`
   const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
   if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`

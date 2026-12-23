@@ -111,9 +111,22 @@ export function pickBookingsForTrack(rows = [], q = '') {
   const hits = (rows || []).filter(b => b && !bookingShareClosed(b))
     .filter(b => (qk.length >= 3 && k(b.bookingNo) === qk) || (qd.length >= 9 && String(b.phone || b.custPhone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && !/^\d+$/.test(qk) && k(b.custName).includes(qk)))
     .sort((a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || '')))
+  const full = hits.filter(b => k(String(b.custName || '').trim().replace(/^(?:นางสาว|น\.ส\.|นาย|นาง|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '')) === qk) // (v1.0.2928) พิมพ์ชื่อเต็ม = คนนั้น
+  if (full.length) return full
   // (v1.0.2877) "วิภา" เจอทั้งวิภาและวิภาดา → เอาคนที่ชื่อต้นตรงเป๊ะก่อน (ข้อความแสดงชื่อเต็มทุกครั้ง)
   const exact = hits.filter(b => k(String(b.custName || '').trim().replace(/^(?:นางสาว|น\.ส\.|นาย|นาง|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').split(/\s+/)[0]) === qk)
   return exact.length ? exact : hits
+}
+
+/** (v1.0.2928) ชื่อในใบจองไม่ตรงกับที่พิมพ์ (จองในชื่อแฟน/สะกดต่าง) → หาจากลูกค้าที่ชื่อตรง แล้วโยงด้วยรหัสลูกค้าหรือเบอร์ · ต้องเจอลูกค้าคนเดียวเท่านั้น */
+export function bookingsViaCustomer(rows = [], customers = [], q = '') {
+  const k = x => String(x || '').replace(/[\s-]/g, '').toLowerCase(), qk = k(q), tel = v => String(v || '').replace(/\D/g, '').slice(-9)
+  if (qk.length < 2 || /^\d+$/.test(qk)) return []
+  const list = (customers || []).filter(c => c && !c.deleted && [c.firstName, `${c.firstName || ''}${c.lastName || ''}`, c.nickname].some(x => k(x) === qk))
+  if (list.length !== 1) return []
+  const c = list[0], t = tel(c.phone)
+  return (rows || []).filter(b => b && !b.deleted && !bookingShareClosed(b) && (b.customerId ? b.customerId === c.id : t.length === 9 && tel(b.phone || b.custPhone) === t))
+    .sort((a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || '')))
 }
 
 // (v1.0.2572) LINE เซลส์: "ตกลงวันรับรถ วิภา" / "ยืนยันวันรับรถ BK-1028" → ใช้วันที่ลูกค้าเลือกเป็นวันส่งมอบ

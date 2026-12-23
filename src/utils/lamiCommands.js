@@ -17,7 +17,7 @@ import { custAsk } from './custAsk.js'
 import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
-import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
+import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult, parseTradeInCmd } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseCustFacts, factsIn, factsLabel, PROFILE } from './custFacts.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
@@ -314,7 +314,12 @@ function parseCustomerCommand(q, customers = [], today) {
     if (tr && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'tiresult', customer: c, result: tr.result, label: `🔄 ${fullName(c)} ${tr.result === 'accepted' ? '✅ ตกลง' : '❌ ไม่เอา'}ราคารับเทิร์น`, desc: 'อัปเดตสถานะในหน้ารถเทิร์น' })) }
   // (v1.0.1548) "สมชายมีรถเก่ามาเทิร์น" / "สมชายจะเทิร์นรถ" → เปิดฟอร์มประเมินรถเทิร์น (ใส่ชื่อ + รุ่นที่สนใจให้)
   if (plain && !isLineChat && !isQuote && /เทิร์น|trade\s*-?\s*in|รถเก่า\s*(?:มา)?\s*(?:แลก|ขาย)/i.test(s) && !/กี่|ใคร|บ้าง|ไหม|มั้ย|เท่าไหร่|ราคา/.test(s) && hits.length)
+  {
+    // (v1.0.2928) บอกรุ่นรถเก่ามาแล้ว → บันทึกเป็นรายการรอประเมินได้ในกดเดียว (เหมือน LINE) ไม่ต้องกรอกฟอร์มซ้ำ
+    const ti = parseTradeInCmd(s), facts = ti?.car && { trade: { car: ti.car, year: ti.year, mileage: ti.mileage } }
+    if (facts) return hits.slice(0, 1).map(c => ({ kind: 'facts', customer: c, facts, text: s.slice(0, 300), next: null, label: `🔄 ${fullName(c)}: ${factsLabel(facts)}`, desc: 'เปิดรายการรอประเมินในหน้ารถเทิร์น' }))
     return hits.slice(0, 1).map(c => ({ kind: 'tradein', customer: c, label: `🔄 ประเมินรถเทิร์น ${fullName(c)}`, desc: 'เปิดฟอร์มประเมินรถเทิร์น ใส่ชื่อลูกค้า' + (c.interestedModel ? ` + รถใหม่ ${c.interestedModel}` : '') + ' ให้แล้ว' }))
+  }
   if (isLineChat) return hits.map(c => c.lineUserId
     ? { kind: 'linechat', customer: c, label: `💚 แชท LINE ${fullName(c)}`, desc: 'เปิดกล่องแชท LINE ของลูกค้าคนนี้ พิมพ์แล้วกดส่งเองในหน้านั้น' }
     : { kind: 'open', customer: c, label: `👤 ${fullName(c)} ยังไม่ผูก LINE`, desc: `เปิดหน้าลูกค้าเพื่อส่ง QR ผูก LINE${c.phone ? ' หรือโทร ' + c.phone : ''}` })
