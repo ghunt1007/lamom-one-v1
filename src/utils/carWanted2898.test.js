@@ -42,3 +42,11 @@ describe('v1.0.2899 เอกสาร/ลีดใหม่', () => {
     expect(chatCustomerPatch({ model: 'S05 max' }, { interestedModel: 'S07' }).interestedModel).toBe(undefined)
   })
 })
+describe('v1.0.2900 เลือกรถถูกคัน', () => {
+  it('modelMatches: ปี / Jaecoo 6 / รุ่นใหม่ก่อน', async () => {
+    const { modelMatches } = await import('./salesAi.js'); const { pickVehicle } = await import('./quoteCopy.js')
+    expect(modelMatches('Jaecoo 6', V, 1)[0].model).toBe('6 EV'); expect(modelMatches('S07 2024', V, 5).every(v => v.year === 2024)).toBe(true)
+    expect(modelMatches('S07', V, 1)[0].year).toBe(2026); expect(pickVehicle(V, 'S07').year).toBe(2026)
+    expect(modelMatches('รถอะไรก็ได้', V, 1)).toEqual([])
+  })
+})

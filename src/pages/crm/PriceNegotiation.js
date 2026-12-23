@@ -15,6 +15,7 @@ import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { discountNotice } from '../../utils/discountApproval.js'
+import { pickVehicle } from '../../utils/quoteCopy.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 
 
@@ -205,7 +206,9 @@ export default async function PriceNegotiationPage(container) {
     if (pre) {
       const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
       const want = k(pre.modelText)
-      const opt = want && [...sel.options].find(o => k(o.value).includes(want))
+      // (v1.0.2900) "S05 max" → S05 BEV MAX (เดิมหาไม่เจอแล้วค้างที่รถคันแรกในรายการ ราคาผิดคัน)
+      const car = pre.modelText ? pickVehicle(getVehicles().filter(v => Number(v.price) > 0), pre.modelText) : null
+      const opt = want && ((car && [...sel.options].find(o => o.value === lbl(car))) || [...sel.options].find(o => k(o.value).includes(want)))
       if (opt) sel.value = opt.value
       const c = document.getElementById('pn-cust'); if (c && pre.customer) c.value = pre.customer
     }
