@@ -344,7 +344,8 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 {"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
-{"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป}
+{"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป,"toCustomer":true เฉพาะเมื่อเป็นใบเสร็จ/ใบรับเงิน/ใบกำกับภาษีที่โชว์รูมรถออกให้ลูกค้าที่ซื้อรถ (เงินจอง เงินดาวน์ ค่ารถ)}
+และถ้า toCustomer ให้ใส่ customer = {"name":"ชื่อลูกค้าในใบ","phone":"เบอร์ถ้ามี"}
 14.1) ถ้า category เป็น delivery_plan ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","model":"รุ่น","color":"สี","date":"YYYY-MM-DD วันนัดรับรถ","time":"HH:MM","sales":"ชื่อเซลส์ถ้ามี"}] ทุกคันในตาราง
 14.2) ถ้า category เป็น plate_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถัง (หรือเท่าที่เห็น)","plate":"เลขทะเบียน เช่น 1กข 1234","province":"จังหวัด","model":"รุ่น"}] เฉพาะคันที่มีเลขทะเบียนแล้ว
 14.3) ถ้า category เป็น booking_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","phone":"เบอร์ถ้ามี","bookingNo":"เลขใบจอง","model":"รุ่น","color":"สี","vin":"เลขตัวถังเต็มถ้ามี","date":"YYYY-MM-DD วันที่จอง","delivery":"YYYY-MM-DD วันนัด/กำหนดส่งมอบ","status":"สถานะตามเอกสาร","price":ราคารถ,"sales":"ชื่อเซลส์"}] ทุกแถว (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
@@ -428,16 +429,22 @@ export async function withAiRetry(fn, { waits = [2500, 8000], busyWaits = [15000
   }
 }
 
+export const SHOP_RECEIPT_DOC = 'ใบเสร็จจากโชว์รูม'
 export function parseDocReply(text, { shop = '' } = {}) {
   let raw = {}, partial = false
   try { raw = JSON.parse(String(text || '').match(/\{[\s\S]*\}/)?.[0] || '{}') } catch { raw = repairJson(text) || {}; partial = !!Object.keys(raw).length }
   if (!partial && !Object.keys(raw).length && /\{/.test(String(text || ''))) { const r = repairJson(text); if (r && Object.keys(r).length) { raw = r; partial = true } }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {}
-  const category = looseCategory(raw.category, DOC_CATEGORIES) || 'other'
+  let category = looseCategory(raw.category, DOC_CATEGORIES) || 'other'
+  // (v1.0.2866) ใบเสร็จที่ร้านเราออกให้ลูกค้า (เงินจอง/ดาวน์) ≠ ค่าใช้จ่ายของพนักงาน → เอกสารในแฟ้มลูกค้า ไม่ชวนเบิก
+  const rcpt = category === 'receipt' && raw.receipt && typeof raw.receipt === 'object' ? raw.receipt : null
+  const shopReceipt = !!rcpt && !!str(raw.customer?.name) && (looseYes(rcpt.toCustomer) || isOurShop(str(rcpt.vendor), shop))
+  if (shopReceipt) { category = 'customer_doc'; raw = { ...raw, customer: { ...raw.customer, docTypes: [SHOP_RECEIPT_DOC], income: 0 } } }
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
   const programs = PROGRAM_CATEGORIES.includes(category) && Array.isArray(raw.programs)
     ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, title: str(p.title), models: str(p.models), financeCo: str(p.financeCo), gift: str(p.gift), conditions: str(p.conditions), note: str(p.note), type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
     : []
+  if (shopReceipt && num(rcpt.amount) > 0) keyPoints.unshift(`ร้านออกใบเสร็จให้ลูกค้า ${num(rcpt.amount).toLocaleString('en-US')} บาท${ymd(rcpt.date) ? ` วันที่ ${dmy(ymd(rcpt.date))}` : ''}${str(rcpt.what) ? ` (${str(rcpt.what).slice(0, 60)})` : ''}`)
   let customer = null
   const spare = loosePhones(raw.customer?.phone).others
   if (spare.length && PERSON_CATEGORIES.includes(category)) keyPoints.push(`เบอร์สำรอง: ${spare.join(', ')}`)
@@ -823,7 +830,7 @@ export { idExpired, idExpiryLine } // (v1.0.2715) อยู่ใน finDocList.
 export function finDocSaid(c = {}, today = '') {
   // (v1.0.2715) บัตรประชาชนหมดอายุ = ไฟแนนซ์ไม่รับ → ยังไม่ติ๊กบัตรให้
   const idDead = idExpired(c, today)
-  return (c.docTypes || []).filter(t => !(idDead && /บัตร\s*(?:ประชาชน|ปชช)|สำเนาบัตร$/.test(t))).join(' ')
+  return (c.docTypes || []).filter(t => t !== SHOP_RECEIPT_DOC && !(idDead && /บัตร\s*(?:ประชาชน|ปชช)|สำเนาบัตร$/.test(t))).join(' ')
 }
 
 // (v1.0.2506) ลายนิ้วมือไฟล์ (SHA-256) — โยนไฟล์เดิมซ้ำ จะรู้ว่าเคยอ่านแล้ว ไม่เสียค่า AI และไม่บันทึกซ้ำ
