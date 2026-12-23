@@ -87,7 +87,7 @@ function fixTypos(s) {
 
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
 import { reminderToPlan } from './planPhrase.js'
-import { salesPhraseRewrite } from './salesPhrase.js'
+import { salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
 import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
@@ -95,6 +95,7 @@ export function lamiPhrase(s) {
   if (w && !/ไฟแนนซ์|แบงก์|ธนาคาร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ลูกค้า|ทีม|รถ|บัญชี|เมนู|หน้า|ใคร|อะไร|ไหน|วันนี้|เดือน/.test(w)) return `${w}ถึงไหนแล้ว`
   if (/(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}(?!\d)/.test(s) && /^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)/i.test(s)) return s.replace(/^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)\s*(?:ชื่อ)?\s*/i, 'ลูกค้าใหม่ ')
   if (/^ขอดูใบจอง/.test(s)) return s.replace(/^ขอดู/, 'เปิด')
+  const qe = quoteEdit(s); if (qe) return `แก้ใบเสนอ${qe[1]} ${qe[2]}` // (v1.0.2897)
   const r = salesPhraseRewrite(s)
   if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใครรอไฟแนนซ์'
   if (r && /^หา /.test(r)) return `ข้อมูล${r.slice(3)}` // (v1.0.2888)

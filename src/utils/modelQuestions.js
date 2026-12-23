@@ -95,6 +95,11 @@ export function parseModelSpec(q, vehicles = []) {
   const models = findModels(s, vehicles)
   if (!models.length) return null
   if (COMPARE.test(s) && models.length >= 2) return { mode: 'compare', models: models.slice(0, 2) }
+  if (COMPARE.test(s)) { // (v1.0.2897) เทียบรุ่นย่อยของรถรุ่นเดียว "S05 max กับ plus ต่างกันยังไง" · ไม่ระบุ = ทุกรุ่นย่อย
+    const all = variantsOf(models[0], vehicles)
+    const said = [...new Set(s.split(/กับ|และ|หรือ|ต่างจาก|ดีกว่า|\/|,|\bvs\.?/i).map(p => variantIn(p, all)).filter(Boolean))]
+    if (all.length > 1 && (said.length >= 2 || /(?:แต่ละ|ทุก|รุ่น|ตัว)(?:รุ่น)?\s*(?:ย่อย)?\s*(?:มัน)?(?:ต่างกัน)|เทียบ(?:ทุก)?รุ่นย่อย/.test(s))) return { mode: 'compare', models: [models[0]], variants: (said.length >= 2 ? said : all).slice(0, 6).map(v => v.variant) }
+  }
   if (COMPARE.test(s) && !INTENT.test(s)) return null
   const about = FOCUS.find(([, re]) => re.test(s))?.[0]
   const vr = variantIn(s, variantsOf(models[0], vehicles))?.variant // (v1.0.2895) "ราคา S05 max" → ตอบรุ่นย่อยนั้นก่อน
@@ -144,7 +149,33 @@ export function modelAnswer(spec, vehicles = []) {
   return { text: lines.join('\n'), copy, query: short, vehicleId: v.id, next: [`ผ่อน ${short} เดือนละเท่าไหร่`, `${short} มีสีอะไรพร้อมขาย`, ...(other ? [`เทียบ ${short} กับ ${other}`] : [])] }
 }
 
+// (v1.0.2897) เทียบรุ่นย่อย: เรียงจากถูกไปแพง แล้วบอกว่าขยับขึ้นไปอีกตัว "จ่ายเพิ่มเท่าไหร่ ได้อะไรเพิ่ม"
+function variantCompare(spec, vehicles) {
+  const vs = variantsOf(spec.models[0], vehicles).filter(v => spec.variants.includes(v.variant))
+  if (vs.length < 2) return null
+  const lines = [`⚖️ ${name(vs)} เทียบรุ่นย่อย`]
+  const copy = [`${name(vs)} แต่ละรุ่นต่างกันแบบนี้ค่ะ/ครับ`]
+  vs.forEach((v, i) => {
+    const head = `${v.variant} ${baht(v.price)}${isEv(v) ? ` · วิ่งไฟฟ้า ${v.range} กม.` : ''}${v.power ? ` · ${v.power} แรงม้า` : ''}`
+    lines.push('', `▪️ ${head}`); copy.push(`- ${head}`)
+    if (!i) return
+    const p = vs.slice(0, i).reverse().find(x => x.fuel === v.fuel) || vs[i - 1], diff = [] // เทียบกับตัวรองที่ใช้พลังงานแบบเดียวกันก่อน
+    if (v.price !== p.price) diff.push(`เพิ่ม ${baht(v.price - p.price)}`)
+    if (v.fuel !== p.fuel) diff.push(`${p.fuel} → ${v.fuel}`)
+    if (v.battery && p.battery && v.battery !== p.battery) diff.push(`แบต ${p.battery} → ${v.battery}`)
+    if (v.drivetrain && p.drivetrain && v.drivetrain !== p.drivetrain) diff.push(`ขับเคลื่อน ${p.drivetrain} → ${v.drivetrain}`)
+    lines.push(`   เทียบ ${p.variant}: ${diff.join(' · ') || 'ราคาเท่ากัน'}`)
+    const more = (v.tech || []).filter(x => !(p.tech || []).includes(x)), less = (p.tech || []).filter(x => !(v.tech || []).includes(x))
+    if (more.length) { lines.push(`   ➕ ${more.slice(0, 8).join(', ')}`); copy.push(`  ได้เพิ่ม: ${more.slice(0, 8).join(', ')}`) }
+    if (less.length) lines.push(`   ➖ ไม่ได้ระบุ: ${less.slice(0, 6).join(', ')}`)
+  })
+  lines.push('', 'ℹ️ ข้อมูลจากฐานข้อมูลรถในระบบ ตรวจกับใบสเปคล่าสุดก่อนยืนยันกับลูกค้า')
+  const m = vs[0].model.replace(/\s*\(\d{4}\)\s*$/, '')
+  return { text: lines.join('\n'), copy: copy.join('\n'), ids: vs.slice(0, 3).map(v => v.id), next: [`ผ่อน ${m} ${vs[0].variant}`, `ผ่อน ${m} ${vs[1].variant}`] }
+}
+
 function compareAnswer(spec, vehicles) {
+  if (spec.variants) return variantCompare(spec, vehicles)
   const [a, b] = spec.models.map(m => variantsOf(m, vehicles))
   if (!a.length || !b.length) return null
   const row = (label, f) => { const x = f(a), y = f(b); return x || y ? `${label}: ${x || '-'}  |  ${y || '-'}` : '' }

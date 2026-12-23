@@ -552,6 +552,11 @@ export default async function QuotationBuilderPage(container) {
     let custList = null
     const loadCusts = () => custList ? Promise.resolve(custList) : listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).then(r => (custList = r || [])).catch(() => (custList = []))
     const matchedVehicle = (prefill?.vehicleId && getVehicles().find(v => v.id === prefill.vehicleId)) || matchVehicle(prefill?.interestedModel)
+    if (prefill?.editLatest) { // (v1.0.2897) "แก้ใบเสนอวิภา 84 งวด" จาก LAMI → เปิดใบล่าสุดมาแก้ทันที
+      const last = earlierQuote({ ...prefill, interestedModel: '' }, quotes)
+      prefill = last ? reuseQuote(last, prefill) : { ...prefill, editLatest: false }
+      return openCreateForm(prefill)
+    }
     // (v1.0.2896) "ออกใบเสนอ วิภา S05 max ดาวน์ 20%" จาก LAMI → ดาวน์เป็นบาทจากราคารุ่นที่เลือก
     if (prefill?.downPct != null && !prefill.downPayment && matchedVehicle) prefill = { ...prefill, downPayment: Math.round((Number(matchedVehicle.price) - (Number(prefill.discount) || 0)) * prefill.downPct / 100) }
     const accOld = splitAccessories(prefill?.accessories, getAccessories())

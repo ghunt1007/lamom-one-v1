@@ -10,6 +10,11 @@ export function variantIn(text, variants = []) {
   let t = String(text || '').toLowerCase()
   for (const [re, w] of THAI) t = t.replace(re, w)
   const f = flat(t), tw = new Set(words(t))
+  // (v1.0.2897) "S05 ตัวท็อป" / "S05 รุ่นเริ่มต้น" = แพงสุด / ถูกสุด
+  if (/(?:ตัว|รุ่น)\s*(?:ท็อป|ทอป|สูงสุด|แพงสุด|แพงที่สุด|top)/.test(t) || /(?:ตัว|รุ่น)\s*(?:เริ่มต้น|ล่าง|ถูกสุด|ถูกที่สุด|ต่ำสุด|เริ่ม(?=\s|$))/.test(t)) {
+    const l = variants.filter(v => v && Number(v.price) > 0).sort((a, b) => a.price - b.price || (Number(a.power) || 0) - (Number(b.power) || 0))
+    return (/(?:ท็อป|ทอป|สูงสุด|แพงสุด|แพงที่สุด|top)/.test(t) ? l[l.length - 1] : l[0]) || null
+  }
   const scored = variants.filter(v => v?.variant && Number(v.price) > 0).map(v => {
     const w = words(v.variant).filter(x => !WEAK.test(x))
     const full = flat(v.variant).length >= 3 && f.includes(flat(v.variant))

@@ -65,6 +65,9 @@ export function reuseQuote(q, prefill = {}) {
   if (!q.phone && prefill.phone) over.phone = prefill.phone
   if (prefill.discount > 0) over.discount = num(prefill.discount)
   if (prefill.payType === 'cash') over.payType = 'cash'
+  // (v1.0.2897) สั่งแก้เป็นรุ่นอื่น → ราคาตามรุ่นใหม่ ไม่ใช้ราคาของใบเดิม
+  if (prefill.editLatest && prefill.editModel && norm(prefill.editModel) !== noYear(q.model)) { over.interestedModel = prefill.editModel; over.basePrice = 0; over.programIds = [] }
+  if (prefill.downPct != null && !(num(prefill.downPayment) > 0)) { over.downPct = Number(prefill.downPct); over.downPayment = 0 }
   for (const k of ['downPayment', 'term']) if (num(prefill[k]) > 0) over[k] = num(prefill[k])
   if (prefill.rate != null && prefill.rate !== '' && Number.isFinite(Number(prefill.rate))) over.rate = Number(prefill.rate)
   if (prefill.interestedColor) over.interestedColor = prefill.interestedColor

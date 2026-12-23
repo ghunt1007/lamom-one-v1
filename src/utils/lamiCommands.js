@@ -190,7 +190,7 @@ export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.1034) จอง: เปิดฟอร์มสร้างใบจองของลูกค้าคนนั้น (ไม่บันทึกเงินเองอัตโนมัติ — ต้องกรอกเงินจองก่อน)
   const isBook = !isNote && !stage && /^(?:ช่วย\s*)?(?:จอง(?!ลองขับ)|ทำใบจอง|ออกใบจอง|เปิดใบจอง|สร้างใบจอง)|(?:ตกลง|ขอ)?จองแล้ว|ปิดการขาย(?:ได้)?แล้ว|ปิดดีล(?:ได้)?แล้ว|ตกลงจอง|จะจอง(?:วันนี้|เลย)/.test(s)
   // (v1.0.1529) "ทำใบเสนอราคาให้สมชาย" / "สมชายขอใบเสนอราคา S07" → เปิดฟอร์มใบเสนอราคาที่กรอกชื่อ/เบอร์/รุ่นให้ (ยังไม่บันทึกเอง)
-  const isQuote = !isNote && !isLog && !isBook && !stage && (/ใบเสนอราคา|quotation/i.test(s) || /^(?:ช่วย\s*)?(?:ออก|ทำ|สร้าง)\s?ใบ\s?เสนอ/.test(s)) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s) && !/^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ส่งแล้ว|ต่ออายุ)(?:\s|$)/.test(s)
+  const isQuote = !isNote && !isLog && !isBook && !stage && (/ใบเสนอราคา|quotation/i.test(s) || /^(?:ช่วย\s*)?(?:ออก|ทำ|สร้าง|แก้)\s?ใบ\s?เสนอ/.test(s)) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s) && !/^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ส่งแล้ว|ต่ออายุ)(?:\s|$)/.test(s)
   // (v1.0.1530) "ส่งไลน์หาสมชาย" / "ทักไลน์มานี" → เปิดแชท LINE ของลูกค้า (ผูกแล้ว) หรือหน้าลูกค้าให้ส่ง QR ผูก LINE · ไม่ส่งข้อความเอง
   const isLineChat = !isNote && !isLog && !isBook && !isQuote && /^(?:ช่วย\s*)?(?:ส่ง\s*(?:ไลน์|line|ข้อความ|แชท|แชต)|ทัก\s*(?:ไลน์|line)?|แชท\s*(?:ไลน์|line)?|แชต)\s*(?:หา|ถึง|กับ|ให้)?/i.test(s) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s)
   const isTd = !isNote && !isLog && !isBook && !isQuote && !isLineChat && /ลองขับ|ทดลองขับ|test\s*drive/i.test(s)
@@ -300,6 +300,8 @@ export function parseLamiCommand(q, customers = [], today) {
     const pct = s.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/), amt = !pct && s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i), tm = s.match(/(\d{2,3})\s*(?:งวด|เดือน)/)
     const downAmt = amt ? Math.round(Number(amt[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[amt[2]] || 1)) : 0
     const fin = { ...(pct ? { downPct: Number(pct[1]) } : downAmt >= 1000 ? { downPayment: downAmt } : {}), ...(tm && +tm[1] >= 12 && +tm[1] <= 120 ? { term: +tm[1] } : {}) }
+    const edit = /^(?:ช่วย\s*)?แก้\s?ใบ\s?เสนอ/.test(s) // (v1.0.2897) เปิดใบล่าสุดของลูกค้ามาแก้ ช่องที่ไม่ได้พิมพ์คงเดิม
+    if (edit) return hits.slice(0, 4).map(c => ({ kind: 'quote', edit: true, customer: c, model: full, discount, ...fin, label: `✏️ แก้ใบเสนอราคา ${fullName(c)}`, desc: `${[full && '🚗 ' + full, discount && 'ส่วนลด ฿' + discount.toLocaleString('en-US'), fin.downPct != null && `ดาวน์ ${fin.downPct}%`, fin.downPayment && 'ดาวน์ ฿' + fin.downPayment.toLocaleString('en-US'), fin.term && `${fin.term} งวด`].filter(Boolean).join(' · ') || 'เปิดใบล่าสุดมาแก้'} · ช่องอื่นใช้ของใบเดิม` }))
     return hits.map(c => { const model = mm ? full || mm[0].trim() : (c.interestedModel || '')
       return { kind: 'quote', customer: c, model, discount, ...fin, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
@@ -609,7 +611,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
   return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}),
-    ...(cmd?.downPct != null ? { downPct: cmd.downPct } : {}), ...(cmd?.downPayment > 0 ? { downPayment: cmd.downPayment } : {}), ...(cmd?.term ? { term: cmd.term } : {}) }
+    ...(cmd?.edit ? { editLatest: true, editModel: cmd.model || '' } : {}), ...(cmd?.downPct != null ? { downPct: cmd.downPct } : {}), ...(cmd?.downPayment > 0 ? { downPayment: cmd.downPayment } : {}), ...(cmd?.term ? { term: cmd.term } : {}) }
 }
 
 // (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)
