@@ -1030,6 +1030,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/bank-recon": [
   "bank_transactions",
+  "bookings",
   "invoices",
   "purchase_orders"
  ],
