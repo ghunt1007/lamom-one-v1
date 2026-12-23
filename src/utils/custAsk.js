@@ -54,6 +54,7 @@ const RULES = [
   R(`(?:ขอ|ดู)?\\s*(?:เลข(?:ตัว)?ถัง|vin|VIN)\\s*(?:รถ)?\\s*(?:ของ|คุณ)+\\s*${LAZY}`, 'vin'),
   R(`(?:สลิป)(?:โอน(?:เงิน)?)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:อยู่(?:ที่)?ไหน|ส่ง(?:มา)?\\s*${WHEN}|มา\\s*${WHEN}|มี(?:ไหม|มั้ย|กี่ใบ))`, 'docs'),
   R(`${LAZY}\\s*(?:ส่ง|โอน)\\s*(?:สลิป|เอกสาร|บัตรประชาชน|บัตร)\\s*(?:มา)?\\s*${WHEN}`, 'docs'),
+  R(`${LAZY}\\s*(?:เหลือ|ยังเหลือ|ผ่อน(?:ไป|มา)?|ผ่อนเหลือ|ต้องผ่อน)\\s*(?:ค่างวด|ผ่อน|งวด)?\\s*(?:อีก|แล้ว|ไว้|ทั้งหมด)?\\s*(?:กี่|เท่าไหร่)\\s*งวด(?:แล้ว)?`, 'left'), // (v1.0.2918)
   // (v1.0.2873) คุยล่าสุดเมื่อไหร่ / คุยเรื่องอะไรไว้ / ส่งเอกสารอะไรมาแล้ว / รถเก่าตีได้เท่าไหร่
   R(`${LAZY}\\s*(?:ได้)?\\s*(?:คุย|ติดต่อ|โทรหา|โทรคุย|ทัก)\\s*(?:กัน|ไป)?\\s*(?:ครั้ง)?\\s*(?:ล่าสุด|สุดท้าย)?\\s*${WHEN}`, 'last'),
   R(`(?:คุยกับ|ติดต่อ|โทรหา|ทัก)\\s*${LAZY}\\s*(?:ครั้ง)?\\s*(?:ล่าสุด|สุดท้าย)\\s*(?:${WHEN})?`, 'last'),
@@ -177,7 +178,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const col = bookingColor(bk)
     return `🚗 จอง ${carOf(bk) || 'ยังไม่ระบุรุ่น'} · สี${col ? String(col).replace(/^สี/, '') : 'ยังไม่ระบุ'}${bk.colorIn ? ` / ภายใน${String(bk.colorIn).replace(/^สี/, '')}` : ''}${gone}`
   }
-  if (!bk || gone) { const f = fromQuote(topic, quotes); if (f) return f }
+  if (!bk || gone) { const f = fromQuote(topic === 'left' ? 'loan' : topic, quotes); if (f) return f }
   if (!bk) return none
   if (topic === 'vin') return filled(bk.vin) ? `🔢 เลขตัวถัง ${bk.vin}${carOf(bk) ? ` · ${carOf(bk)}` : ''}${gone}` : `🔢 ยังไม่ได้เลขตัวถัง${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}`
   if (topic === 'booked') return `📝 จอง ${day(bk.bookingDate) ? dmy(day(bk.bookingDate)) : 'ยังไม่ระบุวัน'}${gone}`
@@ -198,6 +199,15 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const price = n(bk.price), down = n(bk.down)
     if (!down && !n(bk.financeAmount)) return '💵 ใบจองยังไม่ได้ใส่เงินดาวน์/ยอดจัด'
     return `💵 ${[down && `ดาวน์ ${baht(down)}${price > 0 ? ` (${Math.round(down / price * 100)}%)` : ''}`, n(bk.financeAmount) && `ยอดจัด ${baht(bk.financeAmount)}`, n(bk.monthly) && `ผ่อน ${baht(bk.monthly)}/เดือน`, n(bk.installments) && `${n(bk.installments)} งวด`, n(bk.interestRate) && `ดอกเบี้ย ${n(bk.interestRate)}%`].filter(Boolean).join(' · ')}${gone}`
+  }
+  if (topic === 'left') {
+    const t = n(bk.installments), l = custAskLine('loan', { c, b })
+    if (!t) return l
+    const d = bk.status === 'ส่งมอบแล้ว' && (day(bk.actualDeliveryDate) || day(bk.deliveryDate))
+    if (!d || !today) return `${l}\nℹ️ ยังไม่รับรถ จึงยังเหลือครบ ${t} งวด`
+    const [y, m, x] = d.split('-').map(Number), [Y, M, X] = today.split('-').map(Number)
+    const paid = Math.min(t, Math.max(0, (Y - y) * 12 + M - m - (X < x ? 1 : 0)))
+    return `📅 ผ่อนมาราว ${paid} งวด เหลือราว ${t - paid} จาก ${t} งวด (นับจากวันรับรถ ${dmy(d)} เริ่มเดือนถัดไป)\nℹ️ ยอดจริงดูที่ไฟแนนซ์${bk.financeCo ? ' ' + bk.financeCo : ''}`
   }
   if (topic === 'gift') {
     const it = (bk.sale?.items || []).filter(i => i && String(i.name || '').trim())

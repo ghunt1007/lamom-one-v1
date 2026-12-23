@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { oldCarAsk } from '../src/utils/oldCarAsk.js'
 import { bookingLinkTail } from '../src/utils/quickBooking.js'
 import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
@@ -1012,7 +1013,7 @@ async function handleLineWebhook(request, env, cors) {
                 let tiTip1 = ''
                 try { const tiRows = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']); tiTip1 = tradeInTip(tiRows, c1); const tl = askTrade = tradeInLine(tiRows, c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
                 // (v1.0.2538) 💸 เงินจองของใบจองล่าสุด: การเงินยืนยันยัง
-                try { const bk1 = latestBookingOf(c1, bookings); const dl = depositLine(bk1); if (dl) reply = clipLine(cmd.pay ? dl + '\n' + reply : reply + '\n' + dl) } catch {}
+                try { const bk1 = latestBookingOf(c1, bookings); const dl = depositLine(bk1, { asked: !!cmd.pay }); if (dl) reply = clipLine(cmd.pay ? dl + '\n' + reply : reply + '\n' + dl) } catch {}
                 // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
                 try {
                   const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
@@ -2548,6 +2549,7 @@ export function parseLineCommand(text) {
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
+  if (!/\n/.test(t)) { const o = oldCarAsk(t); if (o) return { type: 'ops', kind: 'oldcar', spec: o, q: t } } // (v1.0.2918)
   if (!/\n/.test(t)) { const d = docAskSpec(t); if (d) { const { kind, ...spec } = d; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }

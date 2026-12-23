@@ -1540,10 +1540,10 @@ export function depositLine(b, opt = {}) {
   const due = b && !b.deleted ? collectText(b) : '' // (v1.0.2855) + ยอดที่ต้องเก็บวันรับรถ
   return [slipStateLine(b, opt), due && `💵 เก็บเงินวันรับรถ ${due}`].filter(Boolean).join('\n')
 }
-function slipStateLine(b, { hint = 'ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย' } = {}) {
+function slipStateLine(b, { asked = false, hint = 'ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย' } = {}) {
   if (!b || b.deleted || b.rightsOnly || ['ถอนจอง', 'ยกเลิก'].includes(b.status)) return ''
   const dep = Number(b.bookingDeposit) || 0
-  if (!(dep > 0) && !b.paymentSlip?.amount) return ''
+  if (!(dep > 0) && !b.paymentSlip?.amount) return asked ? '💸 ยังไม่ได้ลงเงินจองในใบจอง และยังไม่มีสลิป' : ''
   const amt = `${b.paymentSlip?.amount ? 'ยอดโอน' : 'เงินจอง'} ${Number(b.paymentSlip?.amount || dep).toLocaleString('en-US')}`
   if (b.payReject && b.paymentVerifyStatus !== 'รอการเงินยืนยัน') return `💸 ❌ ${rejectText(b)} — ตรวจกับลูกค้าแล้วส่งสลิปใหม่`
   if (b.paymentVerifyStatus === 'ยืนยันแล้ว') return `💸 ${paidSlipsText(b) || amt}: ✅ การเงินยืนยันแล้ว${b.paymentVerifiedAt ? ` (${dmy(String(b.paymentVerifiedAt).slice(0, 10))})` : ''}`

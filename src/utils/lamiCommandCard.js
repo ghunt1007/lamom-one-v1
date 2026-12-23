@@ -246,7 +246,8 @@ export async function loadCustomerBrief(q, customersPromise) {
     const rv = dr.rivalForCustomer(aiDocs, { customerId: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' '), today })
     const payLine = dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' })
     const ca = await import('./custAsk.js'), ask = ca.custAsk(q)?.topic
-    if (ask === 'pay') payTop = payLine || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
+    const payAns = ask === 'pay' ? dr.depositLine(bk, { asked: true, hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' }) : ''
+    if (ask === 'pay') payTop = payAns || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
     else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
@@ -964,6 +965,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)
     res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
+  } else if (spec.kind === 'oldcar') { // (v1.0.2918)
+    res = (await import('./oldCarAsk.js')).oldCarAnswer(await listDocs('trade_ins', f, 'date', 'desc', 2000).catch(() => []), spec)
+  } else if (spec.kind === 'calledwho') {
+    const [logs, cs] = await Promise.all([listDocs('comm_logs', f, 'createdAt', 'desc', 1500).catch(() => []), customersPromise || visibleCustomersForCommands()])
+    res = (await import('./calledWho.js')).calledWhoAnswer(logs.filter(l => mine(l.createdBy, l)), (cs || []).filter(c => mine(c.assignedTo, c)), { today, day: spec.day, calls: spec.calls })
   } else if (spec.kind === 'idexp') { // (v1.0.2917)
     const [cs, bks] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
     const gone = new Set(bks.filter(b => b && !b.deleted && b.status === 'ส่งมอบแล้ว' && b.customerId).map(b => b.customerId))
@@ -1156,7 +1162,7 @@ export async function loadCarPick(q) {
 export async function loadCallStatsAnswer(q, customersPromise) {
   const cs = await import('./callStats.js')
   // (v1.0.2208) "วันนี้ต้องโทรใคร" → สรุปงานวันนี้ + ปุ่มเริ่มคิวโทร (เปิดงานวันนี้แล้วเปิดคิวให้เลย)
-  if (cs.isCallWhoQuestion(q)) {
+  if (cs.isCallWhoQuestion(q) && !(await import('./calledWho.js')).calledWhoAsk(q)) {
     const tb = await loadTodayBrief('วันนี้มีงานอะไร', customersPromise).catch(() => null)
     return { ...(tb || { text: '📞 เปิดงานวันนี้ แล้วโทรไล่ทีละคนตามลำดับที่ระบบเรียงให้' }), go: { path: '/crm/my-day?callq=1', label: '📞 เริ่มโทรไล่ทีละคน' } }
   }
