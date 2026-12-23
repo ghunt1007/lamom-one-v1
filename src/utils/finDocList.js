@@ -573,7 +573,7 @@ export function finAppPrefillFromDoc(c = {}, said = '', earlier = [], occupation
 // (v1.0.2704) ยังไม่มีใบยื่นไฟแนนซ์ แต่ถาม "วิภาขาดเอกสารอะไร" → ดูจากเอกสารที่ส่งให้ AI อ่านเข้าแฟ้มแล้ว (ai_documents)
 // ไม่นับเอกสารของคนอื่นที่แนบไว้ในแฟ้ม (ผู้ค้ำ/คู่สมรส: savedTo.other) · '' = ยังไม่มีเอกสารที่อ่านเข้าแฟ้ม
 export function aiDocsHaveLines(c = {}, docs = [], occupation = '') {
-  const texts = (docs || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === c.id && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)
+  const texts = (docs || []).filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && d.savedTo?.customerId === c.id && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''} ${(d.savedTo?.docTypes || []).join(' ')}`)
   if (!c.id || !texts.length) return []
   const pre = finAppPrefillFromDoc(c, '', texts, occupation)
   const need = docsFor(pre.occupation), have = pre.documents, missing = need.filter(d => !have.includes(d))

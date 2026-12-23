@@ -183,9 +183,9 @@ describe('insurance + warranty (v1.0.1087)', () => {
     expect(parseOpsSpec('รับประกันรถคันไหนใกล้หมด').kind).toBe('warranty')
     expect(parseOpsSpec('เคลมประกันค้างกี่เรื่อง')).toEqual({ kind: 'claim' })
   })
-  it('insuranceAnswer: due soon + recently expired, skips renewed', () => {
+  it('insuranceAnswer: due soon + recently expired, renewed ปีก่อนใกล้หมดรอบใหม่ก็นับ (v1.0.2942)', () => {
     const r = insuranceAnswer([{ customerName: 'ก', expiryDate: '2026-11-20' }, { customerName: 'ข', expiryDate: '2026-11-02' }, { customerName: 'ค', expiryDate: '2026-11-25', status: 'renewed' }, { customerName: 'ง', expiryDate: '2027-05-01' }], { today: T })
-    expect(r.n).toBe(2)
+    expect(r.n).toBe(3)
     expect(r.text).toContain('หมดไป 10 วัน')
     expect(r.text).toContain('อีก 8 วัน')
   })

@@ -1,9 +1,10 @@
 // (v1.0.1069) ถามโปร: "โปรเดือนนี้มีอะไรบ้าง" / "S07 มีโปรอะไร" / "โปรไหนใกล้หมด" / "ดอกเบี้ยพิเศษมีไหม"
 // → LAMI ตอบจากแคมเปญที่ใช้ได้วันนี้ทันที (เฉพาะโปรที่บอกลูกค้าได้ ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ฟังก์ชันล้วน ทดสอบได้
-import { CUSTOMER_TYPES, PROGRAM_TYPES, isActiveOn, matchesCar, sortPrograms, daysLeft, rangeLabel } from './salesPrograms.js'
+import { normalizeProgram, carSummary, CUSTOMER_TYPES, PROGRAM_TYPES, isActiveOn, matchesCar, sortPrograms, daysLeft, rangeLabel } from './salesPrograms.js'
 import { promoLines } from './campaignLeads.js'
 import { findModels } from './modelQuestions.js'
 import { custAsk } from './custAsk.js'
+import { dmy } from './format.js'
 
 const INTENT = /โปร|แคมเปญ|ส่วนลด|ของแถม|แถมอะไร|แถม(?:ไหม|มั้ย)|ฟรีประกัน|ประกัน(?:ชั้น\s*1)?\s*ฟรี|ฟรีดาวน์|ดาวน์\s*0|ดอกเบี้ยพิเศษ|ดอกเบี้ย\s*0|ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)|campaign|promotion/i
 const ENDING = /ใกล้หมด|จะหมด|หมดเขต|หมดเมื่อ|วันสุดท้าย|ถึงเมื่อ|ถึงวันไหน/
@@ -91,4 +92,15 @@ export function promoLineSpec(q) {
 export function promoLineAnswer(programs, q, today) {
   const r = promoAnswer({ programs, spec: promoLineSpec(q), today })
   return r.copy ? `${r.text}\n\n📋 ข้อความส่งลูกค้า (คัดลอกได้):\n${r.copy}` : r.text
+}
+
+// (v1.0.2942) ถามราคา/ค่างวดของรุ่น → บอกแคมเปญลูกค้าที่ใช้ได้วันนี้ด้วย (ไม่หักให้เอง เพราะบางโปรใช้ร่วมกันไม่ได้)
+export function carPromo(programs = [], { car = '', price = 0, today = '' } = {}) { // car = ชื่อเต็มจาก carLabel "Deepal S07 (2026) Pro"
+  const short = String(car || '').replace(/\s*\((?:\d{4}|รุ่นเริ่มต้น)\)/g, '').trim()
+  if (!short) return { text: '', cash: 0 }
+  const list = programs.filter(p => p && !p.deleted).map(p => normalizeProgram(p)).filter(p => CUSTOMER_TYPES.includes(p.type) && isActiveOn(p, today) && matchesCar(p, short, short))
+  const sum = promoLines(list)
+  if (!sum.length) return { text: '', cash: 0 }
+  const cash = carSummary(list).customerCash || 0, until = list.map(p => p.dateTo).filter(Boolean).sort()[0] || ''
+  return { cash, text: `🎁 แคมเปญวันนี้: ${sum.join(' · ')}${until ? ` (ถึง ${dmy(until)})` : ''}${cash && price > cash ? `\n💰 ${list.filter(p => p.type !== 'finance' && p.amount > 0).length > 1 ? 'ถ้าใช้ร่วมกันได้ทั้งหมด เหลือ' : 'หักส่วนลดแล้วเหลือ'} ฿${Math.round(price - cash).toLocaleString('en-US')}` : ''}` }
 }

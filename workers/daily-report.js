@@ -34,6 +34,8 @@
 import { dutyAsk } from '../src/utils/dutyAsk.js'
 import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
+import { waitSlipLine } from '../src/utils/docWait.js'
+import { signDayAsk } from '../src/utils/signDay.js'
 import { finDayAsk } from '../src/utils/finDay.js'
 import { insOfferAsk } from '../src/utils/insOffer.js'
 import { carQueueAsk } from '../src/utils/carQueue.js'
@@ -186,7 +188,7 @@ import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { forecastOverview } from '../src/utils/forecastOverview.js'
 import { deliveryWeekAnswer, deliveryWeekList } from '../src/utils/deliveryWeek.js'
 import { stockLineAnswer } from '../src/utils/stockList.js'
-import { promoLineAnswer, promoAnswer, promoLineSpec } from '../src/utils/promoQuestions.js'
+import { promoLineAnswer, promoAnswer, promoLineSpec, carPromo } from '../src/utils/promoQuestions.js'
 import { serviceTodayLines, showroomVisitLine, jobsAwaitingPickupLines, serviceJobsAnswer, serviceEveningLines, serviceWeekLines } from '../src/utils/apptFacts.js'
 import { officeDigestLines } from '../src/utils/aiAgents.js'
 import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecast.js'
@@ -1012,14 +1014,14 @@ async function handleLineWebhook(request, env, cors) {
               const all = matchCustomers(mine, cmd.q), exact = all.filter(c => String(c.firstName || '').trim() === cmd.q)
               if (all.length > 1 && exact.length === 1) cmd.q = custFullName(exact[0])
               const many = matchCustomers(mine, cmd.q)
-              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td', 'service'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
+              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td', 'service', 'rival'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
             }
             reply = cmd.askMany || findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
             // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
             try {
               const one = matchCustomers(mine, cmd.q)
               if (one.length === 1) {
-                let askQuotes = null, askDocs = [], askTrade = ''
+                let askQuotes = null, askDocs = [], askTrade = '', askRival = ''
                 const notes = await runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'staff', 'deleted'], ['customerId', one[0].id]).catch(() => [])
                 const nl = lastNotesText(notes)
                 if (nl) reply = clipLine(reply + '\n' + nl)
@@ -1035,7 +1037,8 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
                 try {
                   const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
-                  const rd = rivalForCustomer(aiDocs, { customerId: c1.id, name: custFullName(c1), today: todayBangkok() }); if (rd) reply = clipLine(reply + '\n' + rivalLine(rd.rival))
+                  const rd = rivalForCustomer(aiDocs, { customerId: c1.id, name: custFullName(c1), today: todayBangkok() }); if (rd) { askRival = rivalLine(rd.rival); reply = clipLine(reply + '\n' + askRival) }
+                  if (cmd.pay) { const wl = waitSlipLine(aiDocs, c1); if (wl) reply = clipLine(wl + '\n' + reply) } // (v1.0.2942) สลิปมาก่อนใบจอง
                   // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม)
                   const had = askDocs = customerDocsHad(aiDocs, c1.id, 5); if (had.length) reply = clipLine(reply + '\n📂 เอกสารที่ได้แล้ว: ' + had.map(x => `${x.icon} ${x.what}`).join(' · '))
                 } catch {}
@@ -1066,7 +1069,8 @@ async function handleLineWebhook(request, env, cors) {
                   const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
                   const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
                   const drives = cmd.ask === 'td' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
-                  const al = custAskLine(cmd.ask, { drives, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
+                  const appts = cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'customerId', 'phone', 'type', 'plate', 'deleted']).catch(() => []) : null
+                  const al = custAskLine(cmd.ask, { drives, appts, rivalText: askRival, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
                   if (al) reply = clipLine(al + '\n\n' + reply)
                 }
               }
@@ -1888,7 +1892,9 @@ async function handleLineWebhook(request, env, cors) {
           const catalog = await lineCatalog(env, accessToken)
           const spec = parseModelSpec(cmd.q, catalog)
           const res = spec && modelAnswer(spec, catalog)
-          reply = res ? clipLine(res.text + (res.copy ? '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + res.copy : '') + appPageLine(env, spec.mode === 'compare' ? '/dms/compare?ids=' + encodeURIComponent(res.ids.join(',')) : '/dms/vehicle-db?q=' + encodeURIComponent(res.query), spec.mode === 'compare' ? 'เปรียบเทียบเต็มในแอป' : 'ดูข้อมูลรุ่นนี้ในแอป')) : '🤔 ไม่พบรุ่นนี้ในฐานข้อมูลรถ'
+          let pm = '' // (v1.0.2942) ถามราคา → เห็นแคมเปญที่ใช้ได้วันนี้ด้วย
+          if (res?.vehicleId && spec.mode === 'info') { const v = catalog.find(x => x.id === res.vehicleId); pm = v ? carPromo(await runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), { car: `${v.brand} ${v.model}`, today: todayBangkok() }).text : '' }
+          reply = res ? clipLine(res.text + (pm ? '\n' + pm : '') + (res.copy ? '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + res.copy : '') + appPageLine(env, spec.mode === 'compare' ? '/dms/compare?ids=' + encodeURIComponent(res.ids.join(',')) : '/dms/vehicle-db?q=' + encodeURIComponent(res.query), spec.mode === 'compare' ? 'เปรียบเทียบเต็มในแอป' : 'ดูข้อมูลรุ่นนี้ในแอป')) : '🤔 ไม่พบรุ่นนี้ในฐานข้อมูลรถ'
           // (v1.0.2052) "วิภาขอราคา S07" — ชื่อลูกค้าขึ้นก่อน → บอกทางออกใบเสนอให้ลูกค้าคนนั้นต่อ
           { const nm = String(cmd.q).match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|ถาม|อยากรู้)\s*(?:ราคา|ค่างวด|โปร)/)
             if (res && nm && spec.mode !== 'compare' && !/^(?:ลูกค้า|ใคร|คน|ฉัน|ผม|เรา|เขา|เค้า)/.test(nm[1])) reply += `\n\n📄 ออกใบเสนอให้เลย: ออกใบเสนอ ${nm[1]} ${res.query || ''}`.trimEnd() }
@@ -1906,7 +1912,8 @@ async function handleLineWebhook(request, env, cors) {
             runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), // (v1.0.2940) ดอกเบี้ยจากแคมเปญ/ตารางที่โยนให้ AI อ่าน
           ])
           const spec = withRealRates(parsePaySpec(cmd.q, catalog), banks, programs, todayBangkok())
-          reply = spec ? clipLine(payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
+          const pm = spec?.car ? carPromo(programs, { car: spec.car, price: spec.discount ? 0 : spec.price, today: todayBangkok() }).text : '' // (v1.0.2942)
+          reply = spec ? clipLine(payAnswer(spec) + (pm ? '\n' + pm : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
         } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'paycust') {
@@ -2614,6 +2621,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
   if (!/\n/.test(t)) { const o = dutyAsk(t); if (o) return { type: 'ops', kind: o.m === 'bankin' ? 'bankin' : 'duty', spec: o, q: t } } // (v1.0.2941)
   if (!/\n/.test(t)) { const o = festivalAsk(t); if (o) return { type: 'ops', kind: 'greeting', spec: o, q: t } } // (v1.0.2939)
+  if (!/\n/.test(t)) { const o = signDayAsk(t); if (o) return { type: 'ops', kind: 'signday', spec: o, q: t } } // (v1.0.2942)
   if (!/\n/.test(t)) { const o = finDayAsk(t); if (o) return { type: 'ops', kind: 'finday', spec: o, q: t } }
   if (!/\n/.test(t)) { const o = insOfferAsk(t); if (o) return { type: 'ops', kind: 'insoffer', spec: o, q: t } } // (v1.0.2938)
   if (!/\n/.test(t)) { const c = carQueueAsk(t); if (c) return { type: 'ops', kind: 'carqueue', spec: c, q: t } } // (v1.0.2937)
@@ -6516,8 +6524,9 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks, programs, todayBangkok())
   if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
   // (v1.0.2087) มีรายได้ที่บันทึกไว้ → บอกว่าผ่อนไหวไหม (คนเดียวเท่านั้น)
+  const pm = carPromo(programs, { car: spec.car, price: spec.discount ? 0 : spec.price, today: todayBangkok() }).text // (v1.0.2942) แคมเปญวันนี้ของรุ่นนี้
   const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome, hits[0].monthlyDebt) : ''
-  return clipLine((real ? `${real}\n\n` : '') + `👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
+  return clipLine((real ? `${real}\n\n` : '') + `👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (pm ? '\n' + pm : '') + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
 }
 
 export async function lineBareNameFind(env, accessToken, text, myName) {
