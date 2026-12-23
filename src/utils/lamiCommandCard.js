@@ -614,6 +614,10 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'democar') {
+    res = (await import('./stockCountAsk.js')).demoCarAnswer(await listAllDocs('vehicles', f, 'createdAt', 'desc').catch(() => []))
+  } else if (spec.kind === 'stockcount') {
+    res = (await import('./stockCountAsk.js')).stockCountAnswer(await listDocs('stock_audits', f, 'createdAt', 'desc', 24).catch(() => []), today)
   } else if (spec.kind === 'topcolor') {
     res = oq.topColorAnswer(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today, period: spec.period })
   } else if (spec.kind === 'topmodel') {
@@ -1156,7 +1160,7 @@ export async function loadCarPick(q) {
   q = cp.custWant(q)
   // (v1.0.2869) บอกค่างวด/เงินดาวน์/เงินเดือน → รุ่นที่ซื้อไหว
   const bp = await import('./budgetPick.js'), ask = bp.parseBudgetAsk(q)
-  if (ask && (ask.monthly || ask.down || ask.income || (ask.price && !(cp.maybeCarPick(q) && cp.parseCarPick(q))))) {
+  if (ask && (ask.needFor || ask.monthly || ask.down || ask.income || (ask.price && !(cp.maybeCarPick(q) && cp.parseCarPick(q))))) {
     const { getVehicles, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')
     const banks = await import('../core/db.js').then(m => m.listDocs('finance_banks', [], 'name', 'asc', 50)).catch(() => [])
     const text = bp.budgetText(ask, getVehicles(), { banks, brands: DEALER_BRANDS })
