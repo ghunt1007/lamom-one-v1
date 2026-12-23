@@ -88,12 +88,16 @@ function fixTypos(s) {
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
 import { reminderToPlan } from './planPhrase.js'
 import { salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
+import { thaiMoney } from './thaiNumerals.js'
 import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
   const m = s.match(LOOKUP), w = m && (m[1] || m[2])
   if (w && !/ไฟแนนซ์|แบงก์|ธนาคาร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ลูกค้า|ทีม|รถ|บัญชี|เมนู|หน้า|ใคร|อะไร|ไหน|วันนี้|เดือน/.test(w)) return `${w}ถึงไหนแล้ว`
   if (/(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}(?!\d)/.test(s) && /^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)/i.test(s)) return s.replace(/^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)\s*(?:ชื่อ)?\s*/i, 'ลูกค้าใหม่ ')
+  // (v1.0.2910)
+  if (/เทิร์น/.test(s) && /ยังไม่(?:ได้)?\s*(?:ตี|ประเมิน|ให้|เสนอ)\s*ราคา/.test(s)) return 'รถเทิร์นค้างประเมินกี่คัน'
+  if (/รถ/.test(s) && /ถึงแล้ว|มาแล้ว|เข้าแล้ว/.test(s) && /ยังไม่(?:ได้)?\s*นัด\s*(?:วัน)?\s*(?:มา)?\s*(?:รับ|ส่ง)/.test(s)) return 'ใครยังไม่นัดส่งมอบ'
   if (/^ขอดูใบจอง/.test(s)) return s.replace(/^ขอดู/, 'เปิด')
   // (v1.0.2898) "วิภาทดลองขับ S05 max พรุ่งนี้ 10 โมง" = นัดทดลองขับ (มีเวลา ไม่ใช่คำถาม/ผลที่ขับแล้ว)
   { const td = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|จะ|อยาก)?\s*(?:มา)?\s*(?:ทดลองขับ|เทสไดร์ฟ)\s*(.*(?:โมง|ทุ่ม|บ่าย|เที่ยง|\d{1,2}[:.]\d{2}).*)$/)
@@ -111,9 +115,11 @@ export function lamiPhrase(s) {
 }
 
 export const normalizeQuery = q => lamiPhrase(normalizeWords(q))
+// ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
+const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {
   // (v1.0.1615) เลขไทย ๐–๙ → 0–9 ก่อนจับรูปประโยค ("ค้างเกิน ๓๐ วัน" · "S๐๗")
-  const s = thaiCarWords(fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50))))
+  const s = noteText(q) ? thaiCarWords(fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))) : thaiMoney(thaiCarWords(fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))))
   if (!ANY.test(s)) return s
   let out = s
   for (const [re, th] of MAP) out = out.replace(re, ` ${th} `)

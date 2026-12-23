@@ -403,7 +403,7 @@ export async function loadMonthBrief(q) {
   }
   const st = mb.monthStats({ bookings, today, target })
   if (past) return { text: mb.monthBriefText(st, { scope: scopeLabel, past: true, named: !!named, models: mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q) }), next: ['ยอดเดือนนี้เป็นไง', 'ค่าคอมเดือนก่อนเท่าไหร่', 'ลูกค้าเสียดีลเดือนก่อนมีใครบ้าง'] }
-  return { text: mb.monthBriefText(st, { scope: scopeLabel, models: !model && mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q), noTarget: !!model }), next: mb.monthFollowUps(st) }
+  return { text: mb.monthBriefText(st, { scope: scopeLabel, models: !model && mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q), noTarget: !!model, sellers: !seller && mb.isSellerRankQuestion(q) }), next: mb.monthFollowUps(st) }
 }
 
 // (v1.0.1058) "ค่าคอมเดือนนี้เท่าไหร่ / รายได้เดือนก่อน" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้ารายได้รายเซลส์
@@ -1115,7 +1115,7 @@ export async function loadCarPick(q) {
   q = cp.custWant(q)
   // (v1.0.2869) บอกค่างวด/เงินดาวน์/เงินเดือน → รุ่นที่ซื้อไหว
   const bp = await import('./budgetPick.js'), ask = bp.parseBudgetAsk(q)
-  if (ask && (ask.monthly || ask.down || ask.income)) {
+  if (ask && (ask.monthly || ask.down || ask.income || (ask.price && !(cp.maybeCarPick(q) && cp.parseCarPick(q))))) {
     const { getVehicles, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')
     const banks = await import('../core/db.js').then(m => m.listDocs('finance_banks', [], 'name', 'asc', 50)).catch(() => [])
     const text = bp.budgetText(ask, getVehicles(), { banks, brands: DEALER_BRANDS })

@@ -10,6 +10,8 @@ const COLOR_WORDS = [['ขาว', 'white'], ['ดำ', 'black'], ['เทา', 
 export function colorMatch(carColor, wanted) {
   const car = String(carColor || '').toLowerCase().replace(/\s+/g, ''), w = String(wanted || '').toLowerCase().replace(/^สี/, '').replace(/\s+/g, '')
   if (!car || !w) return false
+  // (v1.0.2910) "เงิน" ไม่ใช่ "น้ำเงิน"
+  if ((w === 'เงิน' && car.includes('น้ำเงิน')) || (car === 'เงิน' && w.includes('น้ำเงิน'))) return false
   if (car.includes(w) || w.includes(car)) return true
   const group = COLOR_WORDS.find(g => g.some(x => w.includes(x)))
   return !!group && group.some(x => car.includes(x))

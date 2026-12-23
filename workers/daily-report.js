@@ -134,6 +134,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
 import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
+import { thaiMoney } from '../src/utils/thaiNumerals.js'
 import { FIN_PAY_FIELDS, isFinPayQuestion, finPayAnswer, finPayMorningLine } from '../src/utils/finPayDoc.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
@@ -2468,7 +2469,7 @@ export function parseCallBatch(text) {
 export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
-  const raw = thaiCarWords(String(text || '').trim())
+  const said = String(text || '').trim(), raw = /^(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ|ด่วน)/i.test(said) || /\n/.test(said) ? thaiCarWords(said) : thaiMoney(thaiCarWords(said)) // (v1.0.2910) "ดาวน์แสนนึง"
   // (v1.0.2068) ตัดอีโมจิ/เครื่องหมายท้ายข้อความ ("วิภาไม่รับสาย!!" / "นัดวิภาพรุ่งนี้ค่ะ 🙏" / "งาน 🙏") — เก็บ ? ไว้ (ใช้แยกคำถาม)
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
   const tail = /(?:[\s!…~,]|(?<![ก-๙A-Za-z]\.[ก-๙A-Za-z]{1,3})\.|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u
@@ -3002,8 +3003,8 @@ export function parseLineCommand(text) {
     if (/^(?:วันนี้|งานวันนี้)(?:มี)?(?:อะไร|งานอะไร)(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'tasks' }
     if (/^(?:(?:ช่วย|ทำ|ถาม)อะไรได้บ้าง|ใช้(?:ยังไง|อย่างไร)|วิธีใช้|คำสั่ง(?:มีอะไรบ้าง)?|มีคำสั่งอะไรบ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'help' }
     if (/^(?:มี)?รถ(?:รุ่นไหน|สี\S+?)?(?:เหลือ|ว่าง|พร้อมขาย)?(?:เยอะ(?:สุด)?|ไหม|มั้ย|บ้าง)$/.test(z) && /เหลือ|ว่าง|มี|พร้อม/.test(z)) return { type: 'stock', q: '' }
-    { const sm2 = t.match(/^(?:รถ\s*)?([A-Za-z][A-Za-z0-9 .-]{0,18}?)\s*(?:สี\s*\S+?)?\s*(?:มี|เหลือ|ว่าง|พร้อมขาย)\s*(?:อยู่)?\s*(?:ไหม|มั้ย|กี่คัน|บ้าง|หรือเปล่า|ป่ะ)(?:ครับ|คะ|ค่ะ)?$/)
-      if (sm2 && !/^(?:line|lami|hot|warm|cold|vip|qr|ok)$/i.test(sm2[1].trim())) return { type: 'stock', q: sm2[1].trim().slice(0, 30) } }
+    { const sm2 = t.match(/^(?:รถ\s*)?([A-Za-z][A-Za-z0-9 .-]{0,18}?)\s*(?:สี\s*(\S+?))?\s*(?:มี|เหลือ|ว่าง|พร้อมขาย)\s*(?:ของ|รถ)?\s*(?:อยู่)?\s*(?:ไหม|มั้ย|กี่คัน|บ้าง|หรือเปล่า|ป่ะ)(?:ครับ|คะ|ค่ะ)?$/)
+      if (sm2 && !/^(?:line|lami|hot|warm|cold|vip|qr|ok)$/i.test(sm2[1].trim())) return { type: 'stock', q: sm2[1].trim().slice(0, 30) + (sm2[2] && !/อะไร|ไหน|ใด/.test(sm2[2]) ? ` สี${sm2[2].slice(0, 12)}` : '') } } // (v1.0.2910) เก็บสีที่ถามไว้
     if (/^ใคร(?:ทำ)?(?:ยอด|ขาย|ปิด|จอง|ส่งมอบ)(?:ได้)?(?:ดี|เยอะ|มาก)(?:ที่)?สุด(?:เดือนนี้)?$/.test(z)) return { type: 'board' }
     if (/^(?:เป้าทีม|ยอดเทียบเป้า|เทียบเป้า|(?:เดือนนี้)?(?:ได้|ถึง)?กี่(?:เปอร์เซ็นต์|%)(?:ของเป้า|แล้ว)?)$/.test(z)) return { type: 'mystats' }
     if (/^ใครมีงานค้าง(?:เยอะ|มาก)(?:ที่)?สุด$/.test(z)) return { type: 'tasks' }
