@@ -14,7 +14,7 @@ async function save(k, more = {}, who = { userId: 'U1', name: 'เอ', isOwner:
     if (o?.method === 'POST') calls.push([String(url).match(/documents\/([a-z_]+)/)?.[1], JSON.parse(o.body).fields])
     return o?.method ? { ok: true, json: async () => ({ name: 'x/y/n' + calls.length }) } : { ok: false, status: 404, json: async () => ({}) }
   }))
-  const deps = { runQuery: async (e, t, col) => ({ ai_documents: [doc], staff, ...more })[col] || [], decode: x => x, today: '2026-12-24', now: '2026-12-24T00:00:00Z', who, tellOwner: async m => { told.push(m) } }
+  const deps = { runQuery: async (e, t, col) => ({ ai_documents: [doc], staff, vehicles: [{ id: 'v1', vin: 'LVTDB123456789012', model: 'S07', location: 'โชว์รูม' }], ...more })[col] || [], decode: x => x, today: '2026-12-24', now: '2026-12-24T00:00:00Z', who, tellOwner: async m => { told.push(m) } }
   return { r: await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0 }, deps), calls, told }
 }
 afterEach(() => vi.unstubAllGlobals())

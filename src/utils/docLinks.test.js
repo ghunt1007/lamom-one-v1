@@ -7,7 +7,7 @@ import { historySafe } from './commissionDoc.js'
 
 const T = '2026-12-24', now = '2026-12-23T18:00:00.000Z'
 const staff = [{ id: 's1', firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'บี' }, { id: 's2', firstName: 'วิภา', lastName: 'สุขใจ' }]
-const ctx = { today: T, now, by: 'กอล์ฟ', byUid: 'u1', staff }
+const ctx = { today: T, now, by: 'กอล์ฟ', byUid: 'u1', staff, vehicles: [{ id: 'v1', vin: 'LVTDB123456789012', model: 'S07', location: 'โชว์รูม' }, { id: 'v2', vin: 'LVTDB000000654321', model: 'S05', location: 'ลานหลัง A' }] }
 const read = (category, link, more = {}) => parseDocReply(JSON.stringify({ category, title: 'เอกสาร', summary: 's', keyPoints: ['k'], link, ...more }))
 
 describe('docLinks', () => {
@@ -152,5 +152,26 @@ describe('docLinks', () => {
     expect(linkMore(r, c)[0]).toContain('28/12/2569')
     expect(linkPlan(r, { ...c, existing: { pdi: [{ id: 'p1', vin: 'LVTDB123456789012', status: 'passed', defects: [] }] } })).toMatchObject({ items: [], updates: [], dups: 1 })
     expect(linkPlan(r, { ...c, existing: { pdi: [{ id: 'p1', vin: 'LVTDB123456789012', status: 'inprogress', defects: ['เดิม'] }] } }).updates[0].patch.defects).toHaveLength(3)
+  })
+})
+
+// (v1.0.2930) ใบนับสต็อก × รถในระบบ
+import { stockCount } from './docLinks.js'
+describe('ใบตรวจนับสต็อก', () => {
+  const V = [{ id: '1', vin: 'LVTDB000000111111', model: 'S05', location: 'โชว์รูม' }, { id: '2', vin: 'LVTDB000000222222', model: 'S07', location: 'ลานหลัง A' }, { id: '3', vin: 'LVTDB000000333333', model: 'S07', location: 'โชว์รูม' }, { id: '4', vin: 'LVTDB000000444444', model: 'S05', status: 'sold' }]
+  const count = (link, vs = V) => stockCount(read('stock_count', link).links[0], vs)
+  it('หาไม่เจอ · เกินมา · ผิดที่ · คันที่ขายแล้ว', () => {
+    const r = count({ cars: [{ vin: 'LVTDB000000111111', loc: 'ลานหลัง B' }, { vin: '222222' }, { vin: '444444' }, { vin: '999999', model: 'X' }] })
+    expect(r.found.map(v => v.id)).toEqual(['1', '2']); expect(r.missing.map(v => v.id)).toEqual(['3'])
+    expect(r.moved.map(m => m.to)).toEqual(['ลานหลัง B']); expect(r.extra.map(e => e.sold)).toEqual([true, false]); expect(r.partial).toBe(false)
+  })
+  it('นับแค่จุดเดียว/บางส่วน → ไม่เหมาว่าที่เหลือหาย', () => {
+    expect(count({ place: 'โชว์รูม', cars: [{ vin: '111111' }] }).missing.map(v => v.id)).toEqual(['3'])
+    const r = count({ cars: [{ vin: '111111' }, { vin: '222222', found: false }] }, [...V, { id: '5', vin: 'LVTDB000000555555' }, { id: '6', vin: 'LVTDB000000666666' }, { id: '7', vin: 'LVTDB000000777777' }])
+    expect(r.partial).toBe(true); expect(r.missing.map(v => v.id)).toEqual(['2'])
+  })
+  it('เลขท้ายตรงสองคัน = ไม่เดา · อ่านสต็อกไม่ได้ = ไม่บันทึก', () => {
+    expect(count({ cars: [{ vin: '1111' }] }, [{ vin: 'AAAA1111' }, { vin: 'BBBB1111' }]).found).toEqual([])
+    expect(linkPlan(read('stock_count', { cars: [{ vin: '111111' }] }), { today: T }).blocked).toHaveLength(1)
   })
 })
