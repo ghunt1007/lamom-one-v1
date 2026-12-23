@@ -1412,7 +1412,9 @@ export async function loadQuoteViewsAnswer(q) {
 // เซลส์: ของตัวเอง · ผู้จัดการ: ทุกใบ — เหมือนคำสั่งใน LINE
 export async function loadShareLinkAnswer(q, { create = true } = {}) {
   const [qs, bs] = await Promise.all([import('./quoteShare.js'), import('./bookingShare.js')])
-  const qc = qs.parseQuoteLinkCmd(q), tc = qc ? null : bs.parseTrackLinkCmd(q)
+  // (v1.0.2877) "ข้อความนัดรับรถ วิภา" / "รถวิภามาถึงแล้ว" → ข้อความพร้อมส่งลูกค้า (เหมือนใน LINE)
+  const qc = qs.parseQuoteLinkCmd(q), here = qc ? null : bs.parseCarHereCmd(q), dm = qc || here ? null : bs.parseDeliveryMsgCmd(q)
+  const tc = qc ? null : here || dm || bs.parseTrackLinkCmd(q)
   if (!qc && !tc) return null
   const [{ listDocs, updateDocData }, { companyScopeFilters }, { isManagerRole }, { myName }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./managerRole.js'), import('./myName.js')])
@@ -1436,16 +1438,23 @@ export async function loadShareLinkAnswer(q, { create = true } = {}) {
     return { text: `🔗 ลิงก์ใบเสนอราคา ${String(x.customerName || '').trim()}${x.vehicleLabel ? ' · ' + String(x.vehicleLabel).trim() : ''}\n${qs.quoteViewBadge(x) || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\n${url}\n💡 กด 📋 คัดลอกส่งลูกค้า แล้ววางใน LINE — ลูกค้าเปิดเมื่อไหร่แจ้งเตือนทันที`, copy: qs.quoteShareMessage(x, url), go: { path: '/crm/quotation?open=' + encodeURIComponent(x.id), label: '📄 เปิดใบเสนอ' } }
   }
   const rows = (await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(r => r && isMine(r.salesName))
-  const hits = bs.pickBookingsForTrack(rows, tc.q)
+  const hits = bs.pickBookingsForTrack(rows, tc.q).filter(b => !(here || dm) || b.status !== 'ส่งมอบแล้ว')
   if (!hits.length) return { text: `🔍 ไม่พบใบจองของ "${tc.q}"${boss ? '' : ' (เฉพาะของคุณ)'} — ลองพิมพ์เลขใบจองหรือเบอร์`, go: { path: '/crm/bookings', label: '📝 เปิดใบจอง' } }
   const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
   if (names.length > 1) return { text: `🔍 "${tc.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง` }
   const b = hits[0]
   let tok = b.shareToken
   if (!qs.validShareToken(tok)) {
-    if (!create) return { text: `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()}\nกด Enter ให้ LAMI สร้างลิงก์ส่งลูกค้า` }
-    tok = qs.newShareToken()
-    try { await updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }) } catch { return { text: '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง' } }
+    if (!create && !here && !dm) return { text: `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()}\nกด Enter ให้ LAMI สร้างลิงก์ส่งลูกค้า` }
+    tok = create ? qs.newShareToken() : ''
+    if (create) try { await updateDocData('bookings', b.id, { shareToken: tok, shareAt: new Date().toISOString() }) } catch { if (!here && !dm) return { text: '⚠️ สร้างลิงก์ไม่สำเร็จ ลองใหม่อีกครั้ง' }; tok = '' }
+  }
+  if (here || dm) {
+    const who = `${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''}`, open = '/crm/bookings?id=' + encodeURIComponent(b.id)
+    if (dm && !/^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || ''))) return { text: `📅 ใบจอง ${who} ยังไม่มีวันนัดส่งมอบ — ลงวันก่อน แล้วพิมพ์คำสั่งนี้อีกครั้ง`, go: { path: open, label: '📝 เปิดใบจอง' } }
+    const msg = here ? bs.carHereText({ ...b, shareToken: tok }) : bs.deliveryConfirmText({ ...b, shareToken: tok })
+    return { text: `${here ? '🚗 ข้อความแจ้งว่ารถถึงแล้ว' : '🚗 ข้อความยืนยันนัดรับรถ'} ${who}\nกด 📋 คัดลอก แล้ววางส่งลูกค้า\n\n${msg}`, copy: msg,
+      go: here && b.status !== 'รอส่งมอบ' && b.status !== 'ตัดตัวเลขรอส่งมอบ' ? { path: open + '&status=' + encodeURIComponent('รอส่งมอบ'), label: '🚗 เปลี่ยนใบจองเป็น "รอส่งมอบ"' } : { path: open, label: '📝 เปิดใบจอง' } }
   }
   const url = bs.bookingTrackUrl(tok)
   return { text: `📦 ลิงก์ติดตามรถ ${String(b.custName || '').trim()}${b.bookingNo ? ' · ' + b.bookingNo : ''} · ${String(b.status || '').trim()}\n${Number(b.shareViews) > 0 ? `👀 ลูกค้าเปิดดูแล้ว ${Number(b.shareViews)} ครั้ง` : 'ลูกค้ายังไม่เคยเปิดลิงก์'}\n${url}`, copy: bs.bookingShareMessage(b, url), go: { path: '/crm/bookings?id=' + encodeURIComponent(b.id), label: '📝 เปิดใบจอง' } }

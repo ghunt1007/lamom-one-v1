@@ -17,7 +17,7 @@ import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
-import { suggestNextDue } from './nextFollowup.js'
+import { suggestNextDue, callbackDay } from './nextFollowup.js'
 import { dmy, ymdBangkok } from './format.js'
 import { detectLeadIntent } from './searchIntent.js'
 
@@ -220,7 +220,7 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   // (v1.0.1094) คำสั่งแก้ข้อมูลลูกค้าในประโยคเดียว: เสียดีล · เบอร์ · รุ่นที่สนใจ · มอบให้เซลส์ดูแล
   const plain = !isNote && !isLog && !stage && !isBook && !isTd && !isFu
-  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|(?:ไป)?ซื้อ\s*(?:รถ)?\s*(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?\s*ไปแล้ว|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/i
+  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|(?:ไป)?ซื้อ\s*(?:รถ)?\s*(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?\s*(?:ไป)?แล้ว|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/i
   // (v1.0.1531) "สมชายกลับมาสนใจอีกครั้ง" / "ยกเลิกเสียดีลสมชาย" → ดึงลูกค้าเสียดีลกลับมาติดตาม (ปุ่มเดียวกับ ↩️ ในหน้าลูกค้า)
   if (plain && /กลับมา\s*(?:สนใจ|คุย|ติดต่อ|ทัก)|สนใจ\s*อีก\s*(?:ครั้ง|รอบ)|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล|ไม่ได้\s*เสียดีล|ดึง\S{0,4}\s*กลับมา/.test(s) && !/หรือยัง|รึยัง|ไหม|มั้ย|ใคร|บ้าง|กี่|[?？]/.test(s)) {
     const lost = hits.filter(c => c.isLost)
@@ -310,8 +310,10 @@ export function parseLamiCommand(q, customers = [], today) {
       const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ/.test(s) ? 'visit' : 'call'
       const text = noteText(s.replace(/^(?:ช่วย\s*)?(?:บันทึก(?:ว่า)?\s*)?/, ''), c) || s
       // นัดครั้งถัดไปในประโยคเดียวกัน เช่น "…แล้ว นัดใหม่ศุกร์นี้ 10 โมง" (ไม่นับ "วันนี้" ที่หมายถึงตอนที่โทร)
-      const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
-      const due = wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
+      const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ|โทรกลับ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
+      // (v1.0.2877) "โทรกลับ 4 โมง" (บอกแต่เวลา) = วันนี้ ถ้ายังไม่เลยเวลา · เลยแล้ว = พรุ่งนี้ (เดิมกลายเป็นอีก 3 วัน)
+      const callBack = time && /โทร\s*(?:กลับ|ใหม่|อีก|หา)|นัดโทร/.test(s) && !/พรุ่งนี้|มะรืน|สัปดาห์|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|\d\s*วัน|\d\s*\/\s*\d|วันที่/.test(s)
+      const due = callBack ? { dueDate: callbackDay(time, today) } : wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
       const next = due && !due.skip ? { dueDate: due.dueDate, time } : null
       out.push({ kind: 'log', customer: c, type, text, contacted: !noAnswer, next, ...(tempHit ? { temp: tempHit[1] } : {}),
         label: `✅ ${noAnswer ? 'โทรไม่ติด' : 'ติดต่อแล้ว'} ${name}${next ? ` · นัดต่อ ${dmy(next.dueDate)}${time ? ' ' + time + ' น.' : ''}` : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,

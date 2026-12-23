@@ -108,9 +108,12 @@ export function parseTrackLinkCmd(t = '') {
 export function pickBookingsForTrack(rows = [], q = '') {
   const k = x => String(x || '').replace(/[\s-]/g, '').toLowerCase()
   const qk = k(q), qd = String(q).replace(/\D/g, '')
-  return (rows || []).filter(b => b && !bookingShareClosed(b))
+  const hits = (rows || []).filter(b => b && !bookingShareClosed(b))
     .filter(b => (qk.length >= 3 && k(b.bookingNo) === qk) || (qd.length >= 9 && String(b.phone || b.custPhone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && !/^\d+$/.test(qk) && k(b.custName).includes(qk)))
     .sort((a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || '')))
+  // (v1.0.2877) "วิภา" เจอทั้งวิภาและวิภาดา → เอาคนที่ชื่อต้นตรงเป๊ะก่อน (ข้อความแสดงชื่อเต็มทุกครั้ง)
+  const exact = hits.filter(b => k(String(b.custName || '').trim().replace(/^(?:นางสาว|น\.ส\.|นาย|นาง|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').split(/\s+/)[0]) === qk)
+  return exact.length ? exact : hits
 }
 
 // (v1.0.2572) LINE เซลส์: "ตกลงวันรับรถ วิภา" / "ยืนยันวันรับรถ BK-1028" → ใช้วันที่ลูกค้าเลือกเป็นวันส่งมอบ
@@ -173,6 +176,26 @@ export function deliveryConfirmText(b = {}) {
 export function parseDeliveryMsgCmd(t = '') {
   const m = String(t).trim().match(/^(?:ส่ง)?\s*(?:ข้อความ\s*(?:ยืนยัน)?\s*นัด\s*รับรถ|ยืนยัน\s*นัด\s*รับรถ)\s*(?:ให้|ของ)?\s*(?:คุณ\s*)?(.{2,40})$/)
   return m ? { q: m[1].trim() } : null
+}
+
+// (v1.0.2877) "รถวิภามาถึงแล้ว" / "แจ้งวิภาว่ารถมาแล้ว" / "วิภา รถมาแล้ว" → { q } (ข้อความแจ้งลูกค้าว่ารถถึงแล้ว)
+export function parseCarHereCmd(t = '') {
+  const s = String(t).trim().replace(/\s+/g, ' ').replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '')
+  if (s.length > 60 || /[?？]|ไหม|มั้ย|ใคร|กี่|บ้าง|หรือยัง|รึยัง|ยังไม่/.test(s)) return null
+  const N = '(?:คุณ\\s*)?([^\\s\\dA-Za-z]{2,20}?|0\\d{8,9})', HERE = '(?:มา|มาถึง|ถึง|เข้า)(?:ร้าน|โชว์รูม|สาขา)?\\s*แล้ว'
+  const m = s.match(new RegExp(`^(?:แจ้ง|บอก|ส่งข้อความ(?:แจ้ง|บอก)?)\\s*(?:ลูกค้า)?\\s*${N}\\s*(?:ว่า)?\\s*รถ(?:ที่จอง)?\\s*${HERE}$`)) || s.match(new RegExp(`^${N}\\s*รถ\\s*${HERE}$`)) || s.match(new RegExp(`^รถ\\s*(?:ของ)?\\s*${N}\\s*${HERE}$`))
+  return m && !/^(?:ลูกค้า|รถ|ใหม่|จอง|ที่|คัน|ล็อต|สี|ขาว|ดำ|เทา|แดง|ฟ้า|เงิน|เขียว|ทดลอง|เดโม|สต็อก|ทั้ง|ทุก|เพิ่ง|มี|พร้อม|ลูก|เก่า|เทิร์น|ซ่อม|ป้าย|ขนส่ง)/.test(m[1]) ? { q: m[1] } : null
+}
+export function carHereText(b = {}) {
+  const car = [b.brand && !String(b.model || '').toLowerCase().includes(String(b.brand).toLowerCase()) ? b.brand : '', b.model].filter(Boolean).join(' ')
+  const name = greetFirst(b.custName), d = ymd(b.deliveryDate)
+  const link = /^[A-Za-z0-9]{16,40}$/.test(String(b.shareToken || '')) ? bookingTrackUrl(b.shareToken) : ''
+  return [
+    `สวัสดีครับ${name ? 'คุณ' + name : ''} รถ${car ? ' ' + clean(car, 60) : ''} ที่จองไว้มาถึงโชว์รูมแล้วครับ 🎉`,
+    d ? `นัดรับรถไว้วันที่ ${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543} ถ้าอยากเปลี่ยนวัน แจ้งได้เลยครับ` : 'สะดวกมารับรถวันไหน เวลาไหน แจ้งได้เลยครับ',
+    '', 'สิ่งที่ต้องเตรียมมา:', ...bringList(b),
+    ...(link ? ['', `📦 ดูความคืบหน้ารถของคุณ: ${link}`] : []),
+  ].join('\n')
 }
 
 // (v1.0.2605) ลูกค้าพิมพ์คำถามในหน้าติดตามรถ → ข้อความถึงเซลส์

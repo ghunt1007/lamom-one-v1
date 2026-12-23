@@ -65,7 +65,9 @@ import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, h
 import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish, tdReplyBadge, quoteAskNeed } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
-import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, deliveryConfirmText } from '../src/utils/bookingShare.js'
+import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
+import { carOf } from '../src/utils/carLabel.js'
+import { callbackDay } from '../src/utils/nextFollowup.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -2443,6 +2445,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
   // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
   if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
+  if (!/\n/.test(t)) { const r = parseCarHereCmd(t); if (r) return { type: 'dlvmsg', here: true, ...r } }
   // (v1.0.2617) "ลิงก์นัดทดลองขับ วิภา" — ข้อความยืนยันนัด + ลิงก์ให้ลูกค้ากดยืนยัน/ขอเลื่อน
   if (!/\n/.test(t)) { const r = parseTdLinkCmd(t); if (r) return { type: 'tdlink', ...r } }
   // (v1.0.2066) ตัวย่ออังกฤษที่เซลส์ชอบพิมพ์: "fu วิภา พรุ่งนี้" / "TD วิภา พรุ่งนี้ 10:00" / "QT วิภา S07" / "na วิภา" / "วิภา TD แล้ว ชอบ"
@@ -5541,6 +5544,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
     else due = parseThaiDue(cmd.when, today)
   }
   const time = extractThaiTime(note.replace(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/g, ' '))?.time || ''
+  if (due === today && time) due = callbackDay(time, today) // (v1.0.2877) "โทรกลับ 4 โมง" แต่เลย 4 โมงแล้ว = พรุ่งนี้
   if (due) {
     const qid = fus.find(f => f.sourceQuotationId && String(f.dueDate).slice(0, 10) <= today)?.sourceQuotationId // (v1.0.2798) นัดตามใบเสนอ → นัดถัดไปผูกใบเดิม
     const later = fus.filter(f => String(f.dueDate).slice(0, 10) > today).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))[0]
@@ -5811,7 +5815,8 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
       } else {
         const seller = String(c.assignedTo || '').trim() || me?.name || ''
         const companyId = c.companyId || staffCompanyFor(staff, seller) || null
-        const rec = { customerName: custFullName(c), phone: c.phone || '', model: c.interestedModel || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString(), shareToken: newShareToken() }
+        const asked = cmd.model ? findModels(cmd.model, await lineCatalog(env, accessToken).catch(() => []))[0] : null
+        const rec = { customerName: custFullName(c), phone: c.phone || '', model: (asked && carOf(asked)) || c.interestedModel || cmd.model || '', date: due, time: cmd.time, staff: seller, status: 'scheduled', result: null, notes: 'นัดทาง LINE', km: 0, duration: 30, customerId: c.id, via: 'line', companyId, createdAt: new Date().toISOString(), shareToken: newShareToken() }
         const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
         const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/test_drives`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
         reply = res?.ok ? `🚙 นัดทดลองขับแล้ว: ${rec.customerName}${rec.model ? ` · ${rec.model}` : ''} · ${formatThaiDate(due)} ${cmd.time} น.\nขึ้นในหน้า Test Drive/ตารางวันนี้ · ขับเสร็จพิมพ์: ผลทดลองขับ ${String(rec.customerName).split(/\s+/)[0]} สนใจมาก${MSG_SPLIT}💬 ข้อความยืนยันนัด (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${testDriveApptText(rec, todayBangkok())}${tdLinkLine(tdShareUrl(rec.shareToken))}` : '⚠️ บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
@@ -5980,7 +5985,7 @@ export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
   const names = [...new Set(hits.map(r => String(r.custName || '').trim()))]
   if (names.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${names.length} คน: ${names.slice(0, 5).join(', ')} — พิมพ์ชื่อเต็ม เบอร์ หรือเลขใบจอง`
   const b = hits[0]
-  if (!/^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || ''))) return `📅 ใบจอง ${String(b.custName || '').trim()} ยังไม่มีวันนัดส่งมอบ — ลงวันในแอป (งานของฉัน → 📅 นัดวันส่งมอบ) แล้วพิมพ์คำสั่งนี้อีกครั้ง`
+  if (!cmd.here && !/^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || ''))) return `📅 ใบจอง ${String(b.custName || '').trim()} ยังไม่มีวันนัดส่งมอบ — ลงวันในแอป (งานของฉัน → 📅 นัดวันส่งมอบ) แล้วพิมพ์คำสั่งนี้อีกครั้ง`
   let tok = b.shareToken
   if (!tok) {
     tok = newShareToken()
@@ -5989,6 +5994,7 @@ export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
     const res = await fetch(`${base}/bookings/${encodeURIComponent(b.id)}?updateMask.fieldPaths=shareToken&updateMask.fieldPaths=shareAt&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).catch(() => null)
     if (!res?.ok) tok = ''
   }
+  if (cmd.here) return `🚗 แจ้งลูกค้าว่ารถถึงแล้ว: ${String(b.custName || '').trim()} · ${b.bookingNo || ''}\n📌 สถานะใบจองตอนนี้: ${b.status || '-'}${b.salesName && !myName ? ` · 👤 ${b.salesName}` : ''}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า${MSG_SPLIT}${carHereText({ ...b, shareToken: tok })}`
   return `🚗 ข้อความยืนยันนัดรับรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า${MSG_SPLIT}${deliveryConfirmText({ ...b, shareToken: tok })}`
 }
 // (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
@@ -6279,11 +6285,15 @@ export function parseTdBooking(t = '') {
   const tx = extractThaiTime(body)
   if (tx && tx.text.split(/\s+/).length >= 2) { time = tx.time; body = tx.text.replace(/\s*เวลา$/, '') }
   else if (/(?:^|\s)(\d{1,2}):(\d{2})\s*(?:น\.?)?$/.test(body) && body.split(/\s+/).length >= 3) return null // 25:00 ฯลฯ
+  // (v1.0.2877) บอกรุ่นมาด้วย "วิภา S07 พรุ่งนี้" / "วิภา พรุ่งนี้ S07" → แยกรุ่นออกจากชื่อ
+  let model = ''
+  { const mm = /^(?:คุณ\s*)?[ก-๙0]/.test(body) && body.match(/\s([A-Za-z][A-Za-z0-9+-]*(?:\s[A-Za-z0-9+-]{1,6})?)(?=\s|$)/)
+    if (mm) { model = mm[1]; body = body.replace(mm[0], '').replace(/\s+/g, ' ').trim() } }
   const tok = body.split(/\s+/)
   if (tok.length < 2) return null
   const when = tok.pop()
   const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
-  return q.length >= 2 ? { q: q.slice(0, 40), when, time, ...(kind === 'show' ? { kind, purpose } : {}) } : null
+  return q.length >= 2 ? { q: q.slice(0, 40), when, time, ...(model ? { model } : {}), ...(kind === 'show' ? { kind, purpose } : {}) } : null
 }
 export function pickTouchTarget(customers, q) {
   const list = matchCustomers(customers, q)

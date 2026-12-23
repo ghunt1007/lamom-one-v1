@@ -38,6 +38,12 @@ function explicitDate(t, today) {
   return null
 }
 
+/** ลูกค้าบอกแต่เวลา ("โทรกลับ 4 โมง") → วันนี้ถ้ายังไม่เลยเวลา ไม่งั้นพรุ่งนี้ */
+export function callbackDay(time, today, now = new Date()) {
+  const hm = new Date(+now + 7 * 36e5).toISOString().slice(11, 16)
+  return String(time) > hm ? today : iso(today, 1)
+}
+
 export function suggestNextDue(text, today) {
   const t = String(text || '')
   if (/ไม่สนใจ|ซื้อ(ที่|ร้าน|คัน)?อื่น|ซื้อไปแล้ว|ยกเลิก|ไม่ต้องติดต่อ|เลิกติดต่อ/.test(t)) return { skip: true }
@@ -55,6 +61,8 @@ export function suggestNextDue(text, today) {
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
   for (const [name, d] of WEEKDAYS) {
     if (t.includes(name) && !(name === 'อาทิตย์' && /อาทิตย์หน้า/.test(t))) {
+      // (v1.0.2877) "ศุกร์หน้า" = ศุกร์ของสัปดาห์หน้า (จันทร์–อาทิตย์) เหมือนใน LINE · ไม่ใช่ศุกร์ที่จะถึง
+      if (new RegExp(name + '(?:บดี)?\\s*หน้า').test(t)) return { dueDate: iso(today, 7 - ((dow + 6) % 7) + ((d + 6) % 7)), why: `วัน${name}หน้า` }
       const diff = ((d - dow + 7) % 7) || 7
       return { dueDate: iso(today, diff), why: `วัน${name}ที่จะถึง` }
     }
