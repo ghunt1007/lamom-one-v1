@@ -4,7 +4,7 @@ import { payAskName } from './payAsk.js'
 import { dmy } from './format.js'
 import { carOf } from './carLabel.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
-import { quoteStatusLine } from './customerSalesLines.js'
+import { quoteStatusLine, negLine } from './customerSalesLines.js'
 import { bookingNextStep } from './bookingNext.js'
 import { careDueItems } from './careDue.js'
 import { bookingFinanceLine } from './financeQueue.js'
@@ -16,6 +16,9 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.2926) คำขอส่วนลดของลูกค้าคนนี้ · เคยเสนอราคาเท่าไหร่
+  R(`${LAZY}\\s*(?:ขอ)?\\s*ส่วนลด\\s*(?:ที่ขอ|ไป)?\\s*(?:อนุมัติ|ผ่าน|ได้)\\s*${YET}`, 'discreq'),
+  R(`${LAZY}\\s*(?:เคย)?\\s*(?:ได้|ออก|ทำ|เสนอ)\\s*(?:ใบเสนอ(?:ราคา)?|ราคา)\\s*(?:ไป|ไว้)?\\s*(?:แล้ว)?\\s*${MUCH}`, 'quote'),
   // (v1.0.2923) ไฟแนนซ์โอนค่ารถหรือยัง · ของแต่งที่สั่งไว้ · ยื่นกี่ที่
   R(`(?:ไฟแนนซ์|ธนาคาร|แบงก์)\\s*โอน(?:เงิน)?\\s*(?:ค่ารถ)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
   R(`(?:เงิน)?ค่ารถ\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ไฟแนนซ์)?\\s*(?:โอน|เข้า)(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
@@ -143,7 +146,7 @@ function fromQuote(topic, quotes) {
 }
 
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, today = '' } = {}) {
+export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, neg = null, today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
@@ -176,6 +179,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
+  if (topic === 'discreq') return negLine(neg) || `💰 ยังไม่มีคำขอส่วนลดของลูกค้าคนนี้ — ขอได้ พิมพ์ "ขอส่วนลด ${String(c.firstName || 'ชื่อ').trim()} 10000"`
   if (topic === 'service') return careDueItems({ reminders: reminders || [] }, c.phone || bk?.phone, today, dmy)[0]?.text || '🔧 ยังไม่มีกำหนดเช็คระยะในระบบ — ตั้งได้ที่หน้าเตือนเข้าศูนย์'
   if (topic === 'insurance') {
     const p = (policies || []).filter(x => x && !x.deleted && x.status !== 'cancelled' && day(x.expiryDate)).sort((x, y) => day(y.expiryDate).localeCompare(day(x.expiryDate)))[0]

@@ -854,9 +854,9 @@ async function handleLineWebhook(request, env, cors) {
       const bindCmd = tx && !docCmd ? parseBindCmd(tx) : null
       const paste = tx && !docCmd && !bindCmd ? parsePasteDoc(tx) : ''
       const recent = tx && !docCmd && !bindCmd && !paste && isRecentDocsQuestion(tx)
-      const rivals = tx && !docCmd && !bindCmd && !paste && !recent && isRivalListQuestion(tx)
+      const rivals = tx && !docCmd && !bindCmd && !paste && !recent && (isRivalListQuestion(tx) || isRivalListQuestion(normalizeQuery(tx)))
       const docAsk = tx && !docCmd && !bindCmd && !paste && !recent && !rivals ? parseDocAsk(tx) : null // (v1.0.2682)
-      const rivalPromos = tx && !docCmd && !bindCmd && !paste && !recent && !rivals && !docAsk && isRivalPromoQuestion(tx) // (v1.0.2688)
+      const rivalPromos = tx && !docCmd && !bindCmd && !paste && !recent && !rivals && !docAsk && (isRivalPromoQuestion(tx) || isRivalPromoQuestion(normalizeQuery(tx))) // (v1.0.2688)
       const lastDoc = tx && !docCmd && !paste && !recent && !rivals && !docAsk && !rivalPromos ? parseLastDocCmd(tx) : null // (v1.0.2913)
       if (docCmd || bindCmd || paste || recent || rivals || docAsk || rivalPromos || lastDoc || lineDocInfo(ev.message)) {
         const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1031,12 +1031,12 @@ async function handleLineWebhook(request, env, cors) {
                 const QF = ['status', 'vehicleLabel', 'createdDate', 'rejectReason', 'bookingId', 'deleted', 'customerId', 'phone', 'customerName', 'finalPrice', 'downPayment', 'monthlyPayment', 'payType', 'term', 'sentDate', 'validUntil', 'promoUntil', 'shareViews', 'shareLastViewAt', 'shareReply', 'discount', 'accessories']
                 const [qsId, ng1, qsRecent] = await Promise.all([
                   runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c1.id]).catch(() => []),
-                  open1 ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
+                  open1 || cmd.ask === 'discreq' ? runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []) : [],
                   // (v1.0.1955) ใบที่ออกจาก LINE โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (เหมือนหน้าลูกค้า)
                   c1.phone ? runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, QF).catch(() => []) : [],
                 ])
                 const qs1 = quotesByCustomer([...(qsId || []), ...(qsRecent || [])])(c1)
-                const ng = open1 ? latestNegFor(ng1, c1, todayBangkok()) : null
+                const ng = open1 || cmd.ask === 'discreq' ? latestNegFor(ng1, c1, todayBangkok()) : null
                 const tip = negQuoteTip(ng, qs1, c1)
                 // (v1.0.2162) 🧭 เส้นทางการขาย (ลีด/Prospect) — ข้อมูลเดียวกับรายละเอียดลูกค้าในแอป
                 let jt = ''
@@ -1048,7 +1048,7 @@ async function handleLineWebhook(request, env, cors) {
                   const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
                   const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
                   const drives = cmd.ask === 'td' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
-                  const al = custAskLine(cmd.ask, { drives, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
+                  const al = custAskLine(cmd.ask, { drives, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
                   if (al) reply = clipLine(al + '\n\n' + reply)
                 }
               }

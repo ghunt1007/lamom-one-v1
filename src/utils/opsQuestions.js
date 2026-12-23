@@ -252,6 +252,7 @@ function parseOpsSpecBase(q) {
   if (/ข้อมูล\s*(?:ใบจอง|ลูกค้า)?\s*(?:ยัง)?\s*(?:ไม่ครบ|ผิด|ขาด|หาย|ตกหล่น)|(?:ต้อง|ควร)\s*แก้\s*(?:อะไร|ข้อมูล|ตรงไหน|แถวไหน)?\s*(?:ใน)?\s*(?:sheet|ชีท|ชีต)|ตรวจ\s*(?:สอบ)?\s*ข้อมูล\s*(?:ใบจอง|ใน\s*(?:sheet|ชีท|ชีต))|ใบจอง\s*(?:ที่)?\s*(?:ต้อง|ควร)\s*แก้/i.test(s) && !/เบอร์\s*(?:โทร)?\s*$|ไม่มีเบอร์/.test(s)) return { kind: 'datacheck' }
   // (v1.0.1437) "ควรโทรช่วงไหน" / "โทรเวลาไหนลูกค้ารับสาย" → อัตรารับสายตามช่วงเวลา
   // (v1.0.1443) ส่วนลดเพิ่มเติม (นอกแคมเปญ) เฉลี่ย/รายเซลส์/เกินปกติ — ไม่ใช่ถามโปร
+  if (has(s, /ส่วนลด/) && has(s, /รอ(?:การ)?อนุมัติ|ยังไม่(?:ได้)?อนุมัติ|ขอ.{0,8}ค้าง|ค้างอนุมัติ/) && s.length <= 45) return { kind: 'approvals', only: 'discount' } // (v1.0.2926)
   if (has(s, /ส่วนลด/) && has(s, /เฉลี่ย|เยอะ|มากสุด|เกิน|ใคร|รุ่นไหน|สูง|รั่ว|ปกติ/) && !has(s, /โปร|แคมเปญ|ได้ส่วนลด/)) return { kind: 'discount' }
   // (v1.0.1453) ใบจองเสี่ยงถอน (คาดจากอายุใบจองที่ในอดีตถอนสูง) — ก่อน withdrawn ที่ถามคนที่ถอนไปแล้ว
   // (v1.0.1475) "ใครซื้อรถหลายคัน" / "ลูกค้าคนไหนจองเยอะสุด" / "ลูกค้าซื้อซ้ำ" → ลูกค้าที่มีใบจอง (ไม่นับถอน) ≥ 2 ใบ
@@ -2346,16 +2347,16 @@ export function serviceTopAnswer(jobs, { today, by = 'customer', free = false })
 // (v1.0.1797) + ส่วนลด (price_negotiations) · OT · เบิกเงินล่วงหน้า (staff_loans) · คืนเงินจอง (refund_requests)
 export function approvalsAnswer({ leaves = [], claims = [], expenses = [], petty = [], discounts = [], ot = [], loans = [], refunds = [], only = '' }) {
   const fmt = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
-  const lv = only === 'money' ? [] : alive(leaves).filter(l => l.status === 'pending')
-  const money = only === 'leave' ? [] : [
+  const lv = only === 'money' || only === 'discount' ? [] : alive(leaves).filter(l => l.status === 'pending')
+  const money = only === 'leave' || only === 'discount' ? [] : [
     ...alive(claims).filter(c => c.status === 'pending').map(c => ({ who: c.staffName, what: c.desc || c.cat || 'เบิกค่าใช้จ่าย', amount: c.amount, d: ymd(c.date) })),
     ...alive(expenses).filter(e => e.status === 'pending').map(e => ({ who: e.submittedBy, what: e.title || 'ขออนุมัติค่าใช้จ่าย', amount: e.amount, d: ymd(e.submitDate) })),
     ...alive(petty).filter(p => p.status === 'pending' && p.type === 'out').map(p => ({ who: p.by, what: '💵 เงินสดย่อย' + (p.desc ? ' · ' + p.desc : ''), amount: p.amount, d: ymd(p.time) })),
     ...alive(loans).filter(l => l.status === 'pending').map(l => ({ who: l.staff, what: '💵 เบิกเงินล่วงหน้า', amount: l.amount, d: ymd(l.date) })),
     ...alive(refunds).filter(r => r.status === 'pending').map(r => ({ who: r.custName || r.customer || r.requestedBy, what: '↩️ คืนเงินจอง' + (r.bookingNo ? ' ' + r.bookingNo : ''), amount: r.amount, d: ymd(r.date) }))]
-  const disc = only ? [] : alive(discounts).filter(n => n.status === 'pending')
-  const ots = only === 'money' ? [] : alive(ot).filter(o => o.status === 'pending')
-  if (!lv.length && !money.length && !disc.length && !ots.length) return { n: 0, text: `✅ ไม่มี${only === 'leave' ? 'ใบลา' : only === 'money' ? 'ใบเบิก' : 'รายการ'}รออนุมัติ` }
+  const disc = only && only !== 'discount' ? [] : alive(discounts).filter(n => n.status === 'pending')
+  const ots = only === 'money' || only === 'discount' ? [] : alive(ot).filter(o => o.status === 'pending')
+  if (!lv.length && !money.length && !disc.length && !ots.length) return { n: 0, text: `✅ ไม่มี${only === 'leave' ? 'ใบลา' : only === 'money' ? 'ใบเบิก' : only === 'discount' ? 'ส่วนลดที่' : 'รายการ'}รออนุมัติ` }
   const tot = lv.length + money.length + disc.length + ots.length
   const parts = [disc.length ? `ส่วนลด ${disc.length}` : '', lv.length ? `ลา ${lv.length}` : '', ots.length ? `OT ${ots.length}` : '', money.length ? `เบิก ${money.length}` : ''].filter(Boolean)
   const lines = [`📥 รออนุมัติ ${tot} รายการ${parts.length > 1 ? ` (${parts.join(' · ')})` : ''}`]

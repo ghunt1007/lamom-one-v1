@@ -30,7 +30,7 @@ import { detectLeadIntent } from './searchIntent.js'
 // (v1.0.2064) "วิภาสนใจมาก"/"ร้อนมาก" = hot · "ไม่ค่อยสนใจ"/"สนใจน้อย"/"เย็นลง" = cold (เหมือน LINE)
 const TEMP = [[/ไม่ค่อยสนใจ|สนใจน้อย|เย็นลง|เย็นแล้ว|cold|❄|(?:เป็น|ลูกค้า)\s*เย็น/i, 'cold', '🔵 Cold'], [/hot|🔥|ร้อนมาก|สนใจมาก|(?:เป็น|ลูกค้า)\s*ร้อน/i, 'hot', '🔴 Hot'], [/warm|(?:เป็น|ลูกค้า)\s*อุ่น/i, 'warm', '🟡 Warm']]
 const NEW_LEAD = /^(?:เพิ่ม\s*(?:ลีด|lead|ลูกค้า)|ลีดใหม่|lead\s*ใหม่|ลูกค้าใหม่|new\s*lead|\+\s*lead)/i
-export const WHEN = /วันนี้|หลังปีใหม่|ปีหน้า|พรุ่งนี้|มะรืน|สัปดาห์|อาทิตย์หน้า|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|\d+\s*วัน|\d{1,2}\s*\/\s*\d|โมง|ทุ่ม|บ่าย|เย็นนี้|เช้า|\d{1,2}[:.]\d{2}/
+export const WHEN = /วันนี้|หลังปีใหม่|ปีหน้า|พรุ่งนี้|มะรืน|สัปดาห์|อาทิตย์หน้า|วันอาทิตย์|อาทิตย์นี้|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|\d+\s*วัน|\d{1,2}\s*\/\s*\d|โมง|ทุ่ม|บ่าย|เย็นนี้|เช้า|\d{1,2}[:.]\d{2}/
 const fullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
 
 // เวลาในประโยค → 'HH:MM' 24 ชม. ('' ถ้าไม่ได้บอก) · "บ่าย 2" = 14:00 · "2 ทุ่ม" = 20:00 · "10 โมง" = 10:00
@@ -143,6 +143,9 @@ export function commandHelpText(n = 'สมชาย') {
   ].join('\n')
 }
 
+// บอกแต่เวลาให้โทรกลับ ไม่บอกวัน
+const isCallback = (s, time) => time && /โทร\s*(?:กลับ|ใหม่|อีก|หา)|นัดโทร/.test(s) && !/พรุ่งนี้|มะรืน|สัปดาห์|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|\d\s*วัน|\d\s*\/\s*\d|วันที่/.test(s)
+
 // (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
 function storyNote(s, hits) {
   const st = splitNameFirst(s, hits)
@@ -191,7 +194,7 @@ export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.1032) จดโน้ต: ขึ้นต้นด้วย จด/โน้ต/บันทึกว่า → ลงไทม์ไลน์ลูกค้า (customer_notes) ไม่สร้างนัด
   const isNote = /^(?:ช่วย\s*)?(?:จด(?:ไว้|โน้ต)?|โน้ต|note|บันทึก(?:ว่า|โน้ต)?)(?=\s|[ก-๙])/i.test(s)
   // (v1.0.1032) ติดต่อแล้ว: "โทรหาสมชายแล้ว…" / "คุยกับมานีแล้ว…" / "ปิติ ไม่รับสาย" → บันทึกผล + ปิดนัดที่ถึงกำหนด
-  const noAnswer = /ไม่รับสาย|ติดต่อไม่ได้|ปิดเครื่อง|โทรไม่ติด|สายไม่ว่าง/.test(s)
+  const noAnswer = /ไม่รับสาย|ติดต่อไม่ได้|ปิดเครื่อง|โทร(?:หา\s*(?:คุณ\s*)?[^\s\d]{2,30}?\s*)?ไม่ติด|สายไม่ว่าง/.test(s)
   const isLog = !isNote && (/(?:โทร|คุย|ทัก|เจอ|ไปหา|เยี่ยม|ส่ง(?:ไลน์|ข้อมูล|ใบเสนอ|ราคา|โปร|รูป))[^\n]{0,40}?แล้ว(?!ก็|ค่อย)/.test(s) || noAnswer
     // (v1.0.2059) "ตามวิภาแล้ว" / "ปิดนัดวิภา" / "นัดวิภาเสร็จแล้ว" = ติดต่อแล้ว (เหมือน LINE)
     || /^(?:(?:ติดตาม|ตาม|เคลียร์)\s*(?:คุณ\s*)?[^\s\d]{2,30}?\s*แล้ว|ปิดนัด(?:ติดตาม)?\s*(?:คุณ\s*)?[^\s\d]{2,30}|นัด(?:ติดตาม)?\s*(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:เสร็จ|เรียบร้อย)(?:แล้ว)?|done\s+\S{2,20}|[^\s\d]{2,30}?\s*ตามแล้ว)(?:\s|$)/i.test(s)
@@ -211,7 +214,8 @@ export function parseLamiCommand(q, customers = [], today) {
   const tempHit = TEMP.find(([re]) => re.test(s))
   const isTempOnly = !isNote && !isLog && !isBook && tempHit && (/^(?:ปรับ|ตั้ง|เปลี่ยน|ให้)|เป็น\s*(?:hot|warm|cold|ร้อน|อุ่น|เย็น)/i.test(s) || (!WHEN.test(s) && s.replace(/hot|warm|cold/i, '').trim().split(/\s+/).length <= 2))
   const hasWhen = WHEN.test(s)
-  const isFu = !isTd && !isNote && !isLog && !isBook && (/^(?:ช่วย\s*)?(?:นัด|ตาม|ติดต่อ|follow)|นัด(?:ติดตาม|โทร|คุย)|ตามลูกค้า|เตือน(?:ให้)?(?:โทร|ตาม)/i.test(s) || (/^(?:ช่วย\s*)?(?:โทรหา|โทรกลับ|ทักไลน์|ทัก)|นัด|โทรหา|โทรกลับ|โทรใหม่|ให้โทร|^(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:จะ(?!จอง(?:วันนี้|เลย))|ขอเวลา|ขอคิด|รอ)|(?:จะ|ขอ)\s*(?:มา|เข้ามา|แวะ(?:มา)?)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ|เซ็นสัญญา)/.test(s) && hasWhen))
+  const askCall = !hasWhen && /ให้\s*โทร\s*(?:กลับ|หาใหม่|ใหม่)\s*$/.test(s) // (v1.0.2926) "มาลีให้โทรกลับ" ไม่บอกวัน = พรุ่งนี้ (เหมือน LINE)
+  const isFu = !isTd && !isNote && !isLog && !isBook && (/^(?:ช่วย\s*)?(?:นัด|ตาม|ติดต่อ|follow)|นัด(?:ติดตาม|โทร|คุย)|ตามลูกค้า|เตือน(?:ให้)?(?:โทร|ตาม)/i.test(s) || (/^(?:ช่วย\s*)?(?:โทรหา|โทรกลับ|ทักไลน์|ทัก)|นัด|โทรหา|โทรกลับ|โทรใหม่|ให้โทร|^(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:จะ(?!จอง(?:วันนี้|เลย))|ขอเวลา|ขอคิด|รอ)|(?:จะ|ขอ)\s*(?:มา|เข้ามา|แวะ(?:มา)?)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ|เซ็นสัญญา)/.test(s) && hasWhen) || askCall)
   // "สมชาย hot นัดพรุ่งนี้ 10 โมง" = นัด + ปรับความสนใจ ในคำสั่งเดียว
   const isTemp = !isFu && isTempOnly
   const isCall = !isFu && !isTd && !isNote && !isLog && !isBook && /^(?:โทร|call)\s*(?:หา)?/i.test(s)
@@ -274,7 +278,7 @@ export function parseLamiCommand(q, customers = [], today) {
       return hits.slice(0, 1).map(c => ({ kind: 'pref', customer: c, data, label: `🎨 ${fullName(c)}: ${parts.join(' · ')}`, desc: 'บันทึกในข้อมูลลูกค้า' }))
     }
   }
-  const modelM = plain && !WHEN.test(s) && (s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/) || s.match(/.*เปลี่ยน(?:รุ่น|รถ)?(?:เป็น|ไปเป็น|มาเป็น)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9][A-Za-z0-9ก-๙ .\-]{1,24})$/))
+  const modelM = plain && !WHEN.test(s) && !/0\d{8,9}(?!\d)/.test(s.replace(/[\s-]/g, '')) && (s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/) || s.match(/.*เปลี่ยน(?:รุ่น|รถ)?(?:เป็น|ไปเป็น|มาเป็น)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9][A-Za-z0-9ก-๙ .\-]{1,24})$/))
   // (v1.0.1531) "สนใจอีกครั้ง" / "สนใจมาก" ไม่ใช่ชื่อรุ่น
   // (v1.0.2879) "อยากได้ของแถม" / "อยากได้ส่วนต่าง 300000" ไม่ใช่รุ่น (เหมือน LINE)
   if (modelM && (/[A-Za-z]/.test(modelM[1]) || (/\d/.test(modelM[1]) && !/\d{4,}/.test(modelM[1]))) && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
@@ -286,7 +290,9 @@ export function parseLamiCommand(q, customers = [], today) {
     const sq = v => String(v || '').replace(/\s+/g, '').toLowerCase()
     const sellers = [...new Set(customers.map(c => String(c?.assignedTo || '').trim()).filter(Boolean))]
     const ss = sq(s)
-    const seller = sellers.filter(n => sq(n).length >= 2 && ss.includes(sq(n))).sort((a, b) => sq(b).length - sq(a).length)[0]
+    // (v1.0.2926) พิมพ์แค่ชื่อจริงหลัง "ให้" ก็พอ (ตรงคนเดียวเท่านั้น)
+    const to = sq(s.match(/ให้\s*(?:เซลส์\s*)?(?:คุณ\s*)?([^\s\d]{2,30}?)\s*(?:ดูแล|รับผิดชอบ|$)/)?.[1]), first = to ? sellers.filter(n => sq(n.split(/\s+/)[0]) === to) : []
+    const seller = sellers.filter(n => sq(n).length >= 2 && ss.includes(sq(n))).sort((a, b) => sq(b).length - sq(a).length)[0] || (first.length === 1 ? first[0] : undefined)
     if (seller) {
       const targets = hits.filter(c => !sq(seller).includes(sq(c.firstName)) && String(c.assignedTo || '').trim() !== seller)
       return targets.map(c => ({ kind: 'assign', customer: c, to: seller, label: `👤 ให้ ${seller} ดูแล ${fullName(c)}`, desc: c.assignedTo ? `เดิม ${c.assignedTo}` : 'ยังไม่มีผู้ดูแล' }))
@@ -341,7 +347,7 @@ export function parseLamiCommand(q, customers = [], today) {
       // นัดครั้งถัดไปในประโยคเดียวกัน เช่น "…แล้ว นัดใหม่ศุกร์นี้ 10 โมง" (ไม่นับ "วันนี้" ที่หมายถึงตอนที่โทร)
       const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ|โทรกลับ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
       // (v1.0.2877) "โทรกลับ 4 โมง" (บอกแต่เวลา) = วันนี้ ถ้ายังไม่เลยเวลา · เลยแล้ว = พรุ่งนี้ (เดิมกลายเป็นอีก 3 วัน)
-      const callBack = time && /โทร\s*(?:กลับ|ใหม่|อีก|หา)|นัดโทร/.test(s) && !/พรุ่งนี้|มะรืน|สัปดาห์|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|\d\s*วัน|\d\s*\/\s*\d|วันที่/.test(s)
+      const callBack = isCallback(s, time)
       const due = callBack ? { dueDate: callbackDay(time, today) } : wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
       const next = due && !due.skip ? { dueDate: due.dueDate, time } : null
       const more = noAnswer ? {} : factsIn(text) // (v1.0.2912) รุ่น/สี/งบ/อาชีพ/รถเทิร์นที่เล่ามาพร้อมกัน → เก็บในการกดครั้งเดียว
@@ -359,7 +365,8 @@ export function parseLamiCommand(q, customers = [], today) {
     } else if (isTd) out.push({ kind: 'td', customer: c, hint: s, label: `🚗 นัดลองขับ ${name}`, desc: 'เปิดฟอร์มที่กรอกชื่อ/รุ่น/วันเวลาให้แล้ว' })
     else if (isTemp && !isFu) out.push({ kind: 'temp', customer: c, temp: tempHit[1], label: `ปรับความสนใจ ${name} → ${tempHit[2]}`, desc: c.temperature ? `เดิม ${({ hot: '🔴 Hot', warm: '🟡 Warm', cold: '🔵 Cold' })[c.temperature] || c.temperature}` : '' })
     else if (isFu) {
-      const due = suggestNextDue(s, today)
+      // (v1.0.2926) "ให้โทรกลับบ่าย 3" (บอกแต่เวลา) = วันนี้/พรุ่งนี้ ไม่ใช่อีก 3 วัน
+      const cb = isCallback(s, time), due = cb ? { dueDate: callbackDay(time, today), why: 'ลูกค้านัดเวลาให้โทร' } : suggestNextDue(askCall ? 'พรุ่งนี้' : s, today)
       if (due.skip) continue
       const type = /ไลน์|line/i.test(s) ? 'line' : /เข้าโชว์รูม|มาโชว์รูม|นัดพบ|เจอ|มาที่|ไปหา|เยี่ยม|มาดูรถ|มาร้าน|มาเซ็นสัญญา/.test(s) ? 'visit' : 'call'
       const note = s.slice(0, 120)
