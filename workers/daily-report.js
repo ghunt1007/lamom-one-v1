@@ -31,6 +31,8 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { finDayAsk } from '../src/utils/finDay.js'
+import { insOfferAsk } from '../src/utils/insOffer.js'
 import { carQueueAsk } from '../src/utils/carQueue.js'
 import { oldCarAsk } from '../src/utils/oldCarAsk.js'
 import { otherCar, bookingLinkTail } from '../src/utils/quickBooking.js'
@@ -93,7 +95,7 @@ import { buildNoShowFollowup } from '../src/utils/showroomFollowupPlan.js'
 import { testDriveThanks, firstReplyMessage } from '../src/utils/bookingNotify.js'
 import { testDriveApptText, showroomApptText } from '../src/utils/apptConfirmText.js'
 import { handleNotify, userNames, normName as notifyNorm, notificationWrites, notifyTargets, handoffLineTargets } from './notify.js'
-import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
+import { parseAckCommand, parseUrgentCommand, parsePlainHandoffCommand, parseNameHandoff, bookingsByName, parseBookingMsgCommand, sameBookingNo, toFsValue, ackPlan } from './handoffAck.js'
 import { withStoredSecrets, handleSecrets } from './secretStore.js'
 import { alertNewLead, salesLineId } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
@@ -2606,6 +2608,8 @@ export function parseLineCommand(text) {
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
+  if (!/\n/.test(t)) { const o = finDayAsk(t); if (o) return { type: 'ops', kind: 'finday', spec: o, q: t } }
+  if (!/\n/.test(t)) { const o = insOfferAsk(t); if (o) return { type: 'ops', kind: 'insoffer', spec: o, q: t } } // (v1.0.2938)
   if (!/\n/.test(t)) { const c = carQueueAsk(t); if (c) return { type: 'ops', kind: 'carqueue', spec: c, q: t } } // (v1.0.2937)
   if (!/\n/.test(t)) { const o = oldCarAsk(t); if (o) return { type: 'ops', kind: 'oldcar', spec: o, q: t } } // (v1.0.2918)
   if (!/\n/.test(t)) { const d = docAskSpec(t); if (d) { const { kind, ...spec } = d; return { type: 'ops', kind, spec, q: t } } }
@@ -2674,7 +2678,7 @@ export function parseLineCommand(text) {
     if (/^(?:ต้อง|ยังต้อง)?(?:ขาย|ปิด|จอง)?อีกกี่คัน(?:ถึงเป้า|จะถึงเป้า|ถึงจะถึงเป้า)?$|^(?:ฉัน|ผม|หนู|เรา)?(?:ต้อง)?(?:ขาย|ปิด)อีกกี่คัน/.test(u) && /อีกกี่คัน/.test(u)) return { type: 'mystats' } }
   // (v1.0.1724) ✋ "รับ BK1000" — คนในฝ่ายรับเรื่องที่ถูกแจ้งจาก LINE ได้เลย
   { const m = raw.length <= 340 ? parseBookingMsgCommand(raw) : null; if (m) return { type: 'bkmsg', ...m } }
-  { const u = raw.length <= 340 ? parseUrgentCommand(raw) : null; if (u) return { type: 'urgent', ...u } }
+  { const u = raw.length <= 340 ? parseUrgentCommand(raw) || parseNameHandoff(raw) : null; if (u) return { type: 'urgent', ...u } }
   // (v1.0.1795) 📢 ประกาศถึงฝ่าย/ทุกคน (เจ้าของ/ผู้จัดการ)
   { const a = raw.length <= 600 ? parseAnnounceCommand(raw) : null; if (a) return { type: 'announce', ...a } }
   // (v1.0.1791) เจ้าของอนุมัติส่วนลดจาก LINE: "อนุมัติ ab12c" / "ไม่อนุมัติ ab12c"
@@ -7180,10 +7184,32 @@ export async function lineBookingMsg(env, token, cmd, by) {
 }
 
 // (v1.0.1740) 🔥 งานด่วนจาก LINE
+// (v1.0.2938) 🙋 "แจ้งผู้จัดการ มานะขอคุยด้วย" → LINE เจ้าของ/ผู้จัดการ + กระดิ่งในแอป
+async function lineBoss(env, token, cmd, { isOwner, name }) {
+  if (isOwner) return 'ℹ️ คุณเป็นเจ้าของอยู่แล้วครับ — แจ้งทั้งทีมพิมพ์: ประกาศ ข้อความ'
+  const [users, staff, targets, owner] = await Promise.all([
+    runQuery(env, token, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+    runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'deleted']).catch(() => []),
+    runQuery(env, token, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => []),
+    env.LINE_TARGET_ID || readLineTarget(env, token).catch(() => ''),
+  ])
+  const uids = notifyTargets(users, staff, { roles: ['owner', 'admin', 'manager'], names: [] }, ''), title = `🙋 ${name} แจ้งผู้จัดการ`, body = cmd.note
+  let app = false, line = 0
+  if (uids.length) app = !!(await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'handoff', title, body, link: '/crm/customers' }, new Date().toISOString()) }) }).catch(() => null))?.ok
+  if (env.LINE_CHANNEL_ACCESS_TOKEN) for (const to of new Set([owner, ...handoffLineTargets(uids, users, staff, targets, [])].filter(Boolean))) if ((await pushLine(env, to, clipLine(`${title}\n${body}`)).catch(() => null))?.sent) line++
+  return app || line ? `🙋 แจ้งผู้จัดการแล้วครับ: ${body}` : '⚠️ แจ้งไม่สำเร็จ — โทรหาผู้จัดการโดยตรงก่อนนะครับ'
+}
 export async function lineUrgent(env, token, cmd, { isOwner, name }) {
+  if (cmd.boss) return lineBoss(env, token, cmd, { isOwner, name })
   await loadCommandSlaFor(env, token)
   const all = await runQuery(env, token, 'bookings', null, null, 5000, CC_AUTO_FIELDS)
-  const b = all.find(x => x && !x.deleted && sameBookingNo(x.bookingNo, cmd.bookingNo))
+  let b = all.find(x => x && !x.deleted && cmd.bookingNo && sameBookingNo(x.bookingNo, cmd.bookingNo))
+  if (cmd.who) { // (v1.0.2938) แจ้งด้วยชื่อลูกค้า
+    const hit = bookingsByName(all.filter(x => isOwner || normSalesName(x?.salesName) === normSalesName(name)), cmd.who, x => !['ถอนจอง', 'ยกเลิก'].includes(x.status))
+    if (!hit.length) return `🔍 ไม่พบใบจองของ "${cmd.who}"${isOwner ? '' : ' ที่คุณดูแล'}\n💡 เรื่องที่ยังไม่มีใบจอง พิมพ์: แจ้งผู้จัดการ ${cmd.who} ${clipLine(cmd.note || '').slice(0, 60)}`
+    if (hit.length > 1) return [`🔍 "${cmd.who}" มี ${hit.length} ใบจอง — ก๊อปบรรทัดที่ใช่แล้วส่งได้เลย`, ...hit.slice(0, 5).map(x => `\n• ${x.custName}${x.model ? ` · ${x.model}` : ''}\n${cmd.plain ? `แจ้ง${{ finance: 'การเงิน', stock: 'สต็อก', admin: 'ธุรการ', prep: 'เตรียมรถ', registration: 'ทะเบียน' }[cmd.dept] || 'ฝ่าย'}` : 'ด่วน'} ${x.bookingNo} ${cmd.note}`)].join('\n')
+    b = hit[0]
+  }
   if (!b) return `🔍 ไม่พบใบจอง ${cmd.bookingNo}`
   if (!isOwner && normSalesName(b.salesName) !== normSalesName(name)) return `🔒 ${b.bookingNo} ไม่ใช่ใบจองของคุณ — ${cmd.plain ? 'แจ้งฝ่าย' : 'ตั้งงานด่วน'}ได้เฉพาะใบของตัวเอง`
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -7197,7 +7223,8 @@ export async function lineUrgent(env, token, cmd, { isOwner, name }) {
   const plain = !!cmd.plain
   if (!plain) b.ccUrgent = true
   const today = todayBangkok()
-  const row = commandRows(all, { today }).find(r => r.b.id === b.id)
+  let row = commandRows(all, { today }).find(r => r.b.id === b.id)
+  if (cmd.dept) row = { ...(row || {}), b, dept: cmd.dept, current: row?.dept === cmd.dept ? row.current : { label: 'เรื่องที่แจ้งมา' } } // ระบุฝ่ายเอง
   const by = name || 'เจ้าของ'
   if (!row && plain) return `✅ ${b.bookingNo} ${first} ครบทุกขั้นแล้ว ไม่มีฝ่ายที่ต้องแจ้ง`
   if (!row) { await patch({ ccUrgent: true }); return `🔥 ตั้ง ${b.bookingNo} ${first} เป็นงานด่วนแล้ว (ใบนี้ครบทุกขั้นแล้ว ไม่มีฝ่ายให้แจ้ง)` }

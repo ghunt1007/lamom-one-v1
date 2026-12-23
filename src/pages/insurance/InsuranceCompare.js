@@ -11,7 +11,7 @@
  *  - เบี้ยที่คำนวณ = ราคารถจริง × อัตราที่ตั้งค่าไว้ → เป็น "เบี้ยประมาณการ" ไม่ใช่ใบเสนอราคาจริงจากบริษัทประกัน
  *  - ปุ่ม "เสนอลูกค้า" สร้างบันทึกจริงใน 'insurance_proposals' เพื่อติดตามว่าเสนออะไรให้ใครไปแล้ว
  */
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData } from '../../core/db.js'
@@ -23,6 +23,9 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { copyText } from '../../utils/copyText.js'
+import { insOfferAnswer, offerCopy, offerLine } from '../../utils/insOffer.js'
+import { navigate } from '../../core/router.js'
+import { todayBangkok } from '../../utils/format.js'
 import { stripTitle } from '../../../workers/greetName.js'
 
 export default async function InsuranceComparePage(container) {
@@ -32,13 +35,14 @@ export default async function InsuranceComparePage(container) {
   const VEHICLES = getVehicles()                        // ← แคตตาล็อกจริง (Firestore-backed)
   const byPriceAsc = [...VEHICLES].sort((a, b) => (a.price || 0) - (b.price || 0))
 
-  let rateCards = []
+  let rateCards = [], offers = [] // (v1.0.2938) offers = เบี้ยจริงจากใบเสนอที่โยนให้ AI
   let selectedVehicleId = byPriceAsc[0]?.id || ''
   let loading = true
 
   async function loadData() {
     loading = true
     try { rateCards = await listDocs('insurance_rate_cards', [], 'insurer', 'asc', 100) } catch { rateCards = [] }
+    offers = await listDocs('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => [])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -63,6 +67,7 @@ export default async function InsuranceComparePage(container) {
     const vehicle = VEHICLES.find(v => v.id === selectedVehicleId) || byPriceAsc[0]
     const rows = INSURERS.map(name => ({ name, rc: cardFor(name), est: estimateFor(name, vehicle) }))
     const configured = rows.filter(r => r.est).sort((a, b) => a.est.premium - b.est.premium)
+    const real = vehicle ? insOfferAnswer({ model: vehicle.model }, offers, todayBangkok()).rows || [] : []
     const cheapest = configured[0] || null
     const bestComm = configured.length ? [...configured].sort((a, b) => b.est.commAmt - a.est.commAmt)[0] : null
     const brands = [...new Set(VEHICLES.map(v => v.brand))].sort()
@@ -86,6 +91,14 @@ export default async function InsuranceComparePage(container) {
               ${VEHICLES.filter(v => v.brand === b).map(v => `<option value="${__escA(v.id)}" ${v.id === selectedVehicleId ? 'selected' : ''}>${escHtml(v.model)} ${escHtml(v.variant)} — ${formatCurrency(v.price)}</option>`).join('')}
             </optgroup>`).join('')}
           </select>
+        </div>
+
+        <div class="card" style="padding:14px;margin-bottom:16px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:${real.length ? 8 : 0}px">
+            <strong style="font-size:0.88rem">🧾 เบี้ยจริงจากใบเสนอ${vehicle ? ` · ${escHtml(vehicle.model)}` : ''}</strong>
+            <span style="display:flex;flex-wrap:wrap;gap:6px">${real.length ? '<button class="btn btn-xs btn-secondary" id="offer-copy">📋 คัดลอกส่งลูกค้า</button>' : ''}<button class="btn btn-xs btn-ghost" id="offer-drop">📥 โยนใบเสนอเบี้ยให้ AI</button></span>
+          </div>
+          ${real.length ? real.slice(0, 8).map(x => `<div style="font-size:0.78rem;padding:5px 0;overflow-wrap:anywhere">${escHtml(offerLine({ ...x, model: '' }))} <span style="color:var(--text-muted)">· ใบ ${formatDate(x.offeredAt)}</span></div>`).join('') : '<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ยังไม่มีใบเสนอของรุ่นนี้ใน 180 วัน — ได้ใบมาแล้วโยนครั้งเดียว ทั้งทีมเห็นและถาม LAMI/LINE ได้</div>'}
         </div>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
@@ -133,6 +146,8 @@ export default async function InsuranceComparePage(container) {
     `
 
     document.getElementById('veh-select')?.addEventListener('change', e => { selectedVehicleId = e.target.value; renderPage() })
+    document.getElementById('offer-drop')?.addEventListener('click', () => navigate('/ai/doc-reader'))
+    document.getElementById('offer-copy')?.addEventListener('click', () => copyText(offerCopy(real, vehicle.model), '📋 คัดลอกแล้ว วางส่งลูกค้าได้เลย'))
     container.querySelectorAll('.rc-edit-btn').forEach(b => b.addEventListener('click', () => openRateCardModal(b.dataset.name, cardFor(b.dataset.name))))
     container.querySelectorAll('.propose-btn').forEach(b => b.addEventListener('click', () => {
       const name = b.dataset.name
