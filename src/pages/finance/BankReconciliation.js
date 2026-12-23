@@ -2,16 +2,19 @@
  * Bank Reconciliation — กระทบยอดธนาคาร
  * Route: /finance/bank-recon
  */
-import { formatCurrency, formatDate } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { parseCSV } from '../../utils/importExport.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { bankRows } from '../../utils/bankCsv.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
+import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
+
 
 // เดิม "บัญชีในระบบ" ผูกกับ DEMO_BOOK_ENTRIES ตายตัว 6 รายการ ไม่เคยเชื่อมกับ invoices/purchase_orders จริง
 // เลยสักครั้ง — เปลี่ยนมาดึงจริงจาก 2 collection นี้แทน: invoices (type:'invoice', status ยังไม่ 'paid'/'cancelled'
@@ -51,16 +54,18 @@ export default async function BankReconciliationPage(container) {
   let bookEntries = DEMO_BOOK_ENTRIES
   let bookSource = 'demo'
   let loading = true
+  let slips = null // (v1.0.2907) เงินเข้าที่ตรงกับสลิปในใบจองที่รอตรวจ
 
   async function loadData() {
     loading = true
-    try { txns = await listDocs('bank_transactions', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { txns = [] }
+    try { txns = await listLive('bank_transactions', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { txns = [] }
     try {
       const real = await loadRealBookEntries()
       if (container.__routerGen !== myGen) return
       if (real.length) { bookEntries = real; bookSource = 'live' }
       else { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
     } catch (e) { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
+    try { slips = bankSlipMatch(txns, await listDocs('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500)) } catch { slips = null }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -82,7 +87,7 @@ export default async function BankReconciliationPage(container) {
           <div>
             <div class="page-title">🏦 Bank Reconciliation</div>
             <div class="page-subtitle">กระทบยอดธนาคาร vs บัญชีในระบบ
-              ${bookSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● บัญชีในระบบจาก invoices/purchase_orders จริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ตัวอย่าง (ยังไม่มี invoice/PO ค้างจริง)</span>'}
+              ${bookSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● บัญชีในระบบจาก invoices/purchase_orders จริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มี invoice/PO ค้าง</span>'}
             </div>
           </div>
           <div class="page-actions">
@@ -99,7 +104,11 @@ export default async function BankReconciliationPage(container) {
           ${kpi('📋 Invoice ยังไม่เจอเงิน', unmatchedBooks.length, unmatchedBooks.length > 0 ? 'warning' : 'success')}
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        ${bankSlipLines(slips).length ? `<div class="card" id="slip-match" style="padding:12px 14px;margin-bottom:14px;background:var(--success-dim, var(--surface-2))">
+          <div style="font-size:0.84rem;line-height:1.7;overflow-wrap:anywhere">${bankSlipLines(slips).map(escHtml).join('<br>')}</div>
+          ${slips.ok.length ? `<button class="btn btn-primary btn-sm" id="slip-ok-btn" style="margin-top:8px">✅ ยืนยันรับเงิน ${slips.ok.length} ใบ + แจ้งเซลส์</button>` : ''}
+        </div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px">
           <!-- Bank transactions -->
           <div>
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🏦 รายการธนาคาร (Statement)</div>
@@ -137,16 +146,18 @@ export default async function BankReconciliationPage(container) {
                 </div>
               `).join('') || '<div style="padding:14px;text-align:center;color:var(--success);font-size:0.8rem">✅ จับคู่ครบทุกรายการ</div>'}
             </div>
-            ${unmatched.length > 0 && bookSource === 'demo' ? `
-              <div style="margin-top:12px;padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.72rem;color:var(--text-muted)">
-                💡 "เงินโอนเข้าไม่ระบุชื่อ ฿12,400" ตรงกับ IV004 (อรทัย — อะไหล่) — กด Auto-Match เพื่อจับคู่ตามจำนวนเงิน
-              </div>
-            ` : ''}
           </div>
         </div>
       </div>
     `
 
+    document.getElementById('slip-ok-btn')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      const r = await confirmBankSlips(slips.ok, todayBangkok())
+      for (const d of r.done) for (const t of d.txns) if (t.id) await updateDocData('bank_transactions', t.id, { matched: `ใบจอง ${d.b.bookingNo || d.b.custName || ''}`.trim() }).catch(() => {})
+      showToast(`✅ ยืนยันรับเงิน ${r.done.length} ใบ${r.failed ? ` · ${r.failed} ใบไม่สำเร็จหรือมีสลิปใหม่ ตรวจเอง` : ' — แจ้งเซลส์แล้ว'}`, r.failed ? 'warning' : 'success')
+      await loadData()
+    })
     document.getElementById('auto-match-btn')?.addEventListener('click', async () => {
       const toMatch = []
       txns.filter(t => !t.matched).forEach(t => {

@@ -50,6 +50,8 @@ import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { buildQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { interestFields } from '../../utils/carWanted.js'
+import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
+import { confirmBankSlips, undoBankSlips } from '../../utils/bankSlipConfirm.js'
 import { finListPlan, finListLines, finListCopies, finListBySeller, finListNotes } from '../../utils/finListDoc.js'
 import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
@@ -714,6 +716,10 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'plate_list' && it.res.cars.length) {
       try { it.plates = plateListCheck(it.res.cars, await bookingsCached()) } catch { it.plates = null }
     }
+    if (it.res.category === 'bank_statement' && canSaveLink('bank_statement')) { // (v1.0.2907) เงินเข้า ↔ สลิปที่รอตรวจ
+      try { it.slipHit = bankSlipMatch(it.res.links, await bookingsCached()) } catch { it.slipHit = null }
+      it.plan.slipok = !!it.slipHit?.ok.length
+    }
     // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เทียบของเดิมในหน้านั้น (กันซ้ำ) + หาพนักงานตามชื่อ
     if (it.res.links?.length) {
       if (!canSaveLink(it.res.category)) it.plan.links = false
@@ -927,6 +933,11 @@ export default async function DocReaderPage(container) {
           for (const t of add) saved.taskIds.push(await createDoc('tasks', { ...t, department: '', originDept: '', createdAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }))
           saved.lines.push(add.length ? `📌 ลงปฏิทินงานให้แล้ว ${add.length} งาน: ${esc(add.map(t => `${shortDateTh(t.dueDate)} ${t.title.replace('📌 ', '')}`).join(' · '))} <a data-go="/calendar">เปิดปฏิทิน</a>` : '📌 วันกำหนดในเอกสารนี้อยู่ในปฏิทินแล้ว')
         } catch (e) { miss(e, 'ลงปฏิทินงาน') }
+      }
+      if (plan.slipok && it.slipHit?.ok.length) { // (v1.0.2907)
+        const sr = await confirmBankSlips(it.slipHit.ok, today)
+        if (sr.done.length) { saved.bankOk = sr.done.map(x => ({ id: x.id, before: x.before })); bkCache = null; saved.lines.push(`✅ ยืนยันรับเงินแล้ว ${sr.done.length} ใบ + แจ้งเซลส์: ${esc(sr.done.map(x => x.b.custName || x.b.bookingNo).join(', '))} <a data-go="/finance/refund">คิวตรวจยอด</a>`) }
+        if (sr.failed) saved.failed.push(`ยืนยันรับเงิน ${sr.failed} ใบ (ตรวจเองในหน้าคืนเงิน/ตรวจยอด)`)
       }
       if (plan.links && r.links?.length) { // (v1.0.2902)
         try { it.lplan = await saveLinks(r, saved, { bookings: bookingsCached, histId: it.histId, miss }) } catch (e) { miss(e, DOC_CATEGORIES[r.category].label) }
@@ -1261,7 +1272,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.bankOk?.length ? { bankOk: saved.bankOk } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1356,6 +1367,7 @@ export default async function DocReaderPage(container) {
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
     if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
     await undoFinList(s.finList)
+    if (s.bankOk) { await undoBankSlips(s.bankOk); bkCache = null }
     await undoFinBooking(s.finResult?.booking)
     if (s.newCustId) { // (v1.0.2905) ลูกค้าที่เพิ่มจากไฟล์นี้ — มีเอกสาร/งานอื่นผูกแล้วไม่ลบ
       const used = items.some(x => x !== it && x.saved?.customerId === s.newCustId)
@@ -1624,6 +1636,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       opts.push('<div class="dr-warn">AI ไม่พบรายการแคมเปญที่แยกบันทึกได้ — เก็บเป็นความรู้ให้ LAMI แทน</div>')
     }
     if (datesAhead(r, today).length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="dates" ${plan.dates ? 'checked' : ''}><span>📌 ลงปฏิทินงานของฉัน<br>${datesAhead(r, today).map(d => esc(dateLine(d))).join('<br>')}</span></label>`)
+    if (bankSlipLines(it.slipHit).length) {
+      opts.push(`<div class="${it.slipHit.unsure.length ? 'dr-warn' : 'dr-rival'}">${bankSlipLines(it.slipHit).map(esc).join('<br>')}</div>`)
+      if (it.slipHit.ok.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="slipok" ${plan.slipok ? 'checked' : ''}><span>✅ ยืนยันรับเงิน ${it.slipHit.ok.length} ใบ + แจ้งเซลส์</span></label>`)
+    }
     if (r.links?.length) {
       const lp = it.lplan
       if (!canSaveLink(r.category)) opts.push(`<div class="dr-warn">${esc(linkDenyText(r.category))}</div>`)
@@ -2142,6 +2158,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     await undoBookingFills(to.bkFills)
     await undoPlanDates(to.planDates)
     await undoFinList(to.finList)
+    if (to.bankOk) await undoBankSlips(to.bankOk)
     if (to.tdNewId) await softDelete('test_drives', to.tdNewId).catch(() => {})
     if (to.quoteId) await softDelete('quotations', to.quoteId).catch(() => {})
     if (to.quoteAccept?.id) await updateDocData('quotations', to.quoteAccept.id, { status: to.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
