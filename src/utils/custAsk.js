@@ -37,6 +37,9 @@ const RULES = [
   R(`(?:รถ)?${LAZY}\\s*(?:ต้อง|ถึง|ครบ|ถึงรอบ|จะ|นัด)*\\s*(?:เข้า)?\\s*(?:เช็ค|เช็ก|ตรวจ)?\\s*(?:ระยะ|ศูนย์|เซอร์วิส)\\s*(?:ครั้งหน้า|ครั้งต่อไป|รอบหน้า|อีกที)?\\s*${WHEN}`, 'service'), // (v1.0.2925)
   R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:ได้)?\\s*(?:ติด|เคลือบ|ลง)\\s*(?:ฟิล์ม|แก้ว|เซรามิก|ของแต่ง|กล้อง)\\s*${YET}`, 'gift'),
   R(`${LAZY}\\s*(?:ยื่น|ส่ง)\\s*(?:ไฟแนนซ์|เคส)?\\s*(?:ไป)?\\s*(?:กี่|ที่|ธนาคาร|แบงก์)\\s*(?:ที่|ไหน|ธนาคาร|แบงก์|ราย)?(?:บ้าง|แล้ว)*`, 'fin'),
+  R(`${LAZY}\\s*(?:จอง|เอา|ซื้อ|สั่ง)\\s*(?:รถ)?\\s*(?:รุ่น|สี)\\s*(?:อะไร|ไหน)?\\s*(?:กับ|และ)?\\s*(?:รุ่น|สี)\\s*(?:อะไร|ไหน)(?:ไป|ไว้)?`, 'car'), // (v1.0.2944)
+  R(`(?:เลข(?:ที่)?|หมายเลข)\\s*(?:ใบจอง|จอง)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:คือ)?\\s*(?:อะไร|เลขอะไร)?`, 'booked'),
+  R(`${LAZY}\\s*(?:เลข(?:ที่)?|หมายเลข)\\s*(?:ใบจอง|จอง)\\s*(?:คือ)?\\s*(?:อะไร|เลขอะไร|ที่เท่าไหร่)`, 'booked'),
   R(`${LAZY}\\s*(?:จอง|เอา|ซื้อ|สั่ง)\\s*(?:รถ)?\\s*(?:รุ่น|สี|คัน|ตัว)\\s*(?:อะไร|ไหน)(?:ไป|ไว้|บ้าง)?`, 'car'),
   R(`${LAZY}\\s*(?:จะ|นัด|ได้)*\\s*(?:รับรถ|ออกรถ|ส่งมอบ|รับมอบ)\\s*(?:รถ)?\\s*${WHEN}`, 'delivery'),
   R(`(?:นัด)?(?:ส่งมอบ|รับรถ)\\s*${LAZY}\\s*${WHEN}`, 'delivery'),
@@ -161,6 +164,8 @@ function fromQuote(topic, quotes) {
 }
 
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
+// (v1.0.2944) ยังไม่มีของแถมในใบ → ชี้ไปดูว่าโปรของรุ่นนั้นให้อะไรได้
+const giftTip = (c, bk) => { const m = String(bk?.model || c?.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]; return m ? `\n🎯 ดูว่าให้อะไรได้: โปร ${m.toUpperCase()}` : '' }
 export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
@@ -213,7 +218,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     return `🚗 จอง ${carOf(bk) || 'ยังไม่ระบุรุ่น'} · สี${col ? String(col).replace(/^สี/, '') : 'ยังไม่ระบุ'}${bk.colorIn ? ` / ภายใน${String(bk.colorIn).replace(/^สี/, '')}` : ''}${gone}`
   }
   if (!bk || gone) { const f = fromQuote(topic === 'left' ? 'loan' : topic, quotes); if (f) return f }
-  if (!bk) return none
+  if (!bk) return topic === 'gift' ? none + giftTip(c) : none
   if (topic === 'vin') return filled(bk.vin) ? `🔢 เลขตัวถัง ${bk.vin}${carOf(bk) ? ` · ${carOf(bk)}` : ''}${filled(bk.engineNo) ? `\n⚙️ เลขเครื่อง ${bk.engineNo}` : ''}${gone}` : `🔢 ยังไม่ได้เลขตัวถัง${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}`
   if (topic === 'sign') {
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
@@ -221,7 +226,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const d = day(bk.signDate)
     return d ? (today && d > today ? `✍️ นัดเซ็นสัญญา ${dmy(d)}` : `✍️ เซ็นสัญญาแล้ว ${dmy(d)}`) : `✍️ ยังไม่มีวันเซ็นสัญญาในใบจอง${bk.financeCo ? ` (${bk.financeCo})` : ''}`
   }
-  if (topic === 'booked') return `📝 จอง ${day(bk.bookingDate) ? dmy(day(bk.bookingDate)) : 'ยังไม่ระบุวัน'}${gone}`
+  if (topic === 'booked') return `📝 จอง ${day(bk.bookingDate) ? dmy(day(bk.bookingDate)) : 'ยังไม่ระบุวัน'}${bk.bookingNo ? ` · ใบจอง ${bk.bookingNo}` : ''}${gone}`
   if (topic === 'delivery') {
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
     const done = bk.status === 'ส่งมอบแล้ว', d = done ? day(bk.actualDeliveryDate) || day(bk.deliveryDate) : day(bk.deliveryDate)
@@ -258,7 +263,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'gift') {
     const it = (bk.sale?.items || []).filter(i => i && String(i.name || '').trim())
     const g = it.filter(i => !(n(i.salePrice) > 0)).map(i => String(i.name).trim()), sold = it.filter(i => n(i.salePrice) > 0).map(i => String(i.name).trim())
-    return g.length ? `🎁 ของแถม: ${g.join(' · ')}${sold.length ? `\n🛠 ของแต่งที่ซื้อเพิ่ม: ${sold.join(' · ')}` : ''}` : '🎁 ใบจองยังไม่ได้ใส่ของแถม/ของแต่ง — เพิ่มที่ใบจอง แท็บข้อมูลการขาย'
+    return g.length ? `🎁 ของแถม: ${g.join(' · ')}${sold.length ? `\n🛠 ของแต่งที่ซื้อเพิ่ม: ${sold.join(' · ')}` : ''}` : '🎁 ใบจองยังไม่ได้ใส่ของแถม/ของแต่ง — เพิ่มที่ใบจอง แท็บข้อมูลการขาย' + giftTip(c, bk)
   }
   if (topic === 'discount') { const d = bookingDiscount(bk); return d ? `💰 ส่วนลด ${baht(d)}${gone}` : '💰 ใบจองไม่ได้ใส่ส่วนลด' }
   if (topic === 'plate') {

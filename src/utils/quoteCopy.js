@@ -65,7 +65,7 @@ export function reuseQuote(q, prefill = {}) {
   const over = quoteEditable(q) ? { editId: q.id } : {}
   if (!q.customerId && prefill.customerId) over.customerId = prefill.customerId
   if (!q.phone && prefill.phone) over.phone = prefill.phone
-  if (prefill.discount > 0) over.discount = num(prefill.discount)
+  if (prefill.discount > 0) over.discount = num(prefill.discount) + (prefill.discountMore ? num(q.discount) : 0) // (v1.0.2944) ลดเพิ่ม = บวกจากใบเดิม
   if (prefill.payType === 'cash') over.payType = 'cash'
   // (v1.0.2897) สั่งแก้เป็นรุ่นอื่น → ราคาตามรุ่นใหม่ ไม่ใช้ราคาของใบเดิม
   if (prefill.editLatest && prefill.editModel && norm(prefill.editModel) !== noYear(q.model)) { over.interestedModel = prefill.editModel; over.basePrice = 0; over.programIds = [] }

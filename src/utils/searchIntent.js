@@ -1,3 +1,4 @@
+import { kinName } from './leadText.js'
 // ช่องค้นหา Ctrl+K เข้าใจ "คำสั่ง" ไม่ใช่แค่คำค้น — พิมพ์ชื่อ+เบอร์ลูกค้าใหม่ แล้วกด Enter = เพิ่ม Lead ให้เลย
 // (ตัดสินใจในเครื่องล้วน ไม่ส่งข้อมูลออก) · หน้าเมนูทั้งหมดค้นได้จากเมนูเดียวกับแถบซ้าย (data/navMenu.js)
 import { menuMatches } from './menuSearch.js'
@@ -21,7 +22,7 @@ export function detectLeadIntent(q, phoneKnown = () => false) {
   const text = s.replace(LEAD_WORDS, '').trim()
   // ชื่อ = คำที่พิมพ์ก่อนเบอร์/ก่อนคำว่า "สนใจ" (พิมพ์แบบคำสั่งมักขึ้นต้นด้วยชื่อ) ตัด "คุณ/ชื่อ" ออก
   const head = text.split(PHONE)[0].split(/\s(?:สนใจ|อยากได้|รุ่น|จาก|line|ไลน์|@)/i)[0].replace(/^(คุณ|ชื่อ)\s*/, '').trim()
-  const name = head && !/\d/.test(head) && head.length <= 40 ? head : ''
+  const name = kinName(head)?.name || (head && !/\d/.test(head) && head.length <= 40 ? head : '')
   return { kind: 'lead', text, name }
 }
 

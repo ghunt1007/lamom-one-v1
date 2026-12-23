@@ -5403,6 +5403,11 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   // (v1.0.2831) ลูกค้ามีใบเดิมรุ่นนี้ (60 วัน) → ไม่พิมพ์รุ่นย่อย = รุ่นย่อยเดิม · ช่องที่ไม่ได้พิมพ์ใช้ของใบเดิม
   const since = new Date(Date.parse(todayBangkok() + 'T00:00:00Z') - 60 * 864e5).toISOString().slice(0, 10)
   const old = c ? earlierQuote({ customerId: c.id, phone: c.phone, customerName: custFullName(c), interestedModel: sp.model }, (oldQuotes || []).filter(q => String(q.createdDate || '') >= since)) : null
+  // (v1.0.2944) "ลดเพิ่ม 10000" = บวกจากส่วนลดในใบเดิม
+  if (cmd.more) {
+    if (!old) return `🔍 ไม่พบใบเสนอเดิมของ "${sp.name}" (60 วันล่าสุด) — พิมพ์ยอดลดทั้งหมดแทน: ออกใบเสนอ ${sp.name} ลด ${cmd.discount}`
+    cmd = { ...cmd, discount: cmd.discount + (Number(old.discount) || 0) }
+  }
   const v0 = pickVariant(catalog, sp.model, sp.modelText)
   const v = (old?.variant && v0 && pickVariant(catalog, sp.model, sp.modelText + ' ' + old.variant)?.variant === old.variant && !typedVariant(catalog, sp) ? catalog.find(x => x.model === v0.model && x.variant === old.variant && Number(x.price) > 0) : null) || v0
   const term = cmd.months || 60
@@ -5845,6 +5850,10 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
     const vc = variantChange(rest, c, await lineCatalog(env, accessToken).catch(() => []))
     if (vc) return lineSetInterest(env, accessToken, c, vc.interestedModel, staff, vc.interestedVariant)
   }
+  // (v1.0.2944) "ยกเลิกเสียดีลวิภา" · "วิภากลับมาสนใจแล้ว" → เอาออกจากเสียดีลจริง ไม่ใช่แค่จดโน้ต
+  const cameBack = /^กลับมา\s*(?:สนใจ|คุย|ติดต่อ|ทัก)/.test(rest)
+  if (/^ไม่ได้เสียดีล/.test(rest)) return (await lineRevive(env, accessToken, c)).trim() ? `↩️ เอา ${custFullName(c)} กลับเข้ารายชื่อที่ต้องตามแล้วครับ\n📞 ต่อเลย: นัด${first} พรุ่งนี้ 10 โมง` : `ℹ️ ${custFullName(c)} ไม่ได้อยู่ในเสียดีลครับ`
+  const back = cameBack ? await lineRevive(env, accessToken, c) : ''
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
   const now = new Date().toISOString(), today = todayBangkok()
@@ -5853,6 +5862,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   const res = await fetch(`${base}/customer_notes`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(rest.slice(0, 300)), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
   if (!res?.ok) return '⚠️ จดไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   const lines = [`📝 จดไว้ที่ ${name} แล้วครับ: ${rest.slice(0, 120)}`]
+  if (back) lines.push(back.trim())
   if (facts) lines.push(...await lineApplyFacts(env, accessToken, c, facts, staff))
   // (v1.0.2912) "… เสาร์นี้มาทดลองขับ 10 โมง" → ลงคิวทดลองขับ แทนนัดโทร
   const tdNote = facts && /ทดลองขับ|ลองขับ|โชว์รูม|ดูรถ/.test(rest) ? tdBookFromNote(rest, c.phone || first) : null
@@ -5968,7 +5978,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
     }
     lines.push(finSheetNote || `🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
   }
-  else if (facts) lines.push(`💡 ต่อเลย: "ออกใบเสนอ ${first}" · "${first}ผ่อนเท่าไหร่"`)
+  else if (facts) lines.push(`💡 ต่อเลย: "ออกใบเสนอ ${first}${/ดาวน์|งวด|เงินสด/.test(rest) && /[SLE]\d{2}/i.test(rest) ? ' ' + rest.slice(rest.search(/[SLE]\d{2}/i)).slice(0, 60).trim() : ''}" · "${first}ผ่อนเท่าไหร่"`)
   else if ((worry = worryLines(rest, c.interestedModel, /แบต|ชาร์จ|คอนโด|กิโล|กม|หอพัก|อพาร์|ไกล|ค่าไฟ|น้ำมัน/.test(rest) ? await lineCatalog(env, accessToken).catch(() => []) : []))) lines.push(worry) // (v1.0.2914)
   else if (storyTip(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
