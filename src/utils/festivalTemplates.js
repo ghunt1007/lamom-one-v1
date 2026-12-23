@@ -14,3 +14,19 @@ export function festivalTemplates(today, shop = 'โชว์รูมของ�
       message: `📅 แจ้งวันหยุด\n${shop} ปิดทำการวันที่ __/__ ถึง __/__ และเปิดตามปกติวันที่ __/__\nระหว่างนี้ทักแชตทิ้งไว้ได้เลย ทีมงานจะติดต่อกลับทันทีที่เปิดทำการครับ/ค่ะ 🙏` },
   ]
 }
+
+// (v1.0.2939) "ข้อความปีใหม่ส่งลูกค้า" · "ข้อความอวยพรปีใหม่ให้มานะ" → ข้อความพร้อมส่งทันที ไม่ต้องรอ AI
+const FEST = [['newyear', /ปีใหม่/], ['cny', /ตรุษจีน/], ['songkran', /สงกรานต์/]]
+export function festivalAsk(q = '') {
+  const s = String(q).trim().replace(/\s+/g, ' ')
+  if (s.length > 60 || !/ข้อความ|อวยพร|คำสวัสดี|แคปชั่?น|^สวัสดีปีใหม่ลูกค้า/.test(s) || /หยุด|ปิดร้าน|โปร|แคมเปญ|ใคร|กี่|หรือยัง/.test(s)) return null
+  const f = FEST.find(x => x[1].test(s))
+  if (!f) return null
+  const m = s.match(/(?:ให้|ถึง)\s*(?:คุณ\s*)?([ก-๙]{2,20})$/)
+  return { fest: f[0], cust: m && !/^(?:ลูกค้า|ทุก|หน่อย|ที|ด้วย|ทีม)/.test(m[1]) ? m[1] : '' }
+}
+export function festivalAnswer({ fest = '', cust = '' } = {}, companies = [], today = '') {
+  const co = (companies || []).find(x => x && !x.deleted && (x.nameTh || x.name)), t = festivalTemplates(today, String(co?.nameTh || co?.name || '').trim() || undefined).find(x => x.key === fest)
+  if (!t) return { n: 0, text: 'ยังไม่มีข้อความเทศกาลนี้' }
+  return { n: 1, text: ['💬 ก๊อปส่งลูกค้าได้เลย', '', cust ? `สวัสดีครับคุณ${cust}` : '', t.message.replace(/ครับ\/ค่ะ/g, 'ครับ'), '', '📣 ส่งทีเดียวหลายคน: หน้าส่งข้อความกลุ่ม (LINE Broadcast) มีข้อความนี้ให้แล้ว'].filter((x, i, a) => x || a[i - 1]).join('\n') }
+}

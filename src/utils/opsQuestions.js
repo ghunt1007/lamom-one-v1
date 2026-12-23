@@ -3,6 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { reviewAskName } from './reviewAsk.js'
+import { festivalAsk } from './festivalTemplates.js'
 import { finDayAsk } from './finDay.js'
 import { insOfferAsk } from './insOffer.js'
 import { carQueueAsk } from './carQueue.js'
@@ -128,6 +129,7 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
+  { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
   { const o = finDayAsk(q); if (o) return { kind: 'finday', ...o } } // (v1.0.2938)
   { const o = insOfferAsk(q); if (o) return { kind: 'insoffer', ...o } } // (v1.0.2938)
   { const c = carQueueAsk(q); if (c) return { kind: 'carqueue', ...c } } // (v1.0.2937)
@@ -2507,6 +2509,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  greeting: { path: '/comms/broadcast', label: '📣 เปิดหน้าส่งข้อความกลุ่ม' },
   finday: { path: '/finance/application', label: '🏦 เปิดใบยื่นไฟแนนซ์' },
   insoffer: { path: '/insurance/compare', label: '🛡️ เปิดหน้าเทียบเบี้ย' },
   carqueue: { path: '/crm/bookings', label: '📋 เปิดหน้าใบจอง' },

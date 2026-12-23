@@ -48,6 +48,7 @@ export function docAskSpec(q) {
   if (/(?:กำหนด|ภายใน|วันสุดท้าย|ต้องส่ง|ถึงวันไหน).*|^ส่ง/.test(z) && /เอกสารเคลม|เคลมแคมเปญ|ส่งเคลม|เอกสารแคมเปญ/.test(z) && /วันไหน|เมื่อไหร่|เมื่อไร|วันที่เท่าไหร่|กำหนด|วันสุดท้าย/.test(z)) return { kind: 'docask', mode: 'dates', word: 'เคลม' }
   if (/^(?:กำหนดการ|วันกำหนด|วันสำคัญ)(?:จาก|ใน|ตาม)(?:เอกสาร|ประกาศ)/.test(z)) return { kind: 'docask', mode: 'dates' }
   if (/^(?:สรุป|อ่าน|ขอ|ดู|เปิด)?(?:ประกาศ|หนังสือเวียน|นโยบาย|คู่มือ)(?:จาก\S{1,12})?(?:ล่าสุด|ใหม่ล่าสุด|ฉบับล่าสุด)/.test(z)) return { kind: 'docask', mode: 'latest', cat: 'knowledge' }
+  if (/^ล่าสุดส่งเอกสาร/.test(z)) return { kind: 'docask', mode: 'latest', cat: '' }
   if (/(?:อัปโหลด|อัพโหลด|โยน|ที่อ่าน|เอกสาร).*ล่าสุด/.test(z) && !/ของ|ใบเสนอ|ใบจอง/.test(z)) return { kind: 'docask', mode: 'latest', cat: Object.keys(TOPIC).find(k => TOPIC[k].test(z)) || '' }
   if (/^(?:สรุป)?(?:เอกสาร|ไฟล์)(?:ที่)?(?:ทีม|เรา|ฉัน)?(?:อ่าน|โยน|ส่งให้AI|ให้AIอ่าน|AIอ่าน)/i.test(z) || /^(?:วันนี้|เมื่อวาน)?AIอ่านเอกสาร/i.test(z)) return { kind: 'docask', mode: 'list', day: /เมื่อวาน/.test(z) ? 'yesterday' : /สัปดาห์|อาทิตย์|7วัน/.test(z) ? 'week' : 'today' }
   return null
