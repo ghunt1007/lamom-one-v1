@@ -25,3 +25,23 @@ export function interestFields(text, vehicles = []) {
   const raw = String(text || '').trim(), car = raw ? splitInterest(raw, vehicles) : null
   return car?.variant ? { interestedModel: car.model, interestedVariant: car.variant } : { interestedModel: raw }
 }
+
+/** (v1.0.2915) ราคาตั้งของรถที่ลูกค้าสนใจ (รู้รุ่นย่อย = ราคารุ่นนั้น · ไม่รู้ = รุ่นเริ่มต้น) → { price, car } | null */
+export function wantedPrice(c, vehicles = []) {
+  const car = carWanted(c), found = car ? findModels(car, vehicles)[0] : null
+  const vs = found ? vehicles.filter(x => x && String(x.model).trim() === found && Number(x.price) > 0) : []
+  if (!vs.length) return null
+  const v = variantIn(car, vs) || vs.reduce((a, b) => (b.price < a.price ? b : a))
+  return { price: Number(v.price), car: `${storeModel(found, vehicles)}${v.variant ? ' ' + v.variant : ''}` }
+}
+
+/** (v1.0.2915) "เปลี่ยนเป็นตัวท็อป" / "อยากได้ตัว MAX" (ไม่บอกรุ่น) → ช่องที่ต้องบันทึก โดยใช้รุ่นที่สนใจอยู่ · null = ไม่ใช่เรื่องนี้ */
+const VARIANT_SAY = /^(?:ขอ|จะ|อยาก)?\s*(?:เปลี่ยน|ขยับ|อัป(?:เกรด)?|อัพ(?:เกรด)?|สนใจ|อยากได้|เอา|เลือก)(?:จาก.{2,20}?)?\s*(?:เป็น|ไป|มา)?\s*((?:ตัว|รุ่น)\s*(?:ท็อป|ทอป|เริ่มต้น|ล่าง|ถูกสุด|แพงสุด|[A-Za-z][\w +-]{1,20}))(?:แทน|แล้ว)?$/i
+/** คำที่บอกรุ่นย่อย ("ตัวท็อป") จากประโยคเปลี่ยนใจ · '' = ไม่ใช่ */
+export const variantWord = text => (String(text || '').trim().match(VARIANT_SAY) || [])[1] || ''
+export function variantChange(text, c, vehicles = []) {
+  const w = variantWord(text), model = String(c?.interestedModel || '').trim()
+  if (!w || !model || findModels(w, vehicles).length) return null
+  const f = interestFields(`${model} ${w}`, vehicles)
+  return f.interestedVariant ? f : null
+}

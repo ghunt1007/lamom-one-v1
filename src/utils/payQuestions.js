@@ -206,9 +206,9 @@ export function affordLine(spec, income) {
   const m = flatMonthly(spec.price, down, months, rateOf(spec, months)).monthly
   const pct = Math.round(m / inc * 100)
   const head = `💵 รายได้ลูกค้า ${baht(inc)}/เดือน · ผ่อนไหวราว ${baht(cap)} (${AFFORD_PCT}%)`
-  if (m <= cap) return `${head}\n✅ ดาวน์ ${down}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — ผ่อนไหว`
+  if (m <= cap) return `${head}\n✅ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — ผ่อนไหว`
   const alt = [25, 30, 35, 40, 50].filter(d => d > down).map(d => ({ d, m: flatMonthly(spec.price, d, 84, rateOf(spec, 84)).monthly })).find(x => x.m <= cap)
-  return `${head}\n⚠️ ดาวน์ ${down}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — สูงไป` +
+  return `${head}\n⚠️ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — สูงไป` +
     (alt ? `\n💡 ลองดาวน์ ${alt.d}% 84 งวด = ${baht(alt.m)}/เดือน` : '\n💡 เกินรายได้มาก — ลองรุ่นราคาต่ำลง หรือเพิ่มผู้กู้ร่วม/คนค้ำ')
 }
 
