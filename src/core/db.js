@@ -499,12 +499,14 @@ export async function getSalesData() {
   // CRM คำนวณสถิติ "รวมทั้งหมด/ตลอดเวลา" (ยอดขายรวม, กำไรสุทธิรวม, Customer Lifetime Value ฯลฯ) ต้องได้
   // ใบจองครบทุกใบจริงๆ ไม่ใช่แค่ 1,000 ใบล่าสุด
   try { bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') } catch (e) {}
+  // (v1.0.2936) ต้นทุนจากรถในสต็อก (ใบกำกับภาษีค่ารถที่โยนให้ AI) — อ่านเฉพาะเมื่อมีใบที่ยังไม่มีต้นทุน
+  if (bookings.some(needsCost)) { try { bookings = withStockCost(bookings, await listAllDocs('vehicles', companyScopeFilters(), 'createdAt', 'desc')) } catch { /* ใช้ค่าประมาณเหมือนเดิม */ } }
   return salesRowsFromBookings(bookings)
 }
 
 // (v1.0.1159) แปลงใบจอง → แถวยอดขายกลาง (ฟังก์ชันล้วน ทดสอบได้)
 // (v1.0.1664) ย้ายไป utils/salesRows.js (ให้ LINE worker ใช้สูตรเดียวกันได้)
-import { salesRowsFromBookings } from '../utils/salesRows.js'
+import { salesRowsFromBookings, needsCost, withStockCost } from '../utils/salesRows.js'
 
 // (v1.0.2834) แถวจากฐานข้อมูล → ข้อมูลที่หน้าใช้ (ลูกค้าที่ขั้นขายถูกเขียนผิดจากหน้า Lifecycle รุ่นก่อน ซ่อมให้ตอนอ่าน)
 const toRow = (colName, d) => { const r = { id: d.id, ...d.data() }; return colName === 'customers' ? healStage(r) : r }

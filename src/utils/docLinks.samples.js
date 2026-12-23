@@ -16,6 +16,7 @@ export const LINK_SAMPLES = {
   resume: { name: 'ก้อง', phone: '0899999999', position: 'เซลส์', note: 'ขายรถ 3 ปี' },
   holiday_notice: [{ name: 'หยุดปีใหม่', date: '2027-01-01' }, { name: 'หยุดปีใหม่', date: '2027-01-02' }],
   shift_schedule: [{ staff: 'สมชาย', date: '2026-12-28', shift: 'off' }, { staff: 'คนอื่น', date: '2026-12-28', shift: 'day' }],
+  car_invoice: [{ vin: 'LVTDB123456789012', model: 'S07', cost: '950,000.00', no: 'IV-1', date: '2026-12-20' }, { vin: 'X1234567', model: 'S05', cost: 700000, exVat: true }],
   bank_statement: [{ date: '2026-12-20', desc: 'โอนจาก 1234567890', in: '5,000.00' }, { date: '2026-12-21', desc: 'ค่าไฟ', out: 1200.5 }],
   ad_result: [{ name: 'S05 ผ่อนเบา', platform: 'facebook', spent: '12,500.75', reach: '85,000', leads: 50 }, { name: 'คลิป TikTok', platform: 'tiktok', spent: 3000, leads: 30, clicks: 900 }],
   complaint_letter: { custName: 'นายสมบัติ ทดสอบ', phone: '0891112222', vehicle: 'S07 1กข 5', category: 'service', priority: 'critical', subject: 'ซ่อมแล้วไม่หาย', detail: 'เข้าศูนย์ 3 ครั้ง', due: '2026-12-30' },

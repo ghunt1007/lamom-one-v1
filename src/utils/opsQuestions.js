@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { reviewAskName } from './reviewAsk.js'
 import { custGroupAsk } from './custGroupAsk.js'
 import { parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { isFinPayQuestion } from './finPayDoc.js'
@@ -124,6 +125,7 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
+  { const cust = reviewAskName(q); if (cust) return { kind: 'reviewask', cust } } // (v1.0.2936)
   { const w = custWorkAsk(q); if (w) return { kind: 'custwork', ...w } } // (v1.0.2932)
   if (isStockCountAsk(q)) return { kind: 'stockcount' }
   { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
@@ -2499,6 +2501,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  reviewask: { path: '/crm/customers', label: '👤 เปิดหน้าลูกค้า' },
   custwork: { path: '/crm/customers', label: '👤 เปิดหน้าลูกค้า' },
   democar: { path: '/dms/stock', label: '🚗 เปิดหน้าสต็อก' },
   stockcount: { path: '/dms/stock-audit', label: '📋 เปิดหน้าตรวจนับสต็อก' },

@@ -614,6 +614,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'reviewask') {
+    const [{ reviewAskAnswer }, cs, bks, complaints, company_profile] = await Promise.all([import('./reviewAsk.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => [])])
+    res = reviewAskAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), complaints, company_profile })
   } else if (spec.kind === 'custwork') {
     const get = (col, by) => listDocs(col, f, by, 'desc', 1000).catch(() => [])
     const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
