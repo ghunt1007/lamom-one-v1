@@ -927,6 +927,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.noAnswerAnswer((customers || []).filter(c => mine(c.assignedTo, c)), logs, fus, { today })
   } else if (spec.kind === 'hotbyseller') {
     res = oq.hotBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
+  } else if (spec.kind === 'finpay') { // (v1.0.2909)
+    res = (await import('./finPayDoc.js')).finPayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
   } else if (spec.kind === 'pdi') {
     res = oq.pdiAnswer(await listDocs('pdi', f, 'startDate', 'desc', 300).catch(() => []), { today })
   } else if (spec.kind === 'stale') {

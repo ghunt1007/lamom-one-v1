@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { isFinPayQuestion } from './finPayDoc.js'
 import { custAsk } from './custAsk.js'
 import { howtoAsk } from './saleHowto.js'
 import { bookingColor } from './bookingFields.js'
@@ -108,6 +109,7 @@ export function parseOpsSpec(q) {
   q = String(q || '').trim().replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || String(q || '').trim()
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
+  if (isFinPayQuestion(q)) return { kind: 'finpay' } // (v1.0.2909)
   if (custAsk(q)?.topic === 'td') return null // (v1.0.2880) "วิภาทดลองขับเมื่อไหร่" = ถามของลูกค้าคนนี้ ไม่ใช่คิววันนี้
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
@@ -2375,6 +2377,7 @@ export const OPS_LINKS = {
   debt: { path: '/finance/credit', label: '💸 เปิดหน้าควบคุมเครดิต' },
   dup: { path: '/crm/duplicates', label: '👥 เปิดหน้าลูกค้าซ้ำ' },
   refund: { path: '/finance/refund', label: '💵 เปิดหน้าคืนเงิน' },
+  finpay: { path: '/finance', label: '💸 เปิดภาพรวมการเงิน' },
   walkin: { path: '/crm/walkin', label: '🚶 เปิดหน้า walk-in' },
   insurance: { path: '/insurance/renewal', label: '🛡 เปิดหน้าต่อประกัน' },
   warranty: { path: '/service/warranty-expiry', label: '🛡 เปิดหน้ารับประกันใกล้หมด' },

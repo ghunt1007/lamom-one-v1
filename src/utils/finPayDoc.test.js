@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanFinPayRows, finPayPlan, finPayLines, finPayPatch, finPayWaiting } from './finPayDoc.js'
+import { cleanFinPayRows, finPayPlan, finPayLines, finPayPatch, finPayWaiting, isFinPayQuestion, finPayAnswer, finPayMorningLine, bankFinRows } from './finPayDoc.js'
 import { parseDocReply, defaultSavePlan } from './docReader.js'
 
 const bks = [
@@ -37,5 +37,24 @@ describe('finPayDoc', () => {
     const r = parseDocReply(JSON.stringify({ category: 'finance_payout', title: 'x', cars: [{ custName: 'เอ', amount: '1,000', bank: 'KK' }] }))
     expect(r.cars).toHaveLength(1)
     expect(defaultSavePlan(r).finpay).toBe(true)
+  })
+})
+describe('ถาม/รายงาน/Statement (v1.0.2909)', () => {
+  const w = { ...bks[0], actualDeliveryDate: '2026-12-25', salesName: 'วิภา', financeCo: 'กสิกร' }
+  it('เข้าใจคำถาม ไม่ปนกับเรื่องลูกค้าโอน', () => {
+    for (const q of ['ไฟแนนซ์ยังไม่โอนค่ารถคันไหนบ้าง', 'รอไฟแนนซ์โอนกี่คัน', 'ค่ารถยังไม่เข้ามีคันไหน', 'แบงก์ไหนยังไม่จ่ายค่ารถ']) expect([q, isFinPayQuestion(q)]).toEqual([q, true])
+    for (const q of ['ลูกค้ายังไม่โอนเงินจอง', 'ไฟแนนซ์ไม่ผ่านใครบ้าง', 'รอไฟแนนซ์', 'ใครยังไม่โอนดาวน์', 'ไฟแนนซ์รอผล']) expect([q, isFinPayQuestion(q)]).toEqual([q, false])
+  })
+  it('ตอบ + เตือนเช้าเมื่อเกิน 7 วัน', () => {
+    expect(finPayAnswer([w], '2026-12-30').text).toContain('800,000 บาท · ส่งมอบ 25/12/2569 (5 วัน) · 👤 วิภา')
+    expect(finPayAnswer([], '2026-12-30').n).toBe(0)
+    expect(finPayMorningLine([w], '2026-12-30')).toBe('')
+    expect(finPayMorningLine([w], '2027-01-02')).toContain('1 คัน: นายเอ ใจดี (8 วัน)')
+  })
+  it('Statement: ยอดตรงคันเดียวเท่านั้น', () => {
+    const t = [{ date: '2026-12-28', amount: 800000 }, { date: '2026-12-28', amount: -500 }]
+    expect(finPayPlan(bankFinRows(t, [w], '2026-12-30'), [w]).ok).toHaveLength(1)
+    expect(bankFinRows([...t, t[0]], [w], '2026-12-30')).toHaveLength(0)
+    expect(bankFinRows(t, [w, { ...w, id: 'z' }], '2026-12-30')).toHaveLength(0)
   })
 })

@@ -134,6 +134,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 // (v1.0.982) ใช้ตรรกะเดียวกับหน้า "งานของฉันวันนี้" หา Lead ที่ควรบอกโปร (ไฟล์ล้วน ไม่แตะ DOM/Firebase SDK)
 import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
+import { FIN_PAY_FIELDS, isFinPayQuestion, finPayAnswer, finPayMorningLine } from '../src/utils/finPayDoc.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
@@ -1908,6 +1909,16 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(dlvMonthText(mineRows, { year: cmd.year, month: cmd.month, seller }) + appPageLine(env, '/analytics/seller-deliveries'))
         } catch { reply = '⚠️ ดึงยอดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'finpay') { // (v1.0.2909) ไฟแนนซ์ยังไม่โอนค่ารถ — เซลส์เห็นของตัวเอง
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, FIN_PAY_FIELDS)
+          reply = clipLine(finPayAnswer(isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name)), todayBangkok(), { showSeller: isOwner }).text)
+        } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'finfail') {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -2788,6 +2799,7 @@ export function parseLineCommand(text) {
   // (v1.0.1608) "ทดลองขับ" / "ทดลองขับพรุ่งนี้" / "เทสไดรฟ์สัปดาห์นี้"
   { const m = t.replace(/\s+/g, '').match(/^(?:นัด)?(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ว)์?|testdrive)(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/i)
     if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
+  if (t.length <= 60 && isFinPayQuestion(t)) return { type: 'finpay' } // (v1.0.2909)
   // (v1.0.1623) "ไฟแนนซ์ไม่ผ่าน" / "ผ่อนไม่ผ่าน" / "กู้ไม่ผ่าน" → ใบจองที่ไฟแนนซ์ปฏิเสธ
   if (/^(?:ใคร|ใบจอง|ลูกค้า)?(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน|ผ่อน|กู้|ยื่น(?:ไฟแนนซ์)?)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)(?:บ้าง)?$|^(?:ไม่ผ่านไฟแนนซ์|finfail)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finfail' }
   if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ใครรอไฟแนนซ์|ลูกค้ารอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
@@ -3612,7 +3624,7 @@ export function birthdaysToday(customers, today) {
 }
 async function buildMorningData(env, accessToken) {
   const [bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'paidSlips', 'paymentSlip', 'bookingDeposit', 'down', 'financeAmount', 'sale', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'paidSlips', 'paymentSlip', 'bookingDeposit', 'down', 'financeAmount', 'sale', 'finPaidAmount', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'note', 'deleted'], ['status', 'pending']),
@@ -4089,7 +4101,7 @@ export function financeQueueLine(bookings = [], today) {
 export function buildMorningReminder(data, opts) {
   const { today } = opts
   const sections = buildMorningSections(data, opts).map(s => s.text)
-  const finLine = financeQueueLine(data.bookings, today)
+  const finLine = [financeQueueLine(data.bookings, today), finPayMorningLine(data.bookings, today)].filter(Boolean).join('\n')
   const finDocs = finDocsMorningLines(data.finApps, today)
   const finWait = finWaitMorningLines(data.finApps, today)
   const finOk = finApprovedNoBookingLines(finApprovedNoBooking(data.finApps, { bookings: data.bookings, customers: data.customers, today }))

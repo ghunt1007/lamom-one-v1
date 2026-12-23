@@ -71,3 +71,34 @@ export function finPayWaiting(bookings = [], today = '', { since = FIN_PAY_SINCE
     return [{ b, at, days: Math.floor((t0 - Date.parse(at + 'T00:00:00Z')) / 864e5) }]
   }).sort((x, y) => y.days - x.days)
 }
+
+// (v1.0.2909) ถาม "ไฟแนนซ์ยังไม่โอนค่ารถคันไหนบ้าง" (LAMI + LINE)
+export function isFinPayQuestion(q = '') {
+  const s = String(q).replace(/\s+/g, '')
+  if (/ลูกค้า(?:ยัง|โอน)|คืนเงิน|เงินจอง|มัดจำ|ดาวน์/.test(s)) return false
+  return /(?:ไฟแนนซ์|ไฟแนนท์|ธนาคาร|แบงก์|แบงค์).{0,12}(?:ยังไม่|ไม่ได้|รอ|ค้าง).{0,6}(?:โอน|จ่าย)|รอ(?:ไฟแนนซ์|ธนาคาร|แบงก์|แบงค์)(?:โอน|จ่าย)|ค่ารถ(?:ที่)?(?:ยังไม่เข้า|ค้างโอน|ค้างรับ)|(?:รอ|ค้าง)(?:โอน|รับ)(?:เงิน)?ค่ารถ/.test(s)
+}
+export function finPayAnswer(bookings = [], today = '', { max = 10, showSeller = true } = {}) {
+  const w = finPayWaiting(bookings, today)
+  if (!w.length) return { n: 0, text: `✅ ไม่มีรถที่ส่งมอบแล้วรอไฟแนนซ์โอนค่ารถ (นับรถที่ส่งมอบตั้งแต่ ${dmy(FIN_PAY_SINCE)})` }
+  return { n: w.length, text: [`💸 ส่งมอบแล้ว รอไฟแนนซ์โอนค่ารถ ${w.length} คัน รวม ${baht(w.reduce((t, x) => t + Number(x.b.financeAmount), 0))} บาท`,
+    ...w.slice(0, max).map(({ b, at, days }) => [`• ${b.custName || b.bookingNo || '-'}`, b.model, b.financeCo, `${baht(b.financeAmount)} บาท`, `ส่งมอบ ${dmy(at)} (${days} วัน)`, showSeller && b.salesName ? `👤 ${b.salesName}` : ''].filter(Boolean).join(' · ')),
+    ...(w.length > max ? [`…อีก ${w.length - max} คัน`] : []), '💡 เงินเข้าแล้ว: โยนใบแจ้งโอนของไฟแนนซ์เข้ามา หรือกด "เงินเข้าแล้ว" ในหน้าภาพรวมการเงิน'].join('\n') }
+}
+/** บรรทัดรายงาน 09:00 — เฉพาะที่ค้างเกินกำหนด */
+export function finPayMorningLine(bookings = [], today = '', { min = 7 } = {}) {
+  const w = finPayWaiting(bookings, today).filter(x => x.days >= min)
+  return w.length ? `💸 ไฟแนนซ์ยังไม่โอนค่ารถเกิน ${min} วัน ${w.length} คัน: ${w.slice(0, 3).map(x => `${x.b.custName || x.b.bookingNo || '-'} (${x.days} วัน)`).join(', ')}${w.length > 3 ? ` …อีก ${w.length - 3}` : ''}` : ''
+}
+/** เงินเข้าใน Statement ร้านที่ยอดเท่ากับยอดจัดของรถที่รอเงินอยู่ (ยอดไม่ซ้ำกันทั้งสองฝั่ง) → แถวแบบเดียวกับใบแจ้งโอน */
+export function bankFinRows(txns = [], bookings = [], today = '') {
+  const w = finPayWaiting(bookings, today), c = v => Math.round((Number(v) || 0) * 100)
+  const ins = (txns || []).filter(t => c(t?.amount) > 0 && !t.matched)
+  return ins.flatMap(t => {
+    const hit = w.filter(x => c(x.b.financeAmount) === c(t.amount))
+    if (hit.length !== 1 || ins.filter(x => c(x.amount) === c(t.amount)).length !== 1) return []
+    const { b, at } = hit[0], d = String(t.date || '').slice(0, 10)
+    if (!d || Date.parse(d) < Date.parse(at) - 30 * 864e5) return []
+    return [{ custName: b.custName || '', bookingNo: b.bookingNo || '', vin: vinK(b.vin), bank: b.financeCo || '', loanAmount: Number(b.financeAmount), amount: Number(t.amount), date: d, ref: '', note: '' }]
+  })
+}
