@@ -1,5 +1,5 @@
 // (v1.0.2902) 🔗 บันทึกเอกสารงานอื่นๆ (docLinks.js) เข้าหน้าที่ใช้จริง — ฝั่งเว็บ
-import { listLive, createDoc, softDelete } from '../../core/db.js'
+import { listLive, createDoc, softDelete, updateDocData } from '../../core/db.js'
 import { getState } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { todayBangkok } from '../../utils/format.js'
@@ -12,19 +12,20 @@ import { DOC_LINKS, linkCols, linkNeeds, linkPlan, linkDoneLines, linkMore, link
 export const canSaveLink = category => { const u = getState('user') || {}; return linkAllowed(category, getState('role') || u.role || '', u.extraGrants) }
 
 // หน้าที่แยกข้อมูลตามบริษัท (firestore.rules: canSeeCompanyDoc) ต้องส่งตัวกรองบริษัทไปด้วย
-const SCOPED = ['purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders']
+const SCOPED = ['purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders', 'complaints', 'pdi']
 
 /** โหลดของเดิมมาเทียบ (กันซ้ำ) + พนักงาน/ตำแหน่ง/ใบจองที่ต้องใช้ */
 export async function linkContext(r, { bookings = async () => [] } = {}) {
   const need = linkNeeds(r), existing = {}
   const soft = e => { if (isDenied(e)) return []; throw e }
   await Promise.all(linkCols(r).map(async col => { existing[col] = await listLive(col, SCOPED.includes(col) ? companyScopeFilters() : [], 'createdAt', 'desc', 2000).catch(soft) }))
-  const [staff, jobs, bks] = await Promise.all([
+  const [staff, jobs, bks, vehicles] = await Promise.all([
     need.staff ? listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000).catch(() => []) : [],
     need.jobs ? listLive('recruitment_jobs', companyScopeFilters(), 'openDate', 'desc', 200).catch(() => []) : [],
     need.bookings ? bookings().catch(() => []) : [],
+    need.vehicles ? listLive('vehicles', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []) : [],
   ])
-  return { today: todayBangkok(), now: new Date().toISOString(), by: myName('') || '', byUid: getState('user')?.uid || '', existing, staff, jobs, bookings: bks }
+  return { today: todayBangkok(), now: new Date().toISOString(), by: myName('') || '', byUid: getState('user')?.uid || '', existing, staff, jobs, bookings: bks, vehicles }
 }
 
 /** → saved.links = [{ col, id }] (ยกเลิกได้ทั้งชุด) + งานในปฏิทินรวมกับ saved.taskIds */
@@ -40,6 +41,7 @@ export async function saveLinks(r, saved, { bookings, histId = '', miss } = {}) 
       for (const k of x.kids) { try { saved.links.push({ col: k.col, id: await createDoc(k.col, { ...k.data, [k.fk]: id, companyId }) }) } catch (e) { miss?.(e, `${d.label}: ${k.data.owner || ''}`) } }
     } catch (e) { failed++; if (failed === 1) miss?.(e, d.label) }
   }
+  for (const u of plan.updates) { try { await updateDocData(u.col, u.id, u.patch); saved.links.push({ col: u.col, id: u.id, before: u.before }) } catch (e) { miss?.(e, d.label) } }
   const page = linkPage(r)
   saved.lines.push(...linkDoneLines(r, plan, { failed }).map((l, i) => esc(l) + (i === 0 && page ? ` <a data-go="${esc(page)}">เปิดดู</a>` : '')), ...linkMore(r, ctx).map(esc))
   if (saved.links.length) {
@@ -57,7 +59,7 @@ export async function saveLinks(r, saved, { bookings, histId = '', miss } = {}) 
 /** ยกเลิก: คืนจำนวนที่ลบไม่ได้ (บางหน้าให้ผู้จัดการลบเท่านั้น) */
 export async function undoLinks(list) {
   let left = 0
-  for (const x of list || []) if (x?.col && x.id) { try { await softDelete(x.col, x.id) } catch { left++ } }
+  for (const x of list || []) if (x?.col && x.id) { try { await (x.before ? updateDocData(x.col, x.id, x.before) : softDelete(x.col, x.id)) } catch { left++ } }
   return left
 }
 export const undoLinksText = n => n ? ` · ⚠️ ลบไม่ได้ ${n} รายการ (หน้านั้นให้ผู้จัดการลบ)` : ''

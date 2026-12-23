@@ -1,0 +1,123 @@
+// (v1.0.2904) 🗂 ถามงานออฟฟิศที่มาจากเอกสาร (โยนให้ AI อ่านแล้วเก็บเข้าหน้า) — LAMI + LINE ใช้ร่วมกัน
+// บิลรอจ่าย · สัญญา/ใบอนุญาตใกล้หมด · ดีลองค์กร · รีวิวรอตอบ · ประชุมล่าสุด · Recall · ผลโฆษณา · ผู้สมัครงาน
+// ฟังก์ชันล้วน ทดสอบได้ · gate = เรื่องที่เฉพาะผู้จัดการ/ฝ่ายนั้นดูได้
+import { formatDate } from './format.js'
+
+const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
+const alive = rows => (rows || []).filter(r => r && !r.deleted)
+const day = v => String(typeof v === 'string' ? v : v?.toDate ? v.toDate().toISOString() : v?.seconds ? new Date(v.seconds * 1000).toISOString() : '').slice(0, 10)
+const plus = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
+const left = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 86400000)
+const inDays = n => n < 0 ? `เลยมา ${-n} วัน` : n === 0 ? 'วันนี้' : `อีก ${n} วัน`
+const more = (list, n) => list.length > n ? [`…และอีก ${list.length - n} รายการ`] : []
+
+export const OFFICE_TOPICS = {
+  bills: {
+    re: /(?:บิล|ใบแจ้งหนี้|ใบวางบิล|เจ้าหนี้|ซัพพลายเออร์).*(?:จ่าย|ค้าง|ครบกำหนด|อะไรบ้าง|กี่ใบ|เท่าไ)|(?:ต้อง|รอ|ค้าง)จ่าย(?:บิล|ค่าอะไร|ใคร|เจ้าไหน)|(?:po|พีโอ|ใบสั่งซื้อ)\s*(?:ที่)?(?:รอ|ค้าง)/i,
+    not: /ลูกค้า|ลูกหนี้|ค่าคอม|ไฟแนนซ์/, cols: ['purchase_orders'], gate: 'finance', page: '/finance/po', label: '🧮 เปิดหน้าใบสั่งซื้อ',
+    answer({ purchase_orders }, { today, q }) {
+      const wait = alive(purchase_orders).filter(p => ['pending', 'approved', 'ordered'].includes(p.status) && !p.paidDate).map(p => ({ ...p, due: day(p.expectedDate) }))
+      const week = /อาทิตย์|สัปดาห์|7 ?วัน/.test(q), list = wait.filter(p => !week || (p.due && p.due <= plus(today, 7))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))
+      if (!list.length) return `🧮 ไม่มีบิล/ใบสั่งซื้อที่รออยู่${week ? 'ใน 7 วันนี้' : ''} 👍`
+      return [`🧮 บิล/ใบสั่งซื้อที่ยังไม่ปิด ${list.length} รายการ · รวม ${thb(list.reduce((s, p) => s + (Number(p.amount) || 0), 0))}`,
+        ...list.slice(0, 10).map(p => `• ${p.supplier || '-'} ${thb(p.amount)}${p.due ? ` · ${formatDate(p.due)} (${inDays(left(p.due, today))})` : ''}${p.status === 'pending' ? ' · รออนุมัติ' : ''}${p.isQuote ? ' · ใบเสนอราคา' : ''}`), ...more(list, 10)].join('\n')
+    },
+  },
+  contracts: {
+    re: /สัญญา.*(?:หมด|ใกล้|ต่อ|มีอะไรบ้าง)|(?:ใบอนุญาต|ไลเซนส์).*(?:หมด|ใกล้|ต่อ|มีอะไรบ้าง)/,
+    not: /ลูกค้า|จอง|เช่าซื้อ|ไฟแนนซ์|รับประกัน|ประกันรถ|ซื้อขาย/, cols: ['contracts', 'licenses'], gate: 'manager', page: '/documents/contracts', label: '📜 เปิดหน้าสัญญา',
+    answer({ contracts, licenses }, { today, q }) {
+      const lic = /ใบอนุญาต|ไลเซนส์/.test(q) && !/สัญญา/.test(q)
+      const rows = [...(lic ? [] : alive(contracts).filter(c => c.endDate && !['terminated', 'cancelled'].includes(c.status)).map(c => ({ icon: '📜', name: `${c.title || 'สัญญา'}${c.party ? ` (${c.party})` : ''}`, end: day(c.endDate) }))),
+        ...alive(licenses).filter(l => l.expiry).map(l => ({ icon: '🎫', name: l.name, end: day(l.expiry) }))].filter(x => x.end >= plus(today, -60)).sort((a, b) => a.end.localeCompare(b.end))
+      const near = rows.filter(x => x.end <= plus(today, 90))
+      const what = lic ? 'ใบอนุญาต' : 'สัญญา/ใบอนุญาต'
+      if (!rows.length) return `📜 ยังไม่มี${what}ที่บันทึกวันหมดอายุไว้\n💡 โยนรูปหรือ PDF ให้ AI อ่าน ระบบลงวันหมดอายุและเตือนให้`
+      if (!near.length) return `✅ ไม่มี${what}ที่หมดใน 90 วันนี้ · ใบที่หมดก่อนสุดคือ ${rows[0].name} ${formatDate(rows[0].end)}`
+      return [`⏰ ${what}ที่หมดแล้วหรือจะหมดใน 90 วัน ${near.length} รายการ`, ...near.slice(0, 10).map(x => `${x.icon} ${x.name} — ${formatDate(x.end)} (${inDays(left(x.end, today))})`), ...more(near, 10)].join('\n')
+    },
+  },
+  fleet: {
+    re: /(?:ดีล|ลูกค้า|ใบเสนอ(?:ราคา)?)\s*(?:องค์กร|ฟลีต|ฟลีท|fleet|บริษัท|ราชการ)|งาน(?:ประมูล|ราชการ)|(?:ฟลีต|ฟลีท|fleet|ประมูล).*(?:กี่|อะไรบ้าง|ไหม|มีไหม|ค้าง|ถึงไหน)/i,
+    not: /ออกใบ|สร้าง|เพิ่ม/, cols: ['fleet_deals', 'gov_bids', 'corporate_quotes'], page: '/crm/fleet', label: '🏢 เปิดดีลองค์กร',
+    answer({ fleet_deals, gov_bids, corporate_quotes }, { today }) {
+      const ST = { prospect: 'ยังไม่ส่งใบเสนอ', proposal: 'ส่งใบเสนอแล้ว', negotiation: 'กำลังเจรจา' }
+      const deals = alive(fleet_deals).filter(d => ST[d.status]), bids = alive(gov_bids).filter(b => !['won', 'lost', 'cancelled'].includes(b.status) && (!b.deadline || day(b.deadline) >= today))
+      const cq = alive(corporate_quotes).filter(x => ['sent', 'reviewed'].includes(x.status) && x.validUntil && day(x.validUntil) <= plus(today, 7) && day(x.validUntil) >= today)
+      if (!deals.length && !bids.length) return '🏢 ไม่มีดีลองค์กรหรืองานประมูลที่เปิดอยู่\n💡 โยนอีเมล/หนังสือขอราคาให้ AI อ่าน ระบบเปิดดีลและเตรียมใบเสนอให้'
+      const units = deals.reduce((s, d) => s + (Number(d.units) || 0), 0)
+      return [...(deals.length ? [`🏢 ดีลองค์กรที่เปิดอยู่ ${deals.length} ราย · ${units} คัน`, ...deals.slice(0, 8).map(d => `• ${d.company || '-'} — ${d.model || 'รถ'} ${d.units || 1} คัน · ${ST[d.status]}`), ...more(deals, 8)] : []),
+        ...(bids.length ? [`🏛️ งานประมูลที่ยังยื่นได้ ${bids.length} งาน`, ...bids.sort((a, b) => day(a.deadline).localeCompare(day(b.deadline))).slice(0, 5).map(b => `• ${b.agency || b.project || 'งานประมูล'} — ${b.deadline ? `ปิดรับ ${formatDate(day(b.deadline))} (${inDays(left(day(b.deadline), today))})` : 'ยังไม่ใส่วันปิดรับ'}`)] : []),
+        ...(cq.length ? [`⏳ ใบเสนอที่ใกล้หมดอายุ: ${cq.slice(0, 5).map(x => `${x.company} (${formatDate(x.validUntil)})`).join(', ')}`] : [])].join('\n')
+    },
+  },
+  reviews: {
+    re: /รีวิว.*(?:ตอบ|ใหม่|ค้าง|อะไรบ้าง|กี่|ดาว|ล่าสุด)|^(?:มี)?รีวิว(?:ลูกค้า|ไหม)?$/, cols: ['marketing_reviews'], page: '/marketing/reviews', label: '🌟 เปิดหน้ารีวิว',
+    answer({ marketing_reviews }) {
+      const all = alive(marketing_reviews), wait = all.filter(r => !r.reply && r.status !== 'replied').sort((a, b) => (a.rating || 5) - (b.rating || 5))
+      if (!all.length) return '🌟 ยังไม่มีรีวิวในแอป\n💡 แคปหน้าจอรีวิวแล้วโยนให้ AI อ่าน ได้ข้อความตอบพร้อมก๊อปเลย'
+      const avg = all.reduce((s, r) => s + (Number(r.rating) || 0), 0) / all.length
+      return [`🌟 รีวิวรอตอบ ${wait.length} จาก ${all.length} รีวิว · เฉลี่ย ${avg.toFixed(1)} ดาว`, ...wait.slice(0, 5).map(r => `• ${r.rating || '-'}⭐ ${r.author || 'ลูกค้า'}: "${String(r.text || '').slice(0, 80)}"${r.draftReply ? '\n   ↳ มีร่างข้อความตอบแล้ว' : ''}`), ...more(wait, 5)].join('\n')
+    },
+  },
+  meeting: {
+    re: /(?:สรุป|มติ|บันทึก|ผล)\s*(?:การ)?ประชุม(?:ล่าสุด|ครั้งที่แล้ว|เมื่อวาน|ที่แล้ว|.*(?:ว่าไง|อะไรบ้าง))|ประชุม(?:ล่าสุด|ครั้งที่แล้ว)/, cols: ['meeting_minutes'], page: '/comms/meetings', label: '🗒️ เปิดบันทึกประชุม',
+    answer({ meeting_minutes }) {
+      const m = alive(meeting_minutes).filter(x => x.minutes || x.actions?.length || x.agenda?.length).sort((a, b) => day(b.date).localeCompare(day(a.date)))[0]
+      if (!m) return '🗒️ ยังไม่มีบันทึกประชุมในแอป\n💡 ถ่ายกระดานหรือโยนไฟล์บันทึกให้ AI อ่าน งานของแต่ละคนขึ้นปฏิทินให้เอง'
+      return [`🗒️ ${m.title || 'ประชุมทีม'} · ${formatDate(day(m.date))}`, m.minutes && String(m.minutes).slice(0, 600), ...(m.actions || []).slice(0, 10).map(a => `${a.done ? '✅' : '▫️'} ${a.task || a.text || a.what || ''}${a.owner && a.owner !== '-' ? ` — ${a.owner}` : ''}${a.due ? ` (${formatDate(a.due)})` : ''}`)].filter(Boolean).join('\n')
+    },
+  },
+  recall: {
+    re: /recall|รีคอล|เรียกคืน/i, not: /แจ้งลูกค้า|เพิ่ม|สร้าง/, cols: ['recall_campaigns', 'recall_campaign_vehicles'], page: '/service/recall', label: '📣 เปิดหน้า Recall',
+    answer({ recall_campaigns, recall_campaign_vehicles }) {
+      const open = alive(recall_campaigns).filter(r => !['closed', 'completed', 'done'].includes(r.status)), cars = alive(recall_campaign_vehicles)
+      if (!open.length) return '✅ ไม่มีประกาศเรียกคืนรถที่เปิดอยู่'
+      return [`📣 ประกาศเรียกคืนที่เปิดอยู่ ${open.length} เรื่อง`, ...open.slice(0, 5).map(r => {
+        const mine = cars.filter(v => v.recallId === r.id), wait = mine.filter(v => v.vStatus === 'pending_contact')
+        return `• ${r.title || 'ประกาศ'} (${r.model || '-'})${r.deadline ? ` ภายใน ${formatDate(day(r.deadline))}` : ''} — รถลูกค้าเรา ${mine.length} คัน${wait.length ? ` ยังไม่ได้แจ้ง ${wait.length}: ${wait.slice(0, 5).map(v => v.owner).join(', ')}` : ''}`
+      })].join('\n')
+    },
+  },
+  ads: {
+    re: /(?:ผล|ค่า|ยอด|งบ)\s*(?:โฆษณา|แอด|ads?\b)|(?:โฆษณา|แอด(?!มิน)|(?<![a-z])ads?\b).*(?:ลีด|ถูกสุด|แพงสุด|เป็นไง|ใช้ไปเท่าไ|คุ้ม)/i, not: /เขียน|ทำโฆษณา|สร้าง/, cols: ['marketing_campaigns'], gate: 'manager', page: '/marketing/campaigns', label: '📊 เปิดหน้าแคมเปญการตลาด',
+    answer({ marketing_campaigns }, { today }) {
+      const run = alive(marketing_campaigns).filter(c => Number(c.spent) > 0 && (c.status === 'active' || day(c.endDate) >= plus(today, -30) || day(c.startDate) >= plus(today, -30)))
+      if (!run.length) return '📊 ยังไม่มีผลโฆษณาช่วง 30 วันนี้ในแอป\n💡 แคปหน้า Ads Manager โยนให้ AI อ่าน ระบบเก็บยอดใช้และลีดให้'
+      const sp = run.reduce((s, c) => s + Number(c.spent), 0), ld = run.reduce((s, c) => s + (Number(c.leads) || 0), 0), cpl = c => c.leads > 0 ? c.spent / c.leads : Infinity
+      return [`📊 โฆษณาช่วงนี้ ${run.length} แคมเปญ · ใช้ไป ${thb(sp)} · ลีด ${ld.toLocaleString('en-US')}${ld ? ` · เฉลี่ยลีดละ ${thb(sp / ld)}` : ''}`,
+        ...[...run].sort((a, b) => cpl(a) - cpl(b)).slice(0, 8).map(c => `• ${c.name} — ${thb(c.spent)}${c.leads > 0 ? ` · ลีด ${c.leads} · ลีดละ ${thb(cpl(c))}` : ' · ยังไม่มีลีด'}`), ...more(run, 8)].join('\n')
+    },
+  },
+  events: {
+    re: /(?:บูธ|อีเวนต์|อีเว้นท์|มอเตอร์โชว์).*(?:ที่ไหน|เมื่อไหร่|เมื่อไร|เดือนหน้า|เร็วๆ ?นี้|อะไรบ้าง)/,
+    not: /ลีด|lead|ยอด|ผล|จอง|คุ้ม|ใคร|กี่|ครั้งหน้า|พรุ่งนี้|วันนี้|ที่แล้ว|ที่ผ่านมา/i, cols: ['marketing_events'], page: '/marketing/events', label: '🎪 เปิดหน้างาน/อีเวนต์',
+    answer({ marketing_events }, { today }) {
+      const up = alive(marketing_events).filter(e => (day(e.endDate) || day(e.startDate)) >= today && e.status !== 'cancelled').sort((a, b) => day(a.startDate).localeCompare(day(b.startDate)))
+      if (!up.length) return '🎪 ยังไม่มีงานออกบูธ/อีเวนต์ที่กำลังจะถึง\n💡 โยนใบเช่าพื้นที่หรือแผนงานให้ AI อ่าน ระบบลงตารางให้'
+      return [`🎪 งานที่กำลังจะถึง ${up.length} งาน`, ...up.slice(0, 8).map(e => `• ${e.title || 'งาน'} — ${formatDate(day(e.startDate))}${e.endDate && day(e.endDate) !== day(e.startDate) ? ` – ${formatDate(day(e.endDate))}` : ''} (${day(e.startDate) <= today ? 'กำลังจัดอยู่' : inDays(left(day(e.startDate), today))})${e.venue ? ` · ${e.venue}` : ''}${Array.isArray(e.staff) && e.staff.length ? ` · ทีม ${e.staff.map(s => s?.name || s).join(', ')}` : ''}`), ...more(up, 8)].join('\n')
+    },
+  },
+  applicants: {
+    re: /ผู้สมัครงาน|ใบสมัครงาน|ใครสมัครงาน|คนสมัครงาน|เรซูเม่/, cols: ['recruitment_applicants'], gate: 'hr', page: '/hr/recruitment?tab=applicants', label: '🙋 เปิดใบสมัคร',
+    answer({ recruitment_applicants }) {
+      const open = alive(recruitment_applicants).filter(a => !['hired', 'rejected', 'withdrew'].includes(a.status)).sort((a, b) => day(b.appliedDate).localeCompare(day(a.appliedDate)))
+      if (!open.length) return '🙋 ไม่มีใบสมัครงานที่รอพิจารณา'
+      return [`🙋 ผู้สมัครงานที่รอพิจารณา ${open.length} คน`, ...open.slice(0, 8).map(a => `• ${a.name || '-'}${a.phone ? ` ${a.phone}` : ''}${a.appliedDate ? ` · ${formatDate(day(a.appliedDate))}` : ''}${a.note ? ` · ${String(a.note).slice(0, 60)}` : ''}`), ...more(open, 8)].join('\n')
+    },
+  },
+}
+
+/** ข้อความ → เรื่องที่ถาม ('' = ไม่ใช่) */
+export function officeAsk(q) {
+  const t = String(q || '').trim()
+  if (!t || t.length > 70 || /\n/.test(t)) return ''
+  return Object.keys(OFFICE_TOPICS).find(k => OFFICE_TOPICS[k].re.test(t) && !OFFICE_TOPICS[k].not?.test(t)) || ''
+}
+/** สิทธิ์ดู (role ในแอป) */
+export function officeAllowed(topic, role = '', grants = []) {
+  const need = OFFICE_TOPICS[topic]?.gate
+  return !need || ['owner', 'admin', 'manager'].includes(role) || role === need || (grants || []).includes(need)
+}
+export const officeDeny = topic => `🔒 เรื่องนี้ดูได้เฉพาะ${{ finance: 'ฝ่ายการเงิน', hr: ' HR ', manager: '' }[OFFICE_TOPICS[topic].gate]}${OFFICE_TOPICS[topic].gate === 'manager' ? '' : 'หรือ'}ผู้จัดการ`.replace(/\s+/g, ' ')
+export const officeAnswer = (topic, data, ctx) => OFFICE_TOPICS[topic].answer(data, ctx)

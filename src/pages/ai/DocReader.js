@@ -710,7 +710,7 @@ export default async function DocReaderPage(container) {
     // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เทียบของเดิมในหน้านั้น (กันซ้ำ) + หาพนักงานตามชื่อ
     if (it.res.links?.length) {
       if (!canSaveLink(it.res.category)) it.plan.links = false
-      else { try { it.lplan = linkPlan(it.res, await linkContext(it.res, { bookings: bookingsCached })); if (!it.lplan.items.length) it.plan.links = false } catch { it.lplan = null } }
+      else { try { it.lplan = linkPlan(it.res, await linkContext(it.res, { bookings: bookingsCached })); if (!it.lplan.items.length && !it.lplan.updates.length) it.plan.links = false } catch { it.lplan = null } }
     }
     // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
     if (it.res.category === 'sales_target' && it.res.target) {
@@ -1537,7 +1537,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const lp = it.lplan
       if (!canSaveLink(r.category)) opts.push(`<div class="dr-warn">${esc(linkDenyText(r.category))}</div>`)
       else {
-        if (!lp || lp.items.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="links" ${plan.links ? 'checked' : ''}><span>${esc(linkSaveLabel(r))}${lp?.tasks.length ? `<br>📌 ลงปฏิทินงาน ${lp.tasks.length} งาน: ${lp.tasks.slice(0, 5).map(t => esc(`${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)).join(' · ')}` : ''}</span></label>`)
+        if (!lp || lp.items.length || lp.updates.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="links" ${plan.links ? 'checked' : ''}><span>${esc(linkSaveLabel(r))}${lp?.tasks.length ? `<br>📌 ลงปฏิทินงาน ${lp.tasks.length} งาน: ${lp.tasks.slice(0, 5).map(t => esc(`${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)).join(' · ')}` : ''}</span></label>`)
+        if (lp?.updates.length) opts.push(`<div class="dr-meta">🔄 มีอยู่แล้ว ${lp.updates.length} รายการ — อัปเดตข้อมูลล่าสุดให้ ไม่เพิ่มซ้ำ</div>`)
         if (lp?.dups) opts.push(`<div class="dr-meta">ℹ️ มีในแอปอยู่แล้ว ${lp.dups} รายการ — ไม่เพิ่มซ้ำ</div>`)
         for (const w of [...new Set((lp?.blocked || []).map(b => b.why))].slice(0, 5)) opts.push(`<div class="dr-warn">⚠️ ${esc(w)}</div>`)
       }

@@ -385,7 +385,8 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   await Promise.all(linkCols(res).map(async col => { existing[col] = await runQuery(env, token, col, null, null, 3000) }))
   const ctx = { today, now, by: who.name || '', existing,
     staff: need.staff ? await runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'name', 'deleted']).catch(() => []) : [],
-    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt']).catch(() => []) : [] }
+    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt', 'deliveryDate']).catch(() => []) : [],
+    vehicles: need.vehicles ? await runQuery(env, token, 'vehicles', null, null, 3000, ['vin', 'brand', 'model', 'color', 'deleted']).catch(() => []) : [] }
   const plan = linkPlan(res, ctx), companyId = d.companyId || null
   let bad = 0
   savedTo.links = []
@@ -395,6 +396,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
     savedTo.links.push({ col: x.col, id })
     for (const k of x.kids) { const kid = await wCreate(env, token, k.col, { ...k.data, [k.fk]: id, companyId }, now); if (kid) savedTo.links.push({ col: k.col, id: kid }) }
   }
+  for (const u of plan.updates) { if (await fsPatch(env, token, u.col, u.id, u.patch, now)) savedTo.links.push({ col: u.col, id: u.id, before: u.before }); else failed.add(DOC_LINKS[res.category].label) }
   lines.push(...linkDoneLines(res, plan, { failed: bad }), ...linkMore(res, ctx))
   if (!savedTo.links.length) return
   const ids = []

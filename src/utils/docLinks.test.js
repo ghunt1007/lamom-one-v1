@@ -131,4 +131,26 @@ describe('docLinks', () => {
     expect(n[0]).toMatchObject({ names: ['เอ'], title: '📦 สั่งรถของ หนึ่ง แล้ว' }); expect(n).toHaveLength(2)
     expect(linkMore(r, ctx)).toEqual([])
   })
+  it('ads: a newer screenshot updates totals, never lowers them (v1.0.2904)', () => {
+    const r = read('ad_result', SAMPLES.ad_result), old = [{ id: 'm1', name: 'S05 ผ่อนเบา', spent: 9000, reach: 90000, leads: 40, sales: 2 }]
+    const p = linkPlan(r, { ...ctx, existing: { marketing_campaigns: old } })
+    expect(p.items).toHaveLength(1)
+    expect(p.updates).toEqual([expect.objectContaining({ id: 'm1', patch: { spent: 12500.75, leads: 50 }, before: { spent: 9000, leads: 40 } })])
+    expect(linkDoneLines(r, p).join(' ')).toContain('อัปเดตของเดิม 1')
+    expect(linkMore(r, ctx)[0]).toContain('ลีดถูกสุด: คลิป TikTok')
+  })
+  it('car order: new expected date updates the order, arrived cars stay', () => {
+    const r = read('car_order', [{ orderNo: 'P1', model: 'S05', color: 'ขาว', qty: 1, expectedDate: '2027-02-01' }])
+    const o = { id: 'o1', orderNo: 'P1', model: 'S05', color: 'ขาว', expectedDate: '2027-01-15', status: 'ordered' }
+    expect(linkPlan(r, { ...ctx, existing: { vehicle_orders: [o] } }).updates[0].patch).toEqual({ expectedDate: '2027-02-01' })
+    expect(linkPlan(r, { ...ctx, existing: { vehicle_orders: [{ ...o, status: 'arrived' }] } })).toMatchObject({ updates: [], dups: 1 })
+  })
+  it('PDI: matched to stock and to the customer, never passed by itself', () => {
+    const r = read('pdi_form', SAMPLES.pdi_form), c = { ...ctx, vehicles: [{ id: 'v9', vin: 'LVTDB123456789012', model: 'S07', brand: 'DEEPAL' }], bookings: [{ vin: 'LVTDB123456789012', custName: 'เอ', deliveryDate: '2026-12-28' }] }
+    const p = linkPlan(r, c)
+    expect(p.items[0].data).toMatchObject({ vehicleId: 'v9', status: 'inprogress', brand: 'DEEPAL' }); expect(p.tasks).toHaveLength(1)
+    expect(linkMore(r, c)[0]).toContain('28/12/2569')
+    expect(linkPlan(r, { ...c, existing: { pdi: [{ id: 'p1', vin: 'LVTDB123456789012', status: 'passed', defects: [] }] } })).toMatchObject({ items: [], updates: [], dups: 1 })
+    expect(linkPlan(r, { ...c, existing: { pdi: [{ id: 'p1', vin: 'LVTDB123456789012', status: 'inprogress', defects: ['เดิม'] }] } }).updates[0].patch.defects).toHaveLength(3)
+  })
 })
