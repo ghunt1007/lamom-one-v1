@@ -1313,7 +1313,7 @@ async function handleLineWebhook(request, env, cors) {
           if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
           else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
           else {
-            reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ', car.variant)
+            reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ', car.variant, { also: cmd.also })
             // (v1.0.2084) "วิภาสนใจ S07 สีขาว" → สีด้วย
             if (cmd.color) reply = reply.split('\n')[0] + '\n' + (await lineSetPref(env, accessToken, t.customer, { color: cmd.color }, me?.name || 'เจ้าของ')).split('\n')[0]
           }
@@ -5436,7 +5436,7 @@ export async function lineTeamBrief(env, accessToken) {
   return text + (contacted.length ? `\n☎️ ติดต่อลูกค้าแล้ววันนี้: ${contacted.slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' · ')}` : '\n☎️ วันนี้ยังไม่มีใครบันทึกการติดต่อลูกค้า')
 }
 
-export async function lineSetInterest(env, accessToken, c, model, staff, variant = '', { quiet = false } = {}) {
+export async function lineSetInterest(env, accessToken, c, model, staff, variant = '', { quiet = false, also = '' } = {}) {
   const want = variant || model
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
@@ -5452,8 +5452,8 @@ export async function lineSetInterest(env, accessToken, c, model, staff, variant
   const old = carWanted(c)
   const s = v => ({ stringValue: String(v ?? '') })
   if (!quiet) await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${want}` : `สนใจ ${want}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
-  return `🚗 บันทึกว่า ${name} สนใจ ${want}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s((old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${want}` : `สนใจ ${want}`) + (also ? ` · กำลังเทียบกับ ${also}` : '')), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  return `🚗 บันทึกว่า ${name} สนใจ ${want}${old ? ` (เดิม ${old})` : ''}${also ? ` · กำลังเทียบกับ ${also}` : ''} แล้วครับ${also ? `\n💡 เทียบให้ลูกค้า: "เทียบ ${model} กับ ${also}"` : ''}${tip}`
 }
 
 // (v1.0.2098) เปิดใบยื่นไฟแนนซ์จาก LINE — รุ่นที่ลูกค้าสนใจ + ราคาแคตตาล็อก + ดาวน์/งวด (ไม่ระบุ = 20% 60 งวด) + เรทของไฟแนนซ์ที่บอก (ไม่มี = ต่ำสุด/ค่าเริ่มต้น)
@@ -5839,9 +5839,9 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ|ฟ้อง|โพสต์/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   let worry = ''
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest)) {
+  if (/แพง|ต่อ(?:รอง)?ราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest)) {
     // (v1.0.2915) บอกราคาที่อยากได้ → คิดส่วนลดจากราคาตั้งให้
-    const wp = /เหลือ|ที่|เป็น/.test(rest) ? wantedPrice(c, await lineCatalog(env, accessToken).catch(() => [])) : null, off = bargainOff(rest, wp?.price)
+    const wp = /เหลือ|ที่|เป็น|ต่อรองราคา/.test(rest) ? wantedPrice(c, await lineCatalog(env, accessToken).catch(() => [])) : null, off = bargainOff(rest, wp?.price)
     if (off) lines.push(`🧮 ราคาตั้ง ${wp.car} ฿${wp.price.toLocaleString('en-US')} → ต้องลด ฿${off.toLocaleString('en-US')} (${Math.round(off / wp.price * 1000) / 10}%)`)
     lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
     if (/แถม/.test(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
@@ -5951,7 +5951,7 @@ export async function lineCallBatch(env, accessToken, items, myName, staff) {
       if (cmd.type === 'noanswer') r = await lineNoAnswer(env, accessToken, t.customer, staff)
       else if (cmd.type === 'interest') {
         const car = splitInterest(cmd.model, catalog), model = car?.model
-        r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff, car.variant) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
+        r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff, car.variant, { also: cmd.also }) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
       } else {
         const patched = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
         r = patched ? await lineCallResult(env, accessToken, t.customer, cmd, staff) : '⚠️ บันทึกไม่สำเร็จ'
@@ -7073,7 +7073,7 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
   // (v1.0.2900) คิด % ส่วนลดจากราคารุ่นย่อยที่ขอ (เดิมใช้รุ่นถูกสุดเสมอ ผู้จัดการเห็นตัวเลขผิด)
   const v = pickVariant(catalog, model, modelText)
   const label = splitInterest(modelText, catalog)?.variant || model
-  const rec = discRequestRecord({ customer: cmd.customer, model: label, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok() })
+  const rec = discRequestRecord({ customer: cmd.customer, model: label, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok(), reason: cmd.reason })
   if (!rec) return `⚠️ ส่วนลด ฿${cmd.amount.toLocaleString('en-US')} สูงเกินไปหรือไม่พบราคา ${model} — ขอในแอป (หน้า ต่อราคา) แทนนะครับ`
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => [])

@@ -14,12 +14,13 @@ import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
+import { parseApptCmd, runApptCmd, openApptsOf } from './apptCmd.js'
 import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult, parseTradeInCmd } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
-import { parseCustFacts, factsIn, factsLabel, PROFILE } from './custFacts.js'
+import { parseCustFacts, noBirth, factsIn, factsLabel, PROFILE } from './custFacts.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -172,6 +173,8 @@ function parseCustomerCommand(q, customers = [], today) {
   // (v1.0.2067) ตัวย่ออังกฤษ (fu/TD/NA/called) เหมือน LINE
   const s = thaiNumerals(englishShorthand(String(q || '').trim())).replace(/^((?:คุณ\s*)?[^\s\d]{2,20}?(?:\s+[^\s\d]{2,20})?)\s*(ร้อน|อุ่น)$/, (m, n, t) => /^(?:อากาศ|แอร์|วันนี้|ข้างนอก|ห้อง|น้ำ|กาแฟ|ชา|แดด|ลูกค้า|ใคร)/.test(n) ? m : `${n} เป็น${t}`)
   if (!s || s.length > 200 || /[?？]$|ไหม$|มั้ย$|(?:หรือ|รึ)ยัง$|หรือเปล่า$|ป่ะ$|อย่างไร|ยังไง|เท่าไร|กี่/.test(s)) return []
+  // (v1.0.2929) เลื่อน/ยกเลิกนัดทดลองขับ-โชว์รูม · ไม่มาตามนัด
+  { const ap = parseApptCmd(s, customers, today, timeIn); if (ap.length) return ap }
   // (v1.0.1038) เลื่อนนัด: "เลื่อนนัดสมชายไปศุกร์ 10 โมง" · ยกเลิกนัด: "ยกเลิกนัดสมชาย" / "สมชาย ไม่ต้องโทรแล้ว"
   const isMove = !/ลองขับ|ส่งมอบ|รับรถ|ส่งรถ|จอง/.test(s) && /เลื่อน/.test(s) && WHEN.test(s.replace(/^[^]*?เลื่อน/, ''))
   const isUnfu = !isMove && !/ลองขับ|ส่งมอบ|รับรถ|ส่งรถ|จอง/.test(s) && /ยกเลิก(?:การ)?นัด|ลบนัด|ไม่ต้อง(?:นัด|โทร|ตาม)|ไม่นัดแล้ว/.test(s)
@@ -181,7 +184,13 @@ function parseCustomerCommand(q, customers = [], today) {
   // ยกเลิก/เลื่อน/ลบ แบบอื่น → ให้ AI ตอบ (กันสร้างนัดผิดจาก "ยกเลิก…")
   // (v1.0.2873) "วิภาขอเลื่อนรับรถ" (ยังไม่บอกวัน) = เล่าเรื่องลูกค้า → จดโน้ตด้านล่าง
   if (!isMove && !isUnfu && !isDeliv && !(nameFirstDeliveryStory(s) && !/ยกเลิก|ไม่ต้อง|ลบ/.test(s)) && !/ยกเลิกจอง|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล/.test(s) && /ยกเลิก|เลื่อน|ไม่ต้อง|ไม่นัด|ลบ|cancel/i.test(s)) return []
-  const hits = mentionedCustomers(s, customers, 3)
+  let hits = mentionedCustomers(s, customers, 3)
+  // (v1.0.2929) "จด มาลี คนค้ำชื่อสมหมาย …" → คนที่จดให้ = ชื่อที่อยู่ติดคำว่าจด ไม่ใช่ทุกชื่อในข้อความ
+  if (hits.length > 1) {
+    const after = (s.match(/^(?:ช่วย\s*)?(?:จด(?:ไว้|โน้ต)?|โน้ต|note|บันทึก(?:ว่า|โน้ต)?)\s*(?:คุณ\s*)?([^]*)$/i) || [])[1]?.replace(/\s+/g, '')
+    const lead = after ? hits.filter(c => c.firstName && after.startsWith(String(c.firstName).replace(/\s+/g, ''))) : []
+    if (lead.length) hits = lead
+  }
   // (v1.0.1032) ลูกค้าใหม่: ขึ้นต้นด้วย ลีดใหม่/เพิ่มลูกค้า… หรือ เบอร์ใหม่+ชื่อที่ยังไม่มีในระบบ → เปิดฟอร์ม Lead ที่กรอกให้แล้ว
   const known = new Set(customers.map(c => String(c?.phone || '').replace(/\D/g, '')).filter(Boolean))
   const lead = detectLeadIntent(s, d => known.has(d))
@@ -193,7 +202,7 @@ function parseCustomerCommand(q, customers = [], today) {
   // (v1.0.2912) "มานะสนใจ S05 สีขาว งบ 8 แสน โทรกลับพรุ่งนี้" → การ์ดเดียว กด ✅ ครั้งเดียวเก็บครบ (เหมือน LINE)
   { const cf = /ทดลองขับ|ลองขับ/.test(s) ? null : parseCustFacts(s), st = cf && splitNameFirst(s, hits)
     if (st && !st.many) {
-      const tm = timeIn(s), due = cf.when && WHEN.test(s) ? suggestNextDue(s, today) : null
+      const tm = timeIn(s), sd = noBirth(s), due = cf.when && WHEN.test(sd) ? suggestNextDue(sd, today) : null
       const next = due && !due.skip ? { dueDate: due.dueDate, time: tm } : null
       return [{ kind: 'facts', customer: st.c, facts: cf.facts, text: st.rest.slice(0, 300), next, label: `🗂 ${fullName(st.c)}: ${factsLabel(cf.facts)}`, desc: [next && `📅 นัดโทร ${dmy(next.dueDate)}${tm ? ' ' + tm + ' น.' : ''}`, `จดโน้ต: ${st.rest.slice(0, 60)}`].filter(Boolean).join(' · ') }]
     } }
@@ -209,7 +218,7 @@ function parseCustomerCommand(q, customers = [], today) {
     // (v1.0.2044) ลูกค้าติดต่อเข้ามา "วิภาโทรมาถามราคา S07" / "วิภาทักไลน์มา"
     || /^(?!นัด|เตือน|อย่าลืม)(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:โทร|ทัก(?:ไลน์)?|ไลน์|แชท)\s*(?:เข้า)?มา(?!\s*(?:หา|ดู|โชว์รูม|ร้าน))/.test(s)
     // (v1.0.1528) "สมชายมาโชว์รูมแล้ว" / "สมชายทดลองขับแล้ว" = บันทึกว่าเจอตัวแล้ว (ไม่ใช่นัดลองขับใหม่) · ถามว่า "…แล้วหรือยัง" ไม่นับ
-    || (/(?:มา|เข้า|แวะ)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ)[^\n]{0,20}?แล้ว(?!ก็|ค่อย)|(?:ทดลอง|ลอง)\s*ขับ\s*(?:รถ)?\s*(?:ไป)?\s*แล้ว(?!ก็|ค่อย)/.test(s) && !/หรือยัง|รึยัง|ยัง\s*$|ไหม|มั้ย|\?/.test(s)))
+    || (/(?:มา|เข้า|แวะ)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ)[^\n]{0,20}?แล้ว(?!ก็|ค่อย)|มาถึง(?:แล้ว|โชว์รูม|ร้าน)|(?:ทดลอง|ลอง)\s*ขับ\s*(?:รถ)?\s*(?:ไป)?\s*แล้ว(?!ก็|ค่อย)/.test(s) && !/หรือยัง|รึยัง|ยัง\s*$|ไหม|มั้ย|\?/.test(s)))
   // (v1.0.1036) ขั้นของใบจอง: "สมชาย ตัดตัวเลขแล้ว" / "มานี ส่งมอบแล้ว" → เปิดใบจองแล้วเปลี่ยนสถานะให้ (ใช้ขั้นตอนเดียวกับหน้าใบจอง)
   const stage = !isNote ? bookingStageIn(s) : null
   // (v1.0.1034) จอง: เปิดฟอร์มสร้างใบจองของลูกค้าคนนั้น (ไม่บันทึกเงินเองอัตโนมัติ — ต้องกรอกเงินจองก่อน)
@@ -292,7 +301,10 @@ function parseCustomerCommand(q, customers = [], today) {
   if (modelM && (/[A-Za-z]/.test(modelM[1]) || (/\d/.test(modelM[1]) && !/\d{4,}/.test(modelM[1]))) && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
     let model = modelM[1].trim().replace(/^เป็น\s*/, ''), color = ''
     { const cm = model.match(/\s*สี\s*([ก-๙A-Za-z]{2,15})\s*$/); if (cm && cm.index > 0) { color = cm[1]; model = model.slice(0, cm.index).trim() } }
-    return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, ...(color ? { color } : {}), label: `🚗 ${fullName(c)} สนใจ ${model}${color ? ' สี' + color : ''}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' }))
+    // (v1.0.2929) "S05 กับ S07" → รุ่นที่สนใจ = คันแรก · อีกคันจดไว้
+    const two = model.match(/^(.*?[A-Za-z0-9])\s*(?:กับ|และ|หรือ|,|\/)\s*([A-Za-z].*)$/), also = two ? two[2].trim() : ''
+    if (two) model = two[1].trim()
+    return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, ...(also ? { also } : {}), ...(color ? { color } : {}), label: `🚗 ${fullName(c)} สนใจ ${model}${color ? ' สี' + color : ''}`, desc: (c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ') + (also ? ` · จดว่ากำลังเทียบกับ ${also}` : '') }))
   }
   if (plain && /^(?:ช่วย\s*)?(?:มอบ|ย้าย|โอน|ส่งต่อ|เปลี่ยน\s*(?:คน|เซลส์|ผู้)?\s*ดูแล)|ให้\s*.{2,30}?\s*(?:ดูแล|รับผิดชอบ)/.test(s)) {
     const sq = v => String(v || '').replace(/\s+/g, '').toLowerCase()
@@ -355,7 +367,7 @@ function parseCustomerCommand(q, customers = [], today) {
         ? { kind: 'open', customer: c, label: `📝 ${name} มีใบจองแล้ว`, desc: 'เปิดหน้าลูกค้าเพื่อดูใบจองเดิม' }
         : { kind: 'book', customer: c, ...(bookCar ? { model: bookCar } : {}), ...(colorSaid(s) ? { color: colorSaid(s) } : {}), label: `📝 สร้างใบจอง ${name}`, desc: `${bookCar || c.interestedModel ? '🚗 ' + (bookCar || carWanted(c)) + ' · ' : ''}${colorSaid(s) ? '🎨 ' + colorSaid(s) + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
     } else if (isLog) {
-      const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ/.test(s) ? 'visit' : 'call'
+      const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ|มาถึง/.test(s) ? 'visit' : 'call'
       const text = noteText(s.replace(/^(?:ช่วย\s*)?(?:บันทึก(?:ว่า)?\s*)?/, ''), c) || s
       // นัดครั้งถัดไปในประโยคเดียวกัน เช่น "…แล้ว นัดใหม่ศุกร์นี้ 10 โมง" (ไม่นับ "วันนี้" ที่หมายถึงตอนที่โทร)
       const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ|โทรกลับ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
@@ -487,6 +499,14 @@ async function saveFacts(db, c, f, me, companyId) {
 
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
+  if (cmd.kind === 'appt') {
+    let filters = []
+    try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+    return runApptCmd(cmd, { db, me, filters, today: cmd.today || ymdBangkok(new Date()), followup: async (r, cust) => {
+      if (r._col === 'test_drives') return (await import('./testDriveFollowup.js')).scheduleTestDriveFollowup({ ...r, customerId: r.customerId || cust.id }, { status: 'no_show', result: null })
+      return (await import('./showroomFollowup.js')).scheduleNoShowFollowup(r, cust.id)
+    } })
+  }
   if (cmd.kind === 'remind') {
     await db.createDoc('tasks', { ...remindTask(cmd, me), companyId: companyId ?? null })
     return `⏰ ตั้งเตือน "${cmd.title}" วันที่ ${remindWhen(cmd)} แล้ว · ดูได้ในหน้างานและปฏิทิน`
@@ -531,7 +551,15 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       const f = buildManualFollowup(c, { dueDate: cmd.next.dueDate, type: cmd.type === 'line' ? 'line' : 'call', note: cmd.text.slice(0, 120), me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
       await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), ...(due.find(x => x.sourceQuotationId) ? { sourceQuotationId: due.find(x => x.sourceQuotationId).sourceQuotationId } : {}), companyId: c.companyId ?? companyId ?? null })
     }
-    return `✅ บันทึกแล้ว: ${fullName(c)}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
+    // (v1.0.2929) มาโชว์รูมจริง + มีนัดโชว์รูมวันนี้ → ลงว่า "มาแล้ว" ในตารางนัดให้ด้วย (เหมือน LINE)
+    let came = ''
+    if (cmd.type === 'visit' && /(?:มา|เข้า|แวะ)\s*(?:ที่)?\s*(?:ถึง|โชว์รูม|ร้าน|ดูรถ)/.test(cmd.said || cmd.text)) {
+      let filters = []
+      try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+      const a = openApptsOf(await db.listDocs('appointments', filters, 'date', 'desc', 500).catch(() => []) || [], c, today).find(r => String(r.date).slice(0, 10) === today)
+      if (a) { await db.updateDocData('appointments', a.id, { status: 'arrived', arrivedAt: new Date().toISOString(), arrivedVia: 'lami' }); came = ' · 🏬 ลงว่ามาตามนัดแล้ว' }
+    }
+    return `✅ บันทึกแล้ว: ${fullName(c)}${came}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
   }
   if (cmd.kind === 'deliv') {
     await db.updateDocData('bookings', c.bookingId, { deliveryDate: cmd.dueDate, ...(cmd.time ? { deliveryTime: cmd.time } : {}), updatedAt: new Date().toISOString() })
@@ -686,7 +714,8 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     await db.updateDocData('customers', c.id, { interestedModel: car.model, interestedVariant: car.variant, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
     c.interestedModel = car.model; c.interestedVariant = car.variant
     if (cmd.color) c.interestedColor = cmd.color
-    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${car.variant || cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
+    if (cmd.also) await db.createDoc('customer_notes', { customerId: c.id, customer: fullName(c), type: 'internal', text: `สนใจ ${car.variant || cmd.model} · กำลังเทียบกับ ${cmd.also}`, staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? companyId ?? null })
+    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${car.variant || cmd.model}${cmd.color ? ' สี' + cmd.color : ''}${cmd.also ? ` · กำลังเทียบกับ ${cmd.also}` : ''} แล้ว`
   }
   if (cmd.kind === 'assign') {
     await db.updateDocData('customers', c.id, { assignedTo: cmd.to })

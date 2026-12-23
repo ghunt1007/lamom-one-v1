@@ -589,8 +589,8 @@ export async function loadOpsAnswer(q, customersPromise) {
       res = { n: 1, text: `📝 ${lbl(t)}\nผล: ${tr.TD_RESULT_LABEL[spec.result || spec.status]}${spec.note ? `\nหมายเหตุ: ${spec.note}` : ''}\nกด "✅ เปิดฟอร์มบันทึกผล" แล้วกดบันทึก — ระบบนัดโทรตามให้`, go: { path: '/crm/testdrive?' + qs.toString(), label: '✅ เปิดฟอร์มบันทึกผล' } }
     }
   } else if (spec.kind === 'discreqcmd') {
-    const qs = new URLSearchParams({ new: '1', c: spec.customer, m: spec.modelText, d: String(spec.amount) })
-    res = { n: 1, text: `💰 ขอส่วนลด ฿${Number(spec.amount).toLocaleString('en-US')} · ${spec.customer} · ${spec.modelText}\nกดปุ่มด้านล่าง — ระบบเปิดฟอร์มที่กรอกชื่อ/รุ่น/ราคาไว้ให้ ตรวจแล้วกด "ส่งขออนุมัติ"`, go: { path: '/crm/price-negotiation?' + qs.toString(), label: '💬 เปิดฟอร์มขอส่วนลด' } }
+    const qs = new URLSearchParams({ new: '1', c: spec.customer, m: spec.modelText, d: String(spec.amount), ...(spec.reason ? { w: spec.reason } : {}) })
+    res = { n: 1, text: `💰 ขอส่วนลด ฿${Number(spec.amount).toLocaleString('en-US')} · ${spec.customer} · ${spec.modelText}${spec.reason ? `\n📝 ${spec.reason}` : ''}\nกดปุ่มด้านล่าง — ระบบเปิดฟอร์มที่กรอกชื่อ/รุ่น/ราคาไว้ให้ ตรวจแล้วกด "ส่งขออนุมัติ"`, go: { path: '/crm/price-negotiation?' + qs.toString(), label: '💬 เปิดฟอร์มขอส่วนลด' } }
   } else if (spec.kind === 'quoteresultcmd') {
     const qr = await import('./quoteResultCmd.js')
     const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
@@ -1341,13 +1341,15 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1513) คำสั่งที่เอ่ยชื่อลูกค้าชัดเจน ("มานะไม่สนใจแล้ว" / "มานะเป็น hot" / "ย้ายมานะให้วิภา") ต้องได้ปุ่ม ✅ ทำเลย
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
-const PRIORITY_CMDS = new Set(['remind', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+const PRIORITY_CMDS = new Set(['remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
 export async function priorityCommands(q, customersPromise) {
   if (/ไหม|มั้ย|มั๊ย|หรือเปล่า|หรือยัง|รึยัง|ใคร|บ้าง|กี่|[?？]/.test(String(q || ''))) return []
   const [{ parseLamiCommand }, { todayBangkok }] = await Promise.all([import('./lamiCommands.js'), import('./format.js')])
   const cmds = parseLamiCommand(q, (await customersPromise) || [], todayBangkok())
   // (v1.0.2872) "วิภาไม่พอใจ" / "วิภายังไม่ตัดสินใจ" = เล่าเรื่องลูกค้าคนนี้ → จดโน้ต ก่อนตอบภาพรวมทั้งร้าน
   if (cmds.length === 1 && cmds[0].story && ((await import('./salesPhrase.js')).isUnhappyStory(q) || /ตัดสินใจ/.test(q))) return cmds
+  // (v1.0.2929) "ลีดใหม่ ปลา สนใจ S05" (ยังไม่มีเบอร์) = เพิ่มลูกค้า ไม่ใช่ถามรายชื่อ
+  if (cmds.length === 1 && cmds[0].kind === 'lead' && cmds[0].name && /^ลีดใหม่\s+[ก-๙]{2,}/.test(q) && !/วันนี้|เมื่อวาน|เดือน|สัปดาห์|อาทิตย์|ปีนี้|ทั้งหมด|ที่/.test(q)) return cmds
   return cmds.length && cmds.every(c => PRIORITY_CMDS.has(c.kind)) ? cmds : []
 }
 

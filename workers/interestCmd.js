@@ -12,7 +12,10 @@ export function parseInterest(t = '') {
   if (!/[A-Za-z0-9]/.test(model)) return null // (v1.0.2033) รุ่นต้องมีอักษรอังกฤษ/ตัวเลข (กัน "อยากได้รถไฟฟ้า")
   if (!/[A-Za-z]/.test(model) && /\d{4,}/.test(model)) return null // (v1.0.2879) "อยากได้ส่วนต่าง 300000" = ยอดเงิน ไม่ใช่รุ่น (เดิมจับเป็นรุ่น 300)
   if (/^(?:มาก|น้อย|อยู่|ไม่|แต่|ผ่อน|ดาวน์|โปร|ราคา|ส่วนลด|จะ|ครับ|ค่ะ)/.test(model)) return null
-  return color ? { q: m[1], model, color } : { q: m[1], model }
+  // (v1.0.2929) "สนใจ S05 กับ S07" → รุ่นที่สนใจ = คันแรก · อีกคันจดไว้ว่ากำลังเทียบ
+  const two = model.match(/^(.*?[A-Za-z0-9])\s*(?:กับ|และ|หรือ|,|\/)\s*([A-Za-z].*)$/)
+  if (two) model = two[1].trim()
+  return { q: m[1], model, ...(color ? { color } : {}), ...(two ? { also: two[2].trim() } : {}) }
 }
 
 // (v1.0.2085) ย้ายไป src/utils/namePhrase.js (LAMI ในแอปใช้ด้วย)

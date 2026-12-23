@@ -19,6 +19,9 @@ const reOcc = new RegExp(`(?:เป็น|อาชีพ|ทำงาน|เง
 const reTrade = new RegExp(`(?:มีรถ|เอารถ|รถเก่า|จะเทิร์น|อยากเทิร์น|เทิร์น)[^\\n]*?(?=\\s*(?:สี|งบ|นัด|โทร|ดาวน์|ผ่อน|สนใจ|อยากได้|เงินเดือน|รายได้|เข้ามา|มา(?:ทดลอง|ดู|โชว์)|ทดลองขับ|ลองขับ|${DAYS}|$))`)
 const reWhen = new RegExp(`นัด|โทร\\s*(?:กลับ|ใหม่|หา|ตาม|อีก)|${DAYS}`)
 
+const BIRTH = /(?:วันเกิด|เกิด(?:วันที่)?)\s*(?:คือ|:)?\s*(\d{1,2}\s*[/.\- ]\s*(?:\d{1,2}|[ก-๙.]{2,10})\s*[/.\- ]?\s*\d{4})/
+/** (v1.0.2929) ตัดวันเกิดออก — "เกิดวันที่ 5/3/2530" ไม่ใช่วันนัด */
+export const noBirth = t => String(t || '').replace(BIRTH, ' ')
 /** ข้อเท็จจริงจากข้อความหลังชื่อลูกค้า → { model, color, budget, occupation, monthlyIncome, trade } (มีเฉพาะที่พบ) */
 export function factsIn(text = '') {
   const s = String(text).replace(/\s+/g, ' ').trim(), out = {}
@@ -28,7 +31,8 @@ export function factsIn(text = '') {
   const want = !/ไม่\s*(?:สนใจ|อยากได้|เอา|ชอบ|เลือก)|เลิกสนใจ/.test(pos)
   if (want) {
     const m = s.match(reModel)?.[1]?.trim()
-    if (m && /[A-Za-z]/.test(m) && !/\d{5,}/.test(m)) out.model = m
+    // (v1.0.2929) "สนใจ S05 กับ S07" → ใช้คันแรก (อีกคันอยู่ในโน้ต) — ช่องรุ่นต้องเป็นรุ่นเดียว ไม่งั้นจับคู่สต็อกไม่ได้
+    if (m && /[A-Za-z]/.test(m) && !/\d{5,}/.test(m)) out.model = m.split(/\s*(?:กับ|และ|หรือ|,|\/|\+(?=\s*[A-Za-z]))\s*/)[0].trim() || m
     const c = s.match(reColor)?.[1]
     if (c) out.color = c
   }
@@ -42,7 +46,7 @@ export function factsIn(text = '') {
   const income = occ?.monthlyIncome || (inc && parseOccupationCmd('ลูกหนึ่ง' + inc)?.monthlyIncome)
   if (income) out.monthlyIncome = income
   // (v1.0.2913) วันเกิด · ไลน์ · อีเมล · รู้จักร้านจากไหน → ลงช่องของลูกค้า (เดิมเป็นแค่โน้ต ค้น/อวยพรวันเกิดไม่ได้)
-  const bd = s.match(/(?:วันเกิด|เกิด(?:วันที่)?)\s*(?:คือ|:)?\s*(\d{1,2}\s*[/.\- ]\s*(?:\d{1,2}|[ก-๙.]{2,10})\s*[/.\- ]?\s*\d{4})/)
+  const bd = s.match(BIRTH)
   const birth = bd ? looseDate(bd[1].replace(/\s*([/.-])\s*/g, '$1')) : ''
   if (birth && birth < new Date().toISOString().slice(0, 10) && birth > '1920') out.birthDate = birth
   const ln = s.match(/(?:ไลน์|\bline)\s*(?:ไอดี|id)?\s*(?:คือ|[:=])?\s*(@?[a-z][a-z0-9._-]{3,19})(?![\w@])/i)
@@ -74,7 +78,7 @@ export function parseCustFacts(t = '') {
   const m = s.match(reName)
   if (!m || NOT_NAME.test(m[1]) || /ไม่$/.test(m[1])) return null
   const rest = s.slice(m[0].length).trim(), facts = factsIn(rest)
-  const when = reWhen.test(rest)
+  const when = reWhen.test(noBirth(rest))
   const groups = [facts.model || facts.color, facts.budget, facts.occupation || facts.monthlyIncome, facts.trade].filter(Boolean).length
   const profile = PROFILE.some(k => facts[k])
   if (!profile && (!groups || groups + (when || /ดาวน์\s*\d|ผ่อน\s*(?:เดือนละ)?\s*\d/.test(rest) ? 1 : 0) < 2)) return null
