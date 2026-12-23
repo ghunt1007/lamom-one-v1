@@ -352,7 +352,9 @@ export const PAGE_COLLECTIONS = {
   "bank_partner_info",
   "bookings",
   "customers",
-  "finance_applications"
+  "finance_applications",
+  "finance_banks",
+  "sales_programs"
  ],
  "/crm/portal": [
   "bookings",
@@ -962,7 +964,8 @@ export const PAGE_COLLECTIONS = {
   "system_integrations"
  ],
  "/finance/loan-calc": [
-  "finance_banks"
+  "finance_banks",
+  "sales_programs"
  ],
  "/hr/announcements": [
   "announcements_hr",

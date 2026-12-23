@@ -459,13 +459,18 @@ export async function loadStockAnswer(q) {
   return { text: res.text, next: res.next, copy: res.copy, go: { path: '/dms/stock' + (res.query ? '?q=' + encodeURIComponent(res.query) : res.filter ? '?f=' + res.filter : ''), label: '🚙 เปิดหน้าสต็อก' } }
 }
 
+// (v1.0.2940) แหล่งดอกเบี้ย: เรทที่ตั้งเอง + แคมเปญไฟแนนซ์ (รวมที่โยนเอกสารให้ AI อ่าน)
+async function rateSources() {
+  const [{ listLive }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('./format.js')])
+  const [banks, programs] = await Promise.all([listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []), listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])])
+  return { banks, programs, today: todayBangkok() }
+}
 // (v1.0.1054) "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่ / ผ่อน AION V เดือนละเท่าไหร่" → null ถ้าไม่ใช่ · คืน { text, next, go }
 export async function loadPayAnswer(q, custPromise) {
   const pq = await import('./payQuestions.js')
   if (pq.isRateQuestion(q)) {
-    let banks = []
-    try { const { listDocs } = await import('../core/db.js'); banks = await listDocs('finance_banks', [], 'name', 'asc', 50) } catch {}
-    return { text: pq.ratesAnswer(banks), next: ['ผ่อน DEEPAL S07 ดาวน์ 20% 60 งวด เดือนละเท่าไหร่', 'ไฟแนนซ์ไหนอนุมัติเยอะสุด'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
+    const { banks, programs, today } = await rateSources()
+    return { text: pq.ratesAnswer(banks, programs, { q, today }), next: ['ผ่อน DEEPAL S07 ดาวน์ 20% 60 งวด เดือนละเท่าไหร่', 'ไฟแนนซ์ไหนอนุมัติเยอะสุด'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
   }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 30%" → รุ่นที่ลูกค้าสนใจ
   let who = null, qq = q, real = ''
@@ -488,9 +493,8 @@ export async function loadPayAnswer(q, custPromise) {
   const parsed = pq.parsePaySpec(qq, getVehicles())
   if (!parsed) return who ? { text: `🤔 ไม่พบราคารุ่น "${who.model}" ในแคตตาล็อก — ลองถาม "ผ่อน <รุ่น> ดาวน์ 20%"` } : null
   // (v1.0.1284) ใช้เรทไฟแนนซ์จริงที่ตั้งไว้ (ถ้ามี) แทนค่าเริ่มต้น
-  let banks = []
-  try { const { listDocs } = await import('../core/db.js'); banks = await listDocs('finance_banks', [], 'name', 'asc', 50) } catch {}
-  const spec = pq.withRealRates(parsed, banks)
+  const { banks, programs, today } = await rateSources()
+  const spec = pq.withRealRates(parsed, banks, programs, today)
   const aff = who?.c ? pq.affordLine(spec, who.c.monthlyIncome, who.c.monthlyDebt) : '' // (v1.0.2087) ผ่อนไหวไหมเทียบรายได้
   const { modelShowCard } = await import('./showCustomer.js')
   const show = modelShowCard({ ...pq.payShowArgs(spec), customerName: who?.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : '' }) // (v1.0.2157) 📺
@@ -1185,8 +1189,7 @@ export async function loadCarPick(q) {
   const bp = await import('./budgetPick.js'), ask = bp.parseBudgetAsk(q)
   if (ask && (ask.needFor || ask.monthly || ask.down || ask.income || (ask.price && !(cp.maybeCarPick(q) && cp.parseCarPick(q))))) {
     const { getVehicles, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')
-    const banks = await import('../core/db.js').then(m => m.listDocs('finance_banks', [], 'name', 'asc', 50)).catch(() => [])
-    const text = bp.budgetText(ask, getVehicles(), { banks, brands: DEALER_BRANDS })
+    const text = bp.budgetText(ask, getVehicles(), { ...(await rateSources()), brands: DEALER_BRANDS })
     return { text, next: ['โปรเดือนนี้มีอะไรบ้าง', 'รถพร้อมส่งมีอะไรบ้าง'], copy: text, go: { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวดละเอียด' } }
   }
   const rk = cp.parseRankPick(q)
@@ -1309,10 +1312,10 @@ export async function loadFinDocsAnswer(q, customersPromise) {
 }
 
 // (v1.0.2169) อัตรา 72 งวดที่ถูกสุดจากเรทไฟแนนซ์จริง (หน้าคำนวณค่างวด) — ไม่มีใช้ค่าตั้งต้น
-async function showRate72(fallback) {
+async function showRate72(fallback, car) {
   try {
-    const [{ listDocs }, { realRates }] = await Promise.all([import('../core/db.js'), import('./payQuestions.js')])
-    return realRates(await listDocs('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate || fallback
+    const [{ realRates }, { withProgramBanks }, src] = await Promise.all([import('./payQuestions.js'), import('./liveRates.js'), rateSources()])
+    return realRates(withProgramBanks(src.banks, src.programs, { car, today: src.today }))?.[72]?.rate ?? fallback
   } catch { return fallback }
 }
 
@@ -1337,14 +1340,14 @@ export async function loadModelAnswer(q) {
     const cars = res.ids.map(id => vehicles.find(v => v.id === id)).filter(v => v && Number(v.price) > 0)
     if (cars.length >= 2) {
       const [{ compareShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
-      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE) })
+      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE, '-') })
     }
   }
   if (!show && spec.mode === 'info' && res.vehicleId) {
     const v = vehicles.find(x => x.id === res.vehicleId)
     if (v && Number(v.price) > 0) {
       const [{ modelShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
-      show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE) })
+      show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE, carLabel(v.brand, v.model, v.variant)) })
     }
   }
   return { text: res.text, next: res.next, copy: res.copy || undefined, go, go2, show }

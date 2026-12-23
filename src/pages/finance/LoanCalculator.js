@@ -2,9 +2,11 @@
  * Loan Calculator — คำนวณค่างวดไฟแนนซ์
  * Route: /finance/loan-calc
  */
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { withProgramBanks } from '../../utils/liveRates.js'
+import { shortDateTh } from '../../utils/salesPrograms.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
@@ -94,6 +96,12 @@ export default async function LoanCalculatorPage(container) {
     } else { banks = BANKS.map(b => ({ ...b, rates: { ...b.rates } })); dataSource = 'demo' }
   }
   try { await loadBanks() } catch {}
+  // (v1.0.2940) ดอกเบี้ยแคมเปญที่ใช้อยู่วันนี้ (รวมตารางที่โยนให้ AI อ่าน) มาเทียบด้วย · ยังไม่เคยตั้งเรทเอง = ใช้ของแคมเปญแทนอัตราตัวอย่าง
+  const programs = await listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])
+  const banksNow = () => {
+    const camp = withProgramBanks([], programs, { car: model, down: downPct, today: todayBangkok() })
+    return camp.length ? { list: [...camp.map(b => ({ ...b, camp: true })), ...(dataSource === 'live' ? banks : [])], live: true } : { list: banks, live: dataSource === 'live' }
+  }
   if (container.__routerGen !== myGen) return
 
   function openRatesEditor() {
@@ -134,7 +142,8 @@ export default async function LoanCalculatorPage(container) {
     const price = customPrice ?? models[model]
     const downAmt = Math.round(price * downPct / 100)
     const principal = price - downAmt
-    const results = banks.filter(b => b.rates[term] > 0).map(b => ({
+    const { list: bankList, live } = banksNow()
+    const results = bankList.filter(b => b.rates[term] > 0 || (b.camp && b.rates[term] === 0)).map(b => ({
       ...b, rate: b.rates[term], pay: monthly(principal, b.rates[term], term),
       totalInterest: monthly(principal, b.rates[term], term) * term - principal
     })).sort((a, b) => a.pay - b.pay)
@@ -146,7 +155,7 @@ export default async function LoanCalculatorPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🧮 คำนวณค่างวด</div>
-            <div class="page-subtitle">คำนวณค่างวด — เทียบ ${results.length} ไฟแนนซ์${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● อัตราที่ตั้งไว้</span>' : ' <span style="color:var(--warning);font-size:0.75rem">⚠️ อัตราตัวอย่าง ยังไม่ได้ตั้งอัตราจริง</span>'}</div>
+            <div class="page-subtitle">คำนวณค่างวด — เทียบ ${results.length} ไฟแนนซ์${live ? ` <span style="color:var(--success);font-size:0.75rem">● ${results.some(r => r.camp) ? 'มีดอกเบี้ยแคมเปญที่ใช้อยู่' : 'อัตราที่ตั้งไว้'}</span>` : ' <span style="color:var(--warning);font-size:0.75rem">⚠️ อัตราตัวอย่าง ยังไม่ได้ตั้งอัตราจริง</span>'}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="lc-rates-btn">✏️ ตั้งอัตราดอกเบี้ย</button>
@@ -194,6 +203,7 @@ export default async function LoanCalculatorPage(container) {
                     <div>
                       <div style="font-weight:700;font-size:0.87rem">${i===0?'👑 ':''}${escHtml(r.name)}</div>
                       <div style="font-size:0.7rem;color:var(--text-muted)">ดอกเบี้ย flat ${r.rate}% · ${term} งวด · ดอกเบี้ยรวม ${formatCurrency(r.totalInterest)}</div>
+                      ${r.camp ? `<div style="font-size:0.7rem;color:var(--success);margin-top:2px">🎁 แคมเปญ${r.info[term]?.down ? ` · ดาวน์ ${r.info[term].down}% ขึ้นไป` : ''}${r.info[term]?.until ? ` · ถึง ${shortDateTh(r.info[term].until)}` : ''}</div>` : ''}
                     </div>
                     <div style="text-align:right">
                       <div style="font-size:1.25rem;font-weight:900;color:var(--${i===0?'success':'primary'})">${formatCurrency(r.pay)}</div>
@@ -203,7 +213,7 @@ export default async function LoanCalculatorPage(container) {
                 </div>
               `).join('')}
             </div>
-            ${best ? `<p style="font-size:0.7rem;color:var(--text-muted);margin-top:10px;padding-left:4px">💡 ${dataSource === 'live' ? '' : '(อัตราตัวอย่าง) '}${escHtml(best.name)} ถูกสุดที่ ${formatCurrency(best.pay)}/เดือน — อัตราจริงขึ้นกับเครดิตลูกค้า ใช้เป็นตัวเลขเบื้องต้นเท่านั้น</p>` : `<div class="card" style="padding:16px;color:var(--text-muted);font-size:0.85rem">ยังไม่มีอัตรา ${term} งวด — กด ✏️ ตั้งอัตราดอกเบี้ย</div>`}
+            ${best ? `<p style="font-size:0.7rem;color:var(--text-muted);margin-top:10px;padding-left:4px">💡 ${live ? '' : '(อัตราตัวอย่าง) '}${escHtml(best.name)} ถูกสุดที่ ${formatCurrency(best.pay)}/เดือน — อัตราจริงขึ้นกับเครดิตลูกค้า ใช้เป็นตัวเลขเบื้องต้นเท่านั้น</p>` : `<div class="card" style="padding:16px;color:var(--text-muted);font-size:0.85rem">ยังไม่มีอัตรา ${term} งวด — กด ✏️ ตั้งอัตราดอกเบี้ย</div>`}
           </div>
         </div>
       </div>
@@ -226,16 +236,16 @@ export default async function LoanCalculatorPage(container) {
     document.getElementById('lc-rates-btn')?.addEventListener('click', openRatesEditor)
     // (v1.0.2152) 📺 โชว์ลูกค้า — ค่างวดตัวใหญ่ เรียงไฟแนนซ์ที่ถูกสุดก่อน (อัตราตัวอย่างไม่ให้โชว์ เหมือนปุ่มส่ง)
     document.getElementById('lc-show')?.addEventListener('click', () => {
-      if (dataSource !== 'live') { showToast('ยังเป็นอัตราตัวอย่าง — กด ✏️ ตั้งอัตราดอกเบี้ยจริงก่อนโชว์ตัวเลขให้ลูกค้า', 'warning'); return }
+      if (!live) { showToast('ยังเป็นอัตราตัวอย่าง — กด ✏️ ตั้งอัตราดอกเบี้ยจริงก่อนโชว์ตัวเลขให้ลูกค้า', 'warning'); return }
       if (!results.length) { showToast(`ยังไม่มีอัตรา ${term} งวด — กด ✏️ ตั้งอัตราดอกเบี้ย ก่อน`, 'warning'); return }
       import('../../utils/showCustomer.js').then(m => m.openShowCustomer(m.loanShowCard({ model, price, downPct, term, results })))
     })
     document.getElementById('send-btn')?.addEventListener('click', () => {
       const price = customPrice ?? models[model]
       const principal = Math.round(price * (1 - downPct / 100))
-      const bestBank = banks.filter(b => b.rates[term] > 0).sort((a, b) => a.rates[term] - b.rates[term])[0]
+      const bestBank = results[0]
       if (!bestBank) { showToast(`ยังไม่มีอัตรา ${term} งวด — กด ✏️ ตั้งอัตราดอกเบี้ย ก่อน`, 'warning'); return }
-      if (dataSource !== 'live') { showToast('ยังเป็นอัตราตัวอย่าง — กด ✏️ ตั้งอัตราดอกเบี้ยจริงก่อนส่งตัวเลขให้ลูกค้า', 'warning'); return }
+      if (!live) { showToast('ยังเป็นอัตราตัวอย่าง — กด ✏️ ตั้งอัตราดอกเบี้ยจริงก่อนส่งตัวเลขให้ลูกค้า', 'warning'); return }
       const rate = bestBank.rates[term]
       const pay = monthly(principal, rate, term)
       const summary = `ค่างวดโดยประมาณ ${model}\nราคา ${formatCurrency(price)} · ดาวน์ ${downPct}% (${formatCurrency(price * downPct / 100)})\nผ่อน ${term} งวด ประมาณ ฿${pay.toLocaleString()}/เดือน (ดอกเบี้ย ${rate}% ต่อปี)\n*ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์`

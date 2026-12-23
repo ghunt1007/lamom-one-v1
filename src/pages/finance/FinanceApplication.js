@@ -1,3 +1,5 @@
+import { programRates, bestProgramRate } from '../../utils/liveRates.js'
+import { shortDateTh } from '../../utils/salesPrograms.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows, sellerView } from '../../utils/sellerView.js'
 import { syncFinBooking } from '../../utils/finBookingSync.js'
@@ -7,7 +9,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBanks } from '../../data/masterData.js'
-import { listDocs, listAllDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
+import { listDocs, listLive, listAllDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
 import { readFresh } from '../../utils/freshEdit.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { OCCUPATIONS, rankFinanceMatches } from '../../utils/financeMatch.js'
@@ -292,6 +294,7 @@ export default async function FinanceApplicationPage(container) {
           </div>
           <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" id="fa-rate" value="2.79" step="0.01"></div>
         </div>
+        <div id="fa-rate-note" style="font-size:0.74rem;color:var(--success);margin-top:-6px"></div>
         <div id="fa-bank-rate" style="font-size:0.74rem;color:var(--text-muted);margin-top:-6px"></div>
         <button type="button" class="btn btn-secondary btn-sm" id="fa-recommend-btn" style="align-self:flex-start">🤖 แนะนำธนาคารที่เหมาะกับเคสนี้</button>
         <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="fa-note" placeholder="หมายเหตุ (ถ้ามี)" value="${escHtml(prefill?.note||'')}"></div>
@@ -322,6 +325,24 @@ export default async function FinanceApplicationPage(container) {
       bankRate.textContent = done.length >= 2 ? `📊 ${bankSel.value}: ผ่าน ${Math.round(ok / done.length * 100)}% (${ok}/${done.length} ใบใน 180 วัน)` : ''
     }
     bankSel.addEventListener('change', showBankRate); showBankRate()
+    // (v1.0.2940) ดอกเบี้ยเติมให้ตามธนาคาร/รุ่น/ดาวน์/งวด จากแคมเปญที่ใช้อยู่ (รวมตารางที่โยนให้ AI อ่าน) หรือเรทที่ตั้งเอง · พิมพ์เอง = ไม่แตะ
+    Promise.all([listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []), listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])]).then(([own, programs]) => {
+      const q = s => el.querySelector(s), rateEl = q('#fa-rate'), note = q('#fa-rate-note'); let typed = false
+      if (!rateEl?.isConnected) return
+      const fill = () => {
+        if (typed) return
+        const price = +q('#fa-price').value || 0, down = price ? (+q('#fa-down').value || 0) / price * 100 : 0, term = +q('#fa-tenure').value
+        const same = r => !!matchBankOption(r.name || '', [bankSel.value])
+        const p = bestProgramRate(programRates(programs, { car: q('#fa-vehicle').value, today: todayBangkok() }).filter(same), term, down)
+        const o = own.filter(same).map(b => Number(b.rates?.[term])).filter(n => n > 0).sort((a, b) => a - b)[0]
+        const best = p && (o == null || p.rate <= o) ? p.rate : o
+        rateEl.value = best ?? 2.79
+        note.textContent = best == null ? '' : best === p?.rate ? `🎁 ดอกเบี้ยแคมเปญ ${p.name}${p.down ? ` · ดาวน์ ${p.down}% ขึ้นไป` : ''}${p.until ? ` · ถึง ${shortDateTh(p.until)}` : ''}` : '🏦 ตามเรทที่ตั้งไว้'
+      }
+      rateEl.addEventListener('input', () => { typed = true; note.textContent = '' })
+      for (const id of ['#fa-price', '#fa-down', '#fa-tenure', '#fa-vehicle', '#fa-bank']) q(id)?.addEventListener('change', fill)
+      fill()
+    })
     // (v1.0.2076) เลือกอาชีพ → โชว์เอกสารที่ต้องใช้ทันที
     const occSel = el.querySelector('#fa-occ'), occDocs = el.querySelector('#fa-occ-docs')
     // (v1.0.2685) ลูกค้าที่ส่งเอกสารให้ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตอนเปิดใบ (ไม่ต้องขอซ้ำ)
