@@ -4,6 +4,7 @@ export const LINK_SAMPLES = {
   fleet_request: { kind: 'company', company: 'บริษัท เอบีซี จำกัด', contact: 'คุณนก', phone: '02-123-4567', model: 'S05', units: '5 คัน', budget: '4,500,000', due: '30/12/2569', need: 'ส่งที่ระยอง' },
   car_order: [{ orderNo: 'PO-1', brand: 'DEEPAL', model: 'S05', color: 'ขาว', qty: 3, expectedDate: '2027-01-15' }, { orderNo: 'PO-1', brand: 'DEEPAL', model: 'S07', color: 'ดำ', qty: 1 }],
   event_plan: [{ title: 'บูธเซ็นทรัลเวสต์เกต', type: 'booth', startDate: '05/01/2570', endDate: '2027-01-11', venue: 'ชั้น 1', budget: '80,000 บาท', staff: ['สมชาย', 'วิภา'] }],
+  content_plan: [{ title: 'S07 ชาร์จบ้านคุ้มไหม', date: '28/12/2569', time: '18:00', type: 'reel', platforms: ['TikTok', 'เพจ'], author: 'วิภา', caption: 'เทียบค่าไฟกับค่าน้ำมัน', tags: ['#S07'] }, { title: 'สวัสดีปีใหม่', date: '2027-01-01', platforms: 'facebook' }],
   review_capture: [{ author: 'Nok', platform: 'google', rating: 2, text: 'รอนานมาก', reply: 'ขออภัยครับ' }],
   meeting_notes: { title: 'ประชุมเช้า', date: T, attendees: 'สมชาย, วิภา', actions: [{ what: 'โทรตามลูกค้า S05', who: 'พี่บี', due: '2026-12-26' }, { what: 'จัดบูธ', who: 'วิภา' }] },
   contract_doc: { title: 'เช่าที่จอดรถ', type: 'lease', party: 'นายดำ', value: 120000, startDate: '2026-01-01', endDate: '2027-02-28', signed: true },

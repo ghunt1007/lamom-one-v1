@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { POST_TYPES } from './dutyAsk.js'
 import { insTypeOf, offerLine, offerDoc, sameOffer, offerCopy } from './insOffer.js'
 import { vinK } from './vin.js'
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
@@ -43,6 +44,7 @@ export function findStaff(name, staff = []) {
 }
 const task = (title, dueDate, assignedTo, desc) => ({ title: `📌 ${title}`, desc, priority: 'high', status: 'todo', dueDate, assignedTo: assignedTo || '' })
 
+const platformOf = v => { const s = String(v || '').toLowerCase(); return /face|เฟส|\bfb\b|เพจ/.test(s) ? 'facebook' : /insta|ไอจี|\big\b/.test(s) ? 'instagram' : /tik|ติ๊ก|ติก/.test(s) ? 'tiktok' : /line|ไลน์/.test(s) ? 'line' : /you|ยูทูบ/.test(s) ? 'youtube' : /web|เว็บ/.test(s) ? 'website' : '' }
 const PO_CATS = ['vehicle', 'parts', 'supplies', 'service']
 const CONTRACT_TYPES = ['sale', 'service', 'lease', 'employment', 'supplier', 'nda']
 const CLAIM_TYPES = ['collision', 'object', 'theft', 'flood', 'glass', 'other']
@@ -100,6 +102,18 @@ export const DOC_LINKS = {
     copy: rows => eventInvite(rows[0]), copyLabel: '📋 คัดลอกข้อความชวนลูกค้า',
     tasks: (x, c) => { const d = addDays(x.startDate, -3); return (x.endDate || x.startDate) < c.today ? [] : [task(`เตรียมงาน ${x.title} (รถโชว์ ป้าย โบรชัวร์ QR ลีด)`, d > c.today ? d : c.today, c.by, join(x.venue, x.models && `รถ ${x.models}`, x.staff.length && `ทีม ${x.staff.join(', ')}`))] },
     same: (x, o) => o.startDate === x.startDate && (key(o.title) === key(x.title) || (!!x.venue && key(o.venue) === key(x.venue))),
+  },
+  content_plan: {
+    icon: '🗓️', label: 'แผนคอนเทนต์ / ตารางโพสต์', to: 'ปฏิทินคอนเทนต์ (ถาม "วันนี้ต้องโพสต์อะไร" ได้ทันที)',
+    ask: 'แผนคอนเทนต์ ตารางลงโพสต์/คลิป/สตอรี่ของเพจร้านเรา ที่มีวันที่และหัวข้อหลายชิ้น — ผลโฆษณาที่ลงไปแล้วเป็น ad_result แผนออกบูธเป็น event_plan',
+    shape: '[{"title":"หัวข้อโพสต์","date":"YYYY-MM-DD","time":"HH:MM ถ้ามี","type":"post" | "story" | "reel" (คลิปสั้น/TikTok) | "email" | "blog" | "ads","platforms":["facebook"|"instagram"|"tiktok"|"line"|"youtube"|"website"],"author":"คนทำ","caption":"แคปชันหรือรายละเอียดตามแผน","tags":["แฮชแท็ก"],"done":true ถ้าระบุว่าลงแล้ว}] ทุกชิ้น เรียงตามวัน',
+    clean: raw => rowsOf(raw, 100).map(x => ({ title: t(x.title, 140), date: looseDate(x.date), time: looseTime(x.time), type: oneOf(x.type, Object.keys(POST_TYPES), 'post'), platforms: list(x.platforms, 6).map(platformOf).filter((p, i, a) => p && a.indexOf(p) === i), author: t(x.author, 60), caption: long(x.caption, 1200), tags: list(x.tags, 12).map(s => s.replace(/^#/, '')), done: looseYes(x.done) })).filter(x => x.title),
+    line: x => join(`${POST_TYPES[x.type]} ${x.title}`, x.date && dmy(x.date), x.time && `${x.time} น.`, x.platforms.join(', '), x.author),
+    block: x => x.date ? '' : `${x.title}: ไม่เห็นวันที่จะโพสต์`,
+    col: () => 'content_calendar', page: () => '/marketing/content',
+    data: x => ({ title: x.title, type: x.type, platforms: x.platforms.length ? x.platforms : [x.type === 'reel' ? 'tiktok' : 'facebook'], status: x.done ? 'published' : 'planned', publishDate: x.date, time: x.time, author: x.author || 'ทีมการตลาด', caption: x.caption, tags: x.tags, views: 0, likes: 0, shares: 0 }),
+    same: (x, o) => o.publishDate === x.date && key(o.title) === key(x.title),
+    more: (x, c, rows, i) => i ? '' : '💬 ถามได้เลย: วันนี้ต้องโพสต์อะไร',
   },
   review_capture: {
     icon: '🌟', label: 'รีวิวจาก Google / Facebook / TikTok', to: 'หน้ารีวิวลูกค้า + ร่างข้อความตอบ',

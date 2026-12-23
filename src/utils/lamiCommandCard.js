@@ -623,6 +623,13 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'duty' || spec.kind === 'bankin') { // (v1.0.2941)
+    const need = { shift: ['shift_schedules', 'staff', 'leave_requests'], post: ['content_calendar'], target: ['sales_budgets', 'sales_targets'], meet: ['tasks'], bankin: ['bank_transactions'] }[spec.m]
+    const scoped = ['leave_requests', 'sales_budgets', 'tasks', 'bank_transactions'], lists = await Promise.all(need.map(c => listDocs(c, scoped.includes(c) ? f : [], c === 'content_calendar' ? 'publishDate' : c === 'sales_targets' ? 'month' : c === 'shift_schedules' || c === 'bank_transactions' ? 'date' : 'createdAt', 'desc', 2000).catch(() => null)))
+    if (lists[0] === null) return { text: '🔒 ข้อมูลส่วนนี้เปิดดูได้เฉพาะผู้จัดการหรือการเงิน', next: [] }
+    res = (await import('./dutyAsk.js')).dutyAnswer(spec, Object.fromEntries(need.map((c, i) => [c, lists[i] || []])), today)
+    const go = { shift: ['/hr/shift', '🕘 เปิดตารางกะ'], post: ['/marketing/content', '🗓️ เปิดปฏิทินคอนเทนต์'], target: ['/finance/sales-budget', '🎯 เปิดเป้าทั้งปี'], meet: ['/comms/meetings', '🗒️ เปิดบันทึกประชุม'] }[spec.m]
+    if (res && go) res.go = { path: go[0], label: go[1] }
   } else if (spec.kind === 'greeting') {
     res = (await import('./festivalTemplates.js')).festivalAnswer(spec, await listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => []), today)
   } else if (spec.kind === 'finday') {
