@@ -66,6 +66,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
+import { balanceFits } from './saleDoc.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
@@ -1349,7 +1350,7 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   // (v1.0.2840) เงินจองยืนยันแล้ว สลิปเงินดาวน์ที่ตามมาเป็นคนละก้อน → เข้าคิวตรวจต่อได้ · สลิปเดิมส่งซ้ำ → ไม่เปิดคิวใหม่
   const open = mine.some(b => slipConfirmed(b, slip) && (slip.ref || mine.length === 1)) ? [] : mine.filter(b => !slipConfirmed(b, slip))
   const amt = Number(slip.amount) || 0
-  const hit = x => amt > 0 && [Number(x.bookingDeposit) || 0, Number(x.down) || 0].some(v => v > 0 && Math.abs(v - amt) < 1)
+  const hit = x => amt > 0 && [Number(x.bookingDeposit) || 0, Number(x.down) || 0].some(v => v > 0 && Math.abs(v - amt) < 1) || !!balanceFits(x, amt)
   // (v1.0.2839) จองหลายคันเงินจองเท่ากัน: สลิปใหม่ลงใบที่ยังไม่มีสลิปก่อน ไม่ทับสลิปของคันแรก (สลิปเดิมส่งซ้ำ → ใบเดิม)
   const fresh = open.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว'), hits = open.filter(hit), same = slip.ref ? hits.find(x => waitingSlips(x).some(s => sameSlip(s, slip))) : null
   const pick = same || hits.find(x => !x.paymentSlip) || hits[0] || (fresh.length === 1 ? fresh[0] : open.length === 1 ? open[0] : null)
@@ -1357,7 +1358,7 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const data = addSlipPatch(pick, { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' }, today)
   const before = Object.fromEntries(Object.keys(data).map(k => [k, pick[k] ?? null]))
   const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
-  const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
+  const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : balanceFits(pick, amt) === 'down' ? 'ตรงกับเงินดาวน์ที่หักเงินจองแล้ว' : balanceFits(pick, amt) ? 'ตรงกับยอดคงเหลือวันรับรถ' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
   return { booking: pick, data, before, match }
 }
 // (v1.0.2843) สลิปที่ร้านโอนคืนให้ลูกค้า (ชื่อผู้รับ = ลูกค้า) ไม่ใช่เงินเข้า → ใบจองที่ถอนและรอคืนเงินยอดนั้น

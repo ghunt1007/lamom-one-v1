@@ -80,6 +80,15 @@ export function saleTotals(b, s = saleOf(b)) {
   }
 }
 
+/** (v1.0.2853) ยอดโอนตรงกับเงินที่ยังต้องจ่ายไหม: คงเหลือวันรับรถ หรือดาวน์ที่หักเงินจองแล้ว → 'balance' | 'down' | '' */
+export function balanceFits(b, amount) {
+  const amt = num(amount), dep = num(b?.bookingDeposit), down = num(b?.down)
+  if (!(amt > 0)) return ''
+  if (dep > 0 && down > dep && Math.abs(down - dep - amt) < 1) return 'down'
+  const t = num(b?.price) > 0 ? saleTotals(b).balance : 0
+  return t > 0 && Math.abs(t - amt) < 1 ? 'balance' : ''
+}
+
 // ที่อยู่แบบบรรทัดเดียว (ใช้ในช่องที่อยู่ติดต่อ)
 export function addrLine(s) {
   const a = s.addr || {}

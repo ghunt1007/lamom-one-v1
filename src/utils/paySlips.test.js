@@ -56,3 +56,12 @@ it('การเงินไม่พบยอด → ออกจากคิ�
   b = { ...b, ...confirmSlipsPatch(b, 'x') }; b = add(b, S2).b; b = { ...b, ...rejectSlipsPatch(b, 'x') }
   expect(b.paymentVerifyStatus).toBe('ยืนยันแล้ว'); expect(slipSum(confirmedSlips(b))).toBe(5000)
 })
+it('(2853) สลิปยอดคงเหลือวันรับรถ / ดาวน์ที่หักเงินจองแล้ว = ยอดตรง', async () => {
+  const { balanceFits } = await import('./saleDoc.js')
+  const b = { ...B, price: 900000, financeCo: 'กสิกร', financeAmount: 750000, sale: { regFee: 3000, discount: 10000 } }
+  expect(add(b, { amount: 145000, ref: 'D' }).p.match).toBe('ตรงกับเงินดาวน์ที่หักเงินจองแล้ว')
+  expect(add(b, { amount: 138000, ref: 'E' }).p.match).toBe('ตรงกับยอดคงเหลือวันรับรถ')
+  expect(add(b, { amount: 7000, ref: 'F' }).p.match).toContain('⚠️')
+  expect(balanceFits({ price: 900000, finStatus: 'ซื้อสด', bookingDeposit: 5000 }, 895000)).toBe('balance')
+  expect(balanceFits({}, 5000)).toBe('')
+})

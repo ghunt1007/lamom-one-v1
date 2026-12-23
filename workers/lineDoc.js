@@ -1038,7 +1038,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนี้ขึ้นคิว "รอการเงินยืนยัน" (หน้า การเงิน → คืนเงิน/ตรวจยอด)
     if (res.slip) {
-      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'slipsWait', 'paidSlips', 'payReject', 'refundStatus', 'refundAmount', 'refundedAt', 'refundedBy', 'depositRefunded', 'deleted']).catch(() => [])
+      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'price', 'financeAmount', 'financeCo', 'finStatus', 'sale', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'slipsWait', 'paidSlips', 'payReject', 'refundStatus', 'refundAmount', 'refundedAt', 'refundedBy', 'depositRefunded', 'deleted']).catch(() => [])
       const rf = slipRefundPlan(res.slip, c, bks, { today, by: who.name }) // (v1.0.2843) สลิปคืนเงินให้ลูกค้า
       const sp = rf ? null : slipBookingPlan(res.slip, c, bks, { today })
       if (rf) {
