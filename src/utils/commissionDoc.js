@@ -10,11 +10,11 @@ const s = (v, n) => looseText(v).slice(0, n)
 const num = looseNum
 const baht = n => Math.round(n).toLocaleString('th-TH')
 
-export function cleanCommissionRows(rows = []) {
+export function cleanCommissionRows(rows = [], max = 120) {
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object').map(x => ({
     custName: s(x.custName, 80), bookingNo: s(x.bookingNo, 40), vin: s(x.vin, 30).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), model: s(x.model, 60), phone: '', date: '',
     sales: s(x.sales, 60), amount: num(x.amount), month: (looseDate(`${s(x.month, 7)}-01`) || looseDate(`1/${s(x.month, 10)}`) || looseDate(`1 ${s(x.month, 24)}`)).slice(0, 7),
-  })).filter(x => (x.custName || x.bookingNo || x.vin) && x.amount).slice(0, 120)
+  })).filter(x => (x.custName || x.bookingNo || x.vin) && x.amount).slice(0, max)
 }
 
 /** whole = false: AI อ่านใบได้แค่บางส่วน → ไม่ฟันธงว่าคันไหน "ตกหล่น" (อาจอยู่ส่วนที่ยังไม่ได้อ่าน)

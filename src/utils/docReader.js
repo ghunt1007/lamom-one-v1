@@ -485,7 +485,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']
   const accs = category === 'accessory_list' && Array.isArray(raw.accs)
     ? raw.accs.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).slice(0, 80), price: Math.round(num(x.price)), cost: Math.round(num(x.cost)) || 0, cat: ACC_CAT_KEYS.includes(str(x.cat)) ? str(x.cat) : 'comfort', model: str(x.model).slice(0, 60) }))
-        .filter(x => x.name && x.price >= 50 && x.price <= 2000000).slice(0, 60)
+        .filter(x => x.name && x.price >= 50 && x.price <= 2000000).slice(0, raw.table === true ? 500 : 60)
     : []
   const prices = category === 'price_list' && Array.isArray(raw.prices)
     ? raw.prices.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand), model: str(x.model), variant: str(x.variant), price: Math.round(num(x.price)) }))
@@ -552,7 +552,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, raw.table === true ? 500 : 60)
   }
   if (category === 'plate_list') cars = cleanPlateRows(raw.cars, raw.table === true ? 500 : 80) // (v1.0.2779)
-  if (category === 'commission_list') cars = cleanCommissionRows(raw.cars) // (v1.0.2786)
+  if (category === 'commission_list') cars = cleanCommissionRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2786)
   if (category === 'booking_list') cars = cleanBookingRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2785)
   let target = null
   if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
@@ -626,7 +626,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(td ? { td } : {}),
     ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
-    ...(partial ? { partial: true } : {}),
+    ...(partial || (raw.table === true && raw.partial === true) ? { partial: true } : {}),
     ...(DATE_CATEGORIES.includes(category) && cleanDates(raw.dates, category).length ? { dates: cleanDates(raw.dates, category) } : {}), // (v1.0.2871)
     ...(others.length ? { others } : {}), // (v1.0.2863) ฉบับอื่นในไฟล์เดียวกัน
     ...(emptyReply(raw) ? { unread: true } : {}),
