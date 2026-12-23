@@ -14,7 +14,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
@@ -1037,9 +1037,14 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนี้ขึ้นคิว "รอการเงินยืนยัน" (หน้า การเงิน → คืนเงิน/ตรวจยอด)
     if (res.slip) {
-      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'slipsWait', 'paidSlips', 'deleted']).catch(() => [])
-      const sp = slipBookingPlan(res.slip, c, bks, { today })
-      if (sp?.booking && await wPatch(env, token, 'bookings', sp.booking.id, sp.data, now)) { savedTo.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }; lines.push(`${slipDoneLine(sp, name)} — การเงินเห็นในคิวตรวจยอดในแอป`) }
+      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'slipsWait', 'paidSlips', 'refundStatus', 'refundAmount', 'refundedAt', 'refundedBy', 'depositRefunded', 'deleted']).catch(() => [])
+      const rf = slipRefundPlan(res.slip, c, bks, { today, by: who.name }) // (v1.0.2843) สลิปคืนเงินให้ลูกค้า
+      const sp = rf ? null : slipBookingPlan(res.slip, c, bks, { today })
+      if (rf) {
+        const ok = !!rf.booking && who.isOwner && await wPatch(env, token, 'bookings', rf.booking.id, rf.patch, now)
+        if (ok) savedTo.slip = { id: rf.booking.id, before: rf.before }
+        lines.push(slipRefundLine(rf, ok, name))
+      } else if (sp?.booking && await wPatch(env, token, 'bookings', sp.booking.id, sp.data, now)) { savedTo.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }; lines.push(`${slipDoneLine(sp, name)} — การเงินเห็นในคิวตรวจยอดในแอป`) }
       else if (sp?.verified) lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${name} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
       else if (sp?.many) lines.push(`ℹ️ ${name} มีหลายใบจองและยอดไม่ตรงใบไหน — เปิดใบจองในแอปแล้วกด 💸 แจ้งการเงินตรวจยอด`)
       else if (sp && !sp.booking) { savedTo.waitBk = { slip: res.slip }; lines.push(`ℹ️ ยังไม่พบใบจองของ ${name} ในแอป — เก็บสลิปไว้แล้ว พอใบจองเข้าแอป (ซิงก์ Google Sheet) จะส่งให้การเงินตรวจให้เอง`) }

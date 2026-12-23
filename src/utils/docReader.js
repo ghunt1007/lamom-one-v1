@@ -66,6 +66,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
+import { refundStatusOf } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
@@ -1350,6 +1351,26 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
   const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
   return { booking: pick, data, before, match }
+}
+// (v1.0.2843) สลิปที่ร้านโอนคืนให้ลูกค้า (ชื่อผู้รับ = ลูกค้า) ไม่ใช่เงินเข้า → ใบจองที่ถอนและรอคืนเงินยอดนั้น
+// คืน null = ไม่ใช่สลิปคืนเงิน · { booking, patch, before } · booking null = โอนให้ลูกค้าแต่ไม่พบใบที่รอคืน
+export function slipRefundPlan(slip, c, bookings = [], { today = '', by = '' } = {}) {
+  const to = nm(slip?.toName), first = nm(c?.firstName)
+  if (!slip || !c || first.length < 2 || !to.startsWith(first)) return null
+  const last = nm(c.lastName), rest = to.slice(first.length).replace(/[*x.…]/g, '')
+  if (last && rest && !last.startsWith(rest) && !rest.startsWith(last)) return null // คนละนามสกุล (ธนาคารย่อ/ปิดนามสกุลได้)
+  const full = first + last, amt = Number(slip.amount) || 0, due = b => Number(b.refundAmount) || Number(b.bookingDeposit) || Number(b.down) || 0
+  const mine = (bookings || []).filter(b => b && !b.deleted && b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน'
+    && ((b.customerId && b.customerId === c.id) || (p9(c.phone).length === 9 && p9(b.phone || b.custPhone) === p9(c.phone)) || nm(b.custName) === full))
+  const b = mine.find(x => amt > 0 && Math.abs(due(x) - amt) < 1) || null
+  if (!b) return { booking: null }
+  const patch = { refundStatus: 'คืนเงินแล้ว', depositRefunded: 'Y', refundAmount: amt, refundedAt: String(slip.paidAt || today).slice(0, 10), refundedBy: by }
+  return { booking: b, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, b[k] ?? null])) }
+}
+export function slipRefundLine(plan, canRefund, name = '') {
+  if (!plan?.booking) return `ℹ️ สลิปนี้เป็นเงินที่โอนเข้าบัญชีของ ${name} ไม่ใช่เงินเข้าร้าน และไม่พบใบจองที่รอคืนเงินยอดนี้ — เก็บไว้ในแฟ้มอย่างเดียว`
+  const t = `ใบจอง ${plan.booking.bookingNo || ''} ${name} ${plan.patch.refundAmount.toLocaleString('en-US')} บาท`
+  return canRefund ? `💸 บันทึกว่าคืนเงินจองแล้ว — ${t}` : `💸 สลิปคืนเงินจอง — ${t} · แจ้งการเงินให้กดยืนยัน "โอนคืนลูกค้าแล้ว"`
 }
 export function slipDoneLine(plan, name = '') {
   if (!plan?.booking) return ''

@@ -23,7 +23,7 @@ import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
-import { isManagerRole } from '../../utils/managerRole.js'
+import { isManagerRole, isFinanceRole } from '../../utils/managerRole.js'
 import { eventsForLeadTag, onBoothToday } from '../../utils/marketingEvents.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { todayBangkok, formatDateTime, formatDate, dmy } from '../../utils/format.js'
@@ -49,7 +49,7 @@ import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
@@ -914,8 +914,15 @@ export default async function DocReaderPage(container) {
           // (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนี้ขึ้นคิว "รอการเงินยืนยัน" พร้อมรายละเอียดสลิป + แจ้งฝ่ายการเงิน
           if (r.slip) {
             try {
-              const sp = slipBookingPlan(r.slip, c, await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(orFail), { today })
-              if (sp?.booking) {
+              const bks = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(orFail)
+              const rf = slipRefundPlan(r.slip, c, bks, { today, by: me || '' }) // (v1.0.2843) สลิปคืนเงินให้ลูกค้า
+              const sp = rf ? null : slipBookingPlan(r.slip, c, bks, { today })
+              if (rf) {
+                const can = isFinanceRole()
+                if (rf.booking && can) { await updateDocData('bookings', rf.booking.id, rf.patch); saved.slip = { id: rf.booking.id, before: rf.before } }
+                else if (rf.booking) notifyTeam({ type: 'finance', title: '💸 สลิปคืนเงินจอง รอการเงินยืนยัน', body: `${name} ใบจอง ${rf.booking.bookingNo || ''} · ${slipLine(r.slip)} — กด "โอนคืนลูกค้าแล้ว" ในหน้าคืนเงิน`, link: '/finance/refund', roles: ['finance'] })
+                saved.lines.push(`${esc(slipRefundLine(rf, can, name))}${rf.booking ? ' <a data-go="/finance/refund">หน้าคืนเงิน</a>' : ''}`)
+              } else if (sp?.booking) {
                 await updateDocData('bookings', sp.booking.id, sp.data)
                 saved.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }
                 saved.lines.push(`${esc(slipDoneLine(sp, name))} <a data-go="/crm/bookings?id=${esc(sp.booking.id)}">เปิดใบจอง</a>`)
