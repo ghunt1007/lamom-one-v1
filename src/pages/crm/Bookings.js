@@ -13,6 +13,8 @@ import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
 import { openTrash } from '../../utils/trash.js'
 import { afterBookingDeleted } from '../../utils/afterDelete.js'
+import { twinBooking } from '../../utils/dupBooking.js'
+import { isCancelled } from '../../utils/bookingStatus.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
@@ -46,7 +48,7 @@ import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { paidSlipsText, paidTotal, rejectText } from '../../utils/paySlips.js'
+import { paidSlipsText, paidTotal, rejectText, confirmedSlips, waitingSlips, slipSum } from '../../utils/paySlips.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
@@ -873,11 +875,13 @@ export default async function BookingsPage(container) {
   }
 
   async function deleteBooking(b) {
-    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? ใบนี้จะหายจากหน้า Dashboard และรายงานทั้งหมด (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)`, confirmText: 'ลบ', danger: true })
+    const twin = twinBooking(b, bookings), money = isCancelled(b) ? 0 : slipSum([...confirmedSlips(b), ...waitingSlips(b)]) // (v1.0.2850)
+    const note = twin ? ` เงิน สลิป และผลไฟแนนซ์จะย้ายไปใบ "${escHtml(twin.bookingNo || '')}" ให้เอง` : money ? ` ⚠️ ใบนี้มีเงินที่ลูกค้าโอนแล้ว ${formatCurrency(money)} ถ้าลูกค้ายกเลิก ให้กด ❌ ถอนจอง แทน เรื่องคืนเงินจะได้ไม่หาย` : ''
+    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? ใบนี้จะหายจากหน้า Dashboard และรายงานทั้งหมด (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)${note}`, confirmText: 'ลบ', danger: true })
     if (!ok) return
     await softDelete('bookings', b.id)
     const after = await afterBookingDeleted(b, bookings) // (v1.0.2812)
-    showToast(`🗑️ ลบใบจองแล้ว${after.car ? ' · รถกลับเป็นพร้อมขาย' : ''}${after.quote ? ' · ใบเสนอราคากลับไปรอตาม' : ''}`, 'success')
+    showToast(`🗑️ ลบใบจองแล้ว${after.car ? ' · รถกลับเป็นพร้อมขาย' : ''}${after.quote ? ' · ใบเสนอราคากลับไปรอตาม' : ''}${after.moved ? ` · ย้าย${after.moved}ไปใบที่เหลือแล้ว` : ''}`, 'success')
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
     await loadData()
   }

@@ -6,6 +6,7 @@ import { undoDelivery } from './afterSales.js'
 import { vinOwner, releaseSwappedVin } from './bookingSync.js'
 import { withdrawCustomerPatch } from './bookingWithdraw.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
+import { twinBooking, dupCarryPatch, dupCarryText } from './dupBooking.js'
 
 export const CUSTOMER_DELETED_RESULT = 'ปิดอัตโนมัติ: ลบลูกค้าออกแล้ว' // กู้คืนลูกค้าแล้วเปิดนัดกลับ (trash.js)
 /** ปิดนัดโทรที่ค้างของลูกค้าที่ลบ → จำนวนที่ปิด */
@@ -27,9 +28,24 @@ export async function openBookingsOf(c) {
   return rows.filter(b => b.customerId === c.id && !b.deleted && !isCancelled(b))
 }
 
-/** หลังลบใบจอง: คืนรถ · ลูกค้ากลับไปเป็นผู้สนใจ (หรือชี้ใบจองอีกใบ) · ใบเสนอกลับไปรอตาม → { car, customer, quote } */
+/** (v1.0.2850) ลบใบซ้ำ: เงิน ผลไฟแนนซ์ ไฟล์ ใบยื่น ตามไปใบที่เหลือของลูกค้าคนเดียวกัน รถคันเดียวกัน → ใบที่เหลือ หรือ null */
+async function carryToTwin(b, others, out) {
+  try {
+    // อ่านใบจองล่าสุดของลูกค้า (ใบที่เพิ่งสร้างจาก Sheet รอบนี้ยังไม่อยู่ในรายการบนจอ)
+    const live = b.customerId ? await listDocs('bookings', [...companyScopeFilters(), ['customerId', '==', b.customerId]], 'createdAt', 'desc', 20).catch(() => []) : []
+    const twin = twinBooking(b, live.length ? live : others)
+    if (!twin) return null
+    const patch = dupCarryPatch(b, twin)
+    if (Object.keys(patch).length) { await updateDocData('bookings', twin.id, { ...patch, __fromSheet: true }); Object.assign(twin, patch); out.moved = dupCarryText(patch) }
+    const apps = await listDocs('finance_applications', [...companyScopeFilters(), ['bookingId', '==', b.id]], 'submittedDate', 'desc', 20).catch(() => [])
+    for (const a of apps) if (a.bookingId === b.id && !a.deleted) await updateDocData('finance_applications', a.id, { bookingId: twin.id }).catch(() => {})
+    return twin
+  } catch { return null }
+}
+
+/** หลังลบใบจอง: คืนรถ · ลูกค้ากลับไปเป็นผู้สนใจ (หรือชี้ใบจองอีกใบ) · ใบเสนอกลับไปรอตาม → { car, customer, quote, moved } */
 export async function afterBookingDeleted(b, bookings = []) {
-  const out = { car: false, customer: false, quote: false }
+  const out = { car: false, customer: false, quote: false, moved: '' }
   if (!b?.id) return out
   const others = (bookings || []).filter(x => x && x.id !== b.id && !x.deleted)
   // รถคันนี้ยังอยู่ในใบจองอีกใบ (ลบใบที่คีย์ซ้ำ) หรือส่งมอบไปแล้วจริง → ไม่แตะสต็อก
@@ -44,10 +60,12 @@ export async function afterBookingDeleted(b, bookings = []) {
       if (patch) { await updateDocData('customers', b.customerId, patch); out.customer = true }
     } catch { /* ข้าม */ }
   }
+  const twin = isCancelled(b) ? null : await carryToTwin(b, others, out)
   if (b.quotationId) {
     try {
       const q = await readDoc('quotations', b.quotationId)
-      if (q && !q.deleted && q.status === 'accepted' && q.bookingId === b.id) { await updateDocData('quotations', q.id || b.quotationId, { status: 'sent', bookingId: null }); out.quote = true }
+      if (twin && q && !q.deleted && q.bookingId === b.id && (twin.quotationId || q.id) === (q.id || b.quotationId)) await updateDocData('quotations', q.id || b.quotationId, { bookingId: twin.id })
+      else if (q && !q.deleted && q.status === 'accepted' && q.bookingId === b.id) { await updateDocData('quotations', q.id || b.quotationId, { status: 'sent', bookingId: null }); out.quote = true }
     } catch { /* ข้าม */ }
   }
   return out

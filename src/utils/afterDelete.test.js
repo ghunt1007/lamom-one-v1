@@ -22,7 +22,7 @@ describe('afterDelete', () => {
   it('ลบใบจอง → คืนรถ ลูกค้ากลับไปเป็นผู้สนใจ ใบเสนอกลับไปรอตาม', async () => {
     db.rows = { vehicles: [{ id: 'v', vin: 'LS6A0000000000001', status: 'reserved' }], customers: [{ id: 'c', stage: 'booking', bookingId: 'b' }], quotations: [{ id: 'q', status: 'accepted', bookingId: 'b' }] }
     const b = { id: 'b', vin: 'LS6A0000000000001', customerId: 'c', quotationId: 'q', status: 'ยอดจองคงค้าง' }
-    expect(await afterBookingDeleted(b, [b])).toEqual({ car: true, customer: true, quote: true })
+    expect(await afterBookingDeleted(b, [b])).toEqual({ car: true, customer: true, quote: true, moved: '' })
     expect(w('vehicles')).toEqual([['v', { status: 'available' }]])
     expect(w('customers')[0][1]).toMatchObject({ stage: 'pp', bookingId: null })
     expect(w('quotations')).toEqual([['q', { status: 'sent', bookingId: null }]])
@@ -34,9 +34,17 @@ describe('afterDelete', () => {
     expect(w('vehicles')).toEqual([])
     expect(w('customers')).toEqual([['c', { bookingId: 'b2' }]])
   })
+  it('(2850) ลบใบซ้ำ → สลิป ใบเสนอ ใบยื่นไฟแนนซ์ ไปอยู่ใบที่เหลือ', async () => {
+    const b = { id: 'b', customerId: 'c', model: 'S05', quotationId: 'q', status: 'ยอดจองคงค้าง', bookingDeposit: 5000, paymentVerifyStatus: 'รอการเงินยืนยัน', paymentSlip: { amount: 5000, ref: 'A' } }
+    db.rows = { bookings: [{ id: 'b2', customerId: 'c', model: 'S05', status: 'ยอดจองคงค้าง' }], quotations: [{ id: 'q', status: 'accepted', bookingId: 'b' }], finance_applications: [{ id: 'f', bookingId: 'b' }] }
+    expect(await afterBookingDeleted(b, [b])).toMatchObject({ quote: false, moved: 'เงินจอง/สลิป' })
+    expect(w('bookings')[0]).toMatchObject(['b2', { paymentSlip: { ref: 'A' }, quotationId: 'q' }])
+    expect(w('quotations')).toEqual([['q', { bookingId: 'b2' }]])
+    expect(w('finance_applications')).toEqual([['f', { bookingId: 'b2' }]])
+  })
   it('ใบที่ส่งมอบแล้ว → รถไม่กลับมาขึ้นว่าพร้อมขาย', async () => {
     db.rows = { vehicles: [{ id: 'v', vin: 'V1V1V1V1V1V1V1V1V', status: 'sold' }], customers: [{ id: 'c', stage: 'delivered', bookingId: 'b' }] }
-    expect(await afterBookingDeleted({ id: 'b', vin: 'V1V1V1V1V1V1V1V1V', customerId: 'c', status: 'ส่งมอบแล้ว' }, [])).toEqual({ car: false, customer: false, quote: false })
+    expect(await afterBookingDeleted({ id: 'b', vin: 'V1V1V1V1V1V1V1V1V', customerId: 'c', status: 'ส่งมอบแล้ว' }, [])).toEqual({ car: false, customer: false, quote: false, moved: '' })
     expect(db.writes).toEqual([])
   })
   it('ใบจองที่ยังเปิดของลูกค้า', async () => {
