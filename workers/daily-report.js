@@ -136,6 +136,7 @@ import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, period
 import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
+import { collectText } from '../src/utils/saleDoc.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -3398,7 +3399,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   if (dlvTomorrow.length) {
     lines.push('', `📅 นัดส่งมอบพรุ่งนี้: ${dlvTomorrow.length} คัน`,
       // (v1.0.1559) ต่อท้ายขั้นเตรียมส่งมอบที่ยังขาด (ตามช่องใน Sheet) — พรุ่งนี้ส่งแล้วต้องเร่ง
-      ...dlvTomorrow.slice(0, 10).map(b => { const miss = prepMissingFor(b, bookings); return `  • ${b.deliveryTime ? b.deliveryTime + ' ' : ''}${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''} · ${(b.salesName || '').trim() || '(ไม่ระบุ)'}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${miss.length ? `\n     ⛔ ยังขาด: ${miss.join(', ')}` : ''}` }),
+      ...dlvTomorrow.slice(0, 10).map(b => { const miss = prepMissingFor(b, bookings); return `  • ${b.deliveryTime ? b.deliveryTime + ' ' : ''}${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''} · ${(b.salesName || '').trim() || '(ไม่ระบุ)'}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${miss.length ? `\n     ⛔ ยังขาด: ${miss.join(', ')}` : ''}${collectText(b) ? `\n     💵 เก็บเงิน ${collectText(b)}` : ''}` }),
       dlvTomorrow.length > 10 ? `  • …และอีก ${dlvTomorrow.length - 10} คัน` : null)
   }
   // (v1.0.1596) ความคืบหน้าวันนี้ของขั้นเตรียมส่งมอบ/ทะเบียน (วันที่จดตอนซิงก์ Sheet)
@@ -3453,7 +3454,7 @@ export function birthdaysToday(customers, today) {
 }
 async function buildMorningData(env, accessToken) {
   const [bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'paidSlips', 'paymentSlip', 'bookingDeposit', 'down', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'paidSlips', 'paymentSlip', 'bookingDeposit', 'down', 'financeAmount', 'sale', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
     runQuery(env, accessToken, 'customers', null, null, 5000, MORNING_CUSTOMER_FIELDS),
     // เฉพาะนัดที่ยังไม่ทำ — นัดอัตโนมัติ (Lead/หลังส่งมอบ) สะสมเร็ว ถ้าดึงทั้งหมดแบบจำกัดจำนวนจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'salesperson', 'customerName', 'customerId', 'autoLead', 'sourceQuotationId', 'note', 'deleted'], ['status', 'pending']),
@@ -3619,7 +3620,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     .forEach(b => {
       const inDays = dayNum(b.deliveryDate.slice(0, 10)) - dayNum(today)
       // (v1.0.1640) แนบขั้นเตรียมส่งมอบที่ยังขาดของคันนั้น (แจ้งประกัน/เลขรับแจ้ง/ป้ายแดง …) ให้เห็นในบรรทัดเดียว
-      if (inDays === 0 || inDays === 1) person(b.salesName).deliver.push({ name: b.custName || 'ลูกค้า', model: b.model, time: b.deliveryTime, inDays, miss: prepMissingFor(b, data.bookings) })
+      if (inDays === 0 || inDays === 1) person(b.salesName).deliver.push({ name: b.custName || 'ลูกค้า', model: b.model, time: b.deliveryTime, inDays, miss: prepMissingFor(b, data.bookings), collect: collectText(b) })
     })
   // รถพร้อมส่ง (รอส่งมอบ/ตัดตัวเลขแล้ว) แต่ยังไม่ได้นัดวันส่งมอบ หรือวันนัดผ่านไปแล้ว (เกณฑ์เดียวกับ src/utils/myDay.js)
   alive(data.bookings)
@@ -3768,7 +3769,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.line.length) out.push(`  💬 ลูกค้าทัก LINE รอตอบ: ${p.line.length} ราย`, ...list(p.line.map(x => `${x.name}${x.text ? ` · "${x.text}"` : ''}`)))
       if (p.deliver.length) {
         p.deliver.sort((a, b) => a.inDays - b.inDays || String(a.time || '').localeCompare(String(b.time || '')))
-        out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}${d.miss?.length ? ` · ⛔ ยังขาด ${d.miss.join(', ')}` : ''}`)))
+        out.push(`  🚗 นัดส่งมอบวันนี้/พรุ่งนี้: ${p.deliver.length} คัน`, ...list(p.deliver.map(d => `${d.inDays ? 'พรุ่งนี้' : 'วันนี้'}${d.time ? ' ' + d.time : ''} · ${d.name}${d.model ? ` (${d.model})` : ''}${d.miss?.length ? ` · ⛔ ยังขาด ${d.miss.join(', ')}` : ''}${d.collect ? ` · 💵 เก็บเงิน ${d.collect}` : ''}`)))
         // (v1.0.2595) นัดพรุ่งนี้ → บอกคำสั่งส่งข้อความยืนยันนัด + สิ่งที่ต้องเตรียมให้ลูกค้า
         const tmr = p.deliver.find(d => d.inDays === 1)
         if (tmr) out.push(`    💬 ยืนยันนัดกับลูกค้า พิมพ์: ข้อความนัดรับรถ ${String(tmr.name || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || 'ชื่อลูกค้า'}`)

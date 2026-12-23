@@ -1,4 +1,5 @@
 import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
+import { collectText } from '../../utils/saleDoc.js'
 import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
@@ -716,7 +717,7 @@ export default async function MyDayPage(container) {
 
         ${section('🚗', `นัดส่งมอบ ${UPCOMING_DELIVERY_DAYS} วันข้างหน้า`, 'เตรียมรถ/เอกสารให้พร้อม', d.deliveries, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
-          `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}`,
+          `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}${b.inDays <= 3 && collectText(b) ? `<br>💵 เก็บเงินวันรับรถ <b>${escHtml(collectText(b))}</b>` : ''}`,
           `${callBtn(b.phone || b.custPhone)}${b.inDays <= 3 ? `<button class="btn btn-success btn-xs md-dmsg" data-id="${escHtml(b.id)}" title="คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม ส่งลูกค้าทาง LINE">💬 ข้อความนัดรับรถ</button>` : ''}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
 
         ${d.finance.length ? section('🏦', `ไฟแนนซ์รอผลเกิน ${FINANCE_WAIT_DAYS} วัน / ไม่ผ่าน`, 'ตามผลกับไฟแนนซ์ หรือหาไฟแนนซ์ใหม่ให้ลูกค้า', d.finance, b => line(
