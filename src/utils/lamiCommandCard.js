@@ -614,6 +614,11 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'custwork') {
+    const get = (col, by) => listDocs(col, f, by, 'desc', 1000).catch(() => [])
+    const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
+      listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt')])
+    res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi }, today)
   } else if (spec.kind === 'democar') {
     res = (await import('./stockCountAsk.js')).demoCarAnswer(await listAllDocs('vehicles', f, 'createdAt', 'desc').catch(() => []))
   } else if (spec.kind === 'stockcount') {
@@ -731,7 +736,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'prep') {
     const { deliveryPrepText, prepForQuestion } = await import('./deliveryPrep.js')
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.after ? (spec.focus && prepForQuestion(bks, q, { today, customers: ((await (customersPromise || visibleCustomersForCommands())) || []), focus: spec.focus })) || (await import('./deliveryPrep.js')).afterDeliveryText(bks, { today, focus: spec.focus || '' }) : spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : (await (async () => { const { prepNoBookingText } = await import('./deliveryPrep.js'); const all = ((await (customersPromise || visibleCustomersForCommands())) || []); return !spec.done && prepForQuestion(bks, q, { today, customers: all, focus: spec.focus || '' }) || prepNoBookingText(all.filter(c => c && !c.bookingId && !['booked', 'delivered'].includes(c.stage)), q, { sellers: bks.map(b => b.salesName) }) })()) || deliveryPrepText(bks, { today, focus: spec.focus || '', done: !!spec.done, day: spec.day || '' })
+    res = spec.after ? (spec.focus && prepForQuestion(bks, q, { today, customers: ((await (customersPromise || visibleCustomersForCommands())) || []), focus: spec.focus })) || (await import('./deliveryPrep.js')).afterDeliveryText(bks, { today, focus: spec.focus || '' }) : spec.bySeller ? (await import('./deliveryPrep.js')).deliveryPrepBySellerText(bks, { today }) : (await (async () => { const { prepNoBookingText } = await import('./deliveryPrep.js'); const all = ((await (customersPromise || visibleCustomersForCommands())) || []); return !spec.done && prepForQuestion(bks, q, { today, customers: all, focus: spec.focus || '' }) || prepNoBookingText(all.filter(c => c && !c.bookingId && !['booked', 'delivered'].includes(c.stage)), q, { sellers: bks.map(b => b.salesName) }) || (await import('./deliveryPrep.js')).prepNamedMiss(q) })()) || deliveryPrepText(bks, { today, focus: spec.focus || '', done: !!spec.done, day: spec.day || '' })
   } else if (spec.kind === 'owed') {
     const fus = await listDocs('followups', [...f, ['purpose', '==', 'ส่งของค้าง']], 'dueDate', 'asc', 500).catch(() => [])
     res = oq.owedAnswer(fus.filter(x => mine(x.salesperson, x)), { today })
@@ -1345,7 +1350,7 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1513) คำสั่งที่เอ่ยชื่อลูกค้าชัดเจน ("มานะไม่สนใจแล้ว" / "มานะเป็น hot" / "ย้ายมานะให้วิภา") ต้องได้ปุ่ม ✅ ทำเลย
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
-const PRIORITY_CMDS = new Set(['remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+const PRIORITY_CMDS = new Set(['claimreq', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
 export async function priorityCommands(q, customersPromise) {
   if (/ไหม|มั้ย|มั๊ย|หรือเปล่า|หรือยัง|รึยัง|ใคร|บ้าง|กี่|[?？]/.test(String(q || ''))) return []
   const [{ parseLamiCommand }, { todayBangkok }] = await Promise.all([import('./lamiCommands.js'), import('./format.js')])

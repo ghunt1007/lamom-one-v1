@@ -166,7 +166,7 @@ import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustTe
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
-import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
+import { prepForQuestion, prepNamedMiss, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
 import { incomeForecast, incomeForecastLine } from '../src/utils/incomeForecast.js'
@@ -2152,7 +2152,7 @@ async function handleLineWebhook(request, env, cors) {
           if (cmd.q) {
             const mineRows = isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
             one = prepForQuestion(mineRows, cmd.q, { today: todayBangkok(), focus: cmd.focus || '' })
-            if (!one) { const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'bookingId', 'deleted']).catch(() => []); one = prepForQuestion(mineRows, cmd.q, { today: todayBangkok(), customers: cs, focus: cmd.focus || '' }) }
+            if (!one) { const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'bookingId', 'deleted']).catch(() => []); one = prepForQuestion(mineRows, cmd.q, { today: todayBangkok(), customers: cs, focus: cmd.focus || '' }) || prepNamedMiss(cmd.q) }
           }
           reply = clipLine(one ? one.text : cmd.after ? afterDeliveryText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '' }).text : cmd.bySeller && isOwner ? deliveryPrepBySellerText(rows, { today: todayBangkok() }).text : cmd.alloc ? allocatedAgingText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name }).text
             : deliveryPrepText(rows, { today: todayBangkok(), seller: isOwner ? '' : me.name, focus: cmd.focus || '', done: !!cmd.done, day: cmd.day || '' }).text)

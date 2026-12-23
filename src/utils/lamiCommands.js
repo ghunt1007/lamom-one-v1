@@ -14,6 +14,7 @@ import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
+import { parseClaimRequest, CLAIM_LABEL, requestNotice } from './leaveNotice.js'
 import { parseApptCmd, runApptCmd, openApptsOf } from './apptCmd.js'
 import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
@@ -162,6 +163,7 @@ function storyNote(s, hits) {
 
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
 export function parseLamiCommand(q, customers = [], today) {
+  { const x = parseClaimRequest(q); if (x) return [{ kind: 'claimreq', ...x, date: today, label: `🧾 ขอเบิก ${CLAIM_LABEL[x.cat]} ฿${x.amount.toLocaleString('en-US')}`, desc: `${x.desc} · ส่งให้การเงิน/ผู้จัดการอนุมัติ` }] } // (v1.0.2932)
   const r = parseCustomerCommand(q, customers, today)
   if (r.length && !r[0].story) return r
   const w = today && parseSelfRemind(q, today) // (v1.0.2927) เตือนงานส่วนตัว
@@ -238,12 +240,12 @@ function parseCustomerCommand(q, customers = [], today) {
   const isCall = !isFu && !isTd && !isNote && !isLog && !isBook && /^(?:โทร|call)\s*(?:หา)?/i.test(s)
   if (isDeliv) {
     const due = suggestNextDue(delivRest.replace(/^\s*ไป/, ''), today)
-    if (!due?.dueDate || due.skip) return storyNote(s, hits)
+    if (!due?.dueDate || due.skip) return storyNote(s.replace(/^จด\s*/, ''), hits)
     for (const c of hits) {
       if (!c.bookingId) continue
       out.push({ kind: 'deliv', customer: c, dueDate: due.dueDate, time, label: `🚗 นัดส่งมอบ ${fullName(c)} ${dmy(due.dueDate)}${time ? ' ' + time + ' น.' : ''}`, desc: 'ลงวัน/เวลาส่งมอบในใบจอง (ขึ้นปฏิทินส่งมอบและงานวันนี้ให้เอง)' })
     }
-    return out.length ? out : storyNote(s, hits) // (v1.0.2873) ยังไม่มีใบจอง → จดไว้ก่อน
+    return out.length ? out : storyNote(s.replace(/^จด\s*/, ''), hits) // (v1.0.2873) ยังไม่มีใบจอง → จดไว้ก่อน
   }
   if (isMove || isUnfu) {
     for (const c of hits) {
@@ -506,6 +508,12 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       if (r._col === 'test_drives') return (await import('./testDriveFollowup.js')).scheduleTestDriveFollowup({ ...r, customerId: r.customerId || cust.id }, { status: 'no_show', result: null })
       return (await import('./showroomFollowup.js')).scheduleNoShowFollowup(r, cust.id)
     } })
+  }
+  if (cmd.kind === 'claimreq') {
+    const rec = { staffName: me || '-', dept: 'other', cat: cmd.cat, desc: cmd.desc, amount: cmd.amount, date: cmd.date || ymdBangkok(new Date()), status: 'pending', approvedBy: null, paidDate: null, receipt: false, via: 'lami', companyId: companyId ?? null }
+    await db.createDoc('expense_claims', rec)
+    try { const { notifyTeam } = await import('./teamNotify.js'); notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ฿${cmd.amount.toLocaleString('en-US')}`, staff: rec.staffName, link: '/hr/expense', detail: cmd.desc }) }) } catch { /* แจ้งไม่ได้ ใบเบิกยังอยู่ */ }
+    return `🧾 ส่งเบิก ฿${cmd.amount.toLocaleString('en-US')} (${cmd.desc}) แล้ว รออนุมัติ · ดูได้ที่หน้าเบิกค่าใช้จ่าย`
   }
   if (cmd.kind === 'remind') {
     await db.createDoc('tasks', { ...remindTask(cmd, me), companyId: companyId ?? null })

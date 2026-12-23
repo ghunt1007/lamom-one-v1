@@ -173,6 +173,9 @@ export function prepChipsHtml(b, bookings = [], today = '', esc = v => String(v 
 
 // (v1.0.1560) ถามเจาะรายคน "รถคุณสมชายแจ้งประกันหรือยัง" → หาใบจองที่ชื่อลูกค้าอยู่ในคำถาม (ชื่อต้น ≥ 2 ตัวอักษร)
 const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|K\.)\s*/i, '').trim().split(/\s+/)[0] || ''
+const PREP_NAMED = /^ขาดอะไรก่อนส่งมอบ\s+(\S.*)$/
+/** ถามเจาะชื่อแต่ไม่พบใบจอง → บอกตรงๆ · ไม่ได้เจาะชื่อ = null */
+export const prepNamedMiss = (q = '') => { const m = String(q).trim().match(PREP_NAMED); return m && !/^(?:วันนี้|พรุ่งนี้|บ้าง|เดือน|สัปดาห์|อาทิตย์)/.test(m[1]) ? { n: 0, text: `🔍 ไม่พบใบจองของ "${m[1]}" ที่คุณดูแล จึงยังไม่มีขั้นเตรียมส่งมอบ` } : null }
 export function prepForQuestion(bookings = [], q = '', { today, customers = [], focus = '' } = {}) {
   const s = String(q || '').replace(/\s+/g, '')
   const live = (bookings || []).filter(b => b && !b.deleted && !isCancelled(b))
@@ -187,7 +190,10 @@ export function prepForQuestion(bookings = [], q = '', { today, customers = [], 
     const ids = new Set(cs.filter(x => x.k.length === top).flatMap(x => [x.c.bookingId, x.c.id]).filter(Boolean))
     hit.push(...live.filter(b => ids.has(b.id) || ids.has(b.customerId)))
   }
-  if (!hit.length || hit.length > 3) return null
+  // (v1.0.2932) ชื่อซ้ำหลายคน → เหลือใบที่ยังไม่ส่งมอบก่อน ยังเกินก็ให้เลือก (เดิมตอบรายการรถทั้งร้าน)
+  if (hit.length > 3) { const open = hit.filter(b => b.status !== 'ส่งมอบแล้ว'); if (open.length) hit.splice(0, hit.length, ...open) }
+  if (!hit.length) return null
+  if (hit.length > 3) return PREP_NAMED.test(q) ? { n: hit.length, text: [`🔍 ชื่อนี้มีใบจอง ${hit.length} ใบ — พิมพ์ชื่อเต็มหรือเลขใบจอง`, ...hit.slice(0, 6).map(b => `• ${name(b)}${car(b) ? ' · ' + car(b) : ''}${b.bookingNo ? ' · ' + b.bookingNo : ''}`)].join('\n') } : null
   const lines = hit.map(b => {
     const line = prepBriefLine(b, bookings, today)
     const dd = isDate(b.deliveryDate) ? String(b.deliveryDate).slice(0, 10) : ''
