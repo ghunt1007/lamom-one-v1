@@ -65,3 +65,9 @@ it('(2853) สลิปยอดคงเหลือวันรับรถ / 
   expect(balanceFits({ price: 900000, finStatus: 'ซื้อสด', bookingDeposit: 5000 }, 895000)).toBe('balance')
   expect(balanceFits({}, 5000)).toBe('')
 })
+it('(2855) หา <ชื่อ> บอกยอดที่ต้องเก็บวันรับรถ', async () => {
+  const { depositLine } = await import('./docReader.js')
+  const b = { ...B, price: 900000, financeCo: 'กสิกร', financeAmount: 750000, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [S1, { amount: 50000, ref: 'Z' }] }
+  expect(depositLine(b).split('\n')).toEqual(['💸 รับแล้ว 55,000 บาท (2 ครั้ง): ✅ การเงินยืนยันแล้ว', '💵 เก็บเงินวันรับรถ ฿95,000 (รับแล้ว ฿55,000)'])
+  expect(depositLine({ ...b, status: 'ถอนจอง' })).toBe('')
+})

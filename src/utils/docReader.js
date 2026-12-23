@@ -66,7 +66,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
-import { balanceFits } from './saleDoc.js'
+import { balanceFits, collectText } from './saleDoc.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
@@ -1434,7 +1434,11 @@ export function insurancePlan(v, c, list = [], { by = '' } = {}) {
 }
 
 // (v1.0.2538) LINE "หา <ชื่อ>": สถานะเงินจอง/ดาวน์ของใบจอง (การเงินยืนยันยัง) — ยังไม่แจ้ง = บอกให้ส่งรูปสลิป
-export function depositLine(b, { hint = 'ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย' } = {}) {
+export function depositLine(b, opt = {}) {
+  const due = b && !b.deleted ? collectText(b) : '' // (v1.0.2855) + ยอดที่ต้องเก็บวันรับรถ
+  return [slipStateLine(b, opt), due && `💵 เก็บเงินวันรับรถ ${due}`].filter(Boolean).join('\n')
+}
+function slipStateLine(b, { hint = 'ส่งรูปสลิปโอนมาในแชตนี้ แตะ ✅ บันทึก ได้เลย' } = {}) {
   if (!b || b.deleted || b.rightsOnly || ['ถอนจอง', 'ยกเลิก'].includes(b.status)) return ''
   const dep = Number(b.bookingDeposit) || 0
   if (!(dep > 0) && !b.paymentSlip?.amount) return ''
