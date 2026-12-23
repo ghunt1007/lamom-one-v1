@@ -28,8 +28,11 @@ export async function restoreCustomer(c) {
 
 export async function restoreBooking(b, live = []) {
   const clash = vinOwner(b.vin, live, b.id)
-  await updateDocData('bookings', b.id, { deleted: false, deletedAt: null, deletedBy: null, __fromSheet: true })
-  const back = { ...b, deleted: false }
+  // (v1.0.2856) ใบซ้ำที่ลบไปและเงินย้ายไปใบที่เหลือแล้ว (ใบนั้นยังอยู่) → กู้คืนโดยไม่เอาเงินกลับมานับซ้ำ
+  const twin = b.carriedTo ? await readDoc('bookings', b.carriedTo).catch(() => null) : null
+  const noMoney = twin && !twin.deleted ? { paymentVerifyStatus: '', paymentSlip: null, slipsWait: [], paidSlips: [] } : {}
+  await updateDocData('bookings', b.id, { deleted: false, deletedAt: null, deletedBy: null, ...(b.carriedTo ? { carriedTo: null } : {}), ...noMoney, __fromSheet: true })
+  const back = { ...b, ...noMoney, deleted: false }
   if (!isCancelled(b)) {
     if (!clash) await syncStockForBookings([back], undefined, live).catch(() => 0)
     if (b.customerId && !isDelivered(b)) await markCustomerBooked(b.customerId, b.id)

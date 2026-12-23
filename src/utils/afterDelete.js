@@ -36,7 +36,8 @@ async function carryToTwin(b, others, out) {
     const twin = twinBooking(b, live.length ? live : others)
     if (!twin) return null
     const patch = dupCarryPatch(b, twin)
-    if (Object.keys(patch).length) { await updateDocData('bookings', twin.id, { ...patch, __fromSheet: true }); Object.assign(twin, patch); out.moved = dupCarryText(patch) }
+    if (Object.keys(patch).length) { await updateDocData('bookings', twin.id, { ...patch, __fromSheet: true }); Object.assign(twin, patch); out.moved = dupCarryText(patch)
+      if (patch.paidSlips || patch.paymentSlip) await updateDocData('bookings', b.id, { carriedTo: twin.id, __fromSheet: true }) } // กู้คืนใบนี้ทีหลัง เงินต้องไม่นับสองใบ (trash.js)
     const apps = await listDocs('finance_applications', [...companyScopeFilters(), ['bookingId', '==', b.id]], 'submittedDate', 'desc', 20).catch(() => [])
     for (const a of apps) if (a.bookingId === b.id && !a.deleted) await updateDocData('finance_applications', a.id, { bookingId: twin.id }).catch(() => {})
     return twin

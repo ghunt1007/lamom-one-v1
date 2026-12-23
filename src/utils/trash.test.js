@@ -16,6 +16,15 @@ beforeEach(() => { db.writes = []; db.rows = {} })
 const VIN = 'LS6A0000000000001'
 
 describe('รายการที่ลบ', () => {
+  it('(2856) กู้คืนใบซ้ำที่เงินย้ายไปแล้ว → เงินไม่นับสองใบ · ใบที่รับเงินถูกลบไปด้วย = เงินยังอยู่', async () => {
+    const b = { id: 'b', carriedTo: 't', status: 'ยอดจองคงค้าง', paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [{ amount: 5000 }] }
+    db.rows = { bookings: [{ id: 't' }] }
+    await restoreBooking(b, [])
+    expect(w('bookings')[0][1]).toMatchObject({ deleted: false, carriedTo: null, paidSlips: [], paymentVerifyStatus: '' })
+    db.writes = []; db.rows = { bookings: [{ id: 't', deleted: true }] }
+    await restoreBooking(b, [])
+    expect('paidSlips' in w('bookings')[0][1]).toBe(false)
+  })
   it('เฉพาะที่ลบ ใหม่สุดก่อน และเฉพาะที่มีสิทธิ์เห็น', () => {
     const docs = [{ id: 'a', deleted: true, deletedAt: '2026-12-01T00:00:00Z' }, { id: 'b', deleted: true, deletedAt: '2026-12-20T00:00:00Z' }, { id: 'c' }, { id: 'd', deleted: true, other: 1 }]
     expect(trashRows(docs, d => !d.other).map(d => d.id)).toEqual(['b', 'a'])
