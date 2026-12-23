@@ -141,6 +141,7 @@ import { payAskName } from '../src/utils/payAsk.js'
 import { ourBrandsFrom } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
 import { custWant, maybeCarPick, parseCarPick, carPick } from '../src/utils/carPick.js'
+import { dueTasksText } from '../src/utils/docDates.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
@@ -7064,6 +7065,9 @@ async function buildTasksReply(env, accessToken, name, isOwner = false) {
         const dl = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [name, ...(u ? userNames(u, staff) : [])] })
         if (dl.length) dept = '\n\n' + dl.join('\n').replace(/☀️ /g, '')
       } catch {}
+      // (v1.0.2871) งานในปฏิทินของคนนี้ (เช่น วันกำหนดจากประกาศที่โยนให้ AI อ่าน)
+      const tt = dueTasksText(await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']).catch(() => []), { today, name })
+      if (tt) dept += '\n\n' + tt
     }
     if (scope.all || mine.length > 1 || (mine.length === 1 && normSalesName(mine[0].name) !== normSalesName(name))) {
       return clipLine(teamTasksText(mine, today, env.ALLOWED_ORIGIN) + dept)

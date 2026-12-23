@@ -16,7 +16,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
@@ -31,6 +31,7 @@ import { matchCustomers } from '../src/utils/customerPick.js'
 import { parseEml } from '../src/utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
 import { toFsValue } from './handoffAck.js'
+import { datesTasks, datesText } from '../src/utils/docDates.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
 export const DOC_MODEL = 'gemini-2.5-flash'
@@ -270,6 +271,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     }
   }
   if (res.insurance) lines.push('', insuranceLine(res.insurance, today))
+  if (datesText(res, today)) { lines.push('', datesText(res, today)); where.push('ปฏิทินงาน') } // (v1.0.2871)
   // (v1.0.2667) ใบขับขี่ → วันหมดอายุ (ก่อนพาลูกค้าทดลองขับ)
   if (idExpiryLine(res.customer, today)) lines.push('', idExpiryLine(res.customer, today)) // (v1.0.2715)
   if (res.customer?.licenseExpiry) lines.push('', today && res.customer.licenseExpiry < today ? `⚠️ ใบขับขี่หมดอายุแล้ว (${dmy(res.customer.licenseExpiry)}) — ให้คนที่มีใบขับขี่ขับแทน` : `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(res.customer.licenseExpiry)}`)
@@ -279,7 +281,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (dplan && Object.keys(dplan.bySeller || {}).length && code) quick.push({ label: '🔔 แจ้งเซลส์', text: `แจ้งเซลส์ส่งมอบ ${code}` }) // (v1.0.2738)
   if (res.accs?.length && isOwner && code) quick.push({ label: '🧩 อัปเดตของแต่ง', text: `อัปเดตของแต่ง ${code}` }) // (v1.0.2729)
   if (res.car?.photo) lines.push('', ...carPhotoLines(res.car), ...(res.customer ? [] : ['👉 จะเก็บเป็นรถเทิร์นของใคร พิมพ์ "บันทึกเอกสาร ' + (code || '') + ' ของ <ชื่อ/เบอร์ลูกค้า>"'])) // (v1.0.2713)
-  else if (res.car && !res.car.own) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}`)
+  else if (res.car && !res.car.own) lines.push('', `🔄 รถเทิร์น: ${tradeInCarText(res.car)}${res.car.plate ? ` · ทะเบียน ${[res.car.plate, res.car.province].filter(Boolean).join(' ')}` : ''}${res.car.loan ? ` · ยังติดไฟแนนซ์${res.car.financeCo ? ` (${res.car.financeCo})` : ''}` : ''}${payoffText(res.car)}`)
   if (plan.customer) {
     const c = res.customer
     lines.push('', res.category === 'rival_quote' ? `🪪 ลูกค้าที่ได้ใบนี้: ${c.name || 'ลูกค้า'}` : `🪪 เอกสารของ ${c.name || 'ลูกค้า'}${c.docTypes?.length ? `: ${c.docTypes.join(', ')}` : ''}`)
@@ -392,7 +394,7 @@ export async function indexKb(env, token, id, title, content, now, validTo = '')
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'isLost', 'lostReason', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(d.pending?.survey ? { survey: d.pending.survey } : {}), memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(d.pending?.survey ? { survey: d.pending.survey } : {}), ...(d.pending?.dates?.length ? { dates: d.pending.dates } : {}), memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -618,7 +620,7 @@ async function processOne(env, token, { info, hash, input, pages = 0, msgIds = [
       fileName: info.name, kind: info.kind, hash, ...(msgIds.length && hr === res ? { lineMsgIds: msgIds.slice(0, 6) } : {}), category: hr.category, title: hr.title, summary: hr.summary, keyPoints: hr.keyPoints, ...(res.others?.length ? { others: res.others } : {}), ...(part ? { part } : {}),
       brand: hr.brand, models: hr.models, validFrom: hr.validFrom, validTo: hr.validTo, memory: PERSON_CATEGORIES.includes(hr.category) ? '' : hr.memory,
       customerName: hr.customer?.name || '', ...(hr.rival ? { rival: hr.rival } : {}), status: 'read', savedTo: {}, ...(slipKey(hr.slip) ? { slipKey: slipKey(hr.slip) } : {}), byName: who.name, companyId: deps.companyOf ? await deps.companyOf(who.name).catch(() => null) : null, via: 'line', code, lineUserId: who.userId,
-      pending: hr !== res ? null : { programs: hr.programs, customer: hr.customer, rival: hr.rival || null, quote: hr.quote || null, car: hr.car || null, leads: hr.leads || [], cars: hr.cars || [], target: hr.target || null, prices: hr.prices || [], ...(hr.accs?.length ? { accs: hr.accs } : {}), finance: hr.finance || null, slip: hr.slip || null, insurance: hr.insurance || null, chat: hr.chat || null, receipt: hr.receipt || null, booking: hr.booking || null, td: hr.td || null, ...(hr.survey ? { survey: hr.survey } : {}), memory: PERSON_CATEGORIES.includes(hr.category) ? '' : hr.memory, boundId: bound?.id || '' },
+      pending: hr !== res ? null : { programs: hr.programs, customer: hr.customer, rival: hr.rival || null, quote: hr.quote || null, car: hr.car || null, leads: hr.leads || [], cars: hr.cars || [], target: hr.target || null, prices: hr.prices || [], ...(hr.accs?.length ? { accs: hr.accs } : {}), finance: hr.finance || null, slip: hr.slip || null, insurance: hr.insurance || null, chat: hr.chat || null, receipt: hr.receipt || null, booking: hr.booking || null, td: hr.td || null, ...(hr.survey ? { survey: hr.survey } : {}), ...(hr.dates?.length ? { dates: hr.dates } : {}), memory: PERSON_CATEGORIES.includes(hr.category) ? '' : hr.memory, boundId: bound?.id || '' },
     }, now)
     if (!docId) return { text: `${docReadReply(res, { code: '' }).text}\n\n⚠️ เก็บผลการอ่านไม่สำเร็จ — ส่งใหม่อีกครั้งเพื่อบันทึกครับ`, quick: [] }
     docRef = docId
@@ -944,6 +946,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
         } catch { closeList = [] }
       }
     }
+  }
+  // (v1.0.2871) 📌 วันกำหนดในเอกสาร → งานในปฏิทินของคนส่ง
+  if (plan.dates && res.dates?.length) {
+    const add = datesTasks(res, { today, who: who.isOwner ? '' : who.name, existing: await runQuery(env, token, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']).catch(() => []) })
+    const ids = []
+    for (const t of add) { const id = await wCreate(env, token, 'tasks', { ...t, department: '', originDept: '', createdAt: now, companyId: null }, now); if (id) ids.push(id) }
+    if (ids.length) { savedTo.taskIds = ids; lines.push(`📌 ลงปฏิทินงานให้แล้ว ${ids.length} งาน`, ...add.map(t => `• ${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}`)) }
   }
   if (plan.knowledge) {
     const cat = DOC_CATEGORIES[res.category]

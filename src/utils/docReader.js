@@ -71,6 +71,7 @@ import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
+import { DATES_PROMPT, cleanDates, DATE_CATEGORIES } from './docDates.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
@@ -369,6 +370,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 และ customer = {"name":"ชื่อลูกค้า","phone":"เบอร์","docTypes":["แบบประเมินความพึงพอใจ"]}
 17) ถ้า category เป็น testdrive_form ให้ใส่ td = {"model":"รุ่นที่ทดลองขับ","date":"YYYY-MM-DD","time":"HH:MM","signed":true ถ้ามีลายเซ็น}
 และ customer = {"name":"ชื่อผู้ขับ","phone":"เบอร์","docTypes":["ใบขอทดลองขับ"],"licenseExpiry":"YYYY-MM-DD วันหมดอายุใบขับขี่ถ้ามี"} (ห้ามใส่เลขใบขับขี่/เลขบัตรเต็ม)
+${DATES_PROMPT}
 ห้ามใส่เลขบัตรประชาชนเต็ม 13 หลัก เลขบัญชี หรือรหัสผ่านใน summary/keyPoints/memory (ถ้าจำเป็นให้ปิดเป็น x เหลือ 4 ตัวท้าย)
 
 กฎ: ใช้เฉพาะข้อมูลที่อยู่ในเอกสารจริง ห้ามเดา ช่องไหนไม่มีใส่ "" หรือ 0 · ปี พ.ศ. แปลงเป็น ค.ศ. (ลบ 543) ในช่องวันที่ · ใน summary/keyPoints/memory เขียนวันที่แบบ DD/MM/YYYY (พ.ศ.) และเวลาแบบ 24 ชม.
@@ -620,6 +622,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
+    ...(DATE_CATEGORIES.includes(category) && cleanDates(raw.dates, category).length ? { dates: cleanDates(raw.dates, category) } : {}), // (v1.0.2871)
     ...(others.length ? { others } : {}), // (v1.0.2863) ฉบับอื่นในไฟล์เดียวกัน
     ...(emptyReply(raw) ? { unread: true } : {}),
     ...(retakeText(raw.retake) ? { retake: retakeText(raw.retake) } : {}),
@@ -722,6 +725,7 @@ export function defaultSavePlan(r = {}) {
     ...(r.category === 'plate_list' ? { plates: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'booking_list' ? { blist: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
+    ...(r.dates?.length ? { dates: true } : {}),
   }
 }
 
@@ -1832,7 +1836,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey', 'dates']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -1878,7 +1882,7 @@ export function resultFromHistory(h = {}) {
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
     programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
     car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), ...(arr(p.accs).length ? { accs: arr(p.accs) } : {}), finance: p.finance || null, slip: p.slip || null,
-    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}),
+    insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}), ...(arr(p.dates).length ? { dates: arr(p.dates) } : {}),
     memory: str(h.memory || p.memory),
   }
 }
