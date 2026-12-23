@@ -1,6 +1,7 @@
 // (v1.0.2109) รถเทิร์นที่ประเมินแล้วของลูกค้า → ใส่มูลค่าเทิร์นอินในใบเสนอราคาให้เอง (สุทธิหลังหักหนี้ค้าง)
 // หาจาก customerId ก่อน แล้วค่อยชื่อ (ไม่สนช่องว่าง/คำนำหน้า) · ข้ามที่ลูกค้าปฏิเสธ/ขายต่อแล้ว/ยังไม่มีราคาเสนอ
-const norm = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+import { personKey } from './personKey.js'
+const norm = personKey
 export function tradeInForCustomer(rows = [], { customerId = '', name = '' } = {}) {
   const ok = (rows || []).filter(t => t && !t.deleted && Number(t.offerPrice) > 0 && !['declined', 'sold'].includes(t.status))
   const nm = norm(name)

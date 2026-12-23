@@ -1,5 +1,6 @@
 // ใบจองที่ยังไม่ปิดของลูกค้าคนเดียวกัน — ฟังก์ชันล้วน (ไม่ผูกฐานข้อมูล) ใช้ได้ทั้งเว็บและ LINE
 import { isCancelled } from './bookingStatus.js'
+import { personKey } from './personKey.js'
 
 const telKey = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 /** รหัสลูกค้าหรือเบอร์ตรงกัน */
@@ -29,7 +30,7 @@ export function bestCar(rows, car, sameColor) {
 }
 
 // (v1.0.2919) เลขใบจองที่อ่านจากกระดาษผิดหลักเดียว อาจไปตรงใบของลูกค้าคนอื่น (เดิมเสนอถอนจอง/ปิดส่งมอบผิดคน)
-const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+const nameKey = personKey
 /** ใบจองนี้เป็นของคนอื่นแน่ๆ (รหัส เบอร์ ชื่อ ไม่ตรงสักอย่าง) · ข้อมูลไม่พอเทียบ = false */
 export function bookingOfOther(b, c) {
   if (!b || !c) return false
