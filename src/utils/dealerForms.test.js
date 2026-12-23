@@ -139,3 +139,11 @@ it('(2854) เก็บเงินวันรับรถในหน้าใ
   expect(collectText({ ...p, paidSlips: [{ amount: 23890, ref: 'A' }] })).toBe('✅ รับครบแล้ว ฿23,890')
   expect(collectText({ ...p, status: 'ส่งมอบแล้ว' })).toBe(''); expect(collectText({ price: 0 })).toBe('')
 })
+
+it('(2860) ข้อมูลเสียในใบจองไม่ทำให้รายงานล้ม', async () => {
+  const { collectText, balanceFits } = await import('./saleDoc.js')
+  for (const sale of [null, 'x', { items: [null, 'a', { name: 'พรม', salePrice: 'abc' }] }, { items: {} }]) {
+    const b = { price: 900000, down: 150000, bookingDeposit: 5000, financeCo: 'ก', financeAmount: 750000, sale, paidSlips: [null, 'x'], paymentSlip: 'x' }
+    expect(collectText(b)).toBe('฿145,000'); expect(balanceFits(b, 145000)).toBe('down')
+  }
+})

@@ -34,7 +34,8 @@ export function isCashBooking(b) {
 // ข้อมูลเอกสารขายของใบจอง (ค่าเริ่มต้นสำหรับใบที่ยังไม่เคยกรอก)
 export function saleOf(b) {
   const s = b?.sale || {}
-  const items = Array.isArray(s.items) && s.items.length ? s.items : DEFAULT_ITEMS.map(name => ({ name }))
+  const rows = Array.isArray(s.items) ? s.items.filter(it => it && typeof it === 'object') : [] // แถวเสียแถวเดียวต้องไม่ทำให้ทั้งหน้า/รายงานล้ม
+  const items = rows.length ? rows : DEFAULT_ITEMS.map(name => ({ name }))
   return {
     carNo: s.carNo || '', year: s.year || '',
     addr: { houseNo: '', moo: '', soi: '', road: '', subdistrict: '', district: '', province: b?.province || '', ...(s.addr || {}) },
