@@ -31,6 +31,8 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { finPlanFromBooking } from '../src/utils/docReader.js'
+import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
@@ -71,7 +73,7 @@ import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
 import { parseTdResult, pickTdForResult, TD_RESULT_LABEL, TD_RESULT_HELP } from '../src/utils/tdResultCmd.js'
 import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextStep, guessLostReason } from '../src/utils/quoteResultCmd.js'
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
-import { typedLoanPatch, shortLoanLine } from '../src/utils/shortLoan.js'
+import { typedLoanPatch, finAmountFromText, shortLoanLine } from '../src/utils/shortLoan.js'
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -5505,6 +5507,16 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
         if (fb) finSheetNote = fb.line
         if (ok && typed.askedLoan) lines.push(shortLoanLine({ ...app, ...typed }))
         if (ok) lines.push(fr === 'approved' ? `✅ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "อนุมัติ" ในแอปแล้ว` : `❌ อัปเดตใบยื่นไฟแนนซ์${app.bank ? ` (${app.bank})` : ''} เป็น "ไม่อนุมัติ" ในแอปแล้ว — ลองไฟแนนซ์อื่น: "${first}ผ่อนเท่าไหร่" / แนะนำธนาคารในหน้ายื่นไฟแนนซ์`)
+      }
+      // (v1.0.2841) ไม่มีใบยื่นในแอป แต่มีใบจองเปิดอยู่ → ลงผลในใบจอง + ใช้ยอดจากใบจองในข้อความลูกค้า
+      else if (!pickFinApp(apps || [], c, { withRejected: true })) {
+        const bp = finPlanFromBooking({ result: fr, loanAmount: finAmountFromText(rest) }, c, await runQuery(env, accessToken, 'bookings', null, null, 5000, [...FIN_BOOKING_FIELDS, 'down', 'installments', 'interestRate', 'monthly', 'salesName']).catch(() => []), { today })
+        if (bp) {
+          finBubble = { ...bp.app, ...bp.data }
+          const fb = await lineFinBooking(env, accessToken, fr, finBubble, { c, apps, runQuery, today, now })
+          if (fb) finSheetNote = fb.line
+          if (finBubble.askedLoan) lines.push(shortLoanLine(finBubble))
+        }
       }
       // (v1.0.2124) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่
       if (fr === 'rejected') {

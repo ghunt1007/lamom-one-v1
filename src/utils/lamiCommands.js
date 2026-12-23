@@ -503,6 +503,18 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const pool = (apps || []).filter(a => a && (cmd.result === 'submitted' ? a.status === 'draft' : a.status !== 'approved'))
     const app = fd.pickFinApp(pool, c)
     const first = String(c.firstName || c.nickname || '').trim()
+    // (v1.0.2841) ไม่มีใบยื่นในแอป แต่มีใบจองเปิดอยู่ → ลงผลในใบจอง
+    if (!app && cmd.result !== 'submitted' && db.updateDocData && !fd.pickFinApp(apps || [], c, { withRejected: true })) {
+      const dr = await import('./docReader.js')
+      const bp = dr.finPlanFromBooking({ result: cmd.result, loanAmount: finAmountFromText(cmd.said || '') }, c, await db.listDocs('bookings', filters, 'createdAt', 'desc', 3000).catch(() => []), { today: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) })
+      const fb = bp && await import('./finBookingSync.js').then(m => m.syncFinBooking({ ...bp.app, ...bp.data }, cmd.result, c)).catch(() => null)
+      if (fb) {
+        const d = dr.finResultDone(bp, c)
+        let copied = false
+        if (d.copy) try { await navigator.clipboard.writeText(d.copy); copied = true } catch { copied = false }
+        return `${d.line}\n${fb.line}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ลูกค้าได้เลย' : ''}`
+      }
+    }
     if (!app) return `ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${cmd.result === 'submitted' ? 'ที่เป็นร่าง' : ''}ของ ${fullName(c)} ในแอป — พิมพ์ "ยื่นไฟแนนซ์ ${first}" เพื่อเปิดฟอร์ม`
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
     const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day, ...typedLoanPatch(cmd.said || '', app) } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }

@@ -49,7 +49,7 @@ import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
@@ -163,6 +163,19 @@ const CSS = `
 let unfinished = null // { key: ผู้ใช้ + ลูกค้าที่ผูกไว้, get: () => รายการ }
 const leftOver = x => x.file && (x.status === 'wait' || (x.status === 'error' && x.net))
 
+// (v1.0.2841) หนังสือแจ้งผลไฟแนนซ์ของลูกค้าที่ไม่มีใบยื่นในแอป แต่มีใบจองเปิดอยู่ → ลงผลในใบจอง
+async function finFromBooking(fin, c, saved, today) {
+  const fp = finPlanFromBooking(fin, c, await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000), { today })
+  if (!fp) return false
+  const d = finResultDone(fp, c), fb = await syncFinBooking({ ...fp.app, ...fp.data }, fp.data.status, c)
+  if (fb) saved.finResult = { booking: fb.undo }
+  saved.lines.push(`${esc(d.line)} <a data-go="/crm/bookings?id=${esc(fp.app.bookingId)}">เปิดใบจอง</a>`)
+  if (fb) saved.lines.push(esc(fb.line))
+  if (d.copy) saved.finCopy = d.copy
+  const fu = finResultFollowup(fp, c, { today })
+  if (fu) { try { saved.finFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรวันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)} ` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) } catch { /* ผลลงใบจองแล้ว */ } }
+  return true
+}
 // (v1.0.2840) ยกเลิกสลิป: เอาออกเฉพาะใบนี้ ไม่ย้อนสลิปอื่นที่ตามมาหรือที่การเงินยืนยันแล้ว
 async function undoSlip(u) {
   try {
@@ -874,7 +887,8 @@ export default async function DocReaderPage(container) {
                 if (fp.result === 'approved') saved.lines.push(`👉 ขั้นต่อไป: นัด${esc(first)}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
                 if (fp.result === 'approved' && !openBookingOf({ customerId: c.id, phone: c.phone }, await bookingsCached())) saved.bookPre = finBookingPrefill(fp.app, c, bookOpts())
                 if (fp.result === 'rejected') { const banks = await listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []); saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
-              } else if (fp) saved.lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${r.finance.bank ? ` ${esc(r.finance.bank)}` : ''} ของ ${esc(name)} ในแอป — เก็บผลไว้ในแฟ้มแล้ว <a data-go="/finance/application">เปิดใบยื่น</a>`)
+              } else if (fp && await finFromBooking(r.finance, c, saved, today)) bkCache = null
+              else if (fp) saved.lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${r.finance.bank ? ` ${esc(r.finance.bank)}` : ''} ของ ${esc(name)} ในแอป — เก็บผลไว้ในแฟ้มแล้ว <a data-go="/finance/application">เปิดใบยื่น</a>`)
             } catch (e) { if (!e?.told) miss(e, 'ผลไฟแนนซ์') }
           }
           // (v1.0.2645) 📄 ใบเสนอของร้านเราที่ทำนอกแอป → รายการใบเสนอราคา (09:00 ตามต่อ / เตือนใกล้หมดอายุ)

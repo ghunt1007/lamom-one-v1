@@ -64,6 +64,8 @@ import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
+import { bookingOfFinApp } from './finBooking.js'
+import { isCashBooking } from './finance.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
@@ -1288,12 +1290,23 @@ export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
   const before = Object.fromEntries(Object.keys(data).map(k => [k, app[k] ?? null]))
   return { app, data, before, result: fin.result }
 }
+// (v1.0.2841) ไม่มีใบยื่นไฟแนนซ์ในแอป แต่ลูกค้ามีใบจองที่ยังเปิดอยู่ → ใช้ตัวเลขจากใบจองแทนใบยื่น (ผลลงใบจอง + ข้อความลูกค้า + นัดโทร)
+// เดิมบอกแค่ "ยังไม่มีใบยื่น" ใบจองยังค้าง "รอผล"
+export function finPlanFromBooking(fin, c, bookings = [], { today = '' } = {}) {
+  if (!fin || !c?.id || !['approved', 'rejected'].includes(fin.result)) return null
+  const b = bookingOfFinApp({ customerId: c.id, phone: c.phone, bank: fin.bank, loanAmount: fin.loanAmount }, c, bookings)
+  if (!b || isCancelled(b) || isDelivered(b) || isCashBooking(b)) return null
+  const app = { customerId: c.id, custName: customerFullName(c) || b.custName || '', phone: c.phone || b.phone || '', bank: fin.bank || b.financeCo || '', status: 'submitted', bookingId: b.id, vehicle: [b.brand, b.model, b.variant].filter(Boolean).join(' '),
+    loanAmount: Number(b.financeAmount) || 0, downPayment: Number(b.down) || 0, tenure: Number(b.installments) || 0, rate: b.interestRate ?? '', monthlyPayment: Number(b.monthly) || 0, salesperson: b.salesName || '', virtual: true }
+  const plan = finResultPlan(fin, c, [app], { today })
+  return plan?.app ? plan : null
+}
 // ข้อความสั้นหลังอัปเดต + ข้อความแจ้งลูกค้า (คัดลอกไปวางใน LINE ลูกค้า)
 export function finResultDone(plan, c = {}) {
   if (!plan?.app) return { line: '', copy: '' }
   const a = { ...plan.app, ...plan.data }
   const name = customerFullName(c) || a.custName || ''
-  const line = `🏦 ใบยื่นไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}${plan.result !== 'rejected' && plan.data?.askedLoan ? `\n${shortLoanLine(a)}` : ''}`
+  const line = `🏦 ${plan.app.virtual ? 'ผล' : 'ใบยื่น'}ไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}${plan.result !== 'rejected' && plan.data?.askedLoan ? `\n${shortLoanLine(a)}` : ''}`
   const copy = plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
   return { line, copy }
 }

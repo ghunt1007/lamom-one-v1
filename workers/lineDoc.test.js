@@ -378,6 +378,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('🔄 รถเทิร์น')
   })
 
+  it('approval letter with no application in the app → the open booking gets the result (v1.0.2841)', async () => {
+    const fin = { mapValue: { fields: { result: S('approved'), bank: S('กสิกร'), loanAmount: { integerValue: '650000' } } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D9', { code: S('fin98'), status: S('read'), category: S('finance_result'), title: S('ผลอนุมัติ'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      finance_applications: [], bookings: [['B1', { bookingNo: S('BK1'), custName: S('วิภา สุขใจ'), customerId: S('C1'), status: S('ยอดจองคงค้าง'), finStatus: S('รอผล'), financeAmount: { integerValue: '700000' }, down: { integerValue: '200000' } }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร fin98' }, 'U_B')
+    expect(r.text).toContain('🏦 ผลไฟแนนซ์ วิภา สุขใจ'); expect(r.text).toContain('ใบจอง BK1 ช่องไฟแนนซ์เป็น "ผ่าน"')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/bookings/B1')).body.fields
+    expect(p.finStatus.stringValue).toBe('ผ่าน'); expect(p.finRecheck.stringValue).toContain('50,000')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/'))).toBe(false)
+    expect(posted('followups')).toHaveLength(1)
+  })
   it('finance approval letter → app approved with amounts + customer message box (v1.0.2532)', async () => {
     const fin = { mapValue: { fields: { result: S('approved'), bank: S('กสิกร'), loanAmount: { integerValue: '650000' }, monthly: { integerValue: '12450' }, months: { integerValue: '72' }, rate: { doubleValue: 2.49 } } } }
     const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), docTypes: { arrayValue: { values: [S('ผลพิจารณาไฟแนนซ์')] } } } } } } } }

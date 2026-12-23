@@ -5,15 +5,15 @@ import { todayBangkok } from './format.js'
 import { isCancelled } from './bookingStatus.js'
 import { finBookingPlan, finBookingLine, newBookingFinPlan } from './finBooking.js'
 
-/** คืน { line, undo } (undo เก็บไว้ยกเลิกทีหลัง) หรือ null */
-export async function syncFinBooking(appId, status, c = {}) {
-  if (!appId || !['approved', 'rejected', 'submitted'].includes(status)) return null
+/** คืน { line, undo } (undo เก็บไว้ยกเลิกทีหลัง) หรือ null · appOrId = รหัสใบยื่น หรือข้อมูลใบยื่นจำลองจากใบจอง (v1.0.2841) */
+export async function syncFinBooking(appOrId, status, c = {}) {
+  if (!appOrId || !['approved', 'rejected', 'submitted'].includes(status)) return null
   try {
-    const app = await readDoc('finance_applications', appId)
-    if (!app || app.deleted) return null
+    const app = typeof appOrId === 'object' ? appOrId : { ...await readDoc('finance_applications', appOrId), id: appOrId }
+    if (typeof appOrId !== 'object' && (!app.status || app.deleted)) return null
     const f = companyScopeFilters()
     const [bookings, apps] = await Promise.all([listDocs('bookings', f, 'createdAt', 'desc', 3000), listDocs('finance_applications', f, 'submittedDate', 'desc', 1000).catch(() => [])])
-    const plan = finBookingPlan(status, { ...app, id: appId }, { c, bookings, apps, today: todayBangkok() })
+    const plan = finBookingPlan(status, app, { c, bookings, apps, today: todayBangkok() })
     if (!plan) return null
     await updateDocData('bookings', plan.booking.id, { ...plan.patch, __fromSheet: true })
     return { line: finBookingLine(plan), undo: { id: plan.booking.id, patch: plan.patch, before: plan.before } }
