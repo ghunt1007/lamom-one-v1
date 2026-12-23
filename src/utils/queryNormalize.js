@@ -86,6 +86,7 @@ function fixTypos(s) {
 }
 
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
+import { reminderToPlan } from './planPhrase.js'
 import { salesPhraseRewrite } from './salesPhrase.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
@@ -95,7 +96,12 @@ export function lamiPhrase(s) {
   if (/^ขอดูใบจอง/.test(s)) return s.replace(/^ขอดู/, 'เปิด')
   const r = salesPhraseRewrite(s)
   if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใครรอไฟแนนซ์'
-  return r && r.length >= 6 ? r : s
+  if (r && r.length >= 6) return r
+  // (v1.0.2881) "พรุ่งนี้โทรวิภา 10 โมง" / "วิภาจะมาดูรถเสาร์นี้" → การ์ดนัด (LINE เข้าใจอยู่แล้ว)
+  const v = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ|นัด)\s*(?:เข้า)?มา\s*(?:ดูรถ|โชว์รูม|ที่ร้าน|ร้าน)\s*((?:วันนี้|พรุ่งนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)|วันที่).*)$/)
+  if (v && !/ใคร|ลูกค้า|กี่|บ้าง|ไหม|มั้ย/.test(s)) return `นัด ${v[1]} ${v[2]} ดูรถ`
+  if (/^พรุ่งนี้\s*(?:ฉัน|ผม|หนู|เรา)?\s*(?:ต้อง|ควร)?\s*(?:โทร|ตาม|ติดตาม)(?:หา)?\s*ใคร(?:บ้าง)?$/.test(s)) return 'งานพรุ่งนี้'
+  return reminderToPlan(s) || s
 }
 
 export const normalizeQuery = q => lamiPhrase(normalizeWords(q))

@@ -339,6 +339,8 @@ function parseOpsSpecBase(q) {
   if (has(s, /ไฟแนนซ์|แบงก์|แบงค์|ธนาคาร|ลีสซิ่ง/) && has(s, /ไหน|อันดับ|เยอะ|มากสุด|บ่อย|สรุป|ผ่านกี่|อนุมัติกี่|เปอร์เซ็นต์|%/) && !has(s, /ดอกเบี้ย|ผ่อน|ดาวน์|งวด|รอ(?:ผล)?\s*ไฟแนนซ์|ใคร|ใบจองไหน|ใบไหน|ยังไม่(?:ได้)?\s*(?:ผ่าน|อนุมัติ)/)) return { kind: 'finbank' }
   if (has(s, /รายได้|ค่าคอม/) && has(s, /ยังไม่กรอก|ไม่ได้กรอก|ค้างกรอก|ยังไม่ใส่|ขาด/)) return { kind: 'income' }
   if (has(s, /ส่งมอบ|จะ\s*ส่ง(?:รถ)?\s*ได้/) && has(s, /เดือนหน้า/) && !has(s, /ยอด|เป้า/)) return { kind: 'delivery', day: 'nextmonth' }
+  // (v1.0.2881) "ใครรับรถก่อนปีใหม่บ้าง" / "ก่อนสิ้นปีต้องส่งมอบใครบ้าง"
+  if (has(s, /ส่งมอบ|ออกรถ|รับรถ/) && has(s, /(?:ก่อน|ภายใน|ถึง|ทัน)\s*(?:สิ้น)?\s*ปี(?:ใหม่|นี้)?|สิ้นปี/) && !has(s, /ยอด|เป้า|แล้ว(?!ยัง)/)) return { kind: 'delivery', day: 'restyear' }
   // (v1.0.1117) "ใครจะส่งมอบเดือนนี้" / "ลูกค้าที่จะออกรถเดือนนี้" → นัดส่งมอบที่เหลือของเดือนนี้ (ไม่ใช่ยอดที่ส่งไปแล้ว)
   if (has(s, /ส่งมอบ|ออกรถ|รับรถ/) && has(s, /เดือนนี้|สิ้นเดือน/) && has(s, /จะ|นัด|กำหนด|ที่เหลือ|ต้อง|ก่อน/) && !has(s, /ยอด|เป้า|แล้ว(?!ยัง)/)) return { kind: 'delivery', day: 'restmonth' }
   // (v1.0.1504) "มีรถพร้อมส่งมอบกี่คัน" = ใบจองสถานะรอส่งมอบ (รายการใบจอง) ไม่ใช่นัดส่งมอบวันนี้
@@ -452,7 +454,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1116) "ลูกค้าซ้ำมีไหม" / "มีลูกค้าเบอร์ซ้ำไหม"
   if (has(s, /(?:ลูกค้า|ลีด|รายชื่อ|เบอร์|ชื่อ)\s*(?:ที่)?\s*ซ้ำ|ซ้ำกัน|บันทึกซ้ำ|duplicate/i) && !has(s, /ป้ายแดง|ใบจอง|ป้าย/)) return { kind: 'dup' }
   // (v1.0.1114) "ลูกค้าคนไหนค้างจ่าย" (ลูกหนี้ที่บันทึกไว้) · "ลูกค้าที่รอคืนเงินมัดจำ" (ถอนจองแล้วยังไม่คืนเงิน)
-  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
+  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|คืน(?:ได้)?\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)$|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
   if (has(s, /ค้างจ่าย|ค้างชำระ|ลูกหนี้|หนี้ค้าง|ยังไม่จ่ายเงิน|ติดหนี้/) && !has(s, /ค่างวด|งวด|ผ่อน|ดาวน์|มัดจำ|ไฟแนนซ์|เงินจอง/)) return { kind: 'debt' }
   // (v1.0.1113) "ดอกเบี้ย floor plan เดือนนี้" / "ภาระดอกเบี้ยรถในสต็อก"
   if (has(s, /floor\s*plan|ฟลอร์\s*แพลน|ฟลอแพลน|ดอกเบี้ย(?:รถ)?\s*(?:ใน)?\s*สต็อก|ดอกเบี้ยสต็อก/i)) return { kind: 'floorplan' }
@@ -2000,15 +2002,18 @@ export function deliveryAnswer(bookings, { today, day = 'today', wd = -1, next =
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
   const nm1 = (() => { const y = +today.slice(0, 4), m = +today.slice(5, 7); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}` })()
   const from = day === 'wd' ? apptDate(today, { day, wd, next }) : day === 'tomorrow' ? addDays(today, 1) : day === 'nextweek' ? addDays(today, ((8 - dow) % 7) || 7) : day === 'nextmonth' ? nm1 + '-01' : today
-  const to = day === 'restmonth' ? addDays(nm1 + '-01', -1) : day === 'week' ? addDays(today, 6) : day === 'nextweek' ? addDays(from, 6) : day === 'nextmonth' ? addDays((() => { const [y, m] = nm1.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : from
+  const to = day === 'restyear' ? today.slice(0, 4) + '-12-31' : day === 'restmonth' ? addDays(nm1 + '-01', -1) : day === 'week' ? addDays(today, 6) : day === 'nextweek' ? addDays(from, 6) : day === 'nextmonth' ? addDays((() => { const [y, m] = nm1.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : from
   const list = alive(bookings).filter(b => !DONE.includes(b.status) && ymd(b.deliveryDate) >= from && ymd(b.deliveryDate) <= to)
     .sort((a, b) => ymd(a.deliveryDate).localeCompare(ymd(b.deliveryDate)) || String(a.deliveryTime || '').localeCompare(String(b.deliveryTime || '')))
-  const when = day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : day === 'week' ? ` 7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'nextweek' ? `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})` : day === 'nextmonth' ? `เดือนหน้า (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
-  if (!list.length) return { text: `🚗 ไม่มีนัดส่งมอบ${when}`, n: 0 }
+  const when = day === 'restyear' ? `ก่อนปีใหม่ (${dmy(from)}–${dmy(to)})` : day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : day === 'week' ? ` 7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'nextweek' ? `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})` : day === 'nextmonth' ? `เดือนหน้า (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
+  // (v1.0.2881) รถพร้อมส่งแล้วแต่ยังไม่ได้นัดวัน → ยังทันนัดก่อนปีใหม่
+  const noDate = day === 'restyear' ? alive(bookings).filter(b => ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(b.status) && !ymd(b.deliveryDate)) : []
+  const wait = noDate.length ? `\n📌 ได้รถแล้วแต่ยังไม่นัดวันส่ง ${noDate.length} คัน — รีบนัดยังทัน:\n${noDate.slice(0, 8).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}`).join('\n')}${noDate.length > 8 ? `\n…และอีก ${noDate.length - 8} คัน` : ''}` : ''
+  if (!list.length) return { text: `🚗 ไม่มีนัดส่งมอบ${when}${wait}`, n: noDate.length }
   // (v1.0.1568) + สถานที่ส่งมอบ (ช่องใน Sheet) และขั้นเตรียมส่งมอบที่ยังขาด สำหรับคันที่ส่งภายใน 3 วัน
   const near = addDays(today, 3)
   const prepLine = b => { if (ymd(b.deliveryDate) > near) return ''; const m = prepMissingFor(b, bookings); return m.length ? `\n   ⛔ ยังขาด: ${m.join(', ')}` : '' }
-  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${prepLine(b)}`), ...more(list.length)].join('\n') }
+  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth', 'restyear'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${prepLine(b)}`), ...more(list.length)].join('\n') + wait }
 }
 
 // ส่งมอบแล้วเดือนนี้แต่ยังไม่กรอกรายได้ (นิยามเดียวกับหน้างานวันนี้/รายงาน 18:00)

@@ -10,7 +10,13 @@ const MONTHS = [/ม\.ค|มกรา/, /ก\.พ|กุมภา/, /มี\.�
 const lastDay = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
 const ymd = (y, m, d) => new Date(Date.UTC(y, m, Math.min(d, lastDay(y, m)))).toISOString().slice(0, 10)
 
+/** (v1.0.2881) "หลังปีใหม่" = วันทำงานแรกหลังหยุดปีใหม่ (นับจาก 4 ม.ค. ข้ามเสาร์-อาทิตย์) */
+export function afterNewYear(today) {
+  const y = +today.slice(0, 4) + (today.slice(5) >= '01-04' ? 1 : 0), dow = new Date(Date.UTC(y, 0, 4)).getUTCDay()
+  return ymd(y, 0, 4 + (dow === 6 ? 2 : dow === 0 ? 1 : 0))
+}
 function explicitDate(t, today) {
+  if (/หลังปีใหม่/.test(t)) return { dueDate: afterNewYear(today), why: 'หลังปีใหม่' }
   const y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, d = +today.slice(8, 10)
   if (/ต้นเดือนหน้า/.test(t)) return { dueDate: ymd(m === 11 ? y + 1 : y, (m + 1) % 12, 1), why: 'ต้นเดือนหน้า' }
   if (/สิ้นเดือน|ปลายเดือน/.test(t)) {

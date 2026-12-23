@@ -68,7 +68,7 @@ import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { carOf } from '../src/utils/carLabel.js'
 import { parseRenameCmd, RENAME_SHEET_NOTE } from '../src/utils/renameCmd.js'
-import { callbackDay } from '../src/utils/nextFollowup.js'
+import { callbackDay, afterNewYear } from '../src/utils/nextFollowup.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -872,7 +872,7 @@ async function handleLineWebhook(request, env, cors) {
         }
       }
     }
-    const cmd = parseLineCommand(ev.type === 'message' && ev.message?.type === 'text' ? ev.message.text : '')
+    let cmd = parseLineCommand(ev.type === 'message' && ev.message?.type === 'text' ? ev.message.text : '')
     let reply = null
     let replyQuick = [] // (v1.0.1852) ปุ่มคำสั่งลัดใต้คำตอบ
     let otherMessage = false
@@ -893,6 +893,12 @@ async function handleLineWebhook(request, env, cors) {
         // ให้ทีมเห็นในกล่องแชต LINE ของแอปด้วยว่าลูกค้าผูก/เลิกรับแล้ว
         await recordLineInbound(env, accessToken, ev).catch(() => null)
       }
+    }
+    // (v1.0.2881) "วิภาขอคิดดูก่อน" แต่ยังไม่มีใบเสนอที่เปิดอยู่ → บันทึกเป็นผลโทร + นัดโทรกลับ (เดิมตอบแค่ "ไม่พบใบเสนอ")
+    if (!handled && cmd.type === 'quoteresult' && cmd.act === 'think' && cmd.nameFirst) {
+      const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['status', 'customerName', 'phone', 'bookingId', 'deleted']).catch(() => null)
+      const same = rows && pickQuoteForResult(rows, cmd.q).filter(r => String(r.customerName || '').trim().replace(/^คุณ\s*/, '').split(/\s+/)[0] === cmd.q || /\d{6}/.test(cmd.q))
+      if (rows && !same.length) { const alt = parseLineCommand(`โทรแล้ว ${cmd.q} ขอคิดดูก่อน${cmd.note ? ' ' + cmd.note : ''}`); if (alt.type === 'touch') cmd = alt }
     }
     if (handled) { /* ตอบด้านล่าง */ } else if (cmd.type === 'register') {
       // เซลส์ลงทะเบียนชื่อตัวเอง → เช้าวันถัดไปได้งานค้างของตัวเองทาง LINE (ชื่อต้องตรงกับชื่อเซลส์/ผู้ดูแลในแอป)
@@ -2640,8 +2646,8 @@ export function parseLineCommand(text) {
     if (pm) {
       const tx = extractThaiTime(pm[2]), rest = tx ? tx.text : pm[2]
       // "นัดวิภาพรุ่งนี้" / "นัดวิภาวันเสาร์" — ชื่อติดวันนัด
-      const pl = rest.match(/^(.+?)\s+(\S+)$/) || rest.match(/^([^\s\d]{2,20}?)(วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?|(?:สัปดาห์|วีค)หน้า)$/)
-      const dateLike = pl && /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\+?\d{1,3}\s*วัน|\+\d{1,3}|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|(?:สัปดาห์|อาทิตย์|วีค)หน้า|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?)$/.test(pl[2])
+      const pl = rest.match(/^(.+?)\s+(\S+)$/) || rest.match(/^([^\s\d]{2,20}?)(หลังปีใหม่|ต้นเดือนหน้า|เดือนหน้า|วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?|(?:สัปดาห์|วีค)หน้า)$/)
+      const dateLike = pl && /^(?:หลังปีใหม่|ต้นเดือนหน้า|เดือนหน้า|วันนี้|พรุ่งนี้|มะรืน(?:นี้)?|\+?\d{1,3}\s*วัน|\+\d{1,3}|\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?|(?:สัปดาห์|อาทิตย์|วีค)หน้า|(?:วัน)?(?:อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(?:นี้|หน้า)?)$/.test(pl[2])
       const spaced = pm[1].length > 0
       const okNoSpace = dateLike && !/^(?:ทดลอง|ลองขับ|เทส|test|โชว์รูม|เข้า|ดูรถ|เซ็น|ปิดดีล|คุย|ไฟแนนซ์|พรุ่งนี้|วันนี้|มะรืน|ใคร|ส่งมอบ|รับรถ|ลูกค้า|ประชุม|ซ่อม|ศูนย์|ที่|หมาย|ไหน|อะไร|ของ|กี่|ยัง|ไม่|ทั้ง|สัปดาห์|อาทิตย์|เดือน)/i.test(pm[2]) && !/[?？]|ไหม|มั้ย|บ้าง|ใคร|อะไร|เมื่อไหร่/.test(pm[2])
       if (pl && (spaced || okNoSpace) && pl[1].replace(/^คุณ\s*/, '').trim().length >= 2) return { type: 'plan', q: pl[1].replace(/^คุณ\s*/, '').trim().slice(0, 40), when: pl[2], ...(tx ? { time: tx.time } : {}) }
@@ -2888,7 +2894,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
       if (o?.kind === 'overdue') return { type: 'tasks' }
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
-      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
     if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง
@@ -6373,6 +6379,7 @@ export function parseThaiDue(token, today) {
   if (n) return plus(Number(n[1]))
   // (v1.0.2003) "เสาร์นี้" / "วันจันทร์" / "ศุกร์หน้า" (= ศุกร์ของสัปดาห์หน้า จันทร์–อาทิตย์) / "สัปดาห์หน้า" / "สิ้นเดือน"
   if (/^(?:สัปดาห์|อาทิตย์|วีค)หน้า$/.test(t)) return plus(7)
+  if (/^หลังปีใหม่$/.test(t)) return afterNewYear(today) // (v1.0.2881)
   if (/^เดือนหน้า$/.test(t)) return plus(30) // (v1.0.2879) เท่ากับในแอป
   if (/^ต้นเดือนหน้า$/.test(t)) return new Date(Date.UTC(ty, tm, 1)).toISOString().slice(0, 10)
   if (/^(?:สิ้น|ปลาย)เดือน(?:นี้)?$/.test(t)) return new Date(Date.UTC(ty, tm, 0)).toISOString().slice(0, 10)
