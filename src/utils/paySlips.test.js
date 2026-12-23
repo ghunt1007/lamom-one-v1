@@ -38,3 +38,9 @@ it('ยกเลิกสลิป เอาออกเฉพาะใบนั
   expect(removeSlipPatch({ ...one.b, ...confirmSlipsPatch(one.b, 'x') }, S1, one.p.before)).toBeNull()
   expect(slipFits(two.b, S2)).toBe(true); expect(slipFits(one.b, { amount: 7000 })).toBe(true); expect(slipFits(B, { amount: 7000 })).toBe(false)
 })
+it('paidTotal: ถอนจองหลังจ่ายดาวน์ ยอดคืนรวมทุกก้อน', async () => {
+  const { paidTotal } = await import('./paySlips.js')
+  expect(paidTotal(B)).toBe(5000)
+  expect(paidTotal({ ...B, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [S1, S2] })).toBe(155000)
+  expect(paidTotal({ ...B, ...add(B, S2).b })).toBe(5000)
+})

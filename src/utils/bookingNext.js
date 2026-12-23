@@ -1,9 +1,25 @@
 // ขั้นต่อไปของใบจองตามสถานะ + อายุใบจอง + วันส่งมอบ — ให้เซลส์เปิดใบจองแล้วรู้ทันทีว่าต้องทำอะไรต่อ
 // ฟังก์ชันล้วน ไม่แตะฐานข้อมูล · คืน { text, tone } (tone = danger | warning | info) หรือ null ถ้าจบแล้ว
+import { isCashBooking } from './finance.js'
+
 const DAY = 86400000
 const dayDiff = (from, to) => {
   const a = Date.parse(String(from || '').slice(0, 10) + 'T00:00:00Z'), b = Date.parse(String(to || '').slice(0, 10) + 'T00:00:00Z')
   return isNaN(a) || isNaN(b) ? null : Math.round((b - a) / DAY)
+}
+
+// (v1.0.2844) สถานะยัง "ยอดจองคงค้าง" แต่รู้แล้วว่าซื้อสด/ยื่นไฟแนนซ์ถึงไหน → บอกขั้นต่อไปจริง
+// เดิมถาม "ซื้อสดหรือไฟแนนซ์" ทั้งที่ไฟแนนซ์ผ่านแล้วหรือเป็นใบซื้อสด
+function stuck(b) {
+  const f = String(b.finStatus || '').trim(), co = b.financeCo ? ` ${b.financeCo} ` : ''
+  const mk = (tone, text, act) => () => ({ step: { tone, text }, act })
+  if (isCashBooking(b)) return mk('warning', 'ลูกค้าซื้อสด — นัดชำระส่วนที่เหลือ แล้วเปลี่ยนสถานะเป็น "ซื้อสดรอเบิกรถ"', { key: 'edit', label: '✏️ เปลี่ยนสถานะ' })
+  if (f === 'ผ่าน') return mk('warning', `ไฟแนนซ์${co}ผ่านแล้ว — นัดเซ็นสัญญา แล้วเปลี่ยนสถานะเป็น "ผ่านไฟแนนซ์รอเบิก"`, { key: 'print:contract', label: '📜 พิมพ์สัญญา' })
+  if (f === 'ไม่ผ่าน') return mk('danger', `ไฟแนนซ์${co}ไม่ผ่าน — ยื่นเจ้าอื่น เพิ่มดาวน์ หรือหาผู้ค้ำ`, { key: 'finance', label: '🏦 ยื่นไฟแนนซ์ใหม่' })
+  if (['รอเซ็นต์', 'รอเซ็นสัญญา'].includes(f)) return mk('warning', `ไฟแนนซ์${co}รอเซ็นสัญญา — นัดวันเซ็นกับลูกค้า`, { key: 'print:contract', label: '📜 พิมพ์สัญญา' })
+  if (['รอผล', 'รอโยกหัว'].includes(f)) return age => ({ step: age > 7 ? { tone: 'warning', text: `รอผลไฟแนนซ์${co.trimEnd()} จองมา ${age} วันแล้ว — โทรตามผล หรือเตรียมยื่นเจ้าอื่นสำรอง` } : { tone: 'info', text: `ติดตามผลไฟแนนซ์${co.trimEnd()}` }, act: null })
+  if (f === 'รอส่ง') return mk('warning', `ยังไม่ส่งเคสไฟแนนซ์${co.trimEnd()} — เก็บเอกสารให้ครบแล้วยื่น`, { key: 'finance', label: '🏦 ยื่นไฟแนนซ์' })
+  return null
 }
 
 export function bookingNextStep(b, today) {
@@ -34,6 +50,7 @@ export function bookingNextStep(b, today) {
     case 'รอรถ':
       return age > 30 ? { tone: 'warning', text: `รอรถมา ${age} วัน — เช็กวันรถเข้ากับโรงงาน แล้วอัปเดตลูกค้า` } : { tone: 'info', text: 'เช็กวันรถเข้า แล้วอัปเดตลูกค้าเป็นระยะ' }
     case 'ยอดจองคงค้าง':
+      if (stuck(b)) return stuck(b)(age).step
       return { tone: age > 14 ? 'warning' : 'info', text: `${age > 14 ? `ค้างมา ${age} วัน — ` : ''}ถามลูกค้าว่าซื้อสดหรือไฟแนนซ์ แล้วเปลี่ยนสถานะให้เดินต่อ` }
     default:
       return null
@@ -65,6 +82,7 @@ export function bookingNextAction(b, today) {
     case 'ได้รถแล้วรอสั่งแต่ง':
       return { key: 'print:joborder', label: '🎨 พิมพ์ใบสั่งแต่ง' }
     case 'ยอดจองคงค้าง':
+      if (stuck(b)) return stuck(b)().act
       return { key: 'edit', label: '✏️ เลือกซื้อสด/ไฟแนนซ์' }
     default:
       return null

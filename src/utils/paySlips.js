@@ -67,3 +67,5 @@ export function paidSlipsText(b) {
   const done = confirmedSlips(b)
   return done.length > 1 ? `รับแล้ว ${slipSum(done).toLocaleString('en-US')} บาท (${done.length} ครั้ง)` : ''
 }
+/** (v1.0.2844) เงินที่ลูกค้าจ่ายมาแล้วจริง (ใช้ตอนถอนจอง): เงินจองในใบ หรือยอดสลิปที่การเงินยืนยันรวมกัน แล้วแต่ยอดไหนมากกว่า */
+export const paidTotal = b => Math.max(n(b?.bookingDeposit), slipSum(confirmedSlips(b)))

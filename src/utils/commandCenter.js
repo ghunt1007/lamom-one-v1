@@ -3,6 +3,7 @@
 //   ขาย (ข้อมูลครบ) → ธุรการ (คีย์ระบบแบรนด์/เว็บดีลเลอร์) → การเงิน (ไฟแนนซ์/ซื้อสด) → สต็อก (ผูกรถ)
 //   → ธุรการส่งมอบ (เตรียมส่งมอบ) → ขาย (ส่งมอบ) → ทะเบียน (งานหลังส่งมอบ)
 // ใช้ข้อมูลช่องเดิมในใบจองทั้งหมด (ไม่มีช่องใหม่) · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
+import { isCashBooking } from './finance.js'
 import { isCancelled, isDelivered, deliveredMonth } from './bookingStatus.js'
 import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps, applyStepDeadlines, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from './deliveryPrep.js'
 import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
@@ -58,7 +59,7 @@ const yes = v => String(v ?? '').trim().toUpperCase() === 'Y'
 // สถานะใบจองที่บอกว่าผ่านขั้นนั้นมาแล้ว (ทีมเปลี่ยนสถานะแต่ไม่ได้กรอกช่องย่อย ก็ยังนับว่าผ่าน)
 const FIN_PASSED = ['ผ่านไฟแนนซ์รอจอง', 'ผ่านไฟแนนซ์รอเบิก', 'ซื้อสดรอเบิกรถ', 'ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
 const CAR_ARRIVED = ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ']
-const cashOf = b => b.finStatus === 'ซื้อสด' || /ซื้อสด/.test(String(b.status || '')) || /ซื้อสด/.test(String(b.campaign || ''))
+const cashOf = b => isCashBooking(b) || /ซื้อสด/.test(String(b.status || '')) || /ซื้อสด/.test(String(b.campaign || ''))
 
 /**
  * ขั้นงานของใบจอง 1 ใบ → [{ key, label, dept, done, late, note }]

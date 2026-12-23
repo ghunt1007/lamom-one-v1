@@ -1,3 +1,4 @@
+import { isCashBooking } from '../../utils/finance.js'
 import { attachWaitingDocs } from '../../utils/waitingDocs.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { wizardSale } from '../../utils/quoteToBooking.js'
@@ -42,7 +43,7 @@ import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { paidSlipsText } from '../../utils/paySlips.js'
+import { paidSlipsText, paidTotal } from '../../utils/paySlips.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
@@ -1189,7 +1190,7 @@ export default async function BookingsPage(container) {
   // ── ถอนจอง: บันทึกวันที่ เหตุผล และเปิดเรื่องคืนเงินจองให้การเงิน ─────────
   function openWithdrawModal(b) {
     if (!b) return
-    const downAmt = depositAmt(b)
+    const downAmt = paidTotal(b)
     const hasMoney = downAmt > 0 && !b.rightsOnly
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
@@ -1220,13 +1221,14 @@ export default async function BookingsPage(container) {
         </div>
         ${hasMoney ? `
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-            <div class="input-group"><label class="input-label">เงินจองที่ชำระไว้</label>
+            <div class="input-group"><label class="input-label">${downAmt > depositAmt(b) ? 'เงินที่ชำระไว้ทั้งหมด' : 'เงินจองที่ชำระไว้'}</label>
               <input class="input" type="number" id="wd-dep" value="${__escA(downAmt)}" min="0">
             </div>
             <div class="input-group"><label class="input-label">หักค่าดำเนินการ</label>
               <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || wp?.deduct || 0)}" min="0">
             </div>
           </div>
+          ${paidSlipsText(b) ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:0 0 6px">การเงินยืนยัน: ${paidSlipsText(b)}</div>` : ''}
           <div id="wd-net" style="font-size:0.8rem;font-weight:700;margin:-4px 0 8px"></div>
           <div style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             💸 ระบบจะเปิดเรื่อง "รอคืนเงิน" และแจ้งฝ่ายการเงินอัตโนมัติ — ติดตามสถานะได้จนการเงินโอนคืนลูกค้าแล้ว
@@ -1293,7 +1295,7 @@ export default async function BookingsPage(container) {
   // ── modal กรอกเหตุผล + ยอดหักก่อนพิมพ์ใบถอนจอง ────────────────────────────
   function openCancelPrintModal(b) {
     if (!b) return
-    const downAmt = depositAmt(b)
+    const downAmt = (Number(b.refundAmount) || 0) + (Number(b.refundDeduct) || 0) || paidTotal(b)
     const { el, close } = openModal({
       title: '🖨 พิมพ์ใบถอนจอง ' + escHtml(b.bookingNo),
       size: 'sm',
@@ -1691,7 +1693,7 @@ export default async function BookingsPage(container) {
 
   function openDetail(b) {
     if (!b) return
-    const isCash = b.finStatus === 'ซื้อสด'
+    const isCash = isCashBooking(b)
     // (v1.0.2310) หัวข้อส่วน: ไอคอนในชิปเรืองแสง (อีโมจิตัวแรก) + ตัวหนา
     const sec = (t) => { const m = String(t).match(/^(\S+)\s(.*)$/); return '<div class="bk-sec" style="font-weight:700;font-size:0.74rem;color:var(--primary);margin:10px 0 4px">' + (m ? '<span class="fx-chip fx-chip-sm">' + m[1] + '</span>' + m[2] : t) + '</div>' }
     openModal({
