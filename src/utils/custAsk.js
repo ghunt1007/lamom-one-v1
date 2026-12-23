@@ -68,9 +68,21 @@ const RULES = [
   R(`ใคร\\s*(?:เป็น)?\\s*(?:เซลส์|เซลล์|เซล|คนขาย|ดูแล|ผู้ดูแล)\\s*(?:ของ|ให้)?\\s*${WHO}`, 'seller'),
   R(`(?:เซลส์|เซลล์|เซล|ผู้ดูแล)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:คือ)?\\s*ใคร`, 'seller'),
   R(`(?:ทะเบียน|ป้าย(?:ขาว|ทะเบียน|แดง)?)\\s*(?:ของ|รถ)?\\s*${LAZY}\\s*(?:มา|ได้|ออก|เสร็จ)?\\s*(?:${YET}|อะไร|เลขอะไร|${WHEN})`, 'plate'),
+  R(`${LAZY}\\s*(?:ได้|รับ)\\s*เล่ม(?:ทะเบียน|รถ)?\\s*${YET}`, 'plate'),
+  R(`เล่ม(?:ทะเบียน|รถ)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มา|ได้|เสร็จ)\\s*${YET}`, 'plate'),
   R(`${LAZY}\\s*(?:ได้|รับ)\\s*ป้าย(?:ขาว|ทะเบียน)?\\s*${YET}`, 'plate'),
   R(`ประกัน\\s*(?:รถ)?(?:ของ)?\\s*${LAZY}\\s*(?:หมด|ขาด|ครบ)(?:อายุ)?\\s*${WHEN}`, 'insurance'),
   R(`${LAZY}\\s*ประกัน\\s*(?:หมด|ขาด|ครบ)(?:อายุ)?\\s*${WHEN}`, 'insurance'),
+  // (v1.0.2948) รถว่างที่ตรงกับลูกค้า
+  R(`(?:หา|จัด|เช็ค|เช็ก|ดู)\\s*รถ\\s*(?:ว่าง|พร้อมส่ง)?\\s*(?:ให้|ของ)\\s*(?!ลูกค้า|หน่อย|ด้วย|ที่|เรา)${LAZY}`, 'match'),
+  R(`${LAZY}\\s*มีรถ\\s*(?:ว่าง|พร้อมส่ง|ให้เลย|ตรง(?:รุ่น|สี|ใจ)?)\\s*(?:ไหม|มั้ย|หรือยัง|หรือเปล่า)`, 'match'),
+  R(`(?:มี)?รถ(?:ที่)?\\s*(?:ตรง(?:กับ)?|เหมาะกับ|สำหรับ)\\s*(?!ลูกค้า|ครอบครัว|คน)${LAZY}\\s*(?:ต้องการ|อยากได้)?\\s*(?:ไหม|มั้ย|มีไหม|มีมั้ย|มีกี่คัน|บ้าง)`, 'match'),
+  R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:พร้อมส่ง|มีของ|มีในสต็อก|มีสต็อก)\\s*(?:ไหม|มั้ย|หรือยัง|หรือเปล่า)`, 'match'),
+  // (v1.0.2948) บัตรประชาชนหมดอายุ · ราคาที่จอง
+  R(`(?:บัตร(?:ประชาชน)?)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:หมด(?:อายุ)?)\\s*(?:${WHEN}|${YET})`, 'idexp'),
+  R(`${LAZY}\\s*(?:บัตร(?:ประชาชน)?)\\s*(?:หมด(?:อายุ)?)\\s*(?:${WHEN}|${YET})`, 'idexp'),
+  R(`${LAZY}\\s*(?:จอง|ซื้อ|เอา)\\s*(?:รถ)?\\s*(?:ไป|ไว้)?\\s*(?:ที่)?\\s*(?:ราคา)?\\s*${MUCH}`, 'price'),
+  R(`ราคา(?:รถ|ที่จอง|จอง)?\\s*(?:ของ|ในใบจอง)\\s*${LAZY}\\s*${MUCH}`, 'price'),
   R(`(?:วันเกิด)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:${WHEN})?`, 'birthday'),
   R(`${LAZY}\\s*(?:เกิด|วันเกิด)\\s*${WHEN}`, 'birthday'),
   R(`ใบเสนอ(?:ราคา)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:อยู่ไหน|ถึงไหนแล้ว|เป็นไง(?:บ้าง)?|ส่ง${YET})`, 'quote'),
@@ -159,6 +171,7 @@ function fromQuote(topic, quotes) {
   const ref = ` (ใบเสนอราคา${q.vehicleLabel ? ' ' + q.vehicleLabel : ''}${day(q.createdDate) ? ' ' + dmy(day(q.createdDate)) : ''} · ยังไม่จอง)`
   if (topic === 'discount') return (n(q.discount) ? `💰 ส่วนลด ${baht(q.discount)}` : '💰 ใบเสนอไม่ได้ใส่ส่วนลด') + ref
   if (topic === 'gift') { const g = (q.accessories || []).filter(a => a && a.free && String(a.name || '').trim()).map(a => String(a.name).trim()); return (g.length ? `🎁 ของแถม: ${g.join(' · ')}` : '🎁 ใบเสนอยังไม่ได้ใส่ของแถม') + ref }
+  if (topic === 'price' && n(q.netPrice || q.vehiclePrice || q.price)) return `🏷️ ราคา ${baht(q.netPrice || q.vehiclePrice || q.price)}` + ref
   if (topic === 'loan' && (n(q.downPayment) || n(q.monthlyPayment))) return `💵 ${[n(q.downPayment) && `ดาวน์ ${baht(q.downPayment)}`, n(q.monthlyPayment) && `ผ่อน ${baht(q.monthlyPayment)}/เดือน`, n(q.term) && `${n(q.term)} งวด`].filter(Boolean).join(' · ')}${ref}`
   return ''
 }
@@ -166,16 +179,18 @@ function fromQuote(topic, quotes) {
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
 // (v1.0.2944) ยังไม่มีของแถมในใบ → ชี้ไปดูว่าโปรของรุ่นนั้นให้อะไรได้
 const giftTip = (c, bk) => { const m = String(bk?.model || c?.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]; return m ? `\n🎯 ดูว่าให้อะไรได้: โปร ${m.toUpperCase()}` : '' }
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, today = '' } = {}) {
+export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, matchText = '', today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
   if (topic === 'seller') return `👤 ผู้ดูแล: ${String(c.assignedTo || '').trim() || 'ยังไม่มี'}${bk?.salesName && String(bk.salesName).trim() !== String(c.assignedTo || '').trim() ? ` · เซลส์ในใบจอง: ${bk.salesName}` : ''}`
+  if (topic === 'match') return matchText
   if (topic === 'budget') return n(c.budget) ? `💵 งบ ${baht(c.budget)}` : '💵 ยังไม่มีงบในระบบ — พิมพ์บอกได้ เช่น "วิภางบ 8 แสน"'
   if (topic === 'want') { const w = [c.interestedVariant || c.interestedModel, c.interestedColor && `สี${String(c.interestedColor).replace(/^สี/, '')}`].filter(Boolean).join(' · '); return w ? `🚗 สนใจ ${w}${bk && !gone && carOf(bk) ? ` · จองแล้ว ${carOf(bk)}` : ''}` : bk && !gone && carOf(bk) ? `🚗 จอง ${carOf(bk)}` : '🚗 ยังไม่ระบุรุ่นที่สนใจ' }
   if (topic === 'job') { const w = [String(c.occupation || '').trim(), n(c.monthlyIncome) ? `รายได้ ${baht(c.monthlyIncome)}/เดือน` : ''].filter(Boolean).join(' · '); return w ? `💼 ${w}` : '💼 ยังไม่มีอาชีพ/รายได้ในระบบ — โยนรูปสลิปเงินเดือนให้ AI ระบบเติมให้เอง' }
   if (topic === 'email') return String(c.email || '').trim() ? `✉️ ${c.email}` : '✉️ ยังไม่มีอีเมลในระบบ'
   if (topic === 'birthday') return day(c.birthDate) ? `🎂 วันเกิด ${dmy(day(c.birthDate))}${ageOf(day(c.birthDate), today)}` : '🎂 ยังไม่มีวันเกิดในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง'
+  if (topic === 'idexp') { const e = day(c.idExpiry); return !e ? '🪪 ยังไม่มีวันหมดอายุบัตรในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' : today && e < today ? `⚠️ บัตรประชาชนหมดอายุแล้ว ตั้งแต่ ${dmy(e)} — ขอบัตรใหม่ก่อนยื่นไฟแนนซ์` : `🪪 บัตรประชาชนใช้ได้ถึง ${dmy(e)}` }
   if (topic === 'address') { const a = String(c.address || bk?.address || '').trim(); return a ? `🏠 ที่อยู่: ${a}` : '🏠 ยังไม่มีที่อยู่ในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' }
   if (topic === 'line') return String(c.lineId || '').trim() ? `💬 LINE ID: ${c.lineId}` : '💬 ยังไม่มี LINE ID ในระบบ'
   if (topic === 'source') return `🧭 มาจาก: ${String(c.source || bk?.source || '').trim() || 'ยังไม่ระบุช่องทาง'}`
@@ -246,6 +261,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const l = bookingFinanceLine(bk), ap = n(bk.approvedLoan) || n(bk.financeAmount)
     return `${l || `🏦 ไฟแนนซ์: ${String(bk.finStatus || '').trim() || 'ยังไม่มีผล'}${bk.financeCo ? ` (${bk.financeCo})` : ''}`}${/ผ่าน|อนุมัติ/.test(String(bk.finStatus || '')) && !/ไม่/.test(String(bk.finStatus)) ? (ap ? ` · ยอดจัด ${baht(ap)}` : ' · ยังไม่ได้ใส่ยอดจัด') : ''}`
   }
+  if (topic === 'price') { const p = n(bk.price), d = bookingDiscount(bk); return p ? `🏷️ ราคารถในใบจอง ${baht(p)}${d ? ` · ส่วนลด ${baht(d)}` : ''}${gone}` : '🏷️ ใบจองยังไม่ได้ใส่ราคารถ' }
   if (topic === 'loan') {
     const price = n(bk.price), down = n(bk.down)
     if (!down && !n(bk.financeAmount)) return '💵 ใบจองยังไม่ได้ใส่เงินดาวน์/ยอดจัด'

@@ -177,6 +177,7 @@ import { storyTip, bargainOff } from '../src/utils/storyTips.js'
 import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
+import { carMatchLine } from '../src/utils/carMatch.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
 import { prepForQuestion, prepNamedMiss, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
@@ -1021,7 +1022,7 @@ async function handleLineWebhook(request, env, cors) {
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'email', 'address', 'source', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'email', 'address', 'source', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
               runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'paidSlips', 'price', 'down', 'financeAmount', 'sale', 'customerId', 'bookingDate', ...CUST_ASK_FIELDS])]).catch(() => []),
@@ -1090,7 +1091,8 @@ async function handleLineWebhook(request, env, cors) {
                   const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
                   const drives = cmd.ask === 'td' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
                   const appts = cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'customerId', 'phone', 'type', 'plate', 'deleted']).catch(() => []) : null
-                  const al = custAskLine(cmd.ask, { drives, appts, rivalText: askRival, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
+                  const matchText = cmd.ask === 'match' ? carMatchLine({ c: c1, b: latestBookingOf(c1, bookings), data: await carMatchData(env, accessToken) }) : ''
+                  const al = custAskLine(cmd.ask, { matchText, drives, appts, rivalText: askRival, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
                   if (al) reply = clipLine(al + '\n\n' + reply)
                 }
               }
@@ -5842,6 +5844,16 @@ export function dueFromStory(rest, today) {
   if (n) { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n[1])); return d.toISOString().slice(0, 10) }
   const w = String(rest).match(/(พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)|วัน(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)|สัปดาห์หน้า|อาทิตย์หน้า|สิ้นเดือน|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/)
   return w ? parseThaiDue(w[1].replace(/^วัน/, ''), today) : null
+}
+// (v1.0.2948) ข้อมูลสำหรับหารถให้ลูกค้า: ใบจองทั้งร้าน (รู้ว่าใครรอคันไหนก่อน) + รถ + ใบสั่งรถ
+async function carMatchData(env, accessToken) {
+  const get = (c, f) => runQuery(env, accessToken, c, null, null, 5000, f).catch(() => [])
+  const [bookings, vehicles, orders] = await Promise.all([
+    get('bookings', ['status', 'brand', 'model', 'variant', 'colorOut', 'color', 'vin', 'bookingDate', 'createdAt', 'custName', 'deleted']),
+    get('vehicles', ['status', 'brand', 'model', 'variant', 'color', 'vin', 'deleted']),
+    get('vehicle_orders', null),
+  ])
+  return { bookings, vehicles, orders }
 }
 export async function lineNameNote(env, accessToken, text, myName, staff, facts = null) {
   const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'interestedColor', 'occupation', 'companyId', 'isLost', 'deleted'])
