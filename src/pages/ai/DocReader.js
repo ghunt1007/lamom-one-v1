@@ -1567,7 +1567,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    if ((it.lplan?.notes || []).some(n => /^(?:⚠️|รุ่น|ราคา|เงินดาวน์)/.test(n))) return false // (v1.0.2943) แก้รุ่น/ราคาในใบจอง หรือมีคำเตือน → ให้คนกดเอง
+    if ((it.lplan?.notes || []).some(n => /^(?:⚠️|🛒|รุ่น|ราคา|เงินดาวน์)/.test(n))) return false // (v1.0.2943) แก้รุ่น/ราคาในใบจอง หรือมีคำเตือน → ให้คนกดเอง
     return !!r && !(it.staffAsk || []).some(n => !staffNames()[n]) && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'finance_payout', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด

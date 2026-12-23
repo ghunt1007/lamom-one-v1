@@ -32,13 +32,23 @@ describe('LINE link documents', () => {
     expect(lv.quick.some(q => q.text === 'ขอลาป่วย 25/12-26/12')).toBe(true)
     expect(lv.text).not.toContain('ไข้หวัด')
   })
-  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k) && k !== 'booking_change')) it(`${k}: saved to its page`, async () => {
+  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k) && !['booking_change', 'gift_form'].includes(k))) it(`${k}: saved to its page`, async () => {
     const { r, calls } = await save(k)
     expect(r.text).not.toMatch(/undefined|\[object|⚠️ บันทึกไม่/)
     const cols = calls.map(c => c[0])
     expect(cols.some(c => !['tasks', 'kb_articles', 'rag_chunks', 'notifications'].includes(c)), cols.join()).toBe(true)
     const main = calls.find(c => !['tasks', 'kb_articles', 'rag_chunks', 'notifications'].includes(c[0]))[1]
     expect(main.companyId.stringValue).toBe('c1'); expect(main.aiDocId.stringValue).toBe('d1')
+  })
+  it('gift_form: items go into the booking, plus a prepare task (no booking = nothing written)', async () => {
+    const bk = { id: 'b1', bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '0812345678', model: 'S05', price: 799000, status: 'รอรถ', deliveryDate: '2026-12-30', salesName: 'เอ' }
+    const { r, calls } = await save('gift_form', { bookings: [bk] })
+    expect(r.text).toContain('🛒 ลูกค้าซื้อ ชุดแต่งรอบคัน 15,000 บาท')
+    const patch = vi.mocked(fetch).mock.calls.find(c => c[1]?.method === 'PATCH' && String(c[0]).includes('/bookings/b1'))
+    expect(patch[1].body).toContain('ฟิล์มกรองแสง')
+    expect(calls.map(c => c[0])).toContain('tasks')
+    const none = await save('gift_form')
+    expect(none.calls.filter(c => c[0] === 'tasks')).toHaveLength(0); expect(none.r.text).toContain('ไม่พบใบจอง')
   })
   it('secret kinds: nothing is written', async () => {
     for (const k of SECRET_LINKS) expect((await save(k)).calls, k).toHaveLength(0)

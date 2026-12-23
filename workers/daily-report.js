@@ -164,6 +164,7 @@ import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick 
 import { dueTasksText, morningTasks } from '../src/utils/docDates.js'
 import { parseDeliverySet } from '../src/utils/deliverySet.js'
 import { parseCarChange, carChangeText } from '../src/utils/carChange.js'
+import { parseGiftCmd, giftText } from '../src/utils/giftForm.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
@@ -938,6 +939,17 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId), owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), boss = !!owner && owner === userId
       const r = me?.name || boss ? await lineCarChange(env, accessToken, cmd, boss ? '' : me.name).catch(() => '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ') : ''
       if (r) { handled = true; reply = r } else cmd = cmd.color ? { type: 'setpref', q: cmd.q, color: cmd.color } : { type: 'interest', q: cmd.q, model: cmd.model }
+    }
+    // (v1.0.2945) "แถมฟิล์มให้วิภา" → ลงของแถมในใบจอง · ยังไม่มีใบจอง = จดเป็นโน้ตตามเดิม
+    if (!handled && cmd.type === 'giftset') {
+      const me = await readSalesTarget(env, accessToken, userId), owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), boss = !!owner && owner === userId
+      if (me?.name || boss) {
+        const who = boss ? '' : me.name
+        reply = await lineGiftSet(env, accessToken, cmd, who).catch(() => '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ')
+        if (!reply) reply = await lineNameNote(env, accessToken, `${cmd.q} ${cmd.items.map(i => `${i.free ? 'แถม' : 'ซื้อ'}${i.name}${i.price ? ' ' + i.price : ''}`).join(' ')}`, who, boss ? 'เจ้าของ' : me.name).catch(() => '')
+        if (!reply) reply = `🔍 ไม่พบลูกค้าหรือใบจองของ "${cmd.q}"`
+        handled = true
+      } else cmd = { type: 'none' }
     }
     // (v1.0.2913) "มานะถามว่าแบตประกันกี่ปี" → ตอบคำถามเลย (ไม่บอกรุ่น = ใช้รุ่นที่ลูกค้าสนใจ)
     if (!handled && cmd.type === 'none' && ev.message?.type === 'text') {
@@ -2637,6 +2649,7 @@ export function parseLineCommand(text) {
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
   if (!/\n/.test(t)) { const r = parseCarChange(t); if (r) return { type: 'carchange', ...r } } // (v1.0.2943)
+  if (!/\n/.test(t)) { const r = parseGiftCmd(t); if (r) return { type: 'giftset', ...r } } // (v1.0.2945)
   // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
   if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
   if (!/\n/.test(t)) { const r = parseCarHereCmd(t); if (r) return { type: 'dlvmsg', here: true, ...r } }
@@ -6270,6 +6283,17 @@ export async function lineCarChange(env, accessToken, cmd, myName) {
   if (hits.length > 1) return [`🔍 "${cmd.q}" ตรงกับ ${hits.length} ใบจอง — พิมพ์เลขใบจองแทนชื่อครับ`, ...hits.slice(0, 5).map(b => `• เปลี่ยน${cmd.color ? 'สี' : 'รุ่น'} ${b.bookingNo || b.phone || '-'} เป็น ${cmd.color || cmd.model} (${String(b.custName || '').trim()} · ${b.model || '-'})`)].join('\n')
   const now = new Date().toISOString(), r = carChangeText(cmd, hits[0], { now, catalog: await lineCatalog(env, accessToken).catch(() => []) })
   if (Object.keys(r.patch).length && !await fsPatch(env, accessToken, 'bookings', hits[0].id, r.patch, now)) return '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return r.text
+}
+export async function lineGiftSet(env, accessToken, cmd, myName) {
+  // อ่านทั้งใบ เพราะต้องคิดยอดเก็บวันรับรถจากทุกช่องเงิน
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, null)).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = (await bookingsForQ(env, accessToken, mine, cmd.q)).filter(b => !b.deleted && !['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก'].includes(b.status))
+  if (!hits.length) return ''
+  if (hits.length > 1) return [`🔍 "${cmd.q}" ตรงกับ ${hits.length} ใบจอง — ก๊อปบรรทัดที่ใช่แล้วส่งได้เลย`, ...hits.slice(0, 5).map(b => `\n• ${b.custName} · ${b.model || '-'}\nใส่ของ${cmd.items[0].free ? 'แถม' : 'แต่ง'} ${b.bookingNo} ${cmd.items.map(i => [i.name, i.price || ''].filter(Boolean).join(' ')).join(', ')}`)].join('\n')
+  const r = giftText(cmd, hits[0])
+  if (r.patch.sale && !await fsPatch(env, accessToken, 'bookings', hits[0].id, r.patch, new Date().toISOString())) return '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ'
   return r.text
 }
 export async function lineServiceSet(env, accessToken, cmd, myName) {
