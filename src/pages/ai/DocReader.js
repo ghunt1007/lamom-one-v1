@@ -81,7 +81,7 @@ const AUTO_KEY = 'lamom.docReader.auto'
 const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,.msg,.odt,.ods,.odp,.pages,.numbers,.key,.vcf,text/vcard,message/rfc822'
+const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,.msg,.odt,.ods,.odp,.pages,.numbers,.key,.vcf,.tif,.tiff,.jfif,.ics,text/vcard,message/rfc822'
 
 const CSS = `
 .dr-askrow{display:flex;gap:6px;margin-top:6px}.dr-askrow input{flex:1;min-width:0}
@@ -445,7 +445,7 @@ export default async function DocReaderPage(container) {
       if (real.problem) throw new Error(real.problem)
       it.kind = real.kind; heic = real.heic ?? null
     }
-    const bad = unsupportedReason(it.kind)
+    const bad = unsupportedReason(it.kind, it.name)
     if (bad) throw new Error(bad)
     if (it.kind === 'paste') return { text: it.text }
     const f = it.file
@@ -467,6 +467,12 @@ export default async function DocReaderPage(container) {
         return { file: { mimeType: /hei[cf]/i.test(f.type) ? f.type : 'image/heic', data: await toBase64(f) } }
       }
       return { file: { mimeType: 'image/jpeg', data: await imageToJpegBase64(f, 2200, 0.85) } }
+    }
+    if (it.kind === 'tiff') { // (v1.0.2889) ไฟล์สแกนหลายหน้า
+      const { tiffPages } = await import('../../utils/tiffPages.js')
+      const { pages, total } = await tiffPages(await f.arrayBuffer(), MAX_INLINE_BYTES)
+      if (total > pages.length) showToast(`📄 ${it.name} มี ${total} หน้า — อ่าน ${pages.length} หน้าแรก`, 'info')
+      return { files: pages, onlyFirst: total > pages.length }
     }
     if (it.kind === 'audio') return { file: await audioInput(it, f) }
     // (v1.0.2740) 🎬 วิดีโอ → ภาพนิ่ง 6 ภาพเรียงตามเวลา (ดึงในเครื่อง ไม่ส่งวิดีโอขึ้นที่ไหน)

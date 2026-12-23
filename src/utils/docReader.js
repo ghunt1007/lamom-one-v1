@@ -82,7 +82,8 @@ const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1
 export function fileKind(file = {}) {
   const t = String(file.type || '').toLowerCase()
   const e = EXT(file.name)
-  if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
+  if (e === 'tif' || e === 'tiff' || t === 'image/tiff') return 'tiff' // (v1.0.2889) ไฟล์จากเครื่องสแกน/แฟกซ์
+  if (t.startsWith('image/') || ['jpg', 'jpeg', 'jfif', 'avif', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
   if (t === 'application/pdf' || e === 'pdf') return 'pdf'
   if (t.startsWith('video/') || ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm'].includes(e) && !t.startsWith('audio/')) return 'video' // (v1.0.2740) แอปดึงภาพนิ่งจากวิดีโอให้ AI ดู
   if (t.startsWith('audio/') || AUDIO_EXT.includes(e)) return 'audio' // (v1.0.2660) เสียงคุยกับลูกค้า/ประชุม
@@ -96,15 +97,21 @@ export function fileKind(file = {}) {
   if (['pages', 'numbers', 'key'].includes(e)) return 'iwork' // (v1.0.2788) ไฟล์จาก iPhone/Mac
   if (e === 'vcf' || /vcard/.test(t)) return 'text' // (v1.0.2788) นามบัตร/รายชื่อจากมือถือ
   if (e === 'eml' || e === 'msg' || t === 'message/rfc822') return 'eml' // (v1.0.2702) อีเมล — แอปแตกเป็นเนื้อความ + ไฟล์แนบก่อนอ่าน
-  if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log'].includes(e) || t.startsWith('text/')) return 'text'
+  if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log', 'ics'].includes(e) || t.startsWith('text/')) return 'text'
   return 'unknown'
 }
 
-export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', odf: 'LibreOffice', iwork: 'Pages/Numbers/Keynote', video: 'วิดีโอ', unknown: 'ไฟล์' }
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', odf: 'LibreOffice', iwork: 'Pages/Numbers/Keynote', video: 'วิดีโอ', tiff: 'ไฟล์สแกน (TIFF)', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
-export function unsupportedReason(kind) {
+export function unsupportedReason(kind, name = '') {
+  if (kind === 'unknown') {
+    const e = EXT(name) // (v1.0.2889) บอกวิธีแก้ตรงชนิดไฟล์
+    if (['gdoc', 'gsheet', 'gslides', 'gform', 'url', 'webloc', 'lnk'].includes(e)) return 'ไฟล์นี้เป็นแค่ลิงก์ ไม่มีเนื้อหาข้างใน — เปิดลิงก์ แล้วดาวน์โหลดเป็น PDF หรือ Excel ก่อนโยน'
+    if (['rar', '7z', 'gz', 'tar'].includes(e)) return `ยังแตกไฟล์ .${e} ไม่ได้ — แตกไฟล์ก่อน หรือบีบใหม่เป็น .zip แล้วโยนในแอป`
+    if (['xlsb', 'xltx', 'wps', 'et', 'pub', 'vsd', 'vsdx', 'dwg', 'psd', 'ai', 'indd', 'mdb', 'accdb'].includes(e)) return `ยังอ่านไฟล์ .${e} ไม่ได้ — เปิดในโปรแกรมเดิม แล้วบันทึกเป็น PDF หรือ Excel (.xlsx) ก่อนโยน`
+  }
   if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), อีเมล (.eml/.msg), ข้อความ (ไฟล์ .zip และอีเมล .eml ทั้งโฟลเดอร์ โยนในหน้า 📥 โยนเอกสารให้ AI ในแอป)'
   return ''
 }

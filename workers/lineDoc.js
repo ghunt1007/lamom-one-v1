@@ -101,7 +101,8 @@ export function newDocCode(rand = Math.random) {
 // ไฟล์ที่บอทอ่านไม่ได้ → ข้อความบอกวิธี ('' = อ่านได้)
 export function lineDocProblem(info) {
   if (!info) return ''
-  const why = unsupportedReason(info.kind)
+  if (info.kind === 'tiff') return '📄 ไฟล์สแกน .tiff เปิดในแชตนี้ไม่ได้ — โยนในแอป เมนู "📥 โยนเอกสารให้ AI" หรือสแกนเป็น PDF แล้วส่งใหม่' // (v1.0.2889)
+  const why = unsupportedReason(info.kind, info.name)
   if (why) return `📄 ${why}`
   if (info.kind === 'video') return '🎬 วิดีโอส่งในแชตนี้ยังอ่านไม่ได้ — เปิดแอป LAMOM One เมนู 📥 โยนเอกสารให้ AI แล้วโยนวิดีโอเข้าไป แอปจะดึงภาพจากวิดีโอให้ AI ดู (เช่น วิดีโอรถเทิร์นรอบคัน) หรือส่งเป็นรูปถ่ายมาในแชตนี้แทนได้เลยครับ'
   if (info.kind === 'audio' && (info.size > MAX_INLINE_BYTES || info.sec > 20 * 60)) return '🎙 เสียงยาวเกินไป (เกิน ~20 นาที / 7MB) — ตัดเฉพาะช่วงที่คุยกับลูกค้า หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อเสียงให้เอง) ครับ'
