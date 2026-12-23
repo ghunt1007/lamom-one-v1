@@ -28,6 +28,7 @@ const WARRANTY_TYPES = {
   dealer:    { label: 'รับประกันจากตัวแทน', icon: '🏪' },
   extended:  { label: 'รับประกันเพิ่มเติม', icon: '🛡' },
   parts:     { label: 'รับประกันอะไหล่', icon: '🔩' },
+  gear:      { label: 'ของแต่ง / ที่ชาร์จ', icon: '🧩' },
   battery:   { label: 'รับประกันแบตเตอรี่ EV', icon: '🔋' },
 }
 
@@ -234,7 +235,7 @@ export default async function WarrantyManagementPage(container) {
                   <div style="font-weight:600;font-size:0.85rem">${escHtml(w.vehiclePlate)}</div>
                   <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(carOf(w))} ${w.year}</div>
                 </td>
-                <td><span style="font-size:0.82rem">${tp?.icon ?? ''} ${tp?.label ?? '-'}</span></td>
+                <td><span style="font-size:0.82rem">${tp?.icon ?? ''} ${w.item ? escHtml(w.item) : tp?.label ?? '-'}</span></td>
                 <td style="font-size:0.83rem" data-l="หมดอายุ">${formatDate(w.endDate)}</td>
                 <td style="font-size:0.83rem;color:${days < 0 ? 'var(--danger)' : days <= 90 ? 'var(--warning)' : 'var(--success)'}">
                   ${!Number.isFinite(days) ? '<span class="tbl-empty">-</span>' : days < 0 ? `หมดแล้ว ${Math.abs(days)} วัน` : `${days} วัน`}
@@ -303,7 +304,7 @@ export default async function WarrantyManagementPage(container) {
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
               <div>
                 <div style="font-weight:700;font-size:0.92rem">${escHtml(w.customerName)} — ${escHtml(w.vehiclePlate)}</div>
-                <div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(carOf(w))} · ${tp?.icon ?? ''} ${tp?.label ?? '-'}</div>
+                <div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(carOf(w))} · ${tp?.icon ?? ''} ${w.item ? escHtml(w.item) : tp?.label ?? '-'}</div>
                 <div style="font-size:0.8rem;margin-top:6px">หมดอายุ: <strong>${formatDate(w.endDate)}</strong> · เหลือ <strong style="color:var(--warning)">${days} วัน</strong></div>
               </div>
               <div style="display:flex;gap:6px">
@@ -335,7 +336,7 @@ export default async function WarrantyManagementPage(container) {
           </div>
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">ข้อมูลรับประกัน</div>
-            ${row('ประเภท', `${tp?.icon ?? ''} ${tp?.label ?? '-'}`)}${row('วันเริ่ม', formatDate(w.startDate))}${row('วันหมด', formatDate(w.endDate))}${row('ระยะทาง', w.km ? `${(w.km/1000).toFixed(0)}k กม.` : '-')}${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}${row('เหลือ', `<span style="color:${days<0?'var(--danger)':days<=90?'var(--warning)':'var(--success)'};font-weight:700">${!Number.isFinite(days) ? '- (ยังไม่มีวันเริ่ม)' : days < 0 ? `หมดแล้ว ${Math.abs(days)} วัน` : `${days} วัน`}</span>`)}
+            ${row('ประเภท', `${tp?.icon ?? ''} ${tp?.label ?? '-'}${w.item ? ` · ${escHtml(w.item)}` : ''}`)}${row('วันเริ่ม', formatDate(w.startDate))}${row('วันหมด', formatDate(w.endDate))}${row('ระยะทาง', w.km ? `${(w.km/1000).toFixed(0)}k กม.` : '-')}${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}${row('เหลือ', `<span style="color:${days<0?'var(--danger)':days<=90?'var(--warning)':'var(--success)'};font-weight:700">${!Number.isFinite(days) ? '- (ยังไม่มีวันเริ่ม)' : days < 0 ? `หมดแล้ว ${Math.abs(days)} วัน` : `${days} วัน`}</span>`)}
           </div>
         </div>
         <div style="margin-top:12px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">${escHtml(w.notes)}</div>
@@ -387,7 +388,7 @@ export default async function WarrantyManagementPage(container) {
         <div class="input-group"><label class="input-label">ประเภทรับประกัน</label>
           <select class="input" id="wf-type">${keepOpt(w?.type, Object.keys(WARRANTY_TYPES))}${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km||100000)}"></div>
+        <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km ?? (w?.type === 'gear' ? 0 : 100000))}"></div>
         <div class="input-group"><label class="input-label">วันเริ่ม</label><input type="date" class="input" id="wf-start" value="${w?.startDate||todayBangkok()}"></div>
         <div class="input-group"><label class="input-label">วันหมดอายุ</label><input type="date" class="input" id="wf-end" value="${__escA(w?.endDate||'')}"></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">หมายเหตุ</label><input class="input" id="wf-notes" value="${escHtml(w?.notes||'')}"></div>
@@ -400,7 +401,7 @@ export default async function WarrantyManagementPage(container) {
           customerName: name, phone: document.getElementById('wf-phone').value, vehiclePlate: plate,
           model: document.getElementById('wf-model').value, type: document.getElementById('wf-type').value,
           startDate: document.getElementById('wf-start').value, endDate: document.getElementById('wf-end').value,
-          km: +document.getElementById('wf-km').value||100000, notes: document.getElementById('wf-notes').value,
+          km: +document.getElementById('wf-km').value || (document.getElementById('wf-type').value === 'gear' ? 0 : 100000), notes: document.getElementById('wf-notes').value,
         }
         try {
           if (w) {

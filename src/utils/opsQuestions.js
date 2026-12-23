@@ -2217,7 +2217,7 @@ export function warrantyAnswer(rows, { today, range = 30 }) {
     .map(w => ({ w, d: daysTo(today, ymd(w.endDate)) })).filter(x => x.d >= 0 && x.d <= range).sort((a, b) => a.d - b.d)
   if (!list.length) return { text: `🛡 ไม่มีรถที่รับประกันจะหมดใน ${range} วันนี้`, n: 0 }
   return { n: list.length, text: [`🛡 รับประกันรถจะหมดใน ${range} วัน — ${list.length} คัน`,
-    ...list.slice(0, MAX).map(({ w, d }) => `• ${w.customerName || nm(w)}${w.vehiclePlate ? ' · ' + w.vehiclePlate : ''}${w.model ? ' · ' + w.model : ''} — อีก ${d} วัน (${dmy(ymd(w.endDate))})`), ...more(list.length), '', '💡 เสนอขยายการรับประกันหรือแพ็กเกจเช็คระยะ'].join('\n') }
+    ...list.slice(0, MAX).map(({ w, d }) => `• ${w.customerName || nm(w)}${w.vehiclePlate ? ' · ' + w.vehiclePlate : ''}${w.model ? ' · ' + w.model : ''}${w.item ? ' · 🧩 ' + w.item : ''} — อีก ${d} วัน (${dmy(ymd(w.endDate))})`), ...more(list.length), '', '💡 เสนอขยายการรับประกันหรือแพ็กเกจเช็คระยะ'].join('\n') }
 }
 
 const WALKIN_OUT = { test_drive: '🚗 ทดลองขับ', quotation: '📄 รับใบเสนอราคา', book: '📝 จอง', follow_up: '📞 นัดติดตาม', leave: '🚶 กลับไปก่อน' }
