@@ -56,6 +56,8 @@ async function cron(c) { out = []; const ps = []; await worker.scheduled({ cron:
 const cmds = new Set()
 for (const f of fs.readdirSync('workers').filter(f => f.endsWith('.test.js') && f !== 'fieldMask.test.js')) for (const m of fs.readFileSync('workers/' + f, 'utf8').matchAll(/(?:say|ask|send|reply|msg)\(\s*'([^'\n]{2,90})'/g)) cmds.add(m[1])
 for (const m of fs.readFileSync('workers/daily-report.js', 'utf8').matchAll(/"([^"\n]{3,60})"/g)) if (/[ก-๙]/.test(m[1])) cmds.add(m[1])
+// (v1.0.2867) ประโยคพูดของเซลส์
+for (const c of ['วิภาจองสีอะไร', 'วิภารับรถวันไหน', 'วิภาดาวน์เท่าไหร่', 'วิภาได้ของแถมอะไรบ้าง', 'วิภาได้ส่วนลดเท่าไหร่', 'ใครเป็นเซลส์ของวิภา', 'ป้ายวิภามายัง', 'ประกันวิภาหมดเมื่อไหร่', 'วิภาเกิดวันไหน', 'ใบเสนอราคาวิภาอยู่ไหน', 'วิภาเซ็นสัญญาแล้ว', 'PO วิภามาแล้ว', 'สมชายเซ็นสัญญาแล้วเมื่อวาน', 'วันนี้มีลูกค้าใหม่กี่คน', 'ขอเลขบัญชีบริษัท', 'จองวันนี้ได้รถเมื่อไหร่', 'วิภายกเลิกจอง', 'S07 มีรถพร้อมส่งไหม']) cmds.add(c)
 it('LINE ทุกคำสั่ง + รายงาน 09:00/18:00: ขอเฉพาะช่อง = ขอครบทุกช่อง', async () => {
   const rnd = Math.random; Math.random = () => 0.42
   const nz = s => s.replace(/(อนุมัติ|ยกเลิก) [0-9a-f]{5}\b/g, '$1 X').replace(/[0-9a-f]{20}/g, 'ID').replace(/\?t=\w+/g, 't')

@@ -848,7 +848,7 @@ describe('คำสั่ง "สรุป" ทาง LINE', () => {
   it('parseLineCommand รู้จักคำสั่งรายงาน', () => {
     expect(parseLineCommand('สรุป')).toEqual({ type: 'report' })
     expect(parseLineCommand('รายงาน')).toEqual({ type: 'report' })
-    expect(parseLineCommand('สรุปยอดหน่อย')).toEqual({ type: 'none' })
+    expect(parseLineCommand('สรุปยอดหน่อย')).toEqual({ type: 'mystats' }) // (v1.0.2867) ตัด "หน่อย" แล้วเข้าใจ
   })
 })
 
@@ -1540,7 +1540,7 @@ describe('คำสั่ง LINE รอรถ (v1.0.1245)', () => {
   it('parse', () => {
     expect(parseLineCommand('รอรถ')).toEqual({ type: 'waitcar' })
     expect(parseLineCommand('ลูกค้า รอรถ')).toEqual({ type: 'waitcar' })
-    expect(parseLineCommand('รอรถนานไหม')).toEqual({ type: 'none' })
+    expect(parseLineCommand('รอรถนานไหม')).toEqual({ type: 'leadtime', model: '' }) // (v1.0.2867)
   })
   it('เซลส์เห็นเฉพาะลูกค้าของตัวเอง · มีวันที่รถถึง', () => {
     const bookings = [

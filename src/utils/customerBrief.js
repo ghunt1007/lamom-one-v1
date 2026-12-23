@@ -4,7 +4,7 @@ import { mentionedCustomers } from './aiActions.js'
 import { pendingFollowupsFor } from './customerFollowups.js'
 import { thaiNumerals, WHEN } from './lamiCommands.js'
 import { dmy } from './format.js'
-import { payAskName } from './payAsk.js'
+import { custAsk } from './custAsk.js'
 import { custPrefLine } from './custPref.js'
 import { finAppLine, finNextTip } from './finDocList.js'
 import { tradeInLine, tradeInTip } from './tradeInQuote.js'
@@ -39,8 +39,8 @@ export function briefTarget(q, customers = []) {
   const s = thaiNumerals(String(q || '').trim()).replace(/[?？]+$/, '').trim()
   // (v1.0.1101) ถามเจาะเรื่องเดียวของลูกค้า: "มานะสนใจรุ่นอะไร" · "เบอร์มานะ" · "มานะอยู่กับเซลส์คนไหน" · "ใบจองของปิติ" · "มานะทดลองขับแล้วหรือยัง"
   const field = FIELD.test(s) && QMARK.test(s) && !/\d{9,}|\d{3}-\d{3}-\d{4}/.test(s.replace(/\s/g, '')) && !/^(?:นัด|ยกเลิก|เลื่อน|บันทึก|จด|แก้|ย้าย|มอบ|โทรหา|ส่ง|ให้)/.test(s)
-  const pay = payAskName(s) // (v1.0.2862) "วิภาต้องจ่ายอีกเท่าไหร่"
-  if (pay) return mentionedCustomers(pay, customers, 1)[0] || null
+  const ask = custAsk(s) // (v1.0.2862/2867) "วิภาต้องจ่ายอีกเท่าไหร่" · "วิภาจองสีอะไร"
+  if (ask) { const hit = mentionedCustomers(ask.who, customers, 1)[0]; if (hit) return hit }
   if (!s || s.length > 80 || !(ASK.test(s) || field)) return null
   if (WHEN.test(s) || /ทุกคน|ทั้งหมด|ยอด|เป้า|ทีม|ควร|ทำไม|เพราะ|พูด|ปิดการขาย|แนะนำ/.test(s)) return null
   return mentionedCustomers(s, customers, 1)[0] || null
