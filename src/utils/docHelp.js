@@ -1,0 +1,24 @@
+// (v1.0.2946) "อ่านเอกสารอะไรได้บ้าง" / "โยนใบจองได้ไหม" → บอกว่า AI อ่านอะไรได้ แล้วข้อมูลไปลงที่ไหน (LINE + LAMI)
+import { DOC_CATEGORIES, catFromWords } from './docReader.js'
+
+export const DOC_GROUPS = [
+  ['🧲 ลูกค้าและการขาย', ['chat_capture', 'lead_list', 'customer_doc', 'own_quote', 'rival_quote', 'rival_promo', 'testdrive_form', 'trade_in', 'discount_form', 'fleet_request']],
+  ['📝 จองถึงส่งมอบ', ['booking_form', 'booking_change', 'gift_form', 'booking_list', 'withdraw_form', 'payment_slip', 'delivery_plan', 'delivery_form', 'plate_list', 'csat_form', 'gear_doc']],
+  ['🏦 ไฟแนนซ์และประกัน', ['finance_result', 'finance_list', 'finance_payout', 'finance_rate', 'insurance_policy', 'ins_offer', 'accident_claim']],
+  ['🎁 โปรและราคา', ['campaign', 'price_list', 'accessory_list', 'knowledge', 'sales_target', 'commission_list']],
+  ['🚗 รถและศูนย์บริการ', ['stock_list', 'car_order', 'car_invoice', 'stock_count', 'pdi_form', 'service_doc', 'recall_notice']],
+  ['📣 การตลาด', ['event_plan', 'content_plan', 'ad_result', 'review_capture', 'complaint_letter']],
+  ['🗂 งานร้าน', ['meeting_notes', 'vendor_bill', 'receipt', 'bank_statement', 'contract_doc', 'license_doc', 'leave_form', 'shift_schedule', 'holiday_notice', 'resume']],
+]
+const short = k => DOC_CATEGORIES[k].label.split(' (')[0].replace(/ \/ /g, '/')
+
+export function docHelpText(words = '') {
+  if (words === '*bad') return ['🔁 AI อ่านผิดประเภท แก้ได้ครับ', '1. พิมพ์ "เอกสารล่าสุด" ดูรหัส 5 ตัวของเอกสาร', '2. พิมพ์ "อ่านใหม่ รหัส เป็น ใบจอง" (เปลี่ยนเป็นชื่อเอกสารที่ถูก)', 'ในแอป: เลือกประเภทที่ถูกบนการ์ดเอกสารนั้นได้เลย', 'รูปเบลอหรือมืด: ถ่ายใหม่ให้เห็นครบทั้งแผ่นแล้วส่งมาอีกครั้ง'].join('\n')
+  const n = Object.keys(DOC_CATEGORIES).length - 1
+  if (words) {
+    const k = catFromWords(words)
+    if (k && k !== 'other') return `${DOC_CATEGORIES[k].icon} ได้ครับ "${DOC_CATEGORIES[k].label}"\nอ่านแล้วเก็บไว้ที่: ${DOC_CATEGORIES[k].to}\n📸 ส่งรูปหรือไฟล์มาได้เลย (รูป PDF Excel Word)`
+    return `📥 ลองส่งมาได้เลยครับ AI แยกประเภทให้เอง ถ้าไม่ตรงประเภทไหน จะสรุปและเก็บไว้ในประวัติเอกสาร\n💡 ดูทั้งหมด พิมพ์: อ่านเอกสารอะไรได้บ้าง`
+  }
+  return [`📥 AI อ่านเอกสารได้ ${n} แบบ ส่งรูปหรือไฟล์มาได้เลย ไม่ต้องเลือกประเภท`, ...DOC_GROUPS.map(([h, ks]) => `\n${h}\n${ks.map(short).join(' · ')}`), '\n📎 รับรูป PDF Excel Word อีเมล และไฟล์เสียง\n💡 ถามทีละแบบได้ เช่น "โยนใบจองได้ไหม"'].join('\n')
+}
