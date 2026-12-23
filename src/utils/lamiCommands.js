@@ -17,6 +17,7 @@ import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
+import { parseCustFacts, factsIn, factsLabel } from './custFacts.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -174,6 +175,13 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   if (!hits.length) return []
   if (['last', 'notes', 'docs', 'old', 'quote'].includes(custAsk(s)?.topic)) return [] // (v1.0.2873) "โน้ตวิภามีอะไรบ้าง" = ถาม ไม่ใช่สั่งจด
+  // (v1.0.2912) "มานะสนใจ S05 สีขาว งบ 8 แสน โทรกลับพรุ่งนี้" → การ์ดเดียว กด ✅ ครั้งเดียวเก็บครบ (เหมือน LINE)
+  { const cf = /ทดลองขับ|ลองขับ/.test(s) ? null : parseCustFacts(s), st = cf && splitNameFirst(s, hits)
+    if (st && !st.many) {
+      const tm = timeIn(s), due = cf.when && WHEN.test(s) ? suggestNextDue(s, today) : null
+      const next = due && !due.skip ? { dueDate: due.dueDate, time: tm } : null
+      return [{ kind: 'facts', customer: st.c, facts: cf.facts, text: st.rest.slice(0, 300), next, label: `🗂 ${fullName(st.c)}: ${factsLabel(cf.facts)}`, desc: [next && `📅 นัดโทร ${dmy(next.dueDate)}${tm ? ' ' + tm + ' น.' : ''}`, `จดโน้ต: ${st.rest.slice(0, 60)}`].filter(Boolean).join(' · ') }]
+    } }
   const out = []
   const time = timeIn(s)
   // (v1.0.1032) จดโน้ต: ขึ้นต้นด้วย จด/โน้ต/บันทึกว่า → ลงไทม์ไลน์ลูกค้า (customer_notes) ไม่สร้างนัด
@@ -332,12 +340,13 @@ export function parseLamiCommand(q, customers = [], today) {
       const callBack = time && /โทร\s*(?:กลับ|ใหม่|อีก|หา)|นัดโทร/.test(s) && !/พรุ่งนี้|มะรืน|สัปดาห์|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|\d\s*วัน|\d\s*\/\s*\d|วันที่/.test(s)
       const due = callBack ? { dueDate: callbackDay(time, today) } : wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
       const next = due && !due.skip ? { dueDate: due.dueDate, time } : null
-      out.push({ kind: 'log', customer: c, type, text, contacted: !noAnswer, next, ...(tempHit ? { temp: tempHit[1] } : {}),
-        label: `✅ ${noAnswer ? 'โทรไม่ติด' : 'ติดต่อแล้ว'} ${name}${next ? ` · นัดต่อ ${dmy(next.dueDate)}${time ? ' ' + time + ' น.' : ''}` : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
-        desc: `${type === 'line' ? '💚 LINE' : type === 'visit' ? '🚶 เจอตัว' : '📞 โทร'} · ${text.length > 50 ? text.slice(0, 50) + '…' : text}` })
-      // (v1.0.2030) "โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้" → การ์ดตั้งรุ่นที่สนใจด้วย (กด ✅ ทำทั้งหมด ได้ในครั้งเดียว)
+      const more = noAnswer ? {} : factsIn(text) // (v1.0.2912) รุ่น/สี/งบ/อาชีพ/รถเทิร์นที่เล่ามาพร้อมกัน → เก็บในการกดครั้งเดียว
       const im = !noAnswer && s.match(/(?:สนใจ|ถาม(?:ราคา|สเปค)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z][A-Za-z0-9]*(?:\s?[A-Za-z]*\d+[A-Za-z]?|\s[A-Za-z]{1,3}(?![A-Za-z]))?)/)
-      if (im && String(c.interestedModel || '').trim().toLowerCase() !== im[1].trim().toLowerCase()) out.push({ kind: 'model', customer: c, model: im[1].trim(), label: `🚗 ${name} สนใจ ${im[1].trim()}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' })
+      if (im && !more.model) more.model = im[1].trim()
+      if (more.model && String(c.interestedModel || '').trim().toLowerCase() === more.model.toLowerCase()) delete more.model
+      out.push({ kind: 'log', customer: c, type, text, contacted: !noAnswer, next, ...(Object.keys(more).length ? { facts: more } : {}), ...(tempHit ? { temp: tempHit[1] } : {}),
+        label: `✅ ${noAnswer ? 'โทรไม่ติด' : 'ติดต่อแล้ว'} ${name}${next ? ` · นัดต่อ ${dmy(next.dueDate)}${time ? ' ' + time + ' น.' : ''}` : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
+        desc: `${Object.keys(more).length ? '🗂 ' + factsLabel(more) + ' · ' : ''}${type === 'line' ? '💚 LINE' : type === 'visit' ? '🚶 เจอตัว' : '📞 โทร'} · ${text.length > 50 ? text.slice(0, 50) + '…' : text}` })
     } else if (isNote) {
       const text = noteText(s, c)
       if (!text) continue
@@ -423,6 +432,28 @@ async function ask(db, col, id, data, label, before) {
   }
 }
 
+// (v1.0.2912) ลงช่องข้อมูลลูกค้าจากประโยคเดียว + เปิดรายการรถเทิร์น (มีรายการรอประเมินอยู่แล้ว = เติมในรายการเดิม)
+async function saveFacts(db, c, f, me, companyId) {
+  const data = {}
+  if (f.model) {
+    const { getVehicles } = await import('../data/vehicleDatabase.js')
+    const car = splitInterest(f.model, getVehicles()) || { model: f.model, variant: '' }
+    data.interestedModel = car.model; data.interestedVariant = car.variant
+  }
+  if (f.color) data.interestedColor = f.color
+  for (const k of ['budget', 'occupation', 'monthlyIncome']) if (f[k]) data[k] = f[k]
+  if (Object.keys(data).length) { await db.updateDocData('customers', c.id, data); Object.assign(c, data) }
+  if (!f.trade) return
+  const oldCar = [f.trade.car, f.trade.year].filter(Boolean).join(' ')
+  let filters = []
+  try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+  const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).catch(() => [])
+  const open = (rows || []).find(r => r && !r.deleted && r.status === 'appraisal' && r.customerId === c.id)
+  const patch = { ...(oldCar ? { oldCar } : {}), ...(f.trade.mileage ? { mileage: f.trade.mileage } : {}) }
+  if (open) { if (Object.keys(patch).length) await db.updateDocData('trade_ins', open.id, patch); return }
+  await db.createDoc('trade_ins', { customer: fullName(c), customerId: c.id, plate: '—', mileage: 0, grade: '-', marketPrice: 0, offerPrice: 0, outstandingLoan: 0, accidentHistory: false, status: 'appraisal', newCar: c.interestedModel || '—', date: ymdBangkok(new Date()), createdBy: me, via: 'lami', companyId: c.companyId ?? companyId ?? null, ...patch, oldCar: oldCar || '—' })
+}
+
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
   if (cmd.kind === 'fu') {
@@ -447,6 +478,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       c.lastContactAt = now
     }
     if (cmd.temp && cmd.temp !== c.temperature) { await db.updateDocData('customers', c.id, { temperature: cmd.temp }); c.temperature = cmd.temp }
+    if (cmd.facts) await saveFacts(db, c, cmd.facts, me, companyId)
     if (cmd.next) {
       const { buildManualFollowup } = await import('./customerFollowups.js')
       const f = buildManualFollowup(c, { dueDate: cmd.next.dueDate, type: cmd.type === 'line' ? 'line' : 'call', note: cmd.text.slice(0, 120), me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
@@ -578,6 +610,16 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     let retry = ''
     if (cmd.result === 'rejected') { const banks = await db.listDocs('finance_banks', [], 'name', 'asc', 50).catch(() => []); retry = '\n' + fd.finRetryHint(first, app.bank || '', banks, apps).replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:') }
     return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}${retry}${fbLine || '\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)'}`
+  }
+  if (cmd.kind === 'facts') {
+    await saveFacts(db, c, cmd.facts, me, companyId)
+    await db.createDoc('customer_notes', { customerId: c.id, customer: fullName(c), type: 'internal', text: cmd.text, staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? companyId ?? null })
+    if (cmd.next) {
+      const { buildManualFollowup } = await import('./customerFollowups.js')
+      const f = buildManualFollowup(c, { dueDate: cmd.next.dueDate, type: 'call', note: cmd.text.slice(0, 120), me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
+      await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), companyId: c.companyId ?? companyId ?? null })
+    }
+    return `✅ บันทึก ${fullName(c)}: ${factsLabel(cmd.facts)}${cmd.next ? ` · นัด ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''} แล้ว`
   }
   if (cmd.kind === 'pref') {
     await db.updateDocData('customers', c.id, cmd.data)
