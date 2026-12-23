@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { custGroupAsk } from './custGroupAsk.js'
 import { parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { isFinPayQuestion } from './finPayDoc.js'
 import { custAsk } from './custAsk.js'
@@ -114,6 +115,7 @@ export function parseOpsSpec(q) {
   q = String(q || '').trim().replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || String(q || '').trim()
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
+  { const cg = custGroupAsk(q); if (cg) return cg } // (v1.0.2925)
   if (isFinPayQuestion(q)) return { kind: 'finpay' } // (v1.0.2909)
   if (/^จด\s/.test(q) || ['td', 'old', 'want', 'job', 'budget', 'email', 'birthday'].includes(custAsk(q)?.topic)) return null // (v1.0.2880) "วิภาทดลองขับเมื่อไหร่" = ถามของลูกค้าคนนี้ ไม่ใช่คิววันนี้
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
@@ -2487,6 +2489,7 @@ export const OPS_LINKS = {
   speedimpact: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้' },
   modelfunnel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   cancelrisk: { path: '/crm/bookings', label: '📝 เปิดใบจอง' },
+  custgroup: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },

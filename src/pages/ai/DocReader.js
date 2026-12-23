@@ -53,6 +53,7 @@ import { followLogPlan, followLogNote, followLogTask, followLogLines } from '../
 import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { buildQuickLead, findDuplicate } from '../../utils/quickLead.js'
+import { docCallList } from '../../utils/docCallList.js'
 import { interestFields, carWanted } from '../../utils/carWanted.js'
 import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
 import { confirmBankSlips, undoBankSlips } from '../../utils/bankSlipConfirm.js'
@@ -795,6 +796,8 @@ export default async function DocReaderPage(container) {
   // ใบยื่นไฟแนนซ์: โหลดทั้งหมดครั้งเดียว แต่ใบของลูกค้าคนนี้อ่านล่าสุดเสมอ (LINE/เพื่อนอาจเพิ่งติ๊กเอกสาร)
   // (v1.0.2924) ลีดใหม่จากไฟล์ที่โทรได้เลย (ของฉัน หรือยังไม่มีผู้ดูแล/ผู้จัดการ)
   const callable = saved => { const ids = new Set(saved?.leadIds || []); return ids.size ? (customers || []).filter(c => ids.has(c.id) && !c.deleted && String(c.phone || '').replace(/\D/g, '').length >= 9 && (!c.assignedTo || c.assignedTo === me)) : [] }
+  // 📞 ไล่โทรทีละคนจากเอกสารนี้ (คิวเดียวกับงานวันนี้ บันทึกผลโทรให้)
+  const callNow = queue => { if (queue?.length) import('../../utils/callQueue.js').then(m => m.openCallQueue(queue, { onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`), fresh: true })).catch(() => showToast('เปิดคิวโทรไม่สำเร็จ ลองใหม่อีกครั้ง', 'error')) }
   async function loadFinApps(c) {
     if (!finApps) finApps = await listLive('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
     const name = c ? customerFullName(c) : ''
@@ -927,9 +930,11 @@ export default async function DocReaderPage(container) {
         if (saved.programIds.length) saved.lines.push(`🎁 เข้าศูนย์แคมเปญ ${saved.programIds.length} รายการ <a data-go="/crm/programs?month=${esc((r.programs[0]?.dateFrom || today).slice(0, 7))}">เปิดดู</a>`)
         // (v1.0.2510) ลูกค้าที่โปรนี้ช่วยได้ (สนใจรุ่นนี้ / เคยติดเรื่องราคา) → ทักวันนี้
         if (newProgs.length) {
+          const tellHits = {}
           try {
             const mineName = String(me || '').replace(/\s+/g, '').toLowerCase()
-            const pl = promoLeadsLine(promoLeadsForDoc(newProgs, await loadCustomers(), { today, mine: n => isManager || String(n || '').replace(/\s+/g, '').toLowerCase() === mineName }))
+            const rows = promoLeadsForDoc(newProgs, await loadCustomers(), { today, mine: n => isManager || String(n || '').replace(/\s+/g, '').toLowerCase() === mineName }), pl = promoLeadsLine(rows)
+            tellHits.promo = rows
             if (pl) saved.lines.push(`${esc(pl)} <a data-go="/crm/my-day">งานวันนี้</a>`)
           } catch {}
           // (v1.0.2650) ข้อความโปรใหม่สำหรับส่งลูกค้า (กดคัดลอก)
@@ -939,10 +944,12 @@ export default async function DocReaderPage(container) {
             try {
               const mineName = String(me || '').replace(/\s+/g, '').toLowerCase()
               const qs = (await listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)).filter(q => isManager || String(q.salesperson || '').replace(/\s+/g, '').toLowerCase() === mineName)
-              const rl = quotesHitRateLine(quotesHitByRate(qs, newProgs.map(p => ({ ...normalizeProgram(p), id: p.id })), today))
+              tellHits.rate = quotesHitByRate(qs, newProgs.map(p => ({ ...normalizeProgram(p), id: p.id })), today)
+              const rl = quotesHitRateLine(tellHits.rate)
               if (rl) saved.lines.push(`${esc(rl).replace(/\n/g, '<br>')} <a data-go="/crm/quotation">ใบเสนอราคา</a>`)
             } catch {}
           }
+          saved.tell = docCallList(customers || [], tellHits)
         }
       }
       // (v1.0.2871) 📌 วันกำหนดในเอกสาร → งานในปฏิทินของฉัน
@@ -1635,7 +1642,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.finRetry ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-retry">🏦 ยื่นต่อที่${it.saved.finRetry.bank ? ` ${esc(it.saved.finRetry.label)}` : 'ธนาคารอื่น'} (ใช้ข้อมูลเดิม)</button></div>` : ''}${callable(it.saved).length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="lead-call">📞 เริ่มโทรเลย (${callable(it.saved).length} คน)</button></div>` : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.finRetry ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-retry">🏦 ยื่นต่อที่${it.saved.finRetry.bank ? ` ${esc(it.saved.finRetry.label)}` : 'ธนาคารอื่น'} (ใช้ข้อมูลเดิม)</button></div>` : ''}${it.saved.tell?.length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="tell-call">📞 โทรบอกโปรเลย (${it.saved.tell.length} คน)</button></div>` : ''}${callable(it.saved).length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="lead-call">📞 เริ่มโทรเลย (${callable(it.saved).length} คน)</button></div>` : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -1780,7 +1787,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (!r?.prices?.length) return ''
     if (!it.priceDiff) it.priceDiff = priceListDiff(r.prices, getVehicles())
     const d = it.priceDiff, b = n => Number(n || 0).toLocaleString('th-TH')
-    if (it.priceDone) return `<div class="dr-done">💰 อัปเดตราคารถในแอปแล้ว ${it.priceDone.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ <button class="btn btn-ghost btn-sm" data-act="price-undo">↩️ คืนราคาเดิม</button></div>${it.priceHits ? `<div class="dr-close">${esc(it.priceHits).replace(/\n/g, '<br>')}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-go="/crm/quotation">📄 เปิดใบเสนอราคา</button></div></div>` : ''}`
+    if (it.priceDone) return `<div class="dr-done">💰 อัปเดตราคารถในแอปแล้ว ${it.priceDone.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ <button class="btn btn-ghost btn-sm" data-act="price-undo">↩️ คืนราคาเดิม</button></div>${it.priceHits ? `<div class="dr-close">${esc(it.priceHits).replace(/\n/g, '<br>')}<div class="dr-acts" style="margin-top:6px">${it.priceTell?.length ? `<button class="btn btn-primary btn-sm" data-act="price-call">📞 โทรบอกเลย (${it.priceTell.length} คน)</button>` : ''}<button class="btn btn-secondary btn-sm" data-go="/crm/quotation">📄 เปิดใบเสนอราคา</button></div></div>` : ''}`
     if (!d.changes.length) return `<div class="dr-rival">💰 ราคาในแอปตรงกับเอกสาร${d.same ? ` (${d.same} รุ่น)` : ''}${d.unknown.length ? ` · ไม่พบในแอป/ไม่แน่ใจ ${d.unknown.length} แถว` : ''}</div>`
     return `<div class="dr-close">💰 ราคาในแอปไม่ตรงกับเอกสาร ${d.changes.length} รุ่น:<br>${d.changes.map(c => `- ${esc(c.name)}: ${b(c.oldPrice)} → <b>${b(c.newPrice)}</b> (${c.diff > 0 ? '+' : ''}${b(c.diff)})`).join('<br>')}${d.unknown.length ? `<br><small>ไม่พบในแอป/ไม่แน่ใจรุ่นย่อย ${d.unknown.length} แถว — แก้เองได้ที่ ฐานข้อมูลรถ</small>` : ''}
       ${isManager ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="price-apply">✅ อัปเดตราคาในแอป</button></div>' : '<br><small>ให้ผู้จัดการ/เจ้าของกดอัปเดต</small>'}</div>`
@@ -1799,8 +1806,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     // (v1.0.2519) ใบเสนอราคาที่ค้างอยู่ของรุ่นที่ราคาเปลี่ยน → บอกว่าใครต้องโทร
     try {
       const qs = await listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 500)
-      it.priceHits = quotesHitLine(quotesHitByPrice(qs, ch.filter(c => done.some(x => x.id === c.id)), today))
-    } catch { it.priceHits = '' }
+      const hits = quotesHitByPrice(qs, ch.filter(c => done.some(x => x.id === c.id)), today)
+      it.priceHits = quotesHitLine(hits)
+      it.priceTell = docCallList(await loadCustomers(), { price: hits })
+    } catch { it.priceHits = ''; it.priceTell = null }
     if (it.histId) updateDocData(COL, it.histId, { priceUpdates: done }).catch(() => {})
     showToast(done.length ? `💰 อัปเดตราคา ${done.length} รุ่นแล้ว` : 'อัปเดตไม่สำเร็จ', done.length ? 'success' : 'error')
     renderItem(it)
@@ -1977,7 +1986,9 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
     else if (a === 'fin-retry') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finRetry?.prefill || {})) } catch {} navigate('/finance/application') }
-    else if (a === 'lead-call') import('../../utils/callQueue.js').then(m => m.openCallQueue(callable(it.saved).map(c => ({ c, why: `ลีดใหม่จากไฟล์${c.interestedModel ? ` · สนใจ ${c.interestedModel}` : ''}` })), { onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`), fresh: true })).catch(() => showToast('เปิดคิวโทรไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'))
+    else if (a === 'lead-call') callNow(callable(it.saved).map(c => ({ c, why: `ลีดใหม่จากไฟล์${c.interestedModel ? ` · สนใจ ${c.interestedModel}` : ''}` })))
+    else if (a === 'tell-call') callNow(it.saved?.tell)
+    else if (a === 'price-call') callNow(it.priceTell)
     else if (a === 'q-next') goQuote(it.saved?.quoteNext)
     else if (a === 'bk-withdraw') openWithdraw(it)
     else if (a === 'bk-deliver') openDeliver(it)

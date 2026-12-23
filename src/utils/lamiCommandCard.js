@@ -183,7 +183,14 @@ export async function loadCustomerBrief(q, customersPromise) {
       if (b) c = customers.find(x => x && (x.bookingId === b.id || (b.customerId && x.id === b.customerId))) || null
     }
   }
-  if (!c) return null
+  if (!c) {
+    // (v1.0.2925) พิมพ์เบอร์ / "หาลูกค้า 082…" / "เบอร์ลงท้าย 0005"
+    const pa = await import('./phoneAsk.js'), ask = pa.phoneAsk(q)
+    if (!ask) return null
+    const hits = pa.customersByPhone(customers, ask), text = pa.phoneAskText(hits, ask)
+    if (text) return { text, cmds: [], chips: [], customer: null }
+    c = hits[0]
+  }
   const [{ listDocs, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js'), import('./lamiCommands.js')])
   const today = todayBangkok()
@@ -253,7 +260,7 @@ export async function loadCustomerBrief(q, customersPromise) {
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ask === 'notes' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
-      payTop = ca.custAskLine(ask, { drives, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
+      payTop = ca.custAskLine(ask, { drives, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -506,7 +513,7 @@ export async function loadQuoteAnswer(q) {
 
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
-const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
+const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'custgroup', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
   'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
@@ -514,6 +521,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
   if (!spec) return null
+  // (v1.0.2925) "มานะเช็คระยะเมื่อไหร่" = ถามรายคน ไม่ใช่คิวศูนย์ทั้งร้าน
+  const svc = (await import('./custAsk.js')).custAsk(q)
+  if (svc?.topic === 'service' && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(svc.who))) return null
   // (v1.0.2913) "มานะเงินเดือนเท่าไหร่" — ชื่อลูกค้า ไม่ใช่ชื่อพนักงาน → การ์ดลูกค้า
   if (spec.kind === 'payroll') {
     const who = q.match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1]
@@ -956,6 +966,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.noQuoteAnswer((customers || []).filter(c => mine(c.assignedTo, c)), quotes, { hot: !!spec.hot })
   } else if (spec.kind === 'bookmodel') {
     res = oq.bookingsByModelAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, model: spec.model, period: spec.period, color: spec.color })
+  } else if (spec.kind === 'custgroup') { // (v1.0.2925)
+    const [customers, programs, { custGroupAnswer }] = await Promise.all([customersPromise || visibleCustomersForCommands(), spec.by === 'promo' ? listDocs('sales_programs', f, 'dateFrom', 'desc', 1000).catch(() => []) : [], import('./custGroupAsk.js')])
+    res = custGroupAnswer((customers || []).filter(c => mine(c.assignedTo, c)), spec, { programs, today })
   } else if (spec.kind === 'notd') {
     const [customers, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => [])])
     res = oq.noTestDriveAnswer((customers || []).filter(c => mine(c.assignedTo, c)), drives, { model: spec.model, temp: spec.temp })

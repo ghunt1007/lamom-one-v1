@@ -3,6 +3,7 @@
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
+import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
 import { oldCarAnswer } from '../src/utils/oldCarAsk.js'
 import { calledWhoAnswer } from '../src/utils/calledWho.js'
 import { docAskAnswer, idExpAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
@@ -45,6 +46,7 @@ export const LINE_OPS = {
   qrleads: { cols: C, run: (d, o, today) => oq.qrLeadsAnswer(d.customers, { today, period: o.period }) },
   back: { cols: C, run: (d, o, today) => oq.backAnswer(d.customers, { today, days: o.days }) },
   unassigned: { cols: { customers: null }, ownerOnly: true, run: d => oq.unassignedAnswer(d.customers) },
+  custgroup: { cols: { ...C, sales_programs: null }, run: (d, o, today) => custGroupAnswer(d.customers, o, { programs: d.sales_programs, today }) }, // (v1.0.2925)
   notd: { cols: { ...C, test_drives: null }, run: (d, o) => oq.noTestDriveAnswer(d.customers, d.test_drives, { model: o.model, temp: o.temp }) },
   closerate: { cols: { ...C, ...B }, run: (d, o, today) => oq.closeRateAnswer(d.customers, d.bookings, { today, prev: o.prev, bySeller: o.bySeller, fast: o.fast, bySource: o.bySource, sourceLabel: SOURCE_LABEL }) },
   walkin: { cols: { walk_ins: 'staff' }, run: (d, o, today) => oq.walkinAnswer(d.walk_ins, { today, day: o.day }) },
