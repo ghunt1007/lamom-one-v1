@@ -68,6 +68,8 @@ import {
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
+import { linkLines, linkSaveLabel, linkPlan, linkDenyText, linkCopy } from '../../utils/docLinks.js'
+import { canSaveLink, linkContext, saveLinks, undoLinks, undoLinksText } from './docLinkSave.js'
 import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
 import { askManager } from '../../utils/askManager.js'
 import { approvalItems, waitLabel } from '../../utils/approvals.js'
@@ -704,6 +706,11 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'plate_list' && it.res.cars.length) {
       try { it.plates = plateListCheck(it.res.cars, await bookingsCached()) } catch { it.plates = null }
     }
+    // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เทียบของเดิมในหน้านั้น (กันซ้ำ) + หาพนักงานตามชื่อ
+    if (it.res.links?.length) {
+      if (!canSaveLink(it.res.category)) it.plan.links = false
+      else { try { it.lplan = linkPlan(it.res, await linkContext(it.res, { bookings: bookingsCached })); if (!it.lplan.items.length) it.plan.links = false } catch { it.lplan = null } }
+    }
     // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
     if (it.res.category === 'sales_target' && it.res.target) {
       try {
@@ -847,6 +854,9 @@ export default async function DocReaderPage(container) {
           for (const t of add) saved.taskIds.push(await createDoc('tasks', { ...t, department: '', originDept: '', createdAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }))
           saved.lines.push(add.length ? `📌 ลงปฏิทินงานให้แล้ว ${add.length} งาน: ${esc(add.map(t => `${shortDateTh(t.dueDate)} ${t.title.replace('📌 ', '')}`).join(' · '))} <a data-go="/calendar">เปิดปฏิทิน</a>` : '📌 วันกำหนดในเอกสารนี้อยู่ในปฏิทินแล้ว')
         } catch (e) { miss(e, 'ลงปฏิทินงาน') }
+      }
+      if (plan.links && r.links?.length) { // (v1.0.2902)
+        try { it.lplan = await saveLinks(r, saved, { bookings: bookingsCached, histId: it.histId, miss }) } catch (e) { miss(e, DOC_CATEGORIES[r.category].label) }
       }
       if (plan.knowledge) {
         const content = knowledgeContent(r, { fileName: it.name, today })
@@ -1170,7 +1180,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1242,6 +1252,7 @@ export default async function DocReaderPage(container) {
     await undoFollowLog(s)
     for (const id of s.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     for (const id of s.taskIds || []) await softDelete('tasks', id).catch(() => {})
+    const linkLeft = await undoLinks(s.links)
     if (s.finApp?.id) { // เอาออกเฉพาะที่เอกสารนี้ติ๊กให้ — ที่คนอื่นติ๊กทีหลังอยู่ครบ
       const lv = await readFresh(() => readDoc('finance_applications', s.finApp.id))
       const documents = lv?.documents && s.finApp.added ? lv.documents.filter(d => !s.finApp.added.includes(d)) : s.finApp.documents
@@ -1272,7 +1283,7 @@ export default async function DocReaderPage(container) {
     if (it.histId) updateDocData(COL, it.histId, { status: 'read', savedTo: {}, closed: [] }).catch(() => {})
     it.saved = null
     if (quiet) return
-    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask + undoLinksText(linkLeft), 'info')
     renderItem(it); loadHistory()
   }
 
@@ -1364,7 +1375,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target'].includes(r.category) && !r.rivalAuto
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1455,6 +1466,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${r.target ? `<div class="dr-rival">${targetLines(r.target, it.tgtPlan).map(esc).join('<br>')}</div>` : ''}
         ${r.receipt ? `<div class="dr-rival">${esc(receiptLine(r.receipt))}${it.claim ? `<br>✅ ส่งเบิกแล้ว รออนุมัติ <a data-go="/hr/expense">ดูใบเบิก</a>` : r.receipt.amount > 0 ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="claim" ${it.claiming ? 'disabled' : ''}>🧾 ส่งเบิกค่าใช้จ่าย ${esc(r.receipt.amount.toLocaleString('en-US'))} บาท</button></div>` : ''}</div>` : ''}
         ${r.finance ? `<div class="dr-rival">${esc(finResultLine(r.finance)).replace(/\n/g, '<br>')}</div>` : ''}
+        ${linkBox(it)}
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
@@ -1501,6 +1513,14 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       <div class="dr-acts" style="margin-top:8px"><button class="btn btn-primary btn-sm" data-act="close-old">✅ ปิดของเดิม ใช้เฉพาะรอบใหม่</button></div></div>`
   }
 
+  // (v1.0.2902) 🔗 เอกสารงานอื่นๆ: สิ่งที่อ่านได้ + ปุ่มใช้ต่อ
+  function linkBox(it) {
+    const r = it.res
+    if (!r.links) return ''
+    if (!r.links.length) return '<div class="dr-warn">AI อ่านรายละเอียดไม่ครบพอจะเก็บเข้าหน้านั้น — ลองถ่ายให้ชัดขึ้น หรือกด 🔄 อ่านใหม่</div>'
+    const cp = linkCopy(r)
+    return `<div class="dr-rival">${linkLines(r).map(l => esc(l).replace(/\n/g, '<br>')).join('<br>')}${cp ? `<div class="dr-reply">💬 ${esc(cp.text).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="link-copy">${esc(cp.label)}</button></div>` : ''}</div>`
+  }
   function saveBox(it) {
     const r = it.res, plan = it.plan
     const opts = []
@@ -1511,6 +1531,15 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       opts.push('<div class="dr-warn">AI ไม่พบรายการแคมเปญที่แยกบันทึกได้ — เก็บเป็นความรู้ให้ LAMI แทน</div>')
     }
     if (datesAhead(r, today).length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="dates" ${plan.dates ? 'checked' : ''}><span>📌 ลงปฏิทินงานของฉัน<br>${datesAhead(r, today).map(d => esc(dateLine(d))).join('<br>')}</span></label>`)
+    if (r.links?.length) {
+      const lp = it.lplan
+      if (!canSaveLink(r.category)) opts.push(`<div class="dr-warn">${esc(linkDenyText(r.category))}</div>`)
+      else {
+        if (!lp || lp.items.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="links" ${plan.links ? 'checked' : ''}><span>${esc(linkSaveLabel(r))}${lp?.tasks.length ? `<br>📌 ลงปฏิทินงาน ${lp.tasks.length} งาน: ${lp.tasks.slice(0, 5).map(t => esc(`${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)).join(' · ')}` : ''}</span></label>`)
+        if (lp?.dups) opts.push(`<div class="dr-meta">ℹ️ มีในแอปอยู่แล้ว ${lp.dups} รายการ — ไม่เพิ่มซ้ำ</div>`)
+        for (const w of [...new Set((lp?.blocked || []).map(b => b.why))].slice(0, 5)) opts.push(`<div class="dr-warn">⚠️ ${esc(w)}</div>`)
+      }
+    }
     if (!NO_KB_CATEGORIES.includes(r.category)) {
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="knowledge" ${plan.knowledge ? 'checked' : ''}><span>🧠 ให้ LAMI จำไว้ (คลังความรู้) — ถาม LAMI เรื่องนี้ได้ทีหลัง</span></label>`)
     }
@@ -1751,6 +1780,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'rival-undo') { it.res = undoRivalPromo(it.res); it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager)); it.plan = defaultSavePlan(it.res); it.pick = new Set(it.res.programs.map((_, i) => i)); renderItem(it) }
     else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
     else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
+    else if (a === 'link-copy') copyText(linkCopy(it.res)?.text || '')
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
     else if (a === 'bk-withdraw') openWithdraw(it)
@@ -1926,7 +1956,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1997,6 +2027,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.csatId) await softDelete('csat', to.csatId).catch(() => {})
     if (to.complaintId) await softDelete('complaints', to.complaintId).catch(() => {})
     for (const id of to.taskIds || []) await softDelete('tasks', id).catch(() => {})
+    const linkLeft = await undoLinks(to.links)
     await undoPlates(to.plates)
     await undoBookingFills(to.bkFills)
     await undoPlanDates(to.planDates)
@@ -2014,7 +2045,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (h.accUpdates?.length && isManager) await undoAccs(h.accUpdates)
     await updateDocData(COL, h.id, { status: 'read', savedTo: {}, closed: [], priceUpdates: [], accUpdates: [] }).catch(() => {})
     items.forEach(it => { if (it.histId === h.id && it.saved) { it.saved = null; renderItem(it) } })
-    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask, 'info')
+    showToast('↩️ ยกเลิกการบันทึกแล้ว' + askKb + ask + undoLinksText(linkLeft), 'info')
     loadHistory()
   }
 

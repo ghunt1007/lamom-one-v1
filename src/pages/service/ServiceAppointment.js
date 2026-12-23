@@ -35,7 +35,8 @@ export default async function ServiceAppointmentPage(container) {
   // ใน dropdown มอบหมายช่าง และใช้ TECHS.length เป็น "จำนวนช่างทั้งหมด" ตอนเช็ค capacity (v1.0.526) ด้วย
   // ทำให้ระบบเข้าใจผิดว่ามีช่างพอดี 4 คนเสมอไม่ว่าความจริงจะมีกี่คน — ดึงช่างจริงจาก staff (แผนกบริการ) แทน
   let TECHS = []
-  let viewDate = todayBangkok()
+  const qDate = new URLSearchParams(location.search).get('date') || ''
+  let viewDate = /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : todayBangkok() // ?date= = เปิดตรงวันที่นัด (จากโยนเอกสาร)
   let viewMode = 'day' // day | week | list
   let statusFilter = 'all'
   let loading = true

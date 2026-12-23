@@ -205,7 +205,7 @@ export default async function CustomerReviewPage(container) {
       title: '💬 ตอบกลับรีวิว',
       size: 'sm',
       body: `<div style="margin-bottom:10px;font-size:0.82rem;font-style:italic;color:var(--text-muted)">"${esc(review.text)}"</div>
-        <div class="input-group"><label class="input-label">ข้อความตอบกลับ</label><textarea class="input" id="reply-text" rows="3" placeholder="ขอบคุณสำหรับรีวิว..."></textarea></div>`,
+        <div class="input-group"><label class="input-label">ข้อความตอบกลับ</label><textarea class="input" id="reply-text" rows="3" placeholder="ขอบคุณสำหรับรีวิว...">${esc(review.draftReply || '')}</textarea>${review.draftReply ? '<small style="color:var(--text-muted)">✨ AI ร่างไว้ให้ แก้ได้ แล้วก๊อปไปตอบบนเพจจริงด้วย</small>' : ''}</div>`,
       async onConfirm() {
         const txt = document.getElementById('reply-text')?.value?.trim()
         if (!txt) { showToast('❗ กรุณากรอกข้อความ', 'error'); return false }
