@@ -9,6 +9,7 @@ import { custAsk } from './custAsk.js'
 
 export const DEFAULT_RATE = 2.79
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '')
+const pctText = p => Math.round(p * 10) / 10
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
 const INTENT = /ผ่อน|ค่างวด|งวดละ|เดือนละ/
 
@@ -25,7 +26,7 @@ const num = s => Number(String(s).replace(/,/g, ''))
 
 export function parsePaySpec(q, vehicles = []) {
   if (!maybePayQuestion(q)) return null
-  const s = thaiNumerals(String(q).trim()).replace(/[?？]+$/, '')
+  const s = thaiNumerals(String(q).trim()).replace(/[?？]+$/, '').replace(/(เดือนละ|งวดละ|ผ่อน(?:ได้|ไหว|แค่)?|ไม่เกิน)\s*หมื่น(?!\s*\d)/, '$1 10000 ')
   const n = norm(s)
   // เงื่อนไขที่พิมพ์มา
   const mm = s.match(/(?<![A-Za-z\d])(\d{2,3})\s*(?:งวด|เดือน)/), yy = s.match(/(?<![A-Za-z\d])(\d)\s*ปี/) // (v1.0.1477) "S07 เดือนละ" ไม่ใช่ 7 เดือน
@@ -70,7 +71,7 @@ export function parsePaySpec(q, vehicles = []) {
   // (v1.0.2910) "S05 ผ่อน 10000 ต้องดาวน์เท่าไหร่" → คิดย้อนจากค่างวดที่ลูกค้าไหว
   const wm = downAmt == null && !dp && /ดาวน์\s*(?:สัก|ประมาณ|ขั้นต่ำ|อย่างน้อย)?\s*(?:เท่าไหร่|เท่าไร|กี่)/.test(s) ? s.match(/(?:ผ่อน|งวดละ|เดือนละ|ค่างวด)\s*(?:ได้|ไหว|ให้ได้|แค่|ไม่เกิน|ราว|ประมาณ|สัก|เดือนละ|งวดละ)*\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|พัน|k)?(?![\d,.]|\s*(?:งวด|เดือน|ปี|%))/i) : null
   const wantMonthly = wm ? Math.round(num(wm[1]) * ({ หมื่น: 1e4, พัน: 1e3, k: 1e3 }[String(wm[2] || '').toLowerCase()] || 1)) : 0
-  return { price, car, months, rate, ...(wantMonthly >= 2000 && wantMonthly < price / 6 ? { wantMonthly } : {}), ...(!car && noDown && LOAN_ASK.test(s) ? { loanOnly: true } : {}), ...(discount ? { discount } : {}), downPct: noDown ? 0 : dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1000) / 10 : null }
+  return { price, car, months, rate, ...(wantMonthly >= 2000 && wantMonthly < price / 6 ? { wantMonthly } : {}), ...(!car && noDown && LOAN_ASK.test(s) ? { loanOnly: true } : {}), ...(discount ? { discount } : {}), downPct: noDown ? 0 : dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1e8) / 1e6 : null } // (v1.0.2914) เก็บละเอียด ให้ยอดดาวน์ตรงกับที่พิมพ์
 }
 
 // (v1.0.1284) อัตราต่ำสุดของแต่ละระยะผ่อน จากเรทไฟแนนซ์จริงที่ตั้งในหน้าคำนวณค่างวด (finance_banks) — ไม่มี = null
@@ -129,7 +130,7 @@ export function payAnswer(spec) {
   const downs = spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25]
   if (downs.length === 1) {
     const d = flatMonthly(spec.price, downs[0], monthsList[0], rateOf(spec, monthsList[0]))
-    if (!spec.loanOnly) lines.push(`ดาวน์ ${downs[0]}% = ${baht(d.down)} · ยอดจัด ${baht(d.loan)}`)
+    if (!spec.loanOnly) lines.push(`ดาวน์ ${pctText(downs[0])}% = ${baht(d.down)} · ยอดจัด ${baht(d.loan)}`)
     monthsList.forEach(m => lines.push(`• ${m} งวด → ${baht(flatMonthly(spec.price, downs[0], m, rateOf(spec, m)).monthly)}/เดือน`))
   } else {
     downs.forEach(p => {
@@ -160,10 +161,10 @@ export function payCustomerText(spec) {
 export function payFollowUps(spec) {
   const base = spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : `ราคา ${spec.price}`
   const out = []
-  if (spec.downPct == null || spec.months == null) out.push(`ผ่อน ${base} ดาวน์ ${spec.downPct ?? 25}% ${spec.months ?? 72} งวด`)
+  if (spec.downPct == null || spec.months == null) out.push(`ผ่อน ${base} ดาวน์ ${pctText(spec.downPct ?? 25)}% ${spec.months ?? 72} งวด`)
   else {
     if (spec.downPct < 30) out.push(`ผ่อน ${base} ดาวน์ ${Math.min(50, Math.round(spec.downPct) + 5)}% ${spec.months} งวด`)
-    if (spec.months < 84) out.push(`ผ่อน ${base} ดาวน์ ${spec.downPct}% ${spec.months + 12} งวด`)
+    if (spec.months < 84) out.push(`ผ่อน ${base} ดาวน์ ${pctText(spec.downPct)}% ${spec.months + 12} งวด`)
   }
   return out
 }
@@ -180,7 +181,7 @@ export function loanCalcQuery(spec) {
 
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้ (รุ่นจากที่ลูกค้าสนใจ) — คืน { q: ชื่อ, rest: ดาวน์/งวด ที่พิมพ์มา }
 export function parsePayCustomer(t = '') {
-  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '').replace(/^ลูกค้า\s*/, '')
+  const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|(?<!มา|ถา|[ชธฒต])นะ)$/, '').replace(/^ลูกค้า\s*/, '')
   let m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ)?(?:ผ่อน|ค่างวด)(?!ได้|ไม่|ผ่าน)(.*)$/)
   // (v1.0.2911) "วิภาดาวน์ได้แสนนึง ผ่อนเท่าไหร่" (บอกดาวน์ก่อนผ่อน)
   if (!m) { const d = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี|จะ|ขอ|วาง)*\s*(?:เงิน)?(ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%)?.*?)\s*(?:ต้อง|จะ)?(?:ผ่อน|ค่างวด)(.*)$/); if (d) m = [d[0], d[1], `${d[2]} ${d[3]}`] }

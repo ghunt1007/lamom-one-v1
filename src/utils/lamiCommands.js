@@ -538,7 +538,8 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       const rec = complaintRecord(cmd.complaint, c, { today: ymdBangkok(new Date()), rows })
       if (rec && !rec.dup) { await db.createDoc('complaints', { ...rec, via: 'lami', companyId: c.companyId ?? companyId ?? null }); return `📝 จดไว้ที่ ${fullName(c)} และเปิดเรื่องร้องเรียน "${cmd.complaint.subject}" แล้ว · โทรดูแลลูกค้าวันนี้ด้วยครับ` }
     }
-    const tip = cmd.story ? (await import('./storyTips.js')).storyTip(cmd.text, { first: String(c.firstName || '').trim().split(/\s+/)[0], model: c.interestedModel }) : '' // (v1.0.2913)
+    const worry = cmd.story && /แบต|ชาร์จ|คอนโด|กิโล|กม|หอพัก|อพาร์|ไกล|ค่าไฟ|น้ำมัน/.test(cmd.text) ? (await import('./modelQuestions.js')).worryLines(cmd.text, c.interestedModel, (await import('../data/vehicleDatabase.js')).getVehicles()) : '' // (v1.0.2914)
+    const tip = worry || (cmd.story ? (await import('./storyTips.js')).storyTip(cmd.text, { first: String(c.firstName || '').trim().split(/\s+/)[0], model: c.interestedModel }) : '') // (v1.0.2913)
     return `📝 จดไว้ที่ ${fullName(c)} แล้ว${tip ? '\n' + tip : ''}`
   }
   if (cmd.kind === 'revive') {

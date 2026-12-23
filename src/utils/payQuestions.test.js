@@ -17,9 +17,9 @@ describe('parsePaySpec', () => {
     expect(parsePaySpec('ผ่อน AION V เดือนละเท่าไหร่?', vs)).toMatchObject({ price: 899000, car: 'AION V', months: null, downPct: null })
   })
   it('reads an explicit price and a down amount', () => {
-    expect(parsePaySpec('ราคา 899,000 ดาวน์ 25% 72 งวด ผ่อนเท่าไหร่', [])).toMatchObject({ price: 899000, car: '', months: 72, downPct: 25 })
-    expect(parsePaySpec('รถ 1.2 ล้าน ดาวน์ 2 แสน ผ่อน 84 งวด', [])).toMatchObject({ price: 1200000, months: 84, downPct: 16.7 })
-    expect(parsePaySpec('ค่างวด 899000 ดาวน์ 100000 60 งวด', [])).toMatchObject({ price: 899000, downPct: 11.1 })
+    expect(parsePaySpec('ราคา 899,000 ดาวน์ 25% 72 งวด ผ่อนเท่าไหร่', [])).toMatchObject({ price: 899000, car: '', months: 72, downPct: expect.closeTo(25, 1) })
+    expect(parsePaySpec('รถ 1.2 ล้าน ดาวน์ 2 แสน ผ่อน 84 งวด', [])).toMatchObject({ price: 1200000, months: 84, downPct: expect.closeTo(16.7, 1) })
+    expect(parsePaySpec('ค่างวด 899000 ดาวน์ 100000 60 งวด', [])).toMatchObject({ price: 899000, downPct: expect.closeTo(11.1, 1) })
     expect(parsePaySpec('ผ่อน 0% aion v 48 งวด', vs)).toMatchObject({ rate: 0, months: 48 })
   })
   it('leaves commands and other questions alone', () => {
