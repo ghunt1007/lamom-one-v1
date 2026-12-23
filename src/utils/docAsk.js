@@ -17,6 +17,14 @@ export function docAskSpec(q) {
   const z = String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง)+$/, '')
   if (z.length < 6 || z.length > 60) return null
   if (isFinDocsWho(q) || /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน)(?:ที่)?ยังไม่(?:ได้)?ส่ง(?:สำเนา)?(?:บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?นท์|statement|เอกสารไฟแนนซ์)(?:มา)?$/i.test(z)) return { kind: 'findocswho' }
+  // (v1.0.2887) หาเอกสารจากคำ · ลบ/ยกเลิกเอกสารล่าสุด · อ่านไม่ออก · ช่วงสัปดาห์/เดือน · โปรที่โยนบันทึกหรือยัง · ราคาใหม่
+  { const m = z.match(/^(?:ช่วย|ขอ)?(?:หา|ค้นหา|ค้น)(?:เอกสาร|ประกาศ|ไฟล์|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)?(.{2,30})$/) || z.match(/^(?:มี)?(?:เอกสาร|ประกาศ|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)(.{2,30}?)(?:ไหม|มั้ย|อยู่ไหน|ว่ายังไง|ว่าไง)?$/)
+    if (m && !/^(?:ของ|ลูกค้า|ล่าสุด|วันนี้|เมื่อวาน)/.test(m[1])) return { kind: 'docask', mode: 'find', word: m[1].replace(/(?:หน่อย|ให้หน่อย|ให้ที)$/, '') } }
+  if (/^(?:ลบ|ยกเลิก)(?:การ)?(?:บันทึก)?(?:เอกสาร|ไฟล์)(?:ใบ|ที่โยน|ที่บันทึก)?(?:ล่าสุด|เมื่อกี้|เมื่อกี๊)$/.test(z)) return { kind: 'docask', mode: 'undo' }
+  if (/(?:เอกสาร|ไฟล์)(?:ที่)?(?:AI)?อ่านไม่(?:ออก|ได้|สำเร็จ)/i.test(z)) return { kind: 'docask', mode: 'failed' }
+  if (/^(?:โปร|แคมเปญ|ราคา|สลิป|เอกสาร)(?:ที่)?(?:โยน|ส่ง)(?:เข้ามา|เข้าไป|มา|ไป)?(?:ให้AI)?(?:ได้)?บันทึก(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม)$/i.test(z)) return { kind: 'docask', mode: 'unsaved' }
+  if (/^(?:เอกสาร|ไฟล์)(?:ของ)?(?:สัปดาห์|อาทิตย์|เดือน)นี้(?:มี)?(?:อะไร|กี่ใบ)?$/.test(z)) return { kind: 'docask', mode: 'list', day: /เดือน/.test(z) ? 'month' : 'week' }
+  if (/^ราคา(?:รถ)?(?:ใหม่|ล่าสุด)?(?:มี)?อะไร(?:เปลี่ยน|ปรับ)(?:ไป)?$|^ราคา(?:รถ)?อัปเดตล่าสุด(?:เมื่อไหร่|วันไหน)$/.test(z)) return { kind: 'docask', mode: 'latest', cat: 'price_list' }
   // (v1.0.2885) ใบเสนอร้านอื่นกี่ใบ/ราคาเท่าไหร่ · สลิปเข้ากี่ใบ · ใครโยนเอกสาร · โยนเอกสารยังไง · แคมเปญที่เพิ่งเข้า
   const day = /เมื่อวาน/.test(z) ? 'yesterday' : /สัปดาห์|อาทิตย์|7วัน/.test(z) ? 'week' : /เดือน/.test(z) ? 'month' : 'today'
   if (/ใบเสนอ(?:ราคา)?(?:จาก|ของ)?(?:ร้านอื่น|คู่แข่ง|ที่อื่น)/.test(z) && /กี่ใบ|กี่ราย|กี่คน/.test(z)) return { kind: 'docask', mode: 'rival', day: day === 'today' && !/วันนี้/.test(z) ? 'month' : day }
@@ -46,6 +54,19 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
   const live = (docs || []).filter(d => d && !d.deleted && see(d)).map(d => ({ d, day: bkk(d.createdAt) })).sort((a, b) => b.day.localeCompare(a.day))
   const row = ({ d }) => `• ${cats[d.category]?.icon || '📄'} ${cut(d.title || cats[d.category]?.label || 'เอกสาร', 60)}${d.customerName ? ` · ${cut(d.customerName, 30)}` : ''}`
   const max = 8, more = n => n > max ? [`…และอีก ${n - max} รายการ`] : []
+  if (spec.mode === 'find') {
+    const n = v => String(v || '').replace(/\s+/g, '').toLowerCase(), w = n(spec.word)
+    const l = live.filter(x => x.d.status !== 'error').map(x => { const kp = Array.isArray(x.d.keyPoints) ? x.d.keyPoints : [], hit = kp.find(k => n(k).includes(w)); return { x, hit, s: n(x.d.title).includes(w) ? 2 : hit || n(x.d.summary).includes(w) || n(x.d.models).includes(w) || n(x.d.memory).includes(w) ? 1 : 0 } }).filter(y => y.s).sort((a, b) => b.s - a.s)
+    if (!l.length) return { n: 0, text: `🔍 ไม่พบเอกสารที่พูดถึง "${spec.word}"\n💡 ลองคำสั้นลง หรือโยนเอกสารนั้นให้ AI อ่านก่อน` }
+    return { n: l.length, text: [`🔍 เอกสารที่พูดถึง "${spec.word}" ${l.length} รายการ`, ...l.slice(0, 5).map(({ x, hit }) => `${row(x)} · ${dmy(x.day)}${hit || x.d.summary ? `\n   ${cut(hit || x.d.summary, 130)}` : ''}`), ...(l.length > 5 ? [`…และอีก ${l.length - 5} รายการ`] : [])].join('\n') }
+  }
+  if (spec.mode === 'undo') {
+    const x = live.find(y => mine(y.d))
+    if (!x) return { n: 0, text: '📄 ยังไม่มีเอกสารที่คุณโยนไว้' }
+    return { n: 1, text: `${row(x)} · ${dmy(x.day)}${DRAFT.includes(x.d.status) ? ' · ⏳ ยังไม่บันทึก' : x.d.status === 'saved' ? ' · ✅ บันทึกแล้ว' : ''}\n🗑 ${x.d.code ? `ลบใน LINE พิมพ์: ลบเอกสาร ${x.d.code}\n` : ''}หรือเปิดหน้า "โยนเอกสารให้ AI" แล้วกดเอกสารนี้ เพื่อลบหรือยกเลิกการบันทึก` }
+  }
+  // ไฟล์ที่อ่านไม่ออกไม่ถูกเก็บในระบบ (บอกทันทีตอนส่ง) จึงตอบวิธีแก้ ไม่ใช่จำนวน
+  if (spec.mode === 'failed') return { n: 1, text: '⚠️ ไฟล์ที่อ่านไม่ออก ระบบแจ้งทันทีตอนส่ง และไม่ได้เก็บไว้\n• รูปเบลอ/มืด: ถ่ายใหม่ให้เห็นครบทั้งใบ\n• PDF ติดรหัส: เปิดในแอปหน้า "โยนเอกสารให้ AI" แล้วใส่รหัส\n• เน็ตหลุด: ในแอปกด 🔄 ลองใหม่ทั้งหมด' }
   if (spec.mode === 'help') return { n: 1, text: DOC_HELP }
   if (spec.mode === 'unsaved') {
     const l = live.filter(x => DRAFT.includes(x.d.status) && mine(x.d) && x.day >= add(today, -14))
