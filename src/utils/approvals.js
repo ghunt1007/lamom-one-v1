@@ -32,7 +32,7 @@ export function approvalsText(counts = [], appUrl = '') {
 
 // (v1.0.1802) เรื่องรออนุมัติอื่นๆ (คืนเงิน/OT/เบิกเงิน/เบิกค่าใช้จ่าย/ขออนุมัติค่าใช้จ่าย/เงินสดย่อย) พร้อมรหัสสั้น
 // ให้เจ้าของตอบ "อนุมัติ รหัส" / "ไม่อนุมัติ รหัส" ใน LINE ได้เหมือนส่วนลดและใบลา — ในแอปทุกหน้านี้อนุมัติแค่เปลี่ยน status
-const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${Number(m[1]) + 543}` : '' }
 const baht = n => '฿' + (Number(n) || 0).toLocaleString('en-US')
 export const apprCode = id => String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toLowerCase()
 export const APPROVAL_DETAIL = {

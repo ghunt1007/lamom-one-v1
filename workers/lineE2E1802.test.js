@@ -189,7 +189,7 @@ describe('LINE ยกเลิกคำขอ (v1.0.1839)', () => {
   const data = { leave_requests: [['Lv12aXX', { staff: S('เอ'), type: S('sick'), from: S('2026-12-08'), to: S('2026-12-08'), status: S('pending') }]], overtime_records: [['Ot99zYY', { staff: S('บี'), hours: I(2), status: S('pending') }]] }
   it('cancels own pending leave', async () => {
     mock(data); seller()
-    expect(await say('ยกเลิกคำขอ lv12a', 'SELLER')).toContain('🚫 ยกเลิกคำขอแล้ว: 🏖 ลาป่วย 08/12/2026')
+    expect(await say('ยกเลิกคำขอ lv12a', 'SELLER')).toContain('🚫 ยกเลิกคำขอแล้ว: 🏖 ลาป่วย 08/12/2569')
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/leave_requests/Lv12aXX'))
     expect(p.body.fields.status.stringValue).toBe('cancelled')
   })

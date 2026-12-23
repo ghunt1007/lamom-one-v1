@@ -4,12 +4,12 @@ describe('v1.0.1784 แจ้งเตือนคำขอลา', () => {
   const l = { staff: 'สมหญิง ใจดี', type: 'sick', from: '2026-12-07', to: '2026-12-08', days: 2, reason: 'ไข้', byUid: 'u9' }
   it('ยื่นลา → HR + ผู้จัดการ', () => {
     const m = leaveNotice({ ...l, status: 'pending' })
-    expect(m.title).toBe('🏖 ขอลาป่วย 07/12/2026–08/12/2026 (2 วัน): สมหญิง ใจดี')
+    expect(m.title).toBe('🏖 ขอลาป่วย 07/12/2569–08/12/2569 (2 วัน): สมหญิง ใจดี')
     expect(m.roles).toEqual(['hr', 'manager'])
   })
   it('อนุมัติ → พนักงาน', () => {
     const m = leaveNotice({ ...l, from: '2026-12-07', to: '2026-12-07', days: 1, status: 'approved', approvedBy: 'บอส' })
-    expect(m.title).toBe('✅ อนุมัติลาป่วย 07/12/2026 (1 วัน): สมหญิง ใจดี')
+    expect(m.title).toBe('✅ อนุมัติลาป่วย 07/12/2569 (1 วัน): สมหญิง ใจดี')
     expect(m.names).toEqual(['สมหญิง ใจดี']); expect(m.uids).toEqual(['u9'])
     expect(leaveNotice({ ...l, status: 'rejected' }).title.startsWith('❌ ไม่อนุมัติ')).toBe(true)
   })
@@ -28,7 +28,7 @@ import { parseLineCommand } from '../../workers/daily-report.js'
 describe('v1.0.1792 อนุมัติใบลาจาก LINE', () => {
   it('list + parse', () => {
     const t = pendingLeaveText([{ id: 'Qw9ertY', staff: 'เอ', type: 'personal', from: '2026-12-08', to: '2026-12-08', days: 1, status: 'pending' }, { id: 'x', status: 'approved' }])
-    expect(t).toBe('🏖 ใบลารออนุมัติ 1 รายการ\n• เอ · ลากิจ 08/12/2026 (1 วัน)\n   ↳ ตอบ: อนุมัติ qw9er / ไม่อนุมัติ qw9er')
+    expect(t).toBe('🏖 ใบลารออนุมัติ 1 รายการ\n• เอ · ลากิจ 08/12/2569 (1 วัน)\n   ↳ ตอบ: อนุมัติ qw9er / ไม่อนุมัติ qw9er')
     expect(parseLineCommand('อนุมัติลา qw9er')).toEqual({ type: 'discdecide', ok: true, code: 'qw9er' })
   })
 })
@@ -75,7 +75,7 @@ describe('myLeaveText (v1.0.1823)', () => {
     expect(t).toContain('ลาป่วย: ใช้ 2/30 วัน · เหลือ 28')
     expect(t).toContain('ลาพักร้อน: ใช้ 3/10 วัน · เหลือ 7')
     expect(t).toContain('รออนุมัติ 1')
-    expect(t).toContain('20/12/2026–22/12/2026')
+    expect(t).toContain('20/12/2569–22/12/2569')
     expect(myLeaveText(rows, [], '2026-12-06')).toBe('')
   })
 })
@@ -141,7 +141,7 @@ describe('v1.0.2446 leave days split by year', () => {
   })
   it('"ใบลาของฉัน" in January counts the New Year part of a leave filed in December', () => {
     const t = mlt([{ staff: 'วิภา', type: 'annual', status: 'approved', from: '2026-12-31', to: '2027-01-02', days: 3 }], ['วิภา'], '2027-01-05')
-    expect(t).toContain('ปี 2027')
+    expect(t).toContain('ปี 2570')
     expect(t).toContain('ลาพักร้อน: ใช้ 2/10')
   })
 })

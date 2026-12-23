@@ -1,5 +1,6 @@
 // (v1.0.2916) ❓ คำตอบของร้านใน LINE: สอน / ถามที่ยังไม่มีคำตอบ / ตอบคำถามที่ร้านสอนไว้ตรงๆ (ไม่ผ่าน AI)
-import { faqNear, parseTeach, faqRow, faqMatch, faqReply, isShopQuestion, isFaqListAsk, faqOpen, faqOpenText } from '../src/utils/shopFaq.js'
+import { faqNear, parseTeach, faqRow, faqMatch, faqReply, isShopQuestion, isFaqListAsk, faqOpen, faqOpenText, faqUnanswered, faqUnansweredText } from '../src/utils/shopFaq.js'
+import { salesAlias } from '../src/utils/salesPhrase.js'
 import { fsCreate, fsPatch, indexKb } from './lineDoc.js'
 
 const FIELDS = ['title', 'cat', 'content', 'excerpt', 'validTo', 'deleted']
@@ -19,8 +20,10 @@ export async function lineFaq(env, token, text, { isOwner = false, name = '', ru
   const kind = faqKind(text)
   if (!kind || (!isOwner && !name)) return ''
   if (kind === 'ask') {
-    const hit = faqMatch(await articles(env, token, runQuery).catch(() => []), text, { today })
-    return hit ? faqReply(hit) : ''
+    const rows = await articles(env, token, runQuery).catch(() => null), hit = faqMatch(rows || [], text, { today }) || faqMatch(rows || [], salesAlias(text), { today })
+    if (hit) return faqReply(hit)
+    const miss = rows && (faqUnanswered(text) || faqUnanswered(salesAlias(text))) // อ่านคำตอบไม่ได้ (เน็ต) ≠ ยังไม่มีคำตอบ
+    return miss ? faqUnansweredText(miss, isOwner) : ''
   }
   if (!isOwner) return kind === 'teach' ? 'ℹ️ คำตอบของร้านให้เจ้าของหรือผู้จัดการเป็นคนใส่ครับ (LINE ของเจ้าของ หรือหน้า Knowledge Base ในแอป)' : ''
   clearFaqCache()

@@ -58,6 +58,12 @@ export function faqNear(articles = [], text = '', { today = '', max = 3 } = {}) 
     return { a, n: k.length >= 4 && (k.match(/[a-z]*\d+%?/g) || []).every(c => t.includes(c)) ? hit / n : 0 }
   }).filter(x => x.n >= 0.7).sort((x, y) => y.n - x.n).slice(0, max).map(x => ({ q: String(x.a.title).trim(), a: answerOf(x.a).slice(0, 400) }))
 }
+// (v1.0.2935) คำถามตั้งต้นที่ร้านยังไม่ได้ตอบ → บอกตรงๆ ว่ายังไม่มีคำตอบ ไม่เอาตัวเลขเรื่องอื่นมาตอบแทนและไม่ให้ AI เดาเงื่อนไขร้าน
+// ข้อที่ระบบมีข้อมูลจริงตอบได้ = ไม่นับ
+const HAS_DATA = /รอรถกี่วัน|ผ่อน 0%|รับเทิร์นรถเก่า|ที่ชาร์จบ้านราคา|^โชว์รูมเปิด|^ศูนย์บริการอยู่/
+export const faqUnanswered = q => FAQ_STARTERS.flatMap(x => x[1]).find(t => !HAS_DATA.test(t) && faqScore(t, q) >= 0.9) || ''
+export const faqUnansweredText = (t, canTeach) => [`❓ ร้านยังไม่ได้ใส่คำตอบข้อนี้: ${t}`, 'ถามเจ้าของหรือผู้จัดการก่อนตอบลูกค้านะครับ (ระบบไม่เดาเงื่อนไขของร้านให้)',
+  canTeach ? `\n✍️ ใส่ครั้งเดียว ทั้งทีมถามได้ พิมพ์:\nสอน: ${t} = <คำตอบ>` : '\n📝 ข้อนี้อยู่ในรายการให้เจ้าของใส่คำตอบแล้ว'].join('\n')
 export const faqReply = a => `🧠 ${answerOf(a).slice(0, 1500)}\n\n📚 คำตอบของร้าน: ${String(a.title || '').trim()}`
 
 /** "สอน: จองแล้วยกเลิกได้เงินคืนไหม = คืนได้ภายใน 7 วัน" · "ถาม: … ตอบ: …" → { q, a } | null */

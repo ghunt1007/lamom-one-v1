@@ -200,6 +200,11 @@ function parseCustomerCommand(q, customers = [], today) {
   // (v1.0.1032) ลูกค้าใหม่: ขึ้นต้นด้วย ลีดใหม่/เพิ่มลูกค้า… หรือ เบอร์ใหม่+ชื่อที่ยังไม่มีในระบบ → เปิดฟอร์ม Lead ที่กรอกให้แล้ว
   const known = new Set(customers.map(c => String(c?.phone || '').replace(/\D/g, '')).filter(Boolean))
   const lead = detectLeadIntent(s, d => known.has(d))
+  // (v1.0.2935) "ออกใบเสนอ สมปอง 0891112222 S07" คนใหม่ → เปิดใบเสนอที่กรอกชื่อ/เบอร์ให้เลย (เดิมเปิดฟอร์มลีด ต้องทำสองรอบ)
+  if (!hits.length && lead && /^(?:ช่วย\s*)?(?:ออก|ทำ|สร้าง)\s?ใบ\s?เสนอ/.test(s)) {
+    const nw = s.match(/(?:ให้|เสนอ(?:ราคา)?)\s*(?:กับ)?\s*(?:คุณ\s*)?([ก-๙]{2,30}(?:\s[ก-๙]{2,30})?)\s*(0\d[\d-]{7,10})/)
+    if (nw) hits = [{ firstName: nw[1].trim(), phone: nw[2].replace(/\D/g, '') }]
+  }
   if (lead && (NEW_LEAD.test(s) || !hits.length)) {
     return [{ kind: 'lead', text: lead.text, name: lead.name, label: `➕ เพิ่ม Lead ใหม่${lead.name ? ' ' + lead.name : ''}`, desc: lead.text.length > 60 ? lead.text.slice(0, 60) + '…' : lead.text }]
   }
