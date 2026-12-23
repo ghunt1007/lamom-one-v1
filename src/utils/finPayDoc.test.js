@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest'
+import { cleanFinPayRows, finPayPlan, finPayLines, finPayPatch, finPayWaiting } from './finPayDoc.js'
+import { parseDocReply, defaultSavePlan } from './docReader.js'
+
+const bks = [
+  { id: 'a', custName: 'นายเอ ใจดี', bookingNo: 'BK-1', vin: 'LVTDB123456789012', status: 'ส่งมอบแล้ว', financeAmount: 800000 },
+  { id: 'b', custName: 'บี มีสุข', bookingNo: 'BK-2', status: 'รอรถ', financeAmount: 500000 },
+  { id: 'b2', custName: 'บี มีสุข', bookingNo: 'BK-3', status: 'รอรถ', financeAmount: 600000 },
+  { id: 'c', custName: 'ซี', status: 'ส่งมอบแล้ว', financeAmount: 400000, finPaidAmount: 400000 },
+  { id: 'd', custName: 'ดี', status: 'ถอนจอง', financeAmount: 1 },
+]
+const rows = l => cleanFinPayRows(l)
+describe('finPayDoc', () => {
+  it('จับคู่ด้วยเลขใบจอง/VIN/ชื่อ และไม่ลงซ้ำ', () => {
+    const p = finPayPlan(rows([
+      { custName: 'เอ ใจดี', vin: '456789012', amount: '785,000.50', date: '25/12/2569', ref: 'T1', note: 'หักค่าประกัน' },
+      { custName: 'บี มีสุข', loanAmount: 600000, amount: 600000 }, { custName: 'บี มีสุข', amount: 1000 },
+      { custName: 'ซี', amount: 400000 }, { custName: 'ซี', amount: 390000 }, { custName: 'ดี', amount: 5 }, { custName: 'ไม่มียอด' }]), bks)
+    expect(p.rows.map(x => x.state)).toEqual(['ok', 'ok', 'many', 'same', 'diff', 'missing'])
+    expect(p.rows[1].b.id).toBe('b2')
+    expect(p.ok[0].short).toBe(14999.5)
+    expect(finPayPatch(p.ok[0], '2026-12-26')).toEqual({ finPaidAmount: 785000.5, finPaidDate: '2026-12-25', finPaidRef: 'T1' })
+    expect(finPayPatch(p.ok[1], '2026-12-26').finPaidDate).toBe('2026-12-26')
+    const t = finPayLines(p).join('\n')
+    expect(t).toContain('น้อยกว่ายอดจัด 14,999.5 บาท (หักค่าประกัน)')
+    expect(t).toContain('25/12/2569')
+  })
+  it('คันเดียวกันสองแถวในเอกสาร ไม่ลงซ้ำ · VIN คนละคันไม่จับด้วยชื่อ', () => {
+    expect(finPayPlan(rows([{ bookingNo: 'BK1', amount: 1 }, { bookingNo: 'BK-1', amount: 2 }]), bks).rows.map(x => x.state)).toEqual(['ok', 'diff'])
+    expect(finPayPlan(rows([{ custName: 'เอ ใจดี', vin: 'XXXXX999999999999', amount: 1 }]), bks).rows[0].state).toBe('missing')
+  })
+  it('รถส่งมอบแล้วแต่เงินยังไม่เข้า', () => {
+    const w = finPayWaiting([{ ...bks[0], actualDeliveryDate: '2026-12-25' }, { ...bks[0], id: 'old', actualDeliveryDate: '2026-12-01' }, { ...bks[0], id: 'cash', actualDeliveryDate: '2026-12-25', finStatus: 'ซื้อสด' }, { ...bks[3], actualDeliveryDate: '2026-12-25' }, { ...bks[1], actualDeliveryDate: '2026-12-25' }], '2026-12-30')
+    expect(w.map(x => [x.b.id, x.days])).toEqual([['a', 5]])
+  })
+  it('อ่านจากคำตอบ AI', () => {
+    const r = parseDocReply(JSON.stringify({ category: 'finance_payout', title: 'x', cars: [{ custName: 'เอ', amount: '1,000', bank: 'KK' }] }))
+    expect(r.cars).toHaveLength(1)
+    expect(defaultSavePlan(r).finpay).toBe(true)
+  })
+})

@@ -39,3 +39,19 @@ it('(v1.0.2906) สรุปผลไฟแนนซ์หลายราย →
   const cols = calls.map(c => c[1]); expect(cols).toContain('finance_applications'); expect(cols).toContain('bookings'); expect(cols.filter(c => c === 'followups')).toHaveLength(2)
   expect(told).toHaveLength(1); expect(told[0][1]).toContain('วิภา')
 })
+
+it('(v1.0.2908) ไฟแนนซ์โอนค่ารถ → เจ้าของลงในใบจองได้ เซลส์ลงไม่ได้และเอกสารยังอยู่', async () => {
+  const res = parseDocReply(JSON.stringify({ category: 'finance_payout', title: 'ใบแจ้งโอน', summary: 's', keyPoints: ['k'], cars: [{ custName: 'สมชาย ใจดี', amount: '790,000', loanAmount: 800000, bank: 'กสิกร', date: '2026-12-24' }] }))
+  const go = async isOwner => {
+    const doc = { id: 'd1', code: 'ab3cd', lineUserId: 'U1', category: res.category, title: res.title, summary: 's', companyId: 'c1', pending: docPending(res) }, calls = []
+    vi.stubGlobal('fetch', vi.fn(async (url, o) => { if (o?.method) calls.push([String(url).match(/documents\/([a-z_]+)/)?.[1], JSON.parse(o.body || '{}').fields]); return o?.method ? { ok: true, json: async () => ({ name: 'x/y/n1' }) } : { ok: false, status: 404, json: async () => ({}) } }))
+    const data = { ai_documents: [doc], bookings: [{ id: 'b1', custName: 'สมชาย ใจดี', status: 'ส่งมอบแล้ว', financeAmount: 800000 }] }
+    const r = await lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', { act: 'save', code: 'ab3cd', pick: 0 }, { runQuery: async (e, t, col) => data[col] || [], decode: x => x, today: '2026-12-24', now: '2026-12-24T03:00:00Z', who: { userId: 'U1', name: 'เอ', isOwner }, tellOwner: async () => {} })
+    return { r, calls }
+  }
+  const a = await go(true)
+  expect(a.r.text).toContain('ลงในใบจองแล้ว 1 คัน'); expect(a.r.text).toContain('น้อยกว่ายอดจัด 10,000 บาท')
+  expect(a.calls.find(c => c[0] === 'bookings')[1].finPaidAmount).toBeTruthy()
+  const s = await go(false)
+  expect(s.r.text).toContain('🔒'); expect(s.calls).toHaveLength(0)
+})

@@ -10,6 +10,7 @@ import { sellerView } from '../../utils/sellerView.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
+import { finPayPlan, finPayLines, finPayPatch } from '../../utils/finPayDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
 import { syncFinBooking, undoFinBooking, bookingNow } from '../../utils/finBookingSync.js'
@@ -713,6 +714,10 @@ export default async function DocReaderPage(container) {
       try { await planFinList(it) } catch { it.flist = null }
       if (!(it.flist?.ok || it.flist?.noapp)) it.plan.finlist = false
     }
+    if (it.res.category === 'finance_payout' && it.res.cars.length) { // (v1.0.2908)
+      try { it.fpay = finPayPlan(it.res.cars, await bookingsCached()) } catch { it.fpay = null }
+      it.plan.finpay = canSaveLink('bank_statement') && !!it.fpay?.ok.length
+    }
     if (it.res.category === 'plate_list' && it.res.cars.length) {
       try { it.plates = plateListCheck(it.res.cars, await bookingsCached()) } catch { it.plates = null }
     }
@@ -1248,6 +1253,7 @@ export default async function DocReaderPage(container) {
       if (it.blist) saved.lines.push(...bookingListLines(it.blist).map(esc))
       if (plan.blist && it.blist?.fills.length) await saveBookingFills(it.blist, saved)
       if (it.flist) { saved.lines.push(...finListLines(it.flist).map(esc)); if (plan.finlist) await saveFinList(it, saved) }
+      if (it.fpay) { saved.lines.push(...finPayLines(it.fpay).map(esc)); if (plan.finpay) await saveFinPay(it.fpay, saved) }
       if (it.plates) saved.lines.push(...plateListLines(it.plates).map(esc))
       if (plan.plates && it.plates?.fill.length) await savePlates(it.plates, saved)
       // (v1.0.2643) 🎯 เป้าขาย → หน้าเป้าทั้งปี (ผู้จัดการ) · เก็บค่าเดิมไว้ยกเลิกได้
@@ -1272,7 +1278,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.bankOk?.length ? { bankOk: saved.bankOk } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finPay?.length ? { finPay: saved.finPay } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.bankOk?.length ? { bankOk: saved.bankOk } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1367,6 +1373,7 @@ export default async function DocReaderPage(container) {
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
     if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
     await undoFinList(s.finList)
+    await undoFinPay(s.finPay)
     if (s.bankOk) { await undoBankSlips(s.bankOk); bkCache = null }
     await undoFinBooking(s.finResult?.booking)
     if (s.newCustId) { // (v1.0.2905) ลูกค้าที่เพิ่มจากไฟล์นี้ — มีเอกสาร/งานอื่นผูกแล้วไม่ลบ
@@ -1463,6 +1470,28 @@ export default async function DocReaderPage(container) {
       if (cur && cur.deliveryDate === x.date) await updateDocData('bookings', x.id, { deliveryDate: '', __fromSheet: true }).catch(() => {})
     }
   }
+  // (v1.0.2908) 💸 ไฟแนนซ์โอนค่ารถแล้ว → ลงในใบจอง (ไม่ทับยอดที่มีคนลงไว้)
+  async function saveFinPay(fp, saved) {
+    const done = []; saved.finPay = []
+    for (const x of fp.ok) {
+      const patch = finPayPatch(x, today)
+      try {
+        const cur = await readDoc('bookings', x.b.id)
+        if (!cur || cur.deleted || Number(cur.finPaidAmount) > 0) continue
+        await updateDocData('bookings', x.b.id, { ...patch, __fromSheet: true })
+        saved.finPay.push({ id: x.b.id, amount: patch.finPaidAmount }); done.push(x)
+      } catch { saved.failed.push(`ลงยอดโอนค่ารถ ${x.b.custName || x.b.bookingNo || ''}`) }
+    }
+    bkCache = null
+    if (done.length) saved.lines.push(`✅ ลงในใบจองแล้ว ${done.length} คันว่าไฟแนนซ์โอนค่ารถแล้ว <a data-go="/finance">คันที่ยังรอเงิน</a>`)
+  }
+  async function undoFinPay(list) {
+    for (const x of list || []) {
+      const cur = await readDoc('bookings', x.id).catch(() => null)
+      if (cur && Number(cur.finPaidAmount) === x.amount) await updateDocData('bookings', x.id, { finPaidAmount: 0, finPaidDate: '', finPaidRef: '', __fromSheet: true }).catch(() => {})
+    }
+    if (list?.length) bkCache = null
+  }
   async function undoPlates(list) {
     for (const x of list || []) {
       const cur = await readDoc('bookings', x.id).catch(() => null)
@@ -1479,7 +1508,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
+    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'finance_payout', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1693,6 +1722,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const fl = it.flist
       opts.push(`<div class="${fl.nocust || fl.noapp ? 'dr-warn' : 'dr-rival'}">${finListLines(fl).map(esc).join('<br>')}</div>`)
       if (fl.ok || fl.noapp) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="finlist" ${plan.finlist ? 'checked' : ''}><span>🏦 ${[fl.ok && `ลงผลในใบยื่น/ใบจอง ${fl.ok} ราย + นัดโทร + แจ้งเซลส์`, fl.noapp && `จดผลในแฟ้มลูกค้า ${fl.noapp} ราย`].filter(Boolean).join(' · ')}</span></label>`)
+    }
+    if (r.category === 'finance_payout' && it.fpay) {
+      opts.push(`<div class="${it.fpay.ok.length === it.fpay.rows.length ? 'dr-rival' : 'dr-warn'}">${finPayLines(it.fpay).map(esc).join('<br>')}</div>`)
+      if (it.fpay.ok.length) opts.push(canSaveLink('bank_statement') ? `<label class="dr-opt"><input type="checkbox" data-plan="finpay" ${plan.finpay ? 'checked' : ''}><span>💸 ลงในใบจองว่าไฟแนนซ์โอนค่ารถแล้ว ${it.fpay.ok.length} คัน</span></label>` : '<div class="dr-warn">🔒 ลงยอดเงินเข้าได้เฉพาะการเงิน/ผู้จัดการ</div>')
     }
     if (r.category === 'plate_list' && it.plates) {
       const pc = it.plates, ns = Object.keys(pc.bySeller).length
@@ -2082,7 +2115,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.finPay?.length || to.finList?.length || to.bankOk?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -2158,6 +2191,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     await undoBookingFills(to.bkFills)
     await undoPlanDates(to.planDates)
     await undoFinList(to.finList)
+    await undoFinPay(to.finPay)
     if (to.bankOk) await undoBankSlips(to.bankOk)
     if (to.tdNewId) await softDelete('test_drives', to.tdNewId).catch(() => {})
     if (to.quoteId) await softDelete('quotations', to.quoteId).catch(() => {})
