@@ -10,7 +10,7 @@ import { sellerView } from '../../utils/sellerView.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
-import { finPayPlan, finPayLines, finPayPatch } from '../../utils/finPayDoc.js'
+import { bankFinRows, finPayPlan, finPayLines, finPayPatch } from '../../utils/finPayDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
 import { syncFinBooking, undoFinBooking, bookingNow } from '../../utils/finBookingSync.js'
@@ -724,6 +724,8 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'bank_statement' && canSaveLink('bank_statement')) { // (v1.0.2907) เงินเข้า ↔ สลิปที่รอตรวจ
       try { it.slipHit = bankSlipMatch(it.res.links, await bookingsCached()) } catch { it.slipHit = null }
       it.plan.slipok = !!it.slipHit?.ok.length
+      try { const bks = await bookingsCached(), rows = bankFinRows(it.res.links, bks, today); it.fpay = rows.length ? finPayPlan(rows, bks) : null } catch { it.fpay = null } // (v1.0.2909)
+      it.plan.finpay = !!it.fpay?.ok.length
     }
     // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เทียบของเดิมในหน้านั้น (กันซ้ำ) + หาพนักงานตามชื่อ
     if (it.res.links?.length) {
@@ -1723,7 +1725,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       opts.push(`<div class="${fl.nocust || fl.noapp ? 'dr-warn' : 'dr-rival'}">${finListLines(fl).map(esc).join('<br>')}</div>`)
       if (fl.ok || fl.noapp) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="finlist" ${plan.finlist ? 'checked' : ''}><span>🏦 ${[fl.ok && `ลงผลในใบยื่น/ใบจอง ${fl.ok} ราย + นัดโทร + แจ้งเซลส์`, fl.noapp && `จดผลในแฟ้มลูกค้า ${fl.noapp} ราย`].filter(Boolean).join(' · ')}</span></label>`)
     }
-    if (r.category === 'finance_payout' && it.fpay) {
+    if (it.fpay) {
       opts.push(`<div class="${it.fpay.ok.length === it.fpay.rows.length ? 'dr-rival' : 'dr-warn'}">${finPayLines(it.fpay).map(esc).join('<br>')}</div>`)
       if (it.fpay.ok.length) opts.push(canSaveLink('bank_statement') ? `<label class="dr-opt"><input type="checkbox" data-plan="finpay" ${plan.finpay ? 'checked' : ''}><span>💸 ลงในใบจองว่าไฟแนนซ์โอนค่ารถแล้ว ${it.fpay.ok.length} คัน</span></label>` : '<div class="dr-warn">🔒 ลงยอดเงินเข้าได้เฉพาะการเงิน/ผู้จัดการ</div>')
     }
