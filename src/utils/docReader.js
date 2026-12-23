@@ -70,6 +70,7 @@ import { balanceFits, collectText } from './saleDoc.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
+import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
 const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || ''
@@ -302,11 +303,12 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "commission_list" ใบแจ้ง/ตาราง "ค่าคอมมิชชั่นการขายรถ" ของเซลส์ในร้านเรา แยกรายคันหรือรายลูกค้า — ไม่ใช่สลิปเงินเดือนของลูกค้า (นั่นคือ customer_doc) และไม่ใช่ประกาศอัตราค่าคอม (นั่นคือ campaign)
 - "receipt" ใบเสร็จ ใบกำกับภาษี ใบแจ้งหนี้
 - "other" อย่างอื่น
+${OTHERS_PROMPT}
 
 2) ตอบเป็น JSON object เดียวเท่านั้น (ไม่มีข้อความอื่น):
 {"category":"...","title":"ชื่อเอกสารสั้นๆ","summary":"สรุปใจความ 2-5 ประโยค ภาษาไทยอ่านง่าย","keyPoints":["ข้อสำคัญ (ตัวเลข เงื่อนไข วันที่) ข้อละบรรทัด สูงสุด 10 ข้อ"],
 "brand":"ยี่ห้อ","models":"รุ่นคั่นด้วย ,","validFrom":"YYYY-MM-DD","validTo":"YYYY-MM-DD",
-"programs":[],"customer":null,
+"programs":[],"customer":null,"others":[],
 "memory":"ความรู้ที่ควรจำไว้ตอบคำถามภายหลัง เขียนครบในตัว (ใคร อะไร รุ่นไหน กี่บาท กี่% เงื่อนไข ใช้ได้ถึงวันไหน) ไม่เกิน 1500 ตัวอักษร",
 "retake":"ถ้าเป็นรูปถ่ายที่เบลอ/มืด/แสงสะท้อน/ถูกตัดขอบ จนชื่อ ตัวเลข หรือวันที่สำคัญอ่านไม่ชัด ให้บอกสั้นๆ ว่าควรถ่ายใหม่เพราะอะไร (เช่น \"รูปเบลอ ยอดเงินอ่านไม่ชัด\") ถ้าอ่านได้ชัดให้เว้นว่าง \"\""}
 
@@ -570,6 +572,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   }
   // (v1.0.2645) AI ตอบว่าร้านอื่น แต่ชื่อร้านในใบคือร้านเรา → ใบเสนอของเราเอง
   const cat2 = category === 'rival_quote' && rival && isOurShop(rival.dealer, shop) ? 'own_quote' : category
+  const others = cleanOthers(raw.others, category, DOC_CATEGORIES, { who: customer?.name || str(raw.customer?.name) })
   const out = {
     category: cat2,
     title: str(raw.title).slice(0, 120) || DOC_CATEGORIES[category].label,
@@ -599,6 +602,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
     ...(partial ? { partial: true } : {}),
+    ...(others.length ? { others } : {}), // (v1.0.2863) ฉบับอื่นในไฟล์เดียวกัน
     ...(emptyReply(raw) ? { unread: true } : {}),
     ...(retakeText(raw.retake) ? { retake: retakeText(raw.retake) } : {}),
   }

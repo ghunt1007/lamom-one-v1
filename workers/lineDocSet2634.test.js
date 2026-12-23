@@ -24,7 +24,7 @@ const env = {
   FIREBASE_PROJECT_ID: 'p', LINE_CHANNEL_SECRET: SECRET, LINE_CHANNEL_ACCESS_TOKEN: 'lt', ALLOWED_ORIGIN: 'https://app.test', LINE_TARGET_ID: 'OWNER', GEMINI_API_KEY: 'gk',
   FIRESTORE_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: 'sa@test', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }),
 }
-let calls, replies, store
+let calls, replies, store, aiFn = null
 const aiText = JSON.stringify({ category: 'customer_doc', title: 'สัญญาเช่าซื้อ', summary: 'สัญญา 3 หน้า', keyPoints: [], customer: null })
 function mock() {
   calls = []; replies = []; store = {}
@@ -36,7 +36,7 @@ function mock() {
     if (u.includes('api.line.me/v2/bot/message/reply')) { replies.push(body); return ok({}) }
     if (u.includes('api-data.line.me')) { const id = u.match(/message\/([^/]+)\/content/)[1]; return { ok: true, status: 200, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new TextEncoder().encode('img-' + id).buffer } }
     if (u.includes('api.line.me')) return ok({})
-    if (u.includes(':generateContent')) return ok({ candidates: [{ content: { parts: [{ text: aiText }] } }] })
+    if (u.includes(':generateContent')) return ok({ candidates: [{ content: { parts: [{ text: aiFn ? aiFn(body.contents[0].parts.at(-1).text) : aiText }] } }] })
     const m = u.match(/\/documents\/line_doc_sets(?:\/([^?]+))?(?:\?(.*))?$/)
     if (m) {
       if (method === 'PATCH') { const id = decodeURIComponent(m[1]); store[id] = { ...(store[id] || {}), ...body.fields }; return ok({}) }
@@ -55,7 +55,7 @@ async function sendMany(messages) {
   const res = await worker.fetch(new Request('https://w.test/line/webhook', { method: 'POST', headers: { 'X-Line-Signature': sig, 'Content-Type': 'application/json' }, body: raw }), env)
   expect(res.status).toBe(200)
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); aiFn = null })
 
 describe('LINE imageSet → one read (v1.0.2634)', () => {
   it('3 photos in one webhook → one AI call with 3 pages, one reply', async () => {
@@ -65,7 +65,7 @@ describe('LINE imageSet → one read (v1.0.2634)', () => {
     expect(g.length).toBe(1)
     const parts = g[0].body.contents[0].parts
     expect(parts.filter(p => p.inlineData).length).toBe(3)
-    expect(parts.at(-1).text).toContain('เอกสารนี้มี 3 หน้า')
+    expect(parts.at(-1).text).toContain('มี 3 รูป เรียงตามลำดับ')
     expect(replies.length).toBe(1)
     expect(replies[0].replyToken).toBe('r2')
     expect(replies[0].messages[0].text).toContain('รวม 3 หน้า')
@@ -79,4 +79,20 @@ describe('LINE imageSet → one read (v1.0.2634)', () => {
     expect(calls.filter(c => c.url.includes(':generateContent')).length).toBe(1)
     expect(replies.length).toBe(1)
   }, 15000)
+  // (v1.0.2863) 3 รูปเป็นคนละเอกสาร → อ่านแยกทีละฉบับ ตอบครั้งเดียว มีปุ่มบันทึกทั้งหมด
+  it('photos of different documents → each read separately, one reply', async () => {
+    mock()
+    aiFn = q => /เฉพาะฉบับนี้เท่านั้น/.test(q)
+      ? JSON.stringify({ category: 'campaign', title: 'โปรปีใหม่', summary: 'ลด 30,000', programs: [{ type: 'brand', title: 'โปรปีใหม่', amount: 30000, dateFrom: '2026-12-01', dateTo: '2027-01-31' }] })
+      : JSON.stringify({ category: 'knowledge', title: 'ประกาศวันหยุด', summary: 'หยุด 1/1', memory: 'หยุด 1 มกราคม', others: [{ category: 'campaign', title: 'โปรปีใหม่', pages: '2' }] })
+    await sendMany([1, 2].map(i => ({ type: 'image', id: 'q' + i, imageSet: { id: 'S3', index: i, total: 2 } })))
+    expect(calls.filter(c => c.url.includes(':generateContent')).length).toBe(2)
+    expect(calls.filter(c => c.url.includes('api-data.line.me')).length).toBe(2)
+    expect(replies.length).toBe(1)
+    const m = replies[0].messages
+    expect(m[0].text).toContain('📚 ไฟล์นี้มี 2 เอกสาร'); expect(m[0].text).toContain('ประกาศวันหยุด'); expect(m[1].text).toContain('โปรปีใหม่')
+    const q = m.at(-1).quickReply.items.map(x => x.action)
+    expect(q[0].label).toBe('✅ บันทึกทั้งหมด'); expect(q[0].text).toMatch(/^บันทึกเอกสาร [a-z2-9]{5} [a-z2-9]{5}$/)
+    expect(new Set(calls.filter(c => c.method === 'POST' && /documents\/ai_documents/.test(c.url)).map(c => c.body.fields.hash.stringValue)).size).toBe(2)
+  })
 })

@@ -19,6 +19,7 @@ import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwa
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { removeSlipPatch, slipPayeeWarn } from '../../utils/paySlips.js'
+import { partHint, partLabel, pagesHint, othersLine } from '../../utils/multiDoc.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
@@ -587,16 +588,17 @@ export default async function DocReaderPage(container) {
         it.status = 'read'; it.again = 0; it.net = false; renderItem(it)
         try {
           if (!it.force && await checkDuplicate(it)) { if (alive()) renderItem(it); continue }
-          const input_ = await prepare(it)
+          const input_ = it.part && it.input ? it.input : await prepare(it)
           if (input_?.bookingSheet) { it.status = 'sheet'; if (alive()) renderItem(it); continue }
           it.input = input_ // (v1.0.2681) เก็บไว้ในเครื่องเพื่อ 💬 ถามต่อ (ไม่ส่งขึ้นที่ไหน หายเมื่อปิดหน้า)
           // (v1.0.2655) ไฟล์ยาวเกินที่ส่งให้ AI ได้ → บอกว่าอ่านแค่ส่วนแรก
           it.cut = it.lockCut || input_?.onlyFirst ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
-          const hint = [it.catHint ? catHintText(it.catHint) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? `เอกสารนี้มี ${it.files.length} หน้า (ถ่ายเป็นรูป เรียงตามลำดับ) — อ่านทุกหน้ารวมกันเป็นเอกสารฉบับเดียว` : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
+          const hint = [it.catHint ? catHintText(it.catHint) : '', it.part ? partHint(it.part, DOC_CATEGORIES) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? pagesHint(it.files.length) : it.part ? '' : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
           const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })
           const parsed = parseDocReply(raw, { shop: shopName })
           if (parsed.unread) throw new Error(UNREAD_TEXT)
+          if (it.part) delete parsed.others
           it.res = rivalPromoFix(parsed, ourBrands)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
           it.plan = defaultSavePlan(it.res)
@@ -604,6 +606,7 @@ export default async function DocReaderPage(container) {
           await afterRead(it)
           it.status = 'done'
           await recordHistory(it)
+          addParts(it)
           // เอกสารลูกค้าที่ยังไม่รู้ว่าเป็นใคร ไม่บันทึกเอง — รอเลือกลูกค้า/เพิ่มลูกค้าใหม่ก่อน
           // รายชื่อลายมือ (ใบลงทะเบียน) ให้ตรวจชื่อ/เบอร์ก่อนกดบันทึกเสมอ
           // (v1.0.2633) AI อ่านไม่จบ (คำตอบถูกตัด) → ให้คนตรวจก่อนกดบันทึกเอง
@@ -616,6 +619,22 @@ export default async function DocReaderPage(container) {
       }
     }
   }
+
+  // (v1.0.2863) 📚 ไฟล์เดียวมีหลายเอกสาร → ฉบับที่เหลือเข้าคิวเป็นการ์ดของตัวเอง อ่านไฟล์เดิมเฉพาะฉบับนั้น แยกบันทึกคนละที่
+  function addParts(it) {
+    if (!it.res?.others?.length || it.part) return
+    const mine = x => x.part && x.partOf === it.id
+    items = items.filter(x => !mine(x) || x.saved || x.saving) // อ่านใหม่ → แทนที่ฉบับเดิมที่ยังไม่บันทึก
+    const had = items.filter(mine).map(x => `${x.part.category}|${x.part.title}|${x.part.who}`)
+    const more = it.res.others.filter(o => !had.includes(`${o.category}|${o.title}|${o.who}`))
+      .map((o, i) => ({ id: ++seq, name: `${it.name} › ${partLabel(o, DOC_CATEGORIES)}`, kind: it.kind, file: it.file, files: it.files, text: it.text, input: it.input, videoInfo: it.videoInfo, part: o, partOf: it.id, hash: it.hash ? `${it.hash}#${i + 2}-${o.category}` : '', force: it.force, status: 'wait' }))
+    if (!more.length || !alive()) return
+    items.splice(items.indexOf(it) + 1, 0, ...more)
+    renderList()
+    showToast(othersLine(more, DOC_CATEGORIES), 'info', 6000)
+  }
+  // ฉบับย่อยที่ไม่มีชื่อ/ชื่อไม่ตรงใคร (สลิปที่คนอื่นโอนให้) → เสนอลูกค้าของฉบับหลักในไฟล์เดียวกัน
+  const partMain = it => { const m = it.part ? items.find(x => x.id === it.partOf) : null; return m?.custId ? (customers || []).find(c => c.id === m.custId) || null : null }
 
   // ไฟล์เดิม (เนื้อหาเหมือนกันทุกไบต์) เคยอ่านแล้ว → ไม่ส่ง AI ซ้ำ ไม่บันทึกซ้ำ · กด 🔄 อ่านใหม่ได้
   // ข้อมูลประกอบหลัง AI อ่าน (เทียบโปร/สต็อก/เป้า/หาลูกค้า) — ใช้ทั้งตอนอ่านใหม่และตอนเปิดจากประวัติ
@@ -677,6 +696,10 @@ export default async function DocReaderPage(container) {
     }
     // (v1.0.2542) เปิดจากแฟ้มลูกค้า: เอกสารบุคคลที่ AI ไม่เห็นชื่อ (สลิป ผลไฟแนนซ์ แคปแชต ฯลฯ) = ของลูกค้าคนนี้
     if (PERSON_CATEGORIES.includes(it.res.category) && !it.res.customer && forcedCust) { it.res.customer = { name: customerFullName(forcedCust), phone: '', docTypes: [DOC_CATEGORIES[it.res.category].label] }; it.plan.customer = true }
+    if (it.part && PERSON_CATEGORIES.includes(it.res.category) && !it.res.customer) {
+      const nm = it.part.who || (partMain(it) ? customerFullName(partMain(it)) : '')
+      if (nm) { it.res.customer = { name: nm, phone: '', docTypes: [DOC_CATEGORIES[it.res.category].label] }; it.plan.customer = true }
+    }
     if (PERSON_CATEGORIES.includes(it.res.category) && it.res.customer) await matchCustomer(it)
     // (v1.0.2711) 🪪 เล่มทะเบียนรถที่เราขายเอง → ไม่ใช่รถเทิร์น
     if (it.res.category === 'trade_in' && it.res.car && (it.res.car.vin || it.res.car.plate)) {
@@ -730,7 +753,11 @@ export default async function DocReaderPage(container) {
     it.cust = m
     it.custId = m.best?.id || ''
     // ไม่มั่นใจว่าใคร → ไม่บันทึกแฟ้มลูกค้าเอง ให้เลือกก่อน
-    if (!m.sure) it.plan.customer = false
+    if (!m.sure) {
+      it.plan.customer = false
+      const main = partMain(it)
+      if (main) { it.cust = { best: main, candidates: [main, ...(m.candidates || []).filter(x => x.id !== main.id)].slice(0, 6), sure: false }; it.custId = main.id }
+    }
   }
 
   async function recordHistory(it) {
@@ -1346,6 +1373,7 @@ export default async function DocReaderPage(container) {
       body = `<div class="dr-badge">${cat.icon} ${esc(cat.label)}</div>${it.saved ? '' : `<details class="dr-recat"><summary>🏷 AI จัดประเภทผิด?</summary><select class="input" data-recat aria-label="เลือกประเภทเอกสารที่ถูก แล้วให้ AI อ่านใหม่"><option value="">— เลือกประเภทที่ถูก แล้วอ่านใหม่ —</option>${Object.entries(DOC_CATEGORIES).filter(([k]) => k !== r.category && k !== 'other').map(([k, v]) => `<option value="${esc(k)}">${v.icon} ${esc(v.label)}</option>`).join('')}</select></details>`}
         <div class="dr-title">${esc(r.title)}</div>
         ${meta ? `<div class="dr-meta">${meta}</div>` : ''}
+        ${r.others?.length ? `<div class="dr-rival" style="margin-bottom:6px">${esc(othersLine(r.others, DOC_CATEGORIES, 'แยกเป็นการ์ดถัดไปให้แล้ว'))}</div>` : ''}
         ${it.cut ? '<div class="dr-warn" style="margin-bottom:6px">✂️ ไฟล์ยาวมาก AI อ่านแค่ส่วนแรก — ถ้าข้อมูลที่ต้องการอยู่ท้ายไฟล์ ให้แยกชีต/ไฟล์แล้วโยนใหม่</div>' : ''}
         ${r.partial ? '<div class="dr-err" style="margin-bottom:6px">⚠️ เอกสารยาวมาก AI อ่านไม่จบ — ข้อมูลด้านล่างอาจไม่ครบ ตรวจก่อนบันทึก หรือแบ่งไฟล์ (เช่น ทีละหน้า/ทีละชีต) แล้วโยนใหม่</div>' : ''}
 ${r.retake && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">📷 ${esc(r.retake)} — ${esc(RETAKE_HINT)} (ยังไม่บันทึกให้อัตโนมัติ ตรวจข้อมูลก่อนกดบันทึก) <button class="btn btn-secondary btn-sm" data-act="retake">📷 ถ่ายใหม่</button></div>` : ''}
