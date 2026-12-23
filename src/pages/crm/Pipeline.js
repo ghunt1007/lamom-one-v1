@@ -1,3 +1,4 @@
+import { carWanted } from '../../utils/carWanted.js'
 import { watchDocs, updateDocData, seedDemoData, listDocs } from '../../core/db.js'
 import { showToast, on } from '../../core/store.js'
 import { formatCurrency, initials, fullName, timeAgo, todayBangkok, formatDate } from '../../utils/format.js'
@@ -232,7 +233,7 @@ export default async function PipelinePage(container) {
     const qline = quoteStatusLine(cq)
     const qAct = lq && !lq.bookingId && lq.status === 'accepted' ? { label: '📝 จองเลย', book: true, go: () => navigate('/crm/bookings?fromQuote=' + encodeURIComponent(lq.id)) }
       : lq && !lq.bookingId && ['draft', 'sent'].includes(lq.status) ? { label: '📄 เปิดใบเสนอ', go: () => navigate('/crm/quotation?open=' + encodeURIComponent(lq.id)) }
-      : { label: '📄 ทำใบเสนอ', go: () => { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ } navigate('/crm/quotation') } }
+      : { label: '📄 ทำใบเสนอ', go: () => { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: carWanted(c), salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ } navigate('/crm/quotation') } }
     const existing = document.getElementById('lead-quick-popup')
     if (existing) existing.remove()
 

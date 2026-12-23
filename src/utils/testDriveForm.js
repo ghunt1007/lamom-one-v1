@@ -1,6 +1,7 @@
 // นัดทดลองขับจากที่ไหนก็ได้ (หน้าลูกค้า / หลังบันทึกผลโทร) — เติมชื่อ เบอร์ รุ่นที่สนใจ
 // และเดาวัน-เวลาจากข้อความที่เซลส์พิมพ์ไว้ (เช่น "นัดทดลองขับเสาร์นี้บ่าย 2") ให้เลย ไม่ต้องพิมพ์ซ้ำ
 // เขียน collection 'test_drives' เดียวกับหน้า Test Drive / Scheduler
+import { splitInterest, carWanted } from './carWanted.js'
 import { createDoc, listDocs } from '../core/db.js'
 import { getState, showToast } from '../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../core/companyScope.js'
@@ -51,9 +52,12 @@ export function openTestDriveForm(c = {}, { hint = '', onSaved } = {}) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || c.customerName || ''
   const { date, time } = guessTestDriveSlot(hint, todayBangkok())
   const opts = [...new Set(getVehicles().map(v => [v.brand, v.model, v.variant].filter(Boolean).join(' ')))]
-  const picked = pickVehicleOption(opts, c.interestedModel)
-  if (c.interestedModel && !picked) opts.unshift(c.interestedModel)
-  const sel = picked || c.interestedModel || ''
+  // (v1.0.2898) "นัดทดลองขับ วิภา S05 max พรุ่งนี้" → รุ่นที่พิมพ์มาก่อนรุ่นที่สนใจเดิม
+  const typed = /^นัด\s*(?:ทด)?ลองขับ/.test(hint) ? splitInterest(hint, getVehicles()) : null
+  const want = typed ? typed.variant || typed.model : carWanted(c)
+  const picked = pickVehicleOption(opts, want)
+  if (want && !picked) opts.unshift(want)
+  const sel = picked || want
   const me = getState('user')?.displayName || ''
   const staff = getSalesStaff()
   const { el, close } = openModal({

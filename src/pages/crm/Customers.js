@@ -1,3 +1,4 @@
+import { carWanted } from '../../utils/carWanted.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { attachWaitingDocs } from '../../utils/waitingDocs.js'
@@ -654,7 +655,7 @@ export default async function CustomersPage(container) {
                   ? `<span style="color:var(--warning)">🔕 ไม่รับข่าวสาร</span> <span style="font-size:0.7rem;color:var(--text-muted)">(ข้ามใน SMS/อีเมล/LINE ส่งตามกลุ่ม)</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="yes" title="ลูกค้าแจ้งว่ากลับมารับข่าวสารได้">↩️ ยินยอมอีกครั้ง</button>`
                   : `<span style="color:var(--text-muted)">รับได้</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="no" title="ลูกค้าแจ้งว่าไม่ต้องการรับข่าวสาร/โปรโมชัน (PDPA)">🔕 ลูกค้าขอไม่รับ</button>`)}
                 ${c.email ? detail('📧 อีเมล', (() => { const h = mailHref(c.email, { subject: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))} — ${c.interestedModel ? 'ข้อมูลรถ ' + c.interestedModel : 'จากโชว์รูม'}`, body: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))}\n\n` }); return h ? `<a href="${escHtml(h)}" style="color:var(--primary);overflow-wrap:anywhere" title="เปิดแอปอีเมลพร้อมหัวเรื่อง">${escHtml(c.email)}</a> <a class="btn btn-ghost btn-xs" href="${escHtml(h)}">✉️ ส่งอีเมล</a>` : escHtml(c.email) })()) : ''}
-                ${detail('🚗 สนใจ', escHtml(c.interestedModel || '-') + (c.interestedColor ? ` · สี${escHtml(c.interestedColor)}` : '') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
+                ${detail('🚗 สนใจ', escHtml(carWanted(c) || '-') + (c.interestedColor ? ` · สี${escHtml(c.interestedColor)}` : '') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
                 ${(() => { const f = c.interestedModel ? modelFacts(c.interestedModel, getVehicles(), 4) : []; return f.length ? `<details style="margin:-2px 0 2px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--primary)">📋 ราคา/สเปครุ่นนี้ (ไว้ตอบลูกค้า)</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${f.map(x => `<div style="padding:6px 8px;border-radius:8px;background:var(--surface-2);line-height:1.45">${escHtml(x)}</div>`).join('')}<div id="wk-promos"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:0.66rem;color:var(--text-muted)">ราคาตั้งจากฐานข้อมูลรถ</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-facts-copy">📋 คัดลอกสเปคส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-facts-line')}</span></div>${calcHtml(c)}</div></details>` : '' })()}
                 ${c.budget ? detail('💰 งบประมาณ', formatCurrency(c.budget)) : ''}
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
@@ -760,7 +761,7 @@ export default async function CustomersPage(container) {
       if (k === 'quote') { el.querySelector('#wk-quote-btn')?.click(); return }
       if (k === 'book') { el.querySelector('#wk-booking-btn')?.click(); return }
       if (k === 'fin') {
-        try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify({ customerId: c.id, custName: fullName(c), phone: c.phone || '', vehicle: c.interestedModel || '', occupation: c.occupation || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+        try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify({ customerId: c.id, custName: fullName(c), phone: c.phone || '', vehicle: carWanted(c), occupation: c.occupation || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
         close(); navigate('/finance/application')
       }
     })
@@ -1358,7 +1359,7 @@ export default async function CustomersPage(container) {
           <div style="font-size:0.82rem;min-width:0;flex:1 1 180px">🔥 ลูกค้า Hot แต่ยังไม่มีใบเสนอราคา — ส่งตัวเลขให้ก่อนคู่แข่ง</div>
           <button type="button" class="btn btn-primary btn-xs" id="wk-hot-quote">📄 ทำใบเสนอ</button></div>`
         el.querySelector('#wk-hot-quote')?.addEventListener('click', () => {
-          try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', interestedColor: c.interestedColor || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+          try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: carWanted(c), interestedColor: c.interestedColor || '', salesperson: c.assignedTo || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
           document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
           navigate('/crm/quotation')
         })
@@ -1517,7 +1518,7 @@ export default async function CustomersPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
           <div id="cb-quote" style="display:none;background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:0.76rem;line-height:1.6"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
-            <input class="input" id="cb-model" value="${escHtml(c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
+            <input class="input" id="cb-model" value="${escHtml(new URLSearchParams(location.search).get('car') || c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาขาย (บาท)</label>
             <input class="input" id="cb-price" type="number" value="${__escA(c.budget || '')}" placeholder="0" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เงินจอง (บาท) *</label>

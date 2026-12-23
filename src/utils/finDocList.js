@@ -275,8 +275,11 @@ export function parseFinApplyCmd(t = '') {
   const mo = rest.match(/(\d{2,3})\s*(?:งวด|เดือน)/); if (mo) rest = rest.replace(mo[0], ' ')
   const months = mo ? Number(mo[1]) : null
   if (months != null && (months < 12 || months > 120)) return null
-  const bank = rest.replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
-  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months }
+  // (v1.0.2898) "ยื่นไฟแนนซ์ วิภา S05 max ดาวน์ 20%" → รุ่นที่พิมพ์ ไม่ใช่ชื่อธนาคาร
+  const car = rest.match(/(?:รุ่น|รถ)?\s*((?:(?:deepal|gac|jaecoo|omoda)\s+)?(?:[A-Za-z]{1,6}\s?\d{1,3}(?![\d,.])|aion\s+[A-Za-z]{1,2}(?:\s\d{3})?(?![A-Za-z]))(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury|(?:ตัว|รุ่น)(?:ท็อป|เริ่มต้น)))*)/i)
+  if (car) rest = rest.replace(car[0], ' ')
+  const bank = rest.trim().replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months, ...(car ? { model: car[1].trim() } : {}) }
 }
 
 // (v1.0.2100) ชื่อธนาคารที่พิมพ์ ("กสิกร", "kbank", "กรุงศรี") → ตัวเลือกในรายการธนาคารของฟอร์ม ('KBank Leasing' …)

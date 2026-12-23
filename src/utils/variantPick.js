@@ -42,5 +42,5 @@ export function thaiCarWords(t = '') {
 /** ชื่อรุ่นที่เก็บลงข้อมูลลูกค้า: รุ่นที่ขึ้นต้นด้วยตัวเลข ("6 EV") ต้องมียี่ห้อ ไม่งั้นอ่านไม่รู้ว่ารถอะไร */
 export function storeModel(model, vehicles = []) {
   const v = /^\d/.test(String(model || '')) && vehicles.find(x => x && String(x.model).trim() === model)
-  return v ? `${String(v.brand).toUpperCase()} ${model}` : model
+  return v ? `${String(v.brand).toUpperCase()} ${model}` : String(model || '').replace(/\s*\(\d{4}\)\s*$/, '') || model // (v1.0.2898) ไม่เก็บปีรุ่น ให้ตรงกับสต็อก "S07"
 }

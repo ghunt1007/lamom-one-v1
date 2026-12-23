@@ -463,7 +463,8 @@ export async function loadPayAnswer(q, custPromise) {
     let hits = matchCustomers(await Promise.resolve(custPromise).catch(() => []) || [], pc.q, 20)
     const same = hits.filter(c => String(c.firstName || '').trim() === pc.q) // (v1.0.2872) ชื่อต้นตรงเป๊ะก่อน (วิภา ไม่ปน วิภาดา)
     if (same.length) hits = same
-    const models = [...new Set(hits.map(c => String(c.interestedModel || '').trim()).filter(Boolean))]
+    const { carWanted } = await import('./carWanted.js')
+    const models = [...new Set(hits.map(c => carWanted(c)).filter(Boolean))]
     if (!hits.length) return null
     if (models.length !== 1) return { text: models.length ? `🔍 ชื่อ "${pc.q}" มีหลายคน (สนใจ ${models.join(', ')}) — ถามแบบใส่รุ่น เช่น "ผ่อน ${models[0]} ดาวน์ 20%"` : `🔍 ยังไม่รู้ว่า ${pc.q} สนใจรุ่นไหน — บอก LAMI ก่อน เช่น "${pc.q}สนใจ S07" แล้วถามใหม่`, next: [`ผ่อน S07 ${pc.rest || 'ดาวน์ 20%'}`] }
     who = { c: hits.length === 1 ? hits[0] : null, model: models[0], name: pc.q }

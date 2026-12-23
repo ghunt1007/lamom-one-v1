@@ -78,6 +78,7 @@ import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextSte
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { typedLoanPatch, finAmountFromText, shortLoanLine } from '../src/utils/shortLoan.js'
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
+import { splitInterest, carWanted } from '../src/utils/carWanted.js'
 import { variantIn, thaiCarWords, storeModel } from '../src/utils/variantPick.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -546,7 +547,7 @@ async function runLeadNudgeJob(env, token) {
   if (!token) return { stale: 0, nudged: 0 }
   return runLeadNudge({
     ...(await leadTools(env, token)),
-    listRecent: () => runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 40, ['firstName', 'lastName', 'phone', 'interestedModel', 'assignedTo', 'stage', 'autoLead', 'isLost', 'deleted', 'lastContactAt', 'leadNudgedAt', 'createdAt', 'eventId', 'eventName', 'utmMedium', 'utmSource']),
+    listRecent: () => runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 40, ['firstName', 'lastName', 'phone', 'interestedModel', 'interestedVariant', 'assignedTo', 'stage', 'autoLead', 'isLost', 'deleted', 'lastContactAt', 'leadNudgedAt', 'createdAt', 'eventId', 'eventName', 'utmMedium', 'utmSource']),
     mark: async (id, iso) => {
       const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(id)}?updateMask.fieldPaths=leadNudgedAt&currentDocument.exists=true`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { leadNudgedAt: { stringValue: iso } } }),
@@ -554,7 +555,7 @@ async function runLeadNudgeJob(env, token) {
       return res.ok
     },
     // (v1.0.1214) ลูกค้าเดิมที่ทักมาอีกครั้ง (เรียงตาม reEnquiredAt — ลูกค้าที่ไม่มีช่องนี้ไม่ถูกดึงมา)
-    listBack: () => runQuery(env, token, 'customers', 'reEnquiredAt', 'DESCENDING', 20, ['firstName', 'lastName', 'phone', 'interestedModel', 'assignedTo', 'isLost', 'deleted', 'lastContactAt', 'reEnquiredAt', 'reEnquiredModel', 'backNudgedAt']),
+    listBack: () => runQuery(env, token, 'customers', 'reEnquiredAt', 'DESCENDING', 20, ['firstName', 'lastName', 'phone', 'interestedModel', 'interestedVariant', 'assignedTo', 'isLost', 'deleted', 'lastContactAt', 'reEnquiredAt', 'reEnquiredModel', 'backNudgedAt']),
     markBack: async (id, iso) => {
       const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(id)}?updateMask.fieldPaths=backNudgedAt&currentDocument.exists=true`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { backNudgedAt: { stringValue: iso } } }),
@@ -939,7 +940,7 @@ async function handleLineWebhook(request, env, cors) {
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
               runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'paidSlips', 'price', 'down', 'financeAmount', 'sale', 'customerId', 'bookingDate', ...CUST_ASK_FIELDS])]).catch(() => []),
@@ -1026,7 +1027,7 @@ async function handleLineWebhook(request, env, cors) {
         else if (due < today) reply = '⚠️ วันนัดผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
         else {
           try {
-            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted'])
+            const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'lostReason', 'deleted'])
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
             const t = pickTouchTarget(mine, cmd.q)
             if (t.customer) {
@@ -1183,7 +1184,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'companyId', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'interestedVariant', 'companyId', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           let t = pickTouchTarget(mine, cmd.q)
           // "ทักแล้ว วิภา ส่งรูปให้" — คำที่สองไม่ใช่นามสกุล → ใช้คำแรกเป็นชื่อ ที่เหลือเป็นโน้ต
@@ -1218,15 +1219,15 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const [customers, catalog] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedColor', 'companyId', 'isLost', 'lostReason', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedVariant', 'interestedColor', 'companyId', 'isLost', 'lostReason', 'deleted']),
             lineCatalog(env, accessToken)])
-          const model = storeModel(findModels(cmd.model, catalog)[0], catalog)
+          const car = splitInterest(cmd.model, catalog), model = car?.model
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = model ? pickTouchTarget(mine, cmd.q) : null
           if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
           else if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', `"0812345678 สนใจ ${model}"`)
           else {
-            reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ')
+            reply = await lineSetInterest(env, accessToken, t.customer, model, me?.name || 'เจ้าของ', car.variant)
             // (v1.0.2084) "วิภาสนใจ S07 สีขาว" → สีด้วย
             if (cmd.color) reply = reply.split('\n')[0] + '\n' + (await lineSetPref(env, accessToken, t.customer, { color: cmd.color }, me?.name || 'เจ้าของ')).split('\n')[0]
           }
@@ -1253,7 +1254,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 มีรถเทิร์น ซิตี้ 2018"')
@@ -1280,7 +1281,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply
@@ -1294,7 +1295,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedColor', 'budget', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'interestedColor', 'budget', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 อยากได้สีขาว"')
@@ -1308,7 +1309,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply
@@ -1332,7 +1333,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'occupation', 'monthlyIncome', 'idExpiry', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'occupation', 'monthlyIncome', 'idExpiry', 'companyId', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply
@@ -1360,7 +1361,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'lostReason', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = pickTouchTarget(mine, cmd.q)
           if (!t.customer) reply = t.reply.replace('"โทรแล้ว 0812345678"', '"0812345678 ไม่รับสาย"')
@@ -1610,7 +1611,7 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const today = todayBangkok()
           const [cs, programs] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedColor', 'budget', 'bookingId', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'interestedColor', 'budget', 'bookingId', 'deleted']),
             runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => [])])
           const c = mentionedCustomers(cmd.text, cs.filter(x => isOwner || normSalesName(x.assignedTo) === normSalesName(me.name)), 1)[0] || null
           let facts = []
@@ -1642,7 +1643,7 @@ async function handleLineWebhook(request, env, cors) {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
           else if (cmd.type === 'howto') reply = howtoText(cmd.what)
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
-          else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
+          else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {
             const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
             const brands = ourBrandsFrom([...programs, ...stock]).map(x => String(x).toLowerCase())
@@ -1674,7 +1675,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 300, ['firstName', 'lastName', 'phone', 'stage', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 300, ['firstName', 'lastName', 'phone', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])
           const mine = isOwner ? () => true : c => !String(c.assignedTo || '').trim() || normSalesName(c.assignedTo) === normSalesName(me.name)
           reply = clipLine(newLeadsAnswer(customers, { now: Date.now(), mine, appUrl: env.ALLOWED_ORIGIN }))
         } catch { reply = '⚠️ ดึงลีดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -1744,7 +1745,7 @@ async function handleLineWebhook(request, env, cors) {
       if (isOwner || me?.name) {
         try {
           const [customers, followups, vehicles] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lastContactAt', 'createdAt', 'deleted', 'score', 'source', 'budget', 'occupation', 'monthlyIncome', 'lostReason', 'status', 'stageChangedAt', 'updatedAt']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lastContactAt', 'createdAt', 'deleted', 'score', 'source', 'budget', 'occupation', 'monthlyIncome', 'lostReason', 'status', 'stageChangedAt', 'updatedAt']),
             runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'time', 'status', 'customerId', 'purpose', 'note', 'deleted'], ['status', 'pending']),
             runQuery(env, accessToken, 'vehicles', null, null, 2000, ['status', 'brand', 'model', 'deleted']).catch(() => []),
           ])
@@ -2156,7 +2157,7 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const [rows, custs] = await Promise.all([
             runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'deleted']),
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'interestedModel', 'assignedTo', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'interestedModel', 'interestedVariant', 'assignedTo', 'deleted']).catch(() => []),
           ])
           // (v1.0.1424) ลูกค้าที่สนใจแต่ละรุ่น — เซลส์นับเฉพาะลูกค้าของตัวเอง เจ้าของนับทั้งร้าน
           const isOwner = owner && owner === userId
@@ -5116,7 +5117,7 @@ export async function lineTdResult(env, accessToken, cmd, myName) {
   const label = r => `🚙 ${r.customerName || '-'}${r.model ? ` (${r.model})` : ''} · ${formatThaiDate(String(r.date || '').slice(0, 10))}${r.time ? ' ' + r.time : ''}`
   // (v1.0.2054) ไม่มีนัดไว้ก่อน (ลูกค้า walk-in ขับเลย) แต่เป็นลูกค้าในระบบคนเดียว → ลงทดลองขับวันนี้พร้อมผล
   if (!hits.length && cmd.status === 'done') {
-    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']).catch(() => [])
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'lostReason', 'deleted']).catch(() => [])
     const pick = pickTouchTarget(myName ? (cs || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (cs || []), cmd.q)
     if (pick.customer) {
       const c = pick.customer, now = new Date()
@@ -5179,7 +5180,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'lostReason', 'interestedModel', 'interestedColor', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'lostReason', 'interestedModel', 'interestedVariant', 'interestedColor', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'brand', 'model', 'variant', 'color', 'regFee', 'accessories', 'discount', 'tradeIn', 'payType', 'downPayment', 'term', 'rate', 'promoUntil', 'createdDate', 'createdAt', 'bookingId', 'deleted']).catch(() => []),
@@ -5190,7 +5191,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   if (!sp) {
     const pool = myName ? customers.filter(c => c && !c.deleted && normSalesName(c.assignedTo) === normSalesName(myName)) : customers.filter(c => c && !c.deleted)
     const one = matchCustomers(pool, cmd.words)
-    const im = one.length === 1 ? String(one[0].interestedModel || '').trim() : ''
+    const im = one.length === 1 ? carWanted(one[0]) : ''
     if (im) sp = splitNameModel(`${cmd.words} ${im}`, catalog, findModels)
     if (!sp) return one.length === 1 ? `🔍 ยังไม่รู้ว่า ${custFullName(one[0])} สนใจรุ่นไหน — พิมพ์รุ่นด้วย: ออกใบเสนอ ${cmd.words} S07` : one.length > 1 ? `🔍 ชื่อ "${cmd.words}" มี ${one.length} คน — พิมพ์ชื่อ-นามสกุลหรือเบอร์ + รุ่น: ออกใบเสนอ 0812345678 S07` : cmd.nameOnly ? `🔍 ไม่พบลูกค้า "${cmd.words}" — พิมพ์รุ่นด้วยได้: ออกใบเสนอ ${cmd.words} S07` : `🔍 ไม่พบรุ่นรถในข้อความ\n${QUOTE_CREATE_HELP}`
   }
@@ -5275,23 +5276,24 @@ export async function lineTeamBrief(env, accessToken) {
   return text + (contacted.length ? `\n☎️ ติดต่อลูกค้าแล้ววันนี้: ${contacted.slice(0, 10).map(([k, v]) => `${k} ${v}`).join(' · ')}` : '\n☎️ วันนี้ยังไม่มีใครบันทึกการติดต่อลูกค้า')
 }
 
-export async function lineSetInterest(env, accessToken, c, model, staff) {
+export async function lineSetInterest(env, accessToken, c, model, staff, variant = '') {
+  const want = variant || model
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
-  const tip = `\n💡 ต่อเลย: "ออกใบเสนอ ${first} ${model}" · "นัดทดลองขับ ${first} พรุ่งนี้ 10 โมง"`
-  if (String(c.interestedModel || '').trim() === model) return `ℹ️ ${name} สนใจ ${model} อยู่แล้วครับ${tip}`
+  const tip = `\n💡 ต่อเลย: "ออกใบเสนอ ${first} ${want}" · "นัดทดลองขับ ${first} พรุ่งนี้ 10 โมง"`
+  if (String(c.interestedModel || '').trim() === model && String(c.interestedVariant || '') === variant) return `ℹ️ ${name} สนใจ ${want} อยู่แล้วครับ${tip}`
   const now = new Date().toISOString()
-  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=interestedModel&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, {
+  const res = await fetch(`${base}/customers/${encodeURIComponent(c.id)}?updateMask.fieldPaths=interestedModel&updateMask.fieldPaths=interestedVariant&updateMask.fieldPaths=updatedAt&currentDocument.exists=true`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: { interestedModel: { stringValue: model }, updatedAt: { timestampValue: now } } }),
+    body: JSON.stringify({ fields: { interestedModel: { stringValue: model }, interestedVariant: { stringValue: variant }, updatedAt: { timestampValue: now } } }),
   }).catch(() => null)
   if (!res?.ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
-  const old = String(c.interestedModel || '').trim()
+  const old = carWanted(c)
   const s = v => ({ stringValue: String(v ?? '') })
   await fetch(`${base}/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${model}` : `สนใจ ${model}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
-  return `🚗 บันทึกว่า ${name} สนใจ ${model}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
+    body: JSON.stringify({ fields: { customerId: s(c.id), customer: s(name), type: s('internal'), text: s(old ? `เปลี่ยนรุ่นที่สนใจ ${old} → ${want}` : `สนใจ ${want}`), staff: s(staff), time: s(now), pinned: { booleanValue: false }, via: s('line'), companyId: c.companyId ? s(c.companyId) : { nullValue: null } } }) }).catch(() => null)
+  return `🚗 บันทึกว่า ${name} สนใจ ${want}${old ? ` (เดิม ${old})` : ''} แล้วครับ${tip}`
 }
 
 // (v1.0.2098) เปิดใบยื่นไฟแนนซ์จาก LINE — รุ่นที่ลูกค้าสนใจ + ราคาแคตตาล็อก + ดาวน์/งวด (ไม่ระบุ = 20% 60 งวด) + เรทของไฟแนนซ์ที่บอก (ไม่มี = ต่ำสุด/ค่าเริ่มต้น)
@@ -5309,7 +5311,7 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   ])
   const open = pickFinApp(apps || [], c)
   if (open) return `ℹ️ ${name} มีใบยื่นไฟแนนซ์อยู่แล้ว${open.bank ? ` (${open.bank})` : ''} · สถานะ ${({ draft: 'ร่าง', submitted: 'ส่งแล้ว', pending: 'รออนุมัติ', approved: 'อนุมัติ' })[open.status] || open.status || '-'}\n💡 ดูเอกสาร: "${first}ขาดเอกสารอะไร" · ผลออกแล้ว: "${first}ไฟแนนซ์ผ่านแล้ว"` + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
-  const model = String(c.interestedModel || '').trim()
+  const model = cmd.model || carWanted(c)
   if (!model) return `🤔 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: "${first}สนใจ S07" แล้วพิมพ์ "ยื่นไฟแนนซ์ ${first}" อีกครั้ง`
   const downPct = cmd.downPct != null ? cmd.downPct : 20, months = cmd.months || 60
   const spec0 = parsePaySpec(`ผ่อน ${model} ดาวน์ ${downPct}% ${months} งวด`, catalog)
@@ -5552,8 +5554,8 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
   for (const f of fus.filter(f => String(f.dueDate).slice(0, 10) <= today)) if (await patch(f.id, { status: s('done'), result: s(note || 'ติดต่อแล้ว (LINE)'), updatedAt: { timestampValue: now } })) closed++
   if (closed) lines.push(`☑️ ปิดนัดติดตามที่ถึงกำหนด ${closed} รายการ`)
   if (cmd.model) {
-    const cat = await lineCatalog(env, accessToken), model = storeModel(findModels(cmd.model, cat)[0], cat)
-    if (model) lines.push((await lineSetInterest(env, accessToken, c, model, staff)).split('\n')[0].replace(/ แล้วครับ$/, ''))
+    const car = splitInterest(cmd.model, await lineCatalog(env, accessToken)), model = car?.model
+    if (model) lines.push((await lineSetInterest(env, accessToken, c, model, staff, car.variant)).split('\n')[0].replace(/ แล้วครับ$/, ''))
     else lines.push(`🔍 ไม่พบรุ่น "${cmd.model}" — ตั้งทีหลังได้: ${first}สนใจ S07`)
   }
   let due = null
@@ -5593,7 +5595,7 @@ export function dueFromStory(rest, today) {
   return w ? parseThaiDue(w[1].replace(/^วัน/, ''), today) : null
 }
 export async function lineNameNote(env, accessToken, text, myName, staff) {
-  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'deleted'])
   const mine = myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (customers || [])
   // (v1.0.2102) "ส่งแบงก์วิภาแล้ว" (ชื่ออยู่กลาง) → "วิภาส่งไฟแนนซ์แล้ว"
   text = thaiCarWords(text)
@@ -5726,7 +5728,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
 }
 
 export async function lineCallBatch(env, accessToken, items, myName, staff) {
-  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'companyId', 'deleted'])
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'isLost', 'firstContactAt', 'interestedModel', 'interestedVariant', 'companyId', 'deleted'])
   const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
   const catalog = items.some(i => i.type === 'interest') ? await lineCatalog(env, accessToken).catch(() => []) : []
   const short = r => String(r || '').split('\n').filter(l => l && !/^💡/.test(l)).join('\n')
@@ -5744,8 +5746,8 @@ export async function lineCallBatch(env, accessToken, items, myName, staff) {
     try {
       if (cmd.type === 'noanswer') r = await lineNoAnswer(env, accessToken, t.customer, staff)
       else if (cmd.type === 'interest') {
-        const model = storeModel(findModels(cmd.model, catalog)[0], catalog)
-        r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
+        const car = splitInterest(cmd.model, catalog), model = car?.model
+        r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff, car.variant) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
       } else {
         const patched = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())
         r = patched ? await lineCallResult(env, accessToken, t.customer, cmd, staff) : '⚠️ บันทึกไม่สำเร็จ'
@@ -5815,7 +5817,7 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
   else {
     try {
       const [customers, tds, staff, hols] = await Promise.all([
-        runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']),
+        runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedVariant', 'companyId', 'isLost', 'lostReason', 'deleted']),
         runQuery(env, accessToken, cmd.kind === 'show' ? 'appointments' : 'test_drives', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'customerName', 'custName', 'salesperson', 'staff', 'deleted']).catch(() => []),
         runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'companyId', 'companyIds', 'deleted']).catch(() => []),
         runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => []),
@@ -6214,7 +6216,7 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
 export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const [customers, banks, catalog] = await Promise.all([
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'monthlyIncome', 'deleted']),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'deleted']),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken),
   ])
@@ -6225,7 +6227,7 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   { const same = hits.filter(c => String(c.firstName || '').trim() === cmd.q); if (same.length) hits = same }
   let real = ''
   if (hits.length === 1 && !cmd.rest) { const bks = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['customerId', 'custName', 'phone', 'status', 'bookingDate', 'price', 'down', 'financeAmount', 'monthly', 'installments', 'interestRate', 'deleted']).catch(() => []); real = actualPayLine(latestBookingOf(hits[0], bks)) }
-  const models = [...new Set(hits.map(c => String(c.interestedModel || '').trim()).filter(Boolean))]
+  const models = [...new Set(hits.map(c => carWanted(c)).filter(Boolean))]
   const name = hits.length === 1 ? greetFirst(`${hits[0].firstName || ''} ${hits[0].lastName || ''}`) || cmd.q : cmd.q
   if (models.length !== 1) return real ? `👤 ${name}\n${real}` : models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
   const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
@@ -6243,7 +6245,7 @@ export async function lineBareNameFind(env, accessToken, text, myName) {
     .replace(/^คุณ\s*/, '')
   if (!/^[ก-๙A-Za-z.]{2,20}(?:\s+[ก-๙A-Za-z.]{2,25})?$/.test(q) || /ไหม|มั้ย|อะไร|ยังไง|เท่าไหร่|ครับ$|ค่ะ$|ขอบคุณ|สวัสดี|โอเค|ok|รับทราบ|ได้เลย|เรียบร้อย/i.test(q)) return ''
   const [customers, followups] = await Promise.all([
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'deleted']),
     runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']).catch(() => []),
   ])
   const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
@@ -6674,6 +6676,7 @@ export async function lineAddLead(env, accessToken, text, seller, { event = null
   const now = new Date().toISOString()
   const parts = lead.name.split(/\s+/)
   const f = buildLeadFields({ first: parts[0], last: parts.slice(1).join(' '), phone: isPhone ? lead.contact : '', email: '', lineId: isPhone ? '' : lead.contact, model: lead.model, note: '', source: lead.source, assignedTo: seller }, { now, companyId })
+  { const v = lead.model && splitInterest(`${lead.model} ${lead.note || ''}`, catalog)?.variant; if (v) f.interestedVariant = { stringValue: v } } // (v1.0.2898)
   f.notes = { stringValue: lead.note ? `เพิ่มทาง LINE: ${lead.note}` : 'เพิ่มทาง LINE' }
   f.tags = { arrayValue: { values: [{ stringValue: 'เพิ่มทาง LINE' }] } }
   f.autoLead = { booleanValue: false }
@@ -6820,7 +6823,7 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
   // (v1.0.2020) ไม่ใส่รุ่น → ใช้รุ่นที่ลูกค้าสนใจในแอป
   let link = {}, custModel = ''
   try {
-    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'deleted'])
+    const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'deleted'])
     const hit = matchCustomers((cs || []).filter(c => c && !c.deleted && (!sales || normSalesName(c.assignedTo) === normSalesName(sales))), cmd.customer)
     if (hit.length === 1) { link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }; custModel = String(hit[0].interestedModel || '').trim() }
   } catch {}
@@ -7095,7 +7098,7 @@ async function buildForecastText(env, accessToken) {
     runQuery(env, accessToken, 'vehicles', null, null, 3000, WAITCAR_VEHICLE_FIELDS, ['status', 'available']),
     runQuery(env, accessToken, 'vehicles', null, null, 3000, WAITCAR_VEHICLE_FIELDS, ['status', 'transit']),
     runQuery(env, accessToken, 'vehicle_orders', null, null, 2000, WAITCAR_ORDER_FIELDS).catch(() => []),
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'temperature', 'interestedModel', 'bookingId', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'temperature', 'interestedModel', 'interestedVariant', 'bookingId', 'deleted']).catch(() => []),
   ])
   return forecastLineText({ vehicles: [...avail, ...transit], bookings, orders, customers, today: todayBangkok() })
 }

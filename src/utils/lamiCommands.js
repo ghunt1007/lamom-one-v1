@@ -8,6 +8,7 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { splitInterest, carWanted } from './carWanted.js'
 import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
@@ -248,9 +249,9 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   // (v1.0.2100) "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" → เปิดฟอร์มยื่นไฟแนนซ์ที่กรอกชื่อ/รุ่น/ราคา/ดาวน์/งวด/ธนาคารให้แล้ว
   { const fa = plain ? parseFinApplyCmd(s) : null
-    if (fa && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'finapply', customer: c, bank: fa.bank, downPct: fa.downPct, months: fa.months,
+    if (fa && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'finapply', customer: c, bank: fa.bank, downPct: fa.downPct, months: fa.months, ...(fa.model ? { model: fa.model } : {}),
       label: `🏦 ยื่นไฟแนนซ์ ${fullName(c)}`,
-      desc: [c.interestedModel && '🚗 ' + c.interestedModel, fa.bank, fa.downPct != null && `ดาวน์ ${fa.downPct}%`, fa.months && `${fa.months} งวด`].filter(Boolean).join(' · ') + (c.interestedModel || fa.bank || fa.downPct != null || fa.months ? ' · ' : '') + 'เปิดฟอร์มที่กรอกให้แล้ว ตรวจแล้วกดส่ง' }))
+      desc: [(fa.model || carWanted(c)) && '🚗 ' + (fa.model || carWanted(c)), fa.bank, fa.downPct != null && `ดาวน์ ${fa.downPct}%`, fa.months && `${fa.months} งวด`].filter(Boolean).join(' · ') + (fa.model || c.interestedModel || fa.bank || fa.downPct != null || fa.months ? ' · ' : '') + 'เปิดฟอร์มที่กรอกให้แล้ว ตรวจแล้วกดส่ง' }))
   }
   // (v1.0.2085) "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน" / "วิภาเป็นเจ้าของกิจการ" / "วิภาเงินเดือน 30000" → ข้อมูลลูกค้า (เดิม "สีขาว" กลายเป็นรุ่นที่สนใจ)
   { const pf = plain ? (parsePrefCmd(s) || parseOccupationCmd(s)) : null
@@ -264,7 +265,7 @@ export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.1531) "สนใจอีกครั้ง" / "สนใจมาก" ไม่ใช่ชื่อรุ่น
   // (v1.0.2879) "อยากได้ของแถม" / "อยากได้ส่วนต่าง 300000" ไม่ใช่รุ่น (เหมือน LINE)
   if (modelM && (/[A-Za-z]/.test(modelM[1]) || (/\d/.test(modelM[1]) && !/\d{4,}/.test(modelM[1]))) && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
-    let model = modelM[1].trim(), color = ''
+    let model = modelM[1].trim().replace(/^เป็น\s*/, ''), color = ''
     { const cm = model.match(/\s*สี\s*([ก-๙A-Za-z]{2,15})\s*$/); if (cm && cm.index > 0) { color = cm[1]; model = model.slice(0, cm.index).trim() } }
     return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, ...(color ? { color } : {}), label: `🚗 ${fullName(c)} สนใจ ${model}${color ? ' สี' + color : ''}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' }))
   }
@@ -316,10 +317,11 @@ export function parseLamiCommand(q, customers = [], today) {
     // "โทรหาสมชายแล้ว ไฟแนนซ์ผ่าน" = เปลี่ยนสถานะใบจอง + บันทึกการติดต่อ (2 การ์ด)
     if (stage && !isLog) continue
     if (isBook) {
+      const bookCar = (s.match(/[A-Za-z]{1,6}\s?\d{1,3}(?![\d,])(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury))*/i) || [''])[0].trim() // (v1.0.2898) รุ่นที่พิมพ์มา
       if (c.isLost) continue
       out.push(c.bookingId
         ? { kind: 'open', customer: c, label: `📝 ${name} มีใบจองแล้ว`, desc: 'เปิดหน้าลูกค้าเพื่อดูใบจองเดิม' }
-        : { kind: 'book', customer: c, label: `📝 สร้างใบจอง ${name}`, desc: `${c.interestedModel ? '🚗 ' + c.interestedModel + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
+        : { kind: 'book', customer: c, ...(bookCar ? { model: bookCar } : {}), label: `📝 สร้างใบจอง ${name}`, desc: `${bookCar || c.interestedModel ? '🚗 ' + (bookCar || carWanted(c)) + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
     } else if (isLog) {
       const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ/.test(s) ? 'visit' : 'call'
       const text = noteText(s.replace(/^(?:ช่วย\s*)?(?:บันทึก(?:ว่า)?\s*)?/, ''), c) || s
@@ -375,7 +377,7 @@ export function bookingStageIn(s) {
 export function commandHref(cmd) {
   const id = encodeURIComponent(cmd?.customer?.id || '')
   if (cmd?.kind === 'stage') return `/crm/bookings?id=${encodeURIComponent(cmd.customer.bookingId)}&status=${encodeURIComponent(cmd.status)}`
-  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1`
+  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1${cmd.model ? '&car=' + encodeURIComponent(cmd.model) : ''}`
   if (cmd?.kind === 'quote') return '/crm/quotation'
   if (cmd?.kind === 'finapply') return '/finance/application'
   if (cmd?.kind === 'tradein') return `/dms/tradein?new=1&name=${encodeURIComponent(fullName(cmd.customer))}${cmd.customer?.interestedModel ? '&car=' + encodeURIComponent(cmd.customer.interestedModel) : ''}`
@@ -582,8 +584,10 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     return `${cmd.label.replace(/^🎨 /, '🎨 บันทึก ')} แล้ว`
   }
   if (cmd.kind === 'model') {
-    await db.updateDocData('customers', c.id, { interestedModel: cmd.model, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
-    c.interestedModel = cmd.model
+    const { getVehicles } = await import('../data/vehicleDatabase.js')
+    const car = splitInterest(cmd.model, getVehicles()) || { model: cmd.model, variant: '' }
+    await db.updateDocData('customers', c.id, { interestedModel: car.model, interestedVariant: car.variant, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
+    c.interestedModel = car.model; c.interestedVariant = car.variant
     if (cmd.color) c.interestedColor = cmd.color
     return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
   }
@@ -610,7 +614,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 // (v1.0.1529) ข้อมูลตั้งต้นของฟอร์มใบเสนอราคา (รูปแบบเดียวกับปุ่ม 📄 ในหน้าลูกค้า → sessionStorage 'lamom_quote_prefill')
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
-  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}),
+  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || carWanted(c), ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}),
     ...(cmd?.edit ? { editLatest: true, editModel: cmd.model || '' } : {}), ...(cmd?.downPct != null ? { downPct: cmd.downPct } : {}), ...(cmd?.downPayment > 0 ? { downPayment: cmd.downPayment } : {}), ...(cmd?.term ? { term: cmd.term } : {}) }
 }
 
@@ -618,7 +622,7 @@ export function quotePrefill(cmd) {
 // ราคาจากแคตตาล็อกรุ่นที่ลูกค้าสนใจ ดาวน์ % → บาท (ไม่รู้ราคาก็ส่ง downPct ไป ฟอร์มคิดให้ตอนกรอกราคา)
 export function finApplyPrefill(cmd, vehicles = []) {
   const c = cmd?.customer || {}
-  const model = String(c.interestedModel || '').trim()
+  const model = cmd?.model || carWanted(c)
   const spec = model ? parsePaySpec(`ผ่อน ${model} ดาวน์ ${cmd?.downPct ?? 25}% ${cmd?.months || 60} งวด`, vehicles) : null
   const price = spec?.price > 0 ? spec.price : 0
   const pct = cmd?.downPct
