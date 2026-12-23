@@ -5168,6 +5168,21 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
         return `🚗 ${t.customerName || cmd.q} มาถึงแล้ว — กำลังทดลองขับ${t.model ? ` ${t.model}` : ''}\nขับเสร็จพิมพ์: ผลทดลองขับ ${first} สนใจมาก${qHint}`
       }
     }
+    // (v1.0.2924) ลูกค้าแวะมาเองไม่ได้นัด → ลงว่ามาโชว์รูมวันนี้ให้เลย (เจอคนเดียวเท่านั้น)
+    if (cmd.act === 'arrived') {
+      const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'firstContactAt', 'stage', 'isLost', 'companyId', 'deleted']).catch(() => [])
+      const who = matchCustomers((cs || []).filter(c => !c.deleted && (!myName || normSalesName(c.assignedTo) === normSalesName(myName))), cmd.q)
+      if (who.length > 1) return `🔍 "${cmd.q}" มี ${who.length} คน — พิมพ์ชื่อเต็มหรือเบอร์: ${who.slice(0, 5).map(c => custFullName(c)).join(' · ')}`
+      if (who.length === 1) {
+        const c = who[0], t = new Date().toISOString(), f = c.firstContactAt ? { lastContactAt: t } : { lastContactAt: t, firstContactAt: t }
+        const ok = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(c.id)}?${Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFsValue(v)])) }) }).then(x => x.ok).catch(() => false)
+        if (!ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        const first = String(c.firstName || cmd.q).split(/\s+/)[0], r = await lineCallResult(env, accessToken, c, { via: 'visit', note: 'มาโชว์รูม (ไม่ได้นัด)' }, myName || String(c.assignedTo || '').trim() || 'เจ้าของ')
+        let qh = ''
+        if (!['booking', 'delivered'].includes(c.stage)) { const qs = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'phone', 'customerName', 'createdDate', 'status', 'deleted']).catch(() => null); if (qs && !hasRecentQuote({ customerId: c.id, phone: c.phone, customerName: custFullName(c) }, qs, today)) qh = `\n📄 ยังไม่มีใบเสนอราคา — พิมพ์: ออกใบเสนอ ${first}${c.interestedModel ? ' ' + c.interestedModel : ''}` }
+        return `${r}${qh}\n🚗 ถ้าได้ลองขับ พิมพ์: ${first}ขับแล้วชอบมาก`
+      }
+    }
     return `🔍 ไม่พบนัดโชว์รูม/ทดลองขับ${cmd.act === 'noshow' ? 'วันนี้/เมื่อวาน' : 'วันนี้'}ของ "${cmd.q}"${myName ? ' (ค้นเฉพาะนัดของคุณ)' : ''}`
   }
   if (hits.length > 1) return [`พบ ${hits.length} นัด — พิมพ์ให้เจาะจงขึ้น (เช่นใส่เบอร์)`, ...hits.slice(0, 5).map(r => '• ' + label(r))].join('\n')
@@ -5669,8 +5684,8 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
   const s = v => ({ stringValue: String(v ?? '') })
   const name = custFullName(c), first = String(c.firstName || name).trim().split(/\s+/)[0]
   const note = String(cmd.note || '').trim()
-  const lines = [`✅ บันทึกผล${cmd.via === 'line' ? 'ทัก LINE' : 'โทร'} ${name} แล้วครับ${note ? `\n📝 ${note}` : ''}`]
-  await fetch(`${base}/comm_logs`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), type: s(cmd.via === 'line' ? 'line' : 'call'), note: s((note || 'ติดต่อแล้ว') + ' (บันทึกผ่าน LINE)'), createdBy: s(staff), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now } } }) }).catch(() => null)
+  const lines = [`✅ บันทึก${cmd.via === 'visit' ? 'ว่าวันนี้มาโชว์รูม:' : cmd.via === 'line' ? 'ผลทัก LINE' : 'ผลโทร'} ${name} แล้วครับ${note ? `\n📝 ${note}` : ''}`]
+  await fetch(`${base}/comm_logs`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { customerId: s(c.id), type: s(['line', 'visit'].includes(cmd.via) ? cmd.via : 'call'), note: s((note || 'ติดต่อแล้ว') + ' (บันทึกผ่าน LINE)'), createdBy: s(staff), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now } } }) }).catch(() => null)
   const patch = (id, f) => fetch(`${base}/followups/${encodeURIComponent(id)}?${[...Object.keys(f).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).then(r => !!r?.ok).catch(() => false)
   const fus = (await runQuery(env, accessToken, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'time', 'sourceQuotationId', 'deleted'], ['status', 'pending']).catch(() => []) || [])
     .filter(f => f && !f.deleted && f.customerId === c.id && f.dueDate)
@@ -5843,7 +5858,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
       // (v1.0.2124) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่
       if (fr === 'rejected') {
         const banks = await runQuery(env, accessToken, 'finance_banks', null, null, 50, ['name', 'deleted']).catch(() => [])
-        lines.push(finRetryHint(first, app?.bank || '', banks, apps))
+        lines.push(finRetryHint(first, app?.bank || '', banks, apps, app || null))
       }
     }
     // (v1.0.2102) "วิภาส่งไฟแนนซ์แล้ว" → ใบยื่นไฟแนนซ์ที่ยังเป็นร่าง = ส่งแล้ว (วันที่ยื่น = วันนี้)

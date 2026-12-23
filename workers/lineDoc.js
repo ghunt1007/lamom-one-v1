@@ -28,7 +28,7 @@ import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
 import { rivalNeedQuote, isRivalListQuestion, rivalListText } from '../src/utils/quoteQuestions.js'
 export { isRivalListQuestion }
 import { normalizeProgram, validateProgram, rangeLabel } from '../src/utils/salesPrograms.js'
-import { occupationFromText, finRetryHint, aiDocsHaveLines } from '../src/utils/finDocList.js'
+import { occupationFromText, finRetryHint, finNextBanks, aiDocsHaveLines } from '../src/utils/finDocList.js'
 // แยกเป็นกล่องข้อความใหม่ใน LINE (ค่าเดียวกับ MSG_SPLIT ใน daily-report.js) — เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า
 const SPLIT = '\n\u2063\n'
 import { dmy } from '../src/utils/format.js'
@@ -1066,7 +1066,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const plan = defaultSavePlan(res)
   if (d.category === 'finance_payout' && !who.isOwner) return { text: '🔒 ลงยอดเงินค่ารถเข้าร้านได้เฉพาะเจ้าของ/ผู้จัดการ — เอกสารยังอยู่ ให้การเงินเปิดในแอปหน้าโยนเอกสารแล้วกดบันทึกได้เลย', quick: [] }
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '', ...(d.savedTo?.plates?.length ? { plates: d.savedTo.plates } : {}) }
-  let closeList = [], finCopy = '', promoBox = false
+  let closeList = [], finCopy = '', promoBox = false, finRetryQuick = null
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
   if (plan.customer) {
@@ -1268,7 +1268,9 @@ export async function lineDocCommand(env, token, cmd, deps) {
         if (fp.result === 'approved') lines.push(`👉 ขั้นต่อไป: ${fp.stage === 'po' ? `เตรียมรถ แล้วนัด${first}รับรถ` : fp.stage ? 'ตามใบสั่งซื้อ (PO) จากไฟแนนซ์ แล้วเตรียมรถ' : `นัด${first}เซ็นสัญญาไฟแนนซ์`}${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
         if (fp.result === 'rejected') {
           const banks = await runQuery(env, token, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => [])
-          lines.push(finRetryHint(first, fp.app.bank || res.finance.bank, banks, apps))
+          lines.push(finRetryHint(first, fp.app.bank || res.finance.bank, banks, apps, fp.app))
+          const nb = finNextBanks(fp.app.bank || res.finance.bank, banks, apps, fp.app)[0]
+          if (nb) finRetryQuick = { label: `🏦 ยื่น ${nb.n}`.slice(0, 20), text: `ยื่นไฟแนนซ์ ${String(c.phone || '').replace(/\D/g, '') || first} ${nb.n}`.slice(0, 300) }
         }
         if (dn.copy) finCopy = dn.copy
         // (v1.0.2534) นัดโทรวันนี้ให้เซลส์ผู้ดูแล (ขึ้นในงานวันนี้)
@@ -1392,7 +1394,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const nx = c ? docQuoteNext(res, { ...c, id: savedTo.customerId }, { quotes, tradeIns, booked: openBookingsOf({ customerId: savedTo.customerId, phone: c.phone }, bks).length > 0, today }) : null
     if (nx?.line) qtQuick = { label: nx.kind === 'redo' ? '📄 ใบเสนอหักเทิร์น' : '📄 ออกใบเสนอ', text: nx.line }
   }
-  const quick = [tdQuick, finQuick, qtQuick].filter(Boolean)
+  // (v1.0.2924) ผลไม่ผ่านแต่ไม่มีใบยื่นในแอป ก็ชวนยื่นธนาคารถัดไป
+  if (!finRetryQuick && res.finance?.result === 'rejected' && savedTo.customerId && !savedTo.other) {
+    const [c, banks] = await Promise.all([fsGet(env, token, 'customers', savedTo.customerId, decode), runQuery(env, token, 'finance_banks', null, null, 50, ['name', 'deleted'])]).catch(() => [])
+    const nb = c ? finNextBanks(res.finance.bank || '', banks || [])[0] : null
+    if (nb) finRetryQuick = { label: `🏦 ยื่น ${nb.n}`.slice(0, 20), text: `ยื่นไฟแนนซ์ ${String(c.phone || '').replace(/\D/g, '') || String(c.firstName || '').split(/\s+/)[0]} ${nb.n}`.slice(0, 300) }
+  }
+  const quick = [tdQuick, finQuick, finRetryQuick, qtQuick].filter(Boolean)
   if (closeList.length) {
     lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
     quick.push({ label: '🔁 ปิดโปรเดิม', text: `ปิดโปรเดิม ${cmd.code}` })
