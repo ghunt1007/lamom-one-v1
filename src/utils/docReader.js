@@ -58,6 +58,10 @@ export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
+/** (v1.0.2917) เอกสารของลูกค้าที่บันทึกไปแล้วแต่ยังไม่รู้ว่าเป็นของใคร → ผูกทีหลังได้ */
+export const canLinkDoc = d => !!d && !d.deleted && d.status === 'saved' && PERSON_CATEGORIES.includes(d.category) && !d.savedTo?.customerId
+export const linkNoteText = d => ['📄 AI อ่านเอกสาร: ' + (d.title || d.fileName || 'เอกสาร'), d.summary, ...(Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${k}`)].filter(Boolean).join('\n').slice(0, 1500)
+
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
 export const MAX_INLINE_BYTES = 7 * 1024 * 1024
 export const MAX_TEXT_CHARS = 60000

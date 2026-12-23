@@ -35,6 +35,9 @@ export function docAskSpec(q) {
   if (/^(?:จะ|วิธี)?(?:ให้AI)?(?:อ่าน|โยน|ส่ง|อัปโหลด|อัพโหลด)(?:เอกสาร|ไฟล์)(?:ให้AI(?:อ่าน)?|เข้าระบบ)?(?:ยังไง|อย่างไร|ตรงไหน|ที่ไหน|ทางไหน|ได้ไง)$|^วิธี(?:อ่าน|โยน|ส่ง|อัปโหลด)(?:เอกสาร|ไฟล์)(?:ให้AI(?:อ่าน)?)?$|^(?:AI|โยนเอกสาร|ระบบ)(?:อ่าน|รับ)(?:เอกสาร|ไฟล์)(?:อะไร|แบบไหน)(?:ได้)?$/i.test(z)) return { kind: 'docask', mode: 'help' }
   if (/^(?:แคมเปญ|โปร)(?:โมชั่น)?(?:ที่)?(?:เพิ่ง|พึ่ง)(?:เข้า(?:มา)?|มา|ออก|อัปเดต)$/.test(z)) return { kind: 'docask', mode: 'latest', cat: 'campaign' }
   if (/^(?:มี|(?:ขอ)?(?:ดู|เปิด)|ขอ)?(?:สลิป|ใครส่งสลิป)/.test(z) && /รอตรวจ|รอการเงิน|รอยืนยัน|ยังไม่(?:ได้)?(?:ตรวจ|ยืนยัน)|ค้าง|ใครส่งสลิป/.test(z)) return { kind: 'slipwait' }
+  // (v1.0.2917) เอกสารที่ยังไม่รู้ว่าเป็นของใคร · บัตรประชาชนลูกค้าที่หมดอายุ
+  if (/^(?:มี)?(?:เอกสาร|ไฟล์|สลิป)(?:ไหน|อะไร|ใบไหน)?(?:ที่)?(?:ยัง)?(?:ไม่(?:ได้)?(?:ผูก|ลิงก์|ลิงค์|ระบุ|จับคู่)(?:กับ)?(?:ลูกค้า|ใคร|ชื่อ)?|ไม่(?:รู้|มี|ทราบ)(?:ว่า)?(?:ของใคร|เจ้าของ|ชื่อลูกค้า))(?:มี)?(?:กี่ใบ|ไหม|อะไร)?$/.test(z)) return { kind: 'docask', mode: 'unlinked', ...(/^(?:มี)?สลิป/.test(z) ? { cat: 'payment_slip' } : {}) }
+  if (/^(?:บัตร(?:ประชาชน)?)(?:ของ)?(?:ลูกค้า)?(?:ใคร|คนไหน)?(?:ที่)?(?:จะ|ใกล้)?หมดอายุ(?:แล้ว)?(?:มีใคร)?$|^(?:มี)?(?:ใคร|ลูกค้าคนไหน|ลูกค้า)(?:ที่)?บัตร(?:ประชาชน)?(?:จะ|ใกล้)?หมดอายุ(?:แล้ว)?$/.test(z)) return { kind: 'idexp' }
   if (/(?:เอกสาร|ไฟล์)/.test(z) && /ยังไม่(?:ได้)?(?:กด)?บันทึก|(?:ค้าง|รอ)(?:กด)?บันทึก/.test(z)) return { kind: 'docask', mode: 'unsaved' }
   if (/(?:กำหนด|ภายใน|วันสุดท้าย|ต้องส่ง|ถึงวันไหน).*|^ส่ง/.test(z) && /เอกสารเคลม|เคลมแคมเปญ|ส่งเคลม|เอกสารแคมเปญ/.test(z) && /วันไหน|เมื่อไหร่|เมื่อไร|วันที่เท่าไหร่|กำหนด|วันสุดท้าย/.test(z)) return { kind: 'docask', mode: 'dates', word: 'เคลม' }
   if (/^(?:กำหนดการ|วันกำหนด|วันสำคัญ)(?:จาก|ใน|ตาม)(?:เอกสาร|ประกาศ)/.test(z)) return { kind: 'docask', mode: 'dates' }
@@ -48,6 +51,14 @@ const bkk = v => { const d = v?.toDate ? v.toDate() : new Date(v || 0); return N
 const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s }
 const DRAFT = ['read']
+// เอกสารที่ควรมีเจ้าของเป็นลูกค้าคนหนึ่ง
+const PERSON = new Set(['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']) // ชุดเดียวกับ PERSON_CATEGORIES (docReader.js ใหญ่ ไม่ดึงมาทั้งไฟล์)
+/** (v1.0.2917) บัตรประชาชนลูกค้าที่หมดอายุ/ใกล้หมดใน 30 วัน (ยื่นไฟแนนซ์ จดทะเบียนไม่ได้) · done(c) = ส่งมอบแล้ว ไม่ต้องตาม */
+export function idExpAnswer(customers = [], { today = '', done = () => false } = {}) {
+  const lim = add(today, 30), l = (customers || []).filter(c => c && !c.deleted && !c.isLost && /^\d{4}-\d{2}-\d{2}/.test(String(c.idExpiry || '')) && String(c.idExpiry).slice(0, 10) <= lim && !done(c)).sort((a, b) => String(a.idExpiry).localeCompare(String(b.idExpiry)))
+  if (!l.length) return { n: 0, text: '✅ ไม่มีลูกค้าที่บัตรประชาชนหมดอายุหรือใกล้หมดใน 30 วัน (นับจากบัตรที่ AI อ่านแล้ว)' }
+  return { n: l.length, text: [`🪪 บัตรประชาชนหมดอายุ/ใกล้หมด ${l.length} คน`, ...l.slice(0, 10).map(c => { const d = String(c.idExpiry).slice(0, 10); return `• ${[c.firstName, c.lastName].filter(Boolean).join(' ')} · ${d < today ? '⛔ หมดแล้ว' : '⏳ หมด'} ${dmy(d)}${c.phone ? ` · ${c.phone}` : ''}` }), ...(l.length > 10 ? [`…และอีก ${l.length - 10} คน`] : []), '💡 ขอรูปบัตรใบใหม่ก่อนยื่นไฟแนนซ์ ส่งมาให้ AI อ่าน ระบบอัปเดตวันหมดอายุให้'].join('\n') }
+}
 export const DOC_HELP = ['📥 โยนเอกสารให้ AI อ่านได้ 2 ทาง', '1. LINE: ส่งรูปหรือไฟล์ในแชต LINE ของร้าน แล้วแตะ ✅ บันทึก', '2. แอป: เมนู "โยนเอกสารให้ AI" ลากไฟล์มาวางหรือถ่ายรูป ส่งพร้อมกันได้ถึง 100 ไฟล์', '', 'อ่านได้: รูป · PDF · Excel · Word · PowerPoint · CSV · อีเมล', 'เช่น โปรแบรนด์ ตารางดอกเบี้ย ราคารถ บัตรประชาชน สลิป ใบจอง ใบเสนอร้านอื่น', '', '💡 ไฟล์ติดรหัสให้เปิดในแอป'].join('\n')
 
 /** docs = ai_documents · tasks = งานในปฏิทิน · cats = DOC_CATEGORIES (ไว้แสดงไอคอน/ชื่อ) · see(d) = เอกสารที่คนนี้ดูได้ · mine(d) = เอกสารที่ตัวเองส่ง */
@@ -73,6 +84,11 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
     const l = live.filter(x => DRAFT.includes(x.d.status) && mine(x.d) && x.day >= add(today, -14))
     if (!l.length) return { n: 0, text: '✅ ไม่มีเอกสารที่ค้างบันทึกใน 14 วันที่ผ่านมา' }
     return { n: l.length, text: [`📥 เอกสารที่ AI อ่านแล้ว ยังไม่กดบันทึก ${l.length} รายการ`, ...l.slice(0, max).map(x => `${row(x)} · ${dmy(x.day)}`), ...more(l.length), '💡 เปิดหน้า "โยนเอกสารให้ AI" แล้วกด ✅ บันทึก'].join('\n') }
+  }
+  if (spec.mode === 'unlinked') {
+    const l = live.filter(x => x.d.status === 'saved' && PERSON.has(x.d.category) && (!spec.cat || x.d.category === spec.cat) && mine(x.d) && !x.d.savedTo?.customerId && x.day >= add(today, -60))
+    if (!l.length) return { n: 0, text: '✅ เอกสารของลูกค้าใน 60 วันนี้ผูกกับลูกค้าครบทุกใบ' }
+    return { n: l.length, text: [`🔗 เอกสารที่ยังไม่ผูกลูกค้า ${l.length} ใบ`, ...l.slice(0, max).map(x => `${row(x)} · ${dmy(x.day)}${x.d.code ? ` · ${x.d.code}` : ''}`), ...more(l.length), l[0].d.code ? `💡 รู้แล้วว่าของใคร พิมพ์ใน LINE: บันทึกเอกสาร ${l[0].d.code} ของ <ชื่อลูกค้า>` : '💡 เปิดหน้าโยนเอกสารให้ AI แตะเอกสาร แล้วเลือกลูกค้า'].join('\n') }
   }
   if (spec.mode === 'dates') {
     const w = spec.word || ''

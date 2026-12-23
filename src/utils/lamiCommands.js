@@ -8,6 +8,7 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { colorSaid, carSaid } from './quickBooking.js'
 import { splitInterest, carWanted, variantWord, wantedPrice } from './carWanted.js'
 import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
@@ -329,11 +330,11 @@ export function parseLamiCommand(q, customers = [], today) {
     // "โทรหาสมชายแล้ว ไฟแนนซ์ผ่าน" = เปลี่ยนสถานะใบจอง + บันทึกการติดต่อ (2 การ์ด)
     if (stage && !isLog) continue
     if (isBook) {
-      const bookCar = (s.match(/[A-Za-z]{1,6}\s?\d{1,3}(?![\d,])(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury))*/i) || [''])[0].trim() // (v1.0.2898) รุ่นที่พิมพ์มา
+      const bookCar = carSaid(s) // (v1.0.2898) รุ่นที่พิมพ์มา
       if (c.isLost) continue
       out.push(c.bookingId
         ? { kind: 'open', customer: c, label: `📝 ${name} มีใบจองแล้ว`, desc: 'เปิดหน้าลูกค้าเพื่อดูใบจองเดิม' }
-        : { kind: 'book', customer: c, ...(bookCar ? { model: bookCar } : {}), label: `📝 สร้างใบจอง ${name}`, desc: `${bookCar || c.interestedModel ? '🚗 ' + (bookCar || carWanted(c)) + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
+        : { kind: 'book', customer: c, ...(bookCar ? { model: bookCar } : {}), ...(colorSaid(s) ? { color: colorSaid(s) } : {}), label: `📝 สร้างใบจอง ${name}`, desc: `${bookCar || c.interestedModel ? '🚗 ' + (bookCar || carWanted(c)) + ' · ' : ''}${colorSaid(s) ? '🎨 ' + colorSaid(s) + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
     } else if (isLog) {
       const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ/.test(s) ? 'visit' : 'call'
       const text = noteText(s.replace(/^(?:ช่วย\s*)?(?:บันทึก(?:ว่า)?\s*)?/, ''), c) || s
@@ -397,7 +398,7 @@ export function bookingStageIn(s) {
 export function commandHref(cmd) {
   const id = encodeURIComponent(cmd?.customer?.id || '')
   if (cmd?.kind === 'stage') return `/crm/bookings?id=${encodeURIComponent(cmd.customer.bookingId)}&status=${encodeURIComponent(cmd.status)}`
-  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1${cmd.model ? '&car=' + encodeURIComponent(cmd.model) : ''}`
+  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1${cmd.model ? '&car=' + encodeURIComponent(cmd.model) : ''}${cmd.color ? '&color=' + encodeURIComponent(cmd.color) : ''}`
   if (cmd?.kind === 'quote') return '/crm/quotation'
   if (cmd?.kind === 'finapply') return '/finance/application'
   if (cmd?.kind === 'tradein') return `/dms/tradein?new=1&name=${encodeURIComponent(fullName(cmd.customer))}${cmd.customer?.interestedModel ? '&car=' + encodeURIComponent(cmd.customer.interestedModel) : ''}`
