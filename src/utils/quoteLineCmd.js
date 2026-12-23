@@ -76,7 +76,7 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
     brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: String(customer.interestedColor || '').replace(/^สี\s*/, ''),
     regFee, ...pay, accessories: [], discount, tradeIn: ti, finalPrice,
     programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
-    salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
+    salesperson: sales, notes: 'ออกจาก LINE', via: 'line', variantOk: true, // (v1.0.2901) ออกหลังแก้เรื่องรุ่นย่อยแล้ว
   }
 }
 
