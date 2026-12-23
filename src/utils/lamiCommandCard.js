@@ -734,8 +734,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.schedPostsAnswer({ posts, broadcasts })
   } else if (spec.kind === 'notesearch') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
-    const notes = await listDocs('customer_notes', [], 'time', 'desc', 3000).catch(() => [])
-    res = oq.noteSearchAnswer({ customers, notes, term: spec.term })
+    const [notes, logs, followups] = await Promise.all([listDocs('customer_notes', [], 'time', 'desc', 3000).catch(() => []), listDocs('comm_logs', f, 'createdAt', 'desc', 2000).catch(() => []), listDocs('followups', f, 'dueDate', 'desc', 2000).catch(() => [])])
+    res = oq.noteSearchAnswer({ customers, notes, logs, followups, term: spec.term })
   } else if (spec.kind === 'boothshift') {
     res = oq.boothShiftAnswer(await listDocs('marketing_events', [], 'startDate', 'desc', 300).catch(() => []), { today, day: spec.day, wd: spec.wd, next: spec.next })
   } else if (spec.kind === 'eventbest') {

@@ -2891,7 +2891,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'fcall') return { type: 'fcall' }
       if (o?.kind === 'sboard') return { type: 'sboard' }
       if (o?.kind === 'boothshift') return { type: 'booth', day: o.next ? 'next' : o.day === 'today' ? 'today' : o.day === 'tomorrow' ? 'tomorrow' : 'week' }
-      if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
+      if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period) && !o.source) return { type: 'leads' }
       if (o?.kind === 'overdue') return { type: 'tasks' }
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
       if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
@@ -2908,7 +2908,7 @@ export function parseLineCommand(text) {
     // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
     if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
     // (v1.0.1644) "ลูกค้าใหม่วันนี้" → ลีดใหม่ · "ยังไม่ได้ allocate" → คันที่เตรียมส่งมอบแต่ยังไม่ Allocate
-    if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period)) return { type: 'leads' }
+    if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period) && !o.source) return { type: 'leads' }
     if (/ยัง\s*ไม่\s*(?:ได้)?\s*(?:allocate|อัลโลเคท|แอลโลเคท)/i.test(t)) return { type: 'prep', focus: 'Allocate', q: t }
   }
   // (v1.0.1681) ถามถึงเซลส์รายคน: "สรุปวิภา" / "วิภาเป็นไงบ้าง" → ยอดเดือนนี้ของคนนั้น · "วิภามีงานค้างอะไรบ้าง" → งานค้างของคนนั้น
@@ -6379,7 +6379,7 @@ export function parseThaiDue(token, today) {
   if (n) return plus(Number(n[1]))
   // (v1.0.2003) "เสาร์นี้" / "วันจันทร์" / "ศุกร์หน้า" (= ศุกร์ของสัปดาห์หน้า จันทร์–อาทิตย์) / "สัปดาห์หน้า" / "สิ้นเดือน"
   if (/^(?:สัปดาห์|อาทิตย์|วีค)หน้า$/.test(t)) return plus(7)
-  if (/^หลังปีใหม่$/.test(t)) return afterNewYear(today) // (v1.0.2881)
+  if (/^(?:หลังปีใหม่|ปีหน้า)$/.test(t)) return afterNewYear(today) // (v1.0.2881)
   if (/^เดือนหน้า$/.test(t)) return plus(30) // (v1.0.2879) เท่ากับในแอป
   if (/^ต้นเดือนหน้า$/.test(t)) return new Date(Date.UTC(ty, tm, 1)).toISOString().slice(0, 10)
   if (/^(?:สิ้น|ปลาย)เดือน(?:นี้)?$/.test(t)) return new Date(Date.UTC(ty, tm, 0)).toISOString().slice(0, 10)

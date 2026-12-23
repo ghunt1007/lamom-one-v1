@@ -499,7 +499,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1096) "ใครมีรถเก่ามาเทิร์น" / "รถเทิร์นค้างประเมินกี่คัน"
   if (has(s, /เทิร์น|trade\s*-?\s*in|รถเก่า\s*(?:มา|จะ|อยาก|ต้องการ)?\s*(?:แลก|เทิร์น|ขาย)/i) && !has(s, /ราคา|ประเมินราคา(?!.*(?:กี่|ใคร|ไหน))|เท่าไหร่|ได้กี่บาท/)) return { kind: 'tradein', ...(/เดือนนี้/.test(s) ? { month: true } : {}) }
   // (v1.0.1096) "อัตราปิดการขายเดือนนี้" / "ปิดการขายเฉลี่ยกี่วัน"
-  if (!/ใบ\s?เสนอ/.test(s) && has(s, /อัตรา(?:การ)?(?:ปิด|จอง|ขาย)|conversion|close\s*rate|ปิด(?:การขาย)?\s*(?:ได้)?\s*(?:เฉลี่ย|กี่\s*%|กี่\s*เปอร์เซ็นต์)|เฉลี่ย(?:กี่วัน|.*วันปิด)|กี่วัน(?:ถึง|กว่าจะ)(?:ปิด|จอง)/i)) return { kind: 'closerate', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(has(s, /แต่ละคน|รายคน|รายเซลส์|เซลส์|ใคร|คนไหน/) ? { bySeller: true } : {}) }
+  if (!/ใบ\s?เสนอ/.test(s) && has(s, /อัตรา(?:การ)?(?:ปิด|จอง|ขาย)|conversion|close\s*rate|ปิด(?:การขาย)?\s*(?:เดือนนี้|เดือนก่อน|เดือนที่แล้ว)?\s*(?:ได้)?\s*(?:เฉลี่ย|กี่\s*%|กี่\s*เปอร์เซ็นต์)|เฉลี่ย(?:กี่วัน|.*วันปิด)|กี่วัน(?:ถึง|กว่าจะ)(?:ปิด|จอง)/i)) return { kind: 'closerate', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(has(s, /แต่ละคน|รายคน|รายเซลส์|เซลส์|ใคร|คนไหน/) ? { bySeller: true } : {}) }
   // (v1.0.1493) "เซลส์คนไหนปิดเร็วสุด" / "ใครปิดการขายเก่งสุด" → อัตราปิด/ระยะเวลาปิด รายเซลส์
   if (has(s, /เซลส์|ใคร|คนไหน/) && has(s, /ปิด\s*(?:การขาย|ดีล|ลูกค้า)?\s*(?:ได้)?\s*(?:เร็ว|ไว|เก่ง|ดี)\s*(?:สุด|ที่สุด)/) && !has(s, /ลูกค้า\s*(?:คน)?ไหน|รุ่น|ช่องทาง/)) return { kind: 'closerate', bySeller: true, ...(has(s, /เร็ว|ไว/) ? { fast: true } : {}), prev: /เดือนก่อน|เดือนที่แล้ว/.test(s) }
   // (v1.0.1095) "ลูกค้าคนไหนยังไม่ได้ทำใบเสนอราคา"
@@ -2543,12 +2543,14 @@ export function noteSearchTerm(q) {
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โปร(?:โมชั่น|โมชัน)?|โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:อยาก|จะ|ต้องการ)\s*(?:ได้|เอา|รับ|ออก)\s*รถ\s*(ก่อน\s*(?:ปีใหม่|สิ้นปี|สงกรานต์|สิ้นเดือน|ตรุษจีน))/) // (v1.0.2875)
+    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก|ขอคุย|ให้(?:ติดต่อ|โทร)(?:กลับ|ใหม่)?|นัด)\s*(?:ไว้)?\s*((?:หลังปีใหม่|ปีหน้า|หลังสงกรานต์|หลังตรุษจีน))/) // (v1.0.2883)
   if (!m) return ''
   const t = m[1].replace(/\s*(?:มีใครบ้าง|มีใคร|ใครบ้าง|บ้าง|กี่คน|มีกี่คน|ไหม|มั้ย|อยู่|ครับ|ค่ะ|คะ)+\s*$/g, '').replace(/^ยัง/, '').trim()
   return t.length >= 2 && t.length <= 30 ? t : ''
 }
 
-export function noteSearchAnswer({ customers = [], notes = [], term = '' } = {}) {
+// (v1.0.2883) logs = ผลโทร/แชต (comm_logs) · followups = ผลนัดที่ปิดแล้ว — เดิมค้นแค่โน้ต คำที่จดตอน "โทรแล้ว …" จึงหาไม่เจอ
+export function noteSearchAnswer({ customers = [], notes = [], logs = [], followups = [], term = '' } = {}) {
   const key = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const k = key(term)
   if (!k) return null
@@ -2561,6 +2563,10 @@ export function noteSearchAnswer({ customers = [], notes = [], term = '' } = {})
   }
   byId.forEach(c => { if (key(c.notes).includes(k)) add(c, c.notes, '') })
   ;(notes || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(n.text).includes(k)) add(c, n.text, n.time || '') })
+  const at = v => { try { return (v?.toDate ? new Date(+v.toDate() + 7 * 36e5).toISOString() : typeof v === 'string' ? v : '') } catch { return '' } }
+  const more = (list, text, time) => (list || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(text(n)).includes(k)) add(c, String(text(n)).replace(/\s*\(บันทึกผ่าน LINE\)/, ''), at(time(n))) })
+  more(logs, n => n.note, n => n.createdAt)
+  more(followups, n => n.result, n => n.updatedAt || n.dueDate)
   const rows = [...hit.values()].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
   if (!rows.length) return { n: 0, text: `📝 ไม่พบโน้ตที่มีคำว่า "${term}" ในลูกค้าที่คุณดูแล\n💡 จดโน้ตได้โดยพิมพ์ "จด ชื่อลูกค้า ข้อความ"` }
   const snip = t => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 60) + '…' : x }

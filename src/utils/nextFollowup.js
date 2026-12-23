@@ -16,7 +16,7 @@ export function afterNewYear(today) {
   return ymd(y, 0, 4 + (dow === 6 ? 2 : dow === 0 ? 1 : 0))
 }
 function explicitDate(t, today) {
-  if (/หลังปีใหม่/.test(t)) return { dueDate: afterNewYear(today), why: 'หลังปีใหม่' }
+  if (/หลังปีใหม่|(?:เลื่อน|นัด|โทร|คุย|ค่อย).{0,16}ปีหน้า|ปีหน้า\s*ค่อย|^\s*(?:ไป|เป็น)?\s*ปีหน้า\s*$/.test(t)) return { dueDate: afterNewYear(today), why: 'หลังปีใหม่' }
   const y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, d = +today.slice(8, 10)
   if (/ต้นเดือนหน้า/.test(t)) return { dueDate: ymd(m === 11 ? y + 1 : y, (m + 1) % 12, 1), why: 'ต้นเดือนหน้า' }
   if (/สิ้นเดือน|ปลายเดือน/.test(t)) {

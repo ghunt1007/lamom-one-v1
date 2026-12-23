@@ -81,7 +81,7 @@ export const LINE_OPS = {
   tdnoquote: { cols: { test_drives: 'staff', quotations: null, bookings: null, customers: null }, run: (d, o, today) => oq.tdNoQuoteAnswer(d.test_drives, d.quotations, d.bookings, { today, customers: d.customers }) },
   reminder: { cols: { service_reminders: null }, run: (d, o, today) => oq.reminderAnswer(d.service_reminders, { today, range: o.range }) },
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
-  notesearch: { cols: { ...C, customer_notes: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, term: o.term }) },
+  notesearch: { cols: { ...C, customer_notes: null, comm_logs: null, followups: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, logs: d.comm_logs, followups: d.followups, term: o.term }) },
   showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next }) },
   // (v1.0.1664) นัดรายวัน/รายคน · แชท LINE รอตอบ · สรุปการโทร (เจ้าของเห็นรายคน)
   apptday: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo', followups: null }, run: (d, o, today, ctx) => {
