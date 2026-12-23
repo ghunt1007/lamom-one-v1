@@ -130,3 +130,12 @@ describe('ลูกค้าโอนเงินดาวน์มาแล้�
     expect(F.contractAttachmentHtml(fin, {})).not.toContain('เงินที่โอนเพิ่มแล้ว')
   })
 })
+
+it('(2854) เก็บเงินวันรับรถในหน้าใบจอง', async () => {
+  const { collectText } = await import('./saleDoc.js')
+  const p = { ...fin, status: 'รอส่งมอบ', paymentVerifyStatus: 'ยืนยันแล้ว' }
+  expect(collectText({ ...fin, status: 'รอส่งมอบ' })).toBe('฿19,890')
+  expect(collectText({ ...p, paidSlips: [{ amount: 14000, ref: 'A' }] })).toBe('฿9,890 (รับแล้ว ฿14,000)')
+  expect(collectText({ ...p, paidSlips: [{ amount: 23890, ref: 'A' }] })).toBe('✅ รับครบแล้ว ฿23,890')
+  expect(collectText({ ...p, status: 'ส่งมอบแล้ว' })).toBe(''); expect(collectText({ price: 0 })).toBe('')
+})

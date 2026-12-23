@@ -13,6 +13,7 @@ import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
 import { openTrash } from '../../utils/trash.js'
 import { afterBookingDeleted } from '../../utils/afterDelete.js'
+import { collectText } from '../../utils/saleDoc.js'
 import { twinBooking } from '../../utils/dupBooking.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
@@ -1735,6 +1736,7 @@ export default async function BookingsPage(container) {
         (detectBrand(b.brand, b.model) === 'DEEPAL' ? dRow('🔵 เว็บดีลเลอร์', b.dealerPortalNo ? b.dealerPortalNo + ' · ' + portalStatusLabel(b.dealerPortalStatus) : (b.dmsBooked === 'Y' ? 'คีย์แล้ว (ยังไม่ซิงก์)' : 'ยังไม่ได้คีย์ — กด 🔵 คัดลอกไปคีย์เว็บ DEEPAL')) : '') +
         sec('💰 การเงิน / ไฟแนนซ์') +
         dRow('ราคารถ', formatCurrency(b.price)) + dRow('เงินจอง', formatCurrency(b.bookingDeposit || 0)) + dRow('เงินดาวน์', formatCurrency(b.down)) +
+        (collectText(b) ? dRow('เก็บเงินวันรับรถ', collectText(b)) : '') + // (v1.0.2854)
         (isCash ? dRow('การชำระ', 'ซื้อเงินสด') :
           dRow('ไฟแนนซ์', (b.financeCo || '-') + (b.finStatus ? ' · ' + b.finStatus : '')) + dRow('ยอดจัด', formatCurrency(b.financeAmount)) + dRow('งวด / ดอกเบี้ย', b.installments || b.interestRate ? (b.installments || 0) + ' งวด · ' + (b.interestRate || 0) + '%' : '-') + dRow('ค่างวด/เดือน', formatCurrency(b.monthly))) +
         dRow('แคมเปญ', b.campaign || '-') +

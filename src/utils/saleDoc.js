@@ -89,6 +89,14 @@ export function balanceFits(b, amount) {
   return t > 0 && Math.abs(t - amt) < 1 ? 'balance' : ''
 }
 
+/** (v1.0.2854) "฿138,000 (รับแล้ว ฿20,000)" ในหน้าใบจอง · ปิดใบแล้ว/ยังไม่มียอด = '' */
+export function collectText(b) {
+  if (!b || ['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก'].includes(b.status) || b.rightsOnly || !(num(b.price) > 0)) return ''
+  const t = saleTotals(b), m = v => '฿' + Math.round(v).toLocaleString('en-US')
+  if (t.balance >= 1) return `${m(t.balance)}${t.paidMore ? ` (รับแล้ว ${m(t.paid)})` : ''}`
+  return t.paidMore ? `✅ รับครบแล้ว ${m(t.paid)}` : ''
+}
+
 // ที่อยู่แบบบรรทัดเดียว (ใช้ในช่องที่อยู่ติดต่อ)
 export function addrLine(s) {
   const a = s.addr || {}
