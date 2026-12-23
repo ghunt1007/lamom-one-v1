@@ -72,7 +72,7 @@ export function parseLineLead(t = '', models = []) {
   const ln = ph ? null : body.match(/@[\w.\-]{3,}/)
   const hit = ph || ln
   if (!hit) return null
-  const name = body.slice(0, hit.index).replace(/^(?:คุณ|ชื่อ)\s*/, '').trim()
+  const name = body.slice(0, hit.index).replace(/^(?:คุณ|ชื่อ)\s*(?:คุณ)?\s*/, '').replace(/[\s,:]*(?:เบอร์(?:โทร(?:ศัพท์)?)?|โทร(?:ศัพท์)?|มือถือ|tel\.?|ไลน์|line)\s*(?:id)?[\s:.]*$/i, '').trim()
   if (!name || name.length > 60) return null
   let contact = hit[0]
   if (ph) { let d = contact.replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); contact = d }
