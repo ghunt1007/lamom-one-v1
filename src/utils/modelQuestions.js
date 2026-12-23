@@ -16,6 +16,12 @@ export function maybeModelQuestion(q) {
 
 // รุ่นที่ถูกพูดถึงในคำถาม เรียงตามตำแหน่งที่ปรากฏ · ชื่อยาวชนะชื่อสั้นที่ซ้อนกัน ("aion v" ไม่นับ "aion ut")
 // รุ่นหลายปี ("S07 (2024)" / "S07 (2026)") ที่พิมพ์แค่ "S07" → ใช้รุ่นปีล่าสุด
+// (v1.0.2886) รุ่นที่ชื่อเป็นตัวเลขล้วน (GLC 300 · CX-30) ต้องไม่ไปตรงกับยอดเงิน/งวด/% ("ดาวน์ 300000" ≠ GLC 300)
+export const modelKeyAt = (n, k) => {
+  if (!/^\d+$/.test(k)) return n.indexOf(k)
+  const m = n.match(new RegExp(`(?<!\\d|\\d,)${k}(?!\\d|,\\d|%|งวด|เดือน|บาท|พัน|หมื่น|แสน|ล้าน|k\\b|วัน|ปี|คัน)`))
+  return m ? m.index : -1
+}
 export function findModels(q, vehicles = []) {
   const n = norm(q)
   const list = vehicles.filter(v => v && v.model && Number(v.price) > 0)
@@ -28,8 +34,8 @@ export function findModels(q, vehicles = []) {
     const keys = [full, base, ...m.split(/\s+/).filter(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w)).map(norm)]
     for (const k of [...new Set(keys)]) {
       if (k.length < 2) continue
-      const at = n.indexOf(k)
-      if (at >= 0) { cands.push({ model: m, at, len: k.length, exact: k === full, year: yearOf(m) }); break }
+      const p = modelKeyAt(n, k)
+      if (p >= 0) { cands.push({ model: m, at: p, len: k.length, exact: k === full, year: yearOf(m) }); break }
     }
   })
   // เลือกทีละตัว: ยาวสุดก่อน, ตรงชื่อเต็มก่อน, ปีใหม่ก่อน — ข้ามตัวที่ทับช่วงตัวอักษรกับตัวที่เลือกแล้ว

@@ -1,5 +1,6 @@
 // (v1.0.1054) ถามค่างวด: "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่" / "ผ่อน AION V เดือนละเท่าไหร่" / "ราคา 899,000 ดาวน์ 25% 72 งวด"
 // → LAMI คิดค่างวดให้ทันที (ดอกเบี้ยคงที่ สูตรเดียวกับหน้าคำนวณสินเชื่อ) ไม่ต้องรอ AI · ฟังก์ชันล้วน ทดสอบได้
+import { modelKeyAt } from './modelQuestions.js'
 import { flatMonthly } from './installment.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { carLabel } from './carLabel.js'
@@ -48,7 +49,7 @@ export function parsePaySpec(q, vehicles = []) {
     const list = vehicles.filter(v => v && Number(v.price) > 0 && v.model)
     const names = [...new Set(list.map(v => String(v.model).trim()))].sort((a, b) => b.length - a.length)
     let hits = names.filter(m => norm(m).length >= 2 && n.includes(norm(m)))
-    if (!hits.length) hits = names.filter(m => m.split(/\s+/).some(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w) && n.includes(norm(w))))
+    if (!hits.length) hits = names.filter(m => m.split(/\s+/).some(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w) && modelKeyAt(n, norm(w)) >= 0))
     if (!hits.length) return null
     // ชื่อรุ่นตรงหลายรุ่นปี (เช่น "S07 (2024)" กับ "S07 (2026)") → ใช้รุ่นปีล่าสุด
     const yearOf = m => Math.max(...list.filter(v => String(v.model).trim() === m).map(v => Number(v.year) || 0))
