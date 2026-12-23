@@ -16,6 +16,7 @@ import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../util
 import { syncFinBooking, undoFinBooking, bookingNow } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
+import { vinOdd } from '../../utils/vin.js'
 import { docQuoteNext, QUOTE_NEXT_CATS } from '../../utils/docQuoteNext.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
@@ -248,6 +249,17 @@ export default async function DocReaderPage(container) {
   const bookingsCached = () => {
     if (!bkCache || Date.now() - bkCache.at > 120000) bkCache = { at: Date.now(), p: listLive('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000).catch(() => { bkCache = null; return [] }) }
     return bkCache.p
+  }
+  // (v1.0.2921) เอกสารนี้ควรทำใบเสนอราคาต่อไหม → { kind, label, prefill } หรือ null
+  async function quoteNextFor(res, custId, tis = null) {
+    const c = (customers || []).find(x => x.id === custId) || await readFresh(() => readDoc('customers', custId))
+    const [quotes, tradeIns, bks] = await Promise.all([listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500), tis || listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500), bookingsCached()])
+    return docQuoteNext(res, c, { quotes, tradeIns, booked: !!openBookingOf({ customerId: custId, phone: c?.phone }, bks), today })
+  }
+  function goQuote(q) {
+    if (q?.kind === 'open') return navigate('/crm/quotation?open=' + encodeURIComponent(q.id))
+    if (q) { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(q.prefill)) } catch { /* เปิดฟอร์มเปล่า */ } }
+    navigate('/crm/quotation')
   }
   const seenHash = new Map() // hash → item ที่อ่านในรอบนี้แล้ว
 
@@ -1282,11 +1294,7 @@ export default async function DocReaderPage(container) {
       if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.lines.push('👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — แตะเอกสารนี้ในประวัติด้านล่าง ใส่ชื่อหรือเบอร์แล้วกด 🔗 ใส่แฟ้ม ระบบลงข้อมูลให้ครบทุกที่')
       // (v1.0.2921) ขายต่อได้ทันที: รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → ใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
       if (saved.customerId && QUOTE_NEXT_CATS.includes(r.category) && !saved.other) {
-        try {
-          const c = (customers || []).find(x => x.id === saved.customerId) || await readFresh(() => readDoc('customers', saved.customerId))
-          const [quotes, tradeIns, bks] = await Promise.all([listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500), tiRows || listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500), bookingsCached()])
-          saved.quoteNext = docQuoteNext(r, c, { quotes, tradeIns, booked: !!openBookingOf({ customerId: saved.customerId, phone: c?.phone }, bks), today })
-        } catch { /* แค่ไม่มีปุ่มลัด */ }
+        try { saved.quoteNext = await quoteNextFor(r, saved.customerId, tiRows) } catch { /* แค่ไม่มีปุ่มลัด */ }
       }
       it.saved = saved
       const savedTo = { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finPay?.length ? { finPay: saved.finPay } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.bankOk?.length ? { bankOk: saved.bankOk } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) }
@@ -1905,6 +1913,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     const b = it.bkCheck?.booking, all = await bookingsCached().catch(() => [])
     const pre = deliveryPrefill(it.res.booking, b, today), owner = pre.vin ? vinOwner(pre.vin, all, b.id) : null
     if (owner) { showToast(`⚠️ เลขถังนี้อยู่ในใบจอง ${owner.bookingNo || '-'} ของ ${owner.custName || '-'} แล้ว`, 'warning', 7000); return }
+    if (vinOdd(pre.vin, all.map(x => x.vin)) && !await confirmDialog({ title: '🔎 ตรวจเลขถังก่อนใส่', message: `AI อ่านได้ <b>${esc(pre.vin)}</b><br>เลขนี้ไม่ผ่านสูตรตรวจสอบเหมือนคันอื่นในร้าน อาจอ่านเพี้ยน เทียบกับกระดาษแล้วตรงกันไหม`, confirmText: 'ตรงกัน ใส่เลย' })) return
     try {
       const cur = await readDoc('bookings', b.id), { vin } = deliveryExtra(pre, { ...cur, id: b.id })
       if (vin) { await updateDocData('bookings', b.id, { vin, __fromSheet: true }); b.vin = vin; syncStockForBookings([b], undefined, all).catch(() => {}) }
@@ -1956,12 +1965,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     }
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
-    else if (a === 'q-next') {
-      const q = it.saved?.quoteNext
-      if (q?.kind === 'open') return navigate('/crm/quotation?open=' + encodeURIComponent(q.id))
-      if (q) { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(q.prefill)) } catch { /* เปิดฟอร์มเปล่า */ } }
-      navigate('/crm/quotation')
-    }
+    else if (a === 'q-next') goQuote(it.saved?.quoteNext)
     else if (a === 'bk-withdraw') openWithdraw(it)
     else if (a === 'bk-deliver') openDeliver(it)
     else if (a === 'bk-vin') fillVin(it)
@@ -2135,14 +2139,25 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${canLinkDoc(h) && (isManager || (me && h.byName === me)) ? `<div class="dr-link"><input class="input" list="dr-link-list" data-linkq="${esc(h.id)}" placeholder="เป็นของลูกค้าคนไหน พิมพ์ชื่อหรือเบอร์"><button class="btn btn-primary btn-sm" data-link="${esc(h.id)}">🔗 ใส่แฟ้ม</button></div>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.finPay?.length || to.finList?.length || to.bankOk?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${to.customerId && h.status === 'saved' && !to.other && QUOTE_NEXT_CATS.includes(h.category) ? ` · <a data-hquote="${esc(h.id)}">📄 ทำใบเสนอราคา</a>` : ''}${canLinkDoc(h) && (isManager || (me && h.byName === me)) ? `<div class="dr-link"><input class="input" list="dr-link-list" data-linkq="${esc(h.id)}" placeholder="เป็นของลูกค้าคนไหน พิมพ์ชื่อหรือเบอร์"><button class="btn btn-primary btn-sm" data-link="${esc(h.id)}">🔗 ใส่แฟ้ม</button></div>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.finPay?.length || to.finList?.length || to.bankOk?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
-      r.addEventListener('click', e => { if (e.target.closest('[data-go], .dr-link')) return; tog() })
+      r.addEventListener('click', e => { if (e.target.closest('[data-go], [data-hquote], .dr-link')) return; tog() })
       r.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('.dr-link')) tog() })
     })
     box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
+    box.querySelectorAll('[data-hquote]').forEach(a => a.addEventListener('click', async () => {
+      const h = history.find(x => x.id === a.dataset.hquote); if (!h || a.dataset.busy) return
+      a.dataset.busy = '1'
+      const c = h.savedTo.customerId
+      const q = await quoteNextFor({ category: 'trade_in' }, c).catch(() => undefined) // กดเอง = มีใบเดิมก็เปิดให้
+      delete a.dataset.busy
+      if (!alive()) return
+      if (q === undefined) showToast('โหลดข้อมูลไม่สำเร็จ ลองกดอีกครั้ง', 'error')
+      else if (!q) { showToast('ลูกค้าคนนี้มีใบจองแล้ว เปิดแฟ้มให้ดู', 'info'); navigate('/crm/customers?id=' + encodeURIComponent(c)) }
+      else goQuote(q)
+    }))
     box.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); undoHistory(history.find(h => h.id === b.dataset.undo)) }))
     box.querySelectorAll('[data-reopen]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); reopenHistory(history.find(h => h.id === b.dataset.reopen), b) }))
     bindLinkRows(box)

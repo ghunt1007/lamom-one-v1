@@ -1,9 +1,9 @@
 // (v1.0.2779) 🪪 เอกสาร "ป้ายทะเบียน/เล่มทะเบียนที่มาถึงแล้ว" (รายการจากคนรับจดทะเบียน/ขนส่ง หลายคันหรือคันเดียว)
 // → หาใบจองของแต่ละคัน เติมช่อง "ป้ายขาว" ที่ยังว่าง (ไม่ทับค่าที่มีอยู่) และบอกเซลส์ให้โทรนัดลูกค้ามารับ
 // ฟังก์ชันล้วน ใช้ทั้งหน้าโยนเอกสารในเว็บและ LINE
+import { vinK } from './vin.js'
 import { isCancelled } from './bookingStatus.js'
 
-const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const bkK = v => String(v || '').toUpperCase().replace(/[\s-]/g, '')
 const plateK = v => String(v || '').replace(/[\s\-.]/g, '')
 const nameK = v => String(v || '').trim().replace(/^(นางสาว|นาง|นาย|น\.ส\.|นส\.|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').replace(/\s+/g, '').toLowerCase()

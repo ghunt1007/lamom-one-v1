@@ -546,7 +546,7 @@ function loadingDots(env, userId) {
 export const BIND_MINUTES = 15
 export function parseBindCmd(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim()
-  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหน|เมื่อไ|กี่|ไหม|มั้ย|\?/.test(t)) return null
+  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหน|เมื่อไ|กี่|ไหม|มั้ย|ยัง|ครบ|\?/.test(t)) return null
   const m = t.match(/^(?:📎\s*)?(?:ส่ง|จะส่ง)\s*เอกสาร\s*(?:ของ|ให้)?\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/) || t.match(/^(?:📎\s*)?เอกสารของ\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/)
   if (m) return { q: m[1].trim() }
   if (/^(?:เลิก|ยกเลิก)\s*(?:ผูก|ส่ง)\s*เอกสาร$/.test(t)) return { off: true }

@@ -1,12 +1,12 @@
 // (v1.0.2785) 📋 เอกสาร "รายการจองรถหลายคัน" (รายงานจากแบรนด์/ผู้จัดการ/รูปแคปตาราง) → เทียบกับใบจองในแอปทีละคัน
 // บอกว่าคันไหนยังไม่มีในแอป ไม่ตรงตรงไหน และเติมเลขตัวถัง/วันนัดส่งมอบที่ใบจองยังว่างให้ (ไม่ทับค่าที่มีอยู่)
 // ฟังก์ชันล้วน ใช้ทั้งหน้าโยนเอกสารในเว็บและ LINE
+import { vinK, vinOdd, vinNear, VIN_ODD_TEXT } from './vin.js'
 import { looseNum, looseDate, loosePhones, looseText } from './looseRead.js'
 import { isCancelled } from './bookingStatus.js'
 import { dmy } from './format.js'
 
 const s = (v, n) => looseText(v).slice(0, n)
-const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const bkK = v => String(v || '').toUpperCase().replace(/[\s-]/g, '')
 const telK = v => String(v || '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/, '0')
 const nameK = v => String(v || '').trim().replace(/^(นางสาว|นาง|นาย|น\.ส\.|นส\.|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').replace(/\s+/g, '').toLowerCase()
@@ -48,7 +48,7 @@ const sameModel = (a, b) => { const x = modelK(a), y = modelK(b); return !x || !
 export function bookingListCheck(rows = [], bookings = []) {
   const all = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
   const vinUse = new Map(); for (const b of all) if (!isCancelled(b) && vinK(b.vin)) vinUse.set(vinK(b.vin), b)
-  const taken = new Set()
+  const taken = new Set(), own = all.map(b => b.vin)
   const out = (rows || []).map(row => {
     const hits = findBooking(row, all)
     if (!hits.length) return { row, b: null, state: 'missing' }
@@ -61,8 +61,9 @@ export function bookingListCheck(rows = [], bookings = []) {
     if (isCancelled(b) && end !== 'off') diffs.push('ในแอปถอนจองแล้ว')
     if (row.vin.length >= 11 && end !== 'off') {
       const have = vinK(b.vin), owner = vinUse.get(row.vin)
-      if (have) { if (have !== row.vin) diffs.push(`เลขถังไม่ตรง: ในแอป ${b.vin}`) }
+      if (have) { if (have !== row.vin) diffs.push(`เลขถังไม่ตรง${vinNear(have, row.vin) ? ' (ต่างตัวเดียว อาจอ่านเพี้ยน)' : ''}: ในแอป ${b.vin}`) }
       else if ((owner && owner.id !== b.id) || taken.has(row.vin)) diffs.push(`เลขถังนี้อยู่ในใบจองอื่น${owner ? ` (${owner.custName || owner.bookingNo || '-'})` : 'ของเอกสารนี้'}`)
+      else if (vinOdd(row.vin, own)) diffs.push(`${VIN_ODD_TEXT} (${row.vin})`)
       else if (row.vin.length === 17 && !isCancelled(b)) { fill.vin = row.vin; taken.add(row.vin) }
     }
     if (row.delivery && live && !end) { if (!b.deliveryDate) fill.deliveryDate = row.delivery; else if (b.deliveryDate !== row.delivery) diffs.push(`วันส่งมอบไม่ตรง: ในแอป ${dmy(b.deliveryDate)} เอกสาร ${dmy(row.delivery)}`) }

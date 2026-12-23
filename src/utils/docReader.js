@@ -1,3 +1,4 @@
+import { vinK, vinOdd, vinNear } from './vin.js'
 import { stripTitle } from '../../workers/greetName.js'
 import { knownRate, quoteRate } from './installment.js'
 import { shortLoan, shortLoanLine } from './shortLoan.js'
@@ -518,7 +519,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       ...(num(v.offer) > 1000 && num(v.offer) < 2e7 ? { offer: Math.round(num(v.offer)) } : {}), ...(num(v.market) > 1000 && num(v.market) < 2e7 ? { market: Math.round(num(v.market)) } : {}), ...(num(v.loanLeft) > 0 && num(v.loanLeft) < 2e7 ? { loanLeft: Math.round(num(v.loanLeft)) } : {}), ...(/^[A-D][+-]?$/i.test(str(v.grade)) ? { grade: str(v.grade).toUpperCase() } : {}),
       ...(looseYes(v.payoff) && num(v.loanLeft) > 0 ? { payoff: true, loan: true, ...(ymd(v.payoffUntil) ? { payoffUntil: ymd(v.payoffUntil) } : {}) } : {}),
       ...(looseYes(v.photo) ? { photo: true } : {}), ...(Array.isArray(v.issues) && v.issues.length ? { issues: v.issues.map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 6) } : {}),
-      ...(/^[A-Z0-9]{11,17}$/.test(str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '')) ? { vin: str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17) } : {}) }
+      ...(/^[A-Z0-9]{11,17}$/.test(vinK(str(v.vin))) ? { vin: vinK(str(v.vin)).slice(0, 17) } : {}) }
   }
   if (car?.photo) { delete car.offer; delete car.market } // (v1.0.2713) รูปถ่ายรถ: ราคาต้องให้คนประเมินจริง
   let finance = null
@@ -561,12 +562,12 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
     const seen = new Set()
-    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: vinK(str(x.vin)).slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
       .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, raw.table === true ? 500 : 80)
   }
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
   if (category === 'delivery_plan' && Array.isArray(raw.cars)) {
-    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17),
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: vinK(str(x.vin)).slice(0, 17),
       model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: looseTime(x.time), sales: str(x.sales).slice(0, 60) }))
       .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, raw.table === true ? 500 : 60)
   }
@@ -597,7 +598,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'delivery_form' && raw.booking && typeof raw.booking === 'object') {
     const v = raw.booking
     booking = { bookingNo: str(v.bookingNo).slice(0, 40), date: ymd(v.date), model: str(v.model).slice(0, 80), variant: str(v.variant).slice(0, 80), color: str(v.color).slice(0, 40),
-      vin: str(v.vin).replace(/\s+/g, '').toUpperCase().slice(0, 24), plate: str(v.plate).slice(0, 30), signed: looseYes(v.signed),
+      vin: vinK(str(v.vin)).slice(0, 24), plate: str(v.plate).slice(0, 30), signed: looseYes(v.signed),
       owed: (Array.isArray(v.owed) ? v.owed : []).map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
   }
   // (v1.0.2777) 📤 ใบขอถอนจอง (ใช้ช่อง booking เดียวกับใบจอง)
@@ -1072,7 +1073,6 @@ export function tradeInCarText(car = {}) {
 // rows = trade_ins ทั้งหมด · c = ลูกค้า → { create } (ยังไม่มีรายการ) | { id, patch } (มีที่ยังเปิดอยู่ เติมช่องที่ว่าง) | null (ไม่มีอะไรต้องทำ)
 // (v1.0.2711) 🪪 เล่มทะเบียนของรถที่ร้านเราขายเอง (ได้ป้ายขาวแล้ว) ≠ รถเทิร์น
 // จับคู่ด้วยเลขตัวถัง (หรือเลขทะเบียนที่ตรงกับป้ายแดง/ป้ายขาวในใบจอง) → { id, bookingNo, custName, model, plate, whiteMissing }
-const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const plateK = v => String(v || '').replace(/[\s-]/g, '')
 export function ownSoldCar(car = null, bookings = []) {
   if (!car) return null
@@ -1647,7 +1647,7 @@ export function receiptLine(rc) {
 // (v1.0.2637) 🚚 ใบแจ้งรถเข้า → รถคันไหนตรงกับลูกค้าที่จองรอ (รุ่น+สี · จองก่อนได้ก่อน) + คันไหนยังไม่อยู่ในรายการรถเข้า/สต็อก
 // ไม่ผูกเลขตัวถังกับใบจองเอง — แจ้งเซลส์ให้ใส่เอง (เหมือนหน้าตารางสีรถ)
 export function stockListPlan(cars = [], { bookings = [], vehicles = [], receiving = [] } = {}) {
-  const vn = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const vn = vinK
   const known = new Set([...vehicles, ...receiving].filter(v => v && !v.deleted).map(v => vn(v.vin)).filter(x => x.length >= 6))
   const takenVin = new Set(bookings.filter(b => b && !b.deleted).map(b => vn(b.vin)).filter(Boolean))
   const waiting = bookings.filter(b => b && !b.deleted && needsBooking(b))
@@ -1662,7 +1662,7 @@ export function stockListPlan(cars = [], { bookings = [], vehicles = [], receivi
     if (b) { used.add(b); matches.push({ car: c, booking: b }) }
   }
   const fresh = cars.filter(c => !(c.vin && known.has(c.vin)))
-  return { matches, fresh, known: cars.length - fresh.length }
+  return { matches, fresh, known: cars.length - fresh.length, odd: fresh.filter(c => vinOdd(c.vin, [...known, ...takenVin])) }
 }
 export function stockCarText(c = {}) {
   return [[c.brand && !String(c.model).toLowerCase().includes(String(c.brand).toLowerCase()) ? c.brand : '', c.model, c.variant].filter(Boolean).join(' '), c.color ? `สี${String(c.color).replace(/^สี/, '')}` : '', c.vin ? `ตัวถัง …${c.vin.slice(-6)}` : ''].filter(Boolean).join(' · ')
@@ -1674,6 +1674,7 @@ export function stockListLines(plan, cars = []) {
   if (plan.matches.length) out.push(`🔑 ตรงกับลูกค้าที่จองรอรถ ${plan.matches.length} คน (จองก่อนได้ก่อน):`, ...plan.matches.slice(0, 15).map(m => `• ${String(m.booking.custName || 'ลูกค้า').trim()}${m.booking.salesName ? ` (เซลส์ ${m.booking.salesName})` : ''} ← ${stockCarText(m.car)} · ${when(m.car)}`), ...(plan.matches.length > 15 ? [`…อีก ${plan.matches.length - 15} คน`] : []))
   else out.push('ไม่มีคันที่ตรงกับลูกค้าที่จองรอรถ (รุ่น+สี)')
   if (plan.fresh.length) out.push(`➕ ยังไม่อยู่ในรายการรถเข้า ${plan.fresh.length} คัน`)
+  if (plan.odd?.length) out.push(`🔎 เลขถังอาจอ่านเพี้ยน ${plan.odd.length} คัน เทียบกับเอกสารก่อนใช้: ${plan.odd.slice(0, 5).map(c => c.vin).join(', ')}`)
   return out
 }
 // รถที่ยังไม่อยู่ในระบบ → รายการรถเข้า (vehicle_receiving) สถานะ กำลังขนส่ง/ถึงแล้ว รอตรวจ PDI
@@ -2175,7 +2176,7 @@ export function deliveryFormCheck(dv, c, bookings = []) {
   text('รุ่น', [dv.model, dv.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
   if (dv.color && bookingColor(b) && !colorMatch(dv.color, bookingColor(b))) diffs.push({ label: 'สี', paper: dv.color, app: bookingColor(b) })
   const bv = vinK(b.vin)
-  if (vin.length >= 11 && bv.length >= 11 && !(bv === vin || bv.endsWith(vin) || vin.endsWith(bv))) diffs.push({ label: 'เลขตัวถัง', paper: dv.vin, app: String(b.vin) })
+  if (vin.length >= 11 && bv.length >= 11 && !(bv === vin || bv.endsWith(vin) || vin.endsWith(bv))) diffs.push({ label: vinNear(dv.vin, b.vin) ? 'เลขตัวถัง (ต่างตัวเดียว อาจอ่านเพี้ยน)' : 'เลขตัวถัง', paper: dv.vin, app: String(b.vin) })
   return { booking: b, delivered: isDelivered(b), diffs, vinMissing: vin.length >= 11 && !bv }
 }
 export function deliveryCheckLines(chk, dv = {}) {
@@ -2269,7 +2270,8 @@ export function tdFormDrive(td, c, testDrives = [], { today = '', staff = '' } =
 // (v1.0.2905) ตารางส่งมอบมีเลขตัวถัง แต่ใบจองยังว่าง → เติมให้ (เลขที่ใบอื่นใช้อยู่แล้วไม่แตะ)
 export function planVinFills(dp, bookings = []) {
   const used = new Set((bookings || []).filter(b => b && !b.deleted && !isCancelled(b)).map(b => vinK(b.vin)).filter(v => v.length >= 11))
-  return (dp?.rows || []).filter(x => x.b?.id && x.state !== 'done' && vinK(x.row.vin).length === 17 && !vinK(x.b.vin) && !used.has(vinK(x.row.vin))).map(x => ({ b: x.b, fill: { vin: vinK(x.row.vin) } }))
+  const own = [...used]
+  return (dp?.rows || []).filter(x => x.b?.id && !vinOdd(x.row.vin, own) && x.state !== 'done' && vinK(x.row.vin).length === 17 && !vinK(x.b.vin) && !used.has(vinK(x.row.vin))).map(x => ({ b: x.b, fill: { vin: vinK(x.row.vin) } }))
 }
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
 export function tdFormMatch(td, c, testDrives = [], today = '') {
