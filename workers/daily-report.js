@@ -149,6 +149,7 @@ import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
 import { ourBrandsFrom } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
+import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
 import { dueTasksText } from '../src/utils/docDates.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
@@ -902,6 +903,12 @@ async function handleLineWebhook(request, env, cors) {
         // ให้ทีมเห็นในกล่องแชต LINE ของแอปด้วยว่าลูกค้าผูก/เลิกรับแล้ว
         await recordLineInbound(env, accessToken, ev).catch(() => null)
       }
+    }
+    // (v1.0.2916) สอน: คำถาม = คำตอบ · คำถามที่ร้านตอบไว้แล้ว → ตอบตามนั้นก่อน (เดิม "รับเทิร์นรถเก่าไหม" ไปขึ้นรายการรถเทิร์น)
+    if (!handled && plainText && (!ev.source?.type || ev.source.type === 'user') && faqKind(plainText)) {
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), isOwner = !!owner && owner === userId
+      const r = await lineFaq(env, accessToken, plainText, { isOwner, name: isOwner ? 'เจ้าของ' : (await readSalesTarget(env, accessToken, userId))?.name || '', runQuery, today: todayBangkok() }).catch(() => '')
+      if (r) { handled = true; reply = r }
     }
     // (v1.0.2913) "มานะถามว่าแบตประกันกี่ปี" → ตอบคำถามเลย (ไม่บอกรุ่น = ใช้รุ่นที่ลูกค้าสนใจ)
     if (!handled && cmd.type === 'none' && ev.message?.type === 'text') {
@@ -1685,7 +1692,10 @@ async function handleLineWebhook(request, env, cors) {
               quote: (qs || []).filter(q => q && !q.deleted && q.status !== 'rejected').sort((x, y) => String(y.createdDate || '').localeCompare(String(x.createdDate || '')))[0] || null,
               rival: rivalForCustomer(aiDocs, { customerId: c.id, name: custFullName(c), today })?.rival || null })
           }
-          const out = await lineDraft(env, cmd.text, { facts, programs, today })
+          // (v1.0.2916) ลูกค้าถามเรื่องที่ร้านตอบไว้แล้ว → AI ใช้คำตอบของร้าน · AI ล่ม = ส่งคำตอบของร้านตรงๆ
+          const said = await faqForDraft(env, accessToken, cmd.text, runQuery, today)
+          facts = [...facts, ...said.map(x => `คำตอบของร้าน "${x.q}": ${x.a}`)]
+          const out = await lineDraft(env, cmd.text, { facts, programs, today }) || (said.length ? `สวัสดีครับ ${said[0].a}` : '')
           reply = out ? [`✍️ ร่างให้แล้ว${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -2463,6 +2473,7 @@ async function handleLineWebhook(request, env, cors) {
         else if (isKbQuestion(ev.message.text) && (reply = clipLine(await lineKbAnswer(env, ev.message.text, (await Promise.all(['kb_articles', 'product_knowledge'].map(c => runQuery(env, accessToken, c, null, null, 500, null).catch(() => [])))).flat(), todayBangkok()).catch(() => '')))) { /* ตอบแล้ว */ }
         else {
           reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
+          if (reply) reply += faqHint(ev.message.text, userId === owner) // (v1.0.2916)
           if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
         }
       } else if (userId === owner && cmd.type !== 'none' && (!ev.source?.type || ev.source.type === 'user')) {
@@ -4954,6 +4965,7 @@ export const LINE_HELP_TEXT = [
   '• ช่วยเขียนข้อความตามสมชาย / สมชายบอกว่าแพงไป ตอบยังไงดี — ✍️ AI ร่างให้ คัดลอกส่งลูกค้าได้เลย',
   '• เงินเดือน 25000 ซื้อรุ่นไหนได้ / ผ่อนไม่เกิน 12000 ได้รุ่นไหน — 🎯 รุ่นที่ลูกค้าซื้อไหว',
   '• แบตรับประกันกี่ปี / เงื่อนไขต่างๆ — 🧠 ตอบจากคลังความรู้ของร้าน',
+  '• คำถามที่ยังไม่มีคำตอบ / สอน: ป้ายแดงใช้ได้กี่วัน = 30 วัน — 🧠 เจ้าของใส่คำตอบของร้านครั้งเดียว ทั้งทีมถามได้',
   '• สมชายจองสีอะไร / รับรถวันไหน / ดาวน์เท่าไหร่ / เซ็นสัญญาแล้ว / จองวันนี้ได้รถเมื่อไหร่ / เลขบัญชีบริษัท',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',

@@ -12,9 +12,14 @@ import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { faqOpen, faqRow, FAQ_CAT } from '../../utils/shopFaq.js'
+import { parseLineUnknown } from '../../utils/lineUnknown.js'
 
 
 const KB_CATS = {
+  // (v1.0.2916) คำถามที่ลูกค้าถามบ่อย + คำตอบของร้าน (LINE/LAMI ตอบตามนี้ทันที)
+  [FAQ_CAT]: { label: 'คำตอบของร้าน', color: 'success', icon: '🧠' },
   product: { label: 'ผลิตภัณฑ์/รถ', color: 'primary', icon: '🚗' },
   sales:   { label: 'งานขาย', color: 'success', icon: '💼' },
   service: { label: 'งานช่าง', color: 'warning', icon: '🔧' },
@@ -32,12 +37,39 @@ export default async function KnowledgeBasePage(container) {
   let catFilter = 'all'
   let search = ''
   let loading = true
+  let asked = [], faqAll = false // (v1.0.2916)
+  const boss = isManagerRole()
 
   async function loadData() {
     loading = true
     try { articles = (await listDocs('kb_articles', [], 'views', 'desc', 500)).filter(a => !a.deleted) } catch (e) { articles = [] }
+    if (boss) try { asked = parseLineUnknown((await listDocs('system_integrations', [], 'name', 'asc', 200)).find(i => i.id === 'line_unknown_questions')) } catch (e) { asked = [] } // เห็นเฉพาะเจ้าของโปรแกรม
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  // (v1.0.2916) ❓ คำถามที่ลูกค้าถามบ่อยแต่ร้านยังไม่ได้ตอบ → พิมพ์คำตอบหลายข้อแล้วกดบันทึกครั้งเดียว
+  let open = []
+  const drafts = {} // พิมพ์ค้างไว้แล้วกดกรอง/ค้นหา ข้อความไม่หาย
+  function faqBox() {
+    if (!boss) return ''
+    open = faqOpen(articles, asked)
+    if (!open.length) return ''
+    const show = faqAll ? open : open.slice(0, 5)
+    return `<div class="card faq-box">
+      <div class="faq-head"><b>❓ ลูกค้าถามบ่อย ร้านยังไม่มีคำตอบ ${open.length} ข้อ</b><small>ตอบครั้งเดียว ทีมถามใน LINE หรือ LAMI ได้คำตอบเดียวกันทันที · เว้นว่างข้อที่ยังไม่ตอบได้</small></div>
+      ${show.map((o, i) => `<label class="faq-row"><span>${escHtml(o.q)}${o.asked ? ' <em>ทีมถามมา</em>' : ''}</span><textarea class="input faq-in" id="faq-in-${i}" data-q="${escHtml(o.q)}" rows="1" placeholder="คำตอบของร้าน">${escHtml(drafts[o.q] || '')}</textarea></label>`).join('')}
+      <div class="faq-foot"><button class="btn btn-primary" id="faq-save">💾 บันทึกคำตอบ</button>${open.length > show.length ? `<button class="btn btn-secondary" id="faq-more">ดูครบ ${open.length} ข้อ</button>` : ''}</div>
+    </div>`
+  }
+  async function saveFaq(btn) {
+    const rows = [...container.querySelectorAll('.faq-in')].map(x => ({ q: x.dataset.q, a: x.value.trim() })).filter(x => x.a)
+    if (!rows.length) { showToast('❗ พิมพ์คำตอบอย่างน้อย 1 ข้อ', 'error'); return }
+    btn.disabled = true
+    let ok = 0
+    for (const r of rows) { try { await createDoc('kb_articles', faqRow(r.q, r.a, myName(), new Date().toISOString())); ok++; delete drafts[r.q] } catch (e) {} }
+    showToast(ok === rows.length ? `🧠 จำแล้ว ${ok} ข้อ` : `⚠️ บันทึกได้ ${ok} จาก ${rows.length} ข้อ ลองกดอีกครั้ง`, ok === rows.length ? 'success' : 'error')
+    if (ok) await loadData(); else btn.disabled = false
   }
 
   function renderPage() {
@@ -46,7 +78,7 @@ export default async function KnowledgeBasePage(container) {
       return
     }
     const list = articles
-      .filter(a => (catFilter === 'all' || a.cat === catFilter) && (search === '' || a.title.toLowerCase().includes(search) || a.excerpt.toLowerCase().includes(search)))
+      .filter(a => (catFilter === 'all' || a.cat === catFilter) && (search === '' || String(a.title || '').toLowerCase().includes(search) || String(a.content || a.excerpt || '').toLowerCase().includes(search)))
       .sort((a, b) => b.views - a.views)
     const totalViews = articles.reduce((a, x) => a + x.views, 0)
 
@@ -70,10 +102,12 @@ export default async function KnowledgeBasePage(container) {
           ${kpi('🔥 ยอดนิยม', list[0] ? escHtml((list[0].title || '').slice(0, 22)) + '…' : '—', 'secondary')}
         </div>
 
+        ${faqBox()}
+
         <!-- Search + filter -->
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
           <input class="input" id="search-input" placeholder="🔍 ค้นหาความรู้..." value="${__escA(search)}" style="width:240px;padding:8px 12px;font-size:0.85rem">
-          <div style="display:flex;gap:4px">
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
             <button class="btn btn-xs ${catFilter==='all'?'btn-primary':'btn-secondary'} cf-btn" data-c="all">ทั้งหมด</button>
             ${Object.entries(KB_CATS).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-'+v.color:'btn-secondary'} cf-btn" data-c="${k}">${v.icon} ${v.label}</button>`).join('')}
           </div>
@@ -103,6 +137,11 @@ export default async function KnowledgeBasePage(container) {
       </div>
     `)
 
+    container.querySelector('#faq-save')?.addEventListener('click', e => saveFaq(e.currentTarget))
+    container.querySelectorAll('.faq-in').forEach(x => x.addEventListener('input', () => { drafts[x.dataset.q] = x.value; x.style.height = 'auto'; x.style.height = x.scrollHeight + 2 + 'px' }))
+    container.querySelector('#faq-more')?.addEventListener('click', () => {
+      faqAll = true; renderPage()
+    })
     document.getElementById('search-input')?.addEventListener('input', e => { search = e.target.value.toLowerCase(); renderPage() })
     container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
     container.querySelectorAll('.kb-card').forEach(c => c.addEventListener('click', async () => {
