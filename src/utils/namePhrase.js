@@ -136,3 +136,27 @@ export function nameFirstDeliveryStory(t = '') {
   const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ)?\s*(?:เลื่อน|จะ|นัด)?\s*(?:มา)?\s*(?:รับรถ|ออกรถ)/)
   return !!m && !NOT_NAME.test(m[1]) && !/แล้ว|ยัง|ไม่|ที่|จอง/.test(m[1])
 }
+
+// (v1.0.2034) "ชื่อลูกค้า + เรื่องเล่า" → { c, rest, many } · ใช้ทั้ง LINE และ LAMI (v1.0.2872)
+export function splitNameFirst(text, customers) {
+  const raw = String(text || '').trim().replace(/^คุณ\s*/, '')
+  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|ใคร|[?？]/.test(raw)) return null
+  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+  const kr = k(raw)
+  let best = null
+  for (const c of customers || []) {
+    if (!c || c.deleted || c.isLost) continue
+    for (const n of [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname]) {
+      const kn = k(n)
+      if (kn.length >= 3 && kr.startsWith(kn) && kr.length - kn.length >= 4 && (!best || kn.length > best.len)) best = { c, len: kn.length, kn }
+    }
+  }
+  if (!best) return null
+  const same = (customers || []).filter(c => c && !c.deleted && !c.isLost && [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname].some(n => k(n) === best.kn))
+  // ตัดชื่อออกจากข้อความเดิม (เว้นวรรคได้)
+  let i = 0, used = 0
+  while (i < raw.length && used < best.len) { if (!/\s/.test(raw[i])) used++; i++ }
+  const rest = raw.slice(i).trim()
+  if (rest.length < 3 || /^(?:ครับ|ค่ะ|คะ|นะ|จ้า|ๆ)/.test(rest)) return null
+  return { c: best.c, rest, many: same.length > 1 ? same.length : 0 }
+}

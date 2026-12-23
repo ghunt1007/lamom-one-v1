@@ -43,9 +43,19 @@ const RULES = [
   R(`${LAZY}\\s*(?:เกิด|วันเกิด)\\s*${WHEN}`, 'birthday'),
   R(`ใบเสนอ(?:ราคา)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:อยู่ไหน|ถึงไหนแล้ว|เป็นไง(?:บ้าง)?|ส่ง${YET})`, 'quote'),
   R(`${LAZY}\\s*(?:เปิด|ดู|อ่าน|ตอบ|เห็น)\\s*ใบเสนอ(?:ราคา)?\\s*${YET}`, 'quote'),
+  R(`ใบเสนอ(?:ราคา)?\\s*(?:ใบ)?ล่าสุด\\s*(?:ของ)?\\s*${LAZY}`, 'quote'),
+  // (v1.0.2873) คุยล่าสุดเมื่อไหร่ / คุยเรื่องอะไรไว้ / ส่งเอกสารอะไรมาแล้ว / รถเก่าตีได้เท่าไหร่
+  R(`${LAZY}\\s*(?:ได้)?\\s*(?:คุย|ติดต่อ|โทรหา|โทรคุย|ทัก)\\s*(?:กัน|ไป)?\\s*(?:ครั้ง)?\\s*(?:ล่าสุด|สุดท้าย)?\\s*${WHEN}`, 'last'),
+  R(`(?:คุยกับ|ติดต่อ|โทรหา|ทัก)\\s*${LAZY}\\s*(?:ครั้ง)?\\s*(?:ล่าสุด|สุดท้าย)\\s*(?:${WHEN})?`, 'last'),
+  R(`${LAZY}\\s*(?:เคย|ฝาก)?\\s*(?:คุย|ถาม|บอก|พูด|เล่า|ขอ|ฝาก)\\s*(?:เรื่อง)?\\s*อะไร\\s*(?:ไว้|ค้าง|บ้าง|ล่าสุด|มา|ไป|อยู่)*`, 'notes'),
+  R(`(?:คุย|ตกลง)(?:กับ)\\s*${LAZY}\\s*(?:เรื่อง|ว่า)?\\s*(?:อะไร|ยังไง)\\s*(?:ไว้|บ้าง|ล่าสุด|ไป)*`, 'notes'),
+  R(`(?:ขอ|ดู)?\\s*(?:โน้ต|โน๊ต|บันทึก)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มี|เขียน|ว่า|จด)*\\s*(?:อะไร|ไร|ยังไง)\\s*(?:ไว้|บ้าง)*`, 'notes'),
+  R(`${LAZY}\\s*(?:ส่ง|ให้|มี)\\s*เอกสาร\\s*(?:อะไร|ไร)\\s*(?:มา|แล้ว|บ้าง|ไป|ให้)*`, 'docs'),
+  R(`(?:รถเก่า|รถเทิร์น)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ตี|ประเมิน|เทิร์น|ให้|ได้|ราคา)*\\s*(?:ได้|ที่)?\\s*${MUCH}`, 'old'),
+  R(`${LAZY}\\s*(?:รถเก่า|รถเทิร์น|เทิร์น(?:รถ)?)\\s*(?:ตี|ประเมิน|ให้|ได้|ราคา)*\\s*(?:ได้|ที่)?\\s*${MUCH}`, 'old'),
 ]
 // ไม่ใช่ชื่อลูกค้า (ถามภาพรวม / ถามตัวเอง / ชื่อรุ่นรถภาษาไทย / คำของคำสั่งอื่น)
-const OTHER = /ใคร|คนไหน|ทุกคน|กี่คน|^เรา|^ฉัน|^ผม|^หนู|^พี่|ร้าน|บริษัท|วันนี้|พรุ่งนี้|เดือน|ปีนี้|สัปดาห์|อาทิตย์|ค่า|คอม|ผ่อน|งวด|ประกัน|ภาษี|ไฟแนนซ์|เซลส์|เซลล์|ดาวน์|จอง|ดอกเบี้ย|ราคา|รถ|รุ่น|^สี(?:ขาว|ดำ|เทา|แดง)|คัน|ต้อง|จ่าย|โอน|โปร|แคมเปญ|ลูกค้า|ส่วน|เฉลี่ย|ตอนนี้|ปกติ|ถ้า|ขับ|ใบ|ป้าย|ทะเบียน|แดง|ขาว|หมด|ยัง|ดีพอล|ไอออน|เจคู|บีวาย|ฮอนด้า|โตโยต้า|เปอร์|เฉพาะ|มัดจำ|เงิน|นัด|ควร|ทำไม|ส่งมอบ|เบอร์|เอกสาร|สต็อก|อุปกรณ์|(?:ได้|รับ|มี|ไม่)$|^(?:ต่อ|ไม่|เปิด|ดู|อ่าน|ส่ง|ลิงก์|ลิงค์)/
+const OTHER = /ใคร|คนไหน|ทุกคน|กี่คน|^เรา|^ฉัน|^ผม|^หนู|^พี่|ร้าน|บริษัท|วันนี้|พรุ่งนี้|เดือน|ปีนี้|สัปดาห์|อาทิตย์|ค่า|คอม|ผ่อน|งวด|ประกัน|ภาษี|ไฟแนนซ์|เซลส์|เซลล์|ดาวน์|จอง|ดอกเบี้ย|ราคา|รถ|รุ่น|^สี(?:ขาว|ดำ|เทา|แดง)|คัน|ต้อง|จ่าย|โอน|โปร|แคมเปญ|ลูกค้า|ส่วน|เฉลี่ย|ตอนนี้|ปกติ|ถ้า|ขับ|ใบ|ป้าย|ทะเบียน|แดง|ขาว|หมด|ยัง|ดีพอล|ไอออน|เจคู|บีวาย|ฮอนด้า|โตโยต้า|เปอร์|เฉพาะ|มัดจำ|เงิน|นัด|ควร|ทำไม|ส่งมอบ|เบอร์|เอกสาร|สต็อก|อุปกรณ์|(?:ได้|รับ|มี|ไม่)$|^(?:ต่อ|ไม่|เปิด|ดู|อ่าน|ส่ง|ลิงก์|ลิงค์|ตี|ประเมิน|ให้)/
 
 /** "วิภาจองสีอะไร" → { who:'วิภา', topic:'car' } · ไม่ใช่คำถามแบบนี้ = null */
 export function custAsk(q) {
@@ -67,8 +77,19 @@ const day = v => { const d = v?.toDate ? new Date(v.toDate().getTime() + 7 * 36e
 const GONE = ['ถอนจอง', 'ยกเลิก']
 const filled = v => { const s = String(v ?? '').trim(); return !!s && !/^(?:n|no|false|-|0|ไม่|ยัง)$/i.test(s) }
 
+/** (v1.0.2873) ถามส่วนลด/ของแถม/ดาวน์ แต่ยังไม่จอง → ตอบจากใบเสนอราคาใบล่าสุดที่ลูกค้ายังไม่ปฏิเสธ */
+function fromQuote(topic, quotes) {
+  const q = (quotes || []).filter(x => x && !x.deleted && x.status !== 'rejected').sort((x, y) => day(y.createdDate).localeCompare(day(x.createdDate)))[0]
+  if (!q) return ''
+  const ref = ` (ใบเสนอราคา${q.vehicleLabel ? ' ' + q.vehicleLabel : ''}${day(q.createdDate) ? ' ' + dmy(day(q.createdDate)) : ''} · ยังไม่จอง)`
+  if (topic === 'discount') return (n(q.discount) ? `💰 ส่วนลด ${baht(q.discount)}` : '💰 ใบเสนอไม่ได้ใส่ส่วนลด') + ref
+  if (topic === 'gift') { const g = (q.accessories || []).filter(a => a && a.free && String(a.name || '').trim()).map(a => String(a.name).trim()); return (g.length ? `🎁 ของแถม: ${g.join(' · ')}` : '🎁 ใบเสนอยังไม่ได้ใส่ของแถม') + ref }
+  if (topic === 'loan' && (n(q.downPayment) || n(q.monthlyPayment))) return `💵 ${[n(q.downPayment) && `ดาวน์ ${baht(q.downPayment)}`, n(q.monthlyPayment) && `ผ่อน ${baht(q.monthlyPayment)}/เดือน`, n(q.term) && `${n(q.term)} งวด`].filter(Boolean).join(' · ')}${ref}`
+  return ''
+}
+
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, today = '' } = {}) {
+export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, tradeLine = '', today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
@@ -78,6 +99,18 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'line') return String(c.lineId || '').trim() ? `💬 LINE ID: ${c.lineId}` : '💬 ยังไม่มี LINE ID ในระบบ'
   if (topic === 'source') return `🧭 มาจาก: ${String(c.source || bk?.source || '').trim() || 'ยังไม่ระบุช่องทาง'}`
   if (topic === 'next') { const nx = bk && !gone ? bookingNextStep(bk, today) : null; return nx?.text ? `👉 ขั้นต่อไป: ${nx.text}${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}` : '' }
+  if (topic === 'last') {
+    const d = day(c.lastContactAt), ago = d && today ? Math.round((Date.parse(today) - Date.parse(d)) / 864e5) : null
+    return d ? `📞 ติดต่อล่าสุด ${dmy(d)}${ago > 0 ? ` (${ago} วันก่อน)` : ago === 0 ? ' (วันนี้)' : ''}` : '📞 ยังไม่เคยบันทึกการติดต่อ'
+  }
+  if (topic === 'notes') {
+    const rows = (notes || []).filter(x => x && !x.deleted && String(x.text || '').trim()).sort((x, y) => String(y.time || '').localeCompare(String(x.time || ''))).slice(0, 5)
+    const cut = t => { const x = String(t).replace(/\s+/g, ' ').trim(); return x.length > 120 ? x.slice(0, 120) + '…' : x }
+    if (rows.length) return ['📝 ที่จดไว้ล่าสุด', ...rows.map(x => `• ${day(x.time) ? dmy(day(x.time)) + ' ' : ''}${cut(x.text)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
+    return String(c.notes || '').trim() ? `📝 ${cut(c.notes)}` : '📝 ยังไม่มีโน้ตของลูกค้าคนนี้ — จดได้ด้วย "จด ชื่อ ข้อความ" หรือโยนรูปแชทให้ AI'
+  }
+  if (topic === 'docs') return (docs || []).length ? `📂 ส่งเอกสารมาแล้ว: ${docs.map(x => `${x.icon} ${x.what}${x.date ? ` (${x.date})` : ''}`).join(' · ')}` : '📂 ยังไม่มีเอกสารในแฟ้ม — โยนรูปเอกสารให้ AI ระบบเก็บเข้าแฟ้มลูกค้าให้เอง'
+  if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
   if (topic === 'insurance') {
     const p = (policies || []).filter(x => x && !x.deleted && x.status !== 'cancelled' && day(x.expiryDate)).sort((x, y) => day(y.expiryDate).localeCompare(day(x.expiryDate)))[0]
@@ -89,6 +122,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const col = bookingColor(bk)
     return `🚗 จอง ${carOf(bk) || 'ยังไม่ระบุรุ่น'} · สี${col ? String(col).replace(/^สี/, '') : 'ยังไม่ระบุ'}${bk.colorIn ? ` / ภายใน${String(bk.colorIn).replace(/^สี/, '')}` : ''}${gone}`
   }
+  if (!bk || gone) { const f = fromQuote(topic, quotes); if (f) return f }
   if (!bk) return none
   if (topic === 'booked') return `📝 จอง ${day(bk.bookingDate) ? dmy(day(bk.bookingDate)) : 'ยังไม่ระบุวัน'}${gone}`
   if (topic === 'delivery') {

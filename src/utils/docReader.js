@@ -493,8 +493,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
     let year = num(v.year); if (year > 2400) year -= 543
     car = { brand: str(v.brand), model: str(v.model), year: year > 1950 && year < 2100 ? year : 0, color: str(v.color), plate: str(v.plate), province: str(v.province), mileage: num(v.mileage), loan: v.loan === true || /^(true|yes|ใช่|มี)$/i.test(str(v.loan)), financeCo: str(v.financeCo),
       ...(num(v.offer) > 1000 && num(v.offer) < 2e7 ? { offer: Math.round(num(v.offer)) } : {}), ...(num(v.market) > 1000 && num(v.market) < 2e7 ? { market: Math.round(num(v.market)) } : {}), ...(num(v.loanLeft) > 0 && num(v.loanLeft) < 2e7 ? { loanLeft: Math.round(num(v.loanLeft)) } : {}), ...(/^[A-D][+-]?$/i.test(str(v.grade)) ? { grade: str(v.grade).toUpperCase() } : {}),
-      ...(v.payoff === true && num(v.loanLeft) > 0 ? { payoff: true, loan: true, ...(ymd(v.payoffUntil) ? { payoffUntil: ymd(v.payoffUntil) } : {}) } : {}),
-      ...(v.photo === true ? { photo: true } : {}), ...(Array.isArray(v.issues) && v.issues.length ? { issues: v.issues.map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 6) } : {}),
+      ...(looseYes(v.payoff) && num(v.loanLeft) > 0 ? { payoff: true, loan: true, ...(ymd(v.payoffUntil) ? { payoffUntil: ymd(v.payoffUntil) } : {}) } : {}),
+      ...(looseYes(v.photo) ? { photo: true } : {}), ...(Array.isArray(v.issues) && v.issues.length ? { issues: v.issues.map(x => str(x).slice(0, 80)).filter(Boolean).slice(0, 6) } : {}),
       ...(/^[A-Z0-9]{11,17}$/.test(str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '')) ? { vin: str(v.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17) } : {}) }
   }
   if (car?.photo) { delete car.offer; delete car.market } // (v1.0.2713) รูปถ่ายรถ: ราคาต้องให้คนประเมินจริง
@@ -537,7 +537,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
     const seen = new Set()
-    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: x.arrived === true }))
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
       .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
   }
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
@@ -555,7 +555,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'receipt') {
     const v = raw.receipt && typeof raw.receipt === 'object' ? raw.receipt : {}
     const c = str(v.cat).toLowerCase()
-    receipt = { vendor: str(v.vendor).slice(0, 80), amount: Math.round(num(v.amount) * 100) / 100, date: ymd(v.date), cat: RECEIPT_CATS.includes(c) ? c : 'other', what: str(v.what).slice(0, 120), vat: v.vat === true }
+    receipt = { vendor: str(v.vendor).slice(0, 80), amount: Math.round(num(v.amount) * 100) / 100, date: ymd(v.date), cat: RECEIPT_CATS.includes(c) ? c : 'other', what: str(v.what).slice(0, 120), vat: looseYes(v.vat) }
   }
   // (v1.0.2691) 📝 ใบจองกระดาษ
   let booking = null

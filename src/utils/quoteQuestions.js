@@ -1,6 +1,7 @@
 // (v1.0.1073) ถามเรื่องใบเสนอราคา: "ใบเสนอราคาค้างอยู่กี่ใบ" / "ใบเสนอราคาไหนใกล้หมดอายุ" / "ใบเสนอราคาที่ยังไม่ได้ส่ง"
 // → LAMI สรุปทันทีว่าใบไหนต้องทำอะไรต่อ (ยังไม่ส่ง · ส่งแล้วรอคำตอบ · ใกล้หมดอายุ · ยอมรับแล้วแต่ยังไม่ทำใบจอง) · ฟังก์ชันล้วน ทดสอบได้
 import { dmy } from './format.js'
+import { custAsk } from './custAsk.js'
 
 const INTENT = /ใบเสนอ|ใบเสนอราคา|quotation|quote/i
 // คำสั่งสร้างใบใหม่ ไม่ใช่คำถาม → ให้ตัวสั่งงานจัดการ
@@ -33,7 +34,7 @@ export function quoteShortAsk(q) {
 export function parseQuoteSpec(q) {
   const short = quoteShortAsk(q)
   if (short) return short
-  if (!maybeQuoteQuestion(q)) return null
+  if (!maybeQuoteQuestion(q) || custAsk(q)?.topic === 'quote') return null // (v1.0.2873) "ใบเสนอล่าสุดของวิภา"
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null

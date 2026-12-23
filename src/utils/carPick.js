@@ -21,6 +21,7 @@ const BODY = [
 ]
 
 function money(s) {
+  s = String(s).replace(/(?<!\d)0\d[\d -]{7,11}(?!\d)/g, ' ') // เบอร์โทรไม่ใช่งบ
   const m = s.match(/(\d+(?:\.\d+)?)\s*(ล้าน|แสน|หมื่น)/)
   if (m) return Math.round(+m[1] * { ล้าน: 1e6, แสน: 1e5, หมื่น: 1e4 }[m[2]])
   const n = s.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)

@@ -3,6 +3,7 @@
 import { CUSTOMER_TYPES, PROGRAM_TYPES, isActiveOn, matchesCar, sortPrograms, daysLeft, rangeLabel } from './salesPrograms.js'
 import { promoLines } from './campaignLeads.js'
 import { findModels } from './modelQuestions.js'
+import { custAsk } from './custAsk.js'
 
 const INTENT = /โปร|แคมเปญ|ส่วนลด|ของแถม|แถมอะไร|แถม(?:ไหม|มั้ย)|ฟรีประกัน|ประกัน(?:ชั้น\s*1)?\s*ฟรี|ฟรีดาวน์|ดาวน์\s*0|ดอกเบี้ยพิเศษ|ดอกเบี้ย\s*0|ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)|campaign|promotion/i
 const ENDING = /ใกล้หมด|จะหมด|หมดเขต|หมดเมื่อ|วันสุดท้าย|ถึงเมื่อ|ถึงวันไหน/
@@ -17,7 +18,7 @@ export function maybePromoQuestion(q) {
 }
 
 export function parsePromoSpec(q, vehicles = []) {
-  if (!maybePromoQuestion(q)) return null
+  if (!maybePromoQuestion(q) || custAsk(q)) return null // (v1.0.2873) "วิภาได้ส่วนลดเท่าไหร่" = ถามเรื่องลูกค้า
   const s = String(q).trim().replace(/[?？]+$/, '')
   const model = findModels(s, vehicles)[0] || ''
   const brand = model ? String(vehicles.find(v => v && String(v.model).trim() === model)?.brand || '') : ''

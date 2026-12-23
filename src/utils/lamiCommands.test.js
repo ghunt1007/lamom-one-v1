@@ -211,7 +211,7 @@ describe('LAMI สั่งงาน: ขั้นของใบจอง (v1.0
     expect(commandHref({ kind: 'fu', customer: { id: 'a' } })).toBe('')
   })
   it('ไม่มีใบจอง → ไม่เป็นคำสั่ง · คำถามไม่ใช่คำสั่ง · โทรแล้ว+ไฟแนนซ์ผ่าน = 2 การ์ด', () => {
-    expect(parseLamiCommand('สมชาย ส่งมอบแล้ว', bk, T)).toEqual([])
+    expect(parseLamiCommand('สมชาย ส่งมอบแล้ว', bk, T)).toMatchObject([{ kind: 'note', story: true, text: 'ส่งมอบแล้ว' }]) // (v1.0.2872) จดโน้ตแทน ไม่แตะใบจอง
     expect(parseLamiCommand('ปิติ ส่งมอบแล้วหรือยัง', bk, T)).toEqual([])
     expect(parseLamiCommand('โทรหาปิติแล้ว ไฟแนนซ์ผ่านแล้ว', bk, T).map(c => c.kind)).toEqual(['stage', 'log'])
     expect(bookingStageIn('รอรถมา')).toBe(null)
