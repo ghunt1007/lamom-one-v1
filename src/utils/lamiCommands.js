@@ -27,7 +27,7 @@ import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult, parseTradeInCmd } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseCustFacts, noBirth, factsIn, factsLabel, PROFILE } from './custFacts.js'
-import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
+import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText, bankNamed, bankResults } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
 import { suggestNextDue, callbackDay } from './nextFollowup.js'
@@ -382,9 +382,11 @@ function parseCustomerCommand(q, customers = [], today) {
   }
   // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
+  const twoBanks = !isNote && !isQuote && !isBook && !isTd ? bankResults(s) : [] // (v1.0.2947) ลงผลทีละธนาคาร
   for (const c of hits) {
     const name = fullName(c)
-    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, ...(finRes === 'approved' && finAmountFromText(s) ? { said: s } : {}), label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
+    if (twoBanks.length) { for (const r of twoBanks) out.push({ kind: 'finresult', customer: c, result: r.result, bank: r.bank, label: `🏦 ${name}: ${r.bank} → ${r.result === 'approved' ? '✅ อนุมัติ' : '⛔ ไม่ผ่าน'}`, desc: 'อัปเดตใบยื่นไฟแนนซ์ของธนาคารนี้' }); continue }
+    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, ...(bankNamed(s) ? { bank: bankNamed(s) } : {}), ...(finRes === 'approved' && finAmountFromText(s) ? { said: s } : {}), label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
     if (finRes && !(stage && c.bookingId)) { if (isLog) { /* โทรแล้ว + ผลไฟแนนซ์ = บันทึกการติดต่อด้วย */ } else continue }
     if (stage && c.bookingId) out.push({ kind: 'stage', customer: c, status: stage, label: `📝 ${name} → ${stage}`,
       desc: stage === 'ถอนจอง' ? 'เปิดใบจองแล้วถามเหตุผลการถอนจอง' : 'เปิดใบจองแล้วเปลี่ยนสถานะ ลงวันที่ อัปเดตสต็อก/ลูกค้าให้ครบ' })
@@ -722,7 +724,9 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
     const apps = await db.listDocs('finance_applications', filters, 'submittedDate', 'desc', 300).catch(() => [])
     const pool = (apps || []).filter(a => a && (cmd.result === 'submitted' ? a.status === 'draft' : a.status !== 'approved'))
-    const app = fd.pickFinApp(pool, c)
+    const app = fd.pickFinApp(fd.appsOfBank(pool, cmd.bank), c)
+    const other = !app && cmd.bank ? fd.pickFinApp(pool, c) : null
+    if (other) return `ℹ️ ใบยื่นในแอปของ ${fullName(c)} เป็นของ ${other.bank} ไม่ใช่ ${cmd.bank} — ยังไม่ได้เปลี่ยนสถานะ`
     const first = String(c.firstName || c.nickname || '').trim()
     // (v1.0.2841) ไม่มีใบยื่นในแอป แต่มีใบจองเปิดอยู่ → ลงผลในใบจอง
     if (!app && cmd.result !== 'submitted' && db.updateDocData && !fd.pickFinApp(apps || [], c, { withRejected: true })) {
