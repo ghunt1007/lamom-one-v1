@@ -31,6 +31,7 @@ import { matchCustomers } from '../src/utils/customerPick.js'
 import { parseEml } from '../src/utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
 import { toFsValue } from './handoffAck.js'
+import { followLogPlan, followLogNote, followLogTask } from '../src/utils/docFollowLog.js'
 import { complaintRecord, complaintFollowup, complaintLine } from '../src/utils/docComplaint.js'
 import { datesTasks, datesText } from '../src/utils/docDates.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
@@ -253,7 +254,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
-  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
+  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name}${x.phone || x.lineId ? ` · ${x.phone || x.lineId}` : ''}${x.model ? ` · ${x.model}` : ''}${x.next ? ` · 📅 ${dmy(x.next)}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
   if (res.quote) lines.push('', ownQuoteLine(res.quote))
   if (res.finance) lines.push('', finResultLine(res.finance))
   if (res.slip) lines.push('', slipLine(res.slip), ...[slipPayeeWarn(res.slip, res.customer?.name)].filter(Boolean), ...(res.slipDup ? [slipDupLine(res.slipDup)] : []))
@@ -1142,6 +1143,21 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (!t) continue
       const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name, ev ? { event: { id: ev.id, title: ev.title || '' } } : {}).catch(() => '⚠️')
       if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
+    }
+    // (v1.0.2876) 📒 สมุดติดตาม: คนที่มีอยู่แล้ว → จดผลคุย + นัดตามวันที่เขียน
+    if ((res.leads || []).some(x => x.note || x.next)) {
+      const same = (a, b) => String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '')
+      const custs = await runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 3000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'createdAt', 'deleted']).catch(() => [])
+      const log = followLogPlan(res.leads, custs, { today, can: c => who.isOwner || !c.assignedTo || same(c.assignedTo, who.name) })
+      const pend = log.hits.some(h => h.next) ? await runQuery(env, token, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted']).catch(() => []) : []
+      savedTo.logNotes = []; savedTo.logFus = []
+      for (const h of log.hits) {
+        const isNew = Date.parse(now) - Date.parse(h.c.createdAt) < 5 * 60e3, text = isNew ? '' : followLogNote(h), t = followLogTask(h, { today, followups: pend }), companyId = h.c.companyId ?? null
+        if (text) { const id = await wCreate(env, token, 'customer_notes', { customerId: h.c.id, customer: [h.c.firstName, h.c.lastName].filter(Boolean).join(' '), type: 'internal', text, staff: who.name, time: now, pinned: false, via: 'line', companyId }, now); if (id) savedTo.logNotes.push(id) }
+        if (t) { const id = await wCreate(env, token, 'followups', { ...t, salesperson: t.salesperson || (who.isOwner ? '' : who.name), companyId }, now); if (id) savedTo.logFus.push(id) }
+      }
+      if (savedTo.logNotes.length || savedTo.logFus.length) lines.push(`📒 ${[savedTo.logNotes.length && `จดผลคุยลงแฟ้มลูกค้าเดิม ${savedTo.logNotes.length} คน`, savedTo.logFus.length && `นัดติดตามตามวันที่เขียน ${savedTo.logFus.length} นัด`].filter(Boolean).join(' · ')}`)
+      if (log.unknown.length) lines.push(`❓ ไม่มีเบอร์และหาในระบบไม่เจอ: ${log.unknown.slice(0, 6).join(', ')}`)
     }
     lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? (leadTo ? ` — ผู้ดูแล ${leadTo} (นัดติดตามให้แล้ว)` : ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้ หรือพิมพ์ "บันทึกเอกสาร <รหัส> ให้ <ชื่อเซลส์>" ตอนบันทึก') : ''}`)
   }

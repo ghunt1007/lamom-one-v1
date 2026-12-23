@@ -35,7 +35,7 @@ export const DOC_CATEGORIES = {
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   csat_form:    { icon: '⭐', label: 'แบบประเมินความพึงพอใจ (กระดาษ)', to: 'หน้าความพึงพอใจ CSAT + แฟ้มลูกค้า (คะแนนต่ำแจ้งผู้จัดการ)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
-  lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
+  lead_list:    { icon: '👥', label: 'รายชื่อลูกค้า / นามบัตร / สมุดติดตาม', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ) + จดผลคุยและนัดของคนที่มีอยู่แล้ว' },
   delivery_plan: { icon: '🗓️', label: 'ตารางนัดส่งมอบรถ (หลายคัน)', to: 'เทียบวันนัดส่งมอบในใบจอง + บอกเซลส์ให้แจ้งลูกค้า' },
   plate_list:   { icon: '🪪', label: 'รายการป้ายทะเบียน / เล่มทะเบียนที่มาแล้ว', to: 'เติมป้ายขาวในใบจอง + บอกเซลส์ให้นัดลูกค้ามารับ' },
   booking_list: { icon: '📋', label: 'รายการจองรถ (หลายคัน)', to: 'เทียบกับใบจองในแอป + เติมเลขถัง/วันส่งมอบที่ยังว่าง' },
@@ -72,6 +72,7 @@ import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rej
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
 import { COMPLAINT_PROMPT, cleanComplaint, complaintLine } from './docComplaint.js'
+import { FOLLOW_LOG_PROMPT, cleanFollowRow } from './docFollowLog.js'
 import { DATES_PROMPT, cleanDates, DATE_CATEGORIES } from './docDates.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -296,7 +297,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง — รวมถึงใบเสนอราคา/ใบเปรียบเทียบเบี้ยประกันที่ยังไม่ได้ซื้อ (ใส่ isQuote)
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถหรือร้องเรียน — รวมถึงหนังสือ/โพสต์/รีวิวร้องเรียนที่รู้ชื่อลูกค้า และรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
-- "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
+- "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า) — รวมถึงตาราง/สมุด/ไฟล์ติดตามลูกค้าหลายคนที่จดผลคุยหรือวันนัดครั้งหน้า (ตั้งแต่ 3 คนขึ้นไป)
 - "delivery_plan" ตาราง/รายการนัดส่งมอบรถหลายคัน (ชื่อลูกค้า วัน-เวลารับรถ) จากฝ่ายส่งมอบ/ทีม — ไม่ใช่ใบส่งมอบที่ลูกค้าเซ็นคันเดียว
 - "plate_list" รายการป้ายทะเบียน/ป้ายขาว/เล่มทะเบียนที่จดเสร็จหรือมาถึงแล้ว ของรถใหม่ที่ขายไป (จากคนรับจดทะเบียน/ขนส่ง มีเลขทะเบียนคู่กับชื่อลูกค้าหรือเลขตัวถัง หลายคัน) — เล่มทะเบียนคันเดียวให้เป็น trade_in
 - "booking_list" ตาราง/รายงานรายการจองรถของลูกค้าหลายคน (แต่ละแถวเป็นลูกค้าที่จองแล้ว: ชื่อ เลขใบจอง รุ่น วันที่จอง สถานะ อาจมีเลขตัวถัง) รวมรูปแคปหน้าจอระบบจองของแบรนด์ — ถ้าจุดประสงค์คือนัดวันรับรถให้เป็น delivery_plan ถ้าเป็นรายการรถที่ไม่มีชื่อลูกค้าให้เป็น stock_list
@@ -332,6 +333,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ถ้าเป็นรูปถ่ายตัวรถ: เดายี่ห้อ/รุ่น/ปีจากรูปได้ อ่านเลขไมล์จากหน้าปัด ให้ grade ตามสภาพที่เห็น ห้ามเดาราคา (offer/market ไม่ต้องใส่) และ customer = null ถ้าไม่มีชื่อในรูป
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
+${FOLLOW_LOG_PROMPT}
 8.1) ถ้า category เป็น accessory_list ให้ใส่ accs = [{"name":"ชื่อของแต่งตามเอกสาร","price":ราคาขาย (บาท),"cost":ราคาทุนถ้ามี,"cat":"charging" (ที่ชาร์จ/สายชาร์จ) | "protect" (ฟิล์ม เคลือบ กันชน พรม) | "comfort" (ความสะดวก ภายใน) | "exterior" (ภายนอก ล้อ สปอยเลอร์),"model":"รุ่นรถที่ใช้ได้ถ้าระบุ"}] ทุกแถวที่มีราคา (สูงสุด 60)
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
@@ -476,8 +478,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(looseYes(v.signed) ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
-    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200) }))
-        .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
+    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
+        .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, 50)
     : []
   // (v1.0.2718) 🧩 ราคาของแต่ง
   const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']
@@ -1095,9 +1097,10 @@ export function rivalForCustomer(docs = [], { customerId = '', name = '', today 
     .sort((a, b) => day(b).localeCompare(day(a)))[0] || null
 }
 
+export const hasContact = x => String(x?.phone || '').replace(/\D/g, '').length >= 9 || !!x?.lineId
 // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → แถวสำหรับ planLeadImport (ใช้ตัวกันซ้ำเดียวกับนำเข้า Excel)
 export function leadRowsFromDoc(r = {}, source = '') {
-  return (r.leads || []).map(x => ({ 'ชื่อ-นามสกุล': x.name, 'เบอร์': x.phone, 'LINE ID': x.lineId, 'รุ่นที่สนใจ': x.model, 'หมายเหตุ': [x.note, 'AI อ่านจากเอกสาร'].filter(Boolean).join(' · '), 'ที่มา': source }))
+  return (r.leads || []).filter(hasContact).map(x => ({ 'ชื่อ-นามสกุล': x.name, 'เบอร์': x.phone, 'LINE ID': x.lineId, 'รุ่นที่สนใจ': x.model, 'หมายเหตุ': [x.note, 'AI อ่านจากเอกสาร'].filter(Boolean).join(' · '), 'ที่มา': source }))
 }
 // ข้อความคำสั่ง LINE "ลีดใหม่ …" ต่อคน (worker ใช้ตัวเพิ่มลีดเดิมที่กันซ้ำ + นัดติดตามให้)
 export function leadLineCommand(x = {}) {

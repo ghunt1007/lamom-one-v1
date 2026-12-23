@@ -524,6 +524,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(c[0].body.fields.assignedTo.stringValue).toBe('บี')
   })
 
+  it('follow-up notebook → notes + next call for existing customers (v1.0.2876)', async () => {
+    const next = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)
+    const L = (n, ph, note) => ({ mapValue: { fields: { name: S(n), phone: S(ph), note: S(note), next: S(next) } } })
+    const pend = { mapValue: { fields: { leads: { arrayValue: { values: [L('วิภา', '', 'ขอคุยกับสามีก่อน'), L('สมศรี มีสุข', '0899998888', 'รอโบนัส')] } } } } }
+    mock({ ai_documents: [['D5', { code: S('lead5'), status: S('read'), category: S('lead_list'), title: S('สมุดติดตาม'), lineUserId: S('U_B'), pending: pend }]], customers: [['C7', { firstName: S('สมศรี'), phone: S('0899998888'), assignedTo: S('ซี') }], ['C8', { firstName: S('วิภา'), phone: S('0811111111'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร lead5' }, 'U_B')
+    expect(r.text).toContain('📒 จดผลคุยลงแฟ้มลูกค้าเดิม 1 คน · นัดติดตามตามวันที่เขียน 1 นัด')
+    const n = calls.filter(x => x.method === 'POST' && /customer_notes/.test(x.url)), f = calls.filter(x => x.method === 'POST' && /followups/.test(x.url))
+    expect(n.map(x => x.body.fields.customerId.stringValue)).toEqual(['C8'])
+    expect(f[0].body.fields.dueDate.stringValue).toBe(next)
+  })
+
   it('booth sheet while a booth event runs → leads tagged with that event (v1.0.2646)', async () => {
     const L = (n, ph) => ({ mapValue: { fields: { name: S(n), phone: S(ph), model: S('S07') } } })
     const pend = { mapValue: { fields: { programs: { arrayValue: {} }, leads: { arrayValue: { values: [L('มานี ดีใจ', '0811112222')] } } } } }
