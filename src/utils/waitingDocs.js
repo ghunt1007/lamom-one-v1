@@ -6,6 +6,7 @@ import { todayBangkok } from './format.js'
 import { notifyTeam } from './teamNotify.js'
 import { waitingSlips, confirmedSlips, sameSlip } from './paySlips.js'
 import { syncFinBooking } from './finBookingSync.js'
+import { carryMovedMoney } from './moveMoney.js'
 
 const DAYS = 60
 /** เอกสารที่ยังรอใบจอง เก่าก่อน (ฟังก์ชันล้วน) */
@@ -19,6 +20,7 @@ export function docsWaiting(docs = [], today = '') {
 /** เรียกหลังใบจองใหม่เข้าแอป · ไม่ throw · คืนจำนวนเอกสารที่ลงให้ */
 export async function attachWaitingDocs(booking) {
   if (!booking?.id || !booking.customerId || booking.rightsOnly) return 0
+  await carryMovedMoney(booking) // (v1.0.2848)
   let done = 0
   try {
     const today = todayBangkok()

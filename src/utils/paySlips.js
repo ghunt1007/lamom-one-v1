@@ -80,3 +80,19 @@ export function paidSlipsText(b) {
 }
 /** (v1.0.2844) เงินที่ลูกค้าจ่ายมาแล้วจริง (ใช้ตอนถอนจอง): เงินจองในใบ หรือยอดสลิปที่การเงินยืนยันรวมกัน แล้วแต่ยอดไหนมากกว่า */
 export const paidTotal = b => Math.max(n(b?.bookingDeposit), slipSum(confirmedSlips(b)))
+
+// (v1.0.2848) ย้ายไปจองใบใหม่ → เงินที่จ่ายไว้ตามไปใบใหม่ ไม่ใช่เปิดเรื่องคืนเงิน
+/** patch ของใบใหม่ (nb) · เงินที่ยืนยันแล้ว/สลิปที่รอตรวจของใบเก่า (o) ย้ายไปด้วย */
+export function moveMoneyPatch(o, nb) {
+  const from = o?.bookingNo || '', tag = s => ({ ...s, from: s.from || from })
+  let done = confirmedSlips(o).map(tag)
+  if (!done.length && o?.paymentVerifyStatus === OK && n(o.bookingDeposit) > 0) done = [tag({ amount: n(o.bookingDeposit), paidAt: String(o.paymentVerifiedAt || '').slice(0, 10) })]
+  const add = (base, more) => [...base, ...more.filter(s => !base.some(x => sameSlip(x, s) && (x.from || '') === (s.from || '')))]
+  const paid = add(confirmedSlips(nb), done), wait = add(waitingSlips(nb), waitingSlips(o).map(tag))
+  const out = { movedFrom: from }
+  if (!n(nb?.bookingDeposit) && n(o?.bookingDeposit) > 0) out.bookingDeposit = n(o.bookingDeposit)
+  if (paid.length) out.paidSlips = paid.slice(-20)
+  if (wait.length) Object.assign(out, { paymentVerifyStatus: WAIT, paymentVerifyRequestedAt: nb?.paymentVerifyRequestedAt || o.paymentVerifyRequestedAt || '', paymentSlip: wait[wait.length - 1], slipsWait: wait.slice(0, -1) })
+  else if (paid.length) Object.assign(out, { paymentVerifyStatus: OK, paymentVerifiedAt: nb?.paymentVerifiedAt || o.paymentVerifiedAt || '', paymentSlip: paid[paid.length - 1] })
+  return out
+}

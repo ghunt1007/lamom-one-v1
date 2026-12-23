@@ -1,3 +1,5 @@
+import { moveMoney, movedInto } from '../../utils/moveMoney.js'
+import { openBookingsOf } from '../../utils/bookingMatch.js'
 import { customerIndex } from '../../utils/custIndex.js'
 import { isCashBooking } from '../../utils/finance.js'
 import { attachWaitingDocs } from '../../utils/waitingDocs.js'
@@ -1214,24 +1216,25 @@ export default async function BookingsPage(container) {
           <input class="input" id="wd-comp" value="${escHtml(b.cancelCompetitor || wp?.competitor || '')}" placeholder="เช่น BYD ATTO 3">
         </div>
         <div class="input-group" id="wd-new-g" style="display:none"><label class="input-label">เลขใบจองใหม่</label>
-          <input class="input" id="wd-new" value="${escHtml(b.newBookingNo || '')}" placeholder="เลขใบจองที่ย้ายไป">
+          <input class="input" id="wd-new" value="${escHtml(b.newBookingNo || openBookingOf(b, bookings, b.id)?.bookingNo || '')}" placeholder="เลขใบจองที่ย้ายไป (ยังไม่มีเว้นไว้ได้)">
+          ${hasMoney ? `<label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:8px;cursor:pointer"><input type="checkbox" id="wd-carry" checked> 💰 ย้ายเงินที่จ่ายไว้ไปใบใหม่ (ไม่คืนเงิน)</label>` : ''}
         </div>
         <div class="input-group"><label class="input-label">รายละเอียดเหตุผล *</label>
           ${reasonChipsHtml('wd-chip')}
           <textarea class="input" id="wd-reason" rows="3" placeholder="เลือกเหตุผลด้านบน แล้วพิมพ์รายละเอียดต่อได้">${escHtml(b.cancelReason || wp?.reason || '')}</textarea>
         </div>
         ${hasMoney ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-            <div class="input-group"><label class="input-label">${downAmt > depositAmt(b) ? 'เงินที่ชำระไว้ทั้งหมด' : 'เงินจองที่ชำระไว้'}</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px" id="wd-money">
+            <div class="input-group" style="margin:0"><label class="input-label">${downAmt > depositAmt(b) ? 'เงินที่ชำระไว้ทั้งหมด' : 'เงินจองที่ชำระไว้'}</label>
               <input class="input" type="number" id="wd-dep" value="${__escA(downAmt)}" min="0">
             </div>
-            <div class="input-group"><label class="input-label">หักค่าดำเนินการ</label>
+            <div class="input-group" style="margin:0"><label class="input-label">หักค่าดำเนินการ</label>
               <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || wp?.deduct || 0)}" min="0">
             </div>
           </div>
           ${paidSlipsText(b) ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:0 0 6px">การเงินยืนยัน: ${paidSlipsText(b)}</div>` : ''}
           <div id="wd-net" style="font-size:0.8rem;font-weight:700;margin:-4px 0 8px"></div>
-          <div style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
+          <div id="wd-refund-note" style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             💸 ระบบจะเปิดเรื่อง "รอคืนเงิน" และแจ้งฝ่ายการเงินอัตโนมัติ — ติดตามสถานะได้จนการเงินโอนคืนลูกค้าแล้ว
           </div>` : `
           <div style="font-size:0.74rem;color:var(--text-muted);background:var(--surface-2);padding:8px 10px;border-radius:8px">
@@ -1246,7 +1249,12 @@ export default async function BookingsPage(container) {
     const showExtra = () => {
       el.querySelector('#wd-comp-g').style.display = catEl.value === 'competitor' ? '' : 'none'
       el.querySelector('#wd-new-g').style.display = catEl.value === 'moved' ? '' : 'none'
+      const c = carry()
+      for (const id of ['#wd-net', '#wd-refund-note', '#wd-money']) { const x = el.querySelector(id); if (x) x.style.display = c ? 'none' : id === '#wd-money' ? 'grid' : '' }
     }
+    // (v1.0.2848) ย้ายไปใบใหม่ เงินตามไปด้วย — เดิมเปิดเรื่องคืนเงินทั้งที่ลูกค้าไม่ได้ขอคืน
+    const carry = () => hasMoney && catEl.value === 'moved' && !!el.querySelector('#wd-carry')?.checked
+    el.querySelector('#wd-carry')?.addEventListener('change', () => showExtra())
     catEl.addEventListener('change', showExtra); showExtra()
     bindReasonChips(el, 'wd-chip', reasonEl)
     // กดปุ่มเหตุผล/พิมพ์เหตุผล → เดาหมวดให้ถ้ายังไม่ได้เลือก (เปลี่ยนเองได้)
@@ -1267,8 +1275,9 @@ export default async function BookingsPage(container) {
         cancelDate: el.querySelector('#wd-date').value || today, reason, category: catEl.value,
         competitor: el.querySelector('#wd-comp').value, newBookingNo: el.querySelector('#wd-new').value,
         deposit: hasMoney ? el.querySelector('#wd-dep').value : 0, deduct: hasMoney ? el.querySelector('#wd-deduct').value : 0,
-        hasMoney, by: myName(),
+        hasMoney: hasMoney && !carry(), by: myName(),
       })
+      if (carry()) patch.moveMoney = true
       const refundAmount = patch.refundAmount
       const btn = el.querySelector('#wd-s'); btn.disabled = true
       const undo = isUndoDelivery(b.status, 'ถอนจอง')
@@ -1279,6 +1288,12 @@ export default async function BookingsPage(container) {
         Object.assign(b, patch)
         await syncStockForBookings([b], undefined, bookings)
         const wb = await afterWithdraw(b, reason)
+        let movedTo = null
+        if (patch.moveMoney) {
+          const nb = openBookingsOf(b, bookings, b.id).find(x => movedInto([b], x).length)
+          if (nb) { try { await moveMoney(b, nb); movedTo = nb } catch { showToast('ย้ายเงินไปใบใหม่ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') } }
+          await notifyDept('💰 ย้ายเงินจองไปใบใหม่ (ไม่ต้องคืนลูกค้า)', `${b.custName || ''} จากใบ ${b.bookingNo} ${movedTo ? `ไปใบ ${movedTo.bookingNo}` : '— ใบใหม่ยังไม่เข้าแอป พอเข้ามาจะย้ายให้เอง'}`, '/crm/bookings')
+        }
         if (refundAmount > 0) {
           await notifyDept('💸 ถอนจอง — รอคืนเงินจองลูกค้า',
             `${b.custName || b.bookingNo} ถอนจอง ${b.bookingNo} · ยอดคืน ${formatCurrency(refundAmount)}${patch.refundDeduct ? ` (หัก ${formatCurrency(patch.refundDeduct)})` : ''} · เหตุผล: ${reason}`,
@@ -1287,7 +1302,7 @@ export default async function BookingsPage(container) {
         const wantPrint = el.querySelector('#wd-print')?.checked
         close()
         if (wantPrint) printWithdrawForm(b, { reason, date: patch.cancelDate })
-        showToast(`${refundAmount > 0 ? '❌ ถอนจองแล้ว — เปิดเรื่องคืนเงินให้ฝ่ายการเงินแล้ว' : '❌ ถอนจองแล้ว'}${wb.followup ? ' · นัดเซลส์โทรกลับใน 3 วัน' : ''}`, 'success')
+        showToast(`${refundAmount > 0 ? '❌ ถอนจองแล้ว — เปิดเรื่องคืนเงินให้ฝ่ายการเงินแล้ว' : movedTo ? `❌ ถอนจองแล้ว · 💰 ย้ายเงินไปใบ ${movedTo.bookingNo} แล้ว` : '❌ ถอนจองแล้ว'}${wb.followup ? ' · นัดเซลส์โทรกลับใน 3 วัน' : ''}`, 'success')
         render()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
