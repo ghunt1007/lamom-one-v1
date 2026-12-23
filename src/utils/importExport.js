@@ -1,5 +1,7 @@
 import { escHtml } from './escape.js'
 import { dmy } from './format.js'
+import { cellText } from './cellText.js'
+import { decodeText } from './textDecode.js'
 // Import/Export Engine — Excel (ExcelJS) / CSV
 // ExcelJS loaded dynamically — ไม่เพิ่ม bundle หน้าแรก
 
@@ -84,31 +86,40 @@ export function importFromCSV(file) {
     const reader = new FileReader()
     reader.onload = e => {
       try {
-        const text  = e.target.result.replace(/\r\n?/g, '\n')
+        const text  = decodeText(e.target.result).replace(/\r\n?/g, '\n')
         const table = parseCSV(text)
-        if (table.length < 2) { reject(new Error('ไฟล์ว่างหรือไม่มีข้อมูล')); return }
-        const headers = table[0]
-        const rows    = table.slice(1).map(vals => {
-          const obj = {}
-          headers.forEach((h, i) => { obj[h.trim()] = vals[i]?.trim() || '' })
-          return obj
-        }).filter(r => Object.values(r).some(v => v))
-        resolve({ headers, rows, total: rows.length })
+        const out = tableToImport(table)
+        if (!out.total) { reject(new Error('ไฟล์ว่างหรือไม่มีข้อมูล')); return }
+        resolve(out)
       } catch (err) { reject(err) }
     }
     reader.onerror = () => reject(new Error('อ่านไฟล์ไม่ได้'))
-    reader.readAsText(file, 'UTF-8')
+    reader.readAsArrayBuffer(file) // (v1.0.2890) ดูรหัสภาษาไทยเอง
   })
+}
+
+// (v1.0.2891) ตาราง → { headers, rows } · ข้ามบรรทัดชื่อรายงาน/ว่างเหนือหัวคอลัมน์ · แต่ละแถวจำเลขแถวจริงในไฟล์ไว้ (__row)
+export function tableToImport(table = [], sheetName) {
+  const all = table.map(r => Array.from(r || [], v => cellText(v)))
+  // ช่องที่ผสานกันให้ค่าซ้ำทุกช่อง จึงนับเฉพาะค่าที่ต่างกัน
+  const width = all.slice(0, 15).map(r => new Set(r.filter(Boolean)).size)
+  const most = Math.max(0, ...width)
+  const hi = width.findIndex(n => n > 0 && n >= most * 0.6)
+  if (hi < 0) return { headers: [], rows: [], total: 0, sheetName }
+  const headers = all[hi]
+  const rows = []
+  all.forEach((r, i) => {
+    if (i <= hi || !r.some(Boolean)) return
+    const obj = {}
+    headers.forEach((h, c) => { if (h && !obj[h]) obj[h] = r[c] ?? '' })
+    if (Object.values(obj).some(Boolean)) rows.push(Object.defineProperty(obj, '__row', { value: i + 1 }))
+  })
+  return { headers: headers.filter(Boolean), rows, total: rows.length, sheetName }
 }
 
 export function xlsRowsToImport(sheet) {
   if (!sheet) throw new Error('ไม่พบ Sheet ในไฟล์')
-  const all = (sheet.rows || []).map(r => r.map(v => String(v ?? '')))
-  const hi = all.findIndex(r => r.some(v => v.trim()))
-  if (hi < 0) return { headers: [], rows: [], total: 0, sheetName: sheet.name }
-  const headers = all[hi]
-  const rows = all.slice(hi + 1).filter(r => r.some(v => v.trim())).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ''])))
-  return { headers, rows, total: rows.length, sheetName: sheet.name }
+  return tableToImport(sheet.rows, sheet.name)
 }
 
 export async function importFromExcel(file) {
@@ -117,30 +128,19 @@ export async function importFromExcel(file) {
   const buf     = await file.arrayBuffer()
   // (v1.0.2626) .xls แบบเก่า (Excel 97–2003) — exceljs อ่านไม่ได้ ใช้ตัวอ่านของเราเอง (ชีตแรก, แถวแรก = หัวคอลัมน์)
   const { isCfb, xlsSheets } = await import('./oldOffice.js')
-  if (isCfb(buf)) return xlsRowsToImport(xlsSheets(buf)[0])
+  if (isCfb(buf)) return firstWithRows(xlsSheets(buf).map(xlsRowsToImport))
   try { await wb.xlsx.load(buf) } catch { throw new Error('อ่านไฟล์ Excel ไม่ได้ กรุณาตรวจสอบรูปแบบ') }
 
-  const ws      = wb.worksheets[0]
-  if (!ws)      throw new Error('ไม่พบ Sheet ในไฟล์')
-
-  let headers   = []
-  const rows    = []
-
-  ws.eachRow({ includeEmpty: false }, (row, rowNum) => {
-    const vals = row.values.slice(1).map(v => {
-      if (v == null) return ''
-      if (typeof v === 'object' && v.text) return String(v.text)
-      return String(v)
-    })
-    if (rowNum === 1) { headers = vals; return }
-    if (!vals.some(v => v.trim())) return
-    const obj = {}
-    headers.forEach((h, i) => { obj[h] = vals[i] ?? '' })
-    rows.push(obj)
-  })
-
-  return { headers, rows, total: rows.length, sheetName: ws.name }
+  if (!wb.worksheets.length) throw new Error('ไม่พบ Sheet ในไฟล์')
+  return firstWithRows(wb.worksheets.map(ws => {
+    const table = []
+    ws.eachRow({ includeEmpty: false }, (row, n) => { table[n - 1] = row.values.slice(1) })
+    return tableToImport(Array.from(table), ws.name)
+  }))
 }
+
+// ชีตแรกที่มีข้อมูลจริง (บางไฟล์ชีตแรกเป็นหน้าปก)
+const firstWithRows = list => list.find(x => x.total) || list[0]
 
 export async function importFile(file) {
   const ext = file.name.split('.').pop().toLowerCase()
@@ -189,11 +189,11 @@ export function openImportModal({ title = 'นำเข้าข้อมูล'
           <span style="font-size:0.85rem;color:var(--text-muted)">ยังไม่มีไฟล์? ดาวน์โหลด Template ก่อน</span>
           <button class="btn btn-ghost btn-sm" id="dl-template-btn">📄 ดาวน์โหลด Template</button>
         </div>
+        <div id="import-errors" role="alert" style="font-size:0.85rem;color:var(--danger);margin-bottom:10px;overflow-wrap:anywhere"></div>
         <div id="import-preview" style="display:none">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
             <span id="preview-count" style="font-size:0.875rem;color:var(--success);font-weight:600"></span>
             <div style="display:flex;gap:8px">
-              <span id="import-errors" style="font-size:0.75rem;color:var(--danger)"></span>
               <button class="btn btn-ghost btn-sm" id="clear-import">✕ ล้าง</button>
             </div>
           </div>
@@ -259,13 +259,15 @@ export function openImportModal({ title = 'นำเข้าข้อมูล'
 
   async function processFile(file) {
     dropZone.style.display = 'none'
+    overlay.querySelector('#import-errors').textContent = ''
     const preview = overlay.querySelector('#import-preview')
     preview.style.display = 'block'
     overlay.querySelector('#preview-count').textContent = '⏳ กำลังอ่านไฟล์...'
     try {
       const result = await importFile(file)
+      if (!result.total) throw new Error('ไฟล์นี้ไม่มีแถวข้อมูล (ต้องมีหัวคอลัมน์และข้อมูลอย่างน้อย 1 แถว)')
       parsedData   = result.rows
-      overlay.querySelector('#preview-count').textContent = `✅ พบ ${result.total} รายการ จากไฟล์ "${escHtml(file.name)}"`
+      overlay.querySelector('#preview-count').textContent = `✅ พบ ${result.total} รายการ จากไฟล์ "${file.name}"`
       const ph = result.headers.slice(0, 8)
       overlay.querySelector('#preview-head').innerHTML = `<tr>${ph.map(h => `<th>${escHtml(h)}</th>`).join('')}${result.headers.length > 8 ? '<th>...</th>' : ''}</tr>`
       overlay.querySelector('#preview-body').innerHTML  = result.rows.slice(0, 10).map(row =>
@@ -274,7 +276,8 @@ export function openImportModal({ title = 'นำเข้าข้อมูล'
       overlay.querySelector('#import-confirm').disabled = false
     } catch (err) {
       overlay.querySelector('#preview-count').textContent = ''
-      overlay.querySelector('#import-errors').textContent = '❌ ' + escHtml(err.message)
+      overlay.querySelector('#import-errors').textContent = '❌ ' + err.message
+      fileInput.value = '' // เลือกไฟล์เดิมซ้ำได้หลังแก้
       dropZone.style.display  = 'block'
       preview.style.display   = 'none'
     }
@@ -297,7 +300,7 @@ function escapeCSV(val) {
 // เพื่อรองรับฟิลด์ที่มีขึ้นบรรทัดใหม่จริงอยู่ภายในเครื่องหมายคำพูด (มาตรฐาน CSV RFC 4180)
 // เช่น ที่อยู่/หมายเหตุหลายบรรทัดที่ export มาจาก Excel — เดิม split บรรทัดก่อน parse
 // ทำให้ฟิลด์แบบนี้ขาดกลางคันกลายเป็น 2 แถวที่ผิดทั้งคู่
-function parseCSV(text) {
+export function parseCSV(text) {
   const rows = []
   let row = [], cur = '', inQuote = false
   for (let i = 0; i < text.length; i++) {

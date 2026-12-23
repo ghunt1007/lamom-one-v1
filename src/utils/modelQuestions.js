@@ -1,13 +1,14 @@
 // (v1.0.1068) ถามข้อมูลรุ่นรถ: "ราคา AION V เท่าไหร่" / "S07 วิ่งได้กี่กิโล" / "S05 มีกี่รุ่นย่อย" / "เทียบ AION V กับ S07"
 // → LAMI ตอบจากฐานข้อมูลรถทันที (ไม่ต้องรอ AI) พร้อมข้อความส่งลูกค้า · ฟังก์ชันล้วน ทดสอบได้
+import { variantIn } from './variantPick.js'
 import { carLabel } from './carLabel.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.()]+/g, '')
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
 const COMPARE = /เทียบ|เปรียบเทียบ|\bvs\.?\b|ต่างกัน|ต่างจาก|ดีกว่า/i
-const INTENT = /ราคา|เท่าไหร่|เท่าไร|กี่บาท|สเปค|สเป็ค|spec|รุ่นย่อย|กี่รุ่น|รุ่นไหนบ้าง|วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล|กี่ กม|แบต|แรงม้า|กี่ที่นั่ง|รับประกัน|วารันตี|warranty|ชาร์จ|ขนาดตัวรถ|ยาวเท่า|กินน้ำมัน|อัตราสิ้นเปลือง|ข้อมูลรถ|รายละเอียดรถ|จุดเด่น|มีสี|สีอะไร|กี่สี|สีไหนบ้าง/i
+const INTENT = /ค่าไฟ|ท้ายรถ|ท้ายกว้าง|กระโปรงหลัง|ช่องเก็บของ|ใต้ท้องรถ|ถุงลม|ขับ(?:เคลื่อน)?\s?(?:4|สี่|หน้า|หลัง)|ซันรูฟ|หลังคาแก้ว|carplay|คาร์เพลย์|ราคา|เท่าไหร่|เท่าไร|กี่บาท|สเปค|สเป็ค|spec|รุ่นย่อย|กี่รุ่น|รุ่นไหนบ้าง|วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล|กี่ กม|แบต|แรงม้า|กี่ที่นั่ง|รับประกัน|วารันตี|warranty|ชาร์จ|ขนาดตัวรถ|ยาวเท่า|กินน้ำมัน|อัตราสิ้นเปลือง|ข้อมูลรถ|รายละเอียดรถ|จุดเด่น|มีสี|สีอะไร|กี่สี|สีไหนบ้าง/i
 // คำที่บอกว่าเป็นเรื่องอื่น (สั่งบันทึก/ลูกค้า/การเงิน/สต็อก) — ปล่อยให้ตัวตอบอื่นหรือ AI จัดการ
-const OTHER = /ลูกค้า|ลีด|lead|โทร|นัด|บันทึก|จด |แล้ว|ใบจอง|ส่งมอบ|ยอดขาย|เป้า|ค่าคอม|รายได้|ต้นทุน|กำไร|สต็อก|สต๊อก|พร้อมขาย|ผ่อน|ค่างวด|ดาวน์|ไฟแนนซ์|อะไหล่|ประกันภัย|มือสอง|เทิร์น|โปร/i
+const OTHER = /ภาษี|ประกันชั้น|เบี้ยประกัน|พ\.?ร\.?บ|ลูกค้า|ลีด|lead|โทร|นัด|บันทึก|จด |แล้ว|ใบจอง|ส่งมอบ|ยอดขาย|เป้า|ค่าคอม|รายได้|ต้นทุน|กำไร|สต็อก|สต๊อก|พร้อมขาย|ผ่อน|ค่างวด|ดาวน์|ไฟแนนซ์|อะไหล่|ประกันภัย|มือสอง|เทิร์น|โปร/i
 
 export function maybeModelQuestion(q) {
   const s = String(q || '')
@@ -16,6 +17,12 @@ export function maybeModelQuestion(q) {
 
 // รุ่นที่ถูกพูดถึงในคำถาม เรียงตามตำแหน่งที่ปรากฏ · ชื่อยาวชนะชื่อสั้นที่ซ้อนกัน ("aion v" ไม่นับ "aion ut")
 // รุ่นหลายปี ("S07 (2024)" / "S07 (2026)") ที่พิมพ์แค่ "S07" → ใช้รุ่นปีล่าสุด
+// (v1.0.2886) รุ่นที่ชื่อเป็นตัวเลขล้วน (GLC 300 · CX-30) ต้องไม่ไปตรงกับยอดเงิน/งวด/% ("ดาวน์ 300000" ≠ GLC 300)
+export const modelKeyAt = (n, k) => {
+  if (!/^\d+$/.test(k)) return n.indexOf(k)
+  const m = n.match(new RegExp(`(?<!\\d|\\d,)${k}(?!\\d|,\\d|%|งวด|เดือน|บาท|พัน|หมื่น|แสน|ล้าน|k\\b|วัน|ปี|คัน)`))
+  return m ? m.index : -1
+}
 export function findModels(q, vehicles = []) {
   const n = norm(q)
   const list = vehicles.filter(v => v && v.model && Number(v.price) > 0)
@@ -25,11 +32,13 @@ export function findModels(q, vehicles = []) {
   names.forEach(m => {
     const full = norm(m)
     const base = norm(m.replace(/\s*\(\d{4}\)\s*$/, ''))
-    const keys = [full, base, ...m.split(/\s+/).filter(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w)).map(norm)]
+    // (v1.0.2895) "Jaecoo 6" ชื่อในฐานข้อมูลคือ "6 EV" → ยี่ห้อ+คำแรกของรุ่น
+    const brands = /^\d$/.test(m.split(/\s+/)[0]) ? [...new Set(list.filter(v => String(v.model).trim() === m).map(v => norm(v.brand) + m.split(/\s+/)[0]))] : []
+    const keys = [full, base, ...brands, ...m.split(/\s+/).filter(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w)).map(norm)]
     for (const k of [...new Set(keys)]) {
       if (k.length < 2) continue
-      const at = n.indexOf(k)
-      if (at >= 0) { cands.push({ model: m, at, len: k.length, exact: k === full, year: yearOf(m) }); break }
+      const p = modelKeyAt(n, k)
+      if (p >= 0) { cands.push({ model: m, at: p, len: k.length, exact: k === full, year: yearOf(m) }); break }
     }
   })
   // เลือกทีละตัว: ยาวสุดก่อน, ตรงชื่อเต็มก่อน, ปีใหม่ก่อน — ข้ามตัวที่ทับช่วงตัวอักษรกับตัวที่เลือกแล้ว
@@ -39,14 +48,62 @@ export function findModels(q, vehicles = []) {
   return picked.sort((a, b) => a.at - b.at).map(c => c.model)
 }
 
+// (v1.0.2892) ถามเจาะเรื่องเดียว ("S05 ชาร์จบ้านกี่ชั่วโมง") → ตอบเรื่องนั้นเป็นบรรทัดแรก แล้วค่อยตามด้วยสเปคทั้งหมด
+const FOCUS = [
+  ['battery', /(?:ประกัน|รับประกัน|เสื่อม|วารันตี).*แบต|แบต.*(?:ประกัน|กี่ปี|เสื่อม)/i], ['warranty', /รับประกัน|วารันตี|warranty/i],
+  ['elec', /ค่าไฟ|ชาร์จ.*(?:กี่บาท|เท่าไหร่.*บาท)/], ['home', /ชาร์จ.*(?:บ้าน|ชั่วโมง|ชม)|(?:ที่)?บ้าน.*ชาร์จ/], ['fast', /ชาร์จ/], ['range', /วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล/],
+  ['boot', /ท้ายรถ|ท้ายกว้าง|กระโปรงหลัง|ช่องเก็บของ/], ['ground', /ใต้ท้องรถ/], ['airbags', /ถุงลม/], ['seats', /ที่นั่ง/],
+  ['drive', /ขับ(?:เคลื่อน)?\s?(?:4|สี่|หน้า|หลัง)/], ['roof', /ซันรูฟ|หลังคาแก้ว/], ['carplay', /carplay|คาร์เพลย์/i], ['colors', /สีอะไร|กี่สี|มีสี/], ['power', /แรงม้า/],
+]
+const UNIT_BAHT = 5 // ค่าไฟบ้านต่อหน่วยที่ใช้ประมาณ
+const uniq = l => [...new Set(l.filter(Boolean))]
+function focusLine(about, vs) {
+  const v = vs[0], each = f => uniq(vs.map(f))
+  const has = re => vs.filter(x => (x.tech || []).some(t => re.test(t))).map(x => x.variant || 'รุ่นมาตรฐาน')
+  const which = (label, re) => { const l = has(re); return l.length ? `✅ ${label}: มีใน ${l.length === vs.length ? 'ทุกรุ่นย่อย' : `${l.join(', ')} (รุ่นย่อยอื่นไม่ได้ระบุไว้ เช็คใบสเปคก่อนตอบลูกค้า)`}` : `ℹ️ ${label}: ไม่มีระบุในข้อมูลรถของระบบ เช็คกับใบสเปคก่อนตอบลูกค้า` }
+  if (about === 'battery') { const m = String(v.warranty || '').match(/\(([^)]*battery[^)]*)\)/i); return m ? `🔋 ประกันแบต: ${m[1].replace(/^(?:HV\s*)?battery\s*/i, '')}` : v.warranty ? `🛡️ รับประกัน ${v.warranty} (ไม่ได้แยกระบุแบต เช็คกับใบสเปคก่อนตอบลูกค้า)` : '' }
+  if (about === 'warranty') return v.warranty ? `🛡️ รับประกัน ${v.warranty}` : ''
+  if (about === 'home') {
+    const rows = vs.map(x => { const k = parseFloat(x.battery), a = Number(x.chargeAC); return isEv(x) && k > 0 && a > 0 ? { k, a, h: Math.ceil(k * 1.1 / a * 2) / 2 } : null }).filter(Boolean)
+    if (!rows.length) return ''
+    const by = uniq(rows.map(r => `แบต ${r.k} kWh ราว ${r.h} ชม. (ไฟ ${r.a} kW)`))
+    return `🔌 ชาร์จที่บ้าน 0→100%: ${by.join(' · ')} — คำนวณจากขนาดแบต`
+  }
+  if (about === 'elec') {
+    const rows = vs.filter(x => isEv(x) && parseFloat(x.battery) > 0 && Number(x.range) > 0).map(x => ({ k: parseFloat(x.battery), full: parseFloat(x.battery) * 1.1 * UNIT_BAHT, km: parseFloat(x.battery) * 1.1 * UNIT_BAHT / Number(x.range) }))
+    if (!rows.length) return ''
+    const r = rows[0]
+    return `💡 ชาร์จเต็มที่บ้านราว ${baht(r.full)} (แบต ${r.k} kWh) · ตกกม.ละ ${r.km.toFixed(2)} บาท · ขับเดือนละ 1,500 กม. ค่าไฟราว ${baht(r.km * 1500)} — คิดที่หน่วยละ ${UNIT_BAHT} บาท`
+  }
+  if (about === 'fast') { const l = uniq(vs.map(x => x.chargeTime && `${x.chargeTime}${uniq(vs.map(y => y.fuel)).length > 1 ? ` [${x.fuel}]` : ''}`)); return isEv(v) && l.length ? `⚡ ชาร์จเร็ว: ${l.join(' / ')}` : '' }
+  if (about === 'range') return isEv(v) ? `🔋 วิ่งได้ ${rangeText(vs)} ต่อการชาร์จเต็ม` : ''
+  if (about === 'boot') { const l = each(x => x.bootSpace); return l.length ? `🧳 ท้ายรถ ${l.join('/')} ลิตร${v.frunk ? ` + ช่องเก็บของด้านหน้า ${v.frunk} ลิตร` : ''}` : '' }
+  if (about === 'ground') { const l = each(x => x.groundClearance); return l.length ? `📏 ความสูงใต้ท้องรถ ${l.join('/')} มม.` : '' }
+  if (about === 'airbags') { const l = each(x => x.airbags); return l.length ? `🎈 ถุงลม ${l.join('/')} ใบ` : '' }
+  if (about === 'seats') return v.seats ? `💺 ${each(x => x.seats).join('/')} ที่นั่ง` : ''
+  if (about === 'drive') { const l = each(x => x.drivetrain); return l.length ? `🛞 ระบบขับเคลื่อน ${l.join(' / ')}` : '' }
+  if (about === 'roof') return which('หลังคาแก้ว/ซันรูฟ', /roof/i)
+  if (about === 'carplay') return which('CarPlay', /carplay/i)
+  if (about === 'colors') return v.colors?.length ? `🎨 ภายนอก ${v.colors.length} สี: ${v.colors.join(', ')}${v.interiorColors?.length ? `\n🪑 ภายใน: ${v.interiorColors.join(', ')}` : ''}` : ''
+  if (about === 'power') return v.power ? `🐎 ${each(x => x.power).join('/')} แรงม้า` : ''
+  return ''
+}
+
 export function parseModelSpec(q, vehicles = []) {
   if (!maybeModelQuestion(q)) return null
   const s = String(q).trim().replace(/[?？]+$/, '')
   const models = findModels(s, vehicles)
   if (!models.length) return null
   if (COMPARE.test(s) && models.length >= 2) return { mode: 'compare', models: models.slice(0, 2) }
+  if (COMPARE.test(s)) { // (v1.0.2897) เทียบรุ่นย่อยของรถรุ่นเดียว "S05 max กับ plus ต่างกันยังไง" · ไม่ระบุ = ทุกรุ่นย่อย
+    const all = variantsOf(models[0], vehicles)
+    const said = [...new Set(s.split(/กับ|และ|หรือ|ต่างจาก|ดีกว่า|\/|,|\bvs\.?/i).map(p => variantIn(p, all)).filter(Boolean))]
+    if (all.length > 1 && (said.length >= 2 || /(?:แต่ละ|ทุก|รุ่น|ตัว)(?:รุ่น)?\s*(?:ย่อย)?\s*(?:มัน)?(?:ต่างกัน)|เทียบ(?:ทุก)?รุ่นย่อย/.test(s))) return { mode: 'compare', models: [models[0]], variants: (said.length >= 2 ? said : all).slice(0, 6).map(v => v.variant) }
+  }
   if (COMPARE.test(s) && !INTENT.test(s)) return null
-  return { mode: 'info', models: [models[0]] }
+  const about = FOCUS.find(([, re]) => re.test(s))?.[0]
+  const vr = variantIn(s, variantsOf(models[0], vehicles))?.variant // (v1.0.2895) "ราคา S05 max" → ตอบรุ่นย่อยนั้นก่อน
+  return { mode: 'info', models: [models[0]], ...(about ? { about } : {}), ...(vr ? { variant: vr } : {}) }
 }
 
 const variantsOf = (model, vehicles) => vehicles.filter(v => v && String(v.model).trim() === model && Number(v.price) > 0).sort((a, b) => a.price - b.price)
@@ -70,7 +127,10 @@ export function modelAnswer(spec, vehicles = []) {
   const vs = variantsOf(spec.models[0], vehicles)
   if (!vs.length) return null
   const v = vs[0], top = vs[vs.length - 1]
-  const lines = [`🚗 ${name(vs)}${v.year ? ` (${v.year})` : ''} · ${priceText(vs)}`]
+  const one = spec.variant && vs.find(x => x.variant === spec.variant)
+  const oneLine = one ? `${one.variant} ${baht(one.price)}${isEv(one) ? ` · วิ่งได้ ${one.range} กม.` : ''}${one.power ? ` · ${one.power} แรงม้า` : ''}` : ''
+  const focus = [oneLine, spec.about ? focusLine(spec.about, one ? [one] : vs) : ''].filter(Boolean).join('\n')
+  const lines = [...(focus ? [`👉 ${name(vs)}`, focus, ''] : []), `🚗 ${name(vs)}${v.year ? ` (${v.year})` : ''} · ${priceText(vs)}`]
   if (vs.length > 1) vs.forEach(x => lines.push(`• ${x.variant || 'รุ่นมาตรฐาน'} → ${baht(x.price)}${isEv(x) ? ` · ${x.range} กม.` : ''}${x.power ? ` · ${x.power} แรงม้า` : ''}`))
   else if (v.variant) lines.push(`• ${v.variant}${v.power ? ` · ${v.power} แรงม้า` : ''}`)
   lines.push(energyLine(vs))
@@ -80,7 +140,7 @@ export function modelAnswer(spec, vehicles = []) {
   if (v.warranty) lines.push(`🛡️ รับประกัน ${v.warranty}`)
   if (v.colors?.length) lines.push(`🎨 ${v.colors.length} สี: ${v.colors.slice(0, 6).join(', ')}${v.colors.length > 6 ? ' …' : ''}`)
   lines.push('ℹ️ ราคาและสเปคจากฐานข้อมูลรถในระบบ ตรวจกับใบราคาล่าสุดก่อนยืนยันกับลูกค้า')
-  const copy = [`${name(vs)}${v.year ? ` ปี ${v.year}` : ''}`, `ราคา ${priceText(vs)}`,
+  const copy = [`${name(vs)}${v.year ? ` ปี ${v.year}` : ''}`, /เช็ค/.test(focus) ? '' : focus, `ราคา ${priceText(vs)}`,
     ...(vs.length > 1 ? vs.map(x => `- ${x.variant || 'รุ่นมาตรฐาน'} ${baht(x.price)}${isEv(x) ? ` (วิ่งได้ ${x.range} กม.)` : ''}`) : []),
     isEv(v) ? `วิ่งได้ ${rangeText(vs)} ต่อการชาร์จ` : (v.fuelEconomy ? `อัตราสิ้นเปลือง ${v.fuelEconomy}` : ''),
     v.warranty ? `รับประกัน ${v.warranty}` : '', 'สนใจนัดทดลองขับได้เลยค่ะ/ครับ'].filter(Boolean).join('\n')
@@ -89,7 +149,33 @@ export function modelAnswer(spec, vehicles = []) {
   return { text: lines.join('\n'), copy, query: short, vehicleId: v.id, next: [`ผ่อน ${short} เดือนละเท่าไหร่`, `${short} มีสีอะไรพร้อมขาย`, ...(other ? [`เทียบ ${short} กับ ${other}`] : [])] }
 }
 
+// (v1.0.2897) เทียบรุ่นย่อย: เรียงจากถูกไปแพง แล้วบอกว่าขยับขึ้นไปอีกตัว "จ่ายเพิ่มเท่าไหร่ ได้อะไรเพิ่ม"
+function variantCompare(spec, vehicles) {
+  const vs = variantsOf(spec.models[0], vehicles).filter(v => spec.variants.includes(v.variant))
+  if (vs.length < 2) return null
+  const lines = [`⚖️ ${name(vs)} เทียบรุ่นย่อย`]
+  const copy = [`${name(vs)} แต่ละรุ่นต่างกันแบบนี้ค่ะ/ครับ`]
+  vs.forEach((v, i) => {
+    const head = `${v.variant} ${baht(v.price)}${isEv(v) ? ` · วิ่งไฟฟ้า ${v.range} กม.` : ''}${v.power ? ` · ${v.power} แรงม้า` : ''}`
+    lines.push('', `▪️ ${head}`); copy.push(`- ${head}`)
+    if (!i) return
+    const p = vs.slice(0, i).reverse().find(x => x.fuel === v.fuel) || vs[i - 1], diff = [] // เทียบกับตัวรองที่ใช้พลังงานแบบเดียวกันก่อน
+    if (v.price !== p.price) diff.push(`เพิ่ม ${baht(v.price - p.price)}`)
+    if (v.fuel !== p.fuel) diff.push(`${p.fuel} → ${v.fuel}`)
+    if (v.battery && p.battery && v.battery !== p.battery) diff.push(`แบต ${p.battery} → ${v.battery}`)
+    if (v.drivetrain && p.drivetrain && v.drivetrain !== p.drivetrain) diff.push(`ขับเคลื่อน ${p.drivetrain} → ${v.drivetrain}`)
+    lines.push(`   เทียบ ${p.variant}: ${diff.join(' · ') || 'ราคาเท่ากัน'}`)
+    const more = (v.tech || []).filter(x => !(p.tech || []).includes(x)), less = (p.tech || []).filter(x => !(v.tech || []).includes(x))
+    if (more.length) { lines.push(`   ➕ ${more.slice(0, 8).join(', ')}`); copy.push(`  ได้เพิ่ม: ${more.slice(0, 8).join(', ')}`) }
+    if (less.length) lines.push(`   ➖ ไม่ได้ระบุ: ${less.slice(0, 6).join(', ')}`)
+  })
+  lines.push('', 'ℹ️ ข้อมูลจากฐานข้อมูลรถในระบบ ตรวจกับใบสเปคล่าสุดก่อนยืนยันกับลูกค้า')
+  const m = vs[0].model.replace(/\s*\(\d{4}\)\s*$/, '')
+  return { text: lines.join('\n'), copy: copy.join('\n'), ids: vs.slice(0, 3).map(v => v.id), next: [`ผ่อน ${m} ${vs[0].variant}`, `ผ่อน ${m} ${vs[1].variant}`] }
+}
+
 function compareAnswer(spec, vehicles) {
+  if (spec.variants) return variantCompare(spec, vehicles)
   const [a, b] = spec.models.map(m => variantsOf(m, vehicles))
   if (!a.length || !b.length) return null
   const row = (label, f) => { const x = f(a), y = f(b); return x || y ? `${label}: ${x || '-'}  |  ${y || '-'}` : '' }

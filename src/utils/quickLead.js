@@ -293,6 +293,7 @@ export function openQuickLead({ onFull, pasteText = '', name = '', contact = '',
     try {
       const acc = account && accountsForSource(accounts, source).some(a => a.id === account.id) ? { sourceAccountId: account.id, sourceAccountName: account.name || account.handle || '', sourceAccountLevel: account.level || 'team' } : {}
       const doc = { ...lead, ...(extra || {}), ...acc, ...(eventTag && source === 'event' ? { eventId: eventTag.id, eventName: eventTag.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() }
+      if (doc.interestedModel) { try { const [{ interestFields }, { getVehicles }] = await Promise.all([import('./carWanted.js'), import('../data/vehicleDatabase.js')]); Object.assign(doc, interestFields(doc.interestedModel, getVehicles())) } catch { /* เก็บตามที่พิมพ์ */ } }
       const id = await createDoc('customers', doc)
       if (existing) existing.unshift({ ...doc, id })
       extra = null

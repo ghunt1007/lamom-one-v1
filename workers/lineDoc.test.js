@@ -480,6 +480,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(f.customerId.stringValue).toBe('C1')
   })
 
+  it('saving a complaint chat → complaint row + call today + owner told (v1.0.2874)', async () => {
+    const { toFsValue } = await import('./handoffAck.js')
+    const pend = toFsValue({ programs: [], customer: { name: 'วิภา สุขใจ', phone: '', docTypes: ['แคปแชต'] }, chat: { interest: 'cold', questions: [], nextStep: '', complaint: { subject: 'รถมีรอยที่ประตู', detail: 'รับรถเมื่อวาน', category: 'product', urgent: true } } })
+    mock({ ai_documents: [['D8', { code: S('chat8'), status: S('read'), category: S('chat_capture'), title: S('แชต'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร chat8' }, 'U_B')
+    expect(r.text).toContain('📢 เปิดเรื่องร้องเรียน "รถมีรอยที่ประตู" แล้ว')
+    expect(posted('complaints')[0].body.fields).toMatchObject({ customerId: S('C1'), priority: S('critical'), status: S('open') })
+    expect(posted('followups').length).toBe(1)
+    expect(posted('followups')[0].body.fields.purpose.stringValue).toBe('ลูกค้าร้องเรียน')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],
@@ -511,6 +522,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(c.length).toBe(1)
     expect(c[0].body.fields.firstName.stringValue).toBe('มานี')
     expect(c[0].body.fields.assignedTo.stringValue).toBe('บี')
+  })
+
+  it('follow-up notebook → notes + next call for existing customers (v1.0.2876)', async () => {
+    const next = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)
+    const L = (n, ph, note) => ({ mapValue: { fields: { name: S(n), phone: S(ph), note: S(note), next: S(next) } } })
+    const pend = { mapValue: { fields: { leads: { arrayValue: { values: [L('วิภา', '', 'ขอคุยกับสามีก่อน'), L('สมศรี มีสุข', '0899998888', 'รอโบนัส')] } } } } }
+    mock({ ai_documents: [['D5', { code: S('lead5'), status: S('read'), category: S('lead_list'), title: S('สมุดติดตาม'), lineUserId: S('U_B'), pending: pend }]], customers: [['C7', { firstName: S('สมศรี'), phone: S('0899998888'), assignedTo: S('ซี') }], ['C8', { firstName: S('วิภา'), phone: S('0811111111'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร lead5' }, 'U_B')
+    expect(r.text).toContain('📒 จดผลคุยลงแฟ้มลูกค้าเดิม 1 คน · นัดติดตามตามวันที่เขียน 1 นัด')
+    const n = calls.filter(x => x.method === 'POST' && /customer_notes/.test(x.url)), f = calls.filter(x => x.method === 'POST' && /followups/.test(x.url))
+    expect(n.map(x => x.body.fields.customerId.stringValue)).toEqual(['C8'])
+    expect(f[0].body.fields.dueDate.stringValue).toBe(next)
   })
 
   it('booth sheet while a booth event runs → leads tagged with that event (v1.0.2646)', async () => {

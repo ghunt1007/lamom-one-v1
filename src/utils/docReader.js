@@ -3,12 +3,14 @@ import { shortLoan, shortLoanLine } from './shortLoan.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
+import { cellText } from './cellText.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
 import { occupationFromText, idExpired, idExpiryLine, pickFinApp, matchBankOption, finApprovedText, finRejectedText, finSignedText } from './finDocList.js'
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
 import { VEHICLES } from '../data/vehicleList.js'
+import { interestFields } from './carWanted.js'
 // (v1.0.2505) 📥 โยนเอกสารให้ AI — ฟังก์ชันล้วน (ไม่แตะ db/ไม่เรียก AI) ใช้กับหน้า /ai/doc-reader
 // โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ → แปลงเป็นสิ่งที่ AI อ่านได้ → AI แยกประเภท + สรุป + ดึงข้อมูล
 // → ผู้ใช้แตะ ✅ บันทึก ครั้งเดียว: แคมเปญ/ดอกเบี้ย เข้าศูนย์แคมเปญ (sales_programs) · ความรู้เข้าคลังความรู้ที่ LAMI ใช้ตอบ (kb_articles)
@@ -35,7 +37,7 @@ export const DOC_CATEGORIES = {
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   csat_form:    { icon: '⭐', label: 'แบบประเมินความพึงพอใจ (กระดาษ)', to: 'หน้าความพึงพอใจ CSAT + แฟ้มลูกค้า (คะแนนต่ำแจ้งผู้จัดการ)' },
   chat_capture: { icon: '💬', label: 'แคปแชตลูกค้า', to: 'แฟ้มลูกค้า (สรุปความต้องการ) + ร่างข้อความตอบ' },
-  lead_list:    { icon: '👥', label: 'รายชื่อลูกค้าใหม่ / นามบัตร', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ)' },
+  lead_list:    { icon: '👥', label: 'รายชื่อลูกค้า / นามบัตร / สมุดติดตาม', to: 'เพิ่มเป็นลีด (ไม่ซ้ำ) + จดผลคุยและนัดของคนที่มีอยู่แล้ว' },
   delivery_plan: { icon: '🗓️', label: 'ตารางนัดส่งมอบรถ (หลายคัน)', to: 'เทียบวันนัดส่งมอบในใบจอง + บอกเซลส์ให้แจ้งลูกค้า' },
   plate_list:   { icon: '🪪', label: 'รายการป้ายทะเบียน / เล่มทะเบียนที่มาแล้ว', to: 'เติมป้ายขาวในใบจอง + บอกเซลส์ให้นัดลูกค้ามารับ' },
   booking_list: { icon: '📋', label: 'รายการจองรถ (หลายคัน)', to: 'เทียบกับใบจองในแอป + เติมเลขถัง/วันส่งมอบที่ยังว่าง' },
@@ -71,6 +73,8 @@ import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
+import { COMPLAINT_PROMPT, cleanComplaint, complaintLine } from './docComplaint.js'
+import { FOLLOW_LOG_PROMPT, cleanFollowRow } from './docFollowLog.js'
 import { DATES_PROMPT, cleanDates, DATE_CATEGORIES } from './docDates.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -80,7 +84,8 @@ const EXT = s => (String(s || '').toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1
 export function fileKind(file = {}) {
   const t = String(file.type || '').toLowerCase()
   const e = EXT(file.name)
-  if (t.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
+  if (e === 'tif' || e === 'tiff' || t === 'image/tiff') return 'tiff' // (v1.0.2889) ไฟล์จากเครื่องสแกน/แฟกซ์
+  if (t.startsWith('image/') || ['jpg', 'jpeg', 'jfif', 'avif', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif'].includes(e)) return 'image'
   if (t === 'application/pdf' || e === 'pdf') return 'pdf'
   if (t.startsWith('video/') || ['mp4', 'mov', 'm4v', 'avi', 'mkv', 'webm'].includes(e) && !t.startsWith('audio/')) return 'video' // (v1.0.2740) แอปดึงภาพนิ่งจากวิดีโอให้ AI ดู
   if (t.startsWith('audio/') || AUDIO_EXT.includes(e)) return 'audio' // (v1.0.2660) เสียงคุยกับลูกค้า/ประชุม
@@ -94,15 +99,21 @@ export function fileKind(file = {}) {
   if (['pages', 'numbers', 'key'].includes(e)) return 'iwork' // (v1.0.2788) ไฟล์จาก iPhone/Mac
   if (e === 'vcf' || /vcard/.test(t)) return 'text' // (v1.0.2788) นามบัตร/รายชื่อจากมือถือ
   if (e === 'eml' || e === 'msg' || t === 'message/rfc822') return 'eml' // (v1.0.2702) อีเมล — แอปแตกเป็นเนื้อความ + ไฟล์แนบก่อนอ่าน
-  if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log'].includes(e) || t.startsWith('text/')) return 'text'
+  if (['txt', 'md', 'json', 'html', 'htm', 'xml', 'tsv', 'log', 'ics'].includes(e) || t.startsWith('text/')) return 'text'
   return 'unknown'
 }
 
-export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', odf: 'LibreOffice', iwork: 'Pages/Numbers/Keynote', video: 'วิดีโอ', unknown: 'ไฟล์' }
+export const KIND_LABEL = { image: 'รูปภาพ', pdf: 'PDF', excel: 'Excel', csv: 'CSV', word: 'Word', pptx: 'PowerPoint', text: 'ข้อความ', audio: 'ไฟล์เสียง', paste: 'ข้อความที่วาง', xls: 'Excel แบบเก่า', doc: 'Word แบบเก่า', eml: 'อีเมล', odf: 'LibreOffice', iwork: 'Pages/Numbers/Keynote', video: 'วิดีโอ', tiff: 'ไฟล์สแกน (TIFF)', unknown: 'ไฟล์' }
 
 // ไฟล์ที่อ่านไม่ได้ → ข้อความบอกวิธีแก้ ('' = อ่านได้)
 // (v1.0.2626) .xls / .doc แบบเก่าอ่านได้แล้ว (src/utils/oldOffice.js) — เหลือแต่ชนิดที่ไม่รู้จัก
-export function unsupportedReason(kind) {
+export function unsupportedReason(kind, name = '') {
+  if (kind === 'unknown') {
+    const e = EXT(name) // (v1.0.2889) บอกวิธีแก้ตรงชนิดไฟล์
+    if (['gdoc', 'gsheet', 'gslides', 'gform', 'url', 'webloc', 'lnk'].includes(e)) return 'ไฟล์นี้เป็นแค่ลิงก์ ไม่มีเนื้อหาข้างใน — เปิดลิงก์ แล้วดาวน์โหลดเป็น PDF หรือ Excel ก่อนโยน'
+    if (['rar', '7z', 'gz', 'tar'].includes(e)) return `ยังแตกไฟล์ .${e} ไม่ได้ — แตกไฟล์ก่อน หรือบีบใหม่เป็น .zip แล้วโยนในแอป`
+    if (['xlsb', 'xltx', 'wps', 'et', 'pub', 'vsd', 'vsdx', 'dwg', 'psd', 'ai', 'indd', 'mdb', 'accdb'].includes(e)) return `ยังอ่านไฟล์ .${e} ไม่ได้ — เปิดในโปรแกรมเดิม แล้วบันทึกเป็น PDF หรือ Excel (.xlsx) ก่อนโยน`
+  }
   if (kind === 'unknown') return 'ยังอ่านไฟล์ชนิดนี้ไม่ได้ — ใช้ได้: รูป, PDF, Excel (.xlsx/.xls), CSV, Word (.docx/.doc), PowerPoint (.pptx), อีเมล (.eml/.msg), ข้อความ (ไฟล์ .zip และอีเมล .eml ทั้งโฟลเดอร์ โยนในหน้า 📥 โยนเอกสารให้ AI ในแอป)'
   return ''
 }
@@ -240,18 +251,7 @@ export async function pptxText(buf) {
 }
 
 // Excel: แต่ละชีตเป็นตาราง (คั่นช่องด้วย " | ") · ค่าเป็นวันที่ → DD/MM/YYYY · สูตร → ผลลัพธ์
-export function cellText(v) {
-  if (v == null) return ''
-  if (v instanceof Date) { const d = v; return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}` }
-  if (typeof v === 'object') {
-    if (v.result !== undefined) return cellText(v.result)
-    if (Array.isArray(v.richText)) return v.richText.map(r => r.text).join('')
-    if (v.text !== undefined) return String(v.text)
-    if (v.error) return ''
-    return ''
-  }
-  return String(v).replace(/\s+/g, ' ').trim()
-}
+export { cellText }
 export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
   const out = []
   let len = 0
@@ -294,8 +294,8 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย) รวมใบสั่งซื้อรถ (PO)/หนังสือแจ้งส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม (approved เหมือนกัน ใส่ stage)
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง — รวมถึงใบเสนอราคา/ใบเปรียบเทียบเบี้ยประกันที่ยังไม่ได้ซื้อ (ใส่ isQuote)
-- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ — รวมถึงรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
-- "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
+- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถหรือร้องเรียน — รวมถึงหนังสือ/โพสต์/รีวิวร้องเรียนที่รู้ชื่อลูกค้า และรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
+- "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า) — รวมถึงตาราง/สมุด/ไฟล์ติดตามลูกค้าหลายคนที่จดผลคุยหรือวันนัดครั้งหน้า (ตั้งแต่ 3 คนขึ้นไป)
 - "delivery_plan" ตาราง/รายการนัดส่งมอบรถหลายคัน (ชื่อลูกค้า วัน-เวลารับรถ) จากฝ่ายส่งมอบ/ทีม — ไม่ใช่ใบส่งมอบที่ลูกค้าเซ็นคันเดียว
 - "plate_list" รายการป้ายทะเบียน/ป้ายขาว/เล่มทะเบียนที่จดเสร็จหรือมาถึงแล้ว ของรถใหม่ที่ขายไป (จากคนรับจดทะเบียน/ขนส่ง มีเลขทะเบียนคู่กับชื่อลูกค้าหรือเลขตัวถัง หลายคัน) — เล่มทะเบียนคันเดียวให้เป็น trade_in
 - "booking_list" ตาราง/รายงานรายการจองรถของลูกค้าหลายคน (แต่ละแถวเป็นลูกค้าที่จองแล้ว: ชื่อ เลขใบจอง รุ่น วันที่จอง สถานะ อาจมีเลขตัวถัง) รวมรูปแคปหน้าจอระบบจองของแบรนด์ — ถ้าจุดประสงค์คือนัดวันรับรถให้เป็น delivery_plan ถ้าเป็นรายการรถที่ไม่มีชื่อลูกค้าให้เป็น stock_list
@@ -331,6 +331,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ถ้าเป็นรูปถ่ายตัวรถ: เดายี่ห้อ/รุ่น/ปีจากรูปได้ อ่านเลขไมล์จากหน้าปัด ให้ grade ตามสภาพที่เห็น ห้ามเดาราคา (offer/market ไม่ต้องใส่) และ customer = null ถ้าไม่มีชื่อในรูป
 และ customer = {"name":"ชื่อผู้ถือกรรมสิทธิ์/เจ้าของรถ","phone":"","docTypes":["เล่มทะเบียนรถ"]} (ห้ามใส่เลขตัวถัง/เลขเครื่อง/เลขบัตรใน summary)
 7) ถ้า category เป็น lead_list ให้ใส่ leads = [{"name":"ชื่อ นามสกุล","phone":"เบอร์","lineId":"LINE ID","model":"รุ่นที่สนใจ","note":"หมายเหตุสั้นๆ เช่น งบ/สะดวกติดต่อ"}] ทุกคนที่อ่านออก (สูงสุด 50) ลายมืออ่านไม่ออกให้ข้าม
+${FOLLOW_LOG_PROMPT}
 8.1) ถ้า category เป็น accessory_list ให้ใส่ accs = [{"name":"ชื่อของแต่งตามเอกสาร","price":ราคาขาย (บาท),"cost":ราคาทุนถ้ามี,"cat":"charging" (ที่ชาร์จ/สายชาร์จ) | "protect" (ฟิล์ม เคลือบ กันชน พรม) | "comfort" (ความสะดวก ภายใน) | "exterior" (ภายนอก ล้อ สปอยเลอร์),"model":"รุ่นรถที่ใช้ได้ถ้าระบุ"}] ทุกแถวที่มีราคา (สูงสุด 60)
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
@@ -346,6 +347,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 12) ถ้า category เป็น chat_capture ให้ใส่ chat:
 {"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
+${COMPLAINT_PROMPT}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป,"toCustomer":true เฉพาะเมื่อเป็นใบเสร็จ/ใบรับเงิน/ใบกำกับภาษีที่โชว์รูมรถออกให้ลูกค้าที่ซื้อรถ (เงินจอง เงินดาวน์ ค่ารถ)}
 และถ้า toCustomer ให้ใส่ customer = {"name":"ชื่อลูกค้าในใบ","phone":"เบอร์ถ้ามี"}
@@ -474,14 +476,14 @@ export function parseDocReply(text, { shop = '' } = {}) {
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(looseYes(v.signed) ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
-    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200) }))
-        .filter(x => x.name && (x.phone.replace(/\D/g, '').length >= 9 || x.lineId)).slice(0, 50)
+    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
+        .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, raw.table === true ? 500 : 50)
     : []
   // (v1.0.2718) 🧩 ราคาของแต่ง
   const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']
   const accs = category === 'accessory_list' && Array.isArray(raw.accs)
     ? raw.accs.filter(x => x && typeof x === 'object').map(x => ({ name: str(x.name).slice(0, 80), price: Math.round(num(x.price)), cost: Math.round(num(x.cost)) || 0, cat: ACC_CAT_KEYS.includes(str(x.cat)) ? str(x.cat) : 'comfort', model: str(x.model).slice(0, 60) }))
-        .filter(x => x.name && x.price >= 50 && x.price <= 2000000).slice(0, 60)
+        .filter(x => x.name && x.price >= 50 && x.price <= 2000000).slice(0, raw.table === true ? 500 : 60)
     : []
   const prices = category === 'price_list' && Array.isArray(raw.prices)
     ? raw.prices.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand), model: str(x.model), variant: str(x.variant), price: Math.round(num(x.price)) }))
@@ -533,22 +535,23 @@ export function parseDocReply(text, { shop = '' } = {}) {
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: looseInterest(v.interest), questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
       ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(looseTime(v.tdTime) ? { tdTime: looseTime(v.tdTime) } : {}) } : {}) }
+    const cp = cleanComplaint(v.complaint); if (cp) chat.complaint = cp
   }
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
     const seen = new Set()
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
-      .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
+      .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, raw.table === true ? 500 : 80)
   }
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
   if (category === 'delivery_plan' && Array.isArray(raw.cars)) {
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17),
       model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: looseTime(x.time), sales: str(x.sales).slice(0, 60) }))
-      .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, 60)
+      .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, raw.table === true ? 500 : 60)
   }
-  if (category === 'plate_list') cars = cleanPlateRows(raw.cars) // (v1.0.2779)
-  if (category === 'commission_list') cars = cleanCommissionRows(raw.cars) // (v1.0.2786)
-  if (category === 'booking_list') cars = cleanBookingRows(raw.cars) // (v1.0.2785)
+  if (category === 'plate_list') cars = cleanPlateRows(raw.cars, raw.table === true ? 500 : 80) // (v1.0.2779)
+  if (category === 'commission_list') cars = cleanCommissionRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2786)
+  if (category === 'booking_list') cars = cleanBookingRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2785)
   let target = null
   if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
   let receipt = null
@@ -621,7 +624,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     ...(td ? { td } : {}),
     ...(survey ? { survey } : {}),
     memory: str(raw.memory).slice(0, 3000),
-    ...(partial ? { partial: true } : {}),
+    ...(partial || (raw.table === true && raw.partial === true) ? { partial: true } : {}),
     ...(DATE_CATEGORIES.includes(category) && cleanDates(raw.dates, category).length ? { dates: cleanDates(raw.dates, category) } : {}), // (v1.0.2871)
     ...(others.length ? { others } : {}), // (v1.0.2863) ฉบับอื่นในไฟล์เดียวกัน
     ...(emptyReply(raw) ? { unread: true } : {}),
@@ -1092,9 +1095,10 @@ export function rivalForCustomer(docs = [], { customerId = '', name = '', today 
     .sort((a, b) => day(b).localeCompare(day(a)))[0] || null
 }
 
+export const hasContact = x => String(x?.phone || '').replace(/\D/g, '').length >= 9 || !!x?.lineId
 // (v1.0.2515) 👥 รายชื่อจากใบลงทะเบียน/นามบัตร → แถวสำหรับ planLeadImport (ใช้ตัวกันซ้ำเดียวกับนำเข้า Excel)
 export function leadRowsFromDoc(r = {}, source = '') {
-  return (r.leads || []).map(x => ({ 'ชื่อ-นามสกุล': x.name, 'เบอร์': x.phone, 'LINE ID': x.lineId, 'รุ่นที่สนใจ': x.model, 'หมายเหตุ': [x.note, 'AI อ่านจากเอกสาร'].filter(Boolean).join(' · '), 'ที่มา': source }))
+  return (r.leads || []).filter(hasContact).map(x => ({ 'ชื่อ-นามสกุล': x.name, 'เบอร์': x.phone, 'LINE ID': x.lineId, 'รุ่นที่สนใจ': x.model, 'หมายเหตุ': [x.note, 'AI อ่านจากเอกสาร'].filter(Boolean).join(' · '), 'ที่มา': source }))
 }
 // ข้อความคำสั่ง LINE "ลีดใหม่ …" ต่อคน (worker ใช้ตัวเพิ่มลีดเดิมที่กันซ้ำ + นัดติดตามให้)
 export function leadLineCommand(x = {}) {
@@ -1515,13 +1519,13 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
 export const HEAT = { hot: '🔥 Hot', warm: '🌤️ Warm', cold: '❄️ Cold' }
 export function chatLines(v = {}) {
   const want = [v.model && `🚗 ${v.model}`, v.color && `🎨 ${v.color}`, v.budget > 0 && `💰 งบ ${v.budget.toLocaleString('en-US')}`, v.downPct > 0 && `ดาวน์ ${v.downPct}%`, v.months > 0 && `${v.months} งวด`, v.when && `🗓️ ${v.when}`, HEAT[v.interest]].filter(Boolean).join(' · ')
-  return [want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
+  return [complaintLine(v.complaint), want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
 }
 // เติมเฉพาะช่องที่ยังว่างในแฟ้ม (ไม่ทับของที่เซลส์กรอกเอง) · ความร้อนแรง: อัปได้อย่างเดียว (cold→warm→hot)
 export function chatCustomerPatch(v, c = {}) {
   if (!v) return {}
   const p = {}
-  if (v.model && !c.interestedModel) p.interestedModel = v.model
+  if (v.model && !c.interestedModel) Object.assign(p, interestFields(v.model, VEHICLES)) // (v1.0.2899) "S05 MAX" → รุ่น + รุ่นย่อย
   if (v.color && !c.interestedColor) p.interestedColor = v.color
   if (v.budget > 0 && !(Number(c.budget) > 0)) p.budget = v.budget
   const rank = { cold: 1, warm: 2, hot: 3 }
@@ -2026,10 +2030,24 @@ export function rivalPromoList(docs = [], today = '', { days = 60, max = 8 } = {
     .sort((a, b) => day(b).localeCompare(day(a))).slice(0, max)
     .map(d => ({ id: d.id, title: String(d.title || '').replace(/^โปรคู่แข่ง\s*[^:]*:\s*/, '') || '-', brand: d.brand || '', models: d.models || '', validTo: String(d.validTo || '').slice(0, 10), date: day(d), summary: d.summary || '' }))
 }
-export function isRivalPromoQuestion(t = '') {
-  return /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:มี|ออก|จัด)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร(?:บ้าง)?|ล่าสุด|ตอนนี้)?\s*\??$/.test(String(t || '').trim())
+// (v1.0.2874) "BYD ลดเท่าไหร่" / "MG มีโปรอะไร" → โปรของยี่ห้อนั้นที่ทีมโยนให้ AI อ่านไว้ (เฉพาะยี่ห้ออื่น)
+const RIVAL_BRANDS = 'BYD|MG|GWM|ORA|HAVAL|TANK|NETA|AION|GAC|ZEEKR|XPENG|TESLA|VOLVO|OMODA|JAECOO|GEELY|RIDDARA|LEAPMOTOR|DENZA|WULING|HYUNDAI|KIA|HONDA|TOYOTA|NISSAN|MAZDA|MITSUBISHI|ISUZU|FORD|SUZUKI|BMW|BENZ|บีวายดี|เอ็มจี|เทสล่า|ฮอนด้า|โตโยต้า|นิสสัน|มาสด้า|มิตซู|อีซูซุ|ฟอร์ด|เนต้า|ไอออน'
+export function rivalPromoBrand(t = '') {
+  const m = String(t || '').trim().replace(/^(โปร(?:โมชั่น)?)\s*(?:ของ)?\s*คู่แข่ง\s*(?=\S)/, '$1 ').replace(/[?？]+$/, '').match(new RegExp(`^(?:ตอนนี้|เดือนนี้)?\\s*(?:โปร(?:โมชั่น)?\\s*(?:ของ)?\\s*)?(${RIVAL_BRANDS})(?![A-Za-z])\\s*(?:[A-Za-z0-9 ]{0,16}?)\\s*(?:(?:ตอนนี้|เดือนนี้|เขา|เค้า)?\\s*(?:ลด|แถม|มีโปร(?:โมชั่น)?|มีส่วนลด|โปร(?:โมชั่น)?|จัดโปร|ออกโปร)\\s*(?:ให้)?\\s*(?:เท่าไห?ร่?|อะไร|กี่บาท|ยังไง|ไหม|ล่าสุด)?|(?:ตอนนี้|ล่าสุด|เดือนนี้)?)\\s*(?:บ้าง|ตอนนี้|เดือนนี้)*$`, 'i'))
+  return m && /ลด|แถม|โปร/.test(t) ? m[1] : ''
 }
-export function rivalPromoText(list = []) {
+const BRAND_TH = { บีวายดี: 'BYD', เอ็มจี: 'MG', เทสล่า: 'TESLA', ฮอนด้า: 'HONDA', โตโยต้า: 'TOYOTA', นิสสัน: 'NISSAN', มาสด้า: 'MAZDA', มิตซู: 'MITSUBISHI', อีซูซุ: 'ISUZU', ฟอร์ด: 'FORD', เนต้า: 'NETA', ไอออน: 'AION' }
+export function isRivalPromoQuestion(t = '') {
+  return !!rivalPromoBrand(t) || /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:ให้|มี|ออก|จัด|ทำ)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร)?\s*(?:อยู่|บ้าง|ล่าสุด|ตอนนี้|เดือนนี้|ช่วงนี้)*\s*\??$/.test(String(t || '').trim())
+}
+export function rivalPromoText(list = [], brand = '') {
+  if (brand) {
+    const en = BRAND_TH[brand] || brand.toUpperCase(), th = Object.keys(BRAND_TH).find(k => BRAND_TH[k] === en)
+    const hit = list.filter(p => { const s = `${p.brand} ${p.models} ${p.title}`; return new RegExp(`(?<![A-Za-z])${en}(?![A-Za-z])`, 'i').test(s) || (th && s.includes(th)) })
+    if (!hit.length) return `📢 ยังไม่มีโปร ${en} ที่ยังไม่หมดในระบบ — เห็นโปสเตอร์/โพสต์ของเขา ส่งรูปให้ AI อ่านได้เลย จะเก็บไว้เทียบให้`
+    list = hit
+  }
+  list = list.slice(0, 12)
   if (!list.length) return '📢 ยังไม่มีโปรของคู่แข่งที่ยังไม่หมด — เห็นโปสเตอร์/โพสต์โปรยี่ห้ออื่น ส่งรูปมาในแชตนี้ได้เลย AI จะเก็บไว้เทียบให้'
   return [`📢 โปรคู่แข่งที่ยังไม่หมด ${list.length} รายการ`, ...list.map(p => `• ${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ': ' : ''}${p.title}${p.validTo ? ` (ถึง ${dmy(p.validTo)})` : ''}${p.summary ? `\n   ${p.summary.slice(0, 140)}` : ''}`)].join('\n')
 }

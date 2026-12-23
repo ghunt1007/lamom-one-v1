@@ -63,7 +63,7 @@ export function planStockImport(rows, existing = [], { today = '', defaultLocati
   const seen = new Set((existing || []).filter(v => !v.deleted && v.vin).map(v => String(v.vin).trim().toUpperCase()))
   const creates = [], skipped = []
   ;(rows || []).forEach((r, i) => {
-    const row = i + 2 // แถวตามไฟล์ Excel (แถว 1 = หัวคอลัมน์)
+    const row = r.__row || i + 2 // แถวตามไฟล์ Excel (แถว 1 = หัวคอลัมน์)
     const brand = pick(r, 'brand'), model = pick(r, 'model')
     const vin = pick(r, 'vin').toUpperCase()
     if (!brand || !model) { skipped.push({ row, name: [brand, model].filter(Boolean).join(' ') || '-', reason: 'ไม่มียี่ห้อหรือรุ่น' }); return }

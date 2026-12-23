@@ -1,5 +1,6 @@
 // "โทรเสร็จแล้วบันทึกผลทันที" — กดปุ่ม 📞 โทร บนมือถือ แอปจะถูกพักไว้ระหว่างคุย พอกลับมาที่แอป
 // ระบบถามผลการโทรด้วยปุ่มเดียว (สนใจ / ขอคิดก่อน / ไม่รับสาย / ไม่สนใจ) แล้วบันทึกลงไทม์ไลน์ลูกค้า + นัดครั้งถัดไปให้
+import { carWanted } from './carWanted.js'
 import { createDoc, updateDocData } from '../core/db.js'
 import { getState, showToast } from '../core/store.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
@@ -165,7 +166,7 @@ function askOutcome({ customer: c, hasPending, onSaved, incoming }) {
       close(); showToast('✅ บันทึกผลการโทรแล้ว', 'success')
       onSaved?.(t)
       if (goQuote) {
-        try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: name, phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: c.interestedModel || '', salesperson: c.assignedTo || me.displayName || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
+        try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: c.id, customerName: name, phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: carWanted(c), salesperson: c.assignedTo || me.displayName || '' })) } catch { /* เปิดฟอร์มเปล่า */ }
         const { navigate } = await import('../core/router.js'); navigate('/crm/quotation'); return
       }
       offerNextFollowup(c, t.nextHint, { me: me.displayName || '', hasPending: hasPending(), onSaved })

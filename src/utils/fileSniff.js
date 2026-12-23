@@ -20,6 +20,7 @@ export function realKind(kind, buf) {
   const s = String.fromCharCode(...u8.subarray(0, 16))
   if (s.startsWith('%PDF-')) return { kind: 'pdf' }
   if (s.startsWith('\xff\xd8\xff') || s.startsWith('\x89PNG') || s.startsWith('GIF8') || (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP')) return { kind: 'image', heic: false }
+  if (s.startsWith('II*\0') || s.startsWith('MM\0*')) return { kind: 'tiff' } // (v1.0.2889)
   if (s.slice(4, 8) === 'ftyp' && /^(hei[cxms]|hev[cx]|mif1|msf1)$/.test(s.slice(8, 12))) return { kind: 'image', heic: true }
   if (s.startsWith('\xd0\xcf\x11\xe0')) {
     if (hasBytes(u8, ENC_NAME)) return { kind, problem: LOCKED_OFFICE }

@@ -30,7 +30,13 @@ import { dmy } from '../src/utils/format.js'
 import { matchCustomers } from '../src/utils/customerPick.js'
 import { parseEml } from '../src/utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
+import { decodeText } from '../src/utils/textDecode.js'
 import { toFsValue } from './handoffAck.js'
+import { leadTableFromText } from '../src/utils/leadTable.js'
+import { carTableFromText } from '../src/utils/carTable.js'
+import { accTableFromText, commTableFromText } from '../src/utils/priceTable.js'
+import { followLogPlan, followLogNote, followLogTask } from '../src/utils/docFollowLog.js'
+import { complaintRecord, complaintFollowup, complaintLine } from '../src/utils/docComplaint.js'
 import { datesTasks, datesText } from '../src/utils/docDates.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
@@ -96,7 +102,8 @@ export function newDocCode(rand = Math.random) {
 // ไฟล์ที่บอทอ่านไม่ได้ → ข้อความบอกวิธี ('' = อ่านได้)
 export function lineDocProblem(info) {
   if (!info) return ''
-  const why = unsupportedReason(info.kind)
+  if (info.kind === 'tiff') return '📄 ไฟล์สแกน .tiff เปิดในแชตนี้ไม่ได้ — โยนในแอป เมนู "📥 โยนเอกสารให้ AI" หรือสแกนเป็น PDF แล้วส่งใหม่' // (v1.0.2889)
+  const why = unsupportedReason(info.kind, info.name)
   if (why) return `📄 ${why}`
   if (info.kind === 'video') return '🎬 วิดีโอส่งในแชตนี้ยังอ่านไม่ได้ — เปิดแอป LAMOM One เมนู 📥 โยนเอกสารให้ AI แล้วโยนวิดีโอเข้าไป แอปจะดึงภาพจากวิดีโอให้ AI ดู (เช่น วิดีโอรถเทิร์นรอบคัน) หรือส่งเป็นรูปถ่ายมาในแชตนี้แทนได้เลยครับ'
   if (info.kind === 'audio' && (info.size > MAX_INLINE_BYTES || info.sec > 20 * 60)) return '🎙 เสียงยาวเกินไป (เกิน ~20 นาที / 7MB) — ตัดเฉพาะช่วงที่คุยกับลูกค้า หรือโยนในแอปหน้า 📥 โยนเอกสารให้ AI (ย่อเสียงให้เอง) ครับ'
@@ -135,8 +142,8 @@ export async function docInput(info, bytes) {
     const t = String(m.text || '').slice(0, MAX_TEXT_CHARS) + (other > 0 ? `\n(ไฟล์แนบอื่นอีก ${other} ไฟล์ ไม่ได้อ่าน — ส่งแยกมาได้)` : '')
     return att.length ? { text: t, inlines: att.map(f => ({ mimeType: /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? 'application/pdf' : (f.type || 'image/jpeg'), data: bytesToBase64(f.bytes) })) } : { text: t }
   }
-  else if (/^\uFEFF?\s*BEGIN:VCARD/i.test(new TextDecoder().decode(u8.subarray(0, 40)))) text = vcfText(new TextDecoder().decode(u8))
-  else text = chatTail(new TextDecoder().decode(u8)) // (v1.0.2742) แชต LINE ยาว → ช่วงล่าสุด
+  else if (/^\uFEFF?\s*BEGIN:VCARD/i.test(new TextDecoder().decode(u8.subarray(0, 40)))) text = vcfText(decodeText(u8))
+  else text = chatTail(decodeText(u8)) // (v1.0.2742) แชต LINE ยาว → ช่วงล่าสุด
   text = String(text || '').slice(0, MAX_TEXT_CHARS)
   if (isBookingSheetText(text)) throw new Error(BOOKING_SHEET_LINE) // (v1.0.2784/2793) ทุกชนิดไฟล์ รวม .csv/.xls
   // (v1.0.2653) Word/PowerPoint ที่เนื้อหาเป็นรูป → ส่งรูปที่ฝังไว้ (ไม่ย่อ — รวมไม่เกิน 6MB)
@@ -252,7 +259,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.rival) {
     lines.push('', rivalLine(res.rival), ...(cmp?.lines || []))
   }
-  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name} · ${x.phone || x.lineId}${x.model ? ` · ${x.model}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
+  if (plan.leads) { lines.push('', `👥 รายชื่อ ${res.leads.length} คน:`, ...res.leads.slice(0, 10).map(x => `- ${x.name}${x.phone || x.lineId ? ` · ${x.phone || x.lineId}` : ''}${x.model ? ` · ${x.model}` : ''}${x.next ? ` · 📅 ${dmy(x.next)}` : ''}`), ...(res.leads.length > 10 ? [`… อีก ${res.leads.length - 10} คน`] : []), ...(isOwner && code ? [`👤 มอบให้เซลส์พร้อมนัดติดตาม: พิมพ์ "บันทึกเอกสาร ${code} ให้ <ชื่อเซลส์>"`] : [])); where.push('ลีดใหม่ (ไม่ซ้ำ)') }
   if (res.quote) lines.push('', ownQuoteLine(res.quote))
   if (res.finance) lines.push('', finResultLine(res.finance))
   if (res.slip) lines.push('', slipLine(res.slip), ...[slipPayeeWarn(res.slip, res.customer?.name)].filter(Boolean), ...(res.slipDup ? [slipDupLine(res.slipDup)] : []))
@@ -477,7 +484,7 @@ function loadingDots(env, userId) {
 export const BIND_MINUTES = 15
 export function parseBindCmd(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim()
-  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหม|มั้ย|\?/.test(t)) return null
+  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหน|เมื่อไ|กี่|ไหม|มั้ย|\?/.test(t)) return null
   const m = t.match(/^(?:📎\s*)?(?:ส่ง|จะส่ง)\s*เอกสาร\s*(?:ของ|ให้)?\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/) || t.match(/^(?:📎\s*)?เอกสารของ\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/)
   if (m) return { q: m[1].trim() }
   if (/^(?:เลิก|ยกเลิก)\s*(?:ผูก|ส่ง)\s*เอกสาร$/.test(t)) return { off: true }
@@ -524,9 +531,9 @@ export async function lineRivalList(env, token, deps) {
 }
 
 // (v1.0.2688) "โปรคู่แข่ง" / "คู่แข่งมีโปรอะไร" → โปรยี่ห้ออื่นที่ยังไม่หมด (จากโปสเตอร์ที่ส่งให้ AI อ่าน)
-export async function lineRivalPromos(env, token, deps) {
+export async function lineRivalPromos(env, token, deps, brand = '') {
   const docs = await deps.runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'title', 'brand', 'models', 'validTo', 'summary', 'status', 'createdAt', 'deleted']).catch(() => [])
-  return { text: rivalPromoText(rivalPromoList(docs, deps.today)), quick: [] }
+  return { text: rivalPromoText(rivalPromoList(docs, deps.today, { max: 60 }), brand), quick: [] }
 }
 
 export function isRecentDocsQuestion(text) {
@@ -599,7 +606,15 @@ async function processOne(env, token, { info, hash, input, pages = 0, msgIds = [
     const shop = deps.shopName ? await deps.shopName(env, token).catch(() => '') : ''
     // (v1.0.2687) ยี่ห้อที่เรามีแคมเปญ → โปสเตอร์ยี่ห้ออื่น = โปรของคู่แข่ง (ไม่เข้าศูนย์แคมเปญ)
     const brands = ourBrandsFrom(await runQuery(env, token, 'sales_programs', null, null, 500, ['brand', 'deleted']).catch(() => []))
-    try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${e.message}`, quick: [] } }
+    // (v1.0.2876) รายชื่อยาวเกิน 50 คน → แอปอ่านจากตารางครบทุกแถว (LINE เพิ่มได้ครั้งละ 50)
+    const tb = inp?.text && !inp.inlines ? leadTableFromText(inp.text, { min: 51 }) : null
+    const ct = !tb && inp?.text && !inp.inlines ? carTableFromText(inp.text, { min: 51 }) : null // (v1.0.2878) ตารางรถ/ใบจองยาว
+    const at = !tb && !ct && inp?.text && !inp.inlines ? accTableFromText(inp.text, { fileName: info.name, min: 61 }) : null // (v1.0.2882) ใบราคาของแต่งยาว
+    if (at) return { text: `🧩 ${at.title}\nไฟล์นี้ยาวเกิน 60 รายการ — เปิดในแอป หน้า 📥 โยนเอกสารให้ AI แล้วโยนไฟล์เดียวกัน ระบบอ่านครบทุกแถวและเทียบราคาให้\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader`, quick: [] }
+    const cm = !tb && !ct && inp?.text && !inp.inlines ? commTableFromText(inp.text, { fileName: info.name }) : null // ใบค่าคอมเป็นตาราง → ตัวเลขตรงทุกแถว
+    if (ct) return { text: `📋 ${ct.title}\nไฟล์นี้ยาวเกิน 50 แถว — เปิดในแอป หน้า 📥 โยนเอกสารให้ AI แล้วโยนไฟล์เดียวกัน ระบบอ่านครบทุกแถวในครั้งเดียว\n${(env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev')}/ai/doc-reader`, quick: [] }
+    if (tb) return { text: `👥 ไฟล์นี้มีรายชื่อ ${tb.leads.length} คน — LINE เพิ่มได้ครั้งละไม่เกิน 50 คน\nเปิดในแอป หน้า 📥 โยนเอกสารให้ AI แล้วโยนไฟล์เดียวกัน ระบบอ่านครบทุกแถวในครั้งเดียว\n${(env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev')}/ai/doc-reader`, quick: [] }
+    try { raw = cm ? JSON.stringify(cm) : await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${e.message}`, quick: [] } }
     const parsed = parseDocReply(raw, { shop })
     if (parsed.unread) return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${UNREAD_TEXT}`, quick: [] }
     if (part) { delete parsed.others; if (PERSON_CATEGORIES.includes(parsed.category) && !parsed.customer && part.who) parsed.customer = { name: part.who, phone: '', docTypes: [DOC_CATEGORIES[parsed.category].label] } }
@@ -995,8 +1010,21 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (m?.drive) { if (await wPatch(env, token, 'test_drives', m.drive.id, m.patch, now).catch(() => false)) lines.push(`🚗 แนบใบขอทดลองขับในนัด ${dmy(m.drive.date)}${m.drive.time ? ` ${m.drive.time}` : ''}${res.td.signed ? ' — ลูกค้าเซ็นแล้ว ✓' : ' — ⚠️ ยังไม่เห็นลายเซ็น'}`) }
       else if (m) { const dd = m.day || today; tdQuick = { label: '🚗 ลงทดลองขับ', text: `นัดทดลองขับ ${String(name).split(/\s+/)[0]} ${dd.slice(8, 10)}/${dd.slice(5, 7)} ${res.td.time || ''}`.trim() }; lines.push(`🚗 ยังไม่มีนัดทดลองขับของ ${name} วันที่ ${dmy(dd)} — แตะ "🚗 ลงทดลองขับ"`) }
     }
+    // (v1.0.2874) 📢 ลูกค้าร้องเรียน → หน้าเรื่องร้องเรียน + นัดโทรแก้ไขวันนี้ + บอกเจ้าของ
+    if (res.chat?.complaint) {
+      const cp = res.chat.complaint
+      const rec = complaintRecord(cp, c, { today, rows: await runQuery(env, token, 'complaints', 'createdAt', 'DESCENDING', 300, ['customerId', 'phone', 'category', 'status', 'deleted']).catch(() => []) })
+      if (rec?.dup) lines.push('ℹ️ ลูกค้าคนนี้มีเรื่องร้องเรียนแบบนี้เปิดอยู่แล้ว — ไม่เปิดซ้ำ')
+      else if (rec) {
+        const id = await wCreate(env, token, 'complaints', { ...rec, companyId: c.companyId ?? null }, now)
+        if (id) { savedTo.complaintId = id; lines.push(`📢 เปิดเรื่องร้องเรียน "${cp.subject}" แล้ว`) }
+        const fu = id && !savedTo.chatFollowupId ? complaintFollowup(cp, c, { today, reply: res.chat.reply, followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'purpose', 'deleted'], ['customerId', c.id]).catch(() => []) }) : null
+        if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 นัดโทรแก้ไขวันนี้${fu.salesperson ? ` ให้ ${fu.salesperson}` : ''} แล้ว`) } }
+        if (id && !who.isOwner && deps.tellOwner) await deps.tellOwner(`📢 ลูกค้าร้องเรียน: ${name} (ส่งโดย ${who.name})\n${complaintLine(cp)}${cp.detail ? `\n${cp.detail}` : ''}`).catch(() => false)
+      }
+    }
     // (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง → นัดตอบวันนี้
-    if (res.chat) {
+    if (res.chat && !savedTo.chatFollowupId) {
       const fu = chatFollowup(res.chat, c, { today, voice: d.kind === 'audio', followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
       if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้${fu.salesperson ? `ให้ ${fu.salesperson} ` : ''}แล้ว (ขึ้นในงานวันนี้)`) } }
     }
@@ -1128,6 +1156,21 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (!t) continue
       const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name, ev ? { event: { id: ev.id, title: ev.title || '' } } : {}).catch(() => '⚠️')
       if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
+    }
+    // (v1.0.2876) 📒 สมุดติดตาม: คนที่มีอยู่แล้ว → จดผลคุย + นัดตามวันที่เขียน
+    if ((res.leads || []).some(x => x.note || x.next)) {
+      const same = (a, b) => String(a || '').replace(/\s+/g, '') === String(b || '').replace(/\s+/g, '')
+      const custs = await runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 3000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'createdAt', 'deleted']).catch(() => [])
+      const log = followLogPlan(res.leads, custs, { today, can: c => who.isOwner || !c.assignedTo || same(c.assignedTo, who.name) })
+      const pend = log.hits.some(h => h.next) ? await runQuery(env, token, 'followups', null, null, 5000, ['customerId', 'status', 'dueDate', 'deleted']).catch(() => []) : []
+      savedTo.logNotes = []; savedTo.logFus = []
+      for (const h of log.hits) {
+        const isNew = Date.parse(now) - Date.parse(h.c.createdAt) < 5 * 60e3, text = isNew ? '' : followLogNote(h), t = followLogTask(h, { today, followups: pend }), companyId = h.c.companyId ?? null
+        if (text) { const id = await wCreate(env, token, 'customer_notes', { customerId: h.c.id, customer: [h.c.firstName, h.c.lastName].filter(Boolean).join(' '), type: 'internal', text, staff: who.name, time: now, pinned: false, via: 'line', companyId }, now); if (id) savedTo.logNotes.push(id) }
+        if (t) { const id = await wCreate(env, token, 'followups', { ...t, salesperson: t.salesperson || (who.isOwner ? '' : who.name), companyId }, now); if (id) savedTo.logFus.push(id) }
+      }
+      if (savedTo.logNotes.length || savedTo.logFus.length) lines.push(`📒 ${[savedTo.logNotes.length && `จดผลคุยลงแฟ้มลูกค้าเดิม ${savedTo.logNotes.length} คน`, savedTo.logFus.length && `นัดติดตามตามวันที่เขียน ${savedTo.logFus.length} นัด`].filter(Boolean).join(' · ')}`)
+      if (log.unknown.length) lines.push(`❓ ไม่มีเบอร์และหาในระบบไม่เจอ: ${log.unknown.slice(0, 6).join(', ')}`)
     }
     lines.push(`👥 เพิ่มลีดใหม่ ${added} คน${dup ? ` · มีอยู่แล้ว ${dup} คน (ไม่เพิ่มซ้ำ)` : ''}${fail ? ` · เพิ่มไม่ได้ ${fail} คน` : ''}${who.isOwner ? (leadTo ? ` — ผู้ดูแล ${leadTo} (นัดติดตามให้แล้ว)` : ' — ยังไม่มีผู้ดูแล แจกงานในแอปได้ หรือพิมพ์ "บันทึกเอกสาร <รหัส> ให้ <ชื่อเซลส์>" ตอนบันทึก') : ''}`)
   }

@@ -42,15 +42,20 @@ import { imageToJpegBase64 } from '../../utils/idCardScan.js'
 import { normalizeProgram, validateProgram, canSeeType, programLine, PROGRAM_TYPES, rangeLabel, shortDateTh } from '../../utils/salesPrograms.js'
 import { openQuickLead } from '../../utils/quickLead.js'
 import { planLeadImport } from '../../utils/leadImport.js'
+import { leadTableFromText } from '../../utils/leadTable.js'
+import { carTableFromText } from '../../utils/carTable.js'
+import { priceTableFromText } from '../../utils/priceTable.js'
+import { followLogPlan, followLogNote, followLogTask, followLogLines } from '../../utils/docFollowLog.js'
 import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
+import { decodeText } from '../../utils/textDecode.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -67,6 +72,7 @@ import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
 import { askManager } from '../../utils/askManager.js'
 import { approvalItems, waitLabel } from '../../utils/approvals.js'
 import { decideFromNotice } from '../../utils/handoffNotice.js'
+import { complaintRecord, complaintFollowup, complaintLine } from '../../utils/docComplaint.js'
 import { datesTasks, datesAhead, dateLine } from '../../utils/docDates.js'
 import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
 import { getAccessories, setList, getSalesStaff } from '../../data/masterData.js'
@@ -76,7 +82,7 @@ const AUTO_KEY = 'lamom.docReader.auto'
 const MERGE_KEY = 'lamom.docReader.merge'
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
-const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,.msg,.odt,.ods,.odp,.pages,.numbers,.key,.vcf,text/vcard,message/rfc822'
+const ACCEPT = 'image/*,audio/*,video/*,.mov,.m4v,.m4a,.mp3,.wav,.ogg,.aac,.flac,.amr,.pdf,.xlsx,.xlsm,.xls,.csv,.docx,.doc,.rtf,.pptx,.txt,.md,.json,.tsv,.htm,.html,.zip,.eml,.msg,.odt,.ods,.odp,.pages,.numbers,.key,.vcf,.tif,.tiff,.jfif,.ics,text/vcard,message/rfc822'
 
 const CSS = `
 .dr-askrow{display:flex;gap:6px;margin-top:6px}.dr-askrow input{flex:1;min-width:0}
@@ -440,7 +446,7 @@ export default async function DocReaderPage(container) {
       if (real.problem) throw new Error(real.problem)
       it.kind = real.kind; heic = real.heic ?? null
     }
-    const bad = unsupportedReason(it.kind)
+    const bad = unsupportedReason(it.kind, it.name)
     if (bad) throw new Error(bad)
     if (it.kind === 'paste') return { text: it.text }
     const f = it.file
@@ -462,6 +468,12 @@ export default async function DocReaderPage(container) {
         return { file: { mimeType: /hei[cf]/i.test(f.type) ? f.type : 'image/heic', data: await toBase64(f) } }
       }
       return { file: { mimeType: 'image/jpeg', data: await imageToJpegBase64(f, 2200, 0.85) } }
+    }
+    if (it.kind === 'tiff') { // (v1.0.2889) ไฟล์สแกนหลายหน้า
+      const { tiffPages } = await import('../../utils/tiffPages.js')
+      const { pages, total } = await tiffPages(await f.arrayBuffer(), MAX_INLINE_BYTES)
+      if (total > pages.length) showToast(`📄 ${it.name} มี ${total} หน้า — อ่าน ${pages.length} หน้าแรก`, 'info')
+      return { files: pages, onlyFirst: total > pages.length }
     }
     if (it.kind === 'audio') return { file: await audioInput(it, f) }
     // (v1.0.2740) 🎬 วิดีโอ → ภาพนิ่ง 6 ภาพเรียงตามเวลา (ดึงในเครื่อง ไม่ส่งวิดีโอขึ้นที่ไหน)
@@ -514,7 +526,7 @@ export default async function DocReaderPage(container) {
     // (v1.0.2788) ไฟล์ LibreOffice / Pages-Numbers-Keynote / รายชื่อ .vcf
     if (it.kind === 'odf') { const t = needText(await odfText(await f.arrayBuffer(), MAX_TEXT_CHARS * 8)); return isBookingSheetText(t) ? { bookingSheet: true } : { text: splitLong(it, t) } }
     if (it.kind === 'iwork') { const p = await iworkPreview(await f.arrayBuffer()); it.cut = true; return { file: { mimeType: p.type, data: await toBase64(new Blob([p.bytes], { type: p.type })) }, onlyFirst: true } }
-    let raw = await f.text()
+    let raw = decodeText(await f.arrayBuffer()) // (v1.0.2890) CSV จาก Excel ไทย (Windows-874/UTF-16)
     if (/^\uFEFF?\s*BEGIN:VCARD/i.test(raw)) raw = vcfText(raw)
     if (isBookingSheetText(raw)) return { bookingSheet: true } // (v1.0.2793) ดาวน์โหลดเป็น .csv ก็ข้อมูลลูกค้าทั้งร้านเหมือนกัน
     if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด
@@ -597,7 +609,8 @@ export default async function DocReaderPage(container) {
           it.cut = it.lockCut || input_?.onlyFirst ? true : it.split ? !!it.cutAll : !!input_?.text && (input_.text.length >= MAX_TEXT_CHARS - 200 || input_.text.includes('ตัดส่วนที่เหลือ'))
           const hint = [it.catHint ? catHintText(it.catHint) : '', it.part ? partHint(it.part, DOC_CATEGORIES) : '', it.videoInfo ? `นี่คือภาพนิ่ง ${it.videoInfo.n} ภาพจากวิดีโอยาว ${it.videoInfo.sec} วินาที (เรียงตามเวลา) — ถ้าเป็นรถมือสอง/รถเทิร์นให้ดูสภาพรอบคัน หน้าปัด เลขไมล์ ถ้าเป็นเอกสาร/หน้าจอแชตให้อ่านรวมกันเป็นฉบับเดียว` : it.files ? pagesHint(it.files.length) : it.part ? '' : hintFromName(it.name), input_?.text ? hintFromText(input_.text) : '', forcedCust ? `ถ้าเป็นเอกสารลูกค้า เป็นของลูกค้าชื่อ ${customerFullName(forcedCust)}` : ''].filter(Boolean).join(' · ')
           // (v1.0.2756) เน็ตสะดุด/AI คนใช้เยอะ → ลองใหม่ให้เอง 2 ครั้งก่อนบอกว่าไม่สำเร็จ
-          const raw = await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })
+          const table = !it.part && !it.catHint && !input_?.files && input_?.text ? leadTableFromText(input_.text, { fileName: it.name }) || carTableFromText(input_.text, { fileName: it.name }) || priceTableFromText(input_.text, { fileName: it.name }) : null // (v1.0.2876) รายชื่อยาว → อ่านจากตารางตรงๆ
+          const raw = table ? JSON.stringify(table) : await withAiRetry(() => readDocumentAi({ ...input_, prompt: docReaderPrompt({ today, fileName: it.name, hint, shop: shopName, brands: ourBrands }) }), { stop: () => !alive() || !items.includes(it), onWait: (n, busy) => { it.again = busy ? 'busy' : n; if (alive()) renderItem(it) } })
           const parsed = parseDocReply(raw, { shop: shopName })
           if (parsed.unread) throw new Error(UNREAD_TEXT)
           if (it.part) delete parsed.others
@@ -681,6 +694,9 @@ export default async function DocReaderPage(container) {
     }
     if (it.res.category === 'booking_list' && it.res.cars.length) {
       try { it.blist = bookingListCheck(it.res.cars, await bookingsCached()) } catch { it.blist = null }
+    }
+    if (it.res.category === 'lead_list' && it.res.leads.some(x => x.note || x.next)) { // (v1.0.2876)
+      try { it.flog = followLogPlan(it.res.leads, await loadCustomers(), { can: c => isManager || !c.assignedTo || c.assignedTo === me, today }) } catch { it.flog = null }
     }
     if (it.res.category === 'delivery_plan' && it.res.cars.length) {
       try { it.dplan = deliveryPlanCheck(it.res.cars, await bookingsCached()) } catch { it.dplan = null }
@@ -870,8 +886,23 @@ export default async function DocReaderPage(container) {
           if (!other) { const ln = lastNameFill(r.category, r.customer, c); if (ln) { Object.assign(patch, ln); saved.lines.push(`✍️ เติมนามสกุล "${esc(ln.lastName)}" ในแฟ้มลูกค้าให้แล้ว`) } }
           if (patch.birthDate) saved.lines.push(`🎂 เก็บวันเกิด ${esc(r.customer.birthDate.slice(8, 10))}/${esc(r.customer.birthDate.slice(5, 7))} ไว้ส่งคำอวยพร <a data-go="/crm/birthdays">วันเกิดลูกค้า</a>`)
           if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch (e) { miss(e, 'เติมข้อมูลในแฟ้มลูกค้า') } }
+          // (v1.0.2874) 📢 ลูกค้าร้องเรียน → หน้าเรื่องร้องเรียน + นัดโทรแก้ไขวันนี้ + แจ้งผู้จัดการ
+          if (r.chat?.complaint) {
+            try {
+              const cp = r.chat.complaint, bk = await listLive('bookings', [['customerId', '==', c.id]], 'bookingDate', 'desc', 5).then(x => x[0]).catch(() => null)
+              const rec = complaintRecord(cp, c, { today, booking: bk, rows: await listLive('complaints', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []) })
+              if (rec?.dup) saved.lines.push('ℹ️ ลูกค้าคนนี้มีเรื่องร้องเรียนแบบนี้เปิดอยู่แล้ว — ไม่เปิดซ้ำ <a data-go="/crm/complaints">เรื่องร้องเรียน</a>')
+              else if (rec) {
+                saved.complaintId = await createDoc('complaints', { ...rec, companyId: c.companyId ?? myEffectiveCompanyId() ?? null })
+                saved.lines.push(`📢 เปิดเรื่องร้องเรียน "${esc(cp.subject)}" แล้ว <a data-go="/crm/complaints">เรื่องร้องเรียน</a>`)
+                notifyTeam({ type: 'sales', title: `📢 ลูกค้าร้องเรียน: ${name}`, body: `${complaintLine(cp)}${cp.detail ? ` — ${cp.detail}` : ''}`, link: '/crm/complaints' })
+                const fu = !saved.chatFollowupId && complaintFollowup(cp, c, { today, reply: r.chat.reply, followups: await listLive('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
+                if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรแก้ไขวันนี้${fu.salesperson ? ` ให้ ${esc(fu.salesperson)}` : ''} แล้ว <a data-go="/crm/my-day">งานวันนี้</a>`) }
+              }
+            } catch (e) { miss(e, 'เรื่องร้องเรียน') }
+          }
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)
-          if (r.chat) {
+          if (r.chat && !saved.chatFollowupId) {
             try {
               const fu = chatFollowup(r.chat, c, { today, voice: it.kind === 'audio', followups: await listLive('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
               if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
@@ -899,7 +930,7 @@ export default async function DocReaderPage(container) {
               }
             } catch (e) { miss(e, 'ผลความพึงพอใจ') }
           }
-          if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)
+          if (r.chat && Object.keys(patch).some(k => ['interestedModel', 'interestedColor', 'budget', 'temperature'].includes(k))) saved.lines.push(`💬 เติมในแฟ้ม: ${esc([patch.interestedModel && `รุ่น ${patch.interestedVariant || patch.interestedModel}`, patch.interestedColor && `สี ${patch.interestedColor}`, patch.budget && `งบ ${Number(patch.budget).toLocaleString('en-US')}`, patch.temperature && `ความสนใจ ${HEAT[patch.temperature] || patch.temperature}`].filter(Boolean).join(' · '))}`)
           // (v1.0.2532) 🏦 หนังสือแจ้งผลไฟแนนซ์ → อัปเดตใบยื่นของลูกค้าคนนี้ (ธนาคารเดียวกัน) + ข้อความแจ้งลูกค้า + ทางไปต่อ
           if (r.finance) {
             try {
@@ -1057,6 +1088,18 @@ export default async function DocReaderPage(container) {
           let fu = 0
           for (const d of lp.creates) { try { const doc = { ...d, ...(ev ? { source: 'event', eventId: ev.id, eventName: ev.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch (e) { miss(e, `ลีด ${d.firstName || d.phone || ''}`) } }
           saved.lines.push(`👥 เพิ่มลีดใหม่ ${saved.leadIds.length} คน${lp.duplicates.length ? ` · มีอยู่แล้ว ${lp.duplicates.length} คน (ไม่เพิ่มซ้ำ)` : ''} <a data-go="/crm/customers">เปิดรายชื่อ</a>`)
+          // (v1.0.2876) 📒 สมุดติดตาม: จดผลคุย + นัดตามวันที่เขียน ของคนที่มีอยู่แล้ว (ลีดใหม่ = นัดตามวันที่เขียนด้วย)
+          const fresh = new Set(saved.leadIds), log = followLogPlan(r.leads, customers || [], { can: c => isManager || !c.assignedTo || c.assignedTo === me, today })
+          saved.logNotes = []; saved.logFus = []
+          for (const h of log.hits) {
+            const cid2 = h.c.companyId ?? myEffectiveCompanyId() ?? null, isNew = fresh.has(h.c.id), text = isNew ? '' : followLogNote(h)
+            try {
+              if (text) saved.logNotes.push(await createDoc('customer_notes', { customerId: h.c.id, customer: customerFullName(h.c), type: 'internal', text, staff: me, time: new Date().toISOString(), pinned: false, companyId: cid2 }))
+              const t = h.next && followLogTask(h, { today, followups: await listLive('followups', [['customerId', '==', h.c.id]], 'dueDate', 'asc', 30).catch(() => []) })
+              if (t) saved.logFus.push(await createDoc('followups', { ...t, salesperson: t.salesperson || me || '', companyId: cid2 }))
+            } catch (e) { miss(e, `บันทึกติดตามของ ${h.c.firstName || 'ลูกค้า'}`) }
+          }
+          if (saved.logNotes.length || saved.logFus.length) saved.lines.push(`📒 ${[saved.logNotes.length && `จดผลคุยลงแฟ้มลูกค้า ${saved.logNotes.length} คน`, saved.logFus.length && `นัดติดตามตามวันที่เขียน ${saved.logFus.length} นัด`].filter(Boolean).join(' · ')} <a data-go="/crm/followup">เปิดนัดติดตาม</a>`)
           if (fu) saved.lines.push(`📅 นัดติดตามให้ ${esc(owner)} แล้ว ${fu} นัด (ขึ้นในงานวันนี้)`)
           if (ev && saved.leadIds.length) saved.lines.push(`🎪 นับเป็นลีดจากงาน ${esc(ev.title || 'งาน/บูธ')} (ดูผลงานบูธได้ที่หน้างาน/อีเวนต์) <a data-go="/marketing/events">เปิดดู</a>`)
         } catch {}
@@ -1127,7 +1170,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1155,6 +1198,10 @@ export default async function DocReaderPage(container) {
   }
 
   // (v1.0.2531) ยกเลิกลีดจากใบลงทะเบียน → ลบนัดติดตามที่สร้างให้ด้วย (ไม่ให้ค้างในงานวันนี้)
+  async function undoFollowLog(s) { // (v1.0.2876)
+    for (const id of s.logNotes || []) await softDelete('customer_notes', id).catch(() => {})
+    for (const id of s.logFus || []) await softDelete('followups', id).catch(() => {})
+  }
   async function dropLeadFollowups(customerId) {
     try { for (const f of await listLive('followups', [['customerId', '==', customerId]], 'dueDate', 'asc', 20)) if (f.status !== 'done') await softDelete('followups', f.id).catch(() => {}) } catch { /* ข้าม */ }
   }
@@ -1192,6 +1239,7 @@ export default async function DocReaderPage(container) {
     if (s.noteId) await softDelete('customer_notes', s.noteId).catch(() => {})
     const ask = await undoTradeIn(s.tradeInId, s.customerName, it.histId, it.res?.title || it.name)
     for (const id of s.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
+    await undoFollowLog(s)
     for (const id of s.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     for (const id of s.taskIds || []) await softDelete('tasks', id).catch(() => {})
     if (s.finApp?.id) { // เอาออกเฉพาะที่เอกสารนี้ติ๊กให้ — ที่คนอื่นติ๊กทีหลังอยู่ครบ
@@ -1206,6 +1254,7 @@ export default async function DocReaderPage(container) {
     if (s.finFollowupId) await softDelete('followups', s.finFollowupId).catch(() => {})
     if (s.chatFollowupId) await softDelete('followups', s.chatFollowupId).catch(() => {})
     if (s.csatId) await softDelete('csat', s.csatId).catch(() => {})
+    if (s.complaintId) await softDelete('complaints', s.complaintId).catch(() => {})
     await undoPlates(s.plates)
     await undoBookingFills(s.bkFills)
     await undoPlanDates(s.planDates)
@@ -1475,10 +1524,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         <div class="dr-cust"><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
     }
     if (r.category === 'lead_list' && r.leads?.length) {
-      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 เพิ่มเป็นลีดใหม่ ${r.leads.length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ</span></label>
+      opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 ${it.flog?.hits.length ? `บันทึกรายชื่อ ${r.leads.length} คน — คนใหม่เพิ่มเป็นลีด คนที่มีอยู่แล้วจดผลคุย + นัดให้` : `เพิ่มเป็นลีดใหม่ ${r.leads.filter(hasContact).length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ`}</span></label>${it.flog ? `<div class="dr-progs">${followLogLines(it.flog).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
         ${isManager ? `<div class="dr-cust"><select class="input" data-leadto aria-label="เซลส์ผู้ดูแลลีด"><option value="">— ยังไม่มีผู้ดูแล (แจกทีหลัง) —</option>${(staffList || []).map(x => `<option value="${esc(x.name)}" ${x.name === it.leadTo ? 'selected' : ''}>${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</option>`).join('')}</select></div>` : ''}
         ${leadEvents.length ? `<div class="dr-cust"><select class="input" data-leadev aria-label="ลีดจากงาน/บูธไหน"><option value="">— ไม่ได้มาจากงาน/บูธ (walk-in) —</option>${leadEvents.map(e => `<option value="${esc(e.id)}" ${e.id === leadEvOf(it) ? 'selected' : ''}>🎪 ${esc(String(e.title || 'งาน/บูธ').slice(0, 40))}</option>`).join('')}</select></div>` : ''}
-        <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} · ${esc(x.phone || x.lineId)}${x.model ? ` · ${esc(x.model)}` : ''}</div>`).join('')}</div>`)
+        <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} ${hasContact(x) ? ` · ${esc(x.phone || x.lineId)}` : ''}${x.model ? ` · ${esc(x.model)}` : ''}${x.next ? ` · 📅 ${esc(dmy(x.next))}` : ''}</div>`).join('')}${r.leads.length > 50 ? `<div>…และอีก ${r.leads.length - 50} คน</div>` : ''}</div>`)
     }
     if (r.category === 'stock_list' && it.stockPlan) {
       const sp = it.stockPlan, nRecv = isManager ? sp.fresh.length : 0
@@ -1877,7 +1926,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.bkFills?.length || to.planDates?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
@@ -1895,7 +1944,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   async function deleteHistory(h) {
     if (!h) return
     const to = h.savedTo || {}
-    const filed = h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length)
+    const filed = h.status === 'saved' && (to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length)
     if (waiting(h)) { showToast('เอกสารนี้มีเรื่องรอผู้จัดการยืนยันอยู่ — กด ↩️ ยกเลิกการบันทึก ก่อนลบ', 'warning'); return }
     const ok = await confirmDialog({ title: '🗑 ลบออกจากประวัติ', message: `ลบ "${esc(h.title || h.fileName || 'เอกสาร')}" ออกจากประวัติ — สรุปและข้อมูลที่อ่านได้จะถูกล้างทิ้ง${filed ? '<br><br>⚠️ ที่บันทึกเข้าแฟ้มลูกค้า/แคมเปญ/LAMI ไปแล้วยังอยู่ — ถ้าจะเอาออกด้วย กด ↩️ ยกเลิกการบันทึก ก่อน' : ''}`, confirmText: '🗑 ลบ', danger: true })
     if (!ok) return
@@ -1942,9 +1991,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.noteId) await softDelete('customer_notes', to.noteId).catch(() => {})
     const ask = await undoTradeIn(to.tradeInId, to.customerName, h.id, h.title || h.fileName)
     for (const id of to.leadIds || []) { await softDelete('customers', id).catch(() => {}); await dropLeadFollowups(id) }
+    await undoFollowLog(to)
     for (const id of to.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
     if (to.csatId) await softDelete('csat', to.csatId).catch(() => {})
+    if (to.complaintId) await softDelete('complaints', to.complaintId).catch(() => {})
     for (const id of to.taskIds || []) await softDelete('tasks', id).catch(() => {})
     await undoPlates(to.plates)
     await undoBookingFills(to.bkFills)

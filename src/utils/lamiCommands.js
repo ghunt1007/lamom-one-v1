@@ -8,23 +8,27 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { splitInterest, carWanted } from './carWanted.js'
 import { contactNote } from './contactSync.js'
+import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
+import { complaintFromStory, complaintRecord } from './docComplaint.js'
+import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
-import { suggestNextDue } from './nextFollowup.js'
-import { dmy } from './format.js'
+import { suggestNextDue, callbackDay } from './nextFollowup.js'
+import { dmy, ymdBangkok } from './format.js'
 import { detectLeadIntent } from './searchIntent.js'
 
 // คำไทยต้องมี เป็น/ลูกค้า นำหน้า — กัน "เย็นนี้/ตอนเย็น/4 โมงเย็น" (เวลา) ถูกอ่านเป็น Cold
 // (v1.0.2064) "วิภาสนใจมาก"/"ร้อนมาก" = hot · "ไม่ค่อยสนใจ"/"สนใจน้อย"/"เย็นลง" = cold (เหมือน LINE)
 const TEMP = [[/ไม่ค่อยสนใจ|สนใจน้อย|เย็นลง|เย็นแล้ว|cold|❄|(?:เป็น|ลูกค้า)\s*เย็น/i, 'cold', '🔵 Cold'], [/hot|🔥|ร้อนมาก|สนใจมาก|(?:เป็น|ลูกค้า)\s*ร้อน/i, 'hot', '🔴 Hot'], [/warm|(?:เป็น|ลูกค้า)\s*อุ่น/i, 'warm', '🟡 Warm']]
 const NEW_LEAD = /^(?:เพิ่ม\s*(?:ลีด|lead|ลูกค้า)|ลีดใหม่|lead\s*ใหม่|ลูกค้าใหม่|new\s*lead|\+\s*lead)/i
-export const WHEN = /วันนี้|พรุ่งนี้|มะรืน|สัปดาห์|อาทิตย์หน้า|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|\d+\s*วัน|\d{1,2}\s*\/\s*\d|โมง|ทุ่ม|บ่าย|เย็นนี้|เช้า|\d{1,2}[:.]\d{2}/
+export const WHEN = /วันนี้|หลังปีใหม่|ปีหน้า|พรุ่งนี้|มะรืน|สัปดาห์|อาทิตย์หน้า|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|\d+\s*วัน|\d{1,2}\s*\/\s*\d|โมง|ทุ่ม|บ่าย|เย็นนี้|เช้า|\d{1,2}[:.]\d{2}/
 const fullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
 
 // เวลาในประโยค → 'HH:MM' 24 ชม. ('' ถ้าไม่ได้บอก) · "บ่าย 2" = 14:00 · "2 ทุ่ม" = 20:00 · "10 โมง" = 10:00
@@ -139,9 +143,10 @@ export function commandHelpText(n = 'สมชาย') {
 // (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
 function storyNote(s, hits) {
   const st = splitNameFirst(s, hits)
-  if (!st || st.many) return []
+  if (!st || st.many || isAskingAbout(st.rest)) return [] // (v1.0.2894) คำถาม → ให้ตัวตอบ/AI ตอบ ไม่ใช่จด
   const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
-  return [{ kind: 'note', story: true, customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
+  const cpl = complaintFromStory(st.rest) // (v1.0.2874) เรื่องร้องเรียน → เปิดในหน้าเรื่องร้องเรียนด้วย
+  return [{ kind: 'note', story: true, ...(cpl ? { complaint: cpl } : {}), customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (cpl ? ' · 📢 เปิดเรื่องร้องเรียนให้ด้วย' : slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
 }
 
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
@@ -186,7 +191,7 @@ export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.1034) จอง: เปิดฟอร์มสร้างใบจองของลูกค้าคนนั้น (ไม่บันทึกเงินเองอัตโนมัติ — ต้องกรอกเงินจองก่อน)
   const isBook = !isNote && !stage && /^(?:ช่วย\s*)?(?:จอง(?!ลองขับ)|ทำใบจอง|ออกใบจอง|เปิดใบจอง|สร้างใบจอง)|(?:ตกลง|ขอ)?จองแล้ว|ปิดการขาย(?:ได้)?แล้ว|ปิดดีล(?:ได้)?แล้ว|ตกลงจอง|จะจอง(?:วันนี้|เลย)/.test(s)
   // (v1.0.1529) "ทำใบเสนอราคาให้สมชาย" / "สมชายขอใบเสนอราคา S07" → เปิดฟอร์มใบเสนอราคาที่กรอกชื่อ/เบอร์/รุ่นให้ (ยังไม่บันทึกเอง)
-  const isQuote = !isNote && !isLog && !isBook && !stage && (/ใบเสนอราคา|quotation/i.test(s) || /^(?:ช่วย\s*)?(?:ออก|ทำ|สร้าง)\s?ใบ\s?เสนอ/.test(s)) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s) && !/^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ส่งแล้ว|ต่ออายุ)(?:\s|$)/.test(s)
+  const isQuote = !isNote && !isLog && !isBook && !stage && (/ใบเสนอราคา|quotation/i.test(s) || /^(?:ช่วย\s*)?(?:ออก|ทำ|สร้าง|แก้)\s?ใบ\s?เสนอ/.test(s)) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s) && !/^ใบ\s?เสนอ(?:ราคา)?\s+\S.*?\s(?:ตกลง|ยอมรับ|ไม่เอา|ไม่ตกลง|ปฏิเสธ|ส่งแล้ว|ต่ออายุ)(?:\s|$)/.test(s)
   // (v1.0.1530) "ส่งไลน์หาสมชาย" / "ทักไลน์มานี" → เปิดแชท LINE ของลูกค้า (ผูกแล้ว) หรือหน้าลูกค้าให้ส่ง QR ผูก LINE · ไม่ส่งข้อความเอง
   const isLineChat = !isNote && !isLog && !isBook && !isQuote && /^(?:ช่วย\s*)?(?:ส่ง\s*(?:ไลน์|line|ข้อความ|แชท|แชต)|ทัก\s*(?:ไลน์|line)?|แชท\s*(?:ไลน์|line)?|แชต)\s*(?:หา|ถึง|กับ|ให้)?/i.test(s) && !/หรือยัง|รึยัง|ไหม|มั้ย|กี่|บ้าง|ใคร|[?？]/.test(s)
   const isTd = !isNote && !isLog && !isBook && !isQuote && !isLineChat && /ลองขับ|ทดลองขับ|test\s*drive/i.test(s)
@@ -218,7 +223,7 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   // (v1.0.1094) คำสั่งแก้ข้อมูลลูกค้าในประโยคเดียว: เสียดีล · เบอร์ · รุ่นที่สนใจ · มอบให้เซลส์ดูแล
   const plain = !isNote && !isLog && !stage && !isBook && !isTd && !isFu
-  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|(?:ไป)?ซื้อ\s*(?:รถ)?\s*(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?\s*ไปแล้ว|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/i
+  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|(?:ไป)?ซื้อ\s*(?:รถ)?\s*(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?\s*(?:ไป)?แล้ว|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/i
   // (v1.0.1531) "สมชายกลับมาสนใจอีกครั้ง" / "ยกเลิกเสียดีลสมชาย" → ดึงลูกค้าเสียดีลกลับมาติดตาม (ปุ่มเดียวกับ ↩️ ในหน้าลูกค้า)
   if (plain && /กลับมา\s*(?:สนใจ|คุย|ติดต่อ|ทัก)|สนใจ\s*อีก\s*(?:ครั้ง|รอบ)|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล|ไม่ได้\s*เสียดีล|ดึง\S{0,4}\s*กลับมา/.test(s) && !/หรือยัง|รึยัง|ไหม|มั้ย|ใคร|บ้าง|กี่|[?？]/.test(s)) {
     const lost = hits.filter(c => c.isLost)
@@ -232,7 +237,11 @@ export function parseLamiCommand(q, customers = [], today) {
     reason = reason.replace(/(?:ลูกค้า|คุณ)\s*(?=\s|$)/g, ' ').replace(/^\s*(?:เป็น)?\s*(?:เสียดีล)?\s*[-:,]?\s*/, '').replace(/\s+/g, ' ').trim() || 'เสียดีล'
     return hits.filter(c => !c.isLost).map(c => ({ kind: 'lost', customer: c, reason: reason.slice(0, 120), label: `⬛ มาร์คเสียดีล ${fullName(c)}`, desc: `เหตุผล: ${reason.slice(0, 60)} · ปิดนัดอัตโนมัติที่ค้างให้` }))
   }
-  // (v1.0.1547) "เปลี่ยนเบอร์สมชายเป็น 08…" — ชื่ออยู่ระหว่างคำว่าเบอร์กับเบอร์ใหม่
+  // (v1.0.2880) "แก้ชื่อวิภาเป็นวิภาวรรณ" / "นามสกุลวิภา ใจดี"
+  { const rn = parseRenameCmd(s), k = x => String(x || '').replace(/\s+/g, '')
+    if (rn) return customers.filter(c => c && !c.deleted && [c.firstName, c.nickname, fullName(c)].some(n => k(n) && k(n) === k(rn.q))).slice(0, 3)
+      .map(c => ({ kind: 'rename', customer: c, name: { ...(rn.firstName ? { firstName: rn.firstName } : {}), ...(rn.lastName ? { lastName: rn.lastName } : {}) }, label: `✏️ แก้ชื่อ ${fullName(c)} → ${renamedOf(c, rn)}`, desc: 'นัด/ใบเสนอที่ยังค้างใช้ชื่อใหม่ด้วย' })) }
+  // (v1.0.1547) "เปลี่ยนเบอร์สมชายเป็น 08… — ชื่ออยู่ระหว่างคำว่าเบอร์กับเบอร์ใหม่
   const phoneM = plain && (s.match(/เบอร์(?:ใหม่|โทร|มือถือ)?\s*(?:คือ|เป็น|=|:)?\s*((?:\+66|0)[\d\s-]{8,13})/) || s.match(/(?:เปลี่ยน|แก้|อัปเดต|อัพเดท)\s*เบอร์(?:โทร|มือถือ)?\s*\S.{0,40}?\s*(?:เป็น|=|:|→)\s*((?:\+66|0)[\d\s-]{8,13})/) || s.match(/^(?:เพิ่ม|ใส่|บันทึก|แก้|เปลี่ยน)\s*เบอร์(?:โทร|มือถือ)?(?:ของ|ให้)?\s*\S.{0,40}?\s+((?:\+66|0)[\d\s-]{8,13})$/))
   if (phoneM) {
     const ph = phoneM[1].replace(/[^\d+]/g, '').replace(/^\+66/, '0')
@@ -240,9 +249,9 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   // (v1.0.2100) "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" → เปิดฟอร์มยื่นไฟแนนซ์ที่กรอกชื่อ/รุ่น/ราคา/ดาวน์/งวด/ธนาคารให้แล้ว
   { const fa = plain ? parseFinApplyCmd(s) : null
-    if (fa && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'finapply', customer: c, bank: fa.bank, downPct: fa.downPct, months: fa.months,
+    if (fa && hits.length) return hits.slice(0, 1).map(c => ({ kind: 'finapply', customer: c, bank: fa.bank, downPct: fa.downPct, months: fa.months, ...(fa.model ? { model: fa.model } : {}),
       label: `🏦 ยื่นไฟแนนซ์ ${fullName(c)}`,
-      desc: [c.interestedModel && '🚗 ' + c.interestedModel, fa.bank, fa.downPct != null && `ดาวน์ ${fa.downPct}%`, fa.months && `${fa.months} งวด`].filter(Boolean).join(' · ') + (c.interestedModel || fa.bank || fa.downPct != null || fa.months ? ' · ' : '') + 'เปิดฟอร์มที่กรอกให้แล้ว ตรวจแล้วกดส่ง' }))
+      desc: [(fa.model || carWanted(c)) && '🚗 ' + (fa.model || carWanted(c)), fa.bank, fa.downPct != null && `ดาวน์ ${fa.downPct}%`, fa.months && `${fa.months} งวด`].filter(Boolean).join(' · ') + (fa.model || c.interestedModel || fa.bank || fa.downPct != null || fa.months ? ' · ' : '') + 'เปิดฟอร์มที่กรอกให้แล้ว ตรวจแล้วกดส่ง' }))
   }
   // (v1.0.2085) "วิภาอยากได้สีขาว" / "วิภางบ 8 แสน" / "วิภาเป็นเจ้าของกิจการ" / "วิภาเงินเดือน 30000" → ข้อมูลลูกค้า (เดิม "สีขาว" กลายเป็นรุ่นที่สนใจ)
   { const pf = plain ? (parsePrefCmd(s) || parseOccupationCmd(s)) : null
@@ -254,8 +263,9 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   const modelM = plain && !WHEN.test(s) && (s.match(/.*(?:สนใจ|อยากได้|เล็ง|เปลี่ยนใจ(?:ไป|มา)?(?:เอา)?)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9ก-๙][A-Za-z0-9ก-๙ .\-]{1,24})$/) || s.match(/.*เปลี่ยน(?:รุ่น|รถ)?(?:เป็น|ไปเป็น|มาเป็น)\s*(?:รุ่น|รถ)?\s*([A-Za-z0-9][A-Za-z0-9ก-๙ .\-]{1,24})$/))
   // (v1.0.1531) "สนใจอีกครั้ง" / "สนใจมาก" ไม่ใช่ชื่อรุ่น
-  if (modelM && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
-    let model = modelM[1].trim(), color = ''
+  // (v1.0.2879) "อยากได้ของแถม" / "อยากได้ส่วนต่าง 300000" ไม่ใช่รุ่น (เหมือน LINE)
+  if (modelM && (/[A-Za-z]/.test(modelM[1]) || (/\d/.test(modelM[1]) && !/\d{4,}/.test(modelM[1]))) && !/ผ่อน|ดาวน์|ราคา|โปร|ไหน|อะไร|ใด|บ้าง|หรือ/.test(modelM[1]) && !/^(?:อีก|มาก|แล้ว|น้อย|เลย|ไม่|จริง|นะ|ค่ะ|ครับ|คะ|อยู่|เหมือนเดิม)/.test(modelM[1].trim())) {
+    let model = modelM[1].trim().replace(/^เป็น\s*/, ''), color = ''
     { const cm = model.match(/\s*สี\s*([ก-๙A-Za-z]{2,15})\s*$/); if (cm && cm.index > 0) { color = cm[1]; model = model.slice(0, cm.index).trim() } }
     return hits.slice(0, 1).map(c => ({ kind: 'model', customer: c, model, ...(color ? { color } : {}), label: `🚗 ${fullName(c)} สนใจ ${model}${color ? ' สี' + color : ''}`, desc: c.interestedModel ? `เดิม ${c.interestedModel}` : 'บันทึกรุ่นที่สนใจ' }))
   }
@@ -286,8 +296,15 @@ export function parseLamiCommand(q, customers = [], today) {
     // (v1.0.1908) "ลด 20000 / ลด 2หมื่น" → กรอกช่องส่วนลดให้ด้วย (ส่วนลดที่ผู้จัดการอนุมัติแล้ว ฟอร์มมีปุ่มใส่ให้เอง)
     const dm = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i)
     const discount = dm ? Math.round(Number(dm[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[dm[2]] || 1)) : 0
-    return hits.map(c => { const model = mm ? mm[0].trim() : (c.interestedModel || '')
-      return { kind: 'quote', customer: c, model, discount, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
+    // (v1.0.2896) รุ่นย่อย/ดาวน์/งวดที่พิมพ์มา → กรอกในฟอร์มให้ครบ (เดิมได้แค่ชื่อรุ่น)
+    const full = mm ? s.slice(s.indexOf(mm[0])).replace(/\s*(?:ให้|ของ|ลด|ส่วนลด|ดาวน์|ผ่อน|เงินสด|ซื้อสด|จ่ายสด|แถม|สี|\d+\s*(?:งวด|เดือน)|0\d{8,9}).*$/, '').replace(new RegExp(`\\s*(?:${hits.map(c => String(c.firstName || '').replace(/[^\wก-๙]/g, '')).filter(Boolean).join('|') || '~'}).*$`), '').trim() : ''
+    const pct = s.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/), amt = !pct && s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i), tm = s.match(/(\d{2,3})\s*(?:งวด|เดือน)/)
+    const downAmt = amt ? Math.round(Number(amt[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[amt[2]] || 1)) : 0
+    const fin = { ...(pct ? { downPct: Number(pct[1]) } : downAmt >= 1000 ? { downPayment: downAmt } : {}), ...(tm && +tm[1] >= 12 && +tm[1] <= 120 ? { term: +tm[1] } : {}) }
+    const edit = /^(?:ช่วย\s*)?แก้\s?ใบ\s?เสนอ/.test(s) // (v1.0.2897) เปิดใบล่าสุดของลูกค้ามาแก้ ช่องที่ไม่ได้พิมพ์คงเดิม
+    if (edit) return hits.slice(0, 4).map(c => ({ kind: 'quote', edit: true, customer: c, model: full, discount, ...fin, label: `✏️ แก้ใบเสนอราคา ${fullName(c)}`, desc: `${[full && '🚗 ' + full, discount && 'ส่วนลด ฿' + discount.toLocaleString('en-US'), fin.downPct != null && `ดาวน์ ${fin.downPct}%`, fin.downPayment && 'ดาวน์ ฿' + fin.downPayment.toLocaleString('en-US'), fin.term && `${fin.term} งวด`].filter(Boolean).join(' · ') || 'เปิดใบล่าสุดมาแก้'} · ช่องอื่นใช้ของใบเดิม` }))
+    return hits.map(c => { const model = mm ? full || mm[0].trim() : (c.interestedModel || '')
+      return { kind: 'quote', customer: c, model, discount, ...fin, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
   // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
@@ -300,16 +317,19 @@ export function parseLamiCommand(q, customers = [], today) {
     // "โทรหาสมชายแล้ว ไฟแนนซ์ผ่าน" = เปลี่ยนสถานะใบจอง + บันทึกการติดต่อ (2 การ์ด)
     if (stage && !isLog) continue
     if (isBook) {
+      const bookCar = (s.match(/[A-Za-z]{1,6}\s?\d{1,3}(?![\d,])(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury))*/i) || [''])[0].trim() // (v1.0.2898) รุ่นที่พิมพ์มา
       if (c.isLost) continue
       out.push(c.bookingId
         ? { kind: 'open', customer: c, label: `📝 ${name} มีใบจองแล้ว`, desc: 'เปิดหน้าลูกค้าเพื่อดูใบจองเดิม' }
-        : { kind: 'book', customer: c, label: `📝 สร้างใบจอง ${name}`, desc: `${c.interestedModel ? '🚗 ' + c.interestedModel + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
+        : { kind: 'book', customer: c, ...(bookCar ? { model: bookCar } : {}), label: `📝 สร้างใบจอง ${name}`, desc: `${bookCar || c.interestedModel ? '🚗 ' + (bookCar || carWanted(c)) + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/รุ่นให้แล้ว กรอกเงินจองแล้วกดสร้าง` })
     } else if (isLog) {
       const type = /ไลน์|line/i.test(s) ? 'line' : /เจอ|ไปหา|เยี่ยม|โชว์รูม|ร้าน|ดูรถ|ขับ/.test(s) ? 'visit' : 'call'
       const text = noteText(s.replace(/^(?:ช่วย\s*)?(?:บันทึก(?:ว่า)?\s*)?/, ''), c) || s
       // นัดครั้งถัดไปในประโยคเดียวกัน เช่น "…แล้ว นัดใหม่ศุกร์นี้ 10 โมง" (ไม่นับ "วันนี้" ที่หมายถึงตอนที่โทร)
-      const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
-      const due = wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
+      const wantsNext = /นัด|อีกที|อีกครั้ง|ใหม่|ตามต่อ|โทรกลับ/.test(s) && WHEN.test(s.replace(/วันนี้|เมื่อกี้|เมื่อเช้า/g, ''))
+      // (v1.0.2877) "โทรกลับ 4 โมง" (บอกแต่เวลา) = วันนี้ ถ้ายังไม่เลยเวลา · เลยแล้ว = พรุ่งนี้ (เดิมกลายเป็นอีก 3 วัน)
+      const callBack = time && /โทร\s*(?:กลับ|ใหม่|อีก|หา)|นัดโทร/.test(s) && !/พรุ่งนี้|มะรืน|สัปดาห์|เดือน|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|\d\s*วัน|\d\s*\/\s*\d|วันที่/.test(s)
+      const due = callBack ? { dueDate: callbackDay(time, today) } : wantsNext ? suggestNextDue(s.replace(/วันนี้/g, ''), today) : null
       const next = due && !due.skip ? { dueDate: due.dueDate, time } : null
       out.push({ kind: 'log', customer: c, type, text, contacted: !noAnswer, next, ...(tempHit ? { temp: tempHit[1] } : {}),
         label: `✅ ${noAnswer ? 'โทรไม่ติด' : 'ติดต่อแล้ว'} ${name}${next ? ` · นัดต่อ ${dmy(next.dueDate)}${time ? ' ' + time + ' น.' : ''}` : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
@@ -357,7 +377,7 @@ export function bookingStageIn(s) {
 export function commandHref(cmd) {
   const id = encodeURIComponent(cmd?.customer?.id || '')
   if (cmd?.kind === 'stage') return `/crm/bookings?id=${encodeURIComponent(cmd.customer.bookingId)}&status=${encodeURIComponent(cmd.status)}`
-  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1`
+  if (cmd?.kind === 'book') return `/crm/customers?id=${id}&book=1${cmd.model ? '&car=' + encodeURIComponent(cmd.model) : ''}`
   if (cmd?.kind === 'quote') return '/crm/quotation'
   if (cmd?.kind === 'finapply') return '/finance/application'
   if (cmd?.kind === 'tradein') return `/dms/tradein?new=1&name=${encodeURIComponent(fullName(cmd.customer))}${cmd.customer?.interestedModel ? '&car=' + encodeURIComponent(cmd.customer.interestedModel) : ''}`
@@ -459,6 +479,13 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   }
   if (cmd.kind === 'note') {
     await db.createDoc('customer_notes', { customerId: c.id, customer: fullName(c), type: cmd.type || 'internal', text: cmd.text, staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? companyId ?? null })
+    if (cmd.complaint) {
+      let filters = []
+      try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+      const rows = await db.listDocs('complaints', filters, 'createdAt', 'desc', 300).catch(() => [])
+      const rec = complaintRecord(cmd.complaint, c, { today: ymdBangkok(new Date()), rows })
+      if (rec && !rec.dup) { await db.createDoc('complaints', { ...rec, via: 'lami', companyId: c.companyId ?? companyId ?? null }); return `📝 จดไว้ที่ ${fullName(c)} และเปิดเรื่องร้องเรียน "${cmd.complaint.subject}" แล้ว · โทรดูแลลูกค้าวันนี้ด้วยครับ` }
+    }
     return `📝 จดไว้ที่ ${fullName(c)} แล้ว`
   }
   if (cmd.kind === 'revive') {
@@ -475,6 +502,14 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     let nq = 0
     try { const { closeAutoLeadFollowups, closeQuotesForLostCustomer } = await import('./leadFollowups.js'); await closeAutoLeadFollowups(c.id, `ปิดอัตโนมัติ: เสียดีล (${cmd.reason})`); nq = await closeQuotesForLostCustomer(c, cmd.reason) } catch {}
     return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})${nq ? `\n📄 ปิดใบเสนอราคาที่ค้างให้ด้วย ${nq} ใบ` : ''}`
+  }
+  if (cmd.kind === 'rename') {
+    const before = { ...c }
+    await db.updateDocData('customers', c.id, cmd.name)
+    Object.assign(c, cmd.name)
+    let synced = 0
+    try { synced = await (await import('./contactSyncDb.js')).syncCustomerContact(c.id, before, c) } catch { /* ชื่อลูกค้าบันทึกแล้ว */ }
+    return `✏️ แก้ชื่อ ${fullName(before)} เป็น ${fullName(c)} แล้ว${contactNote(synced)}${c.bookingId ? '\n' + RENAME_SHEET_NOTE : ''}`
   }
   if (cmd.kind === 'phone') {
     const before = { ...c }
@@ -549,8 +584,10 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     return `${cmd.label.replace(/^🎨 /, '🎨 บันทึก ')} แล้ว`
   }
   if (cmd.kind === 'model') {
-    await db.updateDocData('customers', c.id, { interestedModel: cmd.model, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
-    c.interestedModel = cmd.model
+    const { getVehicles } = await import('../data/vehicleDatabase.js')
+    const car = splitInterest(cmd.model, getVehicles()) || { model: cmd.model, variant: '' }
+    await db.updateDocData('customers', c.id, { interestedModel: car.model, interestedVariant: car.variant, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
+    c.interestedModel = car.model; c.interestedVariant = car.variant
     if (cmd.color) c.interestedColor = cmd.color
     return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
   }
@@ -577,14 +614,15 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 // (v1.0.1529) ข้อมูลตั้งต้นของฟอร์มใบเสนอราคา (รูปแบบเดียวกับปุ่ม 📄 ในหน้าลูกค้า → sessionStorage 'lamom_quote_prefill')
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
-  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}) }
+  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || carWanted(c), ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}),
+    ...(cmd?.edit ? { editLatest: true, editModel: cmd.model || '' } : {}), ...(cmd?.downPct != null ? { downPct: cmd.downPct } : {}), ...(cmd?.downPayment > 0 ? { downPayment: cmd.downPayment } : {}), ...(cmd?.term ? { term: cmd.term } : {}) }
 }
 
 // (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)
 // ราคาจากแคตตาล็อกรุ่นที่ลูกค้าสนใจ ดาวน์ % → บาท (ไม่รู้ราคาก็ส่ง downPct ไป ฟอร์มคิดให้ตอนกรอกราคา)
 export function finApplyPrefill(cmd, vehicles = []) {
   const c = cmd?.customer || {}
-  const model = String(c.interestedModel || '').trim()
+  const model = cmd?.model || carWanted(c)
   const spec = model ? parsePaySpec(`ผ่อน ${model} ดาวน์ ${cmd?.downPct ?? 25}% ${cmd?.months || 60} งวด`, vehicles) : null
   const price = spec?.price > 0 ? spec.price : 0
   const pct = cmd?.downPct

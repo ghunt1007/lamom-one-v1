@@ -1,5 +1,6 @@
 // (v1.0.1898) LINE: "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด 20000] [ดาวน์ 20%] [72 งวด]" → ใบเสนอราคา (ร่าง) ในระบบ
 // ทุกใบที่เสนอลูกค้าถูกบันทึก → เตือนตามผล 09:00 / ตอบผลใน LINE ได้ · ฟังก์ชันล้วน ทดสอบได้
+import { variantIn } from './variantPick.js'
 import { carLabel } from './carLabel.js'
 
 const num = s => Number(String(s).replace(/,/g, ''))
@@ -44,8 +45,7 @@ export function splitNameModel(words = '', catalog = [], findModels) {
 // รุ่นย่อยที่พิมพ์มา ไม่งั้นรุ่นเริ่มต้น (ราคาต่ำสุด) — เหมือนคิดค่างวด
 export function pickVariant(catalog = [], model = '', text = '') {
   const vs = catalog.filter(v => v && String(v.model).trim() === model && Number(v.price) > 0).sort((a, b) => a.price - b.price)
-  const n = norm(text)
-  return vs.find(v => v.variant && norm(v.variant).length >= 3 && n.includes(norm(v.variant))) || vs[0] || null
+  return variantIn(text, vs) || vs[0] || null
 }
 
 export const QUOTE_REG_FEE = 2900

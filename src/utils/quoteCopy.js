@@ -1,3 +1,5 @@
+import { findModels } from './modelQuestions.js'
+import { variantIn } from './variantPick.js'
 // (v1.0.2829) แก้ใบเสนอเดิม / ออกใบใหม่จากใบเดิม — ยกทุกช่องของใบเดิมมาใส่ฟอร์ม ไม่ต้องพิมพ์ใหม่
 const num = v => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : 0
 const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ')
@@ -8,6 +10,8 @@ const noYear = m => norm(String(m || '').replace(/\(\d{4}\)/g, ''))
 export const quoteEditable = q => !!q && q.status === 'draft' && !q.shareToken && !q.bookingId
 
 // หารุ่นในรายการรถ: ชื่อเต็มตรงกันก่อน แล้วค่อยใกล้เคียง (กันได้รุ่นย่อยตัวแรกแทนตัวที่เสนอไว้ ราคาคนละตัว)
+const typedVariant = (vehicles, label) => { const m = findModels(label, vehicles)[0]; return m ? variantIn(label, vehicles.filter(v => String(v.model).trim() === m && Number(v.price) > 0)) : null }
+
 export function pickVehicle(vehicles = [], label = '') {
   const q = norm(label)
   if (!q) return null
@@ -15,6 +19,7 @@ export function pickVehicle(vehicles = [], label = '') {
   const short = v => norm(`${v.brand} ${v.model}`)
   return vehicles.find(v => full(v) === q) || vehicles.find(v => full(v).includes(q))
     || vehicles.filter(v => q.includes(full(v))).sort((a, b) => full(b).length - full(a).length)[0]
+    || typedVariant(vehicles, label) // (v1.0.2896) "S05 max" → BEV MAX
     || vehicles.find(v => q.includes(short(v)) || short(v).includes(q))
     || vehicles.find(v => { const m = noYear(v.model); return !!m && q.split(' ').includes(m) }) || null
 }
@@ -60,6 +65,9 @@ export function reuseQuote(q, prefill = {}) {
   if (!q.phone && prefill.phone) over.phone = prefill.phone
   if (prefill.discount > 0) over.discount = num(prefill.discount)
   if (prefill.payType === 'cash') over.payType = 'cash'
+  // (v1.0.2897) สั่งแก้เป็นรุ่นอื่น → ราคาตามรุ่นใหม่ ไม่ใช้ราคาของใบเดิม
+  if (prefill.editLatest && prefill.editModel && norm(prefill.editModel) !== noYear(q.model)) { over.interestedModel = prefill.editModel; over.basePrice = 0; over.programIds = [] }
+  if (prefill.downPct != null && !(num(prefill.downPayment) > 0)) { over.downPct = Number(prefill.downPct); over.downPayment = 0 }
   for (const k of ['downPayment', 'term']) if (num(prefill[k]) > 0) over[k] = num(prefill[k])
   if (prefill.rate != null && prefill.rate !== '' && Number.isFinite(Number(prefill.rate))) over.rate = Number(prefill.rate)
   if (prefill.interestedColor) over.interestedColor = prefill.interestedColor

@@ -1,7 +1,10 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
+import { docAskAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
+import { DOC_CATEGORIES, NO_KB_CATEGORIES } from '../src/utils/docReader.js'
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
 import { findSeller } from '../src/utils/monthBrief.js'
@@ -28,7 +31,7 @@ export const LINE_OPS = {
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
-  anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
+  anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
   newcust: { cols: C, run: (d, o, today) => oq.newCustomerAnswer(d.customers, { today, period: o.period, source: o.source, nofollow: !!o.nofollow, sourceLabel: SOURCE_LABEL }) },
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },
@@ -45,7 +48,7 @@ export const LINE_OPS = {
   tradein: { cols: { trade_ins: null, customers: null }, run: (d, o, today, { mine }) => oq.tradeInAnswer(visibleTradeIns(d.trade_ins, d.customers, c => !c.assignedTo || mine(c, 'assignedTo')), { today, month: !!o.month }) },
   insurance: { cols: { insurance_renewals: null }, run: (d, o, today) => oq.insuranceAnswer(d.insurance_renewals, { today, range: o.range }) },
   arrived: { cols: { vehicles: null }, run: (d, o, today) => oq.arrivedAnswer(d.vehicles, { today, days: o.days }) },
-  incoming: { cols: { vehicles: null, vehicle_orders: null }, run: (d, o, today) => oq.incomingAnswer(d.vehicles, d.vehicle_orders, { today }) },
+  incoming: { cols: { vehicles: null, vehicle_orders: null }, run: (d, o, today) => oq.incomingAnswer(d.vehicles, d.vehicle_orders, { today, model: o.model, color: o.color }) },
   // (v1.0.1663) ชุดที่ 3
   complaint: { cols: { complaints: null }, run: (d, o, today) => oq.complaintAnswer(d.complaints, { today }) },
   csat: { cols: { csat: null }, run: (d, o, today) => oq.csatAnswer(d.csat, { today, prev: o.prev, low: o.low }) },
@@ -57,10 +60,21 @@ export const LINE_OPS = {
   noshow: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => oq.noShowAnswer(d.appointments, d.test_drives, { today, range: o.range, cancelled: o.cancelled }) },
   mycust: { cols: C, run: (d, o, today) => oq.myCustomersAnswer(d.customers, { today }) },
   custbudget: { cols: C, run: (d, o) => oq.custBudgetAnswer(d.customers, { min: o.min, max: o.max }) }, // (v1.0.2873)
+  slipwait: { cols: B, run: (d, o, today) => oq.slipWaitAnswer(d.bookings, { today }) }, // (v1.0.2874)
+  // เอกสารที่โยนให้ AI: เซลส์เห็นของตัวเอง + ประกาศ/แคมเปญ (เอกสารลูกค้าของคนอื่นไม่โชว์)
+  docask: { cols: { ai_documents: null, tasks: null }, limit: { ai_documents: 200, tasks: 1000 }, run: (d, o, today, { mine }) => docAskAnswer({ docs: d.ai_documents, tasks: d.tasks, cats: DOC_CATEGORIES }, o, { today, mine: x => mine(x, 'byName'), see: x => mine(x, 'byName') || !NO_KB_CATEGORIES.includes(x.category) }) },
+  // (v1.0.2875) รายการใบจองตามเงื่อนไข (ยังไม่มัดจำ/ไม่มีสี/ค้างนาน …) — กรองตามเซลส์ในใบจองแล้ว จึงผูกลูกค้าจำลองจากใบจองเอง
+  booklist: { cols: B, run: (d, spec, today) => {
+    const o = spec?.statuses !== undefined || spec?.allOpen ? spec : { allOpen: true, statuses: null }
+    const res = bookingTargets({ bookings: d.bookings, customers: d.bookings.map(b => ({ id: b.customerId || b.id, bookingId: b.id })), today, spec: o })
+    return { n: res.total, text: [bookingListIntro(o, res).replace(' · กดเปิดใบจองได้เลย', '').replace(' ในใบจองที่คุณดูแลตอนนี้', 'ตอนนี้'), ...bookingListCommands(res.list).map(c => `• ${c.label.replace(/^📝\s*/u, '')} · ${c.desc}`)].join('\n') }
+  } },
+  findocswho: { cols: { finance_applications: 'salesperson' }, run: d => finDocsWhoAnswer(d.finance_applications) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) },
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: (d, o) => oq.noQuoteAnswer(d.customers, d.quotations, { hot: !!o.hot }) },
+  topcolor: { cols: { bookings: null }, run: (d, o, today) => oq.topColorAnswer(d.bookings, { today, period: o.period }) },
   topmodel: { cols: { bookings: null }, run: (d, o, today) => oq.topModelAnswer(d.bookings, { today, period: o.period }) },
   wake: { cols: { ...C }, run: (d, o, today) => oq.wakeAnswer(d.customers, { today }) },
   nofu: { cols: { ...C, followups: null }, run: (d, o, today) => oq.noFollowupAnswer(d.customers, d.followups, { today, hot: !!o.hot }) },
@@ -68,7 +82,7 @@ export const LINE_OPS = {
   tdnoquote: { cols: { test_drives: 'staff', quotations: null, bookings: null, customers: null }, run: (d, o, today) => oq.tdNoQuoteAnswer(d.test_drives, d.quotations, d.bookings, { today, customers: d.customers }) },
   reminder: { cols: { service_reminders: null }, run: (d, o, today) => oq.reminderAnswer(d.service_reminders, { today, range: o.range }) },
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
-  notesearch: { cols: { ...C, customer_notes: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, term: o.term }) },
+  notesearch: { cols: { ...C, customer_notes: null, comm_logs: null, followups: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, logs: d.comm_logs, followups: d.followups, term: o.term }) },
   showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next }) },
   // (v1.0.1664) นัดรายวัน/รายคน · แชท LINE รอตอบ · สรุปการโทร (เจ้าของเห็นรายคน)
   apptday: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo', followups: null }, run: (d, o, today, ctx) => {

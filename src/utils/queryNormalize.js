@@ -86,22 +86,34 @@ function fixTypos(s) {
 }
 
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
-import { salesPhraseRewrite } from './salesPhrase.js'
+import { reminderToPlan } from './planPhrase.js'
+import { salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
+import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
   const m = s.match(LOOKUP), w = m && (m[1] || m[2])
   if (w && !/ไฟแนนซ์|แบงก์|ธนาคาร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ลูกค้า|ทีม|รถ|บัญชี|เมนู|หน้า|ใคร|อะไร|ไหน|วันนี้|เดือน/.test(w)) return `${w}ถึงไหนแล้ว`
   if (/(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}(?!\d)/.test(s) && /^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)/i.test(s)) return s.replace(/^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)\s*(?:ชื่อ)?\s*/i, 'ลูกค้าใหม่ ')
   if (/^ขอดูใบจอง/.test(s)) return s.replace(/^ขอดู/, 'เปิด')
+  // (v1.0.2898) "วิภาทดลองขับ S05 max พรุ่งนี้ 10 โมง" = นัดทดลองขับ (มีเวลา ไม่ใช่คำถาม/ผลที่ขับแล้ว)
+  { const td = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|จะ|อยาก)?\s*(?:มา)?\s*(?:ทดลองขับ|เทสไดร์ฟ)\s*(.*(?:โมง|ทุ่ม|บ่าย|เที่ยง|\d{1,2}[:.]\d{2}).*)$/)
+    if (td && !/ใคร|ลูกค้า|กี่|บ้าง|ไหม|มั้ย|แล้ว|เมื่อ|เลื่อน|ยกเลิก|^(?:นัด|ขอ|ผล|มี|คิว|ตาราง|วันนี้|พรุ่งนี้)/.test(s)) return `นัดทดลองขับ ${td[1]} ${td[2]}` }
+  const qe = quoteEdit(s); if (qe) return `แก้ใบเสนอ${qe[1]} ${qe[2]}` // (v1.0.2897)
   const r = salesPhraseRewrite(s)
   if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใครรอไฟแนนซ์'
-  return r && r.length >= 6 ? r : s
+  if (r && /^หา /.test(r)) return `ข้อมูล${r.slice(3)}` // (v1.0.2888)
+  if (r && r.length >= 6) return r
+  // (v1.0.2881) "พรุ่งนี้โทรวิภา 10 โมง" / "วิภาจะมาดูรถเสาร์นี้" → การ์ดนัด (LINE เข้าใจอยู่แล้ว)
+  const v = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ|นัด)\s*(?:เข้า)?มา\s*(?:ดูรถ|โชว์รูม|ที่ร้าน|ร้าน)\s*((?:วันนี้|พรุ่งนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)|วันที่).*)$/)
+  if (v && !/ใคร|ลูกค้า|กี่|บ้าง|ไหม|มั้ย/.test(s)) return `นัด ${v[1]} ${v[2]} ดูรถ`
+  if (/^พรุ่งนี้\s*(?:ฉัน|ผม|หนู|เรา)?\s*(?:ต้อง|ควร)?\s*(?:โทร|ตาม|ติดตาม)(?:หา)?\s*ใคร(?:บ้าง)?$/.test(s)) return 'งานพรุ่งนี้'
+  return reminderToPlan(s) || s
 }
 
 export const normalizeQuery = q => lamiPhrase(normalizeWords(q))
 function normalizeWords(q) {
   // (v1.0.1615) เลขไทย ๐–๙ → 0–9 ก่อนจับรูปประโยค ("ค้างเกิน ๓๐ วัน" · "S๐๗")
-  const s = fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))
+  const s = thaiCarWords(fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50))))
   if (!ANY.test(s)) return s
   let out = s
   for (const [re, th] of MAP) out = out.replace(re, ` ${th} `)

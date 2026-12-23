@@ -13,9 +13,15 @@ const amt = m => m ? Math.round(Number(m[1].replace(/,/g, '')) * (MUL[String(m[2
 export function parseBudgetAsk(t = '') {
   const s = thaiNumerals(String(t)).replace(/\s+/g, ' ').trim()
   if (s.length < 8 || s.length > 100) return null
-  if (!/(?:รุ่น|คัน|ตัว)\s*(?:ไหน|อะไร|ใด)|ซื้อ\s*(?:อะไร|รถอะไร)\s*ได้|มีรถอะไร|ได้รถอะไร/.test(s) || /ใคร|ลูกค้าคนไหน|กี่คน|ขายดี|ในสต็อก/.test(s)) return null
+  // (v1.0.2879) "เงินเดือน 25000 ออก S07 ได้ไหม" / "รายได้ 3 หมื่น ผ่อน S05 ไหวไหม" → รุ่นนี้ไหวไหม ต้องดาวน์เท่าไหร่
+  { const m = s.match(new RegExp(`(?:เงินเดือน|รายได้|สลิป(?:เงินเดือน)?)\\s*(?:เดือนละ|แค่|ราว|ประมาณ|ที่)?\\s*${AMT}\\s*(?:บาท)?\\s*(?:จะ|อยาก)?\\s*(?:ออก|ซื้อ|ผ่อน|จอง|เอา|กู้)(?:รถ)?\\s*(?:รุ่น)?\\s*([A-Za-z][\\w +-]{1,20}?)\\s*(?:จะ)?(?:ได้|ไหว|ผ่าน)(?:ไหม|มั้ย|ป่าว|หรือเปล่า|รึเปล่า)`, 'i'))
+    if (m) { const income = amt([0, m[1], m[2]]); if (income >= 5000) return { income, down: 0, monthly: 0, price: 0, model: m[3].trim() } } }
+  // (v1.0.2893) "เงินเดือน 30000 มีภาระ 8000 ผ่อนได้เท่าไหร่" → วงเงินผ่อนต่อเดือน
+  { const m = s.match(new RegExp(`(?:เงินเดือน|รายได้|สลิป(?:เงินเดือน)?)\\s*(?:เดือนละ|แค่|ราว|ประมาณ|ที่)?\\s*${AMT}`)), d = s.match(new RegExp(`(?:ภาระ|หนี้|ผ่อน(?:ของ)?(?:อยู่|อย่างอื่น))\\s*(?:หนี้|อื่น|อยู่|เดิม|เดือนละ|ต่อเดือน|แล้ว)*\\s*${AMT}`))
+    if (m && !/ใคร|ลูกค้าคนไหน|พนักงาน/.test(s) && (d || /ผ่อน\s*(?:รถ)?\s*(?:ได้|ไหว)\s*(?:สูงสุด|เดือนละ|ประมาณ)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท|แค่ไหน)/.test(s))) { const income = amt([0, m[1], m[2]]); if (income >= 5000) return { income, down: 0, monthly: 0, price: 0, debt: d ? amt([0, d[1], d[2]]) : 0, capOnly: true } } }
+  if (!/ออก\s*รถ\s*(?:อะไร|รุ่นไหน)|(?:รุ่น|คัน|ตัว)\s*(?:ไหน|อะไร|ใด)|ซื้อ\s*(?:อะไร|รถอะไร)\s*ได้|มีรถอะไร|ได้รถอะไร/.test(s) || /ใคร|ลูกค้าคนไหน|กี่คน|ขายดี|ในสต็อก/.test(s)) return null
   const get = w => amt(s.match(new RegExp(`(?:${w})\\s*(?:ไว้|ได้|ไหว|อยู่|แค่|มี|เดือนละ|ไม่เกิน|ราว|ประมาณ|สัก|ที่)*\\s*${AMT}`, 'i')))
-  const out = { income: get('เงินเดือน|รายได้|สลิป'), down: get('ดาวน์'), monthly: get('ผ่อน|ค่างวด|งวดละ|เดือนละ'), price: get('งบ(?:ประมาณ)?|ราคา|ไม่เกิน') }
+  const out = { income: get('เงินเดือน|รายได้|สลิป'), down: get('ดาวน์'), monthly: get('ผ่อน|ค่างวด|งวดละ|งวด|เดือนละ'), price: get('งบ(?:ประมาณ)?|ราคา|ไม่เกิน') }
   if (out.income) out.monthly = out.monthly || 0
   if (out.price && (out.price === out.monthly || out.price === out.down)) out.price = 0
   if (out.income && out.income < 5000) out.income = 0
@@ -27,6 +33,13 @@ export function parseBudgetAsk(t = '') {
 
 /** รายการรุ่นที่ไหว (ราคาเริ่มต้นของแต่ละรุ่นปีล่าสุด) · brands = ยี่ห้อที่ร้านขาย ([] = ทั้งหมด) */
 export function budgetText(ask, vehicles = [], { banks = [], brands = [], months = 84 } = {}) {
+  if (ask.capOnly) {
+    const max = Math.round(ask.income * AFFORD_PCT / 100), left = Math.max(0, max - ask.debt)
+    const list = left >= 2000 ? '\n\n' + budgetText({ income: 0, down: 0, price: 0, monthly: left }, vehicles, { banks, brands, months }) : ''
+    return [`💵 รายได้ ${baht(ask.income)}/เดือน — ผ่อนรถได้ราว ${baht(max)}/เดือน (${AFFORD_PCT}% ของรายได้)`,
+      ...(ask.debt ? [`➖ มีภาระเดิม ${baht(ask.debt)}/เดือน: ธนาคารที่นับหนี้เดิมรวมด้วย เหลือราว ${baht(left)}/เดือน`, left < 2000 ? '⚠️ เต็มวงเงินแล้ว — ปิดหนี้เดิมบางก้อน เพิ่มดาวน์ หรือหาผู้กู้ร่วมก่อนยื่น' : ''] : []),
+      'ℹ️ เป็นตัวเลขประมาณการ แต่ละธนาคารคิดไม่เท่ากัน'].filter(Boolean).join('\n') + list
+  }
   const key = v => String(v || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, '')
   const own = brands.map(key).filter(Boolean)
   const cheapest = new Map()
@@ -39,6 +52,18 @@ export function budgetText(ask, vehicles = [], { banks = [], brands = [], months
   const list = [...cheapest.values()].sort((a, b) => b.price - a.price)
   if (!list.length) return '🚗 ยังไม่มีราคารถในรายการรุ่น — ใส่ราคาที่หน้าฐานข้อมูลรุ่นรถก่อน'
   const rate = realRates(banks)?.[months]?.rate ?? DEFAULT_RATE
+  if (ask.model) {
+    const hit = list.filter(r => key(r.name).includes(key(ask.model))).at(-1)
+    if (!hit) return `🔍 ไม่พบรุ่น "${ask.model}" ในรายการรถ — ลองพิมพ์: เงินเดือน ${ask.income} ซื้อรุ่นไหนได้`
+    const max = Math.round(ask.income * AFFORD_PCT / 100), at = p => flatMonthly(hit.price, p, months, rate).monthly
+    const fit = [10, 15, 20, 25, 30, 35, 40, 50, 60, 70].find(p => at(p) <= max)
+    return [`🎯 รายได้ ${baht(ask.income)}/เดือน กับ ${hit.name} (เริ่ม ${baht(hit.price)})`,
+      `ผ่อนไหวราว ${baht(max)}/เดือน (${AFFORD_PCT}% ของรายได้)`,
+      fit ? `✅ ต้องดาวน์อย่างน้อย ${fit}% (${baht(hit.price * fit / 100)}) ผ่อน ${baht(at(fit))}/เดือน ${months} งวด` : '❌ ดาวน์ 70% ค่างวดก็ยังเกิน — ต้องมีผู้กู้ร่วม หรือดูรุ่นที่ราคาต่ำกว่า',
+      ...[...new Set([10, 20, 30, 40])].filter(p => p !== fit).map(p => `• ดาวน์ ${p}% (${baht(hit.price * p / 100)}) ผ่อน ${baht(at(p))}/เดือน ${at(p) <= max ? '✅' : `— รายได้ควรถึง ${baht(Math.ceil(at(p) / AFFORD_PCT * 100 / 1000) * 1000)}`}`),
+      ...(fit && fit <= 10 ? [] : [`💡 รายได้ไม่ถึง: เพิ่มดาวน์ หรือหาผู้กู้ร่วม · ดูรุ่นอื่นพิมพ์: เงินเดือน ${ask.income} ซื้อรุ่นไหนได้`]),
+      `ℹ️ ดอกเบี้ย ${rate}% · ตัวเลขประมาณการ ธนาคารแต่ละที่ดูภาระหนี้ไม่เท่ากัน`].join('\n')
+  }
   const cap = ask.monthly || (ask.income ? Math.round(ask.income * AFFORD_PCT / 100) : 0)
   // เงินดาวน์ที่มี (บาท) · ไม่บอก = 20% · ดาวน์อย่างน้อย 5% ของราคา ไฟแนนซ์ถึงจะรับ
   const rows = list.map(r => {

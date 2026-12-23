@@ -10,6 +10,7 @@ export function parseInterest(t = '') {
   // (v1.0.2084) "วิภาสนใจ S07 สีขาว" → รุ่น + สีที่อยากได้
   { const cm = model.match(/\s*สี\s*([ก-๙A-Za-z]{2,15})\s*$/); if (cm && cm.index > 0) { color = cm[1]; model = model.slice(0, cm.index).trim() } }
   if (!/[A-Za-z0-9]/.test(model)) return null // (v1.0.2033) รุ่นต้องมีอักษรอังกฤษ/ตัวเลข (กัน "อยากได้รถไฟฟ้า")
+  if (!/[A-Za-z]/.test(model) && /\d{4,}/.test(model)) return null // (v1.0.2879) "อยากได้ส่วนต่าง 300000" = ยอดเงิน ไม่ใช่รุ่น (เดิมจับเป็นรุ่น 300)
   if (/^(?:มาก|น้อย|อยู่|ไม่|แต่|ผ่อน|ดาวน์|โปร|ราคา|ส่วนลด|จะ|ครับ|ค่ะ)/.test(model)) return null
   return color ? { q: m[1], model, color } : { q: m[1], model }
 }

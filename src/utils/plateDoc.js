@@ -13,11 +13,11 @@ export const looksPlate = v => { const p = plateK(v); return p.length >= 3 && p.
 const plateCore = v => { const p = plateK(v); return (p.match(/^\d{0,2}[ก-ฮ]{1,3}\d{1,4}/) || [p])[0] }
 export const samePlate = (a, b) => !!plateCore(a) && plateCore(a) === plateCore(b)
 
-export function cleanPlateRows(rows = []) {
+export function cleanPlateRows(rows = [], max = 80) {
   const s = (v, n) => String(v ?? '').trim().slice(0, n)
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object')
     .map(x => ({ custName: s(x.custName, 80), bookingNo: s(x.bookingNo, 40), vin: vinK(x.vin).slice(0, 17), plate: [s(x.plate, 30), s(x.province, 30)].filter(Boolean).join(' '), model: s(x.model, 60) }))
-    .filter(x => looksPlate(x.plate) && (x.custName || x.bookingNo || x.vin)).slice(0, 80)
+    .filter(x => looksPlate(x.plate) && (x.custName || x.bookingNo || x.vin)).slice(0, max)
 }
 
 /** state: fill (ใบจองยังไม่มีป้ายขาว) · same · diff (มีป้ายอื่นอยู่) · many (ชื่อซ้ำหลายใบ) · missing */

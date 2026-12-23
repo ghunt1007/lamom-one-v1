@@ -57,6 +57,7 @@ export function parseFinDocsQuestion(s) {
     if (m && !occ && !/^(?:อะไร|ต้อง|ใช้|มี|ทุก|ทั้งหมด|บ้าง|ยัง|ไหม|มั้ย)/.test(m[1]) && !/\?/.test(m[1])) return { occupation: '', name: m[1] } }
   // "เอกสารไฟแนนซ์ [อาชีพ]" / "ยื่นไฟแนนซ์ต้องใช้เอกสารอะไร" / "เจ้าของกิจการต้องใช้เอกสารอะไรบ้าง"
   if (docWord && (finWord || occ) && askWord) return { occupation: occ }
+  if (/^(?:คน|ผู้)?ค้ำ(?:ประกัน)?(?:ต้อง)?(?:ใช้|เตรียม|มี)(?:เอกสาร)?อะไร(?:บ้าง)?$/.test(u)) return { occupation: occ } // (v1.0.2875)
   // "ยื่นไฟแนนซ์ต้องใช้อะไรบ้าง" (ไม่มีคำว่าเอกสาร)
   if (/(?:ยื่น|ขอ|ทำ)(?:ไฟแนนซ์|ไฟแนนท์|สินเชื่อ)/.test(u) && /ต้องใช้|ใช้อะไร|เตรียมอะไร|ต้องมีอะไร/.test(u)) return { occupation: occ }
   return null
@@ -236,8 +237,11 @@ export async function finDocsGotApply({ got, c, apps, save }) {
 // คืน 'approved' | 'rejected' | '' (ยังไม่ชัด เช่น รอผล / ขอผู้ค้ำ / ขอเอกสารเพิ่ม)
 export function finResultFromText(t = '') {
   const s = String(t).replace(/\s+/g, '')
-  if (!/ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|ธนาคาร|สินเชื่อ|เคส|อนุมัติ|บูโร/.test(s)) return ''
+  // (v1.0.2875) "วิภากู้ไม่ผ่าน" / "จัดไม่ผ่าน" / "กู้ผ่านแล้ว"
+  const lend = /(?:กู้|จัด)(?:ไฟแนนซ์)?(?:ไม่)?ผ่าน/.test(s)
+  if (!lend && !/ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|ธนาคาร|สินเชื่อ|เคส|อนุมัติ|บูโร/.test(s)) return ''
   if (/รอ(?:ผล|อนุมัติ|แบงก์|แบงค์)|ยังไม่(?:รู้|ทราบ|ออก)|ขอ(?:ผู้)?ค้ำ|ขอเอกสาร|ผ่านไหม|ผ่านมั้ย|ผ่านยัง|[?？]/.test(s)) return ''
+  if (/กลัว|ถ้า|อาจจะ|น่าจะ|หรือเปล่า|ทำ(?:ยัง)?ไง|ทำอย่างไร|ยังไง(?:ดี|ต่อ)|ไงดี/.test(s)) return '' // (v1.0.2885) ถามวิธี ≠ แจ้งผล
   if (/ไม่ผ่าน|ไม่อนุมัติ|ปฏิเสธ|ตีกลับ|ติดบูโร|ติดเครดิต|(?:ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|เคส)ตก|โดนปัด|ปัดตก/.test(s)) return 'rejected'
   if (/ผ่านแล้ว|อนุมัติแล้ว|ผ่าน(?:ไฟแนนซ์|ไฟแนน)|(?:ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|เคส)(?:อนุมัติ|ผ่าน)|อนุมัติ(?:ไฟแนนซ์|ไฟแนน)/.test(s)) return 'approved'
   return ''
@@ -271,8 +275,11 @@ export function parseFinApplyCmd(t = '') {
   const mo = rest.match(/(\d{2,3})\s*(?:งวด|เดือน)/); if (mo) rest = rest.replace(mo[0], ' ')
   const months = mo ? Number(mo[1]) : null
   if (months != null && (months < 12 || months > 120)) return null
-  const bank = rest.replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
-  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months }
+  // (v1.0.2898) "ยื่นไฟแนนซ์ วิภา S05 max ดาวน์ 20%" → รุ่นที่พิมพ์ ไม่ใช่ชื่อธนาคาร
+  const car = rest.match(/(?:รุ่น|รถ)?\s*((?:(?:deepal|gac|jaecoo|omoda)\s+)?(?:[A-Za-z]{1,6}\s?\d{1,3}(?![\d,.])|aion\s+[A-Za-z]{1,2}(?:\s\d{3})?(?![A-Za-z]))(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury|(?:ตัว|รุ่น)(?:ท็อป|เริ่มต้น)))*)/i)
+  if (car) rest = rest.replace(car[0], ' ')
+  const bank = rest.trim().replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months, ...(car ? { model: car[1].trim() } : {}) }
 }
 
 // (v1.0.2100) ชื่อธนาคารที่พิมพ์ ("กสิกร", "kbank", "กรุงศรี") → ตัวเลือกในรายการธนาคารของฟอร์ม ('KBank Leasing' …)

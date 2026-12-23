@@ -45,7 +45,7 @@ export function planOrderImport(rows, existing = [], { today = '', newNo = i => 
   const seen = new Set((existing || []).filter(o => o && !o.deleted && o.orderNo).map(o => norm(o.orderNo)))
   const creates = [], skipped = []
   ;(rows || []).forEach((r, i) => {
-    const row = i + 2 // แถวที่ 1 = หัวคอลัมน์
+    const row = r.__row || i + 2 // แถวที่ 1 = หัวคอลัมน์
     const model = pick(r, 'model')
     const name = [pick(r, 'brand'), model, pick(r, 'color')].filter(Boolean).join(' ') || '(ว่าง)'
     if (!model) { skipped.push({ row, name, reason: 'ไม่มีรุ่นรถ' }); return }

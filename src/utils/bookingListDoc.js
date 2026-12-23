@@ -13,11 +13,11 @@ const nameK = v => String(v || '').trim().replace(/^(นางสาว|นา�
 const ymd = looseDate
 const money = v => Math.max(0, looseNum(v))
 
-export function cleanBookingRows(rows = []) {
+export function cleanBookingRows(rows = [], max = 120) {
   return (Array.isArray(rows) ? rows : []).filter(x => x && typeof x === 'object').map(x => ({
     custName: s(x.custName, 80), phone: telK(loosePhones(x.phone).phone).slice(0, 10), bookingNo: s(x.bookingNo, 40), model: s(x.model, 60), color: s(x.color, 40),
     vin: vinK(x.vin).slice(0, 17), date: ymd(x.date), delivery: ymd(x.delivery), status: s(x.status, 40), price: money(x.price), sales: s(x.sales, 60),
-  })).filter(x => x.custName || x.bookingNo || x.phone.length >= 9).slice(0, 120)
+  })).filter(x => x.custName || x.bookingNo || x.phone.length >= 9).slice(0, max)
 }
 
 /** ปิดแล้วแบบไหนตามเอกสาร: 'out' ส่งมอบแล้ว · 'off' ถอน/ยกเลิก · '' ยังเปิด/ไม่รู้ */

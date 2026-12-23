@@ -1,6 +1,7 @@
 // (v1.0.2626) อ่านไฟล์ Office แบบเก่า (.xls Excel 97–2003 / .doc Word 97–2003) เป็นข้อความ — ไม่ต้องติดตั้งอะไรเพิ่ม
 // ไฟล์พวกนี้เป็น "Compound File" (CFB) ข้างในมีหลายสตรีม: Excel อยู่ในสตรีม Workbook (BIFF8), Word อยู่ใน WordDocument + 0Table/1Table
 // ฟังก์ชันล้วน รับ ArrayBuffer/Uint8Array ใช้ได้ทั้งในเว็บและ worker (LINE) · อ่านเฉพาะตัวหนังสือ/ตัวเลข ไม่สนรูปแบบ
+import { decodeText } from './textDecode.js'
 const SIG = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 const END = 0xfffffffe, FREE = 0xffffffff
 
@@ -286,8 +287,4 @@ export function rtfToText(rtf = '') {
   return out.replace(/\t\n/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 /** ข้อความดิบ (ไม่ใช่ CFB/zip) → ถอด utf-8 ถ้าผิดลอง TIS-620 */
-export function bytesText(u8) {
-  const t = new TextDecoder('utf-8', { fatal: false }).decode(u8)
-  if (!t.includes('\ufffd')) return t
-  let s = ''; for (const b of u8) s += TIS(b); return s
-}
+export const bytesText = decodeText // (v1.0.2890) รวม UTF-16

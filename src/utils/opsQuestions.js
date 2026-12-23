@@ -2,7 +2,10 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { custAsk } from './custAsk.js'
+import { howtoAsk } from './saleHowto.js'
 import { bookingColor } from './bookingFields.js'
+import { parseBudgetAsk } from './budgetPick.js'
 import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
@@ -35,6 +38,9 @@ import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { collectText, saleTotals } from './saleDoc.js'
+import { docAskSpec } from './docAsk.js'
+import { leadTimeAsk, isBankAccountAsk, isShopLocationAsk } from './salesPhrase.js'
+import { waitingSlips, slipSum } from './paySlips.js'
 
 const has = (s, re) => re.test(s)
 // คำสั่งให้ทำ (นัด/บันทึก/สร้าง) ไม่ใช่คำถาม → ปล่อยให้ตัวสั่งงานจัดการ
@@ -102,6 +108,7 @@ export function parseOpsSpec(q) {
   q = String(q || '').trim().replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || String(q || '').trim()
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
+  if (custAsk(q)?.topic === 'td') return null // (v1.0.2880) "วิภาทดลองขับเมื่อไหร่" = ถามของลูกค้าคนนี้ ไม่ใช่คิววันนี้
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
@@ -109,6 +116,15 @@ export function parseOpsSpec(q) {
   // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
   { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
   if (isOwedQuestion(q)) return { kind: 'owed' } // (v1.0.2733)
+  { const d = docAskSpec(q); if (d) return d } // (v1.0.2874) เอกสารที่โยนให้ AI / สลิปรอตรวจ
+  if (isBankAccountAsk(q)) return { kind: 'bankacct' } // (v1.0.2875) เหมือน LINE
+  if (isShopLocationAsk(q)) return { kind: 'shoploc' }
+  { const h = howtoAsk(q); if (h) return { kind: 'howto', what: h } } // (v1.0.2884)
+  { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
+  // (v1.0.2894) เรื่องรายได้ลูกค้า/ค่าไฟรถ ไม่ใช่เงินเดือนพนักงานหรือค่าไฟร้าน → ให้ตัวตอบงบ/รุ่นรถตอบ
+  if (parseBudgetAsk(q) || (/ค่าไฟ/.test(q) && /[A-Za-z]{1,6}\s?\d{1,3}|aion|deepal|jaecoo|รถ/i.test(q))) return null
+  if (isTopColorQuestion(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q)) return { kind: 'topcolor', period: '90d' }
+  { const lt = leadTimeAsk(q); if (lt) return { kind: 'leadtime', ...lt } } // (v1.0.2874) "จองวันนี้ได้รถเมื่อไหร่" เหมือน LINE
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
@@ -329,6 +345,8 @@ function parseOpsSpecBase(q) {
   if (has(s, /ไฟแนนซ์|แบงก์|แบงค์|ธนาคาร|ลีสซิ่ง/) && has(s, /ไหน|อันดับ|เยอะ|มากสุด|บ่อย|สรุป|ผ่านกี่|อนุมัติกี่|เปอร์เซ็นต์|%/) && !has(s, /ดอกเบี้ย|ผ่อน|ดาวน์|งวด|รอ(?:ผล)?\s*ไฟแนนซ์|ใคร|ใบจองไหน|ใบไหน|ยังไม่(?:ได้)?\s*(?:ผ่าน|อนุมัติ)/)) return { kind: 'finbank' }
   if (has(s, /รายได้|ค่าคอม/) && has(s, /ยังไม่กรอก|ไม่ได้กรอก|ค้างกรอก|ยังไม่ใส่|ขาด/)) return { kind: 'income' }
   if (has(s, /ส่งมอบ|จะ\s*ส่ง(?:รถ)?\s*ได้/) && has(s, /เดือนหน้า/) && !has(s, /ยอด|เป้า/)) return { kind: 'delivery', day: 'nextmonth' }
+  // (v1.0.2881) "ใครรับรถก่อนปีใหม่บ้าง" / "ก่อนสิ้นปีต้องส่งมอบใครบ้าง"
+  if (has(s, /ส่งมอบ|ออกรถ|รับรถ/) && has(s, /(?:ก่อน|ภายใน|ถึง|ทัน)\s*(?:สิ้น)?\s*ปี(?:ใหม่|นี้)?|สิ้นปี/) && !has(s, /ยอด|เป้า|แล้ว(?!ยัง)/)) return { kind: 'delivery', day: 'restyear' }
   // (v1.0.1117) "ใครจะส่งมอบเดือนนี้" / "ลูกค้าที่จะออกรถเดือนนี้" → นัดส่งมอบที่เหลือของเดือนนี้ (ไม่ใช่ยอดที่ส่งไปแล้ว)
   if (has(s, /ส่งมอบ|ออกรถ|รับรถ/) && has(s, /เดือนนี้|สิ้นเดือน/) && has(s, /จะ|นัด|กำหนด|ที่เหลือ|ต้อง|ก่อน/) && !has(s, /ยอด|เป้า|แล้ว(?!ยัง)/)) return { kind: 'delivery', day: 'restmonth' }
   // (v1.0.1504) "มีรถพร้อมส่งมอบกี่คัน" = ใบจองสถานะรอส่งมอบ (รายการใบจอง) ไม่ใช่นัดส่งมอบวันนี้
@@ -442,7 +460,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1116) "ลูกค้าซ้ำมีไหม" / "มีลูกค้าเบอร์ซ้ำไหม"
   if (has(s, /(?:ลูกค้า|ลีด|รายชื่อ|เบอร์|ชื่อ)\s*(?:ที่)?\s*ซ้ำ|ซ้ำกัน|บันทึกซ้ำ|duplicate/i) && !has(s, /ป้ายแดง|ใบจอง|ป้าย/)) return { kind: 'dup' }
   // (v1.0.1114) "ลูกค้าคนไหนค้างจ่าย" (ลูกหนี้ที่บันทึกไว้) · "ลูกค้าที่รอคืนเงินมัดจำ" (ถอนจองแล้วยังไม่คืนเงิน)
-  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
+  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|คืน(?:ได้)?\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)$|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
   if (has(s, /ค้างจ่าย|ค้างชำระ|ลูกหนี้|หนี้ค้าง|ยังไม่จ่ายเงิน|ติดหนี้/) && !has(s, /ค่างวด|งวด|ผ่อน|ดาวน์|มัดจำ|ไฟแนนซ์|เงินจอง/)) return { kind: 'debt' }
   // (v1.0.1113) "ดอกเบี้ย floor plan เดือนนี้" / "ภาระดอกเบี้ยรถในสต็อก"
   if (has(s, /floor\s*plan|ฟลอร์\s*แพลน|ฟลอแพลน|ดอกเบี้ย(?:รถ)?\s*(?:ใน)?\s*สต็อก|ดอกเบี้ยสต็อก/i)) return { kind: 'floorplan' }
@@ -487,7 +505,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1096) "ใครมีรถเก่ามาเทิร์น" / "รถเทิร์นค้างประเมินกี่คัน"
   if (has(s, /เทิร์น|trade\s*-?\s*in|รถเก่า\s*(?:มา|จะ|อยาก|ต้องการ)?\s*(?:แลก|เทิร์น|ขาย)/i) && !has(s, /ราคา|ประเมินราคา(?!.*(?:กี่|ใคร|ไหน))|เท่าไหร่|ได้กี่บาท/)) return { kind: 'tradein', ...(/เดือนนี้/.test(s) ? { month: true } : {}) }
   // (v1.0.1096) "อัตราปิดการขายเดือนนี้" / "ปิดการขายเฉลี่ยกี่วัน"
-  if (!/ใบ\s?เสนอ/.test(s) && has(s, /อัตรา(?:การ)?(?:ปิด|จอง|ขาย)|conversion|close\s*rate|ปิด(?:การขาย)?\s*(?:ได้)?\s*(?:เฉลี่ย|กี่\s*%|กี่\s*เปอร์เซ็นต์)|เฉลี่ย(?:กี่วัน|.*วันปิด)|กี่วัน(?:ถึง|กว่าจะ)(?:ปิด|จอง)/i)) return { kind: 'closerate', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(has(s, /แต่ละคน|รายคน|รายเซลส์|เซลส์|ใคร|คนไหน/) ? { bySeller: true } : {}) }
+  if (!/ใบ\s?เสนอ/.test(s) && has(s, /อัตรา(?:การ)?(?:ปิด|จอง|ขาย)|conversion|close\s*rate|ปิด(?:การขาย)?\s*(?:เดือนนี้|เดือนก่อน|เดือนที่แล้ว)?\s*(?:ได้)?\s*(?:เฉลี่ย|กี่\s*%|กี่\s*เปอร์เซ็นต์)|เฉลี่ย(?:กี่วัน|.*วันปิด)|กี่วัน(?:ถึง|กว่าจะ)(?:ปิด|จอง)/i)) return { kind: 'closerate', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(has(s, /แต่ละคน|รายคน|รายเซลส์|เซลส์|ใคร|คนไหน/) ? { bySeller: true } : {}) }
   // (v1.0.1493) "เซลส์คนไหนปิดเร็วสุด" / "ใครปิดการขายเก่งสุด" → อัตราปิด/ระยะเวลาปิด รายเซลส์
   if (has(s, /เซลส์|ใคร|คนไหน/) && has(s, /ปิด\s*(?:การขาย|ดีล|ลูกค้า)?\s*(?:ได้)?\s*(?:เร็ว|ไว|เก่ง|ดี)\s*(?:สุด|ที่สุด)/) && !has(s, /ลูกค้า\s*(?:คน)?ไหน|รุ่น|ช่องทาง/)) return { kind: 'closerate', bySeller: true, ...(has(s, /เร็ว|ไว/) ? { fast: true } : {}), prev: /เดือนก่อน|เดือนที่แล้ว/.test(s) }
   // (v1.0.1095) "ลูกค้าคนไหนยังไม่ได้ทำใบเสนอราคา"
@@ -511,7 +529,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /เฟซ|เฟส|facebook|\bfb\b|messenger|เมสเซนเจอร์|ไอจี|instagram|\big\b|inbox/i) && has(s, /แชท|แชต|ทัก|ข้อความ|inbox|ตอบ/i) && has(s, /รอ|ยังไม่(?:ได้)?ตอบ|ค้าง|ใคร|ไหม|มั้ย|กี่/) && !has(s, /ลูกค้าใหม่|ลีด|ค่าโฆษณา|ยอดขาย/)) return { kind: 'metachat' }
   if (has(s, /line|ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i)))) return { kind: 'line' }
   if ((has(s, /ร้องเรียน|complain/i) || (has(s, /ลูกค้า/) && has(s, /บ่น|ไม่พอใจ|ตำหนิ/) && !has(s, /คะแนน|csat/i)))) return { kind: 'complaint' }
-  if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 0 }
+  if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), ...(/พรุ่งนี้|มะรืน/.test(s) ? { plus: /มะรืน/.test(s) ? 2 : 1 } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 0 }
   if (has(s, /(?:^|\s)(?:ลีด|lead)\s*(?=เดือน|สัปดาห์|อาทิตย์|เมื่อวาน|วันนี้)|(ลูกค้า|ลีด|lead)\s*(?:ใหม่|เข้า|(?:ที่)?(?:มา)?จาก|(?:ที่)?เพิ่ง(?:เพิ่ม|เข้า|ลง)|ที่(?:ถูก)?เพิ่ม\s*(?:เข้า)?(?:มา)?)|ได้\s*(?:ลูกค้า|ลีด|lead)|(?:ลูกค้า|ลีด).{0,10}เพิ่ง\s*(?:ได้|เข้า|เพิ่ม)/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|กี่คน|กี่ราย|วันนี้|เมื่อวาน|ไหม|มั้ย|บ้าง/) && !(has(s, /วันนี้/) && has(s, /มีใคร|ใครบ้าง|รายชื่อ/))) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   return null
 }
@@ -842,6 +860,17 @@ export function tdNoQuoteAnswer(drives, quotes, bookings, { today, customers = [
     `💡 ออกใบเสนอ: พิมพ์ ออกใบเสนอ ${String(list[0].name).split(' ')[0]} ${list[0].model || '<รุ่น>'}`].filter(Boolean).join('\n') }
 }
 
+/** (v1.0.2893) "สีไหนขายดี" / "S05 สีอะไรขายดี" → อันดับสีตามใบจอง */
+export const isTopColorQuestion = z => { z = String(z || '').replace(/\s+/g, ''); return z.length <= 45 && /สี(?:ไหน|อะไร|ที่)?(?:คน|ลูกค้า)?(?:ขาย|จอง|ฮิต|ยอดนิยม)(?:กัน)?(?:ได้)?(?:ดี|เยอะ|มาก)?/.test(z) && !/สต็อก|สต๊อก|ใคร|กี่คัน|ว่าง|พร้อม/.test(z) }
+export function topColorAnswer(bookings, { today, period = '90d' }) {
+  const ym = today.slice(0, 7), [from, label] = { month: [ym + '-01', 'เดือนนี้'], year: [today.slice(0, 4) + '-01-01', 'ปีนี้'] }[period] || [addDays(today, -90), '90 วันล่าสุด']
+  const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return !CANCEL.test(b.status || '') && bookingColor(b) && d >= from && d <= today })
+  if (!rows.length) return { n: 0, text: `🎨 ยังไม่มีใบจองที่ระบุสี ${label}` }
+  const rank = list => Object.entries(list.reduce((o, b) => { const c = bookingColor(b).replace(/^สี\s*/, ''); o[c] = (o[c] || 0) + 1; return o }, {})).sort((a, b) => b[1] - a[1])
+  const by = rows.reduce((o, b) => { const k = carOf(b) || '(ไม่ระบุรุ่น)'; (o[k] ||= []).push(b); return o }, {})
+  return { n: rows.length, text: [`🎨 สีที่จองมากสุด ${label} (${rows.length} คัน)`, ...rank(rows).slice(0, 6).map(([c, n], i) => `${['🥇', '🥈', '🥉'][i] || '•'} ${c}: ${n} คัน (${Math.round(n / rows.length * 100)}%)`), '', 'แยกรุ่น:',
+    ...Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, 8).map(([k, l]) => `• ${k}: ${rank(l).slice(0, 3).map(([c, n]) => `${c} ${n}`).join(' · ')}`)].join('\n') }
+}
 export function isTopModelQuestion(z = '') {
   z = String(z).replace(/\s+/g, '')
   return z.length <= 40 && /(?:รุ่น|รถ)(?:ไหน|อะไร)(?:ที่)?(?:ขาย|จอง)(?:ได้|ออก)?(?:ดี|เยอะ|มาก|เก่ง)|(?:ยอด(?:ขาย|จอง)|ขาย|จอง)(?:ได้)?(?:ราย|แต่ละ|ทุก)รุ่น|(?:ยอด(?:ขาย|จอง))?รุ่นขายดี/.test(z) && !/ทดลองขับ|ลองขับ|กำไร|สนใจ|เหลือ|สั่ง|ถอน|ส่วนลด/.test(z)
@@ -1466,7 +1495,23 @@ export function lateAnswer(rows, staff = [], leaves = [], { today }) {
 
 // (v1.0.1097) รถที่กำลังมา: สต็อกสถานะกำลังขนส่ง + ใบสั่งรถที่ยังไม่ถึง (ไม่นับร่าง/ยกเลิก)
 const ORD_TH = { ordered: '📤 สั่งแล้ว', confirmed: '✅ ยืนยันแล้ว', production: '🏭 กำลังผลิต', shipped: '🚢 กำลังขนส่ง' }
-export function incomingAnswer(vehicles, orders, { today }) {
+// (v1.0.2874) "S07 สีดำมาเมื่อไหร่" / "รถ S07 จะเข้าวันไหน" → เฉพาะรุ่น/สีนั้น
+export function modelEtaAsk(q) {
+  const m = String(q || '').trim().replace(/[?？]+$/, '').match(/^(?:รถ\s*)?((?:deepal|changan|aion|jaecoo|byd|mg)?\s*[A-Za-z][A-Za-z0-9+-]{0,14}(?:\s+(?:plus|max|pro|ultra|reev|bev|ev|l))?)\s*(?:สี\s*([ก-๙]{2,12}?))?\s*(?:จะ|กำลังจะ)?\s*(?:มา|เข้า|ถึง)(?:ถึง|ใหม่|อีก|โชว์รูม)?\s*(?:เมื่อไห?ร่?|เมื่อไร|วันไหน|ตอนไหน)$/i)
+  return m ? { model: m[1].trim(), color: m[2] || '' } : null
+}
+export function incomingAnswer(vehicles, orders, { today, model = '', color = '' }) {
+  let free = ''
+  if (model) {
+    const sq = v => String(v || '').toLowerCase().replace(/[\s-]+/g, ''), want = sq(model), name = model + (color ? ` สี${color}` : '')
+    const hit = x => sq(`${x.brand || ''}${x.model || ''}${x.variant || ''}`).includes(want) && (!color || !x.color || String(x.color).includes(color))
+    vehicles = (vehicles || []).filter(v => v && hit(v)); orders = (orders || []).filter(o => o && hit(o))
+    const n = alive(vehicles).filter(v => v.status === 'available').length
+    free = n ? `\n🚗 มีรถว่างในสต็อก ${name} แล้ว ${n} คัน` : `\n🚗 ตอนนี้ไม่มีรถว่างในสต็อก ${name}`
+    if (!alive(vehicles).some(v => v.status === 'transit') && !alive(orders).some(o => ORD_TH[o.status])) return { n: 0, text: `🚢 ยังไม่มี ${name} ที่กำลังมา (ไม่มีรถกำลังขนส่งหรือใบสั่งรถค้างในระบบ)${free}` }
+    const r = incomingAnswer(vehicles, orders, { today })
+    return { ...r, text: r.text.replace('รถที่กำลังมา', `${name} ที่กำลังมา`) + free }
+  }
   const transit = alive(vehicles).filter(v => v.status === 'transit')
   const ords = alive(orders).filter(o => ORD_TH[o.status]).sort((a, b) => String(a.expectedDate || '9').localeCompare(String(b.expectedDate || '9')))
   const qty = o => Math.max(1, Number(o.qty) || 1)
@@ -1947,16 +1992,16 @@ export function backAnswer(customers, { today, days = 7 }) {
 
 // ระบบยังไม่มีวันเกิดลูกค้า → บอกตรงๆ แล้วให้วันครบรอบซื้อรถแทน (จากใบจองที่ส่งมอบแล้ว)
 // (v1.0.2652) customers ที่มี birthDate (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ตอบวันเกิดจริงด้วย
-export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, customers = null }) {
+export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, plus = 0, customers = null }) {
   // (v1.0.1094) "เดือนหน้า" = วันที่ 1 ถึงสิ้นเดือนหน้า (เดิมนับ 30 วันจากวันนี้)
-  const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : today
-  const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(today, range)
+  const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : addDays(today, plus)
+  const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(from, range)
   if (nextMonth) range = 1
   const list = alive(bookings).filter(b => b.status === 'ส่งมอบแล้ว' || b.status === 'delivered')
     .map(b => ({ b, nx: nextAnniversary(b.deliveryDate || b.bookingDate || '', from) }))
     .filter(x => x.nx && x.nx.date >= from && x.nx.date <= end)
     .sort((a, b) => a.nx.date.localeCompare(b.nx.date))
-  const when = range ? `${dmy(from)}–${dmy(end)}` : `วันนี้ ${dmy(today)}`
+  const when = range ? `${dmy(from)}–${dmy(end)}` : `${plus === 1 ? 'พรุ่งนี้' : plus ? 'มะรืนนี้' : 'วันนี้'} ${dmy(from)}`
   const withBd = alive(customers || []).filter(c => /^\d{4}-\d{2}-\d{2}/.test(String(c.birthDate || '')))
   const askBd = /เกิด/.test(asked)
   const bd = withBd.map(c => ({ c, nx: nextAnniversary(c.birthDate, from) })).filter(x => x.nx && x.nx.date >= from && x.nx.date <= end).sort((a, b) => a.nx.date.localeCompare(b.nx.date))
@@ -1974,15 +2019,18 @@ export function deliveryAnswer(bookings, { today, day = 'today', wd = -1, next =
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
   const nm1 = (() => { const y = +today.slice(0, 4), m = +today.slice(5, 7); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}` })()
   const from = day === 'wd' ? apptDate(today, { day, wd, next }) : day === 'tomorrow' ? addDays(today, 1) : day === 'nextweek' ? addDays(today, ((8 - dow) % 7) || 7) : day === 'nextmonth' ? nm1 + '-01' : today
-  const to = day === 'restmonth' ? addDays(nm1 + '-01', -1) : day === 'week' ? addDays(today, 6) : day === 'nextweek' ? addDays(from, 6) : day === 'nextmonth' ? addDays((() => { const [y, m] = nm1.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : from
+  const to = day === 'restyear' ? today.slice(0, 4) + '-12-31' : day === 'restmonth' ? addDays(nm1 + '-01', -1) : day === 'week' ? addDays(today, 6) : day === 'nextweek' ? addDays(from, 6) : day === 'nextmonth' ? addDays((() => { const [y, m] = nm1.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : from
   const list = alive(bookings).filter(b => !DONE.includes(b.status) && ymd(b.deliveryDate) >= from && ymd(b.deliveryDate) <= to)
     .sort((a, b) => ymd(a.deliveryDate).localeCompare(ymd(b.deliveryDate)) || String(a.deliveryTime || '').localeCompare(String(b.deliveryTime || '')))
-  const when = day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : day === 'week' ? ` 7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'nextweek' ? `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})` : day === 'nextmonth' ? `เดือนหน้า (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
-  if (!list.length) return { text: `🚗 ไม่มีนัดส่งมอบ${when}`, n: 0 }
+  const when = day === 'restyear' ? `ก่อนปีใหม่ (${dmy(from)}–${dmy(to)})` : day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : day === 'week' ? ` 7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'nextweek' ? `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})` : day === 'nextmonth' ? `เดือนหน้า (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
+  // (v1.0.2881) รถพร้อมส่งแล้วแต่ยังไม่ได้นัดวัน → ยังทันนัดก่อนปีใหม่
+  const noDate = day === 'restyear' ? alive(bookings).filter(b => ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(b.status) && !ymd(b.deliveryDate)) : []
+  const wait = noDate.length ? `\n📌 ได้รถแล้วแต่ยังไม่นัดวันส่ง ${noDate.length} คัน — รีบนัดยังทัน:\n${noDate.slice(0, 8).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}`).join('\n')}${noDate.length > 8 ? `\n…และอีก ${noDate.length - 8} คัน` : ''}` : ''
+  if (!list.length) return { text: `🚗 ไม่มีนัดส่งมอบ${when}${wait}`, n: noDate.length }
   // (v1.0.1568) + สถานที่ส่งมอบ (ช่องใน Sheet) และขั้นเตรียมส่งมอบที่ยังขาด สำหรับคันที่ส่งภายใน 3 วัน
   const near = addDays(today, 3)
   const prepLine = b => { if (ymd(b.deliveryDate) > near) return ''; const m = prepMissingFor(b, bookings); return m.length ? `\n   ⛔ ยังขาด: ${m.join(', ')}` : '' }
-  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${prepLine(b)}`), ...more(list.length)].join('\n') }
+  return { n: list.length, text: [`🚗 นัดส่งมอบ${when} — ${list.length} คัน`, ...list.slice(0, MAX).map(b => `• ${['week', 'nextweek', 'nextmonth', 'restmonth', 'restyear'].includes(day) ? dmy(b.deliveryDate) + ' ' : ''}${b.deliveryTime ? String(b.deliveryTime).slice(0, 5) + ' ' : ''}${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.status ? ' · ' + b.status : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${String(b.deliveryPlace || '').trim() ? ' · 📍 ' + String(b.deliveryPlace).trim() : ''}${prepLine(b)}`), ...more(list.length)].join('\n') + wait }
 }
 
 // ส่งมอบแล้วเดือนนี้แต่ยังไม่กรอกรายได้ (นิยามเดียวกับหน้างานวันนี้/รายงาน 18:00)
@@ -2381,6 +2429,11 @@ export const OPS_LINKS = {
   campaignbest: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   mycust: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
+  custbudget: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
+  collect: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  slipwait: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  findocswho: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
+  docask: { path: '/ai/doc-reader', label: '📥 เปิดหน้าโยนเอกสารให้ AI' },
   nophone: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   topscore: { path: '/ai/lead-scoring', label: '🎯 เปิดหน้า Lead Scoring' },
   finbank: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
@@ -2397,6 +2450,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  topcolor: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
   topmodel: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
   wake: { path: '/crm/wake-leads', label: '😴 เปิดหน้าปลุกลีดเก่า' },
   nofu: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
@@ -2501,16 +2555,20 @@ export function boothShiftAnswer(events = [], { today, day = 'week', wd = -1, ne
 // (v1.0.1526) คำค้นในโน้ตลูกค้า — เฉพาะรูปประโยคที่ชัดว่าถามหาโน้ต (ไม่เดาจากประโยคทั่วไป)
 export function noteSearchTerm(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
+  if (/(?:ตอบ|พูด|แก้|รับมือ).{0,6}(?:ยังไง|อย่างไร|ว่าอะไร|ว่าไง)/.test(s)) return '' // (v1.0.2874) "ลูกค้าบอกว่าแพงตอบยังไง" = ขอคำตอบ ไม่ใช่ค้นโน้ต
   const m = s.match(/^(?:ลูกค้า|ใคร|คน)\s*(?:ที่|คนไหน)?\s*(?:จด|โน้ต|โน๊ต|บันทึก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ค้น|หา)\s*(?:ใน)?\s*(?:โน้ต|โน๊ต|note)\s*(?:ลูกค้า)?\s*(?:ว่า|คำว่า)?\s*(.+)$/i)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โปร(?:โมชั่น|โมชัน)?|โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
+    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:อยาก|จะ|ต้องการ)\s*(?:ได้|เอา|รับ|ออก)\s*รถ\s*(ก่อน\s*(?:ปีใหม่|สิ้นปี|สงกรานต์|สิ้นเดือน|ตรุษจีน))/) // (v1.0.2875)
+    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก|ขอคุย|ให้(?:ติดต่อ|โทร)(?:กลับ|ใหม่)?|นัด)\s*(?:ไว้)?\s*((?:หลังปีใหม่|ปีหน้า|หลังสงกรานต์|หลังตรุษจีน))/) // (v1.0.2883)
   if (!m) return ''
   const t = m[1].replace(/\s*(?:มีใครบ้าง|มีใคร|ใครบ้าง|บ้าง|กี่คน|มีกี่คน|ไหม|มั้ย|อยู่|ครับ|ค่ะ|คะ)+\s*$/g, '').replace(/^ยัง/, '').trim()
   return t.length >= 2 && t.length <= 30 ? t : ''
 }
 
-export function noteSearchAnswer({ customers = [], notes = [], term = '' } = {}) {
+// (v1.0.2883) logs = ผลโทร/แชต (comm_logs) · followups = ผลนัดที่ปิดแล้ว — เดิมค้นแค่โน้ต คำที่จดตอน "โทรแล้ว …" จึงหาไม่เจอ
+export function noteSearchAnswer({ customers = [], notes = [], logs = [], followups = [], term = '' } = {}) {
   const key = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const k = key(term)
   if (!k) return null
@@ -2523,6 +2581,10 @@ export function noteSearchAnswer({ customers = [], notes = [], term = '' } = {})
   }
   byId.forEach(c => { if (key(c.notes).includes(k)) add(c, c.notes, '') })
   ;(notes || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(n.text).includes(k)) add(c, n.text, n.time || '') })
+  const at = v => { try { return (v?.toDate ? new Date(+v.toDate() + 7 * 36e5).toISOString() : typeof v === 'string' ? v : '') } catch { return '' } }
+  const more = (list, text, time) => (list || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(text(n)).includes(k)) add(c, String(text(n)).replace(/\s*\(บันทึกผ่าน LINE\)/, ''), at(time(n))) })
+  more(logs, n => n.note, n => n.createdAt)
+  more(followups, n => n.result, n => n.updatedAt || n.dueDate)
   const rows = [...hit.values()].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
   if (!rows.length) return { n: 0, text: `📝 ไม่พบโน้ตที่มีคำว่า "${term}" ในลูกค้าที่คุณดูแล\n💡 จดโน้ตได้โดยพิมพ์ "จด ชื่อลูกค้า ข้อความ"` }
   const snip = t => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 60) + '…' : x }
@@ -2585,6 +2647,16 @@ export function custBudgetAnswer(customers, { min = 0, max = 0 } = {}) {
   const miss = live.length - known.length, tip = miss ? `ℹ️ อีก ${miss} คนยังไม่ได้บันทึกงบ — พิมพ์ "วิภางบ 8 แสน" ระบบเก็บให้` : ''
   if (!list.length) return { n: 0, text: [`💰 ไม่มีลูกค้าที่กำลังตามอยู่และ${what}`, tip].filter(Boolean).join('\n') }
   return { n: list.length, text: [`💰 ลูกค้าที่${what} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)} · ${baht(bud(c))}${c.interestedModel ? ' · ' + c.interestedModel : ''}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), tip].filter(Boolean).join('\n') }
+}
+
+// (v1.0.2874) "สลิปที่รอตรวจมีกี่ใบ" → ใบจองที่ส่งสลิปแล้ว การเงินยังไม่ยืนยัน (รอนานสุดก่อน)
+export function slipWaitAnswer(bookings, { today = '' } = {}) {
+  const rows = alive(bookings).filter(b => b.paymentVerifyStatus === 'รอการเงินยืนยัน').map(b => ({ b, at: String(b.paymentVerifyRequestedAt || '').slice(0, 10), n: waitingSlips(b).length || 1, sum: slipSum(waitingSlips(b)) || Number(b.bookingDeposit) || 0 }))
+    .sort((a, b) => (a.at || '9999').localeCompare(b.at || '9999'))
+  if (!rows.length) return { n: 0, text: '✅ ไม่มีสลิปที่รอการเงินตรวจ' }
+  const days = r => { const n = r.at && today ? Math.round((Date.parse(today) - Date.parse(r.at)) / 864e5) : 0; return n > 0 ? ` · รอ ${n} วัน` : ' · วันนี้' }
+  return { n: rows.length, text: [`💸 สลิปรอการเงินตรวจ ${rows.reduce((t, r) => t + r.n, 0)} ใบ (${rows.length} ลูกค้า) รวม ฿${Math.round(rows.reduce((t, r) => t + r.sum, 0)).toLocaleString('en-US')}`,
+    ...rows.slice(0, MAX).map(r => `• ${String(r.b.custName || '').trim() || 'ลูกค้า'}${r.b.model ? ' · ' + r.b.model : ''}${r.sum ? ` · ฿${Math.round(r.sum).toLocaleString('en-US')}` : ''}${days(r)}`), ...more(rows.length)].join('\n') }
 }
 
 // (v1.0.2873) "ใครค้างเงินวันรับรถ" / "คันไหนต้องเก็บเงินเพิ่ม" → ใบจองที่ยังไม่ส่งมอบและยังมียอดต้องเก็บ เรียงวันรับรถ

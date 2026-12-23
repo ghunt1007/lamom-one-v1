@@ -10,7 +10,13 @@ const MONTHS = [/ม\.ค|มกรา/, /ก\.พ|กุมภา/, /มี\.�
 const lastDay = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
 const ymd = (y, m, d) => new Date(Date.UTC(y, m, Math.min(d, lastDay(y, m)))).toISOString().slice(0, 10)
 
+/** (v1.0.2881) "หลังปีใหม่" = วันทำงานแรกหลังหยุดปีใหม่ (นับจาก 4 ม.ค. ข้ามเสาร์-อาทิตย์) */
+export function afterNewYear(today) {
+  const y = +today.slice(0, 4) + (today.slice(5) >= '01-04' ? 1 : 0), dow = new Date(Date.UTC(y, 0, 4)).getUTCDay()
+  return ymd(y, 0, 4 + (dow === 6 ? 2 : dow === 0 ? 1 : 0))
+}
 function explicitDate(t, today) {
+  if (/หลังปีใหม่|(?:เลื่อน|นัด|โทร|คุย|ค่อย).{0,16}ปีหน้า|ปีหน้า\s*ค่อย|^\s*(?:ไป|เป็น)?\s*ปีหน้า\s*$/.test(t)) return { dueDate: afterNewYear(today), why: 'หลังปีใหม่' }
   const y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, d = +today.slice(8, 10)
   if (/ต้นเดือนหน้า/.test(t)) return { dueDate: ymd(m === 11 ? y + 1 : y, (m + 1) % 12, 1), why: 'ต้นเดือนหน้า' }
   if (/สิ้นเดือน|ปลายเดือน/.test(t)) {
@@ -38,6 +44,12 @@ function explicitDate(t, today) {
   return null
 }
 
+/** ลูกค้าบอกแต่เวลา ("โทรกลับ 4 โมง") → วันนี้ถ้ายังไม่เลยเวลา ไม่งั้นพรุ่งนี้ */
+export function callbackDay(time, today, now = new Date()) {
+  const hm = new Date(+now + 7 * 36e5).toISOString().slice(11, 16)
+  return String(time) > hm ? today : iso(today, 1)
+}
+
 export function suggestNextDue(text, today) {
   const t = String(text || '')
   if (/ไม่สนใจ|ซื้อ(ที่|ร้าน|คัน)?อื่น|ซื้อไปแล้ว|ยกเลิก|ไม่ต้องติดต่อ|เลิกติดต่อ/.test(t)) return { skip: true }
@@ -55,6 +67,8 @@ export function suggestNextDue(text, today) {
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
   for (const [name, d] of WEEKDAYS) {
     if (t.includes(name) && !(name === 'อาทิตย์' && /อาทิตย์หน้า/.test(t))) {
+      // (v1.0.2877) "ศุกร์หน้า" = ศุกร์ของสัปดาห์หน้า (จันทร์–อาทิตย์) เหมือนใน LINE · ไม่ใช่ศุกร์ที่จะถึง
+      if (new RegExp(name + '(?:บดี)?\\s*หน้า').test(t)) return { dueDate: iso(today, 7 - ((dow + 6) % 7) + ((d + 6) % 7)), why: `วัน${name}หน้า` }
       const diff = ((d - dow + 7) % 7) || 7
       return { dueDate: iso(today, diff), why: `วัน${name}ที่จะถึง` }
     }
