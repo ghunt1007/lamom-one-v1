@@ -8,6 +8,8 @@ import { custAsk } from './custAsk.js'
 import { noReplyName } from './salesPhrase.js'
 import { matchCustomers } from './customerPick.js'
 import { howtoAsk } from './saleHowto.js'
+import { oldCarAsk } from './oldCarAsk.js'
+import { calledWhoAsk } from './calledWho.js'
 import { bookingColor } from './bookingFields.js'
 import { parseBudgetAsk } from './budgetPick.js'
 import { csatBySeller } from './csatStats.js'
@@ -124,6 +126,8 @@ export function parseOpsSpec(q) {
   { const d = docAskSpec(q); if (d) return d } // (v1.0.2874) เอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (isBankAccountAsk(q)) return { kind: 'bankacct' } // (v1.0.2875) เหมือน LINE
   if (isShopLocationAsk(q)) return { kind: 'shoploc' }
+  { const o = oldCarAsk(q); if (o) return { kind: 'oldcar', ...o } } // (v1.0.2918)
+  { const w = calledWhoAsk(q); if (w) return { kind: 'calledwho', ...w } }
   { const h = howtoAsk(q); if (h) return { kind: 'howto', what: h } } // (v1.0.2884)
   { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
   // (v1.0.2894) เรื่องรายได้ลูกค้า/ค่าไฟรถ ไม่ใช่เงินเดือนพนักงานหรือค่าไฟร้าน → ให้ตัวตอบงบ/รุ่นรถตอบ
@@ -2521,6 +2525,8 @@ export const OPS_LINKS = {
   waiteta: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   hotbyseller: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   pdi: { path: '/dms/pdi', label: '🔧 เปิดหน้า PDI' },
+  oldcar: { path: '/dms/tradein', label: '🔄 เปิดหน้ารถเทิร์น' },
+  calledwho: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   tradein: { path: '/dms/tradein', label: '🔄 เปิดหน้ารถเทิร์น' },
   closerate: { path: '/analytics/sales-metrics', label: '📊 เปิดหน้าตัวชี้วัดการขาย' },
   bookmodel: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
