@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok, toDateStr } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -197,7 +198,7 @@ export default async function ReportCenterPage(container) {
       <!-- Report cards grid -->
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px, 100%),1fr));gap:12px">
         ${filtered.map(r => {
-          const cat = REPORT_CATEGORIES[r.cat]
+          const cat = REPORT_CATEGORIES[r.cat] || UNKNOWN_STATUS
           return `<div class="card" style="padding:16px">
             <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px">
               <div style="width:36px;height:36px;border-radius:var(--radius-sm);background:var(--${cat.color}-dim);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0">${cat.icon}</div>
@@ -217,7 +218,7 @@ export default async function ReportCenterPage(container) {
 
   function renderReportView() {
     const r = activeReport
-    const cat = REPORT_CATEGORIES[r.cat]
+    const cat = REPORT_CATEGORIES[r.cat] || UNKNOWN_STATUS
     const data = reportData[r.id] || []
     const isLive = (r.id === 'R001' && liveR001) || (r.id === 'R002' && liveR002) || (r.id === 'R006' && liveR006) || (r.id === 'R008' && liveR008)
 

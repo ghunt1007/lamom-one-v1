@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 const upd = vi.fn(async () => {})
-vi.mock('../core/db.js', () => ({ listDocs: vi.fn(async () => [{ id: 'f1', status: 'pending' }, { id: 'f2', status: 'done' }, { id: 'f3', status: 'pending', deleted: true }]), updateDocData: (...a) => upd(...a) }))
+vi.mock('../core/db.js', () => ({ listDocs: vi.fn(async () => [{ id: 'f1', status: 'pending', sourceQuotationId: 'q1' }, { id: 'f2', status: 'done', sourceQuotationId: 'q1' }, { id: 'f3', status: 'pending', deleted: true, sourceQuotationId: 'q1' }, { id: 'f4', status: 'pending', sourceQuotationId: 'q9' }]), updateDocData: (...a) => upd(...a) }))
 vi.mock('../core/companyScope.js', () => ({ companyScopeFilters: () => [] }))
 import { closeQuoteFollowupsFor } from './leadFollowups.js'
 

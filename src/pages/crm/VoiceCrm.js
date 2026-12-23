@@ -90,7 +90,7 @@ export default async function VoiceCrmPage(container) {
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
           ${sc('📝 บันทึกทั้งหมด', NOTES.length, 'var(--primary)')}
           ${sc('🔥 Hot ต้องติดตาม', NOTES.filter(n=>n.sentiment==='hot').length, 'var(--danger)')}
-          ${sc('✅ Follow-up รวม', NOTES.reduce((s,n)=>s+n.followUps.length,0), 'var(--success)')}
+          ${sc('✅ Follow-up รวม', NOTES.reduce((s,n)=>s+(n.followUps || []).length,0), 'var(--success)')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px">
@@ -119,7 +119,7 @@ export default async function VoiceCrmPage(container) {
             </div>
             <div style="margin-bottom:10px">
               <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">✅ Follow-up Actions</div>
-              ${n.followUps.map(f => `<div style="display:flex;align-items:flex-start;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--success)">•</span><span>${escHtml(f)}</span></div>`).join('')}
+              ${(n.followUps || []).map(f => `<div style="display:flex;align-items:flex-start;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--success)">•</span><span>${escHtml(f)}</span></div>`).join('')}
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between">
               <span style="color:${s.color};font-weight:700;font-size:0.76rem">${s.label}</span>
@@ -144,7 +144,7 @@ export default async function VoiceCrmPage(container) {
           dueDate: addDays(1), status: 'pending',
           note: n.summary || '', result: '', companyId: myEffectiveCompanyId(),
         })
-        await updateDocData('voice_notes', n.id, { savedToCrm: true })
+        await updateDocData('voice_notes', n.id, { savedToCrm: true }).catch(() => {})
         showToast(`💾 บันทึก Follow-up จาก ${n.customer} เข้าระบบ CRM แล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error') }
@@ -152,7 +152,7 @@ export default async function VoiceCrmPage(container) {
   }
 
   function noteCard(n) {
-    const s = SENT[n.sentiment]
+    const s = SENT[n.sentiment] || { color: 'var(--text-muted)', label: 'ไม่ระบุ' }
     return `
       <div class="card" style="padding:14px">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
@@ -172,11 +172,11 @@ export default async function VoiceCrmPage(container) {
         </div>
         <div style="margin-top:8px">
           <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">📋 Follow-up ที่ AI แนะนำ:</div>
-          ${n.followUps.map(f => `<div style="font-size:0.76rem;padding:3px 0;display:flex;align-items:center;gap:6px">
+          ${(n.followUps || []).map(f => `<div style="font-size:0.76rem;padding:3px 0;display:flex;align-items:center;gap:6px">
             <input type="checkbox"> <span>${escHtml(f)}</span>
           </div>`).join('')}
         </div>
-        ${n.tags.length ? `<div style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap">
+        ${(n.tags || []).length ? `<div style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap">
           ${n.tags.map(t=>`<span style="font-size:0.62rem;background:var(--surface-2);padding:2px 8px;border-radius:10px;color:var(--text-muted)">#${escHtml(t)}</span>`).join('')}
         </div>` : ''}
       </div>`

@@ -2,6 +2,7 @@
  * Used Car Management — ซื้อ-ขายรถมือสอง ประเมิน ตั้งราคา
  * Route: /dms/used-car
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -34,7 +35,7 @@ export default async function UsedCarPage(container) {
   let filterStatus = 'all'
 
   function carRow(c) {
-    const cfg        = STATUS_CFG[c.status]
+    const cfg        = STATUS_CFG[c.status] || UNKNOWN_STATUS
     const margin     = c.status==='sold' ? c.sold - c.appraisal : c.asking - c.appraisal
     const marginCol  = margin >= 0 ? 'var(--success)' : 'var(--danger)'
     const marginStr  = (margin >= 0 ? '+' : '') + margin.toLocaleString() + ' บ.'
@@ -56,11 +57,11 @@ export default async function UsedCarPage(container) {
             <span style="font-size:0.62rem;background:${cfg.bg};color:#fff;padding:1px 8px;border-radius:8px">${cfg.icon} ${cfg.label}</span>
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">
-            ทะเบียน ${escHtml(c.plate)} · ${c.km.toLocaleString()} กม. · รับเข้า ${formatDate(c.date)}${buyerLine}
+            ทะเบียน ${escHtml(c.plate)} · ${(Number(c.km) || 0).toLocaleString()} กม. · รับเข้า ${formatDate(c.date)}${buyerLine}
           </div>
           <div style="display:flex;gap:16px;font-size:0.74rem">
-            <span>💰 ประเมิน ฿${c.appraisal.toLocaleString()}</span>
-            <span>🏷️ ตั้งขาย ฿${c.asking.toLocaleString()}</span>
+            <span>💰 ประเมิน ฿${(Number(c.appraisal) || 0).toLocaleString()}</span>
+            <span>🏷️ ตั้งขาย ฿${(Number(c.asking) || 0).toLocaleString()}</span>
             <span style="color:${marginCol};font-weight:700">กำไร ${marginStr}</span>
           </div>
         </div>
@@ -212,7 +213,7 @@ export default async function UsedCarPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.82rem">
           <div style="background:var(--surface-2);border-radius:8px;padding:8px 12px;font-size:0.76rem">
             <span style="color:var(--text-muted)">ทะเบียน: </span><span style="font-weight:700">${escHtml(c.plate)}</span>
-            &nbsp;·&nbsp;<span style="color:var(--text-muted)">เลขไมล์: </span><span style="font-weight:700">${c.km.toLocaleString()} กม.</span>
+            &nbsp;·&nbsp;<span style="color:var(--text-muted)">เลขไมล์: </span><span style="font-weight:700">${(Number(c.km) || 0).toLocaleString()} กม.</span>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาประเมิน (บาท)</label>
             <input id="ep-appr" type="number" class="input" value="${__escA(c.appraisal)}"></div>

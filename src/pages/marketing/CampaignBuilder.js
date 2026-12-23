@@ -1,3 +1,5 @@
+import { keepOpt } from '../../utils/keepOpt.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -121,8 +123,8 @@ export default async function CampaignBuilderPage(container) {
   }
 
   function renderCampaignCard(c) {
-    const ct = CAMPAIGN_TYPES[c.type]
-    const st = CAMPAIGN_STATUS[c.status]
+    const ct = CAMPAIGN_TYPES[c.type] || UNKNOWN_STATUS
+    const st = CAMPAIGN_STATUS[c.status] || UNKNOWN_STATUS
     const spentPct = c.budget > 0 ? Math.min(100, Math.round(c.spent / c.budget * 100)) : 0
     const cpl = c.leads > 0 ? (c.spent / c.leads).toFixed(0) : '-' // cost per lead
     return `
@@ -143,7 +145,7 @@ export default async function CampaignBuilderPage(container) {
             <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px">
               ${metric('งบ', formatCurrency(c.budget))}
               ${metric('ใช้แล้ว', formatCurrency(c.spent))}
-              ${metric('Reach', c.reach.toLocaleString())}
+              ${metric('Reach', (Number(c.reach) || 0).toLocaleString())}
               ${metric('Leads', c.leads)}
               ${metric('CPL', c.leads > 0 ? '฿'+Number(cpl).toLocaleString() : '-')}
             </div>
@@ -173,12 +175,12 @@ export default async function CampaignBuilderPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="cn-type">
-              ${Object.entries(CAMPAIGN_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${camp?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+              ${keepOpt(camp?.type, Object.keys(CAMPAIGN_TYPES))}${Object.entries(CAMPAIGN_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${camp?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="cn-status">
-              ${Object.entries(CAMPAIGN_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${(camp?.status||'draft')===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(camp?.status, Object.keys(CAMPAIGN_STATUS))}${Object.entries(CAMPAIGN_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${(camp?.status||'draft')===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -208,8 +210,8 @@ export default async function CampaignBuilderPage(container) {
   }
 
   function openCampDetail(c) {
-    const ct = CAMPAIGN_TYPES[c.type]
-    const st = CAMPAIGN_STATUS[c.status]
+    const ct = CAMPAIGN_TYPES[c.type] || UNKNOWN_STATUS
+    const st = CAMPAIGN_STATUS[c.status] || UNKNOWN_STATUS
     const roi = campaignRoiPct(c, perCar)
     openModal({
       title: `${ct.icon} ${escHtml(c.name)}`, size: 'md',
@@ -222,8 +224,8 @@ export default async function CampaignBuilderPage(container) {
           ${bigMetric('💰 งบ', formatCurrency(c.budget))}
           ${bigMetric('💸 ใช้แล้ว', formatCurrency(c.spent))}
           ${bigMetric('📊 ROI', roi == null ? '-' : roi + '%', roi == null ? 'secondary' : roi > 0 ? 'success' : 'danger')}
-          ${bigMetric('👁 Reach', c.reach.toLocaleString())}
-          ${bigMetric('🖱 Clicks', c.clicks.toLocaleString())}
+          ${bigMetric('👁 Reach', (Number(c.reach) || 0).toLocaleString())}
+          ${bigMetric('🖱 Clicks', (Number(c.clicks) || 0).toLocaleString())}
           ${bigMetric('🧲 Leads', c.leads)}
           ${bigMetric('🏆 Sales', c.sales)}
           ${bigMetric('💵 CPL', c.leads>0?formatCurrency(c.spent/c.leads):'-')}

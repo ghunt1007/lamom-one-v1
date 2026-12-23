@@ -1,8 +1,11 @@
+import { keepOpt } from '../../utils/keepOpt.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
@@ -50,10 +53,10 @@ const daysLeft = endDate => daysFromToday(endDate)
 // WarrantyExpiry.js เรียกใช้ข้อมูลจริงชุดเดียวกันได้ ไม่ต้องมีคอลเลกชัน warranty_expiry_vehicles แยกที่ไม่มี
 // ใครเขียนจริงอีกต่อไป (เดิมเป็นข้อมูล seed ตายตัว ไม่ sync กับใบจองจริงเลยเหมือนไฟล์นี้ทำอยู่แล้ว)
 export async function loadWarranties() {
-  const stored = await listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
+  const stored = await listLive('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
   let bookings = []
   try {
-    bookings = await listDocs('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500)
+    bookings = await mineRows(listLive('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500), 'salesName')
   } catch (e) {}
   return warrantyRows(stored, bookings)
 }
@@ -89,7 +92,7 @@ export default async function WarrantyManagementPage(container) {
   function normPlate(p) { return String(p || '').replace(/\s/g, '').toLowerCase() }
   async function loadMfgClaims() {
     try {
-      const rows = await listDocs('warranty_claims', [], 'submitted', 'desc', 500)
+      const rows = await listLive('warranty_claims', [], 'submitted', 'desc', 500)
       mfgClaimsByPlate = {}
       rows.forEach(c => { const p = normPlate(c.plate); if (p && !mfgClaimsByPlate[p]) mfgClaimsByPlate[p] = c })
     } catch { mfgClaimsByPlate = {} }
@@ -99,7 +102,7 @@ export default async function WarrantyManagementPage(container) {
     loading = true
     try {
       warranties = await loadWarranties()
-      claims = await listDocs('warranty_service_claims', [], 'date', 'desc', 500)
+      claims = await listLive('warranty_service_claims', [], 'date', 'desc', 500)
       await loadMfgClaims()
     } catch (e) { warranties = []; claims = [] }
     loading = false
@@ -262,7 +265,7 @@ export default async function WarrantyManagementPage(container) {
           </tr></thead>
           <tbody>
             ${claims.map(c => {
-              const st = CLAIM_STATUS[c.status]
+              const st = CLAIM_STATUS[c.status] || UNKNOWN_STATUS
               const mfg = mfgClaimsByPlate[normPlate(c.vehiclePlate)]
               return `<tr>
                 <td style="font-family:monospace;font-size:0.8rem">${escHtml(c.id)}</td>
@@ -382,7 +385,7 @@ export default async function WarrantyManagementPage(container) {
         <div class="input-group"><label class="input-label">ทะเบียนรถ *</label><input class="input" id="wf-plate" value="${escHtml(w?.vehiclePlate||'')}"></div>
         <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="wf-model" value="${escHtml(w?.model||'')}"></div>
         <div class="input-group"><label class="input-label">ประเภทรับประกัน</label>
-          <select class="input" id="wf-type">${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+          <select class="input" id="wf-type">${keepOpt(w?.type, Object.keys(WARRANTY_TYPES))}${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km||100000)}"></div>
         <div class="input-group"><label class="input-label">วันเริ่ม</label><input type="date" class="input" id="wf-start" value="${w?.startDate||todayBangkok()}"></div>

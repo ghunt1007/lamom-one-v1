@@ -1,4 +1,6 @@
 import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
+import { collectText } from '../../utils/saleDoc.js'
+import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
@@ -715,7 +717,7 @@ export default async function MyDayPage(container) {
 
         ${section('🚗', `นัดส่งมอบ ${UPCOMING_DELIVERY_DAYS} วันข้างหน้า`, 'เตรียมรถ/เอกสารให้พร้อม', d.deliveries, b => line(
           `${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(carOf(b) || '—')}`,
-          `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}`,
+          `${formatDate(b.deliveryDate)}${b.deliveryTime ? ' ' + escHtml(b.deliveryTime) : ''} · ${b.inDays === 0 ? '<b style="color:var(--danger)">วันนี้</b>' : b.inDays === 1 ? 'พรุ่งนี้' : `อีก ${b.inDays} วัน`} · ${escHtml(b.status || '')}${ownerTag(b.salesName)}${(b.prepMissing || []).length ? `<br><span style="color:var(--warning);font-weight:600">ยังขาด: ${escHtml(b.prepMissing.join(', '))}</span>` : ''}${b.inDays <= 3 && collectText(b) ? `<br>💵 เก็บเงินวันรับรถ <b>${escHtml(collectText(b))}</b>` : ''}`,
           `${callBtn(b.phone || b.custPhone)}${b.inDays <= 3 ? `<button class="btn btn-success btn-xs md-dmsg" data-id="${escHtml(b.id)}" title="คัดลอกข้อความยืนยันนัด + สิ่งที่ต้องเตรียม ส่งลูกค้าทาง LINE">💬 ข้อความนัดรับรถ</button>` : ''}<button class="btn btn-secondary btn-xs md-bk" data-id="${escHtml(b.id)}">ใบจอง</button>`))}
 
         ${d.finance.length ? section('🏦', `ไฟแนนซ์รอผลเกิน ${FINANCE_WAIT_DAYS} วัน / ไม่ผ่าน`, 'ตามผลกับไฟแนนซ์ หรือหาไฟแนนซ์ใหม่ให้ลูกค้า', d.finance, b => line(
@@ -1028,7 +1030,7 @@ export default async function MyDayPage(container) {
       if (!f) return
       openModal({
         title: `✅ ติดต่อ ${escHtml(f.customerName || 'ลูกค้า')} แล้ว`, size: 'sm',
-        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="md-fu-result" rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>`,
+        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="md-fu-result" rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>${quickResultsHtml()}`,
         async onConfirm() {
           const result = document.getElementById('md-fu-result')?.value?.trim()
           if (!result) { showToast('❗ กรุณากรอกผลการติดต่อ', 'error'); return false }
@@ -1046,12 +1048,14 @@ export default async function MyDayPage(container) {
             showToast('✅ บันทึกผล Follow-up แล้ว', 'success'); render()
             offerNextFollowup(fc, result, {
               me: me.displayName || '',
+              quoteId: [f, ...(btn.dataset.also || '').split(',').map(id => data.followups.find(x => x.id === id))].find(x => x?.sourceQuotationId)?.sourceQuotationId,
               hasPending: data.followups.some(x => x.customerId === f.customerId && x.status === 'pending' && !x.deleted),
               onSaved: nf => { data.followups.push(nf); render() },
             })
           } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })
+      bindQuickResults(document.getElementById('md-fu-result'))
       setTimeout(() => document.getElementById('md-fu-result')?.focus(), 50)
     }))
   }

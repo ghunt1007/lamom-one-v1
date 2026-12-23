@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { quoteToWizard, vehicleOfQuote } from './quoteToBooking.js'
+import { quoteToWizard, vehicleOfQuote, openQuoteFor } from './quoteToBooking.js'
 
 const vehicles = [{ brand: 'DEEPAL', model: 'S05', variant: 'RWD' }]
 
@@ -29,5 +29,19 @@ describe('quoteToWizard', () => {
   it('prefers stored brand/model', () => {
     expect(vehicleOfQuote({ brand: 'X', model: 'Y', vehicleLabel: 'nope' })).toEqual({ brand: 'X', model: 'Y', variant: '' })
     expect(quoteToWizard(null)).toBe(null)
+  })
+})
+
+describe('openQuoteFor (v1.0.2759)', () => {
+  const T = '2026-12-22'
+  const q = (id, x) => ({ id, status: 'sent', phone: '089-111-2222', createdDate: '2026-12-10', ...x })
+  it('newest open quote of the same customer or phone', () => {
+    const rows = [q('a'), q('b', { createdDate: '2026-12-20' }), q('c', { createdDate: '2026-12-21', bookingId: 'k' }), q('d', { createdDate: '2026-12-21', status: 'rejected' }), q('e', { createdDate: '2026-12-21', deleted: true }), q('f', { createdDate: '2026-12-21', phone: '0800000000' })]
+    expect(openQuoteFor(rows, { phone: '+66 89 111 2222' }, T).id).toBe('b')
+    expect(openQuoteFor([q('z', { phone: '', customerId: 'c1' })], { customerId: 'c1' }, T).id).toBe('z')
+  })
+  it('nothing without identity, or when older than 60 days', () => {
+    expect(openQuoteFor([q('a', { phone: '' })], { phone: '' }, T)).toBe(null)
+    expect(openQuoteFor([q('a', { createdDate: '2026-10-01' })], { phone: '0891112222' }, T)).toBe(null)
   })
 })

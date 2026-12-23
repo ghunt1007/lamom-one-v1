@@ -5,7 +5,8 @@
  * หมายเหตุ: การวิเคราะห์นี้เป็นแบบ Rule-based (ให้คะแนนจากคำสำคัญ) ไม่ใช่ AI จริง —
  * ทำงานคล้าย src/core/customerInsights.js (rules engine) แต่ให้คะแนน sentiment จากข้อความจริงแทน
  */
-import { listDocs } from '../../core/db.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { listLive } from '../../core/db.js'
 import { fullName, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -40,9 +41,9 @@ export default async function SentimentPage(container) {
   async function loadData() {
     loading = true
     let customers = [], logs = [], notes = []
-    try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000) } catch {}
-    try { logs = await listDocs('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
-    try { notes = await listDocs('customer_notes', [], 'time', 'desc', 500) } catch {}
+    try { customers = await mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 1000), 'assignedTo') } catch {}
+    try { logs = await listLive('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
+    try { notes = await listLive('customer_notes', [], 'time', 'desc', 500) } catch {}
 
     const nameById = {}
     customers.forEach(c => { nameById[c.id] = fullName(c) })

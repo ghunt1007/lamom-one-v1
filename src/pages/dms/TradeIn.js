@@ -2,10 +2,14 @@
  * Trade-In — รับเทิร์นรถเก่า
  * Route: /dms/tradein
  */
+import { keepOpt } from '../../utils/keepOpt.js'
+import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { showToast, getState } from '../../core/store.js'
+import { sellerView } from '../../utils/sellerView.js'
+import { visibleTradeIns } from '../../utils/tradeInOwner.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -58,7 +62,13 @@ export default async function TradeInPage(container) {
 
   async function loadData() {
     loading = true
-    try { items = await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { items = [] }
+    try {
+      const f = companyScopeFilters()
+      // เซลส์เห็นเฉพาะรถของลูกค้าตัวเอง · ตำแหน่งอื่นไม่ต้องโหลดรายชื่อลูกค้าเพิ่ม
+      const isSales = (getState('role') || getState('user')?.role) === 'sales'
+      const [rows, custs, see] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 200), isSales ? listLive('customers', f, 'createdAt', 'desc', 5000) : [], sellerView()])
+      items = visibleTradeIns(rows, custs, c => see(c.assignedTo, c))
+    } catch (e) { items = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -144,15 +154,15 @@ export default async function TradeInPage(container) {
       if (!t) return
       const newStatus = NEXT[t.status]
       try {
-        await updateDocData('trade_ins', t.id, { status: newStatus })
-        showToast(`${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
+        const how = await saveOrAsk('trade_ins', t.id, { status: newStatus }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
+        showToast(how === 'asked' ? ASKED_TEXT : `${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.decline-btn').forEach(b => b.addEventListener('click', async () => {
       const t = items.find(x => x.id === b.dataset.id)
       if (!t) return
-      try { await updateDocData('trade_ins', t.id, { status: 'declined' }); await loadData() }
+      try { const how = await saveOrAsk('trade_ins', t.id, { status: 'declined' }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ไม่ขายแล้ว`, before: { status: t.status || '' } }); if (how === 'asked') showToast(ASKED_TEXT, 'success'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.regrade-btn').forEach(b => b.addEventListener('click', () => {
@@ -177,7 +187,7 @@ export default async function TradeInPage(container) {
         <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="ti-mileage" value="${__escA(t?.mileage||0)}"></div>
         <div class="input-group"><label class="input-label">ราคาตลาด (บาท)</label><input class="input" type="number" id="ti-market" value="${__escA(t?.marketPrice||0)}"></div>
         <div class="input-group"><label class="input-label">เกรดสภาพ</label>
-          <select class="input" id="ti-grade">${Object.entries(CONDITION_GRADES).map(([k,v])=>`<option value="${__escA(k)}" ${t?.grade===k?'selected':''}>${v.label} (×${v.adj})</option>`).join('')}</select>
+          <select class="input" id="ti-grade">${keepOpt(t?.grade, Object.keys(CONDITION_GRADES))}${Object.entries(CONDITION_GRADES).map(([k,v])=>`<option value="${__escA(k)}" ${t?.grade===k?'selected':''}>${v.label} (×${v.adj})</option>`).join('')}</select>
         </div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">รถใหม่ที่สนใจ</label><input class="input" id="ti-newcar" value="${escHtml(t?.newCar||pre.car||'')}"></div>
         <div class="input-group"><label class="input-label">🏦 ยอดหนี้ค้างชำระ (บาท)</label><input class="input" type="number" id="ti-loan" value="${__escA(t?.outstandingLoan||0)}" placeholder="0 ถ้าไม่มีภาระผ่อน"></div>
@@ -207,7 +217,8 @@ export default async function TradeInPage(container) {
         document.querySelectorAll('.ti-check').forEach(cb => { checklist[cb.dataset.k] = cb.checked })
         try {
           if (t) {
-            await updateDocData('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: 'offered' })
+            const how = await saveOrAsk('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: 'offered' }, { label: `ประเมินรถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} เสนอ ${formatCurrency(offer)}`, before: { status: t.status || '', offerPrice: t.offerPrice || '' } })
+            if (how === 'asked') { showToast(ASKED_TEXT, 'success'); return }
           } else {
             await createDoc('trade_ins', {
               customer:name, oldCar:document.getElementById('ti-car')?.value||'—', plate:document.getElementById('ti-plate')?.value||'—',

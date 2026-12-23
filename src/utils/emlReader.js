@@ -1,9 +1,10 @@
 // (v1.0.2702) 📧 ไฟล์อีเมล .eml (บันทึกจาก Gmail/Outlook "ดาวน์โหลดข้อความ" หรือลากอีเมลออกมา) → อ่านเนื้อความ + ไฟล์แนบ
 // ฟังก์ชันล้วน ไม่ต้องติดตั้งอะไรเพิ่ม: แยก MIME เอง (multipart, base64, quoted-printable, หัวเรื่อง =?UTF-8?B?…?=)
 // ภาษาไทย: utf-8 / tis-620 / windows-874 · รูปเล็กๆ ในลายเซ็น (โลโก้ < 15KB) ไม่เอา
-import { htmlToText } from './oldOffice.js'
+import { htmlToText, isCfb } from './oldOffice.js'
+import { parseMsg } from './msgReader.js'
 
-export const isEmlFile = (f = {}) => /\.eml$/i.test(String(f.name || '')) || /message\/rfc822/i.test(String(f.type || ''))
+export const isEmlFile = (f = {}) => /\.(eml|msg)$/i.test(String(f.name || '')) || /message\/rfc822/i.test(String(f.type || ''))
 
 const latin1 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return s }
 const toBytes = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u }
@@ -80,6 +81,7 @@ function walk(raw, acc, depth = 0) {
 
 /** .eml → { subject, from, date, text, files:[{name,type,bytes}], skipped } — text = หัวอีเมล + เนื้อความ (ไว้ให้ AI อ่านเหมือนไฟล์ข้อความ) */
 export function parseEml(input) {
+  if (typeof input !== 'string') { const u8 = input instanceof Uint8Array ? input : new Uint8Array(input); if (isCfb(u8)) return parseMsg(u8) } // (v1.0.2788) Outlook .msg
   const raw = typeof input === 'string' ? input : latin1(input instanceof Uint8Array ? input : new Uint8Array(input))
   const { h } = splitHead(raw)
   const acc = { plain: [], html: [], files: [], skipped: 0 }

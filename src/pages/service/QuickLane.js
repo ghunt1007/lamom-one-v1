@@ -2,6 +2,8 @@
  * Quick Lane — ช่อง Fast Service เปลี่ยนถ่ายน้ำมัน / ตรวจสภาพรวดเร็ว
  * Route: /service/quick-lane
  */
+import { toMoney } from '../../utils/money.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { formatDate } from '../../utils/format.js'
@@ -32,10 +34,10 @@ export default async function QuickLanePage(container) {
   }
 
   function jobCard(j) {
-    const cfg = STATUS_CFG[j.status]
+    const cfg = STATUS_CFG[j.status] || UNKNOWN_STATUS
     const startBtn = j.status==='waiting'     ? '<button class="btn btn-xs btn-primary start-btn" data-id="'+j.id+'" style="font-size:0.68rem">▶ เริ่มงาน</button>' : ''
     const doneBtn  = j.status==='in_progress' ? '<button class="btn btn-xs btn-primary done-btn" data-id="'+j.id+'" style="font-size:0.68rem">✅ เสร็จ</button>' : ''
-    const priceStr = j.price > 0 ? '฿'+j.price.toLocaleString() : 'ฟรี'
+    const priceStr = j.price > 0 ? '฿'+(Number(j.price) || 0).toLocaleString() : 'ฟรี'
     return '<div class="card" style="padding:14px">' +
       '<div style="display:flex;align-items:flex-start;gap:12px">' +
         '<div style="background:var(--surface-2);border-radius:8px;padding:8px 12px;text-align:center;flex-shrink:0">' +
@@ -142,7 +144,7 @@ export default async function QuickLanePage(container) {
         if(!cust||!plate){showToast('กรอกชื่อและทะเบียน','warning');return false}
         const svc=document.getElementById('ql-svc')?.value||SERVICES[0]
         const bay=parseInt(document.getElementById('ql-bay')?.value)||1
-        const price=parseInt(document.getElementById('ql-price')?.value)||0
+        const price=toMoney(document.getElementById('ql-price')?.value)
         const now=new Date()
         const timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')
         try {

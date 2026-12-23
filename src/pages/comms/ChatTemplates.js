@@ -2,6 +2,7 @@
  * Chat Templates — ข้อความตอบกลับสำเร็จรูป
  * Route: /comms/templates
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -120,7 +121,7 @@ export default async function ChatTemplatesPage(container) {
       body: `<div style="display:grid;gap:10px">
         <div class="input-group"><label class="input-label">ชื่อ *</label><input class="input" id="ct-title" value="${escHtml(t?.title||'')}"></div>
         <div class="input-group"><label class="input-label">หมวด</label>
-          <select class="input" id="ct-cat">${Object.entries(TPL_CATS).map(([k,v])=>`<option value="${__escA(k)}" ${t?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+          <select class="input" id="ct-cat">${keepOpt(t?.cat, Object.keys(TPL_CATS))}${Object.entries(TPL_CATS).map(([k,v])=>`<option value="${__escA(k)}" ${t?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">ข้อความ</label><textarea class="input" id="ct-text" rows="4">${escHtml(t?.text||'')}</textarea></div>
       </div>`,

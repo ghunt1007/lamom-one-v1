@@ -1,8 +1,11 @@
+import { paidTotal } from './paySlips.js'
 import { FIN_PASSED_STATUSES } from './finance.js'
 // (v1.0.1010) งานฝ่ายการเงินที่ค้าง — ใช้ร่วมกันทั้งหน้าภาพรวมการเงิน และข้อความเตือน 09:00 (workers/daily-report.js)
 // นิยามเดียวกับหน้า /finance/refund: เซลส์แจ้งตรวจยอดโอนแล้วรออยู่ · ถอนจองแล้วยังไม่คืนเงินจอง
 const DAY = 86400000
 export const depositOf = b => Number(b?.bookingDeposit) || Number(b?.down) || 0
+// (v1.0.2849) ยอดที่ต้องคืน: ยอดที่ระบุไว้ > เงินที่การเงินยืนยันรับรวมทุกสลิป/เงินจอง > ดาวน์ในใบ (ถอนจองจาก Sheet ไม่มีช่องยอดคืน)
+export const refundDue = b => Number(b?.refundAmount) || paidTotal(b) || depositOf(b)
 // (v1.0.1501) สถานะคืนเงินจองของใบที่ถอน — ใช้ทุกที่ (หน้าคืนเงิน ใบจอง LAMI รายงาน 09:00)
 // Sheet มีคอลัมน์ "คืนเงินจอง" (Y = คืนแล้ว) → ถือว่าคืนแล้วแม้ในแอปยังไม่ได้กด "โอนคืนลูกค้าแล้ว"
 export function refundStatusOf(b) {
@@ -23,7 +26,7 @@ export function financeQueue(bookings = [], today) {
     const at = b.paymentVerifyRequestedAt ? Date.parse(String(b.paymentVerifyRequestedAt).slice(0, 10) + 'T00:00:00Z') : NaN
     return Number.isFinite(at) ? Math.max(m, Math.floor((t0 - at) / DAY)) : m
   }, 0)
-  const refundAmt = refund.reduce((s, b) => s + (Number(b.refundAmount) || depositOf(b)), 0)
+  const refundAmt = refund.reduce((s, b) => s + (refundDue(b)), 0)
   const noDocs = refund.filter(b => !refundDocsSent(b)).length
   return { verify, refund, oldestDays, refundAmt, noDocs, total: verify.length + refund.length }
 }

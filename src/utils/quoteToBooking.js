@@ -1,3 +1,4 @@
+import { quoteRate, isCashQuote, CASH_BOOKING } from './installment.js'
 // (2026-11-02) ใบเสนอราคา → ใบจอง โดยไม่ต้องพิมพ์ซ้ำ
 // เดิมเซลส์ทำใบเสนอราคาแล้วต้องกรอกลูกค้า/รุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ใหม่หมดตอนจอง และกรอกอีกรอบในข้อมูลเอกสารขาย
 // ตอนนี้กด "📝 จองเลย" ในใบเสนอราคา → ฟอร์มจองเปิดพร้อมค่าครบ และของแถม/ส่วนลด/ค่าจดทะเบียนลง bookings.sale ให้เลย
@@ -37,8 +38,44 @@ export function quoteToWizard(q, vehicles = []) {
     accessories: paid.reduce((s, a) => s + num(a.price), 0),
     down: num(q.downPayment),
     ...(q.term ? { installments: num(q.term) } : {}),
-    ...(q.rate ? { interestRate: num(q.rate) } : {}),
+    ...(quoteRate(q) != null ? { interestRate: quoteRate(q) } : {}),
+    ...(isCashQuote(q) ? { cash: true, down: 0 } : {}),
+    ...(num(q.tradeIn) > 0 ? { tradeIn: num(q.tradeIn) } : {}),
     quotationId: q.id || null,
-    sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', note },
+    sale: { items, discount: num(q.discount) || '', regFee: num(q.regFee) || '', ...(num(q.tradeIn) > 0 ? { tradeIn: num(q.tradeIn) } : {}), note },
   }
+}
+
+// (v1.0.2759) จองลูกค้าที่มีใบเสนอราคาค้างอยู่ → ใบล่าสุดที่ยังไม่จอง/ไม่ปฏิเสธ (ภายใน 60 วัน) เอามาเติมให้เอง
+const digits = p => String(p || '').replace(/\D/g, '').slice(-9)
+const dayOf = q => String(q.createdDate || (typeof q.createdAt === 'string' ? q.createdAt : q.createdAt?.seconds ? new Date(q.createdAt.seconds * 1000).toISOString() : '')).slice(0, 10)
+export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}, today = '', days = 60) {
+  const k = digits(phone)
+  const from = today ? new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10) : ''
+  return (quotes || [])
+    .filter(q => q && !q.deleted && !q.bookingId && q.status !== 'rejected'
+      && ((customerId && q.customerId === customerId) || (k.length === 9 && digits(q.phone) === k))
+      && (!from || !dayOf(q) || dayOf(q) >= from))
+    .sort((a, b) => dayOf(b).localeCompare(dayOf(a)))[0] || null
+}
+
+/** (v1.0.2773) จองเร็วจากหน้าลูกค้า: ช่องที่ได้จากใบเสนอ (f = quoteToWizard) คิดยอดจัด/ค่างวดแบบเดียวกับฟอร์มจอง 4 ขั้น */
+export function quickBookingFields(f, price) {
+  const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories) - num(f.tradeIn), fin = Math.max(net - num(f.down), 0)
+  const term = f.installments || 60, rate = f.interestRate ?? 2.99
+  return {
+    brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
+    price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,
+    monthly: fin ? Math.round(fin * (1 + (rate / 100) * (term / 12)) / term) : 0,
+    ...(f.cash ? CASH_BOOKING : {}),
+    quotationId: f.quotationId || null, sale: { ...f.sale, ...(f.cash ? {} : { loanShift: num(f.accessories) - num(f.discount) - num(f.tradeIn) }) },
+  }
+}
+
+/** (v1.0.2827) ส่วนลด/ของแต่งที่พิมพ์ในฟอร์มจอง 4 ขั้น → เก็บลงข้อมูลเอกสารขาย (เดิมหักในยอดจัดแต่ไม่ได้บันทึกว่าลดเท่าไร) */
+export function wizardSale(w = {}) {
+  const items = [...(w.sale?.items || [])], extra = num(w.accessories) - items.reduce((t, i) => t + num(i.salePrice), 0)
+  if (extra > 0) items.push({ name: 'อุปกรณ์เสริม', detail: '', cost: '', giftValue: '', salePrice: extra, campaign: false })
+  if (!w.sale && !num(w.discount) && !items.length) return null
+  return { ...(w.sale || {}), items, discount: num(w.discount) || '', ...(w.cash ? {} : { loanShift: num(w.accessories) - num(w.discount) - num(w.tradeIn) }) }
 }

@@ -67,3 +67,11 @@ describe('model match as a word (v1.0.1872)', () => {
     expect(parseLeadText('สนใจ BMW X5', ['X', 'BMW X5']).model).toBe('BMW X5')
   })
 })
+
+describe('รุ่นไม่บอกปี (v1.0.2776)', () => {
+  it('ใช้ปีล่าสุด ไม่ใช่ตัวแรกในรายการ', () => {
+    const M = ['S07 (2024)', 'S07 (2026)', 'S05']
+    expect(parseLeadText('สนใจ S07 ครับ', M).model).toBe('S07 (2026)')
+    expect(parseLeadText('สนใจ S07 (2024) ครับ', M).model).toBe('S07 (2024)')
+  })
+})

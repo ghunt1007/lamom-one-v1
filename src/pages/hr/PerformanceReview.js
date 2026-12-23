@@ -7,7 +7,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
@@ -112,7 +112,7 @@ export default async function PerformanceReviewPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(r.staff)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${r.dept} · ${r.period}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${esc(r.dept)} · ${esc(r.period)}</div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center">
                   ${r.grade ? `<div style="font-size:1.4rem;font-weight:900;color:var(--${st?.color ?? 'secondary'})">${r.grade}</div>` : ''}

@@ -1,11 +1,15 @@
 // (v1.0.1712) หน้าต่าง 📣 แจ้งฝ่าย — ใช้ร่วมกันระหว่างศูนย์บัญชาการและหน้ารายละเอียดใบจอง
 // r = แถวจาก commandRows() หรือ { b, dept, current } · แจ้งเตือนถึงฝ่าย + เซลส์เจ้าของใบ แล้วจด lastHandoff ในใบจอง
-import { updateDocData } from '../core/db.js'
+import { updateDocData, readDoc } from '../core/db.js'
+import { readFresh } from './freshEdit.js'
 import { showToast, getState } from '../core/store.js'
 import { notifyTeam } from './teamNotify.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
 import { DEPTS, handoffTarget, handoffMessage, lastHandoffFor, appendHandoffLog, bookingMessage, HANDOFF_QUICK_NOTES, MSG_QUICK_NOTES } from './commandCenter.js'
+
+// (v1.0.2767) เติมประวัติต่อจากของล่าสุด — สองฝ่ายส่งพร้อมกันไม่ทับกัน
+export const freshHandoff = async b => { const live = await readFresh(() => readDoc('bookings', b.id)); return live ? { log: live.handoffLog, last: live.lastHandoff } : { log: b.handoffLog, last: b.lastHandoff } }
 
 export const thaiWhen = iso => { const t = Date.parse(iso || ''); return isNaN(t) ? '' : new Date(t).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }
 
@@ -34,7 +38,7 @@ export function openHandoffModal(r, { onDone } = {}) {
         await notifyTeam({ type: 'handoff', ...msg, ...handoffTarget(r.dept, r.b) })
         const lastHandoff = { dept: r.dept, at: new Date().toISOString(), by, byUid: me?.uid || '', note }
         // (v1.0.1722) เก็บประวัติทุกครั้ง (lastHandoff เก็บแค่ครั้งล่าสุด)
-        const handoffLog = appendHandoffLog(r.b.handoffLog, { t: 'send', dept: r.dept, at: lastHandoff.at, by, note })
+        const handoffLog = appendHandoffLog((await freshHandoff(r.b)).log, { t: 'send', dept: r.dept, at: lastHandoff.at, by, note })
         await updateDocData('bookings', r.b.id, { lastHandoff, handoffLog })
         r.b.lastHandoff = lastHandoff
         r.b.handoffLog = handoffLog
@@ -65,11 +69,13 @@ export function handoffStatusText(h) {
 export async function ackHandoff(b, note = '') {
   const h = b?.lastHandoff
   if (!h || h.ackAt) return false
+  const { log, last } = await freshHandoff(b)
+  if (last?.ackAt && last.at === h.at) { b.lastHandoff = last; b.handoffLog = log; showToast(`✋ ${last.ackBy || 'เพื่อนร่วมทีม'} รับเรื่องนี้ไปแล้ว`, 'info'); return true }
   const me = getState('user')
   const ackBy = me?.displayName || me?.email?.split('@')[0] || ''
   note = String(note || '').trim().slice(0, 300)
   const lastHandoff = { ...h, ackAt: new Date().toISOString(), ackBy, ...(note ? { ackNote: note } : {}) }
-  const handoffLog = appendHandoffLog(b.handoffLog, { t: 'ack', dept: h.dept, at: lastHandoff.ackAt, by: ackBy, ...(note ? { note } : {}) })
+  const handoffLog = appendHandoffLog(log, { t: 'ack', dept: h.dept, at: lastHandoff.ackAt, by: ackBy, ...(note ? { note } : {}) })
   await updateDocData('bookings', b.id, { lastHandoff, handoffLog })
   b.lastHandoff = lastHandoff
   b.handoffLog = handoffLog
@@ -98,7 +104,7 @@ export function openBookingMessage(b, { dept = '', onDone } = {}) {
       const m = bookingMessage(b, note, by, dept)
       try {
         await notifyTeam({ type: 'handoff', title: m.title, body: m.body, link: m.link, roles: m.roles, names: m.names, uids: m.uids })
-        const handoffLog = appendHandoffLog(b.handoffLog, { t: 'msg', dept: dept || b.lastHandoff?.dept || '', at: new Date().toISOString(), by, note })
+        const handoffLog = appendHandoffLog((await freshHandoff(b)).log, { t: 'msg', dept: dept || b.lastHandoff?.dept || '', at: new Date().toISOString(), by, note })
         await updateDocData('bookings', b.id, { handoffLog })
         b.handoffLog = handoffLog
         showToast('💬 ส่งข้อความแล้ว', 'success')

@@ -40,7 +40,7 @@ export default async function ProductKnowledgePage(container) {
             '<span style="font-weight:700;font-size:0.86rem">' + p.brand + ' ' + p.model + '</span>' +
             badge +
           '</div>' +
-          '<div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:8px">ปี ' + p.year + ' · ฿' + p.specs.price + '</div>' +
+          '<div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:8px">ปี ' + p.year + ' · ฿' + p.specs?.price + '</div>' +
           '<div style="margin-bottom:4px">' +
             '<div style="display:flex;justify-content:space-between;font-size:0.68rem;margin-bottom:3px">' +
               '<span style="color:var(--text-muted)">Mastered by Staff</span>' +
@@ -171,18 +171,18 @@ export default async function ProductKnowledgePage(container) {
     const questions = [
       {
         q: `${p.brand} ${p.model} มีระยะทางวิ่งสูงสุดเท่าไหร่?`,
-        opts: shuffle([p.specs.range, ...wrong3(p.specs.range, rangePool)]),
-        ans: p.specs.range,
+        opts: shuffle([p.specs?.range, ...wrong3(p.specs?.range, rangePool)]),
+        ans: p.specs?.range,
       },
       {
         q: `ความจุแบตเตอรี่ของ ${p.brand} ${p.model} คือเท่าไหร่?`,
-        opts: shuffle([p.specs.battery, ...wrong3(p.specs.battery, battPool)]),
-        ans: p.specs.battery,
+        opts: shuffle([p.specs?.battery, ...wrong3(p.specs?.battery, battPool)]),
+        ans: p.specs?.battery,
       },
       {
         q: `ราคาเริ่มต้นของ ${p.brand} ${p.model} คือ?`,
-        opts: shuffle([p.specs.price + '฿', ...wrong3(p.specs.price, pricePool).map(x => x + '฿')]),
-        ans: p.specs.price + '฿',
+        opts: shuffle([p.specs?.price + '฿', ...wrong3(p.specs?.price, pricePool).map(x => x + '฿')]),
+        ans: p.specs?.price + '฿',
       },
       {
         q: `ข้อใดคือจุดขายของ ${p.brand} ${p.model}?`,
@@ -361,10 +361,10 @@ export default async function ProductKnowledgePage(container) {
           </div>
           <div style="border-top:1px solid var(--border);padding-top:8px;font-size:0.76rem;font-weight:700">สเปก</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">แบตเตอรี่</label><input id="pke-bat" class="input" value="${escHtml(p.specs.battery)}"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">พิสัย</label><input id="pke-range" class="input" value="${escHtml(p.specs.range)}"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">กำลัง</label><input id="pke-power" class="input" value="${escHtml(p.specs.power)}"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาเริ่มต้น (฿)</label><input id="pke-price" class="input" value="${escHtml(p.specs.price)}"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">แบตเตอรี่</label><input id="pke-bat" class="input" value="${escHtml(p.specs?.battery)}"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">พิสัย</label><input id="pke-range" class="input" value="${escHtml(p.specs?.range)}"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">กำลัง</label><input id="pke-power" class="input" value="${escHtml(p.specs?.power)}"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาเริ่มต้น (฿)</label><input id="pke-price" class="input" value="${escHtml(p.specs?.price)}"></div>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">จุดขายหลัก (แยกบรรทัด)</label>
             <textarea id="pke-selling" class="input" rows="3">${escHtml((p.selling||[]).join('\n'))}</textarea></div>
@@ -390,10 +390,10 @@ export default async function ProductKnowledgePage(container) {
           year: parseInt(document.getElementById('pke-year')?.value) || p.year,
           specs: {
             ...p.specs,
-            battery: document.getElementById('pke-bat')?.value.trim() || p.specs.battery,
-            range:   document.getElementById('pke-range')?.value.trim() || p.specs.range,
-            power:   document.getElementById('pke-power')?.value.trim() || p.specs.power,
-            price:   document.getElementById('pke-price')?.value.trim() || p.specs.price,
+            battery: document.getElementById('pke-bat')?.value.trim() || p.specs?.battery,
+            range:   document.getElementById('pke-range')?.value.trim() || p.specs?.range,
+            power:   document.getElementById('pke-power')?.value.trim() || p.specs?.power,
+            price:   document.getElementById('pke-price')?.value.trim() || p.specs?.price,
           },
           selling: sellingRaw ? sellingRaw.split('\n').filter(Boolean) : p.selling,
         })

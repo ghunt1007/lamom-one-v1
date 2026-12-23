@@ -2,6 +2,7 @@
  * Receipt Automation — ออกใบเสร็จอัตโนมัติ / กฎการส่ง
  * Route: /finance/receipt-auto
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -45,7 +46,7 @@ export default async function ReceiptAutoPage(container) {
   }
 
   function receiptRow(r) {
-    const cfg     = STATUS_CFG[r.status]
+    const cfg     = STATUS_CFG[r.status] || UNKNOWN_STATUS
     const retryBtn = r.status==='failed'  ? '<button class="btn btn-xs btn-primary retry-btn" data-id="' + r.id + '" style="font-size:0.68rem">🔄 ลองใหม่</button>' : ''
     const sendBtn  = r.status==='pending' ? '<button class="btn btn-xs btn-primary send-btn" data-id="' + r.id + '" style="font-size:0.68rem">📤 ส่งเลย</button>' : ''
     const channelIcon = r.channel==='email'?'📧':r.channel==='line'?'💚':'📱'
@@ -57,7 +58,7 @@ export default async function ReceiptAutoPage(container) {
             '<span style="font-weight:700;font-size:0.82rem">' + r.number + '</span>' +
             '<span style="font-size:0.62rem;background:' + cfg.bg + ';color:#fff;padding:1px 7px;border-radius:8px">' + cfg.icon + ' ' + cfg.label + '</span>' +
           '</div>' +
-          '<div style="font-size:0.7rem;color:var(--text-muted)">' + escHtml(r.customer) + ' · ฿' + r.amount.toLocaleString() + ' · ' + channelIcon + ' ' + r.channel + ' · ' + formatDate(r.date) + '</div>' +
+          '<div style="font-size:0.7rem;color:var(--text-muted)">' + escHtml(r.customer) + ' · ฿' + (Number(r.amount) || 0).toLocaleString() + ' · ' + channelIcon + ' ' + r.channel + ' · ' + formatDate(r.date) + '</div>' +
         '</div>' +
         '<div>' + retryBtn + sendBtn + '</div>' +
       '</div>' +

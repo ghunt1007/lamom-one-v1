@@ -1,4 +1,5 @@
 // เอกสารใบจอง / ใบถอนจอง — สร้าง HTML แล้วสั่งพิมพ์ผ่าน print.js
+import { paidTotal } from './paySlips.js'
 import { prettyPhone } from './callLink.js'
 import { printDocument, docHeader, docFooter, money, bahtText, esc, getOrgInfo } from './print.js'
 import { carOf } from './carLabel.js'
@@ -55,6 +56,7 @@ export function printBooking(b) {
       '<tr><td>ราคารถ</td><td class="num">' + money(b.price) + ' บาท</td></tr>' +
       '<tr><td>เงินจอง</td><td class="num">' + money(b.bookingDeposit || 0) + ' บาท</td></tr>' +
       '<tr><td>เงินดาวน์</td><td class="num">' + money(b.down) + ' บาท</td></tr>' +
+      (paidTotal(b) > (Number(b.bookingDeposit) || 0) ? '<tr><td>ชำระแล้วรวม</td><td class="num">' + money(paidTotal(b)) + ' บาท</td></tr>' : '') +
       (isCash
         ? '<tr><td>วิธีชำระ</td><td class="num">ซื้อเงินสด</td></tr>'
         : '<tr><td>บริษัทไฟแนนซ์ / สถานะ</td><td class="num">' + esc(b.financeCo || '-') + ' · ' + esc(b.finStatus || '-') + '</td></tr>' +
@@ -88,7 +90,7 @@ export function printBooking(b) {
 export function printCancellation(b, info = {}) {
   if (!b) return
   const car = carOf(b, true)
-  const refund = info.refund != null ? info.refund : (Number(b.bookingDeposit) || 0)
+  const refund = info.refund != null ? info.refund : paidTotal(b)
 
   const html =
     '<div class="doc">' +
@@ -196,7 +198,7 @@ export function printSaleContract(b) {
     '<p style="font-size:13px;line-height:1.9;margin:6px 0">สัญญานี้ทำขึ้นระหว่าง <b>' + esc(org.name) + '</b> ซึ่งต่อไปเรียกว่า "ผู้จะขาย" กับ <b>' + blank(b.custName, 60) + '</b> ' +
       'เลขบัตรประชาชน ' + blank(b.nid, 45) + ' ที่อยู่ ' + blank([b.address, b.province].filter(Boolean).join(' '), 90) + ' โทร ' + blank(prettyPhone(b.phone), 30) + ' ซึ่งต่อไปเรียกว่า "ผู้จะซื้อ" ทั้งสองฝ่ายตกลงกันดังนี้</p>' +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 1.</b> ผู้จะขายตกลงจะขายและผู้จะซื้อตกลงจะซื้อรถยนต์ ' + blank(carName(b), 60) + ' สี ' + blank(b.colorOut, 25) + ' เลขตัวถัง ' + blank(b.vin, 50) + ' เลขมอเตอร์ ' + blank(b.motorNo || b.engineNo, 40) + '</p>' +
-    '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 2.</b> ราคารถ ' + blank(b.price ? money(b.price) : '', 30) + ' บาท (' + esc(b.price ? bahtText(b.price) : '...........................................') + ') ผู้จะซื้อได้ชำระเงินจอง ' + blank(b.bookingDeposit ? money(b.bookingDeposit) : '', 25) + ' บาท และจะชำระเงินดาวน์ ' + blank(b.down ? money(b.down) : '', 25) + ' บาท ' +
+    '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 2.</b> ราคารถ ' + blank(b.price ? money(b.price) : '', 30) + ' บาท (' + esc(b.price ? bahtText(b.price) : '...........................................') + ') ผู้จะซื้อได้ชำระเงินจอง ' + blank(b.bookingDeposit ? money(b.bookingDeposit) : '', 25) + ' บาท และจะชำระเงินดาวน์ ' + blank(b.down ? money(b.down) : '', 25) + ' บาท ' + (paidTotal(b) > (Number(b.bookingDeposit) || 0) ? '(รวมชำระแล้ว ' + money(paidTotal(b)) + ' บาท) ' : '') +
       (isCash ? 'ส่วนที่เหลือชำระเป็นเงินสดในวันรับรถ' : 'ส่วนที่เหลือชำระผ่านสถาบันการเงิน ' + blank(b.financeCo, 30) + ' ยอดจัด ' + blank(b.financeAmount ? money(b.financeAmount) : '', 25) + ' บาท ' + blank(b.installments, 10) + ' งวด') + '</p>' +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 3.</b> ผู้จะขายจะส่งมอบรถภายในวันที่ ' + blank(b.deliveryDate ? formatDate(b.deliveryDate) : '', 35) + ' หรือตามที่ตกลงกันภายหลัง</p>' +
     '<p style="font-size:13px;line-height:1.9;margin:6px 0"><b>ข้อ 4.</b> หากผู้จะซื้อยกเลิกการซื้อ หรือไม่ชำระเงินตามกำหนด ผู้จะขายมีสิทธิ์พิจารณาการคืนเงินจองตามเงื่อนไขของบริษัท</p>' +

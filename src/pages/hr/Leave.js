@@ -2,7 +2,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -56,9 +56,9 @@ export default async function LeavePage(container) {
 
   async function loadData() {
     loading = true
-    try { leaves = await listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { leaves = [] }
+    try { leaves = await listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { leaves = [] }
     try {
-      const docs = await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)
+      const docs = await listLive('staff', companyScopeFilters(), 'firstName', 'asc', 500)
       staffList = docs.filter(s => !s.deleted)
     } catch (e) { staffList = [] }
     loading = false

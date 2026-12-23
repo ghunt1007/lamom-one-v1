@@ -46,3 +46,13 @@ describe('bookingNextAction', () => {
     expect(bookingNextAction({ status: 'รอรถ' }, t)).toBe(null)
   })
 })
+
+it('ยอดจองคงค้างแต่รู้ผลไฟแนนซ์แล้ว → บอกขั้นต่อไปจริง (v1.0.2844)', () => {
+  const t = '2026-10-31', b = x => ({ status: 'ยอดจองคงค้าง', bookingDate: '2026-10-20', ...x })
+  expect(bookingNextStep(b({}), t).text).toMatch(/ซื้อสดหรือไฟแนนซ์/)
+  expect(bookingNextStep(b({ finStatus: 'ซื้อสด' }), t).text).toMatch(/ลูกค้าซื้อสด/)
+  expect(bookingNextStep(b({ finStatus: 'ผ่าน', financeCo: 'KTB' }), t).text).toMatch(/ไฟแนนซ์ KTB ผ่านแล้ว/)
+  expect(bookingNextAction(b({ finStatus: 'ไม่ผ่าน' }), t).key).toBe('finance')
+  expect(bookingNextStep(b({ finStatus: 'รอผล' }), t).tone).toBe('warning'); expect(bookingNextAction(b({ finStatus: 'รอผล' }), t)).toBeNull()
+  expect(bookingNextAction(b({ finStatus: 'ผ่าน' }), t).key).toBe('print:contract')
+})

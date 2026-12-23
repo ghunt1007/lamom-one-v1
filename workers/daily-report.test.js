@@ -2401,3 +2401,12 @@ describe('LINE model (v1.0.1743)', () => {
     expect(parseLineCommand('ผ่อน S07 ดาวน์ 20% 60 งวด')?.type).toBe('pay')
   })
 })
+
+describe('(v1.0.2860) ยอดเก็บเงินวันรับรถในรายงาน', () => {
+  it('18:00 นัดส่งมอบพรุ่งนี้ + เช้า บอกยอดที่ต้องเก็บ', () => {
+    const b = { id: 'b', custName: 'ทดสอบ', model: 'S05', salesName: 'แอน', status: 'รอส่งมอบ', deliveryDate: '2026-11-01', price: 900000, down: 150000, bookingDeposit: 5000, financeCo: 'กสิกร', financeAmount: 750000 }
+    const d = { bookings: [b], customers: [], followups: [], testDrives: [] }
+    expect(buildReport(d, { today: '2026-10-31' })).toContain('💵 เก็บเงิน ฿145,000')
+    expect(buildReport({ ...d, bookings: [{ ...b, price: 0 }] }, { today: '2026-10-31' })).not.toContain('💵 เก็บเงิน')
+  })
+})

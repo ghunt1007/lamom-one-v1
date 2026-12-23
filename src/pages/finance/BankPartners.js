@@ -12,6 +12,7 @@
  *  - ใบสมัครล่าสุด ดึงจาก 'finance_applications' จริง (ข้อมูลเดียวกับหน้า Finance Application)
  *  - ปุ่ม "ยื่น" พาไปหน้า Finance Application จริง (ไม่ทำซ้ำ logic การยื่นสินเชื่อ)
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -42,7 +43,7 @@ export default async function BankPartnersPage(container) {
     loading = true
     try {
       partnerInfo = (await listDocs('bank_partner_info', [], 'bankName', 'asc', 200)).filter(p => !p.deleted)
-      recentApps = (await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 8)).filter(a => !a.deleted)
+      recentApps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 8), 'salesperson')).filter(a => !a.deleted)
     } catch (e) { partnerInfo = []; recentApps = [] }
     loading = false
     if (container.__routerGen === myGen) render()

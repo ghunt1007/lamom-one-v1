@@ -2,6 +2,7 @@
  * VIP Club — ดูแลลูกค้า VIP
  * Route: /crm/vip
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -27,7 +28,7 @@ export default async function VipClubPage(container) {
 
   try {
     const [sales, referralsRaw, careLog] = await Promise.all([
-      getSalesData().catch(() => []),
+      mineRows(getSalesData().catch(() => []), 'salesName'),
       listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 500).catch(() => []),
       listDocs('vip_care_log', [], 'createdAt', 'desc', 500).catch(() => []),
     ])

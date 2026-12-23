@@ -2,6 +2,7 @@
  * Vehicle Database — ข้อมูลรถทุกยี่ห้อที่ขายในประเทศไทย
  * Route: /dms/vehicle-db
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import {
   BRANDS, FUEL_TYPES, searchVehicles, getVehicles,
   loadOverrides, loadAdditions, loadDeletions,
@@ -536,7 +537,7 @@ export default async function VehicleDatabasePage(container) {
     const f = (label, key, val) => '<div style="margin-bottom:8px"><label style="font-size:0.64rem;color:var(--text-muted);display:block;margin-bottom:2px">' + label + '</label>' +
       '<input class="ae-in" data-k="' + key + '" value="' + String(val === undefined || val === null ? '' : val).replace(/"/g, '&quot;') + '" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);font-size:0.74rem"></div>'
     const fa = (label, key, arr) => f(label + ' (คั่นด้วย ,)', key, (arr || []).join(', '))
-    const opts = (list, cur) => list.map(o => '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + o + '</option>').join('')
+    const opts = (list, cur) => keepOpt(cur, list) + list.map(o => '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + o + '</option>').join('')
     const sel = (label, key, list, val) => '<div style="margin-bottom:8px"><label style="font-size:0.64rem;color:var(--text-muted);display:block;margin-bottom:2px">' + label + '</label>' +
       '<select class="ae-in" data-k="' + key + '" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);font-size:0.74rem">' + opts(list, val) + '</select></div>'
     const idBlock = isNew

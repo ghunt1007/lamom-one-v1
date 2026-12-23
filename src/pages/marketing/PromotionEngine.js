@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { movedBannerHtml, bindMovedBanner } from '../../utils/movedBanner.js'
 /**
  * Promotion Engine — กิจกรรมส่งเสริมการขาย
@@ -221,8 +222,8 @@ export default async function PromotionEnginePage(container) {
     if (!list.length) return '<div class="empty-state"><div class="empty-state-icon">🎪</div><div class="empty-title">ไม่พบโปรโมชั่น</div></div>'
     return '<div style="display:flex;flex-direction:column;gap:10px">' +
       list.map(p => {
-        const pt = PROMO_TYPES[p.type]
-        const st = PROMO_STATUS[p.status]
+        const pt = PROMO_TYPES[p.type] || UNKNOWN_STATUS
+        const st = PROMO_STATUS[p.status] || UNKNOWN_STATUS
         const usagePct = p.limit > 0 ? Math.min(100, Math.round(p.used / p.limit * 100)) : 0
         const daysLeft = Math.ceil((new Date(p.endDate) - new Date()) / 86400000)
         const m = calcPromoMetrics(p)
@@ -274,8 +275,8 @@ export default async function PromotionEnginePage(container) {
   }
 
   function openDetail(p) {
-    const pt = PROMO_TYPES[p.type]
-    const st = PROMO_STATUS[p.status]
+    const pt = PROMO_TYPES[p.type] || UNKNOWN_STATUS
+    const st = PROMO_STATUS[p.status] || UNKNOWN_STATUS
     const m = calcPromoMetrics(p)
     const usagePct = p.limit > 0 ? Math.round(p.used / p.limit * 100) : 0
     const budgetPct = p.budget > 0 ? Math.round(m.budgetUsed / p.budget * 100) : 0
@@ -379,7 +380,7 @@ export default async function PromotionEnginePage(container) {
             return '<div style="background:var(--surface-2);border-radius:var(--radius-md);padding:10px">' +
               '<div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">📆 ' + monthLabel(mk) + '</div>' +
               mItems.map(p => {
-                const pt = PROMO_TYPES[p.type]; const st = PROMO_STATUS[p.status]
+                const pt = PROMO_TYPES[p.type] || UNKNOWN_STATUS; const st = PROMO_STATUS[p.status]
                 return '<div style="padding:6px 8px;background:var(--surface);border-radius:6px;margin-bottom:5px;border-left:2px solid var(--' + st.color + ')">' +
                   '<div style="font-size:0.76rem;font-weight:600">' + pt.icon + ' ' + esc(p.model) + '</div>' +
                   '<div style="font-size:0.66rem;color:var(--text-muted)">' + esc(p.title) + (p.value > 0 ? ' · ' + formatCurrency(p.value) : '') + '</div>' +
@@ -423,7 +424,7 @@ export default async function PromotionEnginePage(container) {
         '<div class="dash-h" style="font-weight:700;font-size:0.88rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🏆</span> ประเภทแคมเปญที่ ROI ดีที่สุด (จากประวัติ)</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">' +
           typeStats.map(s => {
-            const pt = PROMO_TYPES[s.type]
+            const pt = PROMO_TYPES[s.type] || UNKNOWN_STATUS
             return '<div style="background:var(--surface-2);border-radius:var(--radius-sm);padding:10px;text-align:center">' +
               '<div style="font-size:1.3rem">' + pt.icon + '</div>' +
               '<div style="font-size:0.75rem;font-weight:600;margin:4px 0">' + pt.label + '</div>' +
@@ -454,7 +455,7 @@ export default async function PromotionEnginePage(container) {
       '</div>' +
       (best ? '<div class="card" style="padding:16px;background:var(--primary-dim);border:1px solid var(--primary)">' +
         '<div class="dash-h" style="font-weight:700;font-size:0.85rem;color:var(--primary);margin-bottom:6px"><span class="fx-chip fx-chip-sm">💡</span> คำแนะนำสำหรับเดือนถัดไป</div>' +
-        '<div style="font-size:0.8rem">แนะนำใช้แคมเปญประเภท <strong>' + PROMO_TYPES[best.type].icon + ' ' + PROMO_TYPES[best.type].label + '</strong> ' +
+        '<div style="font-size:0.8rem">แนะนำใช้แคมเปญประเภท <strong>' + (PROMO_TYPES[best.type] || UNKNOWN_STATUS).icon + ' ' + (PROMO_TYPES[best.type] || UNKNOWN_STATUS).label + '</strong> ' +
           'เพราะให้ ROI เฉลี่ยสูงสุด (' + best.avgRoi + 'x จากประวัติ ' + best.count + ' แคมเปญ) ' +
           'งบประมาณที่แนะนำประมาณ <strong>' + formatCurrency(best.avgBudget) + '</strong> ต่อแคมเปญ' +
         '</div>' +

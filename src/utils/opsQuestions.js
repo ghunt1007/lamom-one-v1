@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { bookingColor } from './bookingFields.js'
 import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
@@ -21,7 +22,7 @@ import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { entryPointOf, ENTRY_INFO } from './entryPoints.js'
 import { sourceConversion } from './leadScore.js'
-import { refundStatusOf, refundDocsSent } from './financeQueue.js'
+import { refundStatusOf, refundDocsSent, refundDue } from './financeQueue.js'
 import { testDriveConversion } from './testDriveConversion.js'
 import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
@@ -55,7 +56,7 @@ export function myLinkAnswer({ uid = '', name = '', url = '' } = {}) {
 }
 // (v1.0.1540) สรุปเงินเดือนของเดือน — นับจาก payroll_records ที่บันทึกในหน้าเงินเดือนเท่านั้น (ไม่เดาตัวเลข)
 export function payrollAnswer(records = [], { month = '', label = 'เดือนนี้' } = {}) {
-  const rows = (records || []).filter(r => r && (!month || r.month === month))
+  const rows = (records || []).filter(r => r && !r.deleted && (!month || r.month === month))
   const net = r => (Number(r.base) || 0) + (Number(r.ot) || 0) + (Number(r.allowance) || 0) - (Number(r.deduction) || 0) - (Number(r.ssf) || 0)
   if (!rows.length) return { n: 0, text: `💳 เงินเดือน${label}: ยังไม่มีการบันทึกในหน้าเงินเดือน — เปิดหน้าเงินเดือนแล้วกดบันทึก/จ่าย ระบบจึงจะสรุปให้ได้` }
   const paid = rows.filter(r => r.status === 'paid'), pend = rows.filter(r => r.status !== 'paid')
@@ -209,7 +210,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1537) "ลิงก์ฟอร์มลงทะเบียนของฉัน" / "QR ลีดของฉัน" → ลิงก์ฟอร์มลีดส่วนตัว (ลีดเข้าชื่อเซลส์คนนี้)
   if (isMyLinkQuestion(s)) return { kind: 'mylink' }
   // (v1.0.1540) "เงินเดือนเดือนนี้รวมเท่าไหร่" / "เงินเดือนค้างจ่ายกี่คน" → สรุปจากหน้าเงินเดือน (เฉพาะเจ้าของ/ผู้จัดการ/การเงิน)
-  if (/เงินเดือน/.test(s) && /รวม|เท่าไหร่|เท่าไร|กี่|จ่าย|ค้าง|ยัง|สรุป/.test(s) && !/ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง)|ขึ้น|ปรับ|สลิป|ลา/.test(s)) return { kind: 'payroll', prev: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) }
+  if (/เงินเดือน/.test(s) && /รวม|เท่าไหร่|เท่าไร|กี่|จ่าย|ค้าง|ยัง|สรุป/.test(s) && !/ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง)|ขึ้น|ปรับ|สลิป|ลา|เป็น\s*เงินเดือน|ยอด\s*(?:ขาย|จอง)/.test(s)) return { kind: 'payroll', prev: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) }
   // (v1.0.1545) "ใครควรโทรหลังส่งมอบ" / "ลูกค้าส่งมอบแล้วยังไม่โทรหลังขาย" → นัดดูแลหลังการขายที่ถึงกำหนด
   if (/หลัง\s*(?:ส่งมอบ|ขาย|การขาย|รับรถ)/.test(s) && /โทร|ติดตาม|ดูแล|นัด|ใคร|ยังไม่/.test(s) && !/กี่คัน|ยอด/.test(s)) return { kind: 'aftersales' }
   // (v1.0.1614) "ลูกค้าที่ส่งมอบแล้วยังไม่ได้โทรถามความพึงพอใจ" / "ใครยังไม่ได้ทำแบบประเมิน" → รายการโทรติดตามหลังส่งมอบ
@@ -818,7 +819,7 @@ export function depositsAnswer(bookings) {
   const withDep = open.filter(b => Number(b.bookingDeposit) > 0)
   const held = withDep.reduce((a, b) => a + Number(b.bookingDeposit), 0)
   const wait = live.filter(b => b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน')
-  const waitAmt = wait.reduce((a, b) => a + (Number(b.refundAmount) || Number(b.bookingDeposit) || 0), 0)
+  const waitAmt = wait.reduce((a, b) => a + refundDue(b), 0)
   if (!withDep.length && !waitAmt) return { n: 0, text: '💵 ใบจองที่ยังเปิดอยู่ยังไม่ได้กรอกยอดเงินจอง จึงยังรวมยอดไม่ได้ — ใส่ "เงินจอง" ใน Sheet แล้วซิงก์' }
   return { n: withDep.length, text: [`💵 เงินจองที่ร้านถืออยู่ ${thb(held + waitAmt)}`,
     `📝 ใบจองที่ยังไม่ส่งมอบ ${open.length} ใบ · มียอดเงินจอง ${withDep.length} ใบ รวม ${thb(held)}${open.length > withDep.length ? ` · ยังไม่กรอกยอด ${open.length - withDep.length} ใบ` : ''}`,
@@ -1065,7 +1066,7 @@ export function bookingsByModelAnswer(bookings, { today, model, period = 'all' }
   list.sort((a, b) => done(a) - done(b) || ymd(b.bookingDate).localeCompare(ymd(a.bookingDate)))
   const nDone = list.filter(done).length
   return { n: list.length, text: [`📝 ใบจองรุ่น ${model}${word ? ' ' + word : ''} — ${list.length} ใบ (ยังไม่ส่งมอบ ${list.length - nDone} · ส่งมอบแล้ว ${nDone})`,
-    ...list.slice(0, MAX).map(b => `• ${nm(b)} · ${carOf(b) || b.model}${b.color ? ' สี' + b.color : ''} · ${b.status || 'จอง'}${b.bookingDate ? ' · จอง ' + dmy(ymd(b.bookingDate)) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}`),
+    ...list.slice(0, MAX).map(b => `• ${nm(b)} · ${carOf(b) || b.model}${bookingColor(b) ? ' สี' + bookingColor(b) : ''} · ${b.status || 'จอง'}${b.bookingDate ? ' · จอง ' + dmy(ymd(b.bookingDate)) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}`),
     ...more(list.length)].join('\n') }
 }
 
@@ -1386,7 +1387,7 @@ export function wdCompAnswer(bookings, { today, days = 180 }) {
 
 // (v1.0.1114) ถอนจองแล้ว มีเงินมัดจำ ยังไม่คืน (สูตรเดียวกับหน้าคืนเงิน)
 export function refundAnswer(bookings, { docs = false } = {}) {
-  const amt = b => Number(b?.refundAmount) || Number(b?.bookingDeposit) || Number(b?.down) || 0
+  const amt = refundDue
   const all = alive(bookings).filter(b => b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน')
     .sort((a, b) => String(a.cancelDate || a.bookingDate || '').localeCompare(String(b.cancelDate || b.bookingDate || '')))
   // (v1.0.1503) "ใครยังไม่ได้ส่งเอกสารคืนจอง" → เฉพาะใบที่รอคืนเงินและยังไม่ส่งเอกสาร · ทุกแถวบอกสถานะเอกสาร

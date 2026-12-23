@@ -2,6 +2,7 @@
  * Warranty Claim — เคลมประกันรถ/อะไหล่จากค่าย
  * Route: /service/warranty-claim
  */
+import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { printWarrantyClaim, warrantyClaimValue } from '../../utils/warrantyClaimDoc.js'
 import { openModal } from '../../utils/modal.js'
@@ -169,7 +170,7 @@ export default async function WarrantyClaimPage(container) {
             vehicleId: prefill?.vehicleId || null,
             issue, parts: document.getElementById('wc-parts')?.value || '—',
             laborHrs: parseFloat(document.getElementById('wc-hrs')?.value) || 1,
-            partCost: parseInt(document.getElementById('wc-cost')?.value) || 0,
+            partCost: toMoney(document.getElementById('wc-cost')?.value),
             status: 'submitted', submitted: addDays(0),
             warrantyType: document.getElementById('wc-type')?.value || 'ทั่วไป 3 ปี',
           })

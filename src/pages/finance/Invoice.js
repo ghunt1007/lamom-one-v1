@@ -1,3 +1,6 @@
+import { keepOpt } from '../../utils/keepOpt.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -52,7 +55,7 @@ export default async function InvoicePage(container) {
       // (v1.0.1112) เดิมเอาใบจองที่ยังไม่ส่งมอบมาทำเป็น "ใบแจ้งหนี้" ครบกำหนด 15 วันหลังจอง → ขึ้น "เกินกำหนด" เป็นล้าน
       // ทั้งที่ลูกค้ายังไม่ต้องจ่าย (จ่ายตอนรับรถ/ไฟแนนซ์โอน) และบวก VAT 7% ซ้ำบนราคารถที่รวม VAT แล้ว
       // → แสดงเฉพาะรถที่ส่งมอบ/ตัดตัวเลขแล้ว (ขายจบแล้ว) เป็น "ชำระแล้ว" และถอด VAT ออกจากราคาก่อน
-      const bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc')
+      const bookings = await mineRows(listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc'), 'salesName')
       const billable = bookings.filter(b => b && !b.deleted && isDelivered(b))
       bookingDocs = billable.map((b, i) => {
         // (v1.0.2460) ไม่มีเลขใบจอง: ใช้ปีของวันขาย (ไม่ใช่ปีปัจจุบัน — ขึ้นปีใหม่แล้วรถปีก่อนเคยกลายเป็น INV-ปีใหม่) + ท้าย id (เลขคงที่ ไม่เลื่อนตามลำดับรายการ)
@@ -147,10 +150,10 @@ export default async function InvoicePage(container) {
             <thead><tr><th>เลขที่</th><th>ประเภท</th><th>ลูกค้า</th><th>วันที่</th><th>ครบกำหนด</th><th class="text-right">มูลค่า</th><th>สถานะ</th><th></th></tr></thead>
             <tbody>
               ${filtered.map(d => {
-                const dt = DOC_TYPES[d.type]
+                const dt = DOC_TYPES[d.type] || UNKNOWN_STATUS
                 const today = todayBangkok()
                 const effStatus = d.status === 'sent' && d.dueDate < today ? 'overdue' : d.status
-                const st = DOC_STATUS[effStatus]
+                const st = DOC_STATUS[effStatus] || UNKNOWN_STATUS
                 const { total } = calcDoc(d)
                 const isOverdue = effStatus === 'overdue'
                 return `<tr class="doc-row" data-id="${d.id}" style="cursor:pointer">
@@ -203,7 +206,7 @@ export default async function InvoicePage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ประเภทเอกสาร</label>
             <select class="input" id="dc-type">
-              ${Object.entries(DOC_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${(doc?.type||'invoice')===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(doc?.type, Object.keys(DOC_TYPES))}${Object.entries(DOC_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${(doc?.type||'invoice')===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="dc-cust" value="${escHtml(doc?.custName||'')}" placeholder="ชื่อลูกค้า"></div>
@@ -247,7 +250,7 @@ export default async function InvoicePage(container) {
   }
 
   function openDocDetail(d) {
-    const dt = DOC_TYPES[d.type]; const st = DOC_STATUS[d.status]
+    const dt = DOC_TYPES[d.type] || UNKNOWN_STATUS; const st = DOC_STATUS[d.status] || UNKNOWN_STATUS
     const { subtotal, vat, total } = calcDoc(d)
     openModal({
       title: '🧾 ' + dt.label + ' ' + escHtml(d.no), size: 'md',
@@ -290,8 +293,8 @@ export default async function InvoicePage(container) {
           amount: total, invoiceId: d.id, createdAt: new Date().toISOString(), createdBy: (getState('user')||{}).displayName || '',
           companyId: myEffectiveCompanyId(),
         })
-        await updateDocData('invoices', d.id, { sentToCashier: true })
-        d.sentToCashier = true
+        d.sentToCashier = true // (v1.0.2805) บิลไปถึงแคชเชียร์แล้ว — ติดธงไม่เข้าก็ไม่ให้กดส่งซ้ำ
+        await updateDocData('invoices', d.id, { sentToCashier: true }).catch(() => {})
         document.querySelector('.modal-overlay')?.remove(); showToast('📤 ส่งไปเก็บที่แคชเชียร์แล้ว', 'success')
         await loadData()
       } catch (e) { showToast('ส่งไม่สำเร็จ', 'error') }

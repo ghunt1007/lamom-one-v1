@@ -143,7 +143,7 @@ export default async function CarbonFootprintPage(container) {
               ${CERT_OFFSET.map(c=>`
                 <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:0.76rem">
                   <div style="font-weight:600">${c.project}</div>
-                  <div style="font-size:0.68rem;color:var(--text-muted)">${c.tons} ton · ฿${c.cost.toLocaleString()} · ${c.cert}</div>
+                  <div style="font-size:0.68rem;color:var(--text-muted)">${c.tons} ton · ฿${(Number(c.cost) || 0).toLocaleString()} · ${c.cert}</div>
                 </div>`).join('')}
               <div style="font-size:0.76rem;margin-top:8px;font-weight:700;color:var(--success)">รวม Offset: ${totalOffset} ton CO₂</div>
             </div>
@@ -175,7 +175,7 @@ export default async function CarbonFootprintPage(container) {
         'CO₂ EV (ton)': 0,
         'CO₂ เทียบ ICE (ton)': 0,
         'CO₂ ประหยัดได้ (ton)': c.tons,
-        'โครงการ / Cert': `${c.project} · ${c.cert} · ฿${c.cost.toLocaleString()}`,
+        'โครงการ / Cert': `${c.project} · ${c.cert} · ฿${(Number(c.cost) || 0).toLocaleString()}`,
       }))
       exportToExcel([...rows, ...offsetRows], 'ESG_Carbon_Report.xlsx', 'ESG')
       showToast('📄 Export ESG Report แล้ว', 'success')

@@ -2,6 +2,8 @@
  * Cashier Desk — จุดรับชำระเงิน
  * Route: /finance/cashier
  */
+import { toMoney } from '../../utils/money.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -106,7 +108,7 @@ export default async function CashierDeskPage(container) {
           <div class="card" style="padding:14px">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 แยกตามช่องทาง</div>
             ${byMethod.map(m => {
-              const pm = PAY_METHODS[m.k]
+              const pm = PAY_METHODS[m.k] || UNKNOWN_STATUS
               const pct = todayTotal > 0 ? Math.round(m.total / todayTotal * 100) : 0
               return `<div style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:3px">
@@ -212,12 +214,14 @@ export default async function CashierDeskPage(container) {
       confirmText: '💵 รับเงิน + พิมพ์ใบเสร็จ',
       async onConfirm() {
         const customer = document.getElementById('py-customer')?.value?.trim()
-        const amount = parseInt(document.getElementById('py-amount')?.value) || 0
+        const amount = toMoney(document.getElementById('py-amount')?.value)
         if (!customer || amount <= 0) { showToast('❗ กรอกชื่อและจำนวนเงิน', 'error'); return false }
         try {
           const pay = { customer, ref:bill?.id||'MISC', desc:document.getElementById('py-desc')?.value||'—', amount, method:document.getElementById('py-method')?.value||'cash', time:new Date().toISOString(), cashier: myName(), invoiceId: bill?.invoiceId || null, companyId: myEffectiveCompanyId() }
           const newId = await createDoc('cashier_payments', pay)
-          if (bill) await softDelete('cashier_pending_bills', bill.id)
+          // (v1.0.2805) เงินบันทึกแล้ว — ถ้าเอาบิลออกจากคิวไม่ได้ ห้ามขึ้น "บันทึกไม่สำเร็จ" (เดิมไม่พิมพ์ใบเสร็จและชวนให้เก็บเงินซ้ำ)
+          let billLeft = false
+          if (bill) await softDelete('cashier_pending_bills', bill.id).catch(() => { billLeft = true })
           // (v1.0.462) บิลที่ส่งมาจากใบแจ้งหนี้จริง (มี invoiceId ผูกไว้) — เก็บเงินที่นี่แล้วย้อนไปอัปเดต
           // ใบแจ้งหนี้ต้นทางเป็น "ชำระแล้ว" อัตโนมัติ ปิดช่องรั่วเดิมที่กระทบยอดกันไม่ได้ (จ่ายแล้วใบแจ้งหนี้
           // ยังค้างสถานะเดิมตลอดไป) ถ้าอัปเดตไม่สำเร็จก็ไม่กระทบเงินที่รับมาแล้ว (บันทึกจริงไปแล้วข้างบน)
@@ -226,8 +230,9 @@ export default async function CashierDeskPage(container) {
           }
           printCashierReceipt({ ...pay, id: typeof newId === 'string' ? newId : (newId?.id || '') })
           showToast(`✅ รับชำระ ${formatCurrency(amount)} แล้ว — เปิดหน้าพิมพ์ใบเสร็จ`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          if (billLeft) showToast('⚠️ รับเงินบันทึกแล้ว แต่บิลยังค้างอยู่ในคิว — อย่าเก็บเงินซ้ำ ให้ลบบิลนี้ออกจากคิว', 'warning')
+          await Promise.resolve(loadData()).catch(() => {})
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
   }
@@ -245,7 +250,7 @@ export default async function CashierDeskPage(container) {
       confirmText: '➕ เพิ่มบิล',
       async onConfirm() {
         const customer = document.getElementById('ab-customer')?.value?.trim()
-        const amount = parseInt(document.getElementById('ab-amount')?.value) || 0
+        const amount = toMoney(document.getElementById('ab-amount')?.value)
         if (!customer || amount <= 0) { document.getElementById('ab-err').textContent = '❗ กรอกชื่อและจำนวนเงิน'; return false }
         try {
           await createDoc('cashier_pending_bills', { customer, desc: document.getElementById('ab-desc')?.value?.trim() || '—', amount, createdAt: new Date().toISOString(), createdBy: myName(), companyId: myEffectiveCompanyId() })

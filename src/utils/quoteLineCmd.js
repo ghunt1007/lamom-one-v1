@@ -13,6 +13,7 @@ export function parseQuoteCreate(t = '') {
   if (!m || /ไหม|มั้ย|ยังไง|อย่างไร|กี่|ใคร|บ้าง|[?？]/.test(m[1])) return null
   let rest = ' ' + m[1] + ' '
   const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
+  const cash = !!take(/\s(?:(?:ซื้อ|จ่าย|ชำระ)\s?(?:เงิน)?สด|เงินสด|สด(?=\s*$))(?=\s)/)
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
   const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : null
   const dp = take(/\sดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%(?=\s)/)
@@ -27,7 +28,7 @@ export function parseQuoteCreate(t = '') {
   // (v1.0.2031) ชื่ออย่างเดียว → ใช้รุ่นที่ลูกค้าสนใจในแอป (ตรวจตอนออกใบ)
   const nameOnly = words.split(' ').length < 2
   if (downAmount != null && downAmount < 1000) return { bad: true } // "ดาวน์ 20" ไม่มี % = ไม่ชัด
-  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
+  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(cash ? { cash: true } : {}), ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
 }
 
 // แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)
@@ -53,7 +54,7 @@ export const QUOTE_DEFAULT_MONTHS = 60
 
 // คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
 // approvedDiscount = ส่วนลดที่ผู้จัดการอนุมัติแล้วให้ลูกค้าคนนี้/รุ่นนี้ (v1.0.1905) → ใช้ได้ถึงยอดนั้นแม้เกิน 15%
-export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0, tradeIn = 0 }) {
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0, tradeIn = 0, cash = false }) {
   const price = Number(v?.price) || 0
   if (!price) return null
   if (discount < 0 || discount > Math.max(price * 0.15, Number(approvedDiscount) || 0)) return null
@@ -63,16 +64,17 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
   const finalPrice = price + regFee - discount - ti
   const pct = downPct ?? QUOTE_DEFAULT_DOWN
   const term = months ?? QUOTE_DEFAULT_MONTHS
-  if (downAmount && (downAmount < 0 || downAmount >= finalPrice)) return null
+  if (!cash && downAmount && (downAmount < 0 || downAmount >= finalPrice)) return null
   const downPayment = downAmount ? Math.round(downAmount) : Math.round(finalPrice * pct / 100 / 1000) * 1000
   const loan = finalPrice - downPayment
   const monthlyPayment = loan > 0 ? Math.round(loan * (1 + rate / 100 * term / 12) / term) : 0
+  const pay = cash ? { payType: 'cash', downPayment: 0, term: 0, rate: null, monthlyPayment: 0 } : { downPayment, term, rate, monthlyPayment }
   const custName = [customer.firstName, customer.lastName].filter(Boolean).join(' ').trim() || String(name).replace(/^คุณ\s*/, '').trim()
   return {
     customerId: customer.id || null, customerName: custName, phone: customer.phone || '',
     vehicleLabel: carLabel(v.brand, v.model, v.variant) || `${v.brand || ''} ${v.model || ''} ${v.variant || ''}`.trim(),
     brand: v.brand || '', model: v.model || '', variant: v.variant || '', basePrice: price, color: String(customer.interestedColor || '').replace(/^สี\s*/, ''),
-    regFee, downPayment, term, rate, accessories: [], discount, tradeIn: ti, finalPrice, monthlyPayment,
+    regFee, ...pay, accessories: [], discount, tradeIn: ti, finalPrice,
     programIds: [], financeCo: '', status: 'draft', createdDate: today, validUntil,
     salesperson: sales, notes: 'ออกจาก LINE', via: 'line',
   }
@@ -114,4 +116,4 @@ export function approvedNoQuote(negs = [], quotes = [], today = '', { days = 7 }
     .map(n => ({ name: String(n.customer || '').replace(/^คุณ\s*/, '').trim(), model: n.model || '', discount: Number(n.discount) || 0, date: n.date || '', sales: n.sales || '' }))
 }
 
-export const QUOTE_CREATE_HELP = '📄 ออกใบเสนอราคาใน LINE:\n• ออกใบเสนอ สมชาย S07\n• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด\n(ไม่บอกดาวน์/งวด = ดาวน์ 25% 60 งวด · ส่วนลดเกิน 15% ให้ขอส่วนลดก่อน)'
+export const QUOTE_CREATE_HELP = '📄 ออกใบเสนอราคาใน LINE:\n• ออกใบเสนอ สมชาย S07\n• ออกใบเสนอ สมชาย S07 ลด 20000 ดาวน์ 20% 72 งวด\n• ออกใบเสนอ สมชาย S07 เงินสด\n(ไม่บอกดาวน์/งวด = ดาวน์ 25% 60 งวด · ส่วนลดเกิน 15% ให้ขอส่วนลดก่อน)'

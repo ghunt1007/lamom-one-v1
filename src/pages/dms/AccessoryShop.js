@@ -2,6 +2,7 @@
  * Accessory Shop — ขายอุปกรณ์เสริม
  * Route: /dms/accessories
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -40,7 +41,7 @@ export default async function AccessoryShopPage(container) {
     }
     const list = items.filter(a => catFilter === 'all' || a.cat === catFilter)
     const revenue30 = items.reduce((a, x) => a + x.sold30 * x.price, 0)
-    const margin30 = items.reduce((a, x) => a + x.sold30 * (x.price - x.cost), 0)
+    const margin30 = items.reduce((a, x) => a + (x.cost > 0 ? (x.sold30 || 0) * (x.price - x.cost) : 0), 0)
     const cartTotal = cart.reduce((a, c) => a + c.price * c.qty, 0)
 
     container.innerHTML = `
@@ -74,7 +75,7 @@ export default async function AccessoryShopPage(container) {
         ${list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">
           ${list.map(a => {
             const ac = ACC_CATS[a.cat]
-            const marginPct = a.price ? Math.round((a.price - a.cost) / a.price * 100) : 0
+            const marginPct = a.price && a.cost > 0 ? Math.round((a.price - a.cost) / a.price * 100) : null
             return `<div class="card" style="padding:14px;display:flex;flex-direction:column">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <span class="badge badge-${ac?.color ?? 'secondary'}" style="font-size:0.6rem">${ac?.icon ?? ''} ${ac?.label ?? '-'}</span>
@@ -87,7 +88,7 @@ export default async function AccessoryShopPage(container) {
               <div style="font-weight:700;font-size:0.85rem;flex:1;margin-bottom:8px">${escHtml(a.name)}</div>
               <div style="font-size:1rem;font-weight:900;color:var(--primary);margin-bottom:4px">${formatCurrency(a.price)}</div>
               <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:10px">
-                margin ${marginPct}% · ขาย 30 วัน: ${a.sold30||0} · ${a.stock >= 99 ? 'สั่งตามออเดอร์' : 'สต็อก ' + (a.stock||0)}
+                ${marginPct == null ? '' : `margin ${marginPct}% · `}ขาย 30 วัน: ${a.sold30||0} · ${a.stock >= 99 ? 'สั่งตามออเดอร์' : 'สต็อก ' + (a.stock||0)}
               </div>
               <button class="btn btn-xs btn-primary add-cart-btn" data-id="${a.id}" ${!a.stock ? 'disabled' : ''}>+ ใส่ตะกร้า</button>
             </div>`
@@ -137,7 +138,7 @@ export default async function AccessoryShopPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">หมวดหมู่</label>
               <select class="input" id="af-cat">
-                ${Object.entries(ACC_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+                ${keepOpt(existing?.cat, Object.keys(ACC_CATS))}${Object.entries(ACC_CATS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.cat===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">สต็อก (99 = สั่งตามออเดอร์)</label><input class="input" type="number" id="af-stock" value="${existing?.stock ?? 0}"></div>

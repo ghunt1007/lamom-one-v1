@@ -31,6 +31,8 @@ export async function afterWithdraw(b, reason) {
   if (!b?.customerId) return out
   try {
     const c = await readDoc('customers', b.customerId)
+    // (v1.0.2795) จองใบใหม่ไว้ก่อนแล้วค่อยถอนใบเก่า → ลูกค้ายังอยู่ ไม่ต้องนัดโทรตามกลับ
+    if (c?.stage === 'booking' && c.bookingId && c.bookingId !== b.id) return out
     const patch = withdrawCustomerPatch(c, b.id)
     if (patch) { await updateDocData('customers', b.customerId, patch); out.reverted = true }
   } catch { /* ข้าม */ }

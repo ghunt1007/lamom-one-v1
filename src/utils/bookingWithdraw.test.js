@@ -33,6 +33,13 @@ describe('afterWithdraw', () => {
     expect(db.updateDocData).toHaveBeenCalledWith('customers', 'c1', expect.objectContaining({ stage: 'pp', bookingId: null }))
     expect(db.createDoc).toHaveBeenCalledWith('followups', expect.objectContaining({ customerId: 'c1', winBack: true, companyId: null }))
   })
+  it('จองใบใหม่ไว้แล้วค่อยถอนใบเก่า → ไม่นัดโทรตามกลับ', async () => {
+    const db = await import('../core/db.js')
+    const { afterWithdraw } = await import('./bookingWithdraw.js')
+    db.readDoc.mockResolvedValue({ id: 'c1', stage: 'booking', bookingId: 'b2' }); db.createDoc.mockClear()
+    expect(await afterWithdraw({ id: 'b1', customerId: 'c1' }, 'x')).toEqual({ reverted: false, followup: false })
+    expect(db.createDoc).not.toHaveBeenCalled()
+  })
   it('ไม่มี customerId → ไม่ทำอะไร', async () => {
     const { afterWithdraw } = await import('./bookingWithdraw.js')
     expect(await afterWithdraw({ id: 'b1' }, 'x')).toEqual({ reverted: false, followup: false })

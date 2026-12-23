@@ -197,6 +197,7 @@ export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings =
   // (v1.0.1981) ลูกค้าที่บันทึกเสียดีลแล้ว (เช่น LINE "วิภาซื้อที่อื่นแล้ว") ไม่ต้องเตือนตามใบเสนออีก
   const lost = lostKeys(customers)
   if (lost.ids.size || lost.phones.size) quotes = quotes.filter(q => !(q && ((q.customerId && lost.ids.has(q.customerId)) || (ph9(q.phone) && lost.phones.has(ph9(q.phone))))))
+  quotes = withoutReplaced(quotes)
   const due = quoteDueToday(quotes, today)
   const seen = new Set(due.map(q => q.id || q))
   // (v1.0.1951) มีนัดโทรถามผลของใบนี้รออยู่ในวันข้างหน้าแล้ว (เช่น "ยังคิดอยู่") → ไม่นับว่า "เงียบ" ซ้ำ
@@ -206,6 +207,21 @@ export function quoteFollowItems(quotes = [], today, { quietDays = 5, bookings =
   // (v1.0.1942) เพิ่งหมดอายุ (≤7 วัน) ยังไม่รู้ผล → เตือนต่ออายุ/ถามผล (เดิมหลุดจากทุกรายการเงียบๆ)
   const expired = st.expired.map(q => ({ ...q, _ago: dayDiff(String(q.validUntil || '').slice(0, 10), today) })).filter(q => q._ago != null && q._ago >= 1 && q._ago <= 7).map(q => ({ ...q, _why: 'expired' }))
   return onePerCustomer([...due, ...quiet, ...expired])
+}
+// (v1.0.2797) ส่งใบใหม่รุ่นเดียวกันให้ลูกค้าคนเดิมแล้ว (ต่อราคา/เปลี่ยนดาวน์) → ใบเก่าไม่ต้องตามอีก ตามใบล่าสุดใบเดียว
+// นับเฉพาะใบใหม่ที่ส่งแล้ว/ตกลงแล้ว (ร่างยังไม่ถึงมือลูกค้า) · ใบที่ลูกค้าตกลงแล้วไม่ถูกแทน
+const carKey = q => { const w = q.customerId ? 'id:' + q.customerId : ph9(q.phone) ? 'ph:' + ph9(q.phone) : '', m = String(q.model || '').trim().toLowerCase(); return w && m ? `${w}|${m}` : '' }
+/** ใบเก่าที่ถูกแทนเมื่อส่งใบ q (คนเดิม รุ่นเดิม ส่งไปแล้วยังไม่ตอบ) → ใช้ปิดนัดตามของใบเก่า */
+export const quotesReplacedBy = (q, quotes = []) => { const k = q && carKey(q); return k ? quotes.filter(x => x && !x.deleted && x.id !== q.id && x.status === 'sent' && carKey(x) === k) : [] }
+export function withoutReplaced(quotes = []) {
+  const key = carKey
+  const at = q => `${String(q.createdDate || '').slice(0, 10)}|${typeof q.createdAt === 'string' ? q.createdAt : ''}`
+  const newest = new Map()
+  for (const q of quotes) {
+    if (!q || q.deleted || !['sent', 'accepted'].includes(q.status)) continue
+    const k = key(q); if (k && (!newest.has(k) || at(q) > at(newest.get(k)))) newest.set(k, q)
+  }
+  return quotes.filter(q => { const n = q && q.status !== 'accepted' && newest.get(key(q)); return !n || n === q || at(n) <= at(q) })
 }
 // (v1.0.2475) ลูกค้าคนเดียวมีหลายใบที่ต้องตาม (ออกใบใหม่แทนใบเก่า/หลายรุ่น) → เตือนครั้งเดียว ใช้เหตุผลที่ด่วนสุด (ใบใหม่สุดถ้าเท่ากัน)
 const WHY_RANK = { book: 0, expiring: 1, promo: 2, quiet: 3, expired: 4 }

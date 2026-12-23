@@ -2,6 +2,8 @@
  * Customer Lifecycle — วงจรชีวิตลูกค้า
  * Route: /crm/lifecycle
  */
+import { keepOpt } from '../../utils/keepOpt.js'
+import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, fullName, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -57,8 +59,8 @@ export default async function CustomerLifecyclePage(container) {
     // ไม่ปิดจาก complaints) มาจับคู่ด้วยชื่อลูกค้า (แพทเทิร์นเดียวกับ byName ที่ join sales อยู่แล้ว) ให้
     // คำแนะนำตรงสถานการณ์จริงของลูกค้าคนนั้นๆ ไม่ใช่แค่ label ตายตัวตาม stage
     const [realCustomersRaw, sales, warranties, openComplaints] = await Promise.all([
-      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-      getSalesData().catch(() => []),
+      mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []), 'assignedTo'),
+      mineRows(getSalesData().catch(() => []), 'salesName'),
       listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500).catch(() => []),
       listDocs('complaints', companyScopeFilters(), 'openDate', 'desc', 300).catch(() => []),
     ])
@@ -115,6 +117,8 @@ export default async function CustomerLifecyclePage(container) {
         stage = 'prospect'
         nextAction = realSignalAction(name, c.stage === 'booking' ? 'ติดตามจนส่งมอบ' : c.stage === 'lead' ? 'ขอเบอร์ติดต่อ/LINE' : 'ติดตาม / เสนอใบเสนอราคา')
       }
+      // (v1.0.2833) ขั้นที่ทีมตั้งเองเก็บแยกช่อง lifecycleStage — เดิมเขียนทับ stage ของลูกค้า ทำให้ลูกค้าหลุดจาก Pipeline/รายชื่อที่ต้องตาม
+      if (LIFECYCLE_STAGES[c.lifecycleStage]) stage = c.lifecycleStage
       return { id: c.id, name, stage, purchases, totalValue, lastContact, nextAction, model, referrals: 0 }
     })
 
@@ -249,6 +253,7 @@ export default async function CustomerLifecyclePage(container) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Stage ใหม่</label>
               <select id="ap-stage" class="input">
+                <option value="">— ไม่เปลี่ยน —</option>
                 ${Object.entries(LIFECYCLE_STAGES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}
               </select>
             </div>
@@ -287,8 +292,8 @@ export default async function CustomerLifecyclePage(container) {
           dueDate, status: 'todo', priority: 'medium', note,
           companyId: myEffectiveCompanyId(),
         })
-        if (cust && realCustomerIds.has(cust.id)) {
-          await updateDocData('customers', cust.id, { stage: newStage, stageChangedAt: new Date().toISOString() })
+        if (cust && newStage !== cust.stage && realCustomerIds.has(cust.id)) {
+          await updateDocData('customers', cust.id, { lifecycleStage: newStage, lifecycleStageAt: new Date().toISOString() })
         }
         if (cust) {
           cust.nextAction = action
@@ -313,7 +318,7 @@ export default async function CustomerLifecyclePage(container) {
         <div><strong>${escHtml(customer.name)}</strong></div>
         <div class="input-group"><label class="input-label">Stage ใหม่</label>
           <select class="input" id="new-stage">
-            ${Object.entries(LIFECYCLE_STAGES).map(([k,v]) => `<option value="${__escA(k)}" ${customer.stage===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
+            ${keepOpt(customer.stage, Object.keys(LIFECYCLE_STAGES))}${Object.entries(LIFECYCLE_STAGES).map(([k,v]) => `<option value="${__escA(k)}" ${customer.stage===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
           </select>
         </div>
         <div class="input-group"><label class="input-label">Action ต่อไป</label><input class="input" id="new-action" value="${escHtml(customer.nextAction)}"></div>
@@ -323,8 +328,8 @@ export default async function CustomerLifecyclePage(container) {
         const newAction = document.getElementById('new-action')?.value || customer.nextAction
         try {
           // เดิมแค่แก้ตัวแปร customer ใน memory ไม่เขียน Firestore เลย — อัปเดตแล้ว refresh หน้าก็หายทันที
-          if (realCustomerIds.has(customer.id)) {
-            await updateDocData('customers', customer.id, { stage: newStage, stageChangedAt: new Date().toISOString() })
+          if (newStage !== customer.stage && realCustomerIds.has(customer.id)) {
+            await updateDocData('customers', customer.id, { lifecycleStage: newStage, lifecycleStageAt: new Date().toISOString() })
           }
           customer.stage = newStage
           customer.nextAction = newAction

@@ -1,3 +1,4 @@
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { colorLabel } from '../../utils/carLabel.js'
 /**
  * Special Edition Allocation — จัดสรรรุ่นพิเศษ/Limited Edition
@@ -36,8 +37,8 @@ export default async function SpecialEditionPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const totalAvail = editions.reduce((s,e) => s + e.units.filter(u=>u.status==='available').length, 0)
-    const totalRes = editions.reduce((s,e) => s + e.units.filter(u=>u.status==='reserved').length, 0)
+    const totalAvail = editions.reduce((s,e) => s + (e.units || []).filter(u=>u.status==='available').length, 0)
+    const totalRes = editions.reduce((s,e) => s + (e.units || []).filter(u=>u.status==='reserved').length, 0)
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -57,7 +58,7 @@ export default async function SpecialEditionPage(container) {
           ${sc('📦 Edition ทั้งหมด', editions.length, 'var(--primary)')}
           ${sc('🟢 ว่าง', totalAvail, totalAvail > 0 ? 'var(--success)' : 'var(--text-muted)')}
           ${sc('🔵 จองแล้ว', totalRes, 'var(--primary)')}
-          ${sc('💰 มูลค่ารวม', formatCurrency(editions.reduce((s,e)=>s+e.price*e.units.filter(u=>!['incoming'].includes(u.status)).length,0)), 'var(--success)')}
+          ${sc('💰 มูลค่ารวม', formatCurrency(editions.reduce((s,e)=>s+e.price*(e.units || []).filter(u=>!['incoming'].includes(u.status)).length,0)), 'var(--success)')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:14px">
@@ -71,9 +72,9 @@ export default async function SpecialEditionPage(container) {
   }
 
   function editionCard(e) {
-    const avail = e.units.filter(u=>u.status==='available').length
-    const reserved = e.units.filter(u=>u.status==='reserved').length
-    const done = e.units.filter(u=>u.status==='delivered').length
+    const avail = (e.units || []).filter(u=>u.status==='available').length
+    const reserved = (e.units || []).filter(u=>u.status==='reserved').length
+    const done = (e.units || []).filter(u=>u.status==='delivered').length
     const pct = e.totalAlloc > 0 ? Math.min(100, Math.round((reserved + done) / e.totalAlloc * 100)) : 0
 
     return `
@@ -93,7 +94,7 @@ export default async function SpecialEditionPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
           ${e.units.map(u => {
-            const s = UST[u.status]
+            const s = UST[u.status] || UNKNOWN_STATUS
             return `<div style="border:2px solid ${s.color};border-radius:var(--radius-sm);padding:9px 11px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <strong style="font-size:0.8rem">คันที่ ${u.no}</strong>

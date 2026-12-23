@@ -2,6 +2,7 @@
  * Birthday & Anniversary — วันเกิดและวันครบรอบลูกค้า
  * Route: /crm/birthdays
  */
+import { mineRows } from '../../utils/sellerView.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { addDays } from '../../utils/aheadBrief.js'
 import { nextAnniversary } from '../../utils/anniversary.js'
@@ -43,7 +44,7 @@ export default async function BirthdayGreetingsPage(container) {
   let dataSource = 'demo'
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await mineRows(getSalesData().catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
     const delivered = sales.filter(s => s.status === 'ส่งมอบแล้ว' || s.status === 'delivered')
     // แสดงเฉพาะวันครบรอบจากใบจองจริงเมื่อมีจริง — ห้ามเอา DEMO_EVENTS มาปนกับข้อมูลจริง
@@ -74,7 +75,7 @@ export default async function BirthdayGreetingsPage(container) {
       dataSource = 'live'
     }
     // (v1.0.2640) วันเกิดจริงจากแฟ้มลูกค้า (เก็บจากบัตรประชาชนที่โยนให้ AI อ่าน) — 60 วันข้างหน้า
-    const custs = (await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(c => c && !c.deleted && /^\d{4}-\d{2}-\d{2}$/.test(String(c.birthDate || '')))
+    const custs = (await mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => []), 'assignedTo')).filter(c => c && !c.deleted && /^\d{4}-\d{2}-\d{2}$/.test(String(c.birthDate || '')))
     if (container.__routerGen !== myGen) return
     if (custs.length) {
       const sentLog = await listDocs('greeting_sends', companyScopeFilters(), 'sentAt', 'desc', 1000).catch(() => [])

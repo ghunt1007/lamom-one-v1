@@ -59,5 +59,8 @@ export function suggestNextDue(text, today) {
       return { dueDate: iso(today, diff), why: `วัน${name}ที่จะถึง` }
     }
   }
+  // (v1.0.2800) ไม่รับสาย → ลองใหม่พรุ่งนี้ (เดิม 3 วัน ช้าไป) · เพิ่งส่งรายละเอียดให้ → ถามผลใน 2 วัน
+  if (/ไม่รับ(?:สาย|โทร)|โทรไม่ติด|ติดต่อไม่ได้|สายไม่ว่าง|ปิดเครื่อง/.test(t)) return { dueDate: iso(today, 1), why: 'โทรใหม่พรุ่งนี้' }
+  if (/ส่งรายละเอียด/.test(t)) return { dueDate: iso(today, 2), why: 'ถามผลหลังส่งรายละเอียด' }
   return { dueDate: iso(today, 3), why: 'ติดตามต่อใน 3 วัน' }
 }

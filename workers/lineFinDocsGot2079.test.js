@@ -112,6 +112,17 @@ describe('LINE finance result → finance_applications (v1.0.2082)', () => {
       expect(r).toContain('Google Sheet')
     })
   }
+  it('typed approved amount below the request → extra down payment (v1.0.2836)', async () => {
+    const N = v => ({ integerValue: String(v) })
+    for (const txt of ['วิภาไฟแนนซ์ผ่านแล้ว 7 แสน', 'วิภาไฟแนนซ์อนุมัติแล้ว ยอดจัด 700,000']) {
+      mock({ ...data, finance_applications: [['F1', { ...data.finance_applications[0][1], loanAmount: N(800000), downPayment: N(200000), tenure: N(60), rate: { doubleValue: 2.4 }, monthlyPayment: N(14933) }]] })
+      const r = await say(txt)
+      const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/finance_applications/F1'))
+      expect(p?.body.fields, r).toMatchObject({ status: S('approved'), loanAmount: N(700000), downPayment: N(300000), monthlyPayment: N(13067) })
+      expect(r).toContain('ดาวน์เพิ่ม ฿100,000')
+      expect(r).toContain('เงินดาวน์ที่ต้องเตรียม')
+    }
+  })
   it('วิภารอผลไฟแนนซ์ → no status change', async () => {
     mock(data)
     await say('วิภารอผลไฟแนนซ์อยู่')

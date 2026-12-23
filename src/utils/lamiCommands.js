@@ -8,8 +8,10 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
+import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
 import { parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
+import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -274,13 +276,13 @@ export function parseLamiCommand(q, customers = [], today) {
     const dm = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i)
     const discount = dm ? Math.round(Number(dm[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[dm[2]] || 1)) : 0
     return hits.map(c => { const model = mm ? mm[0].trim() : (c.interestedModel || '')
-      return { kind: 'quote', customer: c, model, discount, label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
+      return { kind: 'quote', customer: c, model, discount, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
   // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
   for (const c of hits) {
     const name = fullName(c)
-    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
+    if (finRes && !(stage && c.bookingId)) out.push({ kind: 'finresult', customer: c, result: finRes, ...(finRes === 'approved' && finAmountFromText(s) ? { said: s } : {}), label: `🏦 ${name}: ใบยื่นไฟแนนซ์ → ${({ approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', submitted: '📤 ส่งแล้ว รอผล' })[finRes]}`, desc: finRes === 'submitted' ? 'เปลี่ยนใบที่ยังเป็นร่างเป็นส่งแล้ว (วันที่ยื่น = วันนี้)' : 'อัปเดตสถานะในหน้ายื่นไฟแนนซ์ + คัดลอกข้อความแจ้งลูกค้าให้' })
     if (finRes && !(stage && c.bookingId)) { if (isLog) { /* โทรแล้ว + ผลไฟแนนซ์ = บันทึกการติดต่อด้วย */ } else continue }
     if (stage && c.bookingId) out.push({ kind: 'stage', customer: c, status: stage, label: `📝 ${name} → ${stage}`,
       desc: stage === 'ถอนจอง' ? 'เปิดใบจองแล้วถามเหตุผลการถอนจอง' : 'เปิดใบจองแล้วเปลี่ยนสถานะ ลงวันที่ อัปเดตสต็อก/ลูกค้าให้ครบ' })
@@ -376,6 +378,17 @@ export function scopedCommand(text, c, today) {
 }
 
 // ทำตามคำสั่ง (ปุ่ม ✅ ทำเลย) — คืนข้อความผลลัพธ์ · deps ส่งเข้ามาเพื่อทดสอบได้
+// (v1.0.2753) เซลส์สั่งเรื่องที่ต้องให้ผู้จัดการบันทึก → ส่งคำขอแทนขึ้นว่าบันทึกไม่สำเร็จเฉยๆ · true = ส่งคำขอแล้ว
+const ASKED = '⏳ ส่งให้ผู้จัดการยืนยันแล้ว — ยืนยันเมื่อไหร่จะแจ้งกลับ'
+async function ask(db, col, id, data, label, before) {
+  try { await db.updateDocData(col, id, data); return false } catch (e) {
+    const { isDenied, kindOfCol } = await import('./docHandoff.js')
+    if (!isDenied(e)) throw e
+    await (await import('./askManager.js')).askManager({ kind: kindOfCol(col), id, data, before, label })
+    return true
+  }
+}
+
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
   if (cmd.kind === 'fu') {
@@ -403,7 +416,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     if (cmd.next) {
       const { buildManualFollowup } = await import('./customerFollowups.js')
       const f = buildManualFollowup(c, { dueDate: cmd.next.dueDate, type: cmd.type === 'line' ? 'line' : 'call', note: cmd.text.slice(0, 120), me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
-      await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), companyId: c.companyId ?? companyId ?? null })
+      await db.createDoc('followups', { ...f, ...(cmd.next.time ? { time: cmd.next.time } : {}), ...(due.find(x => x.sourceQuotationId) ? { sourceQuotationId: due.find(x => x.sourceQuotationId).sourceQuotationId } : {}), companyId: c.companyId ?? companyId ?? null })
     }
     return `✅ บันทึกแล้ว: ${fullName(c)}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
   }
@@ -451,9 +464,12 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})${nq ? `\n📄 ปิดใบเสนอราคาที่ค้างให้ด้วย ${nq} ใบ` : ''}`
   }
   if (cmd.kind === 'phone') {
+    const before = { ...c }
     await db.updateDocData('customers', c.id, { phone: cmd.phone })
     c.phone = cmd.phone
-    return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว`
+    let synced = 0
+    try { synced = await (await import('./contactSyncDb.js')).syncCustomerContact(c.id, before, c) } catch { /* เบอร์ลูกค้าบันทึกแล้ว */ }
+    return `📞 บันทึกเบอร์ ${fullName(c)} เป็น ${cmd.phone} แล้ว${contactNote(synced)}`
   }
   if (cmd.kind === 'tiresult') {
     let filters = []
@@ -463,7 +479,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const open = (rows || []).filter(r => r && !r.deleted && ['appraisal', 'offered', 'accepted'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
     if (!open) return `ℹ️ ยังไม่มีรายการรถเทิร์นที่เปิดอยู่ของ ${fullName(c)} — บันทึกราคาก่อน: "รถเทิร์น${c.firstName || ''} 3 แสน"`
-    await db.updateDocData('trade_ins', open.id, { status: cmd.result })
+    if (await ask(db, 'trade_ins', open.id, { status: cmd.result }, `รถเทิร์นของ ${fullName(c)} → ${cmd.result === 'accepted' ? 'ลูกค้าตกลงราคา' : 'ลูกค้าไม่เอาราคา'}`, { status: open.status || '' })) return ASKED
     return cmd.result === 'accepted' ? `✅ ${fullName(c)} ตกลงราคารับเทิร์นแล้ว — ใบเสนอ/ใบจองหักให้เอง` : `❌ บันทึกว่า ${fullName(c)} ไม่เอาราคารับเทิร์นแล้ว`
   }
   if (cmd.kind === 'tiprice') {
@@ -474,7 +490,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const open = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold', 'received'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
-    if (open) await db.updateDocData('trade_ins', open.id, { offerPrice: cmd.offer, status: open.status === 'accepted' ? 'accepted' : 'offered', ...(cmd.loan != null ? { outstandingLoan: cmd.loan } : {}), ...(open.customerId ? {} : { customerId: c.id }) })
+    if (open) { if (await ask(db, 'trade_ins', open.id, { offerPrice: cmd.offer, status: open.status === 'accepted' ? 'accepted' : 'offered', ...(cmd.loan != null ? { outstandingLoan: cmd.loan } : {}), ...(open.customerId ? {} : { customerId: c.id }) }, `ราคารับเทิร์นของ ${fullName(c)} ฿${cmd.offer.toLocaleString('en-US')}`, { status: open.status || '', offerPrice: open.offerPrice || '' })) return ASKED }
     else await db.createDoc('trade_ins', { customer: fullName(c), customerId: c.id, oldCar: '—', plate: '—', mileage: 0, grade: '-', marketPrice: 0, offerPrice: cmd.offer, outstandingLoan: cmd.loan || 0, accidentHistory: false, status: 'offered', newCar: c.interestedModel || '—', date: day, createdBy: me || '', companyId: c.companyId ?? companyId ?? null })
     const loan = cmd.loan != null ? cmd.loan : Number(open?.outstandingLoan) || 0
     return `🔄 บันทึกราคารับเทิร์น ${fullName(c)} ฿${cmd.offer.toLocaleString('en-US')}${loan ? ` (สุทธิ ฿${Math.max(cmd.offer - loan, 0).toLocaleString('en-US')})` : ''} แล้ว — ออกใบเสนอราคาจะหักให้เอง`
@@ -487,18 +503,32 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     const pool = (apps || []).filter(a => a && (cmd.result === 'submitted' ? a.status === 'draft' : a.status !== 'approved'))
     const app = fd.pickFinApp(pool, c)
     const first = String(c.firstName || c.nickname || '').trim()
+    // (v1.0.2841) ไม่มีใบยื่นในแอป แต่มีใบจองเปิดอยู่ → ลงผลในใบจอง
+    if (!app && cmd.result !== 'submitted' && db.updateDocData && !fd.pickFinApp(apps || [], c, { withRejected: true })) {
+      const dr = await import('./docReader.js')
+      const bp = dr.finPlanFromBooking({ result: cmd.result, loanAmount: finAmountFromText(cmd.said || '') }, c, await db.listDocs('bookings', filters, 'createdAt', 'desc', 3000).catch(() => []), { today: new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) })
+      const fb = bp && await import('./finBookingSync.js').then(m => m.syncFinBooking({ ...bp.app, ...bp.data }, cmd.result, c)).catch(() => null)
+      if (fb) {
+        const d = dr.finResultDone(bp, c)
+        let copied = false
+        if (d.copy) try { await navigator.clipboard.writeText(d.copy); copied = true } catch { copied = false }
+        return `${d.line}\n${fb.line}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ลูกค้าได้เลย' : ''}`
+      }
+    }
     if (!app) return `ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${cmd.result === 'submitted' ? 'ที่เป็นร่าง' : ''}ของ ${fullName(c)} ในแอป — พิมพ์ "ยื่นไฟแนนซ์ ${first}" เพื่อเปิดฟอร์ม`
     const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
-    const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
-    await db.updateDocData('finance_applications', app.id, data)
-    if (cmd.result === 'submitted') { const pg = fd.docsProgress(app.documents, app.occupation); return `📤 ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ส่งแล้ว รอผล${pg.missing.length ? `\n⚠️ เอกสารยังขาด ${pg.missing.join(', ')}` : ''}` }
+    const data = cmd.result === 'approved' ? { status: 'approved', approvedDate: day, ...typedLoanPatch(cmd.said || '', app) } : cmd.result === 'rejected' ? { status: 'rejected', rejectedDate: day } : { status: 'submitted', submittedDate: day }
+    if (await ask(db, 'finance_applications', app.id, data, `ผลไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : cmd.result === 'rejected' ? 'ไม่ผ่าน' : 'ส่งแล้ว'}`, { status: app.status || '' })) return ASKED
+    const fb = db.updateDocData ? await import('./finBookingSync.js').then(m => m.syncFinBooking(app.id, data.status, c)).catch(() => null) : null
+    const fbLine = `${data.askedLoan ? `\n${shortLoanLine({ ...app, ...data })}` : ''}${fb?.line ? `\n${fb.line}` : ''}`
+    if (cmd.result === 'submitted') { const pg = fd.docsProgress(app.documents, app.occupation); return `📤 ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ส่งแล้ว รอผล${pg.missing.length ? `\n⚠️ เอกสารยังขาด ${pg.missing.join(', ')}` : ''}${fbLine}` }
     const msg = cmd.result === 'approved' ? fd.finApprovedText({ ...app, ...data }) : fd.finRejectedText({ ...app, ...data })
     let copied = false
     try { await navigator.clipboard.writeText(msg); copied = true } catch { copied = false }
     // (v1.0.2126) ไม่ผ่าน → ธนาคารอื่น + คำสั่งยื่นใหม่ (เหมือน LINE)
     let retry = ''
     if (cmd.result === 'rejected') { const banks = await db.listDocs('finance_banks', [], 'name', 'asc', 50).catch(() => []); retry = '\n' + fd.finRetryHint(first, app.bank || '', banks, apps).replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:') }
-    return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}${retry}\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)`
+    return `${cmd.result === 'approved' ? '✅' : '⛔'} ใบยื่นไฟแนนซ์ ${fullName(c)}${app.bank ? ` (${app.bank})` : ''} → ${cmd.result === 'approved' ? 'อนุมัติ' : 'ไม่ผ่าน'}${copied ? '\n📋 คัดลอกข้อความแจ้งลูกค้าแล้ว วางใน LINE ได้เลย' : ''}${retry}${fbLine || '\n📌 อย่าลืมแก้สถานะไฟแนนซ์ในใบจอง (Google Sheet)'}`
   }
   if (cmd.kind === 'pref') {
     await db.updateDocData('customers', c.id, cmd.data)
@@ -513,8 +543,15 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   }
   if (cmd.kind === 'assign') {
     await db.updateDocData('customers', c.id, { assignedTo: cmd.to })
+    const from = c.assignedTo || ''
     c.assignedTo = cmd.to
-    return `👤 ${fullName(c)} ให้ ${cmd.to} ดูแลแล้ว`
+    // (v1.0.2795) นัดที่ค้างย้ายตามไปให้คนใหม่ (เหมือนย้ายในหน้าลูกค้า/LINE)
+    let moved = 0
+    if (db.listDocs) try {
+      const { followupsToMove } = await import('./leadAssign.js')
+      for (const f of followupsToMove(await db.listDocs('followups', followupFilters, 'dueDate', 'asc', 2000), c.id, from, cmd.to)) { await db.updateDocData('followups', f.id, { salesperson: cmd.to }); moved++ }
+    } catch { /* ย้ายนัดไม่ได้ ยังแก้เองได้ในหน้า Follow-up */ }
+    return `👤 ${fullName(c)} ให้ ${cmd.to} ดูแลแล้ว${moved ? ` · ย้ายนัดติดตาม ${moved} นัดไปด้วย` : ''}`
   }
   if (cmd.kind === 'temp') {
     await db.updateDocData('customers', c.id, { temperature: cmd.temp })
@@ -527,7 +564,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 // (v1.0.1529) ข้อมูลตั้งต้นของฟอร์มใบเสนอราคา (รูปแบบเดียวกับปุ่ม 📄 ในหน้าลูกค้า → sessionStorage 'lamom_quote_prefill')
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
-  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}) }
+  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}) }
 }
 
 // (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)

@@ -1,8 +1,10 @@
+import { mineRows } from '../../utils/sellerView.js'
+import { bookingPhone } from '../../utils/bookingFields.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc } from '../../core/db.js'
+import { listLive, createDoc } from '../../core/db.js'
 import { sendSms } from '../../utils/comms.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
@@ -33,7 +35,7 @@ export default async function CustomerFeedbackPage(container) {
   let dataSource = 'demo'
 
   try {
-    const bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
+    const bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
     const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
     // แสดงเฉพาะ Feedback จริงเมื่อมีจริง — ห้ามเอา DEMO_FEEDBACK มาปนกับข้อมูลจริง
@@ -42,7 +44,7 @@ export default async function CustomerFeedbackPage(container) {
       feedbacks = delivered.map(b => ({
         id: 'FB-' + b.id, type: 'csat',
         customerId: b.id, customerName: b.custName || 'ลูกค้า',
-        phone: b.custPhone || '', department: 'delivery',
+        phone: bookingPhone(b), department: 'delivery',
         score: 0, maxScore: 5, comment: '',
         date: (b.actualDeliveryDate || b.updatedAt?.toDate?.()?.toISOString() || addDays(0)).slice(0, 10),
         salesperson: b.salesName || '', responded: false, response: '', pending: true, _live: true,
@@ -54,12 +56,12 @@ export default async function CustomerFeedbackPage(container) {
   // เดิม Feedback ที่พิมพ์เพิ่มเอง (openFeedbackForm) และคำตอบที่ตอบกลับ (openResponseModal) อยู่ใน
   // หน่วยความจำเท่านั้น รีเฟรชหน้าแล้วหายทั้งคู่ — แก้ให้บันทึกจริงลง Firestore แล้วโหลดกลับมาซ้อนทับ
   try {
-    const manual = await listDocs('customer_feedback', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
+    const manual = await listLive('customer_feedback', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
     if (container.__routerGen !== myGen) return
     if (manual.length) feedbacks.push(...manual.map(m => ({ ...m, _persisted: true })))
   } catch {}
   try {
-    const responses = await listDocs('feedback_responses', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => [])
+    const responses = await listLive('feedback_responses', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => [])
     if (container.__routerGen !== myGen) return
     const byFeedbackId = {}
     responses.forEach(r => { byFeedbackId[r.feedbackId] = r })

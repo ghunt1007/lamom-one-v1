@@ -1,3 +1,4 @@
+import { reloanPatch, withFinRecheck } from './bookingMoney.js'
 import { todayBangkok } from './format.js'
 import { newStepDates } from './deliveryPrep.js'
 import { mapExtraColumns, EXTRA_COLUMNS } from './sheetColumns.js'
@@ -203,6 +204,8 @@ export function planBookingImport(sheetRows, existingBookings, { companyFor, tod
     for (const f of UPDATABLE) {
       if (isEmpty(m[f])) continue
       if (same(m[f], ex[f])) continue
+      // (v1.0.2781) ธนาคารแจ้งผลแล้วในแอป แต่ Sheet ยังเป็น "รอผล" (ไฟแนนซ์เจ้าเดิม) → ไม่ย้อนกลับ
+      if (f === 'finStatus' && ex.finResultAt && ['ผ่าน', 'ไม่ผ่าน'].includes(ex.finStatus) && ['รอส่ง', 'รอผล'].includes(m.finStatus) && (isEmpty(m.financeCo) || same(m.financeCo, ex.financeCo))) continue
       patch[f] = m[f]
       changes.push(f)
     }
@@ -213,10 +216,9 @@ export function planBookingImport(sheetRows, existingBookings, { companyFor, tod
       patch.totalIncome = (margin - budget) + Number(ex.com70 || 0) + Number(patch.comFinance ?? ex.comFinance ?? 0)
     }
     if ('price' in patch || 'down' in patch) {
-      const price = patch.price ?? ex.price ?? 0
-      const down = patch.down ?? ex.down ?? 0
-      patch.financeAmount = Math.max(price - down, 0)
+      Object.assign(patch, reloanPatch(ex, patch)) // (v1.0.2832) ค่างวดตามยอดจัดใหม่
     }
+    if (changes.length) withFinRecheck(ex, patch)
     if (companyFor) {
       const want = companyFor(patch.brand || ex.brand || m.brand)
       if (want && want !== ex.companyId && (!ex.companyId || ex.importedFromExcel)) { patch.companyId = want; changes.push('companyId') }

@@ -1,15 +1,16 @@
 // ไฟแนนซ์ไม่ผ่าน → หน้าต่าง "💡 แผนผ่อนใหม่" (ใช้ทั้งหน้างานของฉันวันนี้ และรายละเอียดใบจอง)
+import { bookingDiscount, bookingAccessories } from './bookingFields.js'
 import { openModal } from './modal.js'
 import { showToast } from '../core/store.js'
-import { replanOptions, replanText } from './installment.js'
+import { replanOptions, replanText, bookingRate } from './installment.js'
 import { copyText } from './copyText.js'
 import { escHtml } from './escape.js'
 
 // ราคารวมของใบจอง (ราคา − ส่วนลด + อุปกรณ์เสริม)
-export const bookingTotal = b => (Number(b.price) || 0) - (Number(b.discount) || 0) + (Number(b.accessories) || 0)
+export const bookingTotal = b => (Number(b.price) || 0) - bookingDiscount(b) + bookingAccessories(b)
 
 export function openReplan(b) {
-  const total = bookingTotal(b), rate = Number(b.interestRate) || 2.79
+  const total = bookingTotal(b), rate = bookingRate(b) ?? 2.79
   const rows = replanOptions(total, b.down, rate)
   const fmt = n => Number(n).toLocaleString('th-TH')
   const { el, close } = openModal({

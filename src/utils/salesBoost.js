@@ -61,7 +61,9 @@ export function salesSteps(c, ctx = {}) {
   const td = rowsOf(ctx.testDrives, c, 'customerName')
   const qs = rowsOf(ctx.quotes, c, 'customerName').filter(q => q.status !== 'cancelled')
   const fin = ctx.finApps ? pickFinApp(ctx.finApps, c, { withRejected: true }) : null
-  const cash = /สด|cash/i.test(String(c.paymentType || c.payment || '')) || qs.some(q => q.status === 'accepted' && /สด|cash/i.test(String(q.paymentType || q.financeCo || '')))
+  // (v1.0.2828) ใบเสนอล่าสุดติ๊กซื้อเงินสด = ข้ามขั้นไฟแนนซ์ ไม่ชวนยื่นไฟแนนซ์
+  const last = [...qs].filter(q => q.status !== 'rejected').sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))[0]
+  const cash = /สด|cash/i.test(String(c.paymentType || c.payment || '')) || last?.payType === 'cash' || qs.some(q => q.status === 'accepted' && /สด|cash/i.test(String(q.paymentType || q.financeCo || '')))
   const tdDone = td.some(t => ['done', 'completed'].includes(t.status))
   const tdSet = td.some(t => ['scheduled', 'confirmed'].includes(t.status))
   const qAcc = qs.some(q => q.status === 'accepted')

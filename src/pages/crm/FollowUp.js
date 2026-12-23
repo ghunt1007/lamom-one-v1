@@ -7,7 +7,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { FOLLOWUP_PURPOSES, followupWindowFilters } from '../../utils/customerFollowups.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
@@ -32,8 +33,6 @@ const FU_STATUS = {
 }
 
 const PURPOSES = FOLLOWUP_PURPOSES
-// (v1.0.2328) ผลการติดต่อที่พบบ่อย — แตะแทนพิมพ์ · ตัวเลข = ตั้งนัดถัดไปอีกกี่วันให้ (ถ้ายังไม่ได้เลือกวัน)
-const QUICK_RESULTS = [['📵 ไม่รับสาย', 1], ['🤔 ขอคิดดูก่อน', 3], ['🏢 นัดเข้าโชว์รูม', null], ['💬 ส่งรายละเอียดทาง LINE แล้ว', 2], ['✅ ลูกค้าพอใจ', null], ['🙅 ไม่สนใจแล้ว', null]]
 export function defaultNextPurpose(f) { return PURPOSES.includes(f?.purpose) ? f.purpose : PURPOSES[0] }
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
 import { callLink, dialNumber } from '../../utils/callLink.js'
@@ -41,12 +40,12 @@ import { armAfterCall } from '../../utils/callLogger.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { uniqueByPhone } from '../../utils/customerPick.js'
+import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { attachSwipe } from '../../utils/swipeActions.js'
-
-const today = addDays(0)
 
 export default async function FollowUpPage(container) {
   const myGen = container.__routerGen
+  const today = addDays(0) // ในฟังก์ชัน: เปิดแอปค้างข้ามวันแล้วเข้าหน้านี้ใหม่ต้องได้วันนี้จริง
   seedDemoData()
 
   let tab = 'today'
@@ -64,10 +63,10 @@ export default async function FollowUpPage(container) {
     try {
       const fuWindow = followupWindowFilters(todayBangkok())
       const windowFrom = fuWindow[0][2]
-      const stored = await listDocs('followups', [...companyScopeFilters(), ...fuWindow], 'dueDate', 'asc', 2000)
+      const stored = await listLive('followups', [...companyScopeFilters(), ...fuWindow], 'dueDate', 'asc', 2000)
       let virtual = []
       try {
-        const bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 200)
+        const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 200)
         const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
         virtual = delivered
           // ข้ามใบที่ระบบสร้างนัดหลังส่งมอบจริงไว้แล้ว (afterSalesScheduled) และใบที่ส่งมอบนานเกินช่วงที่โหลดนัดมา
@@ -82,7 +81,7 @@ export default async function FollowUpPage(container) {
               const d = new Date(deliveryDate); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10)
             })()
             return {
-              id: 'FU-' + b.id, customerId: b.id, sourceBookingId: b.id,
+              id: 'FU-' + b.id, customerId: b.customerId || '', sourceBookingId: b.id,
               customerName: b.custName || 'ลูกค้า', phone: b.custPhone || b.phone || '',
               vehicleModel: carOf(b) || 'รถ',
               salesperson: b.salesName || '', type: 'call',
@@ -309,7 +308,7 @@ export default async function FollowUpPage(container) {
           <span style="color:var(--text-muted)">${escHtml(f.note)}</span>
         </div>
         <div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="fu-result" rows="3" placeholder="บันทึกผลการติดต่อ เช่น ลูกค้าพอใจ รับทราบ นัดหมายครั้งถัดไป..."></textarea></div>
-        <div class="fu-qr" role="group" aria-label="ผลที่พบบ่อย แตะเพื่อใส่">${QUICK_RESULTS.map(([t, d]) => `<button type="button" class="fx-pill fu-qr-b" data-t="${escHtml(t)}" data-d="${d ?? ''}">${t}</button>`).join('')}</div>
+        ${quickResultsHtml()}
         <div class="input-group"><label class="input-label">Follow-up ครั้งถัดไป (ถ้ามี)</label><input type="date" class="input" id="fu-next">
           <div class="fu-qr" style="margin-top:6px">${[[1, 'พรุ่งนี้'], [3, 'อีก 3 วัน'], [7, 'สัปดาห์หน้า']].map(([d, l]) => `<button type="button" class="fx-pill fu-qd-b" data-d="${d}">${l}</button>`).join('')}</div></div>
         <div class="input-group"><label class="input-label">วัตถุประสงค์ครั้งถัดไป</label>
@@ -331,10 +330,10 @@ export default async function FollowUpPage(container) {
             await createDoc('followups', { ...rest, status: 'done', result, companyId: myEffectiveCompanyId() })
           } else {
             await updateDocData('followups', f.id, { status: 'done', result })
-            touchCustomerContact(f.customerId) // นัดเสมือนจากใบจองใช้ id ใบจองเป็น customerId จึงไม่แตะ
           }
+          if (f.customerId) touchCustomerContact(f.customerId)
           if (nextDate && nextPurpose) {
-            await createDoc('followups', { customerId: f.customerId, customerName: f.customerName, phone: f.phone, vehicleModel: f.vehicleModel, salesperson: f.salesperson, type: f.type, purpose: nextPurpose, dueDate: nextDate, status: 'pending', note: '', result: '', companyId: myEffectiveCompanyId() })
+            await createDoc('followups', { customerId: f.customerId, customerName: f.customerName, phone: f.phone, vehicleModel: f.vehicleModel, salesperson: f.salesperson, type: f.type, purpose: nextPurpose, dueDate: nextDate, status: 'pending', note: '', result: '', ...(f.sourceQuotationId ? { sourceQuotationId: f.sourceQuotationId } : {}), companyId: myEffectiveCompanyId() })
           }
           showToast('✅ บันทึกผล Follow-up แล้ว!', 'success')
           f.status = 'done'
@@ -346,10 +345,7 @@ export default async function FollowUpPage(container) {
     // (v1.0.2328) แตะผลที่พบบ่อย = ใส่ข้อความให้ (พิมพ์เพิ่มต่อได้) · บางอันตั้งวันนัดถัดไปให้ด้วย · แตะวัน = ตั้งวันนัดถัดไป
     const ta = document.getElementById('fu-result'), nx = document.getElementById('fu-next'), pu = document.getElementById('fu-next-purpose')
     const setNext = d => { if (!nx) return; nx.value = addDays(d); if (pu && !pu.value) pu.value = defaultNextPurpose(f) }
-    document.querySelectorAll('.fu-qr-b').forEach(b => b.addEventListener('click', () => {
-      if (ta) { const cur = ta.value.trim(); ta.value = cur ? (cur.includes(b.dataset.t) ? cur : cur + ' · ' + b.dataset.t) : b.dataset.t; ta.focus() }
-      if (b.dataset.d !== '' && nx && !nx.value) setNext(+b.dataset.d)
-    }))
+    bindQuickResults(ta, d => { if (d != null && nx && !nx.value) setNext(d) })
     document.querySelectorAll('.fu-qd-b').forEach(b => b.addEventListener('click', () => setNext(+b.dataset.d)))
     nx?.addEventListener('change', () => { if (nx.value && pu && !pu.value) pu.value = defaultNextPurpose(f) })
   }
@@ -382,7 +378,7 @@ export default async function FollowUpPage(container) {
     setTimeout(() => {
       const box = document.getElementById('ff-cust-sug'); if (!box) return
       picker = attachCustomerPicker({ nameEl: document.getElementById('ff-name'), phoneEl: document.getElementById('ff-phone'), box,
-        load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+        load: () => mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000), 'assignedTo'),
         onPick: c => { const car = document.getElementById('ff-car'); if (car && !car.value && c.interestedModel) car.value = c.interestedModel } })
     }, 0)
     openModal({

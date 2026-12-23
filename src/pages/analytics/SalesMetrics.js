@@ -3,7 +3,7 @@
 // Cross-sell · Up-sell · CRM · Lead · Prospect · Churn · LTV — ทุกตัวมาจากข้อมูลจริง (utils/salesMetrics.js)
 // แตะ ⓘ อ่านความหมาย · "ดูละเอียด" ไปหน้าที่มีอยู่แล้วของเรื่องนั้น (ไม่สร้างหน้าซ้ำ)
 import './salesMetrics.css'
-import { listDocs, readDoc } from '../../core/db.js'
+import { listLive, readDoc } from '../../core/db.js'
 import { SALES_TARGETS_COLLECTION } from '../../utils/salesTargets.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -57,14 +57,14 @@ export default async function SalesMetricsPage(container) {
   const cs = companyScopeFilters()
   const [scope, bookings, customers, testDrives, quotations, jobCards, budget, socialAccounts, events] = await Promise.all([
     getVisibilityScope().catch(() => null),
-    listDocs('bookings', cs, 'createdAt', 'desc', 3000).catch(() => []),
-    listDocs('customers', cs, 'createdAt', 'desc', 3000).catch(() => []),
-    listDocs('test_drives', cs, 'date', 'desc', 1500).catch(() => []),
-    listDocs('quotations', cs, 'createdAt', 'desc', 1500).catch(() => []),
-    listDocs('job_cards', cs, 'createdAt', 'desc', 3000).catch(() => []),
+    listLive('bookings', cs, 'createdAt', 'desc', 3000).catch(() => []),
+    listLive('customers', cs, 'createdAt', 'desc', 3000).catch(() => []),
+    listLive('test_drives', cs, 'date', 'desc', 1500).catch(() => []),
+    listLive('quotations', cs, 'createdAt', 'desc', 1500).catch(() => []),
+    listLive('job_cards', cs, 'createdAt', 'desc', 3000).catch(() => []),
     loadSalesBudget(+today.slice(0, 4)),
-    listDocs('social_channels', [], 'createdAt', 'desc', 300).catch(() => []),
-    listDocs('marketing_events', [], 'startDate', 'desc', 300).catch(() => []),
+    listLive('social_channels', [], 'createdAt', 'desc', 300).catch(() => []),
+    listLive('marketing_events', [], 'startDate', 'desc', 300).catch(() => []),
   ])
   if (!alive()) return
   const vis = (owner, rec) => scopeIncludesRecord(scope, owner, rec)

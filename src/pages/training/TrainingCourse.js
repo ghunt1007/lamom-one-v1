@@ -2,6 +2,7 @@
  * Training Course Management
  * Route: /training/courses
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -90,10 +91,10 @@ export default async function TrainingCoursePage(container) {
                 <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.label ?? '-'}</span>
               </div>
               <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">${escHtml(c.title)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${c.description||''}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(c.description||'')}</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.75rem">
-                <span>👨‍🏫 ${c.instructor}</span>
-                <span>⏱ ${c.duration}</span>
+                <span>👨‍🏫 ${escHtml(c.instructor)}</span>
+                <span>⏱ ${escHtml(c.duration)}</span>
                 <span>📅 ${formatDate(c.startDate)}</span>
                 <span>🏫 ${c.format}</span>
               </div>
@@ -153,8 +154,8 @@ export default async function TrainingCoursePage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
           <div>
             ${row('ประเภท', `<span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>`)}
-            ${row('วิทยากร', c.instructor)}${row('รูปแบบ', c.format)}
-            ${row('ระยะเวลา', c.duration)}${row('วันที่', formatDate(c.startDate))}
+            ${row('วิทยากร', escHtml(c.instructor))}${row('รูปแบบ', c.format)}
+            ${row('ระยะเวลา', escHtml(c.duration))}${row('วันที่', formatDate(c.startDate))}
             ${row('คะแนนผ่าน', c.passScore + '%')}
           </div>
           <div>
@@ -172,7 +173,7 @@ export default async function TrainingCoursePage(container) {
             ${!enrolled.length ? '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่มีผู้ลงทะเบียน</div>' : ''}
           </div>
         </div>
-        <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📖 ${c.description||''}</div>
+        <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📖 ${escHtml(c.description||'')}</div>
       `
     })
   }
@@ -252,14 +253,14 @@ export default async function TrainingCoursePage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อหลักสูตร *</label><input class="input" id="cef-title" value="${escHtml(c.title)}"></div>
           <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="cef-type">${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${c.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
+            <select class="input" id="cef-type">${keepOpt(c.type, Object.keys(COURSE_TYPES))}${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${c.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">วิทยากร</label><input class="input" id="cef-inst" value="${escHtml(c.instructor)}"></div>
           <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cef-date" value="${c.startDate||addDays(14)}"></div>
           <div class="input-group"><label class="input-label">ระยะเวลา</label><input class="input" id="cef-dur" value="${escHtml(c.duration)}"></div>
           <div class="input-group"><label class="input-label">รูปแบบ</label>
             <select class="input" id="cef-format">
-              ${['Classroom','Online','Workshop','Hands-on Lab'].map(f => `<option ${c.format===f?'selected':''}>${f}</option>`).join('')}
+              ${keepOpt(c.format, ['Classroom','Online','Workshop','Hands-on Lab'], c)}${['Classroom','Online','Workshop','Hands-on Lab'].map(f => `<option ${c.format===f?'selected':''}>${f}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">จำนวนสูงสุด</label><input type="number" class="input" id="cef-max" value="${__escA(c.maxEnroll)}"></div>

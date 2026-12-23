@@ -45,7 +45,7 @@ export const ALL_COLLECTIONS = [
   'digital_showroom', 'disciplinary_records', 'doc_files', 'document_templates', 'documents',
   'employee_evaluations', 'energy_readings', 'escalation_rules', 'ev_battery_vehicles',
   'ev_charging_stations', 'ev_diagnostic_scans', 'ev_trip_charging_points', 'event_visitors',
-  'exchange_rates', 'expense_approvals', 'expense_claims', 'expense_receipts', 'feedback_responses',
+  'exchange_rates', 'expense_approvals', 'manager_requests', 'expense_claims', 'expense_receipts', 'feedback_responses',
   'finance_applications', 'finance_banks', 'finance_rate_sheets', 'finance_tracker',
   'financial_closings', 'financial_goals', 'five_s_areas', 'fleet_accounts', 'fleet_alerts',
   'fleet_deals', 'fleet_quotes', 'fleet_vehicles', 'floor_plan', 'followups', 'forms',

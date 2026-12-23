@@ -5,7 +5,7 @@ const LABELS = {
   job_cards: 'งานซ่อม', quotations: 'ใบเสนอราคา', finance_applications: 'ยื่นไฟแนนซ์', vehicle_orders: 'สั่งรถ', trade_ins: 'รถเทิร์น',
   service_reminders: 'เตือนเข้าศูนย์', notifications: 'การแจ้งเตือน', comm_logs: 'บันทึกการติดต่อ', users: 'ผู้ใช้', appointments: 'นัดเข้าโชว์รูม',
   purchase_orders: 'ใบสั่งซื้อ', price_negotiations: 'ขอส่วนลด', org_companies: 'บริษัทในเครือ', leave_requests: 'ใบลา',
-  service_appointments: 'นัดเข้าศูนย์', recall_campaign_vehicles: 'รถในแคมเปญเรียกคืน', expense_claims: 'เบิกค่าใช้จ่าย',
+  service_appointments: 'นัดเข้าศูนย์', recall_campaign_vehicles: 'รถในแคมเปญเรียกคืน', manager_requests: 'คำขอให้ผู้จัดการยืนยัน', expense_claims: 'เบิกค่าใช้จ่าย',
   booking_national_ids: 'เลขบัตรในใบจอง', system_integrations: 'การเชื่อมต่อระบบ', social_channels: 'ช่องทางโซเชียล', complaints: 'เรื่องร้องเรียน',
   company_profile: 'ข้อมูลบริษัท', petty_cash: 'เงินสดย่อย', invoices: 'ใบแจ้งหนี้', finance_banks: 'ธนาคารคู่ค้า', pdi: 'ตรวจรถ PDI',
   payroll_records: 'เงินเดือน', insurance_renewals: 'ต่อประกัน', insurance_policies: 'กรมธรรม์', debts: 'ลูกหนี้', customer_notes: 'บันทึกลูกค้า',

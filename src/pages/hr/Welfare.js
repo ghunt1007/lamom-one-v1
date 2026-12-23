@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -197,13 +198,13 @@ export default async function WelfarePage(container) {
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อสวัสดิการ *</label><input class="input" id="wf-name" value="${esc(w?.name || '')}"></div>
           <div class="input-group">
             <label class="input-label">หมวดหมู่</label>
-            <select class="input" id="wf-cat">${CATEGORIES.map(c => `<option ${w?.category===c?'selected':''}>${c}</option>`).join('')}</select>
+            <select class="input" id="wf-cat">${keepOpt(w?.category, CATEGORIES, w)}${CATEGORIES.map(c => `<option ${w?.category===c?'selected':''}>${c}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ผู้ให้บริการ</label><input class="input" id="wf-provider" value="${__escA(w?.provider || '')}"></div>
           <div class="input-group"><label class="input-label">ความคุ้มครอง / สิทธิ์</label><input class="input" id="wf-coverage" value="${__escA(w?.coverage || '')}"></div>
           <div class="input-group">
             <label class="input-label">รอบชำระ</label>
-            <select class="input" id="wf-period">${['รายปี','รายเดือน','รายไตรมาส','ครั้งเดียว'].map(p=>`<option ${w?.period===p?'selected':''}>${p}</option>`).join('')}</select>
+            <select class="input" id="wf-period">${keepOpt(w?.period, ['รายปี','รายเดือน','รายไตรมาส','ครั้งเดียว'], w)}${['รายปี','รายเดือน','รายไตรมาส','ครั้งเดียว'].map(p=>`<option ${w?.period===p?'selected':''}>${p}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ค่าใช้จ่าย/คน (บาท) — 0 = ฟรี</label><input class="input" type="number" id="wf-cost" value="${w?.cost ?? 0}" min="0"></div>
           <div class="input-group"><label class="input-label">สิทธิ์ (พนักงาน)</label><input class="input" type="number" id="wf-eligible" value="${w?.eligible ?? 28}" min="1"></div>

@@ -65,7 +65,7 @@ export default async function MeetingMinutesPage(container) {
     const filtered = filter === 'all' ? meetings : meetings.filter(m => m.status === filter)
     const upcoming = meetings.filter(m => m.status === 'upcoming').length
     const completed = meetings.filter(m => m.status === 'completed').length
-    const pendingActions = meetings.flatMap(m => m.actions).filter(a => !a.done).length
+    const pendingActions = meetings.flatMap(m => m.actions || []).filter(a => !a.done).length
 
     const filterBtns = [['all','ทั้งหมด'],['upcoming','กำหนดการ'],['in_progress','กำลังประชุม'],['completed','เสร็จแล้ว']].map(([k, l]) =>
       '<button class="btn btn-sm ' + (filter === k ? 'btn-primary' : 'btn-secondary') + ' filter-btn" data-f="' + k + '">' + l + '</button>'

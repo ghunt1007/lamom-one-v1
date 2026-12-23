@@ -103,7 +103,7 @@ export default async function ServiceHistoryPage(container) {
                   <td style="font-family:monospace;font-weight:700;font-size:0.8rem">${escHtml(r.id)}</td>
                   <td>
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(r.customerName)}</div>
-                    <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(carOf(r))} · ${escHtml(r.plate)} · ${r.mileage.toLocaleString()} กม.</div>
+                    <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(carOf(r))} · ${escHtml(r.plate)} · ${(Number(r.mileage) || 0).toLocaleString()} กม.</div>
                   </td>
                   <td>
                     <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(SERVICE_TYPES[r.type]||r.type)}</span>
@@ -171,7 +171,7 @@ export default async function ServiceHistoryPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">ข้อมูลรถ</div>
-            ${row('รุ่น', escHtml(r.brand) + ' ' + escHtml(r.model))}${row('ทะเบียน', escHtml(r.plate))}${row('VIN', `<span style="font-family:monospace;font-size:0.78rem">${escHtml(r.vin)}</span>`)}${row('ระยะ', `${r.mileage.toLocaleString()} กม.`)}
+            ${row('รุ่น', escHtml(r.brand) + ' ' + escHtml(r.model))}${row('ทะเบียน', escHtml(r.plate))}${row('VIN', `<span style="font-family:monospace;font-size:0.78rem">${escHtml(r.vin)}</span>`)}${row('ระยะ', `${(Number(r.mileage) || 0).toLocaleString()} กม.`)}
           </div>
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">งานบริการ</div>

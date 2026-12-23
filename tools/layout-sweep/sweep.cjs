@@ -18,6 +18,7 @@ const W = Number(process.argv[2] || 320)
     const p = await ctx.newPage()
     const errs = []
     p.on('pageerror', e => errs.push(e.message))
+    p.on('console', m => { if (m.type() === 'error' && m.text().startsWith('[router]')) errs.push(m.text().slice(0, 300)) }) // หน้าที่พังระหว่างเปิด router ดักไว้แล้ว log เฉยๆ
     await p.goto('http://localhost:5198/', { waitUntil: 'domcontentloaded' })
     await p.waitForTimeout(4000)
     for (const r of list) {

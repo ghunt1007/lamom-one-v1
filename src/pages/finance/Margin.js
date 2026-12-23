@@ -1,3 +1,4 @@
+import { mineRows } from '../../utils/sellerView.js'
 import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { monShort } from '../../utils/monthShort.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -6,6 +7,7 @@ import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
 import { escHtml } from '../../utils/escape.js'
+import { hasCost, costedNote } from '../../utils/saleCost.js'
 
 function calcMargin(s) {
   const gross = (s.salePrice || 0) - (s.cost || 0)
@@ -23,7 +25,7 @@ export default async function MarginPage(container) {
   let monthFilter = 'all'
 
   async function loadData() {
-    try { sales = await getSalesData() } catch {}
+    try { sales = await mineRows(getSalesData(), 'salesName') } catch {}
     applyFilter()
   }
 
@@ -38,13 +40,16 @@ export default async function MarginPage(container) {
   function updateSummary() {
     const totalSales = filtered.reduce((t, s) => t + (s.salePrice || 0), 0)
     const totalCost = filtered.reduce((t, s) => t + (s.cost || 0), 0)
-    const totalNet = filtered.reduce((t, s) => t + calcMargin(s).net, 0)
-    const avgPct = filtered.length ? (filtered.reduce((t, s) => t + Number(calcMargin(s).pct), 0) / filtered.length).toFixed(1) : '0'
+    const costed = filtered.filter(s => hasCost(s.cost, s.salePrice))
+    const totalNet = costed.reduce((t, s) => t + calcMargin(s).net, 0)
+    const avgPct = costed.length ? (costed.reduce((t, s) => t + Number(calcMargin(s).pct), 0) / costed.length).toFixed(1) : '0'
 
     const fields = { 'sum-sales': totalSales, 'sum-cost': totalCost, 'sum-net': totalNet }
     Object.entries(fields).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.textContent = formatCurrency(v) })
+    const netEl = document.getElementById('sum-net'); if (netEl && !costed.length) netEl.textContent = '-'
+    const noteEl = document.getElementById('sum-note'); if (noteEl) { const t = costedNote(filtered); noteEl.textContent = t && 'ℹ️ ' + t; noteEl.hidden = !t }
     const pctEl = document.getElementById('sum-pct')
-    if (pctEl) { pctEl.textContent = `${avgPct}%`; pctEl.style.color = Number(avgPct) >= 10 ? 'var(--success)' : 'var(--danger)' }
+    if (pctEl && !costed.length) { pctEl.textContent = '-'; pctEl.style.color = '' } else if (pctEl) { pctEl.textContent = `${avgPct}%`; pctEl.style.color = Number(avgPct) >= 10 ? 'var(--success)' : 'var(--danger)' }
     const cntEl = document.getElementById('sum-count'); if (cntEl) cntEl.textContent = `${filtered.length} คัน`
   }
 
@@ -67,21 +72,21 @@ export default async function MarginPage(container) {
           <th>กำไรสุทธิ</th><th>%</th><th>เซลส์</th>
         </tr></thead>
         <tbody>${filtered.map(s => {
-          const m = calcMargin(s)
+          const m = calcMargin(s), ok = hasCost(s.cost, s.salePrice)
           return `
             <tr>
               <td style="font-size:0.78rem;color:var(--text-muted)">${formatDate(s.date)}</td>
               <td style="font-weight:600">${escHtml(s.custName)}</td>
               <td style="font-size:0.82rem">${escHtml(carOf(s))}</td>
               <td style="font-weight:600;color:var(--accent)">${formatCurrency(s.salePrice)}</td>
-              <td style="color:var(--text-2)">${formatCurrency(s.cost)}</td>
-              <td style="color:${m.gross >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:600">${formatCurrency(m.gross)}</td>
+              <td style="color:var(--text-2)">${Number(s.cost) > 0 ? formatCurrency(s.cost) : '-'}</td>
+              <td style="color:${!ok ? 'var(--text-muted)' : m.gross >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:600">${ok ? formatCurrency(m.gross) : '-'}</td>
               <td style="color:var(--accent)">${formatCurrency(s.finance)}</td>
               <td style="color:var(--accent)">${formatCurrency(s.insurance)}</td>
               <td style="color:var(--accent)">${formatCurrency(s.accessory)}</td>
               <td style="color:var(--danger)">-${formatCurrency(s.discount)}</td>
-              <td style="font-weight:700;font-size:1rem;color:${m.net >= 0 ? 'var(--success)' : 'var(--danger)'}">${formatCurrency(m.net)}</td>
-              <td style="font-weight:700;color:${Number(m.pct) >= 10 ? 'var(--success)' : 'var(--warning)'}">${m.pct}%</td>
+              <td style="font-weight:700;font-size:1rem;color:${!ok ? 'var(--text-muted)' : m.net >= 0 ? 'var(--success)' : 'var(--danger)'}">${ok ? formatCurrency(m.net) : '-'}</td>
+              <td style="font-weight:700;color:${!ok ? 'var(--text-muted)' : Number(m.pct) >= 10 ? 'var(--success)' : 'var(--warning)'}">${ok ? m.pct + '%' : '-'}</td>
               <td style="font-size:0.8rem;color:var(--text-muted)">${s.salesName ? escHtml(s.salesName) : '-'}</td>
             </tr>`
         }).join('')}</tbody>
@@ -111,6 +116,7 @@ export default async function MarginPage(container) {
       </div>
       </section>
 
+      <div id="sum-note" hidden style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px"></div>
       <!-- Summary Cards -->
       <div class="grid-4 mb-6">
         <div class="card" style="padding:16px 18px;--tone:var(--primary)">
@@ -148,8 +154,8 @@ export default async function MarginPage(container) {
 
   document.getElementById('margin-export').addEventListener('click', () => {
     exportToExcel(filtered.map(s => {
-      const m = calcMargin(s)
-      return { วันที่:s.date, ลูกค้า:s.custName, รถ:carOf(s), ราคาขาย:s.salePrice, ต้นทุน:s.cost, กำไรหยาบ:m.gross, Finance:s.finance, ประกัน:s.insurance, อุปกรณ์:s.accessory, ส่วนลด:s.discount, กำไรสุทธิ:m.net, Margin:m.pct+'%', เซลส์:s.salesName }
+      const m = hasCost(s.cost, s.salePrice) ? calcMargin(s) : null
+      return { วันที่:s.date, ลูกค้า:s.custName, รถ:carOf(s), ราคาขาย:s.salePrice, ต้นทุน:s.cost, กำไรหยาบ:m ? m.gross : '', Finance:s.finance, ประกัน:s.insurance, อุปกรณ์:s.accessory, ส่วนลด:s.discount, กำไรสุทธิ:m ? m.net : '', Margin:m ? m.pct+'%' : '', เซลส์:s.salesName }
     }), `margin-${todayBangkok()}.xlsx`, 'Margin')
     showToast('Export แล้ว', 'success')
   })

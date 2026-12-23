@@ -1,4 +1,7 @@
 // Firestore helpers — thin wrapper with offline demo support
+import { healStage } from '../utils/customerStage.js'
+import { tagWrite } from './writeError.js'
+import { guardCreate } from './tapGuard.js'
 import { db } from './firebase.js'
 import { makeChangeFilter, deliverWhenIdle, cancelPending } from './snapshotGate.js'
 import { trackPageWatcher } from './pageWatchers.js'
@@ -215,7 +218,7 @@ export async function createDoc(colName, data, actorOverride) {
   }
   // ใบจองที่สร้างมาในสถานะรอรถ/รอส่งมอบ/ส่งมอบแล้ว = ไฟแนนซ์ผ่านแล้ว (ดู utils/finance.js)
   if (colName === 'bookings') Object.assign(clean, finPassPatch(clean) || {})
-  const ref = await addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+  const ref = await guardCreate(tagWrite(addDoc(collection(db, colName), { ...clean, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }), colName))
   logAction('create', colName, ref.id, `สร้างข้อมูลใหม่ใน ${colName}`, actorOverride)
   awardGamePoints('create', colName, ref.id, clean).catch(() => {})
   syncRagChunk(colName, ref.id, clean).catch(() => {})
@@ -224,7 +227,7 @@ export async function createDoc(colName, data, actorOverride) {
 
 export async function readDoc(colName, id) {
   const snap = await getDoc(doc(db, colName, id))
-  return snap.exists() ? { id: snap.id, ...snap.data() } : null
+  return snap.exists() ? toRow(colName, snap) : null
 }
 
 // สร้าง/แก้ไขเอกสารโดยกำหนด id เอง (upsert) — ต่างจาก createDoc() ที่ Firestore สุ่ม id ให้เสมอ ใช้ตอนต้องการ
@@ -232,7 +235,7 @@ export async function readDoc(colName, id) {
 // staff/{staffId} ตัวเดียวกันแบบ 1:1 โดยไม่ต้องเก็บ field อ้างอิงแยกต่างหาก)
 export async function setDocData(colName, id, data) {
   const clean = deepSanitize(data)
-  await setDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }, { merge: true })
+  await tagWrite(setDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }, { merge: true }), colName)
   logAction('update', colName, id, `บันทึกข้อมูลใน ${colName}`)
 }
 
@@ -367,7 +370,7 @@ export async function updateDocData(colName, id, data, actorOverride) {
   // ฟอร์มใบจองส่งทั้งสถานะและสถานะไฟแนนซ์มาพร้อมกัน → แก้ให้ก่อนบันทึกเลย
   const finFix = colName === 'bookings' && !isDelete && 'finStatus' in clean ? finPassPatch(clean) : null
   if (finFix) Object.assign(clean, finFix)
-  await updateDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() })
+  await tagWrite(updateDoc(doc(db, colName, id), { ...clean, updatedAt: serverTimestamp() }), colName)
   logAction(action, colName, id, detail, actorOverride)
   // เปลี่ยนแค่สถานะ (ปฏิทินส่งมอบ/ป็อปอัพเปลี่ยนสถานะ) → อ่านใบจองจริงแล้วแก้สถานะไฟแนนซ์ตามหลัง
   if (colName === 'bookings' && !isDelete && !('finStatus' in clean) && FIN_PASSED_STATUSES.includes(clean.status)) {
@@ -396,14 +399,15 @@ export async function softDelete(colName, id) {
 // cron ลบอัตโนมัติ (ตัดสินใจร่วมกับเจ้าของแล้วว่าเสี่ยงเกินไปสำหรับ MVP แรก) — ใช้ deleteDoc() ของ Firestore
 // SDK ตรงๆ (import ไว้อยู่แล้วแต่ไม่มีจุดไหนเรียกใช้มาก่อนเลย)
 export async function hardDeleteDoc(colName, id) {
-  await deleteDoc(doc(db, colName, id))
+  await tagWrite(deleteDoc(doc(db, colName, id)), colName)
   logAction('delete', colName, id, `ลบถาวรจาก ${colName} (Data Retention)`)
 }
 
 // (v1.0.543) ข้อมูลหลักของธุรกิจ (ใบจอง/ลูกค้า/Job Card/สต็อกรถ) — หลายหน้าเรียกด้วย limit 300-500 ตายตัว พอข้อมูลจริง
 // เกินจำนวนนั้น ตัวเลขสรุปและตารางจะ "ไม่ครบ" แบบเงียบๆ ยกเพดานขั้นต่ำเป็น 3000 ให้ทุกจุดในที่เดียว (ยกเว้นการขอ
 // "N รายการล่าสุด" จำนวนน้อยๆ ≤ 50 ที่ตั้งใจดึงแค่ไม่กี่รายการ)
-const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles']
+// (v1.0.2799) + งานขาย: หน้าใบเสนอราคาเดิมเห็นแค่ 200 ใบล่าสุด ใบเก่ากว่านั้นหายจากรายการ/เปิดจากลิงก์ไม่ได้
+const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quotations', 'finance_applications', 'test_drives', 'trade_ins']
 function effectiveLimit(colName, maxDocs) {
   return CORE_COLLECTIONS.includes(colName) && maxDocs > 50 ? Math.max(maxDocs, 3000) : maxDocs
 }
@@ -414,15 +418,19 @@ export async function listDocs(colName, filters = [], sortBy = 'createdAt', sort
   q = query(q, ...constraints)
   try {
     const snap = await getDocs(q)
-    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    return snap.docs.map(d => toRow(colName, d))
   } catch (e) {
     // ยังไม่มี index สำหรับ กรอง+เรียง แบบนี้ → ดึงแบบกรองอย่างเดียวแล้วเรียงในเครื่องแทน (ไม่โชว์ว่าง)
     if (!filters.length || !isMissingIndexError(e)) throw e
     console.warn('[listDocs] missing index, sorting locally:', colName, filters.map(f => f[0]).join('+') + ' → ' + sortBy)
     const snap = await getDocs(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(effectiveLimit(colName, maxDocs), 500))))
-    return sortRows(snap.docs.map(d => ({ id: d.id, ...d.data() })), sortBy, sortDir).slice(0, effectiveLimit(colName, maxDocs))
+    return sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, effectiveLimit(colName, maxDocs))
   }
 }
+
+// (v1.0.2819) เหมือน listDocs แต่ตัดรายการที่ลบแล้วออก — softDelete แค่ตั้ง deleted:true หน้าที่ใช้ listDocs ตรงๆ แล้วลืมกรอง
+// จะยังโชว์/นับรายการที่ลบไปแล้ว · หน้าใหม่ให้ใช้ตัวนี้ (ใช้ listDocs เมื่อต้องรู้ว่าอะไรถูกลบ)
+export const listLive = async (...args) => (await listDocs(...args)).filter(d => !d.deleted)
 
 // ดึงเอกสาร "ทั้งหมด" จริงๆ ไม่ใช่แค่ N แถวล่าสุดแบบ listDocs — วนดึงเป็นก้อนด้วย cursor (startAfter) จนกว่า
 // จะหมดจริง เหมาะกับข้อมูลที่ใช้คำนวณสถิติ "รวมทั้งหมด/ตลอดเวลา" ที่ต้องถูกครบทุกแถว (เช่น getSalesData()
@@ -437,7 +445,7 @@ export async function listAllDocs(colName, filters = [], sortBy = 'createdAt', s
     const constraints = cursor ? [...baseConstraints, startAfter(cursor), limit(batchSize)] : [...baseConstraints, limit(batchSize)]
     const snap = await getDocs(query(collection(db, colName), ...constraints))
     if (snap.empty) break
-    all.push(...snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    all.push(...snap.docs.map(d => toRow(colName, d)))
     if (snap.docs.length < batchSize) break
     cursor = snap.docs[snap.docs.length - 1]
   }
@@ -458,14 +466,14 @@ export function watchDocs(colName, filters = [], sortBy = 'createdAt', sortDir =
   const deliver = rows => deliverWhenIdle(gateKey, () => { if (!stopped) callback(rows) })
   inner = onSnapshot(q, snap => {
     if (!changed(snap)) return
-    deliver(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+    deliver(snap.docs.map(d => toRow(colName, d)))
   }, err => {
     // ยังไม่มี index สำหรับ กรอง+เรียง → ฟังแบบกรองอย่างเดียวแล้วเรียงในเครื่อง (แทนการโชว์ว่าง)
     if (!stopped && filters.length && isMissingIndexError(err)) {
       console.warn('[watchDocs] missing index, sorting locally:', colName, filters.map(f => f[0]).join('+') + ' → ' + sortBy)
       const n = effectiveLimit(colName, maxDocs)
       inner = onSnapshot(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(n, 500))),
-        snap => { if (changed(snap)) deliver(sortRows(snap.docs.map(d => ({ id: d.id, ...d.data() })), sortBy, sortDir).slice(0, n)) },
+        snap => { if (changed(snap)) deliver(sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, n)) },
         e2 => { console.error('[watchDocs]', colName, e2); callback([]) })
       return
     }
@@ -497,6 +505,9 @@ export async function getSalesData() {
 // (v1.0.1159) แปลงใบจอง → แถวยอดขายกลาง (ฟังก์ชันล้วน ทดสอบได้)
 // (v1.0.1664) ย้ายไป utils/salesRows.js (ให้ LINE worker ใช้สูตรเดียวกันได้)
 import { salesRowsFromBookings } from '../utils/salesRows.js'
+
+// (v1.0.2834) แถวจากฐานข้อมูล → ข้อมูลที่หน้าใช้ (ลูกค้าที่ขั้นขายถูกเขียนผิดจากหน้า Lifecycle รุ่นก่อน ซ่อมให้ตอนอ่าน)
+const toRow = (colName, d) => { const r = { id: d.id, ...d.data() }; return colName === 'customers' ? healStage(r) : r }
 export { salesRowsFromBookings }
 
 // คอมมิชชั่นกลาง: สรุปจากใบจองที่ส่งมอบแล้ว แยกตามเซลส์/เดือน

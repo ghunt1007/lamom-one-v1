@@ -32,7 +32,9 @@ export function quoteText(q = {}, accessories = []) {
   if (q.monthlyPayment > 0 && q.term) {
     lines.push(`💳 ${Number(q.downPayment) > 0 ? `ดาวน์ ${baht(q.downPayment)}` : 'ไม่ใช้เงินดาวน์'} · ผ่อน ${baht(q.monthlyPayment)}/เดือน × ${q.term} งวด${q.rate != null ? ` (ดอกเบี้ย ${q.rate}% ต่อปี${q.financeCo ? ` ${q.financeCo}` : ''})` : ''}`)
   }
+  const cash = q.payType === 'cash'
+  if (cash) lines.push('💵 ชำระเงินสด')
   { const vt = quoteValidThru(q); if (vt.date) lines.push(`ราคานี้ใช้ได้ถึง ${formatDate(vt.date)}${vt.promo ? ' (ตามแคมเปญ — จองก่อนวันนี้ได้ราคาโปร)' : ''}`) }
-  lines.push('ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · สนใจจองหรือนัดดูรถ ทักกลับได้เลยค่ะ/ครับ')
+  lines.push((cash ? '' : 'ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์ · ') + 'สนใจจองหรือนัดดูรถ ทักกลับได้เลยค่ะ/ครับ')
   return lines.join('\n')
 }

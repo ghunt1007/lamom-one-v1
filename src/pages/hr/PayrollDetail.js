@@ -6,7 +6,7 @@ import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { printPayslip } from '../../utils/payrollDocs.js'
-import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { normPayroll, netOf } from '../../utils/payrollRecord.js'
@@ -50,7 +50,7 @@ export default async function PayrollDetailPage(container) {
   async function loadData() {
     loading = true
     try {
-      const all = (await listDocs('payroll_records', [], 'createdAt', 'desc', 1000)).map(normPayroll)
+      const all = (await listLive('payroll_records', [], 'createdAt', 'desc', 1000)).map(normPayroll)
       allRecs = canViewAll ? all : all.filter(s => s.name.trim().toLowerCase() === myName)
       // เดือนนี้ยังไม่มีรายการ → เปิดเดือนล่าสุดที่มี
       if (!allRecs.some(s => s.month === month)) { const last = allRecs.map(s => s.month).filter(Boolean).sort().pop(); if (last) month = last }

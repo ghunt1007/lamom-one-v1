@@ -116,3 +116,34 @@ describe('v1.0.2075 เตือนข้อมูลไม่ครบก่อ
     expect(F.withdrawMissing({ ...fin, custName: 'นาย' }, { reason: 'x' })).toEqual(['ชื่อลูกค้า'])
   })
 })
+
+describe('ลูกค้าโอนเงินดาวน์มาแล้ว (v1.0.2852)', () => {
+  const slip = (amount, ref) => ({ amount, ref })
+  const paid = { ...fin, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [slip(4000, 'A'), slip(15000, 'B')], paymentSlip: slip(15000, 'B') }
+  it('หักเงินที่การเงินยืนยันแล้วทุกก้อน ไม่เรียกเก็บซ้ำ', () => {
+    expect(saleTotals(paid)).toMatchObject({ deposit: 4000, paidMore: 15000, paid: 19000, balance: 4890 })
+    expect(saleTotals({ ...fin, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [slip(4000, 'A')] }).balance).toBe(19890)
+    expect(saleTotals({ ...paid, paidSlips: [slip(4000, 'A')], paymentVerifyStatus: 'รอการเงินยืนยัน' }).balance).toBe(19890) // ยังไม่ยืนยัน = ยังไม่หัก
+  })
+  it('ทุกแผ่นบอกยอดที่โอนเพิ่ม', () => {
+    for (const h of [F.contractAttachmentHtml(paid, {}), F.expenseNoticeHtml(paid, {})]) { expect(h).toContain('เงินที่โอนเพิ่มแล้ว'); expect(h).toContain('4,890') }
+    expect(F.contractAttachmentHtml(fin, {})).not.toContain('เงินที่โอนเพิ่มแล้ว')
+  })
+})
+
+it('(2854) เก็บเงินวันรับรถในหน้าใบจอง', async () => {
+  const { collectText } = await import('./saleDoc.js')
+  const p = { ...fin, status: 'รอส่งมอบ', paymentVerifyStatus: 'ยืนยันแล้ว' }
+  expect(collectText({ ...fin, status: 'รอส่งมอบ' })).toBe('฿19,890')
+  expect(collectText({ ...p, paidSlips: [{ amount: 14000, ref: 'A' }] })).toBe('฿9,890 (รับแล้ว ฿14,000)')
+  expect(collectText({ ...p, paidSlips: [{ amount: 23890, ref: 'A' }] })).toBe('✅ รับครบแล้ว ฿23,890')
+  expect(collectText({ ...p, status: 'ส่งมอบแล้ว' })).toBe(''); expect(collectText({ price: 0 })).toBe('')
+})
+
+it('(2860) ข้อมูลเสียในใบจองไม่ทำให้รายงานล้ม', async () => {
+  const { collectText, balanceFits } = await import('./saleDoc.js')
+  for (const sale of [null, 'x', { items: [null, 'a', { name: 'พรม', salePrice: 'abc' }] }, { items: {} }]) {
+    const b = { price: 900000, down: 150000, bookingDeposit: 5000, financeCo: 'ก', financeAmount: 750000, sale, paidSlips: [null, 'x'], paymentSlip: 'x' }
+    expect(collectText(b)).toBe('฿145,000'); expect(balanceFits(b, 145000)).toBe('down')
+  }
+})

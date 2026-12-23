@@ -28,7 +28,7 @@ export function sellerDeliveries(bookings = []) {
   const yearsSet = new Set()
   let total = 0, noDate = 0
   for (const b of bookings || []) {
-    if (!b || !DELIVERED.includes(b.status)) continue
+    if (!b || b.deleted || !DELIVERED.includes(b.status)) continue
     const raw = String(b.salesName || '').trim()
     const key = normName(raw) || '—'
     let s = map.get(key)
@@ -50,7 +50,7 @@ export function sellerDeliveries(bookings = []) {
 export function deliveredRows(bookings = [], { seller = '', year = null, month = null } = {}) {
   const k = normName(seller)
   return (bookings || []).filter(b => {
-    if (!b || !DELIVERED.includes(b.status)) return false
+    if (!b || b.deleted || !DELIVERED.includes(b.status)) return false
     if (k && (normName(b.salesName) || '—') !== k) return false
     const d = deliveryDay(b)
     if (year == null) return month == null || (d && +d.slice(5, 7) - 1 === month)

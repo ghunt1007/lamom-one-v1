@@ -11,10 +11,11 @@ export const CHECKS = {
   badStatus: { level: 'high', title: 'สถานะสะกดไม่ตรงรายการ', why: 'ระบบไม่รู้ว่าอยู่ขั้นไหน รายงานสถานะนับไม่ถูก', col: 'สถานะ' },
   futureDate: { level: 'medium', title: 'วันที่อยู่ในอนาคต (อาจพิมพ์ปีผิด)', why: 'ถูกนับไปเดือน/ปีอื่น', col: 'วันที่จอง / วันที่ตัดตัวเลข / วันที่รับจริง' },
   dupNo: { level: 'medium', title: 'เลขใบจองซ้ำกัน', why: 'อาจเป็นใบเดียวกันกรอกสองแถว ยอดจะนับเกิน', col: 'เลขใบจอง' },
+  twin: { level: 'medium', title: 'ลูกค้าคนเดียวกันจองรุ่นเดียวกันสองใบ', why: 'ถ้าคีย์ซ้ำ ยอดจองจะนับเกิน · เปิดใบที่ซ้ำแล้วกด 🗑️ ลบ เงินและเอกสารจะย้ายไปใบที่เหลือให้เอง', col: '' },
   noPrice: { level: 'medium', title: 'ไม่มีราคารถ', why: 'มูลค่ายอดขาย/ค่างวดคำนวณไม่ได้', col: 'ราคารถ' },
   badPhone: { level: 'low', title: 'เบอร์โทรไม่ครบ/ผิดรูป', why: 'กดโทรหรือส่ง LINE หาลูกค้าไม่ได้', col: 'หมายเลขโทรศัพท์' },
 }
-export const CHECK_ORDER = ['noDeliveredDate', 'noSales', 'unknownSales', 'noBookingDate', 'badStatus', 'futureDate', 'dupNo', 'noPrice', 'badPhone']
+export const CHECK_ORDER = ['noDeliveredDate', 'noSales', 'unknownSales', 'noBookingDate', 'badStatus', 'futureDate', 'dupNo', 'twin', 'noPrice', 'badPhone']
 
 // ตัดคำนำหน้าชื่อแบบเดียวกับ src/core/hierarchy.js normName (ไม่ import เพราะไฟล์นี้ใช้ใน worker ด้วย)
 const NAME_PREFIX = /^(นางสาว|นาง|นาย|น\.ส\.|ด\.ช\.|ด\.ญ\.|คุณ|mrs\.?|mr\.?|ms\.?|miss)\s*/i
@@ -30,6 +31,29 @@ export function knownPeopleNames(staff = [], users = []) {
 const ymd = v => String(v || '').slice(0, 10)
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10) }
 
+// (v1.0.2851) ใบจองที่น่าจะคีย์ซ้ำด้วยเลขคนละเลข: ลูกค้าคนเดียวกัน รุ่นเดียวกัน ยังเปิดอยู่ทั้งคู่ จองห่างกันไม่เกิน 45 วัน
+// รถคนละเลขตัวถังหรือคนละสี = ลูกค้าซื้อหลายคันจริง ไม่เตือน
+const flat = v => String(v || '').toLowerCase().replace(/[^a-z0-9ก-๙]+/g, '')
+export function twinBookings(rows = []) {
+  const groups = new Map(), out = new Set()
+  for (const b of rows) {
+    if (!b || b.deleted || b.rightsOnly || isCancelled(b) || isDelivered(b) || !flat(b.model)) continue
+    const tel = String(b.phone || '').replace(/\D/g, ''), who = tel.length >= 9 ? tel.slice(-9) : b.customerId
+    if (!who) continue
+    const k = who + '|' + flat(b.model)
+    groups.set(k, [...(groups.get(k) || []), b])
+  }
+  const clash = (a, b) => (a && b && flat(a) !== flat(b))
+  for (const g of groups.values()) g.forEach((a, i) => g.slice(i + 1).forEach(b => {
+    if (String(a.bookingNo || '').trim() === String(b.bookingNo || '').trim() && a.bookingNo) return // เลขซ้ำ = ข้อ dupNo
+    if (clash(a.vin, b.vin) || clash(a.colorOut || a.color, b.colorOut || b.color)) return
+    const da = Date.parse(ymd(a.bookingDate)), db = Date.parse(ymd(b.bookingDate))
+    if (da && db && Math.abs(da - db) > 45 * 864e5) return
+    out.add(a); out.add(b)
+  }))
+  return out
+}
+
 /** @returns {{key:string, rows:object[]}[]} เฉพาะข้อที่เจอ เรียงตามความสำคัญ */
 export function bookingDataIssues(bookings = [], { today = '', knownNames = null } = {}) {
   const live = (bookings || []).filter(b => b && !b.deleted)
@@ -37,6 +61,7 @@ export function bookingDataIssues(bookings = [], { today = '', knownNames = null
   const tomorrow = today ? addDays(today, 1) : ''
   const counts = new Map()
   live.forEach(b => { const n = String(b.bookingNo || '').trim(); if (n) counts.set(n, (counts.get(n) || 0) + 1) })
+  found.twin.push(...twinBookings(live)) // ใบที่คู่กันอยู่ติดกัน
   for (const b of live) {
     const cancelled = isCancelled(b)
     if (isDelivered(b) && !ymd(b.cutDate) && !ymd(b.actualDeliveryDate)) found.noDeliveredDate.push(b)

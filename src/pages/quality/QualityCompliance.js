@@ -80,8 +80,8 @@ export default async function QualityCompliancePage(container) {
   function getStats() {
     const total = audits.length
     const completed = audits.filter(a => a.status === 'completed').length
-    const openFindings = audits.flatMap(a => a.findings).filter(f => f.status === 'open').length
-    const majorFindings = audits.flatMap(a => a.findings).filter(f => f.level === 'major' && f.status === 'open').length
+    const openFindings = audits.flatMap(a => a.findings || []).filter(f => f.status === 'open').length
+    const majorFindings = audits.flatMap(a => a.findings || []).filter(f => f.level === 'major' && f.status === 'open').length
     const avgScore = audits.filter(a => a.score != null).reduce((s, a, _, arr) => s + a.score / arr.length, 0)
     return { total, completed, openFindings, majorFindings, avgScore }
   }

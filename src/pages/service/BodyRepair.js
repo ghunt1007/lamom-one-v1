@@ -47,7 +47,7 @@ export default async function BodyRepairPage(container) {
       '<div style="font-size:0.74rem;color:var(--text-secondary,var(--text-muted));margin-bottom:8px">🔧 ' + escHtml(j.damage) + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center">' +
         '<div style="display:flex;gap:16px">' +
-          '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">ประเมิน</span> <span style="font-weight:700;color:var(--success)">฿' + j.estimate.toLocaleString() + '</span></div>' +
+          '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">ประเมิน</span> <span style="font-weight:700;color:var(--success)">฿' + (Number(j.estimate) || 0).toLocaleString() + '</span></div>' +
           '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">ช่าง</span> <span style="font-weight:600">' + escHtml(j.tech) + '</span></div>' +
           '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">วันในสต็อก</span> <span>' + j.daysIn + ' วัน</span></div>' +
         '</div>' +
@@ -115,7 +115,7 @@ export default async function BodyRepairPage(container) {
           '<div style="font-weight:600;margin-top:2px">' + escHtml(j.damage) + '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center">' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">ราคาประเมิน</div><div style="font-size:1.1rem;font-weight:900;color:var(--success)">฿' + j.estimate.toLocaleString() + '</div></div>' +
+          '<div><div style="color:var(--text-muted);font-size:0.68rem">ราคาประเมิน</div><div style="font-size:1.1rem;font-weight:900;color:var(--success)">฿' + (Number(j.estimate) || 0).toLocaleString() + '</div></div>' +
           badge(j.status) +
         '</div>' +
       '</div>'

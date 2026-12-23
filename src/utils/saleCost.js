@@ -18,3 +18,10 @@ export function costEstimateNote(sales) {
   if (!n) return ''
   return `<div class="cost-est-note" style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">ℹ️ ${n.toLocaleString('th-TH')} คันยังไม่ได้กรอกต้นทุนรถในใบจอง ใช้ประมาณ ${Math.round(COST_ESTIMATE_RATIO * 100)}% ของราคาขาย</div>`
 }
+
+// (v1.0.2819) หน้ากำไร "ต่อคัน": คันที่ยังไม่กรอกต้นทุนหรือราคา ห้ามคิดกำไรจากทุน 0 (จะได้กำไรเท่าราคาขายเต็ม)
+export const hasCost = (cost, price) => Number(cost) > 0 && Number(price) > 0
+export function costedNote(rows = [], costOf = s => s.cost, priceOf = s => s.salePrice) {
+  const n = rows.filter(r => hasCost(costOf(r), priceOf(r))).length
+  return n === rows.length ? '' : n ? `กำไรนับ ${n}/${rows.length} คันที่กรอกต้นทุนแล้ว` : 'ยังไม่ได้กรอกต้นทุนรถ จึงยังคิดกำไรไม่ได้'
+}

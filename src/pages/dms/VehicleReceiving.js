@@ -114,7 +114,7 @@ export default async function VehicleReceivingPage(container) {
   function renderVehicleCard(v) {
     const st = RECV_STATUS[v.status]
     const isOverdue = v.status === 'transit' && v.eta && v.eta < today
-    const checkCount = Object.values(v.checklist).filter(Boolean).length
+    const checkCount = Object.values(v.checklist || {}).filter(Boolean).length
     const checkTotal = Object.keys(v.checklist).length
     return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
       <div style="display:flex;justify-content:space-between;margin-bottom:8px">

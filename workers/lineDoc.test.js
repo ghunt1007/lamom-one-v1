@@ -153,6 +153,7 @@ function mock(data, { sellers = {}, binds = {} } = {}) {
     if (u.endsWith(':runQuery')) { const col = body.structuredQuery.from[0].collectionId; return ok((data[col] || []).map(([id, f]) => doc(col, id, f))) }
     if (opt.method === 'POST' && /\/documents\/customers\?documentId=/.test(u)) return ok({ name: 'projects/p/databases/(default)/documents/customers/NEWC' })
     if (opt.method === 'POST' && /\/documents\/[a-z_]+$/.test(u)) { const col = u.split('/').pop(); return ok({ name: `projects/p/databases/(default)/documents/${col}/NEW_${col}` }) }
+    if (opt.method === 'PATCH' && globalThis.__failPatch && u.includes(globalThis.__failPatch)) return { ok: false, status: 503, json: async () => ({}), text: async () => '' }
     if (opt.method === 'PATCH' || u.endsWith(':commit')) return ok({})
     return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
   }))
@@ -377,6 +378,18 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(posted('customer_notes')[0].body.fields.text.stringValue).toContain('🔄 รถเทิร์น')
   })
 
+  it('approval letter with no application in the app → the open booking gets the result (v1.0.2841)', async () => {
+    const fin = { mapValue: { fields: { result: S('approved'), bank: S('กสิกร'), loanAmount: { integerValue: '650000' } } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D9', { code: S('fin98'), status: S('read'), category: S('finance_result'), title: S('ผลอนุมัติ'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      finance_applications: [], bookings: [['B1', { bookingNo: S('BK1'), custName: S('วิภา สุขใจ'), customerId: S('C1'), status: S('ยอดจองคงค้าง'), finStatus: S('รอผล'), financeAmount: { integerValue: '700000' }, down: { integerValue: '200000' } }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร fin98' }, 'U_B')
+    expect(r.text).toContain('🏦 ผลไฟแนนซ์ วิภา สุขใจ'); expect(r.text).toContain('ใบจอง BK1 ช่องไฟแนนซ์เป็น "ผ่าน"')
+    const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/bookings/B1')).body.fields
+    expect(p.finStatus.stringValue).toBe('ผ่าน'); expect(p.finRecheck.stringValue).toContain('50,000')
+    expect(calls.some(c => c.method === 'PATCH' && c.url.includes('/finance_applications/'))).toBe(false)
+    expect(posted('followups')).toHaveLength(1)
+  })
   it('finance approval letter → app approved with amounts + customer message box (v1.0.2532)', async () => {
     const fin = { mapValue: { fields: { result: S('approved'), bank: S('กสิกร'), loanAmount: { integerValue: '650000' }, monthly: { integerValue: '12450' }, months: { integerValue: '72' }, rate: { doubleValue: 2.49 } } } }
     const pend = { mapValue: { fields: { programs: { arrayValue: {} }, finance: fin, customer: { mapValue: { fields: { name: S('วิภา สุขใจ'), docTypes: { arrayValue: { values: [S('ผลพิจารณาไฟแนนซ์')] } } } } } } } }
@@ -419,6 +432,21 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     const p = calls.find(c => c.method === 'PATCH' && c.url.includes('/bookings/BK1')).body.fields
     expect(p.paymentVerifyStatus.stringValue).toBe('รอการเงินยืนยัน')
     expect(p.paymentSlip.mapValue.fields.ref.stringValue).toBe('ABCD')
+  })
+
+  it('a failed write is said out loud, not hidden behind "saved" (v1.0.2801)', async () => {
+    const slip = { mapValue: { fields: { amount: { integerValue: '5000' }, paidAt: S('2026-12-20T14:05'), bank: S('กสิกร'), ref: S('ABCD') } } }
+    const pend = { mapValue: { fields: { programs: { arrayValue: {} }, slip, customer: { mapValue: { fields: { name: S('วิภา สุขใจ') } } } } } }
+    mock({ ai_documents: [['D7', { code: S('slp78'), status: S('read'), category: S('payment_slip'), title: S('สลิปโอน'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]],
+      bookings: [['BK1', { custName: S('วิภา สุขใจ'), bookingNo: S('BK-001'), status: S('จอง'), bookingDeposit: { integerValue: '5000' } }]] }, { sellers: { U_B: 'บี' } })
+    globalThis.__failPatch = '/bookings/'
+    try {
+      const r = await send({ type: 'text', text: 'บันทึกเอกสาร slp78' }, 'U_B')
+      expect(r.text).toContain('⚠️ บันทึกได้บางส่วน')
+      expect(r.text).toContain('บันทึกไม่สำเร็จ: ใบจอง')
+      expect(r.text).not.toContain('แจ้งการเงินตรวจยอดโอนแล้ว')
+      expect(r.text).not.toContain('ยังไม่พบใบจอง')
+    } finally { globalThis.__failPatch = '' }
   })
 
   it('insurance policy → renewal list entry (v1.0.2536)', async () => {
@@ -829,5 +857,21 @@ describe('v1.0.2729 LINE อัปเดตของแต่ง CODE', async ()
     expect(calls.some(([u, m, b]) => u.includes('/accessories') && m === 'POST' && b.includes('ฟิล์มกรองแสง'))).toBe(true)
     expect(calls.some(([u, m, b]) => u.includes('/ai_documents/d1') && b.includes('accUpdates'))).toBe(true)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('locked PDF (v1.0.2764)', () => {
+  it('docInput marks encrypted PDFs only', async () => {
+    const e = t => new TextEncoder().encode(t)
+    expect((await docInput({ kind: 'pdf', mime: 'application/pdf' }, e('%PDF << /Encrypt 5 0 R >>'))).locked).toBe(true)
+    expect((await docInput({ kind: 'pdf', mime: 'application/pdf' }, e('%PDF << /Root 1 0 R >>'))).locked).toBeUndefined()
+  })
+})
+
+describe('locked / empty Office files (v1.0.2765)', () => {
+  it('docInput says why', async () => {
+    const enc = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, ...[...'EncryptedPackage'].flatMap(c => [c.charCodeAt(0), 0])])
+    await expect(docInput({ kind: 'excel' }, enc)).rejects.toThrow('ล็อกรหัส')
+    await expect(docInput({ kind: 'word' }, new Uint8Array(0))).rejects.toThrow('ไฟล์ว่างเปล่า')
   })
 })

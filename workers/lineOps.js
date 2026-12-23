@@ -13,6 +13,7 @@ import { spendSummary, accountResults } from '../src/utils/socialAccounts.js'
 import { knownPeopleNames } from '../src/utils/bookingDataCheck.js'
 import { eventMetrics } from '../src/utils/marketingEvents.js'
 import { warrantyRows } from '../src/utils/warrantyRows.js'
+import { visibleTradeIns } from '../src/utils/tradeInOwner.js'
 import { finBankRateLines } from '../src/utils/finDocList.js'
 
 export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต์', walkin: '🚶 Walk-in', line: '💬 LINE', facebook: '📘 Facebook', phone: '📞 โทรเข้า', referral: '🤝 แนะนำ', web: '🌐 เว็บ/ฟอร์ม' }
@@ -41,7 +42,7 @@ export const LINE_OPS = {
   notd: { cols: { ...C, test_drives: null }, run: (d, o) => oq.noTestDriveAnswer(d.customers, d.test_drives, { model: o.model, temp: o.temp }) },
   closerate: { cols: { ...C, ...B }, run: (d, o, today) => oq.closeRateAnswer(d.customers, d.bookings, { today, prev: o.prev, bySeller: o.bySeller, fast: o.fast, bySource: o.bySource, sourceLabel: SOURCE_LABEL }) },
   walkin: { cols: { walk_ins: 'staff' }, run: (d, o, today) => oq.walkinAnswer(d.walk_ins, { today, day: o.day }) },
-  tradein: { cols: { trade_ins: null }, run: (d, o, today) => oq.tradeInAnswer(d.trade_ins, { today, month: !!o.month }) },
+  tradein: { cols: { trade_ins: null, customers: null }, run: (d, o, today, { mine }) => oq.tradeInAnswer(visibleTradeIns(d.trade_ins, d.customers, c => !c.assignedTo || mine(c, 'assignedTo')), { today, month: !!o.month }) },
   insurance: { cols: { insurance_renewals: null }, run: (d, o, today) => oq.insuranceAnswer(d.insurance_renewals, { today, range: o.range }) },
   arrived: { cols: { vehicles: null }, run: (d, o, today) => oq.arrivedAnswer(d.vehicles, { today, days: o.days }) },
   incoming: { cols: { vehicles: null, vehicle_orders: null }, run: (d, o, today) => oq.incomingAnswer(d.vehicles, d.vehicle_orders, { today }) },

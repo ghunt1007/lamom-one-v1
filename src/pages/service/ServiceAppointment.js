@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -165,7 +166,7 @@ export default async function ServiceAppointmentPage(container) {
       ">
         <!-- Time block -->
         <div style="min-width:54px;text-align:center;flex-shrink:0">
-          <div style="font-size:1.2rem;font-weight:800;color:var(--primary)">${a.time}</div>
+          <div style="font-size:1.2rem;font-weight:800;color:var(--primary)">${escHtml(a.time)}</div>
           ${viewMode !== 'day' ? `<div style="font-size:0.68rem;color:var(--text-muted)">${formatDate(a.date)}</div>` : ''}
         </div>
         <!-- Info -->
@@ -208,7 +209,7 @@ export default async function ServiceAppointmentPage(container) {
         </div>
         <div class="input-group"><label class="input-label">ประเภทงาน *</label>
           <select class="input" id="ap-type">
-            ${SERVICE_TYPES.map(t => `<option value="${escHtml(t)}" ${appt?.type===t?'selected':''}>${escHtml(t)}</option>`).join('')}
+            ${keepOpt(appt?.type, SERVICE_TYPES, appt)}${SERVICE_TYPES.map(t => `<option value="${escHtml(t)}" ${appt?.type===t?'selected':''}>${escHtml(t)}</option>`).join('')}
           </select>
         </div>
         <div class="grid-2">
@@ -217,7 +218,7 @@ export default async function ServiceAppointmentPage(container) {
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ช่างผู้รับผิดชอบ</label>
-            <select class="input" id="ap-tech"><option value="">-- ยังไม่ระบุ --</option>${TECHS.map(t=>`<option value="${escHtml(t)}" ${appt?.tech===t?'selected':''}>${escHtml(t)}</option>`).join('')}</select>
+            <select class="input" id="ap-tech"><option value="">-- ยังไม่ระบุ --</option>${keepOpt(appt?.tech, TECHS)}${TECHS.map(t=>`<option value="${escHtml(t)}" ${appt?.tech===t?'selected':''}>${escHtml(t)}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="ap-km" value="${escHtml(appt?.km||'')}"></div>
         </div>

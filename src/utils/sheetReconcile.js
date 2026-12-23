@@ -7,6 +7,7 @@
 // - ใบจองเลขชั่วคราว (…-TEMP จากการนำเข้าครั้งแรก ส.ค. 2569) ถ้าชื่อ/เบอร์ตรงกับแถวในไฟล์ที่ยังไม่มีเลข = ยังใช้อยู่ ไม่นับเกิน
 // - ลูกค้าที่ผูกกับใบจองที่ตรงไฟล์ หรือชื่อ/เบอร์ตรงกับไฟล์ = ตรง, ลูกค้าเบอร์ซ้ำกันหลายคน = เก็บคนที่ผูกใบจอง/เก่าสุดไว้
 // - ลูกค้าที่ยังเป็น Lead/Prospect (ไม่เคยจอง) ไม่อยู่ในไฟล์อยู่แล้วโดยธรรมชาติ → แยกกลุ่มไว้ ไม่เสนอให้ลบเป็นค่าเริ่มต้น
+import { sheetExportRows, SHEET_FILE_COLUMNS, displayCell } from './sheetColumns.js'
 import { mapBookingRow } from './bookingImport.js'
 
 const NAME_PREFIX = /^(นางสาว|นาง|นาย|น\.ส\.|นส\.|คุณ|ด\.ช\.|ด\.ญ\.|mr\.?|mrs\.?|ms\.?|miss)\s*/i
@@ -40,35 +41,36 @@ export function cameFromSheet(d) {
 }
 
 // แถวสำหรับวางต่อท้ายใน Sheet (หัวคอลัมน์ตรงกับไฟล์ DATA Booking) ของใบจองที่ยังไม่อยู่ในไฟล์
+// (v1.0.2778) ครบทุกคอลัมน์และลำดับเดียวกับ Sheet วางทั้งแถวได้เลย (เดิมมีแค่ 13 ช่อง ลำดับไม่ตรง ต้องย้ายทีละช่อง และไม่มีมาร์จิ้น/วันส่งมอบจริง/เหตุผลถอนจอง)
 export function sheetRowsForBookings(bookings) {
-  return bookings.map(b => ({
-    'เลขใบจอง': b.bookingNo || '',
-    'วันที่จอง': b.bookingDate || '',
-    'สถานะ': b.status || '',
-    'ชื่อลูกค้า-นามสกุล': b.custName || '',
-    'หมายเลขโทรศัพท์': b.phone || '',
-    'แหล่งที่มา': b.source || '',
-    'รุ่นรถ': b.model || '',
-    'สีภายนอก': b.colorOut || '',
-    'สีภายใน': b.colorIn || '',
-    'ราคารถ': b.price || '',
-    'ไฟแนนซ์': b.financeCo || '',
-    'กำหนดส่งมอบ': b.deliveryDate || '',
-    'ชื่อเซลล์': b.salesName || '',
-  }))
+  return sheetExportRows(bookings)
+}
+
+/** ใบที่แก้ในแอปหลัง Sheet → แถวเต็ม + คอลัมน์ท้าย "แก้ช่องไหน" (ค่าในแอป ← ค่าใน Sheet) */
+export function sheetRowsForUpdates(updates) {
+  const rows = sheetRowsForBookings(updates.map(u => u.existing))
+  return rows.map((row, i) => ({ ...row, 'ช่องที่ต้องแก้ใน Sheet': sheetDiffText(updates[i]) }))
+}
+export function sheetDiffText(u) {
+  return SHEET_FILE_COLUMNS.filter(c => c.f in (u.patch || {}) && (u.changes || []).includes(c.f))
+    .map(c => `${c.h}: ${displayCell(c, u.existing?.[c.f]) || '(ว่าง)'} ← ${displayCell(c, u.patch[c.f])}`).join(' | ')
 }
 
 // (2026-11-02) ใบจองที่ข้อมูลใน Sheet ต่างจากในแอป: ฝั่งไหนแก้ล่าสุดชนะ
 // แอปชนะเมื่อ แก้ในแอปหลังซิงก์ครั้งล่าสุด และ (ไม่รู้เวลาบันทึกไฟล์ หรือ แก้ในแอปหลังเวลาบันทึกไฟล์)
 // updates = รายการจาก planBookingImport ({ existing, patch, changes, ... })
+const CLOSED_STATUS = ['ถอนจอง', 'ส่งมอบแล้ว']
 export function splitUpdatesByRecency(updates, sheetModifiedAt) {
   const t = v => { const n = v ? new Date(v).getTime() : NaN; return Number.isFinite(n) ? n : 0 }
   const fileAt = t(sheetModifiedAt)
   const sheetWins = [], appNewer = []
   for (const u of updates) {
     const app = t(u.existing?.appEditedAt)
-    const appIsNewer = app > t(u.existing?.sheetSyncedAt) && (!fileAt || app > fileAt)
-    ;(appIsNewer ? appNewer : sheetWins).push(u)
+    const afterSync = app > t(u.existing?.sheetSyncedAt)
+    // (v1.0.2778) ปิดใบในแอปแล้ว (ถอนจอง/ส่งมอบ) แต่ Sheet ยังเป็นสถานะเดิม → ไม่เปลี่ยนกลับ แม้ไฟล์ถูกบันทึกทีหลังเพราะแก้แถวอื่น
+    const closed = afterSync && CLOSED_STATUS.includes(u.existing?.status) && !!u.patch?.status && !CLOSED_STATUS.includes(u.patch.status)
+    const appIsNewer = closed || (afterSync && (!fileAt || app > fileAt))
+    ;(appIsNewer ? appNewer : sheetWins).push(closed ? { ...u, closedInApp: true } : u)
   }
   return { sheetWins, appNewer }
 }
@@ -237,4 +239,31 @@ export function planSheetReconcile(sheetRows, bookings, customers) {
     extraBookings, renumberBookings, extraCustomers, leads, customerFixes, missingCustomers, linkOnly, missingBookings,
     keptBookingCount: keptBookings.length, keptCustomerCount: keptCustomers.length,
   }
+}
+
+// (v1.0.2787) แอปมีข้อมูลแล้ว แต่ช่องใน Sheet ยังว่าง (เลขถัง/ป้ายขาว/ผลไฟแนนซ์ที่ลงจากเอกสารหรือทีมกรอกในแอป)
+// → บอกแถว+ช่อง+ค่า ให้ลงใน Sheet ตามได้ · ไม่รวมช่องคำนวณ เลขบัตร และค่า "N"
+const isBlank = v => v == null || v === '' || v === 0
+export function planAppFills(sheetRows, bookings) {
+  const byNo = new Map()
+  for (const b of bookings || []) if (b && !b.deleted && b.bookingNo && !byNo.has(String(b.bookingNo).trim())) byNo.set(String(b.bookingNo).trim(), b)
+  const cols = SHEET_FILE_COLUMNS.filter(c => !c.ro && c.t !== 'nid' && c.f !== 'status' && c.f !== 'bookingNo')
+  const out = [], seen = new Set()
+  for (const raw of sheetRows || []) {
+    const m = mapBookingRow(raw), b = m.bookingNo && !seen.has(m.bookingNo) ? byNo.get(m.bookingNo) : null
+    if (!b) continue
+    seen.add(m.bookingNo)
+    const closed = CLOSED_STATUS[0] === b.status || b.status === 'ยกเลิก'
+    const cells = cols.filter(c => isBlank(m[c.f]) && !isBlank(b[c.f]) && !(c.t === 'yn' && String(b[c.f]).trim().toUpperCase() !== 'Y') && !(c.f === 'otherReason') && (!closed || /cancel|refund/i.test(c.f)))
+      .map(c => ({ h: c.h, v: displayCell(c, b[c.f]) })).filter(x => x.v)
+    if (cells.length) out.push({ row: raw.__row, bookingNo: m.bookingNo, custName: b.custName || m.custName, cells })
+  }
+  return out
+}
+export function appFillRows(fills) {
+  return (fills || []).flatMap(f => f.cells.map(c => ({ 'แถวใน Sheet': f.row, 'เลขใบจอง': f.bookingNo, 'ชื่อลูกค้า': f.custName, 'ช่อง': c.h, 'ค่าที่ต้องใส่': c.v })))
+}
+export function appFillSummary(fills) {
+  const n = {}; for (const f of fills || []) for (const c of f.cells) n[c.h] = (n[c.h] || 0) + 1
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([h, k]) => `${h} ${k}`).join(' · ')
 }

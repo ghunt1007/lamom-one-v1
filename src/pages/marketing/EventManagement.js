@@ -2,6 +2,7 @@
 // วางแผนงาน (วัน เวลา สถานที่ ทีมที่ไป รุ่นที่เอาไป งบ เป้า Lead/ใบจอง) → ขึ้นปฏิทินงานอัตโนมัติ (วันละ 1 รายการ)
 // วัดผลจากข้อมูลจริง: ลูกค้าที่เพิ่มผ่าน "➕ Lead" ระหว่างงานติดป้ายงานให้เอง → นับ Lead / ทดลองขับ / ใบจอง / ส่งมอบ
 // ต้นทุนต่อ Lead และต่อใบจอง · ROI จากราคาในใบจองจริง (เดิมนับยอดขายทั้งโชว์รูมช่วงวันงานเป็นของงาน = เกินจริง)
+import { keepOpt } from '../../utils/keepOpt.js'
 import { posterFooter, prefetchCompanyLine } from '../../utils/companyFooter.js'
 import './events.css'
 import { watchDocs, listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
@@ -324,7 +325,7 @@ export default async function EventManagementPage(container) {
       size: 'lg',
       body: `<div class="ev-form">
         <div class="input-group ev-full"><label class="input-label">ชื่องาน *</label><input class="input" id="ef-title" value="${esc(v.title)}" placeholder="เช่น ออกบูธ Central Westgate"></div>
-        <div class="input-group"><label class="input-label">ประเภท</label><select class="input" id="ef-type">${EVENT_TYPE_ORDER.map(k => `<option value="${k}"${k === v.type ? ' selected' : ''}>${EVENT_TYPES[k].icon} ${EVENT_TYPES[k].label}</option>`).join('')}</select></div>
+        <div class="input-group"><label class="input-label">ประเภท</label><select class="input" id="ef-type">${keepOpt(v.type, EVENT_TYPE_ORDER, v)}${EVENT_TYPE_ORDER.map(k => `<option value="${k}"${k === v.type ? ' selected' : ''}>${EVENT_TYPES[k].icon} ${EVENT_TYPES[k].label}</option>`).join('')}</select></div>
         <div class="input-group"><label class="input-label">สถานะ</label><select class="input" id="ef-status">
           <option value="planning"${v.status === 'planning' ? ' selected' : ''}>วางแผน</option>
           <option value="confirmed"${v.status === 'confirmed' ? ' selected' : ''}>ยืนยันแล้ว</option>

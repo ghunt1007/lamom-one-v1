@@ -120,7 +120,7 @@ export default async function ContentCalendarPage(container) {
 
               <!-- Platforms -->
               <div style="display:flex;gap:4px;margin-bottom:8px">
-                ${c.platforms.map(p => `<span style="font-size:0.75rem;color:${PLATFORMS[p]?.color ?? 'secondary'}">${PLATFORMS[p]?.icon ?? ''}</span>`).join('')}
+                ${(c.platforms || []).map(p => `<span style="font-size:0.75rem;color:${PLATFORMS[p]?.color ?? 'secondary'}">${PLATFORMS[p]?.icon ?? ''}</span>`).join('')}
               </div>
 
               <!-- Publish date -->

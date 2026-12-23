@@ -34,7 +34,7 @@ export function vehicleQuoteHtml(q = {}, accessories = []) {
       kv('เงินดาวน์', Number(q.downPayment) > 0 ? m0(q.downPayment) + ' บาท' : 'ไม่ใช้เงินดาวน์') +
       kv('ผ่อนต่อเดือน', m0(q.monthlyPayment) + ' บาท × ' + q.term + ' งวด') +
       (q.rate != null ? kv('ดอกเบี้ย', q.rate + '% ต่อปี' + (q.financeCo ? ' · ' + q.financeCo : '')) : '') +
-      '</tbody></table><div class="baht-text">* ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์</div>' : '') +
+      '</tbody></table><div class="baht-text">* ค่างวดเป็นการประมาณ ขึ้นกับการอนุมัติของไฟแนนซ์</div>' : q.payType === 'cash' ? '<div class="note-box">💵 ชำระเงินสด</div>' : '') +
     '<div class="sign-row"><div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ลูกค้า</div></div>' +
     '<div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ผู้เสนอราคา' + (q.salesperson ? ' (' + esc(q.salesperson) + ')' : '') + '</div></div></div>' +
     docFooter() + '</div>'

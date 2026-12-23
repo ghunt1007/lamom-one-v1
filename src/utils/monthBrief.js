@@ -1,5 +1,6 @@
 // (v1.0.1051) "ยอดเดือนนี้เป็นไง" / "ถึงเป้าหรือยัง" / "เดือนนี้ขายได้กี่คัน" / "ใครขายดีสุด" → LAMI สรุปยอดเดือนนี้จากใบจองจริงทันที (ไม่ต้องรอ AI)
 // ใช้สูตรเดียวกับหน้าภาพรวม (dashStats) ตัวเลขจึงตรงกัน · เทียบช่วงเดียวกันของเดือนก่อน · ฟังก์ชันล้วน ทดสอบได้
+import { bookingColor } from './bookingFields.js'
 import { rangeStats, shiftYm, periodLabel, openBookings, salesBoard, statRows, periodMonths, prevPeriodAnchor } from './dashStats.js'
 import { carOf } from './carLabel.js'
 import { bookingPace } from './bookingPace.js'
@@ -11,7 +12,7 @@ import { ymdBangkok } from './format.js'
 export const isModelRankQuestion = q => /รุ่น|ยี่ห้อ|แบรนด์|รถอะไร|คันไหน|แบบไหน/.test(String(q || ''))
 // (v1.0.1095) "เดือนนี้ขายสีอะไรดีสุด" → จัดอันดับตามสีแทนรุ่น
 export const isColorRankQuestion = q => /สี\s*(?:อะไร|ไหน|ใด)|สี\s*(?:ขายดี|ยอดนิยม|ฮิต)|สีที่ขายดี/.test(String(q || ''))
-const colorOf = b => String(b.color || '').trim() || 'ไม่ระบุสี'
+const colorOf = b => bookingColor(b) || 'ไม่ระบุสี'
 export function modelBoard(rows, months, upToDay, keyOf = carOf) {
   const m = new Map()
   const add = (b, k) => { const n = keyOf(b) || 'ไม่ระบุรุ่น'; const r = m.get(n) || { name: n, booked: 0, delivered: 0 }; r[k]++; m.set(n, r) }

@@ -2,10 +2,12 @@
  * Price Negotiation Log — บันทึกประวัติการต่อราคา / อนุมัติส่วนลด
  * Route: /crm/price-negotiation
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
+import { mineRows } from '../../utils/sellerView.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -47,7 +49,7 @@ export default async function PriceNegotiationPage(container) {
   }
 
   function negRow(n) {
-    const cfg        = STATUS_CFG[n.status]
+    const cfg        = STATUS_CFG[n.status] || UNKNOWN_STATUS
     const approveBtn = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-primary appr-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">✅ อนุมัติ</button>' : ''
     const rejectBtn  = n.status==='pending' && canApprove ? '<button class="btn btn-xs btn-secondary rej-btn" data-id="' + escHtml(n.id) + '" style="font-size:0.68rem">❌ ปฏิเสธ</button>' : ''
     // (v1.0.1907) อนุมัติแล้ว → ทำใบเสนอราคาต่อได้ทันที (ชื่อ/รุ่น/ส่วนลดกรอกให้)
@@ -144,7 +146,7 @@ export default async function PriceNegotiationPage(container) {
     container.querySelectorAll('.qt-btn').forEach(b=>b.addEventListener('click', ()=>{
       const n=NEGOTIATIONS.find(x=>x.id===b.dataset.id)
       if (!n) return
-      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerName: n.customer || '', interestedModel: n.model || '', discount: Number(n.discount) || 0, salesperson: n.sales || '' })) } catch (e) { /* เปิดหน้าเปล่าแทน */ }
+      try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify({ customerId: n.customerId || '', phone: n.phone || '', customerName: n.customer || '', interestedModel: n.model || '', discount: Number(n.discount) || 0, salesperson: n.sales || '' })) } catch (e) { /* เปิดหน้าเปล่าแทน */ }
       navigate('/crm/quotation')
     }))
     document.getElementById('new-neg-btn')?.addEventListener('click',()=>openNewModal())
@@ -191,7 +193,7 @@ export default async function PriceNegotiationPage(container) {
     // (v1.0.1991) พิมพ์ชื่อ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกคำขอกับลูกค้า + เลือกรุ่นที่สนใจให้
     const pBox = document.getElementById('pn-cust-sug')
     if (pBox) picker = attachCustomerPicker({ nameEl: document.getElementById('pn-cust'), box: pBox,
-      load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
+      load: () => mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000), 'assignedTo'),
       onPick: c => { const s2 = document.getElementById('pn-model'); const k = x => String(x || '').replace(/\s+/g, '').toLowerCase(); const o = c.interestedModel && s2 && [...s2.options].find(x => k(x.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(x.value))); if (o) { s2.value = o.value; s2.dispatchEvent(new Event('change')) } } })
     // (v1.0.1965) เลือกรุ่นแล้วเติมราคา List ให้ · เปิดจาก LAMI "ขอส่วนลด <ชื่อ> <รุ่น> <ยอด>" เติมทุกช่องให้
     const sel = document.getElementById('pn-model'), list = document.getElementById('pn-list'), offer = document.getElementById('pn-offer')

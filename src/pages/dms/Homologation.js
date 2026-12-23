@@ -2,6 +2,7 @@
  * Homologation Records — มาตรฐานรถยนต์ มอก. / UNECE / ECE ต่อรุ่น
  * Route: /dms/homologation
  */
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -10,8 +11,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 
-const today = new Date()
-const daysLeft = (ds) => Math.ceil((new Date(ds)-today)/(1000*60*60*24))
+const daysLeft = (ds) => Math.ceil((new Date(ds)-new Date())/(1000*60*60*24))
 
 const ST = {
   valid:    { label:'ใช้ได้', color:'var(--success)' },
@@ -99,7 +99,7 @@ export default async function HomologationPage(container) {
             </tr></thead>
             <tbody>
               ${rows.map(r => {
-                const s = ST[r.effectiveStatus]
+                const s = ST[r.effectiveStatus] || UNKNOWN_STATUS
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.78rem">
                   <td style="padding:9px 12px;font-weight:700">${escHtml(r.model)}</td>
                   <td style="font-size:0.72rem;color:var(--text-muted)">${escHtml(r.standard)}</td>

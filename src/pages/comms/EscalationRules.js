@@ -2,6 +2,7 @@
  * Escalation Rules — งานไม่เสร็จตาม SLA → แจ้งผู้จัดการอัตโนมัติ
  * Route: /comms/escalation
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -21,7 +22,7 @@ export default async function EscalationRulesPage(container) {
   }
 
   function ruleRow(r) {
-    const channelColor = r.channel.includes('SMS')?'var(--danger)':r.channel.includes('LINE')?'var(--success)':'var(--primary)'
+    const channelColor = (r.channel || '').includes('SMS')?'var(--danger)':(r.channel || '').includes('LINE')?'var(--success)':'var(--primary)'
     return '<tr style="border-bottom:1px solid var(--border-subtle)">' +
       '<td style="padding:9px 10px">' +
         '<div style="font-weight:600;font-size:0.78rem">'+escHtml(r.name)+'</div>' +
@@ -136,7 +137,7 @@ export default async function EscalationRulesPage(container) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">แผนก</label>
               <select id="esc-dept" class="input">
-                ${DEPTS.map(d=>`<option ${isEdit&&r.dept===d?'selected':''}>${d}</option>`).join('')}
+                ${keepOpt(r?.dept, DEPTS, r)}${DEPTS.map(d=>`<option ${isEdit&&r.dept===d?'selected':''}>${d}</option>`).join('')}
               </select>
             </div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Trigger หลัง (ชั่วโมง)</label>
@@ -150,7 +151,7 @@ export default async function EscalationRulesPage(container) {
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ช่องทางแจ้งเตือน</label>
             <select id="esc-ch" class="input">
-              ${CHANNELS.map(c=>`<option ${isEdit&&r.channel===c?'selected':''}>${c}</option>`).join('')}
+              ${keepOpt(r?.channel, CHANNELS, r)}${CHANNELS.map(c=>`<option ${isEdit&&r.channel===c?'selected':''}>${c}</option>`).join('')}
             </select>
           </div>
         </div>

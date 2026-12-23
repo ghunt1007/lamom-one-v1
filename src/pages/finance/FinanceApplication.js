@@ -1,9 +1,14 @@
+import { keepOpt } from '../../utils/keepOpt.js'
+import { mineRows, sellerView } from '../../utils/sellerView.js'
+import { syncFinBooking } from '../../utils/finBookingSync.js'
+import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBanks } from '../../data/masterData.js'
 import { listDocs, listAllDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
+import { readFresh } from '../../utils/freshEdit.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { OCCUPATIONS, rankFinanceMatches } from '../../utils/financeMatch.js'
 import { recommendFinance, isAiEnabled } from '../../utils/ai.js'
@@ -15,6 +20,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
 import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
+import { openTrash } from '../../utils/trash.js'
 
 const APP_STATUS = {
   draft:     { label: 'ฉบับร่าง', color: 'primary' },
@@ -64,13 +70,15 @@ export default async function FinanceApplicationPage(container) {
 
   async function loadData() {
     loading = true
-    try { apps = (await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300)).filter(a => !a.deleted) } catch (e) { apps = [] }
+    try { apps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), 'salesperson')).filter(a => !a.deleted) } catch (e) { apps = [] }
     try { __recalcOk() } catch {}
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
   // (v1.0.2138) ผ่านแล้วยังไม่ทำใบจอง — ต้องรู้ใบจอง/ลูกค้า (โหลดเบื้องหลัง ชิปขึ้นเมื่อพร้อม)
+  let seeApp = () => false
+  sellerView().then(f => { seeApp = f })
   let okNoBook = new Set()
   let __recalcOk = () => {}
   Promise.all([listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => [])]).then(([bks, custs]) => {
@@ -116,6 +124,7 @@ export default async function FinanceApplicationPage(container) {
             <div class="page-subtitle">ยื่นขอสินเชื่อและติดตามสถานะ</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-ghost btn-sm" id="fa-trash-btn" title="ดูรายการที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
             <button class="btn btn-secondary" id="fa-export">📥 ส่งออก</button>
             <button class="btn btn-primary" id="new-app-btn">+ ยื่นไฟแนนซ์ใหม่</button>
           </div>
@@ -157,6 +166,7 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('new-app-btn')?.addEventListener('click', () => openAppForm())
     document.getElementById('new-app-empty')?.addEventListener('click', () => openAppForm()) // (v1.0.2341)
     if (prefillData) { openAppForm(prefillData); prefillData = null }
+    document.getElementById('fa-trash-btn')?.addEventListener('click', () => openTrash('finance_applications', { canSee: a => seeApp(a.salesperson, a), onDone: () => loadData() }))
     document.getElementById('fa-export')?.addEventListener('click', () => exportToExcel(filtered.map(a => ({ ลูกค้า:a.custName, รถ:a.vehicle, วงเงิน:a.loanAmount, งวด:a.tenure, ธนาคาร:a.bank, ผ่อน:a.monthlyPayment, สถานะ:(APP_STATUS[a.status]?.label || a.status || "") })), 'FinanceApps'))
     document.querySelectorAll('.app-card').forEach(card => {
       card.addEventListener('click', () => { const a = apps.find(x => x.id === card.dataset.id); if (a) openAppDetail(a) })
@@ -171,7 +181,12 @@ export default async function FinanceApplicationPage(container) {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         if (newStatus === 'approved') patch.approvedDate = todayBangkok()
-        await updateDocData('finance_applications', a.id, patch)
+        // (v1.0.2753) เซลส์กดอนุมัติ/ไม่ผ่าน → ส่งผู้จัดการยืนยัน (เดิมบันทึกไม่ผ่านแล้วเงียบ)
+        btn.disabled = true
+        try {
+          const how = await saveOrAsk('finance_applications', a.id, patch, { label: `ผลไฟแนนซ์ ${a.custName || '-'}${a.bank ? ` (${a.bank})` : ''} → ${APP_STATUS[newStatus]?.label || newStatus}`, before: { status: a.status || '' } })
+          if (how === 'asked') { showToast(ASKED_TEXT, 'success'); return }
+        } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
         try {
           // (v1.0.1006) ถึงเซลส์ที่ยื่นเรื่องนี้จริง
           await notifyTeam({ type: 'finance', title: newStatus === 'approved' ? 'ไฟแนนซ์อนุมัติแล้ว' : 'ไฟแนนซ์ไม่อนุมัติ', body: `${a.custName} — ${a.vehicle} (${a.bank})`, link: '/finance/application', uids: [a.createdByUid], names: [a.salesperson] })
@@ -192,7 +207,7 @@ export default async function FinanceApplicationPage(container) {
         e.stopPropagation()
         const a = apps.find(x => x.id === btn.dataset.id)
         if (!a) return
-        const ok = await confirmDialog({ title: '🗑️ ลบรายการยื่นไฟแนนซ์', message: `ยืนยันลบรายการของ "${escHtml(a.custName)}" — ${escHtml(a.vehicle)}? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบ', danger: true })
+        const ok = await confirmDialog({ title: '🗑️ ลบรายการยื่นไฟแนนซ์', message: `ยืนยันลบรายการของ "${escHtml(a.custName)}" — ${escHtml(a.vehicle)}? (กู้คืนได้ที่ ♻️ รายการที่ลบ)`, confirmText: 'ลบ', danger: true })
         if (!ok) return
         try {
           await softDelete('finance_applications', a.id)
@@ -253,7 +268,7 @@ export default async function FinanceApplicationPage(container) {
           <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="fa-phone" placeholder="08x-xxx-xxxx" value="${escHtml(prefill?.phone||'')}"></div>
         </div>
         <div class="input-group"><label class="input-label">อาชีพลูกค้า (ใช้บอกเอกสารที่ต้องเตรียม)</label>
-          <select class="input" id="fa-occ"><option value="">— ไม่ระบุ —</option>${OCCUPATIONS.map(o => `<option ${prefill?.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+          <select class="input" id="fa-occ"><option value="">— ไม่ระบุ —</option>${keepOpt(prefill?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option ${prefill?.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
           <div id="fa-occ-docs" style="font-size:0.74rem;color:var(--text-muted);margin-top:4px"></div>
         </div>
         <div class="grid-2">
@@ -342,7 +357,8 @@ export default async function FinanceApplicationPage(container) {
       try {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: aiHave(), bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        const newId = await createDoc('finance_applications', { custName, phone: el.querySelector('#fa-phone').value, vehicle, vehiclePrice:price, downPayment:down, loanAmount, tenure, bank: el.querySelector('#fa-bank').value, monthlyPayment:monthly, rate, occupation: el.querySelector('#fa-occ').value || null, status:'submitted', submittedDate:todayBangkok(), approvedDate:null, note: el.querySelector('#fa-note').value, documents: aiHave(), bookingId: prefill?.bookingId || null, customerId: prefill?.customerId || null, companyId: myEffectiveCompanyId() })
+        syncFinBooking(newId, 'submitted') // (v1.0.2794) ใบจองขึ้น "รอผล" + วันส่งเคสให้เอง
         showToast('📤 ส่งขอสินเชื่อแล้ว', 'success'); close(); await loadData()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -370,7 +386,7 @@ export default async function FinanceApplicationPage(container) {
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <div style="font-size:0.8rem;font-weight:600">เอกสารที่มี (${docsProgress(a.documents, a.occupation).have.length}/${docsFor(a.occupation).length})</div>
-            <select class="input" id="fa-d-occ" style="max-width:220px;padding:4px 8px;font-size:0.78rem"><option value="">อาชีพ: ไม่ระบุ</option>${OCCUPATIONS.map(o => `<option ${a.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
+            <select class="input" id="fa-d-occ" style="max-width:220px;padding:4px 8px;font-size:0.78rem"><option value="">อาชีพ: ไม่ระบุ</option>${keepOpt(a.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option ${a.occupation === o ? 'selected' : ''}>${escHtml(o)}</option>`).join('')}</select>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             ${docsFor(a.occupation).map(doc => `<span style="font-size:0.75rem;padding:4px 10px;border-radius:99px;border:1px solid var(--border);background:${(a.documents||[]).includes(doc)?'var(--success-dim)':'transparent'};color:${(a.documents||[]).includes(doc)?'var(--success)':'var(--text-muted)'};cursor:pointer" class="doc-toggle" data-doc="${doc}">${(a.documents||[]).includes(doc)?'✅ ':''} ${doc}</span>`).join('')}
@@ -407,14 +423,21 @@ export default async function FinanceApplicationPage(container) {
     document.getElementById('fa-recommend-btn2')?.addEventListener('click', () => {
       openFinanceRecommend(a.custName, a.vehiclePrice ? Math.round((a.downPayment / a.vehiclePrice) * 100) : 0)
     })
+    let tickChain = Promise.resolve()
     document.querySelectorAll('.doc-toggle').forEach(tog => {
       tog.addEventListener('click', async () => {
         const doc = tog.dataset.doc
-        const documents = [...(a.documents || [])]
-        const idx = documents.indexOf(doc)
-        if (idx >= 0) documents.splice(idx, 1); else documents.push(doc)
-        a.documents = documents
-        await updateDocData('finance_applications', a.id, { documents })
+        const on = !(a.documents || []).includes(doc)
+        // (v1.0.2766) LINE/เพื่อนร่วมทีมอาจติ๊กรายการอื่นไว้แล้ว → ติ๊กบนรายการล่าสุด และติ๊กรัวๆ บันทึกทีละอัน
+        const save = async () => {
+          const live = await readFresh(() => readDoc('finance_applications', a.id))
+          const documents = (live?.documents || a.documents || []).filter(d => d !== doc)
+          if (on) documents.push(doc)
+          await updateDocData('finance_applications', a.id, { documents })
+          a.documents = documents
+        }
+        tickChain = tickChain.catch(() => {}).then(save)
+        await tickChain
         document.querySelector('.modal-overlay')?.remove(); openAppDetail(a)
       })
     })
@@ -425,7 +448,7 @@ export default async function FinanceApplicationPage(container) {
   async function openFinanceRecommend(prefillName = '', prefillDownPct = 0) {
     let matchedCustomer = null
     try {
-      const customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500)
+      const customers = await mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500), 'assignedTo')
       if (prefillName) {
         matchedCustomer = customers.find(c => `${c.firstName || ''} ${c.lastName || ''}`.trim() === prefillName) || null
       }
@@ -437,7 +460,7 @@ export default async function FinanceApplicationPage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         ${matchedCustomer ? `<div style="font-size:0.76rem;color:var(--success)">🔗 พบข้อมูลลูกค้า "${escHtml(prefillName)}" ในระบบ — ดึงอาชีพ/รายได้มาให้แล้ว (แก้ไขได้)</div>` : `<div style="font-size:0.76rem;color:var(--text-muted)">ไม่พบข้อมูลลูกค้านี้ในระบบ — กรอกอาชีพ/รายได้เองเพื่อคำนวณ</div>`}
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fr-occ"><option value="">-</option>${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${matchedCustomer?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+          <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fr-occ"><option value="">-</option>${keepOpt(matchedCustomer?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${matchedCustomer?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fr-income" value="${__escA(matchedCustomer?.monthlyIncome || '')}"></div>
         </div>
         <div class="input-group"><label class="input-label">เงินดาวน์ที่ตั้งใจจะลง (%)</label><input class="input" type="number" id="fr-down" value="${__escA(prefillDownPct || '')}"></div>

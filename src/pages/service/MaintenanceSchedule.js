@@ -2,6 +2,7 @@
  * Maintenance Schedule — ตารางบำรุงรักษาเช็คระยะ (ตามยี่ห้อ/รุ่น/ระยะทาง-เวลา)
  * Route: /service/maintenance-schedule
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -181,7 +182,7 @@ export default async function MaintenanceSchedulePage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ยี่ห้อ *</label>
-            <select class="input" id="ms-brand">${BRANDS.map(b => `<option ${existing?.brand===b?'selected':''}>${escHtml(b)}</option>`).join('')}</select>
+            <select class="input" id="ms-brand">${keepOpt(existing?.brand, BRANDS, existing)}${BRANDS.map(b => `<option ${existing?.brand===b?'selected':''}>${escHtml(b)}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="ms-model" value="${escHtml(existing?.model||'')}" placeholder="เช่น S07, Y Plus"></div>
         </div>

@@ -1,6 +1,7 @@
 import { isManagerRole } from '../utils/managerRole.js'
 import { carOf } from '../utils/carLabel.js'
 import { getState, on } from '../core/store.js'
+import { sellerView } from '../utils/sellerView.js'
 import { listDocs, watchDocs, seedDemoData, getSalesData, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { formatCurrency, timeAgo, todayBangkok, toDateStr, toDate, formatDate } from '../utils/format.js'
@@ -612,8 +613,10 @@ export default async function DashboardPage(container) {
         unsubscribers.push(on('activeCompanyFilter', start))
       })
     }
+    // (v1.0.2821) ตัวเลขรวมเป็นของทั้งร้าน แต่รายการที่มีชื่อลูกค้า เซลส์เห็นเฉพาะของตัวเอง
+    const seeMine = await sellerView()
     const [customers, sales, pdi, allCustomersForLeads, vehicles, teamTargets] = await Promise.all([
-      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5).catch(() => []),
+      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 30).then(r => r.filter(c => !c.deleted && seeMine(c.assignedTo, c)).slice(0, 5)).catch(() => []),
       getSalesData().catch(() => []),
       listDocs('pdi', companyScopeFilters(), 'createdAt', 'desc', 50).catch(() => []),
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
@@ -1424,7 +1427,7 @@ export default async function DashboardPage(container) {
       // ใบจองค้างสถานะเกิน 14 วัน (ยังไม่ส่งมอบ/ไม่ถอน)
       // ใบที่ตัดตัวเลขแล้ว/ยกเลิก ไม่ใช่งานค้าง (เดิมนับรวม)
       const stuck = openBookings(bookings)
-        .filter(b => b.bookingDate && daysSince(b.bookingDate) >= 14)
+        .filter(b => seeMine(b.salesName, b) && b.bookingDate && daysSince(b.bookingDate) >= 14)
         .map(b => ({ ...b, age: daysSince(b.bookingDate) }))
         .sort((a, b) => b.age - a.age)
       stuck.slice(0, 4).forEach(b => alerts.push({
@@ -1480,7 +1483,7 @@ export default async function DashboardPage(container) {
       const now = Date.now()
       const daysSince = d => { const dt = toDate(d); return dt ? Math.floor((now - dt.getTime()) / 86400000) : -Infinity }
       const items = []
-      openBookings(bookings).filter(b => b.bookingDate && daysSince(b.bookingDate) >= 14).forEach(b => {
+      openBookings(bookings).filter(b => seeMine(b.salesName, b) && b.bookingDate && daysSince(b.bookingDate) >= 14).forEach(b => {
         const age = daysSince(b.bookingDate)
         items.push({ nav: '/crm/bookings', sev: age >= 30 ? 'danger' : 'warning', u: Math.min(1, age / 45),
           label: `📝 ใบจอง ${b.custName || b.bookingNo || b.id} ${b.status ? `ค้าง "${b.status}"` : 'ค้าง'} ${age} วัน` })
@@ -1490,7 +1493,7 @@ export default async function DashboardPage(container) {
         items.push({ nav: '/service/jobs', sev: age >= 14 ? 'danger' : 'warning', u: Math.min(1, age / 30),
           label: `🔧 งานซ่อม ${[j.jobNo, j.custName, j.plate || j.licensePlate].filter(Boolean).join(" · ") || "ไม่ระบุเลขงาน"} เปิดค้าง ${age} วัน` })
       })
-      leads.filter(l => l.status === 'new' && l.createdAt && daysSince(l.createdAt) >= 3).forEach(l => {
+      leads.filter(l => seeMine(l.assignedTo, l) && l.status === 'new' && l.createdAt && daysSince(l.createdAt) >= 3).forEach(l => {
         const age = daysSince(l.createdAt)
         items.push({ nav: '/crm/leads', sev: 'warning', u: Math.min(1, age / 10),
           label: `🧲 Lead ${l.firstName || ''} ${l.lastName || ''} ยังไม่ติดตาม ${age} วัน` })
@@ -1831,7 +1834,7 @@ export default async function DashboardPage(container) {
     const feed = []
     customers.slice(0, 3).forEach(c => feed.push({ icon:'👥', text:`ลูกค้า: ${escHtml(c.firstName||'')} ${escHtml(c.lastName||'')}`, time: timeAgo(c.createdAt), rawTime: toDate(c.createdAt)?.getTime() || 0, color:'primary' }))
     jobs.slice(0, 3).forEach(j => feed.push({ icon:'🔧', text:`Job Card: ${escHtml(j.jobNo||j.plate||j.licensePlate||j.vin||'')} ${escHtml(j.custName||'')} — ${escHtml(j.serviceType||j.type||'งานซ่อม')}`, time: timeAgo(j.createdAt), rawTime: toDate(j.createdAt)?.getTime() || 0, color:'warning' }))
-    bookings.slice(0, 3).forEach(b => feed.push({ icon:'📝', text:`จอง: ${escHtml(b.custName||b.customerName||'')} — ${escHtml(b.model||b.vehicleModel||'')}`, time: timeAgo(b.createdAt), rawTime: toDate(b.createdAt)?.getTime() || 0, color:'accent' }))
+    bookings.filter(b => seeMine(b.salesName, b)).slice(0, 3).forEach(b => feed.push({ icon:'📝', text:`จอง: ${escHtml(b.custName||b.customerName||'')} — ${escHtml(b.model||b.vehicleModel||'')}`, time: timeAgo(b.createdAt), rawTime: toDate(b.createdAt)?.getTime() || 0, color:'accent' }))
     tasks.slice(0, 2).forEach(t => feed.push({ icon:'✅', text:`งาน: ${escHtml(t.title||t.name||'')}`, time: timeAgo(t.createdAt), rawTime: toDate(t.createdAt)?.getTime() || 0, color:'success' }))
     // Sort by time descending (most recent first)
     feed.sort((a, b) => (b.rawTime || 0) - (a.rawTime || 0))

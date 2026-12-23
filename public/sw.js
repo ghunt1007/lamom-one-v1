@@ -45,7 +45,7 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const fd = await event.request.formData()
-        const files = fd.getAll('files').filter(f => f && typeof f === 'object' && f.size > 0).slice(0, 20)
+        const files = fd.getAll('files').filter(f => f && typeof f === 'object' && f.size > 0).slice(0, 100)
         if (files.length) {
           await caches.delete(SHARE_CACHE)
           const c = await caches.open(SHARE_CACHE)

@@ -266,7 +266,7 @@ th { color: var(--text-muted); font-weight: 600; }
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
 }
-.pa-menu.open > .pa-menu-list { display: flex; }
+.pa-menu.open > .pa-menu-list, .pa-menu-list.pa-float { display: flex; }
 .pa-menu-list > .btn {
   display: flex !important; width: 100%; justify-content: flex-start; text-align: left; white-space: normal;
   border: 0 !important; background: transparent !important; min-height: 38px; border-radius: 8px;

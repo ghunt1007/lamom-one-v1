@@ -37,6 +37,13 @@ export async function decideFromNotice(col, id, ok) {
   const by = String(myName() || '').trim() || 'ผู้จัดการ'
   const item = ap.approvalItems({ [src.key]: [{ ...d, id }] })[0]
   if (item?.who && item.who === by) { showToast('⛔ อนุมัติคำขอของตัวเองไม่ได้', 'error'); return '' }
+  // (v1.0.2753) คำขอให้บันทึกแทน: เขียนข้อมูลจริงก่อน · ปลายทางเปลี่ยนไปแล้ว = ปิดคำขอโดยไม่เขียนทับ
+  if (src.key === 'mgr' && ok) {
+    try {
+      const out = await (await import('./askManager.js')).performRequest({ ...d, id })
+      if (!out.done) { await updateDocData(col, id, { status: 'cancelled', approvedBy: by }); showToast(out.line, 'info'); return '— ไม่ได้เขียนทับ' }
+    } catch { showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return '' }
+  }
   try { await updateDocData(col, id, ap.decisionFields(src.key, ok, by)) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return '' }
   const msg = ap.approvalDecisionNotice(src.key, { ...d, id }, ok, by)
   if (msg) notifyTeam(msg).catch(() => {})

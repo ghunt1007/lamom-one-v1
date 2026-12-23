@@ -1,3 +1,4 @@
+import { explainToast } from './writeError.js'
 import { applyMode } from '../utils/appearance.js'
 // Global State Store — Reactive without framework
 const listeners = {}
@@ -94,6 +95,7 @@ export function friendlyError(message) {
   return head ? `${head}: ${hit[1]}` : hit[1]
 }
 export function showToast(message, type = 'success', duration = 4000) {
+  if (type === 'error') message = explainToast(message)
   if (type === 'error' && /[a-z]{3}/i.test(String(message || ''))) { const f = friendlyError(message); if (f !== message) { console.warn('[toast error]', message); message = f } }
   if (isValidationMessage(message, type)) validationToasts++
   const id = Date.now()

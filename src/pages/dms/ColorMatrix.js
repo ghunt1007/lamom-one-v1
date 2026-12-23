@@ -5,7 +5,8 @@
  * ข้อมูลคำนวณจริงจาก collection `vehicles` (สต็อกจริง — ดู src/pages/dms/Stock.js)
  * และ `vehicle_orders` (คำสั่งซื้อจริง — ดู src/pages/dms/VehicleOrders.js) — ไม่มีข้อมูล mock
  */
-import { listDocs, createDoc } from '../../core/db.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { listLive, createDoc } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -56,12 +57,12 @@ export default async function ColorMatrixPage(container) {
 
   async function loadData() {
     loading = true
-    try { vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000) } catch { vehicles = [] }
-    try { orders = await listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500) } catch { orders = [] }
+    try { vehicles = await listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000) } catch { vehicles = [] }
+    try { orders = await listLive('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500) } catch { orders = [] }
     // (v1.0.1224) ใบจองที่ลูกค้ายังรอรถ — ใช้คำนวณว่าต้องสั่งรุ่นไหน สีอะไร กี่คัน
-    try { bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { bookings = [] }
+    try { bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { bookings = [] }
     // (v1.0.1233) ลีดร้อน/อุ่น ใช้คาดการณ์ยอดจองที่น่าจะเข้ามา
-    try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] }
+    try { customers = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] }
     needs = orderNeeds({ bookings, vehicles, orders })
     pairs = matchReadyCars({ bookings, vehicles })
     computeForecast()
@@ -148,7 +149,7 @@ export default async function ColorMatrixPage(container) {
   }
 
   function colorChip(r) {
-    const meta = STATUS_META[r.status]
+    const meta = STATUS_META[r.status] || UNKNOWN_STATUS
     const detail = r.status === 'stock' ? r.stockQty + ' คัน' : r.status === 'order' ? r.leadDays + ' วัน (รอรับ)' : '-'
     const borderStyle = colorDot(r.color) === '#f5f5f5' ? 'border:2px solid var(--border)' : 'border:2px solid transparent'
     return `<div class="card" style="padding:12px;display:flex;align-items:center;gap:10px">

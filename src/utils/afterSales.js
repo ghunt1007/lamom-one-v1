@@ -3,8 +3,8 @@ import { carOf } from './carLabel.js'
 // +7 วัน ถามความพึงพอใจ, +30 วัน ขอรีวิว/แนะนำเพื่อน, +180 วัน ชวนเข้าเช็กระยะครั้งแรก — ผู้ติดตาม = เซลส์ในใบจอง
 // ใส่ sourceBookingId ไว้ หน้า Follow-up จึงไม่สร้างนัด "หลังส่งมอบรถ" แบบชั่วคราวซ้ำให้อีก และติด afterSalesScheduled
 // ที่ใบจอง กันสร้างซ้ำเมื่อแก้ใบจองเดิม ส่งมอบเก่าเกิน 14 วัน (เช่น แก้ข้อมูลย้อนหลัง) จะไม่สร้างนัดย้อนหลังให้
-import { createDoc, updateDocData } from '../core/db.js'
-import { myEffectiveCompanyId } from '../core/companyScope.js'
+import { createDoc, updateDocData, listDocs, softDelete } from '../core/db.js'
+import { myEffectiveCompanyId, companyScopeFilters } from '../core/companyScope.js'
 import { todayBangkok } from './format.js'
 import { addDaysTo } from './leadFollowups.js'
 
@@ -55,5 +55,36 @@ export async function scheduleAfterSales(booking) {
   if (n) {
     try { await updateDocData('bookings', booking.id, { afterSalesScheduled: true }); booking.afterSalesScheduled = true } catch { /* ข้าม */ }
   }
+  return n
+}
+
+// (v1.0.2762) กด "ส่งมอบแล้ว" ผิดใบแล้วเปลี่ยนกลับ (หรือถอนจองทีหลัง) → ย้อนสิ่งที่ระบบเติมให้ตอนส่งมอบ
+// เดิม: นัดโทรถาม "ใช้รถเป็นไงบ้าง" ค้างอยู่ทั้งที่ยังไม่ได้รับรถ · วันส่งมอบผิดค้าง · ส่งมอบจริงแล้วไม่สร้างนัดใหม่
+// ล้างวันส่งมอบเฉพาะที่ไม่เกิน 14 วัน (วันเก่ากว่านั้น = ข้อมูลจาก Sheet ไม่แตะ)
+export function undoDeliveryPatch(booking, today = todayBangkok()) {
+  const d = String(booking?.actualDeliveryDate || '').slice(0, 10)
+  const recent = /^\d{4}-\d{2}-\d{2}$/.test(d) && addDaysTo(d, MAX_BACKDATE_DAYS) >= today
+  return { ...(recent ? { actualDeliveryDate: '' } : {}), ...(booking?.afterSalesScheduled ? { afterSalesScheduled: false } : {}) }
+}
+export const isUndoDelivery = (from, to) => from === 'ส่งมอบแล้ว' && !!to && to !== 'ส่งมอบแล้ว'
+
+// เรียกหลังเปลี่ยนสถานะสำเร็จ — ไม่ throw · คืนจำนวนนัดที่เอาออก
+export async function undoDelivery(booking, newStatus) {
+  if (!booking?.id) return 0
+  const cancelled = newStatus === 'ถอนจอง' || newStatus === 'ยกเลิก'
+  let n = 0
+  const fus = await listDocs('followups', [...companyScopeFilters(), ['sourceBookingId', '==', booking.id]], 'dueDate', 'asc', 50).catch(() => [])
+  for (const f of fus) {
+    if (f.sourceBookingId !== booking.id || !f.afterSales || f.deleted || f.status !== 'pending') continue
+    try { await softDelete('followups', f.id); n++ } catch { /* ข้าม */ }
+  }
+  const rems = await listDocs('service_reminders', [['fromBookingId', '==', booking.id]], 'dueDate', 'asc', 5).catch(() => [])
+  for (const r of rems) if (r.fromBookingId === booking.id && !r.deleted && !r.contacted && !r.booked) await softDelete('service_reminders', r.id).catch(() => {})
+  const vin = String(booking.vin || '').trim()
+  if (vin) {
+    const vs = await listDocs('vehicles', [...companyScopeFilters(), ['vin', '==', vin]], 'arrivedAt', 'desc', 5).catch(() => [])
+    for (const v of vs) if (v.vin === vin && !v.deleted && v.status === 'sold') await updateDocData('vehicles', v.id, { status: cancelled ? 'available' : 'reserved' }).catch(() => {})
+  }
+  if (booking.customerId && !cancelled) await updateDocData('customers', booking.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString() }).catch(() => {})
   return n
 }

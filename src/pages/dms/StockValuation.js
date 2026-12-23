@@ -1,3 +1,4 @@
+import { hasCost } from '../../utils/saleCost.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
@@ -20,6 +21,11 @@ function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d
 
 const DEMO_STOCK = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
+// (v1.0.2819) คันที่ยังไม่ใส่ทุนหรือราคา ไม่นับเป็นกำไร
+const hasBoth = s => hasCost(s.cost, s.listPrice)
+const marginOf = s => hasBoth(s) ? s.listPrice - s.cost : -Infinity
+const sumMargin = rows => rows.filter(hasBoth).reduce((a, s) => a + s.listPrice - s.cost, 0)
+
 export default async function StockValuationPage(container) {
   const myGen = container.__routerGen
   let brandFilter = 'all'
@@ -36,13 +42,14 @@ export default async function StockValuationPage(container) {
     // field ที่ Stock.js ใช้จริงและเห็นรถจริงครบ) ทำให้หน้านี้เห็นรถจริง 0 คันเสมอ ต้องใช้ arrivedAt ให้ตรงกัน
     const vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => [])
     if (container.__routerGen !== myGen) return
-    const live = vehicles.map(v => ({
+    // มูลค่าสต็อก = รถที่ยังอยู่จริง (ไม่นับคันที่ลบ ขายแล้ว หรือส่งมอบแล้ว)
+    const live = vehicles.filter(v => !v.deleted && !['sold', 'delivered'].includes(v.status)).map(v => ({
       id: v.id, vin: v.vin || '', plate: v.plate || '',
       brand: v.brand || '', model: v.model || '', year: v.year || new Date().getFullYear(),
-      color: v.color || '', cost: v.cost || v.purchasePrice || 0,
-      listPrice: v.listPrice || v.salePrice || v.cost || 0,
+      color: v.color || '', cost: Number(v.cost || v.purchasePrice) || 0,
+      listPrice: Number(v.price || v.listPrice || v.salePrice) || 0, // (v1.0.2819) ฟอร์มสต็อกเก็บเป็น price — เดิมหาชื่ออื่นแล้วใช้ทุนแทน กำไรจึงเป็น 0 เสมอ
       status: v.status || 'available', branch: v.branch || v.location || 'สำนักงานใหญ่',
-      stockDate: (v.stockDate || v.arrivedDate || v.createdAt?.toDate?.()?.toISOString() || new Date().toISOString()).slice(0, 10),
+      stockDate: (v.arrivedAt || v.stockDate || v.arrivedDate || v.createdAt?.toDate?.()?.toISOString() || new Date().toISOString()).slice(0, 10),
       mileage: v.mileage || 0, notes: v.notes || '', _live: true,
     })).filter(v => v.brand || v.model)
     // แสดงเฉพาะข้อมูลจริงเมื่อมีจริง — ห้ามเอาข้อมูลตัวอย่าง (DEMO_STOCK) มาปนกับตัวเลขจริง
@@ -68,7 +75,7 @@ export default async function StockValuationPage(container) {
     }).sort((a, b) => {
       if (sortBy === 'daysInStock') return getAge(b.stockDate) - getAge(a.stockDate)
       if (sortBy === 'cost') return b.cost - a.cost
-      if (sortBy === 'margin') return (b.listPrice - b.cost) - (a.listPrice - a.cost)
+      if (sortBy === 'margin') return marginOf(b) - marginOf(a)
       return 0
     })
   }
@@ -77,15 +84,16 @@ export default async function StockValuationPage(container) {
     const list = filtered()
     const totalCost = list.reduce((a, s) => a + s.cost, 0)
     const totalList = list.reduce((a, s) => a + s.listPrice, 0)
-    const totalMargin = totalList - totalCost
+    const totalMargin = sumMargin(list)
     const avgAge = list.length ? Math.round(list.reduce((a, s) => a + getAge(s.stockDate), 0) / list.length) : 0
     const aged90 = list.filter(s => getAge(s.stockDate) >= 90).length
 
     // By brand summary
     const byBrand = {}
     stock.forEach(s => {
-      if (!byBrand[s.brand]) byBrand[s.brand] = { count: 0, cost: 0, listPrice: 0 }
+      if (!byBrand[s.brand]) byBrand[s.brand] = { count: 0, cost: 0, listPrice: 0, rows: [] }
       byBrand[s.brand].count++
+      byBrand[s.brand].rows.push(s)
       byBrand[s.brand].cost += s.cost
       byBrand[s.brand].listPrice += s.listPrice
     })
@@ -113,7 +121,7 @@ export default async function StockValuationPage(container) {
           ${kpi('🚗 คันทั้งหมด', list.length, 'primary')}
           ${kpi('💰 ทุนรวม', formatCurrency(totalCost), 'warning')}
           ${kpi('🏷 ราคาขายรวม', formatCurrency(totalList), 'success')}
-          ${kpi('📈 Margin รวม', formatCurrency(totalMargin), 'success')}
+          ${kpi('📈 Margin รวม', list.some(hasBoth) ? formatCurrency(totalMargin) : '-', 'success')}
           ${kpi('⏳ รถค้างสต็อก 90+วัน', aged90, aged90 > 0 ? 'danger' : 'secondary')}
         </div>
 
@@ -152,7 +160,7 @@ export default async function StockValuationPage(container) {
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(list.map(s => ({
         ID: s.id, แบรนด์: s.brand, รุ่น: s.model, Variant: s.variant, สี: s.color, VIN: s.vin,
-        ต้นทุน: s.cost, ราคาขาย: s.listPrice, Margin: s.listPrice - s.cost, 'Margin%': s.cost > 0 && s.listPrice > 0 ? (((s.listPrice - s.cost) / s.cost) * 100).toFixed(1) + '%' : '-',
+        ต้นทุน: s.cost, ราคาขาย: s.listPrice, Margin: hasBoth(s) ? s.listPrice - s.cost : '', 'Margin%': s.cost > 0 && s.listPrice > 0 ? (((s.listPrice - s.cost) / s.cost) * 100).toFixed(1) + '%' : '-',
         วันที่รับ: s.stockDate, วันในสต็อก: getAge(s.stockDate), สาขา: s.branch, สถานะ: STATUS_MAP[s.status]?.label
       })), 'stock_valuation')
       showToast('📥 Export แล้ว!', 'success')
@@ -207,7 +215,7 @@ export default async function StockValuationPage(container) {
               <td colspan="4" style="font-weight:700;padding:10px 12px">รวม ${list.length} คัน</td>
               <td class="text-right" style="font-weight:700;padding:10px 12px">${formatCurrency(list.reduce((a,s)=>a+s.cost,0))}</td>
               <td class="text-right" style="font-weight:700;padding:10px 12px">${formatCurrency(list.reduce((a,s)=>a+s.listPrice,0))}</td>
-              <td class="text-right" style="font-weight:700;padding:10px 12px;color:var(--success)">${formatCurrency(list.reduce((a,s)=>a+(s.listPrice-s.cost),0))}</td>
+              <td class="text-right" style="font-weight:700;padding:10px 12px;color:var(--success)">${formatCurrency(sumMargin(list))}</td>
               <td colspan="3"></td>
             </tr>
           </tfoot>
@@ -237,7 +245,7 @@ export default async function StockValuationPage(container) {
           <div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> มูลค่าสต็อกตามแบรนด์</div>
           ${Object.entries(byBrand).map(([brand, data]) => {
             const pct = maxCost > 0 ? Math.round(data.cost / maxCost * 100) : 0
-            const margin = data.listPrice - data.cost
+            const margin = sumMargin(data.rows)
             return `<div style="margin-bottom:12px">
               <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:0.83rem">
                 <span style="font-weight:600">${escHtml(brand)} <span style="color:var(--text-muted);font-weight:400">(${data.count} คัน)</span></span>
@@ -248,7 +256,7 @@ export default async function StockValuationPage(container) {
               </div>
               <div style="display:flex;justify-content:space-between;margin-top:3px;font-size:0.7rem;color:var(--text-muted)">
                 <span>ราคาขาย ${formatCurrency(data.listPrice)}</span>
-                <span>Margin ${formatCurrency(margin)}</span>
+                <span>Margin ${data.rows.some(hasBoth) ? formatCurrency(margin) : '-'}</span>
               </div>
             </div>`
           }).join('')}

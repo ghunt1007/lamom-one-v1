@@ -2979,3 +2979,30 @@ describe('changing a login email (v1.0.1074)', () => {
     await assertSucceeds(db.doc('users/target10').update({ displayName: 'ใหม่' }))
   })
 })
+
+// (v1.0.2752) หน้าโยนเอกสารให้ AI: สิ่งที่เซลส์เขียนเองไม่ได้ต้องไปรอผู้จัดการยืนยัน (manager_requests) ไม่ใช่เงียบหาย
+describe('doc reader writes by role', () => {
+  const seed = async () => {
+    await seedUser('drS', { role: 'sales', active: true, groupWide: true }); await seedUser('drM', { role: 'manager', active: true, groupWide: true }); await seedUser('drF', { role: 'finance', active: true, groupWide: true })
+    await testEnv.withSecurityRulesDisabled(async ctx => { const d = ctx.firestore(); await d.doc('trade_ins/t').set({ status: 'appraisal', companyId: 'c1' }); await d.doc('finance_applications/f').set({ status: 'submitted', companyId: 'c1' }); await d.doc('ai_documents/a').set({ status: 'read' }) })
+    return u => testEnv.authenticatedContext(u).firestore()
+  }
+  it('sales cannot write these directly, but can queue them for a manager', async () => {
+    const db = (await seed())('drS')
+    await assertFails(db.collection('kb_articles').add({ title: 'x' }))
+    await assertFails(db.doc('trade_ins/t').update({ offerPrice: 1 }))
+    await assertFails(db.doc('finance_applications/f').update({ status: 'approved' }))
+    await assertSucceeds(db.collection('manager_requests').add({ kind: 'kb', status: 'pending', companyId: 'c1' }))
+  })
+  it('sales can write everything else the reader files', async () => {
+    const db = (await seed())('drS')
+    for (const c of ['ai_documents', 'sales_programs', 'customer_notes', 'followups', 'csat', 'quotations', 'insurance_renewals', 'trade_ins', 'expense_claims', 'customers', 'notifications']) await assertSucceeds(db.collection(c).add({ companyId: 'c1' }))
+  })
+  it('manager can confirm all; finance can record the finance result directly', async () => {
+    const as = await seed(), m = as('drM')
+    await assertSucceeds(as('drF').doc('finance_applications/f').update({ status: 'approved' }))
+    await assertSucceeds(m.collection('kb_articles').add({ title: 'x' }))
+    await assertSucceeds(m.doc('trade_ins/t').update({ offerPrice: 1 }))
+    await assertSucceeds(m.doc('ai_documents/a').update({ savedTo: { kbId: 'k' } }))
+  })
+})

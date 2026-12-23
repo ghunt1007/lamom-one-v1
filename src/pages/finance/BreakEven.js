@@ -1,7 +1,7 @@
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { confirmDialog } from '../../utils/modal.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 
 const STORAGE_KEY = 'lamom-breakeven'

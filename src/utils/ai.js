@@ -44,7 +44,8 @@ export function aiErrorText(err) {
   const m = String(err?.message || err || '')
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) return 'ต่อ AI ไม่ได้ตอนนี้ (อินเทอร์เน็ตหลุดหรือช้า) ลองใหม่อีกครั้งครับ'
   if (/429|quota|rate.?limit|resource.?exhausted/i.test(m)) return 'AI ถูกใช้งานเยอะอยู่ รอสักครู่แล้วลองใหม่ครับ'
-  if (/AI Proxy Error 5\d\d|timeout|timed out/i.test(m)) return 'ระบบ AI ขัดข้องชั่วคราว ลองใหม่อีกครั้งครับ'
+  if (/^unauthorized$/i.test(m.trim()) || err?.status === 401) return 'หมดเวลาเข้าสู่ระบบ — ออกแล้วล็อกอินใหม่อีกครั้งครับ'
+  if (/AI Proxy Error 5\d\d|timeout|timed out|overloaded|unavailable|internal error/i.test(m) || err?.status >= 500) return 'ระบบ AI ขัดข้องชั่วคราว ลองใหม่อีกครั้งครับ'
   return m || 'AI ตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้งครับ'
 }
 
@@ -67,7 +68,7 @@ async function callProxy(path, payload) {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err.error?.message || err.error || `AI Proxy Error ${res.status}`)
+    throw Object.assign(new Error(err.error?.message || err.error || `AI Proxy Error ${res.status}`), { status: res.status })
   }
   return res.json()
 }

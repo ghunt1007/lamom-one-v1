@@ -111,7 +111,7 @@ export default async function WinBackPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(t.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(t.phone, t.customer)}</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">หายไป ${timeAgo(t.lastVisit)} · สาเหตุ: ${CHURN_REASONS[t.reason]}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">หายไป ${timeAgo(t.lastVisit)} · สาเหตุ: ${CHURN_REASONS[t.reason] || CHURN_REASONS.unknown}</div>
                   ${t.offer ? `<div style="font-size:0.72rem;color:var(--warning)">🎁 ข้อเสนอ: ${t.offer}</div>` : ''}
                   ${t.attempts > 0 ? `<div style="font-size:0.68rem;color:var(--text-muted)">📞 ติดต่อแล้ว ${t.attempts} ครั้ง</div>` : ''}
                 </div>
@@ -143,7 +143,7 @@ export default async function WinBackPage(container) {
         title: '🎁 สร้างข้อเสนอ: ' + escHtml(t.customer),
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
-          <div style="font-size:0.78rem;color:var(--text-muted)">สาเหตุที่หาย: <strong>${CHURN_REASONS[t.reason]}</strong></div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">สาเหตุที่หาย: <strong>${CHURN_REASONS[t.reason] || CHURN_REASONS.unknown}</strong></div>
           <div class="input-group"><label class="input-label">ข้อเสนอ</label>
             <select class="input" id="wb-offer">
               <option>ส่วนลดบริการ 20% + ตรวจฟรี 30 รายการ</option>

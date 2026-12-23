@@ -62,7 +62,7 @@ export function money(n) {
 
 // แปลงจำนวนเงินเป็นข้อความภาษาไทย (บาทถ้วน)
 export function bahtText(num) {
-  num = Number(num) || 0
+  num = Math.round((Number(num) || 0) * 100) / 100
   if (num === 0) return 'ศูนย์บาทถ้วน'
   const txtNum = ['ศูนย์', 'หนึ่ง', 'สอง', 'สาม', 'สี่', 'ห้า', 'หก', 'เจ็ด', 'แปด', 'เก้า']
   const txtPos = ['', 'สิบ', 'ร้อย', 'พัน', 'หมื่น', 'แสน', 'ล้าน']
@@ -88,7 +88,7 @@ export function bahtText(num) {
   const remainder = baht % 1000000
   if (millions > 0) result += readGroup(millions) + 'ล้าน'
   if (remainder > 0) result += readGroup(remainder)
-  result += 'บาท'
+  if (baht > 0) result += 'บาท'
   if (satang > 0) result += readGroup(satang) + 'สตางค์'
   else result += 'ถ้วน'
   return result

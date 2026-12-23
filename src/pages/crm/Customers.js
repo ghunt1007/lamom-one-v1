@@ -1,3 +1,7 @@
+import { keepOpt } from '../../utils/keepOpt.js'
+import { linkFinToBooking } from '../../utils/finBookingSync.js'
+import { attachWaitingDocs } from '../../utils/waitingDocs.js'
+import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf } from '../../utils/carLabel.js'
 import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Unified Customer Workspace — merges the old Customers.js + Leads.js into one page/collection.
@@ -5,7 +9,13 @@ import { quoteViewBadge } from '../../utils/quoteShare.js'
 // Collection: `customers` — single source of truth, stage-based pipeline (lead → pp → booking → delivered)
 import { moreLabel } from '../../utils/showMore.js'
 import { ENTRY_INFO, entryPointOf } from '../../utils/entryPoints.js'
+import { syncCustomerContact } from '../../utils/contactSyncDb.js'
+import { contactNote } from '../../utils/contactSync.js'
+import { openTrash } from '../../utils/trash.js'
+import { afterCustomerDeleted, openBookingsOf } from '../../utils/afterDelete.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
+import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
+import { markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
@@ -46,7 +56,7 @@ import { openQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { openLineLinkQr, lineLinkState } from '../../utils/lineLink.js'
 import { myName } from '../../utils/myName.js'
 import { planLeadImport } from '../../utils/leadImport.js'
-import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer } from '../../utils/leadFollowups.js'
+import { scheduleLeadFollowups, closeAutoLeadFollowups, closeQuotesForLostCustomer, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { pendingFollowupsFor, followupWindowFilters, followupStatusByCustomer, matchFollowupFilter, QUIET_DAYS, quietDays } from '../../utils/customerFollowups.js'
 import { reasonChipsHtml, bindReasonChips } from '../../utils/lostReason.js'
 import { mailHref } from '../../utils/callLink.js'
@@ -478,11 +488,12 @@ export default async function CustomersPage(container) {
     tbody.querySelectorAll('.del-btn').forEach(btn =>
       btn.addEventListener('click', async () => {
         const c = customers.find(x => x.id === btn.dataset.id)
-        const ok = await confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${fullName(c)}"? (กู้คืนได้ใน 30 วัน)`, confirmText: 'ลบ', danger: true })
+        const ok = await askDeleteCustomer(c)
         if (!ok) return
         try {
           await softDelete('customers', c.id)
-          showToast(`ลบ ${fullName(c)} แล้ว`, 'success')
+        const calls = await afterCustomerDeleted(c)
+          showToast(`ลบ ${fullName(c)} แล้ว${calls ? ` · ปิดนัดโทรที่ค้าง ${calls} นัด` : ''}`, 'success')
           await loadData()
         } catch { showToast('เกิดข้อผิดพลาด', 'error') }
       })
@@ -537,9 +548,11 @@ export default async function CustomersPage(container) {
     const pend = pendingCell.get(key)
     pendingCell.delete(key)
     const patch = pend?.patch || customerPatch(c, col, value)
-    const prevOwner = pend ? pend.prevOwner : (c.assignedTo || '')
+    const prevOwner = pend ? pend.prevOwner : (c.assignedTo || ''), before = { ...c }
     await updateDocData('customers', c.id, patch)
     Object.assign(c, patch)
+    const synced = await syncCustomerContact(c.id, before, c)
+    if (synced) showToast(`📞${contactNote(synced)}`.replace(' · ', ' '), 'info')
     if (col.f === 'assignedTo' && value && normName(value) !== normName(prevOwner)) {
       const moved = await moveFollowupsOnReassign(c.id, prevOwner, value).catch(() => 0)
       if (moved) showToast(`ย้ายนัดติดตาม ${moved} นัดไปให้ ${value} แล้ว`, 'info')
@@ -856,11 +869,12 @@ export default async function CustomersPage(container) {
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })
     el.querySelector('#wk-delete-btn')?.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${fullName(c)}"? (กู้คืนได้ใน 30 วัน)`, confirmText: 'ลบ', danger: true })
+      const ok = await askDeleteCustomer(c)
       if (!ok) return
       try {
         await softDelete('customers', c.id)
-        showToast(`ลบ ${fullName(c)} แล้ว`, 'success')
+        const calls = await afterCustomerDeleted(c)
+        showToast(`ลบ ${fullName(c)} แล้ว${calls ? ` · ปิดนัดโทรที่ค้าง ${calls} นัด` : ''}`, 'success')
         close(); await loadData()
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })
@@ -979,7 +993,7 @@ export default async function CustomersPage(container) {
       if (!f) return
       openModal({
         title: '✅ บันทึกผลการติดตาม', size: 'sm',
-        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="wk-fu-result" data-mic rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>`,
+        body: `<div class="input-group"><label class="input-label">ผลการติดต่อ *</label><textarea class="input" id="wk-fu-result" data-mic rows="3" placeholder="เช่น สนใจ นัดทดลองขับเสาร์นี้"></textarea></div>${quickResultsHtml()}`,
         async onConfirm() {
           const result = document.getElementById('wk-fu-result')?.value?.trim()
           if (!result) { showToast('❗ กรุณากรอกผลการติดต่อ', 'error'); return false }
@@ -987,10 +1001,11 @@ export default async function CustomersPage(container) {
             await updateDocData('followups', f.id, { status: 'done', result })
             touchCustomerContact(f.customerId)
             showToast('✅ บันทึกผลแล้ว', 'success'); refreshFollowupList(c)
-            offerNextFollowup(c, result, { me: myDisplayName, hasPending: list.some(x => x.id !== f.id), onSaved: () => refreshFollowupList(c) })
+            offerNextFollowup(c, result, { me: myDisplayName, quoteId: f.sourceQuotationId, hasPending: list.some(x => x.id !== f.id), onSaved: () => refreshFollowupList(c) })
           } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         },
       })
+      bindQuickResults(document.getElementById('wk-fu-result'))
       setTimeout(() => document.getElementById('wk-fu-result')?.focus(), 50)
     }))
   }
@@ -1495,10 +1510,12 @@ export default async function CustomersPage(container) {
   }
 
   function openCreateBookingModal(c, onDone) {
+    const cbSales = c.assignedTo || (getState('user')?.role === 'sales' ? myDisplayName : '')
     const { el, close } = openModal({
       title: `📝 สร้างใบจอง — ${escHtml(fullName(c))}`, size: 'sm',
       body: `
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
+          <div id="cb-quote" style="display:none;background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:0.76rem;line-height:1.6"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
             <input class="input" id="cb-model" value="${escHtml(c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาขาย (บาท)</label>
@@ -1506,13 +1523,27 @@ export default async function CustomersPage(container) {
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เงินจอง (บาท) *</label>
             <input class="input" id="cb-deposit" type="number" placeholder="5000" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">พนักงานขาย</label>
-            <select class="input" id="cb-sales" style="width:100%;margin-top:4px">${getSalesStaff().map(s => `<option ${s === c.assignedTo ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
+            <select class="input" id="cb-sales" style="width:100%;margin-top:4px">${keepOpt(cbSales, getSalesStaff(), c)}${getSalesStaff().map(s => `<option ${s === cbSales ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}</select></div>
           <span class="input-error" id="cb-err"></span>
         </div>
       `,
       footer: `<button class="btn btn-secondary" id="cb-c">ยกเลิก</button><button class="btn btn-primary" id="cb-s">📝 สร้างใบจอง</button>`,
     })
     el.querySelector('#cb-c').addEventListener('click', close)
+    // (v1.0.2773) มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ให้ (เดิมเอางบลูกค้ามาเป็นราคาขาย และใบเสนอยังค้างให้โทรตามต่อ)
+    let fromQ = null
+    Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js')]).then(([rows, m, vdb]) => {
+      const q = m.openQuoteFor(rows, { customerId: c.id, phone: c.phone }, todayBangkok()), f = q && m.quoteToWizard(q, vdb.getVehicles())
+      const mo = el.querySelector('#cb-model'), pr = el.querySelector('#cb-price'), box = el.querySelector('#cb-quote')
+      if (!f?.model || !box?.isConnected || mo.value !== mo.defaultValue || pr.value !== pr.defaultValue) return
+      const old = [mo.value, pr.value]
+      mo.value = [f.brand, f.model, f.variant].filter(Boolean).join(' '); pr.value = f.price || ''
+      fromQ = { f, label: mo.value, fields: m.quickBookingFields }
+      const gifts = f.sale.items.filter(i => i.giftValue).length
+      box.innerHTML = `📄 เติมจากใบเสนอราคาล่าสุด${q.createdDate ? ' ' + formatDate(q.createdDate) : ''}${f.discount ? ` · ส่วนลด ${formatCurrency(f.discount)}` : ''}${gifts ? ` · ของแถม ${gifts} ชิ้น` : ''}${f.down ? ` · ดาวน์ ${formatCurrency(f.down)}` : ''} <button type="button" class="btn btn-ghost btn-xs" id="cb-noquote">ไม่ใช้</button>`
+      box.style.display = ''
+      box.querySelector('#cb-noquote').addEventListener('click', () => { fromQ = null; box.style.display = 'none'; mo.value = old[0]; pr.value = old[1] })
+    }).catch(() => {})
     el.querySelector('#cb-s').addEventListener('click', async () => {
       const model = el.querySelector('#cb-model').value.trim()
       const price = Number(el.querySelector('#cb-price').value) || 0
@@ -1522,7 +1553,10 @@ export default async function CustomersPage(container) {
       if (!deposit) { el.querySelector('#cb-err').textContent = '⚠️ กรุณาระบุเงินจอง'; return }
       const btn = el.querySelector('#cb-s'); btn.disabled = true
       try {
-        const bookingNo = newBookingNo()
+        const used = await readFresh(() => listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 100)) || [] // ใบล่าสุดพอ — เลขขึ้นต้นด้วยวันที่
+        const had = openBookingOf({ customerId: c.id, phone: c.phone }, used) || openBookingOf({ customerId: c.id, phone: c.phone }, [c.bookingId ? await readFresh(() => readDoc('bookings', c.bookingId)) : null])
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) { btn.disabled = false; return }
+        const bookingNo = newBookingNo(undefined, undefined, used.map(b => b.bookingNo))
         const bookingData = {
           // (v1.0.518) สร้างจากหน้า Customer Workspace เป็น flow แบบเร็ว เก็บแค่เงินจองตอนนี้ ยังไม่รู้เงินดาวน์
           // (จะกำหนดตอนเซ็นสัญญา) financeAmount จึงเท่ากับราคาเต็มไปก่อน แก้ไขยอดจัดไฟแนนซ์ได้อีกทีตอนกรอกเงินดาวน์จริง
@@ -1534,11 +1568,15 @@ export default async function CustomersPage(container) {
           // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
           bookingDate: todayBangkok(), notes: `สร้างจาก Customer Workspace (${fullName(c)})`,
           companyId: myEffectiveCompanyId(),
+          ...(fromQ && fromQ.label === model ? fromQ.fields(fromQ.f, price) : {}),
         }
         const bookingId = await createDoc('bookings', bookingData)
-        const stageChangedAt = new Date().toISOString()
-        await updateDocData('customers', c.id, { stage: 'booking', stageChangedAt, bookingId })
-        Object.assign(c, { stage: 'booking', stageChangedAt, bookingId })
+        if (bookingData.quotationId) {
+          await updateDocData('quotations', bookingData.quotationId, { status: 'accepted', bookingId }).catch(() => {})
+          closeQuoteFollowupsFor(bookingData.quotationId, 'ลูกค้าจองแล้ว (' + bookingNo + ')')
+          linkFinToBooking({ ...bookingData, id: bookingId }).then(() => attachWaitingDocs({ ...bookingData, id: bookingId }))
+        } else settleAfterBooking({ ...bookingData, id: bookingId })
+        Object.assign(c, await markCustomerBooked(c.id, bookingId) || {})
         closeAutoLeadFollowups(c.id, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         close()
         showToast(`📝 สร้างใบจอง ${bookingNo} แล้ว — อัปเดตสถานะลูกค้าเป็น "จองแล้ว"`, 'success')
@@ -1612,14 +1650,14 @@ export default async function CustomersPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">งบประมาณ (บาท)</label><input class="input" type="number" id="fb" value="${__escA(pre?.budget || '')}" placeholder="1000000"></div>
-            <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fo"><option value="">-</option>${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${pre?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">อาชีพ</label><select class="input" id="fo"><option value="">-</option>${keepOpt(pre?.occupation, OCCUPATIONS)}${OCCUPATIONS.map(o => `<option value="${__escA(o)}" ${pre?.occupation === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fic" value="${__escA(pre?.monthlyIncome || '')}" placeholder="30000"></div>
-            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE), pre || {})}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${keepOpt(pre?.temperature, Object.keys(TEMP))}${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
             <div class="input-group"><label class="input-label">ผู้ดูแล</label><select class="input" id="fa">${salesOptionsHtml(getSalesStaff(), existing ? { current: existing.assignedTo || '', blank: true } : { me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>
           </div>
           <div>
@@ -1631,6 +1669,26 @@ export default async function CustomersPage(container) {
       footer: `<button class="btn btn-secondary" id="fc">ยกเลิก</button><button class="btn btn-primary" id="fok">💾 ${isEdit ? 'บันทึก' : 'เพิ่ม'}</button>`,
     })
     el.querySelector('#fc').addEventListener('click', close)
+    // อ่านทุกช่องตอนเปิดและตอนบันทึก เพื่อรู้ว่าผู้ใช้แตะช่องไหนจริง (v1.0.2766)
+    const collect = () => {
+      return {
+        firstName: el.querySelector('#ff').value.trim(), lastName: el.querySelector('#fl').value.trim(),
+        phone: el.querySelector('#fp').value.trim(),
+        lineId: el.querySelector('#fl2').value.trim(),
+        email: el.querySelector('#fe').value.trim(),
+        interestedModel: el.querySelector('#fm').value.trim(),
+        interestedColor: el.querySelector('#fcol').value.trim().replace(/^สี\s*/, ''),
+        budget: Number(el.querySelector('#fb').value) || 0,
+        occupation: el.querySelector('#fo').value || '',
+        monthlyIncome: Number(el.querySelector('#fic').value) || 0,
+        source: el.querySelector('#fso').value,
+        temperature: el.querySelector('#ft').value || null,
+        assignedTo: el.querySelector('#fa').value || '',
+        vip: el.querySelector('#fvip').checked,
+        notes: el.querySelector('#fn').value.trim(),
+      }
+    }
+    const snap = { ...existing }, opened = isEdit ? collect() : null
     el.querySelector('#fok').addEventListener('click', async () => {
       const first = document.getElementById('ff').value.trim()
       const last = document.getElementById('fl').value.trim()
@@ -1638,37 +1696,27 @@ export default async function CustomersPage(container) {
       if (!first) { document.getElementById('ff-e').textContent = 'กรุณาระบุชื่อ'; ok = false }
       if (!ok) return
       const btn = el.querySelector('#fok'); const btnHtml = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const fields = {
-        firstName: first, lastName: last,
-        phone: document.getElementById('fp').value.trim(),
-        lineId: document.getElementById('fl2').value.trim(),
-        email: document.getElementById('fe').value.trim(),
-        interestedModel: document.getElementById('fm').value.trim(),
-        interestedColor: document.getElementById('fcol').value.trim().replace(/^สี\s*/, ''),
-        budget: Number(document.getElementById('fb').value) || 0,
-        occupation: document.getElementById('fo').value || '',
-        monthlyIncome: Number(document.getElementById('fic').value) || 0,
-        source: document.getElementById('fso').value,
-        temperature: document.getElementById('ft').value || null,
-        assignedTo: document.getElementById('fa').value || '',
-        vip: document.getElementById('fvip').checked,
-        notes: document.getElementById('fn').value.trim(),
-      }
+      let fields = collect()
       try {
         if (isEdit) {
+          const live = await readFresh(() => readDoc('customers', existing.id))
+          const m = mergeFresh({ snap, opened, data: fields, live })
+          if (live) Object.assign(existing, live)
+          fields = m.data
           const promote = shouldAutoPromoteToPP(existing, fields)
           const patch = { ...fields }
           if (promote) { patch.stage = 'pp'; patch.stageChangedAt = new Date().toISOString() }
-          const prevOwner = existing.assignedTo || ''
+          const prevOwner = existing.assignedTo || '', before = { ...existing }
           await updateDocData('customers', existing.id, patch)
           Object.assign(existing, patch)
           close()
+          const synced = await syncCustomerContact(existing.id, before, existing) // (v1.0.2813)
           if (fields.assignedTo && normName(fields.assignedTo) !== normName(prevOwner)) {
             const moved = await moveFollowupsOnReassign(existing.id, prevOwner, fields.assignedTo)
             if (moved) showToast(`ย้ายนัดติดตาม ${moved} นัดไปให้ ${fields.assignedTo} แล้ว`, 'info')
           }
           if (promote) showToast('🎉 อัปเกรดเป็น Prospect อัตโนมัติ (ได้เบอร์ติดต่อ/LINE แล้ว)', 'success')
-          else showToast(`แก้ไข ${first} ${last} แล้ว`, 'success')
+          else showToast(`แก้ไข ${first} ${last} แล้ว${contactNote(synced)}`, 'success')
           await loadData()
           onSaved?.(existing)
         } else {
@@ -1707,6 +1755,7 @@ export default async function CustomersPage(container) {
           <button class="btn btn-ghost btn-sm pa-more" id="pipeline-link-btn">📋 ดูแบบไปป์ไลน์</button>
           <button class="btn btn-ghost btn-sm pa-more" id="import-cust-btn">📤 นำเข้า</button>
           <button class="btn btn-secondary btn-sm pa-more" id="export-cust-btn">📥 ส่งออก</button>
+          <button class="btn btn-ghost btn-sm pa-more" id="cust-trash-btn" title="ดูลูกค้าที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
           <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
           ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="sheet-reconcile-btn" title="ทำให้ลูกค้า/ใบจองตรงกับไฟล์ DATA Booking (Google Sheet) ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
           <button class="btn btn-primary" id="add-cust-btn" title="ฟอร์มสั้น กรอกแค่ชื่อกับเบอร์ก็บันทึกได้ · ต้องการกรอกครบทุกช่องกด 📝 กรอกแบบละเอียด ในฟอร์ม">+ เพิ่มลูกค้า</button>
@@ -1820,6 +1869,7 @@ export default async function CustomersPage(container) {
   // มือถือ: ปุ่มรอง (Pipeline/Sheet/Import/Export) ซ่อนไว้ใต้ ⋯ อื่นๆ หัวหน้าไม่รก
   container.querySelector('.pa-more-btn')?.addEventListener('click', e => e.currentTarget.closest('.page-actions').classList.toggle('pa-open'))
   document.getElementById('pipeline-link-btn').addEventListener('click', () => navigate('/crm/pipeline'))
+  document.getElementById('cust-trash-btn').addEventListener('click', () => openTrash('customers', { canSee: c => !ownScopeActive || scopeIncludesRecord(visScope, c.assignedTo, c), onDone: () => loadData() }))
 
   document.getElementById('sheet-reconcile-btn')?.addEventListener('click', () => openSheetReconcile({ onDone: () => loadData() }))
   document.getElementById('export-cust-btn').addEventListener('click', () => {
@@ -1918,7 +1968,10 @@ export default async function CustomersPage(container) {
   // Deep-link จากหน้าอื่น (เช่น QuotationBuilder "ดูข้อมูลลูกค้า") — /crm/customers?id=xxx เปิดรายละเอียดลูกค้าคนนั้นทันที
   const deepLinkId = new URLSearchParams(window.location.search).get('id')
   if (deepLinkId) {
-    const c = customers.find(x => x.id === deepLinkId)
+    const c0 = customers.find(x => x.id === deepLinkId)
+    // (v1.0.2824) เปิดผ่านลิงก์: ลูกค้าของเซลส์คนอื่นไม่เปิดแฟ้มให้ บอกว่าใครดูแล (ไม่มีผู้ดูแล = เปิดได้)
+    const others = !!c0 && ownScopeActive && !!String(c0.assignedTo || '').trim() && !scopeIncludesRecord(visScope, c0.assignedTo, c0)
+    const c = others ? null : c0
     autoAiOnce = !!c && new URLSearchParams(window.location.search).get('ai') === '1' && isAiEnabled()
     if (c) {
       openDetail(c)
@@ -1934,10 +1987,25 @@ export default async function CustomersPage(container) {
         else setTimeout(() => openCreateBookingModal(c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
       }
     }
-    else showToast('ไม่พบลูกค้ารายนี้ (อาจถูกลบไปแล้ว)', 'warning')
+    else if (others) showToast(`🔒 ลูกค้ารายนี้ ${c0.assignedTo} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')
+    else {
+      // (v1.0.2811) ลิงก์เก่าของลูกค้าที่ถูกรวมแล้ว → เปิดเรคคอร์ดที่รวมเข้าไป
+      const into = (await readDoc('customers', deepLinkId).catch(() => null))?.mergedInto
+      const kept = into && customers.find(x => x.id === into)
+      if (container.__routerGen !== myGen) { unsubCustomers(); return }
+      if (kept) { showToast('ลูกค้ารายนี้ถูกรวมกับเรคคอร์ดนี้แล้ว', 'info'); openDetail(kept) }
+      else showToast('ไม่พบลูกค้ารายนี้ (อาจถูกลบไปแล้ว)', 'warning')
+    }
   }
 
   return function cleanupCustomers() { unsubCustomers(); offCompanyFilter() }
+}
+
+// (v1.0.2812) ลบลูกค้าที่ยังมีใบจองเปิดอยู่ = ใบจองไม่มีเจ้าของ → เตือน และชี้ไปหน้ารวมลูกค้าซ้ำ
+async function askDeleteCustomer(c) {
+  const open = await openBookingsOf(c)
+  const warn = open.length ? `<br><br>⚠️ ลูกค้าคนนี้มีใบจองที่ยังไม่ถอน: <b>${open.slice(0, 3).map(b => escHtml(b.bookingNo || b.model || '-')).join(', ')}</b><br>ถ้าเป็นลูกค้าซ้ำ ให้ใช้เมนู "ลูกค้าซ้ำ" รวมกันแทน ประวัติจะไม่หาย` : ''
+  return confirmDialog({ title: 'ลบลูกค้า', message: `ต้องการลบ "${escHtml(fullName(c))}"? (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)${warn}`, confirmText: 'ลบ', danger: true })
 }
 
 function avatarColor(c) {

@@ -2,6 +2,7 @@
  * Offboarding — พนักงานลาออก (Checklist)
  * Route: /hr/offboarding
  */
+import { openHandover } from '../../utils/handoverModal.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -108,6 +109,7 @@ export default async function OffboardingPage(container) {
                   <label style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.8rem">
                     <input type="checkbox" class="ob-check" data-oid="${o.id}" data-t="${t.id}" ${o.tasks?.[t.id]?'checked':''} style="accent-color:var(--primary)">
                     <span style="${o.tasks?.[t.id]?'text-decoration:line-through;color:var(--text-muted)':''}">${esc(t.task)}</span>
+                    ${t.id === 'T09' ? `<button type="button" class="btn btn-xs btn-secondary ob-handover" data-oid="${o.id}" style="margin-left:auto;white-space:nowrap">🤝 โอนเลย</button>` : ''}
                   </label>
                 `).join('')}
               </div>
@@ -127,6 +129,13 @@ export default async function OffboardingPage(container) {
         await updateDocData('offboarding_staff', x.id, { tasks })
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); cb.checked = !cb.checked }
+    }))
+    // (v1.0.2815) โอนลูกค้า/นัดค้างทั้งหมดในหน้าเดียว แล้วติ๊กข้อนี้ให้เอง
+    container.querySelectorAll('.ob-handover').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation()
+      const x = list.find(z => z.id === b.dataset.oid); if (!x) return
+      b.disabled = true
+      openHandover({ name: x.name, onDone: async ({ undone }) => { try { await updateDocData('offboarding_staff', x.id, { tasks: { ...(x.tasks || {}), T09: !undone } }); await loadData() } catch { /* ติ๊กเองได้ */ } } }).finally(() => { b.disabled = false })
     }))
     document.getElementById('add-ob-btn')?.addEventListener('click', () => {
       openModal({

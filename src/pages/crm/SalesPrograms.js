@@ -3,7 +3,9 @@
 // · มาร์จิ้นโชว์รูม · ค่าบริหารผู้จัดการทีม/ฝ่ายขาย · เงินรางวัลพิเศษ — 1 เดือนมีได้หลายแคมเปญ (แต่ละอันมีช่วงวันที่เอง)
 // "ขายรุ่นไหน?" ด้านบนบอกทันทีว่ารถรุ่นนั้นวันนี้ได้อะไรบ้าง + ข้อความพร้อมส่งลูกค้า
 // มาร์จิ้น/ค่าบริหาร เห็นเฉพาะผู้จัดการขึ้นไป (ซ่อนจากเซลส์) · ข้อมูลอยู่ใน sales_programs
+import { keepOpt } from '../../utils/keepOpt.js'
 import './salesPrograms.css'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { watchDocs, createDoc, updateDocData, softDelete, listDocs } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { isManagerRole } from '../../utils/managerRole.js'
@@ -259,7 +261,7 @@ export default async function SalesProgramsPage(container) {
           <div class="sp-f-tile"><span>ของแถม</span><b class="sp-f-small">${s.gifts.length ? escHtml(s.gifts.join(', ')) : '—'}</b></div>
           ${isManager ? `<div class="sp-f-tile is-internal"><span>มาร์จิ้น / ค่าบริหาร (ภายใน)</span><b>${baht(s.margin)}${s.marginPct ? ` + ${s.marginPct}%` : ''}</b><small>${[s.mgmt.teamManager ? 'ค่าบริหาร ผจก.ทีม ' + baht(s.mgmt.teamManager) : '', s.mgmt.salesManager ? 'ผจก.ฝ่าย ' + baht(s.mgmt.salesManager) : '', s.bonus ? 'รางวัล ' + baht(s.bonus) : ''].filter(Boolean).join(' · ') || 'ยังไม่มีค่าบริหาร/รางวัล'}</small></div>` : ''}
         </div>
-        <div class="sp-f-list">${list.map(p => `<div class="sp-f-item t-${p.type}"><span>${PROGRAM_TYPES[p.type].icon}</span><div><b>${escHtml(p.title)}</b><small>${[valueLine(p), escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}</div>
+        <div class="sp-f-list">${list.map(p => `<div class="sp-f-item t-${p.type}"><span>${(PROGRAM_TYPES[p.type] || UNKNOWN_STATUS).icon}</span><div><b>${escHtml(p.title)}</b><small>${[valueLine(p), escHtml(rangeLabel(p))].filter(Boolean).join(' · ')}</small></div></div>`).join('')}</div>
         <div class="sp-f-acts"><button class="btn btn-primary btn-sm" id="sp-f-copy">📋 คัดลอกข้อความส่งลูกค้า</button></div>`
     out.querySelector('#sp-f-copy')?.addEventListener('click', () => {
       const cust = list.filter(p => CUSTOMER_TYPES.includes(p.type))
@@ -380,11 +382,11 @@ export default async function SalesProgramsPage(container) {
         <div class="input-group sp-x" data-for="team sales"><label class="input-label">ของใคร</label><input class="input" id="f-owner" list="f-staff-dl" value="${escHtml(v.owner || '')}"><datalist id="f-staff-dl">${staff.map(s => `<option value="${escHtml(s)}">`).join('')}</datalist></div>
         <div class="input-group sp-x" data-for="margin"><label class="input-label">มาร์จิ้น (บาท/คัน)</label><input class="input" type="number" id="f-amount-m" value="${v.type === 'margin' ? (v.amount || '') : ''}"></div>
         <div class="input-group sp-x" data-for="margin"><label class="input-label">มาร์จิ้น (% ของราคา)</label><input class="input" type="number" step="0.01" id="f-pct" value="${v.percent || ''}"></div>
-        <div class="input-group sp-x" data-for="mgmtfee"><label class="input-label">ค่าบริหารของ</label><select class="input" id="f-role">${Object.entries(MGMT_ROLES).map(([k, l]) => `<option value="${k}"${k === v.role ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="input-group sp-x" data-for="mgmtfee"><label class="input-label">ค่าบริหารของ</label><select class="input" id="f-role">${keepOpt(v.role, Object.keys(MGMT_ROLES))}${Object.entries(MGMT_ROLES).map(([k, l]) => `<option value="${k}"${k === v.role ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="input-group sp-x" data-for="mgmtfee"><label class="input-label">ค่าบริหาร (บาท/คัน)</label><input class="input" type="number" id="f-amount-f" value="${v.type === 'mgmtfee' ? (v.amount || '') : ''}"></div>
         <div class="input-group sp-x" data-for="bonus"><label class="input-label">เงินรางวัล (บาท)</label><input class="input" type="number" id="f-amount-b" value="${v.type === 'bonus' ? (v.amount || '') : ''}"></div>
         <div class="input-group sp-x" data-for="bonus"><label class="input-label">ได้เมื่อขายถึง (คัน · ว่าง = ทุกคัน)</label><input class="input" type="number" id="f-target" value="${v.targetUnits || ''}"></div>
-        <div class="input-group sp-x" data-for="bonus"><label class="input-label">ให้ใคร</label><select class="input" id="f-bfor">${Object.entries(BONUS_FOR).map(([k, l]) => `<option value="${k}"${k === v.bonusFor ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="input-group sp-x" data-for="bonus"><label class="input-label">ให้ใคร</label><select class="input" id="f-bfor">${keepOpt(v.bonusFor, Object.keys(BONUS_FOR))}${Object.entries(BONUS_FOR).map(([k, l]) => `<option value="${k}"${k === v.bonusFor ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="input-group sp-x" data-for="bonus"><label class="input-label">ชื่อ (ถ้าเฉพาะคน/ทีม) · ผู้ให้รางวัล</label><div class="sp-form-2"><input class="input" id="f-bowner" list="f-staff-dl" value="${escHtml(v.type === 'bonus' ? v.owner || '' : '')}" placeholder="ชื่อ"><input class="input" id="f-sponsor" value="${escHtml(v.sponsor || '')}" placeholder="เช่น แบรนด์ / โชว์รูม"></div></div>
         <div class="input-group sp-x" data-for="bonus margin mgmtfee"><label class="input-label">นับยอดจาก</label><select class="input" id="f-countby">${Object.entries(COUNT_BY).map(([k, l]) => `<option value="${k}"${k === (v.countBy || 'delivered') ? ' selected' : ''}>${l}ในช่วงแคมเปญ</option>`).join('')}</select></div>
         <div class="input-group sp-full"><label class="input-label">เงื่อนไข</label><textarea class="input" id="f-cond" rows="3" placeholder="เช่น เฉพาะจองและออกรถภายในเดือนนี้ · สีขาว/ดำ · จำกัด 10 คัน">${escHtml(v.conditions || '')}</textarea></div>

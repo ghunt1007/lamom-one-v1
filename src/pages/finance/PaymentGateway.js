@@ -8,6 +8,7 @@
  * เดิมหน้านี้เป็น TRANSACTIONS hardcoded + ปุ่มยืนยันแก้สถานะแค่ในหน่วยความจำ (รีเฟรชแล้วหาย)
  * แก้ให้เป็น Firestore จริง (collection 'payment_transactions') — สร้าง/ยืนยัน/ทำเครื่องหมายล้มเหลวจริง
  */
+import { toMoney } from '../../utils/money.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { todayBangkok } from '../../utils/format.js'
@@ -158,7 +159,7 @@ export default async function PaymentGatewayPage(container) {
     el.querySelector('#np-s').addEventListener('click', async () => {
       const ref = el.querySelector('#np-ref').value.trim()
       const customer = el.querySelector('#np-customer').value.trim()
-      const amount = parseInt(el.querySelector('#np-amount').value) || 0
+      const amount = toMoney(el.querySelector('#np-amount').value)
       if (!ref || !customer || amount <= 0) { showToast('❗ กรอกเลขที่อ้างอิง ลูกค้า และจำนวนเงินให้ครบ', 'error'); return }
       const desc = el.querySelector('#np-desc').value.trim() || '—'
       const method = el.querySelector('#np-method').value

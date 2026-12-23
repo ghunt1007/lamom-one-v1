@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, listAllDocs } from '../../core/db.js'
 import { ORDER_IMPORT_COLS, planOrderImport } from '../../utils/orderImport.js'
 import { bookingsForOrder, ORDER_LIVE } from '../../utils/orderNeeds.js'
@@ -285,7 +286,7 @@ export default async function VehicleOrdersPage(container) {
           </div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="of-status">
-              ${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(existing?.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="of-notes" value="${escHtml(existing?.notes||'')}"></div>

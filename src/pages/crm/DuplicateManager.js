@@ -2,10 +2,12 @@
  * Duplicate Manager — จัดการข้อมูลลูกค้าซ้ำ
  * Route: /crm/duplicates
  */
+import { sellerView } from '../../utils/sellerView.js'
 import { formatDate, todayBangkok, toDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, updateDocData, softDelete } from '../../core/db.js'
+import { listDocs } from '../../core/db.js'
+import { mergeCustomerRecords } from '../../utils/mergeCustomers.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -82,7 +84,10 @@ export default async function DuplicateManagerPage(container) {
     // แสดงเฉพาะกลุ่มซ้ำที่สแกนเจอจริงเมื่อมีลูกค้าจริงในระบบ
     // ถ้าลูกค้าจริงมีอยู่แต่สแกนไม่เจอซ้ำเลย ให้ถือเป็น "ฐานข้อมูลสะอาด" (groups ว่าง) ไม่ใช่ปนตัวอย่าง
     if (customers.length > 0) {
-      groups = findLiveDuplicates(customers)
+      const see = await sellerView()
+      const mineIds = new Set(customers.filter(c => see(c.assignedTo, c)).map(c => c.id))
+      if (container.__routerGen !== myGen) return
+      groups = findLiveDuplicates(customers).filter(g => g.records.some(x => mineIds.has(x.id))) // เซลส์เห็นเฉพาะกลุ่มที่มีลูกค้าของตัวเอง
       dataSource = 'live'
     }
   } catch {}
@@ -189,22 +194,30 @@ export default async function DuplicateManagerPage(container) {
       title: '🔗 รวมข้อมูลลูกค้า',
       size: 'sm',
       body: `<div style="font-size:0.82rem;line-height:1.7">
-        <p>จะรวม <strong>${g.records.length} เรคคอร์ด</strong> เป็น <strong>${escHtml(winner.id)} — ${escHtml(winner.name)}</strong></p>
-        <p style="color:var(--text-muted);font-size:0.75rem">· ข้อมูลติดต่อที่ขาด (เบอร์/อีเมล) จะเติมจากเรคคอร์ดรอง<br>· เรคคอร์ดรอง ${losers.map(r => escHtml(r.id)).join(', ')} จะถูกลบแบบ soft-delete (กู้คืนได้)</p>
+        <p>จะรวม <strong>${g.records.length} รายการ</strong> เป็น <strong>${escHtml(winner.name)}</strong></p>
+        <p style="color:var(--text-muted);font-size:0.75rem">· ข้อมูลที่ขาดเติมจากรายการซ้ำ เบอร์ที่สองเก็บในหมายเหตุ<br>· ใบจอง นัดโทร ใบเสนอ ทดลองขับ ใบยื่นไฟแนนซ์ และบันทึกต่างๆ ย้ายมาด้วยทั้งหมด<br>· รายการซ้ำอีก ${losers.length} รายการจะถูกลบออก (กู้คืนได้)</p>
       </div>`,
       confirmText: '🔗 รวมข้อมูล',
       async onConfirm() {
         const ok = await confirmDialog({
           title: 'ยืนยันการรวมข้อมูล',
-          message: `ต้องการรวม ${g.records.length} เรคคอร์ดเป็น "${winner.name}" จริงหรือไม่? เรคคอร์ดรองจะถูกลบ (กู้คืนได้ภายหลัง)`,
+          message: `ต้องการรวม ${g.records.length} รายการเป็น "${winner.name}" จริงหรือไม่? รายการซ้ำจะถูกลบ (กู้คืนได้ภายหลัง)`,
           confirmText: '🔗 ยืนยันรวม',
           danger: true,
         })
         if (!ok) return false
         try {
-          await mergeCustomers(winner, losers)
-          groups = groups.filter(x => x.id !== g.id); resolved++
-          showToast(`🔗 รวมข้อมูลเป็น ${winner.name} แล้ว`, 'success')
+          const raw = x => ({ ...(x._raw || {}), id: x.id })
+          const res = await mergeCustomerRecords(raw(winner), losers.map(raw))
+          if (res.kept.length) {
+            // ย้ายงานหลักไม่ครบ → เรคคอร์ดนั้นยังอยู่ (ไม่ลบทิ้งพร้อมประวัติ)
+            Object.assign(winner._raw || {}, res.patch)
+            g.records = [winner, ...losers.filter(l => res.kept.some(k => k.id === l.id))]
+            showToast('⚠️ ย้ายประวัติลูกค้าไม่ครบ จึงยังไม่ลบรายการซ้ำ — กดรวมอีกครั้ง หรือให้ผู้จัดการกด', 'warning')
+          } else {
+            groups = groups.filter(x => x.id !== g.id); resolved++
+            showToast(`🔗 รวมข้อมูลเป็น ${winner.name} แล้ว${res.moved ? ` · ย้ายประวัติ ${res.moved} รายการ` : ''}`, 'success')
+          }
           renderPage()
         } catch (e) {
           showToast('รวมข้อมูลไม่สำเร็จ', 'error')
@@ -212,36 +225,6 @@ export default async function DuplicateManagerPage(container) {
         }
       }
     })
-  }
-
-  // รวมข้อมูลจริงใน Firestore: เติมฟิลด์ที่ผู้ชนะขาดจากผู้แพ้ (ไม่ทับของเดิมที่มีอยู่แล้ว) แล้ว soft-delete ผู้แพ้
-  async function mergeCustomers(winner, losers) {
-    const w = winner._raw || {}
-    const patch = {}
-    for (const loser of losers) {
-      const l = loser._raw || {}
-      if (!w.phone && l.phone) patch.phone = l.phone
-      if (!w.email && l.email) patch.email = l.email
-      if (!w.lineId && l.lineId) patch.lineId = l.lineId
-      if (!w.interestedModel && l.interestedModel) patch.interestedModel = l.interestedModel
-      if (!w.budget && l.budget) patch.budget = l.budget
-      if (!w.assignedTo && l.assignedTo) patch.assignedTo = l.assignedTo
-      if (!w.bookingId && l.bookingId) patch.bookingId = l.bookingId
-      const mergedTags = [...new Set([...(w.tags || []), ...(l.tags || [])])]
-      if (mergedTags.length) patch.tags = mergedTags
-      const mergedNotes = [w.notes, l.notes].filter(Boolean).join(' | ')
-      if (mergedNotes) patch.notes = mergedNotes
-    }
-    if (Object.keys(patch).length) await updateDocData('customers', winner.id, patch)
-    for (const loser of losers) {
-      // เดิม soft-delete ผู้แพ้เลยโดยไม่ย้ายใบจองที่อ้าง customerId ของผู้แพ้อยู่ — ทำให้ใบจองค้างอ้างอิง
-      // ลูกค้าที่ "ลบ" ไปแล้ว ไม่มีทางเจอจากหน้าลูกค้าอีกเลยแม้จะเป็นใบจองจริงของผู้ชนะหลังรวมข้อมูลแล้ว
-      try {
-        const loserBookings = await listDocs('bookings', [['customerId', '==', loser.id], ...companyScopeFilters()], 'createdAt', 'desc', 200)
-        for (const b of loserBookings) await updateDocData('bookings', b.id, { customerId: winner.id })
-      } catch { /* ย้ายใบจองพลาดได้ ไม่ควรบล็อกการรวมข้อมูลลูกค้าที่เหลือ */ }
-      await softDelete('customers', loser.id)
-    }
   }
 
   renderPage()

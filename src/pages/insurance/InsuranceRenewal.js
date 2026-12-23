@@ -2,6 +2,7 @@
  * Insurance Renewal — ต่ออายุประกันภัย
  * Route: /insurance/renewal
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { renewalStatus, daysToExpiry, renewalNoticeText, RENEW_WARN_DAYS, insCallQueue } from '../../utils/insuranceRenewal.js'
@@ -271,10 +272,10 @@ export default async function InsuranceRenewalPage(container) {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">บริษัทประกัน</label>
-            <select class="input" id="rn-insurer">${INSURERS.map(i => `<option ${i===p.insurer?'selected':''}>${i}</option>`).join('')}</select>
+            <select class="input" id="rn-insurer">${keepOpt(p.insurer, INSURERS, p)}${INSURERS.map(i => `<option ${i===p.insurer?'selected':''}>${i}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ประเภทประกัน</label>
-            <select class="input" id="rn-type">${Object.entries(INS_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${p.type===k?'selected':''}>${v.label}</option>`).join('')}</select>
+            <select class="input" id="rn-type">${keepOpt(p.type, Object.keys(INS_TYPE))}${Object.entries(INS_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${p.type===k?'selected':''}>${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">เบี้ยประกัน (บาท)</label><input type="number" class="input" id="rn-premium" value="${__escA(p.premium)}"></div>
           <div class="input-group"><label class="input-label">วันเริ่มกรมธรรม์ใหม่ (ต่อจากวันหมดอายุเดิม)</label><input type="date" class="input" id="rn-start" value="${__escA(/^\d{4}-\d{2}-\d{2}/.test(p.expiryDate || '') && String(p.expiryDate).slice(0, 10) > today ? String(p.expiryDate).slice(0, 10) : today)}"></div>

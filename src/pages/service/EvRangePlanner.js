@@ -10,7 +10,7 @@ import { showToast, getState } from '../../core/store.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 
 // จุดชาร์จเริ่มต้น (seed ครั้งแรกเท่านั้นถ้ายังไม่มีข้อมูลใน Firestore) — ทีมงานแก้ไข/เพิ่ม/ลบได้เองภายหลัง
 const DEFAULT_CHARGING_POINTS = [
@@ -197,7 +197,7 @@ export default async function EvRangePlannerPage(container) {
                 <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
                   <div style="flex:1">
                     <div style="font-size:0.78rem;font-weight:600">${escHtml(p.name)}</div>
-                    <div style="font-size:0.68rem;color:var(--text-muted)">~${p.dist} km · ${p.kw}kW · ${formatCurrency(p.price)}/kWh${p.note ? ' · '+p.note : ''}</div>
+                    <div style="font-size:0.68rem;color:var(--text-muted)">~${p.dist} km · ${p.kw}kW · ${formatCurrency(p.price)}/kWh${p.note ? ' · ' + escHtml(p.note) : ''}</div>
                     <div style="font-size:0.62rem;color:var(--text-muted)">${p.updatedByName ? `แก้ไขล่าสุดโดย ${p.updatedByName} · ${timeAgo(p.updatedAt)}` : 'ข้อมูลตัวอย่างเริ่มต้น'}</div>
                   </div>
                   <button class="btn btn-xs btn-secondary edit-point-btn" data-id="${p.id}" style="font-size:0.68rem">✏️</button>

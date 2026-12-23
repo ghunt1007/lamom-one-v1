@@ -45,6 +45,14 @@ describe('LAMI ผลไฟแนนซ์ (v1.0.2106)', () => {
     expect(upd[0][2].status).toBe('approved')
     expect(msg).toContain('อนุมัติ')
   })
+  it('an approved amount below the request → extra down payment (v1.0.2836)', async () => {
+    const upd = []
+    const db = { listDocs: async () => [{ id: 'F1', customerId: 'C1', status: 'submitted', bank: 'ttb', loanAmount: 800000, downPayment: 200000, tenure: 60, rate: 2.4 }], updateDocData: async (col, id, d) => upd.push(d) }
+    const [cmd] = parseLamiCommand('วิภาไฟแนนซ์ผ่านแล้ว 7 แสน', cs2, '2026-12-12')
+    expect(cmd.kind).toBe('finresult')
+    expect(await runLamiCommand(cmd, { db })).toContain('ดาวน์เพิ่ม ฿100,000')
+    expect(upd[0]).toMatchObject({ status: 'approved', loanAmount: 700000, downPayment: 300000 })
+  })
   it('rejected → other bank hint (v1.0.2126)', async () => {
     const db = { listDocs: async col => col === 'finance_banks' ? [{ name: 'ttb drive' }, { name: 'กรุงศรี ออโต้' }] : [{ id: 'F1', customerId: 'C1', status: 'submitted', bank: 'ttb' }], updateDocData: async () => {} }
     const [cmd] = parseLamiCommand('วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร', cs2, '2026-12-12')

@@ -1,10 +1,11 @@
+import { bookingColor, bookingPhone, bookingPlate } from '../../utils/bookingFields.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getBranches, getSalesStaff } from '../../data/masterData.js'
-import { listDocs, createDoc, updateDocData, readDoc, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, readDoc, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -49,7 +50,7 @@ export default async function DeliveryNotePage(container) {
 
   // Load from bookings
   try {
-    const bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
+    const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500)
     if (container.__routerGen !== myGen) return
     const relevant = bookings.filter(b => ['รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ', 'ส่งมอบแล้ว', 'ถอนจอง'].includes(b.status))
     if (relevant.length) {
@@ -63,13 +64,13 @@ export default async function DeliveryNotePage(container) {
           bookingId: b.bookingNo || b.id,
           _fbId: b.id,
           customerName: b.custName || '',
-          phone: b.custPhone || '',
+          phone: bookingPhone(b),
           brand: b.brand || '',
           model: b.model || '',
           variant: b.variant || '',
-          color: b.color || '',
+          color: bookingColor(b),
           vin: b.vin || '',
-          plate: b.plate || '',
+          plate: bookingPlate(b),
           price: b.price || 0,
           salesperson: b.salesName || '',
           deliveryDate: b.deliveryDate || b.actualDeliveryDate || addDays(7),
@@ -93,7 +94,7 @@ export default async function DeliveryNotePage(container) {
   // ของหน้า (notes.unshift) หายทันทีที่ปิด/รีเฟรชหน้า ตอนนี้ createDoc จริงแล้ว (ดู openDNForm ด้านล่าง) จึง
   // ต้องโหลดกลับมาตรงนี้ด้วยไม่งั้นจะยังหายเหมือนเดิมทุกครั้งที่เข้าหน้าใหม่
   try {
-    const standalone = await listDocs('delivery_notes', [], 'createdAt', 'desc', 200)
+    const standalone = await listLive('delivery_notes', [], 'createdAt', 'desc', 200)
     if (container.__routerGen !== myGen) return
     standalone.filter(d => !d.deleted).forEach(d => {
       notes.push({

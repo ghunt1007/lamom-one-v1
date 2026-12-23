@@ -111,7 +111,7 @@ export default async function SopManagementPage(container) {
                 </div>
               </div>
               <div style="font-weight:700;font-size:0.87rem;margin-bottom:4px">${esc(s.title)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${sc?.label ?? '-'} · ${s.owner}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${sc?.label ?? '-'} · ${esc(s.owner)}</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${(s.steps||[]).length} ขั้นตอน · อัพเดท ${formatDate(s.updatedDate)}</div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">
                 ${(s.tags||[]).map(t => `<span style="font-size:0.65rem;padding:2px 6px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${t}</span>`).join('')}
@@ -153,7 +153,7 @@ export default async function SopManagementPage(container) {
           <span class="badge badge-${sc?.color ?? 'secondary'}">${sc?.icon ?? ''} ${sc?.label ?? '-'}</span>
           <span class="badge badge-${ss?.color ?? 'secondary'}">${ss?.label ?? '-'}</span>
           <span class="badge badge-secondary">v${s.version}</span>
-          <span style="font-size:0.78rem;color:var(--text-muted)">เจ้าของ: ${s.owner}</span>
+          <span style="font-size:0.78rem;color:var(--text-muted)">เจ้าของ: ${esc(s.owner)}</span>
           <span style="font-size:0.78rem;color:var(--text-muted)">รีวิวครั้งถัดไป: ${formatDate(s.reviewDate)}</span>
         </div>
         <div style="font-size:0.8rem;font-weight:700;margin-bottom:10px">📝 ขั้นตอน</div>

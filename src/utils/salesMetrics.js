@@ -2,6 +2,7 @@
 // AOV · Sales Cycle · B2B/B2C/B2G · Cross-sell · Up-sell · CRM · Lead · Prospect · Churn · LTV
 // ฟังก์ชันล้วน (pure) คำนวณจากใบจอง/ลูกค้า/ทดลองขับ/ใบเสนอราคา/งานซ่อมจริง หน้า /analytics/sales-metrics เป็นคนดึงข้อมูลมาให้
 // ทุกตัวคืน null เมื่อไม่มีข้อมูลพอ (หน้าแสดง "—" ไม่ใช่เลขสมมติ)
+import { bookingAccessories } from './bookingFields.js'
 import { ymdBangkok } from './format.js'
 import { saleCost, isCostEstimated } from './saleCost.js'
 import { heuristicScore } from './leadScore.js'
@@ -186,12 +187,12 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
   booked.forEach(b => { const k = buyerType(b); mix[k].n++; mix[k].value += price(b) })
 
   // Cross-sell (ประกัน/อุปกรณ์เสริม/ผลิตภัณฑ์อื่นในใบจอง) · Up-sell (เลือกรุ่นย่อยแพงกว่ารุ่นเริ่มต้นของรุ่นนั้น)
-  const hasCross = b => num(b.accessoryAmount) > 0 || num(b.insuranceAmount) > 0 || num(b.warrantyAmount) > 0 || (Array.isArray(b.accessories) && b.accessories.length > 0) || !!b.insuranceCo
+  const hasCross = b => num(b.accessoryAmount) > 0 || bookingAccessories(b) > 0 || num(b.insuranceAmount) > 0 || num(b.warrantyAmount) > 0 || (Array.isArray(b.accessories) && b.accessories.length > 0) || !!b.insuranceCo
   const cross = booked.filter(hasCross)
   const baseIdx = basePriceIndex(src.vehicles || [])
   const upChecked = booked.filter(b => price(b) > 0 && baseIdx.has(normName(`${b.brand} ${b.model}`)))
   const up = upChecked.filter(b => price(b) > baseIdx.get(normName(`${b.brand} ${b.model}`)) * 1.02)
-  const crossSell = { n: cross.length, pct: booked.length ? Math.round(cross.length / booked.length * 100) : null, value: sum(cross, b => num(b.accessoryAmount) + num(b.insuranceAmount)) }
+  const crossSell = { n: cross.length, pct: booked.length ? Math.round(cross.length / booked.length * 100) : null, value: sum(cross, b => Math.max(num(b.accessoryAmount), bookingAccessories(b)) + num(b.insuranceAmount)) }
   const upSell = { n: up.length, checked: upChecked.length, pct: upChecked.length ? Math.round(up.length / upChecked.length * 100) : null }
 
   // KPI รายเซลส์ในช่วงนี้: Lead ใหม่ · ทดลองขับ · ใบเสนอราคา · ใบจอง · ส่งมอบ

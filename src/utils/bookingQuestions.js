@@ -1,5 +1,6 @@
 // (v1.0.1046) ถามหาใบจอง: "ใครรอไฟแนนซ์" / "ใครรอรถ" / "ใครยังไม่นัดส่งมอบ" / "ใบจองไหนค้างนานสุด" / "ส่งมอบพรุ่งนี้มีใครบ้าง"
 // → LAMI ตอบเป็นรายการใบจองจริงพร้อมปุ่มเปิดใบจอง (ไม่ต้องรอ AI) · ฟังก์ชันล้วน ทดสอบได้
+import { bookingColor } from './bookingFields.js'
 import { thaiNumerals } from './lamiCommands.js'
 import { isOpenBooking, isDelivered } from './bookingStatus.js'
 import { dmy, addDaysBangkok } from './format.js'
@@ -150,7 +151,7 @@ export function bookingTargets({ customers = [], bookings = [], today, spec, tom
     if (spec.noVin && (String(b.vin || '').trim() || b.status === 'รอรถ')) return
     if (spec.noDeposit && (Number(b.bookingDeposit) || 0) > 0) return
     if (spec.noDown && ((Number(b.down) || 0) > 0 || b.finStatus === 'ซื้อสด')) return
-    if (spec.noColor && String(b.color || '').trim()) return
+    if (spec.noColor && bookingColor(b)) return
     if (spec.noLine && (b.lineUserId || !isOpenBooking(b))) return
     if (spec.ynCol?.missing) { const v = b[spec.ynCol.f]; if (spec.ynCol.f === 'financeCo' && /สด/.test(String(b.finStatus || ''))) return; if (spec.ynCol.f === 'price' ? Number(v) > 0 : String(v || '').trim() && String(v).trim() !== '-') return }
     else if (spec.ynCol && (String(b[spec.ynCol.f] || '').toUpperCase() === 'Y' || (!spec.ynCol.delivered && !isOpenBooking(b)))) return

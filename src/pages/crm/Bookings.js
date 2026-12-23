@@ -1,5 +1,21 @@
+import { moveMoney, movedInto } from '../../utils/moveMoney.js'
+import { openBookingsOf } from '../../utils/bookingMatch.js'
+import { customerIndex } from '../../utils/custIndex.js'
+import { isCashBooking } from '../../utils/finance.js'
+import { attachWaitingDocs } from '../../utils/waitingDocs.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { wizardSale } from '../../utils/quoteToBooking.js'
+import { CASH_BOOKING } from '../../utils/installment.js'
+import { DELIVERY_PREFILL_KEY, deliveryExtra, deliveryDocConfirm } from '../../utils/deliveryDoc.js'
+import { WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
+import { PAPER_BOOKING_KEY, paperStartStep, mergeQuoteIntoPaper } from '../../utils/paperBooking.js'
 import { isPhoneLayout } from '../../utils/phoneLayout.js'
 import { newShareToken } from '../../utils/quoteShare.js'
+import { openTrash } from '../../utils/trash.js'
+import { afterBookingDeleted } from '../../utils/afterDelete.js'
+import { collectText } from '../../utils/saleDoc.js'
+import { twinBooking } from '../../utils/dupBooking.js'
+import { isCancelled } from '../../utils/bookingStatus.js'
 import { bookingTrackUrl, bookingShareMessage, deliveryConfirmText } from '../../utils/bookingShare.js'
 import { moreLabel } from '../../utils/showMore.js'
 import { callLink } from '../../utils/callLink.js'
@@ -7,6 +23,8 @@ import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
 import { scanIdCard, idCardSummary } from '../../utils/idCardScan.js'
 import { carOf, carLabel } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, readDoc } from '../../core/db.js'
+import { mergeFresh, readFresh, mergeText } from '../../utils/freshEdit.js'
+import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { customerStatusMessage } from '../../utils/bookingNotify.js'
 import { needsBooking, etaForBookings, etaLabel, orderNeeds, altColorText } from '../../utils/orderNeeds.js'
 import { openLineLinkQr, lineLinkState, needsLineLink, pickLineInviteTargets, prepareLineLink, lineInviteSmsText, LINE_INVITE_COOLDOWN_DAYS } from '../../utils/lineLink.js'
@@ -15,6 +33,7 @@ import { reasonChipsHtml, bindReasonChips, classifyLostReason } from '../../util
 import { showToast, getState, setState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, isProgramOwner, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { formatDate, formatCurrency, formatPhone, todayBangkok } from '../../utils/format.js'
 import { newBookingNo } from '../../utils/bookingNo.js'
 import { openModal, confirmDialog, plusTitle } from '../../utils/modal.js'
@@ -25,13 +44,18 @@ import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { getSalesStaff, getColors, getFinanceCompanies, getFinanceStatus, getCampaigns, getBookingStatus, getLeadSources } from '../../data/masterData.js'
 import { printBooking } from '../../utils/bookingDocs.js'
 import { openBookingDocs, printBookingForm, printWithdrawForm } from '../../utils/bookingDocsMenu.js'
-import { scheduleAfterSales } from '../../utils/afterSales.js'
-import { closeAutoLeadFollowups, closeQuoteFollowupsFor } from '../../utils/leadFollowups.js'
+import { splitUpdatesByRecency } from '../../utils/sheetReconcile.js'
+import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils/sheetStatusSync.js'
+import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
+import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave } from '../../utils/bookingSync.js'
+import { paidSlipsText, paidTotal, rejectText, confirmedSlips, waitingSlips, slipSum, reopenPatch } from '../../utils/paySlips.js'
+import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
 import { readBookingSheet, planBookingImport, newBookingDoc, newCustomerDoc, companyForBrand, brandCompanyMap } from '../../utils/bookingImport.js'
+import { keepOpt } from '../../utils/keepOpt.js'
+import { withFinRecheck } from '../../utils/bookingMoney.js'
 import { bookingNextStep, bookingNextAction } from '../../utils/bookingNext.js'
 import { bookingOutlook, deliveryForecast } from '../../utils/deliveryForecast.js'
 import { TIER_META } from '../../utils/deliveryForecastView.js'
@@ -234,7 +258,9 @@ export default async function BookingsPage(container) {
         showToast('❌ ' + (e?.message || 'อ่านไฟล์ไม่สำเร็จ'), 'error', 6000)
         return
       }
-      const { creates, updates, unchanged, skippedNoNumber, duplicates } = plan
+      const { creates, unchanged, skippedNoNumber, duplicates } = plan
+      // (v1.0.2778) ใบที่แก้/ปิดในแอปหลังไฟล์นี้ → เก็บค่าในแอป ไม่ให้ไฟล์เก่าเขียนทับ
+      const { sheetWins: updates, appNewer } = splitUpdatesByRecency(plan.updates, file.lastModified || null)
       const nidOnly = canViewNid ? unchanged.filter(x => x.nid && nidMap[x.id] !== x.nid) : []
       const nidCount = canViewNid ? creates.filter(x => x.nid).length + updates.filter(x => x.nid && nidMap[x.id] !== x.nid).length + nidOnly.length : 0
       const changeCount = {}
@@ -247,7 +273,7 @@ export default async function BookingsPage(container) {
       // รถในสต็อกที่สถานะยังไม่ตรงกับใบจอง (นับไว้แสดง + ให้กดยืนยันได้แม้ข้อมูลใบจองจะตรงหมดแล้ว)
       const vinStatus = new Map(stockVehicles.filter(v => v.vin).map(v => [String(v.vin).trim().toUpperCase(), v.status]))
       const patchedAll = new Map(updates.map(u => [u.id, { ...u.existing, ...u.patch }]))
-      const stockTodo = [...creates, ...everyBooking.map(b => patchedAll.get(b.id) || b)].filter(b => b.vin && vinStatus.has(String(b.vin).trim().toUpperCase()) && stockStatusForBooking(b.status, vinStatus.get(String(b.vin).trim().toUpperCase()))).length
+      const stockTodo = onePerVin([...creates, ...everyBooking.map(b => patchedAll.get(b.id) || b)]).filter(b => b.vin && vinStatus.has(String(b.vin).trim().toUpperCase()) && stockStatusForBooking(b.status, vinStatus.get(String(b.vin).trim().toUpperCase()))).length
       const total = creates.length + updates.length + nidOnly.length + stockTodo
       const box = (n, label, color) => `<div style="background:var(--surface-2);border-radius:8px;padding:10px"><div style="font-size:1.4rem;font-weight:800;color:${color}">${n}</div>${label}</div>`
       openModal({
@@ -265,6 +291,7 @@ export default async function BookingsPage(container) {
             ${topChanges ? `<div style="margin-top:10px;font-size:0.78rem;color:var(--text-muted)">ช่องที่เปลี่ยน: ${topChanges}</div>` : ''}
             ${duplicates.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--warning)">⚠️ เลขใบจองซ้ำในไฟล์ ${duplicates.length} แถว (ใช้แถวแรก): ${duplicates.slice(0, 10).map(escHtml).join(', ')}</div>` : ''}
             ${skippedNoNumber.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">แถวที่ข้ามในไฟล์ (ยังไม่มีเลขใบจอง): แถวที่ ${skippedNoNumber.slice(0, 15).map(s => s.row).join(', ')}${skippedNoNumber.length > 15 ? ' …' : ''}</div>` : ''}
+            ${appNewer.length ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--warning)">📱 แก้ในแอปหลังไฟล์นี้ ${appNewer.length} ใบ เก็บค่าในแอปไว้: ${appNewer.slice(0, 10).map(u => escHtml(u.bookingNo)).join(', ')}${appNewer.length > 10 ? ' …' : ''}</div>` : ''}
             ${stockTodo ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">🚗 รถในสต็อก ${stockTodo} คัน จะอัปเดตสถานะให้ตรงกับใบจอง (ส่งมอบแล้ว → ขายแล้ว)</div>` : ''}
             ${nidCount ? `<div style="margin-top:6px;font-size:0.78rem;color:var(--text-muted)">🔒 เลขบัตรประชาชน ${nidCount} รายการ เก็บแยกในที่ปลอดภัยเหมือนการกรอกในฟอร์มปกติ</div>` : ''}
             <div style="margin-top:10px;font-size:0.78rem;color:var(--text-muted)">ช่องที่ว่างในไฟล์จะไม่ลบข้อมูลที่มีในโปรแกรม และไม่แตะเงินจอง / F&amp;I / หมายเหตุที่แก้ในโปรแกรมแล้ว</div>
@@ -272,31 +299,35 @@ export default async function BookingsPage(container) {
         confirmText: `✅ ยืนยันนำเข้า ${total} รายการ`,
         footer: total ? '' : '<span style="font-size:0.8rem;color:var(--text-muted)">ข้อมูลในไฟล์ตรงกับในระบบหมดแล้ว ไม่มีอะไรต้องนำเข้า</span>',
         onConfirm: total ? async () => {
-          const custByPhone = new Map(customers.filter(c => c.phone).map(c => [String(c.phone).replace(/\D/g, ''), c]))
+          const custIdx = customerIndex(customers)
           let created = 0, updated = 0, newCustomers = 0, errors = 0
+          const after = { followups: 0, winBack: 0 }
           for (const m of creates) {
             try {
               const companyId = companyForBrand(m.brand, companies, myEffectiveCompanyId(), learned)
               let customerId = null
               if (m.phone) {
-                const ex = custByPhone.get(m.phone)
-                if (ex) customerId = ex.id
+                const ex = custIdx.find(m)
+                if (ex) { customerId = ex.c.id; if (ex.fill) { await updateDocData('customers', customerId, ex.fill).catch(() => {}); Object.assign(ex.c, ex.fill); custIdx.add(ex.c) } }
                 else {
                   customerId = await createDoc('customers', newCustomerDoc(m, { companyId }))
-                  custByPhone.set(m.phone, { id: customerId, phone: m.phone })
+                  custIdx.add({ id: customerId, phone: m.phone })
                   newCustomers++
                 }
               }
               const id = await createDoc('bookings', { ...newBookingDoc(m, { companyId, customerId }), __fromSheet: true })
               if (customerId) await updateDocData('customers', customerId, { bookingId: id }).catch(() => {})
+              await settleAfterBooking({ ...m, customerId, id })
+              if (m.status === 'ส่งมอบแล้ว') after.followups += await scheduleAfterSales({ ...newBookingDoc(m, { companyId, customerId }), id })
               if (canViewNid && m.nid) await setDocData('booking_national_ids', id, { nid: m.nid, companyId }).catch(() => {})
               created++
             } catch { errors++ }
           }
           for (const u of updates) {
             try {
-              await updateDocData('bookings', u.id, { ...u.patch, updatedAt: new Date().toISOString(), __fromSheet: true })
-              if (u.patch.status === 'ส่งมอบแล้ว' && u.statusFrom !== 'ส่งมอบแล้ว') await maybeMarkCustomerDelivered(u.existing)
+              await updateDocData('bookings', u.id, { ...u.patch, ...sheetStatusExtra(u.existing, u.patch), updatedAt: new Date().toISOString(), __fromSheet: true })
+              const st = await afterSheetStatus(u.existing, u.patch)
+              after.followups += st.followups; after.winBack += st.winBack
               // ลูกค้าที่ถูกสร้างจากการนำเข้าครั้งก่อนพร้อมใบจองใบนี้ ต้องย้ายไปบริษัทเดียวกันด้วย ไม่งั้นคนในบริษัทนั้นมองไม่เห็นลูกค้า
               if (u.patch.companyId && u.existing.customerId) {
                 const cust = customers.find(c => c.id === u.existing.customerId)
@@ -315,7 +346,7 @@ export default async function BookingsPage(container) {
           // ซิงก์สต็อกจากใบจองทุกใบ (รวมใบที่ไม่เปลี่ยน) — ใบจองที่ส่งมอบไปก่อนมีการเชื่อมสต็อก จะได้ถูกแก้ไปในคราวเดียว
           const patched = new Map(updates.map(u => [u.id, { ...u.existing, ...u.patch }]))
           const stockSynced = await syncStockForBookings([...creates, ...everyBooking.map(b => patched.get(b.id) || b)], stockVehicles)
-          showToast(`✅ นำเข้าเสร็จ: ใบจองใหม่ ${created} · อัปเดต ${updated} · ลูกค้าใหม่ ${newCustomers}${stockSynced ? ` · อัปเดตสต็อก ${stockSynced} คัน` : ''}${errors ? ` · พลาด ${errors}` : ''}`, errors ? 'warning' : 'success', 8000)
+          showToast(`✅ นำเข้าเสร็จ: ใบจองใหม่ ${created} · อัปเดต ${updated} · ลูกค้าใหม่ ${newCustomers}${stockSynced ? ` · อัปเดตสต็อก ${stockSynced} คัน` : ''}${sheetStatusNote(after)}${errors ? ` · พลาด ${errors}` : ''}`, errors ? 'warning' : 'success', 8000)
           await loadData()
           return true
         } : undefined,
@@ -417,11 +448,25 @@ export default async function BookingsPage(container) {
         // เปิดใบจองที่ระบุมาทันที (?id= จากช่องค้นหารวม / งานของฉันวันนี้) แล้วลบ ?id ออกกันเปิดซ้ำตอนรีเฟรช
         const deepId = new URLSearchParams(window.location.search).get('id')
         const target = deepId && bookings.find(b => b.id === deepId)
-        if (target) {
+        // (v1.0.2824) เปิดผ่านลิงก์: ใบจองของเซลส์คนอื่นไม่เปิดให้ บอกว่าใครดูแล
+        if (target && ownScopeActive && String(target.salesName || '').trim() && !scopeIncludesRecord(visScope, target.salesName, target)) {
+          window.history.replaceState({}, '', window.location.pathname)
+          showToast(`🔒 ใบจองนี้ ${target.salesName} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')
+        }
+        else if (target) {
           // ?status= (คำสั่ง LAMI "สมชาย ตัดตัวเลขแล้ว") = เปลี่ยนสถานะด้วยขั้นตอนปกติ (ลงวันที่/สต็อก/ถามรายได้/ถอนจองถามเหตุผล)
           const want = new URLSearchParams(window.location.search).get('status')
           window.history.replaceState({}, '', window.location.pathname)
-          if (want && getBookingStatus().includes(want) && want !== target.status) {
+          let dp = null
+          try { dp = JSON.parse(sessionStorage.getItem(DELIVERY_PREFILL_KEY) || 'null'); sessionStorage.removeItem(DELIVERY_PREFILL_KEY) } catch { /* ไม่มีข้อมูลจากเอกสาร */ }
+          if (want === 'ส่งมอบแล้ว' && dp?.id === target.id && want !== target.status) {
+            // (v1.0.2780) มาจากใบส่งมอบที่ลูกค้าเซ็น → ยืนยันครั้งเดียว ลงวันรับรถจริง + เลขตัวถังที่ยังว่าง
+            const owner = dp.vin ? vinOwner(dp.vin, bookings, target.id) : null
+            const extra = deliveryExtra(dp, target, owner)
+            confirmDialog({ title: '📦 ปิดส่งมอบใบจองนี้?', message: deliveryDocConfirm(target, extra, dp, owner).map(escHtml).join('<br>'), confirmText: '✅ ส่งมอบแล้ว' })
+              .then(ok => ok ? applyStatusChange(target, want, { extra }) : openDetail(target))
+          }
+          else if (want && getBookingStatus().includes(want) && want !== target.status) {
             // ย้อนขั้น (เช่น ตัดตัวเลขแล้ว → รอส่งมอบ) มักพิมพ์ผิดคน/ผิดคำ → ถามก่อน 1 ครั้ง
             const order = getBookingStatus(), back = want !== 'ถอนจอง' && order.indexOf(want) < order.indexOf(target.status)
             Promise.resolve(!back || confirmDialog({ title: '↩️ ย้อนขั้นใบจอง?', message: `${escHtml(target.custName || '')} ตอนนี้ "${escHtml(target.status)}" — จะย้อนกลับเป็น "${escHtml(want)}" ใช่ไหม`, confirmText: 'ใช่ ย้อนขั้น' }))
@@ -432,6 +477,19 @@ export default async function BookingsPage(container) {
         else if (deepId) { window.history.replaceState({}, '', window.location.pathname); showToast('ไม่พบใบจองนี้ในรายการ (อาจถูกลบหรือเป็นของบริษัทอื่น)', 'warning') }
         // ?new=1 (คำสั่ง "จองใหม่" จากช่องค้นหารวม) = เปิดฟอร์มจองทีละขั้นทันที
         else if (new URLSearchParams(window.location.search).get('new') === '1') { window.history.replaceState({}, '', window.location.pathname); openWizard() }
+        // (v1.0.2774) ?fromDoc=1 (ปุ่ม "📝 สร้างใบจอง" ในหน้าโยนเอกสาร) = ฟอร์มจองที่เติมจากใบจองกระดาษ
+        else if (new URLSearchParams(window.location.search).get('fromDoc') === '1') {
+          window.history.replaceState({}, '', window.location.pathname)
+          let pre = null
+          try { pre = JSON.parse(sessionStorage.getItem(PAPER_BOOKING_KEY) || 'null'); sessionStorage.removeItem(PAPER_BOOKING_KEY) } catch {}
+          if (!pre) { showToast('ไม่พบข้อมูลใบจองกระดาษ — โยนเอกสารใหม่อีกครั้ง', 'warning'); openWizard(); return }
+          // รอใบเสนอราคาที่ค้างอยู่ของลูกค้า (ของแถม/ดอกเบี้ย) ไม่เกิน 4 วิ แล้วเปิดฟอร์ม
+          Promise.race([
+            Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js')])
+              .then(([rows, m, vdb]) => mergeQuoteIntoPaper(pre, m.quoteToWizard(m.openQuoteFor(rows, pre, todayBangkok()), vdb.getVehicles()))),
+            new Promise(res => setTimeout(() => res(null), 4000)),
+          ]).catch(() => null).then(q => openWizard({ ...pre, ...(q || {}) }))
+        }
         // ?fromQuote=<id> (ปุ่ม "📝 จองเลย" ในใบเสนอราคา) = เปิดฟอร์มจองพร้อมข้อมูลจากใบเสนอราคา
         else if (new URLSearchParams(window.location.search).get('fromQuote')) {
           const qid = new URLSearchParams(window.location.search).get('fromQuote')
@@ -635,6 +693,7 @@ export default async function BookingsPage(container) {
             <button class="btn btn-ghost btn-sm pa-more" id="bk-deepal-portal-btn" title="ซิงก์ใบจองกับเว็บดีลเลอร์ DEEPAL (dealer.infinite-automobile.com)">🔵 เว็บ DEEPAL</button>
             ${canImportExcel ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-import-excel-btn" title="นำเข้าใบจองจากไฟล์ Excel อื่น (ไฟล์ DATA Booking ใช้ปุ่มซิงก์ Sheet ได้เลย)">📤 นำเข้า Excel</button>` : ''}
             ${canFillDeposit ? `<button class="btn btn-ghost btn-sm pa-more" id="bk-fill-deepal-deposit-btn" title="เครื่องมือครั้งเดียว: เติมเงินจอง 4,000 ให้ใบจอง DEEPAL ที่ยังว่าง">🔧 เติมเงินจอง</button>` : ''}
+            <button class="btn btn-ghost btn-sm pa-more" id="bk-trash-btn" title="ดูใบจองที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
             <button class="btn btn-ghost btn-sm pa-more-btn" type="button" title="เมนูเพิ่มเติม">⋯ อื่นๆ</button>
             ${dataIssueN ? `<button class="btn btn-warning btn-sm" id="bk-datacheck-btn" title="ใบจองที่ข้อมูลไม่ครบ ทำให้รายงาน/ค่าคอมนับพลาด — ดูว่าต้องแก้คอลัมน์ไหนใน Sheet">🧹 ต้องแก้ใน Sheet ${dataIssueN}</button>` : ''}
             ${canReconcileSheet ? `<button class="btn btn-secondary btn-sm" id="bk-sheet-reconcile-btn" title="นำเข้า + ลบส่วนเกิน + แก้ข้อมูล ให้ตรงกับไฟล์ DATA Booking ในคลิกเดียว">🔄 ซิงก์ Sheet</button>` : ''}
@@ -703,6 +762,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-date-from').addEventListener('change', ev => { dateFrom = ev.target.value; render() })
     document.getElementById('bk-date-to').addEventListener('change', ev => { dateTo = ev.target.value; render() })
     document.getElementById('bk-refresh').addEventListener('click', () => loadData())
+    document.getElementById('bk-trash-btn').addEventListener('click', () => openTrash('bookings', { canSee: b => !ownScopeActive || scopeIncludesRecord(visScope, b.salesName, b), live: bookings, onDone: () => loadData() }))
     document.getElementById('bk-eod').addEventListener('click', () => openEodSummary())
     document.getElementById('bk-export').addEventListener('click', () => viewMode === 'sheet' ? exportSheet(filtered) : exportRows(filtered, 'bookings'))
     document.getElementById('bk-bulk-export')?.addEventListener('click', () => exportRows(bookings.filter(b => selectedIds.has(b.id)), 'bookings-selected'))
@@ -816,10 +876,13 @@ export default async function BookingsPage(container) {
   }
 
   async function deleteBooking(b) {
-    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? การลบนี้ไม่สามารถย้อนกลับได้ ข้อมูลจะไม่ปรากฏในระบบอีกต่อไป (รวมถึงหน้า Dashboard/รายงานอื่นๆ)`, confirmText: 'ลบถาวร', danger: true })
+    const twin = twinBooking(b, bookings), money = isCancelled(b) ? 0 : slipSum([...confirmedSlips(b), ...waitingSlips(b)]) // (v1.0.2850)
+    const note = twin ? ` เงิน สลิป และผลไฟแนนซ์จะย้ายไปใบ "${escHtml(twin.bookingNo || '')}" ให้เอง` : money ? ` ⚠️ ใบนี้มีเงินที่ลูกค้าโอนแล้ว ${formatCurrency(money)} ถ้าลูกค้ายกเลิก ให้กด ❌ ถอนจอง แทน เรื่องคืนเงินจะได้ไม่หาย` : ''
+    const ok = await confirmDialog({ title: '🗑️ ลบใบจอง', message: `ยืนยันลบใบจอง "${escHtml(b.bookingNo)}" — ${escHtml(b.custName || '')}? ใบนี้จะหายจากหน้า Dashboard และรายงานทั้งหมด (กู้คืนได้ที่ปุ่ม ⋯ → ♻️ รายการที่ลบ)${note}`, confirmText: 'ลบ', danger: true })
     if (!ok) return
     await softDelete('bookings', b.id)
-    showToast('🗑️ ลบใบจองแล้ว', 'success')
+    const after = await afterBookingDeleted(b, bookings) // (v1.0.2812)
+    showToast(`🗑️ ลบใบจองแล้ว${after.car ? ' · รถกลับเป็นพร้อมขาย' : ''}${after.quote ? ' · ใบเสนอราคากลับไปรอตาม' : ''}${after.moved ? ` · ย้าย${after.moved}ไปใบที่เหลือแล้ว` : ''}`, 'success')
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
     await loadData()
   }
@@ -969,27 +1032,37 @@ export default async function BookingsPage(container) {
   }
 
   // เปลี่ยนสถานะ 1 ใบ (ใช้ทั้งป็อปอัพสถานะและตารางแบบ Sheet) — เติมวันที่ อัปเดตลูกค้า/สต็อก/นัดหลังการขายให้ครบ
-  async function applyStatusChange(b, newStatus, { quiet = false } = {}) {
+  // เลขบัตรเก็บแยกที่ booking_national_ids — ไม่ throw (ใบจองบันทึกไปแล้ว) แต่บอกเมื่อไม่เข้า
+  async function saveNid(bookingId, nid, companyId) {
+    try { await setDocData('booking_national_ids', bookingId, { nid, companyId: companyId || myEffectiveCompanyId() }); return true }
+    catch { showToast('⚠️ ใบจองบันทึกแล้ว แต่เลขบัตรประชาชนยังไม่เข้า — เปิดใบจองแล้วกรอกเลขบัตรอีกครั้ง', 'warning'); return false }
+  }
+
+  async function applyStatusChange(b, newStatus, { quiet = false, extra = {} } = {}) {
     if (!b || newStatus === b.status) return
     if (newStatus === 'ถอนจอง') { if (!quiet) openWithdrawModal(b); return }
     if (quiet) {
       // ใช้ตอนวางหลายช่อง: บันทึกครบเหมือนเดิม แต่ไม่เด้งถามรายได้/แจ้งลูกค้าทีละใบ (error ส่งต่อให้คนเรียกนับ)
-      const datePatch = statusDatePatch(b, newStatus, todayBangkok())
+      const undo = isUndoDelivery(b.status, newStatus)
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...reopenPatch(b, newStatus), ...(undo ? undoDeliveryPatch(b) : {}) }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
-      await syncStockForBookings([b])
+      if (undo) await undoDelivery(b, newStatus)
+      await syncStockForBookings([b], undefined, bookings)
       return
     }
     try {
-      const datePatch = statusDatePatch(b, newStatus, todayBangkok())
+      const undo = isUndoDelivery(b.status, newStatus)
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...reopenPatch(b, newStatus), ...(undo ? undoDeliveryPatch(b) : {}), ...extra }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
       if (newStatus === 'ส่งมอบแล้ว') { await maybeMarkCustomerDelivered(b); await scheduleAfterSales(b) }
-      await syncStockForBookings([b])
-      showToast(`✅ อัปเดตเป็น "${newStatus}" แล้ว`, 'success')
+      const undone = undo ? await undoDelivery(b, newStatus) : 0
+      await syncStockForBookings([b], undefined, bookings)
+      showToast(`✅ อัปเดตเป็น "${newStatus}" แล้ว${undone ? ` · เอานัดหลังการขาย ${undone} นัดออกให้` : ''}`, 'success')
       render()
       // ส่งมอบ/ตัดตัวเลขแล้วแต่ยังไม่มีรายได้ → ถามมาร์จิ้น/ค่าคอมเลยตอนนี้ (ข้ามได้)
       if (needsIncome(b) && await askDeliveryIncome(b, { title: '🎉 ส่งมอบแล้ว — กรอกรายได้คันนี้' })) render()
@@ -1019,7 +1092,7 @@ export default async function BookingsPage(container) {
       },
       onToggleEmpty: () => { sheetHideEmpty = !sheetHideEmpty; render() },
       onAddRow: () => {
-        if (!sheetDraft) sheetDraft = { __draft: true, bookingNo: newBookingNo(), status: 'ยอดจองคงค้าง', bookingDate: todayBangkok(), salesName: myDisplayName || '' }
+        if (!sheetDraft) sheetDraft = { __draft: true, bookingNo: newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo)), status: 'ยอดจองคงค้าง', bookingDate: todayBangkok(), salesName: myDisplayName || '' }
         sheetDraft.__focus = true
         render()
       },
@@ -1038,10 +1111,15 @@ export default async function BookingsPage(container) {
       b.nid = value; nidMap[b.id] = value
       return {}
     }
-    const patch = patchForCell(b, col, value)
+    const patch = patchForCell(b, col, value), oldVin = b.vin || ''
     await updateDocData('bookings', b.id, { ...patch, updatedAt: new Date().toISOString() })
     Object.assign(b, patch)
-    if (['vin', 'model', 'colorOut'].includes(col.f)) syncStockForBookings([b]).catch(() => {})
+    if (['vin', 'model', 'colorOut'].includes(col.f)) syncStockForBookings([b], undefined, bookings).catch(() => {})
+    if (col.f === 'vin') {
+      const clash = vinOwner(b.vin, bookings, b.id)
+      if (clash) showToast(`⚠️ เลขถังนี้อยู่ในใบจอง ${clash.bookingNo || '-'} ของ ${clash.custName || '-'} ด้วย — ตรวจอีกครั้ง`, 'warning')
+      releaseSwappedVin(oldVin, b.vin, bookings, b.id)
+    }
     return patch
   }
 
@@ -1082,7 +1160,7 @@ export default async function BookingsPage(container) {
     }
     try {
       const id = await createDoc('bookings', data)
-      if (canViewNid && nid) await setDocData('booking_national_ids', id, { nid, companyId: data.companyId }).catch(() => {})
+      if (canViewNid && nid) await saveNid(id, nid, data.companyId)
       if (!bookings.some(x => x.id === id)) bookings.unshift({ ...data, id, nid: nid || '' })
       sheetDraft = null
       showToast(`✅ เพิ่มใบจอง ${data.bookingNo} แล้ว — กรอกช่องอื่นต่อในแถวเดียวกันได้เลย`, 'success')
@@ -1120,49 +1198,54 @@ export default async function BookingsPage(container) {
   // ── ถอนจอง: บันทึกวันที่ เหตุผล และเปิดเรื่องคืนเงินจองให้การเงิน ─────────
   function openWithdrawModal(b) {
     if (!b) return
-    const downAmt = depositAmt(b)
+    const downAmt = paidTotal(b)
     const hasMoney = downAmt > 0 && !b.rightsOnly
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
     // (v1.0.1502) หมวดเหตุผล 1 หมวด + ยี่ห้อคู่แข่ง / เลขใบจองใหม่ + ยอดหักค่าดำเนินการ → ยอดคืนสุทธิ + ผู้ถอนจอง
-    const catNow = b.cancelCategory || (b.cancelReason ? classifyLostReason(b.cancelReason) : '')
+    // (v1.0.2777) มาจากใบถอนจองที่ AI อ่าน → เติมวันที่ เหตุผล คู่แข่ง ยอดหัก
+    let wp = null
+    try { const x = JSON.parse(sessionStorage.getItem(WITHDRAW_PREFILL_KEY) || 'null'); sessionStorage.removeItem(WITHDRAW_PREFILL_KEY); if (x?.id === b.id) wp = x } catch {}
+    const catNow = b.cancelCategory || wp?.category || (b.cancelReason ? classifyLostReason(b.cancelReason) : '')
     const { el, close } = openModal({
       title: '❌ ถอนจอง ' + escHtml(b.bookingNo),
       size: 'sm',
       body: `
         <div class="input-group"><label class="input-label">วันที่ถอนจอง *</label>
-          <input class="input" type="date" id="wd-date" value="${escHtml(b.cancelDate || today)}">
+          <input class="input" type="date" id="wd-date" value="${escHtml(b.cancelDate || wp?.date || today)}">
         </div>
         <div class="input-group"><label class="input-label">หมวดเหตุผล *</label>
           <select class="input" id="wd-cat"><option value="">— เลือก —</option>${WITHDRAW_CATEGORIES.map(([v, l]) => `<option value="${v}"${v === catNow ? ' selected' : ''}>${l}</option>`).join('')}</select>
         </div>
         <div class="input-group" id="wd-comp-g" style="display:none"><label class="input-label">ไปซื้อยี่ห้อ/รุ่นอะไร</label>
-          <input class="input" id="wd-comp" value="${escHtml(b.cancelCompetitor || '')}" placeholder="เช่น BYD ATTO 3">
+          <input class="input" id="wd-comp" value="${escHtml(b.cancelCompetitor || wp?.competitor || '')}" placeholder="เช่น BYD ATTO 3">
         </div>
         <div class="input-group" id="wd-new-g" style="display:none"><label class="input-label">เลขใบจองใหม่</label>
-          <input class="input" id="wd-new" value="${escHtml(b.newBookingNo || '')}" placeholder="เลขใบจองที่ย้ายไป">
+          <input class="input" id="wd-new" value="${escHtml(b.newBookingNo || openBookingOf(b, bookings, b.id)?.bookingNo || '')}" placeholder="เลขใบจองที่ย้ายไป (ยังไม่มีเว้นไว้ได้)">
+          ${hasMoney ? `<label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:8px;cursor:pointer"><input type="checkbox" id="wd-carry" checked> 💰 ย้ายเงินที่จ่ายไว้ไปใบใหม่ (ไม่คืนเงิน)</label>` : ''}
         </div>
         <div class="input-group"><label class="input-label">รายละเอียดเหตุผล *</label>
           ${reasonChipsHtml('wd-chip')}
-          <textarea class="input" id="wd-reason" rows="3" placeholder="เลือกเหตุผลด้านบน แล้วพิมพ์รายละเอียดต่อได้">${escHtml(b.cancelReason || '')}</textarea>
+          <textarea class="input" id="wd-reason" rows="3" placeholder="เลือกเหตุผลด้านบน แล้วพิมพ์รายละเอียดต่อได้">${escHtml(b.cancelReason || wp?.reason || '')}</textarea>
         </div>
         ${hasMoney ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-            <div class="input-group"><label class="input-label">เงินจองที่ชำระไว้</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px" id="wd-money">
+            <div class="input-group" style="margin:0"><label class="input-label">${downAmt > depositAmt(b) ? 'เงินที่ชำระไว้ทั้งหมด' : 'เงินจองที่ชำระไว้'}</label>
               <input class="input" type="number" id="wd-dep" value="${__escA(downAmt)}" min="0">
             </div>
-            <div class="input-group"><label class="input-label">หักค่าดำเนินการ</label>
-              <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || 0)}" min="0">
+            <div class="input-group" style="margin:0"><label class="input-label">หักค่าดำเนินการ</label>
+              <input class="input" type="number" id="wd-deduct" value="${__escA(Number(b.refundDeduct) || wp?.deduct || 0)}" min="0">
             </div>
           </div>
+          ${paidSlipsText(b) ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:0 0 6px">การเงินยืนยัน: ${paidSlipsText(b)}</div>` : ''}
           <div id="wd-net" style="font-size:0.8rem;font-weight:700;margin:-4px 0 8px"></div>
-          <div style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
+          <div id="wd-refund-note" style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             💸 ระบบจะเปิดเรื่อง "รอคืนเงิน" และแจ้งฝ่ายการเงินอัตโนมัติ — ติดตามสถานะได้จนการเงินโอนคืนลูกค้าแล้ว
           </div>` : `
           <div style="font-size:0.74rem;color:var(--text-muted);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             ${b.rightsOnly ? '🎫 ใบจองนี้เป็นการจองสิทธิ์ (ไม่มีเงินจอง)' : 'ไม่มีเงินจองที่ชำระไว้'} — ไม่ต้องคืนเงิน
           </div>`}
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:10px;cursor:pointer"><input type="checkbox" id="wd-print" checked> 🖨 พิมพ์ใบคำขอยกเลิกการสั่งจองให้ลูกค้าเซ็นทันที</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;margin-top:10px;cursor:pointer"><input type="checkbox" id="wd-print" ${wp ? '' : 'checked'}> 🖨 พิมพ์ใบคำขอยกเลิกการสั่งจองให้ลูกค้าเซ็นทันที</label>
       `,
       footer: '<button class="btn btn-secondary" id="wd-c">ยกเลิก</button><button class="btn btn-danger" id="wd-s">❌ ยืนยันถอนจอง</button>',
     })
@@ -1171,7 +1254,12 @@ export default async function BookingsPage(container) {
     const showExtra = () => {
       el.querySelector('#wd-comp-g').style.display = catEl.value === 'competitor' ? '' : 'none'
       el.querySelector('#wd-new-g').style.display = catEl.value === 'moved' ? '' : 'none'
+      const c = carry()
+      for (const id of ['#wd-net', '#wd-refund-note', '#wd-money']) { const x = el.querySelector(id); if (x) x.style.display = c ? 'none' : id === '#wd-money' ? 'grid' : '' }
     }
+    // (v1.0.2848) ย้ายไปใบใหม่ เงินตามไปด้วย — เดิมเปิดเรื่องคืนเงินทั้งที่ลูกค้าไม่ได้ขอคืน
+    const carry = () => hasMoney && catEl.value === 'moved' && !!el.querySelector('#wd-carry')?.checked
+    el.querySelector('#wd-carry')?.addEventListener('change', () => showExtra())
     catEl.addEventListener('change', showExtra); showExtra()
     bindReasonChips(el, 'wd-chip', reasonEl)
     // กดปุ่มเหตุผล/พิมพ์เหตุผล → เดาหมวดให้ถ้ายังไม่ได้เลือก (เปลี่ยนเองได้)
@@ -1192,15 +1280,25 @@ export default async function BookingsPage(container) {
         cancelDate: el.querySelector('#wd-date').value || today, reason, category: catEl.value,
         competitor: el.querySelector('#wd-comp').value, newBookingNo: el.querySelector('#wd-new').value,
         deposit: hasMoney ? el.querySelector('#wd-dep').value : 0, deduct: hasMoney ? el.querySelector('#wd-deduct').value : 0,
-        hasMoney, by: myName(),
+        hasMoney: hasMoney && !carry(), by: myName(),
       })
+      if (carry()) patch.moveMoney = true
       const refundAmount = patch.refundAmount
       const btn = el.querySelector('#wd-s'); btn.disabled = true
+      const undo = isUndoDelivery(b.status, 'ถอนจอง')
+      if (undo) Object.assign(patch, undoDeliveryPatch(b))
       try {
         await updateDocData('bookings', b.id, patch)
+        if (undo) await undoDelivery(b, 'ถอนจอง')
         Object.assign(b, patch)
-        await syncStockForBookings([b])
+        await syncStockForBookings([b], undefined, bookings)
         const wb = await afterWithdraw(b, reason)
+        let movedTo = null
+        if (patch.moveMoney) {
+          const nb = openBookingsOf(b, bookings, b.id).find(x => movedInto([b], x).length)
+          if (nb) { try { await moveMoney(b, nb); movedTo = nb } catch { showToast('ย้ายเงินไปใบใหม่ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') } }
+          await notifyDept('💰 ย้ายเงินจองไปใบใหม่ (ไม่ต้องคืนลูกค้า)', `${b.custName || ''} จากใบ ${b.bookingNo} ${movedTo ? `ไปใบ ${movedTo.bookingNo}` : '— ใบใหม่ยังไม่เข้าแอป พอเข้ามาจะย้ายให้เอง'}`, '/crm/bookings')
+        }
         if (refundAmount > 0) {
           await notifyDept('💸 ถอนจอง — รอคืนเงินจองลูกค้า',
             `${b.custName || b.bookingNo} ถอนจอง ${b.bookingNo} · ยอดคืน ${formatCurrency(refundAmount)}${patch.refundDeduct ? ` (หัก ${formatCurrency(patch.refundDeduct)})` : ''} · เหตุผล: ${reason}`,
@@ -1209,7 +1307,7 @@ export default async function BookingsPage(container) {
         const wantPrint = el.querySelector('#wd-print')?.checked
         close()
         if (wantPrint) printWithdrawForm(b, { reason, date: patch.cancelDate })
-        showToast(`${refundAmount > 0 ? '❌ ถอนจองแล้ว — เปิดเรื่องคืนเงินให้ฝ่ายการเงินแล้ว' : '❌ ถอนจองแล้ว'}${wb.followup ? ' · นัดเซลส์โทรกลับใน 3 วัน' : ''}`, 'success')
+        showToast(`${refundAmount > 0 ? '❌ ถอนจองแล้ว — เปิดเรื่องคืนเงินให้ฝ่ายการเงินแล้ว' : movedTo ? `❌ ถอนจองแล้ว · 💰 ย้ายเงินไปใบ ${movedTo.bookingNo} แล้ว` : '❌ ถอนจองแล้ว'}${wb.followup ? ' · นัดเซลส์โทรกลับใน 3 วัน' : ''}`, 'success')
         render()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -1218,7 +1316,7 @@ export default async function BookingsPage(container) {
   // ── modal กรอกเหตุผล + ยอดหักก่อนพิมพ์ใบถอนจอง ────────────────────────────
   function openCancelPrintModal(b) {
     if (!b) return
-    const downAmt = depositAmt(b)
+    const downAmt = (Number(b.refundAmount) || 0) + (Number(b.refundDeduct) || 0) || paidTotal(b)
     const { el, close } = openModal({
       title: '🖨 พิมพ์ใบถอนจอง ' + escHtml(b.bookingNo),
       size: 'sm',
@@ -1314,11 +1412,33 @@ export default async function BookingsPage(container) {
   function openWizard(pre = null) {
     let step = 1
     const w = { custName: '', phone: '', salesName: '', brand: '', model: '', variant: '', price: 0, discount: 0, accessories: 0, bookingDeposit: 0, down: 0, installments: 60, interestRate: 2.99, customerId: null, ...(pre || {}) }
-    const bkNo = newBookingNo()
+    if (w.fromPaper) { step = paperStartStep(w); w.salesAsk = !w.salesName }
+    else if (w.quotationId && w.salesName) step = paperStartStep(w) // (v1.0.2775) จองจากใบเสนอที่ข้อมูลครบ → ไปขั้นที่ยังขาดเลย (ปกติคือเงินจอง)
+    // เลขที่จากใบจองกระดาษ (ถ้ายังไม่มีใครใช้) — ตรงกับ Google Sheet ตอนซิงก์
+    const bkNo = (w.bookingNo && !bookings.some(b => !b.deleted && String(b.bookingNo || '').trim() === w.bookingNo) && w.bookingNo) || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const stepLabels = ['ข้อมูลลูกค้า', 'ราคา & รุ่น', 'ไฟแนนซ์', 'ยืนยัน']
     // (v1.0.915) พิมพ์เบอร์ที่ตรงกับลูกค้าในระบบ → เชื่อมลูกค้าเดิมให้เอง (ไม่ต้องกด 🔍 ค้นหา และสถานะลูกค้าเปลี่ยนเป็น "จองแล้ว" อัตโนมัติ)
     let wzCustomers = null
-    listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).then(rows => { wzCustomers = rows.filter(c => !c.deleted) }).catch(() => { wzCustomers = [] })
+    const wzCustReady = listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).then(rows => (wzCustomers = rows.filter(c => !c.deleted))).catch(() => (wzCustomers = []))
+    // (v1.0.2759) ลูกค้าคนนี้มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์จากใบล่าสุดให้เอง (เอาออกได้ปุ่มเดียว)
+    let wzQuotes = [], quoteTools = null, quoteSkip = false, quoteTag = null
+    if (!w.quotationId) Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js'), import('../../utils/quoteQuestions.js')])
+      .then(([rows, m1, vdb, m2]) => { wzQuotes = rows; quoteTools = { ...m1, quoteValidThru: m2.quoteValidThru, vehicles: vdb.getVehicles() } }).catch(() => {})
+    function fillFromQuote() {
+      if (quoteSkip || !quoteTools || w.quotationId || w.model) return false
+      const q = quoteTools.openQuoteFor(wzQuotes, w, todayBangkok())
+      const f = q && quoteTools.quoteToWizard(q, quoteTools.vehicles)
+      if (!f?.model) return false
+      const { custName: _n, phone: _p, customerId: cid, salesName: _s, ...rest } = f
+      Object.assign(w, rest, { customerId: w.customerId || cid || null })
+      const till = quoteTools.quoteValidThru(q).date
+      quoteTag = { text: q.createdDate ? 'วันที่ ' + formatDate(q.createdDate) : '', old: till && till < todayBangkok() ? formatDate(till) : '' }
+      return true
+    }
+    function dropQuote() {
+      quoteSkip = true
+      Object.assign(w, { brand: '', model: '', variant: '', colorOut: '', price: 0, discount: 0, accessories: 0, down: 0, installments: 60, interestRate: 2.99, cash: false, tradeIn: 0, quotationId: null, sale: null })
+    }
     const phoneKey = p => String(p || '').replace(/\D/g, '')
     function autoLinkByPhone() {
       if (w.customerId || !wzCustomers) return null
@@ -1331,11 +1451,11 @@ export default async function BookingsPage(container) {
       return hits[0]
     }
 
-    function total() { return (Number(w.price) || 0) - (Number(w.discount) || 0) + (Number(w.accessories) || 0) }
-    function commission() { return Math.round(total() * 0.03) }
+    function total() { return (Number(w.price) || 0) - (Number(w.discount) || 0) + (Number(w.accessories) || 0) - (Number(w.tradeIn) || 0) } // รถเทิร์นหักเหมือนในใบเสนอราคา ค่างวดจึงตรงกัน
+    function commission() { return Math.round((total() + (Number(w.tradeIn) || 0)) * 0.03) }
     function monthly() {
       const t = total()
-      if (t <= w.down) return 0
+      if (w.cash || t <= w.down) return 0
       return Math.round((t - w.down) * (1 + (w.interestRate / 100) * (w.installments / 12)) / w.installments)
     }
 
@@ -1353,6 +1473,7 @@ export default async function BookingsPage(container) {
         return `<div style="margin-bottom:8px"><button type="button" class="btn btn-secondary btn-sm" id="wz-idcard" title="ถ่ายรูปบัตรประชาชน AI กรอกชื่อ ที่อยู่ และเลขบัตรให้">📷 ถ่ายบัตรประชาชน ให้ AI กรอก</button>${idCardSummary(w.idc, canViewNid)}</div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="wz-cust" value="${escHtml(w.custName)}" placeholder="ชื่อ-นามสกุล"></div>
           <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="wz-phone" value="${escHtml(w.phone)}" placeholder="0XX-XXX-XXXX"></div>
+          <div id="wz-sug" class="cp-box"></div>
           <div class="input-group"><label class="input-label">พนักงานขาย</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales' })}</select></div>
           <div class="input-group"><label class="input-label">ลูกค้าเดิม (ถ้ามี — ไม่บังคับ)</label>
             <div style="display:flex;gap:6px;align-items:center">
@@ -1363,7 +1484,7 @@ export default async function BookingsPage(container) {
           </div>`
       }
       if (step === 2) {
-        return `<button type="button" class="btn btn-secondary btn-sm" id="wz-pick" style="margin-bottom:10px">🚘 เลือกรถจาก Catalog</button>
+        return `${quoteTag && w.quotationId ? `<div id="wz-fromquote" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:0.78rem"><span>📄 เติมจากใบเสนอราคา${quoteTag.text ? ' ' + escHtml(quoteTag.text) : ''} ให้แล้ว${quoteTag.old ? `<br><b style="color:var(--warning)">⚠️ ราคาในใบหมดอายุ ${escHtml(quoteTag.old)} ตรวจราคาก่อน</b>` : ''}</span><button type="button" class="btn btn-ghost btn-xs" id="wz-noquote">✕ ไม่ใช้</button></div>` : ''}<button type="button" class="btn btn-secondary btn-sm" id="wz-pick" style="margin-bottom:10px">🚘 เลือกรถจาก Catalog</button>
           <div style="font-size:0.8rem;margin-bottom:8px">${w.model ? `<b>${escHtml(carLabel(w.brand, w.model))}</b> ${escHtml(w.variant || '')}` : '<span style="color:var(--text-muted)">ยังไม่ได้เลือกรถ</span>'}</div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ราคาขาย (บาท)</label><input class="input" type="number" id="wz-price" value="${__escA(w.price)}"></div>
@@ -1373,23 +1494,25 @@ export default async function BookingsPage(container) {
           <div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-top:6px;font-size:0.8rem">ยอดสุทธิ: <b style="color:var(--accent)">${formatCurrency(total())}</b> · ค่าคอมประมาณ (3%): <b style="color:var(--success)">${formatCurrency(commission())}</b></div>`
       }
       if (step === 3) {
+        const fin = w.cash ? ' style="display:none"' : ''
         return `<div class="grid-2">
             <div class="input-group"><label class="input-label">เงินจอง (บาท) *</label><input class="input" type="number" id="wz-deposit" value="${__escA(w.bookingDeposit || '')}"></div>
-            <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input class="input" type="number" id="wz-down" value="${__escA(w.down || '')}"></div>
+            <div class="input-group"${fin}><label class="input-label">เงินดาวน์ (บาท)</label><input class="input" type="number" id="wz-down" value="${__escA(w.down || '')}"></div>
           </div>
-          <div class="input-group"><label class="input-label">ระยะผ่อน</label><select class="input" id="wz-install">${[24, 36, 48, 60, 72, 84].map(m => `<option value="${__escA(m)}" ${m === w.installments ? 'selected' : ''}>${m} เดือน</option>`).join('')}</select></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;min-height:36px"><input type="checkbox" id="wz-cash" ${w.cash ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px"> 💵 ลูกค้าซื้อเงินสด (ไม่จัดไฟแนนซ์)</label>
+          <div class="input-group"${fin}><label class="input-label">ระยะผ่อน</label><select class="input" id="wz-install">${[...new Set([12, 24, 36, 48, 60, 72, 84, Number(w.installments) || 60])].sort((a, b) => a - b).map(m => `<option value="${__escA(m)}" ${m === w.installments ? 'selected' : ''}>${m} เดือน</option>`).join('')}</select></div>
           <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;padding:2px 0"><input type="checkbox" id="wz-rights" ${w.rightsOnly ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px"> 🎫 จองสิทธิ์ — ยังไม่จ่ายเงินจอง (ไม่บังคับกรอกเงินจอง)</label>
           <span class="input-error" id="wz-deposit-e"></span>
-          <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" step="0.01" id="wz-rate" value="${__escA(w.interestRate)}"></div>
+          <div class="input-group"${fin}><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" step="0.01" id="wz-rate" value="${__escA(w.interestRate)}"></div>
           <div style="background:var(--surface-2);border-radius:8px;padding:12px;margin-top:8px">
-            <div style="font-size:0.7rem;color:var(--text-muted)">ยอดจัดไฟแนนซ์: ${formatCurrency(Math.max(total() - w.down, 0))}</div>
-            <div style="font-size:1.1rem;font-weight:800;color:var(--accent);margin-top:4px">ผ่อนเดือนละ ${formatCurrency(monthly())}</div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">${w.cash ? 'ชำระเงินสด' : `ยอดจัดไฟแนนซ์: ${formatCurrency(Math.max(total() - w.down, 0))}`}</div>
+            <div style="font-size:1.1rem;font-weight:800;color:var(--accent);margin-top:4px">${w.cash ? `ยอดสุทธิ ${formatCurrency(total())}` : `ผ่อนเดือนละ ${formatCurrency(monthly())}`}</div>
           </div>`
       }
-      const rows = [['ลูกค้า', w.custName], ['เบอร์', w.phone], ['พนักงานขาย', w.salesName], ['รุ่นรถ', carOf(w, true)],
-        ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)],
-        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())]]
-      return `<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
+      const rows = [...(w.fromPaper ? [['เลขที่ใบจอง', bkNo], ['วันที่จอง', formatDate(w.bookingDate || todayBangkok())]] : []), ['ลูกค้า', w.custName], ['เบอร์', w.phone], ...(w.salesAsk ? [] : [['พนักงานขาย', w.salesName]]), ['รุ่นรถ', carOf(w, true)], ...(w.colorOut ? [['สี', w.colorOut]] : []),
+        ['ราคาขาย', formatCurrency(w.price)], ['ส่วนลด', formatCurrency(w.discount)], ['อุปกรณ์เสริม', formatCurrency(w.accessories)], ...(w.tradeIn ? [['หักรถเทิร์น', formatCurrency(w.tradeIn)]] : []),
+        ['ยอดสุทธิ', formatCurrency(total())], ['เงินจอง', formatCurrency(w.bookingDeposit)], ...(w.cash ? [['การชำระ', '💵 เงินสด']] : [['เงินดาวน์', formatCurrency(w.down)], ['ผ่อน', w.installments + ' เดือน'], ['ค่างวด/เดือน', formatCurrency(monthly())]]), ...(w.financeCo && !w.cash ? [['ไฟแนนซ์', w.financeCo]] : [])]
+      return `${w.fromPaper ? `<div id="wz-paper" style="background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.78rem;overflow-wrap:anywhere">📝 AI เติมจาก${escHtml(w.paperFrom || 'ใบจองกระดาษ')}${w.quotationId ? (w.paperFrom ? ' + ใบเสนอราคาเดิม' : ' + ของแถมจากใบเสนอราคาเดิม') : ''} — ตรวจให้ตรงกับเอกสารก่อนบันทึก ผิดตรงไหนกด ← ย้อนกลับ</div>${w.salesAsk ? `<div class="input-group"><label class="input-label">พนักงานขาย (ในเอกสารไม่มี — เลือกให้หน่อย)</label><select class="input" id="wz-sales">${salesOptionsHtml(getSalesStaff(), { current: w.salesName, me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>` : ''}` : ''}<div style="background:var(--surface-2);border-radius:10px;padding:12px">${rows.map(r => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);font-size:0.78rem"><span style="color:var(--text-muted)">${r[0]}</span><b>${escHtml(String(r[1] || '-'))}</b></div>`).join('')}</div>`
     }
 
     function footerHtml() {
@@ -1410,7 +1533,7 @@ export default async function BookingsPage(container) {
       const g = id => m.el.querySelector('#' + id)
       if (step === 1) { w.custName = g('wz-cust')?.value.trim() || ''; w.phone = g('wz-phone')?.value.trim() || ''; w.salesName = g('wz-sales')?.value || w.salesName }
       else if (step === 2) { w.price = Number(g('wz-price')?.value) || 0; w.discount = Number(g('wz-disc')?.value) || 0; w.accessories = Number(g('wz-acc')?.value) || 0 }
-      else if (step === 3) { w.bookingDeposit = Number(g('wz-deposit')?.value) || 0; w.down = Number(g('wz-down')?.value) || 0; w.rightsOnly = g('wz-rights')?.checked || false; w.installments = Number(g('wz-install')?.value) || 60; w.interestRate = Number(g('wz-rate')?.value) || 0 }
+      else if (step === 3) { w.cash = !!g('wz-cash')?.checked; w.bookingDeposit = Number(g('wz-deposit')?.value) || 0; w.down = Number(g('wz-down')?.value) || 0; w.rightsOnly = g('wz-rights')?.checked || false; w.installments = Number(g('wz-install')?.value) || 60; w.interestRate = Number(g('wz-rate')?.value) || 0 }
     }
     function bind() {
       m.el.querySelector('#wz-pick')?.addEventListener('click', () => pickVehicle(v => {
@@ -1424,6 +1547,11 @@ export default async function BookingsPage(container) {
         if (!w.phone) w.phone = c.phone || ''
         rerender()
       }))
+      // (v1.0.2760) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม แตะแล้วผูกให้เลย (เหมือนฟอร์มนัด/ใบเสนอราคา)
+      if (step === 1 && !w.customerId) {
+        attachCustomerPicker({ nameEl: m.el.querySelector('#wz-cust'), phoneEl: m.el.querySelector('#wz-phone'), box: m.el.querySelector('#wz-sug'), load: () => wzCustReady,
+          onPick: c => { readStep(); w.customerId = c.id; rerender() } })
+      }
       m.el.querySelector('#wz-unpick-cust')?.addEventListener('click', () => { w.customerId = null; rerender() })
       m.el.querySelector('#wz-idcard')?.addEventListener('click', async e => {
         readStep()
@@ -1441,20 +1569,26 @@ export default async function BookingsPage(container) {
         readStep()
         if (step === 1) { const linked = autoLinkByPhone(); if (linked) showToast(`🔗 เชื่อมกับลูกค้าเดิม ${linked.firstName || ''} ${linked.lastName || ''}`.trim(), 'success') }
         if (step === 1 && !w.custName) { showToast('กรุณาใส่ชื่อลูกค้า', 'error'); return }
+        if (step === 1) fillFromQuote()
         if (step === 2 && !w.model) { showToast('กรุณาเลือกรุ่นรถ', 'error'); return }
         if (step === 3 && !w.bookingDeposit && !w.rightsOnly) { const e = m.el.querySelector('#wz-deposit-e'); if (e) e.textContent = '⚠️ กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์" หากยังไม่จ่าย)'; return }
         step++; rerender()
       })
+      m.el.querySelector('#wz-cash')?.addEventListener('change', () => { readStep(); rerender() })
+      m.el.querySelector('#wz-noquote')?.addEventListener('click', () => { dropQuote(); rerender() })
       m.el.querySelector('#wz-back')?.addEventListener('click', () => { readStep(); step--; rerender() })
       m.el.querySelector('#wz-save')?.addEventListener('click', async () => {
+        if (w.salesAsk) w.salesName = m.el.querySelector('#wz-sales')?.value || w.salesName
         if (!w.bookingDeposit && !w.rightsOnly) { showToast('กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์")', 'error'); return }
+        const had = openBookingOf(w, bookings)
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
         const t = total()
         const data = {
           bookingNo: bkNo, custName: w.custName, phone: w.phone, salesName: w.salesName, customerId: w.customerId || null,
           brand: w.brand, model: w.model, variant: w.variant, rightsOnly: w.rightsOnly || false,
           price: w.price, bookingDeposit: w.bookingDeposit, down: w.down, financeAmount: Math.max(t - w.down, 0), installments: w.installments, interestRate: w.interestRate, monthly: monthly(),
           margin: 0, budgetUsed: 0, com70: commission(), comFinance: 0, marginLeft: 0, totalIncome: commission(),
-          bookingDate: todayBangkok(), status: 'ยอดจองคงค้าง', notes: '',
+          bookingDate: w.bookingDate || todayBangkok(), status: 'ยอดจองคงค้าง', notes: '',
           createdAt: new Date().toISOString(),
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี)
           companyId: myEffectiveCompanyId(),
@@ -1462,25 +1596,32 @@ export default async function BookingsPage(container) {
           ...(w.province ? { province: w.province } : {}),
           ...(w.colorOut ? { colorOut: w.colorOut } : {}),
           ...(w.quotationId ? { quotationId: w.quotationId } : {}),
-          ...(w.sale ? { sale: w.sale } : {}),
+          ...(wizardSale(w) ? { sale: wizardSale(w) } : {}),
+          ...(w.financeCo ? { financeCo: w.financeCo } : {}),
+          ...(w.cash ? CASH_BOOKING : {}),
+          ...(w.fromPaper ? { via: 'ai-doc', ...(w.extra || {}) } : {}),
         }
         const btn = m.el.querySelector('#wz-save')
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
         try {
           const id = await createDoc('bookings', data)
           // เลขบัตรจากการถ่ายบัตร เก็บแยกที่ booking_national_ids เหมือนฟอร์มเต็ม
-          if (canViewNid && w.nid) await setDocData('booking_national_ids', id, { nid: w.nid, companyId: data.companyId }).catch(() => {})
-          bookings.unshift({ ...data, id, ...(w.nid ? { nid: w.nid } : {}) })
+          const nidSaved = canViewNid && w.nid ? await saveNid(id, w.nid, data.companyId) : false
+          bookings.unshift({ ...data, id, ...(nidSaved ? { nid: w.nid } : {}) })
           if (data.customerId) {
-            await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId: id }).catch(() => {})
+            await markCustomerBooked(data.customerId, id)
             closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
           }
           if (data.quotationId) {
             await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
             closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
-          }
+          } else settleAfterBooking({ ...data, id })
+          if (data.quotationId) linkFinToBooking({ ...data, id }).then(async p => { await attachWaitingDocs({ ...data, id }); return p }).then(p => { const row = p && bookings.find(x => x.id === id); if (row) { Object.assign(row, p); render() } }) // (v1.0.2794)
+          // (v1.0.2775) จากใบยื่นไฟแนนซ์ → ผูกใบยื่นกับใบจองนี้ · จากสลิป → แจ้งการเงินตรวจยอด
+          if (w.finAppId) await updateDocData('finance_applications', w.finAppId, { bookingId: id }).catch(() => {})
+          if (data.paymentSlip) notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง)', body: `${data.custName} ใบจอง ${bkNo} · ${formatCurrency(data.paymentSlip.amount)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
           m.close()
-          showToast(`✅ สร้างใบจอง ${bkNo} สำเร็จ!`, 'success')
+          showToast(`✅ สร้างใบจอง ${bkNo} สำเร็จ!${data.paymentSlip ? ' แจ้งการเงินตรวจยอดแล้ว' : ''}`, 'success')
           render()
         } catch { btn.disabled = false; btn.textContent = '✅ บันทึกการจอง'; showToast('บันทึกไม่สำเร็จ', 'error') }
       })
@@ -1518,7 +1659,7 @@ export default async function BookingsPage(container) {
       body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">แก้ใน Google Sheet แล้วกด 🔄 ซิงก์ Sheet ตามปกติ รายการนี้จะหายไปเอง</div>
         ${issues.map(g => `<div class="card" style="padding:10px 12px;margin-bottom:8px;--tone:${lvl[g.level]}">
           <div style="font-weight:700;font-size:0.88rem">${escHtml(g.title)} · ${g.rows.length} ใบ</div>
-          <div style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 6px">ผลกระทบ: ${escHtml(g.why)} · แก้คอลัมน์ <b>${escHtml(g.col)}</b></div>
+          <div style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 6px">ผลกระทบ: ${escHtml(g.why)}${g.col ? ` · แก้คอลัมน์ <b>${escHtml(g.col)}</b>` : ''}</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">${g.rows.slice(0, 30).map(b => `<button class="btn btn-ghost btn-xs dq-row" data-id="${escHtml(b.id)}" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(rowLabel(b))}</button>`).join('')}${g.rows.length > 30 ? `<span style="font-size:0.74rem;color:var(--text-muted);align-self:center">…และอีก ${g.rows.length - 30} ใบ</span>` : ''}</div>
         </div>`).join('')}`,
       footer: '<button class="btn btn-primary" id="dq-ok">ปิด</button>',
@@ -1554,13 +1695,13 @@ export default async function BookingsPage(container) {
     try { st = stagesInContext(b, bookings, todayBangkok()) } catch { return '' }
     if (!st.length || b.status === 'ถอนจอง' || b.status === 'ยกเลิก') return ''
     const cur = st.find(s => !s.done)
-    const chip = s => '<span title="' + escHtml(DEPTS[s.dept].label + (s.note ? ' — ' + s.note : '')) + '" style="font-size:0.7rem;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
+    const chip = s => '<span title="' + escHtml((DEPTS[s.dept] || UNKNOWN_STATUS).label + (s.note ? ' — ' + s.note : '')) + '" style="font-size:0.7rem;padding:2px 8px;border-radius:10px;white-space:nowrap;' +
       (s.done ? 'background:color-mix(in srgb, var(--success) 18%, transparent);color:var(--success)' : s.late ? 'background:color-mix(in srgb, var(--danger) 15%, transparent);color:var(--danger);font-weight:700' : s === cur ? 'border:1px solid var(--primary);color:var(--primary);font-weight:700' : 'color:var(--text-muted);border:1px dashed var(--border)') +
       '">' + (s.done ? '✓ ' : s.late ? '! ' : '') + escHtml(s.label) + '</span>'
     const h = cur ? lastHandoffFor({ b, dept: cur.dept }) : null
     return '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2)">' +
       '<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">' + st.map(chip).join('<span style="color:var(--text-muted)">›</span>') + '</div>' +
-      (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml(DEPTS[cur.dept].label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
+      (cur ? '<div style="margin-top:6px;font-size:0.78rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">🛰️ ค้างที่ฝ่าย<b>' + escHtml((DEPTS[cur.dept] || UNKNOWN_STATUS).label) + '</b>: ' + escHtml(cur.label) + (cur.note ? ' — ' + escHtml(cur.note) : '') +
         (h ? '<span style="color:var(--text-muted)">· ' + escHtml(handoffStatusText(h)) + '</span>' + (h.ackAt ? '' : '<button class="btn btn-ghost btn-sm" id="bk-ack" style="padding:2px 8px;font-size:0.74rem">✋ รับเรื่องแล้ว</button><button class="btn btn-ghost btn-sm" id="bk-ack-note" style="padding:2px 8px;font-size:0.74rem" title="รับเรื่อง พร้อมตอบกลับคนที่แจ้ง">💬 รับ + ตอบกลับ</button>') : '') +
         '<button class="btn btn-ghost btn-sm" id="bk-handoff" style="padding:2px 8px;font-size:0.74rem">📣 แจ้งฝ่าย</button>' +
         '<button class="btn btn-ghost btn-sm" id="bk-msg-btn" style="padding:2px 8px;font-size:0.74rem" title="ส่งข้อความถึงฝ่ายที่เกี่ยวข้องและเซลส์ เก็บในประวัติใบจองนี้">💬 ข้อความ</button>' +
@@ -1573,7 +1714,7 @@ export default async function BookingsPage(container) {
 
   function openDetail(b) {
     if (!b) return
-    const isCash = b.finStatus === 'ซื้อสด'
+    const isCash = isCashBooking(b)
     // (v1.0.2310) หัวข้อส่วน: ไอคอนในชิปเรืองแสง (อีโมจิตัวแรก) + ตัวหนา
     const sec = (t) => { const m = String(t).match(/^(\S+)\s(.*)$/); return '<div class="bk-sec" style="font-weight:700;font-size:0.74rem;color:var(--primary);margin:10px 0 4px">' + (m ? '<span class="fx-chip fx-chip-sm">' + m[1] + '</span>' + m[2] : t) + '</div>' }
     openModal({
@@ -1595,6 +1736,7 @@ export default async function BookingsPage(container) {
         (detectBrand(b.brand, b.model) === 'DEEPAL' ? dRow('🔵 เว็บดีลเลอร์', b.dealerPortalNo ? b.dealerPortalNo + ' · ' + portalStatusLabel(b.dealerPortalStatus) : (b.dmsBooked === 'Y' ? 'คีย์แล้ว (ยังไม่ซิงก์)' : 'ยังไม่ได้คีย์ — กด 🔵 คัดลอกไปคีย์เว็บ DEEPAL')) : '') +
         sec('💰 การเงิน / ไฟแนนซ์') +
         dRow('ราคารถ', formatCurrency(b.price)) + dRow('เงินจอง', formatCurrency(b.bookingDeposit || 0)) + dRow('เงินดาวน์', formatCurrency(b.down)) +
+        (collectText(b) ? dRow('เก็บเงินวันรับรถ', collectText(b)) : '') + // (v1.0.2854)
         (isCash ? dRow('การชำระ', 'ซื้อเงินสด') :
           dRow('ไฟแนนซ์', (b.financeCo || '-') + (b.finStatus ? ' · ' + b.finStatus : '')) + dRow('ยอดจัด', formatCurrency(b.financeAmount)) + dRow('งวด / ดอกเบี้ย', b.installments || b.interestRate ? (b.installments || 0) + ' งวด · ' + (b.interestRate || 0) + '%' : '-') + dRow('ค่างวด/เดือน', formatCurrency(b.monthly))) +
         dRow('แคมเปญ', b.campaign || '-') +
@@ -1636,8 +1778,9 @@ export default async function BookingsPage(container) {
         })() : '') +
         (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' ? (function () {
           const ps = b.paymentVerifyStatus
-          return sec('💸 การตรวจสอบยอดโอน (เงินจอง/ดาวน์)') + (
-            ps === 'ยืนยันแล้ว' ? '<div style="font-size:0.78rem;color:var(--success);font-weight:700">✅ การเงินยืนยันแล้วว่ามีเงินโอนเข้ามาจริง' + (b.paymentVerifiedAt ? ' (' + formatDate(b.paymentVerifiedAt) + ')' : '') + '</div>' :
+          return sec('💸 การตรวจสอบยอดโอน (เงินจอง/ดาวน์)') +
+            (b.payReject && ps !== 'รอการเงินยืนยัน' ? '<div style="font-size:0.78rem;color:var(--danger);font-weight:700;margin-bottom:4px">❌ ' + escHtml(rejectText(b)) + (b.payReject.at ? ' · ' + formatDate(b.payReject.at) : '') + ' — ตรวจกับลูกค้าแล้วส่งสลิปใหม่</div>' : '') + (
+            ps === 'ยืนยันแล้ว' ? '<div style="font-size:0.78rem;color:var(--success);font-weight:700">✅ การเงินยืนยันแล้วว่ามีเงินโอนเข้ามาจริง' + (b.paymentVerifiedAt ? ' (' + formatDate(b.paymentVerifiedAt) + ')' : '') + (paidSlipsText(b) ? ' · ' + paidSlipsText(b) : '') + '</div>' :
             ps === 'รอการเงินยืนยัน' ? '<div style="font-size:0.78rem;color:var(--warning);font-weight:700">⏳ แจ้งการเงินแล้ว — รอตรวจสอบยอดโอน' + (b.paymentVerifyRequestedAt ? ' (แจ้งเมื่อ ' + formatDate(b.paymentVerifyRequestedAt) + ')' : '') + '</div>' :
             '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่ได้แจ้งการเงินตรวจสอบยอดโอน — กดปุ่ม "💸 แจ้งการเงินตรวจยอด" ด้านล่าง</div>'
           )
@@ -1718,7 +1861,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-edit2')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openForm(b) })
     document.getElementById('bk-note2')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); openNoteModal(b) })
     document.getElementById('bk-verify-pay')?.addEventListener('click', async () => {
-      const patch = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: todayBangkok() }
+      const patch = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: todayBangkok(), ...(b.payReject ? { payReject: null } : {}) }
       try {
         await updateDocData('bookings', b.id, patch)
         Object.assign(b, patch)
@@ -1772,6 +1915,7 @@ export default async function BookingsPage(container) {
     document.getElementById('bk-next-act')?.addEventListener('click', e => {
       const k = e.currentTarget.dataset.act
       if (k.startsWith('print:')) return printBookingForm(b, k.slice(6))
+      if (k === 'finok') return updateDocData('bookings', b.id, { finRecheck: '' }).then(() => { b.finRecheck = ''; document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); render(); openDetail(b); showToast('✅ บันทึกว่าไฟแนนซ์ยืนยันแล้ว', 'success') }).catch(() => showToast('บันทึกไม่สำเร็จ', 'error'))
       if (k === 'finance') return document.getElementById('bk-finance-btn')?.click()
       document.getElementById('bk-edit2')?.click()
     })
@@ -1829,6 +1973,7 @@ export default async function BookingsPage(container) {
 
   // ── โน๊ตด่วน — เพิ่ม/แก้ไขหมายเหตุโดยไม่ต้องเปิดฟอร์มเต็ม ─────────────────
   function openNoteModal(b) {
+    const before = b.notes || ''
     const { el, close } = openModal({
       title: '📝 โน๊ตใบจอง ' + escHtml(b.bookingNo), size: 'sm',
       body: '<div class="input-group"><label class="input-label">ข้อมูลเพิ่มเติมของการจองนี้</label>' +
@@ -1837,8 +1982,9 @@ export default async function BookingsPage(container) {
     })
     el.querySelector('#qn-c').addEventListener('click', close)
     el.querySelector('#qn-s').addEventListener('click', async () => {
-      const notes = el.querySelector('#qn-notes').value.trim()
       try {
+        const live = await readFresh(() => readDoc('bookings', b.id))
+        const notes = mergeText(before, el.querySelector('#qn-notes').value, live ? live.notes : before)
         await updateDocData('bookings', b.id, { notes, updatedAt: new Date().toISOString() })
         b.notes = notes
         close(); showToast('📝 บันทึกโน๊ตแล้ว', 'success'); render()
@@ -1850,9 +1996,9 @@ export default async function BookingsPage(container) {
     const isEdit = !!existing
     const e = existing || {}
     let linkedCustomerId = e.customerId || null
-    const bkNo = e.bookingNo || newBookingNo()
+    const bkNo = e.bookingNo || newBookingNo(undefined, undefined, bookings.map(b => b.bookingNo))
     const inp = (id, label, val, type) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" ' + (type ? 'type="' + type + '"' : '') + ' value="' + (val == null ? '' : String(val).replace(/"/g, '&quot;')) + '"></div>'
-    const selOf = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select></div>'
+    const selOf = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, list, isEdit ? e : null) + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + escHtml(o) + '</option>').join('') + '</select></div>'
     const datalist = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" list="' + id + '-l" value="' + (val || '') + '"><datalist id="' + id + '-l">' + list.map(o => '<option value="' + o + '">').join('') + '</datalist></div>'
     const sec = (t) => '<div style="font-weight:700;font-size:0.78rem;color:var(--primary);margin:6px 0 2px;border-bottom:1px solid var(--border-subtle);padding-bottom:3px">' + t + '</div>'
 
@@ -1953,6 +2099,56 @@ export default async function BookingsPage(container) {
       el.querySelector('#bf-unpick-cust').style.display = 'none'
     })
     el.querySelector('#bfc').addEventListener('click', close)
+    // ค่าทุกช่องในฟอร์ม — อ่านตอนเปิดและตอนกดบันทึก เพื่อรู้ว่าผู้ใช้แตะช่องไหนจริง (v1.0.2766)
+    const g = id => el.querySelector('#' + id)
+    const num = id => Number(g(id).value) || 0
+    const collect = () => {
+      const financeAmount = num('bf-finamount'), installments = num('bf-install'), rate = num('bf-rate')
+      // (v1.0.524) รวมรายการ F&I ที่ติ๊ก/กรอกไว้จริงเท่านั้น (เก็บ type ไว้ทุกแถวเพื่อรู้ว่าแถวไหนคือชนิดไหน
+      // แม้ยังไม่ติ๊กขาย — ใช้ตอนแก้ไขครั้งถัดไปให้ค่าที่เคยกรอกไม่หาย) ถ้าไม่มีรายการไหนติ๊ก/กรอกเลย (ฟอร์ม
+      // เดิมก่อน v1.0.524 หรือใบจองที่ยังไม่เคยแตะส่วนนี้) ให้คงค่า insuranceAmount/accessoryAmount เดิมไว้
+      // ไม่ทับเป็น 0 (backward-compat กับใบจองเก่าที่กรอกยอดรวมแบบ manual ไว้ก่อนหน้านี้)
+      const fiItems = FI_TYPES.map((ft, i) => ({
+        type: ft.key,
+        sold: [...el.querySelectorAll('.fi-sold')][i]?.checked || false,
+        provider: [...el.querySelectorAll('.fi-provider')][i]?.value.trim() || '',
+        price: Number([...el.querySelectorAll('.fi-price')][i]?.value) || 0,
+        commission: Number([...el.querySelectorAll('.fi-comm')][i]?.value) || 0,
+      })).filter(x => x.sold || x.provider || x.price || x.commission)
+      const fiInsurance = fiItems.filter(x => x.type === 'insurance' || x.type === 'creditLife').reduce((s, x) => s + x.price, 0)
+      const fiAccessory = fiItems.filter(x => x.type === 'warranty' || x.type === 'accessory').reduce((s, x) => s + x.price, 0)
+      // (v1.0.472) จองใหม่ผ่านฟอร์มนี้ (ต่างจากตัว Wizard ที่มี companyId อยู่แล้ว) ไม่เคยติด companyId เลย
+      // มาตั้งแต่แรก — พนักงานที่ถูกจำกัดสิทธิ์ตามบริษัท (companyScopeFilters()) จะมองไม่เห็นใบจองที่ตัวเอง
+      // เพิ่งสร้างเองทันที เพราะ query กรอง companyId ออกไป (isEdit ไม่ต้องเติม เพราะ updateDocData merge
+      // ไม่ทับ companyId เดิมอยู่แล้วถ้าไม่ส่งไป)
+      return {
+        ...(isEdit ? {} : { companyId: myEffectiveCompanyId() }),
+        bookingNo: g('bf-bkno').value.trim() || bkNo,
+        rightsOnly: g('bf-rights').checked, customerId: linkedCustomerId || null,
+        custName: g('bf-cust').value.trim(), phone: g('bf-phone').value.trim(), address: g('bf-address').value.trim(), province: g('bf-province').value.trim(), source: g('bf-source').value.trim(),
+        brand: g('bf-brand').value.trim(), model: g('bf-model').value.trim(), variant: g('bf-variant').value.trim(),
+        colorOut: g('bf-colorout').value.trim(), colorIn: g('bf-colorin').value.trim(), vin: g('bf-vin').value.trim(), motorNo: g('bf-motor').value.trim(), batNo: g('bf-bat').value.trim(),
+        engineNo: g('bf-engineno').value.trim(), redPlate: g('bf-redplate').value.trim(), whitePlate: g('bf-whiteplate').value.trim(),
+        price: num('bf-price'), cost: num('bf-cost'), bookingDeposit: num('bf-deposit'), down: num('bf-down'), financeCo: g('bf-finco').value, financeAmount, finStatus: g('bf-finstatus').value,
+        installments, interestRate: rate, monthly: calcMonthly(financeAmount, installments, rate), campaign: g('bf-campaign').value,
+        margin: num('bf-margin'), budgetUsed: num('bf-budget'), com70: num('bf-com70'), comFinance: num('bf-comfin'),
+        fiItems,
+        insuranceAmount: fiItems.length ? fiInsurance : (e.insuranceAmount || 0),
+        accessoryAmount: fiItems.length ? fiAccessory : (e.accessoryAmount || 0),
+        marginLeft: num('bf-margin') - num('bf-budget'),
+        totalIncome: (num('bf-margin') - num('bf-budget')) + num('bf-com70') + num('bf-comfin'),
+        bookingDate: g('bf-bdate').value, submitDate: g('bf-submit').value, approveDate: g('bf-approve').value, signDate: g('bf-sign').value, cutDate: g('bf-cut').value, deliveryDate: g('bf-delivery').value, actualDeliveryDate: g('bf-actual').value,
+        salesName: g('bf-sales').value, status: g('bf-status').value, notes: g('bf-notes').value.trim(),
+        createdAt: existing?.createdAt || new Date().toISOString(),
+      }
+    }
+    const snap = { ...existing }, opened = isEdit ? collect() : null
+    // (v1.0.2832) แก้ราคา/ดาวน์ → ยอดจัดตามเอง (เฉพาะใบที่ยอดจัด = ราคา − ดาวน์ ± ส่วนต่างตอนจอง · พิมพ์ยอดจัดเองแล้วไม่ทับ)
+    const gap0 = num('bf-finamount') - (num('bf-price') - num('bf-down')), shift0 = Number(e.sale?.loanShift) || 0
+    let autoLoan = g('bf-finco').value !== 'ซื้อสด' && (Math.abs(gap0) < 1 || (shift0 && Math.abs(gap0 - shift0) < 1))
+    g('bf-finamount').addEventListener('input', () => { autoLoan = false })
+    ;['bf-price', 'bf-down'].forEach(id => g(id).addEventListener('input', () => { if (autoLoan && g('bf-finco').value !== 'ซื้อสด') g('bf-finamount').value = Math.max(num('bf-price') - num('bf-down') + gap0, 0) }))
+    const openedNid = isEdit && canViewNid ? g('bf-nid').value.trim() : ''
     // (v1.0.472) เดิมโค้ดสร้างเก็บ data object (บรรทัด g('...').value หลายสิบช่อง) อยู่นอก try/catch — ถ้ามี
     // ช่องไหนอ่านค่าไม่ได้ (เช่น element หาย/undefined จากเหตุผลใดก็ตาม) จะโยน exception ที่ไม่มีใครจับเลย ปุ่ม
     // "บันทึก" จะดูเหมือนกดไม่ติด (ไม่ disable, ไม่ toast, ไม่มีอะไรเกิดขึ้นให้เห็นเลย) — ย้าย try ให้ครอบตั้งแต่
@@ -1970,74 +2166,67 @@ export default async function BookingsPage(container) {
         }
         const cust = el.querySelector('#bf-cust').value.trim()
         if (!cust) return invalid('bf-cust', '⚠️ กรุณาระบุชื่อลูกค้า')
-        const g = id => el.querySelector('#' + id)
-        const num = id => Number(g(id).value) || 0
         const rightsOnly = g('bf-rights').checked
         // ใบจองเดิม (เช่นที่ซิงก์มาจาก Google Sheet) มักไม่มียอดเงินจอง — ไม่บังคับตอนแก้ไข บังคับเฉพาะตอนจองใหม่
         if (!isEdit && !rightsOnly && !num('bf-deposit')) return invalid('bf-deposit', '⚠️ กรุณาระบุจำนวนเงินจอง (หรือติ๊ก "จองสิทธิ์" หากยังไม่จ่าย)')
-        const financeAmount = num('bf-finamount'), installments = num('bf-install'), rate = num('bf-rate')
-        // (v1.0.524) รวมรายการ F&I ที่ติ๊ก/กรอกไว้จริงเท่านั้น (เก็บ type ไว้ทุกแถวเพื่อรู้ว่าแถวไหนคือชนิดไหน
-        // แม้ยังไม่ติ๊กขาย — ใช้ตอนแก้ไขครั้งถัดไปให้ค่าที่เคยกรอกไม่หาย) ถ้าไม่มีรายการไหนติ๊ก/กรอกเลย (ฟอร์ม
-        // เดิมก่อน v1.0.524 หรือใบจองที่ยังไม่เคยแตะส่วนนี้) ให้คงค่า insuranceAmount/accessoryAmount เดิมไว้
-        // ไม่ทับเป็น 0 (backward-compat กับใบจองเก่าที่กรอกยอดรวมแบบ manual ไว้ก่อนหน้านี้)
-        const fiItems = FI_TYPES.map((ft, i) => ({
-          type: ft.key,
-          sold: [...el.querySelectorAll('.fi-sold')][i]?.checked || false,
-          provider: [...el.querySelectorAll('.fi-provider')][i]?.value.trim() || '',
-          price: Number([...el.querySelectorAll('.fi-price')][i]?.value) || 0,
-          commission: Number([...el.querySelectorAll('.fi-comm')][i]?.value) || 0,
-        })).filter(x => x.sold || x.provider || x.price || x.commission)
-        const fiInsurance = fiItems.filter(x => x.type === 'insurance' || x.type === 'creditLife').reduce((s, x) => s + x.price, 0)
-        const fiAccessory = fiItems.filter(x => x.type === 'warranty' || x.type === 'accessory').reduce((s, x) => s + x.price, 0)
         // เลขบัตรประชาชนเก็บแยกที่ booking_national_ids เสมอ (v1.0.304) ไม่เขียนลง bookings doc อีกต่อไปเลย
         // (Firestore Rules บล็อกไว้แล้วด้วย) — ช่อง #bf-nid ไม่ถูกสร้างใน DOM เลยถ้าไม่มีสิทธิ์เห็น
         const newNid = canViewNid ? g('bf-nid').value.trim() : null
-        // (v1.0.472) จองใหม่ผ่านฟอร์มนี้ (ต่างจากตัว Wizard ที่มี companyId อยู่แล้ว) ไม่เคยติด companyId เลย
-        // มาตั้งแต่แรก — พนักงานที่ถูกจำกัดสิทธิ์ตามบริษัท (companyScopeFilters()) จะมองไม่เห็นใบจองที่ตัวเอง
-        // เพิ่งสร้างเองทันที เพราะ query กรอง companyId ออกไป (isEdit ไม่ต้องเติม เพราะ updateDocData merge
-        // ไม่ทับ companyId เดิมอยู่แล้วถ้าไม่ส่งไป)
-        const data = {
-          ...(isEdit ? {} : { companyId: myEffectiveCompanyId() }),
-          bookingNo: g('bf-bkno').value.trim() || bkNo,
-          rightsOnly, customerId: linkedCustomerId || null,
-          custName: cust, phone: g('bf-phone').value.trim(), address: g('bf-address').value.trim(), province: g('bf-province').value.trim(), source: g('bf-source').value.trim(),
-          brand: g('bf-brand').value.trim(), model: g('bf-model').value.trim(), variant: g('bf-variant').value.trim(),
-          colorOut: g('bf-colorout').value.trim(), colorIn: g('bf-colorin').value.trim(), vin: g('bf-vin').value.trim(), motorNo: g('bf-motor').value.trim(), batNo: g('bf-bat').value.trim(),
-          engineNo: g('bf-engineno').value.trim(), redPlate: g('bf-redplate').value.trim(), whitePlate: g('bf-whiteplate').value.trim(),
-          price: num('bf-price'), cost: num('bf-cost'), bookingDeposit: num('bf-deposit'), down: num('bf-down'), financeCo: g('bf-finco').value, financeAmount, finStatus: g('bf-finstatus').value,
-          installments, interestRate: rate, monthly: calcMonthly(financeAmount, installments, rate), campaign: g('bf-campaign').value,
-          margin: num('bf-margin'), budgetUsed: num('bf-budget'), com70: num('bf-com70'), comFinance: num('bf-comfin'),
-          fiItems,
-          insuranceAmount: fiItems.length ? fiInsurance : (e.insuranceAmount || 0),
-          accessoryAmount: fiItems.length ? fiAccessory : (e.accessoryAmount || 0),
-          marginLeft: num('bf-margin') - num('bf-budget'),
-          totalIncome: (num('bf-margin') - num('bf-budget')) + num('bf-com70') + num('bf-comfin'),
-          bookingDate: g('bf-bdate').value, submitDate: g('bf-submit').value, approveDate: g('bf-approve').value, signDate: g('bf-sign').value, cutDate: g('bf-cut').value, deliveryDate: g('bf-delivery').value, actualDeliveryDate: g('bf-actual').value,
-          salesName: g('bf-sales').value, status: g('bf-status').value, notes: g('bf-notes').value.trim(),
-          createdAt: existing?.createdAt || new Date().toISOString(),
+        let data = collect()
+        if (isEdit) {
+          btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
+          const live = await readFresh(() => readDoc('bookings', existing.id))
+          const m = mergeFresh({ snap, opened, data, live })
+          if (live) Object.assign(existing, live) // สถานะล่าสุดจริง — ไม่ให้งานหลังส่งมอบถูกสร้างซ้ำ
+          if (m.kept.length) {
+            data = m.data
+            data.monthly = calcMonthly(data.financeAmount, data.installments, data.interestRate)
+            data.marginLeft = (data.margin || 0) - (data.budgetUsed || 0)
+            data.totalIncome = data.marginLeft + (data.com70 || 0) + (data.comFinance || 0)
+          }
+        }
+        const had = isEdit ? null : openBookingOf(data, bookings)
+        if (had && !(await confirmDialog(openBookingAsk(had, escHtml)))) return
+        if (isEdit) withFinRecheck(existing, data) // (v1.0.2832) เปลี่ยนรุ่น/ยอดจัดหลังไฟแนนซ์ผ่าน
+        const recheck = isEdit && data.finRecheck
+        const oldVin = existing?.vin || ''
+        const clash = String(data.vin || '').toUpperCase() !== String(oldVin).trim().toUpperCase() ? vinOwner(data.vin, bookings, existing?.id) : null
+        if (clash && !(await confirmDialog({ title: '⚠️ รถคันนี้มีคนจองแล้ว', message: `เลขถัง <b>${escHtml(data.vin)}</b> อยู่ในใบจอง <b>${escHtml(clash.bookingNo || '-')}</b> ของ ${escHtml(clash.custName || '-')} (${escHtml(clash.status || '-')})<br>ใช้เลขถังนี้กับใบนี้ด้วยหรือไม่?`, confirmText: 'ใช้เลขนี้', danger: true }))) {
+          btn.disabled = false; btn.textContent = '💾 บันทึก'; g('bf-vin').focus(); return
         }
         // เพิ่งเปลี่ยนเป็นส่งมอบแล้ว/ตัดตัวเลข แต่เว้นวันที่ไว้ → เติมวันนี้ (ไม่งั้นไม่ถูกนับยอดของเดือนไหนเลย)
         if (data.status !== existing?.status) Object.assign(data, statusDatePatch(data, data.status, todayBangkok()))
+        if (isEdit) Object.assign(data, reopenPatch(existing, data.status))
+        const undo = isEdit && isUndoDelivery(existing.status, data.status)
+        if (undo) Object.assign(data, undoDeliveryPatch({ ...existing, actualDeliveryDate: data.actualDeliveryDate ?? existing.actualDeliveryDate }))
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
         let bookingId = existing?.id
         const wasDelivered = existing?.status === 'ส่งมอบแล้ว'
         const wasStatus = existing?.status
         if (isEdit) { await updateDocData('bookings', existing.id, data); Object.assign(existing, data) }
         else { bookingId = await createDoc('bookings', data); bookings.unshift({ ...data, id: bookingId }) }
-        if (newNid != null) {
-          await setDocData('booking_national_ids', bookingId, { nid: newNid, companyId: data.companyId || existing?.companyId || myEffectiveCompanyId() })
-          const rec = bookings.find(x => x.id === bookingId); if (rec) rec.nid = newNid
-          if (existing) existing.nid = newNid
+        // (v1.0.2804) เขียนเลขบัตรเฉพาะเมื่อแก้ช่องนี้จริง (เดิมเขียนทุกครั้ง — เลขที่ยังโหลดไม่มาถูกทับเป็นว่าง)
+        // และถ้าเลขบัตรไม่เข้า ใบจองบันทึกไปแล้ว → บอกเฉพาะเลขบัตร ไม่ใช่ "บันทึกไม่สำเร็จ" (เดิมกดซ้ำได้ใบจองซ้ำ)
+        if (newNid != null && newNid !== openedNid) {
+          const saved = await saveNid(bookingId, newNid, data.companyId || existing?.companyId)
+          if (saved) {
+            const rec = bookings.find(x => x.id === bookingId); if (rec) rec.nid = newNid
+            if (existing) existing.nid = newNid
+          }
         }
         if (data.customerId) {
           const nextStage = customerStageAfterSave(data.status, isEdit ? wasStatus : undefined, !isEdit)
           if (nextStage === 'delivered') await maybeMarkCustomerDelivered(data)
-          else if (nextStage === 'booking') await updateDocData('customers', data.customerId, { stage: 'booking', stageChangedAt: new Date().toISOString(), bookingId }).catch(() => {})
+          else if (nextStage === 'booking') await markCustomerBooked(data.customerId, bookingId)
           if (nextStage) closeAutoLeadFollowups(data.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
         }
-        await syncStockForBookings([{ ...existing, ...data }])
+        if (!isEdit) settleAfterBooking({ ...data, id: bookingId })
+        await syncStockForBookings([{ ...existing, ...data, id: bookingId }], undefined, bookings)
+        if (isEdit && await releaseSwappedVin(oldVin, data.vin, bookings, existing.id)) showToast(`🚗 คันเดิม ${oldVin} กลับเป็นพร้อมขายแล้ว`, 'info')
+        if (undo) await undoDelivery(existing, data.status)
         if (data.status === 'ส่งมอบแล้ว' && !wasDelivered) await scheduleAfterSales(existing || bookings.find(x => x.id === bookingId) || { ...data, id: bookingId })
         showToast(isEdit ? '✏️ แก้ไขใบจองแล้ว' : '✅ สร้างใบจองแล้ว', 'success')
+        if (recheck) showToast(`🏦 ${recheck} — ไฟแนนซ์ผ่านแล้ว แจ้งไฟแนนซ์ยืนยันอีกครั้ง`, 'warning')
         close(); render()
       } catch (err) {
         console.error('Bookings openForm save failed:', err)

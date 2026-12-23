@@ -1,7 +1,8 @@
 // Client-side error monitoring — จับ error/unhandledrejection ทั่วทั้งแอปอัตโนมัติ
 // บันทึกลง collection 'error_log' ผ่าน core/db.js (ได้ audit trail ฟรีเพราะ createDoc มี hook อยู่แล้ว)
 import { createDoc } from '../core/db.js'
-import { getState, setState } from '../core/store.js'
+import { getState, setState, showToast } from '../core/store.js'
+import { unhandledWriteText } from '../core/writeError.js'
 
 const seen = new Map() // signature → last-logged timestamp (ms), กันสแปมถ้า error เดิมเกิดรัวๆ
 const DEDUPE_WINDOW_MS = 15000
@@ -51,6 +52,9 @@ export function initErrorMonitor() {
   window.addEventListener('unhandledrejection', (e) => {
     const reason = e.reason
     const message = reason?.message || String(reason)
+    // (v1.0.2754) กดบันทึกแล้วไม่ผ่านโดยหน้านั้นไม่ได้ดักไว้ → บอกคนใช้ (เดิมเงียบ)
+    const t = unhandledWriteText(reason)
+    if (t) { showToast(t, 'error'); if (reason.code === 'permission-denied') return } // ไม่มีสิทธิ์ = ไม่ใช่บั๊ก ไม่ต้องแจ้งเจ้าของเป็น error
     logError(message, location.pathname, null, null, reason?.stack)
   })
 }

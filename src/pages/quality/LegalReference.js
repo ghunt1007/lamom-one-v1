@@ -2,6 +2,8 @@
  * Legal Reference — คลังกฎหมายที่เกี่ยวข้องกับธุรกิจยานยนต์ และกฎหมายแรงงาน
  * Route: /quality/legal-reference
  */
+import { keepOpt } from '../../utils/keepOpt.js'
+import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -163,7 +165,7 @@ export default async function LegalReferencePage(container) {
           <div class="input-group"><label class="input-label">ชื่อกฎหมาย/พ.ร.บ. อ้างอิง</label><input class="input" id="lg-lawname" value="${esc(edit?.lawName||'')}" placeholder="เช่น พ.ร.บ.รถยนต์ พ.ศ. 2522"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="input-group"><label class="input-label">หมวดหมู่</label>
-              <select class="input" id="lg-cat">${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}" ${edit?.category===k?'selected':''}>${v.icon} ${v.label} (${DOMAINS[v.domain].label})</option>`).join('')}</select>
+              <select class="input" id="lg-cat">${keepOpt(edit?.category, Object.keys(CATEGORIES))}${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}" ${edit?.category===k?'selected':''}>${v.icon} ${v.label} (${(DOMAINS[v.domain] || UNKNOWN_STATUS).label})</option>`).join('')}</select>
             </div>
             <div class="input-group"><label class="input-label">หมวดใหญ่</label>
               <select class="input" id="lg-domain" disabled><option>อัตโนมัติตามหมวดหมู่</option></select>

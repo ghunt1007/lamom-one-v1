@@ -394,6 +394,7 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "quotations",
   "sales_programs",
+  "staff",
   "test_drive_records",
   "test_drives"
  ],
@@ -814,6 +815,7 @@ export const PAGE_COLLECTIONS = {
   "greeting_sends"
  ],
  "/dms/tradein": [
+  "customers",
   "documents",
   "trade_ins"
  ],
@@ -1032,7 +1034,6 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/crm/duplicates": [
-  "bookings",
   "customers"
  ],
  "/settings/health": [

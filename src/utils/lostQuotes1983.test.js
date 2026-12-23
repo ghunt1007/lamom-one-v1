@@ -12,7 +12,7 @@ vi.mock('../core/db.js', () => ({
   }),
   updateDocData: (...a) => upd(...a), createDoc: vi.fn(),
 }))
-const f1 = filters => (filters.at(-1)[2] === 'q1' ? [{ id: 'f1', status: 'pending' }] : [])
+const f1 = filters => (filters.at(-1)[2] === 'q1' ? [{ id: 'f1', status: 'pending', sourceQuotationId: 'q1' }] : [])
 vi.mock('../core/companyScope.js', () => ({ companyScopeFilters: () => [], myEffectiveCompanyId: () => '' }))
 import { closeQuotesForLostCustomer } from './leadFollowups.js'
 

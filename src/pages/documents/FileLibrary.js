@@ -3,6 +3,7 @@
  * Route: /documents/library
  * ต่างจาก Document Studio (แต่งเอกสารข้อความ) — หน้านี้เก็บไฟล์จริง (PDF/รูป/Excel ฯลฯ)
  */
+import { keepOpt } from '../../utils/keepOpt.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate } from '../../utils/format.js'
@@ -140,7 +141,7 @@ export default async function FileLibraryPage(container) {
 
   function fileRow(f) {
     const cat = CATEGORIES[f.category] || CATEGORIES.general
-    const linked = [f.linkedCustomer, f.linkedBooking].filter(Boolean).join(' · ') || '<span style="color:var(--text-muted)">—</span>'
+    const linked = [f.linkedCustomer, f.linkedBooking].filter(Boolean).map(escHtml).join(' · ') || '<span style="color:var(--text-muted)">—</span>'
     return `<tr>
       <td style="font-size:1.1rem;text-align:center">${fileIcon(f.name)}</td>
       <td style="font-weight:600;font-size:0.82rem">${escHtml(f.name)}${f.note ? `<div style="font-size:0.68rem;color:var(--text-muted);font-weight:400">${escHtml(f.note)}</div>` : ''}</td>
@@ -220,7 +221,7 @@ export default async function FileLibraryPage(container) {
       body: `
         <div class="input-group"><label class="input-label">ชื่อไฟล์</label><input class="input" id="fe-name" value="${escHtml(f.name)}"></div>
         <div class="input-group"><label class="input-label">หมวดหมู่</label>
-          <select class="input" id="fe-cat">${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${__escA(k)}" ${k === f.category ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>
+          <select class="input" id="fe-cat">${keepOpt(f.category, Object.keys(CATEGORIES))}${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${__escA(k)}" ${k === f.category ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ผูกกับลูกค้า</label><input class="input" id="fe-cust" value="${escHtml(f.linkedCustomer || '')}"></div>

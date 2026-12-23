@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { carOf } from '../../utils/carLabel.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
@@ -189,7 +190,7 @@ export default async function InsurancePage(container) {
           </div>
           <div class="input-group"><label class="input-label">บริษัทประกัน</label>
             <select class="input" id="rn-insurer">
-              ${INSURERS.map(i => `<option value="${__escA(i)}" ${i===p.insurer?'selected':''}>${i}</option>`).join('')}
+              ${keepOpt(p.insurer, INSURERS, p)}${INSURERS.map(i => `<option value="${__escA(i)}" ${i===p.insurer?'selected':''}>${i}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -242,12 +243,12 @@ export default async function InsurancePage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">บริษัทประกัน</label>
               <select class="input" id="if-insurer">
-                ${INSURERS.map(i => `<option value="${__escA(i)}" ${existing?.insurer===i?'selected':''}>${i}</option>`).join('')}
+                ${keepOpt(existing?.insurer, INSURERS, existing)}${INSURERS.map(i => `<option value="${__escA(i)}" ${existing?.insurer===i?'selected':''}>${i}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">ประเภท</label>
               <select class="input" id="if-type">
-                ${INS_TYPES.map(t => `<option value="${__escA(t)}" ${existing?.type===t?'selected':''}>${t}</option>`).join('')}
+                ${keepOpt(existing?.type, INS_TYPES, existing)}${INS_TYPES.map(t => `<option value="${__escA(t)}" ${existing?.type===t?'selected':''}>${t}</option>`).join('')}
               </select>
             </div>
           </div>

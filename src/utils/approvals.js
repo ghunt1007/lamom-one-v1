@@ -1,5 +1,6 @@
 import { discountNotice } from './discountApproval.js'
 import { leaveNotice } from './leaveNotice.js'
+import { handoffDetail } from './docHandoff.js'
 // (v1.0.1786) 📥 รออนุมัติทั้งหมดในที่เดียว (ผู้จัดการ/เจ้าของ) — ส่วนลด · ลา · OT · เบิกเงิน · เบิกค่าใช้จ่าย · คืนเงินจอง · เงินสดย่อย
 // ฟังก์ชันล้วน: นับรายการ status 'pending' ของแต่ละแหล่ง ใช้ทั้งศูนย์บัญชาการ (แอป) และ LINE (worker)
 export const APPROVAL_SOURCES = [
@@ -11,6 +12,8 @@ export const APPROVAL_SOURCES = [
   { key: 'expense', col: 'expense_claims', order: 'date', icon: '🧾', label: 'เบิกค่าใช้จ่าย', path: '/hr/expense' },
   { key: 'expappr', col: 'expense_approvals', order: 'submitDate', icon: '📑', label: 'ขออนุมัติค่าใช้จ่าย', path: '/finance/expenses' },
   { key: 'petty', col: 'petty_cash', order: 'time', icon: '🪙', label: 'เงินสดย่อย', path: '/finance/petty-cash' },
+  // (v1.0.2753) เรื่องที่เซลส์บันทึกเองไม่ได้ (LAMI จำ / ผลไฟแนนซ์ / รถเทิร์น) — อนุมัติ = เขียนข้อมูลจริงด้วย performHandoff
+  { key: 'mgr', col: 'manager_requests', order: 'date', icon: '📝', label: 'รอยืนยันบันทึก', path: '/crm/command' },
 ]
 
 // data = { discount: [...docs], leave: [...], ... } → [{ ...source, n }] เฉพาะที่มีค้าง
@@ -39,6 +42,7 @@ export const APPROVAL_DETAIL = {
   expense: { fields: ['staffName', 'desc', 'amount', 'createdByUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.staffName, uid: d => d.createdByUid, what: d => `เบิกค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
   expappr: { fields: ['submittedBy', 'title', 'amount', 'byUid', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.submittedBy, what: d => `ค่าใช้จ่าย ${baht(d.amount)}`, detail: d => d.title || '', ntype: 'finance' },
   petty: { fields: ['by', 'desc', 'amount', 'type', 'createdAt', 'date', 'submitDate', 'time'], who: d => d.by, what: d => `เบิกเงินสดย่อย ${baht(d.amount)}`, detail: d => d.desc || '', ntype: 'finance' },
+  mgr: { fields: ['kind', 'label', 'title', 'targetId', 'data', 'before', 'followup', 'aiDocId', 'by', 'byUid', 'createdAt', 'date'], who: d => d.by, what: d => String(d.label || '').slice(0, 90), detail: d => [handoffDetail(d), d.title].filter(Boolean).join(' · '), ntype: 'approval' },
 }
 const isPending = d => d && !d.deleted && d.status === 'pending'
 
@@ -71,7 +75,7 @@ export function approvalResultNotice(key, d = {}, ok = true, by = 'เจ้า�
   const who = String(def.who(d) || '').trim()
   const uid = (def.uid ? def.uid(d) : d.byUid) || ''
   const det = String(def.detail(d) || '').slice(0, 80)
-  return { type: def.ntype, link: key === 'loan' ? '' : src.path, roles: [], uids: uid ? [uid] : [], names: who ? [who] : [],
+  return { type: def.ntype, link: key === 'loan' ? '' : key === 'mgr' ? ({ fin: '/finance/application', trade: '/dms/tradein' }[d.kind] || '/ai/doc-reader') : src.path, roles: [], uids: uid ? [uid] : [], names: who ? [who] : [],
     title: `${ok ? '✅ อนุมัติ' : '❌ ไม่อนุมัติ'}${def.what(d)}: ${who}`.trim(), body: [det, ok ? `อนุมัติโดย ${by}` : ''].filter(Boolean).join(' · ') }
 }
 

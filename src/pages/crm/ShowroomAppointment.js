@@ -1,3 +1,4 @@
+import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -12,6 +13,8 @@ import { callLink } from '../../utils/callLink.js'
 import { calButton } from '../../utils/calLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { findDuplicate } from '../../utils/quickLead.js'
+import { reviveIfLost, customerIdByPhone } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { navigate } from '../../core/router.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
 import { scheduleNoShowFollowup } from '../../utils/showroomFollowup.js'
@@ -285,7 +288,7 @@ export default async function ShowroomAppointmentPage(container) {
         <div class="grid-2">
           <div class="input-group"><label class="input-label">วัตถุประสงค์</label>
             <select class="input" id="sa-purpose">
-              ${APPT_PURPOSE.map(p => `<option value="${__escA(p)}" ${appt?.purpose===p?'selected':''}>${p}</option>`).join('')}
+              ${keepOpt(appt?.purpose, APPT_PURPOSE, appt)}${APPT_PURPOSE.map(p => `<option value="${__escA(p)}" ${appt?.purpose===p?'selected':''}>${p}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">รุ่นรถที่สนใจ</label><input class="input" id="sa-interest" value="${escHtml(appt?.interestedIn||'')}" placeholder="เช่น DEEPAL S07"></div>
@@ -302,7 +305,7 @@ export default async function ShowroomAppointmentPage(container) {
           </div>
           <div class="input-group"><label class="input-label">ช่องทางที่มา</label>
             <select class="input" id="sa-source">
-              ${['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'].map(s => `<option value="${__escA(s)}" ${appt?.source===s?'selected':''}>${s}</option>`).join('')}
+              ${keepOpt(appt?.source, ['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'], appt)}${['LINE OA','Facebook','TikTok','Walk-in','Referral','Sale Team','อื่นๆ'].map(s => `<option value="${__escA(s)}" ${appt?.source===s?'selected':''}>${s}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -334,10 +337,15 @@ export default async function ShowroomAppointmentPage(container) {
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆตอนสร้างนัดใหม่จะสร้างนัดหมายซ้ำ 2 รายการ
       const btn = e.currentTarget
       btn.disabled = true
+      let back = false
       try {
         if (appt) await updateDocData('appointments', appt.id, data)
-        else await createDoc('appointments', { ...data, status: 'scheduled', email: '', companyId: myEffectiveCompanyId() })
-        showToast('📅 บันทึกนัดหมายแล้ว', 'success'); close()
+        else {
+          const customerId = await customerIdByPhone(phone)
+          await createDoc('appointments', { ...data, ...(customerId ? { customerId } : {}), status: 'scheduled', email: '', companyId: myEffectiveCompanyId() })
+          back = await reviveIfLost(customerId)
+        }
+        showToast(`📅 บันทึกนัดหมายแล้ว${back ? ' ' + REVIVED_LINE : ''}`, 'success'); close()
         await loadData()
       } catch (e) { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -387,8 +395,10 @@ export default async function ShowroomAppointmentPage(container) {
       const ok = await confirmDialog({ title: '💬 ส่งยืนยันนัดเข้าโชว์รูม', message: `ส่งทาง ${via} ถึง ${a.custName || a.phone}:\n\n${text}`, confirmText: `ส่ง ${via}` })
       if (!ok) { btn.disabled = false; return }
       try {
+        // (v1.0.2803) เก็บรหัสลิงก์ก่อนส่ง — เดิมส่งก่อน ถ้าเก็บไม่เข้า ลูกค้าได้ลิงก์ที่เปิดไม่ได้
+        if (!a.shareToken) { const s = { shareToken: tok, shareAt: new Date().toISOString() }; await updateDocData('appointments', a.id, s); Object.assign(a, s) }
         const used = await sendToCustomer(a.phone, text, prefs)
-        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used, ...(a.shareToken ? {} : { shareToken: tok, shareAt: new Date().toISOString() }) }
+        const patch = { confirmSentAt: new Date().toISOString(), confirmSentVia: used }
         if (String(a.date || '').slice(0, 10) === addDaysYmd(today, 1)) patch.lineRemindFor = String(a.date).slice(0, 10)
         await updateDocData('appointments', a.id, patch).catch(() => {})
         Object.assign(a, patch)

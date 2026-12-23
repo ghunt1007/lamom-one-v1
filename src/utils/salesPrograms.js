@@ -1,3 +1,4 @@
+import { looseNum, looseDate } from './looseRead.js'
 import { dmy } from './format.js'
 // (v1.0.970) ศูนย์แคมเปญ & เงื่อนไขขายประจำเดือน — ฟังก์ชันล้วน (pure) ใช้ร่วมกันระหว่างหน้า /crm/programs,
 // LAMI (recordFacts) และหน้าอื่นที่อยากรู้ว่า "รุ่นนี้ วันนี้ ได้อะไรบ้าง"
@@ -32,7 +33,7 @@ export const BONUS_FOR = {
   manager: 'ผู้จัดการ',
 }
 
-const num = v => { const n = Number(String(v ?? '').replace(/[,\s฿%]/g, '')); return Number.isFinite(n) ? n : 0 }
+const num = looseNum // (v1.0.2808) "10,000.-" "1 หมื่น"
 const str = v => String(v ?? '').trim()
 const ymdRe = /^\d{4}-\d{2}-\d{2}$/
 const pad2 = n => String(n).padStart(2, '0')
@@ -54,8 +55,8 @@ export function parseRates(v) {
 // ทำความสะอาดข้อมูลก่อนบันทึก — ตัวเลขเป็นตัวเลข วันที่ YYYY-MM-DD วันสิ้นสุดไม่ก่อนวันเริ่ม
 export function normalizeProgram(raw = {}) {
   const type = PROGRAM_TYPES[raw.type] ? raw.type : 'showroom'
-  let dateFrom = ymdRe.test(str(raw.dateFrom)) ? str(raw.dateFrom) : ''
-  let dateTo = ymdRe.test(str(raw.dateTo)) ? str(raw.dateTo) : ''
+  let dateFrom = looseDate(raw.dateFrom) // (v1.0.2808) เดิมปี พ.ศ. (2569-12-01) เก็บเป็นปี 2569 = โปรไม่มีวันเริ่มใช้
+  let dateTo = looseDate(raw.dateTo)
   if (dateFrom && dateTo && dateTo < dateFrom) [dateFrom, dateTo] = [dateTo, dateFrom]
   const p = {
     type,

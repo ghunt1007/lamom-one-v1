@@ -5,13 +5,15 @@
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, on } from '../../core/store.js'
-import { watchDocs, listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { watchDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { scheduleTestDriveFollowup } from '../../utils/testDriveFollowup.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { reviveIfLost, customerIdByPhone } from '../../utils/bookingSync.js'
+import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { callLink } from '../../utils/callLink.js'
 
 const TD_STATUS = {
@@ -64,7 +66,7 @@ export default async function TestDriveSchedulerPage(container) {
 
   // (v1.0.537) เดิม STAFF_LIST hardcode รายชื่อปลอม 4 คนเสมอ — การนัดทดลองขับจริงที่บันทึกผ่านฟอร์มนี้จะผูก
   // กับพนักงานปลอมเสมอ ไม่ตรงกับใครจริง
-  try { staffNames = (await listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(s => !s.deleted).map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน') } catch { staffNames = [] }
+  try { staffNames = (await listLive('staff', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(s => !s.deleted).map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน') } catch { staffNames = [] }
 
   // (v1.0.477) เปลี่ยนจาก listDocs เป็น watchDocs (real-time) — คนขายสองคนอาจจองรถคันเดียวกันในช่วงเวลาเดียวกัน
   // ซ้อนกันได้ถ้าไม่เห็นการจองล่าสุดของกันและกันทันที
@@ -73,7 +75,7 @@ export default async function TestDriveSchedulerPage(container) {
     unsubBookings()
     unsubBookings = watchDocs('test_drives', companyScopeFilters(), 'date', 'asc', 200, docs => {
       if (container.__routerGen !== myGen) { unsubBookings(); return }
-      bookings = docs
+      bookings = docs.filter(d => !d.deleted)
       loading = false
       renderPage()
     })
@@ -264,7 +266,9 @@ export default async function TestDriveSchedulerPage(container) {
         const conflict = bookings.find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
         if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${conflict.customerName} อยู่แล้ว`, 'error'); return false }
         try {
+          const customerId = await customerIdByPhone(document.getElementById('tf-phone')?.value)
           await createDoc('test_drives', {
+            ...(customerId ? { customerId } : {}),
             customerName: name,
             phone: document.getElementById('tf-phone')?.value||'',
             model: document.getElementById('tf-model')?.value||'',
@@ -272,7 +276,8 @@ export default async function TestDriveSchedulerPage(container) {
             staff: document.getElementById('tf-staff')?.value||staffNames[0]||'—',
             status: 'scheduled', notes: '', companyId: myEffectiveCompanyId()
           })
-          showToast('✅ นัดทดลองขับแล้ว!', 'success')
+          const back = await reviveIfLost(customerId)
+          showToast(`✅ นัดทดลองขับแล้ว!${back ? ' ' + REVIVED_LINE : ''}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
