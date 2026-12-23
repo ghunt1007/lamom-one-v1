@@ -659,7 +659,7 @@ describe('stalePendingIds', () => {
       { id: 'c', pending: {}, status: 'saved', createdAt: '2026-12-01T10:00:00.000Z' },
       { id: 'd', pending: null, status: 'read', createdAt: '2026-12-01T10:00:00.000Z' },
     ]
-    expect(stalePendingIds(docs, now)).toEqual(['a'])
+    expect(stalePendingIds(docs, now)).toEqual(['a', 'c']) // (v1.0.2919) บันทึกแบบไม่รู้เจ้าของก็ล้างผลอ่านเมื่อครบ 3 วัน
   })
 })
 

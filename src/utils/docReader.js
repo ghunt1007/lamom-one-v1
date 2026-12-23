@@ -60,6 +60,9 @@ export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form
 
 /** (v1.0.2917) เอกสารของลูกค้าที่บันทึกไปแล้วแต่ยังไม่รู้ว่าเป็นของใคร → ผูกทีหลังได้ */
 export const canLinkDoc = d => !!d && !d.deleted && d.status === 'saved' && PERSON_CATEGORIES.includes(d.category) && !d.savedTo?.customerId
+/** (v1.0.2919) เอกสารลูกค้าที่บันทึกโดยยังไม่รู้เจ้าของ และยังไม่ได้ลงข้อมูลที่ไหน → เก็บผลอ่านไว้ก่อน (ลบเองใน 3 วันเหมือนเอกสารที่ยังไม่บันทึก)
+ *  พอบอกชื่อลูกค้า จะลงใบจอง/การเงิน/รถเทิร์น/ไฟแนนซ์ให้ครบเหมือนบันทึกครั้งแรก */
+export const isLooseDoc = (category, savedTo = {}) => PERSON_CATEGORIES.includes(category) && !Object.values(savedTo || {}).some(v => v && (typeof v !== 'object' || Object.keys(v).length))
 export const linkNoteText = d => ['📄 AI อ่านเอกสาร: ' + (d.title || d.fileName || 'เอกสาร'), d.summary, ...(Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${k}`)].filter(Boolean).join('\n').slice(0, 1500)
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
@@ -76,7 +79,7 @@ import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
-import { bestCar } from './bookingMatch.js'
+import { bestCar, trustNo, ownerDiff } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
 import { balanceFits, collectText } from './saleDoc.js'
@@ -1931,8 +1934,10 @@ export function canReopenDoc(h, now = Date.now(), days = DOC_PENDING_DAYS) {
 }
 // ผลอ่านที่ค้างเกิน 3 วัน → ลบข้อมูลลูกค้าออก (ความเป็นส่วนตัว)
 export function stalePendingIds(docs = [], now = Date.now(), days = DOC_PENDING_DAYS) {
-  return (docs || []).filter(h => h && h.id && h.pending && h.status !== 'saved' && msOf(h.createdAt) && now - msOf(h.createdAt) >= days * 86400000).map(h => h.id)
+  return (docs || []).filter(h => h && h.id && h.pending && msOf(h.createdAt) && now - msOf(h.createdAt) >= days * 86400000).map(h => h.id)
 }
+/** ช่องที่ล้างเมื่อผลอ่านค้างเกินกำหนด: บันทึกแล้ว = ล้างแค่ผลอ่าน · ยังไม่บันทึก = หมดอายุ */
+export const stalePatch = h => h?.status === 'saved' ? { pending: null } : { pending: null, customerName: '', status: 'expired', lineMsgIds: null }
 export function resultFromHistory(h = {}) {
   const p = h.pending || {}
   const arr = v => Array.isArray(v) ? v : []
@@ -2123,14 +2128,14 @@ export function bookingFormCheck(bf, c, bookings = []) {
   if (!bf) return null
   const full = nm([c?.firstName, c?.lastName].filter(Boolean).join(' ') || c?.name || '')
   const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
-  let b = bf.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(bf.bookingNo)) : null
+  let b = trustNo(bf.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(bf.bookingNo)) : null, c, live)
   if (!b && c) {
     const mine = live.filter(x => !['ถอนจอง', 'ยกเลิก'].includes(x.status) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
       .sort((a, z) => String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))
     b = bestCar(mine, bf, x => bookingColor(x) && colorMatch(bf.color, bookingColor(x)))
   }
   if (!b) return { booking: null, diffs: [] }
-  const diffs = []
+  const diffs = ownerDiff(b, c)
   const money = (label, paper, app) => { if (paper > 0 && Number(app) > 0 && Math.abs(paper - Number(app)) >= 1) diffs.push({ label, paper: paper.toLocaleString('en-US'), app: Number(app).toLocaleString('en-US') }) }
   const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
   text('รุ่น', [bf.model, bf.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
@@ -2155,7 +2160,7 @@ export function deliveryFormCheck(dv, c, bookings = []) {
   if (!dv) return null
   const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
   const vin = vinK(dv.vin)
-  let b = dv.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(dv.bookingNo)) : null
+  let b = trustNo(dv.bookingNo ? live.find(x => bkNorm(x.bookingNo) && bkNorm(x.bookingNo) === bkNorm(dv.bookingNo)) : null, c, live)
   if (!b && vin.length >= 11) b = live.find(x => { const v = vinK(x.vin); return v.length >= 11 && (v === vin || v.endsWith(vin) || vin.endsWith(v)) }) || null
   if (!b && c) {
     const full = nm([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '')
@@ -2163,7 +2168,8 @@ export function deliveryFormCheck(dv, c, bookings = []) {
       .sort((a, z) => (isDelivered(a) ? 1 : 0) - (isDelivered(z) ? 1 : 0) || String(z.bookingDate || '').localeCompare(String(a.bookingDate || ''))), dv, x => bookingColor(x) && colorMatch(dv.color, bookingColor(x)))
   }
   if (!b) return { booking: null, delivered: false, diffs: [] }
-  const diffs = []
+  const diffs = ownerDiff(b, c)
+  if (dv.bookingNo && b.bookingNo && bkNorm(dv.bookingNo) !== bkNorm(b.bookingNo)) diffs.push({ label: 'เลขที่ใบจอง', paper: dv.bookingNo, app: b.bookingNo })
   const text = (label, paper, app) => { const a = bkNorm(paper), z = bkNorm(app); if (a && z && !a.includes(z) && !z.includes(a)) diffs.push({ label, paper, app: String(app) }) }
   text('รุ่น', [dv.model, dv.variant].filter(Boolean).join(' '), [b.model, b.variant].filter(Boolean).join(' '))
   if (dv.color && bookingColor(b) && !colorMatch(dv.color, bookingColor(b))) diffs.push({ label: 'สี', paper: dv.color, app: bookingColor(b) })

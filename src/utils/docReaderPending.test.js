@@ -33,7 +33,7 @@ describe('v1.0.2658 เปิดเอกสารที่ยังไม่บ
   })
   it('stale ids only old unsaved with pending', () => {
     const at = d => new Date(NOW - d * 86400000).toISOString()
-    expect(stalePendingIds([{ id: 'a', pending: {}, status: 'read', createdAt: at(4) }, { id: 'b', pending: {}, status: 'read', createdAt: at(1) }, { id: 'c', pending: {}, status: 'saved', createdAt: at(9) }, { id: 'd', pending: null, createdAt: at(9) }], NOW)).toEqual(['a'])
+    expect(stalePendingIds([{ id: 'a', pending: {}, status: 'read', createdAt: at(4) }, { id: 'b', pending: {}, status: 'read', createdAt: at(1) }, { id: 'c', pending: {}, status: 'saved', createdAt: at(9) }, { id: 'd', pending: null, createdAt: at(9) }], NOW)).toEqual(['a', 'c'])
   })
 })
 

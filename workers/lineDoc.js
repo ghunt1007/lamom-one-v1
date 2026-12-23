@@ -19,7 +19,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, docNewCustomer, tdFormDrive, planVinFills, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, canLinkDoc, linkNoteText, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, docNewCustomer, tdFormDrive, planVinFills, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, canLinkDoc, isLooseDoc, stalePatch, linkNoteText, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
@@ -641,7 +641,7 @@ export async function lineLastDoc(env, token, cmd, deps) {
     return lineDocCommand(env, token, { act: 'save', code: d.code, pick: 0, custQ: cmd.q }, deps)
   }
   // บันทึกไปแล้ว → ย้ายได้เฉพาะเอกสารที่ลงแค่บันทึกในแฟ้ม (ไม่มีเงิน/ใบจอง/ไฟแนนซ์ตามไปด้วย)
-  if (canLinkDoc(d) && (cmd.sure || pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name).list.length)) return lineLinkDoc(env, token, d, cmd.q, deps) // (v1.0.2917)
+  if (canLinkDoc(d) && (cmd.sure || pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name).list.length)) return d.pending ? lineDocCommand(env, token, { act: 'save', code: d.code, pick: 0, custQ: cmd.q }, deps) : lineLinkDoc(env, token, d, cmd.q, deps) // (v1.0.2917)
   if (!to.customerId) return { text: `${head}\nℹ️ บันทึกไปแล้ว และไม่ได้อยู่ในแฟ้มลูกค้าคนไหน`, quick: [] }
   const r = pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name)
   if (!cmd.sure && !r.list.length) return null
@@ -867,13 +867,13 @@ export function bindResult(res, bound) {
 export const PENDING_DAYS = 3
 export function stalePendingIds(docs, nowIso, days = PENDING_DAYS) {
   const cut = new Date(new Date(nowIso).getTime() - days * 86400000).toISOString()
-  return (docs || []).filter(d => d && d.id && d.pending && d.status !== 'saved' && d.createdAt && String(d.createdAt) < cut).map(d => d.id)
+  return (docs || []).filter(d => d && d.id && d.pending && d.createdAt && String(d.createdAt) < cut).map(d => d.id)
 }
 export async function clearStalePending(env, token, deps) {
   const { runQuery, now, who } = deps
   const mine = await runQuery(env, token, 'ai_documents', null, null, 40, ['pending', 'status', 'createdAt'], ['lineUserId', who.userId]).catch(() => [])
   const ids = stalePendingIds(mine, now).slice(0, 10)
-  for (const id of ids) await fsPatch(env, token, 'ai_documents', id, { pending: null, customerName: '', status: 'expired', lineMsgIds: null }, now).catch(() => {})
+  for (const id of ids) await fsPatch(env, token, 'ai_documents', id, stalePatch(mine.find(d => d.id === id)), now).catch(() => {})
   return ids.length
 }
 
@@ -1043,8 +1043,9 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}${hits ? `\n\n${hits}` : ''}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
-  if (d.status === 'saved' && cmd.custQ && canLinkDoc(d)) return lineLinkDoc(env, token, d, cmd.custQ, deps) // (v1.0.2917)
-  if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
+  const relink = d.status === 'saved' && !!cmd.custQ && canLinkDoc(d)
+  if (relink && !d.pending) return lineLinkDoc(env, token, d, cmd.custQ, deps) // (v1.0.2917) ผลอ่านถูกลบไปแล้ว → จดลงแฟ้มอย่างเดียว · ยังอยู่ = บันทึกเต็มเส้นทางด้านล่าง
+  if (d.status === 'saved' && !relink) return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
   // (v1.0.2531) เจ้าของมอบลีดจากใบลงทะเบียนให้เซลส์: "บันทึกเอกสาร CODE ให้ บี" (ต้องเป็นเซลส์ที่ลงทะเบียน LINE)
   let leadTo = ''
   if (cmd.to) {
@@ -1374,7 +1375,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
   }
   if (failed.size) lines.push(`⚠️ บันทึกไม่สำเร็จ: ${[...failed].join(' · ')} — เปิดหน้า 📥 โยนเอกสารให้ AI ในแอป กดยกเลิกแล้วส่งใหม่`)
   if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
-  await wPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: null, closeList }, now)
+  if (isLooseDoc(d.category, savedTo)) lines.push(`👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — พิมพ์ "บันทึกเอกสาร ${d.code} ของ <ชื่อหรือเบอร์>" ภายใน ${PENDING_DAYS} วัน ระบบลงข้อมูลให้ครบทุกที่`)
+  await wPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: isLooseDoc(d.category, savedTo) && !failed.size ? d.pending : null, closeList }, now)
   const quick = [tdQuick, finQuick].filter(Boolean)
   if (closeList.length) {
     lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
