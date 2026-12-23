@@ -38,6 +38,7 @@ import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
 import { parseTdResult } from './tdResultCmd.js'
 import { parseQuoteResult, parseQuoteNameOnly } from './quoteResultCmd.js'
+import { custWorkAsk } from './custWork.js'
 import { isStockCountAsk } from './stockCountAsk.js'
 import { parseDiscRequest } from './discountApproval.js'
 import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
@@ -123,6 +124,7 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
+  { const w = custWorkAsk(q); if (w) return { kind: 'custwork', ...w } } // (v1.0.2932)
   if (isStockCountAsk(q)) return { kind: 'stockcount' }
   { const dr = parseDiscRequest(q); if (dr) return { kind: 'discreqcmd', ...dr } }
   // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
@@ -2497,6 +2499,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  custwork: { path: '/crm/customers', label: '👤 เปิดหน้าลูกค้า' },
   democar: { path: '/dms/stock', label: '🚗 เปิดหน้าสต็อก' },
   stockcount: { path: '/dms/stock-audit', label: '📋 เปิดหน้าตรวจนับสต็อก' },
   topcolor: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
