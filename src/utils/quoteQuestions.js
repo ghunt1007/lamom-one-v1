@@ -40,7 +40,7 @@ export function parseQuoteSpec(q) {
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null
   // (v1.0.1937) ผลของใบเสนอ: "ใบเสนอปิดได้กี่ % / win rate / ไม่เอาเพราะอะไร / ใครปิดใบเสนอได้เยอะสุด"
   // (v1.0.1971) "เดือนนี้ออกใบเสนอกี่ใบ" → ผลใบเสนอของเดือนนี้
-  if ((COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) || /ยอด.{0,12}เดือนนี้|เดือนนี้.{0,12}ยอด/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
+  if ((COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) || /ยอด.{0,12}เดือนนี้|เดือนนี้.{0,12}ยอด/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), day: /วันนี้/.test(s) && !/เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
   if (/ปิด\s*(?:ได้|การขาย)|win|ไม่เอา|ปฏิเสธ|ไม่ซื้อ|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
   // (v1.0.1974) "ใบเสนอที่หมดอายุแล้ว" = ใบที่เลยวันหมดอายุไปแล้ว (เดิมได้ใบใกล้หมดอายุ)
   if (/หมด(?:อายุ|เขต)?\s*(?:ไป)?แล้ว|เลย(?:วัน)?หมดอายุ|ที่หมดอายุ(?!.*ใกล้)/.test(s) && !/ใกล้|จะหมด/.test(s)) return { focus: 'expired' }
@@ -85,17 +85,18 @@ function list(rows, fmt) {
 }
 
 // (v1.0.1937) ผลใบเสนอที่ออกใน N วัน: ตกลง (ยอมรับ/จองแล้ว) · ไม่เอา + เหตุผล · ยังรอ · % ปิดได้ (เฉพาะใบที่รู้ผล) · รายเซลส์
-export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller = false, month = false } = {}) {
-  const from = month && today ? today.slice(0, 8) + '01' : today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
-  const span = month ? 'เดือนนี้' : `${days} วันล่าสุด`
+export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller = false, month = false, day = false } = {}) {
+  const from = day && today ? today : month && today ? today.slice(0, 8) + '01' : today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
+  const span = day ? 'วันนี้' : month ? 'เดือนนี้' : `${days} วันล่าสุด`
   const qs = (quotes || []).filter(q => q && !q.deleted && q.status !== 'cancelled' && String(q.createdDate || '').slice(0, 10) >= from)
-  if (!qs.length) return `📄 ยังไม่มีใบเสนอราคาใน${month ? '' : ' '}${span}`
+  if (!qs.length) return day ? '📄 วันนี้ยังไม่มีใบเสนอราคาออก' : `📄 ยังไม่มีใบเสนอราคาใน${month ? '' : ' '}${span}`
   const won = q => q.status === 'accepted' || !!q.bookingId, lost = q => q.status === 'rejected' && !q.bookingId
   const pct = (w, l) => w + l ? Math.round(w / (w + l) * 100) + '%' : '-'
   const w = qs.filter(won).length, l = qs.filter(lost).length
   const why = {}
   qs.filter(lost).forEach(q => { const k = String(q.rejectReason || 'ไม่ระบุเหตุผล').trim() || 'ไม่ระบุเหตุผล'; why[k] = (why[k] || 0) + 1 })
   const lines = [`📄 ผลใบเสนอราคา ${span}: ออก ${qs.length} ใบ`, `✅ ตกลง/จองแล้ว ${w} · ❌ ไม่เอา ${l} · ⏳ ยังรอ ${qs.length - w - l}`, `🎯 ปิดได้ ${pct(w, l)} (คิดจากใบที่รู้ผลแล้ว)`]
+  if (day) return [lines[0], ...qs.slice(0, 15).map(q => `• ${[q.customerName, q.vehicleLabel, q.salesperson && '👤 ' + q.salesperson].filter(Boolean).join(' · ')}`), ...(qs.length > 15 ? [`…อีก ${qs.length - 15} ใบ`] : []), ...(w ? [`✅ ตกลงแล้ว ${w}`] : [])].join('\n') // (v1.0.2879)
   const whyTxt = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${n}`).join(' · ')
   if (whyTxt) lines.push(`เหตุผลที่ไม่เอา: ${whyTxt}`)
   if (bySeller) {
@@ -108,7 +109,7 @@ export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller 
 
 export function quoteBriefText(st, spec = { focus: 'all' }) {
   const f = spec.focus || 'all'
-  if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller, month: !!spec.month })
+  if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller, month: !!spec.month, day: !!spec.day })
   const lines = []
   const sec = (key, title, rows, fmt, empty) => {
     if (f !== 'all' && f !== key) return

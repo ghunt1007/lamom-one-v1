@@ -6342,6 +6342,8 @@ export function parseThaiDue(token, today) {
   if (n) return plus(Number(n[1]))
   // (v1.0.2003) "เสาร์นี้" / "วันจันทร์" / "ศุกร์หน้า" (= ศุกร์ของสัปดาห์หน้า จันทร์–อาทิตย์) / "สัปดาห์หน้า" / "สิ้นเดือน"
   if (/^(?:สัปดาห์|อาทิตย์|วีค)หน้า$/.test(t)) return plus(7)
+  if (/^เดือนหน้า$/.test(t)) return plus(30) // (v1.0.2879) เท่ากับในแอป
+  if (/^ต้นเดือนหน้า$/.test(t)) return new Date(Date.UTC(ty, tm, 1)).toISOString().slice(0, 10)
   if (/^(?:สิ้น|ปลาย)เดือน(?:นี้)?$/.test(t)) return new Date(Date.UTC(ty, tm, 0)).toISOString().slice(0, 10)
   const wd = t.match(/^(?:วัน)?(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(นี้|หน้า)?$/)
   if (wd) {
