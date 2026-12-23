@@ -32,7 +32,11 @@ export function parsePaySpec(q, vehicles = []) {
   const da = s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d{4,8})(?!\s*%)/)
   const downAmt = dl ? +dl[1] * { แสน: 1e5, หมื่น: 1e4, ล้าน: 1e6, k: 1e3, K: 1e3 }[dl[2]] : da ? num(da[1]) : null
   // ราคา: ตัวเลขที่พิมพ์มา (ไม่ใช่ตัวเลขหลังคำว่าดาวน์) หรือราคาจากฐานข้อมูลรุ่นรถ
-  const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ')
+  // (v1.0.2869) "ลด 50000" หักจากราคาก่อนคิด (เดิมไม่หัก ค่างวดสูงเกินจริง) · "ไม่มีดาวน์/ฟรีดาวน์" = 0%
+  const dcM = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|พัน|k)?(?!\s*%)/i)
+  const cut = dcM ? Math.round(num(dcM[1]) * ({ พัน: 1e3, หมื่น: 1e4, แสน: 1e5, k: 1e3 }[String(dcM[2] || '').toLowerCase()] || 1)) : 0
+  const noDown = !dp && downAmt == null && /(?:ไม่มี|ไม่ต้อง|ไม่|ฟรี)\s*(?:เงิน)?\s*ดาวน์|ดาวน์\s*0(?!\d)/.test(s)
+  const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ').replace(dcM ? dcM[0] : '\u0000', ' ')
   const pl = rest.match(/(\d+(?:\.\d+)?)\s*ล้าน/), pa = rest.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)
   let price = pl ? Math.round(+pl[1] * 1e6) : pa ? num(pa[1]) : null
   let car = ''
@@ -52,8 +56,10 @@ export function parsePaySpec(q, vehicles = []) {
     price = Number(v.price)
     car = carLabel(v.brand, v.model, v.variant) + (variants.length > 1 && v === variants[0] ? ' (รุ่นเริ่มต้น)' : '')
   }
+  const discount = cut >= 500 && cut < price * 0.5 ? cut : 0
+  if (discount) price -= discount
   if (downAmt != null && downAmt >= price) return null
-  return { price, car, months, rate, downPct: dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1000) / 10 : null }
+  return { price, car, months, rate, ...(discount ? { discount } : {}), downPct: noDown ? 0 : dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1000) / 10 : null }
 }
 
 // (v1.0.1284) อัตราต่ำสุดของแต่ละระยะผ่อน จากเรทไฟแนนซ์จริงที่ตั้งในหน้าคำนวณค่างวด (finance_banks) — ไม่มี = null
@@ -96,7 +102,7 @@ const rateNote = (spec, months) => {
 }
 
 export function payAnswer(spec) {
-  const head = `🧮 ${spec.car ? spec.car + ' · ' : ''}ราคา ${baht(spec.price)}`
+  const head = `🧮 ${spec.car ? spec.car + ' · ' : ''}ราคา ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} = ` : ''}${baht(spec.price)}`
   const lines = [head]
   const monthsList = spec.months ? [spec.months] : [48, 60, 72, 84]
   const downs = spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25]
@@ -123,7 +129,7 @@ export function payShowArgs(spec) {
 // (v1.0.1057) ข้อความสำหรับส่งให้ลูกค้า (LINE/แชต) — ตัวเลขชุดเดียวกับคำตอบ ไม่มีคำแนะนำภายใน
 export function payCustomerText(spec) {
   const body = payAnswer(spec).split('\n').filter(l => !l.startsWith('ℹ️'))
-  body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}ราคา ${baht(spec.price)}`
+  body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}ราคา ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} เหลือ ` : ''}${baht(spec.price)}`
   const months = spec.months ? [spec.months] : [48, 60, 72, 84]
   const rt = [...new Set(months.map(m => rateOf(spec, m)))].sort((a, b) => a - b)
   return [...body, `*ตัวเลขประมาณการ ดอกเบี้ย ${rt.length === 1 ? rt[0] + '%' : rt[0] + '–' + rt[rt.length - 1] + '%'} ต่อปี (คงที่) ค่างวดจริงขึ้นกับการอนุมัติของไฟแนนซ์`, 'สนใจนัดดูรถหรือทดลองขับ แจ้งได้เลย 🙏'].join('\n')

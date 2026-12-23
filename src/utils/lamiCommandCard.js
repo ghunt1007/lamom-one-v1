@@ -1050,6 +1050,15 @@ export async function loadOpsAnswer(q, customersPromise) {
 // (v1.0.1070) "รถไฟฟ้าไม่เกิน 1 ล้าน / SUV 7 ที่นั่ง งบ 1.2 ล้าน" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadCarPick(q) {
   const cp = await import('./carPick.js')
+  q = cp.custWant(q)
+  // (v1.0.2869) บอกค่างวด/เงินดาวน์/เงินเดือน → รุ่นที่ซื้อไหว
+  const bp = await import('./budgetPick.js'), ask = bp.parseBudgetAsk(q)
+  if (ask && (ask.monthly || ask.down || ask.income)) {
+    const { getVehicles, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')
+    const banks = await import('../core/db.js').then(m => m.listDocs('finance_banks', [], 'name', 'asc', 50)).catch(() => [])
+    const text = bp.budgetText(ask, getVehicles(), { banks, brands: DEALER_BRANDS })
+    return { text, next: ['โปรเดือนนี้มีอะไรบ้าง', 'รถพร้อมส่งมีอะไรบ้าง'], copy: text, go: { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวดละเอียด' } }
+  }
   const rk = cp.parseRankPick(q)
   if (rk) {
     const { getVehicles, dealerRank, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')

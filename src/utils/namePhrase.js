@@ -103,7 +103,7 @@ export function parsePrefCmd(t = '') {
   const s = String(t).replace(/\s+/g, ' ').trim()
   if (!s || s.length > 60 || /ใคร|บ้าง|กี่|ไหม|มั้ย|อะไร|ไหน|เท่าไหร่|เท่าไร|[?？]/.test(s)) return null
   let m
-  if ((m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:อยากได้|เอา|ชอบ|เลือก|จะเอา|ขอ)\s*สี\s*([ก-๙A-Za-z]{2,15})$/)) && !PREF_NOT_NAME.test(m[1])) return { q: m[1], color: m[2] }
+  if ((m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:อยากได้|เอา|ชอบ|เลือก|จะเอา|ขอ)\s*สี\s*([ก-๙A-Za-z]{2,15})$/)) && !PREF_NOT_NAME.test(m[1])) { const color = m[2].replace(/(?:แต่|ถ้า|เท่านั้น|มากกว่า|มาก|ไม่มี|ครับ|ค่ะ).*$/, ''); return color.length >= 2 ? { q: m[1], color } : null }
   if ((m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี)?\s*งบ(?:ประมาณ)?\s*(?:ไม่เกิน|ประมาณ|ราวๆ|ราว)?\s*([\d,.]+\s*(?:ล้าน|แสน|หมื่น|k|K|m|M)?)(?:\s*บาท)?$/)) && !PREF_NOT_NAME.test(m[1])) {
     const budget = parseBudgetAmount(m[2])
     return budget ? { q: m[1], budget } : null

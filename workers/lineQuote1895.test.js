@@ -55,7 +55,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('LINE ใบเสนอ <ชื่อ> ตกลง/ไม่เอา (v1.0.1895)', () => {
   const data = {
-    quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), vehicleLabel: S('DEEPAL S07'), createdDate: S('2026-12-01') }], ['q2', { customerName: S('วิภาอื่น'), status: S('sent'), salesperson: S('บี'), createdDate: S('2026-12-01') }]],
+    quotations: [['q1', { customerName: S('วิภา ทดสอบ'), status: S('sent'), salesperson: S('เอ'), vehicleLabel: S('DEEPAL S07'), createdDate: S('2026-12-01') }], ['q2', { customerName: S('วิภา อื่น'), status: S('sent'), salesperson: S('บี'), createdDate: S('2026-12-01') }]],
     followups: [['f1', { sourceQuotationId: S('q1'), status: S('pending') }]],
   }
   it('seller accepts own quote → link to booking', async () => {

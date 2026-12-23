@@ -138,9 +138,13 @@ import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } fro
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
+import { ourBrandsFrom } from '../src/utils/docReader.js'
+import { lineKbAnswer, isKbQuestion } from './lineKb.js'
+import { custWant, maybeCarPick, parseCarPick, carPick } from '../src/utils/carPick.js'
+import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
-import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, leadTimeAsk, leadTimeText, withdrawAsk } from '../src/utils/salesPhrase.js'
+import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS } from '../src/utils/custAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
@@ -1109,7 +1113,11 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
-        try { reply = await lineQuoteResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า ใบเสนอราคา' }
+        try {
+          reply = await lineQuoteResult(env, accessToken, cmd, isOwner ? '' : me.name)
+          // (v1.0.2869) "วิภาตกลงแล้ว" แต่ไม่มีใบเสนอที่เปิดอยู่ → จดโน้ตไว้ในแฟ้มลูกค้าให้เลย ไม่ต้องพิมพ์ซ้ำ
+          if (cmd.nameFirst && cmd.act === 'accept' && /^🔍/.test(reply)) { const nt = await lineNameNote(env, accessToken, ev.message.text, isOwner ? '' : me.name, isOwner ? 'เจ้าของ' : me.name).catch(() => ''); if (/^📝/.test(nt)) reply = `${nt}\nℹ️ ลูกค้าคนนี้ไม่มีใบเสนอราคาที่เปิดอยู่` }
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า ใบเสนอราคา' }
       } else otherMessage = true
     } else if (cmd.type === 'apptchange') {
       // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
@@ -1610,7 +1618,7 @@ async function handleLineWebhook(request, env, cors) {
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
-    } else if (['bankacct', 'newcust', 'leadtime', 'withdrawlink'].includes(cmd.type)) {
+    } else if (['bankacct', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
       // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1620,14 +1628,26 @@ async function handleLineWebhook(request, env, cors) {
         try {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
+          else if (cmd.type === 'budget') {
+            const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
+            const brands = ourBrandsFrom([...programs, ...stock]).map(x => String(x).toLowerCase())
+            reply = clipLine(cmd.pick ? carPick(cmd.pick, catalog, { dealerRank: b => brands.includes(String(b || '').toLowerCase()) ? 0 : 99, dealerCount: 1 }).text : budgetText(cmd.ask, catalog, { banks, brands }))
+          }
           else if (cmd.type === 'leadtime') {
             const [bk, st] = await Promise.all([runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'brand', 'model', 'bookingDate', 'deliveryDate', 'actualDeliveryDate', 'deleted']), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'deleted']).catch(() => [])])
             reply = clipLine(leadTimeText(bk, { model: cmd.model, today: todayBangkok(), stock: st }))
           } else {
-            const [cs, bk] = await Promise.all([runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'bookingId', 'deleted']), runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'status', 'brand', 'model', 'bookingDate', 'deleted'])])
-            const hits = matchCustomers(cs.filter(own), cmd.q).map(c => ({ c, b: latestBookingOf(c, bk) })).filter(x => x.b && !['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว'].includes(x.b.status)).slice(0, 5)
+            const [cs, bk] = await Promise.all([runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'bookingId', 'deleted']), runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'status', 'brand', 'model', 'bookingDate', 'refundStatus', 'depositRefunded', 'deleted'])])
+            const found = matchCustomers(cs.filter(own), cmd.q).map(c => ({ c, b: latestBookingOf(c, bk) }))
+            const app = env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'
+            if (cmd.open) { // (v1.0.2869) เปิด/ทำใบจองของลูกค้าคนนี้
+              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1`}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
+            } else {
+            const gone = found.filter(x => x.b && ['ถอนจอง', 'ยกเลิก'].includes(x.b.status))
+            const hits = found.filter(x => x.b && !['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว'].includes(x.b.status)).slice(0, 5)
             const url = b => `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/crm/bookings?id=${encodeURIComponent(b.id)}&status=${encodeURIComponent('ถอนจอง')}`
-            reply = hits.length ? ['❌ ถอนจอง — แตะลิงก์ ฟอร์มเปิดให้ ใส่เหตุผลแล้วบันทึก (ปริ้นใบคำขอยกเลิกได้เลย)', ...hits.map(x => `\n• ${custFullName(x.c)} · ${[x.b.brand, x.b.model].filter(Boolean).join(' ')}${x.b.bookingNo ? ` · ${x.b.bookingNo}` : ''}\n${url(x.b)}`)].join('\n') : `🔍 ไม่พบใบจองที่เปิดอยู่ของ "${cmd.q}"`
+            reply = hits.length ? ['❌ ถอนจอง — แตะลิงก์ ฟอร์มเปิดให้ ใส่เหตุผลแล้วบันทึก (ปริ้นใบคำขอยกเลิกได้เลย)', ...hits.map(x => `\n• ${custFullName(x.c)} · ${[x.b.brand, x.b.model].filter(Boolean).join(' ')}${x.b.bookingNo ? ` · ${x.b.bookingNo}` : ''}\n${url(x.b)}`)].join('\n') : gone.length ? `ℹ️ ใบจองของ ${custFullName(gone[0].c)} ${gone[0].b.status}ไปแล้ว · ${gone[0].b.refundStatus ? `คืนเงิน: ${gone[0].b.refundStatus}` : gone[0].b.depositRefunded ? 'คืนเงินแล้ว' : 'ยังไม่มีสถานะคืนเงิน'}` : `🔍 ไม่พบใบจองที่เปิดอยู่ของ "${cmd.q}"`
+            }
           }
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -2343,6 +2363,8 @@ async function handleLineWebhook(request, env, cors) {
         const bare = await lineBareNameFind(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => '')
         if (bare) reply = bare
         else if ((reply = await lineNameNote(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '', userId === owner ? 'เจ้าของ' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => ''))) { /* (v1.0.2034) ชื่อ + เรื่องเล่า = จดโน้ต */ }
+        // (v1.0.2869) คำถามสินค้า/เงื่อนไขร้าน → AI ตอบจากคลังความรู้ของร้าน (ไม่มีในคลัง = ตอบแบบเดิม)
+        else if (isKbQuestion(ev.message.text) && (reply = clipLine(await lineKbAnswer(env, ev.message.text, (await Promise.all(['kb_articles', 'product_knowledge'].map(c => runQuery(env, accessToken, c, null, null, 500, null).catch(() => [])))).flat(), todayBangkok()).catch(() => '')))) { /* ตอบแล้ว */ }
         else {
           reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
           if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
@@ -2427,6 +2449,10 @@ export function parseLineCommand(text) {
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
     { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
+    { const bq = parseBudgetAsk(t); if (bq) return { type: 'budget', ask: bq } // (v1.0.2869)
+      const cw = custWant(t); if (cw !== t && maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
+    if (isUnhappyStory(t)) return { type: 'none' }
+    { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true } }
     { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }
     const sp = salesPhraseRewrite(t); if (sp && sp !== t) { const c = parseLineCommand(sp); if (c && c.type !== 'none') return c; if (/ขอเลื่อนวันรับรถเป็น|ไฟแนนซ์ออก PO แล้ว$/.test(sp) || /^จด\s*(?:ไว้)?ว่า/.test(t)) return { type: 'none' } }
   }
@@ -4801,6 +4827,8 @@ export const LINE_HELP_TEXT = [
   '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย ราคารถ เอกสารลูกค้า ใบเสนอร้านอื่น เล่มทะเบียน สลิปโอนเงินจอง ผลไฟแนนซ์ กรมธรรม์ ใบลงทะเบียนบูธ ใบจองกระดาษ ใบส่งมอบรถ ตารางนัดส่งมอบ แบบประเมินความพึงพอใจ โปสเตอร์โปรคู่แข่ง ใบราคาของแต่ง รูปถ่ายรถเทิร์น ไฟล์เสียงคุยลูกค้า — รูป PDF Excel Word อีเมล .eml) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด · ใบเสนอคู่แข่ง — ลูกค้าที่เอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอเรา · ถามเอกสาร ผ่อน 72 งวดเท่าไร — ถามต่อจากเอกสารล่าสุด · โปรคู่แข่ง — โปรยี่ห้ออื่นที่ยังไม่หมด · ลบเอกสาร <รหัส> — ลบออกจากประวัติ · บันทึกเอกสาร <รหัส> ของ ต้น — AI อ่านชื่อผิด เลือกลูกค้าเอง (ชื่อเล่น/เบอร์) · อ่านใหม่ <รหัส> เป็น ใบส่งมอบ — AI จัดประเภทผิด · ฟิล์มราคาเท่าไหร่ — ราคาของแต่งในใบเสนอราคา',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
   '• ช่วยเขียนข้อความตามสมชาย / สมชายบอกว่าแพงไป ตอบยังไงดี — ✍️ AI ร่างให้ คัดลอกส่งลูกค้าได้เลย',
+  '• เงินเดือน 25000 ซื้อรุ่นไหนได้ / ผ่อนไม่เกิน 12000 ได้รุ่นไหน — 🎯 รุ่นที่ลูกค้าซื้อไหว',
+  '• แบตรับประกันกี่ปี / เงื่อนไขต่างๆ — 🧠 ตอบจากคลังความรู้ของร้าน',
   '• สมชายจองสีอะไร / รับรถวันไหน / ดาวน์เท่าไหร่ / เซ็นสัญญาแล้ว / จองวันนี้ได้รถเมื่อไหร่ / เลขบัญชีบริษัท',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
@@ -4895,7 +4923,10 @@ export function matchCustomers(customers, q) {
   return (customers || []).filter(c => c && !c.deleted).filter(c => byPhone
     ? pkey(c.phone).includes(digits)
     : `${c.firstName || ''} ${c.lastName || ''}`.toLowerCase().includes(needle) || String(c.lineId || '').toLowerCase().includes(needle))
+    // (v1.0.2869) "นิด" ตรงชื่อต้นเป๊ะ → เอาเฉพาะ "นิด" (ไม่ปน นิดา/วนิดา)
+    .filter((c, _, all) => byPhone || !all.some(x => firstKey(x) === needle) || firstKey(c) === needle)
 }
+const firstKey = c => String(c?.firstName || '').trim().replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0].toLowerCase()
 // ใบจองล่าสุดของลูกค้า (ผูกรหัส → ชื่อเต็มตรงกัน)
 const latestBookingOf = (c, bookings) => (bookings || []).filter(b => b && !b.deleted && ((c.bookingId && b.id === c.bookingId) || (b.customerId && b.customerId === c.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0] || null
 const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
@@ -5516,7 +5547,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
 // → จดโน้ตที่ลูกค้าคนนั้น (customer_notes) + มีวันในข้อความ = นัดติดตามวันนั้น (เลื่อนนัดที่ค้างอยู่ถ้ามี) · ชื่อต้องตรงลูกค้าของคนพิมพ์คนเดียว
 export function splitNameFirst(text, customers) {
   const raw = String(text || '').trim().replace(/^คุณ\s*/, '')
-  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|[?？]/.test(raw)) return null
+  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|ใคร|[?？]/.test(raw)) return null
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const kr = k(raw)
   let best = null
@@ -5574,8 +5605,11 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: fNote } }) }).catch(() => null))?.ok
     if (ok) lines.push(`📅 นัดติดตาม ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''} ให้แล้ว`)
   }
+  // (v1.0.2869) โอนแล้ว/มัดจำแล้ว → ขอสลิป · ไม่พอใจ → โทรดูแล
+  if (/(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(rest) && !/ไม่/.test(rest)) lines.push('📸 ส่งรูปสลิปมาในแชตนี้ ระบบใส่ในใบจองและแจ้งการเงินตรวจยอดให้')
+  if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด 10000 (ใส่ยอดจริง)`)
+  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m ? m[1].replace(/,/g, '') : '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
   // (v1.0.2093) รับรถ/ส่งมอบ → วันส่งมอบ/สถานะใบจองแก้ที่ Google Sheet
   else if (/รับรถ|ออกรถ|ส่งมอบ/.test(rest)) lines.push(`📌 อย่าลืมแก้วันส่งมอบ/สถานะในใบจอง (Google Sheet) ด้วยครับ`)
@@ -5987,7 +6021,15 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
   const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, cmd.act === 'show' ? null : ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'downPayment', 'term', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
-  const hits = pickQuoteForResult(mine, cmd.q)
+  let hits = pickQuoteForResult(mine, cmd.q)
+  // (v1.0.2869) มีลูกค้าชื่อต้นตรงเป๊ะ แต่ใบที่เจอเป็นของคนชื่อคล้าย (วิภา → วิภาดา) → ไม่แตะใบของคนอื่น
+  if (hits.length && cmd.act !== 'show' && !/\d{6}/.test(String(cmd.q))) {
+    const first = x => firstKey({ firstName: x }), q1 = first(cmd.q)
+    if (!hits.some(r => first(r.customerName) === q1)) {
+      const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'assignedTo', 'deleted']).catch(() => [])
+      if ((cs || []).some(c => c && !c.deleted && first(c.firstName) === q1)) hits = []
+    }
+  }
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
   if (!hits.length) {
     // (v1.0.1969) ขอดูใบ แต่ใบปิดไปแล้ว (ไม่เอา/จองแล้ว) → บอกสถานะใบล่าสุดแทน "ไม่พบ"
@@ -6336,7 +6378,8 @@ export function findCustomersText(customers, followups, q, today, bookings = [])
       /^\d{4}-\d{2}-\d{2}$/.test(toBangkokDate(c.lastContactAt)) ? `   ติดต่อล่าสุด: ${formatThaiDate(toBangkokDate(c.lastContactAt))}` : null,
       ...bookingLinesFor(bkById.get(c.bookingId), bookings, today)].filter(Boolean).join('\n')
   })
-  return [`🔍 พบ ${list.length} ราย${list.length > 5 ? ' (แสดง 5 รายแรก)' : ''}`, ...lines].join('\n')
+  const like = noHit.length ? [] : (customers || []).filter(c => c && !c.deleted && !list.includes(c) && String(c.firstName || '').toLowerCase().includes(String(q).trim().toLowerCase()))
+  return [`🔍 พบ ${list.length} ราย${list.length > 5 ? ' (แสดง 5 รายแรก)' : ''}`, ...lines, like.length ? `👥 ชื่อคล้ายกัน: ${like.slice(0, 5).map(custFullName).join(', ')}${like.length > 5 ? ` +${like.length - 5}` : ''}` : ''].filter(Boolean).join('\n')
 }
 // (v1.0.1583) "หา ชื่อ" ใน LINE: ใบจองของลูกค้าคนนั้นถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ/งานหลังส่งมอบที่ยังขาด
 function bookingLinesFor(b, bookings, today) {

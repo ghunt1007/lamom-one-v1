@@ -5,6 +5,7 @@ import { dmy } from './format.js'
 import { carOf } from './carLabel.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { quoteStatusLine } from './customerSalesLines.js'
+import { bookingNextStep } from './bookingNext.js'
 
 const WHO = '(?:คุณ|ลูกค้า)?\\s*([ก-๙][ก-๙.]{1,24}(?: [ก-๙.]{2,24})?)'
 const LAZY = '(?:คุณ|ลูกค้า)?\\s*([ก-๙][ก-๙.]{1,24}?(?: [ก-๙.]{2,24}?)?)'
@@ -17,6 +18,14 @@ const RULES = [
   R(`${LAZY}\\s*(?:จะ|นัด|ได้)*\\s*(?:รับรถ|ออกรถ|ส่งมอบ|รับมอบ)\\s*(?:รถ)?\\s*${WHEN}`, 'delivery'),
   R(`(?:นัด)?(?:ส่งมอบ|รับรถ)\\s*${LAZY}\\s*${WHEN}`, 'delivery'),
   R(`${LAZY}\\s*(?:จะ)?\\s*(?:เอา|รับ|ได้|ออก)รถ\\s*(?:ก่อน|ภายใน|ทัน)?\\s*(?:ปีใหม่|สิ้นปี|สิ้นเดือน|เดือนนี้|สงกรานต์|ปีนี้)\\s*(?:ทัน|ได้)?\\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)`, 'delivery'),
+  R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:จะ)?\\s*(?:มา|ถึง|เข้า)(?:ถึง)?\\s*${WHEN}`, 'delivery'),
+  R(`(?:งาน|ใบจอง|เคส|เรื่อง)(?:ของ)?\\s*${LAZY}\\s*(?:ถึงไหน|ไปถึงไหน|อยู่ขั้นไหน|เป็นไง|เป็นยังไง)(?:แล้ว|บ้าง)?`, 'next'),
+  R(`${LAZY}\\s*(?:ต้อง)?\\s*(?:ค้าง|ขาด|ทำ|เหลือ)\\s*(?:อะไร|ไร)\\s*(?:ต่อ|อีก|บ้าง|อยู่)*`, 'next'),
+  R(`(?:ที่อยู่)\\s*(?:ของ)?\\s*${LAZY}`, 'address'),
+  R(`${LAZY}\\s*อยู่\\s*(?:จังหวัด|ที่|บ้าน|แถว)?\\s*(?:ไหน|อะไร)`, 'address'),
+  R(`${LAZY}\\s*(?:ไลน์|LINE|line)\\s*(?:อะไร|ไอดีอะไร)`, 'line'),
+  R(`(?:ขอ)?\\s*(?:ไลน์|LINE|line)\\s*(?:ไอดี|id)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:อะไร)?`, 'line'),
+  R(`${LAZY}\\s*(?:มาจาก|รู้จักเรา(?:จาก)?|เข้ามา(?:ทาง|จาก))\\s*(?:ช่องทาง)?\\s*(?:ไหน|ไหนมา|อะไร)`, 'source'),
   R(`${LAZY}\\s*จอง\\s*(?:รถ|ไว้|ไป)?\\s*(?:ตั้งแต่)?\\s*${WHEN}`, 'booked'),
   R(`${LAZY}\\s*(?:วาง|จ่าย)?\\s*(?:เงิน)?ดาวน์\\s*(?:ไว้|ไป)?\\s*${MUCH}`, 'loan'),
   R(`${LAZY}\\s*(?:จัด(?:ไฟแนนซ์)?|ยอดจัด|กู้)\\s*(?:ไว้|ไป)?\\s*${MUCH}`, 'loan'),
@@ -65,6 +74,10 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
   if (topic === 'seller') return `👤 ผู้ดูแล: ${String(c.assignedTo || '').trim() || 'ยังไม่มี'}${bk?.salesName && String(bk.salesName).trim() !== String(c.assignedTo || '').trim() ? ` · เซลส์ในใบจอง: ${bk.salesName}` : ''}`
   if (topic === 'birthday') return day(c.birthDate) ? `🎂 วันเกิด ${dmy(day(c.birthDate))}` : '🎂 ยังไม่มีวันเกิดในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง'
+  if (topic === 'address') { const a = String(c.address || bk?.address || '').trim(); return a ? `🏠 ที่อยู่: ${a}` : '🏠 ยังไม่มีที่อยู่ในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' }
+  if (topic === 'line') return String(c.lineId || '').trim() ? `💬 LINE ID: ${c.lineId}` : '💬 ยังไม่มี LINE ID ในระบบ'
+  if (topic === 'source') return `🧭 มาจาก: ${String(c.source || bk?.source || '').trim() || 'ยังไม่ระบุช่องทาง'}`
+  if (topic === 'next') { const nx = bk && !gone ? bookingNextStep(bk, today) : null; return nx?.text ? `👉 ขั้นต่อไป: ${nx.text}${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}` : '' }
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
   if (topic === 'insurance') {
     const p = (policies || []).filter(x => x && !x.deleted && x.status !== 'cancelled' && day(x.expiryDate)).sort((x, y) => day(y.expiryDate).localeCompare(day(x.expiryDate)))[0]
@@ -104,4 +117,4 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   return ''
 }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
-export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone']
+export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType']
