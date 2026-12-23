@@ -155,6 +155,7 @@ import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
 import { dueTasksText, morningTasks } from '../src/utils/docDates.js'
 import { parseDeliverySet } from '../src/utils/deliverySet.js'
+import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
@@ -1171,7 +1172,18 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
-        try { reply = await lineDeliverySet(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
+        try {
+          reply = await lineDeliverySet(env, accessToken, cmd, isOwner ? '' : me.name)
+          if (cmd.story && /^🔍 ไม่พบ/.test(reply)) reply = (await lineNameNote(env, accessToken, String(ev.message?.text || '').trim(), isOwner ? '' : me.name, me?.name || 'เจ้าของ')) || reply // (v1.0.2934) ยังไม่มีใบจอง = จดโน้ต + นัดตาม
+        } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
+      } else otherMessage = true
+    } else if (cmd.type === 'svcset') {
+      // (v1.0.2934) ลงนัดเข้าศูนย์ให้ลูกค้า — เซลส์: ลูกค้าของตัวเอง · เจ้าของ: ทุกคน
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = owner && owner === userId
+      if (me?.name || isOwner) {
+        try { reply = await lineServiceSet(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง' }
       } else otherMessage = true
     } else if (cmd.type === 'dlvmsg') {
       // (v1.0.2594) ข้อความยืนยันนัดรับรถ + สิ่งที่ต้องเตรียม — สิทธิ์เดียวกับลิงก์ติดตามรถ
@@ -2586,6 +2598,7 @@ export function parseLineCommand(text) {
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
   if (!/\n/.test(t)) { const r = parseDeliverySet(t, todayBangkok()); if (r) return { type: 'dlvset', ...r } } // (v1.0.2928)
+  if (!/\n/.test(t)) { const r = parseServiceSet(t, todayBangkok()); if (r) { const { type: job, ...x } = r; return { type: 'svcset', ...x, job } } } // (v1.0.2934)
   // (v1.0.2927) เตือนงานส่วนตัว / ปิดงานส่วนตัว
   if (!/\n/.test(t)) { const r = parseSelfRemind(t, todayBangkok()); if (r) return { type: 'remind', ...r }; const d = parseTaskDone(t); if (d) return { type: 'taskdone', q: d } }
   // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิว / ประชุม / Recall / ผลโฆษณา / ผู้สมัครงาน
@@ -5076,6 +5089,7 @@ export const LINE_HELP_TEXT = [
   '• ใครสนใจ S07 บ้าง — รายชื่อลีดที่สนใจรุ่นนั้น (HOT ก่อน) · รถสีขาวเหลือกี่คัน / สต็อก S07 สีเทา — กรองตามสี',
   '• บูธ / บูธพรุ่งนี้ / บูธครั้งหน้า — งานออกบูธ + ใครเข้าเวร',
   '• วันหยุด / พรุ่งนี้ธนาคารหยุดไหม — วันหยุดและวันที่ธนาคารปิด 60 วันข้างหน้า',
+  '• นัดเข้าศูนย์สมชาย พรุ่งนี้ 10 โมง แอร์ไม่เย็น — ลงคิวหน้านัดหมายศูนย์ให้เลย',
   '• เข้าศูนย์ / เข้าศูนย์พรุ่งนี้ · งานซ่อม · รออะไหล่ · ครบระยะ — รถถึงกำหนดเช็คระยะ',
   '',
   '👑 เจ้าของ',
@@ -6204,6 +6218,21 @@ export async function lineDeliverySet(env, accessToken, cmd, myName) {
   return [`🚗 ${/^\d{4}-/.test(old) && old !== cmd.date ? `เลื่อนวันส่งมอบ ${name} จาก ${formatThaiDate(old)} เป็น` : `ลงวันส่งมอบ ${name}`} ${when} แล้ว${b.model ? ` · ${b.model}` : ''}`,
     clash ? `⚠️ เวลานี้มีส่งมอบ ${String(clash.custName || '').trim()} อยู่แล้ว` : same.length ? `📅 วันนั้นมีส่งมอบคันอื่นอีก ${same.length} คัน` : '',
     hn, `💬 ข้อความยืนยันให้ลูกค้า พิมพ์: ข้อความนัดรับรถ ${b.bookingNo || name}`, '📌 อย่าลืมแก้วันส่งมอบใน Google Sheet ด้วยครับ'].filter(Boolean).join('\n')
+}
+export async function lineServiceSet(env, accessToken, cmd, myName) {
+  const today = todayBangkok()
+  if (cmd.date < today) return '⚠️ วันที่ผ่านไปแล้ว ลองใหม่อีกครั้งครับ'
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'deleted'])
+  const hits = matchCustomers(myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : customers, cmd.q)
+  if (!hits.length) return `🔍 ไม่พบลูกค้า "${cmd.q}"${myName ? ' (เฉพาะของคุณ)' : ''} — ลองพิมพ์เบอร์แทนชื่อ`
+  if (hits.length > 1) return `🔍 "${cmd.q}" ตรงกับ ${hits.length} คน: ${hits.slice(0, 5).map(custFullName).join(', ')} — พิมพ์ชื่อเต็มหรือเบอร์แทนชื่อ`
+  const c = hits[0], now = new Date().toISOString(), job = { ...cmd, type: cmd.job }
+  const [bookings, appts] = await Promise.all([
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'model', 'status', 'deliveryDate', 'whitePlate', 'redPlate', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'customerId', 'phone', 'note', 'deleted'])])
+  const plan = serviceSetPlan(job, c, { bookings: (bookings || []).map(cleanBookingDates), appts, today })
+  const ok = plan.id ? await fsPatch(env, accessToken, 'service_appointments', plan.id, plan.patch, now) : await fsCreate(env, accessToken, 'service_appointments', { ...plan.row, companyId: c.companyId || null, via: 'line' }, now)
+  return ok ? serviceSetText(job, c, plan) : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
 }
 async function bookingsForQ(env, accessToken, rows, q) {
   const hits = pickBookingsForTrack(rows, q)
