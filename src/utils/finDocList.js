@@ -234,6 +234,9 @@ export async function finDocsGotApply({ got, c, apps, save }) {
   return { text: lines.join('\n'), copy: pg.missing.length ? finDocsMissingText(pg.missing, name) : '', appId: app.id, saved: data }
 }
 
+/** (v1.0.2947) "อนุมัติแต่ขอดาวน์เพิ่ม 10%" = ผ่านแบบมีเงื่อนไข ลูกค้ายังไม่ตกลง → ยังไม่ลงว่าอนุมัติ */
+export const finConditional = (t = '') => { const s = String(t).replace(/\s+/g, ''); return /ผ่าน|อนุมัติ/.test(s) && !/ไม่ผ่าน|ไม่อนุมัติ/.test(s) && (/มีเงื่อนไข/.test(s) || (/(?:แต่|โดย)(?:\S{0,12})?(?:ต้อง|ขอ|ให้)\S{0,8}(?:ดาวน์เพิ่ม|เพิ่มดาวน์|วางดาวน์)/.test(s) && !/ลูกค้าขอ/.test(s))) }
+
 // (v1.0.2082) เซลส์เล่าผลไฟแนนซ์ใน LINE ("วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน ติดบูโร") → สถานะใบยื่นไฟแนนซ์
 // คืน 'approved' | 'rejected' | '' (ยังไม่ชัด เช่น รอผล / ขอผู้ค้ำ / ขอเอกสารเพิ่ม)
 export function finResultFromText(t = '') {
@@ -242,6 +245,7 @@ export function finResultFromText(t = '') {
   const lend = /(?:กู้|จัด)(?:ไฟแนนซ์)?(?:ไม่)?ผ่าน/.test(s)
   if (!lend && !/ไฟแนนซ์|ไฟแนน|แบงก์|แบงค์|ธนาคาร|สินเชื่อ|เคส|อนุมัติ|บูโร/.test(s)) return ''
   if (/รอ(?:ผล|อนุมัติ|แบงก์|แบงค์)|ยังไม่(?:รู้|ทราบ|ออก|ผ่าน|อนุมัติ)|ขอ(?:ผู้)?ค้ำ|ขอเอกสาร|ผ่านไหม|ผ่านมั้ย|ผ่านยัง|[?？]/.test(s)) return ''
+  if (finConditional(t)) return '' // (v1.0.2947)
   if (/กลัว|ถ้า|อาจจะ|น่าจะ|หรือเปล่า|ทำ(?:ยัง)?ไง|ทำอย่างไร|ยังไง(?:ดี|ต่อ)|ไงดี/.test(s)) return '' // (v1.0.2885) ถามวิธี ≠ แจ้งผล
   // (v1.0.2944) "วิภาติดบูโร" เฉยๆ = ลูกค้าเล่าประวัติ ยังไม่ใช่ผลจากไฟแนนซ์ → ไม่ปิดใบยื่น
   if (/ติด(?:บูโร|เครดิต)/.test(s) && !/ไฟแนน|แบงก์|แบงค์|ธนาคาร|สินเชื่อ|เคส|ผ่าน|อนุมัติ|ปฏิเสธ|ปัด|ตีกลับ/.test(s)) return ''
@@ -300,6 +304,22 @@ export function matchBankOption(want, options = []) {
   const group = BANK_ALIASES.find(g => g.some(a => w.includes(sq(a))))
   if (!group) return ''
   return options.find(o => group.some(a => sq(o).includes(sq(a)))) || ''
+}
+
+// (v1.0.2947) เซลส์พิมพ์ผลพร้อมชื่อธนาคาร → ลงผลใบยื่นของธนาคารนั้น ไม่ใช่ใบล่าสุดของลูกค้า
+const BANK_WORD = 'กสิกร(?:ไทย)?|กรุงศรี|ไทยพาณิชย์|ทีทีบี|ธนชาต|ทหารไทย|ทิสโก้|กรุงไทย|เกียรตินาคิน|ออมสิน|ไอซีบีซี|ซีไอเอ็มบี|ยูโอบี|(?<![a-z])(?:kbank|krungsri|bay|scb|ttb|tmb|tisco|ktb|kkp|bbl|gsb|icbc|cimb|uob)(?![a-z])'
+export const bankNamed = (t = '') => (String(t).match(new RegExp(BANK_WORD, 'i')) || [''])[0]
+/** "ttb ไม่ผ่าน scb ผ่าน" → [{ bank:'ttb', result:'rejected' }, { bank:'scb', result:'approved' }] · น้อยกว่า 2 ธนาคาร = [] */
+export function bankResults(t = '') {
+  if (/[?？]|ไหม|มั้ย|ถ้า|อาจ|น่าจะ|ใคร/.test(t)) return []
+  const out = [...String(t).matchAll(new RegExp(`(${BANK_WORD})\\s*(?:ก็|ให้)?\\s*(ไม่ผ่าน|ไม่อนุมัติ|ปฏิเสธ|ผ่าน|อนุมัติ)(?!ไม่|ยัง)`, 'gi'))].map(m => ({ bank: m[1], result: /^(?:ไม่|ปฏิเสธ)/.test(m[2]) ? 'rejected' : 'approved' }))
+  return new Set(out.map(x => x.bank.toLowerCase())).size === out.length && out.length > 1 ? out : []
+}
+/** เหลือเฉพาะใบยื่นของธนาคารที่พูดถึง (ใบที่ยังไม่ระบุธนาคารนับด้วยถ้าไม่มีใบที่ตรงกว่า) */
+export function appsOfBank(apps = [], bank = '') {
+  if (!bank) return apps
+  const same = apps.filter(a => a?.bank && (matchBankOption(bank, [a.bank]) || matchBankOption(a.bank, [bank])))
+  return same.length ? same : apps.filter(a => a && !a.bank)
 }
 
 // (v1.0.2101) บรรทัดสถานะไฟแนนซ์ของลูกค้าคนนี้ (LINE "หา วิภา" + LAMI "วิภาถึงไหนแล้ว")

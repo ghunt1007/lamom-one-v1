@@ -132,7 +132,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -5854,6 +5854,19 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   const hit = splitNameFirst(text, mine)
   let finBubble = null
   if (!hit) return ''
+  // (v1.0.2947) "วิภา ttb ไม่ผ่าน scb ผ่าน" → ลงผลทีละธนาคาร
+  if (!facts) {
+    const two = bankResults(hit.rest)
+    if (two.length) {
+      const nm = custFullName(hit.c), out = []
+      for (const r of two) {
+        const t = await lineNameNote(env, accessToken, `${nm} ไฟแนนซ์${r.result === 'rejected' ? 'ไม่ผ่าน' : 'ผ่านแล้ว'} ${r.bank}`, myName, staff).catch(() => '')
+        // มีธนาคารที่ผ่าน → ไม่ส่งข้อความ "ไม่ผ่าน" ให้ลูกค้า
+        out.push(r.result === 'rejected' && two.some(x => x.result === 'approved') ? String(t || '').split(MSG_SPLIT)[0].split('\n').filter(l => !/^(?:🔁|💡|💬|🏦 อย่าลืม)/.test(l)).join('\n') : t)
+      }
+      return out.filter(Boolean).join(MSG_SPLIT)
+    }
+  }
   const { c, rest } = hit
   const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
   // (v1.0.2894) เป็นคำถาม → ไม่จดเป็นโน้ต ตอบภาพรวมของลูกค้าคนนั้นแทน
@@ -5943,10 +5956,14 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
     // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอป · (v1.0.2781) + ช่องไฟแนนซ์ในใบจอง
     let finSheetNote = ''
     const fr = finResultFromText(rest)
+    if (finConditional(rest)) lines.push(`⏳ ผ่านแบบมีเงื่อนไข ยังไม่ลงว่าอนุมัติ\n👉 คุยกับลูกค้าก่อน ถ้ารับได้พิมพ์ "${first}ไฟแนนซ์ผ่านแล้ว" · คิดค่างวดใหม่: "ผ่อน ${c.interestedModel || 'S05'} ดาวน์ 30%"`)
     if (fr) {
       finBubble = { custName: [c.firstName, c.lastName].filter(Boolean).join(' '), status: fr }
       const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'bookingId', 'submittedDate', 'vehicle', 'loanAmount', 'monthlyPayment', 'tenure', 'rate', 'downPayment', 'deleted']).catch(() => [])
-      const app = pickFinApp((apps || []).filter(a => a && a.status !== 'approved'), c)
+      const bankSaid = bankNamed(rest), mineApps = (apps || []).filter(a => a && a.status !== 'approved')
+      const app = pickFinApp(appsOfBank(mineApps, bankSaid), c)
+      const other = !app && bankSaid ? pickFinApp(mineApps, c) : null
+      if (other) { lines.push(`ℹ️ ใบยื่นในแอปเป็นของ ${other.bank} ไม่ใช่ ${bankSaid} จึงยังไม่เปลี่ยนสถานะใบนั้น`); if (fr === 'rejected') finBubble = null }
       if (app) {
         const typed = fr === 'approved' ? typedLoanPatch(rest, app) : {} // (v1.0.2836) "ผ่านแล้ว 7 แสน" = ยอดที่ไฟแนนซ์ให้
         const f = { status: s(fr), updatedAt: { timestampValue: now }, ...Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, toFsValue(v)])), ...(fr === 'approved' ? { approvedDate: s(today) } : { rejectedDate: s(today) }) }
