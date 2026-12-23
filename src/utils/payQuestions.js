@@ -1,5 +1,7 @@
 // (v1.0.1054) ถามค่างวด: "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่" / "ผ่อน AION V เดือนละเท่าไหร่" / "ราคา 899,000 ดาวน์ 25% 72 งวด"
 // → LAMI คิดค่างวดให้ทันที (ดอกเบี้ยคงที่ สูตรเดียวกับหน้าคำนวณสินเชื่อ) ไม่ต้องรอ AI · ฟังก์ชันล้วน ทดสอบได้
+import { shortDateTh } from './salesPrograms.js'
+import { programRates, bestProgramRate, programRateLines } from './liveRates.js'
 import { variantIn } from './variantPick.js'
 import { modelKeyAt, findModels } from './modelQuestions.js'
 import { flatMonthly } from './installment.js'
@@ -91,7 +93,7 @@ export function realRates(banks = []) {
     if (!b || b.deleted) continue
     for (const [m, r] of Object.entries(b.rates || {})) {
       const v = Number(r)
-      if (v > 0 && (!out[m] || v < out[m].rate)) out[m] = { rate: v, name: String(b.name || '').trim() }
+      if ((v > 0 || (b.fromProgram && v === 0)) && (!out[m] || v < out[m].rate)) out[m] = { rate: v, name: String(b.name || '').trim() }
     }
   }
   return Object.keys(out).length ? out : null
@@ -103,25 +105,42 @@ export function isRateQuestion(q) {
   const s = String(q || '')
   return s.length <= 70 && /ดอกเบี้ย|ดอก\s*(?:ถูก|ต่ำ|แพง|สูง)|เรท\s*(?:ไฟแนนซ์|ดอก|แบงค์|แบงก์|ธนาคาร)|อัตรา\s*ดอก/.test(s) && !/\d\s*(?:งวด|เดือน|%)|ดาวน์|ค่างวด|ผ่อน\s*(?:เดือนละ|งวดละ)|ตั้ง|แก้|เปลี่ยน|บันทึก|พิเศษ|โปร|แคมเปญ|ดอกเบี้ย\s*0/.test(s)
 }
-export function ratesAnswer(banks = []) {
+export function ratesAnswer(banks = [], programs = [], { q = '', today = '' } = {}) {
+  // (v1.0.2940) เรทจากตารางดอกเบี้ย/แคมเปญที่โยนให้ AI อ่าน ขึ้นก่อนเรทที่พิมพ์เอง
+  const car = (String(q).match(/[A-Za-z][A-Za-z0-9+ -]*\d[A-Za-z0-9+]*|hunter|lumin/i) || [''])[0].trim()
+  const every = programRates(programs, { today }), rows = car ? programRates(programs, { car, today }) : every
+  const live = rows.length ? [`🏦 ดอกเบี้ยจากแคมเปญที่ใช้อยู่ตอนนี้${car ? ` · ${car.toUpperCase()}` : ''} (คงที่ต่อปี)`, ...programRateLines(rows), (b => `🏅 ถูกสุด: ${b.name} ${b.rate}%${b.months ? ` ${b.months} งวด` : ''}${b.down ? ` ดาวน์ ${b.down}% ขึ้นไป` : ''}`)([...rows].sort((a, b) => a.rate - b.rate || a.down - b.down)[0])].join('\n') : ''
   const list = (banks || []).filter(b => b && !b.deleted && Object.values(b.rates || {}).some(v => Number(v) > 0))
-  if (!list.length) return '🏦 ยังไม่ได้ตั้งเรทดอกเบี้ยไฟแนนซ์จริงในระบบ — ตั้งได้ที่หน้าคำนวณค่างวด (✏️ ตั้งอัตราดอกเบี้ย) แล้ว LAMI จะตอบจากเรทจริง'
+  if (!list.length && live) return live
+  if (!list.length && every.length) return `🏦 ยังไม่มีดอกเบี้ยพิเศษของ ${car.toUpperCase()} ที่ใช้ได้วันนี้\nรุ่นอื่นที่มี:\n${programRateLines(every, 5).join('\n')}`
+  if (!list.length) return '🏦 ยังไม่ได้ตั้งเรทดอกเบี้ยไฟแนนซ์จริงในระบบ — ถ่ายรูปตารางดอกเบี้ยโยนให้ AI อ่านแล้วกดบันทึก หรือตั้งเองที่หน้าคำนวณค่างวด (✏️ ตั้งอัตราดอกเบี้ย) แล้ว LAMI จะตอบจากเรทจริง'
   const terms = [...new Set(list.flatMap(b => Object.keys(b.rates || {}).filter(m => Number(b.rates[m]) > 0)))].map(Number).sort((a, b) => a - b)
   const best = realRates(list)
   const pct = v => `${Math.round(Number(v) * 100) / 100}%`
-  return ['🏦 เรทดอกเบี้ยไฟแนนซ์ (flat ต่อปี · ตามที่ตั้งไว้ในหน้าคำนวณค่างวด)',
+  return (live ? live + '\n\n' : '') + ['🏦 เรทดอกเบี้ยไฟแนนซ์ (flat ต่อปี · ตามที่ตั้งไว้ในหน้าคำนวณค่างวด)',
     ...list.map(b => `• ${String(b.name || 'ไม่ระบุชื่อ').trim()} — ` + terms.filter(m => Number(b.rates[m]) > 0).map(m => `${m} งวด ${pct(b.rates[m])}`).join(' · ')),
     best ? '🏅 ถูกสุด: ' + terms.filter(m => best[m]).map(m => `${m} งวด ${pct(best[m].rate)} (${best[m].name})`).join(' · ') : ''].filter(Boolean).join('\n')
 }
 // ใส่อัตราจริงลง spec (เฉพาะเมื่อผู้ใช้ไม่ได้พิมพ์ดอกเบี้ยเอง) — ใช้ตอนโหลดคำตอบ
-export function withRealRates(spec, banks) {
-  const real = spec && spec.rate == null ? realRates(banks) : null
-  return real ? { ...spec, real } : spec
+export function withRealRates(spec, banks, programs = [], today = '') {
+  if (!spec || spec.rate != null) return spec
+  const real = realRates(banks), prog = programRates(programs, { car: spec.car || '', today }) // (v1.0.2940) + เรทจากแคมเปญที่ใช้กับรุ่นนี้วันนี้
+  return real || prog.length ? { ...spec, ...(real ? { real } : {}), ...(prog.length ? { prog } : {}) } : spec
 }
-const rateOf = (spec, m) => spec.rate ?? spec.real?.[m]?.rate ?? DEFAULT_RATE
-const rateNote = (spec, months) => {
+// เรทต่ำสุดที่ใช้ได้กับดาวน์นี้ · ไม่ระบุดาวน์ = ไม่ใช้เรทที่บังคับดาวน์ขั้นต่ำ
+const pickRate = (spec, m, down) => {
+  const b = spec.real?.[m] || null, p = bestProgramRate(spec.prog, m, down ?? spec.downPct ?? 0)
+  return p && (!b || p.rate <= b.rate) ? p : b
+}
+const rateOf = (spec, m, down) => spec.rate ?? pickRate(spec, m, down)?.rate ?? DEFAULT_RATE
+const rateNote = (spec, months, down) => {
   if (spec.rate != null) return `ดอกเบี้ยคงที่ ${spec.rate}% ต่อปี`
-  if (spec.real && months.some(m => spec.real[m])) return 'ดอกเบี้ยต่ำสุดจากเรทไฟแนนซ์ที่ตั้งไว้ ' + months.map(m => `${m} งวด ${rateOf(spec, m)}%${spec.real[m] ? '' : '*'}`).join(' · ') + (months.some(m => !spec.real[m]) ? ` (*ไม่มีเรท ใช้ ${DEFAULT_RATE}%)` : '')
+  const hit = months.map(m => pickRate(spec, m, down))
+  if (hit.some(Boolean)) {
+    const p = hit.filter(r => r && 'until' in r), low = p.length ? Math.max(...p.map(r => r.down)) : 0
+    const src = p.length ? `ดอกเบี้ยต่ำสุดจากแคมเปญ${p.length < hit.filter(Boolean).length ? '/เรทที่ตั้งไว้' : 'ที่ใช้อยู่'} (${[...new Set(p.map(r => r.name))].slice(0, 3).join(', ')}${low ? ` · ดาวน์ ${low}% ขึ้นไป` : ''}${p.some(r => r.until) ? ` · ถึง ${shortDateTh(p.map(r => r.until).filter(Boolean).sort()[0])}` : ''}) ` : 'ดอกเบี้ยต่ำสุดจากเรทไฟแนนซ์ที่ตั้งไว้ '
+    return src + months.map((m, i) => `${m} งวด ${rateOf(spec, m, down)}%${hit[i] ? '' : '*'}`).join(' · ') + (hit.some(r => !r) ? ` (*ไม่มีเรท ใช้ ${DEFAULT_RATE}%)` : '')
+  }
   return `ดอกเบี้ยคงที่ ${DEFAULT_RATE}% ต่อปี`
 }
 
@@ -132,35 +151,37 @@ export function payAnswer(spec) {
   if (spec.wantMonthly) {
     lines.push(`🎯 ให้ค่างวดไม่เกิน ${baht(spec.wantMonthly)}/เดือน ต้องดาวน์`)
     for (const m of monthsList) {
-      const loan = spec.wantMonthly * m / (1 + rateOf(spec, m) / 100 * m / 12), down = Math.ceil((spec.price - loan) / 100) * 100
+      // (v1.0.2940) เรทที่บังคับดาวน์ขั้นต่ำ ใช้ได้เมื่อวางดาวน์ถึงเกณฑ์ (ต้องวางเท่าเกณฑ์ถ้าคิดแล้วน้อยกว่า)
+      const need = r => Math.ceil((spec.price - spec.wantMonthly * m / (1 + r / 100 * m / 12)) / 100) * 100
+      const down = Math.min(need(rateOf(spec, m, 0)), ...(spec.prog || []).filter(x => x.down > 0 && (!x.months || x.months === m)).map(x => Math.max(need(x.rate), Math.round(spec.price * x.down / 100))))
       lines.push(down <= 0 ? `• ${m} งวด → ไม่ต้องดาวน์ก็ได้` : `• ${m} งวด → ${baht(down)} (${Math.round(down / spec.price * 1000) / 10}%)`)
     }
-    lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList)}`)
+    lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList, 100)}`)
     return lines.join('\n')
   }
   const downs = spec.downs || (spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25])
   if (downs.length === 1) {
-    const d = flatMonthly(spec.price, downs[0], monthsList[0], rateOf(spec, monthsList[0]))
+    const d = flatMonthly(spec.price, downs[0], monthsList[0], rateOf(spec, monthsList[0], downs[0]))
     if (!spec.loanOnly) lines.push(`ดาวน์ ${pctText(downs[0])}% = ${baht(d.down)} · ยอดจัด ${baht(d.loan)}`)
-    monthsList.forEach(m => lines.push(`• ${m} งวด → ${baht(flatMonthly(spec.price, downs[0], m, rateOf(spec, m)).monthly)}/เดือน`))
+    monthsList.forEach(m => lines.push(`• ${m} งวด → ${baht(flatMonthly(spec.price, downs[0], m, rateOf(spec, m, downs[0])).monthly)}/เดือน`))
   } else {
     downs.forEach(p => {
-      const d = flatMonthly(spec.price, p, monthsList[0], rateOf(spec, monthsList[0]))
-      lines.push(`• ดาวน์ ${p}% (${baht(d.down)}) → ` + monthsList.map(m => `${monthsList.length > 1 ? m + ' งวด ' : ''}${baht(flatMonthly(spec.price, p, m, rateOf(spec, m)).monthly)}`).join(' · ') + (monthsList.length > 1 ? '' : `/เดือน (${monthsList[0]} งวด)`))
+      const d = flatMonthly(spec.price, p, monthsList[0], rateOf(spec, monthsList[0], p))
+      lines.push(`• ดาวน์ ${p}% (${baht(d.down)}) → ` + monthsList.map(m => `${monthsList.length > 1 ? m + ' งวด ' : ''}${baht(flatMonthly(spec.price, p, m, rateOf(spec, m, p)).monthly)}`).join(' · ') + (monthsList.length > 1 ? '' : `/เดือน (${monthsList[0]} งวด)`))
     })
   }
   if (spec.downs) {
-    const m = spec.months || 60, a = flatMonthly(spec.price, downs[0], m, rateOf(spec, m)), b = flatMonthly(spec.price, downs[downs.length - 1], m, rateOf(spec, m))
+    const m = spec.months || 60, a = flatMonthly(spec.price, downs[0], m, rateOf(spec, m, downs[0])), b = flatMonthly(spec.price, downs[downs.length - 1], m, rateOf(spec, m, downs[downs.length - 1]))
     lines.push(`⚖️ ดาวน์ ${downs[downs.length - 1]}% จ่ายก้อนแรกเพิ่ม ${baht(b.down - a.down)} แต่ผ่อนลดเดือนละ ${baht(a.monthly - b.monthly)} (${m} งวด)`)
   }
-  lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList)}${spec.rate == null && !spec.real ? ' (ค่าเริ่มต้น พิมพ์ "ดอก 2.5" เพื่อเปลี่ยน · ตั้งเรทจริงได้ที่หน้าคำนวณค่างวด)' : ''} · อัตราจริงขึ้นกับไฟแนนซ์อนุมัติ`)
+  lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList, Math.max(...downs))}${spec.rate == null && !spec.real && !spec.prog ? ' (ค่าเริ่มต้น พิมพ์ "ดอก 2.5" เพื่อเปลี่ยน · ตั้งเรทจริงได้ที่หน้าคำนวณค่างวด)' : ''} · อัตราจริงขึ้นกับไฟแนนซ์อนุมัติ`)
   return lines.join('\n')
 }
 
 // (v1.0.2157) ค่าที่ใช้กับ 📺 โชว์ลูกค้า (showCustomer.modelShowCard)
 export function payShowArgs(spec) {
   const term = spec.months || 60
-  return { title: spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : '', price: spec.price, downPct: spec.downPct ?? 20, term, rate: rateOf(spec, term) }
+  return { title: spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : '', price: spec.price, downPct: spec.downPct ?? 20, term, rate: rateOf(spec, term, spec.downPct ?? 20) }
 }
 
 // (v1.0.1057) ข้อความสำหรับส่งให้ลูกค้า (LINE/แชต) — ตัวเลขชุดเดียวกับคำตอบ ไม่มีคำแนะนำภายใน
@@ -168,7 +189,7 @@ export function payCustomerText(spec) {
   const body = payAnswer(spec).split('\n').filter(l => !l.startsWith('ℹ️'))
   body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}${spec.loanOnly ? 'ยอดจัด' : 'ราคา'} ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} เหลือ ` : ''}${baht(spec.price)}`
   const months = spec.months ? [spec.months] : [48, 60, 72, 84]
-  const rt = [...new Set(months.map(m => rateOf(spec, m)))].sort((a, b) => a - b)
+  const rt = [...new Set(months.flatMap(m => (spec.wantMonthly ? [100] : spec.downs || (spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25])).map(d => rateOf(spec, m, d))))].sort((a, b) => a - b)
   return [...body, `*ตัวเลขประมาณการ ดอกเบี้ย ${rt.length === 1 ? rt[0] + '%' : rt[0] + '–' + rt[rt.length - 1] + '%'} ต่อปี (คงที่) ค่างวดจริงขึ้นกับการอนุมัติของไฟแนนซ์`, 'สนใจนัดดูรถหรือทดลองขับ แจ้งได้เลย 🙏'].join('\n')
 }
 
@@ -221,15 +242,15 @@ export function affordLine(spec, income, debt = 0) {
   const cap = Math.max(0, Math.round(inc * AFFORD_PCT / 100) - owe)
   const down = spec.downPct != null ? spec.downPct : 20
   const months = spec.months || 84
-  const m = flatMonthly(spec.price, down, months, rateOf(spec, months)).monthly
+  const m = flatMonthly(spec.price, down, months, rateOf(spec, months, down)).monthly
   const pct = Math.round(m / inc * 100)
   const head = `💵 รายได้ลูกค้า ${baht(inc)}/เดือน · ผ่อนไหวราว ${baht(cap)} (${AFFORD_PCT}%${owe ? ` หักที่ผ่อนอยู่เดิม ${baht(owe)}` : ''})`
   if (spec.wantMonthly) return `${head}\n${spec.wantMonthly <= cap ? `✅ ผ่อน ${baht(spec.wantMonthly)} อยู่ในเกณฑ์ที่ไฟแนนซ์ส่วนใหญ่รับได้` : `⚠️ ผ่อน ${baht(spec.wantMonthly)} เกินเกณฑ์ อาจต้องมีผู้ค้ำหรือกู้ร่วม`}`
   if (m <= cap) return `${head}\n✅ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้ — ผ่อนไหว`
-  const alt = [25, 30, 35, 40, 50].filter(d => d > down).map(d => ({ d, m: flatMonthly(spec.price, d, 84, rateOf(spec, 84)).monthly })).find(x => x.m <= cap)
+  const alt = [25, 30, 35, 40, 50].filter(d => d > down).map(d => ({ d, m: flatMonthly(spec.price, d, 84, rateOf(spec, 84, d)).monthly })).find(x => x.m <= cap)
   return `${head}\n⚠️ ดาวน์ ${pctText(down)}% ${months} งวด ${baht(m)} = ${pct}% ของรายได้${owe ? ` (รวมภาระเดิม ${Math.round((m + owe) / inc * 100)}%)` : ''} — สูงไป` +
     (alt ? `\n💡 ลองดาวน์ ${alt.d}% 84 งวด = ${baht(alt.m)}/เดือน` : '\n💡 เกินรายได้มาก — ลองรุ่นราคาต่ำลง หรือเพิ่มผู้กู้ร่วม/คนค้ำ')
 }
 
 // (v1.0.2098) ดอกเบี้ยที่ใช้คิดของ spec นี้ (สำหรับเปิดใบยื่นไฟแนนซ์จาก LINE)
-export const specRate = (spec, m) => rateOf(spec, m)
+export const specRate = (spec, m, down) => rateOf(spec, m, down)

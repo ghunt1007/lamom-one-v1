@@ -115,7 +115,7 @@ export default async function VehicleComparisonPage(container) {
       try {
         const { listDocs } = await import('../../core/db.js')
         const { realRates, DEFAULT_RATE } = await import('../../utils/payQuestions.js')
-        rate = realRates(await listDocs('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate || DEFAULT_RATE
+        rate = realRates(await listDocs('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate ?? DEFAULT_RATE
       } catch { /* ใช้อัตราตั้งต้น */ }
       openShowCustomer(compareShowCard(cars.map(c => ({ title: [carOf(c), c.variant].filter(Boolean).join(' '), price: c.price })), { downPct: 20, term: 72, rate }))
     })

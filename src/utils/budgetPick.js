@@ -1,6 +1,7 @@
 // (v1.0.2869) ลูกค้ามีงบ/ผ่อนไหว/เงินดาวน์/เงินเดือนเท่านี้ ซื้อรุ่นไหนได้ → คิดจากราคาในรายการรถ + เรทไฟแนนซ์ที่ตั้งไว้ · ฟังก์ชันล้วน (LINE + LAMI)
 import { flatMonthly } from './installment.js'
 import { carLabel } from './carLabel.js'
+import { programRates, bestProgramRate } from './liveRates.js'
 import { realRates, DEFAULT_RATE, AFFORD_PCT } from './payQuestions.js'
 import { thaiNumerals } from './thaiNumerals.js'
 
@@ -38,10 +39,10 @@ export function parseBudgetAsk(t = '') {
 }
 
 /** รายการรุ่นที่ไหว (ราคาเริ่มต้นของแต่ละรุ่นปีล่าสุด) · brands = ยี่ห้อที่ร้านขาย ([] = ทั้งหมด) */
-export function budgetText(ask, vehicles = [], { banks = [], brands = [], months = 84 } = {}) {
+export function budgetText(ask, vehicles = [], { banks = [], brands = [], months = 84, programs = [], today = '' } = {}) {
   if (ask.capOnly) {
     const max = Math.round(ask.income * AFFORD_PCT / 100), left = Math.max(0, max - ask.debt)
-    const list = left >= 2000 ? '\n\n' + budgetText({ income: 0, down: 0, price: 0, monthly: left }, vehicles, { banks, brands, months }) : ''
+    const list = left >= 2000 ? '\n\n' + budgetText({ income: 0, down: 0, price: 0, monthly: left }, vehicles, { banks, brands, months, programs, today }) : ''
     return [`💵 รายได้ ${baht(ask.income)}/เดือน — ผ่อนรถได้ราว ${baht(max)}/เดือน (${AFFORD_PCT}% ของรายได้)`,
       ...(ask.debt ? [`➖ มีภาระเดิม ${baht(ask.debt)}/เดือน: ธนาคารที่นับหนี้เดิมรวมด้วย เหลือราว ${baht(left)}/เดือน`, left < 2000 ? '⚠️ เต็มวงเงินแล้ว — ปิดหนี้เดิมบางก้อน เพิ่มดาวน์ หรือหาผู้กู้ร่วมก่อนยื่น' : ''] : []),
       'ℹ️ เป็นตัวเลขประมาณการ แต่ละธนาคารคิดไม่เท่ากัน'].filter(Boolean).join('\n') + list
@@ -57,42 +58,49 @@ export function budgetText(ask, vehicles = [], { banks = [], brands = [], months
   }
   const list = [...cheapest.values()].sort((a, b) => b.price - a.price)
   if (!list.length) return '🚗 ยังไม่มีราคารถในรายการรุ่น — ใส่ราคาที่หน้าฐานข้อมูลรุ่นรถก่อน'
-  const rate = realRates(banks)?.[months]?.rate ?? DEFAULT_RATE
+  // (v1.0.2940) ดอกเบี้ยแยกรุ่น/ดาวน์: แคมเปญไฟแนนซ์ที่ใช้อยู่วันนี้ (รวมที่โยนเอกสารให้ AI อ่าน) หรือเรทที่ตั้งเอง ใช้ตัวที่ต่ำกว่า
+  const base = realRates(banks)?.[months]?.rate ?? null, rowsOf = new Map(), used = new Set()
+  const rateAt = (name, down) => {
+    if (!rowsOf.has(name)) rowsOf.set(name, programRates(programs, { car: name, today }))
+    const p = bestProgramRate(rowsOf.get(name), months, down), r = p && (base == null || p.rate <= base) ? p.rate : base ?? DEFAULT_RATE
+    used.add(r); return r
+  }
+  const rateText = () => { const u = [...used].sort((a, b) => a - b); return u.length > 1 ? `${u[0]}–${u[u.length - 1]}% (ตามรุ่น/ดาวน์)` : `${u[0] ?? base ?? DEFAULT_RATE}%` }
   if (ask.needFor) {
     const hit = list.filter(r => key(r.name).includes(key(ask.needFor))).at(-1)
     if (!hit) return `🔍 ไม่พบรุ่น "${ask.needFor}" ในรายการรถ`
     return [`🎯 ${hit.name} (เริ่ม ${baht(hit.price)}) ผ่อน ${months} งวด ต้องมีรายได้ราว`,
-      ...[10, 20, 25, 30, 40].map(p => { const m = flatMonthly(hit.price, p, months, rate).monthly; return `• ดาวน์ ${p}% (${baht(hit.price * p / 100)}) ผ่อน ${baht(m)} → รายได้ ${baht(Math.ceil(m / AFFORD_PCT * 100 / 1000) * 1000)}/เดือน` }),
+      ...[10, 20, 25, 30, 40].map(p => { const m = flatMonthly(hit.price, p, months, rateAt(hit.name, p)).monthly; return `• ดาวน์ ${p}% (${baht(hit.price * p / 100)}) ผ่อน ${baht(m)} → รายได้ ${baht(Math.ceil(m / AFFORD_PCT * 100 / 1000) * 1000)}/เดือน` }),
       `💡 รายได้ไม่ถึง: เพิ่มดาวน์ หรือหาผู้กู้ร่วม · รู้รายได้แล้วพิมพ์: เงินเดือน 30000 ออก ${ask.needFor} ได้ไหม`,
-      `ℹ️ คิดค่างวดไม่เกิน ${AFFORD_PCT}% ของรายได้ ยังไม่หักหนี้เดิม · ดอกเบี้ย ${rate}% · ตัวเลขประมาณการ`].join('\n')
+      `ℹ️ คิดค่างวดไม่เกิน ${AFFORD_PCT}% ของรายได้ ยังไม่หักหนี้เดิม · ดอกเบี้ย ${rateText()} · ตัวเลขประมาณการ`].join('\n')
   }
   if (ask.model) {
     const hit = list.filter(r => key(r.name).includes(key(ask.model))).at(-1)
     if (!hit) return `🔍 ไม่พบรุ่น "${ask.model}" ในรายการรถ — ลองพิมพ์: เงินเดือน ${ask.income} ซื้อรุ่นไหนได้`
-    const max = Math.round(ask.income * AFFORD_PCT / 100), at = p => flatMonthly(hit.price, p, months, rate).monthly
+    const max = Math.round(ask.income * AFFORD_PCT / 100), at = p => flatMonthly(hit.price, p, months, rateAt(hit.name, p)).monthly
     const fit = [10, 15, 20, 25, 30, 35, 40, 50, 60, 70].find(p => at(p) <= max)
     return [`🎯 รายได้ ${baht(ask.income)}/เดือน กับ ${hit.name} (เริ่ม ${baht(hit.price)})`,
       `ผ่อนไหวราว ${baht(max)}/เดือน (${AFFORD_PCT}% ของรายได้)`,
       fit ? `✅ ต้องดาวน์อย่างน้อย ${fit}% (${baht(hit.price * fit / 100)}) ผ่อน ${baht(at(fit))}/เดือน ${months} งวด` : '❌ ดาวน์ 70% ค่างวดก็ยังเกิน — ต้องมีผู้กู้ร่วม หรือดูรุ่นที่ราคาต่ำกว่า',
       ...[...new Set([10, 20, 30, 40])].filter(p => p !== fit).map(p => `• ดาวน์ ${p}% (${baht(hit.price * p / 100)}) ผ่อน ${baht(at(p))}/เดือน ${at(p) <= max ? '✅' : `— รายได้ควรถึง ${baht(Math.ceil(at(p) / AFFORD_PCT * 100 / 1000) * 1000)}`}`),
       ...(fit && fit <= 10 ? [] : [`💡 รายได้ไม่ถึง: เพิ่มดาวน์ หรือหาผู้กู้ร่วม · ดูรุ่นอื่นพิมพ์: เงินเดือน ${ask.income} ซื้อรุ่นไหนได้`]),
-      `ℹ️ ดอกเบี้ย ${rate}% · ตัวเลขประมาณการ ธนาคารแต่ละที่ดูภาระหนี้ไม่เท่ากัน`].join('\n')
+      `ℹ️ ดอกเบี้ย ${rateText()} · ตัวเลขประมาณการ ธนาคารแต่ละที่ดูภาระหนี้ไม่เท่ากัน`].join('\n')
   }
   const cap = ask.monthly || (ask.income ? Math.round(ask.income * AFFORD_PCT / 100) : 0)
   // เงินดาวน์ที่มี (บาท) · ไม่บอก = 20% · ดาวน์อย่างน้อย 5% ของราคา ไฟแนนซ์ถึงจะรับ
   const rows = list.map(r => {
     const down = ask.down ? Math.min(ask.down, r.price) : r.price * 0.2, pct = down / r.price * 100
-    return { ...r, down, pct, m: flatMonthly(r.price, pct, months, rate).monthly }
+    return { ...r, down, pct, m: flatMonthly(r.price, pct, months, rateAt(r.name, pct)).monthly }
   })
   const ok = rows.filter(r => (!ask.price || r.price <= ask.price) && (!cap || r.m <= cap) && (!ask.down || r.pct >= 5))
   const head = [ask.price && `งบ ${baht(ask.price)}`, ask.income && `รายได้ ${baht(ask.income)}/เดือน`, cap && `ผ่อนไม่เกิน ${baht(cap)}/เดือน${ask.income && !ask.monthly ? ` (${AFFORD_PCT}% ของรายได้)` : ''}`, ask.down && `มีเงินดาวน์ ${baht(ask.down)}`].filter(Boolean).join(' · ')
   const line = r => `• ${r.name} เริ่ม ${baht(r.price)} — ดาวน์ ${baht(r.down)} (${Math.round(r.pct)}%) ผ่อน ${baht(r.m)}/เดือน`
-  const foot = `ℹ️ คิดจากรุ่นเริ่มต้น ${ask.down ? '' : 'ดาวน์ 20% '}${months} งวด ดอกเบี้ย ${rate}% · ตัวเลขประมาณการ`
+  const foot = `ℹ️ คิดจากรุ่นเริ่มต้น ${ask.down ? '' : 'ดาวน์ 20% '}${months} งวด ดอกเบี้ย ${rateText()} · ตัวเลขประมาณการ`
   if (ok.length) return [`🎯 ${head} — ซื้อได้ ${ok.length} รุ่น`, ...ok.slice(0, 10).map(line), foot].join('\n')
   const near = [...rows].sort((a, b) => (cap ? a.m - b.m : a.price - b.price)).slice(0, 2)
   const tips = near.map(r => {
     if (!cap || r.m <= cap) return line(r)
-    const need = [20, 25, 30, 35, 40, 50, 60].map(p => ({ p, m: flatMonthly(r.price, p, months, rate).monthly })).find(x => x.p > r.pct && x.m <= cap)
+    const need = [20, 25, 30, 35, 40, 50, 60].map(p => ({ p, m: flatMonthly(r.price, p, months, rateAt(r.name, p)).monthly })).find(x => x.p > r.pct && x.m <= cap)
     return line(r) + (need ? `\n   💡 ดาวน์ ${need.p}% (${baht(r.price * need.p / 100)}) จะผ่อน ${baht(need.m)}/เดือน` : '\n   💡 ต้องเพิ่มผู้กู้ร่วมหรือดาวน์มากกว่า 60%')
   })
   return [`🎯 ${head} — ยังไม่มีรุ่นที่ลงตัว ใกล้สุดคือ`, ...tips, foot].join('\n')

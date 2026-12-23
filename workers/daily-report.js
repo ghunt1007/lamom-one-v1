@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
 import { finDayAsk } from '../src/utils/finDay.js'
 import { insOfferAsk } from '../src/utils/insOffer.js'
@@ -1770,10 +1771,10 @@ async function handleLineWebhook(request, env, cors) {
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {
-            const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
+            const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
             const brands = ourBrandsFrom([...programs, ...stock]).map(x => String(x).toLowerCase())
             const own1 = { dealerRank: b => brands.includes(String(b || '').toLowerCase()) ? 0 : 99, dealerCount: 1 }
-            reply = clipLine(cmd.rank ? rankPick(cmd.rank, catalog, own1).text : cmd.pick ? carPick(cmd.pick, catalog, own1).text : budgetText(cmd.ask, catalog, { banks, brands }))
+            reply = clipLine(cmd.rank ? rankPick(cmd.rank, catalog, own1).text : cmd.pick ? carPick(cmd.pick, catalog, own1).text : budgetText(cmd.ask, catalog, { banks, brands, programs, today: todayBangkok() }))
           }
           else if (cmd.type === 'leadtime') {
             const [bk, st] = await Promise.all([runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'brand', 'model', 'bookingDate', 'deliveryDate', 'actualDeliveryDate', 'deleted']), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'deleted']).catch(() => [])])
@@ -1898,11 +1899,12 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
         try {
-          const [banks, catalog] = await Promise.all([
+          const [banks, catalog, programs] = await Promise.all([
             runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
             lineCatalog(env, accessToken),
+            runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), // (v1.0.2940) ดอกเบี้ยจากแคมเปญ/ตารางที่โยนให้ AI อ่าน
           ])
-          const spec = withRealRates(parsePaySpec(cmd.q, catalog), banks)
+          const spec = withRealRates(parsePaySpec(cmd.q, catalog), banks, programs, todayBangkok())
           reply = spec ? clipLine(payAnswer(spec) + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
         } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -1918,8 +1920,8 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
         try {
-          const banks = (await runQuery(env, accessToken, 'finance_banks', null, null, 50, null)).filter(b => b && !b.deleted)
-          reply = clipLine(ratesAnswer(banks).replace(/LAMI จะตอบ/g, 'LAMI/LINE จะตอบ') + appPageLine(env, '/finance/loan-calc', 'คำนวณค่างวดในแอป'))
+          const [banks, programs] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)), runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => [])])
+          reply = clipLine(ratesAnswer(banks, programs, { q: cmd.q || '', today: todayBangkok() }).replace(/LAMI จะตอบ/g, 'LAMI/LINE จะตอบ') + appPageLine(env, '/finance/loan-calc', 'คำนวณค่างวดในแอป'))
         } catch { reply = '⚠️ ดึงเรทไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'quote') {
@@ -2746,7 +2748,7 @@ export function parseLineCommand(text) {
   { const a = raw.length <= 340 ? parseAckCommand(raw) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
-  if (t.length <= 60 && /^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) && isRateQuestion(t)) return { type: 'rates' }
+  if (t.length <= 60 && (/^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) || /(?:แบงก์|แบงค์|ธนาคาร|ไฟแนนซ์|ที่)\s*ไหน.{0,12}ดอก/.test(t)) && isRateQuestion(t)) return { type: 'rates', q: t }
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 20%" → ใช้รุ่นที่ลูกค้าสนใจในแอป
@@ -3156,7 +3158,7 @@ export function parseLineCommand(text) {
     if (sm && !/^(?:ทีม|ร้าน|โชว์รูม|เดือน|วันนี้|ปี|ฉัน|ผม|หนู|เรา|ทุกคน)/.test(sm[1])) return { type: 'sellerbrief', what: 'stats', who: sm[1], q: t }
     if (/^ใบจอง(?:ใบ)?(?:ไหน|ที่)?ค้าง(?:อยู่)?(?:นาน(?:ที่)?สุด|นาน(?:ๆ)?(?:บ้าง)?|บ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'ops', kind: 'cancelrisk', spec: {}, q: t }
     if (/^(?:มี|ตอนนี้มี|เดือนนี้มี)?(?:โปร|โปรโมชั่น|โปรโมชัน|แคมเปญ)(?:อะไร|ไร)?(?:บ้าง|มั้ย|ไหม)(?:ครับ|คะ|ค่ะ)?$|^(?:โปร|โปรโมชั่น)มีอะไรบ้าง$/.test(z)) return { type: 'promo', q: '' }
-    if (isRateQuestion(t)) return { type: 'rates' }
+    if (isRateQuestion(t)) return { type: 'rates', q: t }
     // ใบเสนอราคา: ค้าง/ใกล้หมดอายุ/ยังไม่ส่ง (สูตรเดียวกับ LAMI · utils/quoteQuestions.js)
     const qs = /ใบ\s*เสนอ|quotation/i.test(t) && !/ยัง\s*ไม่\s*(?:มี|ได้)\s*(?:ทำ|ออก|ส่ง|รับ)?\s*ใบ\s*เสนอ|ต้อง\s*(?:ส่ง|ออก|ทำ)\s*ใบ\s*เสนอ/.test(t) ? parseQuoteSpec(t) : null
     // (v1.0.1952) "ใบเสนอ วิภา" (มีแค่ชื่อลูกค้า) → ใบของลูกค้าคนนั้น + สถานะ + ข้อความส่งลูกค้า (เดิมได้รายการใบเสนอทั้งหมด)
@@ -5484,12 +5486,13 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const name = custFullName(c)
   const first = String(c.firstName || name).trim().split(/\s+/)[0]
-  const [apps, banks, catalog, aiDocs] = await Promise.all([
+  const [apps, banks, catalog, aiDocs, programs] = await Promise.all([
     runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'documents', 'occupation', 'bank', 'submittedDate', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => (r || []).filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken).catch(() => []),
     // (v1.0.2684) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ติ๊กให้ตั้งแต่เปิดใบ
     runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 400, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), // (v1.0.2940) ดอกเบี้ยแคมเปญ
   ])
   const open = pickFinApp(apps || [], c)
   if (open) return `ℹ️ ${name} มีใบยื่นไฟแนนซ์อยู่แล้ว${open.bank ? ` (${open.bank})` : ''} · สถานะ ${({ draft: 'ร่าง', submitted: 'ส่งแล้ว', pending: 'รออนุมัติ', approved: 'อนุมัติ' })[open.status] || open.status || '-'}\n💡 ดูเอกสาร: "${first}ขาดเอกสารอะไร" · ผลออกแล้ว: "${first}ไฟแนนซ์ผ่านแล้ว"` + appPageLine(env, '/finance/application', 'ใบยื่นไฟแนนซ์')
@@ -5500,7 +5503,10 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   if (!spec0) return `🤔 ไม่พบราคารุ่น "${model}" ในแคตตาล็อก — เปิดใบในแอปแทน` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   const nk = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const bankRow = cmd.bank ? (banks || []).find(b => nk(b.name) && (nk(b.name).includes(nk(cmd.bank)) || nk(cmd.bank).includes(nk(b.name)))) : null
-  const rate = Number(bankRow?.rates?.[months]) > 0 ? Number(bankRow.rates[months]) : specRate(withRealRates(spec0, banks), months)
+  // ระบุธนาคาร = เรทของธนาคารนั้น (แคมเปญ/ที่ตั้งเอง ใช้ตัวที่ต่ำกว่า) · ไม่ระบุ = ต่ำสุดที่ดาวน์นี้ใช้ได้
+  const bankCamp = cmd.bank ? bestProgramRate(programRates(programs, { car: spec0.car, today: todayBangkok() }).filter(r => nk(r.name).includes(nk(cmd.bank)) || nk(cmd.bank).includes(nk(r.name))), months, downPct) : null
+  const bankOwn = Number(bankRow?.rates?.[months]) > 0 ? Number(bankRow.rates[months]) : null
+  const rate = bankCamp || bankOwn != null ? Math.min(bankCamp?.rate ?? 99, bankOwn ?? 99) : specRate(withRealRates(spec0, banks, programs, todayBangkok()), months, downPct)
   const price = spec0.price
   const d = flatMonthly(price, downPct, months, rate)
   const occ = c.occupation || ''
@@ -6489,10 +6495,11 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 // (v1.0.2006) ชื่อลูกค้าล้วนๆ (1–2 คำ ไม่มีตัวเลข) ที่ parser ไม่รู้จัก → ค้นลูกค้าของคนพิมพ์ (เจ้าของ: ทุกคน) เจอ = ตอบแบบ "หา"
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
 export async function linePayForCustomer(env, accessToken, cmd, myName) {
-  const [customers, banks, catalog] = await Promise.all([
+  const [customers, banks, catalog, programs] = await Promise.all([
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'monthlyDebt', 'deleted']),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken),
+    runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
   ])
   const mine = (customers || []).filter(c => c && !c.deleted && (!myName || normSalesName(c.assignedTo) === normSalesName(myName)))
   let hits = matchCustomers(mine, cmd.q)
@@ -6504,7 +6511,7 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const models = [...new Set(hits.map(c => carWanted(c)).filter(Boolean))]
   const name = hits.length === 1 ? greetFirst(`${hits[0].firstName || ''} ${hits[0].lastName || ''}`) || cmd.q : cmd.q
   if (models.length !== 1) return real ? `👤 ${name}\n${real}` : models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
-  const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
+  const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks, programs, todayBangkok())
   if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
   // (v1.0.2087) มีรายได้ที่บันทึกไว้ → บอกว่าผ่อนไหวไหม (คนเดียวเท่านั้น)
   const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome, hits[0].monthlyDebt) : ''

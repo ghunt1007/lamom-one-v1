@@ -1,3 +1,4 @@
+import { programRates, bestProgramRate } from '../../utils/liveRates.js'
 import { carWanted } from '../../utils/carWanted.js'
 import { bookingCar, quoteFitsCar } from '../../utils/quickBooking.js'
 import { keepOpt } from '../../utils/keepOpt.js'
@@ -188,6 +189,14 @@ async function fillPromos(root, c) {
     if (m && [...m.options].some(o => +o.value === r.s.bestRate.months)) m.value = r.s.bestRate.months
     if (d && [...d.options].some(o => +o.value === r.s.bestRate.down)) d.value = r.s.bestRate.down
     rate.dispatchEvent(new Event('input'))
+    // (v1.0.2940) เปลี่ยนดาวน์/งวด → ใช้ดอกเบี้ยที่เงื่อนไขนั้นได้จริง (เดิมลดดาวน์แล้วยังค้างเรทพิเศษที่บังคับดาวน์สูง) · พิมพ์ดอกเอง = ไม่แตะ
+    let typed = false
+    rate.addEventListener('input', e => { if (e.isTrusted) typed = true })
+    ;[m, d].forEach(x => x?.addEventListener('input', () => {
+      if (typed) return
+      rate.value = bestProgramRate(programRates(r.list, { today: todayBangkok() }), m.value, d.value)?.rate ?? 2.79
+      rate.dispatchEvent(new Event('input'))
+    }))
   }
 }
 
