@@ -66,7 +66,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
-import { refundStatusOf } from './financeQueue.js'
+import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
@@ -1367,7 +1367,7 @@ export function slipRefundPlan(slip, c, bookings = [], { today = '', by = '' } =
   if (!slip || !c || first.length < 2 || !to.startsWith(first)) return null
   const last = nm(c.lastName), rest = to.slice(first.length).replace(/[*x.…]/g, '')
   if (last && rest && !last.startsWith(rest) && !rest.startsWith(last)) return null // คนละนามสกุล (ธนาคารย่อ/ปิดนามสกุลได้)
-  const full = first + last, amt = Number(slip.amount) || 0, due = b => Number(b.refundAmount) || Number(b.bookingDeposit) || Number(b.down) || 0
+  const full = first + last, amt = Number(slip.amount) || 0, due = refundDue
   const mine = (bookings || []).filter(b => b && !b.deleted && b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน'
     && ((b.customerId && b.customerId === c.id) || (p9(c.phone).length === 9 && p9(b.phone || b.custPhone) === p9(c.phone)) || nm(b.custName) === full))
   const b = mine.find(x => amt > 0 && Math.abs(due(x) - amt) < 1) || null

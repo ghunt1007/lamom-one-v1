@@ -22,3 +22,9 @@ it('ใบใหม่เข้าแอปทีหลัง ย้ายคร
   expect(await carryMovedMoney(N)).toBe(1); expect(w.map(x => x.id)).toEqual(['n', 'o'])
   expect(await carryMovedMoney(N)).toBe(0)
 })
+it('refundDue: ถอนจองจาก Sheet หลังจ่ายดาวน์ คืนครบทุกก้อน', async () => {
+  const { refundDue, financeQueue } = await import('./financeQueue.js')
+  const b = { status: 'ถอนจอง', bookingDeposit: 5000, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [{ amount: 5000, ref: 'A' }, { amount: 50000, ref: 'B' }], paymentSlip: { amount: 50000, ref: 'B' } }
+  expect(refundDue(b)).toBe(55000); expect(financeQueue([b], '2026-12-23').refundAmt).toBe(55000)
+  expect(refundDue({ ...b, refundAmount: 4000 })).toBe(4000); expect(refundDue({ down: 7000 })).toBe(7000)
+})

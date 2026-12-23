@@ -22,7 +22,7 @@ import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { entryPointOf, ENTRY_INFO } from './entryPoints.js'
 import { sourceConversion } from './leadScore.js'
-import { refundStatusOf, refundDocsSent } from './financeQueue.js'
+import { refundStatusOf, refundDocsSent, refundDue } from './financeQueue.js'
 import { testDriveConversion } from './testDriveConversion.js'
 import { isOverviewForecastQuestion } from './forecastOverview.js'
 import { commandSpec } from './commandCenter.js'
@@ -819,7 +819,7 @@ export function depositsAnswer(bookings) {
   const withDep = open.filter(b => Number(b.bookingDeposit) > 0)
   const held = withDep.reduce((a, b) => a + Number(b.bookingDeposit), 0)
   const wait = live.filter(b => b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน')
-  const waitAmt = wait.reduce((a, b) => a + (Number(b.refundAmount) || Number(b.bookingDeposit) || 0), 0)
+  const waitAmt = wait.reduce((a, b) => a + refundDue(b), 0)
   if (!withDep.length && !waitAmt) return { n: 0, text: '💵 ใบจองที่ยังเปิดอยู่ยังไม่ได้กรอกยอดเงินจอง จึงยังรวมยอดไม่ได้ — ใส่ "เงินจอง" ใน Sheet แล้วซิงก์' }
   return { n: withDep.length, text: [`💵 เงินจองที่ร้านถืออยู่ ${thb(held + waitAmt)}`,
     `📝 ใบจองที่ยังไม่ส่งมอบ ${open.length} ใบ · มียอดเงินจอง ${withDep.length} ใบ รวม ${thb(held)}${open.length > withDep.length ? ` · ยังไม่กรอกยอด ${open.length - withDep.length} ใบ` : ''}`,
@@ -1387,7 +1387,7 @@ export function wdCompAnswer(bookings, { today, days = 180 }) {
 
 // (v1.0.1114) ถอนจองแล้ว มีเงินมัดจำ ยังไม่คืน (สูตรเดียวกับหน้าคืนเงิน)
 export function refundAnswer(bookings, { docs = false } = {}) {
-  const amt = b => Number(b?.refundAmount) || Number(b?.bookingDeposit) || Number(b?.down) || 0
+  const amt = refundDue
   const all = alive(bookings).filter(b => b.status === 'ถอนจอง' && refundStatusOf(b) === 'รอคืนเงิน')
     .sort((a, b) => String(a.cancelDate || a.bookingDate || '').localeCompare(String(b.cancelDate || b.bookingDate || '')))
   // (v1.0.1503) "ใครยังไม่ได้ส่งเอกสารคืนจอง" → เฉพาะใบที่รอคืนเงินและยังไม่ส่งเอกสาร · ทุกแถวบอกสถานะเอกสาร
