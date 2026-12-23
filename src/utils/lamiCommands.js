@@ -17,6 +17,7 @@ import { custAsk } from './custAsk.js'
 import { parseClaimRequest, CLAIM_LABEL, requestNotice } from './leaveNotice.js'
 import { parseApptCmd, runApptCmd, openApptsOf } from './apptCmd.js'
 import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
+import { parseServiceSet, serviceSetPlan, serviceSetText } from './serviceSet.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult, parseTradeInCmd } from './namePhrase.js'
@@ -193,6 +194,9 @@ function parseCustomerCommand(q, customers = [], today) {
     const lead = after ? hits.filter(c => c.firstName && after.startsWith(String(c.firstName).replace(/\s+/g, ''))) : []
     if (lead.length) hits = lead
   }
+  // (v1.0.2934) ลงนัดเข้าศูนย์
+  { const sv = parseServiceSet(s, today)
+    if (sv) { const who = mentionedCustomers(sv.q, customers, 3); if (who.length) return who.map(c => ({ kind: 'svcset', set: sv, customer: c, label: `🔧 นัดเข้าศูนย์ ${fullName(c)} ${dmy(sv.date)} ${sv.time || '09:00'} น.`, desc: `${sv.type}${sv.note ? ' · ' + sv.note : ''} · ขึ้นหน้านัดหมายศูนย์บริการให้เลย (มีนัดเดิม = เลื่อนนัดเดิม)` })) } }
   // (v1.0.1032) ลูกค้าใหม่: ขึ้นต้นด้วย ลีดใหม่/เพิ่มลูกค้า… หรือ เบอร์ใหม่+ชื่อที่ยังไม่มีในระบบ → เปิดฟอร์ม Lead ที่กรอกให้แล้ว
   const known = new Set(customers.map(c => String(c?.phone || '').replace(/\D/g, '')).filter(Boolean))
   const lead = detectLeadIntent(s, d => known.has(d))
@@ -568,6 +572,15 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       if (a) { await db.updateDocData('appointments', a.id, { status: 'arrived', arrivedAt: new Date().toISOString(), arrivedVia: 'lami' }); came = ' · 🏬 ลงว่ามาตามนัดแล้ว' }
     }
     return `✅ บันทึกแล้ว: ${fullName(c)}${came}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
+  }
+  if (cmd.kind === 'svcset') {
+    let cf = []
+    try { cf = (await import('../core/companyScope.js')).companyScopeFilters() } catch { cf = [] }
+    const [bookings, appts] = await Promise.all([db.listDocs('bookings', cf, 'bookingDate', 'desc', 5000).catch(() => []), db.listDocs('service_appointments', cf, 'date', 'desc', 1000)])
+    const plan = serviceSetPlan(cmd.set, c, { bookings, appts, today: ymdBangkok(new Date()) })
+    if (plan.id) await db.updateDocData('service_appointments', plan.id, plan.patch)
+    else await db.createDoc('service_appointments', { ...plan.row, companyId: c.companyId ?? companyId ?? null })
+    return serviceSetText(cmd.set, c, plan)
   }
   if (cmd.kind === 'deliv') {
     await db.updateDocData('bookings', c.bookingId, { deliveryDate: cmd.dueDate, ...(cmd.time ? { deliveryTime: cmd.time } : {}), updatedAt: new Date().toISOString() })
