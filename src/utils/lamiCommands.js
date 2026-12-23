@@ -14,6 +14,7 @@ import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
+import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
@@ -160,6 +161,13 @@ function storyNote(s, hits) {
 
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
 export function parseLamiCommand(q, customers = [], today) {
+  const r = parseCustomerCommand(q, customers, today)
+  if (r.length && !r[0].story) return r
+  const w = today && parseSelfRemind(q, today) // (v1.0.2927) เตือนงานส่วนตัว
+  return w ? [{ kind: 'remind', ...w, label: `⏰ เตือน: ${w.title}`, desc: `วันที่ ${remindWhen(w)}` }] : r
+}
+
+function parseCustomerCommand(q, customers = [], today) {
   // (v1.0.2013) "วิภาร้อน" / "สมชาย อุ่น" (ชื่อ + ร้อน/อุ่น ล้วนๆ) = ปรับความสนใจ — เดิมต้องพิมพ์ "เป็นร้อน"
   // (v1.0.2067) ตัวย่ออังกฤษ (fu/TD/NA/called) เหมือน LINE
   const s = thaiNumerals(englishShorthand(String(q || '').trim())).replace(/^((?:คุณ\s*)?[^\s\d]{2,20}?(?:\s+[^\s\d]{2,20})?)\s*(ร้อน|อุ่น)$/, (m, n, t) => /^(?:อากาศ|แอร์|วันนี้|ข้างนอก|ห้อง|น้ำ|กาแฟ|ชา|แดด|ลูกค้า|ใคร)/.test(n) ? m : `${n} เป็น${t}`)
@@ -199,7 +207,7 @@ export function parseLamiCommand(q, customers = [], today) {
     // (v1.0.2059) "ตามวิภาแล้ว" / "ปิดนัดวิภา" / "นัดวิภาเสร็จแล้ว" = ติดต่อแล้ว (เหมือน LINE)
     || /^(?:(?:ติดตาม|ตาม|เคลียร์)\s*(?:คุณ\s*)?[^\s\d]{2,30}?\s*แล้ว|ปิดนัด(?:ติดตาม)?\s*(?:คุณ\s*)?[^\s\d]{2,30}|นัด(?:ติดตาม)?\s*(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:เสร็จ|เรียบร้อย)(?:แล้ว)?|done\s+\S{2,20}|[^\s\d]{2,30}?\s*ตามแล้ว)(?:\s|$)/i.test(s)
     // (v1.0.2044) ลูกค้าติดต่อเข้ามา "วิภาโทรมาถามราคา S07" / "วิภาทักไลน์มา"
-    || /^(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:โทร|ทัก(?:ไลน์)?|ไลน์|แชท)\s*(?:เข้า)?มา(?!\s*(?:หา|ดู|โชว์รูม|ร้าน))/.test(s)
+    || /^(?!นัด|เตือน|อย่าลืม)(?:คุณ\s*)?[^\s\d]{2,30}?\s*(?:โทร|ทัก(?:ไลน์)?|ไลน์|แชท)\s*(?:เข้า)?มา(?!\s*(?:หา|ดู|โชว์รูม|ร้าน))/.test(s)
     // (v1.0.1528) "สมชายมาโชว์รูมแล้ว" / "สมชายทดลองขับแล้ว" = บันทึกว่าเจอตัวแล้ว (ไม่ใช่นัดลองขับใหม่) · ถามว่า "…แล้วหรือยัง" ไม่นับ
     || (/(?:มา|เข้า|แวะ)\s*(?:ที่)?\s*(?:โชว์รูม|ร้าน|ดูรถ)[^\n]{0,20}?แล้ว(?!ก็|ค่อย)|(?:ทดลอง|ลอง)\s*ขับ\s*(?:รถ)?\s*(?:ไป)?\s*แล้ว(?!ก็|ค่อย)/.test(s) && !/หรือยัง|รึยัง|ยัง\s*$|ไหม|มั้ย|\?/.test(s)))
   // (v1.0.1036) ขั้นของใบจอง: "สมชาย ตัดตัวเลขแล้ว" / "มานี ส่งมอบแล้ว" → เปิดใบจองแล้วเปลี่ยนสถานะให้ (ใช้ขั้นตอนเดียวกับหน้าใบจอง)
@@ -474,6 +482,10 @@ async function saveFacts(db, c, f, me, companyId) {
 
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
+  if (cmd.kind === 'remind') {
+    await db.createDoc('tasks', { ...remindTask(cmd, me), companyId: companyId ?? null })
+    return `⏰ ตั้งเตือน "${cmd.title}" วันที่ ${remindWhen(cmd)} แล้ว · ดูได้ในหน้างานและปฏิทิน`
+  }
   if (cmd.kind === 'fu' && cmd.show) {
     let f = []
     try { f = (await import('../core/companyScope.js')).companyScopeFilters() } catch { f = [] }

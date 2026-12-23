@@ -186,7 +186,7 @@ export default async function TasksPage(container) {
               ${wasRouted ? `<span class="badge badge-accent" style="font-size:0.68rem">🔀 ส่งต่อจาก ${DEPARTMENTS[t.originDept]?.icon || ''} ${DEPARTMENTS[t.originDept]?.label || t.originDept}</span>` : ''}
             </div>
             <div style="display:flex;gap:12px;margin-top:6px;font-size:0.75rem;color:var(--text-muted);flex-wrap:wrap">
-              ${t.dueDate ? `<span>📅 กำหนด ${formatDate(t.dueDate)}</span>` : ''}
+              ${t.dueDate ? `<span>📅 กำหนด ${formatDate(t.dueDate)}${t.time ? ` ${escHtml(t.time)} น.` : ''}</span>` : ''}
               ${t.assignedTo ? `<span>👤 ${escHtml(t.assignedTo)}</span>` : ''}
               <span>สร้าง ${timeAgo(t.createdAt)}</span>
             </div>
@@ -214,7 +214,7 @@ export default async function TasksPage(container) {
             <span class="badge badge-${st.badge}">${st.label}</span>
           </div>
           ${t.desc ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(t.desc)}</div>` : ''}
-          ${dRow('📅','กำหนด',formatDate(t.dueDate))}
+          ${dRow('📅','กำหนด',formatDate(t.dueDate) + (t.dueDate && t.time ? ` ${escHtml(t.time)} น.` : ''))}
           ${dRow('👤','มอบหมาย',t.assignedTo||'-')}
           ${dRow('🕐','สร้างเมื่อ',timeAgo(t.createdAt))}
         </div>

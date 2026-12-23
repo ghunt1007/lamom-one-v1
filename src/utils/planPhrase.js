@@ -8,7 +8,7 @@ const NOT_NAME = /^(?:ใคร|ลูกค้า|ทุกคน|คน|ไห
 const VERB = '(?:ต้อง\\s*)?(?:โทร(?:หา|ตาม|กลับ)?|ตาม|ทัก(?:ไลน์|LINE)?(?:หา)?)'
 
 export function reminderToPlan(text = '') {
-  const t = String(text).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
+  const t = String(text).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|(?<!มา|ถา|[ชธฒต])นะ)+$/, '')
   if (!t || t.length > 80 || /[?？]|ไหม|มั้ย|ใคร|กี่|บ้าง|แล้ว|ไม่ติด|ไม่รับ/.test(t)) return null
   const out = (name, when, time) => {
     name = String(name || '').trim()
@@ -25,6 +25,8 @@ export function reminderToPlan(text = '') {
   if ((m = t.match(new RegExp(`^${VERB}\\s*${NAME}(${TIME})$`, 'i'))) && m[2]?.trim()) return out(m[1], 'วันนี้', m[2])
   // "เตือน(ฉัน/ผม)(ให้)โทรวิภา (พรุ่งนี้ 10 โมง)" / "อย่าลืมโทรวิภา"
   if ((m = t.match(new RegExp(`^(?:เตือน\\s*(?:ฉัน|ผม|หนู|เรา|ด้วย)?\\s*(?:ให้)?|อย่าลืม\\s*)${VERB}\\s*${NAME}\\s*(?:(${WHEN}))?(${TIME})$`, 'i')))) return out(m[1], m[2], m[3])
+  // (v1.0.2927) "เตือนฉันบ่าย 2 โทรหาวิภา" / "เตือนพรุ่งนี้ 9 โมงโทรหาวิภา"
+  if ((m = t.match(new RegExp(`^(?:เตือน\\s*(?:ฉัน|ผม|หนู|เรา|ด้วย)?\\s*(?:ให้)?|อย่าลืม)\\s*(${WHEN})?(${TIME})\\s*(?:ให้)?\\s*${VERB}\\s*${NAME}$`, 'i'))) && (m[1] || m[2]?.trim())) return out(m[3], m[1], m[2])
   // "นัด(โทร)วิภาอีก 3 วัน"
   if ((m = t.match(new RegExp(`^นัด(?:โทร|ติดตาม)?\\s*${NAME}\\s*(อีก\\s*\\d{1,3}\\s*วัน)(${TIME})$`)))) return out(m[1], m[2], m[3])
   return null

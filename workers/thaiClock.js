@@ -17,7 +17,8 @@ const RX = [
   }],
 ]
 export function extractThaiTime(text = '') {
-  const s = String(text)
+  // (v1.0.2927) เวลาติดกับวัน: "วันนี้บ่าย 2" / "ศุกร์นี้10 โมง"
+  const s = String(text).replace(/(นี้|หน้า|รืน|จันทร์|อังคาร|พุธ|พฤหัส|บดี|ศุกร์|เสาร์|อาทิตย์)(?=บ่าย|เที่ยง|ตอน|เวลา|\d)/g, '$1 ')
   for (const [rx, f] of RX) {
     const m = s.match(rx)
     if (!m) continue

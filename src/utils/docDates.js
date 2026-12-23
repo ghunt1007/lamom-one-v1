@@ -46,5 +46,12 @@ export function dueTasksText(tasks = [], { today = '', name = '' } = {}) {
   const l = (tasks || []).filter(t => t && !t.deleted && !['done', 'cancelled'].includes(t.status) && key(t.assignedTo) === me && t.dueDate && String(t.dueDate).slice(0, 10) <= next)
     .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
   if (!l.length) return ''
-  return [`✅ งานในปฏิทิน ${l.length} งาน`, ...l.slice(0, 8).map(t => { const d = String(t.dueDate).slice(0, 10); return `• ${t.title || 'งาน'} — ${d < today ? `⚠️ เลยกำหนด ${dmy(d)}` : d === today ? 'วันนี้' : 'พรุ่งนี้'}` }), ...(l.length > 8 ? [`+${l.length - 8} งาน`] : [])].join('\n')
+  return [`✅ งานในปฏิทิน ${l.length} งาน`, ...l.slice(0, 8).map(t => { const d = String(t.dueDate).slice(0, 10); return `• ${t.title || 'งาน'}${t.time ? ` (${t.time} น.)` : ''} — ${d < today ? `⚠️ เลยกำหนด ${dmy(d)}` : d === today ? 'วันนี้' : 'พรุ่งนี้'}` }), ...(l.length > 8 ? [`+${l.length - 8} งาน`] : [])].join('\n')
+}
+
+/** (v1.0.2927) งานส่วนตัวในข้อความ LINE ตอนเช้า: เลยกำหนดไม่เกิน 7 วัน ถึงพรุ่งนี้ · due = มีงานของวันนี้จริง (คนที่ไม่มีงานขายจะได้ข้อความเฉพาะวันที่มีงาน) */
+export function morningTasks(tasks = [], { today = '', name = '' } = {}) {
+  const from = new Date(Date.parse(today) - 7 * 86400000).toISOString().slice(0, 10)
+  const mine = (tasks || []).filter(t => t && String(t.dueDate || '').slice(0, 10) >= from)
+  return { text: dueTasksText(mine, { today, name }), due: !!dueTasksText(mine.filter(t => String(t.dueDate).slice(0, 10) === today), { today, name }) }
 }
