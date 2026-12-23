@@ -16,6 +16,7 @@ import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../util
 import { syncFinBooking, undoFinBooking, bookingNow } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
+import { docQuoteNext, QUOTE_NEXT_CATS } from '../../utils/docQuoteNext.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
@@ -884,6 +885,7 @@ export default async function DocReaderPage(container) {
     const r = it.res, plan = it.plan
     it.saving = true; renderItem(it)
     const saved = { programIds: [], kbId: '', noteId: '', customerId: '', customerName: '', finApp: null, lines: [], needOk: [], failed: [] }
+    let tiRows = null // รายการรถเทิร์นรวมคันที่เพิ่งบันทึก
     // (v1.0.2752) เขียนไม่ผ่าน → สิทธิ์ไม่ถึง = ฝากผู้จัดการยืนยัน · อย่างอื่น = บอกตรงๆ ว่าไม่สำเร็จ (เดิมเงียบ)
     const miss = (e, label, handoff = null) => { if (handoff && isDenied(e)) saved.needOk.push({ ...handoff, label }); else saved.failed.push(label) }
     // (v1.0.2801) อ่านข้อมูลเดิมไม่ได้เพราะเน็ต ≠ "ไม่มี" (เดิมสร้างใบซ้ำ/บอกว่าไม่พบใบจอง) · สิทธิ์ไม่ถึง = ถือว่าไม่มีเหมือนเดิม
@@ -1166,7 +1168,9 @@ export default async function DocReaderPage(container) {
           // (v1.0.2512) เล่มทะเบียนรถเก่า → รายการรถเทิร์นรอประเมิน (มีอยู่แล้ว = เติมช่องที่ว่าง)
           if (r.car) {
             try {
-              const tp = tradeInPlan(r.car, c, await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(orFail), { today, by: me || '' })
+              const tis = await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(orFail)
+              const tp = tradeInPlan(r.car, c, tis, { today, by: me || '' })
+              if (tp) tiRows = tp.create ? [tp.create, ...tis] : tis.map(t => t.id === tp.id ? { ...t, ...tp.patch } : t) // ราคาที่เพิ่งได้ ใช้ต่อในใบเสนอได้เลย
               if (tp?.create) { saved.tradeInId = await createDoc('trade_ins', { ...tp.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🔄 เพิ่มรถเทิร์น ${esc(tp.create.oldCar)} (${tp.create.offerPrice ? `เสนอรับซื้อ ${Number(tp.create.offerPrice).toLocaleString('en-US')} บาท` : 'รอประเมิน'}) <a data-go="/dms/tradein">เปิดดู</a>`) }
               if (tp?.info) saved.lines.push(esc(tp.info))
               if (tp?.note) saved.lines.push(`${esc(tp.note)} <a data-go="/dms/tradein">เปิดดู</a>`)
@@ -1276,6 +1280,14 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.lines.push('👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — แตะเอกสารนี้ในประวัติด้านล่าง ใส่ชื่อหรือเบอร์แล้วกด 🔗 ใส่แฟ้ม ระบบลงข้อมูลให้ครบทุกที่')
+      // (v1.0.2921) ขายต่อได้ทันที: รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → ใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
+      if (saved.customerId && QUOTE_NEXT_CATS.includes(r.category) && !saved.other) {
+        try {
+          const c = (customers || []).find(x => x.id === saved.customerId) || await readFresh(() => readDoc('customers', saved.customerId))
+          const [quotes, tradeIns, bks] = await Promise.all([listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500), tiRows || listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500), bookingsCached()])
+          saved.quoteNext = docQuoteNext(r, c, { quotes, tradeIns, booked: !!openBookingOf({ customerId: saved.customerId, phone: c?.phone }, bks), today })
+        } catch { /* แค่ไม่มีปุ่มลัด */ }
+      }
       it.saved = saved
       const savedTo = { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finPay?.length ? { finPay: saved.finPay } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.bankOk?.length ? { bankOk: saved.bankOk } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) }
       const pending = isLooseDoc(r.category, savedTo) && !saved.needOk.length ? docPending(r) : null // ยังไม่รู้ว่าของใคร → เก็บผลอ่านไว้ลงให้ครบตอนบอกชื่อ
@@ -1604,7 +1616,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -1944,6 +1956,12 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     }
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
+    else if (a === 'q-next') {
+      const q = it.saved?.quoteNext
+      if (q?.kind === 'open') return navigate('/crm/quotation?open=' + encodeURIComponent(q.id))
+      if (q) { try { sessionStorage.setItem('lamom_quote_prefill', JSON.stringify(q.prefill)) } catch { /* เปิดฟอร์มเปล่า */ } }
+      navigate('/crm/quotation')
+    }
     else if (a === 'bk-withdraw') openWithdraw(it)
     else if (a === 'bk-deliver') openDeliver(it)
     else if (a === 'bk-vin') fillVin(it)
