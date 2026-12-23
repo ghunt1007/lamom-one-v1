@@ -12,7 +12,9 @@ export const quoteEditable = q => !!q && q.status === 'draft' && !q.shareToken &
 // หารุ่นในรายการรถ: ชื่อเต็มตรงกันก่อน แล้วค่อยใกล้เคียง (กันได้รุ่นย่อยตัวแรกแทนตัวที่เสนอไว้ ราคาคนละตัว)
 const typedVariant = (vehicles, label) => { const m = findModels(label, vehicles)[0]; return m ? variantIn(label, vehicles.filter(v => String(v.model).trim() === m && Number(v.price) > 0)) : null }
 
-export function pickVehicle(vehicles = [], label = '') {
+export function pickVehicle(list = [], label = '') {
+  // (v1.0.2900) ไม่ได้ระบุปี = รุ่นปีใหม่สุดก่อน ("S07" เคยได้ S07 ปี 2024)
+  const vehicles = [...list].sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))
   const q = norm(label)
   if (!q) return null
   const full = v => norm(`${v.brand} ${v.model} ${v.variant || ''}`)

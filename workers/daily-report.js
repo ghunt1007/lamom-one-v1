@@ -6825,14 +6825,16 @@ async function lineRequestDiscount(env, accessToken, cmd, sales) {
   try {
     const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'deleted'])
     const hit = matchCustomers((cs || []).filter(c => c && !c.deleted && (!sales || normSalesName(c.assignedTo) === normSalesName(sales))), cmd.customer)
-    if (hit.length === 1) { link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }; custModel = String(hit[0].interestedModel || '').trim() }
+    if (hit.length === 1) { link = { customerId: hit[0].id, ...(hit[0].phone ? { phone: hit[0].phone } : {}) }; custModel = carWanted(hit[0]) }
   } catch {}
   const modelText = cmd.modelText || custModel
   if (!modelText) return `🔍 ยังไม่รู้ว่า ${cmd.customer} สนใจรุ่นไหน — ใส่รุ่นด้วย: ขอส่วนลด ${cmd.customer} S07 ${cmd.amount}\n(หรือบอกก่อน: ${cmd.customer}สนใจ S07)`
   const model = findModels(modelText, catalog)[0]
   if (!model) return `🔍 ไม่พบรุ่น "${modelText}" — พิมพ์แบบนี้: ขอส่วนลด ${cmd.customer} S07 ${cmd.amount}`
-  const v = catalog.filter(x => String(x.model).trim() === model && Number(x.price) > 0).sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0))[0]
-  const rec = discRequestRecord({ customer: cmd.customer, model, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok() })
+  // (v1.0.2900) คิด % ส่วนลดจากราคารุ่นย่อยที่ขอ (เดิมใช้รุ่นถูกสุดเสมอ ผู้จัดการเห็นตัวเลขผิด)
+  const v = pickVariant(catalog, model, modelText)
+  const label = splitInterest(modelText, catalog)?.variant || model
+  const rec = discRequestRecord({ customer: cmd.customer, model: label, listPrice: v?.price, amount: cmd.amount, sales, today: todayBangkok() })
   if (!rec) return `⚠️ ส่วนลด ฿${cmd.amount.toLocaleString('en-US')} สูงเกินไปหรือไม่พบราคา ${model} — ขอในแอป (หน้า ต่อราคา) แทนนะครับ`
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => [])

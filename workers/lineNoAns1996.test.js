@@ -148,6 +148,16 @@ describe('LINE discount without model + ไม่สนใจ (v1.0.2020)', () =
     expect(p.body.fields.model.stringValue).toMatch(/S07/)
     expect(p.body.fields.customerId.stringValue).toBe('C1')
   })
+  it('(v1.0.2900) รุ่นย่อย: พิมพ์เอง / ที่ลูกค้าสนใจ → ราคารุ่นนั้น', async () => {
+    const c = { firstName: S('วิภา'), lastName: S('ทดสอบ'), phone: S('0800000001'), assignedTo: S('บี'), interestedModel: S('S05'), interestedVariant: S('S05 BEV MAX') }
+    for (const t of ['ขอส่วนลด วิภา S05 max 20000', 'วิภาขอส่วนลด 20000']) {
+      mock({ ...base, customers: [['C1', c]] })
+      await say(t)
+      const p = calls.filter(x => x.method === 'POST' && x.url.includes('/price_negotiations')).pop()
+      expect(p.body.fields.model.stringValue).toBe('S05 BEV MAX')
+      expect(Number(p.body.fields.listPrice.integerValue ?? p.body.fields.listPrice.doubleValue)).toBe(899000)
+    }
+  })
   it('no model known → hint, no write', async () => {
     mock({ ...base, customers: [['C1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('บี') }]] })
     expect(await say('ขอส่วนลด วิภา 10000')).toContain('สนใจรุ่นไหน')

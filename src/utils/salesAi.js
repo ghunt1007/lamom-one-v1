@@ -1,3 +1,4 @@
+import { findModels } from './modelQuestions.js'
 import { carOf } from './carLabel.js'
 // "AI ผู้ช่วยปิดการขาย" — สรุปข้อมูลลูกค้า 1 ราย (สถานะ ความสนใจ ประวัติการติดต่อ นัดที่ค้าง เหตุผลเสียดีล)
 // เป็นข้อความสั้นๆ ส่งให้ Gemini ช่วยคิดว่า "ควรทำอะไรต่อ" และร่างข้อความ LINE ให้พร้อมส่ง
@@ -46,11 +47,15 @@ export function modelMatches(interested, vehicles = [], limit = 4) {
     if (score > best) { best = score; hits.length = 0 }
     if (score === best) hits.push(v)
   }
+  // (v1.0.2900) "Jaecoo 6" ชื่อในระบบคือ "6 EV" · ระบุปี "S07 2024" = เฉพาะปีนั้น · ไม่ระบุ = ปีใหม่สุดก่อน
+  if (!hits.length) { const m = findModels(interested, vehicles)[0]; if (m) hits.push(...vehicles.filter(v => String(v?.model || '').trim() === m)) }
+  const yr = String(interested).match(/(?<!\d)20[2-3]\d(?!\d)/)?.[0]
+  if (yr && hits.some(v => String(v.year) === yr)) hits.splice(0, hits.length, ...hits.filter(v => String(v.year) === yr))
   // ถ้าระบุรุ่นย่อยด้วย (เช่น 'max') ให้รุ่นย่อยนั้นขึ้นก่อน
   const words = v => String(v.variant || '').toLowerCase().split(/[^a-z0-9ก-๙]+/).filter(w => w.length >= 2)
   const common = w => hits.every(h => words(h).includes(w))
   const vHit = v => words(v).filter(w => !common(w) && q.includes(w)).length
-  const sorted = hits.slice().sort((a, b) => vHit(b) - vHit(a) || (a.price || 0) - (b.price || 0))
+  const sorted = hits.slice().sort((a, b) => vHit(b) - vHit(a) || (Number(b.year) || 0) - (Number(a.year) || 0) || (a.price || 0) - (b.price || 0))
   return sorted.slice(0, limit)
 }
 

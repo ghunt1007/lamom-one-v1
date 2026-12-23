@@ -98,7 +98,7 @@ function scoreBar(c) {
 
 // 🧮 คิดค่างวดคร่าวๆ ในหน้าลูกค้า (ลูกค้าถามบ่อยที่สุด "ผ่อนเดือนละเท่าไหร่") — ใช้ราคาจากฐานข้อมูลรถ
 function calcHtml(c) {
-  const vs = modelMatches(c.interestedModel, getVehicles(), 6).filter(v => v.price > 0)
+  const vs = modelMatches(carWanted(c), getVehicles(), 6).filter(v => v.price > 0)
   if (!vs.length) return ''
   // มีงบในใจ → เลือกรุ่นย่อยแพงสุดที่ไม่เกินงบให้ก่อน (ไม่มีรุ่นไหนอยู่ในงบ = รุ่นถูกสุด)
   const budget = Number(c.budget) || 0
@@ -656,7 +656,7 @@ export default async function CustomersPage(container) {
                   : `<span style="color:var(--text-muted)">รับได้</span> <button class="btn btn-ghost btn-xs" id="wk-consent" data-v="no" title="ลูกค้าแจ้งว่าไม่ต้องการรับข่าวสาร/โปรโมชัน (PDPA)">🔕 ลูกค้าขอไม่รับ</button>`)}
                 ${c.email ? detail('📧 อีเมล', (() => { const h = mailHref(c.email, { subject: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))} — ${c.interestedModel ? 'ข้อมูลรถ ' + c.interestedModel : 'จากโชว์รูม'}`, body: `สวัสดีคุณ${stripTitle(c.firstName || fullName(c))}\n\n` }); return h ? `<a href="${escHtml(h)}" style="color:var(--primary);overflow-wrap:anywhere" title="เปิดแอปอีเมลพร้อมหัวเรื่อง">${escHtml(c.email)}</a> <a class="btn btn-ghost btn-xs" href="${escHtml(h)}">✉️ ส่งอีเมล</a>` : escHtml(c.email) })()) : ''}
                 ${detail('🚗 สนใจ', escHtml(carWanted(c) || '-') + (c.interestedColor ? ` · สี${escHtml(c.interestedColor)}` : '') + (c.isLost ? '' : ' <button class="btn btn-ghost btn-xs" id="wk-td-btn" title="นัดลูกค้ามาทดลองขับ">🚙 นัดทดลองขับ</button>'))}
-                ${(() => { const f = c.interestedModel ? modelFacts(c.interestedModel, getVehicles(), 4) : []; return f.length ? `<details style="margin:-2px 0 2px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--primary)">📋 ราคา/สเปครุ่นนี้ (ไว้ตอบลูกค้า)</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${f.map(x => `<div style="padding:6px 8px;border-radius:8px;background:var(--surface-2);line-height:1.45">${escHtml(x)}</div>`).join('')}<div id="wk-promos"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:0.66rem;color:var(--text-muted)">ราคาตั้งจากฐานข้อมูลรถ</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-facts-copy">📋 คัดลอกสเปคส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-facts-line')}</span></div>${calcHtml(c)}</div></details>` : '' })()}
+                ${(() => { const f = c.interestedModel ? modelFacts(carWanted(c), getVehicles(), 4) : []; return f.length ? `<details style="margin:-2px 0 2px;font-size:0.76rem"><summary style="cursor:pointer;color:var(--primary)">📋 ราคา/สเปครุ่นนี้ (ไว้ตอบลูกค้า)</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${f.map(x => `<div style="padding:6px 8px;border-radius:8px;background:var(--surface-2);line-height:1.45">${escHtml(x)}</div>`).join('')}<div id="wk-promos"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-size:0.66rem;color:var(--text-muted)">ราคาตั้งจากฐานข้อมูลรถ</span><span style="display:flex;gap:6px"><button type="button" class="btn btn-secondary btn-xs" id="wk-facts-copy">📋 คัดลอกสเปคส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-facts-line')}</span></div>${calcHtml(c)}</div></details>` : '' })()}
                 ${c.budget ? detail('💰 งบประมาณ', formatCurrency(c.budget)) : ''}
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
                 ${c.monthlyIncome ? detail('💵 รายได้ต่อเดือน', formatCurrency(c.monthlyIncome)) : ''}
@@ -774,7 +774,7 @@ export default async function CustomersPage(container) {
     }))
     // ส่งราคา/สเปครุ่นที่สนใจให้ลูกค้าทาง LINE ในคลิกเดียว (ข้อมูลเดียวกับที่โชว์ ไม่มีข้อมูลลูกค้าปน)
     const factsText = () => {
-      const lines = modelFacts(c.interestedModel, getVehicles(), 4)
+      const lines = modelFacts(carWanted(c), getVehicles(), 4)
       let promo = []
       try { promo = JSON.parse(el.querySelector('#wk-promos')?.dataset.lines || '[]') } catch { promo = [] }
       return [`ข้อมูล ${c.interestedModel} ครับ`, ...lines.map(x => '• ' + x), ...(promo.length ? ['', '🎁 โปรเดือนนี้', ...promo.map(x => '• ' + x), '*เงื่อนไขเป็นไปตามที่บริษัทกำหนด'] : ['*ราคาตั้ง ยังไม่รวมโปรโมชั่น สอบถามโปรล่าสุดได้เลยครับ'])].join('\n')
