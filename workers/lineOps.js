@@ -84,13 +84,14 @@ export const LINE_OPS = {
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
   notesearch: { cols: { ...C, customer_notes: null, comm_logs: null, followups: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, logs: d.comm_logs, followups: d.followups, term: o.term }) },
   showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next }) },
+  custappt: { cols: { customers: 'assignedTo', appointments: 'salesperson', test_drives: 'staff', followups: null }, run: (d, o, today) => oq.custApptAnswer(o.who, d, today) || { n: 0, text: `🔍 ไม่พบลูกค้าชื่อ "${o.who}" ที่คุณดูแล` } },
   // (v1.0.1664) นัดรายวัน/รายคน · แชท LINE รอตอบ · สรุปการโทร (เจ้าของเห็นรายคน)
   apptday: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo', followups: null }, run: (d, o, today, ctx) => {
     const date = oq.apptDate(today, o)
     let ap = d.appointments, dr = d.test_drives, cs = d.customers, seller = ''
     if (o.who) {
       seller = findSeller(ctx.q, [...ap.map(a => a.salesperson), ...dr.map(t => t.staff), ...cs.map(c => c.assignedTo)])
-      if (!seller) return { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${o.who}" ในนัดหรือลูกค้า — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
+      if (!seller) return oq.custApptAnswer(o.who, d, today) || { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${o.who}" ในนัดหรือลูกค้า — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
       const eq = n => String(n || '').trim() === seller
       ap = ap.filter(a => eq(a.salesperson)); dr = dr.filter(t => eq(t.staff)); cs = cs.filter(c => eq(c.assignedTo))
     }
@@ -127,7 +128,7 @@ export const LINE_OPS = {
   upgrade: { cols: B, run: (d, o, today) => oq.upgradeAnswer(d.bookings, { today }) },
   referask: { cols: { ...B, complaints: null }, run: (d, o, today) => oq.referAskAnswer(d.bookings, { today, complainedNames: new Set(d.complaints.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean)) }) },
   campaignbest: { cols: B, run: (d, o, today) => oq.campaignBestAnswer(d.bookings, { today }) },
-  bookmodel: { cols: B, run: (d, o, today) => oq.bookingsByModelAnswer(d.bookings, { today, model: o.model, period: o.period }) },
+  bookmodel: { cols: B, run: (d, o, today) => oq.bookingsByModelAnswer(d.bookings, { today, model: o.model, period: o.period, color: o.color }) },
   vip: { cols: B, run: d => oq.vipAnswer(d.bookings) },
   noservice: { cols: { ...B, job_cards: null }, run: (d, o, today) => oq.noServiceAnswer(d.bookings, d.job_cards, { today }) },
   dup: { cols: C, run: d => oq.dupAnswer(d.customers) },

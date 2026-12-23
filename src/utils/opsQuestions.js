@@ -5,6 +5,8 @@
 import { parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { isFinPayQuestion } from './finPayDoc.js'
 import { custAsk } from './custAsk.js'
+import { noReplyName } from './salesPhrase.js'
+import { matchCustomers } from './customerPick.js'
 import { howtoAsk } from './saleHowto.js'
 import { bookingColor } from './bookingFields.js'
 import { parseBudgetAsk } from './budgetPick.js'
@@ -309,6 +311,9 @@ function parseOpsSpecBase(q) {
     const who = m && (m[1] || m[4]), day = m && (m[2] || m[3] || m[5])
     if (who && day && !/^(?:ลูกค้า|ใคร|ทีม|ทุกคน|เซลส์|เซล|คน|โชว์รูม|ร้าน|วัน|ไหน)/.test(who) && !/ทดลองขับ|ลองขับ|ส่งมอบ|ศูนย์|ซ่อม/.test(s))
       return /^(?:ฉัน|ผม|หนู|เรา|ตัวเอง)$/.test(who) ? { kind: 'apptday', day: day === 'พรุ่งนี้' ? 'tomorrow' : 'today' } : { kind: 'apptday', day: day === 'พรุ่งนี้' ? 'tomorrow' : 'today', who } }
+  // (v1.0.2911) "วิภามีนัดอะไรบ้าง" / "นัดของวิภามีอะไรบ้าง" (ไม่บอกวัน) → นัดทุกแบบของลูกค้าคนนั้น
+  { const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?(?:\s[ก-๙]{2,20}?)?)\s*มี\s*นัด\s*(?:อะไร|กี่นัด)\s*(?:ไว้|อยู่|ค้าง)?\s*(?:บ้าง)?$/) || s.match(/^นัด\s*ของ\s*(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/)
+    if (m && !/^(?:ลูกค้า|ใคร|ทีม|ทุก|เซล|คน|โชว์รูม|ร้าน|วัน|พรุ่งนี้|เมื่อ|สัปดาห์|อาทิตย์|เดือน|ฉัน|ผม|หนู|เรา|ตัวเอง|ไหน|รถ|ตอนนี้|นี้)/.test(m[1]) && !/ขับ|ส่งมอบ|ศูนย์|ซ่อม|วันนี้|พรุ่งนี้/.test(m[1])) return { kind: 'custappt', who: m[1].trim() } }
   // (v1.0.1484) "ใครมีนัดวันเสาร์นี้" / "นัดลูกค้าวันจันทร์มีใครบ้าง" → วันนั้นที่จะถึง (รวมวันนี้)
   { const wd = weekdayOf(s)
     if (wd >= 0 && has(s, /นัด/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|^(?:เพิ่ม|บันทึก)/) && !(has(s, /^นัด/) && !has(s, /ใคร|กี่|บ้าง/)))
@@ -343,9 +348,9 @@ function parseOpsSpecBase(q) {
   if (has(s, /ใคร\s*(?:ยัง)?\s*ไม่\s*(?:ได้|มี)\s*ยอด|ใคร\s*ยังไม่\s*(?:ได้)?\s*เปิด\s*(?:บิล|ยอด)/) && !has(s, /ลูกค้า|ลีด/)) return { kind: 'nobookseller' }
   // (v1.0.1091) "ไฟแนนซ์ไหนอนุมัติเยอะสุด" / "ยื่นไฟแนนซ์ที่ไหนบ่อยสุด"
   // (v1.0.1485) "ยอดดาวน์เฉลี่ยเท่าไหร่" / "ลูกค้าดาวน์กี่เปอร์เซ็นต์" / "ยอดจัดเฉลี่ย" / "ซื้อสดกี่คน" → สรุปเงินดาวน์/ยอดจัดของใบจอง 90 วัน
-  if (has(s, /(?:ยอด|เงิน)?\s*ดาวน์\s*(?:เฉลี่ย|เท่าไหร่|เท่าไร|กี่\s*(?:%|เปอร์|เปอร์เซ็นต์)|ส่วนใหญ่)|เฉลี่ย\s*(?:ยอด|เงิน)?\s*ดาวน์|ยอดจัด\s*(?:ไฟแนนซ์)?\s*เฉลี่ย|ฟรีดาวน์\s*กี่|ซื้อ\s*(?:เงิน)?สด\s*(?:กี่|เท่าไ|มี(?:กี่|ใคร))|(?:ผ่อน|จัด)\s*กี่\s*งวด\s*(?:เฉลี่ย|ส่วนใหญ่|มากสุด|บ่อย)|(?:ส่วนใหญ่|เฉลี่ย|ปกติ)\s*(?:ลูกค้า)?\s*(?:ผ่อน|จัด|ดาวน์)\s*(?:กี่|เท่าไ)|(?:ลูกค้า)?\s*(?:ใคร|คนไหน)?\s*ผ่อน\s*(?:นาน|ยาว)\s*(?:สุด|ที่สุด)/) && !has(s, /รุ่น\s*[A-Za-z0-9]|[A-Za-z]+\s*\d|ค่างวด|เดือนละ|คำนวณ|^(?:ใส่|แก้|บันทึก)/))
+  if (!custAsk(s) && has(s, /(?:ยอด|เงิน)?\s*ดาวน์\s*(?:เฉลี่ย|เท่าไหร่|เท่าไร|กี่\s*(?:%|เปอร์|เปอร์เซ็นต์)|ส่วนใหญ่)|เฉลี่ย\s*(?:ยอด|เงิน)?\s*ดาวน์|ยอดจัด\s*(?:ไฟแนนซ์)?\s*เฉลี่ย|ฟรีดาวน์\s*กี่|ซื้อ\s*(?:เงิน)?สด\s*(?:กี่|เท่าไ|มี(?:กี่|ใคร))|(?:ผ่อน|จัด)\s*กี่\s*งวด\s*(?:เฉลี่ย|ส่วนใหญ่|มากสุด|บ่อย)|(?:ส่วนใหญ่|เฉลี่ย|ปกติ)\s*(?:ลูกค้า)?\s*(?:ผ่อน|จัด|ดาวน์)\s*(?:กี่|เท่าไ)|(?:ลูกค้า)?\s*(?:ใคร|คนไหน)?\s*ผ่อน\s*(?:นาน|ยาว)\s*(?:สุด|ที่สุด)/) && !has(s, /รุ่น\s*[A-Za-z0-9]|[A-Za-z]+\s*\d|ค่างวด|เดือนละ|คำนวณ|^(?:ใส่|แก้|บันทึก)/))
     return { kind: 'downavg' }
-  if (has(s, /ไฟแนนซ์|แบงก์|แบงค์|ธนาคาร|ลีสซิ่ง/) && has(s, /ไหน|อันดับ|เยอะ|มากสุด|บ่อย|สรุป|ผ่านกี่|อนุมัติกี่|เปอร์เซ็นต์|%/) && !has(s, /ดอกเบี้ย|ผ่อน|ดาวน์|งวด|รอ(?:ผล)?\s*ไฟแนนซ์|ใคร|ใบจองไหน|ใบไหน|ยังไม่(?:ได้)?\s*(?:ผ่าน|อนุมัติ)/)) return { kind: 'finbank' }
+  if (custAsk(s)?.topic !== 'fin' && has(s, /ไฟแนนซ์|แบงก์|แบงค์|ธนาคาร|ลีสซิ่ง/) && has(s, /ไหน|อันดับ|เยอะ|มากสุด|บ่อย|สรุป|ผ่านกี่|อนุมัติกี่|เปอร์เซ็นต์|%/) && !has(s, /ดอกเบี้ย|ผ่อน|ดาวน์|งวด|รอ(?:ผล)?\s*ไฟแนนซ์|ใคร|ใบจองไหน|ใบไหน|ยังไม่(?:ได้)?\s*(?:ผ่าน|อนุมัติ)/)) return { kind: 'finbank' }
   if (has(s, /รายได้|ค่าคอม/) && has(s, /ยังไม่กรอก|ไม่ได้กรอก|ค้างกรอก|ยังไม่ใส่|ขาด/)) return { kind: 'income' }
   if (has(s, /ส่งมอบ|จะ\s*ส่ง(?:รถ)?\s*ได้/) && has(s, /เดือนหน้า/) && !has(s, /ยอด|เป้า/)) return { kind: 'delivery', day: 'nextmonth' }
   // (v1.0.2881) "ใครรับรถก่อนปีใหม่บ้าง" / "ก่อนสิ้นปีต้องส่งมอบใครบ้าง"
@@ -516,7 +521,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1095) "ใครจองรุ่น S05 บ้าง" / "เดือนนี้จอง AION V กี่ใบ"
   if (has(s, /จอง/) && has(s, /ใคร|กี่|บ้าง|รายชื่อ|คนไหน/) && !has(s, /ถอน|ยกเลิก|ยังไม่/)) {
     const m = s.replace(/\b(?:hot|warm|cold|line|walk\s*-?\s*in|vin|facebook|fb|tiktok|ig|instagram|lead|lami|ai|vip|ok)\b/gi, ' ').match(/[A-Za-z][A-Za-z0-9\-]*(?:\s+[A-Za-z0-9][A-Za-z0-9\-]*)*/)
-    if (m && m[0].replace(/\W/g, '').length >= 2) return { kind: 'bookmodel', model: m[0].trim(), period: /เดือนนี้/.test(s) ? 'month' : /ปีนี้/.test(s) ? 'year' : 'all' }
+    if (m && m[0].replace(/\W/g, '').length >= 2) return { kind: 'bookmodel', model: m[0].trim(), ...((c => c ? { color: c } : {})(s.match(/สี\s*(น้ำเงิน|ขาว|ดำ|เทา|เงิน|แดง|เขียว|ฟ้า|ส้ม|ครีม|น้ำตาล|ทอง|ม่วง|ชมพู|เหลือง)/)?.[1])), period: /เดือนนี้/.test(s) ? 'month' : /ปีนี้/.test(s) ? 'year' : 'all' }
   }
   // (v1.0.1095) "ลูกค้าคนไหนยังไม่ได้ทดลองขับ" → ลูกค้าที่กำลังคุย (ยังไม่จอง) ที่ไม่มีประวัติทดลองขับเลย
   if (has(s, /ยังไม่(?:ได้|เคย)?\s*(?:นัด\s*)?(?:ทดลอง|ลอง)\s*ขับ|ไม่เคย(?:ทดลอง|ลอง)\s*ขับ|ไม่ได้(?:ทดลอง|ลอง)\s*ขับ/) && !has(s, /^(?:นัด|บันทึก)/)) return { kind: 'notd', ...(/\bhot\b|ฮอต/i.test(s) ? { temp: 'hot' } : /\bwarm\b/i.test(s) ? { temp: 'warm' } : {}), ...((m => m ? { model: m[1] } : {})(s.match(/สนใจ\s*(?:รุ่น)?\s*([A-Za-z0-9][A-Za-z0-9 .\-]{0,20}?)\s*(?:แต่|ที่|และ|ยัง|$)/))) }
@@ -530,7 +535,7 @@ function parseOpsSpecBase(q) {
   if ((has(s, /โชว์รูม|showroom/i) && has(s, /นัด|เข้า|มา/)) || has(s, /นัด\s*(?:มา)?\s*ดูรถ|มาดูรถ/)) return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'showroom', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'showroom', day: /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
   // (v1.0.1121) แชต Facebook/IG ไม่ได้เก็บในระบบ (ดึงสดในหน้าช่องทางโซเชียล) → บอกตรง ๆ แทนการตอบเป็น LINE
   if (has(s, /เฟซ|เฟส|facebook|\bfb\b|messenger|เมสเซนเจอร์|ไอจี|instagram|\big\b|inbox/i) && has(s, /แชท|แชต|ทัก|ข้อความ|inbox|ตอบ/i) && has(s, /รอ|ยังไม่(?:ได้)?ตอบ|ค้าง|ใคร|ไหม|มั้ย|กี่/) && !has(s, /ลูกค้าใหม่|ลีด|ค่าโฆษณา|ยอดขาย/)) return { kind: 'metachat' }
-  if (has(s, /line|ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i)))) return { kind: 'line' }
+  if (has(s, /line|ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i))) && !noReplyName(s) && !/^จด\s/.test(s)) return { kind: 'line' }
   if ((has(s, /ร้องเรียน|complain/i) || (has(s, /ลูกค้า/) && has(s, /บ่น|ไม่พอใจ|ตำหนิ/) && !has(s, /คะแนน|csat/i)))) return { kind: 'complaint' }
   if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), ...(/พรุ่งนี้|มะรืน/.test(s) ? { plus: /มะรืน/.test(s) ? 2 : 1 } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 0 }
   if (has(s, /(?:^|\s)(?:ลีด|lead)\s*(?=เดือน|สัปดาห์|อาทิตย์|เมื่อวาน|วันนี้)|(ลูกค้า|ลีด|lead)\s*(?:ใหม่|เข้า|(?:ที่)?(?:มา)?จาก|(?:ที่)?เพิ่ง(?:เพิ่ม|เข้า|ลง)|ที่(?:ถูก)?เพิ่ม\s*(?:เข้า)?(?:มา)?)|ได้\s*(?:ลูกค้า|ลีด|lead)|(?:ลูกค้า|ลีด).{0,10}เพิ่ง\s*(?:ได้|เข้า|เพิ่ม)/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|กี่คน|กี่ราย|วันนี้|เมื่อวาน|ไหม|มั้ย|บ้าง/) && !(has(s, /วันนี้/) && has(s, /มีใคร|ใครบ้าง|รายชื่อ/))) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
@@ -1020,6 +1025,27 @@ export function noModelAnswer(customers) {
     ...more(list.length), '💡 ใส่รุ่นที่สนใจแล้ว LAMI จะแนะนำโปร/ราคา และจับคู่รถในสต็อกให้ได้'].join('\n') }
 }
 
+
+// (v1.0.2911) นัดของลูกค้าคนเดียว: โทรติดตาม + เข้าโชว์รูม + ทดลองขับ (ที่ค้าง/ที่จะถึง) · ไม่เจอลูกค้า = null
+export function custApptAnswer(who, { customers, followups, appointments, test_drives }, today) {
+  const hits = matchCustomers(alive(customers), who, 20), exact = hits.filter(c => String(c.firstName || '').trim() === who), list = (exact.length ? exact : hits).slice(0, 3)
+  if (!list.length) return null
+  const of = c => x => (x.customerId ? x.customerId === c.id : (phoneK(x.phone).length >= 9 && phoneK(x.phone) === phoneK(c.phone)))
+  const lines = []; let n = 0
+  for (const c of list) {
+    const mine = of(c)
+    const rows = [
+      ...alive(followups).filter(x => x.status === 'pending' && ymd(x.dueDate) && mine(x)).map(x => ({ d: ymd(x.dueDate), t: x.dueTime || x.time || '', w: `📞 โทร${x.purpose ? ' ' + x.purpose : 'ติดตาม'}` })),
+      ...alive(appointments).filter(x => ymd(x.date) >= today && ['scheduled', 'confirmed', ''].includes(x.status || '') && mine(x)).map(x => ({ d: ymd(x.date), t: x.time || '', w: '🏬 ' + (x.purpose || 'เข้าโชว์รูม') })),
+      ...alive(test_drives).filter(x => ymd(x.date) >= today && ['scheduled', 'confirmed', ''].includes(x.status || '') && mine(x)).map(x => ({ d: ymd(x.date), t: x.time || '', w: '🚗 ทดลองขับ' + (x.model ? ' ' + x.model : '') })),
+    ].sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t))
+    n += rows.length
+    lines.push(rows.length ? `📅 นัดของ ${nm(c)} — ${rows.length} นัด` : `📅 ${nm(c)} ยังไม่มีนัดค้างอยู่ — ลงนัดได้เลย พิมพ์: นัด ${c.firstName || who} พรุ่งนี้ 10 โมง`,
+      ...rows.slice(0, 6).map(r => `• ${dmy(r.d)}${r.t ? ` ${String(r.t).slice(0, 5)} น.` : ''} · ${r.w}${r.d < today ? ' ⚠️ เลยกำหนด' : ''}`), ...(rows.length > 6 ? [`…และอีก ${rows.length - 6} นัด`] : []))
+  }
+  return { n, text: lines.join('\n') }
+}
+
 // (v1.0.1126) นัดลูกค้าของวัน: นัดเข้าโชว์รูม + นัดทดลองขับ รวมกัน เรียงตามเวลา
 export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, fuDue = 0, seller = '' }) {
   const date = apptDate(today, { day, wd, next })
@@ -1092,10 +1118,11 @@ export function noQuoteAnswer(customers, quotes, { hot = false } = {}) {
 
 // (v1.0.1095) ใบจองตามรุ่น (ไม่นับถอน/ยกเลิก) · ยังไม่ส่งมอบขึ้นก่อน
 const keyz = v => String(v || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, '')
-export function bookingsByModelAnswer(bookings, { today, model, period = 'all' }) {
+export function bookingsByModelAnswer(bookings, { today, model, period = 'all', color = '' }) {
   const k = keyz(model)
   const from = period === 'month' ? today.slice(0, 7) + '-01' : period === 'year' ? today.slice(0, 4) + '-01-01' : ''
-  const list = alive(bookings).filter(b => !/ถอน|ยกเลิก/.test(b.status || '') && keyz(carOf(b) + ' ' + (b.model || '')).includes(k) && (!from || ymd(b.bookingDate) >= from))
+  const list = alive(bookings).filter(b => !/ถอน|ยกเลิก/.test(b.status || '') && keyz(carOf(b) + ' ' + (b.model || '')).includes(k) && (!color || colorMatch(bookingColor(b), color)) && (!from || ymd(b.bookingDate) >= from))
+  if (color) model += ` สี${color}`
   const word = period === 'month' ? 'เดือนนี้' : period === 'year' ? 'ปีนี้' : ''
   if (!list.length) return { n: 0, text: `📝 ไม่มีใบจองรุ่น ${model}${word ? ' ' + word : ''}` }
   const done = b => b.status === 'ส่งมอบแล้ว'
@@ -1611,7 +1638,8 @@ export function vatAnswer({ sales = [], pos = [], today, prev = false }) {
 
 const OPEX_CAT_NAMES = { utility: 'ค่าน้ำ/ค่าไฟ', fuel: 'ค่าน้ำมัน', meals: 'ค่าอาหาร', transport: 'ค่าเดินทาง', phone: 'ค่าโทรศัพท์', accom: 'ค่าที่พัก', office: 'ค่าเครื่องเขียน', supplies: 'ของใช้สำนักงาน', refresh: 'ค่ารับรองลูกค้า', postage: 'ค่าไปรษณีย์/เอกสาร', repair: 'ค่าซ่อมเล็กน้อย' }
 const OPEX_CAT_WORDS = [['fuel', /น้ำมัน/], ['meals', /ค่า\s*อาหาร|ค่า\s*ข้าว/], ['transport', /ค่า\s*(?:เดินทาง|รถ\s*(?:แท็กซี่|เมล์)|ทางด่วน)/], ['phone', /ค่า\s*(?:โทรศัพท์|มือถือ)/], ['accom', /ค่า\s*ที่พัก|ค่า\s*โรงแรม/], ['office', /เครื่องเขียน/], ['supplies', /ของใช้\s*สำนักงาน/], ['refresh', /รับรอง\s*ลูกค้า/], ['postage', /ไปรษณีย์|ค่า\s*ส่ง\s*เอกสาร/], ['repair', /ค่า\s*ซ่อม\s*(?:เล็กน้อย|ออฟฟิศ|สำนักงาน)/], ['utility', /ค่า\s*(?:น้ำ(?!มัน)|ไฟ(?:ฟ้า)?)\s*(?:ประปา)?/]]
-export function opexCatOf(s) { const h = OPEX_CAT_WORDS.find(([, re]) => re.test(s)); return h ? h[0] : '' }
+export function opexCatOf(s) { if (/ขับ|กิโล|กม\.?(?![ก-๙])|ชาร์จ/.test(s)) return ''; // (v1.0.2911) ค่าไฟชาร์จรถ ไม่ใช่ค่าไฟร้าน
+  const h = OPEX_CAT_WORDS.find(([, re]) => re.test(s)); return h ? h[0] : '' }
 export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, kind = 'expense', saleCost, perUnit = false, low = false, byModel = false, cat = '', byWho = false }) {
   const ym = prev ? prevYm(today.slice(0, 7)) : today.slice(0, 7)
   const word = prev ? 'เดือนก่อน' : 'เดือนนี้'
@@ -2470,6 +2498,7 @@ export const OPS_LINKS = {
   jobready: { path: '/service/jobs', label: '🔧 เปิดหน้างานซ่อม' },
   nomodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   apptday: { path: '/calendar', label: '🗓️ เปิดปฏิทินงาน' },
+  custappt: { path: '/calendar', label: '🗓️ เปิดปฏิทินงาน' },
   petty: { path: '/finance/petty-cash', label: '💵 เปิดหน้าเงินสดย่อย' },
   calls: { path: '/crm/my-day', label: '☀️ เปิดหน้างานวันนี้' },
   mktspend: { path: '/marketing/channels', label: '📣 เปิดหน้าช่องทางโซเชียล' },
