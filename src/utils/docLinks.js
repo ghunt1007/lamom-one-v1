@@ -444,6 +444,20 @@ export function linkAllowed(category, role = '', grants = []) {
 }
 export const linkDenyText = category => `🔒 ${DOC_LINKS[category].label} — ให้${DOC_LINKS[category].role === 'finance' ? 'ฝ่ายการเงิน' : ' HR '}หรือผู้จัดการเป็นคนโยนเอกสารนี้`
 
+/** (v1.0.2937) ชื่อพนักงานในเอกสารที่ยังไม่รู้ว่าเป็นใคร → ให้เลือกจากรายชื่อทีม */
+const STAFF_KINDS = { leave_form: x => [x.staff], shift_schedule: x => [x.staff], meeting_notes: x => (x.actions || []).map(a => a.who) }
+export function unknownStaff(r, staff = []) {
+  const f = STAFF_KINDS[r?.category]
+  return f ? [...new Set((r.links || []).flatMap(f).map(n => String(n || '').trim()).filter(n => n && !findStaff(n, staff)))].slice(0, 12) : []
+}
+/** names = { ชื่อในเอกสาร: ชื่อพนักงานในระบบ } → เอกสารชุดใหม่ (ไม่แก้ของเดิม) */
+export function withStaffNames(r, names = {}) {
+  if (!STAFF_KINDS[r?.category] || !Object.keys(names).length) return r
+  const to = n => names[String(n || '').trim()] || n
+  return { ...r, links: (r.links || []).map(x => r.category === 'meeting_notes' ? { ...x, actions: (x.actions || []).map(a => ({ ...a, who: to(a.who) })) } : { ...x, staff: to(x.staff) }) }
+}
+export const teamChoices = (staff = []) => (staff || []).filter(s => s && !s.deleted && !['resigned', 'inactive', 'terminated'].includes(s.status) && staffName(s)).map(s => ({ name: staffName(s), label: staffName(s) + (s.nickname ? ` (${s.nickname})` : '') })).sort((a, b) => a.name.localeCompare(b.name, 'th'))
+
 /** แผนบันทึก: { items:[{col,data,row,kids}], updates:[{col,id,patch,before,row}], dups, blocked:[{row,why}], tasks } */
 export function linkPlan(r, ctx = {}) {
   const d = DOC_LINKS[r?.category]

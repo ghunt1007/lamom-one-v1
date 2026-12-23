@@ -11,7 +11,7 @@ import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { partHint, partLabel, pagesHint, othersLine } from '../src/utils/multiDoc.js'
-import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy, linkNext, linkPage, linkSellerNotices } from '../src/utils/docLinks.js'
+import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy, linkNext, linkPage, linkSellerNotices, unknownStaff } from '../src/utils/docLinks.js'
 import { slipPayeeWarn } from '../src/utils/paySlips.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
 import { commissionCheck, commissionLines, historySafe } from '../src/utils/commissionDoc.js'
@@ -407,6 +407,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   }
   for (const u of plan.updates) { if (await fsPatch(env, token, u.col, u.id, u.patch, now)) savedTo.links.push({ col: u.col, id: u.id, before: u.before }); else failed.add(DOC_LINKS[res.category].label) }
   lines.push(...linkDoneLines(res, plan, { failed: bad }), ...linkMore(res, ctx))
+  { const no = unknownStaff(res, ctx.staff); if (no.length && ctx.staff.length) lines.push(`👤 ยังไม่รู้ว่า ${no.slice(0, 5).map(n => `"${n}"`).join(', ')} คือใครในทีม — โยนเอกสารนี้ในแอปแล้วแตะเลือกคนได้เลย (ใส่เป็นชื่อเล่นที่หน้าพนักงาน ครั้งหน้าจับคู่ให้เอง)`) } // (v1.0.2937)
   if (!savedTo.links.length) return
   const ids = []
   for (const t of plan.tasks) { const id = await wCreate(env, token, 'tasks', { ...t, department: '', originDept: '', createdAt: now, companyId }, now); if (id) ids.push(id) }

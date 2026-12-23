@@ -79,8 +79,8 @@ import {
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
 import { CORP_PREFILL_KEY, corpPrefill } from '../../utils/corpQuote.js'
-import { DOC_LINKS, linkLines, linkSaveLabel, linkPlan, linkDenyText, linkCopy, linkNext } from '../../utils/docLinks.js'
-import { canSaveLink, linkContext, saveLinks, undoLinks, undoLinksText } from './docLinkSave.js'
+import { DOC_LINKS, linkLines, linkSaveLabel, linkPlan, linkDenyText, linkCopy, linkNext, unknownStaff, withStaffNames, teamChoices } from '../../utils/docLinks.js'
+import { canSaveLink, linkContext, saveLinks, undoLinks, undoLinksText, staffNames, rememberStaff } from './docLinkSave.js'
 import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
 import { askManager } from '../../utils/askManager.js'
 import { approvalItems, waitLabel } from '../../utils/approvals.js'
@@ -639,7 +639,7 @@ export default async function DocReaderPage(container) {
           const parsed = parseDocReply(raw, { shop: shopName })
           if (parsed.unread) throw new Error(UNREAD_TEXT)
           if (it.part) delete parsed.others
-          it.res = rivalPromoFix(parsed, ourBrands)
+          it.resRaw = null; it.linksOff = false; it.res = rivalPromoFix(parsed, ourBrands)
           it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager))
           it.plan = defaultSavePlan(it.res)
           it.pick = new Set(it.res.programs.map((_, i) => i))
@@ -695,6 +695,18 @@ export default async function DocReaderPage(container) {
     }
   }
   // เอกสารที่ต้องเทียบกับใบจองของลูกค้า: ใบจองกระดาษ / ใบขอถอน / ใบส่งมอบ — เปลี่ยนลูกค้า = เทียบใหม่ (v1.0.2919 เดิมค้างผลของคนเก่า)
+  // (v1.0.2902) เทียบของเดิมในหน้านั้น · (v1.0.2937) ชื่อพนักงานที่ไม่รู้จัก → ให้เลือก + ใช้ที่เคยเลือกไว้
+  async function planLinks(it) {
+    try {
+      const raw = it.resRaw = it.resRaw || it.res, had = !!it.plan.links || !!it.linksOff
+      const ctx = await linkContext(raw, { bookings: bookingsCached })
+      it.staffAsk = unknownStaff(raw, ctx.staff); it.staffList = teamChoices(ctx.staff)
+      if (it.staffAsk.length) it.res = withStaffNames(raw, staffNames())
+      it.lplan = linkPlan(it.res, ctx)
+      const some = !!(it.lplan.items.length || it.lplan.updates.length)
+      it.linksOff = had && !some; it.plan.links = had && some
+    } catch { it.lplan = null }
+  }
   async function refreshForCust(it) {
     const check = { booking_form: bookingFormCheck, withdraw_form: withdrawFormCheck, delivery_form: deliveryFormCheck }[it.res?.category]
     if (!check || !it.res.booking) return
@@ -752,7 +764,7 @@ export default async function DocReaderPage(container) {
     // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เทียบของเดิมในหน้านั้น (กันซ้ำ) + หาพนักงานตามชื่อ
     if (it.res.links?.length) {
       if (!canSaveLink(it.res.category)) it.plan.links = false
-      else { try { it.lplan = linkPlan(it.res, await linkContext(it.res, { bookings: bookingsCached })); if (!it.lplan.items.length && !it.lplan.updates.length) it.plan.links = false } catch { it.lplan = null } }
+      else await planLinks(it)
     }
     // (v1.0.2643) 🎯 เป้าขาย → เทียบเป้าที่ตั้งไว้ในหน้าเป้าทั้งปี
     if (it.res.category === 'sales_target' && it.res.target) {
@@ -1309,6 +1321,7 @@ export default async function DocReaderPage(container) {
       if (asked.length) saved.lines.push(`⏳ ส่งให้ผู้จัดการยืนยันแล้ว:<br>${asked.map(x => `${HANDOFF_ICON[x.kind]} ${esc(x.label)}`).join('<br>')}`)
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
+      if (r.links?.length && !it.plan.links && !saved.links?.length) for (const w of [...new Set((it.lplan?.blocked || []).map(b => b.why))].slice(0, 3)) saved.lines.push(`⚠️ ยังไม่ได้เข้าหน้างาน: ${esc(w)}`) // (v1.0.2937)
       if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.lines.push('👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — แตะเอกสารนี้ในประวัติด้านล่าง ใส่ชื่อหรือเบอร์แล้วกด 🔗 ใส่แฟ้ม ระบบลงข้อมูลให้ครบทุกที่')
       // (v1.0.2921) ขายต่อได้ทันที: รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → ใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
       if (saved.customerId && QUOTE_NEXT_CATS.includes(r.category) && !saved.other) {
@@ -1547,7 +1560,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
-    return !!r && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'finance_payout', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
+    return !!r && !(it.staffAsk || []).some(n => !staffNames()[n]) && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'finance_payout', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
   let bulkBusy = false
@@ -1659,6 +1672,13 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     el.querySelector('.dr-ask-in')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askIt(it) } })
     el.querySelector('.dr-askbox')?.addEventListener('toggle', e => { it.askOpen = e.target.open })
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
+    // (v1.0.2937) เลือกว่าชื่อในเอกสารคือพนักงานคนไหน → จำไว้ใช้ครั้งหน้า
+    el.querySelectorAll('[data-staffis]').forEach(c => c.addEventListener('change', async () => {
+      if (!c.value) return
+      rememberStaff(c.dataset.staffis, c.value)
+      await planLinks(it)
+      if (alive()) renderItem(it)
+    }))
     el.querySelectorAll('[data-pi]').forEach(c => c.addEventListener('change', () => { const i = +c.dataset.pi; c.checked ? it.pick.add(i) : it.pick.delete(i) }))
     el.querySelector('[data-leadto]')?.addEventListener('change', e => { it.leadTo = e.target.value })
     el.querySelector('[data-leadev]')?.addEventListener('change', e => { it.leadEv = e.target.value })
@@ -1716,7 +1736,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         if (!lp || lp.items.length || lp.updates.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="links" ${plan.links ? 'checked' : ''}><span>${esc(linkSaveLabel(r))}${lp?.tasks.length ? `<br>📌 ลงปฏิทินงาน ${lp.tasks.length} งาน: ${lp.tasks.slice(0, 5).map(t => esc(`${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)).join(' · ')}` : ''}</span></label>`)
         if (lp?.updates.length) opts.push(`<div class="dr-meta">🔄 มีอยู่แล้ว ${lp.updates.length} รายการ — อัปเดตข้อมูลล่าสุดให้ ไม่เพิ่มซ้ำ</div>`)
         if (lp?.dups) opts.push(`<div class="dr-meta">ℹ️ มีในแอปอยู่แล้ว ${lp.dups} รายการ — ไม่เพิ่มซ้ำ</div>`)
-        for (const w of [...new Set((lp?.blocked || []).map(b => b.why))].slice(0, 5)) opts.push(`<div class="dr-warn">⚠️ ${esc(w)}</div>`)
+        for (const n of it.staffList?.length ? it.staffAsk || [] : []) opts.push(`<label class="dr-opt" style="flex-wrap:wrap"><span>👤 "${esc(n)}" คือใครในทีม?</span><select class="input" data-staffis="${esc(n)}" style="flex:1 1 180px;min-width:0"><option value="">— เลือกพนักงาน —</option>${it.staffList.map(s => `<option value="${esc(s.name)}" ${staffNames()[n] === s.name ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></label>`) // (v1.0.2937)
+        for (const w of [...new Set((lp?.blocked || []).map(b => b.why))].slice(0, 5)) if (!(it.staffList?.length && it.staffAsk?.length && w.startsWith('ไม่พบพนักงาน'))) opts.push(`<div class="dr-warn">⚠️ ${esc(w)}</div>`)
       }
     }
     if (!NO_KB_CATEGORIES.includes(r.category)) {
