@@ -9,7 +9,7 @@ describe('approvals codes (v1.0.1802)', () => {
   it('lists pending with codes', () => {
     const t = pendingItemsText('ot', data.ot)
     expect(t).toContain('OT รออนุมัติ 1 รายการ')
-    expect(t).toContain('OT 3 ชม. 05/12/2026')
+    expect(t).toContain('OT 3 ชม. 05/12/2569')
     expect(t).toContain('อนุมัติ abcde')
     expect(pendingItemsText('refund', data.refund)).toContain('คืนมัดจำ ฿5,000 · ลูกค้า ลูกค้า1')
     expect(pendingItemsText('ot', [])).toBe('')
@@ -35,7 +35,7 @@ describe('approvalItems (v1.0.1803)', () => {
     })
     expect(it2.map(x => x.key)).toEqual(['discount', 'leave', 'petty'])
     expect(it2[0].what).toBe('ส่วนลด ฿30,000 (3.3%)')
-    expect(it2[1].what).toBe('ลาป่วย 05/12/2026 (1 วัน)')
+    expect(it2[1].what).toBe('ลาป่วย 05/12/2569 (1 วัน)')
     expect(decisionFields('discount', true, 'x')).toEqual({ status: 'approved', approver: 'x' })
     expect(decisionFields('leave', false, 'x')).toEqual({ status: 'rejected' })
     expect(decisionFields('ot', false, 'x')).toEqual({ status: 'rejected', approvedBy: 'x' })

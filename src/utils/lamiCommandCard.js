@@ -1492,11 +1492,13 @@ export async function loadShopFaq(q) {
   const teach = f.parseTeach(q), list = !teach && f.isFaqListAsk(q)
   if (!teach && !list && !f.isShopQuestion(q)) return null
   const db = await import('../core/db.js')
-  const rows = (await db.listDocs('kb_articles', [], 'views', 'desc', 1000).catch(() => [])).filter(a => a && !a.deleted)
+  const got = await db.listDocs('kb_articles', [], 'views', 'desc', 1000).catch(() => null), rows = (got || []).filter(a => a && !a.deleted)
   if (list) return { text: f.faqOpenText(f.faqOpen(rows)), next: [], go: { label: '📚 ใส่คำตอบทีเดียวหลายข้อ', path: '/training/knowledge' } }
   if (!teach) {
     const hit = f.faqMatch(rows, q, { today: (await import('./format.js')).todayBangkok() })
-    return hit ? { text: f.faqReply(hit), next: [], copy: String(hit.content || hit.excerpt || '').trim() } : null
+    if (hit) return { text: f.faqReply(hit), next: [], copy: String(hit.content || hit.excerpt || '').trim() }
+    const miss = got && f.faqUnanswered(q) // (v1.0.2935) ยังไม่มีคำตอบของร้าน = บอกตรงๆ ไม่ให้ AI เดา
+    return miss ? { text: f.faqUnansweredText(miss, (await import('./managerRole.js')).isManagerRole()), next: [], go: { label: '📚 คำตอบของร้าน', path: '/training/knowledge' } } : null
   }
   const [{ isManagerRole }, { myName }] = await Promise.all([import('./managerRole.js'), import('./myName.js')])
   if (!isManagerRole()) return { text: 'ℹ️ คำตอบของร้านให้เจ้าของหรือผู้จัดการเป็นคนใส่ครับ', next: [] }

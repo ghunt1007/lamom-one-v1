@@ -1,5 +1,5 @@
 // (v1.0.1784) 🏖 คำขอลา — แจ้ง HR/ผู้จัดการตอนยื่น และแจ้งผลกลับพนักงานตอนอนุมัติ/ไม่อนุมัติ (ในแอป + LINE ที่ลงทะเบียนไว้)
-const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : '-' }
+const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${Number(m[1]) + 543}` : '-' } // (v1.0.2935) พ.ศ. เหมือนทั้งแอป
 const TYPE = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
 
 export function leaveNotice(l = {}) {
@@ -102,7 +102,7 @@ export function myLeaveText(rows = [], names = [], today = '') {
   const used = {}
   for (const l of ok) used[l.type] = (used[l.type] || 0) + leaveDaysInYear(l, y)
   const span = l => l.from && l.to && l.from !== l.to ? `${dmy(l.from)}–${dmy(l.to)}` : dmy(l.from)
-  const out = [`🏖 วันลาของคุณ ปี ${y}`]
+  const out = [`🏖 วันลาของคุณ ปี ${Number(y) + 543}`]
   for (const t of ['sick', 'personal', 'annual']) out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${LEAVE_MAX[t]} วัน · เหลือ ${Math.max(0, LEAVE_MAX[t] - (used[t] || 0))}`)
   for (const t of Object.keys(used)) if (!['sick', 'personal', 'annual'].includes(t)) out.push(`• ${TYPE[t] || t}: ใช้ ${used[t]} วัน`)
   if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length}:`, ...pend.slice(0, 5).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)} (${l.days || 1} วัน)`))
