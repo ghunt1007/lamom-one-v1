@@ -20,6 +20,7 @@ import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKI
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { removeSlipPatch, slipPayeeWarn } from '../../utils/paySlips.js'
 import { partHint, partLabel, pagesHint, othersLine } from '../../utils/multiDoc.js'
+import { tablePrompt, parseTables, tableFileName, canTable } from '../../utils/docTable.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
@@ -1400,6 +1401,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
+          ${canTable(it) ? `<button class="btn btn-secondary btn-sm" data-act="table" ${it.tabling ? 'disabled' : ''}>${it.tabling ? '⏳ กำลังดึงตาราง...' : '📊 ตาราง → Excel'}</button>` : ''}
           ${it.saved ? '' : '<button class="btn btn-ghost btn-sm" data-act="retry">🔄 อ่านใหม่</button>'}
           <button class="btn btn-ghost btn-sm" data-act="remove">✕</button>
         </div>
@@ -1583,6 +1585,22 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     return `<details class="dr-reply-box dr-askbox" ${asks.length || it.askOpen ? 'open' : ''}><summary>💬 ถามเกี่ยวกับเอกสารนี้</summary>${list}
       ${full ? '<small>ถามครบ 8 ข้อแล้ว — โยนไฟล์ใหม่ถ้าต้องการถามต่อ</small>' : `<div class="dr-askrow"><input class="form-control dr-ask-in" maxlength="300" placeholder="${it.input ? 'เช่น ดาวน์ 25% ผ่อน 72 งวดเท่าไร / โปรนี้หมดวันไหน' : 'ถามจากสรุปที่อ่านไว้ (ไม่มีไฟล์แล้ว)'}" ${busy ? 'disabled' : ''}><button class="btn btn-primary btn-sm" data-act="ask" ${busy ? 'disabled' : ''}>ถาม</button></div>${asks.length || busy ? '' : `<div class="dr-asksug" data-wrap>${askSuggest(it.res?.category).map(q => `<button class="btn btn-ghost btn-sm" type="button" data-askq="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}`}</details>`
   }
+  // (v1.0.2865) 📊 รูป/PDF ที่เป็นตาราง → ดาวน์โหลดเป็น Excel
+  async function tableToExcel(it) {
+    if (it.tabling || !it.input) return
+    it.tabling = true; renderItem(it)
+    try {
+      const r = parseTables(await withAiRetry(() => readDocumentAi({ ...it.input, prompt: tablePrompt(it.part ? partHint(it.part, DOC_CATEGORIES).split(' — ')[0] : '') }), { stop: () => !alive() }))
+      if (!r.sheets.length) showToast('ไม่พบตารางหรือรายการในเอกสารนี้', 'warning')
+      else {
+        const { exportMultiSheet } = await import('../../utils/importExport.js')
+        await exportMultiSheet(r.sheets, tableFileName(it.res?.title, it.name))
+        showToast(`📊 ได้ Excel ${r.sheets.length} ตาราง ${r.rows} แถวแล้ว${r.partial || it.cut ? ' — เอกสารยาวมาก อาจไม่ครบทุกแถว' : ''} · ตรวจตัวเลขกับต้นฉบับก่อนใช้`, r.partial || it.cut ? 'warning' : 'success', 8000)
+      }
+    } catch (err) { showToast('❌ ' + (err?.message ? aiErrorText(err) : 'ดึงตารางไม่สำเร็จ'), 'error') }
+    it.tabling = false
+    if (alive()) renderItem(it)
+  }
   async function askIt(it, preset = '') {
     const el = $(`#dr-it-${it.id}`)
     const q = preset || el?.querySelector('.dr-ask-in')?.value?.trim()
@@ -1692,6 +1710,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       if (document.documentElement.dataset.device !== 'mobile') import('../../utils/multiWindow.js').then(m => m.openInNewWindow(url)).catch(() => navigate(url))
       else navigate(url)
     }
+    else if (a === 'table') tableToExcel(it)
     else if (a === 'rival-quote') {
       // (v1.0.2517) เปิดฟอร์มใบเสนอราคาพร้อมลูกค้า + รุ่นที่ร้านอื่นเสนอ (หน้านั้นโชว์กล่องเทียบคู่แข่งของลูกค้าคนนี้ให้ด้วย)
       const c = it.custId ? (customers || []).find(x => x.id === it.custId) : null
