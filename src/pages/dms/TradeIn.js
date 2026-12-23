@@ -134,7 +134,7 @@ export default async function TradeInPage(container) {
                   <span class="badge badge-${ts?.color ?? 'secondary'}" style="font-size:0.63rem">${ts?.icon ?? ''} ${ts?.label ?? '-'}</span>
                   ${Number(t.marketPrice) > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>` : ''}
                   <div style="font-size:0.85rem;font-weight:700;color:var(--success)">เสนอ ${formatCurrency(t.offerPrice)}</div>
-                  ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
+                  ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}${t.payoffUntil ? ` <span style="white-space:nowrap;${t.payoffUntil < todayBangkok() ? 'font-weight:700' : ''}">${t.payoffUntil < todayBangkok() ? '⚠️ ยอดปิดหมดอายุ' : 'ใช้ได้ถึง'} ${formatDate(t.payoffUntil)}</span>` : ''}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
                 </div>
               </div>
               <div style="display:flex;gap:6px">
