@@ -199,6 +199,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   if (topic === 'finpaid') {
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
+    if (/สด|cash/i.test(`${bk.payType || ''} ${bk.finStatus || ''}`)) return '💵 ซื้อสด ไม่มียอดโอนจากไฟแนนซ์'
     if (day(bk.finPaidDate)) return `💰 ไฟแนนซ์โอนค่ารถแล้ว ${dmy(day(bk.finPaidDate))}${n(bk.finPaidAmount) ? ` · ${baht(bk.finPaidAmount)}` : ''}`
     return bk.status === 'ส่งมอบแล้ว' ? '⏳ ส่งมอบแล้ว แต่ยังไม่มีบันทึกว่าไฟแนนซ์โอนค่ารถ — โยนใบแจ้งโอนให้ AI ระบบจับคู่ให้เอง' : `ℹ️ ยังไม่ส่งมอบ (ตอนนี้ ${bk.status || 'ไม่ระบุสถานะ'}) ปกติไฟแนนซ์โอนค่ารถหลังส่งมอบ`
   }

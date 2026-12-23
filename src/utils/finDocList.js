@@ -269,7 +269,7 @@ const FA_NOT_NAME = /^(?:ต้อง|ใช้|เอกสาร|อะไร|
 export function parseFinApplyCmd(t = '') {
   const s = String(t).replace(/\s+/g, ' ').trim()
   if (!s || s.length > 90 || /[?？]|ไหม|มั้ย|อะไร|ยังไง|กี่|ต้องใช้|ใคร|บ้าง/.test(s)) return null
-  const m = s.match(/^ยื่น\s*(?:ไฟแนนซ์|ไฟแนนท์|สินเชื่อ)\s*(?:ให้|ของ|สำหรับ)?\s*(?:คุณ)?\s*([^\s\d]{2,20})\s*(.*)$/)
+  const m = s.match(/^ยื่น\s*(?:ไฟแนนซ์|ไฟแนนท์|สินเชื่อ)\s*(?:ให้|ของ|สำหรับ)?\s*(?:คุณ)?\s*(0\d{8,9}(?!\d)|[^\s\d]{2,20})\s*(.*)$/)
   if (!m || FA_NOT_NAME.test(m[1]) || /แล้ว$/.test(m[1])) return null
   let rest = m[2] || ''
   const dp = rest.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/); if (dp) rest = rest.replace(dp[0], ' ')
@@ -442,14 +442,24 @@ export function isFinOkQuestion(t = '') {
 }
 
 // (v1.0.2124) ไฟแนนซ์ไม่ผ่าน → บอกเซลส์ทางไปต่อทันที: ธนาคารอื่นที่ตั้งเรทไว้ (ไม่รวมแบงก์ที่เพิ่งตก) + คำสั่งยื่นใหม่พร้อมดาวน์สูงขึ้น
-export function finRetryHint(first = '', rejectedBank = '', banks = [], apps = null) {
-  const names = [...new Set((banks || []).filter(b => b && !b.deleted && String(b.name || '').trim()).map(b => String(b.name).trim()))]
-  let others = rejectedBank ? names.filter(n => !matchBankOption(rejectedBank, [n])) : names
+/** (v1.0.2924) ธนาคารที่ยื่นต่อได้ เรียงผ่านบ่อยสุดก่อน → [{ n, label }] · who = ใบที่ไม่ผ่าน (ตัดธนาคารที่คนเดียวกันยื่นค้าง/ไม่ผ่านใน 90 วัน) */
+export function finNextBanks(rejectedBank = '', banks = [], apps = null, who = null) {
+  const names = [...new Set((banks || []).map(b => typeof b === 'string' ? { name: b } : b).filter(b => b && !b.deleted && String(b.name || '').trim()).map(b => String(b.name).trim()))]
+  const same = a => who && (a.customerId && who.customerId ? a.customerId === who.customerId : a.custName && a.custName === who.custName)
+  const at = Date.parse(String(who?.rejectedDate || who?.submittedDate || '').slice(0, 10)) || 0
+  const near = a => { const t = Date.parse(String(a.submittedDate || '').slice(0, 10)); return !at || !t || Math.abs(at - t) <= 90 * 864e5 }
+  const tried = [rejectedBank, ...(who ? (apps || []).filter(a => a && !a.deleted && a.bank && same(a) && near(a) && a.status !== 'draft').map(a => a.bank) : [])].filter(Boolean)
+  let others = names.filter(n => !tried.some(t => matchBankOption(t, [n])))
   // (v1.0.2133) มีประวัติใบยื่นในแอป → เรียงธนาคารที่ผ่านบ่อยสุดก่อน (≥2 ใบที่รู้ผล) พร้อม %
   const rate = {}
   if (apps) others.forEach(n => { const done = (apps || []).filter(a => a && !a.deleted && ['approved', 'rejected'].includes(a.status) && matchBankOption(a.bank || '', [n])); if (done.length >= 2) rate[n] = done.filter(a => a.status === 'approved').length / done.length })
   others = [...others].sort((a, b) => (rate[b] ?? -1) - (rate[a] ?? -1))
-  others = others.map(n => ({ n, label: rate[n] != null ? `${n} (ผ่าน ${Math.round(rate[n] * 100)}%)` : n }))
+  return others.map(n => ({ n, label: rate[n] != null ? `${n} (ผ่าน ${Math.round(rate[n] * 100)}%)` : n }))
+}
+/** ใบที่ไม่ผ่าน → ค่าเริ่มต้นฟอร์มยื่นธนาคารใหม่ (ข้อมูล + เอกสารเดิม) */
+export const finRetryPrefill = (a, bank = '') => ({ customerId: a.customerId || null, bookingId: a.bookingId || null, custName: a.custName, phone: a.phone, occupation: a.occupation, vehicle: a.vehicle, vehiclePrice: a.vehiclePrice, downPayment: a.downPayment, tenure: a.tenure, bank, documents: a.documents || [], note: `ยื่นใหม่หลัง ${a.bank || 'ธนาคารเดิม'} ไม่ผ่าน` })
+export function finRetryHint(first = '', rejectedBank = '', banks = [], apps = null, app = null) {
+  const others = finNextBanks(rejectedBank, banks, apps, app)
   const who = String(first || '').trim() || '<ชื่อ>'
   const lines = [`🔁 ทางไปต่อ: ยื่นธนาคารอื่น · เพิ่มดาวน์ · เพิ่มผู้กู้ร่วม/ผู้ค้ำ`]
   if (others.length) lines.push(`🏦 ธนาคารอื่นในระบบ: ${others.slice(0, 5).map(x => x.label).join(', ')}${others.length > 5 ? ' …' : ''}`)

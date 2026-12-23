@@ -19,6 +19,7 @@ import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { vinOdd } from '../../utils/vin.js'
 import { docQuoteNext, QUOTE_NEXT_CATS } from '../../utils/docQuoteNext.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
+import { carOf } from '../../utils/carLabel.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
 import { removeSlipPatch, slipPayeeWarn } from '../../utils/paySlips.js'
@@ -52,7 +53,7 @@ import { followLogPlan, followLogNote, followLogTask, followLogLines } from '../
 import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { buildQuickLead, findDuplicate } from '../../utils/quickLead.js'
-import { interestFields } from '../../utils/carWanted.js'
+import { interestFields, carWanted } from '../../utils/carWanted.js'
 import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
 import { confirmBankSlips, undoBankSlips } from '../../utils/bankSlipConfirm.js'
 import { finListPlan, finListLines, finListCopies, finListBySeller, finListNotes } from '../../utils/finListDoc.js'
@@ -60,7 +61,7 @@ import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
-import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
+import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRetryPrefill, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, canLinkDoc, linkNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
@@ -792,6 +793,8 @@ export default async function DocReaderPage(container) {
   }
 
   // ใบยื่นไฟแนนซ์: โหลดทั้งหมดครั้งเดียว แต่ใบของลูกค้าคนนี้อ่านล่าสุดเสมอ (LINE/เพื่อนอาจเพิ่งติ๊กเอกสาร)
+  // (v1.0.2924) ลีดใหม่จากไฟล์ที่โทรได้เลย (ของฉัน หรือยังไม่มีผู้ดูแล/ผู้จัดการ)
+  const callable = saved => { const ids = new Set(saved?.leadIds || []); return ids.size ? (customers || []).filter(c => ids.has(c.id) && !c.deleted && String(c.phone || '').replace(/\D/g, '').length >= 9 && (!c.assignedTo || c.assignedTo === me)) : [] }
   async function loadFinApps(c) {
     if (!finApps) finApps = await listLive('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
     const name = c ? customerFullName(c) : ''
@@ -1067,9 +1070,16 @@ export default async function DocReaderPage(container) {
                 const first = String(c.firstName || c.nickname || name).split(/\s+/)[0]
                 if (fp.result === 'approved') saved.lines.push(`👉 ขั้นต่อไป: ${fp.stage === 'po' ? `เตรียมรถ แล้วนัด${esc(first)}รับรถ` : fp.stage ? 'ตามใบสั่งซื้อ (PO) จากไฟแนนซ์ แล้วเตรียมรถ' : `นัด${esc(first)}เซ็นสัญญาไฟแนนซ์`}${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
                 if (fp.result === 'approved' && !openBookingOf({ customerId: c.id, phone: c.phone }, await bookingsCached())) saved.bookPre = finBookingPrefill(fp.app, c, bookOpts())
-                if (fp.result === 'rejected') { const banks = await listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []); saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
+                if (fp.result === 'rejected') { const banks = await listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []); const nb = finNextBanks(fp.app.bank || r.finance.bank, banks, finApps, fp.app)[0]; saved.finRetry = { bank: nb?.n || '', label: nb?.label || '', prefill: finRetryPrefill({ ...fp.app, customerId: fp.app.customerId || c.id, phone: fp.app.phone || c.phone || '', occupation: fp.app.occupation || c.occupation || '' }, nb?.n || '') }; saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps, fp.app)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
               } else if (fp && await finFromBooking(r.finance, c, saved, today)) bkCache = null
               else if (fp) saved.lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${r.finance.bank ? ` ${esc(r.finance.bank)}` : ''} ของ ${esc(name)} ในแอป — เก็บผลไว้ในแฟ้มแล้ว${fp.result === 'approved' ? ' พอมีใบจองจะลงผลให้เอง' : ''} <a data-go="/finance/application">เปิดใบยื่น</a>`), saved.waitBk = fp.result === 'approved' ? { finance: r.finance } : null
+              // (v1.0.2924) ไม่ผ่านแต่ไม่มีใบยื่นในแอป → เปิดใบยื่นธนาคารถัดไปจากใบจอง/รถที่สนใจ
+              if (fp?.result === 'rejected' && !saved.finRetry) {
+                const [banks, bks] = await Promise.all([listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []), bookingsCached().catch(() => [])])
+                const b = openBookingOf({ customerId: c.id, phone: c.phone }, bks), seed = { customerId: c.id, custName: name, bank: r.finance.bank || '' }
+                const nb = finNextBanks(r.finance.bank || '', banks, finApps, seed)[0]
+                saved.finRetry = { bank: nb?.n || '', label: nb?.label || '', prefill: finRetryPrefill({ ...seed, phone: c.phone || '', occupation: c.occupation || '', vehicle: b ? carOf(b) : carWanted(c), ...(b ? { bookingId: b.id, vehiclePrice: b.price || 0, downPayment: b.down || 0, tenure: b.installments || '' } : {}) }, nb?.n || '') }
+              }
             } catch (e) { if (!e?.told) miss(e, 'ผลไฟแนนซ์') }
           }
           // (v1.0.2645) 📄 ใบเสนอของร้านเราที่ทำนอกแอป → รายการใบเสนอราคา (09:00 ตามต่อ / เตือนใกล้หมดอายุ)
@@ -1625,7 +1635,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.finRetry ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-retry">🏦 ยื่นต่อที่${it.saved.finRetry.bank ? ` ${esc(it.saved.finRetry.label)}` : 'ธนาคารอื่น'} (ใช้ข้อมูลเดิม)</button></div>` : ''}${callable(it.saved).length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="lead-call">📞 เริ่มโทรเลย (${callable(it.saved).length} คน)</button></div>` : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -1966,6 +1976,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     }
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
+    else if (a === 'fin-retry') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finRetry?.prefill || {})) } catch {} navigate('/finance/application') }
+    else if (a === 'lead-call') import('../../utils/callQueue.js').then(m => m.openCallQueue(callable(it.saved).map(c => ({ c, why: `ลีดใหม่จากไฟล์${c.interestedModel ? ` · สนใจ ${c.interestedModel}` : ''}` })), { onOpen: c => navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`), fresh: true })).catch(() => showToast('เปิดคิวโทรไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'))
     else if (a === 'q-next') goQuote(it.saved?.quoteNext)
     else if (a === 'bk-withdraw') openWithdraw(it)
     else if (a === 'bk-deliver') openDeliver(it)

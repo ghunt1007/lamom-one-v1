@@ -18,7 +18,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { callLink } from '../../utils/callLink.js'
-import { docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
+import { finNextBanks, finRetryPrefill, docsFor, docsProgress, finDocsCustomerText, finDocsMissingText, finDocsPending, matchBankOption, finApprovedText, finRejectedText, finWaitDays, finWaitingLong, FIN_WAIT_DAYS, finApprovedNoBooking, matchDocNames, idExpiryLine, idExpired } from '../../utils/finDocList.js'
 import { copyText } from '../../utils/copyText.js'
 import { openTrash } from '../../utils/trash.js'
 
@@ -409,9 +409,9 @@ export default async function FinanceApplicationPage(container) {
     })
     // (v1.0.2125) ไม่ผ่าน → เปิดฟอร์มใบใหม่ด้วยข้อมูลเดิม เลือกธนาคารอื่นให้ก่อน (เอกสารที่ได้แล้วติดไปด้วย)
     document.getElementById('fa-retry')?.addEventListener('click', () => {
-      const other = getBanks().find(b => !matchBankOption(a.bank || '', [b])) || ''
+      const other = finNextBanks(a.bank || '', getBanks(), apps, a)[0]?.n || ''
       document.querySelector('.modal-overlay')?.remove()
-      openAppForm({ customerId: a.customerId || null, bookingId: a.bookingId || null, custName: a.custName, phone: a.phone, occupation: a.occupation, vehicle: a.vehicle, vehiclePrice: a.vehiclePrice, downPayment: a.downPayment, tenure: a.tenure, bank: other, documents: a.documents || [], note: `ยื่นใหม่หลัง ${a.bank || 'ธนาคารเดิม'} ไม่ผ่าน` })
+      openAppForm(finRetryPrefill(a, other))
     })
     // (v1.0.2104) แจ้งผลไฟแนนซ์ลูกค้า
     document.getElementById('fa-result-msg')?.addEventListener('click', () => copyText(a.status === 'approved' ? finApprovedText(a) : finRejectedText(a), '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย'))

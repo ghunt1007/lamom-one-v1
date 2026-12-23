@@ -27,3 +27,12 @@ it('มีใบจองค้างอยู่ → ไม่ชวนออ�
   const r = await save({ category: 'trade_in', car: { brand: 'Toyota', model: 'Vios', year: 2018 }, customer }, { bookings: [{ id: 'b1', customerId: 'c1', status: 'รอส่งมอบ' }] })
   expect(r.text).toContain('บันทึกแล้ว'); expect(btn(r)).toBeUndefined()
 })
+it('(v1.0.2924) ไฟแนนซ์ไม่ผ่าน → ปุ่มยื่นธนาคารถัดไป มี/ไม่มีใบยื่นในแอป', async () => {
+  const banks = ['กสิกรไทย', 'กรุงศรี ออโต้', 'ทิสโก้'].map((name, i) => ({ id: 'k' + i, name })), raw = { category: 'finance_result', finance: { bank: 'กสิกร', result: 'rejected' }, customer: { ...customer, docTypes: [] } }
+  const app = { customerId: 'c1', custName: 'มานะ ใจดี', submittedDate: '2026-12-15' }
+  for (const [apps, bank] of [[[], 'กรุงศรี ออโต้'], [[{ ...app, id: 'f1', bank: 'กสิกร', status: 'submitted' }, { ...app, id: 'f2', bank: 'กรุงศรี', status: 'rejected' }], 'ทิสโก้']]) {
+    const q = (await save(raw, { finance_banks: banks, finance_applications: apps })).quick.find(x => /^ยื่นไฟแนนซ์/.test(x.text))
+    expect(q?.text).toBe(`ยื่นไฟแนนซ์ 0811111111 ${bank}`)
+    expect(parseLineCommand(q.text)).toMatchObject({ type: 'finapply', q: '0811111111', bank })
+  }
+})
