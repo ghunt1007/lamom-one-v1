@@ -1567,6 +1567,7 @@ export default async function DocReaderPage(container) {
   }
   function quickSaveOk(it) {
     const r = it.res
+    if ((it.lplan?.notes || []).some(n => /^(?:⚠️|รุ่น|ราคา|เงินดาวน์)/.test(n))) return false // (v1.0.2943) แก้รุ่น/ราคาในใบจอง หรือมีคำเตือน → ให้คนกดเอง
     return !!r && !(it.staffAsk || []).some(n => !staffNames()[n]) && it.status === 'done' && !it.saved && !it.saving && !r.partial && !r.retake && !it.slipDup && !(PERSON_CATEGORIES.includes(r.category) && !(it.plan?.customer && it.custId) && !(it.plan?.newCust && it.newCust)) && !['lead_list', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'shift_schedule', 'bank_statement', 'finance_payout', 'car_order', 'holiday_notice'].includes(r.category) && !(r.links && !it.plan?.links) && !r.rivalAuto
   }
   // (v1.0.2662) อ่านเสร็จหลายไฟล์ (ปิด ⚡ ไว้) → ปุ่มเดียว ✅ บันทึกทั้งหมด
@@ -1741,7 +1742,8 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       if (!canSaveLink(r.category)) opts.push(`<div class="dr-warn">${esc(linkDenyText(r.category))}</div>`)
       else {
         if (!lp || lp.items.length || lp.updates.length) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="links" ${plan.links ? 'checked' : ''}><span>${esc(linkSaveLabel(r))}${lp?.tasks.length ? `<br>📌 ลงปฏิทินงาน ${lp.tasks.length} งาน: ${lp.tasks.slice(0, 5).map(t => esc(`${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)).join(' · ')}` : ''}</span></label>`)
-        if (lp?.updates.length) opts.push(`<div class="dr-meta">🔄 มีอยู่แล้ว ${lp.updates.length} รายการ — อัปเดตข้อมูลล่าสุดให้ ไม่เพิ่มซ้ำ</div>`)
+        if (lp?.notes?.length) opts.push(`<div class="dr-rival">${lp.notes.slice(0, 20).map(esc).join('<br>')}</div>`) // (v1.0.2943) เดิม → ใหม่
+        else if (lp?.updates.length) opts.push(`<div class="dr-meta">🔄 มีอยู่แล้ว ${lp.updates.length} รายการ — อัปเดตข้อมูลล่าสุดให้ ไม่เพิ่มซ้ำ</div>`)
         if (lp?.dups) opts.push(`<div class="dr-meta">ℹ️ มีในแอปอยู่แล้ว ${lp.dups} รายการ — ไม่เพิ่มซ้ำ</div>`)
         for (const n of it.staffList?.length ? it.staffAsk || [] : []) opts.push(`<label class="dr-opt" style="flex-wrap:wrap"><span>👤 "${esc(n)}" คือใครในทีม?</span><select class="input" data-staffis="${esc(n)}" style="flex:1 1 180px;min-width:0"><option value="">— เลือกพนักงาน —</option>${it.staffList.map(s => `<option value="${esc(s.name)}" ${staffNames()[n] === s.name ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></label>`) // (v1.0.2937)
         for (const w of [...new Set((lp?.blocked || []).map(b => b.why))].slice(0, 5)) if (!(it.staffList?.length && it.staffAsk?.length && w.startsWith('ไม่พบพนักงาน'))) opts.push(`<div class="dr-warn">⚠️ ${esc(w)}</div>`)

@@ -163,6 +163,7 @@ import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
 import { dueTasksText, morningTasks } from '../src/utils/docDates.js'
 import { parseDeliverySet } from '../src/utils/deliverySet.js'
+import { parseCarChange, carChangeText } from '../src/utils/carChange.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
@@ -931,6 +932,12 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), isOwner = !!owner && owner === userId
       const r = await lineFaq(env, accessToken, plainText, { isOwner, name: isOwner ? 'เจ้าของ' : (await readSalesTarget(env, accessToken, userId))?.name || '', runQuery, today: todayBangkok() }).catch(() => '')
       if (r) { handled = true; reply = r }
+    }
+    // (v1.0.2943) "มาลีขอเปลี่ยนสีเป็นดำ" → มีใบจองเปิดอยู่แก้ใบจอง · ไม่มี = บันทึกสี/รุ่นที่สนใจตามเดิม
+    if (!handled && cmd.type === 'carchange') {
+      const me = await readSalesTarget(env, accessToken, userId), owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), boss = !!owner && owner === userId
+      const r = me?.name || boss ? await lineCarChange(env, accessToken, cmd, boss ? '' : me.name).catch(() => '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ') : ''
+      if (r) { handled = true; reply = r } else cmd = cmd.color ? { type: 'setpref', q: cmd.q, color: cmd.color } : { type: 'interest', q: cmd.q, model: cmd.model }
     }
     // (v1.0.2913) "มานะถามว่าแบตประกันกี่ปี" → ตอบคำถามเลย (ไม่บอกรุ่น = ใช้รุ่นที่ลูกค้าสนใจ)
     if (!handled && cmd.type === 'none' && ev.message?.type === 'text') {
@@ -2629,6 +2636,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const d = docAskSpec(t); if (d) { const { kind, ...spec } = d; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
   if (!/\n/.test(t)) { const r = parseWishOkCmd(t); if (r) return { type: 'wishok', ...r } }
+  if (!/\n/.test(t)) { const r = parseCarChange(t); if (r) return { type: 'carchange', ...r } } // (v1.0.2943)
   // (v1.0.2594) "ข้อความนัดรับรถ วิภา" — ก่อนคำสั่ง "นัด" อื่นๆ
   if (!/\n/.test(t)) { const r = parseDeliveryMsgCmd(t); if (r) return { type: 'dlvmsg', ...r } }
   if (!/\n/.test(t)) { const r = parseCarHereCmd(t); if (r) return { type: 'dlvmsg', here: true, ...r } }
@@ -6242,6 +6250,17 @@ export async function lineDeliverySet(env, accessToken, cmd, myName) {
   return [`🚗 ${/^\d{4}-/.test(old) && old !== cmd.date ? `เลื่อนวันส่งมอบ ${name} จาก ${formatThaiDate(old)} เป็น` : `ลงวันส่งมอบ ${name}`} ${when} แล้ว${b.model ? ` · ${b.model}` : ''}`,
     clash ? `⚠️ เวลานี้มีส่งมอบ ${String(clash.custName || '').trim()} อยู่แล้ว` : same.length ? `📅 วันนั้นมีส่งมอบคันอื่นอีก ${same.length} คัน` : '',
     hn, `💬 ข้อความยืนยันให้ลูกค้า พิมพ์: ข้อความนัดรับรถ ${b.bookingNo || name}`, '📌 อย่าลืมแก้วันส่งมอบใน Google Sheet ด้วยครับ'].filter(Boolean).join('\n')
+}
+/** (v1.0.2943) เปลี่ยนสี/รุ่นในใบจองที่ยังไม่ส่งมอบ · '' = ไม่มีใบจอง */
+export async function lineCarChange(env, accessToken, cmd, myName) {
+  const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'phone', 'vin', 'brand', 'model', 'variant', 'colorOut', 'colorIn', 'status', 'salesName', 'price', 'down', 'financeAmount', 'installments', 'interestRate', 'monthly', 'sale', 'finStatus', 'approveDate', 'financeCo', 'finRecheck', 'deliveryDate', 'deleted'])).map(cleanBookingDates)
+  const mine = myName ? rows.filter(r => normSalesName(r.salesName) === normSalesName(myName)) : rows
+  const hits = (await bookingsForQ(env, accessToken, mine, cmd.q)).filter(b => !b.deleted && !['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก'].includes(b.status))
+  if (!hits.length) return ''
+  if (hits.length > 1) return [`🔍 "${cmd.q}" ตรงกับ ${hits.length} ใบจอง — พิมพ์เลขใบจองแทนชื่อครับ`, ...hits.slice(0, 5).map(b => `• เปลี่ยน${cmd.color ? 'สี' : 'รุ่น'} ${b.bookingNo || b.phone || '-'} เป็น ${cmd.color || cmd.model} (${String(b.custName || '').trim()} · ${b.model || '-'})`)].join('\n')
+  const now = new Date().toISOString(), r = carChangeText(cmd, hits[0], { now, catalog: await lineCatalog(env, accessToken).catch(() => []) })
+  if (Object.keys(r.patch).length && !await fsPatch(env, accessToken, 'bookings', hits[0].id, r.patch, now)) return '⚠️ แก้ใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  return r.text
 }
 export async function lineServiceSet(env, accessToken, cmd, myName) {
   const today = todayBangkok()

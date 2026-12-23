@@ -6,6 +6,11 @@
 import { POST_TYPES } from './dutyAsk.js'
 import { insTypeOf, offerLine, offerDoc, sameOffer, offerCopy } from './insOffer.js'
 import { vinK } from './vin.js'
+import { SHEET_NOTE } from './carChange.js'
+import { changeBooking, changePlan } from './bookingChange.js'
+import { discountNotice } from './discountApproval.js'
+import { splitInterest } from './carWanted.js'
+import { pickVehicle } from './quoteCopy.js'
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -59,6 +64,7 @@ const PLATFORMS = ['google', 'facebook', 'tiktok', 'internal']
  * col(x)/page(x)  เก็บที่ไหน / เปิดดูหน้าไหน   data(x,ctx) ข้อมูลตามรูปแบบของหน้านั้น   same(x,old,ctx) มีอยู่แล้วไหม
  * tasks(x,ctx)    งานที่ลงปฏิทินต่อให้      block(x,ctx) เหตุผลที่ยังบันทึกไม่ได้
  * also(x,ctx)     แก้แถวในตารางอื่นด้วย [{ col, id, patch, before }]   missing(x,ctx) = เอกสารนี้แก้ของเดิมอย่างเดียว ไม่เจอของเดิมให้บอกข้อความนี้ (ไม่สร้างใหม่)
+ * notes(x,ctx)    เดิม → ใหม่ + คำเตือน ให้เห็นก่อนกดบันทึก      approve คำขอรออนุมัติ (แจ้งเตือนกดอนุมัติได้เลย)
  * role            '' ทุกคน · 'hr' · 'finance'   secret ไม่เก็บเนื้อหาไว้ในประวัติที่ทุกคนเปิดดู   kb เป็นความรู้ให้ LAMI จำด้วย
  */
 export const DOC_LINKS = {
@@ -293,6 +299,34 @@ export const DOC_LINKS = {
     more: (x, c) => { const b = carByVin(x.vin, c.bookings); return b && x.defects.length ? `⚠️ คันนี้เป็นของ ${bkName(b)}${b.deliveryDate ? ` นัดส่ง ${dmy(b.deliveryDate)}` : ''} — แก้ให้เสร็จก่อนส่งมอบ` : '' },
   },
   // (v1.0.2933) ของแต่ง/ที่ชาร์จของรถลูกค้า → ใบรับประกันเข้าหน้ารับประกัน · ใบนัดติดตั้งเข้านัดศูนย์
+  booking_change: {
+    icon: '🔁', label: 'ใบขอเปลี่ยนแปลงการจอง', to: 'ใบจองของลูกค้าคนนั้น (แก้สี รุ่น วันส่งมอบ ราคา)',
+    ask: 'ใบขอเปลี่ยนแปลงการจอง/บันทึกแนบท้ายใบจอง ที่ลูกค้าซึ่งจองไว้แล้วขอเปลี่ยนสี รุ่น รุ่นย่อย วันส่งมอบ ราคา เงินดาวน์ หรือชื่อผู้จอง — ใบจองใหม่ให้เป็น booking_form ขอยกเลิกหรือคืนเงินให้เป็น withdraw_form',
+    shape: '[{"bookingNo":"เลขที่ใบจองเดิม","custName":"ชื่อผู้จองเดิม","phone":"เบอร์","oldModel":"รุ่นเดิม","model":"รุ่นใหม่","variant":"รุ่นย่อยใหม่","color":"สีภายนอกใหม่","colorIn":"สีภายในใหม่","deliveryDate":"YYYY-MM-DD วันส่งมอบใหม่","price":ราคารถใหม่,"down":เงินดาวน์ใหม่,"newName":"ชื่อผู้จองใหม่","reason":"เหตุผล","signed":true ถ้ามีลายเซ็นลูกค้า}] ใส่เฉพาะช่องที่ใบนี้ขอเปลี่ยน ช่องที่คงเดิมไม่ต้องใส่',
+    clean: raw => rowsOf(raw, 10).map(x => ({ bookingNo: t(x.bookingNo, 40), custName: t(x.custName), phone: loosePhones(x.phone).phone, oldModel: t(x.oldModel, 60), model: t(x.model, 60), variant: t(x.variant, 60), color: t(x.color, 40), colorIn: t(x.colorIn, 40), deliveryDate: looseDate(x.deliveryDate), price: (n => n >= 100000 && n <= 20000000 ? n : 0)(int(x.price)), down: int(x.down), newName: t(x.newName), reason: t(x.reason, 200), signed: looseYes(x.signed) })).filter(x => (x.bookingNo || x.custName || x.phone) && (x.model || x.variant || x.color || x.colorIn || x.deliveryDate || x.price || x.down || x.newName)),
+    line: x => join(`🔁 ${x.custName || x.bookingNo || x.phone}`, (x.model || x.variant) && `เปลี่ยนเป็น ${[x.model, x.variant].filter(Boolean).join(' ')}`, x.color && `สีใหม่ ${x.color}`, x.colorIn && `ภายใน ${x.colorIn}`, x.deliveryDate && `ส่งมอบ ${dmy(x.deliveryDate)}`, x.price > 0 && `ราคา ${baht(x.price)}`, x.down > 0 && `ดาวน์ ${baht(x.down)}`, x.newName && `ชื่อใหม่ ${x.newName}`, x.reason),
+    col: () => 'bookings', page: () => '/crm/bookings', doneText: n => `🔁 แก้ใบจองให้แล้ว ${n} ใบ`,
+    same: () => false,
+    also: (x, c) => { const { b, plan } = bookingEdit(x, c); return b?.id && Object.keys(plan.patch).length ? [{ col: 'bookings', id: b.id, patch: plan.patch, before: Object.fromEntries(Object.keys(plan.patch).map(f => [f, b[f] ?? null])) }] : [] },
+    missing: (x, c) => { const { b, why } = bookingEdit(x, c); return b ? '' : why },
+    notes: (x, c) => { const { b, plan } = bookingEdit(x, c); return b ? [`📋 ${join(bkName(b), b.bookingNo, b.salesName && `เซลส์ ${b.salesName}`)}`, ...plan.rows, ...plan.warn.map(w => `⚠️ ${w}`)] : [] },
+    more: (x, c) => { const n = DOC_LINKS.booking_change.notes(x, c); return n.length > 1 ? [...n, SHEET_NOTE] : n },
+    sellers: (_, c, plan) => plan.updates.map(u => ({ b: c.bookings.find(b => b.id === u.id), u })).filter(m => m.b?.salesName).map(({ b, u }) => ({ names: [b.salesName], title: `🔁 แก้ใบจองของ ${bkName(b)} แล้ว`, body: bookingEdit(u.row, c).plan.rows.join(' · '), link: '/crm/bookings' })),
+  },
+  discount_form: {
+    icon: '💰', label: 'ใบขออนุมัติส่วนลด', to: 'หน้าต่อราคา (รอผู้จัดการอนุมัติ)',
+    ask: 'ใบขออนุมัติส่วนลด/ขอราคาพิเศษ/ใบขออนุมัติของแถมเป็นเงิน ที่เซลส์ขอผู้จัดการให้ลูกค้ารายหนึ่ง — ใบเสนอราคาที่ส่งลูกค้าให้เป็น own_quote',
+    shape: '[{"custName":"ชื่อลูกค้า","phone":"เบอร์","model":"รุ่น","variant":"รุ่นย่อย","listPrice":ราคาตั้งก่อนลด,"discount":ส่วนลดที่ขอเป็นบาท,"offerPrice":ราคาหลังลด,"seller":"เซลส์ที่ขอ","reason":"เหตุผล","approvedBy":"ชื่อผู้อนุมัติ ถ้ามีลายเซ็นแล้ว"}]',
+    clean: raw => rowsOf(raw, 20).map(x => { const listPrice = int(x.listPrice), offer = int(x.offerPrice); return { custName: t(x.custName), phone: loosePhones(x.phone).phone, model: t(x.model, 60), variant: t(x.variant, 60), listPrice, discount: int(x.discount) || (listPrice > offer && offer > 0 ? listPrice - offer : 0), seller: t(x.seller, 60), reason: t(x.reason, 200), approvedBy: t(x.approvedBy, 60) } }).filter(x => x.custName && x.discount > 0),
+    line: x => join(`💰 ${x.custName}`, [x.model, x.variant].filter(Boolean).join(' '), x.listPrice > 0 && `ราคา ${baht(x.listPrice)}`, `ขอลด ${baht(x.discount)}`, x.reason, x.approvedBy && `ในใบมีชื่อผู้อนุมัติ ${x.approvedBy}`),
+    block: (x, c) => { const p = discountCar(x, c).price; return !p ? `ไม่รู้ราคาตั้งของ ${x.model || 'รถคันนี้'} — ขอในหน้าต่อราคาแทน` : x.discount >= p * 0.3 ? `ส่วนลด ${baht(x.discount)} ของ ${x.custName} สูงผิดปกติเมื่อเทียบราคา ${baht(p)} — ตรวจตัวเลขก่อน` : '' },
+    col: () => 'price_negotiations', page: () => '/crm/price-negotiation',
+    data: (x, c) => { const { label, price } = discountCar(x, c), mine = !x.seller || key(x.seller) === key(c.by), who = mine ? c.by : staffName(findStaff(x.seller, c.staff)) || x.seller; return { customer: x.custName, ...(x.phone ? { phone: x.phone } : {}), model: label, listPrice: price, offerPrice: price - x.discount, discount: x.discount, discPct: +(x.discount / price * 100).toFixed(1), status: 'pending', sales: who, salesUid: mine ? c.byUid || '' : '', date: c.today, approver: '', reason: join(x.reason, x.approvedBy && `ในใบกระดาษมีชื่อผู้อนุมัติ ${x.approvedBy}`) } },
+    // ขอซ้ำใบเดิมใน 30 วัน = ไม่ส่งซ้ำ (ใบที่ไม่อนุมัติ/ถอนแล้ว ขอใหม่ได้)
+    same: (x, o, c) => ['pending', 'approved'].includes(o.status) && key(o.customer) === key(x.custName) && Number(o.discount) === x.discount && String(o.date || '') >= addDays(c.today, -30),
+    approve: true,
+    notify: (x, c) => discountNotice(DOC_LINKS.discount_form.data(x, c)),
+  },
   gear_doc: {
     icon: '🧩', label: 'ใบรับประกัน / ใบติดตั้งของแต่ง ที่ชาร์จ', to: 'หน้ารับประกัน / นัดติดตั้ง + เตือนก่อนหมด',
     ask: 'ใบรับประกัน การ์ดรับประกัน หรือใบงานติดตั้งของที่ใส่กับรถลูกค้าหรือที่บ้านลูกค้า (ฟิล์มกรองแสง เคลือบแก้ว พ่นกันสนิม กล้อง ที่ชาร์จบ้าน/Wall Charger) — ไม่ใช่ใบราคาของแต่ง (accessory_list) ไม่ใช่กรมธรรม์ประกันภัย (insurance_policy)',
@@ -372,6 +406,13 @@ export const DOC_LINKS = {
   },
 }
 
+// (v1.0.2943) ใบจอง + สิ่งที่ต้องแก้ ของใบขอเปลี่ยนแปลงหนึ่งใบ
+const bookingEdit = (x, c) => { const hit = changeBooking(x, c.bookings, c.customers); return hit.b ? { b: hit.b, plan: changePlan(x, hit.b, c) } : hit }
+// ราคาตั้ง: จากใบ → จากรายการรถในแอป (เฉพาะรุ่นย่อยที่ระบุชัด)
+const discountCar = (x, c) => {
+  const asked = [x.model, x.variant].filter(Boolean).join(' '), hit = asked ? splitInterest(asked, c.catalog) : null
+  return { label: hit?.variant || asked, price: x.listPrice || (hit?.variant && Number(pickVehicle(c.catalog, hit.variant)?.price)) || 0 }
+}
 const addMonths = (d, n) => { const x = new Date(d + 'T00:00:00Z'), day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); return x.toISOString().slice(0, 10) }
 /** ใบจองของรถคันนี้: เลขถัง → ทะเบียน → เบอร์ → ชื่อเต็ม (ตรงใบเดียวเท่านั้น) */
 const gearCar = (x, list = []) => {
@@ -462,8 +503,8 @@ export function cleanLinks(category, raw) {
 }
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
-export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))]
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: r?.category === 'booking_change', catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
@@ -490,13 +531,14 @@ export const teamChoices = (staff = []) => (staff || []).filter(s => s && !s.del
 /** แผนบันทึก: { items:[{col,data,row,kids}], updates:[{col,id,patch,before,row}], dups, blocked:[{row,why}], tasks } */
 export function linkPlan(r, ctx = {}) {
   const d = DOC_LINKS[r?.category]
-  if (!d) return { items: [], updates: [], dups: 0, blocked: [], tasks: [] }
-  const c = { today: '', now: '', by: '', byUid: '', staff: [], jobs: [], bookings: [], vehicles: [], existing: {}, ...ctx }
-  const out = { items: [], updates: [], dups: 0, blocked: [], tasks: [] }
+  if (!d) return { items: [], updates: [], dups: 0, blocked: [], tasks: [], notes: [] }
+  const c = { today: '', now: '', by: '', byUid: '', staff: [], jobs: [], bookings: [], vehicles: [], catalog: [], customers: [], existing: {}, ...ctx }
+  const out = { items: [], updates: [], dups: 0, blocked: [], tasks: [], notes: [] }
   const used = new Set()
   ;(r.links || []).forEach((x, i) => {
     const why = d.block?.(x, c)
     if (why) return out.blocked.push({ row: x, why })
+    out.notes.push(...(d.notes?.(x, c) || []))
     const more = d.also?.(x, c) || []
     out.updates.push(...more.map(u => ({ ...u, row: x })))
     const col = d.col(x)
@@ -533,11 +575,11 @@ export function linkDoneLines(r, plan, { failed = 0 } = {}) {
 }
 export const linkMore = (r, ctx = {}) => { const d = DOC_LINKS[r?.category]; return d?.more ? (r.links || []).flatMap((x, i, rows) => d.more(x, ctx, rows, i)).filter(Boolean) : [] }
 export const linkPage = r => { const d = DOC_LINKS[r?.category]; return d && r.links?.length ? d.page(r.links[0]) : '' }
-export const linkNotices = (r, plan, ctx = {}) => { const f = DOC_LINKS[r?.category]?.notify; return f ? plan.items.slice(0, 5).map(i => f(i.row, ctx)) : [] }
+export const linkNotices = (r, plan, ctx = {}) => { const f = DOC_LINKS[r?.category]?.notify; return f ? plan.items.slice(0, 5).map(i => ({ ...f(i.row, ctx), ...(DOC_LINKS[r.category].approve && i.id ? { apprRef: `${i.col}/${i.id}` } : {}) })) : [] }
 /** ปุ่มทำงานต่อจากเอกสารนี้ { label, go, … } */
 export const linkNext = r => (r?.links?.length && DOC_LINKS[r.category]?.next?.(r.links)) || null
 /** แจ้งเซลส์รายคน [{ names, title, body, link }] */
-export const linkSellerNotices = (r, plan, ctx = {}) => DOC_LINKS[r?.category]?.sellers?.(plan.items, ctx) || []
+export const linkSellerNotices = (r, plan, ctx = {}) => DOC_LINKS[r?.category]?.sellers?.(plan.items, ctx, plan) || []
 export const linkCopy = (r, c = {}) => { const d = DOC_LINKS[r?.category]; const text = (r?.links?.length && d?.copy?.(r.links, c)) || ''; return text ? { text, label: d.copyLabel } : null }
 
 /** ประวัติที่ทีมเปิดดูได้: เรื่องส่วนตัวพนักงาน/การเงินร้าน เก็บแค่ว่าเคยอ่าน */

@@ -1,6 +1,8 @@
 // ตัวอย่างคำตอบ AI ของเอกสารแต่ละชนิด (ข้อมูลสมมติ ใช้ในเทสต์เท่านั้น)
 const T = '2026-12-24'
 export const LINK_SAMPLES = {
+  booking_change: { bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '081 234 5678', oldModel: 'S05', color: 'ดำ', deliveryDate: '15/01/2570', signed: true },
+  discount_form: [{ custName: 'สมศรี ทดสอบ', phone: '0812345678', model: 'S07', listPrice: '1,299,000', offerPrice: '1,269,000', reason: 'เทียบร้านอื่น' }],
   fleet_request: { kind: 'company', company: 'บริษัท เอบีซี จำกัด', contact: 'คุณนก', phone: '02-123-4567', model: 'S05', units: '5 คัน', budget: '4,500,000', due: '30/12/2569', need: 'ส่งที่ระยอง' },
   car_order: [{ orderNo: 'PO-1', brand: 'DEEPAL', model: 'S05', color: 'ขาว', qty: 3, expectedDate: '2027-01-15' }, { orderNo: 'PO-1', brand: 'DEEPAL', model: 'S07', color: 'ดำ', qty: 1 }],
   event_plan: [{ title: 'บูธเซ็นทรัลเวสต์เกต', type: 'booth', startDate: '05/01/2570', endDate: '2027-01-11', venue: 'ชั้น 1', budget: '80,000 บาท', staff: ['สมชาย', 'วิภา'] }],

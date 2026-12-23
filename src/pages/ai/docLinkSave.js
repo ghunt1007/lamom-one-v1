@@ -7,25 +7,27 @@ import { myName } from '../../utils/myName.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { isDenied } from '../../utils/docHandoff.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
 import { DOC_LINKS, linkCols, linkNeeds, linkPlan, linkDoneLines, linkMore, linkPage, linkNotices, linkSellerNotices, linkAllowed } from '../../utils/docLinks.js'
 
 export const canSaveLink = category => { const u = getState('user') || {}; return linkAllowed(category, getState('role') || u.role || '', u.extraGrants) }
 
 // หน้าที่แยกข้อมูลตามบริษัท (firestore.rules: canSeeCompanyDoc) ต้องส่งตัวกรองบริษัทไปด้วย
-const SCOPED = ['purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders', 'complaints', 'pdi', 'stock_audits', 'vehicle_warranties', 'vehicles']
+const SCOPED = ['purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders', 'complaints', 'pdi', 'stock_audits', 'vehicle_warranties', 'vehicles', 'price_negotiations']
 
 /** โหลดของเดิมมาเทียบ (กันซ้ำ) + พนักงาน/ตำแหน่ง/ใบจองที่ต้องใช้ */
 export async function linkContext(r, { bookings = async () => [] } = {}) {
   const need = linkNeeds(r), existing = {}
   const soft = e => { if (isDenied(e)) return []; throw e }
   await Promise.all(linkCols(r).map(async col => { existing[col] = await listLive(col, SCOPED.includes(col) ? companyScopeFilters() : [], 'createdAt', 'desc', 2000).catch(soft) }))
-  const [staff, jobs, bks, vehicles] = await Promise.all([
+  const [staff, jobs, bks, vehicles, customers] = await Promise.all([
     need.staff ? listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000).catch(() => []) : [],
     need.jobs ? listLive('recruitment_jobs', companyScopeFilters(), 'openDate', 'desc', 200).catch(() => []) : [],
     need.bookings ? bookings().catch(() => []) : [],
     need.vehicles ? listLive('vehicles', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []) : [],
+    need.customers ? listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []) : [],
   ])
-  return { today: todayBangkok(), now: new Date().toISOString(), by: myName('') || '', byUid: getState('user')?.uid || '', existing, staff, jobs, bookings: bks, vehicles }
+  return { today: todayBangkok(), now: new Date().toISOString(), by: myName('') || '', byUid: getState('user')?.uid || '', existing, staff, jobs, bookings: bks, vehicles, customers, catalog: need.catalog ? getVehicles() : [] }
 }
 
 /** → saved.links = [{ col, id }] (ยกเลิกได้ทั้งชุด) + งานในปฏิทินรวมกับ saved.taskIds */
@@ -37,12 +39,13 @@ export async function saveLinks(r, saved, { bookings, histId = '', miss } = {}) 
   for (const x of plan.items) {
     try {
       const id = await createDoc(x.col, { ...x.data, companyId, aiDocId: histId || null })
-      saved.links.push({ col: x.col, id })
+      saved.links.push({ col: x.col, id }); x.id = id
       for (const k of x.kids) { try { saved.links.push({ col: k.col, id: await createDoc(k.col, { ...k.data, [k.fk]: id, companyId }) }) } catch (e) { miss?.(e, `${d.label}: ${k.data.owner || ''}`) } }
     } catch (e) { failed++; if (failed === 1) miss?.(e, d.label) }
   }
   for (const u of plan.updates) { try { await updateDocData(u.col, u.id, u.col === 'bookings' ? { ...u.patch, __fromSheet: true } : u.patch); saved.links.push({ col: u.col, id: u.id, before: u.before }) } catch (e) { miss?.(e, d.label) } }
-  const page = linkPage(r)
+  const one = plan.updates.length === 1 && plan.updates[0].col === 'bookings' && r.category === 'booking_change' ? plan.updates[0].id : ''
+  const page = linkPage(r) + (one ? `?id=${encodeURIComponent(one)}` : '')
   saved.lines.push(...linkDoneLines(r, plan, { failed }).map((l, i) => esc(l) + (i === 0 && page ? ` <a data-go="${esc(page)}">เปิดดู</a>` : '')), ...linkMore(r, ctx).map(esc))
   if (saved.links.length) {
     const ids = []

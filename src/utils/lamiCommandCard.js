@@ -1398,9 +1398,9 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1513) คำสั่งที่เอ่ยชื่อลูกค้าชัดเจน ("มานะไม่สนใจแล้ว" / "มานะเป็น hot" / "ย้ายมานะให้วิภา") ต้องได้ปุ่ม ✅ ทำเลย
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
-const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'bkcar', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
 // (v1.0.2942) ถามเรื่องเดียวของลูกค้าที่มีจริง ("มาลีรายได้เท่าไหร่" / "ประกันมาลีหมดเมื่อไหร่") → ตอบเรื่องลูกค้าก่อนคำตอบภาพรวมร้าน
-const CUST_FIRST = new Set(['job', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival'])
+const CUST_FIRST = new Set(['job', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq'])
 export async function askedOfCustomer(q, customersPromise) {
   const ask = (await import('./custAsk.js')).custAsk(q)
   if (!ask || !CUST_FIRST.has(ask.topic)) return false
