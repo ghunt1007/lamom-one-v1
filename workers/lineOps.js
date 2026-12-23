@@ -32,6 +32,7 @@ export const LINE_OPS = {
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
   anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
+  collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) }, // (v1.0.2912)
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
   newcust: { cols: C, run: (d, o, today) => oq.newCustomerAnswer(d.customers, { today, period: o.period, source: o.source, nofollow: !!o.nofollow, sourceLabel: SOURCE_LABEL }) },
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },

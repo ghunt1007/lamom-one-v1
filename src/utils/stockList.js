@@ -43,7 +43,7 @@ export function stockLineAnswer(vehicles = [], { q = '', max = 15, leadCounts = 
   if (!gs.length) return q ? `📭 ไม่พบรถรุ่น "${q}" ในสต็อกครับ` : '📭 ยังไม่มีรถในสต็อกครับ (บันทึกรถได้ที่เมนู สต็อกรถ ในแอป)'
   const tot = k => gs.reduce((a, g) => a + (k === 'reserved' ? g.reserved : g[k + 'N']), 0)
   const colors = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ×${n}`).join(', ')
-  const lines = [`🚗 รถในสต็อก${q ? ` (${q})` : ''}: พร้อมขาย ${tot('ready')} คัน · กำลังมา ${tot('transit')} · จองแล้ว ${tot('reserved')}`]
+  const lines = [`🚗 รถในสต็อก${q ? ` (${String(q).replace(/\s*(?:เหลือ|มี)$/, '')})` : ''}: พร้อมขาย ${tot('ready')} คัน · กำลังมา ${tot('transit')} · จองแล้ว ${tot('reserved')}`]
   for (const g of gs.slice(0, max)) {
     lines.push('', `▪️ ${g.name}`)
     if (g.readyN) lines.push(`  ✅ พร้อมขาย: ${colors(g.ready)}`)

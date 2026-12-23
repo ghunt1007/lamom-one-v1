@@ -1,0 +1,67 @@
+// (v1.0.2912) หลายเรื่องของลูกค้าคนเดียวในประโยคเดียว ใช้ร่วม LINE + LAMI
+// "มานะสนใจ S05 สีขาว งบ 8 แสน โทรกลับพรุ่งนี้" → รุ่น + สี + งบ + นัด ครบในครั้งเดียว (เดิมเก็บแค่รุ่น ที่เหลือหายเงียบ)
+import { parseBudgetAmount, parseTradeInCmd } from './namePhrase.js'
+import { parseOccupationCmd } from './finDocList.js'
+
+const QUESTION = /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|อะไร|ไหน|เท่าไหร่|เท่าไร|ยังไง|หรือยัง|รึยัง|หรือเปล่า/
+const DAYS = '(?:วันนี้|พรุ่งนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)|วันที่|อีก\\s*\\d+\\s*(?:วัน|สัปดาห์|อาทิตย์))'
+// คำที่บอกว่าเริ่มเรื่องใหม่
+const NEXT = `(?:สี|งบ|นัด|โทร|ทักมา|ดาวน์|ผ่อน|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|รถเก่า|จะเทิร์น|เอารถ|เทิร์น|แต่|และ|สนใจ|อยากได้|จะ|ขอ|รอ|เข้ามา|ทดลอง|ลองขับ|${DAYS})`
+const WANT = '(?:สนใจ|อยากได้|จะเอา|เอา|เล็ง|ชอบ|เลือก)'
+const COLORS = 'ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|เหลือง|ส้ม|ม่วง|ทอง|น้ำตาล|ครีม|ชมพู|บรอนซ์|เบจ'
+const reModel = new RegExp(`${WANT}\\s*(?:รุ่น|รถ)?\\s*([A-Za-z0-9][^\\n]{0,40}?)(?=\\s*(?:[,·]|${NEXT}|$))`)
+const reColor = new RegExp(`${WANT}(?:(?!ไม่)[^\\n]){0,45}?สี\\s*((?:${COLORS})(?:มุก|ด้าน|เข้ม|อ่อน)?)`)
+const reOcc = new RegExp(`(?:เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้).+?(?=\\s*(?:สี|งบ|นัด|โทร|ดาวน์|ผ่อน|มีรถ|รถเก่า|เทิร์น|สนใจ|อยากได้|${DAYS}|$)|\\s(?:จะ|ขอ))`)
+const reTrade = new RegExp(`(?:มีรถ|เอารถ|รถเก่า|จะเทิร์น|อยากเทิร์น|เทิร์น)[^\\n]*?(?=\\s*(?:สี|งบ|นัด|โทร|ดาวน์|ผ่อน|สนใจ|อยากได้|เงินเดือน|รายได้|เข้ามา|มา(?:ทดลอง|ดู|โชว์)|ทดลองขับ|ลองขับ|${DAYS}|$))`)
+const reWhen = new RegExp(`นัด|โทร\\s*(?:กลับ|ใหม่|หา|ตาม|อีก)|${DAYS}`)
+
+/** ข้อเท็จจริงจากข้อความหลังชื่อลูกค้า → { model, color, budget, occupation, monthlyIncome, trade } (มีเฉพาะที่พบ) */
+export function factsIn(text = '') {
+  const s = String(text).replace(/\s+/g, ' ').trim(), out = {}
+  if (!s || QUESTION.test(s)) return out
+  const pos = s.replace(/ไม่\s*(?:เกิน|ถึง)/g, ' ')
+  const want = !/ไม่\s*(?:สนใจ|อยากได้|เอา|ชอบ|เลือก)|เลิกสนใจ/.test(pos)
+  if (want) {
+    const m = s.match(reModel)?.[1]?.trim()
+    if (m && /[A-Za-z]/.test(m) && !/\d{5,}/.test(m)) out.model = m
+    const c = s.match(reColor)?.[1]
+    if (c) out.color = c
+  }
+  const b = s.match(/งบ(?:ประมาณ)?\s*(?:ไม่เกิน|ไม่ถึง|ประมาณ|ราวๆ|ราว|แค่|มี)?\s*([\d,.]+\s*(?:ล้าน|แสน|หมื่น|k|K|m|M)?)/)
+  const budget = b ? parseBudgetAmount(b[1]) : 0
+  if (budget) out.budget = budget
+  const oc = s.match(reOcc)?.[0]
+  const occ = oc && parseOccupationCmd('ลูกหนึ่ง' + oc)
+  if (occ?.occupation) out.occupation = occ.occupation
+  const inc = s.match(/(?:เงินเดือน|รายได้)[^\n]*?(?=\s*(?:สี|งบ|นัด|โทร|ดาวน์|ผ่อน|สนใจ|อยากได้|มีรถ|เทิร์น|$))/)?.[0]
+  const income = occ?.monthlyIncome || (inc && parseOccupationCmd('ลูกหนึ่ง' + inc)?.monthlyIncome)
+  if (income) out.monthlyIncome = income
+  const tr = s.match(reTrade)?.[0]
+  const ti = tr && /เทิร์น/.test(tr) && !/ไม่(?:มี|เอา)?(?:รถ)?\s*เทิร์น|ไม่มีรถ/.test(s) && parseTradeInCmd('ลูกหนึ่ง' + tr)
+  if (ti) out.trade = { car: ti.car, year: ti.year, mileage: ti.mileage }
+  return out
+}
+
+const NOT_NAME = /^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่$|น้อง$|โทร|ทัก|คุยกับ|ไม่|ทุก|เบอร์|ส่วนใหญ่|หลาย|รุ่น|รถ|นัด|งบ|สี|เอา|เป็น|ดาวน์|ผ่อน|ราคา|เซลส์|หา|เพิ่ม|จด|โน้ต|ใบ|ออก|ขอ|ส่ง|จอง|ยื่น|แจ้ง|เตือน|ช่วย|บันทึก|เลื่อน|ยกเลิก|วันนี้|พรุ่งนี้|โปร|แนะนำ|ถ้า)|แล้ว$/
+const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ))`)
+
+/** ประโยคเล่าลูกค้า 1 คน ที่มีตั้งแต่ 2 เรื่องขึ้นไป → { q, rest, facts, when } · ไม่ใช่ = null (ใช้ตัวแยกเดิม) */
+export function parseCustFacts(t = '') {
+  const s = String(t).replace(/\s+/g, ' ').trim()
+  if (s.length < 12 || s.length > 180 || /\n/.test(String(t).trim()) || QUESTION.test(s)) return null
+  if (/ใบ\s*เสนอ|จองแล้ว|ยกเลิก|เลื่อน|เสียดีล|\d{9}|\d-\d{3}-|เปลี่ยน/.test(s)) return null
+  const m = s.match(reName)
+  if (!m || NOT_NAME.test(m[1]) || /ไม่$/.test(m[1])) return null
+  const rest = s.slice(m[0].length).trim(), facts = factsIn(rest)
+  const when = reWhen.test(rest)
+  const groups = [facts.model || facts.color, facts.budget, facts.occupation || facts.monthlyIncome, facts.trade].filter(Boolean).length
+  if (!groups || groups + (when || /ดาวน์\s*\d|ผ่อน\s*(?:เดือนละ)?\s*\d/.test(rest) ? 1 : 0) < 2) return null
+  return { q: m[1], rest, facts, when }
+}
+
+const n = v => Number(v).toLocaleString('en-US')
+/** บรรทัดสรุปสิ่งที่บันทึก */
+export function factsLabel(f = {}) {
+  return [f.model && `🚗 ${f.model}`, f.color && `สี${f.color}`, f.budget && `งบ ${n(f.budget)}`, f.occupation && `อาชีพ ${f.occupation}`, f.monthlyIncome && `รายได้ ${n(f.monthlyIncome)}/เดือน`,
+    f.trade && `รถเทิร์น${f.trade.car ? ' ' + f.trade.car : ''}${f.trade.year ? ' ' + f.trade.year : ''}`].filter(Boolean).join(' · ')
+}
