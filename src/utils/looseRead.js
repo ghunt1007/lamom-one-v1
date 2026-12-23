@@ -22,7 +22,7 @@ const MONTHS = [['ม.ค.', 'มกราคม', 'jan'], ['ก.พ.', 'กุ�
 const plain = s => s.replace(/[.\s]/g, '').toLowerCase()
 const monthOf = w => {
   const k = plain(w)
-  return k ? MONTHS.findIndex(([a, b, e]) => k === plain(a) || k === b || (/^[a-z]+$/.test(k) && k.startsWith(e))) + 1 : 0
+  return k ? MONTHS.findIndex(([a, b, e]) => k === plain(a) || k === b || k === b.replace(/(?:คม|ยน|พันธ์)$/, '') || (/^[a-z]+$/.test(k) && k.startsWith(e))) + 1 : 0
 }
 // เดือนจากเลข 1–12 หรือชื่อเดือน ("ม.ค." "มกราคม 2569" "Jan") → 1–12 · ไม่รู้ = 0
 export function looseMonth(v) {

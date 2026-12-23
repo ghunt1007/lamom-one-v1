@@ -72,6 +72,7 @@ export default async function PriceNegotiationPage(container) {
             (Number(n.offerPrice) > 0 ? '<span style="color:var(--warning)">🤝 เสนอ ฿' + Number(n.offerPrice).toLocaleString('en-US') + '</span>' : '') +
             '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + (Number(n.discPct) > 0 ? ' (' + n.discPct + '%)' : '') + '</span>' +
           '</div>' +
+          (n.reason ? '<div style="font-size:0.72rem;color:var(--text-secondary);margin-top:5px;overflow-wrap:anywhere">📝 เหตุผล: ' + escHtml(n.reason) + '</div>' : '') +
           (quoteBtn ? '<div style="margin-top:8px">' + quoteBtn + '</div>' : '') +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + approveBtn + rejectBtn + '</div>' +
@@ -152,7 +153,7 @@ export default async function PriceNegotiationPage(container) {
     }))
     document.getElementById('new-neg-btn')?.addEventListener('click',()=>openNewModal())
     // ?new=1&c=<ลูกค้า>&m=<รุ่น>&d=<ส่วนลด> (จาก LAMI) → เปิดฟอร์มขอส่วนลดที่กรอกไว้ให้ ครั้งเดียว
-    { const sp = new URLSearchParams(location.search); if (sp.get('new') === '1' && !openedFromLink) { openedFromLink = true; openNewModal({ customer: sp.get('c') || '', modelText: sp.get('m') || '', amount: Number(sp.get('d')) || 0 }) } }
+    { const sp = new URLSearchParams(location.search); if (sp.get('new') === '1' && !openedFromLink) { openedFromLink = true; openNewModal({ customer: sp.get('c') || '', modelText: sp.get('m') || '', amount: Number(sp.get('d')) || 0, reason: sp.get('w') || '' }) } }
   }
 
   function openNewModal(pre = null) {
@@ -170,6 +171,7 @@ export default async function PriceNegotiationPage(container) {
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคา List (บ.)</label><input class="input" id="pn-list" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาที่เสนอ (บ.)</label><input class="input" id="pn-offer" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
         </div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล (ผู้จัดการเห็นตอนอนุมัติ)</label><input class="input" id="pn-why" maxlength="200" style="width:100%;margin-top:3px" placeholder="เช่น ลูกค้าเทียบราคาอีกร้าน" value="${escHtml(pre?.reason || '')}"></div>
       </div>`,
       confirmText:'📤 ส่งขออนุมัติ',
       async onConfirm() {
@@ -182,7 +184,7 @@ export default async function PriceNegotiationPage(container) {
         const model=document.getElementById('pn-model')?.value||''
         try {
           const pc = picker?.id ? (picker.list().find(c => c.id === picker.id) || null) : null
-          const rec = {customer:cust,...(pc ? { customerId: pc.id, phone: pc.phone || '' } : {}),model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',companyId: myEffectiveCompanyId()}
+          const rec = {customer:cust,...(pc ? { customerId: pc.id, phone: pc.phone || '' } : {}),model,listPrice:list,offerPrice:offer,discount:disc,discPct,status:'pending',sales: myName(),salesUid: me.uid || '',date:todayBangkok(),approver:'',...(document.getElementById('pn-why')?.value?.trim() ? { reason: document.getElementById('pn-why').value.trim() } : {}),companyId: myEffectiveCompanyId()}
           const newId = await createDoc('price_negotiations', rec)
           // (v1.0.1783) ผู้จัดการ/เจ้าของได้แจ้งเตือนทันที (ในแอป + LINE ที่ลงทะเบียนไว้) — ไม่ต้องรอเปิดหน้านี้เอง
           notifyTeam({ ...discountNotice(rec), apprRef: newId ? 'price_negotiations/' + newId : '' }).catch(() => {})

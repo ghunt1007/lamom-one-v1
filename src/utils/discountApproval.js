@@ -18,7 +18,7 @@ export function discountNotice(n = {}) {
   return {
     type: 'approval', link,
     title: `💰 ขออนุมัติส่วนลด: ${what}`,
-    body: `จาก ${n.sales || 'เซลส์'} · ราคา List ${baht(n.listPrice)} → เสนอ ${baht(n.offerPrice)}`,
+    body: `จาก ${n.sales || 'เซลส์'} · ราคา List ${baht(n.listPrice)} → เสนอ ${baht(n.offerPrice)}${n.reason ? `\n📝 เหตุผล: ${n.reason}` : ''}`,
     roles: ['manager'], names: [], uids: [],
   }
 }
@@ -33,7 +33,7 @@ export function pendingDiscountText(rows = [], { max = 8 } = {}) {
   if (!p.length) return ''
   const code = n => discCode(n.id)
   const any = p.slice(0, max).some(n => code(n))
-  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}${code(n) ? `\n   ↳ ตอบ: อนุมัติ ${code(n)} / ไม่อนุมัติ ${code(n)}` : ''}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : []), ...(any ? ['(แตะปุ่ม ✅/❌ ด้านล่าง หรือพิมพ์ตามบรรทัด ↳ — เซลส์ได้แจ้งผลอัตโนมัติ)'] : [])].join('\n')
+  return [`💰 รออนุมัติส่วนลด ${p.length} รายการ`, ...p.slice(0, max).map(n => `• ${n.customer || '-'}${n.model ? ' · ' + n.model : ''} ${baht(n.discount)} (${pct(n.discPct)}) · ${n.sales || '-'}${n.reason ? `\n   📝 ${n.reason}` : ''}${code(n) ? `\n   ↳ ตอบ: อนุมัติ ${code(n)} / ไม่อนุมัติ ${code(n)}` : ''}`), ...(p.length > max ? [`… อีก ${p.length - max} รายการ`] : []), ...(any ? ['(แตะปุ่ม ✅/❌ ด้านล่าง หรือพิมพ์ตามบรรทัด ↳ — เซลส์ได้แจ้งผลอัตโนมัติ)'] : [])].join('\n')
 }
 
 // (v1.0.1790) ส่วนลดที่เซลส์คนหนึ่งขอไว้ใน days วัน — รออนุมัติก่อน แล้วตามด้วยผล
@@ -64,7 +64,10 @@ export function findByDiscCode(rows = [], code = '') {
 
 // (v1.0.1821) เซลส์ขอส่วนลดทาง LINE: "ขอส่วนลด สมชาย S07 30000" / "ขออนุมัติส่วนลด คุณสมชาย DEEPAL S07 3หมื่น"
 export function parseDiscRequest(t = '') {
-  const s = String(t).trim()
+  // (v1.0.2929) บอกเหตุผลต่อท้ายได้: "ขอส่วนลดมานะ 2 หมื่น เพราะลูกค้าเทียบ BYD" → { …, reason }
+  const why = String(t).trim().match(/^(\S.*?[\d]\s*(?:หมื่น|พัน|k)?\s*(?:บาท)?)\s*(?:เพราะ(?:ว่า)?|เนื่องจาก|เหตุผล(?:คือ)?|\()\s*(\S.{1,120}?)\)?$/i)
+  if (why) { const r = parseDiscRequest(why[1]); return r && { ...r, reason: why[2].trim() } }
+  const s = String(t).trim().replace(/^(ขอ(?:อนุมัติ)?ส่วนลด\s*(?:ให้\s*)?(?:คุณ\s*)?[ก-๙]{2,20}?)\s*(\d[\d,.]*\s*(?:หมื่น|พัน|k)?\s*(?:บาท)?)$/i, '$1 $2')
   // (v1.0.2020) รุ่นไม่ใส่ก็ได้ (ใช้รุ่นที่ลูกค้าสนใจในแอป) · ชื่อขึ้นก่อนได้ "วิภาขอส่วนลด 10000" · "ขอส่วนลดวิภา 1หมื่น"
   let m = s.match(/^ขอ(?:อนุมัติ)?ส่วนลด\s*(?:ให้\s*)?(?:คุณ\s*)?(\S{2,30}?)(?:\s+(.{2,40}?))?\s+([\d,.]+)\s*(หมื่น|พัน|k|K)?\s*(?:บาท)?$/)
   if (!m) {
@@ -81,8 +84,8 @@ export function parseDiscRequest(t = '') {
   return { customer: m[1], modelText: String(m[2] || '').trim(), amount }
 }
 // สร้างเอกสารคำขอเหมือนหน้า ต่อราคา ในแอป (ราคา List จากแคตตาล็อก) · null = ใช้ไม่ได้ (ส่วนลดเกิน 30% ของราคา)
-export function discRequestRecord({ customer, model, listPrice, amount, sales, today }) {
+export function discRequestRecord({ customer, model, listPrice, amount, sales, today, reason = '' }) {
   const list = Number(listPrice) || 0
   if (!list || amount >= list * 0.3) return null
-  return { customer, model, listPrice: list, offerPrice: list - amount, discount: amount, discPct: +(amount / list * 100).toFixed(1), status: 'pending', sales, salesUid: '', date: today, approver: '', via: 'line' }
+  return { customer, model, listPrice: list, offerPrice: list - amount, discount: amount, discPct: +(amount / list * 100).toFixed(1), status: 'pending', sales, salesUid: '', date: today, approver: '', via: 'line', ...(reason ? { reason: String(reason).slice(0, 200) } : {}) }
 }
