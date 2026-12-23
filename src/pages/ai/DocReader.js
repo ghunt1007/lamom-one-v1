@@ -911,7 +911,7 @@ export default async function DocReaderPage(container) {
                 const fu = finResultFollowup(fp, c, { today })
                 if (fu) { try { saved.finFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรวันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)} ` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) } catch (e) { miss(e, 'นัดโทรแจ้งผลไฟแนนซ์') } }
                 const first = String(c.firstName || c.nickname || name).split(/\s+/)[0]
-                if (fp.result === 'approved') saved.lines.push(`👉 ขั้นต่อไป: นัด${esc(first)}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
+                if (fp.result === 'approved') saved.lines.push(`👉 ขั้นต่อไป: ${fp.stage === 'po' ? `เตรียมรถ แล้วนัด${esc(first)}รับรถ` : fp.stage ? 'ตามใบสั่งซื้อ (PO) จากไฟแนนซ์ แล้วเตรียมรถ' : `นัด${esc(first)}เซ็นสัญญาไฟแนนซ์`}${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
                 if (fp.result === 'approved' && !openBookingOf({ customerId: c.id, phone: c.phone }, await bookingsCached())) saved.bookPre = finBookingPrefill(fp.app, c, bookOpts())
                 if (fp.result === 'rejected') { const banks = await listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []); saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
               } else if (fp && await finFromBooking(r.finance, c, saved, today)) bkCache = null

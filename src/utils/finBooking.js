@@ -9,7 +9,7 @@ import { openBookingsOf, bestCar } from './bookingMatch.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const EARLY = ['', 'รอส่ง', 'รอผล']
-export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'financeAmount', 'installments', 'interestRate', 'monthly', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
+export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'signDate', 'submitDate', 'financeAmount', 'installments', 'interestRate', 'monthly', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
 const sameBank = (a, b) => !a || !b || String(a).trim() === String(b).trim() || !!matchBankOption(a, [b]) || !!matchBankOption(b, [a])
 const tel = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.customerId : !!tel(a.phone) && tel(a.phone) === tel(b.phone)
@@ -33,8 +33,10 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
   const fin = String(b.finStatus || '').trim(), bank = String(app?.bank || '').trim()
   const patch = {}
   if (result === 'approved') {
-    if ([...EARLY, 'ไม่ผ่าน'].includes(fin)) patch.finStatus = 'ผ่าน'
+    const signed = DAY.test(app?.signedDate || '') && (sameBank(b.financeCo, bank) || fin !== 'ผ่าน') // (v1.0.2864)
+    if ([...EARLY, 'ไม่ผ่าน', ...(signed || app?.poDate ? ['รอเซ็นต์', 'รอเซ็นสัญญา', 'รอโยกหัว'] : [])].includes(fin)) patch.finStatus = 'ผ่าน'
     if (!DAY.test(b.approveDate || '') && today) patch.approveDate = today
+    if (signed && (!DAY.test(b.signDate || '') || b.signDate > String(app.signedDate).slice(0, 10))) patch.signDate = String(app.signedDate).slice(0, 10)
     if (bank && (!b.financeCo || (fin !== 'ผ่าน' && !sameBank(b.financeCo, bank)))) patch.financeCo = bank
     const short = (Number(b.financeAmount) || 0) - (Number(app?.approvedLoan) || 0), lessLoan = Number(app?.approvedLoan) > 0 && short >= 1000
     if (fin === 'ผ่าน' && !sameBank(b.financeCo, bank)) { // (v1.0.2838) ใบจองใช้อีกเจ้าที่ผ่านไปแล้ว: เจ้านี้ให้น้อย → ไม่เตือน · เจ้านี้ให้ครบแต่เจ้าเดิมให้ไม่เต็ม → ชวนเปลี่ยน
@@ -89,5 +91,5 @@ export function newBookingFinPlan(b, apps, { today = '', gone, now = new Date().
 export function finBookingLine(plan) {
   if (!plan) return ''
   const st = plan.patch.finStatus
-  return `📝 ใบจอง ${plan.booking.bookingNo || ''} ${st ? `ช่องไฟแนนซ์เป็น "${st}" แล้ว` : 'เติมข้อมูลไฟแนนซ์แล้ว'}${plan.patch.financeCo ? ` (${plan.patch.financeCo})` : ''} — แก้ใน Google Sheet ให้ตรงด้วย` + (plan.monthlyDiff ? `\n⚠️ ค่างวดที่ไฟแนนซ์ให้ ฿${Math.round(plan.monthlyDiff.to).toLocaleString('en-US')} ไม่เท่าในใบจอง ฿${Math.round(plan.monthlyDiff.from).toLocaleString('en-US')} — แจ้งลูกค้าก่อนนัดเซ็นสัญญา` : '')
+  return `📝 ใบจอง ${plan.booking.bookingNo || ''} ${st ? `ช่องไฟแนนซ์เป็น "${st}" แล้ว` : `เติม${plan.patch.signDate ? 'วันเซ็นสัญญา' : 'ข้อมูลไฟแนนซ์'}แล้ว`}${plan.patch.financeCo ? ` (${plan.patch.financeCo})` : ''} — แก้ใน Google Sheet ให้ตรงด้วย` + (plan.monthlyDiff ? `\n⚠️ ค่างวดที่ไฟแนนซ์ให้ ฿${Math.round(plan.monthlyDiff.to).toLocaleString('en-US')} ไม่เท่าในใบจอง ฿${Math.round(plan.monthlyDiff.from).toLocaleString('en-US')} — แจ้งลูกค้าก่อนนัดเซ็นสัญญา` : '')
 }

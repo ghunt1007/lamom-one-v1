@@ -5,7 +5,7 @@ import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
-import { occupationFromText, idExpired, idExpiryLine, pickFinApp, matchBankOption, finApprovedText, finRejectedText } from './finDocList.js'
+import { occupationFromText, idExpired, idExpiryLine, pickFinApp, matchBankOption, finApprovedText, finRejectedText, finSignedText } from './finDocList.js'
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
 import { VEHICLES } from '../data/vehicleList.js'
@@ -290,7 +290,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "csat_form" แบบประเมิน/แบบสอบถามความพึงพอใจที่ลูกค้ากรอก (ให้ดาว/คะแนน ติชม) หลังรับรถหรือหลังเข้าศูนย์
 - "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น — รวมถึง "รูปถ่ายตัวรถจริง" (รอบคัน ภายใน หน้าปัดเลขไมล์) ของรถมือสอง/รถที่จะเทิร์น (ไม่ใช่รูปโฆษณารถใหม่)
-- "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย)
+- "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย) รวมใบสั่งซื้อรถ (PO)/หนังสือแจ้งส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม (approved เหมือนกัน ใส่ stage)
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ
@@ -332,7 +332,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 8.1) ถ้า category เป็น accessory_list ให้ใส่ accs = [{"name":"ชื่อของแต่งตามเอกสาร","price":ราคาขาย (บาท),"cost":ราคาทุนถ้ามี,"cat":"charging" (ที่ชาร์จ/สายชาร์จ) | "protect" (ฟิล์ม เคลือบ กันชน พรม) | "comfort" (ความสะดวก ภายใน) | "exterior" (ภายนอก ล้อ สปอยเลอร์),"model":"รุ่นรถที่ใช้ได้ถ้าระบุ"}] ทุกแถวที่มีราคา (สูงสุด 60)
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
-{"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี"}
+{"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี","stage":"signed" ถ้าเป็นสัญญาเช่าซื้อที่ลูกค้าเซ็นแล้ว | "po" ถ้าเป็นใบสั่งซื้อรถ (PO)/หนังสือแจ้งให้ส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม | "" ถ้าเป็นแค่ผลพิจารณา,"signDate":"YYYY-MM-DD วันที่เซ็นสัญญา ถ้ามี"}
 และ customer = {"name":"ชื่อผู้กู้/ผู้เช่าซื้อ","phone":"เบอร์ถ้ามี","docTypes":["ผลพิจารณาไฟแนนซ์"]}
 10) ถ้า category เป็น payment_slip ให้ใส่ slip:
 {"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้"}
@@ -490,6 +490,12 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'finance_result') {
     const v = raw.finance && typeof raw.finance === 'object' ? raw.finance : {}
     finance = { result: looseFinResult(v.result), bank: str(v.bank), loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200), car: str(v.car).slice(0, 80) }
+  }
+  // (v1.0.2864) สัญญาเช่าซื้อที่เซ็นแล้ว / ใบสั่งซื้อ (PO) จากไฟแนนซ์ = เลยขั้นอนุมัติแล้ว
+  if (finance) {
+    const v = raw.finance || {}, st = str(v.stage).toLowerCase()
+    const stage = /^po$|ใบสั่งซื้อ|purchase/.test(st) ? 'po' : /sign|เซ็น/.test(st) && !/ยังไม่|not/.test(st) ? 'signed' : ''
+    if (stage && ['approved', 'pending'].includes(finance.result)) { finance.result = 'approved'; finance.stage = stage; if (ymd(v.signDate)) finance.signDate = ymd(v.signDate) }
   }
   let slip = null
   if (category === 'payment_slip') {
@@ -1274,9 +1280,10 @@ export function quotesHitRateLine(hits = [], max = 8) {
 
 // ── (v1.0.2532) 🏦 ผลพิจารณาไฟแนนซ์ (หนังสืออนุมัติ / แคปหน้าจอไฟแนนซ์) → อัปเดตใบยื่นไฟแนนซ์ของลูกค้าคนนั้น ──
 export const FIN_RESULT_LABEL = { approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', conditional: '📝 อนุมัติแบบมีเงื่อนไข', pending: '⏳ ยังรอผล' }
+export const FIN_STAGE_LABEL = { signed: '✍️ เซ็นสัญญาแล้ว', po: '📃 ออกใบสั่งซื้อ (PO) แล้ว' }
 export function finResultLine(f = {}) {
   const nums = [f.loanAmount > 0 && `ยอดจัด ${baht(f.loanAmount)}`, f.down > 0 && `ดาวน์ ${baht(f.down)}`, f.monthly > 0 && `งวดละ ${baht(f.monthly)}${f.months > 0 ? ` × ${f.months}` : ''}`, !(f.monthly > 0) && f.months > 0 && `${f.months} งวด`, f.rate > 0 && `ดอกเบี้ย ${f.rate}%`].filter(Boolean)
-  return [`🏦 ผลไฟแนนซ์${f.bank ? ` ${f.bank}` : ''}: ${FIN_RESULT_LABEL[f.result] || FIN_RESULT_LABEL.pending}`, nums.join(' · '), f.conditions && `เงื่อนไข: ${f.conditions}`, f.result === 'rejected' && f.reason && `เหตุผล: ${f.reason}`].filter(Boolean).join('\n')
+  return [`🏦 ${f.stage ? 'ไฟแนนซ์' : 'ผลไฟแนนซ์'}${f.bank ? ` ${f.bank}` : ''}: ${f.stage ? `${FIN_STAGE_LABEL[f.stage]}${f.signDate ? ` ${dmy(f.signDate)}` : ''}` : FIN_RESULT_LABEL[f.result] || FIN_RESULT_LABEL.pending}`, nums.join(' · '), f.conditions && `เงื่อนไข: ${f.conditions}`, f.result === 'rejected' && f.reason && `เหตุผล: ${f.reason}`].filter(Boolean).join('\n')
 }
 // หาใบยื่นที่ผลนี้ตอบ: ลูกค้าคนนี้ + ธนาคารเดียวกัน (ถ้าเอกสารบอกธนาคาร) · ไม่เจอ = app null (ไม่เดาใบของธนาคารอื่น)
 // คืน { app, data, before, result } — data = ช่องที่จะเขียน, before = ค่าเดิมไว้ย้อนกลับ · null = ผลยังไม่ชัด (รอผล)
@@ -1287,9 +1294,14 @@ export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
   const app = pickFinApp(sameBank, c, { withRejected: true })
   if (!app) return { app: null, data: null, before: null, result: fin.result }
   const data = {}
-  if (fin.result === 'approved') { data.status = 'approved'; data.approvedDate = today }
+  if (fin.result === 'approved') { data.status = 'approved'; if (!(fin.stage && app.approvedDate)) data.approvedDate = today }
   else if (fin.result === 'rejected') { data.status = 'rejected'; data.rejectedDate = today }
   else if (!['approved'].includes(app.status)) data.status = 'pending'
+  if (fin.stage) { // (v1.0.2864) PO ไม่บอกวันเซ็น = ไม่เดาวัน
+    const d = fin.signDate && (!today || fin.signDate <= today) ? fin.signDate : fin.stage === 'signed' ? today : ''
+    if (d && !app.signedDate) data.signedDate = d
+    if (fin.stage === 'po' && !app.poDate) data.poDate = today
+  }
   if (fin.result !== 'rejected') {
     if (fin.loanAmount > 0) data.loanAmount = fin.loanAmount
     if (fin.monthly > 0) data.monthlyPayment = fin.monthly
@@ -1302,7 +1314,7 @@ export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
   if (extra) data.note = [String(app.note || '').trim(), `${extra} (AI อ่านเอกสาร ${dmy(today) || ''})`.trim()].filter(Boolean).join('\n').slice(0, 1000)
   if (!app.bank && fin.bank) data.bank = fin.bank
   const before = Object.fromEntries(Object.keys(data).map(k => [k, app[k] ?? null]))
-  return { app, data, before, result: fin.result }
+  return { app, data, before, result: fin.result, ...(fin.stage ? { stage: fin.stage } : {}) }
 }
 // (v1.0.2841) ไม่มีใบยื่นไฟแนนซ์ในแอป แต่ลูกค้ามีใบจองที่ยังเปิดอยู่ → ใช้ตัวเลขจากใบจองแทนใบยื่น (ผลลงใบจอง + ข้อความลูกค้า + นัดโทร)
 // เดิมบอกแค่ "ยังไม่มีใบยื่น" ใบจองยังค้าง "รอผล"
@@ -1320,8 +1332,9 @@ export function finResultDone(plan, c = {}) {
   if (!plan?.app) return { line: '', copy: '' }
   const a = { ...plan.app, ...plan.data }
   const name = customerFullName(c) || a.custName || ''
-  const line = `🏦 ${plan.app.virtual ? 'ผล' : 'ใบยื่น'}ไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}${plan.result !== 'rejected' && plan.data?.askedLoan ? `\n${shortLoanLine(a)}` : ''}`
-  const copy = plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
+  const stage = plan.stage || ''
+  const line = `🏦 ${plan.app.virtual ? 'ผล' : 'ใบยื่น'}ไฟแนนซ์ ${name}${a.bank ? ` (${a.bank})` : ''} → ${stage ? FIN_STAGE_LABEL[stage] : FIN_RESULT_LABEL[plan.result]}${plan.result === 'conditional' && a.note ? ' (ใส่เงื่อนไขในหมายเหตุแล้ว)' : ''}${plan.result !== 'rejected' && plan.data?.askedLoan ? `\n${shortLoanLine(a)}` : ''}`
+  const copy = stage ? finSignedText({ ...a, custName: name }, stage) : plan.result === 'approved' ? finApprovedText({ ...a, custName: name }) : plan.result === 'rejected' ? finRejectedText({ ...a, custName: name }) : ''
   return { line, copy }
 }
 
@@ -1397,7 +1410,8 @@ export function finResultFollowup(plan, c = {}, { today = '' } = {}) {
   if (!plan?.app || !today) return null
   const a = { ...plan.app, ...plan.data }
   const bank = a.bank ? ` ${a.bank}` : ''
-  const note = plan.result === 'approved' ? `🏦 ไฟแนนซ์${bank} อนุมัติแล้ว — ${plan.data?.askedLoan ? shortLoanLine(a) + ' · คุยเรื่องดาวน์ก่อน' : 'โทรแจ้งข่าวดี'} นัดวันเซ็นสัญญา${a.bookingId ? '' : ' + ทำใบจอง'}`
+  const note = plan.stage ? `🏦 ไฟแนนซ์${bank} ${FIN_STAGE_LABEL[plan.stage]} — ${plan.stage === 'po' ? 'ส่งมอบรถได้' : 'ตามใบสั่งซื้อ (PO) จากไฟแนนซ์'} · โทรนัดวันรับรถกับลูกค้า`
+    : plan.result === 'approved' ? `🏦 ไฟแนนซ์${bank} อนุมัติแล้ว — ${plan.data?.askedLoan ? shortLoanLine(a) + ' · คุยเรื่องดาวน์ก่อน' : 'โทรแจ้งข่าวดี'} นัดวันเซ็นสัญญา${a.bookingId ? '' : ' + ทำใบจอง'}`
     : plan.result === 'rejected' ? `🏦 ไฟแนนซ์${bank} ไม่ผ่าน — โทรแจ้งลูกค้า เสนอทางไปต่อ (ธนาคารอื่น / เพิ่มดาวน์ / ผู้กู้ร่วม)`
     : `🏦 ไฟแนนซ์${bank} ขอเพิ่ม: ${String(a.note || '').split('\n').pop().replace(/^เงื่อนไขไฟแนนซ์:\s*/, '').replace(/\s*\(AI อ่านเอกสาร.*$/, '') || 'เงื่อนไขเพิ่ม'} — แจ้งลูกค้าเตรียม`
   return { customerId: c.id || a.customerId || '', customerName: customerFullName(c) || a.custName || 'ลูกค้า', phone: c.phone || a.phone || '', vehicleModel: a.vehicle || c.interestedModel || '',

@@ -1025,7 +1025,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
         lines.push(dn.line)
         const fb = await lineFinBooking(env, token, fp.data.status, { ...fp.app, ...fp.data }, { c, apps, runQuery, today, now })
         if (fb) { savedTo.finResult.booking = fb.undo; lines.push(fb.line) }
-        if (fp.result === 'approved') lines.push(`👉 ขั้นต่อไป: นัด${first}เซ็นสัญญาไฟแนนซ์${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
+        if (fp.result === 'approved') lines.push(`👉 ขั้นต่อไป: ${fp.stage === 'po' ? `เตรียมรถ แล้วนัด${first}รับรถ` : fp.stage ? 'ตามใบสั่งซื้อ (PO) จากไฟแนนซ์ แล้วเตรียมรถ' : `นัด${first}เซ็นสัญญาไฟแนนซ์`}${fp.app.bookingId ? '' : ' · ยังไม่มีใบจองในใบยื่นนี้ — ทำใบจองให้ด้วย'}`)
         if (fp.result === 'rejected') {
           const banks = await runQuery(env, token, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => [])
           lines.push(finRetryHint(first, fp.app.bank || res.finance.bank, banks, apps))
