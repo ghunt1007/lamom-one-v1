@@ -73,7 +73,7 @@ export function planLeadImport(rows, existing, { assignedTo = '' } = {}) {
       ? findDuplicate(fields, known)
       : known.find(c => !c.deleted && nameKey(c) === nameKey(fields))
     if (dup) {
-      duplicates.push({ row: i + 2, name, reason: dup.__fromFile ? 'ซ้ำกับแถวก่อนหน้าในไฟล์' : `มีในระบบแล้ว (${[dup.firstName, dup.lastName].filter(Boolean).join(' ')})` })
+      duplicates.push({ row: row.__row || i + 2, name, reason: dup.__fromFile ? 'ซ้ำกับแถวก่อนหน้าในไฟล์' : `มีในระบบแล้ว (${[dup.firstName, dup.lastName].filter(Boolean).join(' ')})` })
       return
     }
     const doc = { ...fields, stage: deriveInitialStage(fields), isLost: false, lostReason: '', lostAt: null, bookingId: null, tags: [] }

@@ -3,6 +3,7 @@ import { shortLoan, shortLoanLine } from './shortLoan.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
 import { dmy } from './format.js'
+import { cellText } from './cellText.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
 import { occupationFromText, idExpired, idExpiryLine, pickFinApp, matchBankOption, finApprovedText, finRejectedText, finSignedText } from './finDocList.js'
@@ -249,18 +250,7 @@ export async function pptxText(buf) {
 }
 
 // Excel: แต่ละชีตเป็นตาราง (คั่นช่องด้วย " | ") · ค่าเป็นวันที่ → DD/MM/YYYY · สูตร → ผลลัพธ์
-export function cellText(v) {
-  if (v == null) return ''
-  if (v instanceof Date) { const d = v; return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}` }
-  if (typeof v === 'object') {
-    if (v.result !== undefined) return cellText(v.result)
-    if (Array.isArray(v.richText)) return v.richText.map(r => r.text).join('')
-    if (v.text !== undefined) return String(v.text)
-    if (v.error) return ''
-    return ''
-  }
-  return String(v).replace(/\s+/g, ' ').trim()
-}
+export { cellText }
 export function sheetsToText(sheets = [], max = MAX_TEXT_CHARS) {
   const out = []
   let len = 0
