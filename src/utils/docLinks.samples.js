@@ -20,5 +20,6 @@ export const LINK_SAMPLES = {
   ad_result: [{ name: 'S05 ผ่อนเบา', platform: 'facebook', spent: '12,500.75', reach: '85,000', leads: 50 }, { name: 'คลิป TikTok', platform: 'tiktok', spent: 3000, leads: 30, clicks: 900 }],
   complaint_letter: { custName: 'นายสมบัติ ทดสอบ', phone: '0891112222', vehicle: 'S07 1กข 5', category: 'service', priority: 'critical', subject: 'ซ่อมแล้วไม่หาย', detail: 'เข้าศูนย์ 3 ครั้ง', due: '2026-12-30' },
   stock_count: { date: T, by: 'ช่างเอก', cars: [{ vin: 'LVTDB123456789012', model: 'S07', loc: 'โชว์รูม' }, { vin: '654321', found: 'ไม่พบ' }] },
+  gear_doc: [{ custName: 'สมศรี ทดสอบ', phone: '081 234 5678', plate: '1กข 123', item: 'ฟิล์มกรองแสง', brand: 'ทดสอบ 60%', vendor: 'ร้านทดสอบ', date: '2026-12-20', months: '60 เดือน', no: 'W-1' }],
   pdi_form: [{ vin: 'LVTDB123456789012', model: 'S07', color: 'ขาว', tech: 'ช่างเอก', date: '2026-12-22', defects: ['รอยขีดประตูซ้าย', 'ลมยางอ่อน'] }],
 }

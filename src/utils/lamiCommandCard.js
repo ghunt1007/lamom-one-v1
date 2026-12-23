@@ -616,9 +616,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
   } else if (spec.kind === 'custwork') {
     const get = (col, by) => listDocs(col, f, by, 'desc', 1000).catch(() => [])
-    const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
-      listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt')])
-    res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi }, today)
+    const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
+      listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt'), get('vehicle_warranties', 'endDate')])
+    res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties }, today)
   } else if (spec.kind === 'democar') {
     res = (await import('./stockCountAsk.js')).demoCarAnswer(await listAllDocs('vehicles', f, 'createdAt', 'desc').catch(() => []))
   } else if (spec.kind === 'stockcount') {

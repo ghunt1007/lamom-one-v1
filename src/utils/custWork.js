@@ -11,6 +11,9 @@ const RULES = [
   ['pdi', `^(?:รถ)?${N}\\s*(?:ผ่าน|ตรวจ)\\s*(?:pdi|พีดีไอ)\\s*(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม|มั้ย)$`],
   ['repair', `^(?:งานซ่อม|ซ่อมรถ|รถซ่อม)\\s*(?:ของ|รถ)*\\s*${N}\\s*${STATE}$`],
   ['complaint', `^เรื่องร้องเรียน\\s*(?:ของ)?\\s*${N}\\s*${STATE}$`],
+  // (v1.0.2933) ของแต่ง/ที่ชาร์จ: ติดหรือยัง · ประกันถึงเมื่อไหร่
+  ['gear', `^(?:ที่ชาร์จ(?:บ้าน)?|wall\\s*charger|ฟิล์ม(?:กรองแสง)?|เคลือบแก้ว|ของแต่ง|อุปกรณ์(?:เสริม)?|กล้อง(?:ติดรถ)?)\\s*(?:ของ|รถ|บ้าน)*\\s*${N}\\s*(?:ติด(?:ตั้ง)?|ทำ|เสร็จ)\\s*(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม|เมื่อไหร่|วันไหน)$`],
+  ['gear', `^(?:รับ)?ประกัน(?:ของ)?(?:ที่ชาร์จ(?:บ้าน)?|wall\\s*charger|ฟิล์ม(?:กรองแสง)?|เคลือบแก้ว|ของแต่ง|กล้อง(?:ติดรถ)?)\\s*(?:ของ|รถ)*\\s*${N}\\s*(?:ถึง|หมด|เหลือ)\\s*(?:อายุ)?\\s*(?:เมื่อไหร่|วันไหน|กี่(?:วัน|เดือน|ปี))$`],
   ['all', `^รถ\\s*(?:ของ)?\\s*${N}\\s*(?:มี|เจอ)\\s*ปัญหา\\s*(?:อะไร)?\\s*(?:ไหม|มั้ย|บ้าง|หรือเปล่า)*$`],
 ].map(([k, r]) => [k, new RegExp(r, 'i')])
 
@@ -29,6 +32,7 @@ const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
 const key = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/[\s\-.]/g, '').toUpperCase()
 const alive = l => (l || []).filter(x => x && !x.deleted)
 const ymd = v => { const s = v?.toDate ? v.toDate().toISOString() : String(v || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '' }
+const isFit = x => /^ติดตั้ง/.test(x.note || '') || /^ติดตั้ง/.test(x.type || '')
 const full = c => [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
 
 /** d = { customers, bookings, insurance_claims, complaints, service_appointments, job_cards, pdi } (ลูกค้า/ใบจองกรองสิทธิ์มาแล้ว) */
@@ -41,15 +45,16 @@ export function custWorkAnswer({ cust: who = '', topic = 'all' } = {}, d = {}, t
   const c = hit[0], bks = alive(d.bookings).filter(b => (b.customerId && b.customerId === c.id) || (c.bookingId && b.id === c.bookingId) || (tel(c.phone).length === 9 && tel(b.phone) === tel(c.phone)))
   const vins = new Set(bks.map(b => key(b.vin)).filter(v => v.length >= 6)), plates = new Set(bks.flatMap(b => [key(b.whitePlate), key(b.redPlate)]).concat(key(c.plate)).filter(v => v.length >= 3))
   // เบอร์/ทะเบียน/เลขรถ/รหัสลูกค้าตรง = ใช่ · ชื่อต้องตรงทั้งชื่อและนามสกุล (กันคนชื่อซ้ำ)
-  const mine = (x, name) => (x.customerId && x.customerId === c.id) || (tel(x.phone).length === 9 && tel(x.phone) === tel(c.phone)) || vins.has(key(x.vin)) || plates.has(key(x.plate)) || (c.lastName && key(name) === key(full(c)))
+  const mine = (x, name) => (x.customerId && x.customerId === c.id) || (tel(x.phone).length === 9 && tel(x.phone) === tel(c.phone)) || vins.has(key(x.vin)) || plates.has(key(x.plate || x.vehiclePlate)) || (c.lastName && key(name) === key(full(c)))
   const rows = [
     ...alive(d.insurance_claims).filter(x => mine(x, x.customer)).map(x => ({ k: 'claim', d: ymd(x.reported) || ymd(x.createdAt), t: `🛡 เคลม${x.insurer && x.insurer !== '—' ? ' ' + x.insurer : ''}${x.claimNo ? ` เลข ${x.claimNo}` : ''} · ${CLAIM[x.status] || CLAIM.reported}`, open: !/completed|closed|rejected/.test(x.status) })),
+    ...alive(d.vehicle_warranties).filter(x => x.type === 'gear' && mine(x, x.customerName)).map(x => ({ k: 'gear', d: ymd(x.startDate), t: `🧩 ${x.item || x.notes || 'ของแต่ง'} ${today && ymd(x.endDate) < today ? `หมดรับประกันแล้ว ${dmy(ymd(x.endDate))}` : `รับประกันถึง ${dmy(ymd(x.endDate))}`} · ติดตั้ง`, open: ymd(x.endDate) >= today })),
     ...alive(d.job_cards).filter(x => mine(x, x.custName)).map(x => ({ k: 'repair', d: ymd(x.createdAt) || ymd(x.date), t: `🔧 งานซ่อม${x.jobNo ? ' ' + x.jobNo : ''} · ${JOB[x.status] || JOB.inprogress}`, open: x.status !== 'delivered' })),
-    ...alive(d.service_appointments).filter(x => mine(x, x.custName) && !['cancelled', 'noshow', 'no_show'].includes(x.status)).map(x => ({ k: 'repair', d: ymd(x.date), t: `📅 นัดศูนย์${x.time ? ` ${String(x.time).slice(0, 5)} น.` : ''}${x.note ? ` · ${String(x.note).slice(0, 50)}` : ''}`, open: ymd(x.date) >= today })),
+    ...alive(d.service_appointments).filter(x => mine(x, x.custName) && !['cancelled', 'noshow', 'no_show'].includes(x.status)).map(x => ({ k: isFit(x) ? 'gear' : 'repair', d: ymd(x.date), t: `📅 นัด${isFit(x) ? 'ติดตั้ง' : 'ศูนย์'}${x.time ? ` ${String(x.time).slice(0, 5)} น.` : ''}${x.note ? ` · ${String(x.note).slice(0, 50)}` : ''}`, open: ymd(x.date) >= today })),
     ...alive(d.complaints).filter(x => mine(x, x.custName)).map(x => ({ k: 'complaint', d: ymd(x.openDate) || ymd(x.createdAt), t: `📢 ${x.subject || 'เรื่องร้องเรียน'} · ${COMP[x.status] || COMP.open}`, open: !/resolved|closed/.test(x.status) })),
     ...alive(d.pdi).filter(x => vins.has(key(x.vin))).map(x => ({ k: 'pdi', d: ymd(x.startDate) || ymd(x.createdAt), t: `🔍 PDI · ${PDI[x.status] || PDI.pending}${(x.defects || []).length ? ` · จุดที่ต้องแก้ ${x.defects.length}` : ''}`, open: x.status !== 'passed' })),
   ].filter(r => topic === 'all' || r.k === topic).sort((a, b) => Number(b.open) - Number(a.open) || b.d.localeCompare(a.d))
-  const L = { claim: 'เคลมประกัน', pdi: 'ผลตรวจ PDI', repair: 'งานซ่อม/นัดศูนย์', complaint: 'เรื่องร้องเรียน', all: 'เคลม งานซ่อม เรื่องร้องเรียน หรือ PDI' }[topic]
-  if (!rows.length) return { n: 0, text: `✅ ${full(c)} ยังไม่มี${L} ในระบบ${topic === 'pdi' && !vins.size ? ' (ใบจองยังไม่มีเลขตัวถัง)' : ''}\n💡 มีเอกสารหรือรูป โยนให้ AI อ่านได้เลย ระบบลงให้เอง` }
+  const L = { claim: 'เคลมประกัน', pdi: 'ผลตรวจ PDI', repair: 'งานซ่อม/นัดศูนย์', complaint: 'เรื่องร้องเรียน', gear: 'ใบติดตั้ง/ใบรับประกันของแต่ง', all: 'เคลม งานซ่อม เรื่องร้องเรียน หรือ PDI' }[topic]
+  if (!rows.length) return { n: 0, text: `${['gear', 'pdi'].includes(topic) ? 'ℹ️' : '✅'} ${full(c)} ยังไม่มี${L} ในระบบ${topic === 'pdi' && !vins.size ? ' (ใบจองยังไม่มีเลขตัวถัง)' : ''}\n💡 มีเอกสารหรือรูป โยนให้ AI อ่านได้เลย ระบบลงให้เอง` }
   return { n: rows.length, text: [`👤 ${full(c)}`, ...rows.slice(0, 8).map(r => `${r.t}${r.d ? ` (${dmy(r.d)})` : ''}`), ...(rows.length > 8 ? [`…และอีก ${rows.length - 8} รายการ`] : [])].join('\n') }
 }

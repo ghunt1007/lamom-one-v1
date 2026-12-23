@@ -276,6 +276,25 @@ export const DOC_LINKS = {
     tasks: (x, c) => x.defects.length ? [task(`แก้จุดบกพร่อง ${x.model || 'รถ'} …${x.vin.slice(-6)} (${x.defects.length} จุด)`, addDays(c.today, 1), '', x.defects.join(', '))] : [],
     more: (x, c) => { const b = carByVin(x.vin, c.bookings); return b && x.defects.length ? `⚠️ คันนี้เป็นของ ${bkName(b)}${b.deliveryDate ? ` นัดส่ง ${dmy(b.deliveryDate)}` : ''} — แก้ให้เสร็จก่อนส่งมอบ` : '' },
   },
+  // (v1.0.2933) ของแต่ง/ที่ชาร์จของรถลูกค้า → ใบรับประกันเข้าหน้ารับประกัน · ใบนัดติดตั้งเข้านัดศูนย์
+  gear_doc: {
+    icon: '🧩', label: 'ใบรับประกัน / ใบติดตั้งของแต่ง ที่ชาร์จ', to: 'หน้ารับประกัน / นัดติดตั้ง + เตือนก่อนหมด',
+    ask: 'ใบรับประกัน การ์ดรับประกัน หรือใบงานติดตั้งของที่ใส่กับรถลูกค้าหรือที่บ้านลูกค้า (ฟิล์มกรองแสง เคลือบแก้ว พ่นกันสนิม กล้อง ที่ชาร์จบ้าน/Wall Charger) — ไม่ใช่ใบราคาของแต่ง (accessory_list) ไม่ใช่กรมธรรม์ประกันภัย (insurance_policy)',
+    shape: '[{"custName":"ชื่อลูกค้า","phone":"เบอร์","plate":"ทะเบียน","vin":"เลขตัวถัง","model":"รุ่นรถ","item":"ของที่ติดตั้ง/รับประกัน เช่น ฟิล์มกรองแสง","brand":"ยี่ห้อ/รุ่นของสินค้า","vendor":"ร้าน/ผู้ติดตั้ง","date":"YYYY-MM-DD วันติดตั้งหรือวันนัดติดตั้ง","time":"HH:MM","months":ระยะรับประกันเป็นเดือน (5 ปี = 60),"until":"YYYY-MM-DD วันหมดรับประกันถ้าเขียนไว้","no":"เลขที่ใบรับประกัน","note":"เงื่อนไขสำคัญ"}]',
+    clean: raw => rowsOf(raw, 20).map(x => { const date = looseDate(x.date), months = Math.min(600, int(x.months)); return { custName: t(x.custName), phone: loosePhones(x.phone).phone, plate: t(x.plate, 20), vin: vin(x.vin), model: t(x.model, 60), item: t(x.item, 60), brand: t(x.brand, 60), vendor: t(x.vendor, 60), date, time: looseTime(x.time), until: looseDate(x.until) || (date && months ? addMonths(date, months) : ''), no: t(x.no, 40), note: long(x.note, 300) } }).filter(x => x.item && (x.custName || x.plate || x.vin.length >= 8)),
+    line: x => join(`🧩 ${x.item}${x.brand ? ` ${x.brand}` : ''}`, x.custName || x.plate, x.date && `ติดตั้ง ${dmy(x.date)}${x.until || !x.time ? '' : ` ${x.time} น.`}`, x.until && `รับประกันถึง ${dmy(x.until)}`),
+    block: (x, c) => !x.until && !x.date ? `${x.item}: ไม่เห็นวันหมดรับประกันหรือวันนัดติดตั้ง` : !x.custName && !gearCar(x, c.bookings) ? `${x.item}: ไม่รู้ว่าเป็นของลูกค้าคนไหน` : '',
+    col: x => x.until ? 'vehicle_warranties' : 'service_appointments', page: x => x.until ? '/service/warranty' : '/service/appointment' + (x.date ? '?date=' + x.date : ''),
+    copy: (rows, c) => rows.length === 1 && !rows[0].until && rows[0].date >= (c.today || '') ? [`เรียนคุณ${(rows[0].custName || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}`, `ยืนยันนัดติดตั้ง${rows[0].item} วันที่ ${dmy(rows[0].date)}${rows[0].time ? ` เวลา ${rows[0].time} น.` : ''}`, 'หากไม่สะดวก แจ้งเลื่อนนัดได้เลยครับ 🙏'].join('\n') : '', copyLabel: '📋 คัดลอกข้อความยืนยันนัด',
+    data: (x, c) => {
+      const b = gearCar(x, c.bookings), who = { phone: x.phone || b?.phone || '', model: x.model || b?.model || '' }, name = x.custName || bkName(b), plate = x.plate || b?.whitePlate || b?.redPlate || ''
+      return x.until
+        ? { customerName: name, ...who, brand: b?.brand || '', vehiclePlate: plate, vin: x.vin || b?.vin || '', type: 'gear', item: x.item, startDate: x.date || c.today, endDate: x.until, year: Number((x.date || c.today).slice(0, 4)), km: 0, status: 'active', salesName: b?.salesName || '', notes: join(`${x.item}${x.brand ? ` ${x.brand}` : ''}`, x.vendor, x.no && `เลขที่ ${x.no}`, x.note) }
+        : { custName: name, date: x.date, time: x.time || '09:00', ...who, plate, type: SERVICE_TYPES[5], tech: '', km: 0, note: join(`ติดตั้ง${x.item}${x.brand ? ` ${x.brand}` : ''}`, x.vendor, x.note), status: x.date < c.today ? 'done' : 'scheduled' }
+    },
+    same: (x, o, c) => { const n = key(x.custName || bkName(gearCar(x, c.bookings) || {})); return x.until ? key(o.item) === key(x.item) && o.endDate === x.until && key(o.customerName) === n : o.date === x.date && o.status !== 'cancelled' && key(o.custName) === n && key(o.note).includes(key(x.item)) },
+    more: (x, c) => { const b = gearCar(x, c.bookings); return x.until ? (x.until < c.today ? `⚠️ ${x.item} หมดรับประกันแล้วตั้งแต่ ${dmy(x.until)}` : `🛡 ${x.item} ของ ${x.custName || bkName(b || {})} รับประกันถึง ${dmy(x.until)} — ถามทีหลังได้ พิมพ์: ประกันของแต่ง${(x.custName || bkName(b || {})).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(' ')[0]}ถึงเมื่อไหร่`) : b?.deliveryDate && x.date > b.deliveryDate && !/ชาร์จ|charger/i.test(x.item) && b.status !== 'ส่งมอบแล้ว' ? `⚠️ นัดติดตั้งหลังวันส่งมอบ (${dmy(b.deliveryDate)}) — เลื่อนให้เสร็จก่อนส่งรถ` : '' },
+  },
   // (v1.0.2930) ใบนับสต็อก → เทียบรถในระบบทันทีว่าคันไหนหาไม่เจอ/เกินมา/ผิดที่
   stock_count: {
     icon: '🧮', label: 'ใบตรวจนับสต็อกรถ', to: 'หน้าตรวจนับสต็อก (Stock Audit)',
@@ -304,6 +323,13 @@ export const DOC_LINKS = {
   },
 }
 
+const addMonths = (d, n) => { const x = new Date(d + 'T00:00:00Z'), day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); return x.toISOString().slice(0, 10) }
+/** ใบจองของรถคันนี้: เลขถัง → ทะเบียน → เบอร์ → ชื่อเต็ม (ตรงใบเดียวเท่านั้น) */
+const gearCar = (x, list = []) => {
+  const live = (list || []).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status)), one = f => { const h = live.filter(f); return h.length === 1 ? h[0] : null }
+  const tel = String(x.phone || '').replace(/\D/g, '').slice(-9), n = key(x.custName), p = plateOf(x.plate)
+  return (x.vin.length >= 8 && carByVin(x.vin, live)) || (p.length >= 3 && one(b => plateOf(b.whitePlate) === p || plateOf(b.redPlate) === p)) || (tel.length === 9 && one(b => String(b.phone || '').replace(/\D/g, '').slice(-9) === tel)) || (n.length >= 4 && /\s/.test(x.custName.trim()) && one(b => key(bkName(b)) === n)) || null
+}
 const carByVin = (v, list = []) => (list || []).find(b => b && !b.deleted && vin(b.vin).length >= 8 && vin(b.vin).endsWith(v.slice(-8))) || null
 // เฉพาะช่องที่ค่าใหม่ใช้ได้และต่างจากเดิม
 const onlyNew = (next, old, ok = (a, b) => a !== b) => Object.fromEntries(Object.entries(next).filter(([k, v]) => v && ok(v, old[k] || (typeof v === 'number' ? 0 : ''))))
@@ -385,7 +411,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))]
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
