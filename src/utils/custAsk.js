@@ -204,7 +204,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   if (!bk || gone) { const f = fromQuote(topic === 'left' ? 'loan' : topic, quotes); if (f) return f }
   if (!bk) return none
-  if (topic === 'vin') return filled(bk.vin) ? `🔢 เลขตัวถัง ${bk.vin}${carOf(bk) ? ` · ${carOf(bk)}` : ''}${gone}` : `🔢 ยังไม่ได้เลขตัวถัง${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}`
+  if (topic === 'vin') return filled(bk.vin) ? `🔢 เลขตัวถัง ${bk.vin}${carOf(bk) ? ` · ${carOf(bk)}` : ''}${filled(bk.engineNo) ? `\n⚙️ เลขเครื่อง ${bk.engineNo}` : ''}${gone}` : `🔢 ยังไม่ได้เลขตัวถัง${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}`
   if (topic === 'sign') {
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
     if (isCashBooking(bk)) return '💵 ซื้อสด ไม่ต้องเซ็นสัญญาไฟแนนซ์'

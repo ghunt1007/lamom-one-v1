@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { dutyAsk } from '../src/utils/dutyAsk.js'
 import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
 import { finDayAsk } from '../src/utils/finDay.js'
@@ -2611,6 +2612,7 @@ export function parseLineCommand(text) {
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
+  if (!/\n/.test(t)) { const o = dutyAsk(t); if (o) return { type: 'ops', kind: o.m === 'bankin' ? 'bankin' : 'duty', spec: o, q: t } } // (v1.0.2941)
   if (!/\n/.test(t)) { const o = festivalAsk(t); if (o) return { type: 'ops', kind: 'greeting', spec: o, q: t } } // (v1.0.2939)
   if (!/\n/.test(t)) { const o = finDayAsk(t); if (o) return { type: 'ops', kind: 'finday', spec: o, q: t } }
   if (!/\n/.test(t)) { const o = insOfferAsk(t); if (o) return { type: 'ops', kind: 'insoffer', spec: o, q: t } } // (v1.0.2938)

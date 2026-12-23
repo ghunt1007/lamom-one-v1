@@ -183,6 +183,7 @@ export default async function ContentCalendarPage(container) {
         ${row('ผู้สร้าง', esc(c.author))}
         ${row('วันเผยแพร่', formatDate(c.publishDate))}
         ${row('แพลตฟอร์ม', c.platforms.map(p => PLATFORMS[p]?.icon + ' ' + PLATFORMS[p]?.label).join(', '))}
+        ${c.caption ? `<div style="margin-top:8px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.8rem;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.caption)}</div>` : ''}
         ${c.views > 0 ? row('Views', c.views.toLocaleString()) : ''}
         ${c.likes > 0 ? row('Likes', c.likes.toLocaleString()) : ''}
         ${c.shares > 0 ? row('Shares', c.shares.toLocaleString()) : ''}
@@ -194,7 +195,7 @@ export default async function ContentCalendarPage(container) {
       confirmText: '📣 ไปเขียนโพสต์ใน Social Hub',
       cancelText: 'ปิด',
       onConfirm() {
-        const draft = [c.title || '', (c.tags || []).map(t => '#' + String(t).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n')
+        const draft = [c.title || '', c.caption || '', (c.tags || []).map(t => '#' + String(t).replace(/^#/, '')).join(' ')].filter(Boolean).join('\n\n')
         try { sessionStorage.setItem('lamom_social_draft', draft) } catch {}
         navigate('/marketing/social')
       }

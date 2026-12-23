@@ -1,6 +1,7 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { dutyAnswer } from '../src/utils/dutyAsk.js'
 import { festivalAnswer } from '../src/utils/festivalTemplates.js'
 import { finDayAnswer } from '../src/utils/finDay.js'
 import { insOfferAnswer } from '../src/utils/insOffer.js'
@@ -89,6 +90,8 @@ export const LINE_OPS = {
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: (d, o) => oq.noQuoteAnswer(d.customers, d.quotations, { hot: !!o.hot }) },
+  duty: { cols: { shift_schedules: null, staff: null, leave_requests: null, content_calendar: null, sales_budgets: null, sales_targets: null, tasks: null }, run: (d, o, today) => dutyAnswer(o, d, today) }, // (v1.0.2941)
+  bankin: { cols: { bank_transactions: null }, ownerOnly: true, run: (d, o, today) => dutyAnswer({ m: 'bankin' }, d, today) },
   greeting: { cols: { company_profile: null }, run: (d, o, today) => festivalAnswer(o, d.company_profile, today) }, // (v1.0.2939)
   finday: { cols: { ...B, finance_applications: 'salesperson' }, run: (d, o, today) => finDayAnswer(o, { bookings: d.bookings, apps: d.finance_applications }, today) }, // (v1.0.2938)
   insoffer: { cols: { insurance_proposals: null }, run: (d, o, today) => insOfferAnswer(o, d.insurance_proposals, today) }, // (v1.0.2938)
