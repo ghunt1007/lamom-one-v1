@@ -1015,8 +1015,14 @@ export function tradeInPlan(car = null, c = {}, rows = [], { today = '', by = ''
   if (car.own) return null // (v1.0.2711) รถที่เราขายเอง
   const name = customerFullName(c)
   const nm = x => String(x || '').replace(/\s+/g, '')
-  const open = (rows || []).filter(t => t && !t.deleted && !['declined', 'sold'].includes(t.status) && ((c.id && t.customerId === c.id) || (!t.customerId && nm(t.customer) && nm(t.customer) === nm(name))))
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+  const mine = (rows || []).filter(t => t && !t.deleted && !['declined', 'sold'].includes(t.status) && ((c.id && t.customerId === c.id) || (!t.customerId && nm(t.customer) && nm(t.customer) === nm(name))))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+  // (v1.0.2846) ลูกค้ามีรถเทิร์นหลายคัน: ทะเบียนตรง > รายการที่ยังไม่มีทะเบียนและยี่ห้อ/รุ่นไม่ขัดกัน · ไม่มีเลย = คนละคัน เพิ่มรายการใหม่ (เดิมข้อมูลคันที่สองหายเงียบ)
+  const pl = v => String(v || '').replace(/[^0-9A-Za-z\u0E01-\u0E2E]/g, ''), samePl = (a, b) => a.startsWith(b) || b.startsWith(a)
+  const words = v => String(v || '').toLowerCase().match(/[a-z0-9\u0E00-\u0E7F]+/g)?.filter(w => !/^\d{4}$/.test(w)) || []
+  const mod = words([car.brand, car.model].filter(Boolean).join(' ')), p0 = pl(car.plate)
+  const fits = t => { const w = words(t.oldCar).filter(x => x !== '—'); const en = l => l.some(x => /[a-z]/.test(x)); return !w.length || !mod.length || en(w) !== en(mod) || mod.some(x => w.includes(x)) } // คนละภาษา (โตโยต้า/Toyota) → เทียบไม่ได้ ถือว่าคันเดิม
+  const open = p0 ? mine.find(t => pl(t.plate) && samePl(pl(t.plate), p0)) || mine.find(t => !pl(t.plate) && fits(t)) : mine.find(fits)
   const oldCar = tradeInCarText(car)
   const plate = [car.plate, car.province].filter(Boolean).join(' ')
   if (open) {
@@ -1034,7 +1040,9 @@ export function tradeInPlan(car = null, c = {}, rows = [], { today = '', by = ''
       if (car.grade && blank(open.grade)) patch.grade = car.grade
       if (open.status === 'appraisal' || !open.status) patch.status = 'offered'
     }
-    return Object.keys(patch).length ? { id: open.id, patch, ...(patch.offerPrice ? { offered: true } : {}) } : null
+    const was = Number(open.offerPrice) || 0
+    const note = car.offer > 0 && was > 0 && Math.abs(was - car.offer) >= 1 ? `ℹ️ รถเทิร์น ${open.oldCar || oldCar} มีราคาเสนอ ${was.toLocaleString('en-US')} บาทอยู่แล้ว เอกสารนี้ ${Number(car.offer).toLocaleString('en-US')} บาท — ไม่ทับให้ ถ้าใช้ราคาใหม่ให้แก้ในรายการรถเทิร์น` : ''
+    return Object.keys(patch).length || note ? { id: open.id, patch, ...(note ? { note } : {}), ...(patch.offerPrice ? { offered: true } : {}) } : null
   }
   return { create: { customer: name, customerId: c.id || '', oldCar, plate: plate || '—', mileage: car.mileage > 0 ? Math.round(car.mileage) : 0, grade: car.grade || '-', marketPrice: car.market || 0, offerPrice: car.offer || 0, outstandingLoan: car.loanLeft || 0, accidentHistory: false, status: car.offer > 0 ? 'offered' : 'appraisal', newCar: c.interestedModel || '—', date: today, createdBy: by, note: [car.loan ? `ยังติดไฟแนนซ์${car.financeCo ? ' ' + car.financeCo : ''} (จากเล่มทะเบียน)` : '', car.issues?.length ? `ดูจากรูป (ต้องตรวจจริง): ${car.issues.join(', ')}` : ''].filter(Boolean).join(' · ') } }
 }

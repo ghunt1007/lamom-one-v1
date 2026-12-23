@@ -997,7 +997,8 @@ export default async function DocReaderPage(container) {
             try {
               const tp = tradeInPlan(r.car, c, await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(orFail), { today, by: me || '' })
               if (tp?.create) { saved.tradeInId = await createDoc('trade_ins', { ...tp.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🔄 เพิ่มรถเทิร์น ${esc(tp.create.oldCar)} (${tp.create.offerPrice ? `เสนอรับซื้อ ${Number(tp.create.offerPrice).toLocaleString('en-US')} บาท` : 'รอประเมิน'}) <a data-go="/dms/tradein">เปิดดู</a>`) }
-              else if (tp?.id) {
+              if (tp?.note) saved.lines.push(`${esc(tp.note)} <a data-go="/dms/tradein">เปิดดู</a>`)
+              if (tp?.id && Object.keys(tp.patch).length) {
                 let okT = true
                 try { await updateDocData('trade_ins', tp.id, tp.patch) } catch (e) { okT = false; miss(e, `${tp.offered ? `ราคารับซื้อรถเทิร์น ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท` : 'เติมข้อมูลรถเทิร์น'} ของ ${name}`, { kind: 'trade', id: tp.id, data: tp.patch, before: tp.patch.offerPrice ? { offerPrice: '' } : {} }) }
                 if (okT) saved.lines.push(tp.offered ? `🔄 ได้ราคารถเทิร์นแล้ว: เสนอรับซื้อ ${Number(tp.patch.offerPrice).toLocaleString('en-US')} บาท — บอกลูกค้า/ใส่ในใบเสนอราคาได้เลย <a data-go="/dms/tradein">เปิดดู</a>` : `🔄 เติมข้อมูลรถเทิร์นที่มีอยู่ <a data-go="/dms/tradein">เปิดดู</a>`) }
