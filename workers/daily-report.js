@@ -138,6 +138,8 @@ import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } fro
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
+import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
+import { mentionedCustomers } from '../src/utils/aiActions.js'
 import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, leadTimeAsk, leadTimeText, withdrawAsk } from '../src/utils/salesPhrase.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS } from '../src/utils/custAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -1578,6 +1580,36 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลลงเวลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ที่หน้า "ลงเวลา" ในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'draft') {
+      // (v1.0.2868) ✍️ AI ร่างข้อความ — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น (เซลส์: ใช้ข้อมูลลูกค้าของตัวเอง)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const today = todayBangkok()
+          const [cs, programs] = await Promise.all([
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedColor', 'budget', 'bookingId', 'deleted']),
+            runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => [])])
+          const c = mentionedCustomers(cmd.text, cs.filter(x => isOwner || normSalesName(x.assignedTo) === normSalesName(me.name)), 1)[0] || null
+          let facts = []
+          if (c) {
+            const QF = ['status', 'vehicleLabel', 'createdDate', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'customerId', 'phone', 'deleted']
+            const [bk, notes, qs, aiDocs] = await Promise.all([
+              runQuery(env, accessToken, 'bookings', null, null, 5000, ['custName', 'customerId', 'status', 'finStatus', 'brand', 'model', 'bookingDate', 'deliveryDate', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'deleted'], ['customerId', c.id]).catch(() => []),
+              runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c.id]).catch(() => []),
+              runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted']).catch(() => [])])
+            const b = latestBookingOf(c, bk)
+            facts = draftFacts({ c, b: b && !['ถอนจอง', 'ยกเลิก'].includes(b.status) ? b : null, notes: (notes || []).sort((x, y) => String(y.time || '').localeCompare(String(x.time || ''))),
+              quote: (qs || []).filter(q => q && !q.deleted && q.status !== 'rejected').sort((x, y) => String(y.createdDate || '').localeCompare(String(x.createdDate || '')))[0] || null,
+              rival: rivalForCustomer(aiDocs, { customerId: c.id, name: custFullName(c), today })?.rival || null })
+          }
+          const out = await lineDraft(env, cmd.text, { facts, programs, today })
+          reply = out ? [`✍️ ร่างให้แล้ว${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
+            : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
+        } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (['bankacct', 'newcust', 'leadtime', 'withdrawlink'].includes(cmd.type)) {
       // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -2391,6 +2423,7 @@ export function parseLineCommand(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
+    { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
     { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
@@ -4767,6 +4800,8 @@ export const LINE_HELP_TEXT = [
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
   '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย ราคารถ เอกสารลูกค้า ใบเสนอร้านอื่น เล่มทะเบียน สลิปโอนเงินจอง ผลไฟแนนซ์ กรมธรรม์ ใบลงทะเบียนบูธ ใบจองกระดาษ ใบส่งมอบรถ ตารางนัดส่งมอบ แบบประเมินความพึงพอใจ โปสเตอร์โปรคู่แข่ง ใบราคาของแต่ง รูปถ่ายรถเทิร์น ไฟล์เสียงคุยลูกค้า — รูป PDF Excel Word อีเมล .eml) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด · ใบเสนอคู่แข่ง — ลูกค้าที่เอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอเรา · ถามเอกสาร ผ่อน 72 งวดเท่าไร — ถามต่อจากเอกสารล่าสุด · โปรคู่แข่ง — โปรยี่ห้ออื่นที่ยังไม่หมด · ลบเอกสาร <รหัส> — ลบออกจากประวัติ · บันทึกเอกสาร <รหัส> ของ ต้น — AI อ่านชื่อผิด เลือกลูกค้าเอง (ชื่อเล่น/เบอร์) · อ่านใหม่ <รหัส> เป็น ใบส่งมอบ — AI จัดประเภทผิด · ฟิล์มราคาเท่าไหร่ — ราคาของแต่งในใบเสนอราคา',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
+  '• ช่วยเขียนข้อความตามสมชาย / สมชายบอกว่าแพงไป ตอบยังไงดี — ✍️ AI ร่างให้ คัดลอกส่งลูกค้าได้เลย',
+  '• สมชายจองสีอะไร / รับรถวันไหน / ดาวน์เท่าไหร่ / เซ็นสัญญาแล้ว / จองวันนี้ได้รถเมื่อไหร่ / เลขบัญชีบริษัท',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
