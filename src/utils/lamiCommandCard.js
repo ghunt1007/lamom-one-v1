@@ -1445,6 +1445,28 @@ export async function loadQuoteViewsAnswer(q) {
 
 // (v1.0.2565) LAMI/ค้นหา: "ลิงก์ใบเสนอ วิภา" / "ลิงก์ติดตามรถ 0812345678" → ลิงก์ให้ลูกค้า (ยังไม่มีรหัส = สร้างให้) + ปุ่มคัดลอกข้อความ
 // เซลส์: ของตัวเอง · ผู้จัดการ: ทุกใบ — เหมือนคำสั่งใน LINE
+// (v1.0.2916) 🧠 คำตอบของร้าน: "สอน: คำถาม = คำตอบ" · คำถามที่ร้านตอบไว้แล้ว → ตอบตามนั้นก่อนเรื่องอื่น
+export async function loadShopFaq(q) {
+  const f = await import('./shopFaq.js')
+  const teach = f.parseTeach(q), list = !teach && f.isFaqListAsk(q)
+  if (!teach && !list && !f.isShopQuestion(q)) return null
+  const db = await import('../core/db.js')
+  const rows = (await db.listDocs('kb_articles', [], 'views', 'desc', 1000).catch(() => [])).filter(a => a && !a.deleted)
+  if (list) return { text: f.faqOpenText(f.faqOpen(rows)), next: [], go: { label: '📚 ใส่คำตอบทีเดียวหลายข้อ', path: '/training/knowledge' } }
+  if (!teach) {
+    const hit = f.faqMatch(rows, q, { today: (await import('./format.js')).todayBangkok() })
+    return hit ? { text: f.faqReply(hit), next: [], copy: String(hit.content || hit.excerpt || '').trim() } : null
+  }
+  const [{ isManagerRole }, { myName }] = await Promise.all([import('./managerRole.js'), import('./myName.js')])
+  if (!isManagerRole()) return { text: 'ℹ️ คำตอบของร้านให้เจ้าของหรือผู้จัดการเป็นคนใส่ครับ', next: [] }
+  const old = f.faqMatch(rows, teach.q, { min: 0.9 }), row = f.faqRow(teach.q, teach.a, myName(), new Date().toISOString())
+  try {
+    if (old) await db.updateDocData('kb_articles', old.id, { content: row.content, excerpt: row.excerpt, updated: row.updated })
+    else await db.createDoc('kb_articles', row)
+  } catch { return { text: '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ', next: [] } }
+  return { text: `🧠 ${old ? 'แก้คำตอบแล้ว' : 'จำแล้ว'}: ${old ? old.title : row.title}\n➡️ ${row.content}${old ? `\n(เดิม: ${String(old.content || old.excerpt || '').slice(0, 200)})` : ''}\n\nทีมถามใน LINE หรือ LAMI จะได้คำตอบนี้ทันที`, next: [], go: { label: '📚 คำถามที่ยังไม่มีคำตอบ', path: '/training/knowledge' } }
+}
+
 export async function loadShareLinkAnswer(q, { create = true } = {}) {
   const [qs, bs] = await Promise.all([import('./quoteShare.js'), import('./bookingShare.js')])
   // (v1.0.2877) "ข้อความนัดรับรถ วิภา" / "รถวิภามาถึงแล้ว" → ข้อความพร้อมส่งลูกค้า (เหมือนใน LINE)

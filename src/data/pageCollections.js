@@ -958,7 +958,8 @@ export const PAGE_COLLECTIONS = {
   "stock"
  ],
  "/training/knowledge": [
-  "kb_articles"
+  "kb_articles",
+  "system_integrations"
  ],
  "/finance/loan-calc": [
   "finance_banks"
