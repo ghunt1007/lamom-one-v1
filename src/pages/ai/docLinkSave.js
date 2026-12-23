@@ -44,7 +44,7 @@ export async function saveLinks(r, saved, { bookings, histId = '', miss } = {}) 
     } catch (e) { failed++; if (failed === 1) miss?.(e, d.label) }
   }
   for (const u of plan.updates) { try { await updateDocData(u.col, u.id, u.col === 'bookings' ? { ...u.patch, __fromSheet: true } : u.patch); saved.links.push({ col: u.col, id: u.id, before: u.before }) } catch (e) { miss?.(e, d.label) } }
-  const one = plan.updates.length === 1 && plan.updates[0].col === 'bookings' && r.category === 'booking_change' ? plan.updates[0].id : ''
+  const one = plan.updates.length === 1 && plan.updates[0].col === 'bookings' && ['booking_change', 'gift_form'].includes(r.category) ? plan.updates[0].id : ''
   const page = linkPage(r) + (one ? `?id=${encodeURIComponent(one)}` : '')
   saved.lines.push(...linkDoneLines(r, plan, { failed }).map((l, i) => esc(l) + (i === 0 && page ? ` <a data-go="${esc(page)}">เปิดดู</a>` : '')), ...linkMore(r, ctx).map(esc))
   if (saved.links.length) {
