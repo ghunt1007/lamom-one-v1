@@ -77,7 +77,7 @@ const TYPO = [
 ]
 // (v1.0.1600) คำนำ/คำลงท้ายสุภาพไม่มีผลกับความหมาย แต่ทำให้รูปแบบที่ขึ้นต้นด้วย "ใคร…" ไม่ตรง → ตัดออก
 const POLITE_HEAD = /^(?:(?:ช่วย|รบกวน)\s*(?:บอก|ดู|เช็ค|หา|สรุป)?\s*(?:ให้)?\s*(?:หน่อย|ที)?\s*(?:ว่า)?|บอก\s*(?:ให้)?\s*หน่อย\s*(?:ว่า)?|อยาก\s*รู้\s*(?:ว่า)?|ขอ\s*ถาม\s*(?:หน่อย)?\s*(?:ว่า)?|ดู(?=\s*นัด))\s*/
-const POLITE_TAIL = /\s*(?:(?:ให้)?\s*หน่อย)?\s*(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ|นะ)+$|\s*(?:ให้)?\s*หน่อย$/
+const POLITE_TAIL = /\s*(?:(?:ให้)?\s*หน่อย)?\s*(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ)+$|\s*(?:ให้)?\s*หน่อย$/
 function fixTypos(s) {
   let out = s
   for (const [re, to] of TYPO) out = out.replace(re, to)
@@ -87,7 +87,7 @@ function fixTypos(s) {
 
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
 import { reminderToPlan } from './planPhrase.js'
-import { salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
+import { nameJoinFix, salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
 import { thaiMoney } from './thaiNumerals.js'
 import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
@@ -115,7 +115,7 @@ export function lamiPhrase(s) {
   return reminderToPlan(s) || s
 }
 
-export const normalizeQuery = q => lamiPhrase(normalizeWords(q))
+export const normalizeQuery = q => lamiPhrase(nameJoinFix(normalizeWords(q)))
 // ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
 const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {

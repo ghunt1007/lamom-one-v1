@@ -17,7 +17,7 @@ import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
-import { parseCustFacts, factsIn, factsLabel } from './custFacts.js'
+import { parseCustFacts, factsIn, factsLabel, PROFILE } from './custFacts.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
@@ -359,6 +359,13 @@ export function parseLamiCommand(q, customers = [], today) {
       if (due.skip) continue
       const type = /ไลน์|line/i.test(s) ? 'line' : /เข้าโชว์รูม|มาโชว์รูม|นัดพบ|เจอ|มาที่|ไปหา|เยี่ยม|มาดูรถ|มาร้าน|มาเซ็นสัญญา/.test(s) ? 'visit' : 'call'
       const note = s.slice(0, 120)
+      // (v1.0.2913) นัดมาโชว์รูม/ดูรถ → ลงหน้านัดหมายโชว์รูมเหมือน LINE (เดิมเป็นแค่นัดโทร)
+      const show = /โชว์รูม|ดูรถ|(?:มา|เข้า|ที่)ร้าน|เซ็นสัญญา/.test(s) && !/โทร|ทัก|ไลน์|line|ไปหา|ที่บ้าน/i.test(s) ? /เซ็นสัญญา/.test(s) ? 'ปิดดีล / เซ็นสัญญา' : 'ดูรถ / สอบถาม' : ''
+      if (show) {
+        out.push({ kind: 'fu', customer: c, dueDate: due.dueDate, time: time || '10:00', type: 'visit', note, show, ...(tempHit ? { temp: tempHit[1] } : {}),
+          label: `🏬 นัดเข้าโชว์รูม ${name} · ${dmy(due.dueDate)} ${time || '10:00'} น.${tempHit ? ' · ' + tempHit[2] : ''}`, desc: `${show} · ${due.why}${time ? '' : ' · ยังไม่บอกเวลา ใส่ 10:00 ให้ก่อน'}` })
+        continue
+      }
       out.push({ kind: 'fu', customer: c, dueDate: due.dueDate, time, type, note, ...(tempHit ? { temp: tempHit[1] } : {}),
         label: `📅 นัดติดตาม ${name} · ${dmy(due.dueDate)}${time ? ' ' + time + ' น.' : ''}${tempHit ? ' · ' + tempHit[2] : ''}`,
         desc: `${type === 'line' ? '💚 LINE' : type === 'visit' ? '🏠 นัดพบ' : '📞 โทร'} · ${due.why}` })
@@ -441,7 +448,7 @@ async function saveFacts(db, c, f, me, companyId) {
     data.interestedModel = car.model; data.interestedVariant = car.variant
   }
   if (f.color) data.interestedColor = f.color
-  for (const k of ['budget', 'occupation', 'monthlyIncome']) if (f[k]) data[k] = f[k]
+  for (const k of ['budget', 'occupation', 'monthlyIncome', ...PROFILE]) if (f[k]) data[k] = f[k]
   if (Object.keys(data).length) { await db.updateDocData('customers', c.id, data); Object.assign(c, data) }
   if (!f.trade) return
   const oldCar = [f.trade.car, f.trade.year].filter(Boolean).join(' ')
@@ -456,6 +463,18 @@ async function saveFacts(db, c, f, me, companyId) {
 
 export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilters = [] } = {}) {
   const c = cmd.customer
+  if (cmd.kind === 'fu' && cmd.show) {
+    let f = []
+    try { f = (await import('../core/companyScope.js')).companyScopeFilters() } catch { f = [] }
+    const OUT = ['cancelled', 'no_show', 'noshow', 'arrived', 'done'], seller = String(c.assignedTo || '').trim() || me
+    const rows = (await db.listDocs('appointments', f, 'date', 'desc', 500).catch(() => []) || []).filter(a => a && !a.deleted && a.date === cmd.dueDate && !OUT.includes(a.status))
+    const same = rows.find(a => a.customerId === c.id)
+    if (same) await db.updateDocData('appointments', same.id, { time: cmd.time, purpose: cmd.show })
+    else await db.createDoc('appointments', { custName: fullName(c), phone: c.phone || '', date: cmd.dueDate, time: cmd.time, purpose: cmd.show, interestedIn: c.interestedModel || '', salesperson: seller, source: 'Sale Team', budget: 0, note: 'นัดผ่าน LAMI', status: 'scheduled', email: '', customerId: c.id, via: 'lami', companyId: c.companyId ?? companyId ?? null })
+    if (cmd.temp && cmd.temp !== c.temperature) { await db.updateDocData('customers', c.id, { temperature: cmd.temp }); c.temperature = cmd.temp }
+    const clash = rows.find(a => a.customerId !== c.id && a.time === cmd.time && String(a.salesperson || '').trim() === seller)
+    return `🏬 ${same ? 'แก้เวลานัด' : 'นัดเข้าโชว์รูม'} ${fullName(c)} วันที่ ${dmy(cmd.dueDate)} เวลา ${cmd.time} น. แล้ว${clash ? ` · ⚠️ เวลานี้มีนัดกับ ${clash.custName || 'ลูกค้าอีกคน'} อยู่แล้ว` : ''}`
+  }
   if (cmd.kind === 'fu') {
     const { buildManualFollowup } = await import('./customerFollowups.js')
     const f = buildManualFollowup(c, { dueDate: cmd.dueDate, type: cmd.type, note: cmd.note, me, purpose: c.stage === 'lead' || c.stage === 'pp' ? 'ติดตาม Lead ใหม่' : 'ทั่วไป' })
@@ -519,7 +538,8 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       const rec = complaintRecord(cmd.complaint, c, { today: ymdBangkok(new Date()), rows })
       if (rec && !rec.dup) { await db.createDoc('complaints', { ...rec, via: 'lami', companyId: c.companyId ?? companyId ?? null }); return `📝 จดไว้ที่ ${fullName(c)} และเปิดเรื่องร้องเรียน "${cmd.complaint.subject}" แล้ว · โทรดูแลลูกค้าวันนี้ด้วยครับ` }
     }
-    return `📝 จดไว้ที่ ${fullName(c)} แล้ว`
+    const tip = cmd.story ? (await import('./storyTips.js')).storyTip(cmd.text, { first: String(c.firstName || '').trim().split(/\s+/)[0], model: c.interestedModel }) : '' // (v1.0.2913)
+    return `📝 จดไว้ที่ ${fullName(c)} แล้ว${tip ? '\n' + tip : ''}`
   }
   if (cmd.kind === 'revive') {
     const now = new Date().toISOString()

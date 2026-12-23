@@ -596,7 +596,80 @@ export async function lineRivalPromos(env, token, deps, brand = '') {
   return { text: rivalPromoText(rivalPromoList(docs, deps.today, { max: 60 }), brand), quick: [] }
 }
 
+// (v1.0.2913) พูดถึงเอกสารที่เพิ่งส่งโดยไม่ต้องรู้รหัส: "เอกสารเมื่อกี้เป็นของมานะ" · "ใส่ให้มานะ" · "ผิดคน" · "เอกสารเมื่อกี้ของใคร" · "สรุปเอกสารเมื่อกี้"
+const LAST_DOC = '(?:เอกสาร|ไฟล์|รูป|ภาพ|สลิป|บัตร|ใบ)(?:ที่(?:เพิ่ง)?ส่ง(?:ไป|มา)?|ใบ|อัน)?(?:เมื่อกี้(?:นี้)?|เมื่อกี๊|ล่าสุด|เมื่อสักครู่|ตะกี้|นี้|นั้น)'
+const LAST_Q = /ใคร|อะไร|ไหน|ไหม|มั้ย|เท่าไ|กี่|ยังไง|หรือยัง|\?/
+export function parseLastDocCmd(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim().replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|หน่อย| นะ| ด้วย)+$/g, '').replace(/^(?:ช่วย|ขอ(?!ง))\s*/, '')
+  if (t.length < 3 || t.length > 70) return null
+  const z = t.replace(/\s+/g, '')
+  if (new RegExp(`^${LAST_DOC}(?:เป็น|คือ|นี่)?ของ(?:ลูกค้า)?(?:ใคร|คนไหน)$`).test(z)) return { act: 'who' }
+  if (new RegExp(`^(?:สรุป|อ่าน|ดู)${LAST_DOC}(?:ให้)?$|^${LAST_DOC}(?:ว่ายังไง|ว่าไง|มีอะไร(?:บ้าง)?|เขียนว่าอะไร|คืออะไร|เรื่องอะไร|บันทึก(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม))$`).test(z)) return { act: 'who' }
+  if (new RegExp(`^(?:${LAST_DOC})?(?:ใส่|เข้าแฟ้ม|ลง|เก็บ)?ผิด(?:คน|แฟ้ม|ลูกค้า)(?:แล้ว)?$`).test(z)) return { act: 'wrong', sure: /เอกสาร|ไฟล์|รูป|ภาพ|สลิป|บัตร|แฟ้ม/.test(z) }
+  if (LAST_Q.test(t)) return null
+  const sp = LAST_DOC.replace(/\)\(/g, ')\\s*(')
+  const N = '(?:ลูกค้า\\s*)?(?:คุณ\\s*)?(\\S.{1,34})$'
+  let m = t.match(new RegExp(`^${sp}\\s*(?:เป็น|คือ|นี่|ให้)?\\s*(?:ใส่(?:แฟ้ม|ให้)?|เก็บ(?:เข้า|ใน|ให้)?|ลง|เข้า|เปลี่ยนเป็น|ย้าย(?:ไป|ให้)?)?\\s*(?:แฟ้ม)?\\s*ของ\\s*${N}`))
+    || t.match(new RegExp(`^${sp}\\s*(?:ใส่|เก็บ|ลง|ย้าย|เข้า)\\s*(?:เข้า|ใน|ไป)?\\s*(?:แฟ้ม|ให้)\\s*(?:ของ)?\\s*${N}`))
+    || t.match(new RegExp(`^(?:ใส่|เก็บ|ย้าย|บันทึก)\\s*${sp}\\s*(?:เข้า|ใน|ไป|ลง)?\\s*(?:แฟ้ม|ให้|ของ)\\s*(?:ของ)?\\s*${N}`))
+  if (m) return { act: 'to', q: m[1].trim(), sure: true }
+  m = t.match(new RegExp(`^(?:ไม่ใช่\\s*)?(?:ใส่|เก็บ|เปลี่ยน|ย้าย)?\\s*(?:เข้า|เป็น|ไป|ลง)?\\s*(?:แฟ้ม|ของ|(?<=(?:ใส่|เก็บ|ย้าย)\\s*(?:ไป)?\\s*)ให้|(?<=เปลี่ยน\\s*เป็น))\\s*(?:ของ)?\\s*${N}`)) // ไม่ได้พูดคำว่าเอกสาร = ใช้เฉพาะเพิ่งส่งไฟล์มา
+  if (m) return { act: 'to', q: m[1].trim(), sure: false }
+  return null
+}
+const LAST_FIELDS = ['title', 'fileName', 'summary', 'keyPoints', 'category', 'status', 'savedTo', 'code', 'pending', 'lineUserId', 'customerName', 'byName', 'createdAt', 'deleted']
+/** null = ไม่เกี่ยวกับเอกสาร ให้คำสั่งอื่นทำต่อ */
+export async function lineLastDoc(env, token, cmd, deps) {
+  const { runQuery, now, who, decode } = deps
+  const d = (await runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 60, LAST_FIELDS).catch(() => []))
+    .filter(x => x && !x.deleted && x.lineUserId === who.userId && x.code).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0]
+  const fresh = d && Date.parse(now) - Date.parse(d.createdAt) < 30 * 60000
+  if (!cmd.sure && cmd.act !== 'who' && !fresh) return null
+  if (!d) return { text: '📥 ยังไม่มีเอกสารที่คุณส่งให้ AI อ่าน — ส่งรูปหรือไฟล์มาในแชตนี้ได้เลย', quick: [] }
+  const cat = DOC_CATEGORIES[d.category] || DOC_CATEGORIES.other, to = d.savedTo || {}, saved = d.status === 'saved'
+  const head = `${cat.icon} ${d.title || d.fileName || cat.label}${d.createdAt ? ` (${dmy(d.createdAt)})` : ''}`
+  const custsOf = () => runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => [])
+  if (cmd.act === 'who') {
+    const whose = to.customerName ? `📂 อยู่ในแฟ้ม ${to.customerName}` : d.pending?.boundId ? `👤 เตรียมเข้าแฟ้ม ${d.customerName || "ลูกค้าที่เลือกไว้"}` : d.customerName ? `👤 ชื่อในเอกสาร: ${d.customerName}` : PERSON_CATEGORIES.includes(d.category) ? '👤 ในเอกสารไม่มีชื่อลูกค้า' : ''
+    return { text: [head, d.summary || '', whose, saved ? '✅ บันทึกแล้ว' : d.pending ? '⏳ ยังไม่บันทึก' : '', !saved && d.pending && PERSON_CATEGORIES.includes(d.category) ? '💡 ถ้าเป็นของคนอื่น พิมพ์ "ของ <ชื่อลูกค้า>"' : ''].filter(Boolean).join('\n'), quick: !saved && d.pending ? [{ label: '✅ บันทึก', text: `บันทึกเอกสาร ${d.code}` }] : [] }
+  }
+  if (cmd.act === 'wrong') return { text: `${head}${to.customerName ? `\n📂 ตอนนี้อยู่ในแฟ้ม ${to.customerName}` : ''}\n✍️ เป็นของใครครับ พิมพ์ "เอกสารเมื่อกี้เป็นของ <ชื่อหรือเบอร์>" ${saved ? 'ระบบจะย้ายให้' : 'ระบบจะเก็บเข้าแฟ้มให้เลย'}`, quick: [] }
+  if (!saved) {
+    if (!d.pending) return cmd.sure ? { text: `⌛ ${head} หมดอายุแล้ว ส่งรูป/ไฟล์ใหม่อีกครั้งครับ`, quick: [] } : null
+    if (!PERSON_CATEGORIES.includes(d.category)) return cmd.sure ? { text: `${head}\nℹ️ เป็นเอกสารของร้าน ไม่ใช่ของลูกค้ารายคน ถ้า AI จัดประเภทผิด พิมพ์ "อ่านใหม่ ${d.code} เป็น <ประเภท>"`, quick: [{ label: '✅ บันทึก', text: `บันทึกเอกสาร ${d.code}` }] } : null
+    if (!cmd.sure && !pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name).list.length) return null
+    return lineDocCommand(env, token, { act: 'save', code: d.code, pick: 0, custQ: cmd.q }, deps)
+  }
+  // บันทึกไปแล้ว → ย้ายได้เฉพาะเอกสารที่ลงแค่บันทึกในแฟ้ม (ไม่มีเงิน/ใบจอง/ไฟแนนซ์ตามไปด้วย)
+  if (!to.customerId) return { text: `${head}\nℹ️ บันทึกไปแล้ว และไม่ได้อยู่ในแฟ้มลูกค้าคนไหน`, quick: [] }
+  const r = pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name)
+  if (!cmd.sure && !r.list.length) return null
+  if (!r.one) return { text: r.list.length ? `🤔 "${cmd.q}" ตรงหลายคน พิมพ์เป็นเบอร์โทรแทนชื่อได้ครับ เช่น "เอกสารเมื่อกี้เป็นของ 08x-xxx-xxxx"\n${r.list.map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`).join('\n')}` : `❓ ไม่พบลูกค้า "${cmd.q}"${who.isOwner ? '' : ' ในรายชื่อที่คุณดูแล'}`, quick: [] }
+  if (r.one.id === to.customerId) return { text: `✅ ${head}\n📂 อยู่ในแฟ้ม ${custName(r.one)} แล้วครับ`, quick: [] }
+  const extra = Object.entries(to).filter(([k, v]) => !['customerId', 'customerName', 'noteId', 'filled', 'finTick', 'other'].includes(k) && v && (typeof v !== 'object' || Object.keys(v).length)).length
+  if (extra || !to.noteId) return { text: `${head}\n⚠️ เอกสารนี้ลงข้อมูลของ ${to.customerName || 'ลูกค้าเดิม'} ไปหลายที่แล้ว (เช่น ใบจองหรือไฟแนนซ์) ต้องยกเลิกก่อนย้าย\n👉 ในแอป: โยนเอกสารให้ AI → ประวัติ → ↩️ ยกเลิก แล้วส่งไฟล์มาใหม่ พร้อมพิมพ์ "ส่งเอกสาร ${custName(r.one)}" ก่อน`, quick: [] }
+  const ok = await fsPatch(env, token, 'customer_notes', to.noteId, { customerId: r.one.id, customer: custName(r.one) }, now)
+  if (!ok) return { text: '⚠️ ย้ายไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  // ช่องที่เอกสารใบนี้เติมให้คนเดิม (วันเกิด อาชีพ รายได้) → เอาออกจากคนผิด แล้วเติมให้คนที่ถูกเฉพาะช่องว่าง
+  const lines = []
+  if (to.filled?.length) {
+    const from = await fsGet(env, token, 'customers', to.customerId, decode).catch(() => null), dest = await fsGet(env, token, 'customers', r.one.id, decode).catch(() => null)
+    const out = {}, put = {}
+    for (const k of to.filled) if (from?.[k]) { out[k] = typeof from[k] === 'number' ? 0 : ''; if (dest && !dest[k]) put[k] = from[k] }
+    if (Object.keys(out).length && await fsPatch(env, token, 'customers', to.customerId, out, now)) lines.push(`↩️ เอาข้อมูลที่เติมจากเอกสารนี้ออกจาก ${to.customerName || 'คนเดิม'} แล้ว`)
+    if (Object.keys(put).length) await fsPatch(env, token, 'customers', r.one.id, put, now)
+  }
+  if (to.finTick) {
+    const got = deps.finDocsGot ? await deps.finDocsGot(env, token, r.one, { said: to.finTick }).catch(() => '') : ''
+    if (/^✅/.test(got)) lines.push(`🏦 ติ๊กเอกสารไฟแนนซ์ให้ ${custName(r.one)} แล้ว`)
+    lines.push(`⚠️ รายการเอกสารไฟแนนซ์ของ ${to.customerName || 'คนเดิม'} ถูกติ๊กไว้แล้ว เปิดดูและเอาออกถ้าไม่ใช่`)
+  }
+  await fsPatch(env, token, 'ai_documents', d.id, { savedTo: { ...to, customerId: r.one.id, customerName: custName(r.one) }, customerName: custName(r.one) }, now)
+  return { text: `✅ ย้าย ${head}\n📂 จากแฟ้ม ${to.customerName || '-'} ไปแฟ้ม ${custName(r.one)} แล้ว${lines.length ? `\n${lines.join('\n')}` : ''}`, quick: [] }
+}
+
 export function isRecentDocsQuestion(text) {
+  if (/^(?:วันนี้)?(?:มี)?(?:เอกสาร|ไฟล์)(?:อะไร)?(?:เข้ามา|ส่งมา|เข้า)(?:วันนี้)?(?:บ้าง|อะไรบ้าง)?$|^(?:เอกสาร|ไฟล์)(?:ที่)?(?:ยัง)?(?:ไม่รู้|ไม่ทราบ)(?:ว่า)?(?:เป็น)?ของใคร$|^(?:เอกสาร|ไฟล์)(?:ที่)?รอตรวจ$/.test(String(text || '').replace(/\s+/g, ''))) return true
   return /^(?:📥\s*)?(?:เอกสาร|ไฟล์)(?:ที่\s*AI\s*อ่าน)?\s*(?:ล่าสุด|ที่ส่งมา|ที่อ่านแล้ว|ที่อ่าน)(?:ของฉัน)?(?:\s*(?:มีอะไรบ้าง|บ้าง))?$/i.test(String(text || '').trim())
 }
 export function recentDocsText(docs = [], { isOwner = false, userId = '', name = '' } = {}) {
@@ -1104,13 +1177,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (!other && !c.birthDate && res.customer?.birthDate) patch.birthDate = res.customer.birthDate // (v1.0.2640)
     Object.assign(patch, chatCustomerPatch(res.chat, c))
     if (!other) Object.assign(patch, lastNameFill(res.category, res.customer, c) || {}) // (v1.0.2705)
-    if (Object.keys(patch).length && await wPatch(env, token, 'customers', c.id, patch, now)) Object.assign(c, patch)
+    if (Object.keys(patch).length && await wPatch(env, token, 'customers', c.id, patch, now)) { savedTo.filled = Object.keys(patch); Object.assign(c, patch) }
     lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.lastName ? ` · เติมนามสกุล ${patch.lastName}` : ''}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
     if (other) { lines.push(otherPersonLine(other, name)); savedTo.other = other }
     // (v1.0.2671) ใบขับขี่ → ติ๊กเช็คใบขับขี่ในนัดทดลองขับที่จะถึง (เหมือนในแอป)
     if (!other && res.customer?.licenseExpiry) {
       const lp = licensePlan(res.customer, c, await runQuery(env, token, 'test_drives', 'date', 'DESCENDING', 300, ['customerId', 'phone', 'date', 'status', 'deleted']).catch(() => []), today)
-      if (lp) { for (const id of lp.tdIds) await wPatch(env, token, 'test_drives', id, { licenseOk: lp.ok, licenseExpiry: lp.expiry }, now).catch(() => false); lines.push(licenseLine(lp)) }
+      if (lp) { savedTo.licTds = lp.tdIds; for (const id of lp.tdIds) await wPatch(env, token, 'test_drives', id, { licenseOk: lp.ok, licenseExpiry: lp.expiry }, now).catch(() => false); lines.push(licenseLine(lp)) }
     }
     // (v1.0.2696) 🚗 ใบขอทดลองขับ → ติ๊กในนัดวันนั้น · ยังไม่มีนัด = ปุ่มลงนัด
     if (res.category === 'testdrive_form' && res.td) {
@@ -1233,7 +1306,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const said = res.category === 'customer_doc' && !other ? finDocSaid(res.customer, today) : ''
     if (said && finDocsGot) {
       const t = await finDocsGot(env, token, c, { said }).catch(() => '')
-      if (/^✅/.test(t)) lines.push(...t.split('\n').slice(0, 3))
+      if (/^✅/.test(t)) { savedTo.finTick = said; lines.push(...t.split('\n').slice(0, 3)) }
       // (v1.0.2710) ยังไม่มีใบยื่นไฟแนนซ์ → บอกว่าได้อะไรแล้ว/ยังขาดอะไร (รวมไฟล์นี้) + ปุ่มเปิดใบยื่น
       else if (/ยังไม่มีใบยื่นไฟแนนซ์/.test(t)) {
         const earlier = await runQuery(env, token, 'ai_documents', null, null, 50, ['category', 'title', 'summary', 'status', 'savedTo', 'deleted'], ['savedTo.customerId', c.id]).catch(() => [])

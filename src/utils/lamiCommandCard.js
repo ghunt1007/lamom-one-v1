@@ -513,6 +513,11 @@ export async function loadOpsAnswer(q, customersPromise) {
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
   if (!spec) return null
+  // (v1.0.2913) "มานะเงินเดือนเท่าไหร่" — ชื่อลูกค้า ไม่ใช่ชื่อพนักงาน → การ์ดลูกค้า
+  if (spec.kind === 'payroll') {
+    const who = q.match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1]
+    if (who && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(who)) && !(await import('./monthBrief.js')).findSeller(who, (await import('../data/masterData.js')).getSalesStaff() || [])) return null
+  }
   const [{ listDocs, listAllDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const today = spec.asOf || todayBangkok() // (v1.0.1672) asOf = สิ้นเดือนที่ถามย้อนหลัง

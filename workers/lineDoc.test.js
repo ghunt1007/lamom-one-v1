@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { generateKeyPairSync, createHmac } from 'node:crypto'
 import ExcelJS from 'exceljs'
 import worker, { lineMessages } from './daily-report.js'
-import { announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText, stalePendingIds, isRivalListQuestion } from './lineDoc.js'
+import { parseLastDocCmd, lineLastDoc, announceDraft, lineDocInfo, parseDocCmd, lineDocProblem, docReadReply, matchDocCustomer, docInput, newDocCode, geminiDocBody, parseBindCmd, bindActive, bindResult, parsePasteDoc, isRecentDocsQuestion, recentDocsText, stalePendingIds, isRivalListQuestion } from './lineDoc.js'
 
 describe('lineDoc pure helpers', () => {
   it('lineDocInfo: image / pdf / xlsx / sticker', () => {
@@ -899,5 +899,55 @@ describe('locked / empty Office files (v1.0.2765)', () => {
     const enc = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, ...[...'EncryptedPackage'].flatMap(c => [c.charCodeAt(0), 0])])
     await expect(docInput({ kind: 'excel' }, enc)).rejects.toThrow('ล็อกรหัส')
     await expect(docInput({ kind: 'word' }, new Uint8Array(0))).rejects.toThrow('ไฟล์ว่างเปล่า')
+  })
+})
+
+describe('พูดถึงเอกสารเมื่อกี้ ไม่ต้องรู้รหัส (v1.0.2913)', () => {
+  it('parseLastDocCmd', () => {
+    const p = parseLastDocCmd
+    expect(p('เอกสารเมื่อกี้ของใคร')).toEqual({ act: 'who' })
+    expect(p('สรุปเอกสารเมื่อกี้')).toEqual({ act: 'who' })
+    expect(p('เอกสารเมื่อกี้ผิดคน')).toEqual({ act: 'wrong', sure: true })
+    for (const t of ['เอกสารล่าสุดเป็นของมานะ', 'รูปเมื่อกี้เป็นของมานะ', 'ไฟล์เมื่อกี้ใส่ให้มานะ', 'บันทึกเอกสารเมื่อกี้ให้มานะ', 'บัตรนี้ของมานะครับ']) expect(p(t), t).toEqual({ act: 'to', q: 'มานะ', sure: true })
+    for (const t of ['ใส่ให้มานะ', 'ของมานะ', 'เปลี่ยนเป็นของมานะ', 'เปลี่ยนเป็นมานะ']) expect(p(t), t).toEqual({ act: 'to', q: 'มานะ', sure: false })
+    for (const t of ['ให้มานะโทรกลับ', 'ให้คะแนนวิภา 5', 'ของแถมมีอะไร', 'เอกสารล่าสุด', 'เอกสารของมานะ', 'ลบเอกสารเมื่อกี้', 'มานะ']) expect(p(t), t).toBeNull()
+    for (const t of ['วันนี้มีเอกสารอะไรเข้ามาบ้าง', 'เอกสารที่ยังไม่รู้ว่าของใคร', 'เอกสารรอตรวจ']) expect(isRecentDocsQuestion(t), t).toBe(true)
+  })
+  const custs = [{ id: 'A', firstName: 'มานะ', phone: '0811111111', assignedTo: 'บี' }, { id: 'B', firstName: 'สมชาย', phone: '0822222222', assignedTo: 'บี', birthDate: '1990-01-02' }]
+  const run = (docs, cmd, extra = {}) => lineLastDoc({ }, 't', cmd, { runQuery: async (e, t, col) => col === 'ai_documents' ? docs : col === 'customers' ? custs : [], now: '2026-12-24T03:00:00Z', today: '2026-12-24', decode: x => x, who: { userId: 'U', name: 'บี', isOwner: false }, ...extra })
+  const doc = { id: 'D', code: 'ab3cd', lineUserId: 'U', category: 'customer_doc', title: 'บัตรประชาชน', createdAt: '2026-12-24T02:55:00Z' }
+  it('คำสั้น ๆ ใช้เฉพาะเพิ่งส่งไฟล์ · ชื่อไม่ตรงใคร = ปล่อยให้คำสั่งอื่น', async () => {
+    expect(await run([{ ...doc, status: 'saved', createdAt: '2026-12-23T02:55:00Z' }], { act: 'to', q: 'มานะ', sure: false })).toBeNull()
+    expect(await run([{ ...doc, status: 'read', pending: { customer: {} } }], { act: 'to', q: 'แต่งรถ', sure: false })).toBeNull()
+    expect((await run([], { act: 'who' })).text).toContain('ยังไม่มีเอกสาร')
+    expect((await run([{ ...doc, lineUserId: 'X' }], { act: 'who' })).text).toContain('ยังไม่มีเอกสาร')
+  })
+  it('บันทึกแล้วผิดคน → ย้ายบันทึกไปแฟ้มใหม่ · มีข้อมูลเงิน/ใบจองตามไปแล้ว = ไม่ย้าย', async () => {
+    const writes = []
+    vi.stubGlobal('fetch', vi.fn(async (u, o = {}) => { if (o.method === 'PATCH') writes.push([String(u).split('/documents/')[1].split('?')[0], o.body]); return { ok: true, status: 200, json: async () => ({}), text: async () => '' } }))
+    const to = { customerId: 'B', customerName: 'สมชาย', noteId: 'N1', programIds: [] }
+    const r = await run([{ ...doc, status: 'saved', savedTo: to }], { act: 'to', q: 'มานะ', sure: true })
+    expect(r.text).toContain('จากแฟ้ม สมชาย ไปแฟ้ม มานะ แล้ว')
+    expect(writes.map(w => w[0])).toEqual(['customer_notes/N1', 'ai_documents/D'])
+    writes.length = 0
+    const no = await run([{ ...doc, status: 'saved', savedTo: { ...to, slip: { id: 'BK' } } }], { act: 'to', q: 'มานะ', sure: true })
+    expect(no.text).toContain('ต้องยกเลิกก่อนย้าย')
+    expect(writes).toEqual([])
+  })
+})
+
+describe('LINE webhook: "ของวิภา" หลังส่งรูป (v1.0.2913)', () => {
+  const pend = { category: S('customer_doc'), title: S('บัตรประชาชน'), code: S('ab3cd'), lineUserId: S('OWNER'), status: S('read'), createdAt: S(new Date().toISOString()), pending: { mapValue: { fields: { customer: { mapValue: { fields: { name: S('ชื่ออ่านไม่ชัด') } } } } } } }
+  const custs = [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0812345678'), assignedTo: S('บี') }]]
+  it('บันทึกเข้าแฟ้มวิภาเลย', async () => {
+    mock({ ai_documents: [["D1", pend]], customers: custs })
+    const r = await send({ type: 'text', text: 'ของวิภา' })
+    expect(r.text).toContain('บันทึกในแฟ้ม วิภา สุขใจ')
+    expect(posted('customer_notes')).toHaveLength(1)
+  })
+  it('ไม่ได้ส่งไฟล์มา → ไม่แย่งคำสั่งอื่น', async () => {
+    mock({ ai_documents: [], customers: custs })
+    const r = await send({ type: 'text', text: 'ใส่ให้วิภา' })
+    expect(r.text).not.toContain('เอกสารที่คุณส่ง')
   })
 })

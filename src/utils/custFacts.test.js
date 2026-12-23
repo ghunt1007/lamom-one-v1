@@ -70,3 +70,27 @@ describe('คำถามเซลส์ที่เดิมตอบไม่�
   })
   it('ป้ายกำกับ', () => expect(factsLabel({ model: 'S05', color: 'ขาว', budget: 800000 })).toBe('🚗 S05 · สีขาว · งบ 800,000'))
 })
+
+describe('v1.0.2913', () => {
+  it('ถามเรื่องรถ', () => {
+    const R = { 'S05 กับ Atto 3 อันไหนคุ้มกว่า': 'เทียบ S05 กับ Atto 3', 'S05 แถมที่ชาร์จไหม': 'โปร S05', 'โปรเดือนนี้ S05 ลดเท่าไหร่': 'โปร S05', 'รถ S05 สีดำ ล็อตหน้าเข้ากี่คัน': 'สต็อก S05 สีดำ' }
+    for (const [a, b] of Object.entries(R)) expect(salesPhraseRewrite(a), a).toBe(b)
+    expect(parseLineCommand('จองแล้วยกเลิกได้เงินคืนไหม').kind).not.toBe('withdrawn')
+    expect(parseLineCommand('S05 เช็คระยะทุกกี่กิโล').type).not.toBe('model')
+  })
+  it('วันเกิด ไลน์ อีเมล ช่องทาง ลงช่องลูกค้า', () => {
+    expect(f('มานะวันเกิด 15/3/2533')).toEqual({ birthDate: '1990-03-15' })
+    expect(f('มานะเกิด 15 มีนาคม 2533')).toEqual({ birthDate: '1990-03-15' })
+    expect(f('มานะไลน์ mana99')).toEqual({ lineId: 'mana99' })
+    expect(f('มานะอีเมล mana@example.com')).toEqual({ email: 'mana@example.com' })
+    expect(f('มานะเพื่อนแนะนำมา')).toEqual({ source: 'referral' })
+    expect(f('มานะมาจากเพจเฟซบุ๊ก')).toEqual({ source: 'facebook' })
+    for (const t of ['มานะเกิดอุบัติเหตุ', 'มานะไลน์มาถามราคา', 'มานะมาจากชลบุรี', 'ใครวันเกิดวันนี้', 'มานะวันเกิดวันไหน', 'วันเกิด 15/3/2533']) expect(parseCustFacts(t), t).toBeNull()
+  })
+  it('สถานที่ทดลองขับไม่ใช่นามสกุล · รับสายแล้ว · ถามว่า', () => {
+    expect(parseLineCommand('มานะขอทดลองขับ S07 ที่บ้าน เสาร์ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'มานะ', model: 'S07', place: 'ที่บ้าน' })
+    expect(parseLineCommand('มานะรับสายแล้ว ให้โทรใหม่พรุ่งนี้')).toMatchObject({ type: 'touch', q: 'มานะ', when: 'พรุ่งนี้' })
+    expect(salesPhraseRewrite('มานะถามว่าผ่อนเดือนละเท่าไหร่')).toBe('มานะผ่อนเดือนละเท่าไหร่')
+    expect(parseLineCommand('มานะจะซื้อ 2 คัน').kind).not.toBe('repeat')
+  })
+})

@@ -44,7 +44,7 @@ export function namePhraseRewrite(t = '') {
 // → { q, car, year, mileage } (car อาจว่าง = ยังไม่รู้รุ่น) · ถามรายการ ("ใครมีรถเทิร์น") = null
 export function parseTradeInCmd(t = '') {
   const s = String(t).replace(/\s+/g, ' ').trim()
-  if (!s || s.length > 100 || /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|เท่าไหร่|เท่าไร|ราคา|ค้าง/.test(s)) return null
+  if (!s || s.length > 100 || /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|อะไร|ไหน|ยังไง|เท่าไหร่|เท่าไร|ราคา|ค้าง/.test(s)) return null
   const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี|จะ|อยาก|เอา|ขอ)?\s*(?:รถ(?:เก่า)?\s*(?:มา|จะ|อยาก)?\s*)?(?:เทิร์น|แลก|trade\s*-?\s*in)\s*(?:รถ(?:เก่า)?)?\s*(?:เป็น|คือ|:)?\s*(.*)$/i)
   if (!m || NOT_NAME.test(m[1]) || /^รถ/.test(m[1]) || /ไม่$/.test(m[1])) return null
   let rest = m[2].trim()
