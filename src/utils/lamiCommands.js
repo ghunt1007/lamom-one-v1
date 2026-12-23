@@ -9,6 +9,7 @@
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { contactNote } from './contactSync.js'
+import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
@@ -234,7 +235,11 @@ export function parseLamiCommand(q, customers = [], today) {
     reason = reason.replace(/(?:ลูกค้า|คุณ)\s*(?=\s|$)/g, ' ').replace(/^\s*(?:เป็น)?\s*(?:เสียดีล)?\s*[-:,]?\s*/, '').replace(/\s+/g, ' ').trim() || 'เสียดีล'
     return hits.filter(c => !c.isLost).map(c => ({ kind: 'lost', customer: c, reason: reason.slice(0, 120), label: `⬛ มาร์คเสียดีล ${fullName(c)}`, desc: `เหตุผล: ${reason.slice(0, 60)} · ปิดนัดอัตโนมัติที่ค้างให้` }))
   }
-  // (v1.0.1547) "เปลี่ยนเบอร์สมชายเป็น 08…" — ชื่ออยู่ระหว่างคำว่าเบอร์กับเบอร์ใหม่
+  // (v1.0.2880) "แก้ชื่อวิภาเป็นวิภาวรรณ" / "นามสกุลวิภา ใจดี"
+  { const rn = parseRenameCmd(s), k = x => String(x || '').replace(/\s+/g, '')
+    if (rn) return customers.filter(c => c && !c.deleted && [c.firstName, c.nickname, fullName(c)].some(n => k(n) && k(n) === k(rn.q))).slice(0, 3)
+      .map(c => ({ kind: 'rename', customer: c, name: { ...(rn.firstName ? { firstName: rn.firstName } : {}), ...(rn.lastName ? { lastName: rn.lastName } : {}) }, label: `✏️ แก้ชื่อ ${fullName(c)} → ${renamedOf(c, rn)}`, desc: 'นัด/ใบเสนอที่ยังค้างใช้ชื่อใหม่ด้วย' })) }
+  // (v1.0.1547) "เปลี่ยนเบอร์สมชายเป็น 08… — ชื่ออยู่ระหว่างคำว่าเบอร์กับเบอร์ใหม่
   const phoneM = plain && (s.match(/เบอร์(?:ใหม่|โทร|มือถือ)?\s*(?:คือ|เป็น|=|:)?\s*((?:\+66|0)[\d\s-]{8,13})/) || s.match(/(?:เปลี่ยน|แก้|อัปเดต|อัพเดท)\s*เบอร์(?:โทร|มือถือ)?\s*\S.{0,40}?\s*(?:เป็น|=|:|→)\s*((?:\+66|0)[\d\s-]{8,13})/) || s.match(/^(?:เพิ่ม|ใส่|บันทึก|แก้|เปลี่ยน)\s*เบอร์(?:โทร|มือถือ)?(?:ของ|ให้)?\s*\S.{0,40}?\s+((?:\+66|0)[\d\s-]{8,13})$/))
   if (phoneM) {
     const ph = phoneM[1].replace(/[^\d+]/g, '').replace(/^\+66/, '0')
@@ -487,6 +492,14 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     let nq = 0
     try { const { closeAutoLeadFollowups, closeQuotesForLostCustomer } = await import('./leadFollowups.js'); await closeAutoLeadFollowups(c.id, `ปิดอัตโนมัติ: เสียดีล (${cmd.reason})`); nq = await closeQuotesForLostCustomer(c, cmd.reason) } catch {}
     return `⬛ มาร์ค ${fullName(c)} เป็นเสียดีลแล้ว (${cmd.reason})${nq ? `\n📄 ปิดใบเสนอราคาที่ค้างให้ด้วย ${nq} ใบ` : ''}`
+  }
+  if (cmd.kind === 'rename') {
+    const before = { ...c }
+    await db.updateDocData('customers', c.id, cmd.name)
+    Object.assign(c, cmd.name)
+    let synced = 0
+    try { synced = await (await import('./contactSyncDb.js')).syncCustomerContact(c.id, before, c) } catch { /* ชื่อลูกค้าบันทึกแล้ว */ }
+    return `✏️ แก้ชื่อ ${fullName(before)} เป็น ${fullName(c)} แล้ว${contactNote(synced)}${c.bookingId ? '\n' + RENAME_SHEET_NOTE : ''}`
   }
   if (cmd.kind === 'phone') {
     const before = { ...c }

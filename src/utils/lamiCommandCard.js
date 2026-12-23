@@ -251,7 +251,8 @@ export async function loadCustomerBrief(q, customersPromise) {
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ask === 'notes' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
-      payTop = ca.custAskLine(ask, { c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
+      const drives = ask === 'td' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
+      payTop = ca.custAskLine(ask, { drives, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -453,7 +454,7 @@ export async function loadPayAnswer(q, custPromise) {
     return { text: pq.ratesAnswer(banks), next: ['ผ่อน DEEPAL S07 ดาวน์ 20% 60 งวด เดือนละเท่าไหร่', 'ไฟแนนซ์ไหนอนุมัติเยอะสุด'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
   }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 30%" → รุ่นที่ลูกค้าสนใจ
-  let who = null, qq = q
+  let who = null, qq = q, real = ''
   if (!pq.maybePayQuestion(q) || !pq.parsePaySpec(q, (await import('../data/vehicleDatabase.js')).getVehicles())) {
     const pc = custPromise ? pq.parsePayCustomer(q) : null
     if (!pc) return null
@@ -466,6 +467,7 @@ export async function loadPayAnswer(q, custPromise) {
     if (models.length !== 1) return { text: models.length ? `🔍 ชื่อ "${pc.q}" มีหลายคน (สนใจ ${models.join(', ')}) — ถามแบบใส่รุ่น เช่น "ผ่อน ${models[0]} ดาวน์ 20%"` : `🔍 ยังไม่รู้ว่า ${pc.q} สนใจรุ่นไหน — บอก LAMI ก่อน เช่น "${pc.q}สนใจ S07" แล้วถามใหม่`, next: [`ผ่อน S07 ${pc.rest || 'ดาวน์ 20%'}`] }
     who = { c: hits.length === 1 ? hits[0] : null, model: models[0], name: pc.q }
     qq = `ผ่อน ${models[0]} ${pc.rest}`.trim()
+    if (who.c?.bookingId && !String(pc.rest || '').trim()) try { const b = await (await import('../core/db.js')).readDoc('bookings', who.c.bookingId); real = (await import('./custAsk.js')).actualPayLine(b) } catch { real = '' } // (v1.0.2880) ค่างวดจริงในใบจอง
   }
   const { getVehicles } = await import('../data/vehicleDatabase.js')
   const parsed = pq.parsePaySpec(qq, getVehicles())
@@ -477,7 +479,7 @@ export async function loadPayAnswer(q, custPromise) {
   const aff = who?.c ? pq.affordLine(spec, who.c.monthlyIncome) : '' // (v1.0.2087) ผ่อนไหวไหมเทียบรายได้
   const { modelShowCard } = await import('./showCustomer.js')
   const show = modelShowCard({ ...pq.payShowArgs(spec), customerName: who?.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : '' }) // (v1.0.2157) 📺
-  return { text: (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), show, next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
+  return { text: (real ? real + '\n\n' : '') + (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), show, next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
 }
 
 // (v1.0.1073) "ใบเสนอราคาค้างอยู่กี่ใบ / ใบไหนใกล้หมดอายุ" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้าใบเสนอราคา

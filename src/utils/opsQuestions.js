@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { custAsk } from './custAsk.js'
 import { bookingColor } from './bookingFields.js'
 import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
@@ -105,6 +106,7 @@ export function parseOpsSpec(q) {
   q = String(q || '').trim().replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || String(q || '').trim()
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
+  if (custAsk(q)?.topic === 'td') return null // (v1.0.2880) "วิภาทดลองขับเมื่อไหร่" = ถามของลูกค้าคนนี้ ไม่ใช่คิววันนี้
   // (v1.0.1901) "ใบเสนอ วิภา ตกลง/ไม่เอา ราคาสูง/ต่ออายุ" เหมือน LINE → เปิดใบนั้นแล้วกดปุ่มให้
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้

@@ -11,9 +11,10 @@ const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
 const INTENT = /ผ่อน|ค่างวด|งวดละ|เดือนละ/
 
 // เช็คเร็ว: ต้องพูดถึงการผ่อน และไม่ใช่ประโยคสั่งบันทึก ("โทรหาสมชายแล้ว สนใจผ่อน 0%")
+const LOAN_ASK = /(?:ยอดจัด|จัดไฟแนนซ์|ยอดกู้|กู้)\s*(?:ที่|ยอด)?\s*\d/
 export function maybePayQuestion(q) {
   const s = String(q || '')
-  return s.length <= 90 && INTENT.test(s) && !/สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
+  return s.length <= 90 && (INTENT.test(s) || (LOAN_ASK.test(s) && /\d\s*(?:งวด|เดือน|ปี)/.test(s))) && !/สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
 }
 
 const num = s => Number(String(s).replace(/,/g, ''))
@@ -37,9 +38,10 @@ export function parsePaySpec(q, vehicles = []) {
   const dcM = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|พัน|k)?(?!\s*%)/i)
   const cut = dcM ? Math.round(num(dcM[1]) * ({ พัน: 1e3, หมื่น: 1e4, แสน: 1e5, k: 1e3 }[String(dcM[2] || '').toLowerCase()] || 1)) : 0
   const noDown = !dp && downAmt == null && /(?:ไม่มี|ไม่ต้อง|ไม่|ฟรี)\s*(?:เงิน)?\s*ดาวน์|ดาวน์\s*0(?!\d)/.test(s)
+    || (!dp && downAmt == null && LOAN_ASK.test(s)) // (v1.0.2880) "ยอดจัด 800000 60 งวด" = หักดาวน์แล้ว (เดิมหักดาวน์ซ้ำ)
   const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ').replace(dcM ? dcM[0] : '\u0000', ' ')
-  const pl = rest.match(/(\d+(?:\.\d+)?)\s*ล้าน/), pa = rest.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)
-  let price = pl ? Math.round(+pl[1] * 1e6) : pa ? num(pa[1]) : null
+  const pl = rest.match(/(\d+(?:\.\d+)?)\s*ล้าน/) || LOAN_ASK.test(s) && rest.match(/(\d+(?:\.\d+)?)\s*(แสน)/), pa = rest.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)
+  let price = pl ? Math.round(+pl[1] * (pl[2] ? 1e5 : 1e6)) : pa ? num(pa[1]) : null
   let car = ''
   if (!price || price < 100000) {
     price = null
@@ -60,7 +62,7 @@ export function parsePaySpec(q, vehicles = []) {
   const discount = cut >= 500 && cut < price * 0.5 ? cut : 0
   if (discount) price -= discount
   if (downAmt != null && downAmt >= price) return null
-  return { price, car, months, rate, ...(discount ? { discount } : {}), downPct: noDown ? 0 : dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1000) / 10 : null }
+  return { price, car, months, rate, ...(!car && noDown && LOAN_ASK.test(s) ? { loanOnly: true } : {}), ...(discount ? { discount } : {}), downPct: noDown ? 0 : dp ? +dp[1] : downAmt != null ? Math.round(downAmt / price * 1000) / 10 : null }
 }
 
 // (v1.0.1284) อัตราต่ำสุดของแต่ละระยะผ่อน จากเรทไฟแนนซ์จริงที่ตั้งในหน้าคำนวณค่างวด (finance_banks) — ไม่มี = null
@@ -104,13 +106,13 @@ const rateNote = (spec, months) => {
 }
 
 export function payAnswer(spec) {
-  const head = `🧮 ${spec.car ? spec.car + ' · ' : ''}ราคา ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} = ` : ''}${baht(spec.price)}`
+  const head = `🧮 ${spec.car ? spec.car + ' · ' : ''}${spec.loanOnly ? 'ยอดจัด' : 'ราคา'} ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} = ` : ''}${baht(spec.price)}`
   const lines = [head]
   const monthsList = spec.months ? [spec.months] : [48, 60, 72, 84]
   const downs = spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25]
   if (downs.length === 1) {
     const d = flatMonthly(spec.price, downs[0], monthsList[0], rateOf(spec, monthsList[0]))
-    lines.push(`ดาวน์ ${downs[0]}% = ${baht(d.down)} · ยอดจัด ${baht(d.loan)}`)
+    if (!spec.loanOnly) lines.push(`ดาวน์ ${downs[0]}% = ${baht(d.down)} · ยอดจัด ${baht(d.loan)}`)
     monthsList.forEach(m => lines.push(`• ${m} งวด → ${baht(flatMonthly(spec.price, downs[0], m, rateOf(spec, m)).monthly)}/เดือน`))
   } else {
     downs.forEach(p => {
@@ -131,7 +133,7 @@ export function payShowArgs(spec) {
 // (v1.0.1057) ข้อความสำหรับส่งให้ลูกค้า (LINE/แชต) — ตัวเลขชุดเดียวกับคำตอบ ไม่มีคำแนะนำภายใน
 export function payCustomerText(spec) {
   const body = payAnswer(spec).split('\n').filter(l => !l.startsWith('ℹ️'))
-  body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}ราคา ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} เหลือ ` : ''}${baht(spec.price)}`
+  body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}${spec.loanOnly ? 'ยอดจัด' : 'ราคา'} ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} เหลือ ` : ''}${baht(spec.price)}`
   const months = spec.months ? [spec.months] : [48, 60, 72, 84]
   const rt = [...new Set(months.map(m => rateOf(spec, m)))].sort((a, b) => a - b)
   return [...body, `*ตัวเลขประมาณการ ดอกเบี้ย ${rt.length === 1 ? rt[0] + '%' : rt[0] + '–' + rt[rt.length - 1] + '%'} ต่อปี (คงที่) ค่างวดจริงขึ้นกับการอนุมัติของไฟแนนซ์`, 'สนใจนัดดูรถหรือทดลองขับ แจ้งได้เลย 🙏'].join('\n')

@@ -67,6 +67,7 @@ import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
 import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { carOf } from '../src/utils/carLabel.js'
+import { parseRenameCmd, RENAME_SHEET_NOTE } from '../src/utils/renameCmd.js'
 import { callbackDay } from '../src/utils/nextFollowup.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
@@ -151,7 +152,7 @@ import { complaintFromStory, complaintRecord, openComplaintLine } from '../src/u
 import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
-import { custAsk, custAskLine, CUST_ASK_FIELDS } from '../src/utils/custAsk.js'
+import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -943,7 +944,7 @@ async function handleLineWebhook(request, env, cors) {
               const all = matchCustomers(mine, cmd.q), exact = all.filter(c => String(c.firstName || '').trim() === cmd.q)
               if (all.length > 1 && exact.length === 1) cmd.q = custFullName(exact[0])
               const many = matchCustomers(mine, cmd.q)
-              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
+              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
             }
             reply = cmd.askMany || findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
             // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
@@ -996,7 +997,8 @@ async function handleLineWebhook(request, env, cors) {
                 if (cmd.ask) { // (v1.0.2867) คำตอบตรงคำถามขึ้นบรรทัดแรก
                   const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
                   const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
-                  const al = custAskLine(cmd.ask, { c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
+                  const drives = cmd.ask === 'td' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
+                  const al = custAskLine(cmd.ask, { drives, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
                   if (al) reply = clipLine(al + '\n\n' + reply)
                 }
               }
@@ -2455,6 +2457,7 @@ export function parseLineCommand(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
+    { const a = custAsk(t); if (a?.topic === 'last' || a?.topic === 'td') return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     if (isShopLocationAsk(t)) return { type: 'shoploc' } // (v1.0.2875)
@@ -2695,6 +2698,7 @@ export function parseLineCommand(text) {
       const temp = /ร้อน|สนใจมาก|hot/.test(w) ? 'hot' : /อุ่น|warm/.test(w) ? 'warm' : 'cold'
       return { type: 'temp', temp, q: nt[1].slice(0, 40) } } }
   // (v1.0.2063) เปลี่ยน/เพิ่มเบอร์ลูกค้า: "วิภาเปลี่ยนเบอร์เป็น 0812345678" / "เพิ่มเบอร์วิภา 081-234-5678" / "แก้เบอร์ วิภา 0812345678"
+  { const rn = !/\n/.test(t) && parseRenameCmd(t); if (rn) return { type: 'setphone', rename: true, ...rn } } // (v1.0.2880)
   { const ph = '((?:\\+?66|0)\\d[\\d\\s-]{7,11}\\d)'
     const a = t.match(new RegExp('^(?:เปลี่ยน|แก้|เพิ่ม|อัปเดต|อัพเดท|บันทึก|ใส่)\\s*เบอร์(?:โทร)?(?:ใหม่)?\\s*(?:ของ|ให้)?\\s*(?:คุณ\\s*)?([^\\s\\d]{2,20}(?:\\s+[^\\s\\d]{2,20})?)\\s*(?:เป็น|=|:)?\\s*' + ph + '$'))
       || t.match(new RegExp('^(?:คุณ\\s*)?([^\\s\\d]{2,20}?)\\s*(?:เปลี่ยน|มี|ได้|ให้)?\\s*เบอร์(?:โทร)?(?:ใหม่)?\\s*(?:เป็น|คือ|=|:)\\s*' + ph + '$'))
@@ -2986,6 +2990,8 @@ export function parseLineCommand(text) {
   { const who = /\n/.test(t) ? '' : payAskName(t); if (who) return { type: 'find', q: who, pay: true } }
   // (v1.0.2875) "ใบจองไหนยังไม่ได้มัดจำ" / "ใครยังไม่ได้ใส่สีรถ" → รายการใบจองสูตรเดียวกับ LAMI
   { const spec = /\n/.test(t) ? null : parseBookingListSpec(t); if (spec && !spec.seller) return { type: 'ops', kind: 'booklist', spec, q: t } }
+  // (v1.0.2880) "ลูกค้าถามว่าชาร์จเต็มกี่บาท" ไม่มีข้อมูลในระบบ → AI ร่างคำตอบให้ส่งต่อ
+  if (/^ลูกค้า\s*(?:ถาม|สงสัย|กังวล|กลัว)\s*(?:ว่า|เรื่อง|มา)*\s*\S.{3,150}$/.test(t) && !/ใคร|คนไหน|กี่คน|บ้าง$/.test(t)) return { type: 'draft', text: `ร่างคำตอบ: ${t}` }
   return { type: 'none' }
 }
 
@@ -5829,7 +5835,28 @@ export async function lineTdBook(env, accessToken, cmd, me, isOwner) {
   return reply
 }
 
+// (v1.0.2880) "แก้ชื่อวิภาเป็นวิภาวรรณ" → เปลี่ยนชื่อ + งานที่ยังค้างใช้ชื่อใหม่
+export async function lineRename(env, accessToken, cmd, myName) {
+  const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'bookingId', 'isLost', 'deleted'])
+  const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
+  const k = x => String(x || '').replace(/\s+/g, ''), exact = mine.filter(c => c && !c.deleted && [c.firstName, c.nickname, custFullName(c)].some(n => k(n) && k(n) === k(cmd.q)))
+  if (exact.length !== 1) return exact.length ? `🔍 "${cmd.q}" มี ${exact.length} คน: ${exact.slice(0, 5).map(custFullName).join(', ')} — พิมพ์ชื่อเต็ม เช่น: แก้ชื่อ ${custFullName(exact[0])} เป็น ${cmd.firstName || cmd.q} ${cmd.lastName || ''}`.trim() : `🔍 ไม่พบลูกค้าชื่อ "${cmd.q}"${myName ? ' (เฉพาะลูกค้าของคุณ)' : ''}`
+  const c = exact[0], next = { ...(cmd.firstName ? { firstName: cmd.firstName } : {}), ...(cmd.lastName ? { lastName: cmd.lastName } : {}) }, after = { ...c, ...next }, now = new Date().toISOString()
+  if (custFullName(after) === custFullName(c)) return `ℹ️ ชื่อ ${custFullName(c)} อยู่แล้วครับ`
+  if (!await fsPatch(env, accessToken, 'customers', c.id, next, now).catch(() => false)) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+  let synced = 0
+  for (const col of Object.keys(CONTACT_COLS)) {
+    const rows = await runQuery(env, accessToken, col, null, null, 200, ['customerId', 'phone', 'status', 'deleted', CONTACT_COLS[col].name], ['customerId', c.id]).catch(() => [])
+    for (const d of rows || []) {
+      const p = d && d.customerId === c.id ? contactDocPatch(col, d, c, after) : null
+      if (p && await fsPatch(env, accessToken, col, d.id, p, now).catch(() => false)) synced++
+    }
+  }
+  return `✏️ แก้ชื่อ ${custFullName(c)} เป็น ${custFullName(after)} แล้วครับ${contactNote(synced)}${c.bookingId ? '\n' + RENAME_SHEET_NOTE : ''}`
+}
+
 export async function lineSetPhone(env, accessToken, cmd, myName) {
+  if (cmd.rename) return lineRename(env, accessToken, cmd, myName)
   const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'lineId', 'assignedTo', 'isLost', 'deleted'])
   const mine = myName ? customers.filter(c => normSalesName(c.assignedTo) === normSalesName(myName)) : customers
   const t = pickTouchTarget(mine, cmd.q)
@@ -6176,16 +6203,20 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
     lineCatalog(env, accessToken),
   ])
   const mine = (customers || []).filter(c => c && !c.deleted && (!myName || normSalesName(c.assignedTo) === normSalesName(myName)))
-  const hits = matchCustomers(mine, cmd.q)
+  let hits = matchCustomers(mine, cmd.q)
   if (!hits.length) return ''
+  // (v1.0.2880) ชื่อต้นตรงเป๊ะก่อน (เหมือน LAMI) · จองแล้ว = ค่างวดจริงในใบจองขึ้นก่อน
+  { const same = hits.filter(c => String(c.firstName || '').trim() === cmd.q); if (same.length) hits = same }
+  let real = ''
+  if (hits.length === 1 && !cmd.rest) { const bks = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['customerId', 'custName', 'phone', 'status', 'bookingDate', 'price', 'down', 'financeAmount', 'monthly', 'installments', 'interestRate', 'deleted']).catch(() => []); real = actualPayLine(latestBookingOf(hits[0], bks)) }
   const models = [...new Set(hits.map(c => String(c.interestedModel || '').trim()).filter(Boolean))]
   const name = hits.length === 1 ? greetFirst(`${hits[0].firstName || ''} ${hits[0].lastName || ''}`) || cmd.q : cmd.q
-  if (models.length !== 1) return models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
+  if (models.length !== 1) return real ? `👤 ${name}\n${real}` : models.length ? `🔍 ชื่อ "${cmd.q}" มีหลายคน (สนใจ ${models.join(', ')}) — พิมพ์รุ่นเอง: ผ่อน ${models[0]} ${cmd.rest || 'ดาวน์ 20%'}` : `🔍 ยังไม่รู้ว่า ${name} สนใจรุ่นไหน — บอกก่อน: ${cmd.q}สนใจ S07 หรือพิมพ์ ผ่อน S07 ${cmd.rest || 'ดาวน์ 20%'}`
   const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
   if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
   // (v1.0.2087) มีรายได้ที่บันทึกไว้ → บอกว่าผ่อนไหวไหม (คนเดียวเท่านั้น)
   const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome) : ''
-  return clipLine(`👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
+  return clipLine((real ? `${real}\n\n` : '') + `👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
 }
 
 export async function lineBareNameFind(env, accessToken, text, myName) {

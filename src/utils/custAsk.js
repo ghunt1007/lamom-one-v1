@@ -20,6 +20,8 @@ const RULES = [
   R(`(?:นัด)?(?:ส่งมอบ|รับรถ)\\s*${LAZY}\\s*${WHEN}`, 'delivery'),
   R(`${LAZY}\\s*(?:จะ)?\\s*(?:เอา|รับ|ได้|ออก)รถ\\s*(?:ก่อน|ภายใน|ทัน)?\\s*(?:ปีใหม่|สิ้นปี|สิ้นเดือน|เดือนนี้|สงกรานต์|ปีนี้)\\s*(?:ทัน|ได้)?\\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)`, 'delivery'),
   R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:จะ)?\\s*(?:มา|ถึง|เข้า)(?:ถึง)?\\s*${WHEN}`, 'delivery'),
+  // (v1.0.2880) ทดลองขับเมื่อไหร่ / ขับหรือยัง / ขับแล้วว่าไง
+  R(`${LAZY}\\s*(?:เคย|มา|ได้|นัด)*\\s*(?:ทดลองขับ|ลองขับ|ลองรถ)(?:รถ)?\\s*(?:${WHEN}|${YET}|(?:รุ่น|คัน)\\s*(?:อะไร|ไหน)|(?:แล้ว)?\\s*(?:เป็นไง|ว่าไง|เป็นยังไง|ผลเป็นไง))(?:บ้าง)?`, 'td'),
   R(`(?:งาน|ใบจอง|เคส|เรื่อง)(?:ของ)?\\s*${LAZY}\\s*(?:ถึงไหน|ไปถึงไหน|อยู่ขั้นไหน|เป็นไง|เป็นยังไง)(?:แล้ว|บ้าง)?`, 'next'),
   R(`${LAZY}\\s*(?:ต้อง)?\\s*(?:ค้าง|ขาด|ทำ|เหลือ)\\s*(?:อะไร|ไร)\\s*(?:ต่อ|อีก|บ้าง|อยู่)*`, 'next'),
   R(`(?:ที่อยู่)\\s*(?:ของ)?\\s*${LAZY}`, 'address'),
@@ -75,7 +77,7 @@ export function custAsk(q) {
   if (s.length < 7 || s.length > 80) return null
   for (const [rx, topic] of RULES) {
     const who = s.match(rx)?.[1]?.replace(/\s*(?:จะ|นัด|ได้)$/, '').trim()
-    if (who && who.length >= 2 && !OTHER.test(who)) return { who, topic }
+    if (who && who.length >= 2 && !/^ทด(?:ลอง)?$/.test(who) && !OTHER.test(who)) return { who, topic }
   }
   return null
 }
@@ -98,7 +100,7 @@ function fromQuote(topic, quotes) {
 }
 
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, tradeLine = '', today = '' } = {}) {
+export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
@@ -119,6 +121,12 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     return String(c.notes || '').trim() ? `📝 ${cut(c.notes)}` : '📝 ยังไม่มีโน้ตของลูกค้าคนนี้ — จดได้ด้วย "จด ชื่อ ข้อความ" หรือโยนรูปแชทให้ AI'
   }
   if (topic === 'docs') return (docs || []).length ? `📂 ส่งเอกสารมาแล้ว: ${docs.map(x => `${x.icon} ${x.what}${x.date ? ` (${x.date})` : ''}`).join(' · ')}` : '📂 ยังไม่มีเอกสารในแฟ้ม — โยนรูปเอกสารให้ AI ระบบเก็บเข้าแฟ้มลูกค้าให้เอง'
+  if (topic === 'td') {
+    const T = { scheduled: 'นัดไว้', confirmed: 'ลูกค้ายืนยันแล้ว', in_progress: 'กำลังขับ', done: 'ขับแล้ว', completed: 'ขับแล้ว', no_show: 'ไม่มา', noshow: 'ไม่มา', cancelled: 'ยกเลิก' }
+    const RS = { hot: 'สนใจมาก', warm: 'สนใจ', cold: 'ยังไม่สนใจ' }
+    const rows = (drives || []).filter(x => x && !x.deleted && day(x.date)).sort((x, y) => (day(y.date) + (y.time || '')).localeCompare(day(x.date) + (x.time || ''))).slice(0, 3)
+    return rows.length ? rows.map(x => `🚗 ${T[x.status] || 'ทดลองขับ'} ${x.model || ''} ${dmy(day(x.date))}${x.time ? ` ${x.time} น.` : ''}${x.result ? ` · ผล: ${RS[x.result] || x.result}` : ''}`.replace(/ {2,}/g, ' ')).join('\n') : `🚗 ยังไม่เคยทดลองขับ — นัดได้เลย พิมพ์: นัดทดลองขับ ${c.firstName || ''} พรุ่งนี้ 10:00`
+  }
   if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
   if (topic === 'insurance') {
@@ -163,5 +171,9 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   return ''
 }
+/** (v1.0.2880) ถามค่างวดของลูกค้าที่จองแล้ว → ตัวเลขจริงในใบจอง ('' = ไม่มี ให้คำนวณจากรุ่นที่สนใจ) */
+export const actualPayLine = b => b && !b.deleted && !GONE.includes(b.status) && n(b.monthly) > 0 ? custAskLine('loan', { b }) + ' (ตามใบจอง)' : ''
+/** ลูกค้าคนนี้ในรายการทดลองขับ: รหัส → เบอร์ → ชื่อเต็ม */
+export const drivesOf = (rows, c) => { const p = v => String(v || '').replace(/\D/g, '').slice(-9), k = v => String(v || '').replace(/\s+/g, ''), nm = k([c?.firstName, c?.lastName].filter(Boolean).join('')); return (rows || []).filter(x => x && !x.deleted && (x.customerId ? x.customerId === c?.id : (p(x.phone).length === 9 && p(x.phone) === p(c?.phone)) || (nm && c?.lastName && k(x.customerName) === nm))) }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
 export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType']
