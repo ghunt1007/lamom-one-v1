@@ -9,7 +9,7 @@ import { openBookingsOf, bestCar } from './bookingMatch.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const EARLY = ['', 'รอส่ง', 'รอผล']
-export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'financeAmount', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
+export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'financeAmount', 'installments', 'interestRate', 'monthly', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
 const sameBank = (a, b) => !a || !b || String(a).trim() === String(b).trim() || !!matchBankOption(a, [b]) || !!matchBankOption(b, [a])
 const tel = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.customerId : !!tel(a.phone) && tel(a.phone) === tel(b.phone)
@@ -43,6 +43,11 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
       const t = `ไฟแนนซ์ให้ยอดจัด ฿${Number(app.approvedLoan).toLocaleString('en-US')} ต่ำกว่าในใบจอง ฿${short.toLocaleString('en-US')} — คุยลูกค้าเพิ่มดาวน์ แล้วแก้เงินดาวน์ในใบจอง`
       if (b.finRecheck !== t) patch.finRecheck = t
     } else if (b.finRecheck) patch.finRecheck = '' // อนุมัติรอบใหม่หลังเปลี่ยนรุ่น/ยอด
+    // (v1.0.2859) เจ้าที่ใบจองใช้: เติมยอดจัด/งวด/ดอกเบี้ย/ค่างวดที่ใบจองยังว่าง (เอกสารขายใช้ช่องพวกนี้) ไม่ทับของเดิม
+    if (sameBank(b.financeCo, bank)) {
+      const fill = { financeAmount: app?.approvedLoan || app?.loanAmount, installments: app?.tenure, interestRate: app?.rate, monthly: app?.monthlyPayment }
+      for (const [k, v] of Object.entries(fill)) if (!(Number(b[k]) > 0) && Number(v) > 0) patch[k] = Number(v)
+    }
   } else if (FIN_PASSED_STATUSES.includes(b.status) || fin === 'ผ่าน') return null
   else if (result === 'rejected') {
     // ยังยื่นธนาคารอื่นค้างอยู่/ผ่านแล้ว หรือใบจองใช้ไฟแนนซ์เจ้าอื่น → ใบจองยังไม่ใช่ "ไม่ผ่าน"
@@ -57,7 +62,9 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
   }
   if (!Object.keys(patch).length) return null
   patch.finResultAt = now // การซิงก์ Sheet จะไม่ย้อนเป็น "รอผล" (bookingImport.js)
-  return { booking: b, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, b[k] ?? ''])) }
+  const m0 = Number(b.monthly) || 0, m1 = Number(app?.monthlyPayment) || 0
+  const monthlyDiff = result === 'approved' && m0 > 0 && m1 > 0 && Math.abs(m0 - m1) >= 50 && sameBank(b.financeCo, bank) ? { from: m0, to: m1 } : null
+  return { booking: b, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, b[k] ?? ''])), ...(monthlyDiff ? { monthlyDiff } : {}) }
 }
 
 // (v1.0.2794) ยื่นไฟแนนซ์ก่อนจอง (ใบยื่นมีผลแล้ว/รอผลอยู่) → ใบจองที่เพิ่งสร้างต้องรู้ด้วย ไม่งั้นเตือนให้ส่งเคส/ตามผลซ้ำ
@@ -82,5 +89,5 @@ export function newBookingFinPlan(b, apps, { today = '', gone, now = new Date().
 export function finBookingLine(plan) {
   if (!plan) return ''
   const st = plan.patch.finStatus
-  return `📝 ใบจอง ${plan.booking.bookingNo || ''} ${st ? `ช่องไฟแนนซ์เป็น "${st}" แล้ว` : 'เติมข้อมูลไฟแนนซ์แล้ว'}${plan.patch.financeCo ? ` (${plan.patch.financeCo})` : ''} — แก้ใน Google Sheet ให้ตรงด้วย`
+  return `📝 ใบจอง ${plan.booking.bookingNo || ''} ${st ? `ช่องไฟแนนซ์เป็น "${st}" แล้ว` : 'เติมข้อมูลไฟแนนซ์แล้ว'}${plan.patch.financeCo ? ` (${plan.patch.financeCo})` : ''} — แก้ใน Google Sheet ให้ตรงด้วย` + (plan.monthlyDiff ? `\n⚠️ ค่างวดที่ไฟแนนซ์ให้ ฿${Math.round(plan.monthlyDiff.to).toLocaleString('en-US')} ไม่เท่าในใบจอง ฿${Math.round(plan.monthlyDiff.from).toLocaleString('en-US')} — แจ้งลูกค้าก่อนนัดเซ็นสัญญา` : '')
 }

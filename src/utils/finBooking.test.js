@@ -74,3 +74,20 @@ describe('ยื่นไฟแนนซ์ก่อนจอง → ใบจ�
     expect(r.app.id).toBe('a1'); expect(r.plan).toBe(null)
   })
 })
+
+describe('(v1.0.2859) เติมยอดจัด/งวด/ค่างวดที่ใบจองยังว่าง', () => {
+  const b = { id: 'b', bookingNo: 'B1', customerId: 'c', status: 'รอผลไฟแนนซ์', finStatus: 'รอผล', financeCo: 'กสิกรไทย' }
+  const app = { id: 'f', customerId: 'c', bank: 'กสิกรไทย', loanAmount: 700000, tenure: 72, rate: 2.5, monthlyPayment: 11181 }
+  const plan = (x = {}, r = 'approved') => finBookingPlan(r, app, { bookings: [{ ...b, ...x }], today: '2026-12-23', now: 'n' })
+  it('เติมเฉพาะช่องว่าง', () => {
+    expect(plan().patch).toMatchObject({ financeAmount: 700000, installments: 72, interestRate: 2.5, monthly: 11181 })
+    const p = plan({ financeAmount: 700000, installments: 60 }).patch
+    expect('installments' in p || 'financeAmount' in p).toBe(false); expect(p.monthly).toBe(11181)
+    expect('monthly' in plan({}, 'rejected').patch).toBe(false)
+  })
+  it('ค่างวดไม่เท่าในใบจอง → บอกให้แจ้งลูกค้า ไม่ทับค่าเดิม', () => {
+    const p = plan({ monthly: 10500 })
+    expect('monthly' in p.patch).toBe(false); expect(finBookingLine(p)).toContain('฿11,181 ไม่เท่าในใบจอง ฿10,500')
+    expect(finBookingLine(plan({ monthly: 11181 }))).not.toContain('ค่างวด')
+  })
+})
